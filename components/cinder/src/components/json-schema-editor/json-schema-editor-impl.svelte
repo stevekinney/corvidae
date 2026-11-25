@@ -4,6 +4,7 @@
     JsonSchemaEditorMode,
     JsonSchemaEditorView,
     JsonSchemaKnownDraft,
+    JsonSchemaObject,
     JsonSchemaValue,
   } from './json-schema-editor-types.ts';
 
@@ -53,6 +54,7 @@
 
   let {
     id,
+    label: editorLabel,
     schema,
     defaultSchema,
     original,
@@ -100,6 +102,8 @@
   let enumDrafts = $state<Record<string, Record<number, EnumDraft>>>({});
   let enumDraftHistoryRevision = $state(0);
   const editorState = createEditorState(stateOptions);
+  const fieldsWithJson = $derived(variant === 'fields-with-json');
+  const activeView = $derived(fieldsWithJson && view === 'diff' ? 'form' : view);
   const toolbarValidationErrorCount = $derived(view === 'form' ? localValidationErrorCount : 0);
 
   /**
@@ -365,17 +369,10 @@
     }
   });
 
-  // Sync the bindable `view` prop into `editorState.view`. The flow is intentionally
-  // one-directional: `view` is the single source of truth. The parent's
-  // `bind:view` and the `Tabs` `bind:value={view}` both write the prop directly,
-  // and `state` never changes its view autonomously (`reload()` does not touch
-  // `view`), so there is no state→prop direction to mirror. A write-back effect
-  // that mirrored `editorState.view` onto the prop would force an extra render of the
-  // tab tree on every unrelated state change; if a future code path ever mutates
-  // `editorState.view` independently, that path must also update the `view` prop (or
-  // expose an onViewChange callback) rather than rely on a mirror effect here.
+  // The bindable view drives the editor state. Compact editors have no Diff tab,
+  // so a requested Diff view falls back to Form.
   $effect(() => {
-    if (editorState.view !== view) editorState.setView(view);
+    if (editorState.view !== activeView) editorState.setView(activeView);
   });
 
   // Action handlers used by the toolbar.
@@ -433,35 +430,44 @@
   diff view) inside it, so the noninteractive-element-interactions rule is a
   false positive — `role="region"` is the correct landmark for the editor.
 -->
+{#snippet fieldsTable(fieldsSchema: JsonSchemaObject, readonly: boolean)}
+  <PropertyList
+    idPrefix={`${id}-fields`}
+    path="/properties"
+    depth={0}
+    {readonly}
+    properties={fieldsSchema.properties ?? {}}
+    required={fieldsSchema.required ?? []}
+    {enumDrafts}
+    historyRevision={enumDraftHistoryRevision}
+    requiredOnlyVisible={false}
+    onvalidationErrorcount={(count) => (localValidationErrorCount = count)}
+    onEnumDraftsChange={(next) => (enumDrafts = next)}
+    onValueChange={(properties, required) => {
+      const { required: _required, ...rest } = fieldsSchema;
+      editorState.commitFromForm(
+        { ...rest, properties, ...(required.length > 0 ? { required } : {}) },
+        { label: 'edit properties' },
+      );
+    }}
+  />
+{/snippet}
+
+{#snippet renderFieldsTable()}
+  {#if fieldsSchema !== undefined}
+    {@render fieldsTable(fieldsSchema, editorState.readonly || editorState.jsonDraftIsDirty)}
+  {/if}
+{/snippet}
+
 {#if variant === 'fields' && fieldsSchema !== undefined}
-  <!-- The fields table alone (row 65s): no toolbar, views, title, description or type around it,
-       and Required only in its own column. -->
+  <!-- The standalone fields table omits document controls (row 65s). -->
   <div
     {id}
     class={classNames('cinder-jse', 'cinder-jse--fields', className)}
     data-cinder-jse=""
     data-cinder-variant="fields"
   >
-    <PropertyList
-      idPrefix={`${id}-fields`}
-      path="/properties"
-      depth={0}
-      readonly={editorState.readonly}
-      properties={fieldsSchema.properties ?? {}}
-      required={fieldsSchema.required ?? []}
-      {enumDrafts}
-      historyRevision={enumDraftHistoryRevision}
-      requiredOnlyVisible={false}
-      onvalidationErrorcount={(count) => (localValidationErrorCount = count)}
-      onEnumDraftsChange={(next) => (enumDrafts = next)}
-      onValueChange={(properties, required) => {
-        const { required: _required, ...rest } = fieldsSchema;
-        editorState.commitFromForm(
-          { ...rest, properties, ...(required.length > 0 ? { required } : {}) },
-          { label: 'edit properties' },
-        );
-      }}
-    />
+    {@render fieldsTable(fieldsSchema, editorState.readonly)}
   </div>
 {:else}
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
@@ -471,29 +477,35 @@
     data-cinder-jse=""
     onkeydown={onKeyDown}
     role="region"
-    aria-label="JSON Schema editor"
+    aria-label={editorLabel ?? 'JSON Schema editor'}
+    data-cinder-variant={fieldsWithJson ? variant : undefined}
   >
-    <JsonSchemaToolbar
-      state={editorState}
-      localValidationErrorCount={toolbarValidationErrorCount}
-      canRevert={!(controlled && editorState.originalSchema === null)}
-      onUndo={handleUndo}
-      onRedo={handleRedo}
-      onRevert={handleRevert}
-    />
+    {#if !fieldsWithJson}
+      <JsonSchemaToolbar
+        state={editorState}
+        localValidationErrorCount={toolbarValidationErrorCount}
+        canRevert={!(controlled && editorState.originalSchema === null)}
+        onUndo={handleUndo}
+        onRedo={handleRedo}
+        onRevert={handleRevert}
+      />
+    {/if}
 
-    <Tabs bind:value={view}>
-      <TabList label="Editor view">
+    <Tabs bind:value={() => activeView, (next) => (view = next as JsonSchemaEditorView)}>
+      <TabList label={editorLabel === undefined ? 'Editor view' : `${editorLabel} view`}>
         <Tab value="form">Form</Tab>
-        <Tab value="json">JSON</Tab>
-        <Tab value="diff">
-          Diff{#if editorState.hasDiffChanges}<span class="cinder-sr-only">, has changes</span>{/if}
-          {#snippet trailing()}
-            {#if editorState.hasDiffChanges}
-              <Badge variant="neutral" aria-hidden="true">●</Badge>
-            {/if}
-          {/snippet}
-        </Tab>
+        <Tab value="json">{fieldsWithJson ? 'JSON schema' : 'JSON'}</Tab>
+        {#if !fieldsWithJson}
+          <Tab value="diff">
+            Diff{#if editorState.hasDiffChanges}<span class="cinder-sr-only">, has changes</span
+              >{/if}
+            {#snippet trailing()}
+              {#if editorState.hasDiffChanges}
+                <Badge variant="neutral" aria-hidden="true">●</Badge>
+              {/if}
+            {/snippet}
+          </Tab>
+        {/if}
       </TabList>
 
       <TabPanel value="form">
@@ -507,6 +519,7 @@
           onApplyJsonDraft={async () => {
             if (await editorState.applyJsonDraft()) enumDrafts = {};
           }}
+          children={fieldsWithJson && fieldsSchema !== undefined ? renderFieldsTable : undefined}
         />
       </TabPanel>
       <TabPanel value="json">
@@ -518,9 +531,11 @@
           onApply={() => (enumDrafts = {})}
         />
       </TabPanel>
-      <TabPanel value="diff">
-        <DiffView state={editorState} />
-      </TabPanel>
+      {#if !fieldsWithJson}
+        <TabPanel value="diff">
+          <DiffView state={editorState} />
+        </TabPanel>
+      {/if}
     </Tabs>
   </div>
 {/if}
