@@ -43,6 +43,7 @@
 
   const client = getClient();
   const principal = getPrincipalStore();
+  const workflowAllowed = $derived(principal.hasScope('workflows:read'));
   const history = createQuery(() => ({
     queryKey: [...scheduleRunHistoryQueryKey(scheduleId), principalQueryScope(principal.principal)],
     queryFn: () => fetchScheduleRunHistory(client, scheduleId),
@@ -65,33 +66,36 @@
     return {
       queryKey: queryKeys.workflows.detail(runId),
       queryFn: () => client.get(runId),
-      enabled: needsLiveDetail && principal.hasScope('workflows:read'),
+      enabled: needsLiveDetail && workflowAllowed,
     };
   });
+  const liveState = $derived(workflowAllowed ? liveDetail.data : undefined);
   const liveStatus = $derived.by(() => {
     if (summary || newest === undefined) return undefined;
-    if (waitingRunIds?.has(newest.id) === true) return 'Waiting on you';
+    if (principal.hasScope('reviews:read') && waitingRunIds?.has(newest.id) === true) {
+      return 'Waiting on you';
+    }
     if (!needsLiveDetail) return undefined;
-    const status = liveDetail.data?.status ?? newest.status;
+    const status = liveState?.status ?? newest.status;
     if (status !== 'running' && status !== 'suspended') return undefined;
-    if ((liveDetail.data?.waitingForSignals?.length ?? 0) > 0) return 'Waiting';
+    if ((liveState?.waitingForSignals?.length ?? 0) > 0) return 'Waiting';
     return status === 'running' ? 'Running' : undefined;
   });
   const instance = new RunInstance(
     () => ({
       runId: newest?.id ?? '',
       type: newest?.type,
-      ranVersion: liveDetail.data?.versionTuple?.workflowVersion ?? newest?.version,
-      updatedAt: liveDetail.data?.updatedAt ?? newest?.updatedAt,
-      allowed: liveStatus === 'Running' && principal.hasScope('workflows:read'),
+      ranVersion: liveState?.versionTuple?.workflowVersion ?? newest?.version,
+      updatedAt: liveState?.updatedAt ?? newest?.updatedAt,
+      allowed: liveStatus === 'Running' && workflowAllowed,
     }),
     { loadCurrentFile: false },
   );
-  const step = $derived.by(() => {
+  const liveQualifier = $derived.by(() => {
+    if (liveStatus !== 'Running' || !workflowAllowed) return undefined;
     const progress = instance.progress;
     return progress === undefined ? undefined : progressPhrase(progress, false);
   });
-  const liveQualifier = $derived(liveStatus === 'Running' ? step : undefined);
   const outcome = $derived.by<'succeeded' | 'failed' | 'canceled' | null>(() => {
     switch (newest?.status) {
       case 'completed':

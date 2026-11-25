@@ -143,6 +143,23 @@ describe('ScheduleLastFire names the run the last fire launched', () => {
     await waitFor(() => expect(textOf(container)).toBe('Waiting on you'));
   });
 
+  test('does not use a cached review without the reviews read scope', async () => {
+    const client = clientListing({ runs: [run('run-1', 'suspended', 1_000)] }, undefined, {
+      status: 'suspended',
+      waitingForSignals: ['release-approved'],
+    });
+    const { container } = render(ScheduleLastFireHarness, {
+      props: {
+        client,
+        scheduleId: 'nightly',
+        lastFireAt: 1_000,
+        waitingRunIds: new Set(['run-1']),
+        scopes: ['schedules:read', 'workflows:read'],
+      },
+    });
+    await waitFor(() => expect(textOf(container)).toBe('Waiting'));
+  });
+
   test('keeps the date for a suspension with no known signal or review', async () => {
     const client = clientListing({ runs: [run('run-1', 'suspended', 1_000)] }, undefined, {
       status: 'suspended',
