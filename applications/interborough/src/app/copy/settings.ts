@@ -505,6 +505,7 @@ export const STORAGE_COPY = {
     changedUnderYou:
       'The value changed after it was opened, so nothing was written. Open the key again to see what it holds now.',
     deleteFailed: 'The key was not deleted.',
+    deleteFailedTitle: 'Couldn’t delete the key.',
     saved: (key: string): string => `Saved ${key}`,
     deleted: (key: string): string => `Deleted ${key}`,
   },

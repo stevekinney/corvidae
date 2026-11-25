@@ -215,7 +215,14 @@
   function startDeleting(): void {
     if (stored === undefined) return;
     deleteFence = stored;
+    deleteMutation.reset();
     confirmDelete = true;
+  }
+
+  /** Clears a failed delete before the next confirmation reads a fresh value and fence. */
+  function cancelDeleting(): void {
+    deleteMutation.reset();
+    deleteFence = undefined;
   }
 
   async function refresh(): Promise<void> {
@@ -309,10 +316,14 @@
         await write(key, expected, { type: 'delete' });
       },
       onSuccess: async (_result, { key }) => {
+        confirmDelete = false;
+        deleteFence = undefined;
         showToast(copy.deleted(key), { variant: 'success' });
         onDeleted(key);
         await refresh();
       },
+      // The confirmation keeps and explains the failure, so the default toast would repeat it.
+      onError: () => undefined,
     }),
     undefined,
   );
@@ -395,13 +406,6 @@
       <Lock aria-hidden="true" size={14} />
       <span>{copy.unknownManaged}</span>
     </p>
-  {/if}
-
-  {#if deleteMutation.isError}
-    <Alert variant="danger">
-      <p class="ib-storage-key__alert">{copy.deleteFailed}</p>
-      <p>{messageOf(deleteMutation.error)}</p>
-    </Alert>
   {/if}
 
   {#if stored === undefined}
@@ -551,6 +555,16 @@
   description={deleteDescription}
   confirmLabel={STORAGE_COPY.confirmDelete.confirm}
   destructive
+  busy={deleteMutation.isPending}
+  busyLabel="Deleting…"
+  closeOnConfirm={false}
+  errorTitle={deleteMutation.isError ? copy.deleteFailedTitle : undefined}
+  error={deleteMutation.isError
+    ? isNetworkFailure(deleteMutation.error)
+      ? faultTreatment(deleteMutation.error).message
+      : `${copy.deleteFailed} ${messageOf(deleteMutation.error)}`
+    : undefined}
+  onCancel={cancelDeleting}
   onConfirm={() => {
     if (deleteFence !== undefined) deleteMutation.mutate({ key: entry.key, expected: deleteFence });
   }}
@@ -616,11 +630,6 @@
   .ib-storage-key__lock > :global(svg) {
     flex: none;
     margin-block-start: 0.2em;
-  }
-
-  .ib-storage-key__alert {
-    margin: 0;
-    font-weight: 600;
   }
 
   /* One line with a bold lead sentence, then the cause, as every failed-save alert reads. */

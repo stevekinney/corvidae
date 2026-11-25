@@ -972,21 +972,30 @@ describe('Delete', () => {
     await footerSays(view, '5 keys');
   });
 
-  test('leaves a key that changed after it was opened, and says so', async () => {
+  test('keeps a definite rejected delete open with its retry and preserves the key', async () => {
     const view = await open();
     const pane = within(await select(view, 'cache:rates'));
     await waitFor(() =>
       expect(pane.getByRole('button', { name: STORAGE_COPY.detail.moreActions })).not.toBeNull(),
     );
-    server?.store.set('cache:rates', new TextEncoder().encode('{"usd":2}'));
+    if (server) server.control.refuseWrites = true;
     await chooseDelete(view, pane);
     const dialog = await view.findByRole('dialog');
     await fireEvent.click(
       within(dialog).getByRole('button', { name: STORAGE_COPY.confirmDelete.confirm }),
     );
 
-    expect(await pane.findByText(STORAGE_COPY.detail.deleteFailed)).not.toBeNull();
-    expect(pane.getByText(STORAGE_COPY.detail.changedUnderYou)).not.toBeNull();
+    await waitFor(() =>
+      expect(within(dialog).getByRole('alert').textContent).toContain(
+        STORAGE_COPY.detail.deleteFailedTitle,
+      ),
+    );
+    const failure = within(dialog).getByRole('alert');
+    expect(failure.textContent).toContain(STORAGE_COPY.detail.deleteFailed);
+    expect(failure.textContent).toContain('Raw storage access requires storage:admin.');
+    expect(
+      within(dialog).getByRole('button', { name: STORAGE_COPY.confirmDelete.confirm }),
+    ).not.toBeNull();
     expect(server?.store.has('cache:rates')).toBe(true);
   });
 
@@ -1007,7 +1016,16 @@ describe('Delete', () => {
       within(dialog).getByRole('button', { name: STORAGE_COPY.confirmDelete.confirm }),
     );
 
-    expect(await pane.findByText(STORAGE_COPY.detail.changedUnderYou)).not.toBeNull();
+    await waitFor(() =>
+      expect(within(dialog).getByRole('alert').textContent).toContain(
+        STORAGE_COPY.detail.deleteFailedTitle,
+      ),
+    );
+    const failure = within(dialog).getByRole('alert');
+    expect(failure.textContent).toContain(STORAGE_COPY.detail.changedUnderYou);
+    expect(
+      within(dialog).getByRole('button', { name: STORAGE_COPY.confirmDelete.confirm }),
+    ).not.toBeNull();
     expect(server?.store.has('cache:rates')).toBe(true);
   });
 
@@ -1028,13 +1046,43 @@ describe('Delete', () => {
       within(dialog).getByRole('button', { name: STORAGE_COPY.confirmDelete.confirm }),
     );
 
-    expect(await pane.findByText(STORAGE_COPY.detail.capabilityUnknown)).not.toBeNull();
+    await waitFor(() =>
+      expect(within(dialog).getByRole('alert').textContent).toContain(
+        STORAGE_COPY.detail.deleteFailedTitle,
+      ),
+    );
+    const failure = within(dialog).getByRole('alert');
+    expect(failure.textContent).toContain(STORAGE_COPY.detail.capabilityUnknown);
     expect(server?.calls.some((call) => call.method === 'DELETE')).toBe(false);
     expect(conditionalBatchOf(server)).toBeUndefined();
     expect(server?.store.has('cache:rates')).toBe(true);
   });
 
-  test('a delete the server refuses is an error in the pane', async () => {
+  test('keeps an unanswered delete open without claiming the key was preserved', async () => {
+    const view = await open();
+    const pane = within(await select(view, 'cache:rates'));
+    if (server) server.control.writeNetworkError = new TypeError('Failed to fetch');
+    await chooseDelete(view, pane);
+    const dialog = await view.findByRole('dialog');
+    await fireEvent.click(
+      within(dialog).getByRole('button', { name: STORAGE_COPY.confirmDelete.confirm }),
+    );
+
+    await waitFor(() =>
+      expect(within(dialog).getByRole('alert').textContent).toContain(
+        'The server did not answer. Check that Interborough is running, then try again.',
+      ),
+    );
+    expect(within(dialog).getByRole('alert').textContent).not.toContain(
+      STORAGE_COPY.detail.deleteFailed,
+    );
+    expect(
+      within(dialog).getByRole('button', { name: STORAGE_COPY.confirmDelete.confirm }),
+    ).not.toBeNull();
+    expect(view.queryByText('Server unreachable')).toBeNull();
+  });
+
+  test('retries a failed delete with the original fence, then clears its error on success', async () => {
     const view = await open();
     const pane = within(await select(view, 'cache:rates'));
     await waitFor(() =>
@@ -1047,9 +1095,42 @@ describe('Delete', () => {
       within(dialog).getByRole('button', { name: STORAGE_COPY.confirmDelete.confirm }),
     );
 
-    expect(await pane.findByText(STORAGE_COPY.detail.deleteFailed)).not.toBeNull();
-    expect(pane.getByText('Raw storage access requires storage:admin.')).not.toBeNull();
+    await waitFor(() =>
+      expect(within(dialog).getByRole('alert').textContent).toContain(
+        STORAGE_COPY.detail.deleteFailedTitle,
+      ),
+    );
     expect(server?.store.has('cache:rates')).toBe(true);
+
+    if (server) server.control.refuseWrites = false;
+    await fireEvent.click(
+      within(dialog).getByRole('button', { name: STORAGE_COPY.confirmDelete.confirm }),
+    );
+    await waitFor(() => expect(server?.store.has('cache:rates')).toBe(false));
+    await waitFor(() => expect(view.queryByRole('dialog')?.outerHTML ?? null).toBeNull());
+  });
+
+  test('cancelling a failed delete clears its error before the next confirmation', async () => {
+    const view = await open();
+    const pane = within(await select(view, 'cache:rates'));
+    if (server) server.control.refuseWrites = true;
+    await chooseDelete(view, pane);
+    let dialog = await view.findByRole('dialog');
+    await fireEvent.click(
+      within(dialog).getByRole('button', { name: STORAGE_COPY.confirmDelete.confirm }),
+    );
+    await waitFor(() =>
+      expect(within(dialog).getByRole('alert').textContent).toContain(
+        STORAGE_COPY.detail.deleteFailedTitle,
+      ),
+    );
+    await fireEvent.click(within(dialog).getByRole('button', { name: STORAGE_COPY.detail.cancel }));
+    await waitFor(() => expect(view.queryByRole('dialog')?.outerHTML ?? null).toBeNull());
+
+    if (server) server.control.refuseWrites = false;
+    await chooseDelete(view, pane);
+    dialog = await view.findByRole('dialog');
+    await waitFor(() => expect(within(dialog).getByRole('alert').textContent).toBe(''));
   });
 
   test('a storage that cannot write conditionally takes a plain delete', async () => {
