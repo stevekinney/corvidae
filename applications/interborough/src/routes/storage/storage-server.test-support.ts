@@ -31,6 +31,8 @@ export interface StorageServerControl {
   scanStatus: number | undefined;
   /** Refuses every write with a 403. */
   refuseWrites: boolean;
+  /** Makes every write fail before a server answers. */
+  writeNetworkError: TypeError | undefined;
   /** Fails a scan that carries a cursor (`gt`), so the first page reads and the next does not. */
   pageStatus: number | undefined;
   /** Fails a read of one key's value with this status. */
@@ -107,6 +109,7 @@ export function serveStorage(options: StorageServerOptions): {
   const control: StorageServerControl = {
     scanStatus: options.scanStatus,
     refuseWrites: false,
+    writeNetworkError: undefined,
     pageStatus: undefined,
     valueStatus: undefined,
     holdValues: false,
@@ -230,6 +233,9 @@ export function serveStorage(options: StorageServerOptions): {
       return stored === undefined
         ? new Response(null, { status: 404 })
         : new Response(new Blob([stored.slice()]));
+    }
+    if (control.writeNetworkError !== undefined && call.method !== 'GET') {
+      throw control.writeNetworkError;
     }
     if (control.refuseWrites && call.method !== 'GET') {
       return Response.json(
