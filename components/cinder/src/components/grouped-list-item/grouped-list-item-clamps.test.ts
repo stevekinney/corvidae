@@ -3,8 +3,8 @@
  * GroupedListItem's clamped text (COR-2227): `titleLines` and `subtitleLines` are the most lines at
  * every width, the clamped text reads in one native tooltip on the row (never one per line, which a
  * linked row's cover would hide), `chevronColumn` keeps the chevron's column on a row with no link,
- * the narrow shape pins the chevron to the title's first line, and a leading glyph sits on that
- * line at every width.
+ * the disclosure chevron centres on the row in every form (COR-2688), and a leading glyph sits on
+ * the title's first line at every width.
  */
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
@@ -161,65 +161,43 @@ describe('GroupedListItem chevron column', () => {
     );
   });
 
-  test('in a narrow row the chevron is pinned to the first line and line two runs under its column', () => {
+  test('the chevron centres on the row in every form, its column kept clear (COR-2688)', () => {
+    const outsideQueries = css.replace(/@container[^{]*\{(?:[^{}]*\{[^}]*\})*[^}]*\}/g, '');
+    const chevron =
+      /\.cinder-grouped-list-item__chevron \{([^}]*)\}/.exec(outsideQueries)?.[1] ?? '';
+    expect(chevron).toContain('position: absolute');
+    expect(chevron).toContain('inset-block: 0');
+    expect(chevron).toContain('inset-inline-end: var(--cinder-space-2)');
+    expect(chevron).toContain('align-items: center');
+    // Drawn over the link's cover, so it takes no pointer: a press on it opens the row.
+    expect(chevron).toContain('pointer-events: none');
+    expect(chevron).not.toContain('align-self: flex-start');
+    expect(outsideQueries).toMatch(
+      /\.cinder-grouped-list-item--chevron > \.cinder-grouped-list-item__content \{ padding-inline-end: calc\( var\(--cinder-space-2\) \+ var\(--_cinder-grouped-list-item-chevron-column\) \); \}/,
+    );
+    // Only a row that keeps the column with no chevron lets its subtitle run under it.
     const phone =
       /@container cinder-grouped-list-item \(width < 26rem\) \{(.*?)\} \}/.exec(css)?.[1] ?? '';
     expect(phone).toMatch(
-      /--trailing\.cinder-grouped-list-item--chevron:not\( \.cinder-grouped-list-item--flow-chevron, \.cinder-grouped-list-item--timed \) > \.cinder-grouped-list-item__content \{ padding-inline-end: calc\( var\(--cinder-space-2\) \+ var\(--_cinder-grouped-list-item-chevron-column\) \); \}/,
-    );
-    // A time-led row keeps its chevron in its own grid, on the first row (COR-2503).
-    const pinned =
-      /--trailing:not\( \.cinder-grouped-list-item--flow-chevron, \.cinder-grouped-list-item--timed \) \.cinder-grouped-list-item__chevron \{([^}]*)\}/.exec(
-        phone,
-      )?.[1] ?? '';
-    expect(pinned).toContain('position: absolute');
-    expect(pinned).toContain('inset-block-start: var(--cinder-space-2-5)');
-    expect(pinned).toContain('inset-inline-end: var(--cinder-space-2)');
-    // Drawn over the link's cover, so it takes no pointer: a press on it opens the row.
-    expect(pinned).toContain('pointer-events: none');
-    expect(phone).toMatch(
-      /__subtitle \{ margin-inline-end: calc\(var\(--_cinder-grouped-list-item-chevron-column\) \* -1\); \}/,
+      /--trailing\.cinder-grouped-list-item--chevron-column:not\( \.cinder-grouped-list-item--chevron, \.cinder-grouped-list-item--timed \) \.cinder-grouped-list-item__subtitle \{ margin-inline-end: calc\(var\(--_cinder-grouped-list-item-chevron-column\) \* -1\); \}/,
     );
   });
 
-  test('a suggested row, or one led by an avatar or a thumbnail, keeps its chevron in the flow', () => {
-    const suggested = render(GroupedListItem, {
-      props: { title: text('Call'), href: '/next/1', trailing: text('10:42 AM'), suggested: true },
-    });
-    expect(
-      suggested.container
-        .querySelector('li')
-        ?.classList.contains('cinder-grouped-list-item--flow-chevron'),
-    ).toBe(true);
-    suggested.unmount();
-    const avatar = render(GroupedListItem, {
-      props: {
+  test('no row form keeps its chevron in the flow any more', () => {
+    for (const props of [
+      { title: text('Call'), href: '/next/1', trailing: text('10:42 AM'), suggested: true },
+      {
         title: text('Ada'),
         href: '/people/ada',
         trailing: text('10:42 AM'),
         leading: text('A'),
-        leadingKind: 'avatar',
+        leadingKind: 'avatar' as const,
       },
-    });
-    expect(
-      avatar.container
-        .querySelector('li')
-        ?.classList.contains('cinder-grouped-list-item--flow-chevron'),
-    ).toBe(true);
-    avatar.unmount();
-    const icon = render(GroupedListItem, {
-      props: {
-        title: text('Run'),
-        href: '/runs/7',
-        trailing: text('10:42 AM'),
-        leading: text('I'),
-      },
-    });
-    expect(
-      icon.container
-        .querySelector('li')
-        ?.classList.contains('cinder-grouped-list-item--flow-chevron'),
-    ).toBe(false);
+    ]) {
+      const row = render(GroupedListItem, { props });
+      expect(row.container.querySelector('li')?.className).not.toContain('flow-chevron');
+      row.unmount();
+    }
   });
 });
 

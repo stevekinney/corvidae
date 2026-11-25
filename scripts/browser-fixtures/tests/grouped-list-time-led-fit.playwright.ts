@@ -68,10 +68,14 @@ test.describe('Time-led row fit', () => {
         const onNameLine = Math.abs(measured.trailingTop - measured.nameTop) <= 1;
         expect(ownLine || onNameLine, `${testId} meta is on the name's line or its own`).toBe(true);
       }
-      // The title column, the name and the subtitle, keeps at least 60% of the row.
+      // The title column, the name and the subtitle, keeps more than 55% of the row. COR-2503 set
+      // 60%; for a linked time-led row on a 390px phone the owner lowered it to 55% (2026-11-25,
+      // COR-2688: "Lower the floor to 55%"), because the disclosure chevron now centres on the row
+      // and keeps its column clear on every line. That supersedes COR-2503's figure for this case
+      // only; both rows here are linked.
       expect(measured.subtitleWidth, `${testId} subtitle`).not.toBeNull();
       expect(measured.subtitleWidth! / measured.rowWidth, `${testId} text share`).toBeGreaterThan(
-        0.6,
+        0.55,
       );
     }
   });
@@ -283,4 +287,29 @@ test.describe('Time-led row fit', () => {
       );
     }
   });
+
+  // COR-2688: a time-led row's disclosure chevron centres on the row, wide or narrow.
+  for (const width of [1024, 375, 320]) {
+    test(`at ${width}px a time-led row's chevron centres on the row`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(fixtureRoute('grouped-list'), { waitUntil: 'load' });
+      for (const testId of [
+        'timed-widest',
+        'timed-soon',
+        'timed-photo-phone',
+        'timed-photo-wide',
+      ]) {
+        const row = page.getByTestId(testId);
+        await expect(row).toBeVisible();
+        const [rowBox, chevronBox] = await Promise.all([
+          row.boundingBox(),
+          row.locator('.cinder-grouped-list-item__chevron').boundingBox(),
+        ]);
+        expect(
+          Math.abs(chevronBox!.y + chevronBox!.height / 2 - (rowBox!.y + rowBox!.height / 2)),
+          `${testId} at ${width}`,
+        ).toBeLessThanOrEqual(1);
+      }
+    });
+  }
 });

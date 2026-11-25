@@ -284,7 +284,7 @@ test.describe('GroupedList layout', () => {
     expect(retry!.y).toBeGreaterThanOrEqual(errorText!.y + errorText!.height - 1);
   });
 
-  test('a trailing value is one line on the title’s line, and on a phone the subtitle runs under both (COR-2329)', async ({
+  test('a trailing value is one line on the title’s line, the chevron centres on the row, and on a phone the subtitle stops short of it (COR-2329, COR-2688)', async ({
     page,
   }) => {
     const rows = page.getByTestId('grouped-list-trailing').locator('.cinder-grouped-list-item');
@@ -318,16 +318,23 @@ test.describe('GroupedList layout', () => {
         const at = `row ${index} at ${width}`;
         // One line, never broken.
         expect(trailing.height, `${at}: the value is one line`).toBeLessThanOrEqual(titleLine + 1);
-        // Centred on the title's first line, not on the row; the chevron too.
+        // The value is centred on the title's first line, not on the row.
         const firstLine = title.y + titleLine / 2;
         expect(Math.abs(trailing.y + trailing.height / 2 - firstLine), at).toBeLessThanOrEqual(1);
-        expect(Math.abs(chevron.y + chevron.height / 2 - firstLine), at).toBeLessThanOrEqual(1);
+        // COR-2688: the disclosure chevron centres on the row (owner: "Look at the alignment of
+        // the caret on these rows").
+        const rowBox = (await rows.nth(index).boundingBox())!;
+        expect(
+          Math.abs(chevron.y + chevron.height / 2 - (rowBox.y + rowBox.height / 2)),
+          `${at}: the chevron centres on the row`,
+        ).toBeLessThanOrEqual(1);
         if (width < 1024) {
-          // The subtitle takes the full width under the title and the value.
+          // The subtitle runs under the title and the value, from the content's start, and stops
+          // a gap short of the centred chevron.
           expect(subtitle.y, at).toBeGreaterThanOrEqual(trailing.y + trailing.height - 1);
           expect(subtitle.y, at).toBeGreaterThanOrEqual(title.y + title.height - 1);
           expect(Math.abs(subtitle.x - content.x), at).toBeLessThanOrEqual(1);
-          expect(subtitle.width, at).toBeGreaterThan(content.width - 12);
+          expect(subtitle.x + subtitle.width, at).toBeLessThanOrEqual(chevron.x - 12 + 1);
         }
       }
     }
