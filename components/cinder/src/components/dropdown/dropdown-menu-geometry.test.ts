@@ -27,10 +27,7 @@ function declaration(selector: string, property: string): string | undefined {
   let value: string | undefined;
   for (const rule of rulesFor(selector)) {
     rule.walkDecls(property, (decl) => {
-      value = decl.value
-        .replaceAll(/\s+/g, ' ')
-        .replaceAll('( ', '(')
-        .replaceAll(' )', ')');
+      value = decl.value.replaceAll(/\s+/g, ' ').replaceAll('( ', '(').replaceAll(' )', ')');
     });
   }
   return value;
