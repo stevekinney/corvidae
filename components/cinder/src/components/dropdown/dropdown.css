@@ -142,6 +142,9 @@
 
   .cinder-dropdown__menu,
   .cinder-dropdown-menu {
+    /* The check mark's column (COR-2681): only as wide as the mark, so a checkable item's text
+       starts one mark and one row gap past the shared 8px inset. */
+    --_cinder-dropdown-check-size: 0.875rem;
     border: 1px solid var(--cinder-border);
     border-radius: var(--cinder-radius-md);
     background: var(--cinder-surface-raised);
@@ -187,9 +190,11 @@
     align-items: center;
     gap: var(--cinder-space-2);
     width: 100%;
-    min-height: var(--cinder-control-height-lg);
-    padding-block: var(--cinder-space-2-5);
-    padding-inline: var(--cinder-space-3);
+    /* A modern menu row (COR-2681): 32px on a fine pointer, the 44px list-row minimum on a coarse
+       one, with one 8px inset that group labels share. */
+    min-block-size: max(2rem, var(--cinder-list-row-min-height));
+    padding-block: var(--cinder-space-1-5);
+    padding-inline: var(--cinder-space-2);
     border: 0;
     border-radius: var(--cinder-radius-sm);
     background: transparent;
@@ -218,8 +223,11 @@
     color: var(--cinder-text-disabled);
   }
 
+  /* Hover, keyboard focus and press are a neutral ink overlay (COR-2681), as a sidebar row's hover
+     is: it shows on the raised menu in both themes, where `--cinder-surface-hover` (mixed from the
+     page surface) all but vanished in dark. */
   .cinder-dropdown-item[data-cinder-variant='default']:focus-visible {
-    background: var(--cinder-surface-hover);
+    background: color-mix(in oklch, var(--cinder-border-ink), transparent 92%);
     outline: var(--cinder-ring-width) solid transparent;
     box-shadow: inset 0 0 0 var(--cinder-ring-width)
       var(--_cinder-dropdown-item-ring, var(--cinder-ring-color));
@@ -252,13 +260,13 @@
     flex: none;
     align-items: center;
     justify-content: center;
-    inline-size: 1rem;
-    block-size: 1rem;
+    inline-size: var(--_cinder-dropdown-check-size);
+    block-size: var(--_cinder-dropdown-check-size);
   }
 
   .cinder-dropdown-item__check > svg {
-    inline-size: 1rem;
-    block-size: 1rem;
+    inline-size: var(--_cinder-dropdown-check-size);
+    block-size: var(--_cinder-dropdown-check-size);
     color: currentColor;
   }
 
@@ -297,7 +305,7 @@
     }
 
     .cinder-dropdown-item[data-cinder-variant='default']:hover {
-      background: var(--cinder-surface-hover);
+      background: color-mix(in oklch, var(--cinder-border-ink), transparent 92%);
     }
 
     .cinder-dropdown-item[data-cinder-variant='danger']:hover {
@@ -308,7 +316,7 @@
 
   /* :active stays unwrapped — fires on tap. */
   .cinder-dropdown-item[data-cinder-variant='default']:active {
-    background: var(--cinder-surface-pressed);
+    background: color-mix(in oklch, var(--cinder-border-ink), transparent 88%);
   }
 
   .cinder-dropdown-item[data-cinder-variant='danger']:active {
@@ -325,16 +333,29 @@
     }
   }
 
+  /* An inset item, and the label of a group of radio or checkbox items, start their text where a
+     checkable item's text starts: the inset, the check column and the row gap (COR-2681). */
   .cinder-dropdown-item--inset {
-    padding-inline-start: var(--cinder-space-8);
+    padding-inline-start: calc(
+      var(--cinder-space-2) + var(--_cinder-dropdown-check-size) + var(--cinder-space-2)
+    );
   }
 
   .cinder-dropdown-label {
-    padding-block: var(--cinder-space-2);
-    padding-inline: var(--cinder-space-3);
+    padding-block: var(--cinder-space-2) var(--cinder-space-1);
+    padding-inline: var(--cinder-space-2);
     color: var(--cinder-text-muted);
     font-size: var(--cinder-text-xs);
     font-weight: var(--cinder-font-semibold);
+  }
+
+  .cinder-dropdown-group:has(
+      > .cinder-dropdown-item:is([role='menuitemradio'], [role='menuitemcheckbox'])
+    )
+    > .cinder-dropdown-label {
+    padding-inline-start: calc(
+      var(--cinder-space-2) + var(--_cinder-dropdown-check-size) + var(--cinder-space-2)
+    );
   }
 
   .cinder-dropdown-separator {
