@@ -14,6 +14,7 @@
   import { formatDate, StatusDot } from '@lostgradient/cinder';
 
   import { createQuery } from '@tanstack/svelte-query';
+  import type { Snippet } from 'svelte';
 
   import { SCHEDULE_COPY } from '../../app/copy/schedules.ts';
   import { getClient } from '../../lib/client.ts';
@@ -37,9 +38,18 @@
     summary?: boolean;
     /** Runs with an open review visible to the caller. Passed only by the list. */
     waitingRunIds?: ReadonlySet<string> | undefined;
+    /** Lets the list use the same text for the linked row's tooltip and rendered last run. */
+    children?: Snippet<[text: string, render: Snippet]> | undefined;
   }
 
-  let { scheduleId, lastFireAt, phone = false, summary = false, waitingRunIds }: Props = $props();
+  let {
+    scheduleId,
+    lastFireAt,
+    phone = false,
+    summary = false,
+    waitingRunIds,
+    children,
+  }: Props = $props();
 
   const client = getClient();
   const principal = getPrincipalStore();
@@ -128,17 +138,43 @@
           ? ', done'
           : '',
   );
+  const lastRunText = $derived(
+    lastFireAt === undefined
+      ? phone
+        ? ''
+        : 'Never run'
+      : `${phone || summary ? 'Last ran' : 'Last run'} ${formatDate(lastFireAt, 'en-US', { month: 'short', day: 'numeric' })}${ending}`,
+  );
+  const displayText = $derived(
+    liveStatus === undefined
+      ? lastRunText
+      : liveQualifier === undefined
+        ? liveStatus
+        : `${liveStatus} ${liveQualifier}`,
+  );
 </script>
 
-{#if lastFireAt === undefined}
-  {#if !phone}<span data-testid="schedule-last-fire" data-outcome="never">Never run</span>{/if}
+{#snippet lastRun()}
+  {#if displayText !== ''}
+    <span
+      data-testid="schedule-last-fire"
+      data-outcome={lastFireAt === undefined ? 'never' : (outcome ?? 'unknown')}
+    >
+      {#if liveStatus !== undefined}
+        <StatusDot
+          word={liveStatus}
+          {...liveQualifier === undefined ? {} : { qualifier: liveQualifier }}
+          size="sm"
+        />
+      {:else}
+        {lastRunText}
+      {/if}
+    </span>
+  {/if}
+{/snippet}
+
+{#if children}
+  {@render children(displayText, lastRun)}
 {:else}
-  <span data-testid="schedule-last-fire" data-outcome={outcome ?? 'unknown'}
-    >{#if liveStatus !== undefined}<StatusDot
-        word={liveStatus}
-        {...liveQualifier === undefined ? {} : { qualifier: liveQualifier }}
-        size="sm"
-      />{:else}{phone || summary ? 'Last ran' : 'Last run'}
-      {formatDate(lastFireAt, 'en-US', { month: 'short', day: 'numeric' })}{ending}{/if}</span
-  >
+  {@render lastRun()}
 {/if}

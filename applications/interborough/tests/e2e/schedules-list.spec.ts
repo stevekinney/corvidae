@@ -75,6 +75,15 @@ for (const width of WIDTHS) {
 
     const refund = words.nth(phone ? 3 : 1);
     await expect(refund).toContainText('can’t load');
+    const release = words.filter({ hasText: 'Release notes digest' });
+    const releaseMetadata = release.locator('.cinder-stacked-list-item__meta');
+    await expect(releaseMetadata).toHaveCSS('white-space', 'nowrap');
+    await expect(releaseMetadata).toHaveCSS('text-overflow', 'ellipsis');
+    if (!phone) await expect(releaseMetadata).toContainText('Last run Oct 30, failed');
+    const visibleMetadata = await releaseMetadata.innerText();
+    expect(await release.getAttribute('title')).toBe(
+      `Release notes digest\n${phone ? 'Active ' : ''}${visibleMetadata}`,
+    );
     if (width >= 640) {
       await expect(refund).toContainText(/Due .+, won’t start/);
       await expect(refund).not.toContainText('provider');
@@ -220,6 +229,9 @@ for (const scenario of RELEASE_RUN_STATES) {
       const status = row.getByTestId('schedule-last-fire').getByRole('img');
       await expect(status).toHaveText(scenario.label);
       await expect(status).toHaveAttribute('data-cinder-status', scenario.tone);
+      if (width >= 640) {
+        await expect(row).toHaveAttribute('title', new RegExp(`${scenario.label}$`));
+      }
       await captureForDesignReview(page, {
         route: '/schedules',
         state: `last run ${scenario.state}`,
