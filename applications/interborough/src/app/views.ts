@@ -40,8 +40,8 @@ export type ViewStateName = (typeof VIEW_STATES)[number];
 
 /**
  * What kind of page a route is (design row 17f). A page's width follows its kind, not its area:
- * `list` holds stacked records, `list-detail` is a list with the open item beside it, `table` is a
- * page of rows read across,
+ * `list` holds stacked records, `list-detail` holds the open item beside them,
+ * `table` is a page of rows read across,
  * `editor` is an editor with a side panel, `overview` is cards read across the page in columns
  * (Home), `form` is a form filled in from top to bottom, and `reading` is prose and cards read
  * down the page. `panes` is a page that is nothing but a list and its detail, each pane carrying
@@ -61,8 +61,8 @@ export const PAGE_KINDS = [
 export type PageKind = (typeof PAGE_KINDS)[number];
 
 /**
- * How wide a page is: `reading` centres it in the reading column, `list` bounds the content at the
- * leading gutter, `full` gives it the outlet width, and `panes` removes outlet padding. The
+ * How wide a page is: `reading` centres it in the reading column, `list` bounds the content at
+ * the leading gutter, `full` gives it the outlet width, and `panes` removes outlet padding. The
  * shell writes it to the outlet as `data-width`, from the route, so it is on the outlet from the
  * first frame, before the route's code is loaded and before any pane measures its container.
  */
@@ -166,18 +166,10 @@ export const VIEWS: Readonly<Record<ViewName, ViewDefinition>> = {
   workflows: {
     scopes: ['workflows:read'],
     canBeEmpty: true,
-    // The catalog list renders every non-terminal state itself, including a host that does not
-    // answer. Detail and run routes still leave their unreachable state to the frame.
-    ownsStatesOnPatterns: ['/workflows'],
     // The list keeps its header and its "+" over its first-use state; a type's runs say theirs in the frame.
     pageOwnsEmptyOn: ['/workflows'],
-    // Workflow detail, its editor and Run setup draw their headings before their bodies load (rows 63a, 65u, 58w).
-    pageOwnsLoadingOn: [
-      '/workflows',
-      '/workflows/:workflow',
-      '/workflows/:workflow/edit',
-      '/workflows/:workflow/run',
-    ],
+    // Workflow detail and Run setup draw their headings before their bodies load (rows 63a, 58w).
+    pageOwnsLoadingOn: ['/workflows', '/workflows/:workflow', '/workflows/:workflow/run'],
     // The list keeps its header over its own loading skeleton and its own error panel.
     pageOwnsFailureOn: ['/workflows', '/workflows/:workflow/run'],
   },
