@@ -28,12 +28,20 @@
       "renderedSourceSha": "0f0b4d1f1bc0f0a08562995eb0b019b453758631",
       "suiteExitCode": 0
     },
+    "dropdown": {
+      "renderedSourceSha": "3612b1fc9e89266a9e452a27e846b84bddb2c399",
+      "suiteExitCode": 0
+    },
     "markdown-editor": {
       "renderedSourceSha": "2a0143ee0a04a6dc0d5a2b1777e3b4db5e2260f1",
       "suiteExitCode": 0
     },
     "markdown-editor-template-placeholders": {
       "renderedSourceSha": "2a0143ee0a04a6dc0d5a2b1777e3b4db5e2260f1",
+      "suiteExitCode": 0
+    },
+    "menu-bar": {
+      "renderedSourceSha": "3612b1fc9e89266a9e452a27e846b84bddb2c399",
       "suiteExitCode": 0
     },
     "review-editor": {
