@@ -408,11 +408,17 @@ export function applyScheduleFleetFrame(queryClient: QueryClient, frame: FleetEv
     void queryClient.invalidateQueries({ queryKey: SCHEDULES_RUN_HISTORY_KEY_PREFIX });
     return;
   }
-  const settledId = frame.workflowId;
-  if (settledId !== undefined && WORKFLOW_SETTLED_KINDS.has(frame.kind)) {
+  const runId = frame.workflowId;
+  if (
+    runId !== undefined &&
+    (frame.kind === WORKFLOW_STARTED_KIND ||
+      frame.kind === 'workflow:suspended' ||
+      frame.kind === 'workflow:resumed' ||
+      WORKFLOW_SETTLED_KINDS.has(frame.kind))
+  ) {
     void queryClient.invalidateQueries({
       queryKey: SCHEDULES_RUN_HISTORY_KEY_PREFIX,
-      predicate: (query) => runHistoryHolds(query.state.data, settledId),
+      predicate: (query) => runHistoryHolds(query.state.data, runId),
     });
   }
 }

@@ -18,9 +18,10 @@
     row: ScheduleRow;
     /** The viewport is a phone: the status leads line two, and a third line says the rest. */
     phone: boolean;
+    waitingRunIds: ReadonlySet<string>;
   }
 
-  let { row, phone }: Props = $props();
+  let { row, phone, waitingRunIds }: Props = $props();
 
   const next = $derived(phone ? row.nextPhone : row.next);
   // A schedule that missed runs says so instead, and one that never ran has nothing to say.
@@ -32,7 +33,7 @@
 </script>
 
 {#snippet lastRun()}
-  <ScheduleLastFire scheduleId={row.id} lastFireAt={row.lastFireAt} />
+  <ScheduleLastFire scheduleId={row.id} lastFireAt={row.lastFireAt} {waitingRunIds} />
 {/snippet}
 {#snippet phoneDetail()}
   <span data-testid="schedule-line-three">
@@ -41,7 +42,7 @@
 {/snippet}
 {#snippet phoneTail()}
   {#if showLastRan}
-    <ScheduleLastFire scheduleId={row.id} lastFireAt={row.lastFireAt} phone />{', '}
+    <ScheduleLastFire scheduleId={row.id} lastFireAt={row.lastFireAt} {waitingRunIds} phone />{', '}
   {/if}
   {row.phoneCadence}
 {/snippet}

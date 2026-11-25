@@ -13,6 +13,7 @@
     lastFireAt: number | undefined;
     phone?: boolean;
     summary?: boolean;
+    waitingRunIds?: ReadonlySet<string> | undefined;
     onQueryClient?: ((queryClient: QueryClient) => void) | undefined;
   }
 
@@ -22,12 +23,13 @@
     lastFireAt,
     phone = false,
     summary = false,
+    waitingRunIds,
     onQueryClient,
   }: Props = $props();
 </script>
 
 <SchedulesTestHarness {client} {onQueryClient}>
   {#snippet children()}
-    <ScheduleLastFire {scheduleId} {lastFireAt} {phone} {summary} />
+    <ScheduleLastFire {scheduleId} {lastFireAt} {phone} {summary} {waitingRunIds} />
   {/snippet}
 </SchedulesTestHarness>

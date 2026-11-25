@@ -150,6 +150,85 @@ function bureauRequest(route: Route): { method: string; params: Record<string, u
   return { method: body.method ?? '', params: body.params ?? {} };
 }
 
+const RELEASE_RUN_STATES = [
+  { state: 'running', engineStatus: 'running', label: 'Running step 2 of 4', tone: 'info' },
+  { state: 'external signal', engineStatus: 'suspended', label: 'Waiting', tone: 'pending' },
+  { state: 'human review', engineStatus: 'suspended', label: 'Waiting on you', tone: 'warning' },
+] as const;
+
+for (const scenario of RELEASE_RUN_STATES) {
+  for (const width of WIDTHS) {
+    test(`Release notes schedule run state ${scenario.state} at ${width} pixels (71a)`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      const releaseRun = Promise.withResolvers<string>();
+      let runId: string | undefined;
+      await page.route(/\/v1\/workflows\?[^#]*schedule_id=/, async (route) => {
+        await changed(route, (body) => {
+          const items = body['items'] as Record<string, unknown>[];
+          const run = items.find((item) => item['type'] === 'release-notes');
+          if (run === undefined) return;
+          runId = String(run['id']);
+          releaseRun.resolve(runId);
+          run['status'] = scenario.engineStatus;
+        });
+      });
+      await page.route(/\/v1\/workflows\/[^/?]+(?:\?|$)/, (route) => {
+        const id = decodeURIComponent(
+          new URL(route.request().url()).pathname.split('/').at(-1) ?? '',
+        );
+        if (id !== runId) return route.fallback();
+        return changed(route, (body) => {
+          body['status'] = scenario.engineStatus;
+          body['waitingForSignals'] = scenario.state === 'running' ? [] : ['notes-approved'];
+        });
+      });
+      await page.route('**/jsonrpc', async (route) => {
+        const { method, params } = bureauRequest(route);
+        if (method === 'bureau.workflows.runs.history' && params['runId'] === runId) {
+          await changed(route, (body) => {
+            const result = body['result'] as Record<string, unknown>;
+            result['events'] = [
+              {
+                type: 'file-workflow:step-started',
+                step: '1',
+                summary: '',
+                timestamp: '2026-10-30T16:00:00Z',
+              },
+            ];
+          });
+        } else if (method === 'bureau.reviews.list' && scenario.state === 'human review') {
+          const id = await releaseRun.promise;
+          await changed(route, (body) => {
+            const result = body['result'] as { reviews: Record<string, unknown>[] };
+            const review = result.reviews[0];
+            if (review === undefined) throw new Error('The sample review inbox is empty');
+            review['runId'] = id;
+          });
+        } else {
+          await route.fallback();
+        }
+      });
+      await page.goto('/schedules');
+      await listed(page, 4);
+      const row = page
+        .locator('main li[data-schedule]')
+        .filter({ hasText: 'Release notes digest' });
+      await expect(row).toHaveAttribute('data-status-word', 'Active');
+      await expect(row.getByTestId('schedule-next')).toHaveText('Next Fri Nov 6, 11:00 AM');
+      const status = row.getByTestId('schedule-last-fire').getByRole('img');
+      await expect(status).toHaveText(scenario.label);
+      await expect(status).toHaveAttribute('data-cinder-status', scenario.tone);
+      await captureForDesignReview(page, {
+        route: '/schedules',
+        state: `last run ${scenario.state}`,
+        source: SOURCE,
+      });
+    });
+  }
+}
+
 const CLEANUP = 'weekly-cleanup';
 const NOW_MS = Date.parse('2026-11-02T16:46:00.000Z');
 

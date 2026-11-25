@@ -5,19 +5,22 @@
    * How it ended is the status of the run the last fire launched, which is the newest run the
    * schedule launched that started no later than the fire (a run a person started with Run now
    * after it is not the fire's). It is the same read as the schedule's page shows as its recent
-   * runs, so the two share one cache entry. A run that succeeded, that is still going, or that the
-   * engine no longer lists is said by its date alone. A phone's third line says "Last ran Oct 24"
+   * runs, so the two share one cache entry. A list row names a run that is still going or waiting
+   * in place of the last-run date. A phone's third line says "Last ran Oct 24"
    * and has nothing to say of a schedule that never ran. The schedule's own page says it in the
    * summary line, "Last ran Oct 29, done", "Last ran Oct 30, failed at step 2" or "Never run", so a
    * run that succeeded is "done" there and a run that failed says the step it stopped at.
    */
-  import { formatDate } from '@lostgradient/cinder';
+  import { formatDate, StatusDot } from '@lostgradient/cinder';
 
   import { createQuery } from '@tanstack/svelte-query';
 
   import { SCHEDULE_COPY } from '../../app/copy/schedules.ts';
   import { getClient } from '../../lib/client.ts';
+  import { queryKeys } from '../../lib/query.ts';
   import { getPrincipalStore, principalQueryScope } from '../../lib/scopes.svelte.ts';
+  import { RunInstance } from '../workflows/runs/run-instance.svelte.ts';
+  import { progressPhrase } from '../workflows/runs/run-instance.ts';
   import { fetchRunDetail, runDetailQueryKey } from './schedule-run-details.ts';
   import { fetchScheduleRunHistory, scheduleRunHistoryQueryKey } from './schedule-queries.ts';
 
@@ -32,9 +35,11 @@
     phone?: boolean;
     /** Say it as the summary line of the schedule's page does: "Last ran Oct 29, done", and "Never run". */
     summary?: boolean;
+    /** Runs with an open review visible to the caller. Passed only by the list. */
+    waitingRunIds?: ReadonlySet<string> | undefined;
   }
 
-  let { scheduleId, lastFireAt, phone = false, summary = false }: Props = $props();
+  let { scheduleId, lastFireAt, phone = false, summary = false, waitingRunIds }: Props = $props();
 
   const client = getClient();
   const principal = getPrincipalStore();
@@ -52,6 +57,41 @@
           (run) => run.createdAt <= lastFireAt + FIRE_TOLERANCE_MILLISECONDS,
         ),
   );
+  const needsLiveDetail = $derived(
+    !summary && (newest?.status === 'running' || newest?.status === 'suspended'),
+  );
+  const liveDetail = createQuery(() => {
+    const runId = newest?.id ?? '';
+    return {
+      queryKey: queryKeys.workflows.detail(runId),
+      queryFn: () => client.get(runId),
+      enabled: needsLiveDetail && principal.hasScope('workflows:read'),
+    };
+  });
+  const liveStatus = $derived.by(() => {
+    if (summary || newest === undefined) return undefined;
+    if (waitingRunIds?.has(newest.id) === true) return 'Waiting on you';
+    if (!needsLiveDetail) return undefined;
+    const status = liveDetail.data?.status ?? newest.status;
+    if (status !== 'running' && status !== 'suspended') return undefined;
+    if ((liveDetail.data?.waitingForSignals?.length ?? 0) > 0) return 'Waiting';
+    return status === 'running' ? 'Running' : undefined;
+  });
+  const instance = new RunInstance(
+    () => ({
+      runId: newest?.id ?? '',
+      type: newest?.type,
+      ranVersion: liveDetail.data?.versionTuple?.workflowVersion ?? newest?.version,
+      updatedAt: liveDetail.data?.updatedAt ?? newest?.updatedAt,
+      allowed: liveStatus === 'Running' && principal.hasScope('workflows:read'),
+    }),
+    { loadCurrentFile: false },
+  );
+  const step = $derived.by(() => {
+    const progress = instance.progress;
+    return progress === undefined ? undefined : progressPhrase(progress, false);
+  });
+  const liveQualifier = $derived(liveStatus === 'Running' ? step : undefined);
   const outcome = $derived.by<'succeeded' | 'failed' | 'canceled' | null>(() => {
     switch (newest?.status) {
       case 'completed':
@@ -90,7 +130,11 @@
   {#if !phone}<span data-testid="schedule-last-fire" data-outcome="never">Never run</span>{/if}
 {:else}
   <span data-testid="schedule-last-fire" data-outcome={outcome ?? 'unknown'}
-    >{phone || summary ? 'Last ran' : 'Last run'}
-    {formatDate(lastFireAt, 'en-US', { month: 'short', day: 'numeric' })}{ending}</span
+    >{#if liveStatus !== undefined}<StatusDot
+        word={liveStatus}
+        {...liveQualifier === undefined ? {} : { qualifier: liveQualifier }}
+        size="sm"
+      />{:else}{phone || summary ? 'Last ran' : 'Last run'}
+      {formatDate(lastFireAt, 'en-US', { month: 'short', day: 'numeric' })}{ending}{/if}</span
   >
 {/if}
