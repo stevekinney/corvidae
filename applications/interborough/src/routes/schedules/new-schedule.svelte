@@ -336,11 +336,14 @@
   /** The label of the field the cadence builder shows a problem on, if any. */
   let whenProblem = $state<string | undefined>(undefined);
 
-  // The name follows the workflow (the agent for a chat) until a person edits it.
+  // The starting name follows the workflow and cadence (the agent for a chat) until a person edits it.
   let nameEdited = $state(target !== undefined);
   const agentWords = $derived(agentLabel(draft.agentName, agents.data));
   const startingName = $derived(
-    defaultNameOf({ workflowType: draft.workflowType, agentName: agentWords }, workflowName),
+    defaultNameOf(
+      { workflowType: draft.workflowType, agentName: agentWords, cadence: draft.cadence },
+      workflowName,
+    ),
   );
   $effect(() => {
     if (!nameEdited) draft.name = startingName;
@@ -927,6 +930,7 @@
         onValueChange={chooseCadence}
         label={copy.whenLabel}
         previewTimeZone={browserTimeZone()}
+        relativeIntervalPreview={target === undefined}
         overlap={draft.overlap}
         onOverlapChange={chooseOverlap}
         {overlapOptions}

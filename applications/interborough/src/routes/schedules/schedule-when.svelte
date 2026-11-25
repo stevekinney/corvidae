@@ -15,12 +15,14 @@
    */
   import {
     ScheduleBuilder,
+    type ScheduleFire,
     type SchedulePolicyOption,
     type ScheduleValue,
   } from '@lostgradient/cinder';
 
+  import { SCHEDULE_COPY } from '../../app/copy/schedules.ts';
   import { computeNextFires } from '../../lib/format/cron-preview.ts';
-  import { shownCadenceIsInvalid } from './cadence.ts';
+  import { intervalAmount, shownCadenceIsInvalid } from './cadence.ts';
 
   interface Props {
     /** The cadence the builder opens with, and shows. */
@@ -47,6 +49,8 @@
     fireZone?: boolean | undefined;
     /** The viewer's clock for the cron preview in the create and edit forms. */
     previewTimeZone?: string | undefined;
+    /** Shows interval offsets from creation in the new schedule form. */
+    relativeIntervalPreview?: boolean | undefined;
   }
 
   let {
@@ -62,14 +66,18 @@
     onProblem,
     fireZone = false,
     previewTimeZone,
+    relativeIntervalPreview = false,
   }: Props = $props();
 
-  const nextFires = $derived(
-    fireZone || previewTimeZone !== undefined
-      ? (next: ScheduleValue, count: number) =>
-          computeNextFires(next, count, new Date(), { zone: fireZone, previewTimeZone })
-      : computeNextFires,
-  );
+  function nextFires(next: ScheduleValue, count: number): ScheduleFire[] {
+    if (relativeIntervalPreview && 'every' in next) {
+      return Array.from({ length: count }, (_, index) => {
+        const amount = intervalAmount(next.every.count * (index + 1), next.every.unit);
+        return { id: amount, label: SCHEDULE_COPY.create.intervalPreview(amount, index === 0) };
+      });
+    }
+    return computeNextFires(next, count, new Date(), { zone: fireZone, previewTimeZone });
+  }
 
   let region = $state<HTMLElement>();
 
