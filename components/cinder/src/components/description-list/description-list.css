@@ -211,6 +211,7 @@
    * 42.75rem. */
   @container cinder-description-list (width < 42.75rem) {
     .cinder-description-list[data-cinder-variant='fields'][data-cinder-framed]::before {
+      border: var(--cinder-border-width) solid var(--_cinder-page-edge);
       background: var(--cinder-surface-raised);
     }
   }

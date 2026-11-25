@@ -36,6 +36,8 @@
     padding: 0;
     list-style: none;
     overflow: hidden;
+    /* The page hairline parts the white group from the white light page; transparent in dark. */
+    border: var(--cinder-border-width) solid var(--_cinder-page-edge);
     border-radius: var(--cinder-radius-surface);
     background: var(--cinder-surface-raised);
   }

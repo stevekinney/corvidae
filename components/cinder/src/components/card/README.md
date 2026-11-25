@@ -42,7 +42,7 @@ Do mark every drafted value the same way, and confirm or discard it with a visib
 
 ## Edge
 
-A card draws one edge, never two. `edge="none"` (the default) draws neither, and the surface step separates the card from the page; `edge="border"` is a hairline outline for a real panel; `edge="shadow"` is a soft shadow with no visible border. There is no prop that asks for both, so a card cannot end up with a border and a shadow together. The choice applies across every `variant` and `tone`, including `variant="well"` and `tone="danger"`.
+A card draws one edge, never two. `edge="none"` (the default) draws neither: in light mode it draws only the quiet page hairline that parts a white card from the white page, and in dark mode the surface step separates the card from the page; `edge="border"` is a hairline outline for a real panel; `edge="shadow"` is a soft shadow with no visible border. There is no prop that asks for both, so a card cannot end up with a border and a shadow together. The choice applies across every `variant` and `tone`, including `variant="well"` and `tone="danger"`.
 
 ## Header actions
 

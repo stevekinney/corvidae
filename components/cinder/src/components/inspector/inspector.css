@@ -38,6 +38,7 @@
   /* A narrow inspector sits on the raised surface of a grouped list. */
   @container cinder-inspector (width < 700px) {
     .cinder-inspector__group {
+      border: var(--cinder-border-width) solid var(--_cinder-page-edge);
       background: var(--cinder-surface-raised);
     }
   }

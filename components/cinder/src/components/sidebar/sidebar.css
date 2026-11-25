@@ -18,11 +18,11 @@
      fill its parent's cross-axis size. An explicit `block-size` here would
      opt out of stretch behavior, so we deliberately leave it off. */
     align-self: stretch;
-    /* A tonal surface sets the sidebar apart from the page, so it needs no rule beside it
-     * (COR-2315): `--cinder-surface` is white in light mode since 2026-11-15, a step above the grey
-     * 97.1% page canvas, and the selected row takes the soft accent tint (`navigation-item.css`). */
+    /* On the white light page (COR-2697) the white sidebar parts from the page by the page hairline at
+     * its inline end; in dark the surface still sits a fill step above the canvas, so the edge is
+     * transparent there (COR-2315). The selected row takes the soft accent tint (`navigation-item.css`). */
     background: var(--cinder-surface);
-    border-inline-end: none;
+    border-inline-end: var(--cinder-border-width) solid var(--_cinder-page-edge);
     overflow: hidden;
   }
 

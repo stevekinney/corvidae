@@ -2,7 +2,7 @@
   "$schema": "https://www.designtokens.org/schemas/2025.10/format.json",
   "surface": {
     "$type": "color",
-    "$description": "Cinder layers surfaces in three tiers, each with one job: `surface.raised` is the outer background of a card/container, `surface.base` is a card body (primary content area), and `surface.inset` is a sunken region inside a card body. A card root sets one background; nested regions inherit it unless the component deliberately changes tiers. Light mode is a white sheet on a grey page (owner decision, 2026-11-15): `inset 0.955 -> canvas 0.971 -> surface 1.000 = raised 1.000`, so a white panel separates from the page by fill and a well recedes inside it, with elevation still carried by border + shadow. A `data-density=\"comfortable\"` subtree switches the light arm to the deeper consumer ladder (foundation.css). Dark mode is an indigo-tinted ladder (hue 265, chroma 0.022 to 0.028, so a dark page carries colour rather than reading grey, owner decision 2026-11-16, COR-2489) built up from near-black: `canvas 0.145 -> surface 0.185 -> inset 0.210 -> raised 0.235`. Hover/pressed derivatives mix toward the accent in light mode (proportional lightness mixes have no room left once the ramp is anchored at white) and toward white in dark mode (which still has headroom).",
+    "$description": "Cinder layers surfaces in three tiers, each with one job: `surface.raised` is the outer background of a card/container, `surface.base` is a card body (primary content area), and `surface.inset` is a sunken region inside a card body. A card root sets one background; nested regions inherit it unless the component deliberately changes tiers. Light mode is a white sheet on a white page (owner decision, 2026-11-25, COR-2697, superseding 2026-11-15's grey page): `inset 0.955 -> canvas 1.000 = surface 1.000 = raised 1.000`, so a white panel parts from the page by the quiet structural hairline (`border`, drawn in light only through `--_cinder-page-edge`) and a well recedes inside it, with elevation still carried by border + shadow. A `data-density=\"comfortable\"` subtree switches the light arm to the deeper consumer ladder (foundation.css). Dark mode is an indigo-tinted ladder (hue 265, chroma 0.022 to 0.028, so a dark page carries colour rather than reading grey, owner decision 2026-11-16, COR-2489) built up from near-black: `canvas 0.145 -> surface 0.185 -> inset 0.210 -> raised 0.235`. Hover/pressed derivatives mix toward the accent in light mode (proportional lightness mixes have no room left once the ramp is anchored at white) and toward white in dark mode (which still has headroom).",
     "base": {
       "$value": {
         "colorSpace": "oklch",
@@ -158,15 +158,15 @@
       "$type": "color",
       "$value": {
         "colorSpace": "oklch",
-        "components": [0.971, 0.006, 265]
+        "components": [1, 0, 255]
       },
-      "$description": "Page canvas background, distinct from `surface.base` (a card body). Light mode is a grey page under white panels (owner decisions, 2026-11-15 and 2026-11-19: the panes and the page read as one pale grey): the canvas (0.971) sits below the white surface and raised (1.000) and above the inset well (0.955), with the light focus ring tuned to clear 3.5:1 against it; the panels part from it by their 16% edge (`border`). Dark mode builds up from the canvas (0.145) through the surface (0.185) and the inset (0.210) to raised (0.235).",
+      "$description": "Page canvas background, distinct from `surface.base` (a card body). Light mode is a white page (owner decision, 2026-11-25, COR-2697: \"I am tired of the drab Cinder background\"), the same white as the surface and raised (1.000), above the inset well (0.955); it supersedes the 2026-11-15 and 2026-11-19 grey-page decisions. White panels part from the white page by the quiet structural hairline (`border`, owner: \"Quiet hairline, ~1.4:1\"), drawn in light only through the private `--_cinder-page-edge`. Dark mode builds up from the canvas (0.145) through the surface (0.185) and the inset (0.210) to raised (0.235), so it parts by fill and draws no page edge.",
       "$extensions": {
         "com.lostgradient.cinder": {
           "cssProperty": "--cinder-surface-canvas",
           "public": true,
           "category": "color",
-          "cssRecipe": "light-dark(oklch(97.1% 0.006 265), oklch(14.5% 0.022 265))",
+          "cssRecipe": "light-dark(oklch(100% 0 255), oklch(14.5% 0.022 265))",
           "palette": {
             "family": "neutral",
             "role": "surface-canvas"
@@ -178,7 +178,7 @@
       "$type": "color",
       "$value": {
         "colorSpace": "oklch",
-        "components": [0.971, 0.006, 265],
+        "components": [1, 0, 255],
         "alpha": 0.9
       },
       "$description": "The canvas at 90%, for a header or bar that content scrolls under, drawn with a backdrop blur (`.cinder-translucent-surface`; AppBar keeps its own 82% mix), and opaque canvas where the platform cannot blur or `prefers-reduced-transparency` is set. The 90% is the least the canvas can keep so that the body and status text on it hold 4.5:1 over the worst backdrop, pure black or pure white, in both themes (`translucent-surface-contrast.test.ts`).",
