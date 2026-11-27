@@ -18,6 +18,13 @@ import {
 import type { FleetEventFrame } from '../../lib/live-source/fleet-event-source.svelte.ts';
 import ScheduleLastFireHarness from './schedule-last-fire-test-harness.test-harness.svelte';
 import { scheduleRunHistoryQueryKey } from './schedule-queries.ts';
+import { AUTHORIZATION_SCOPES, principalQueryScope } from '../../lib/scopes.svelte.ts';
+
+const harnessPrincipal = { scopes: AUTHORIZATION_SCOPES, unauthenticatedAccess: null };
+
+function scopedHistoryKey(scheduleId: string) {
+  return [...scheduleRunHistoryQueryKey(scheduleId), principalQueryScope(harnessPrincipal)];
+}
 
 /** The text a component shows, with its whitespace collapsed. */
 function textOf(container: HTMLElement): string {
@@ -49,7 +56,7 @@ function clientListing(
         offset: 0,
         limit: 10,
       }),
-      'weft.workflows.get': async () => state ?? {},
+      'weft.workflows.get': async () => state ?? null,
       'weft.workflows.timeline.get': async () =>
         failedStep === undefined
           ? []
@@ -232,7 +239,7 @@ describe('ScheduleLastFire as the schedule fires again', () => {
       },
     });
     await waitFor(() =>
-      expect(queryClient?.getQueryState(scheduleRunHistoryQueryKey('nightly'))?.status).toBe(
+      expect(queryClient?.getQueryState(scopedHistoryKey('nightly'))?.status).toBe(
         'success',
       ),
     );

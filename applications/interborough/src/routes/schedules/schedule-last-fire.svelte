@@ -17,9 +17,9 @@
   import type { Snippet } from 'svelte';
 
   import { SCHEDULE_COPY } from '../../app/copy/schedules.ts';
-  import { getClient } from '../../lib/client.ts';
-  import { queryKeys } from '../../lib/query.ts';
+  import { fetchWorkflowState, getClient } from '../../lib/client.ts';
   import { getPrincipalStore, principalQueryScope } from '../../lib/scopes.svelte.ts';
+  import { queryKeys } from '../../lib/query.ts';
   import { RunInstance } from '../workflows/runs/run-instance.svelte.ts';
   import { progressPhrase } from '../workflows/runs/run-instance.ts';
   import { fetchRunDetail, runDetailQueryKey } from './schedule-run-details.ts';
@@ -74,8 +74,8 @@
   const liveDetail = createQuery(() => {
     const runId = newest?.id ?? '';
     return {
-      queryKey: queryKeys.workflows.detail(runId),
-      queryFn: () => client.get(runId),
+      queryKey: [...queryKeys.workflows.detail(runId), principalQueryScope(principal.principal)],
+      queryFn: () => fetchWorkflowState(client, runId),
       enabled: needsLiveDetail && workflowAllowed,
     };
   });
