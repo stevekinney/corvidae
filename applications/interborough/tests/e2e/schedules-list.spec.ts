@@ -173,9 +173,15 @@ for (const scenario of RELEASE_RUN_STATES) {
       await page.setViewportSize({ width, height: 900 });
       const releaseRun = Promise.withResolvers<string>();
       let runId: string | undefined;
-      await page.route(/\/v1\/workflows\?[^#]*schedule_id=/, async (route) => {
+      await page.route('**/jsonrpc', async (route) => {
+        const { method, params } = bureauRequest(route);
+        if (method !== 'weft.workflows.list' || params['scheduleId'] === undefined) {
+          await route.fallback();
+          return;
+        }
         await changed(route, (body) => {
-          const items = body['items'] as Record<string, unknown>[];
+          const result = body['result'] as Record<string, unknown>;
+          const items = result['items'] as Record<string, unknown>[];
           const run = items.find((item) => item['type'] === 'release-notes');
           if (run === undefined) return;
           runId = String(run['id']);
@@ -183,14 +189,16 @@ for (const scenario of RELEASE_RUN_STATES) {
           run['status'] = scenario.engineStatus;
         });
       });
-      await page.route(/\/v1\/workflows\/[^/?]+(?:\?|$)/, (route) => {
-        const id = decodeURIComponent(
-          new URL(route.request().url()).pathname.split('/').at(-1) ?? '',
-        );
-        if (id !== runId) return route.fallback();
-        return changed(route, (body) => {
-          body['status'] = scenario.engineStatus;
-          body['waitingForSignals'] = scenario.state === 'running' ? [] : ['notes-approved'];
+      await page.route('**/jsonrpc', async (route) => {
+        const { method, params } = bureauRequest(route);
+        if (method !== 'weft.workflows.get' || params['workflowId'] !== runId) {
+          await route.fallback();
+          return;
+        }
+        await changed(route, (body) => {
+          const result = body['result'] as Record<string, unknown>;
+          result['status'] = scenario.engineStatus;
+          result['waitingForSignals'] = scenario.state === 'running' ? [] : ['notes-approved'];
         });
       });
       await page.route('**/jsonrpc', async (route) => {
