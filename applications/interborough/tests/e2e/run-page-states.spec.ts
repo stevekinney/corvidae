@@ -32,6 +32,7 @@ const WIDTHS = [1280, 375] as const;
 const RUN_AGAIN_DESKTOP_WIDTHS = [1280, 1920] as const;
 const RUN_AGAIN_PHONE_WIDTHS = [320, 375] as const;
 const SINCE_HELP = 'Only include changes merged after this date. Defaults to the last release.';
+const SAFE_FAILURE_FRAME = 'failed ([path]/workflow-agent-step.ts:56:23)';
 
 /** Opens `path` at `width` and waits until the run's header says its status. */
 async function openRun(page: Page, path: string, width: number): Promise<void> {
@@ -346,6 +347,86 @@ test.describe('Run Again keeps Start run by the final field', () => {
     });
   }
 });
+
+for (const width of [320, 375] as const) {
+  test(`/runs/:run phone failure disclosure keeps frame names and line numbers intact at ${width}px`, async ({
+    page,
+  }) => {
+    const jsonRpcRequests: string[] = [];
+    page.on('request', (request) => {
+      if (request.url().endsWith('/jsonrpc')) jsonRpcRequests.push(request.postData() ?? '');
+    });
+    const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
+    await openRun(page, `/runs/${encodeURIComponent(world.runs.failed)}`, width);
+    const alert = page.getByTestId('run-step-failure');
+    const details = alert.getByRole('button', { name: 'Show the error details' });
+    await expect(alert.locator('[data-explanation="summary"]')).toBeVisible();
+    const readsBeforeDisclosure = jsonRpcRequests.length;
+
+    await details.focus();
+    await details.press('Enter');
+    await expect(details).toBeFocused();
+    await expect(details).toHaveAttribute('aria-expanded', 'true');
+
+    const stack = alert.locator('[data-explanation="stack"]');
+    await expect(stack).toBeVisible();
+    const stackText = await stack.textContent();
+    expect(stackText).toContain('GitHub didn’t answer');
+    expect(stackText).toContain(SAFE_FAILURE_FRAME);
+    expect(stackText).not.toContain('/Users/');
+    expect(stackText).not.toContain('file:///');
+    const location = stack.getByTestId('stack-location').filter({
+      hasText: 'workflow-agent-step.ts:56:23',
+    });
+    await expect(location).toHaveText('workflow-agent-step.ts:56:23');
+    const geometry = await location.evaluate((element) => {
+      const stack = element.parentElement;
+      if (stack === null) throw new Error('Missing the stack scroll region.');
+      const locationRect = element.getBoundingClientRect();
+      const stackRect = stack.getBoundingClientRect();
+      return {
+        lineTops: [...new Set([...element.getClientRects()].map((rect) => rect.top))],
+        pageOverflows: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+        stackOverflows: stack.scrollWidth > stack.clientWidth,
+        locationIsInitiallyVisible:
+          locationRect.left >= stackRect.left && locationRect.right <= stackRect.right,
+        overflowWrap: getComputedStyle(stack).overflowWrap,
+      };
+    });
+    expect(geometry.lineTops).toHaveLength(1);
+    expect(geometry.pageOverflows).toBe(false);
+    expect(geometry.stackOverflows).toBe(true);
+    expect(geometry.locationIsInitiallyVisible).toBe(true);
+    expect(geometry.overflowWrap).toBe('normal');
+    expect(jsonRpcRequests).toHaveLength(readsBeforeDisclosure);
+    await stack.focus();
+    await expect(stack).toBeFocused();
+    const scrollBeforeKeyboard = await stack.evaluate((element) => element.scrollLeft);
+    await stack.press('ArrowRight');
+    await expect
+      .poll(() => stack.evaluate((element) => element.scrollLeft))
+      .toBeGreaterThan(scrollBeforeKeyboard);
+    await stack.evaluate((element) => {
+      element.scrollLeft = 0;
+    });
+    await details.focus();
+    await expect(details).toBeFocused();
+
+    await captureForDesignReview(page, {
+      route: '/runs/:run',
+      state: 'phone failure disclosure keeps frame names and line numbers intact',
+      source: SOURCE,
+      ready: async () => {
+        await expect(details).toHaveAttribute('aria-expanded', 'true');
+        await reveal(stack);
+      },
+    });
+
+    await details.press('Enter');
+    await expect(details).toBeFocused();
+    await expect(details).toHaveAttribute('aria-expanded', 'false');
+  });
+}
 
 const FAILED_STEP_VIEWS = [
   ['Input', 'Fields'],
