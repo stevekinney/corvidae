@@ -335,7 +335,7 @@ scenarios.scenario(
 );
 
 scenarios.scenario(
-  'leaves an absent direct merge outcome unresolved without a second push',
+  'leaves a direct merge outcome it cannot read unchanged, refused at recovery, without a push',
   async () => {
     const fixture = await createDeliveryVerificationFixture(undefined, {
       route: 'branch',
@@ -374,10 +374,11 @@ scenarios.scenario(
     );
     const calls: string[][] = [];
     const baseRunner = runner(fixture.request, calls);
+    // `main` cannot be read, so whether the prepared commit landed is unknown: no retry, no state.
     const raw: Runner = (command) => {
-      if (command[0] === 'git' && command[1] === 'merge-base') {
+      if (command[0] === 'git' && command[1] === 'fetch') {
         calls.push(command);
-        return { code: 1, stdout: '', stderr: '' };
+        return { code: 128, stdout: '', stderr: 'fatal: unable to access origin' };
       }
       return baseRunner(command);
     };
