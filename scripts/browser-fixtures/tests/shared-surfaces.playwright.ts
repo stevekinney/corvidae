@@ -123,3 +123,34 @@ test.describe('DockedActionBar', () => {
     ).toBeLessThanOrEqual(1);
   });
 });
+
+/** How many average characters wide an element's widest line is. */
+function measureInCharacters(page: Page, selector: string): Promise<number> {
+  return page
+    .locator(selector)
+    .first()
+    .evaluate((element) => {
+      const probe = document.createElement('span');
+      probe.textContent = '0';
+      probe.style.font = getComputedStyle(element).font;
+      probe.style.position = 'absolute';
+      document.body.append(probe);
+      const zero = probe.getBoundingClientRect().width;
+      probe.remove();
+      return element.getBoundingClientRect().width / zero;
+    });
+}
+
+test.describe('Measure', () => {
+  test('a PageHeader description and a GroupedListItem subtitle stop at about 70ch at 1920px', async ({
+    page,
+  }) => {
+    await openAt(page, 1920);
+    for (const selector of [
+      '[data-testid="measure"] .cinder-page-header__description',
+      '[data-testid="measure"] .cinder-grouped-list-item__subtitle',
+    ]) {
+      expect(await measureInCharacters(page, selector)).toBeLessThanOrEqual(70.5);
+    }
+  });
+});

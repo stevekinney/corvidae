@@ -142,6 +142,8 @@
 
   .cinder-grouped-list-item__subtitle {
     min-inline-size: 0;
+    /* A readable measure: a subtitle never runs past about 70 characters, even at 1920. */
+    max-inline-size: 70ch;
     overflow-wrap: anywhere;
     font-size: var(--cinder-text-sm);
     color: var(--cinder-text-muted);

@@ -1,5 +1,11 @@
 <script lang="ts">
-  import { Button, DockedActionBar, GroupedList, GroupedListItem } from '@lostgradient/cinder';
+  import {
+    Button,
+    DockedActionBar,
+    GroupedList,
+    GroupedListItem,
+    PageHeader,
+  } from '@lostgradient/cinder';
 </script>
 
 <!-- 2026-11-28 design review of the Sorter boards: Cinder parts that sit together share one
@@ -20,6 +26,22 @@
         <Button variant="primary">Save rules</Button>
       {/snippet}
     </DockedActionBar>
+  </div>
+
+  <!-- A description and a subtitle keep a readable measure at 1920. -->
+  <div data-testid="measure">
+    <PageHeader
+      title="Budget and usage"
+      headingLevel={2}
+      description="Sorter runs your rules against every new message. Each run spends from the daily budget, and a rule that would go over it waits until the next day starts instead of running late."
+    />
+    <GroupedList>
+      <GroupedListItem>
+        {#snippet title()}Newsletters to Reading{/snippet}
+        {#snippet subtitle()}Moves every message from a sender you have marked as a newsletter into
+          the Reading label, skips the inbox, and marks it read after seven days.{/snippet}
+      </GroupedListItem>
+    </GroupedList>
   </div>
 </div>
 
