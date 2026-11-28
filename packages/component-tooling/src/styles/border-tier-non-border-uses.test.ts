@@ -181,6 +181,9 @@ const BORDER_PROPERTY = /^(?:border|outline)(?:-[a-z-]+)?$/;
  * unlisted site is an unlisted site, whatever it is spelled like.
  */
 export const CLASSIFIED: Record<string, readonly Classification[]> = {
+  'components/cinder/src/components/calendar/calendar.css': [
+    { declaration: '--_calendar-face-border: var(--cinder-border);', category: 'alias' },
+  ],
   'components/chat/src/lib/components/chat/message/chat-date-separator.svelte': [
     { declaration: 'background: var(--cinder-border-muted);', category: 'hairline' },
   ],

@@ -50,7 +50,12 @@ test('one tabs row holds the four tabs, and the page has no key management', asy
     'true',
   );
   await expect(page.getByRole('navigation', { name: 'API reference groups' })).toHaveCount(0);
-  await expect(page.getByText(/API key/i)).toHaveCount(0);
+  await expect(
+    page
+      .getByRole('navigation', { name: 'Settings sections' })
+      .getByRole('link', { name: 'API keys' }),
+  ).toHaveAttribute('href', '/settings/api-keys');
+  await expect(page.getByRole('tabpanel').getByText(/API key/i)).toHaveCount(0);
   await checkA11y('settings api reference');
   await captureAtEveryWidth(page, 'operations', 'Operations');
 });

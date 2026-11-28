@@ -181,9 +181,14 @@ export async function exerciseAdministratorRoutes(
     const live = host.routeInventory.filter(
       (entry) => entry.resourceClass === 'administrator-shared' && !entry.delegated,
     );
-    expect([...cases.map((entry) => entry.key), 'GET /host/oauth/callback/:id'].toSorted()).toEqual(
-      live.map((entry) => entry.key).toSorted(),
-    );
+    // Workspace conformance exercises key management with its own interactive admission rules.
+    expect(
+      [
+        ...cases.map((entry) => entry.key),
+        'GET /host/oauth/callback/:id',
+        'POST /host/api-keys/jsonrpc',
+      ].toSorted(),
+    ).toEqual(live.map((entry) => entry.key).toSorted());
     let authorizationUrl: string | undefined;
     let signIn: string | undefined;
     for (const entry of cases) {

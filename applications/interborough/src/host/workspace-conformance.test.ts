@@ -23,6 +23,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { z } from 'zod';
 
+import { buildTestDocuments } from './build-info.test-support.ts';
 import { startHost, type Host } from './host.ts';
 import {
   exerciseAdministratorRoutes,
@@ -49,10 +50,7 @@ async function workspace(name: string, members: readonly string[]) {
   await bungalow.deploymentSecrets.write('shared-secret', `${name}-secret`);
   bungalow.close();
   await Bun.write(applicationEntry, "document.body.textContent = 'shared-panel-fixture';");
-  await Bun.write(
-    join(home, 'index.html'),
-    '<!doctype html><title>Workspace fixture shell</title>',
-  );
+  await buildTestDocuments(home);
   const directory = new Map<string, WorkspaceMembership>(
     members.map((actorId) => [
       actorId,
@@ -286,8 +284,22 @@ test('two authenticated workspaces share definition names without sharing privat
   const admitted = aRoutes.filter((entry) => entry.admission !== undefined);
   expect(admitted.map((entry) => `${entry.key} ${entry.admission}`).toSorted()).toEqual([
     'GET /host/oauth/callback/:id durable-oauth-callback',
+    'POST /host/api-keys/jsonrpc interactive-key-management',
     'POST /triggers/:workflow trigger-receive',
   ]);
+  for (const actor of ['alice', 'bob', 'admin', 'grantee', 'foreign', 'removed']) {
+    const response = await fetch(new URL('/host/api-keys/jsonrpc', a.host.url), {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-api-key': actor,
+        origin: a.host.url.origin,
+      },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'api.keys.list', params: {} }),
+    });
+    expect(response.status, actor).toBe(403);
+    expect(await response.text()).not.toContain('workspace-a-private');
+  }
   // The trigger route answers every actor, and no actor's credential or workspace changes what it
   // answers: no workspace session reaches the workflow, and an unknown identifier is a 404.
   for (const actor of ['alice', 'bob', 'admin', 'grantee', 'foreign', 'removed']) {
@@ -458,28 +470,39 @@ test('two authenticated workspaces share definition names without sharing privat
   expect(memberWitnesses.size).toBe(memberRoutes.length * 6);
   const publicWitnesses: string[] = [];
   for (const entry of aRoutes.filter((route) => route.resourceClass === 'public-discovery')) {
-    const path = entry.key
-      .slice('GET '.length)
-      .replace(/:[a-zA-Z]+/g, 'fixture-resource')
-      .replace('*', 'missing-fixture');
-    const response = await fetch(new URL(path, a.host.url), { headers: { accept: 'text/html' } });
+    const [method, path] = entry.key.split(' ');
+    expect(path, entry.key).toBe('/_assets/*');
+    if (method !== 'GET' && method !== 'HEAD') throw new Error(`Unexpected ${entry.key}`);
+    const response = await fetch(new URL('/_assets/missing-fixture', a.host.url), {
+      method,
+      headers: { accept: 'application/javascript' },
+    });
     const text = await response.text();
-    if (entry.key === 'GET /assets/*') expect(response.status).toBe(404);
-    else {
-      expect(response.status).toBe(200);
-      expect(text).toContain('Workspace fixture shell');
-    }
+    expect(response.status, entry.key).toBe(404);
+    expect(text).toBe(method === 'HEAD' ? '' : 'Not found');
     expect(text).not.toContain('workspace-a-private-input');
     expect(text).not.toContain('workspace-b-private-input');
     publicWitnesses.push(entry.key);
   }
+  expect(publicWitnesses.toSorted()).toEqual(['GET /_assets/*', 'HEAD /_assets/*']);
+  const publicDocument = await fetch(a.host.url, { headers: { accept: 'text/html' } });
+  expect(publicDocument.status).toBe(200);
+  expect(await publicDocument.text()).toContain('Native test document');
 
   const privateRoutes = aRoutes.filter(
     (entry) => entry.resourceClass === 'private-owned' && !entry.delegated,
   );
-  expect(privateRoutes.map((entry) => entry.key).toSorted()).toEqual(
-    ['GET /api/v1/principal', 'POST /host/plugins/:name/apps/:app/tool-calls'].toSorted(),
-  );
+  expect(privateRoutes.map((entry) => entry.key).toSorted()).toEqual([
+    'GET /api/v1/principal',
+    'GET /host/api-keys/access',
+    'GET /host/connected-apps/access',
+    'GET /settings/api-keys',
+    'GET /settings/connected-apps',
+    'HEAD /settings/api-keys',
+    'HEAD /settings/connected-apps',
+    'POST /host/connected-apps/jsonrpc',
+    'POST /host/plugins/:name/apps/:app/tool-calls',
+  ]);
   const hostProjectionConformance = new Map<string, string>();
   for (const entry of deploymentRoutes)
     hostProjectionConformance.set(
@@ -498,10 +521,18 @@ test('two authenticated workspaces share definition names without sharing privat
         ? 'forged, revoked, completed and replayed state checked'
         : 'six actor responses exclude seeded private tasks and credentials',
     );
+  hostProjectionConformance.set(
+    'host:POST /host/api-keys/jsonrpc',
+    'six machine credentials denied before the interactive key settings serializer',
+  );
   for (const entry of privateRoutes)
     hostProjectionConformance.set(
       `host:${entry.key}`,
-      'six actors exercise current identity or an owned task through the panel',
+      entry.key.startsWith('GET /settings/') || entry.key.startsWith('HEAD /settings/')
+        ? 'the private Settings registrations cannot read a document from the public fixture'
+        : entry.key.includes('/access') || entry.key === 'POST /host/connected-apps/jsonrpc'
+          ? 'six machine credentials receive an opaque denial or are refused'
+          : 'six actors exercise current identity or an owned task through the panel',
     );
   for (const key of publicWitnesses)
     hostProjectionConformance.set(
@@ -524,6 +555,32 @@ test('two authenticated workspaces share definition names without sharing privat
     aRoutes.map((entry) => `host:${entry.key}`).toSorted(),
   );
   for (const actor of ['alice', 'bob', 'admin', 'grantee', 'foreign', 'removed']) {
+    for (const path of ['/host/api-keys/access', '/host/connected-apps/access']) {
+      const access = await fetch(new URL(path, a.host.url), { headers: { 'x-api-key': actor } });
+      if (access.status === 200) expect(await access.json()).toEqual({ allowed: false });
+      else expect(access.status, `${path} ${actor}`).toBe(403);
+    }
+    const connections = await fetch(new URL('/host/connected-apps/jsonrpc', a.host.url), {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-api-key': actor,
+        origin: a.host.url.origin,
+      },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'connected.apps.list', params: {} }),
+    });
+    expect(connections.status, actor).toBe(403);
+    for (const path of ['/settings/api-keys', '/settings/connected-apps']) {
+      for (const method of ['GET', 'HEAD']) {
+        const document = await fetch(new URL(path, a.host.url), {
+          method,
+          headers: { accept: 'text/html', 'x-api-key': actor },
+        });
+        expect(document.status, `${method} ${path} ${actor}`).toBe(
+          actor === 'foreign' || actor === 'removed' ? 403 : 404,
+        );
+      }
+    }
     const principal = await fetch(new URL('/api/v1/principal', a.host.url), {
       headers: { 'x-api-key': actor },
     });
