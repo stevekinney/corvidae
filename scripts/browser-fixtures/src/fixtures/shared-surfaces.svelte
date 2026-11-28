@@ -86,6 +86,12 @@
       <Statistic label="Rules that ran against the daily budget" value="42" />
       <Statistic label="Spent" value="$3.10" caption="of $5.00" />
     </StatisticGroup>
+    <div data-testid="statistics-plain">
+      <StatisticGroup label="Failures" variant="plain" columns={2}>
+        <Statistic label="Failed in 24 hours" value="3" />
+        <Statistic label="Retried" value="1" />
+      </StatisticGroup>
+    </div>
     <GroupedList>
       <GroupedListItem>
         {#snippet title()}Budget{/snippet}

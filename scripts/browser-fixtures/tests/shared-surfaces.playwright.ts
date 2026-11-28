@@ -245,15 +245,39 @@ test.describe('StatisticGroup', () => {
     await openAt(page, 640);
     const tops = await page
       .getByTestId('statistics')
+      .locator('.cinder-statistic-group')
+      .first()
       .locator('.cinder-statistic__value')
       .evaluateAll((values) => values.map((value) => value.getBoundingClientRect().top));
     const labelHeights = await page
       .getByTestId('statistics')
+      .locator('.cinder-statistic-group')
+      .first()
       .locator('.cinder-statistic__label')
       .evaluateAll((labels) => labels.map((label) => label.getBoundingClientRect().height));
     // The fixture's middle label wraps at this width; the others are one line.
     expect(labelHeights[1]!).toBeGreaterThan(labelHeights[0]! + 4);
     for (const top of tops) expect(Math.abs(top - tops[0]!)).toBeLessThanOrEqual(1);
+  });
+
+  test('a group of label-and-value stats is exactly one stat tall: no empty tracks below', async ({
+    page,
+  }) => {
+    await openAt(page, 1280);
+    const measured = await page.getByTestId('statistics-plain').evaluate((root) => {
+      const group = root.querySelector('.cinder-statistic-group')!.getBoundingClientRect();
+      const label = root.querySelector('.cinder-statistic__label')!.getBoundingClientRect();
+      const value = root.querySelector('.cinder-statistic__value')!.getBoundingClientRect();
+      return {
+        groupBottom: group.bottom,
+        valueBottom: value.bottom,
+        labelTop: label.top,
+        groupTop: group.top,
+      };
+    });
+    // The subgrid's empty caption and change tracks once took the grid's row gap: 20px of nothing.
+    expect(Math.abs(measured.groupBottom - measured.valueBottom)).toBeLessThanOrEqual(1);
+    expect(Math.abs(measured.labelTop - measured.groupTop)).toBeLessThanOrEqual(1);
   });
 
   test('the default group is the GroupedList surface: its fill, no border, its radius', async ({
