@@ -307,9 +307,15 @@ test.describe('Home on the sample world, with something waiting on you', () => {
       const gapMain = boxes.attention.y - (boxes.needsYou.y + boxes.needsYou.height);
       expect(Math.abs(gapAside - 32)).toBeLessThanOrEqual(1);
       expect(Math.abs(gapMain - 32)).toBeLessThanOrEqual(1);
+      // Recent chats takes its column's leftover height; Needs attention ends at its content (COR-2725),
+      // so its card stops a card padding under its last row and never past the Recent chats card.
+      const last = await readBoxes(page, {
+        row: page.locator('[data-home-card="Needs attention"] [data-attention]').last(),
+      });
       const mainEnd = boxes.attention.y + boxes.attention.height;
       const asideEnd = boxes.recent.y + boxes.recent.height;
-      expect(Math.abs(mainEnd - asideEnd)).toBeLessThanOrEqual(1);
+      expect(mainEnd - (last.row.y + last.row.height)).toBeLessThanOrEqual(24);
+      expect(mainEnd).toBeLessThanOrEqual(asideEnd + 1);
     });
   }
 
