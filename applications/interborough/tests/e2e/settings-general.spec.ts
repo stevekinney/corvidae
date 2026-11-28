@@ -345,9 +345,9 @@ test.describe('Settings › General', () => {
       .getByRole('heading', { level: 2, name: 'Tools' })
       .locator('xpath=ancestor::section[1]')
       .locator('.cinder-form-section__grid');
-    await expect(number).toHaveAttribute('data-cinder-appearance', 'filled');
+    await expect(number).toHaveAttribute('data-cinder-appearance', 'outlined');
     await expect(number).toHaveAttribute('data-cinder-quiet-border');
-    await expect(select).toHaveAttribute('data-cinder-appearance', 'filled');
+    await expect(select).toHaveAttribute('data-cinder-appearance', 'outlined');
     await expect(select).toHaveAttribute('data-cinder-quiet-border');
     const controlStyles = await Promise.all(
       [
@@ -411,30 +411,26 @@ test.describe('Settings › General', () => {
             };
           };
           const candidate = measure();
-          const hadFilledGroup = surface.classList.contains('cinder-input-group--filled');
           const hadQuietGroup = surface.classList.contains('cinder-input-group--quiet-border');
           const hadQuietBorder = element.hasAttribute('data-cinder-quiet-border');
-          if (controlName === 'number') {
-            surface.classList.remove('cinder-input-group--filled');
-            surface.classList.remove('cinder-input-group--quiet-border');
-            surface.classList.add('cinder-input-group--outlined');
-          }
+          const originalTransition = surface.style.transition;
+          surface.style.transition = 'none';
+          void surface.getBoundingClientRect();
+          if (controlName === 'number') surface.classList.remove('cinder-input-group--quiet-border');
           element.removeAttribute('data-cinder-quiet-border');
-          element.setAttribute('data-cinder-appearance', 'outlined');
+          void surface.getBoundingClientRect();
           const baseline = measure();
-          element.setAttribute('data-cinder-appearance', 'filled');
           if (hadQuietBorder) element.setAttribute('data-cinder-quiet-border', '');
           if (controlName === 'number') {
-            surface.classList.remove('cinder-input-group--outlined');
-            if (hadFilledGroup) surface.classList.add('cinder-input-group--filled');
             if (hadQuietGroup) surface.classList.add('cinder-input-group--quiet-border');
           }
+          surface.style.transition = originalTransition;
           return { name: controlName, baseline, candidate };
         }, name),
       ),
     );
     expect(
-      controlStyles.every((style) => style.candidate.background !== style.baseline.background),
+      controlStyles.every((style) => style.candidate.background === style.baseline.background),
     ).toBe(true);
     await testInfo.attach('general-control-resting-contrast.json', {
       body: JSON.stringify(controlStyles),
@@ -442,7 +438,7 @@ test.describe('Settings › General', () => {
     });
     await captureForDesignReview(page, {
       route: ROUTE,
-      state: 'General stacked rows and quiet controls',
+      state: 'General stacked rows and quiet outlined controls',
       source: SOURCE,
     });
     for (const { control, surface } of [
@@ -460,7 +456,7 @@ test.describe('Settings › General', () => {
     }
     await captureForDesignReview(page, {
       route: ROUTE,
-      state: 'General stacked rows and quiet controls focused',
+      state: 'General stacked rows and quiet outlined controls focused',
       source: SOURCE,
     });
     expect(

@@ -286,7 +286,7 @@
           "components": [0.2, 0.02, 255],
           "alpha": 0.48
         },
-        "$description": "Opt-in resting control boundary for a filled control in a dense settings surface. A 48% alpha step over `border.ink` in light and a 36% step in dark: quieter than `border.control`, but measured at 3:1 or higher against both adjacent General settings surfaces (COR-2823). It is not a default tier. Hover, keyboard focus, invalid, disabled, and `prefers-contrast: more` keep their established treatments.",
+        "$description": "Opt-in resting control boundary for an outlined control in a dense settings surface. A 48% alpha step over `border.ink` in light and a 36% step in dark: quieter than `border.control`, but measured at 3:1 or higher against both adjacent General settings surfaces (COR-2823). It is not a default tier. Hover, keyboard focus, invalid, disabled, and `prefers-contrast: more` keep their established treatments.",
         "$extensions": {
           "com.lostgradient.cinder": {
             "cssProperty": "--cinder-border-control-quiet",

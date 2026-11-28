@@ -87,7 +87,7 @@ export type InputProps = Omit<HTMLInputAttributes, 'class' | 'size'> &
      */
     appearance?: 'outlined' | 'filled' | undefined;
     /**
-     * Uses Cinder's opt-in quiet resting boundary for a filled control in a dense settings
+     * Uses Cinder's opt-in quiet resting boundary for an outlined control in a dense settings
      * surface. It remains at least 3:1 against both adjacent surfaces; hover, focus, invalid,
      * disabled, and high-contrast states keep their standard treatments.
      * @default false

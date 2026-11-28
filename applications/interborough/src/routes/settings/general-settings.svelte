@@ -239,7 +239,7 @@
       {form}
       keyState={stateOf(key)}
       {autosave}
-      controlAppearance="filled"
+      controlAppearance="outlined"
       controlQuietBorder
       controlStackAt="tablet"
       inForce={snapshot.effective[key]}
@@ -351,7 +351,7 @@
               id="weft-setting-sidebar"
               label={copy.label}
               labelVisible={false}
-              appearance="filled"
+              appearance="outlined"
               quietBorder
               value={layout.sidebarCollapsed ? 'collapsed' : 'expanded'}
               options={[
@@ -380,7 +380,7 @@
               id="weft-setting-default-agent"
               label={copy.label}
               labelVisible={false}
-              appearance="filled"
+              appearance="outlined"
               quietBorder
               value={agentChoice}
               options={(agents.data ?? [])

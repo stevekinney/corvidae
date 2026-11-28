@@ -133,7 +133,7 @@ export type SelectProps<T extends string = string> = Omit<
    */
   appearance?: 'outlined' | 'filled' | undefined;
   /**
-   * Uses Cinder's opt-in quiet resting boundary for a filled control in a dense settings surface.
+   * Uses Cinder's opt-in quiet resting boundary for an outlined control in a dense settings surface.
    * Hover, focus, invalid, disabled, and high-contrast states keep their standard treatments.
    * @default false
    */
