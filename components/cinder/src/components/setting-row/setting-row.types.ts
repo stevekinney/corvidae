@@ -123,11 +123,11 @@ export type SettingRowProps = {
    */
   controlAlign?: 'end' | 'stretch';
   /**
-   * Places the control below its label and guidance even when the row is wide enough for the
-   * default two-column layout. Use it when a page needs the reading order to remain one column at
-   * an intermediate width; ordinary rows continue to stack automatically below 30rem.
+   * Uses the 48rem stacked breakpoint instead of the automatic 30rem breakpoint. Use it for a
+   * page whose explanatory rows should become one column at an intermediate container width while
+   * retaining the ordinary side-by-side layout on wide pages.
    */
-  controlLayout?: 'inline' | 'stacked';
+  controlStackAt?: 'roomy';
   /** The setting's control, rendered with `FormField` context applied. */
   control: Snippet;
   /** Optional disclosure content rendered beneath the row. */

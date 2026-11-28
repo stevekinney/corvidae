@@ -62,8 +62,8 @@
     labelOverride?: string | undefined;
     /** The shared control treatment selected by the owning Settings page for its inputs and selects. */
     controlAppearance?: 'outlined' | 'filled' | undefined;
-    /** Whether the owning page keeps the control below explanatory copy at its intermediate layout. */
-    controlLayout?: 'inline' | 'stacked' | undefined;
+    /** The intermediate width at which the owning page stacks controls below explanatory copy. */
+    controlStackAt?: 'roomy' | undefined;
     /**
      * The value the setting applies by while it holds none (the snapshot's `effective` entry), shown
      * as the placeholder of an empty text or number field, so an empty field says what is in force.
@@ -121,7 +121,7 @@
     descriptionOverride,
     labelOverride,
     controlAppearance,
-    controlLayout,
+    controlStackAt,
     inForce,
     rowChoices,
     emptyLabel,
@@ -309,7 +309,7 @@
         : { onRetry: loadFailure.retry }}
     {...locked ? { managed: { message: SETTINGS_COPY.lockedMessage } } : {}}
     {...controlWidth === undefined ? {} : { controlWidth }}
-    {...controlLayout === undefined ? {} : { controlLayout }}
+    {...controlStackAt === undefined ? {} : { controlStackAt }}
     disabled={inert}
   >
     {#snippet control()}

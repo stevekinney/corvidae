@@ -213,69 +213,10 @@
     }
   }
 
-  /* Some settings pages stay comfortably readable when their controls follow the explanatory copy
-     before the shared 30rem automatic breakpoint. The public `controlLayout="stacked"` opt-in
-     uses precisely the same one-column arrangement as that responsive rule. */
-  .cinder-setting-row[data-cinder-control-layout='stacked']
-    .cinder-form-field.cinder-setting-row__field {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    row-gap: var(--cinder-space-1-5);
-  }
-
-  .cinder-setting-row[data-cinder-control-layout='stacked']
-    .cinder-setting-row__field
-    > :not(
-      .cinder-form-field__label,
-      .cinder-form-field__label-row,
-      .cinder-form-field__description,
-      .cinder-form-field__note,
-      .cinder-form-field__warning,
-      .cinder-form-field__managed,
-      .cinder-form-field__error,
-      .cinder-setting-row__status
-    ) {
-    align-self: stretch;
-    justify-self: auto;
-    order: 2;
-  }
-
-  .cinder-setting-row[data-cinder-control-layout='stacked']
-    .cinder-setting-row__field
-    :is(.cinder-form-field__description, .cinder-form-field__note, .cinder-form-field__warning) {
-    order: 1;
-  }
-
-  .cinder-setting-row[data-cinder-control-layout='stacked']
-    .cinder-setting-row__field
-    :is(.cinder-form-field__managed, .cinder-setting-row__status) {
-    order: 3;
-  }
-
-  .cinder-setting-row[data-cinder-control-layout='stacked']
-    .cinder-setting-row__field
-    .cinder-form-field__error {
-    order: 4;
-  }
-
-  .cinder-setting-row[data-cinder-control-layout='stacked']
-    .cinder-setting-row__field
-    :is(
-      .cinder-form-field__description,
-      .cinder-form-field__note,
-      .cinder-form-field__warning,
-      .cinder-form-field__managed,
-      .cinder-form-field__error[data-cinder-error],
-      .cinder-setting-row__status
-    ) {
-    margin-block-start: 0;
-  }
-
   /* Narrow: the label and its description lead, the control stacks under them, and the status, the
      managed line and the error sit directly under the control (row 50i). Order reads the lines
      into that sequence whatever the markup order is. */
-  @container (inline-size < 30rem) {
+  @container (inline-size < 30rem) or ((inline-size < 48rem) and style(--cinder-setting-row-stack-at: roomy)) {
     .cinder-form-field.cinder-setting-row__field {
       display: flex;
       flex-direction: column;

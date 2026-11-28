@@ -328,6 +328,19 @@ test.describe('Settings › General', () => {
       expect(geometry.controlTop).toBeGreaterThanOrEqual(geometry.descriptionBottom);
     }
 
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const wideGeometry = await runRow.evaluate((element) => {
+      const description = element.querySelector<HTMLElement>('.cinder-form-field__description');
+      const control = element.querySelector<HTMLElement>('input, select, [role="switch"]');
+      if (description === null || control === null) throw new Error('Expected General setting copy and control.');
+      return {
+        descriptionBottom: description.getBoundingClientRect().bottom,
+        controlTop: control.getBoundingClientRect().top,
+      };
+    });
+    expect(wideGeometry.controlTop).toBeLessThan(wideGeometry.descriptionBottom);
+    await page.setViewportSize({ width: 768, height: 900 });
+
     const advancedRows = page.getByTestId('settings-advanced').locator('[data-setting]');
     const rowGap = await advancedRows.nth(1).evaluate((element) => {
       const previous = element.previousElementSibling;
@@ -556,7 +569,7 @@ test.describe('Settings › General', () => {
       expect((target?.y ?? Number.POSITIVE_INFINITY) + (target?.height ?? 0)).toBeLessThanOrEqual(
         bar?.y ?? Number.NEGATIVE_INFINITY,
       );
-      const target = await humanInput.evaluate((element) => {
+      const touchTarget = await humanInput.evaluate((element) => {
         const box = element.getBoundingClientRect();
         const x = box.left + box.width / 2;
         const y = box.top + box.height / 2;
@@ -575,9 +588,9 @@ test.describe('Settings › General', () => {
           ),
         };
       });
-      expect(target.width).toBeGreaterThanOrEqual(44);
-      expect(target.height).toBeGreaterThanOrEqual(44);
-      expect(target.points).toEqual([true, true, true, true]);
+      expect(touchTarget.width).toBeGreaterThanOrEqual(44);
+      expect(touchTarget.height).toBeGreaterThanOrEqual(44);
+      expect(touchTarget.points).toEqual([true, true, true, true]);
       const home = tabs.getByRole('link', { name: 'Home', exact: true });
       await expect(home).toBeVisible();
       expect(
