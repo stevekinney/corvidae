@@ -62,7 +62,7 @@
     if (next === null) params.delete('advanced');
     else params.set('advanced', next);
     const query = params.toString();
-    router.navigate(`/health${query === '' ? '' : `?${query}`}`, { replace: true });
+    router.navigate(`/health${query === '' ? '' : `?${query}`}`, { replace: true, keep: true });
   }
 
   const firing = $derived(
