@@ -62,6 +62,5 @@ A setting saves when the person leaves its field and shows what happened on its 
 
 <!-- generated:variables:start -->
 
-- `--cinder-setting-row-stack-at`
-
+This component does not declare any local CSS variables.
 <!-- generated:variables:end -->

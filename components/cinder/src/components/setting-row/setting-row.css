@@ -217,6 +217,8 @@
      query still retain the automatic 30rem container stack below. */
   @media not all and (min-width: 64rem) {
     .cinder-setting-row[data-cinder-control-stack-at='tablet'] {
+      /* Internal condition that selects the shared stacking rule. */
+      /* @runtime-state */
       --cinder-setting-row-stack-at: tablet;
     }
   }
