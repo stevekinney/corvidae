@@ -225,7 +225,7 @@ describe('Steps checklist variant', () => {
 
   // COR-2489: the checklist was a bordered card with a filled header band, a box among Home's
   // boxless sections. It is drawn as GroupedList is drawn.
-  test('is drawn as a grouped list: no outer border, no header band, no filled rows', () => {
+  test('is drawn as a grouped list: no outer border on the root, no header band, no filled rows, and the list edged only by the page hairline', () => {
     const root = declarationsFor(stepsCss, ".cinder-steps[data-cinder-variant='checklist']");
     expect(root.has('border')).toBe(false);
     expect(root.has('background')).toBe(false);
@@ -248,7 +248,9 @@ describe('Steps checklist variant', () => {
     );
     expect(list.get('background')).toBe(group.get('background'));
     expect(list.get('border-radius')).toBe(group.get('border-radius'));
-    expect(list.has('border')).toBe(false);
+    // Its only edge is the page hairline (COR-2697): the structural border on the white light page,
+    // transparent in dark.
+    expect(list.get('border')).toBe('var(--cinder-border-width) solid var(--_cinder-page-edge)');
 
     // A row draws no fill and no border of its own; its separator starts at the text.
     const row = declarationsFor(

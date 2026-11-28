@@ -59,7 +59,7 @@ describe('GroupedList', () => {
     // The group's only edge is the page hairline (COR-2697): the structural border on the white
     // light page, transparent in dark, and off where a surface that is not the page hides it.
     const groupRule =
-      /\.cinder-grouped-list__group \{([^}]*)\}/.exec(css.split('@media')[0])?.[1] ?? '';
+      /\.cinder-grouped-list__group \{([^}]*)\}/.exec(css.split('@media')[0] ?? '')?.[1] ?? '';
     expect(groupRule.replace(/\s+/g, ' ')).toContain(
       'border: var(--cinder-border-width) solid var(--_cinder-grouped-list-group-edge, var(--_cinder-page-edge));',
     );

@@ -84,7 +84,9 @@ describe('Modal surface pairing (COR-2448 AC6)', () => {
     expect(lightValue('--cinder-surface-canvas')).toEqual([1, 0, 255]);
     const panel = new Map<string, string>();
     parse(modalCss).walkRules('.cinder-modal__panel', (rule) => {
-      rule.walkDecls((declaration) => panel.set(declaration.prop, declaration.value));
+      rule.walkDecls((declaration) => {
+        panel.set(declaration.prop, declaration.value);
+      });
     });
     expect(panel.get('border') ?? panel.get('border-color')).toMatch(/--cinder-border/);
   });
