@@ -26,6 +26,7 @@
   } from '@lostgradient/cinder';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { onDestroy, untrack } from 'svelte';
+  import { MediaQuery } from 'svelte/reactivity';
 
   import { SETTINGS_COPY } from '../../app/copy/settings.ts';
   import { getKeyboardPreferences } from '../../app/keyboard-preferences.svelte.ts';
@@ -69,6 +70,8 @@
   const theme = getTheme();
   const layout = getLayoutPreferences();
   const keyboard = getKeyboardPreferences();
+  /** General's rows remain side by side above the desktop settings viewport. */
+  const generalRowsStacked = new MediaQuery('(max-width: 63.99rem)', false);
 
   const hostPaths = createQuery(
     () => ({
@@ -214,7 +217,7 @@
       {...phoneViewport.current ? {} : { identifier: copy.identifier }}
       description={remoteMode ? copy.remoteDescription : copy.description}
       {...remoteMode ? { managed: { message: copy.setByDeployment } } : {}}
-      controlStackAt="tablet"
+      stacked={generalRowsStacked.current}
     >
       {#snippet control()}
         <span class="weft-general__value" data-testid="storage-backend-value"
@@ -230,7 +233,13 @@
   {@const control = controls.get(key)}
   {#if node !== undefined && control !== undefined && control.kind === 'choice' && control.source === 'embedders'}
     <!-- The embedder is picked from the ones memory can use, and a switch is confirmed before it is written. -->
-    <EmbedderRow name={key} {node} keyState={stateOf(key)} stored={embedderStored(key)} />
+    <EmbedderRow
+      name={key}
+      {node}
+      keyState={stateOf(key)}
+      stored={embedderStored(key)}
+      stacked={generalRowsStacked.current}
+    />
   {:else if node !== undefined && control !== undefined}
     <SettingField
       name={key}
@@ -241,7 +250,7 @@
       {autosave}
       controlAppearance="outlined"
       controlQuietBorder
-      controlStackAt="tablet"
+      controlStacked={generalRowsStacked.current}
       inForce={snapshot.effective[key]}
       appliedNote={appliedNoteOf(key)}
       reverted={revert.isReverted(key)}
@@ -318,7 +327,7 @@
           label={copy.label}
           {...phoneViewport.current ? {} : { identifier: copy.identifier }}
           description={copy.description}
-          controlStackAt="tablet"
+          stacked={generalRowsStacked.current}
         >
           {#snippet control()}
             <SegmentedControl
@@ -344,7 +353,7 @@
           label={copy.label}
           {...phoneViewport.current ? {} : { identifier: copy.identifier }}
           description={copy.description}
-          controlStackAt="tablet"
+          stacked={generalRowsStacked.current}
         >
           {#snippet control()}
             <Select
@@ -373,7 +382,7 @@
           label={copy.label}
           {...phoneViewport.current ? {} : { identifier: copy.identifier }}
           description={copy.description}
-          controlStackAt="tablet"
+          stacked={generalRowsStacked.current}
         >
           {#snippet control()}
             <Select
@@ -403,7 +412,7 @@
           label={copy.label}
           {...phoneViewport.current ? {} : { identifier: copy.identifier }}
           description={copy.description}
-          controlStackAt="tablet"
+          stacked={generalRowsStacked.current}
         >
           {#snippet control()}
             <Toggle
@@ -428,7 +437,7 @@
           id="weft-settings-data-folder"
           label={SETTINGS_COPY.about.dataFolder}
           description={SETTINGS_COPY.about.dataFolderDescription}
-          controlStackAt="tablet"
+          stacked={generalRowsStacked.current}
         >
           {#snippet control()}
             <CopyableValue

@@ -123,11 +123,11 @@ export type SettingRowProps = {
    */
   controlAlign?: 'end' | 'stretch';
   /**
-   * Uses the documented tablet viewport breakpoint instead of the automatic 30rem container
-   * breakpoint. Use it for a page whose explanatory rows should become one column on a tablet
-   * while retaining the ordinary side-by-side layout on wide pages.
+   * Stacks the control under its explanatory copy. The owning page decides when to apply this
+   * state; the automatic 30rem container fallback still applies when it is omitted.
+   * @default false
    */
-  controlStackAt?: 'tablet';
+  stacked?: boolean;
   /** The setting's control, rendered with `FormField` context applied. */
   control: Snippet;
   /** Optional disclosure content rendered beneath the row. */

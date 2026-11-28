@@ -70,9 +70,11 @@
     keyState: SettingKeyState;
     /** The embedder the setting holds now, else the one it applies by while it holds none. */
     stored: string | undefined;
+    /** Whether General's tablet layout currently stacks its explanatory rows. */
+    stacked: boolean;
   }
 
-  let { name, node, keyState, stored }: Props = $props();
+  let { name, node, keyState, stored, stacked }: Props = $props();
 
   const copy = EMBEDDER_COPY;
   const queryClient = useQueryClient();
@@ -381,7 +383,7 @@
     label={settingLabel(name)}
     {...phoneViewport.current ? {} : { identifier: name }}
     {description}
-    controlStackAt="tablet"
+    {stacked}
     {...cause !== undefined || (embedding !== undefined && embedding.embedders.length === 1)
       ? { descriptionAction }
       : {}}

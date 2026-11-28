@@ -29,7 +29,7 @@
     managed,
     controlWidth,
     controlAlign = 'end',
-    controlStackAt,
+    stacked = false,
     control,
     disclosure,
     class: className,
@@ -83,10 +83,12 @@
 <div
   class={classNames('cinder-setting-row', className)}
   data-cinder-control-align={controlAlign === 'stretch' ? 'stretch' : undefined}
-  data-cinder-control-stack-at={controlStackAt}
+  data-cinder-stacked={stacked || undefined}
   style={controlWidth === undefined
-    ? undefined
-    : `--cinder-setting-row-control-width: ${controlWidth}`}
+    ? stacked
+      ? '--cinder-setting-row-stack: stacked'
+      : undefined
+    : `--cinder-setting-row-control-width: ${controlWidth}${stacked ? '; --cinder-setting-row-stack: stacked' : ''}`}
 >
   <FormFieldFrame
     {id}

@@ -64,8 +64,8 @@
     controlAppearance?: 'outlined' | 'filled' | undefined;
     /** The shared quiet resting edge selected by the owning Settings page for filled controls. */
     controlQuietBorder?: boolean | undefined;
-    /** The intermediate width at which the owning page stacks controls below explanatory copy. */
-    controlStackAt?: 'tablet' | undefined;
+    /** Whether the owning page currently stacks controls below explanatory copy. */
+    controlStacked?: boolean | undefined;
     /**
      * The value the setting applies by while it holds none (the snapshot's `effective` entry), shown
      * as the placeholder of an empty text or number field, so an empty field says what is in force.
@@ -124,7 +124,7 @@
     labelOverride,
     controlAppearance,
     controlQuietBorder = false,
-    controlStackAt,
+    controlStacked = false,
     inForce,
     rowChoices,
     emptyLabel,
@@ -312,7 +312,7 @@
         : { onRetry: loadFailure.retry }}
     {...locked ? { managed: { message: SETTINGS_COPY.lockedMessage } } : {}}
     {...controlWidth === undefined ? {} : { controlWidth }}
-    {...controlStackAt === undefined ? {} : { controlStackAt }}
+    stacked={controlStacked}
     disabled={inert}
   >
     {#snippet control()}

@@ -213,20 +213,13 @@
     }
   }
 
-  /* A page may opt into the documented tablet breakpoint. Browsers that do not support the style
-     query still retain the automatic 30rem container stack below. */
-  @media not all and (min-width: 64rem) {
-    .cinder-setting-row[data-cinder-control-stack-at='tablet'] {
-      /* Internal condition that selects the shared stacking rule. */
-      /* @runtime-state */
-      --cinder-setting-row-stack-at: tablet;
-    }
-  }
+  /* `stacked` is an owner-selected runtime state, for a page that knows its viewport policy. */
+  /* @runtime-state */
 
   /* Narrow: the label and its description lead, the control stacks under them, and the status, the
      managed line and the error sit directly under the control (row 50i). Order reads the lines
      into that sequence whatever the markup order is. */
-  @container (inline-size < 30rem) or style(--cinder-setting-row-stack-at: tablet) {
+  @container (inline-size < 30rem) or style(--cinder-setting-row-stack: stacked) {
     .cinder-form-field.cinder-setting-row__field {
       display: flex;
       flex-direction: column;
