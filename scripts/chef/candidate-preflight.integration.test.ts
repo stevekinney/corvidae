@@ -36,11 +36,12 @@ scenarios.scenario(
       writeFileSync(join(directory, 'jq'), '#!/bin/bash\necho 1\n', { mode: 0o755 });
       const run = async (fail?: string) => {
         writeFileSync(witness, '');
+        const environment = rootScriptEnvironment();
         return runWithHangGuard(['bash', '-c', script], {
           cwd: directory,
           env: {
-            ...rootScriptEnvironment(),
-            PATH: `${directory}:${process.env['PATH']}`,
+            ...environment,
+            PATH: `${directory}:${environment['PATH']}`,
             CANDIDATE: 'a'.repeat(40),
             BASE: 'b'.repeat(40),
             TURBO_SCM_BASE: 'b'.repeat(40),
