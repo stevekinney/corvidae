@@ -122,6 +122,12 @@ export type SettingRowProps = {
    * @default "end"
    */
   controlAlign?: 'end' | 'stretch';
+  /**
+   * Places the control below its label and guidance even when the row is wide enough for the
+   * default two-column layout. Use it when a page needs the reading order to remain one column at
+   * an intermediate width; ordinary rows continue to stack automatically below 30rem.
+   */
+  controlLayout?: 'inline' | 'stacked';
   /** The setting's control, rendered with `FormField` context applied. */
   control: Snippet;
   /** Optional disclosure content rendered beneath the row. */

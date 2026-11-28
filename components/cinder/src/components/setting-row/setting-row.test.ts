@@ -49,6 +49,26 @@ describe('SettingRow', () => {
     ).toBe('stretch');
   });
 
+  test('marks the public stacked control layout without changing ordinary rows', () => {
+    const control = createRawSnippet(() => ({ render: () => '<input id="layout-setting" />' }));
+    const inline = render(SettingRow, { props: { id: 'layout-setting', label: 'Name', control } });
+    expect(
+      inline.container
+        .querySelector('.cinder-setting-row')
+        ?.hasAttribute('data-cinder-control-layout'),
+    ).toBe(false);
+    inline.unmount();
+
+    const stacked = render(SettingRow, {
+      props: { id: 'layout-setting', label: 'Name', controlLayout: 'stacked', control },
+    });
+    expect(
+      stacked.container
+        .querySelector('.cinder-setting-row')
+        ?.getAttribute('data-cinder-control-layout'),
+    ).toBe('stacked');
+  });
+
   test('draws a description action after the description, inside the described paragraph', () => {
     const { container } = render(SettingRow, {
       props: {

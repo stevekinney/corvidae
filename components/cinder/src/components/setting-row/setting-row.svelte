@@ -29,6 +29,7 @@
     managed,
     controlWidth,
     controlAlign = 'end',
+    controlLayout = 'inline',
     control,
     disclosure,
     class: className,
@@ -82,6 +83,7 @@
 <div
   class={classNames('cinder-setting-row', className)}
   data-cinder-control-align={controlAlign === 'stretch' ? 'stretch' : undefined}
+  data-cinder-control-layout={controlLayout === 'stacked' ? 'stacked' : undefined}
   style={controlWidth === undefined
     ? undefined
     : `--cinder-setting-row-control-width: ${controlWidth}`}

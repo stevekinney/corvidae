@@ -214,6 +214,7 @@
       {...phoneViewport.current ? {} : { identifier: copy.identifier }}
       description={remoteMode ? copy.remoteDescription : copy.description}
       {...remoteMode ? { managed: { message: copy.setByDeployment } } : {}}
+      controlLayout="stacked"
     >
       {#snippet control()}
         <span class="weft-general__value" data-testid="storage-backend-value"
@@ -239,6 +240,7 @@
       keyState={stateOf(key)}
       {autosave}
       controlAppearance="filled"
+      controlLayout="stacked"
       inForce={snapshot.effective[key]}
       appliedNote={appliedNoteOf(key)}
       reverted={revert.isReverted(key)}
@@ -313,6 +315,7 @@
           label={copy.label}
           {...phoneViewport.current ? {} : { identifier: copy.identifier }}
           description={copy.description}
+          controlLayout="stacked"
         >
           {#snippet control()}
             <SegmentedControl
@@ -338,6 +341,7 @@
           label={copy.label}
           {...phoneViewport.current ? {} : { identifier: copy.identifier }}
           description={copy.description}
+          controlLayout="stacked"
         >
           {#snippet control()}
             <Select
@@ -365,6 +369,7 @@
           label={copy.label}
           {...phoneViewport.current ? {} : { identifier: copy.identifier }}
           description={copy.description}
+          controlLayout="stacked"
         >
           {#snippet control()}
             <Select
@@ -393,6 +398,7 @@
           label={copy.label}
           {...phoneViewport.current ? {} : { identifier: copy.identifier }}
           description={copy.description}
+          controlLayout="stacked"
         >
           {#snippet control()}
             <Toggle
@@ -417,6 +423,7 @@
           id="weft-settings-data-folder"
           label={SETTINGS_COPY.about.dataFolder}
           description={SETTINGS_COPY.about.dataFolderDescription}
+          controlLayout="stacked"
         >
           {#snippet control()}
             <CopyableValue

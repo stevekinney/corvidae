@@ -395,21 +395,33 @@ test.describe('Settings › General', () => {
       ),
     ).toBe(true);
     expect(
-      controlStyles.every((style) => style?.candidate.background !== style?.baseline.background),
+      controlStyles.every(
+        (style) =>
+          style?.candidate.background !== style?.baseline.background &&
+          style.candidate.contrast <= (style.baseline.contrast ?? Number.POSITIVE_INFINITY),
+      ),
     ).toBe(true);
-    await number.focus();
-    await expect(number).toBeFocused();
-    expect(
-      await number.evaluate((element) => {
-        const style = getComputedStyle(element);
-        return element.matches(':focus-visible') && style.boxShadow !== 'none';
-      }),
-    ).toBe(true);
+    for (const control of [number, select]) {
+      await control.focus();
+      await expect(control).toBeFocused();
+      expect(
+        await control.evaluate((element) => {
+          const style = getComputedStyle(element);
+          return element.matches(':focus-visible') && style.boxShadow !== 'none';
+        }),
+      ).toBe(true);
+    }
     expect(
       await toolsGroup.evaluate((element) => {
         const root = getComputedStyle(document.documentElement);
+        const tokenProbe = document.createElement('div');
+        tokenProbe.style.borderTop = '1px solid var(--cinder-border)';
+        document.body.append(tokenProbe);
+        const structuralBorder = getComputedStyle(tokenProbe).borderTopColor;
+        tokenProbe.remove();
         return (
-          getComputedStyle(element).borderTopColor === root.getPropertyValue('--cinder-border')
+          getComputedStyle(element).borderTopColor === structuralBorder &&
+          root.getPropertyValue('--cinder-border').trim() !== ''
         );
       }),
     ).toBe(true);
@@ -544,17 +556,28 @@ test.describe('Settings › General', () => {
       expect((target?.y ?? Number.POSITIVE_INFINITY) + (target?.height ?? 0)).toBeLessThanOrEqual(
         bar?.y ?? Number.NEGATIVE_INFINITY,
       );
-      const hitTest = await humanInput.evaluate((element) => {
+      const target = await humanInput.evaluate((element) => {
         const box = element.getBoundingClientRect();
         const x = box.left + box.width / 2;
         const y = box.top + box.height / 2;
-        return [-21.5, 21.5].flatMap((offsetY) =>
-          [-21.5, 21.5].map((offsetX) =>
-            element.contains(document.elementFromPoint(x + offsetX, y + offsetY)),
+        const inset = 1;
+        const points = [
+          [x, box.top + inset],
+          [box.right - inset, y],
+          [x, box.bottom - inset],
+          [box.left + inset, y],
+        ];
+        return {
+          width: box.width,
+          height: box.height,
+          points: points.map(([pointX, pointY]) =>
+            element.contains(document.elementFromPoint(pointX, pointY)),
           ),
-        );
+        };
       });
-      expect(hitTest).toEqual([true, true, true, true]);
+      expect(target.width).toBeGreaterThanOrEqual(44);
+      expect(target.height).toBeGreaterThanOrEqual(44);
+      expect(target.points).toEqual([true, true, true, true]);
       const home = tabs.getByRole('link', { name: 'Home', exact: true });
       await expect(home).toBeVisible();
       expect(
