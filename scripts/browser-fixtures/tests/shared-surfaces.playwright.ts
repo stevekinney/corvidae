@@ -154,3 +154,149 @@ test.describe('Measure', () => {
     }
   });
 });
+
+type Theme = 'light' | 'dark';
+
+async function openInTheme(page: Page, theme: Theme): Promise<void> {
+  await page.emulateMedia({ colorScheme: theme });
+  await page
+    .context()
+    .addInitScript(([key, value]) => localStorage.setItem(key, value), [
+      'browser-fixture-theme',
+      theme,
+    ] as const);
+  await openAt(page, 1280);
+}
+
+/**
+ * The painted colours of each pair of elements. Each colour is drawn into a canvas pixel over the
+ * colours behind it, so any colour function the browser accepts (oklch, color-mix, light-dark)
+ * is read back as the sRGB it paints.
+ */
+function paintedPairs(
+  page: Page,
+  pairs: ReadonlyArray<readonly [string, string]>,
+  property: 'backgroundColor' = 'backgroundColor',
+): Promise<ReadonlyArray<readonly [Rgb, Rgb]>> {
+  return page.evaluate(
+    ({ pairs, property }) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 1;
+      canvas.height = 1;
+      const context = canvas.getContext('2d', { willReadFrequently: true })!;
+      /** The nearest ancestor-or-self colour that is not transparent, over white. */
+      const painted = (element: Element | null): [number, number, number] => {
+        const layers: string[] = [];
+        for (let node = element; node !== null; node = node.parentElement) {
+          const color = getComputedStyle(node)[property];
+          layers.unshift(color);
+          if (!/rgba\(0, 0, 0, 0\)|transparent/.test(color) && !color.includes('/ 0)')) break;
+        }
+        context.fillStyle = getComputedStyle(document.body).backgroundColor;
+        context.fillRect(0, 0, 1, 1);
+        for (const layer of layers) {
+          context.fillStyle = layer;
+          context.fillRect(0, 0, 1, 1);
+        }
+        const [r, g, b] = context.getImageData(0, 0, 1, 1).data;
+        return [r!, g!, b!];
+      };
+      return pairs.map(
+        ([a, b]) =>
+          [painted(document.querySelector(a)), painted(document.querySelector(b))] as const,
+      );
+    },
+    { pairs, property },
+  );
+}
+
+type Rgb = readonly [number, number, number];
+
+function linear(value: number): number {
+  const v = value / 255;
+  return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+}
+
+/** The WCAG 2 contrast ratio of two colours. */
+function contrastRatio(first: Rgb, second: Rgb): number {
+  const luminance = ([r, g, b]: Rgb) =>
+    0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+  const [light, dark] = [luminance(first), luminance(second)].sort((x, y) => y - x) as [
+    number,
+    number,
+  ];
+  return (light + 0.05) / (dark + 0.05);
+}
+
+/** The OKLab distance of two colours, times 100: about 2 is a just-visible difference. */
+function okDistance(first: Rgb, second: Rgb): number {
+  const lab = ([r, g, b]: Rgb) => {
+    const [lr, lg, lb] = [linear(r), linear(g), linear(b)];
+    const l = Math.cbrt(0.4122214708 * lr + 0.5363325363 * lg + 0.0514459929 * lb);
+    const m = Math.cbrt(0.2119034982 * lr + 0.6806995451 * lg + 0.1073969566 * lb);
+    const s = Math.cbrt(0.0883024619 * lr + 0.2817188376 * lg + 0.6299787005 * lb);
+    return [
+      0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
+      1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+      0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
+    ];
+  };
+  const [x, y] = [lab(first), lab(second)];
+  return 100 * Math.hypot(x[0]! - y[0]!, x[1]! - y[1]!, x[2]! - y[2]!);
+}
+
+for (const theme of ['light', 'dark'] as const) {
+  test.describe(`Colour in ${theme}`, () => {
+    for (const surface of ['badges', 'badges-raised'] as const) {
+      test(`every badge tone keeps a pill fill that stands off ${surface}`, async ({ page }) => {
+        await openInTheme(page, theme);
+        const variants = ['neutral', 'info', 'accent', 'success', 'warning', 'danger'];
+        const pairs = await paintedPairs(
+          page,
+          variants.map(
+            (variant) =>
+              [
+                `[data-testid="${surface}"] .cinder-badge[data-cinder-variant="${variant}"]`,
+                `[data-testid="${surface}"]`,
+              ] as const,
+          ),
+        );
+        // The accent pill measured 1.8 on a raised surface in dark before the fix: a label with
+        // no visible fill, so it changed shape with the theme.
+        const floor = surface === 'badges-raised' ? 3 : 2;
+        for (const [badge, ground] of pairs) {
+          expect(okDistance(badge, ground)).toBeGreaterThanOrEqual(floor);
+        }
+      });
+    }
+
+    test('each meter segment tone stands off the track', async ({ page }) => {
+      await openInTheme(page, theme);
+      const pairs = await paintedPairs(
+        page,
+        [0, 1, 2].map(
+          (tier) =>
+            [
+              `[data-testid="meter"] .cinder-meter__share[data-cinder-tier="${tier}"]`,
+              '[data-testid="meter"] .cinder-meter__track',
+            ] as const,
+        ),
+      );
+      // Each tone is a visible step from the one before it.
+      for (const [index, [share]] of pairs.slice(1).entries()) {
+        expect(okDistance(share, pairs[index]![0])).toBeGreaterThanOrEqual(5);
+      }
+      for (const [share, track] of pairs) {
+        if (theme === 'dark') {
+          // Dark tones mixed toward the raised surface measured 3.4 and 2.0 to 1 against the
+          // track before the fix; they rise away from it now.
+          expect(contrastRatio(share, track)).toBeGreaterThanOrEqual(3);
+        } else {
+          // Light tones are paler steps of the accent over a grey track: a tint, never the
+          // track's own grey.
+          expect(okDistance(share, track)).toBeGreaterThanOrEqual(8);
+        }
+      }
+    });
+  });
+}

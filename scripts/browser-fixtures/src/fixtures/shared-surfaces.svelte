@@ -1,9 +1,11 @@
 <script lang="ts">
   import {
+    Badge,
     Button,
     DockedActionBar,
     GroupedList,
     GroupedListItem,
+    Meter,
     PageHeader,
   } from '@lostgradient/cinder';
 </script>
@@ -43,12 +45,50 @@
       </GroupedListItem>
     </GroupedList>
   </div>
+
+  <!-- Every badge tone is one pill shape in both themes: its fill stands off the surface. -->
+  {#snippet badges()}
+    <Badge variant="neutral">Neutral</Badge>
+    <Badge variant="info">Info</Badge>
+    <Badge variant="accent">Accent</Badge>
+    <Badge variant="success">Success</Badge>
+    <Badge variant="warning">Warning</Badge>
+    <Badge variant="danger">Danger</Badge>
+  {/snippet}
+  <div data-testid="badges" class="badge-row">{@render badges()}</div>
+  <div data-testid="badges-raised" class="badge-row raised">{@render badges()}</div>
+
+  <!-- Each meter segment tone stands off the track in both themes. -->
+  <div data-testid="meter">
+    <Meter
+      label="Today's budget"
+      value={70}
+      max={100}
+      segments={[
+        { label: 'Rules', value: 30 },
+        { label: 'Digests', value: 25 },
+        { label: 'Replies', value: 15 },
+      ]}
+    />
+  </div>
 </div>
 
 <style>
   .example-frame {
     display: grid;
     gap: var(--cinder-space-6);
+  }
+
+  .badge-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--cinder-space-2);
+    padding: var(--cinder-space-4);
+  }
+
+  .raised {
+    border-radius: var(--cinder-radius-surface);
+    background: var(--cinder-surface-raised);
   }
 
   .docked-column {
