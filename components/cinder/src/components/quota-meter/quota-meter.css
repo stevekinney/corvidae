@@ -2,7 +2,42 @@
 @import '../meter/meter.css';
 @layer cinder.components {
   .cinder-quota-meter {
-    display: block;
+    display: flex;
+    flex-direction: column;
+    gap: var(--cinder-space-1-5);
     width: 100%;
+  }
+
+  .cinder-quota-meter__head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--cinder-space-1) var(--cinder-space-3);
+  }
+
+  .cinder-quota-meter__label {
+    font-weight: var(--cinder-font-semibold);
+  }
+
+  .cinder-quota-meter__figure {
+    font-weight: var(--cinder-font-semibold);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .cinder-quota-meter__description {
+    font-size: var(--cinder-text-sm);
+    color: var(--cinder-text-muted);
+  }
+
+  /* A hard limit reached stops something: danger. A soft guide passed stops nothing: warning. */
+  .cinder-quota-meter[data-cinder-quota-state='over'][data-cinder-limit-kind='hard']
+    .cinder-meter__fill {
+    background: var(--cinder-status-danger-solid);
+  }
+
+  .cinder-quota-meter[data-cinder-quota-state='over'][data-cinder-limit-kind='soft']
+    .cinder-meter__fill {
+    background: var(--cinder-status-warning-indicator);
   }
 }
