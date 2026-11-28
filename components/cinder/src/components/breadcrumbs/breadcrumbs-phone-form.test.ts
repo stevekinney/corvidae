@@ -62,7 +62,7 @@ describe('Breadcrumbs phone form for another collapseBelow', () => {
       '.cinder-breadcrumbs[data-cinder-phone-below="640px"]',
     );
 
-    expect(fromStylesheet.length).toBe(5);
+    expect(fromStylesheet.length).toBe(6);
     expect(generated).toEqual(fromStylesheet);
   });
 });

@@ -1,6 +1,7 @@
 <script lang="ts">
   import {
     Badge,
+    Breadcrumbs,
     Button,
     DockedActionBar,
     GroupedList,
@@ -44,6 +45,19 @@
           the Reading label, skips the inbox, and marks it read after seven days.{/snippet}
       </GroupedListItem>
     </GroupedList>
+  </div>
+
+  <!-- On a phone the trail is a back link, a separator and the current page, and the back
+       chevron's ink starts on the page title's edge. -->
+  <div data-testid="breadcrumbs">
+    <Breadcrumbs
+      items={[
+        { label: 'Settings', href: '/settings' },
+        { label: 'Mail', href: '/settings/mail' },
+        { label: 'Budget' },
+      ]}
+    />
+    <PageHeader title="Budget" headingLevel={2} />
   </div>
 
   <!-- Every badge tone is one pill shape in both themes: its fill stands off the surface. -->

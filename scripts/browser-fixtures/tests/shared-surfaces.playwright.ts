@@ -300,3 +300,80 @@ for (const theme of ['light', 'dark'] as const) {
     });
   });
 }
+
+type PhoneTrail = {
+  chevronInkLeft: number;
+  titleLeft: number;
+  backRight: number;
+  currentLeft: number;
+  separators: { left: number; right: number; text: string }[];
+};
+
+function phoneTrail(page: Page): Promise<PhoneTrail> {
+  return page.getByTestId('breadcrumbs').evaluate((root): PhoneTrail => {
+    const path = root.querySelector<SVGGraphicsElement>('.cinder-breadcrumbs__back-icon path')!;
+    const svg = path.ownerSVGElement!;
+    // The path's own box in the 24-unit view box, scaled to the drawn icon: its ink, not its box.
+    const scale = svg.getBoundingClientRect().width / svg.viewBox.baseVal.width;
+    const strokeHalf = parseFloat(getComputedStyle(path).strokeWidth) / 2;
+    const chevronInkLeft =
+      svg.getBoundingClientRect().left + (path.getBBox().x - strokeHalf) * scale;
+    const walker = document.createTreeWalker(
+      root.querySelector('.cinder-page-header__title')!,
+      NodeFilter.SHOW_TEXT,
+      {
+        acceptNode: (node) =>
+          (node.textContent ?? '').trim() === ''
+            ? NodeFilter.FILTER_SKIP
+            : NodeFilter.FILTER_ACCEPT,
+      },
+    );
+    const range = document.createRange();
+    range.selectNodeContents(walker.nextNode()!);
+    return {
+      chevronInkLeft,
+      titleLeft: range.getBoundingClientRect().left,
+      backRight: root.querySelector('.cinder-breadcrumbs__back')!.getBoundingClientRect().right,
+      currentLeft: root.querySelector('.cinder-breadcrumbs__current')!.getBoundingClientRect().left,
+      separators: [...root.querySelectorAll<HTMLElement>('.cinder-breadcrumbs__separator')]
+        .filter((element) => element.getClientRects().length > 0)
+        .map((element) => ({
+          left: element.getBoundingClientRect().left,
+          right: element.getBoundingClientRect().right,
+          text: element.textContent?.trim() ?? '',
+        })),
+    };
+  });
+}
+
+test.describe('Breadcrumbs phone form', () => {
+  test('a separator stands between the back link and the current page', async ({ page }) => {
+    await openAt(page, 375);
+    const trail = await phoneTrail(page);
+    expect(trail.separators).toHaveLength(1);
+    const [separator] = trail.separators;
+    expect(separator!.text).toBe('/');
+    expect(separator!.left).toBeGreaterThanOrEqual(trail.backRight);
+    expect(separator!.right).toBeLessThanOrEqual(trail.currentLeft);
+  });
+
+  test("the back chevron's ink starts on the page title's edge", async ({ page }) => {
+    await openAt(page, 375);
+    const trail = await phoneTrail(page);
+    expect(Math.abs(trail.chevronInkLeft - trail.titleLeft)).toBeLessThanOrEqual(1);
+    // Only the chevron hangs: the link's box, and the hit area it carries, start on the trail's
+    // edge, so a trail that clips sideways never cuts a tap target (design review regression: a
+    // hanging link lost the left of its hit area under Interborough's clipping top bar).
+    const [link, nav] = await Promise.all([
+      page.locator('[data-testid="breadcrumbs"] .cinder-breadcrumbs__back').boundingBox(),
+      page.locator('[data-testid="breadcrumbs"] nav.cinder-breadcrumbs').boundingBox(),
+    ]);
+    expect(link!.x).toBeGreaterThanOrEqual(nav!.x - 0.5);
+    // A short parent label ("Mail") still answers a tap 44px wide, reaching past the link's end.
+    const hitWidth = await page
+      .locator('[data-testid="breadcrumbs"] .cinder-breadcrumbs__back')
+      .evaluate((element) => Number.parseFloat(getComputedStyle(element, '::after').width));
+    expect(link!.width).toBeLessThan(44);
+    expect(hitWidth).toBeGreaterThanOrEqual(44);
+  });
+});
