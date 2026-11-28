@@ -49,7 +49,7 @@ describe('SettingRow', () => {
     ).toBe('stretch');
   });
 
-  test('marks the public roomy stacking breakpoint without changing ordinary rows', () => {
+  test('marks the public tablet stacking breakpoint without changing ordinary rows', () => {
     const control = createRawSnippet(() => ({ render: () => '<input id="layout-setting" />' }));
     const inline = render(SettingRow, { props: { id: 'layout-setting', label: 'Name', control } });
     expect(
@@ -60,13 +60,13 @@ describe('SettingRow', () => {
     inline.unmount();
 
     const stacked = render(SettingRow, {
-      props: { id: 'layout-setting', label: 'Name', controlStackAt: 'roomy', control },
+      props: { id: 'layout-setting', label: 'Name', controlStackAt: 'tablet', control },
     });
     expect(
       stacked.container
         .querySelector('.cinder-setting-row')
         ?.getAttribute('data-cinder-control-stack-at'),
-    ).toBe('roomy');
+    ).toBe('tablet');
   });
 
   test('draws a description action after the description, inside the described paragraph', () => {

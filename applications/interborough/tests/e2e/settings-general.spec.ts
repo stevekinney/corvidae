@@ -328,19 +328,6 @@ test.describe('Settings › General', () => {
       expect(geometry.controlTop).toBeGreaterThanOrEqual(geometry.descriptionBottom);
     }
 
-    await page.setViewportSize({ width: 1280, height: 900 });
-    const wideGeometry = await runRow.evaluate((element) => {
-      const description = element.querySelector<HTMLElement>('.cinder-form-field__description');
-      const control = element.querySelector<HTMLElement>('input, select, [role="switch"]');
-      if (description === null || control === null) throw new Error('Expected General setting copy and control.');
-      return {
-        descriptionBottom: description.getBoundingClientRect().bottom,
-        controlTop: control.getBoundingClientRect().top,
-      };
-    });
-    expect(wideGeometry.controlTop).toBeLessThan(wideGeometry.descriptionBottom);
-    await page.setViewportSize({ width: 768, height: 900 });
-
     const advancedRows = page.getByTestId('settings-advanced').locator('[data-setting]');
     const rowGap = await advancedRows.nth(1).evaluate((element) => {
       const previous = element.previousElementSibling;
@@ -443,6 +430,18 @@ test.describe('Settings › General', () => {
       state: 'General stacked rows and quiet controls',
       source: SOURCE,
     });
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const wideGeometry = await runRow.evaluate((element) => {
+      const description = element.querySelector<HTMLElement>('.cinder-form-field__description');
+      const control = element.querySelector<HTMLElement>('input, select, [role="switch"]');
+      if (description === null || control === null)
+        throw new Error('Expected General setting copy and control.');
+      return {
+        descriptionBottom: description.getBoundingClientRect().bottom,
+        controlTop: control.getBoundingClientRect().top,
+      };
+    });
+    expect(wideGeometry.controlTop).toBeLessThan(wideGeometry.descriptionBottom);
   });
 
   test('advanced settings: ordinary rows stay visible while the additional settings are disclosed', async ({
@@ -574,7 +573,7 @@ test.describe('Settings › General', () => {
         const x = box.left + box.width / 2;
         const y = box.top + box.height / 2;
         const inset = 1;
-        const points = [
+        const points: readonly (readonly [number, number])[] = [
           [x, box.top + inset],
           [box.right - inset, y],
           [x, box.bottom - inset],

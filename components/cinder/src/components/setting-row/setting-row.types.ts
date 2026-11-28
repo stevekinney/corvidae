@@ -123,11 +123,11 @@ export type SettingRowProps = {
    */
   controlAlign?: 'end' | 'stretch';
   /**
-   * Uses the 48rem stacked breakpoint instead of the automatic 30rem breakpoint. Use it for a
-   * page whose explanatory rows should become one column at an intermediate container width while
-   * retaining the ordinary side-by-side layout on wide pages.
+   * Uses the documented tablet viewport breakpoint instead of the automatic 30rem container
+   * breakpoint. Use it for a page whose explanatory rows should become one column on a tablet
+   * while retaining the ordinary side-by-side layout on wide pages.
    */
-  controlStackAt?: 'roomy';
+  controlStackAt?: 'tablet';
   /** The setting's control, rendered with `FormField` context applied. */
   control: Snippet;
   /** Optional disclosure content rendered beneath the row. */

@@ -63,7 +63,7 @@
     /** The shared control treatment selected by the owning Settings page for its inputs and selects. */
     controlAppearance?: 'outlined' | 'filled' | undefined;
     /** The intermediate width at which the owning page stacks controls below explanatory copy. */
-    controlStackAt?: 'roomy' | undefined;
+    controlStackAt?: 'tablet' | undefined;
     /**
      * The value the setting applies by while it holds none (the snapshot's `effective` entry), shown
      * as the placeholder of an empty text or number field, so an empty field says what is in force.

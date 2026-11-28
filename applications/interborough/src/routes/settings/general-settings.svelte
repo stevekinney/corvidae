@@ -214,7 +214,7 @@
       {...phoneViewport.current ? {} : { identifier: copy.identifier }}
       description={remoteMode ? copy.remoteDescription : copy.description}
       {...remoteMode ? { managed: { message: copy.setByDeployment } } : {}}
-      controlStackAt="roomy"
+      controlStackAt="tablet"
     >
       {#snippet control()}
         <span class="weft-general__value" data-testid="storage-backend-value"
@@ -240,7 +240,7 @@
       keyState={stateOf(key)}
       {autosave}
       controlAppearance="filled"
-      controlStackAt="roomy"
+      controlStackAt="tablet"
       inForce={snapshot.effective[key]}
       appliedNote={appliedNoteOf(key)}
       reverted={revert.isReverted(key)}
@@ -315,7 +315,7 @@
           label={copy.label}
           {...phoneViewport.current ? {} : { identifier: copy.identifier }}
           description={copy.description}
-          controlStackAt="roomy"
+          controlStackAt="tablet"
         >
           {#snippet control()}
             <SegmentedControl
@@ -341,7 +341,7 @@
           label={copy.label}
           {...phoneViewport.current ? {} : { identifier: copy.identifier }}
           description={copy.description}
-          controlStackAt="roomy"
+          controlStackAt="tablet"
         >
           {#snippet control()}
             <Select
@@ -369,7 +369,7 @@
           label={copy.label}
           {...phoneViewport.current ? {} : { identifier: copy.identifier }}
           description={copy.description}
-          controlStackAt="roomy"
+          controlStackAt="tablet"
         >
           {#snippet control()}
             <Select
@@ -398,7 +398,7 @@
           label={copy.label}
           {...phoneViewport.current ? {} : { identifier: copy.identifier }}
           description={copy.description}
-          controlStackAt="roomy"
+          controlStackAt="tablet"
         >
           {#snippet control()}
             <Toggle
@@ -423,7 +423,7 @@
           id="weft-settings-data-folder"
           label={SETTINGS_COPY.about.dataFolder}
           description={SETTINGS_COPY.about.dataFolderDescription}
-          controlStackAt="roomy"
+          controlStackAt="tablet"
         >
           {#snippet control()}
             <CopyableValue
