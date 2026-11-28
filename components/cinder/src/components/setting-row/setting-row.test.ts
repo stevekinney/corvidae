@@ -53,9 +53,7 @@ describe('SettingRow', () => {
     const control = createRawSnippet(() => ({ render: () => '<input id="layout-setting" />' }));
     const inline = render(SettingRow, { props: { id: 'layout-setting', label: 'Name', control } });
     expect(
-      inline.container
-        .querySelector('.cinder-setting-row')
-        ?.hasAttribute('data-cinder-stacked'),
+      inline.container.querySelector('.cinder-setting-row')?.hasAttribute('data-cinder-stacked'),
     ).toBe(false);
     inline.unmount();
 
