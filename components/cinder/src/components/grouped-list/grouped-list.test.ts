@@ -53,10 +53,16 @@ describe('GroupedList', () => {
     expect(added).toEqual([]);
   });
 
-  test('stylesheet draws one rounded surface with no border and a borderless quick-add input', () => {
+  test('stylesheet draws one rounded surface, edged only by the page hairline, and a borderless quick-add input', () => {
     const css = readFileSync(new URL('./grouped-list.css', import.meta.url), 'utf8');
     expect(css).toMatch(/\.cinder-grouped-list__group \{[^}]*border-radius/);
-    expect(css.split('@media')[0]).not.toMatch(/\.cinder-grouped-list__group \{[^}]*border:/);
+    // The group's only edge is the page hairline (COR-2697): the structural border on the white
+    // light page, transparent in dark, and off where a surface that is not the page hides it.
+    const groupRule =
+      /\.cinder-grouped-list__group \{([^}]*)\}/.exec(css.split('@media')[0])?.[1] ?? '';
+    expect(groupRule.replace(/\s+/g, ' ')).toContain(
+      'border: var(--cinder-border-width) solid var(--_cinder-grouped-list-group-edge, var(--_cinder-page-edge));',
+    );
     expect(css).toMatch(/\.cinder-grouped-list__add-input \{[^}]*border: 0/);
   });
 

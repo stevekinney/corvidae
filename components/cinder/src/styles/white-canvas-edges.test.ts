@@ -57,9 +57,22 @@ describe('surfaces that met the page by fill draw the hairline on a white page',
     ).toContain(HAIRLINE);
   });
 
+  test('a GroupedList group draws the page hairline unless a surface it sits on hides it', () => {
+    // A modal drawer is the surface there, not the page, so it can turn the group's edge off
+    // (`--_cinder-grouped-list-group-edge`); everywhere else the group draws the page hairline.
+    expect(
+      declarations(
+        css('../components/grouped-list/grouped-list.css'),
+        '.cinder-grouped-list__group',
+        'border',
+      ),
+    ).toContain(
+      'var(--cinder-border-width) solid var(--_cinder-grouped-list-group-edge, var(--_cinder-page-edge))',
+    );
+  });
+
   for (const [file, selector] of [
     ['../components/list-detail/list-detail.css', '.cinder-list-detail__panels'],
-    ['../components/grouped-list/grouped-list.css', '.cinder-grouped-list__group'],
     [
       '../components/steps/steps.css',
       ".cinder-steps[data-cinder-variant='checklist'] .cinder-steps__list",

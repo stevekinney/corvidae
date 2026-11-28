@@ -124,4 +124,34 @@ for (const width of [375, 1280] as const) {
     });
     expect(Math.abs(lefts.header - lefts.title)).toBeLessThanOrEqual(1);
   });
+
+  // The white light page (COR-2697) edges a GroupedList group with the page hairline, but a modal
+  // drawer is the surface, not the page: the group draws no hairline there, so the header that lines
+  // up with the row text never sits inside a visible edge (owner decision, 2026-11-28).
+  test(`in light, a group draws the page hairline on the page but none in a modal drawer at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.emulateMedia({ colorScheme: 'light' });
+    await openFixture(page, 'drawer', { fixtureName: 'sheet-header-bar' });
+    await expect(page.locator('.cinder-drawer__body .cinder-grouped-list')).toBeVisible();
+    const edges = await page.evaluate(() => {
+      const alpha = (element: Element | null) => {
+        if (element === null) throw new Error('missing group');
+        const colour = getComputedStyle(element).borderTopColor;
+        const parts = colour.match(/[\d.]+/g)?.map(Number) ?? [];
+        return colour.startsWith('rgba') || colour.includes('/') ? (parts.at(-1) ?? 0) : 1;
+      };
+      return {
+        sheet: alpha(document.querySelector('.cinder-drawer__body .cinder-grouped-list__group')),
+        page: alpha(
+          [...document.querySelectorAll('.cinder-grouped-list__group')].find(
+            (group) => group.closest('.cinder-drawer') === null,
+          ) ?? null,
+        ),
+      };
+    });
+    expect(edges.sheet).toBe(0);
+    expect(edges.page).toBeGreaterThan(0);
+  });
 }
