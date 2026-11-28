@@ -238,6 +238,7 @@
       {form}
       keyState={stateOf(key)}
       {autosave}
+      controlAppearance="filled"
       inForce={snapshot.effective[key]}
       appliedNote={appliedNoteOf(key)}
       reverted={revert.isReverted(key)}
@@ -256,6 +257,13 @@
 />
 
 <div class="weft-general__content" role="group" aria-label={SETTINGS_COPY.formLabel}>
+  {#if phoneViewport.current}
+    <!-- The page header omits its description on a phone, so keep General's save timing beside the
+         settings it describes instead of leaving it implicit above the section selector. -->
+    <p class="weft-general__autosave-guidance" data-testid="settings-autosave-guidance">
+      {SETTINGS_COPY.general.intro}
+    </p>
+  {/if}
   {#each sections as section (section.id)}
     {#if section.id === 'advanced'}
       <Collapsible
@@ -266,7 +274,7 @@
         data-testid="settings-advanced"
       >
         <!-- A flat list has no card to pad its rows, so the list spaces them. -->
-        <FormSection columns={1}>
+        <FormSection columns={1} class="weft-general__advanced">
           {#each section.keys as key (key)}
             {@render field(key, false)}
           {/each}
@@ -336,6 +344,7 @@
               id="weft-setting-sidebar"
               label={copy.label}
               labelVisible={false}
+              appearance="filled"
               value={layout.sidebarCollapsed ? 'collapsed' : 'expanded'}
               options={[
                 { value: 'expanded', label: copy.options.expanded },
@@ -362,6 +371,7 @@
               id="weft-setting-default-agent"
               label={copy.label}
               labelVisible={false}
+              appearance="filled"
               value={agentChoice}
               options={(agents.data ?? [])
                 .filter((agent) => agent.ready || agent.name === agentChoice)
@@ -435,5 +445,20 @@
   .weft-general__value {
     font-weight: var(--cinder-font-semibold);
     white-space: nowrap;
+  }
+
+  /* General is the one Settings section whose header description is intentionally compacted on a
+     phone. The same sentence stays immediately before its first editable row. */
+  .weft-general__autosave-guidance {
+    margin: 0;
+    font-size: var(--cinder-text-sm);
+    line-height: var(--cinder-leading-normal);
+    color: var(--cinder-text-muted);
+  }
+
+  /* Advanced has no surrounding grouped card. Use the shared section gap to preserve the visual
+     separation between the end of one setting's explanation and the next setting's heading. */
+  :global(.weft-general__advanced) {
+    --cinder-form-section-gap: var(--cinder-space-6);
   }
 </style>

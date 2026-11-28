@@ -259,6 +259,167 @@ test.describe('Settings › General', () => {
     });
   });
 
+  test('phone General shows autosave guidance before editable settings and saves', async ({
+    page,
+  }) => {
+    const fixture = await stubSettings(page);
+    for (const width of [320, 375] as const) {
+      await page.setViewportSize({ width, height: 640 });
+      await page.goto(`${E2E_SHOWCASE_URL}${ROUTE}`);
+      await expect(page.locator('[data-view="settings"]')).toHaveAttribute('data-state', 'ready');
+
+      const guidance = page.getByTestId('settings-autosave-guidance');
+      const humanInput = settingRow(page, 'tools.humanInput').getByRole('switch', {
+        name: 'Human input',
+      });
+      await expect(guidance).toHaveText(SETTINGS_COPY.general.intro);
+      await expect(humanInput).toBeVisible();
+      const order = await readBoxes(page, { guidance, humanInput });
+      expect(
+        (order.guidance?.y ?? Number.POSITIVE_INFINITY) + (order.guidance?.height ?? 0),
+      ).toBeLessThanOrEqual(order.humanInput?.y ?? Number.NEGATIVE_INFINITY);
+
+      await humanInput.click();
+      await expect(settingRow(page, 'tools.humanInput').getByRole('status')).toContainText(
+        'Saved just now',
+      );
+      await expect.poll(() => fixture.updates.length).toBeGreaterThanOrEqual(width === 320 ? 1 : 2);
+      await captureForDesignReview(page, {
+        route: ROUTE,
+        state: 'phone General autosave guidance and saved setting',
+        source: SOURCE,
+      });
+    }
+  });
+
+  test('General uses stacked rows and quiet Cinder controls at 768px', async ({ page }) => {
+    await openGeneral(page);
+    await page.setViewportSize({ width: 768, height: 900 });
+    await page.getByRole('button', { name: 'Advanced', exact: true }).click();
+
+    const runRow = settingRow(page, 'engine.maxConcurrentRuns');
+    const advancedRow = settingRow(page, 'logs.maximumLinesPerRun');
+    const [runGeometry, advancedGeometry] = await Promise.all(
+      [runRow, advancedRow].map((row) =>
+        row.evaluate((element) => {
+          const title = element.querySelector<HTMLElement>('.cinder-form-field__label');
+          const description = element.querySelector<HTMLElement>('.cinder-form-field__description');
+          const control = element.querySelector<HTMLElement>('input, select, [role="switch"]');
+          if (title === null || description === null || control === null) {
+            throw new Error('Expected General setting row content.');
+          }
+          const titleBox = title.getBoundingClientRect();
+          const descriptionBox = description.getBoundingClientRect();
+          const controlBox = control.getBoundingClientRect();
+          return {
+            titleLeft: titleBox.left,
+            descriptionLeft: descriptionBox.left,
+            descriptionBottom: descriptionBox.bottom,
+            controlTop: controlBox.top,
+          };
+        }),
+      ),
+    );
+    if (runGeometry === undefined || advancedGeometry === undefined) {
+      throw new Error('Expected geometry for the General settings rows.');
+    }
+    for (const geometry of [runGeometry, advancedGeometry]) {
+      expect(Math.abs(geometry.titleLeft - geometry.descriptionLeft)).toBeLessThanOrEqual(1);
+      expect(geometry.controlTop).toBeGreaterThanOrEqual(geometry.descriptionBottom);
+    }
+
+    const advancedRows = page.getByTestId('settings-advanced').locator('[data-setting]');
+    const rowGap = await advancedRows.nth(1).evaluate((element) => {
+      const previous = element.previousElementSibling;
+      if (!(previous instanceof HTMLElement)) throw new Error('Expected a preceding Advanced row.');
+      return element.getBoundingClientRect().top - previous.getBoundingClientRect().bottom;
+    });
+    expect(rowGap).toBeGreaterThanOrEqual(24);
+
+    const number = runRow.getByRole('spinbutton');
+    const select = settingRow(page, 'sidebar').getByRole('combobox');
+    const toolsGroup = page
+      .getByRole('heading', { level: 2, name: 'Tools' })
+      .locator('xpath=ancestor::section[1]')
+      .locator('.cinder-form-section__grid');
+    await expect(number).toHaveAttribute('data-cinder-appearance', 'filled');
+    await expect(select).toHaveAttribute('data-cinder-appearance', 'filled');
+    const controlStyles = await Promise.all(
+      [number, select].map((control) =>
+        control.evaluate((element) => {
+          const paint = (background: string, foreground: string): number[] => {
+            const canvas = document.createElement('canvas');
+            canvas.width = 1;
+            canvas.height = 1;
+            const context = canvas.getContext('2d');
+            if (context === null) throw new Error('Canvas context is unavailable.');
+            context.fillStyle = background;
+            context.fillRect(0, 0, 1, 1);
+            context.fillStyle = foreground;
+            context.fillRect(0, 0, 1, 1);
+            return [...context.getImageData(0, 0, 1, 1).data]
+              .slice(0, 3)
+              .map((channel) => channel / 255);
+          };
+          const luminance = (channels: number[]) =>
+            channels.reduce(
+              (total, channel, index) =>
+                total +
+                [0.2126, 0.7152, 0.0722][index]! *
+                  (channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4),
+              0,
+            );
+          const measure = () => {
+            const style = getComputedStyle(element);
+            const ground = paint(style.backgroundColor, style.backgroundColor);
+            const edge = paint(style.backgroundColor, style.borderTopColor);
+            return {
+              background: style.backgroundColor,
+              border: style.borderTopColor,
+              contrast:
+                (Math.max(luminance(ground), luminance(edge)) + 0.05) /
+                (Math.min(luminance(ground), luminance(edge)) + 0.05),
+            };
+          };
+          const candidate = measure();
+          element.setAttribute('data-cinder-appearance', 'outlined');
+          const baseline = measure();
+          element.setAttribute('data-cinder-appearance', 'filled');
+          return { baseline, candidate };
+        }),
+      ),
+    );
+    expect(
+      controlStyles.every(
+        (style) => style?.candidate.contrast !== undefined && style.candidate.contrast >= 3,
+      ),
+    ).toBe(true);
+    expect(
+      controlStyles.every((style) => style?.candidate.background !== style?.baseline.background),
+    ).toBe(true);
+    await number.focus();
+    await expect(number).toBeFocused();
+    expect(
+      await number.evaluate((element) => {
+        const style = getComputedStyle(element);
+        return element.matches(':focus-visible') && style.boxShadow !== 'none';
+      }),
+    ).toBe(true);
+    expect(
+      await toolsGroup.evaluate((element) => {
+        const root = getComputedStyle(document.documentElement);
+        return (
+          getComputedStyle(element).borderTopColor === root.getPropertyValue('--cinder-border')
+        );
+      }),
+    ).toBe(true);
+    await captureForDesignReview(page, {
+      route: ROUTE,
+      state: 'General stacked rows and quiet controls',
+      source: SOURCE,
+    });
+  });
+
   test('advanced settings: ordinary rows stay visible while the additional settings are disclosed', async ({
     page,
   }) => {
@@ -362,6 +523,53 @@ test.describe('Settings › General', () => {
           );
         }),
       ).toBe(true);
+    });
+  });
+
+  test.describe('pending restart touch reach', () => {
+    test.use({ hasTouch: true, isMobile: true, viewport: { width: 320, height: 640 } });
+
+    test('keeps Human input above Main tabs with its whole touch target reachable', async ({
+      page,
+    }) => {
+      await openGeneral(page);
+      await page.setViewportSize({ width: 320, height: 640 });
+      await expect(page.getByTestId('settings-restart-summary')).toBeVisible();
+      const humanInput = settingRow(page, 'tools.humanInput').getByRole('switch', {
+        name: 'Human input',
+      });
+      const tabs = page.getByRole('navigation', { name: 'Main tabs' });
+      await humanInput.scrollIntoViewIfNeeded();
+      const { target, bar } = await readBoxes(page, { target: humanInput, bar: tabs });
+      expect((target?.y ?? Number.POSITIVE_INFINITY) + (target?.height ?? 0)).toBeLessThanOrEqual(
+        bar?.y ?? Number.NEGATIVE_INFINITY,
+      );
+      const hitTest = await humanInput.evaluate((element) => {
+        const box = element.getBoundingClientRect();
+        const x = box.left + box.width / 2;
+        const y = box.top + box.height / 2;
+        return [-21.5, 21.5].flatMap((offsetY) =>
+          [-21.5, 21.5].map((offsetX) =>
+            element.contains(document.elementFromPoint(x + offsetX, y + offsetY)),
+          ),
+        );
+      });
+      expect(hitTest).toEqual([true, true, true, true]);
+      const home = tabs.getByRole('link', { name: 'Home', exact: true });
+      await expect(home).toBeVisible();
+      expect(
+        await home.evaluate((element) => {
+          const box = element.getBoundingClientRect();
+          return element.contains(
+            document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2),
+          );
+        }),
+      ).toBe(true);
+      await captureForDesignReview(page, {
+        route: ROUTE,
+        state: 'General pending restart Human input touch reach',
+        source: SOURCE,
+      });
     });
   });
 
