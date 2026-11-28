@@ -12,6 +12,12 @@
     Statistic,
     StatisticGroup,
     StatusDot,
+    Table,
+    TableBody,
+    TableCell,
+    TableHeader,
+    TableHeaderCell,
+    TableRow,
   } from '@lostgradient/cinder';
 </script>
 
@@ -81,6 +87,38 @@
         {#snippet title()}Budget{/snippet}
       </GroupedListItem>
     </GroupedList>
+  </div>
+
+  <!-- A table too wide for a phone scrolls inside its frame with a cue at the inline end, its
+       first column pinned so each row keeps its name. -->
+  <div data-testid="table">
+    <Table caption="Rule runs">
+      <TableHeader>
+        <TableRow>
+          <TableHeaderCell>Rule</TableHeaderCell>
+          <TableHeaderCell>Runs today</TableHeaderCell>
+          <TableHeaderCell>Messages moved</TableHeaderCell>
+          <TableHeaderCell>Spent</TableHeaderCell>
+          <TableHeaderCell>Last run</TableHeaderCell>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        <TableRow>
+          <TableCell>Newsletters to Reading</TableCell>
+          <TableCell>288</TableCell>
+          <TableCell>1,204</TableCell>
+          <TableCell>$1.20</TableCell>
+          <TableCell>4 minutes ago</TableCell>
+        </TableRow>
+        <TableRow>
+          <TableCell>Receipts to Finance</TableCell>
+          <TableCell>96</TableCell>
+          <TableCell>80</TableCell>
+          <TableCell>$0.40</TableCell>
+          <TableCell>An hour ago</TableCell>
+        </TableRow>
+      </TableBody>
+    </Table>
   </div>
 
   <!-- On a phone the trail is a back link, a separator and the current page, and the back

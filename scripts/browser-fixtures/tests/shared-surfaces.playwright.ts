@@ -218,6 +218,51 @@ test.describe('StatisticGroup', () => {
   });
 });
 
+type PhoneTable = {
+  overflows: boolean;
+  pageScrollsSideways: boolean;
+  fadeOpacity: number;
+  firstCellLeftBefore: number;
+  firstCellLeftAfter: number;
+  scrollLeft: number;
+};
+
+function phoneTable(page: Page): Promise<PhoneTable> {
+  return page.getByTestId('table').evaluate(async (root): Promise<PhoneTable> => {
+    const scroller = root.querySelector<HTMLElement>('.cinder-table-scroll')!;
+    const firstCell = () =>
+      root.querySelector('tbody tr td, tbody tr th')!.getBoundingClientRect().left;
+    const fadeOpacity = Number.parseFloat(getComputedStyle(scroller, '::after').opacity);
+    const before = firstCell();
+    scroller.scrollLeft = 120;
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    return {
+      overflows: scroller.scrollWidth > scroller.clientWidth,
+      pageScrollsSideways: document.documentElement.scrollWidth > window.innerWidth,
+      fadeOpacity,
+      firstCellLeftBefore: before,
+      firstCellLeftAfter: firstCell(),
+      scrollLeft: scroller.scrollLeft,
+    };
+  });
+}
+
+test.describe('Table on a phone', () => {
+  test('at 375px a wide table scrolls in its frame with a cue, its first column pinned', async ({
+    page,
+  }) => {
+    await openAt(page, 375);
+    // Before the fix the scroll box grew to the table in the page's grid: it never overflowed,
+    // drew no fade, and the page itself scrolled sideways.
+    const table = await phoneTable(page);
+    expect(table.overflows).toBe(true);
+    expect(table.pageScrollsSideways).toBe(false);
+    expect(table.fadeOpacity).toBeGreaterThan(0.5);
+    expect(table.scrollLeft).toBeGreaterThan(0);
+    expect(Math.abs(table.firstCellLeftAfter - table.firstCellLeftBefore)).toBeLessThanOrEqual(1);
+  });
+});
+
 /** How many average characters wide an element's widest line is. */
 function measureInCharacters(page: Page, selector: string): Promise<number> {
   return page

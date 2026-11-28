@@ -38,7 +38,7 @@ See the [tabular family boundaries](https://github.com/stevekinney/cinder/blob/m
 </Table>
 ```
 
-A table scrolls by default. The Table root stays a native `<table>`; Cinder generates a focusable `.cinder-table-scroll` wrapper that owns the frame (the border, the radius and the clip) and the horizontal overflow, with a visible scrollbar and a fade at the inline end, so the page never scrolls sideways. Use `scrollContainerProps` to label, style, or override attributes on that generated wrapper. When `stickyHeader` is set, the generated wrapper is the sticky header's scroll container; set a bounded block size on `scrollContainerProps` when the table should scroll vertically inside that wrapper.
+A table scrolls by default. The Table root stays a native `<table>`; Cinder generates a focusable `.cinder-table-scroll` wrapper that owns the frame (the border, the radius and the clip) and the horizontal overflow, with a visible scrollbar and a fade at the inline end, so the page never scrolls sideways. The wrapper's width is always its container's, never its table's, so a table in a grid or flex column scrolls inside its frame rather than widening the column. A framed table that scrolls keeps its first column pinned while the others scroll under it, so each row keeps its name on a phone; a `fit`, selectable or frameless table does not pin. Use `scrollContainerProps` to label, style, or override attributes on that generated wrapper. When `stickyHeader` is set, the generated wrapper is the sticky header's scroll container; set a bounded block size on `scrollContainerProps` when the table should scroll vertically inside that wrapper.
 
 ### Theme column headers
 

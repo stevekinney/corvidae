@@ -64,6 +64,12 @@
     align-items: flex-start;
     inline-size: 100%;
     max-inline-size: 100%;
+    /* Its width is its container's, never its table's: without inline-size containment the box's
+     * min-content width is the table's, so in a grid or flex column (a page's own layout) the
+     * column grew to the table, the page scrolled sideways, and the box never overflowed to show
+     * its scrollbar and fade, nor measured narrow enough for a `fit` table to stack (2026-11-28
+     * review: trailing columns clipped at 375 with no scroll cue). */
+    contain: inline-size;
     overflow-x: auto;
     overscroll-behavior-inline: contain;
     -webkit-overflow-scrolling: touch;
@@ -959,6 +965,59 @@
   .cinder-table .cinder-table__row:is([data-cinder-open], [data-cinder-current]),
   .cinder-table .cinder-table__row:is([data-cinder-open], [data-cinder-current]):hover {
     background: color-mix(in oklch, var(--cinder-accent-solid), transparent 92%);
+  }
+
+  /* ----------------------------------------
+ * Pinned first column
+ * A framed table that scrolls sideways keeps its first column, the row's name, in place while the
+ * other columns scroll under it, so a row is never a run of values with no name (2026-11-28
+ * review). The cell paints the table's fill under the row's own state colour, since the columns
+ * scroll beneath it, and a hairline marks its inline end. A `fit` table never scrolls, a
+ * selectable table's first column is its checkbox, and a frameless table has no fill to paint,
+ * so none of them pins.
+ * ---------------------------------------- */
+
+  .cinder-table-scroll:not([data-cinder-frameless])
+    > .cinder-table:not([data-cinder-fit], [data-cinder-selectable], [data-cinder-stacked])
+    > :is(.cinder-table__header, .cinder-table__body)
+    > .cinder-table__row
+    > :first-child {
+    /* @runtime-state */
+    --_cinder-table-pin-tint: transparent;
+
+    position: sticky;
+    inset-inline-start: 0;
+    z-index: 1;
+    background:
+      linear-gradient(var(--_cinder-table-pin-tint), var(--_cinder-table-pin-tint)),
+      var(--_cinder-table-fill);
+    box-shadow: inset calc(var(--cinder-border-width) * -1) 0 0 var(--cinder-border-muted);
+  }
+
+  .cinder-table-scroll:not([data-cinder-frameless])
+    > .cinder-table:not([data-cinder-fit], [data-cinder-selectable], [data-cinder-stacked])
+    > .cinder-table__body
+    > .cinder-table__row:is([data-cinder-open], [data-cinder-current])
+    > :first-child {
+    --_cinder-table-pin-tint: color-mix(in oklch, var(--cinder-accent-solid), transparent 92%);
+  }
+
+  @media (hover: hover) {
+    .cinder-table-scroll:not([data-cinder-frameless])
+      > .cinder-table:not([data-cinder-fit], [data-cinder-selectable], [data-cinder-stacked])
+      > .cinder-table__body
+      > .cinder-table__row:hover:not([data-cinder-open], [data-cinder-current])
+      > :first-child {
+      --_cinder-table-pin-tint: var(--_cinder-table-row-hover);
+    }
+  }
+
+  .cinder-table-scroll:not([data-cinder-frameless])
+    > .cinder-table:not([data-cinder-fit], [data-cinder-selectable], [data-cinder-stacked])
+    > :is(.cinder-table__header, .cinder-table__body)
+    > .cinder-table__row
+    > :first-child:dir(rtl) {
+    box-shadow: inset var(--cinder-border-width) 0 0 var(--cinder-border-muted);
   }
 
   @media (forced-colors: active) {
