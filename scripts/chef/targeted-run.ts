@@ -51,7 +51,9 @@
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 
+import { candidatePreflight } from './candidate-preflight.ts';
 import { bindCandidateDispatch } from './discretionary-ci-decision.ts';
+import { loadRepositoryConfig } from './repository-config.ts';
 
 import {
   changedFiles,
@@ -108,6 +110,7 @@ export interface VerificationBinding {
   plan: string;
   /** The candidate's base commit. */
   base: string;
+  candidate?: string;
 }
 
 /** Why `binding` is not a well-formed one, or `undefined` when it is. */
@@ -116,6 +119,8 @@ function bindingProblem(binding: VerificationBinding): string | undefined {
     return '--verification-request must be a SHA-256 request key.';
   if (!/^[0-9a-f]{64}$/.test(binding.plan)) return '--verification-plan must be a SHA-256 digest.';
   if (!/^[0-9a-f]{40}$/.test(binding.base)) return '--verification-base must be a commit SHA.';
+  if (binding.candidate !== undefined && !/^[0-9a-f]{40}$/.test(binding.candidate))
+    return 'candidate must be a full commit SHA.';
   return undefined;
 }
 
@@ -134,6 +139,7 @@ export function buildFullRunCommand(ref: string, binding?: VerificationBinding):
       '-f',
       `verification_base=${binding.base}`,
     );
+  if (binding?.candidate !== undefined) command.push('-f', `chef_candidate=${binding.candidate}`);
   return command;
 }
 
@@ -154,6 +160,8 @@ export function dispatchVerificationRun(
   if (!/^[\w./-]+$/.test(ref)) throw new UsageError(`'${ref}' is not a branch name.`);
   const command = buildFullRunCommand(ref, binding);
   if (options.dryRun === true) return { command, printed: '' };
+  if (binding.candidate === undefined)
+    throw new UsageError('A bound dispatch needs the exact candidate.');
   const result = runner(command, options.cwd === undefined ? undefined : { cwd: options.cwd });
   if (result.code !== 0)
     throw new UsageError(`gh workflow run failed: ${result.stderr.trim().split('\n')[0] ?? ''}`);
@@ -384,6 +392,15 @@ export function run(
   const text = command.map(shellQuote).join(' ') + note + fullRun;
   if (approvalPath !== undefined) notes.push(`recorded coordinator decision: ${approvalPath}`);
   if (!dryRun && approvalPath === undefined) {
+    if (requiredCheck !== undefined) {
+      (dependencies.preflight ?? candidatePreflight)({
+        root: REPOSITORY_ROOT,
+        base: git(runner, ['rev-parse', 'origin/main']),
+        head: expectedHead ?? '',
+        branch: ref,
+        repository: loadRepositoryConfig().repository,
+      });
+    }
     const result = runner(command);
     if (result.code !== 0)
       throw new UsageError(`gh workflow run failed: ${result.stderr.trim().split('\n')[0] ?? ''}`);

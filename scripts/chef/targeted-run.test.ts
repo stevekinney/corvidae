@@ -94,6 +94,7 @@ function fake(
       exists: (path) => existing.includes(path),
       knownSlugs: () => known,
       context: () => context(changed),
+      preflight: () => {},
     },
     calls,
   };
@@ -598,6 +599,29 @@ describe('run', () => {
         `chef_candidate=${head}`,
       ],
     ]);
+  });
+
+  test('a failed required preflight does not dispatch', () => {
+    const { dependencies, calls } = fake([]);
+    dependencies.preflight = () => {
+      throw new Error('lint failed');
+    };
+    expect(() =>
+      run(
+        [
+          '--ref',
+          'b',
+          '--fixture-components',
+          'approval-card',
+          '--required-check',
+          'COR-2652:AC1',
+          '--head',
+          head,
+        ],
+        dependencies,
+      ),
+    ).toThrow('lint failed');
+    expect(calls.some((call) => call[0] === 'gh')).toBe(false);
   });
 
   test('refuses an unknown slug with the valid ones, before any dispatch', () => {

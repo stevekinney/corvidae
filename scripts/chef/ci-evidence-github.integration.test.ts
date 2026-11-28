@@ -130,6 +130,7 @@ function fixture(
   const provider = createGitHubCiEvidenceProvider({
     repository: input.repository,
     dispatchRef: 'candidate-branch',
+    preflight: () => {},
     git,
     raw: {
       run(argv) {
@@ -262,6 +263,12 @@ scenarios.scenario(
   async () => {
     const input = request();
     const { commands, provider } = fixture(input);
+    expect(await throwingRejectionOf(provider.dispatch(input))).toThrow(
+      'fresh candidate preflight',
+    );
+    expect(commands.some((command) => command.slice(0, 3).join(' ') === 'gh workflow run')).toBe(
+      false,
+    );
     const runs = await provider.findRuns(input);
     expect(runs).toEqual([
       expect.objectContaining({
@@ -271,6 +278,7 @@ scenarios.scenario(
         jobs: ['Evidence aggregate'],
       }),
     ]);
+    await provider.preflight?.(input);
     await provider.dispatch(input);
     expect(commands.at(-1)).toEqual([
       'gh',
@@ -287,6 +295,8 @@ scenarios.scenario(
       `verification_plan=${input.verificationPlanDigest}`,
       '-f',
       `verification_base=${input.base}`,
+      '-f',
+      `chef_candidate=${input.candidate}`,
     ]);
   },
 );

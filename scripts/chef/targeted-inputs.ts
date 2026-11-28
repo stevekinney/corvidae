@@ -70,6 +70,13 @@ export interface TargetedInputs {
 }
 
 export interface TargetedDependencies {
+  preflight?: (input: {
+    root: string;
+    base: string;
+    head: string;
+    branch: string;
+    repository: string;
+  }) => void;
   runner: Runner;
   /** Whether a path exists, from the repository root. */
   exists: (path: string) => boolean;
