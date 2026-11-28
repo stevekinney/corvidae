@@ -349,12 +349,13 @@ test.describe('Settings › General', () => {
     await expect(number).toHaveAttribute('data-cinder-quiet-border');
     await expect(select).toHaveAttribute('data-cinder-appearance', 'outlined');
     await expect(select).toHaveAttribute('data-cinder-quiet-border');
-    const controlStyles = await Promise.all(
-      [
-        { name: 'number', control: number },
-        { name: 'select', control: select },
-      ].map(({ name, control }) =>
-        control.evaluate((element, controlName: string) => {
+    const controlStyles = [];
+    for (const { name, control } of [
+      { name: 'number', control: number },
+      { name: 'select', control: select },
+    ]) {
+      controlStyles.push(
+        await control.evaluate((element, controlName: string) => {
           const surface =
             controlName === 'number'
               ? element.closest<HTMLElement>('.cinder-input-group')
@@ -416,7 +417,8 @@ test.describe('Settings › General', () => {
           const originalTransition = surface.style.transition;
           surface.style.transition = 'none';
           void surface.getBoundingClientRect();
-          if (controlName === 'number') surface.classList.remove('cinder-input-group--quiet-border');
+          if (controlName === 'number')
+            surface.classList.remove('cinder-input-group--quiet-border');
           element.removeAttribute('data-cinder-quiet-border');
           void surface.getBoundingClientRect();
           const baseline = measure();
@@ -427,8 +429,8 @@ test.describe('Settings › General', () => {
           surface.style.transition = originalTransition;
           return { name: controlName, baseline, candidate };
         }, name),
-      ),
-    );
+      );
+    }
     expect(
       controlStyles.every((style) => style.candidate.background === style.baseline.background),
     ).toBe(true);

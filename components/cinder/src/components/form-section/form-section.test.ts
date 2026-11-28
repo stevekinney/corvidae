@@ -341,9 +341,9 @@ describe('FormSection grouped', () => {
     const { container } = render(FormSection, {
       props: { heading: 'Runs', grouped: true, borderTone: 'muted', children: twoRows },
     });
-    expect(container.querySelector('.cinder-form-section')?.getAttribute('data-cinder-border-tone')).toBe(
-      'muted',
-    );
+    expect(
+      container.querySelector('.cinder-form-section')?.getAttribute('data-cinder-border-tone'),
+    ).toBe('muted');
     expect(formSectionStyles).toMatch(
       /\[data-grouped='true'\]\[data-cinder-border-tone='muted'\][\s\S]*?border-color: var\(--cinder-border-muted\);/,
     );

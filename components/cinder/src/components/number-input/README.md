@@ -49,6 +49,7 @@ By default the number is reported when the field is left, when Enter is pressed,
 | `max` | `number` | no | — |  |
 | `min` | `number` | no | — |  |
 | `name` | `string` | no | — |  |
+| `quietBorder` | `boolean` | no | — | Uses the shared quiet resting boundary for a filled settings control. |
 | `required` | `boolean` | no | — |  |
 | `size` | `"sm"` \| `"md"` \| `"lg"` | no | `"md"` | Height step from the shared `--cinder-control-height-*` scale: `sm` 28px, `md` 32px, `lg` 40px, the same heights as an Input of that size. |
 | `step` | `number` | no | — |  |

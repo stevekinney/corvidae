@@ -64,7 +64,9 @@ describe('Select', () => {
       },
     });
     expect(
-      listbox.container.querySelector('[role="combobox"]')?.hasAttribute('data-cinder-quiet-border'),
+      listbox.container
+        .querySelector('[role="combobox"]')
+        ?.hasAttribute('data-cinder-quiet-border'),
     ).toBe(true);
   });
 
