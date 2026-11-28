@@ -1,9 +1,13 @@
+import { sha256HexSync, timingSafeEqualHex } from '@lostgradient/cryptography';
 import type { ConditionalBatchCondition } from '@lostgradient/storage';
-import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { VerifiedGrant } from '../http.ts';
 import { OAuthStore, type OAuthClient } from '../oauth-store.ts';
-import { fetchClientIdMetadataDocument } from './client-metadata-documents.ts';
+import {
+  fetchClientIdMetadataDocument,
+  type ClientMetadataDocumentFetchDependencies,
+} from './client-metadata-documents.ts';
 import { isValidClientName, isValidRedirectUri } from './security-utilities.ts';
 
 type Identity = {
@@ -29,9 +33,14 @@ type Options = {
     }): Promise<{ delegableScopes: string[] } | null>;
   };
   notifyGrantRevoked?: (grantId: string) => Promise<void>;
+  /**
+   * Dependencies for resolving and fetching a URL-form client ID metadata document.
+   * Workers should supply their DNS resolver here because they do not expose a local resolver.
+   */
+  clientMetadataDocumentFetch?: ClientMetadataDocumentFetchDependencies;
 };
 const random = () => randomBytes(32).toString('base64url');
-const digest = (value: string) => createHash('sha256').update(value).digest('hex');
+const digest = (value: string) => sha256HexSync(value);
 const escape = (value: string) =>
   value
     .replaceAll('&', '&amp;')
@@ -88,6 +97,7 @@ type HostedProfileOptions<T extends { delegableScopes: string[] }> = {
   defaultScopes: string[];
   scopeDescriptions: Record<string, string>;
   notifyGrantRevoked?: (grantId: string) => Promise<void>;
+  clientMetadataDocumentFetch?: ClientMetadataDocumentFetchDependencies;
   subscribeGrantRevocation?: (grantId: string, listener: () => void) => () => void;
 };
 
@@ -114,6 +124,9 @@ export function hostedOAuth<T extends { delegableScopes: string[] }>(
     stores: configuration.stores,
     defaultScopes: [...configuration.defaultScopes],
     scopeDescriptions: { ...configuration.scopeDescriptions },
+    ...(configuration.clientMetadataDocumentFetch === undefined
+      ? {}
+      : { clientMetadataDocumentFetch: { ...configuration.clientMetadataDocumentFetch } }),
     ...(configuration.notifyGrantRevoked === undefined
       ? {}
       : { notifyGrantRevoked: configuration.notifyGrantRevoked.bind(configuration) }),
@@ -152,6 +165,9 @@ export function hostedOAuth<T extends { delegableScopes: string[] }>(
         scopeDescriptions: profile.scopeDescriptions,
         store: profile.stores,
         identity: profile.identity,
+        ...(profile.clientMetadataDocumentFetch === undefined
+          ? {}
+          : { clientMetadataDocumentFetch: profile.clientMetadataDocumentFetch }),
         ...(profile.notifyGrantRevoked === undefined
           ? {}
           : { notifyGrantRevoked: profile.notifyGrantRevoked }),
@@ -209,7 +225,7 @@ function createHostedOAuth(configuration: Options) {
   const clientFor = async (id: string): Promise<OAuthClient | null> => {
     const saved = await options.store.getClient(id);
     if (saved) return saved.issuer === options.issuer ? saved : null;
-    const document = await fetchClientIdMetadataDocument(id);
+    const document = await fetchClientIdMetadataDocument(id, options.clientMetadataDocumentFetch);
     return document
       ? {
           issuer: options.issuer,
@@ -234,9 +250,7 @@ function createHostedOAuth(configuration: Options) {
       (client.secretExpiresAt !== null && client.secretExpiresAt <= Date.now())
     )
       return null;
-    const actual = Buffer.from(digest(secret), 'hex');
-    const expected = Buffer.from(client.secretHash, 'hex');
-    return actual.length === expected.length && timingSafeEqual(actual, expected) ? client : null;
+    return timingSafeEqualHex(digest(secret), client.secretHash) ? client : null;
   };
   const authority = (identity: { subject: string; tenant: string }) =>
     options.identity.principalForGrant({ subject: identity.subject, tenant: identity.tenant });
@@ -351,7 +365,8 @@ function createHostedOAuth(configuration: Options) {
         headers: {
           'content-type': 'text/html; charset=utf-8',
           'cache-control': 'no-store',
-          'content-security-policy': "default-src 'none'; form-action 'self'; base-uri 'none'",
+          // Chromium applies form-action to the redirect after the form submission.
+          'content-security-policy': `default-src 'none'; form-action 'self' ${new URL(redirect).origin}; base-uri 'none'`,
           'x-content-type-options': 'nosniff',
         },
       },

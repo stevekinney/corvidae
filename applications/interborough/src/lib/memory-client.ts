@@ -9,8 +9,9 @@
  * `bureau.memory:write`; a legal hold, releasing a quarantined memory, and listing the quarantined (`list` with `state: 'quarantined'`) need `bureau.memory:govern`. A caller without the scope is
  * answered `Forbidden` whatever it owns.
  */
-import { HttpClientError } from '@lostgradient/weft';
+import { HttpClientError } from '@lostgradient/weft/client';
 
+import type { CatalogOperations } from '@lostgradient/bureau-sdk';
 import { bureauClient, type BureauOutput } from './bureau-api.ts';
 import type { Fetcher } from './bureau-client.ts';
 
@@ -96,8 +97,9 @@ export async function getMemory(
   agentId: string,
   id: string,
   options?: Options,
+  client: Pick<CatalogOperations, 'bureau.memory.get'> = bureauClient,
 ): Promise<MemoryDetail> {
-  return bureauClient['bureau.memory.get']({ agentId, id }, options);
+  return client['bureau.memory.get']({ agentId, id }, options);
 }
 
 /**

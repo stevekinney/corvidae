@@ -19,6 +19,7 @@ import {
   workflowFileDirectory,
   workflowObjectSource,
 } from '@lostgradient/bureau/sources';
+import type { S3ObjectStoreOperations } from '@lostgradient/object-store';
 import { storageConditionalBatch, type Storage } from '@lostgradient/storage';
 import { BunSQLiteStorage } from '@lostgradient/storage-bun-sqlite';
 import { PostgresStorage } from '@lostgradient/storage-postgres';
@@ -152,10 +153,18 @@ export type ContentKind = {
 /** The content kinds a host knows, keyed by the `kind` of a {@link ContentLocation}. */
 export type ContentKinds = Readonly<Record<string, ContentKind>>;
 
-/** The `Bun.S3Client` remote mode holds, or an error: a bucket location with no client is a bug. */
-function requireClient(bungalow: Bungalow): Bun.S3Client {
-  const client = bungalow.s3Client();
-  if (client === undefined) throw new Error('The home names a bucket but has no S3 client.');
+/** The object store remote mode holds, or an error: a bucket location with no client is a bug. */
+function hasConditionalRemove(
+  client: ReturnType<Bungalow['objectStore']>,
+): client is S3ObjectStoreOperations {
+  return client !== undefined && 'remove' in client && typeof client.remove === 'function';
+}
+
+function requireClient(bungalow: Bungalow): S3ObjectStoreOperations {
+  const client = bungalow.objectStore();
+  if (!hasConditionalRemove(client)) {
+    throw new Error('The home names a bucket but has no S3 client with conditional remove.');
+  }
   return client;
 }
 
@@ -240,23 +249,23 @@ export const DEFAULT_CONTENT_KINDS: ContentKinds = {
   s3: {
     createAgentSource: (bungalow, content, tools) =>
       agentObjectSource(bucketOf(content), {
-        client: requireClient(bungalow),
+        operations: requireClient(bungalow),
         tools,
         pollIntervalMilliseconds: REMOTE_POLL_INTERVAL_MILLISECONDS,
       }),
     createWorkflowSource: (bungalow, content) =>
       workflowObjectSource(bucketOf(content), {
-        client: requireClient(bungalow),
+        operations: requireClient(bungalow),
         pollIntervalMilliseconds: REMOTE_POLL_INTERVAL_MILLISECONDS,
       }),
     createValidatorSource: (bungalow, content) =>
       validatorObjectSource(bucketOf(content), {
-        client: requireClient(bungalow),
+        operations: requireClient(bungalow),
         pollIntervalMilliseconds: REMOTE_POLL_INTERVAL_MILLISECONDS,
       }),
     createGuardrailSource: (bungalow, content) =>
       guardrailObjectSource(bucketOf(content), {
-        client: requireClient(bungalow),
+        operations: requireClient(bungalow),
         pollIntervalMilliseconds: REMOTE_POLL_INTERVAL_MILLISECONDS,
       }),
     describe: (content) => {

@@ -55,8 +55,8 @@ function clientWith(entries: WorkflowTimelineEntry[], chunks: Record<string, unk
   return {
     requests,
     client: {
-      getTimeline: async () => entries,
       operations: {
+        'weft.workflows.timeline.get': async () => entries,
         'weft.workflows.activities.pending.list': async () => ({ items: [] }),
         'weft.workflows.streams.chunks': async (input: { key: string; after?: unknown }) => {
           requests.push({
@@ -67,8 +67,9 @@ function clientWith(entries: WorkflowTimelineEntry[], chunks: Record<string, unk
             chunks: (chunks[input.key] ?? []).map((value, sequence) => ({ sequence, value })),
           };
         },
+        'weft.activities.complete': async () => ({ ok: true as const }),
+        'weft.activities.fail': async () => ({ ok: true as const }),
       },
-      activity: { complete: async () => {}, completeExceptionally: async () => {} },
     },
   };
 }

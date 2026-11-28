@@ -99,27 +99,18 @@ export * from './worker/index.ts';
 // barrel put `Bun.spawn` into the root's browser bundle, which the published package's
 // portability gate refused at the 0.26.0 release (COR-1192).
 export {
+  UpstreamHttpError,
+  attachUpstreamFailure,
+  isUpstreamHttpFailure,
+  upstreamFailureOf,
+  type UpstreamHttpFailure,
+} from './core/upstream-http-failure.ts';
+export {
   UPGRADE_REFUSAL_REASON_PREFIX,
   WORKER_CONFLICT_REASONS,
   type WorkerConflictReason,
-} from './server/operations/worker-conflict-reasons.ts';
-export {
-  ChaosNonRetryableError,
-  ChaosTimeoutError,
-  ChaosTransientError,
-  withChaos,
-  type ChaosScenario,
-  type FaultClass,
-} from './testing/chaos.ts';
-export { flushPortableMicrotasks, yieldToPortableEventLoop } from './testing/event-loop.ts';
-export {
-  ActivityMockRegistry,
-  type MockCall,
-  type MockHandle,
-  type MockedActivity,
-} from './testing/mocks.ts';
-export { TestEngine, type RunNOptions, type RunNResult } from './testing/test-engine.ts';
-export { TimeControl } from './testing/time-control.ts';
+} from './core/worker-conflict-reasons.ts';
+export { flushPortableMicrotasks, yieldToPortableEventLoop } from './portable-event-loop.ts';
 export { VERSION } from './version.ts';
 export {
   bindingFromExecution,

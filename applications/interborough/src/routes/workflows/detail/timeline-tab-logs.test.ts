@@ -43,8 +43,8 @@ function renderTimeline(entries: WorkflowTimelineEntry[], lines: RunLogLine[] | 
   return render(TimelineTabHarness, {
     props: {
       client: {
-        getTimeline: async () => entries,
         operations: {
+          'weft.workflows.timeline.get': async () => entries,
           'weft.workflows.activities.pending.list': async () => ({ items: [] }),
           ...(lines === undefined
             ? {}
@@ -53,8 +53,9 @@ function renderTimeline(entries: WorkflowTimelineEntry[], lines: RunLogLine[] | 
                   return { lines, dropped: 0 };
                 },
               }),
+          'weft.activities.complete': async () => ({ ok: true as const }),
+          'weft.activities.fail': async () => ({ ok: true as const }),
         },
-        activity: { complete: async () => {}, completeExceptionally: async () => {} },
       },
       workflow,
       liveObservations: new WorkflowLiveObservations(

@@ -5,8 +5,8 @@ import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join } from 'node:path';
 import ts from 'typescript';
 
+import { CINDER_GENERATED_OUTPUTS } from '../components/cinder/scripts/ensure-cinder-generated.ts';
 import { runWithHangGuard } from '../testing/testing/src/hang-guard.ts';
-import { CINDER_GENERATED_OUTPUTS } from './ensure-cinder-generated.ts';
 import { type PluginManifest, pluginDependencyViolations } from './plugin-dependency-rules.ts';
 import {
   directoryGlob,
@@ -18,16 +18,27 @@ import { isMetadataExport, sourceExportViolations } from './workspace-exports';
 
 const root = join(import.meta.dir, '..');
 const componentLibraries = ['cinder', 'chat', 'editor', 'terminal'];
-const verificationLibraries = ['testing', 'evaluation'];
-function checksSourcesAfterReferenceBuild(command: string): boolean {
+const verificationLibraries = ['testing', 'evaluation', 'workerd'];
+function checksSourcesAfterReferenceBuild(
+  command: string,
+  sourceConfigurations: readonly string[] = ['tsconfig.json'],
+): boolean {
   const [build, ...checks] = command.split(' && ');
+  const checkedConfigurations = new Set(
+    checks.map(
+      (check) => /^svelte-check\b.*\s--tsconfig (?:\.\/)?([^\s]+)(?:\s|$)/.exec(check)?.[1],
+    ),
+  );
   return (
     /^tsc -b (?:\.\/)?tsconfig\.references\.json$/.test(build ?? '') &&
-    checks.some((check) =>
-      /^svelte-check\b.*\s--tsconfig (?:\.\/)?tsconfig\.json(?:\s|$)/.test(check),
-    )
+    sourceConfigurations.every((configuration) => checkedConfigurations.has(configuration))
   );
 }
+const interboroughSourceConfigurations = [
+  'tsconfig.browser.json',
+  'tsconfig.browser-tests.json',
+  'src/host/server-integration/tsconfig.json',
+] as const;
 const libraries = [
   'backchannel',
   'backchannel-mcp',
@@ -52,6 +63,7 @@ const libraries = [
   'editor',
   'markdown',
   'testing',
+  'workerd',
   'terminal',
   'ventriloquist',
 ];
@@ -64,6 +76,7 @@ const libraries = [
  */
 const unscopedWorkspaceNames = new Set(['armorer', 'conversationalist']);
 function publicWorkspaceName(directoryName: string): string {
+  if (directoryName === 'workerd') return '@lostgradient/workerd-testing';
   return unscopedWorkspaceNames.has(directoryName)
     ? directoryName
     : `@lostgradient/${directoryName}`;
@@ -89,16 +102,14 @@ const expectedWorkspaceNames = new Set([
   '@lostgradient/operative-gemini',
   '@lostgradient/operative-openai',
   '@lostgradient/operative-typesafe',
+  '@lostgradient/object-store',
   '@lostgradient/cryptography',
   '@lostgradient/credentials',
-  '@lostgradient/equipment-fixture',
-  '@lostgradient/equipment-armorer',
-  '@lostgradient/equipment-catalog',
   '@lostgradient/evaluation',
   '@lostgradient/lifecycle',
   '@lostgradient/bungalow',
   '@lostgradient/bureau',
-  '@lostgradient/bureau-client',
+  '@lostgradient/bureau-sdk',
   '@lostgradient/interborough-plugin',
   '@lostgradient/plugin-anthropic',
   '@lostgradient/plugin-demo',
@@ -113,9 +124,12 @@ const expectedWorkspaceNames = new Set([
   '@lostgradient/plugin-workspace',
   '@lostgradient/memory',
   '@lostgradient/mcp',
+  '@lostgradient/node-host',
+  '@lostgradient/process-lease',
   '@lostgradient/storage',
   '@lostgradient/storage-bun-sqlite',
   '@lostgradient/storage-cloudflare',
+  '@lostgradient/storage-d1',
   '@lostgradient/storage-indexeddb',
   '@lostgradient/storage-lmdb',
   '@lostgradient/storage-neon',
@@ -124,12 +138,14 @@ const expectedWorkspaceNames = new Set([
   '@lostgradient/storage-turso',
   '@lostgradient/storage-web-extension',
   '@lostgradient/testing',
+  '@lostgradient/workerd-testing',
   '@lostgradient/typescript',
   '@lostgradient/component-tooling',
   '@lostgradient/interborough',
   '@lostgradient/playground',
   '@lostgradient/terminal',
   '@lostgradient/terminal-example',
+  '@lostgradient/terminal-testing',
   '@lostgradient/ventriloquist',
   'armorer',
   'conversationalist',
@@ -160,7 +176,7 @@ async function readManifest(path: string): Promise<Manifest> {
 
 async function libraryApplicationConfigurations(): Promise<string[]> {
   const libraries = workspaceParentDirectories.filter(
-    (directory) => !['applications', 'internal'].includes(directory),
+    (directory) => !['applications', 'configuration'].includes(directory),
   );
   const configurations = new Bun.Glob(
     `${directoryGlob(libraries)}/*/**/{vite,svelte}.config.{ts,js,mts,mjs,cts,cjs}`,
@@ -251,6 +267,52 @@ describe('internal workspace architecture', () => {
       ),
     ).toBe(true);
   });
+  test('Interborough checks every source partition after building declarations', () => {
+    const referenceBuild = 'tsc -b tsconfig.references.json';
+    const sourceChecks = interboroughSourceConfigurations.map(
+      (configuration) => `svelte-check --tsconfig ./${configuration} --fail-on-warnings`,
+    );
+    expect(
+      checksSourcesAfterReferenceBuild(
+        [referenceBuild, ...sourceChecks.slice(0, -1)].join(' && '),
+        interboroughSourceConfigurations,
+      ),
+    ).toBe(false);
+    expect(
+      checksSourcesAfterReferenceBuild(
+        [...sourceChecks, referenceBuild].join(' && '),
+        interboroughSourceConfigurations,
+      ),
+    ).toBe(false);
+    expect(
+      checksSourcesAfterReferenceBuild(
+        [referenceBuild, ...sourceChecks].join(' && '),
+        interboroughSourceConfigurations,
+      ),
+    ).toBe(true);
+  });
+  test('Interborough checks the full application tree and isolates its server integration fixtures', () => {
+    function filesIn(configuration: string): Set<string> {
+      const path = join(root, 'applications/interborough', configuration);
+      const loaded = ts.readConfigFile(path, ts.sys.readFile);
+      expect(loaded.error, configuration).toBeUndefined();
+      const parsed = ts.parseJsonConfigFileContent(loaded.config, ts.sys, dirname(path));
+      expect(parsed.errors, configuration).toEqual([]);
+      return new Set(parsed.fileNames);
+    }
+    const [browserConfiguration, applicationConfiguration, serverIntegrationConfiguration] =
+      interboroughSourceConfigurations;
+    const browser = filesIn(browserConfiguration);
+    const application = filesIn(applicationConfiguration);
+    const serverIntegration = filesIn(serverIntegrationConfiguration);
+    const fixtures = [...serverIntegration].filter((file) => !file.endsWith('/src/ambient.d.ts'));
+    expect(fixtures.length).toBeGreaterThan(0);
+    for (const file of fixtures) {
+      expect(application.has(file), file).toBe(false);
+      expect(browser.has(file), file).toBe(false);
+    }
+    expect(application.union(serverIntegration)).toEqual(filesIn('tsconfig.json'));
+  });
   test('validation runs root self-tests once and retains sequential quality and audit gates', async () => {
     const { scripts = {} } = await readManifest('.');
     // The whole chain runs under one host lock, so a validate keeps its place from lint to audit
@@ -307,10 +369,10 @@ describe('internal workspace architecture', () => {
     // ignores them and `test:self:slow` runs them, serially after the parallel phase, through
     // `test:slow` (COR-1499).
     expect(scripts['test:self']).toBe(
-      "bun scripts/bun-test-junit.ts --report-name=self --parallel=4 --path-ignore-patterns='**/*.slow.test.ts' --path-ignore-patterns='**/*.integration.test.ts' ./scripts/*.test.ts ./scripts/terminal/*.test.ts ./scripts/chef/*.test.ts ./scripts/groom/*.test.ts",
+      "bun scripts/bun-test-junit.ts --report-name=self --parallel=4 --path-ignore-patterns='**/*.slow.test.ts' --path-ignore-patterns='**/*.integration.test.ts' ./scripts/*.test.ts ./scripts/chef/*.test.ts ./scripts/groom/*.test.ts",
     );
     expect(scripts['test:self:slow']).toBe(
-      'bun scripts/bun-test-selected.ts ./scripts/*.slow.test.ts ./scripts/chef/*.slow.test.ts ./scripts/*.integration.test.ts ./scripts/chef/*.integration.test.ts ./scripts/browser-fixtures/scripts/*.integration.test.ts',
+      'bun scripts/bun-test-selected.ts ./scripts/*.slow.test.ts ./scripts/chef/*.slow.test.ts ./scripts/*.integration.test.ts ./scripts/chef/*.integration.test.ts ./scripts/browser-fixtures/scripts/*.slow.test.ts ./scripts/browser-fixtures/scripts/*.integration.test.ts',
     );
     expect(scripts['test:slow']).toBe(
       "bun scripts/run-exclusively.ts --shared 'turbo run test:slow test:self:slow --concurrency=1'",
@@ -342,8 +404,57 @@ describe('internal workspace architecture', () => {
     expect(scripts['lint:guards']).toContain('bun scripts/check-plugin-identities.ts');
   });
 
+  test("Interborough's own guards run from both the root lint:guards and Interborough's lint", async () => {
+    const guards = [
+      'check-hidden-labels',
+      'check-separate-box-reads',
+      'check-sidebar-no-headings',
+      'check-visible-text-leaks',
+      'check-empty-state-layout',
+    ];
+    const { scripts: root = {} } = await readManifest('.');
+    const { scripts: interborough = {} } = await readManifest('applications/interborough');
+    expect(interborough['lint']).toEndWith(' && bun run lint:guards');
+    for (const guard of guards) {
+      expect(root['lint:guards'], guard).toContain(
+        `bun applications/interborough/scripts/${guard}.ts`,
+      );
+      expect(interborough['lint:guards'], guard).toContain(`bun scripts/${guard}.ts`);
+      // Each guard's test scans all of Interborough's source and needs no DOM, so it runs in the
+      // host segment of `test` and stays out of the memory-bound UI shards.
+      const test = `scripts/${guard}.test.ts`;
+      expect(interborough['test:host']!.split(/\s+/), guard).toContain(test);
+      expect(interborough['test:ui'], guard).toContain(`--path-ignore-patterns='${test}'`);
+      expect(interborough['test:host'], guard).not.toContain(`--path-ignore-patterns='${test}'`);
+    }
+  });
+
+  test("Interborough's cached lint and test tasks read the root files its guards and matrix read", async () => {
+    const configuration: { tasks: Record<string, { inputs?: string[] }> } = await Bun.file(
+      join(root, 'turbo.json'),
+    ).json();
+    // The guards (`lint:guards`) and their tests read the shared owner-rule helper at the root, and
+    // `tests/coverage-matrix.test.ts` reads the Weft operation coverage matrix there. A change to
+    // either must not replay a cached result.
+    expect(configuration.tasks['@lostgradient/interborough#lint']?.inputs).toContain(
+      '$TURBO_ROOT$/scripts/owner-rule-guard-support.ts',
+    );
+    for (const task of [
+      '@lostgradient/interborough#test',
+      '@lostgradient/interborough#test:coverage',
+    ]) {
+      expect(configuration.tasks[task]?.inputs, task).toEqual(
+        expect.arrayContaining([
+          '$TURBO_DEFAULT$',
+          '$TURBO_ROOT$/documentation/weft-operation-coverage.md',
+          '$TURBO_ROOT$/scripts/owner-rule-guard-support.ts',
+        ]),
+      );
+    }
+  });
+
   test('compiler configuration has a dedicated internal owner and two public presets', async () => {
-    const configuration = await readManifest('internal/typescript');
+    const configuration = await readManifest('configuration/typescript');
     expect(configuration.name).toBe('@lostgradient/typescript');
     expect(configuration.private).toBe(true);
     expect(configuration.exports).toEqual({
@@ -352,15 +463,15 @@ describe('internal workspace architecture', () => {
       './component.json': './component.json',
     });
     expect(configuration.scripts).toBeUndefined();
-    expect(await Bun.file(join(root, 'internal/typescript/base.json')).exists()).toBe(true);
-    expect(await Bun.file(join(root, 'internal/typescript/server.json')).exists()).toBe(false);
+    expect(await Bun.file(join(root, 'configuration/typescript/base.json')).exists()).toBe(true);
+    expect(await Bun.file(join(root, 'configuration/typescript/server.json')).exists()).toBe(false);
     for (const preset of ['library.json', 'browser.json']) {
-      const contents = await Bun.file(join(root, 'internal/typescript', preset)).json();
+      const contents = await Bun.file(join(root, 'configuration/typescript', preset)).json();
       expect(contents.extends).toBe('./base.json');
       expect(import.meta.resolve(`@lostgradient/typescript/${preset}`)).toEndWith(preset);
     }
     // A component package's whole tsconfig is `extends` this one (COR-2079).
-    const component = await Bun.file(join(root, 'internal/typescript/component.json')).json();
+    const component = await Bun.file(join(root, 'configuration/typescript/component.json')).json();
     expect(component.extends).toBe('./browser.json');
     expect(import.meta.resolve('@lostgradient/typescript/component.json')).toEndWith(
       'component.json',
@@ -391,7 +502,7 @@ describe('internal workspace architecture', () => {
 
   test('every executable workspace exposes consistent Bun quality scripts', async () => {
     for await (const manifestPath of new Bun.Glob(
-      `${directoryGlob(workspaceParentDirectories.filter((directory) => directory !== 'internal'))}/*/package.json`,
+      `${directoryGlob(workspaceParentDirectories.filter((directory) => directory !== 'configuration'))}/*/package.json`,
     ).scan(root)) {
       const directory = dirname(manifestPath);
       const manifest = await readManifest(directory);
@@ -441,9 +552,14 @@ describe('internal workspace architecture', () => {
           expect(referencesConfiguration.references, directory).toEqual(
             typescriptConfiguration.references,
           );
-          expect(checksSourcesAfterReferenceBuild(scripts['typecheck'] ?? ''), directory).toBe(
-            true,
-          );
+          const sourceConfigurations =
+            directory === 'applications/interborough'
+              ? interboroughSourceConfigurations
+              : undefined;
+          expect(
+            checksSourcesAfterReferenceBuild(scripts['typecheck'] ?? '', sourceConfigurations),
+            directory,
+          ).toBe(true);
         } else {
           expect(scripts['typecheck'], directory).toMatch(/^tsc -b (?:\.\/)?tsconfig\.json\b/);
         }
@@ -736,7 +852,7 @@ describe('internal workspace architecture', () => {
         // Design system artifact under `tmp/` (components/cinder/README.md "Design system"); they
         // build no package output and publish nothing from the workspace.
         if (library === 'cinder' && command.startsWith('design-system:')) continue;
-        // `release:check` is the pre-backport sweep of documentation and published-surface checks
+        // `release:check` is the pre-release sweep of documentation and published-surface checks
         // (COR-2370); it packs, publishes, and releases nothing.
         if (command === 'release:check') continue;
         expect(command).not.toMatch(/build|pack|publish|release|prepare|postinstall/);

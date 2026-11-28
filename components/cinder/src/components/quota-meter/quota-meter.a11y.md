@@ -8,7 +8,8 @@ Complete this record before merge. Automated checks can detect malformed APIs, m
 - Review outcome: Final review complete—approved.
 - Nearest neighbours: Meter, Progress.
 - Why this component exists: It owns quota-specific used/limit/reset accessible wording.
-- Findings and resolutions: Delegates numeric semantics to Meter, normalizes non-finite usage to zero, and uses status for unlimited quotas.
+- Findings and resolutions: Delegates numeric semantics to Meter, normalizes non-finite usage to zero, and draws no meter for unlimited quotas.
+- 2026-11-28, soft limits: the label and figure are visible by default and the meter is named by the visible label (`aria-labelledby`); the figure is `aria-hidden` because `aria-valuetext` carries the same words. Numbers use the locale's grouping. A soft limit reads "of about" and announces "N over" once passed. Past either kind of limit the fill holds at full, and tone tells the two apart: warning for a guide that stops nothing, danger for a hard limit that stops something. The words, not the colour, carry the meaning. An unlimited quota draws no track: its amount sits in the figure's place, and the label row is a `group` named by the label and the amount (not a live region: the amount is rendered, not streamed). Children are the meter's or the group's description (`aria-describedby`).
 
 ## Novel interaction accessibility review
 

@@ -5,6 +5,7 @@
  * {@link MAXIMUM_PAGES} pages, newest first, until the lines it can make from them fill the
  * section; it never reads the whole trail for lines. The total is asked for once, on the first page.
  */
+import type { CatalogOperations } from '@lostgradient/bureau-sdk';
 import type { AttentionItem } from '../../lib/bureau-attention.ts';
 import type { AuditRecord } from '../../lib/bureau-audit.ts';
 import { queryAudit } from '../../lib/bureau-audit.ts';
@@ -35,21 +36,40 @@ export interface RecentActivity {
 }
 
 /** What {@link loadRecentActivity} reads and who it asks. */
-export interface ActivityRead {
+type AuditReader = (
+  ...args: Parameters<typeof queryAudit> extends [unknown, ...infer Rest] ? Rest : never
+) => ReturnType<typeof queryAudit>;
+
+export type ActivityRead = {
   readonly attention: readonly AttentionItem[];
   readonly waitingRuns: ReadonlyMap<string, WaitKind>;
   readonly now: number;
   readonly signal?: AbortSignal;
   /** The trail's pages; a test hands its own. */
-  readonly queryAudit?: typeof queryAudit;
   readonly getContext?: typeof getContext;
   readonly listSchedules?: typeof listBureauSchedules;
   readonly getReview?: typeof getBureauReview;
-}
+} & (
+  | {
+      readonly client: Pick<CatalogOperations, 'bureau.audit.query'>;
+      readonly queryAudit?: AuditReader;
+    }
+  | {
+      readonly client?: Pick<CatalogOperations, 'bureau.audit.query'>;
+      readonly queryAudit: AuditReader;
+    }
+);
 
 /** Reads and words Recent activity. */
 export async function loadRecentActivity(read: ActivityRead): Promise<RecentActivity> {
-  const query = read.queryAudit ?? queryAudit;
+  let query: AuditReader;
+  if (read.queryAudit === undefined) {
+    const client = read.client;
+    if (client === undefined) throw new Error('Recent activity requires a client.');
+    query = (...args) => queryAudit(client, ...args);
+  } else {
+    query = read.queryAudit;
+  }
   const records: AuditRecord[] = [];
   let total: number | undefined;
   let cursor: string | undefined;

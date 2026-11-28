@@ -19,12 +19,12 @@
   import { Banner, guardThemeTransitions, trackInputModality } from '@lostgradient/cinder';
   import type { HttpClient } from '@lostgradient/weft';
   import { useQueryClient } from '@tanstack/svelte-query';
-  import { onDestroy, untrack } from 'svelte';
+  import { onDestroy, onMount, untrack, type Snippet } from 'svelte';
 
   import { provideClient } from '../../lib/client.ts';
   import { BureauEventSource } from '../../lib/live-source/bureau-event-source.svelte.ts';
   import { usePluginPages } from '../../lib/plugin-page-queries.svelte.ts';
-  import { router } from '../../lib/router.svelte.ts';
+  import { reviewsNavigation } from '../../lib/reviews-navigation.ts';
   import { shortcuts } from '../../lib/shortcuts.ts';
   import { armWriteGuard } from '../../lib/write-guard.ts';
   import type { Principal } from '../../lib/scopes.svelte.ts';
@@ -77,9 +77,19 @@
     initialPrincipal: Principal;
     onAuthExpired: (expiredClient: HttpClient) => void;
     onIdentityMismatch: (expiredClient: HttpClient) => void;
+    serverRendered?: boolean;
+    children?: Snippet;
   }
 
-  let { client, initialPrincipal, onAuthExpired, onIdentityMismatch }: ShellProps = $props();
+  let {
+    client,
+    initialPrincipal,
+    onAuthExpired,
+    onIdentityMismatch,
+    serverRendered = false,
+    children,
+  }: ShellProps = $props();
+  const router = reviewsNavigation();
 
   // `client`/`initialPrincipal` are read exactly once, here, at Shell's own
   // initialization — see the module doc: these values belong to one
@@ -105,6 +115,7 @@
   principalStore.setPrincipal(resolvedPrincipal);
 
   const queryClient = useQueryClient();
+  const sharedBrowser = resolvedPrincipal.method === 'browser-session';
 
   // The pages plugins add are in the palette as "Go to" rows, with no keys (COR-2213).
   const plugins = usePluginPages();
@@ -117,11 +128,17 @@
   // says when it is back, at which point what the page kept is fetched again.
   const connection = provideConnection(
     new ConnectionMonitor({
-      probe: () =>
-        fetch(`${initialClient.baseUrl}/v1/health`, {
-          headers: initialClient.headers,
-          cache: 'no-store',
-        }),
+      probe: async () => {
+        const response = await fetch(
+          sharedBrowser ? '/api/v1/principal' : `${initialClient.baseUrl}/v1/health`,
+          {
+            headers: initialClient.headers,
+            cache: 'no-store',
+          },
+        );
+        if (sharedBrowser && (response.status === 401 || response.status === 403)) checkIdentity();
+        return response;
+      },
       onRecovered: () => void askAgainAfterOutage(queryClient),
     }),
   );
@@ -137,7 +154,8 @@
           if (current?.workspace === undefined) authExpiredHandler(initialClient);
           else if (
             current.workspace.workspaceId !== resolvedPrincipal.workspace?.workspaceId ||
-            current.workspace.actorId !== resolvedPrincipal.workspace?.actorId
+            current.workspace.actorId !== resolvedPrincipal.workspace?.actorId ||
+            current.workspace.membershipRevision !== resolvedPrincipal.workspace?.membershipRevision
           )
             identityMismatchHandler(initialClient);
           return undefined;
@@ -161,22 +179,25 @@
     };
   });
 
-  const disarmWriteGuard = armWriteGuard(
-    () => connection.unreachable,
-    [window.location.origin, new URL(initialClient.baseUrl, window.location.origin).origin],
-    globalThis,
-    () => authExpiredHandler(initialClient),
-    resolvedPrincipal.workspace === undefined
+  const disarmWriteGuard =
+    typeof window === 'undefined'
       ? undefined
-      : {
-          identity: resolvedPrincipal.workspace,
-          onMismatch: () => identityMismatchHandler(initialClient),
-          onForbidden: checkIdentity,
-        },
-  );
-  onDestroy(disarmWriteGuard);
+      : armWriteGuard(
+          () => connection.unreachable,
+          [window.location.origin, new URL(initialClient.baseUrl, window.location.origin).origin],
+          globalThis,
+          () => authExpiredHandler(initialClient),
+          resolvedPrincipal.workspace === undefined
+            ? undefined
+            : {
+                identity: resolvedPrincipal.workspace,
+                onMismatch: () => identityMismatchHandler(initialClient),
+                onForbidden: checkIdentity,
+              },
+        );
+  onDestroy(() => disarmWriteGuard?.());
+  onMount(() => trackInputModality(document));
   // A focus the page moves by script draws its ring only after the keyboard was the last input.
-  onDestroy(trackInputModality(document));
   $effect(() => {
     const stopObserving = connection.observe(queryClient);
     const goOffline = () => connection.setBrowserOffline(true);
@@ -209,15 +230,27 @@
     });
   });
 
-  const theme = provideTheme(new ThemeStore());
+  const initialServerRendered = untrack(() => serverRendered);
+  const theme = provideTheme(initialServerRendered ? new ThemeStore(null, null) : new ThemeStore());
   // A theme switch must not animate every themed color from the old theme to the new one.
-  onDestroy(guardThemeTransitions());
-  const layout = provideLayoutPreferences(new LayoutPreferences());
-  const keyboard = provideKeyboardPreferences(new KeyboardPreferences());
+  const layout = provideLayoutPreferences(
+    initialServerRendered ? new LayoutPreferences(null) : new LayoutPreferences(),
+  );
+  const keyboard = provideKeyboardPreferences(
+    initialServerRendered ? new KeyboardPreferences(null) : new KeyboardPreferences(),
+  );
+  onMount(() => {
+    if (initialServerRendered) {
+      theme.activate(document.documentElement, window.localStorage);
+      layout.activate(window.localStorage);
+      keyboard.activate(window.localStorage);
+    }
+    return guardThemeTransitions();
+  });
   const notifications = new NotificationStore({
     storage: browserWorkspaceStorage(resolvedPrincipal.workspace, 'localStorage'),
   });
-  const engineStatus = new EngineStatusController(initialClient);
+  const engineStatus = new EngineStatusController(initialClient, { enabled: !sharedBrowser });
   // Additive Track B workaround — see `engine-status.svelte.ts`'s
   // `provideFleetEventSource()` doc: shares the ONE fleet SSE connection with
   // route components instead of each opening its own.
@@ -238,7 +271,7 @@
   // A host problem is named in the bell as well as by the status dot: the dot turns red or amber,
   // and the bell says which problem it is and keeps saying it until the engine answers again.
   $effect(() => {
-    notifications.reportEngineStatus(engineStatus.status, Date.now());
+    if (!sharedBrowser) notifications.reportEngineStatus(engineStatus.status, Date.now());
   });
 
   // What is waiting on the person, and what finished, comes from the Bureau.
@@ -315,13 +348,15 @@
   // The engine's feed giving up is the server being unreachable. While the feed is only retrying
   // the server may be fine, so that asks the server once instead of saying it is down.
   $effect(() => {
+    if (sharedBrowser) return;
     const status = engineStatus.status;
     untrack(() => {
       if (status === 'stale' || status === 'closed') connection.reportUnreachable();
     });
   });
   $effect(() => {
-    if (engineStatus.fleetSource.status === 'reconnecting') untrack(() => void connection.check());
+    if (!sharedBrowser && engineStatus.fleetSource.status === 'reconnecting')
+      untrack(() => void connection.check());
   });
 
   // A dead-lettered or delivered task result refreshes the task evidence on screen and the
@@ -373,7 +408,11 @@
     <AuthModeBanner mode={principalStore.bannerMode} />
     <PluginProblemsBanner unreachable={connection.unreachable} />
     <CriticalAlertStrip store={notifications} />
-    <RouteOutlet />
+    {#if children}
+      {@render children()}
+    {:else}
+      <RouteOutlet />
+    {/if}
     <TabBar />
   </div>
 </div>

@@ -7,7 +7,7 @@
   import { onDestroy, untrack } from 'svelte';
 
   import type { HttpClient } from '@lostgradient/weft';
-  import { QueryClientProvider } from '@tanstack/svelte-query';
+  import { QueryClientProvider, type QueryClient } from '@tanstack/svelte-query';
 
   import { provideFleetEventSource } from '../../app/engine-status.svelte.ts';
   import RouteOutlet from '../../app/shell/route-outlet.svelte';
@@ -16,22 +16,31 @@
   import { provideClient } from '../../lib/client.ts';
   import { FleetEventSource } from '../../lib/live-source/index.ts';
   import { createQueryClient } from '../../lib/query.ts';
-  import { providePrincipalStore, type AuthorizationScope } from '../../lib/scopes.svelte.ts';
+  import {
+    providePrincipalStore,
+    type AuthorizationScope,
+    type PrincipalStore,
+  } from '../../lib/scopes.svelte.ts';
 
   interface ReviewsShellHarnessProps {
     client: HttpClient;
     scopes: readonly AuthorizationScope[];
+    onPrincipal?: (store: PrincipalStore) => void;
+    onQueryClient?: (client: QueryClient) => void;
   }
 
-  let { client, scopes }: ReviewsShellHarnessProps = $props();
+  let { client, scopes, onPrincipal, onQueryClient }: ReviewsShellHarnessProps = $props();
 
   const initialClient = untrack(() => client);
   provideClient(initialClient);
-  providePrincipalStore().setPrincipal({
+  const principal = providePrincipalStore();
+  principal.setPrincipal({
+    workspace: { workspaceId: 'workspace-a', actorId: 'actor-a' },
     scopes: untrack(() => scopes),
     subject: 'tester',
     unauthenticatedAccess: null,
   });
+  untrack(() => onPrincipal?.(principal));
   const fleetSource = new FleetEventSource({
     baseUrl: initialClient.baseUrl,
     headers: initialClient.headers,
@@ -39,6 +48,7 @@
   provideFleetEventSource(fleetSource);
   onDestroy(() => fleetSource.close());
   const queryClient = createQueryClient();
+  untrack(() => onQueryClient?.(queryClient));
   // A failed mutation reports itself as a toast, as it does under the shell.
   provideToastHost();
 </script>

@@ -23,6 +23,7 @@
     "./fake-timers": "./src/fake-timers.ts",
     "./hang-guard": "./src/hang-guard.ts",
     "./module-scope-scenario": "./src/module-scope-scenario.ts",
+    "./node-runtime": "./src/node-runtime.ts",
     "./playwright/component-page-fixture": "./src/playwright/component-page-fixture.ts",
     "./playwright/component-sweep": "./src/playwright/component-sweep.ts",
     "./playwright/editor-fixture": "./src/playwright/editor-fixture.ts",
@@ -35,6 +36,7 @@
     "./real-timer-leak-guard": "./src/real-timer-leak-guard.ts",
     "./s3-server": "./src/s3-server.ts",
     "./temporary-path": "./src/temporary-path.ts",
+    "./text-control": "./src/helpers/text-control.ts",
     "./wait-until": "./src/wait-until.ts"
   },
   "scripts": {

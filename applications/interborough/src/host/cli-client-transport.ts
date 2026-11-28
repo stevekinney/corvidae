@@ -1,4 +1,8 @@
 import type { FaultCode } from '@lostgradient/backchannel';
+import { createCatalogClient } from '@lostgradient/backchannel/client';
+
+import type { CatalogOperationTypes } from '@lostgradient/bureau-sdk';
+import type { ClientOperationTypes } from '@lostgradient/weft';
 
 import type { CliClientDependencies, CliCommandResult, Parsed } from './cli-client.ts';
 
@@ -218,6 +222,51 @@ export async function request(
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** Run a typed catalog operation over the CLI's authenticated management transport. */
+export function catalogCall<Name extends keyof ManagedOperations>(
+  target: CliTarget,
+  parsed: Parsed,
+  dependencies: CliClientDependencies,
+  name: Name,
+  input: ManagedOperations[Name]['input'],
+): Promise<CliCommandResult> {
+  return catalogFileCall(target, parsed, dependencies, name, input);
+}
+
+type ManagedOperations = CatalogOperationTypes & ClientOperationTypes;
+
+type ServerValidatedOperations<Name extends keyof ManagedOperations> = {
+  [Operation in Name]: {
+    input: unknown;
+    output: ManagedOperations[Operation]['output'];
+    faults: ManagedOperations[Operation]['faults'];
+  };
+};
+
+/** Send parsed JSON file input to its declared catalog operation for server-side validation. */
+export async function catalogFileCall<Name extends keyof ManagedOperations>(
+  target: CliTarget,
+  parsed: Parsed,
+  dependencies: CliClientDependencies,
+  name: Name,
+  input: unknown,
+): Promise<CliCommandResult> {
+  const client = createCatalogClient<ServerValidatedOperations<Name>>(
+    [name],
+    async (method, params) => {
+      const response = await request(target, '/bureau/jsonrpc', parsed, dependencies, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: `cli-${crypto.randomUUID()}`, method, params }),
+      });
+      return isRecord(response.data) && Object.hasOwn(response.data, 'result')
+        ? response.data['result']
+        : response.data;
+    },
+  );
+  return { data: await client[name](input) };
 }
 
 /** Fetch an authenticated binary response without interpreting its bytes as text. */
