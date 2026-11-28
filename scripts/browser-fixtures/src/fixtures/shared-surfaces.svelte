@@ -9,6 +9,8 @@
     GroupedListItem,
     Meter,
     PageHeader,
+    Statistic,
+    StatisticGroup,
     StatusDot,
   } from '@lostgradient/cinder';
 </script>
@@ -62,6 +64,21 @@
         {#snippet title()}Receipts to Finance{/snippet}
         {#snippet subtitle()}Ran an hour ago{/snippet}
         {#snippet trailing()}<StatusDot word="Running" />{/snippet}
+      </GroupedListItem>
+    </GroupedList>
+  </div>
+
+  <!-- A stat whose label wraps keeps its value on its neighbours' line, and the group is the
+       GroupedList's surface. -->
+  <div data-testid="statistics" class="statistic-column">
+    <StatisticGroup label="Today" columns={3}>
+      <Statistic label="Messages sorted" value="1,284" />
+      <Statistic label="Rules that ran against the daily budget" value="42" />
+      <Statistic label="Spent" value="$3.10" caption="of $5.00" />
+    </StatisticGroup>
+    <GroupedList>
+      <GroupedListItem>
+        {#snippet title()}Budget{/snippet}
       </GroupedListItem>
     </GroupedList>
   </div>
@@ -121,6 +138,12 @@
   .example-frame {
     display: grid;
     gap: var(--cinder-space-6);
+  }
+
+  .statistic-column {
+    display: grid;
+    gap: var(--cinder-space-4);
+    max-inline-size: 40rem;
   }
 
   .banner-stack {

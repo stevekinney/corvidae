@@ -170,6 +170,54 @@ test.describe('GroupedListItem trailing cluster', () => {
   });
 });
 
+type SurfaceStyle = { background: string; borderWidth: string; radius: string };
+
+/** The fill, edge and corner of each selector's surface. */
+function surfaces(page: Page, selectors: string[]): Promise<SurfaceStyle[]> {
+  return page.evaluate(
+    (selectors) =>
+      selectors.map((selector) => {
+        const style = getComputedStyle(document.querySelector(selector)!);
+        return {
+          background: style.backgroundColor,
+          borderWidth: style.borderTopStyle === 'none' ? '0px' : style.borderTopWidth,
+          radius: style.borderTopLeftRadius,
+        };
+      }),
+    selectors,
+  );
+}
+
+const GROUPED_LIST_SURFACE = '[data-testid="statistics"] .cinder-grouped-list__group';
+
+test.describe('StatisticGroup', () => {
+  test('a stat whose label wraps keeps its value on its neighbours’ line', async ({ page }) => {
+    await openAt(page, 1280);
+    const tops = await page
+      .getByTestId('statistics')
+      .locator('.cinder-statistic__value')
+      .evaluateAll((values) => values.map((value) => value.getBoundingClientRect().top));
+    const labelHeights = await page
+      .getByTestId('statistics')
+      .locator('.cinder-statistic__label')
+      .evaluateAll((labels) => labels.map((label) => label.getBoundingClientRect().height));
+    // The fixture's middle label wraps at this width; the others are one line.
+    expect(labelHeights[1]!).toBeGreaterThan(labelHeights[0]! + 4);
+    for (const top of tops) expect(Math.abs(top - tops[0]!)).toBeLessThanOrEqual(1);
+  });
+
+  test('the default group is the GroupedList surface: its fill, no border, its radius', async ({
+    page,
+  }) => {
+    await openAt(page, 1280);
+    const [group, list] = await surfaces(page, [
+      '[data-testid="statistics"] .cinder-statistic-group',
+      GROUPED_LIST_SURFACE,
+    ]);
+    expect(group).toEqual(list);
+  });
+});
+
 /** How many average characters wide an element's widest line is. */
 function measureInCharacters(page: Page, selector: string): Promise<number> {
   return page
