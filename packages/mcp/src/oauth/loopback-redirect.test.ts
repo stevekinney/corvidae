@@ -53,7 +53,8 @@ async function setup() {
       })}`,
     );
   const approve = async (redirect: string) => {
-    const html = await (await authorize(redirect)).text();
+    const page = await authorize(redirect);
+    const html = await page.text();
     const response = await request('/oauth/authorize', {
       method: 'POST',
       headers: { 'content-type': 'application/x-www-form-urlencoded' },
@@ -92,15 +93,18 @@ describe('loopback redirect URIs (RFC 8252 section 7.3)', () => {
       const { approve, exchange } = await setup();
       const location = await approve(requested);
       expect(location.startsWith(`${requested}?`)).toBe(true);
-      expect((await exchange(location, requested)).status).toBe(200);
+      const token = await exchange(location, requested);
+      expect(token.status).toBe(200);
     });
   }
 
   test('refuses a token exchange that presents a different port than the authorization', async () => {
     const { approve, exchange } = await setup();
     const location = await approve('http://localhost:59375/callback');
-    expect((await exchange(location, 'http://localhost:59376/callback')).status).toBe(400);
-    expect((await exchange(location, 'http://localhost/callback')).status).toBe(400);
+    const otherPort = await exchange(location, 'http://localhost:59376/callback');
+    expect(otherPort.status).toBe(400);
+    const noPort = await exchange(location, 'http://localhost/callback');
+    expect(noPort.status).toBe(400);
   });
 
   for (const requested of [
@@ -114,7 +118,8 @@ describe('loopback redirect URIs (RFC 8252 section 7.3)', () => {
   ]) {
     test(`refuses ${requested}`, async () => {
       const { authorize } = await setup();
-      expect((await authorize(requested)).status).toBe(400);
+      const response = await authorize(requested);
+      expect(response.status).toBe(400);
     });
   }
 
