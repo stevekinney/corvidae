@@ -292,7 +292,9 @@ test.describe('Settings › General', () => {
     }
   });
 
-  test('General uses stacked rows and quiet Cinder controls at 768px', async ({ page }) => {
+  test('General uses stacked rows and quiet Cinder controls at 768px', async ({
+    page,
+  }, testInfo) => {
     await openGeneral(page);
     await page.setViewportSize({ width: 768, height: 900 });
     await page.getByRole('button', { name: 'Advanced', exact: true }).click();
@@ -380,14 +382,31 @@ test.describe('Settings › General', () => {
             );
           const measure = () => {
             const style = getComputedStyle(surface);
+            let surrounding = surface.parentElement;
+            while (
+              surrounding !== null &&
+              getComputedStyle(surrounding).backgroundColor === 'rgba(0, 0, 0, 0)'
+            ) {
+              surrounding = surrounding.parentElement;
+            }
+            const surroundingColor =
+              surrounding === null
+                ? getComputedStyle(document.body).backgroundColor
+                : getComputedStyle(surrounding).backgroundColor;
             const ground = paint(style.backgroundColor, style.backgroundColor);
             const edge = paint(style.backgroundColor, style.borderTopColor);
+            const surroundingGround = paint(surroundingColor, surroundingColor);
+            const surroundingEdge = paint(surroundingColor, style.borderTopColor);
             return {
               background: style.backgroundColor,
               border: style.borderTopColor,
-              contrast:
+              surfaceContrast:
                 (Math.max(luminance(ground), luminance(edge)) + 0.05) /
                 (Math.min(luminance(ground), luminance(edge)) + 0.05),
+              surrounding: surroundingColor,
+              surroundingContrast:
+                (Math.max(luminance(surroundingGround), luminance(surroundingEdge)) + 0.05) /
+                (Math.min(luminance(surroundingGround), luminance(surroundingEdge)) + 0.05),
             };
           };
           const candidate = measure();
@@ -410,6 +429,10 @@ test.describe('Settings › General', () => {
     expect(
       controlStyles.every((style) => style.candidate.background !== style.baseline.background),
     ).toBe(true);
+    await testInfo.attach('general-control-resting-contrast.json', {
+      body: JSON.stringify(controlStyles),
+      contentType: 'application/json',
+    });
     await captureForDesignReview(page, {
       route: ROUTE,
       state: 'General stacked rows and quiet controls',
@@ -442,7 +465,9 @@ test.describe('Settings › General', () => {
         );
       }),
     ).toBe(true);
-    const contrastFailures = controlStyles.filter((style) => style.candidate.contrast < 3);
+    const contrastFailures = controlStyles.filter(
+      (style) => style.candidate.surfaceContrast < 3 || style.candidate.surroundingContrast < 3,
+    );
     if (contrastFailures.length > 0) {
       throw new Error(
         `General resting control boundary contrast is below 3:1: ${JSON.stringify(contrastFailures)}`,

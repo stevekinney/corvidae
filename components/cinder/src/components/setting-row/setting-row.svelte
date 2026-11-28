@@ -85,10 +85,8 @@
   data-cinder-control-align={controlAlign === 'stretch' ? 'stretch' : undefined}
   data-cinder-control-stack-at={controlStackAt}
   style={controlWidth === undefined
-    ? controlStackAt === undefined
-      ? undefined
-      : `--cinder-setting-row-stack-at: ${controlStackAt}`
-    : `--cinder-setting-row-control-width: ${controlWidth}${controlStackAt === undefined ? '' : `; --cinder-setting-row-stack-at: ${controlStackAt}`}`}
+    ? undefined
+    : `--cinder-setting-row-control-width: ${controlWidth}`}
 >
   <FormFieldFrame
     {id}

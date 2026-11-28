@@ -381,6 +381,7 @@
     label={settingLabel(name)}
     {...phoneViewport.current ? {} : { identifier: name }}
     {description}
+    controlStackAt="tablet"
     {...cause !== undefined || (embedding !== undefined && embedding.embedders.length === 1)
       ? { descriptionAction }
       : {}}
