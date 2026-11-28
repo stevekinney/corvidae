@@ -161,8 +161,8 @@ test.describe('GroupedListItem trailing cluster', () => {
     await openAt(page, 1280);
     const rows = await trailingCentres(page);
     expect(rows).toHaveLength(2);
-    expect(Object.keys(rows[0]!.parts).sort()).toEqual(['chevron', 'dot']);
-    expect(Object.keys(rows[1]!.parts).sort()).toEqual(['button', 'dot']);
+    expect(Object.keys(rows[0]!.parts).toSorted()).toEqual(['chevron', 'dot']);
+    expect(Object.keys(rows[1]!.parts).toSorted()).toEqual(['button', 'dot']);
     for (const { row, parts } of rows) {
       for (const centre of Object.values(parts))
         expect(Math.abs(centre - row)).toBeLessThanOrEqual(1);
@@ -190,9 +190,59 @@ function surfaces(page: Page, selectors: string[]): Promise<SurfaceStyle[]> {
 
 const GROUPED_LIST_SURFACE = '[data-testid="statistics"] .cinder-grouped-list__group';
 
+for (const theme of ['light', 'dark'] as const) {
+  test(`in ${theme} a grouped FormSection and a Table are the GroupedList surface, with its 16px inset`, async ({
+    page,
+  }) => {
+    await openInTheme(page, theme);
+    const root = '[data-testid="surfaces"]';
+    const [list, form, table] = await surfaces(page, [
+      `${root} .cinder-grouped-list__group`,
+      `${root} .cinder-form-section__grid`,
+      `${root} .cinder-table-scroll`,
+    ]);
+    expect(form).toEqual(list);
+    expect(table).toEqual(list);
+    // The Table's body cells paint the same fill as the list, not the page's.
+    const [fills] = await paintedPairs(page, [
+      [`${root} .cinder-table__body .cinder-table__cell`, `${root} .cinder-grouped-list__group`],
+    ]);
+    expect(okDistance(...fills!)).toBeLessThan(0.5);
+    const inset = async (surface: string, text: string) =>
+      (await textLeft(page, `${root} ${text}`)) -
+      (await page.locator(`${root} ${surface}`).first().boundingBox())!.x;
+    const listInset = await inset(
+      '.cinder-grouped-list__group',
+      '.cinder-grouped-list-item__title',
+    );
+    expect(
+      Math.abs((await inset('.cinder-table-scroll', '.cinder-table__cell')) - listInset),
+    ).toBeLessThanOrEqual(1);
+    expect(
+      Math.abs(
+        (await inset('.cinder-form-section__grid', '.cinder-form-section__grid label')) - listInset,
+      ),
+    ).toBeLessThanOrEqual(1);
+  });
+}
+
+test('a FormSection heading at level 2 is the size of a Section title at level 2', async ({
+  page,
+}) => {
+  await openAt(page, 1280);
+  const sizes = await page.evaluate(() =>
+    ['.cinder-section__title', '.cinder-form-section__heading'].map(
+      (selector) =>
+        getComputedStyle(document.querySelector(`[data-testid="surfaces"] ${selector}`)!).fontSize,
+    ),
+  );
+  expect(sizes[1]).toBe(sizes[0]);
+});
+
 test.describe('StatisticGroup', () => {
   test('a stat whose label wraps keeps its value on its neighbours’ line', async ({ page }) => {
-    await openAt(page, 1280);
+    // Narrow enough that the longest label wraps, wide enough that the group keeps 3 columns.
+    await openAt(page, 640);
     const tops = await page
       .getByTestId('statistics')
       .locator('.cinder-statistic__value')
@@ -362,10 +412,8 @@ function linear(value: number): number {
 function contrastRatio(first: Rgb, second: Rgb): number {
   const luminance = ([r, g, b]: Rgb) =>
     0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
-  const [light, dark] = [luminance(first), luminance(second)].sort((x, y) => y - x) as [
-    number,
-    number,
-  ];
+  const light = Math.max(luminance(first), luminance(second));
+  const dark = Math.min(luminance(first), luminance(second));
   return (light + 0.05) / (dark + 0.05);
 }
 
@@ -400,11 +448,11 @@ for (const theme of ['light', 'dark'] as const) {
         variants.map((variant) => [`${banner(variant)} @border`, banner(variant)] as const),
       );
       for (const [edge, fill] of edges) expect(okDistance(edge, fill)).toBeLessThan(0.5);
-      const [[neutral, ground]] = await paintedPairs(page, [
+      const [neutralOnPage] = await paintedPairs(page, [
         [banner('neutral'), '[data-testid="banners"]'],
       ]);
       // The grey neutral fill measured about 1 against a light page before the fix: faded.
-      expect(okDistance(neutral!, ground!)).toBeGreaterThanOrEqual(3);
+      expect(okDistance(...neutralOnPage!)).toBeGreaterThanOrEqual(3);
     });
 
     for (const surface of ['badges', 'badges-raised'] as const) {

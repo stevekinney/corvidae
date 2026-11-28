@@ -5,10 +5,14 @@
     Breadcrumbs,
     Button,
     DockedActionBar,
+    FormField,
+    FormSection,
     GroupedList,
     GroupedListItem,
     Meter,
+    Input,
     PageHeader,
+    Section,
     Statistic,
     StatisticGroup,
     StatusDot,
@@ -121,6 +125,37 @@
     </Table>
   </div>
 
+  <!-- A grouped FormSection, a Table and a GroupedList under Section headings are one surface,
+       with one text inset, and a heading at a level is one size. -->
+  <div data-testid="surfaces" class="statistic-column">
+    <Section title="Budget" level={2}>
+      <GroupedList>
+        <GroupedListItem>
+          {#snippet title()}Daily budget{/snippet}
+        </GroupedListItem>
+      </GroupedList>
+    </Section>
+    <FormSection heading="Limits" headingLevel={2} grouped>
+      <FormField id="shared-surfaces-daily-limit" label="Daily limit">
+        <Input id="shared-surfaces-daily-limit" value="5.00" />
+      </FormField>
+    </FormSection>
+    <Table caption="Spend">
+      <TableHeader>
+        <TableRow>
+          <TableHeaderCell>Rule</TableHeaderCell>
+          <TableHeaderCell>Spent</TableHeaderCell>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        <TableRow>
+          <TableCell>Newsletters</TableCell>
+          <TableCell>$1.20</TableCell>
+        </TableRow>
+      </TableBody>
+    </Table>
+  </div>
+
   <!-- On a phone the trail is a back link, a separator and the current page, and the back
        chevron's ink starts on the page title's edge. -->
   <div data-testid="breadcrumbs">
@@ -160,7 +195,7 @@
   <!-- Each meter segment tone stands off the track in both themes. -->
   <div data-testid="meter">
     <Meter
-      label="Today's budget"
+      ariaLabel="Today's budget"
       value={70}
       max={100}
       segments={[
@@ -181,7 +216,6 @@
   .statistic-column {
     display: grid;
     gap: var(--cinder-space-4);
-    max-inline-size: 40rem;
   }
 
   .banner-stack {
