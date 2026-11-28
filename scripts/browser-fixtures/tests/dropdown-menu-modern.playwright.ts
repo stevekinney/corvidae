@@ -83,6 +83,16 @@ for (const theme of ['light', 'dark'] as const) {
           .evaluate(firstTextLeft);
         expect(Math.abs(labelLeft - itemLeft)).toBeLessThan(1);
 
+        // In a group whose checkable items carry a leading icon, the label's text starts where the
+        // items' text starts, past the icon (owner decision, 2026-11-28), not at the icon's edge.
+        const columnsLabelLeft = await menu
+          .locator('.cinder-dropdown-label', { hasText: 'Columns' })
+          .evaluate(firstTextLeft);
+        const branchLeft = await menu
+          .getByRole('menuitemcheckbox', { name: 'Branch' })
+          .evaluate(firstTextLeft);
+        expect(Math.abs(columnsLabelLeft - branchLeft)).toBeLessThan(1);
+
         // A row is 32px on a fine pointer.
         if (!docked) {
           const height = await payments.evaluate((row) => row.getBoundingClientRect().height);

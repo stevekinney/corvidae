@@ -354,8 +354,11 @@
       > .cinder-dropdown-item:is([role='menuitemradio'], [role='menuitemcheckbox'])
     )
     > .cinder-dropdown-label {
-    padding-inline-start: calc(
-      var(--cinder-space-2) + var(--_cinder-dropdown-check-size) + var(--cinder-space-2)
+    /* Dropdown.Label measures where its items' text starts, past a leading icon, and sets
+       `--_cinder-dropdown-label-indent`; until then, and in server HTML, the check column stands. */
+    padding-inline-start: var(
+      --_cinder-dropdown-label-indent,
+      calc(var(--cinder-space-2) + var(--_cinder-dropdown-check-size) + var(--cinder-space-2))
     );
   }
 

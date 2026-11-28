@@ -6,7 +6,7 @@ Composite dropdown root that coordinates the trigger, menu, and item subcomponen
 
 `Dropdown` is a compound component. Import the parent and compose its leaves via the namespace API: `Dropdown.Trigger`, `Dropdown.Menu`, `Dropdown.Item`, `Dropdown.Label`, `Dropdown.Separator`, and `Dropdown.Group`.
 
-The menu reads as a modern menu (COR-2681). A row is 32px on a fine pointer and 44px on a touch screen, and items and group labels share one 8px inset. Hover, keyboard focus and press are a neutral ink overlay that shows on the raised menu in both themes. Items draw no hairline between them: put a `Dropdown.Separator` where a menu needs a division. A radio or checkbox item keeps a check column only as wide as the mark, and the label of a group of them starts where their text starts. An anchored menu lines its panel's edge up with the trigger's edge, and its item text sits at the 8px inset: it does not follow the trigger's label, which pads further in.
+The menu reads as a modern menu (COR-2681). A row is 32px on a fine pointer and 44px on a touch screen, and items and group labels share one 8px inset. Hover, keyboard focus and press are a neutral ink overlay that shows on the raised menu in both themes. Items draw no hairline between them: put a `Dropdown.Separator` where a menu needs a division. A radio or checkbox item keeps a check column only as wide as the mark, and the label of a group of them starts where their text starts, past a leading icon when the items carry one. An anchored menu lines its panel's edge up with the trigger's edge, and its item text sits at the 8px inset: it does not follow the trigger's label, which pads further in.
 
 ```svelte
 <script lang="ts">

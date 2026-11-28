@@ -83,7 +83,9 @@ describe('dropdown check gutter', () => {
         ".cinder-dropdown-group:has(> .cinder-dropdown-item:is([role='menuitemradio'], [role='menuitemcheckbox'])) > .cinder-dropdown-label",
         'padding-inline-start',
       ),
-    ).toBe(textStart);
+      // Dropdown.Label measures past a leading icon and sets the indent; the check column is the
+      // fallback until it does, and in server HTML.
+    ).toBe(`var(--_cinder-dropdown-label-indent, ${textStart})`);
     expect(declaration('.cinder-dropdown-item--inset', 'padding-inline-start')).toBe(textStart);
   });
 });
