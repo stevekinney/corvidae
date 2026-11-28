@@ -17,6 +17,7 @@ import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_BASE_URL, E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, loggedFailedResponse, test } from './fixtures.ts';
 import { readBoxes } from './read-boxes.ts';
+import { resizeAndSettle } from './resize-and-settle.ts';
 import { withSampleCatalog } from './sample-catalog.ts';
 
 const SOURCE = 'settings-plugins.spec.ts';
@@ -138,7 +139,7 @@ test.describe('Settings › Plugins', () => {
     // the banner (COR-2511). The sample world holds one change that waits for a restart.
     const summary = page.getByTestId('settings-restart-summary');
     for (const width of [375, 320] as const) {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await expect(summary).toBeVisible();
       await expect(page.getByTestId('settings-revert')).toBeVisible();
       await expect(summary.getByRole('button', { name: 'Restart now' })).toBeVisible();
@@ -167,7 +168,7 @@ test.describe('Settings › Plugins', () => {
     // its text starts where the page's heading does, with nothing overflowing (COR-2512).
     const frame = page.locator('.ib-plugins__frame');
     for (const width of [375, 320] as const) {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await expect(opened.getByRole('heading', { level: 3, name: 'Guardrails' })).toBeVisible();
       const flat = await frame.evaluate((element) => {
         const style = getComputedStyle(element);
@@ -205,7 +206,7 @@ test.describe('Settings › Plugins', () => {
     // On a wide desktop the restart notice, the heading area and the frame share one inline start
     // and one inline end (COR-2509), with the restart still pending.
     for (const width of WIDE_DESKTOP_WIDTHS) {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await expect(summary).toBeVisible();
       await expect(opened.getByRole('heading', { level: 3, name: 'Guardrails' })).toBeVisible();
       const edges = await readBoxes(page, {
@@ -438,7 +439,7 @@ test.describe('Settings › Plugins', () => {
 
     const layout = page.locator('.ib-plugins__frame > .cinder-list-detail');
     for (const width of [1280, 375, 320, ...WIDE_DESKTOP_WIDTHS] as const) {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       // ListDetail measures its root and renders `stacked` below 600px, replacing the detail pane
       // when that breakpoint flips. Wait for the new layout before scrolling the form.
       await expect(layout).toHaveAttribute(

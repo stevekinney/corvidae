@@ -21,6 +21,7 @@ import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
 import { readBoxes } from './read-boxes.ts';
+import { resizeAndSettle } from './resize-and-settle.ts';
 import { expectReviewsSettled } from './review-support.ts';
 
 test.use({ baseURL: E2E_SHOWCASE_URL, timezoneId: SAMPLE_TIME_ZONE });
@@ -580,7 +581,7 @@ test.describe('Home activity bands (COR-2227)', () => {
     await expect(rowsOf(agents(page)).getByRole('link')).toHaveCount(0);
 
     // F7-48: at 320 Recent chats keeps the older time beside the title, on the title's first line.
-    await page.setViewportSize({ width: 320, height: 900 });
+    await resizeAndSettle(page, { width: 320, height: 900 });
     const olderChat = page
       .locator('[data-home-card="Recent chats"] .cinder-grouped-list-item')
       .nth(2);
