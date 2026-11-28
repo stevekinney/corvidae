@@ -7,9 +7,10 @@
  * the `hash` of the file the caller read, so a file that changed since is refused instead of
  * overwritten. `a2a` (whether the agent opts into A2A) is part of the definition a save sends.
  */
-import { HttpClientError } from '@lostgradient/weft';
+import { HttpClientError } from '@lostgradient/weft/client';
 import { z } from 'zod';
 
+import type { CatalogOperations } from '@lostgradient/bureau-sdk';
 import { bureauClient, type BureauInput, type BureauOutput } from './bureau-api.ts';
 import type { Fetcher } from './bureau-client.ts';
 
@@ -684,8 +685,11 @@ export function hasAvailableModel(catalog: {
 }
 
 /** The models and tools an agent may name. */
-export async function getAgentCatalog(options?: Options): Promise<AgentCatalog> {
-  return catalogSchema.parse(await bureauClient['bureau.agents.catalog']({}, options));
+export async function getAgentCatalog(
+  options?: Options,
+  client: Pick<CatalogOperations, 'bureau.agents.catalog'> = bureauClient,
+): Promise<AgentCatalog> {
+  return catalogSchema.parse(await client['bureau.agents.catalog']({}, options));
 }
 
 /**
@@ -785,8 +789,9 @@ export async function enableAgent(
 export async function listAgentVersions(
   id: string,
   options?: Options,
+  client: Pick<CatalogOperations, 'bureau.agents.versions.list'> = bureauClient,
 ): Promise<readonly AgentVersion[]> {
-  return versionsSchema.parse(await bureauClient['bureau.agents.versions.list']({ id }, options))
+  return versionsSchema.parse(await client['bureau.agents.versions.list']({ id }, options))
     .versions;
 }
 

@@ -1,5 +1,8 @@
 {
   "extends": "@lostgradient/typescript/browser.json",
+  "compilerOptions": {
+    "types": ["bun"]
+  },
   "include": ["src"],
   "exclude": [
     "${configDir}/node_modules",
@@ -16,6 +19,7 @@
     "${configDir}/src/**/__tests__/**",
     "${configDir}/src/**/__fixtures__/**",
     "${configDir}/src/**/__test-helpers__/**",
-    "${configDir}/src/host/**"
+    "${configDir}/src/host/**",
+    "${configDir}/src/private-routes/**/*.server.ts"
   ]
 }

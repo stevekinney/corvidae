@@ -9,12 +9,8 @@ import { rejectionOf, throwingRejectionOf } from '@lostgradient/testing/promise-
 import { createS3TestServer, type S3TestServer } from '@lostgradient/testing/s3-server';
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import {
-  openBungalow,
-  openBungalowWithDependencies,
-  openTemporaryBungalow,
-  type OpenRemoteBungalowOptions,
-} from './bungalow.ts';
+import { createSigV4Presigner } from '@lostgradient/object-store';
+import { openBungalow, openTemporaryBungalow, type OpenRemoteBungalowOptions } from './bungalow.ts';
 import type { DeploymentSecretsContext } from './deployment-secrets.ts';
 import { resolveBungalowDescriptor } from './descriptor.ts';
 import { processEnvironment } from './environment-configuration.ts';
@@ -248,22 +244,152 @@ describe('remote mode: the lock', () => {
     const acquireLock = (): never => {
       throw new Error('flock was requested');
     };
-    using remote = await openBungalowWithDependencies(
-      {
+    using remote = await openBungalow({
+      name: TEST_NAME,
+      environment: remoteEnvironment(server.endpoint),
+      databaseWorkspaceClaim: async () => {},
+      acquireLock,
+    });
+    expect(remote.mode).toBe('remote');
+    const local = await throwingRejectionOf(
+      openBungalow({
+        name: TEST_NAME,
+        environment: homeEnvironment(temporaryDirectory()),
+        acquireLock,
+      }),
+    );
+    expect(local).toThrow('flock was requested');
+  });
+
+  test('a local open never asks for the presigner, which a remote open through the same option does', async () => {
+    const server = startServer();
+    const presigner = (): never => {
+      throw new Error('a presigner was requested');
+    };
+    using local = await openBungalow({
+      name: TEST_NAME,
+      environment: homeEnvironment(temporaryDirectory()),
+      presigner,
+    });
+    expect(local.mode).toBe('local');
+    const remote = await throwingRejectionOf(
+      openBungalow({
         name: TEST_NAME,
         environment: remoteEnvironment(server.endpoint),
         databaseWorkspaceClaim: async () => {},
+        presigner,
+      }),
+    );
+    // The factory's own message is replaced: a presigner may quote the endpoint.
+    expect(remote).toThrow(BungalowInputError);
+  });
+});
+
+describe('remote mode: an injected presigner', () => {
+  test('signs every request, and conditional writes still go through fetch', async () => {
+    const proxy = startProxy(startServer());
+    const signed: string[] = [];
+    using bungalow = await openBungalow({
+      name: TEST_NAME,
+      environment: remoteEnvironment(proxy.endpoint),
+      databaseWorkspaceClaim: async () => {},
+      writableConfiguration: true,
+      presigner: (descriptor) => {
+        const inner = createSigV4Presigner(descriptor);
+        return (key, options) => {
+          signed.push(`${options?.method ?? 'GET'} ${key}`);
+          return inner(key, options);
+        };
       },
-      { acquireLock },
+    });
+    expect(await bungalow.writeConfiguration('{}\n', { expectedRevision: null })).toEqual({
+      outcome: 'committed',
+    });
+    expect(await bungalow.writeConfiguration('{}\n', { expectedRevision: null })).toEqual({
+      outcome: 'conflict',
+    });
+    expect(signed).toContain(`PUT ${CONFIGURATION_KEY}`);
+    expect(signed).toContain('GET ');
+  });
+
+  test('a listing the store answers with a 500 keeps its status as the cause', async () => {
+    const proxy = startProxy(startServer());
+    // The bootstrap's emptiness check is the one listing an open makes: it addresses no key.
+    proxy.intercept(({ key }) => (key === '' ? new Response('', { status: 500 }) : undefined));
+    const error = await rejectionOf(openRemote(proxy.endpoint));
+    expect(error).toBeInstanceOf(BungalowFilesystemError);
+    expect((error as Error).cause).toEqual({ status: 500 });
+  });
+
+  // Codex review on #1286: a 200 whose body is not a complete listing once read as an empty page,
+  // which let the bootstrap write fresh identity markers over existing content.
+  const MALFORMED_LISTINGS = [
+    ['a truncated document', '<ListBucketResult><Contents><Key>sentinel-prefix/agents/a.md</Key>'],
+    [
+      'an unclosed Contents',
+      '<ListBucketResult><IsTruncated>false</IsTruncated><Contents><Key>a</Key></ListBucketResult>',
+    ],
+    [
+      'a Contents with no Key',
+      '<ListBucketResult><IsTruncated>false</IsTruncated><Contents><Size>1</Size></Contents></ListBucketResult>',
+    ],
+    ['no IsTruncated', '<ListBucketResult><KeyCount>0</KeyCount></ListBucketResult>'],
+    [
+      'a nested IsTruncated that impersonates root metadata',
+      '<ListBucketResult><Extension><IsTruncated>false</IsTruncated></Extension></ListBucketResult>',
+    ],
+    [
+      'a truncated page with no token',
+      '<ListBucketResult><IsTruncated>true</IsTruncated></ListBucketResult>',
+    ],
+    [
+      'a KeyCount the keys contradict',
+      '<ListBucketResult><KeyCount>3</KeyCount><IsTruncated>false</IsTruncated></ListBucketResult>',
+    ],
+    [
+      'a trailing incomplete tag after an otherwise complete listing',
+      '<ListBucketResult><IsTruncated>false</IsTruncated></ListBucketResult><',
+    ],
+    [
+      'a leading incomplete tag before an otherwise complete listing',
+      '<<ListBucketResult><IsTruncated>false</IsTruncated></ListBucketResult>',
+    ],
+    ['an empty body', ''],
+    ['an HTML page', '<html><body>ok</body></html>'],
+  ] as const;
+  for (const [name, body] of MALFORMED_LISTINGS) {
+    test(`a listing answered 200 with ${name} refuses the open before any write`, async () => {
+      const proxy = startProxy(startServer());
+      proxy.intercept(({ key }) => (key === '' ? new Response(body, { status: 200 }) : undefined));
+      const error = await rejectionOf(openRemote(proxy.endpoint));
+      expect(error).toBeInstanceOf(BungalowFilesystemError);
+      expect((error as Error).cause).toEqual({ code: 'MalformedListing' });
+      expect(proxy.requests.filter(({ method }) => method === 'PUT')).toEqual([]);
+    });
+  }
+
+  test('a malformed listing rejects objectStore().list rather than reading as empty', async () => {
+    const proxy = startProxy(startServer());
+    using bungalow = await openRemote(proxy.endpoint);
+    proxy.intercept(({ key }) =>
+      key === '' ? new Response('<ListBucketResult><Contents>', { status: 200 }) : undefined,
     );
-    expect(remote.mode).toBe('remote');
-    const local = await throwingRejectionOf(
-      openBungalowWithDependencies(
-        { name: TEST_NAME, environment: homeEnvironment(temporaryDirectory()) },
-        { acquireLock },
-      ),
+    const error = await rejectionOf(bungalow.objectStore()?.list(`${PREFIX}/`));
+    expect(error).toMatchObject({ name: 'ObjectStoreError' });
+  });
+
+  test('a factory that returns no function is refused before any request', async () => {
+    const proxy = startProxy(startServer());
+    const error = await throwingRejectionOf(
+      openBungalow({
+        name: TEST_NAME,
+        environment: remoteEnvironment(proxy.endpoint),
+        databaseWorkspaceClaim: async () => {},
+        presigner: () => 'not a function' as never,
+      }),
     );
-    expect(local).toThrow('flock was requested');
+    expect(error).toThrow(BungalowInputError);
+    expect(proxy.requests).toEqual([]);
   });
 });
 
@@ -725,7 +851,7 @@ describe('remote mode: the deployment ID outcome matrix', () => {
 });
 
 describe('remote mode: the handle', () => {
-  test('hands out remote locations and the configured S3 client', async () => {
+  test('hands out remote locations and object-store operations', async () => {
     const server = startServer();
     // `S3_BUCKET` is never read: the client's bucket is `<NAME>_BUCKET`.
     using bungalow = await openRemote(server.endpoint, { S3_BUCKET: 'ambient-bucket' });
@@ -738,14 +864,19 @@ describe('remote mode: the handle', () => {
       bucket: BUCKET,
       prefix: `${PREFIX}/workflows/`,
     });
-    const client = bungalow.s3Client();
-    expect(client).toBeInstanceOf(Bun.S3Client);
-    const url = client?.presign('probe') ?? '';
-    expect(url.startsWith(`${server.endpoint}/${BUCKET}/probe?`)).toBe(true);
-    expect(url).toContain(ACCESS_KEY_ID);
-    expect(url).toContain(SESSION_TOKEN);
+    const client = bungalow.objectStore();
     server.put(`${PREFIX}/agents/a.md`, 'agent');
-    expect(await client?.file(`${PREFIX}/agents/a.md`).text()).toBe('agent');
+    server.put(`${PREFIX}/agents/b & c.md`, 'other');
+    const object = await client?.read(`${PREFIX}/agents/a.md`);
+    expect(new TextDecoder().decode(object?.bytes)).toBe('agent');
+    const listing = await client?.list(`${PREFIX}/agents/`);
+    expect(listing?.objects.map((entry) => entry.key)).toEqual([
+      `${PREFIX}/agents/a.md`,
+      `${PREFIX}/agents/b & c.md`,
+    ]);
+    expect(listing?.objects?.[0]?.etag).toBe(object?.etag);
+    expect(listing?.objects?.[0]?.size).toBe(5);
+    expect(await client?.read('missing')).toBeUndefined();
   });
 
   test('reads the configuration from the bucket, or undefined when absent', async () => {
@@ -836,7 +967,7 @@ describe('remote mode: the handle', () => {
     bungalow.close();
     bungalow.close();
     bungalow[Symbol.dispose]();
-    expect(() => bungalow.s3Client()).toThrow(BungalowStateError);
+    expect(() => bungalow.objectStore()).toThrow(BungalowStateError);
     expect(() => bungalow.content('agents')).toThrow(BungalowStateError);
     expect(await throwingRejectionOf(bungalow.deploymentSecrets.read('api-key'))).toThrow(
       BungalowStateError,
@@ -845,16 +976,22 @@ describe('remote mode: the handle', () => {
     expect(reject).toThrow(BungalowStateError);
   });
 
-  test('the package still has no runtime dependencies', async () => {
+  test('the package limits its runtime dependencies to cryptography and object-store', async () => {
     const manifest: unknown = await Bun.file(new URL('../package.json', import.meta.url)).json();
     expect(manifest).toBeObject();
-    expect(Object.keys(Object(manifest)).filter((field) => /dependencies$/i.test(field))).toEqual([
-      'devDependencies',
-    ]);
+    expect(
+      Object.keys(Object(manifest))
+        .filter((field) => /dependencies$/i.test(field))
+        .toSorted(),
+    ).toEqual(['dependencies', 'devDependencies']);
+    expect(Object(manifest)['dependencies']).toEqual({
+      '@lostgradient/cryptography': 'workspace:*',
+      '@lostgradient/object-store': 'workspace:*',
+    });
   });
 
-  test('a local Bungalow has no S3 client', async () => {
+  test('a local Bungalow has no object store', async () => {
     using bungalow = await openTemporaryBungalow({ name: TEST_NAME });
-    expect(bungalow.s3Client()).toBeUndefined();
+    expect(bungalow.objectStore()).toBeUndefined();
   });
 });

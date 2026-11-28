@@ -11,11 +11,11 @@ import {
 import { parse } from 'svelte/compiler';
 import ts from 'typescript';
 
-import { CLI_OPERATION_MAPPINGS } from '../src/host/cli-client.ts';
 import {
   CLIENT_OPERATION_NAMES as BUREAU_CLIENT_NAMES,
   SUBSCRIPTION_OPERATION_NAMES,
-} from '../src/lib/generated/bureau-operation-client.generated.ts';
+} from '@lostgradient/bureau-sdk';
+import { CLI_OPERATION_MAPPINGS } from '../src/host/cli-client.ts';
 import inventory from './catalog-consumer-inventory.json';
 import { assertClassified, callerOf, scanTransport } from './catalog-consumer-transport.ts';
 
@@ -58,6 +58,7 @@ test('catalog consumers remain classified against the served catalogs', async ()
   const discovered: string[] = [];
   const discoveredRest: string[] = [];
   const discoveredCli: string[] = [];
+  const discoveredGeneratedCli: string[] = [];
   const discoveredCliTemplates: string[] = [];
   const discoveredTransport: string[] = [];
   const discoveredMessages = new Set<string>();
@@ -66,6 +67,7 @@ test('catalog consumers remain classified against the served catalogs', async ()
     ...inventory.catalog.map((entry) => entry.path),
     ...inventory.eligible.map((entry) => entry.path),
     ...inventory.cli.map((entry) => entry.path),
+    ...inventory.cliGenerated.map((entry) => entry.path),
     ...inventory.transportBoundaries.map((entry) => entry.path),
     ...inventory.dynamic.map((entry) => entry.path),
   ]);
@@ -120,7 +122,7 @@ test('catalog consumers remain classified against the served catalogs', async ()
             : '';
           if (
             transportSources.has(target) ||
-            /(?:bureau-api|\/lib\/client|\/client\.ts|host-(?:clean-up|panels|paths|plugins|providers|session|storage|tool-sources)|@ag-ui\/|@lostgradient\/(?:weft|backchannel\/client|bureau-client))/u.test(
+            /(?:bureau-api|\/lib\/client|\/client\.ts|host-(?:clean-up|panels|paths|plugins|providers|session|storage|tool-sources)|@ag-ui\/|@lostgradient\/(?:weft|backchannel\/client|bureau-sdk))/u.test(
               specifier,
             )
           )
@@ -129,8 +131,20 @@ test('catalog consumers remain classified against the served catalogs', async ()
             );
         }
         if (/^host\/cli-(?!client|destructive).*\.ts$/u.test(path)) {
-          if (ts.isStringLiteral(node) && /^(?:bureau|weft)\.[a-z.]+$/u.test(node.text))
-            discoveredCli.push(`${path} ${callerOf(node, tree)} ${node.text}`);
+          if (
+            ts.isStringLiteral(node) &&
+            !ts.isLiteralTypeNode(node.parent) &&
+            /^(?:bureau|weft)\.[a-z.]+$/u.test(node.text)
+          ) {
+            const generated =
+              ts.isCallExpression(node.parent) &&
+              ts.isIdentifier(node.parent.expression) &&
+              (node.parent.expression.text === 'catalogCall' ||
+                node.parent.expression.text === 'catalogFileCall');
+            (generated ? discoveredGeneratedCli : discoveredCli).push(
+              `${path} ${callerOf(node, tree)} ${node.text}`,
+            );
+          }
           if (ts.isTemplateExpression(node) && /^(?:bureau|weft)\./u.test(node.head.text))
             discoveredCliTemplates.push(`${path} ${callerOf(node, tree)} ${node.getText(tree)}`);
         }
@@ -167,7 +181,13 @@ test('catalog consumers remain classified against the served catalogs', async ()
           throw new Error(`Unclassified catalog accessor ${path}: ${node.getText(tree)}`);
         if (ts.isElementAccessExpression(node)) {
           const target = node.expression.getText(tree);
-          if (target === 'bureauClient' || target.endsWith('.operations')) {
+          if (
+            target === 'bureauClient' ||
+            target.endsWith('.operations') ||
+            (target === 'client' &&
+              ts.isStringLiteral(node.argumentExpression) &&
+              node.argumentExpression.text.startsWith('bureau.'))
+          ) {
             const argument = node.argumentExpression;
             const operation = ts.isStringLiteral(argument)
               ? argument.text
@@ -288,10 +308,28 @@ test('catalog consumers remain classified against the served catalogs', async ()
         entry.operation,
       ),
     ).toBe(true);
-    expect(entry.classification).toBe('eligible');
+    expect(['eligible', 'exceptional']).toContain(entry.classification);
     expect(entry.transport).toBe('Bureau JSON-RPC');
     expect(entry.issue).toMatch(/^COR-262[35]$/u);
+    if (entry.classification === 'exceptional') expect(entry.condition).toBeString();
   }
+  for (const entry of inventory.cliGenerated) {
+    expect(names.has(entry.operation)).toBe(true);
+    expect(
+      ([...CLIENT_OPERATION_NAMES, ...BUREAU_CLIENT_NAMES] as readonly string[]).includes(
+        entry.operation,
+      ),
+    ).toBe(true);
+    expect(entry.classification).toBe('generated');
+    expect(entry.transport).toBe('Bureau JSON-RPC');
+  }
+  expect(discoveredGeneratedCli.toSorted()).toEqual(
+    inventory.cliGenerated
+      .flatMap((entry) =>
+        Array<string>(entry.count).fill(`${entry.path} ${entry.caller} ${entry.operation}`),
+      )
+      .toSorted(),
+  );
   expect(discoveredCli.toSorted()).toEqual(
     inventory.cli
       .flatMap((entry) =>
@@ -299,25 +337,10 @@ test('catalog consumers remain classified against the served catalogs', async ()
       )
       .toSorted(),
   );
-  expect(discoveredCliTemplates.toSorted()).toEqual(
-    inventory.cliTemplates
-      .flatMap((entry) =>
-        Array<string>(entry.count).fill(`${entry.path} ${entry.caller} ${entry.expression}`),
-      )
-      .toSorted(),
-  );
-  for (const entry of inventory.cliTemplates) {
-    const source = await readFile(join(sourceRoot, entry.path), 'utf8');
-    expect(source.includes(entry.guard)).toBe(true);
-    expect(entry.operations.length).toBeGreaterThan(0);
-    for (const operation of entry.operations) expect(names.has(operation)).toBe(true);
-    expect(entry.classification).toBe('eligible');
-    expect(entry.transport).toBe('Bureau JSON-RPC');
-    expect(entry.issue).toBe('COR-2625');
-  }
+  expect(discoveredCliTemplates).toEqual([]);
   const cliOperations = new Set([
     ...inventory.cli.map((entry) => entry.operation),
-    ...inventory.cliTemplates.flatMap((entry) => entry.operations),
+    ...inventory.cliGenerated.map((entry) => entry.operation),
   ]);
   for (const operations of Object.values(CLI_OPERATION_MAPPINGS))
     for (const operation of operations)
@@ -427,6 +450,22 @@ test('catalog consumers remain classified against the served catalogs', async ()
     },
   ]);
   expect(() => assertClassified(discovered.slice(catalogBefore), [])).toThrow(
+    'Unclassified call: fixtures/unlisted-consumer.ts inspect bureau.tasks.get',
+  );
+  const scopedBefore = discovered.length;
+  scanTrees([
+    {
+      path: fixturePath,
+      source: "function inspect(client: Client) { return client['bureau.tasks.get']({}); }",
+      tree: ts.createSourceFile(
+        fixturePath,
+        "function inspect(client: Client) { return client['bureau.tasks.get']({}); }",
+        ts.ScriptTarget.Latest,
+        true,
+      ),
+    },
+  ]);
+  expect(() => assertClassified(discovered.slice(scopedBefore), [])).toThrow(
     'Unclassified call: fixtures/unlisted-consumer.ts inspect bureau.tasks.get',
   );
   const existingPath = 'app/engine-status.svelte.ts';

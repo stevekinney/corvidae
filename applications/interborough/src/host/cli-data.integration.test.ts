@@ -1,13 +1,15 @@
 import { principalFromApiKey } from '@lostgradient/backchannel';
 import {
   createGovernedMemory,
-  createInMemoryMemoryRecordStorage,
   createMemoryGovernanceLedger,
   createMemoryGovernancePolicy,
   createMemoryVectorStore,
+} from '@lostgradient/memory';
+import {
+  createInMemoryMemoryRecordStorage,
   createMockEmbedder,
   createTestEmbedders,
-} from '@lostgradient/memory';
+} from '@lostgradient/memory/testing';
 import { createAgent } from '@lostgradient/operative';
 import { runWithHangGuard, spawnWithHangGuard } from '@lostgradient/testing/hang-guard';
 import { afterAll, expect, test } from 'bun:test';
@@ -491,8 +493,16 @@ test('compiled memory export and deletion preserve pagination and denial', async
 
 // spawn-free: compiled subprocesses are the behavior under test and use the hang guard.
 test('compiled upload and download preserve bytes and refuse implicit overwrite', async () => {
+  const start = requests.length;
   const uploaded = await invoke(['assets', 'upload', '--file', inputFile, '--url', url]);
   expect(uploaded.exitCode).toBe(0);
+  expect(requests.slice(start).map(({ method }) => method)).toEqual([
+    'bureau.assets.uploads.create',
+    'bureau.assets.uploads.append',
+    'bureau.assets.uploads.append',
+    'bureau.assets.uploads.append',
+    'bureau.assets.uploads.complete',
+  ]);
   expect(requests.some((request) => request.method === 'bureau.assets.uploads.create')).toBe(true);
   expect(requests.some((request) => request.method === 'bureau.assets.uploads.complete')).toBe(
     true,

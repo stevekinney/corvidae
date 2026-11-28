@@ -1,5 +1,7 @@
+import type { CatalogOperationTypes } from '@lostgradient/bureau-sdk';
 import { formatCost } from '../lib/format/cost.ts';
 import {
+  catalogCall,
   faultRefusedBeforeAnyEffect,
   request,
   stream,
@@ -10,6 +12,51 @@ import { isDryRun } from './cli-destructive.ts';
 
 type RecordValue = Record<string, unknown>;
 type RunKind = 'task' | 'workflow';
+type TaskStatus = NonNullable<CatalogOperationTypes['bureau.tasks.list']['input']['status']>;
+type TaskOrigin = NonNullable<CatalogOperationTypes['bureau.tasks.list']['input']['origin']>;
+type WorkflowStatus = NonNullable<
+  CatalogOperationTypes['bureau.workflows.runs.list']['input']['status']
+>;
+
+const TASK_STATUSES = {
+  submitted: true,
+  working: true,
+  'input-required': true,
+  completed: true,
+  failed: true,
+  canceled: true,
+} satisfies Record<TaskStatus, true>;
+const TASK_ORIGINS = {
+  chat: true,
+  person: true,
+  schedule: true,
+  api: true,
+  agent: true,
+  'agent-run': true,
+  goal: true,
+  parent: true,
+  system: true,
+  trigger: true,
+} satisfies Record<TaskOrigin, true>;
+const WORKFLOW_STATUSES = {
+  pending: true,
+  running: true,
+  completed: true,
+  failed: true,
+  cancelled: true,
+  'timed-out': true,
+  suspended: true,
+} satisfies Record<WorkflowStatus, true>;
+
+function isTaskStatus(value: string): value is TaskStatus {
+  return Object.hasOwn(TASK_STATUSES, value);
+}
+function isTaskOrigin(value: string): value is TaskOrigin {
+  return Object.hasOwn(TASK_ORIGINS, value);
+}
+function isWorkflowStatus(value: string): value is WorkflowStatus {
+  return Object.hasOwn(WORKFLOW_STATUSES, value);
+}
 
 function record(value: unknown): RecordValue | undefined {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -307,7 +354,46 @@ async function list(
     throw Object.assign(new Error('Option --kind must be task or workflow.'), { usage: true });
   const kind: RunKind = requestedKind === 'workflow' ? 'workflow' : 'task';
   const method = kind === 'workflow' ? 'bureau.workflows.runs.list' : 'bureau.tasks.list';
-  const response = await rpc(target, parsed, dependencies, method, listParams(parsed, kind));
+  const raw = listParams(parsed, kind);
+  const status = option(parsed, 'status');
+  const origin = option(parsed, 'origin');
+  const limit = numberOption(parsed, 'limit');
+  const cursor = option(parsed, 'cursor') ?? option(parsed, 'page-token');
+  let response: CliCommandResult;
+  if (kind === 'workflow') {
+    if (status !== undefined && !isWorkflowStatus(status)) {
+      response = await rpc(target, parsed, dependencies, method, raw);
+    } else {
+      const workflow = option(parsed, 'workflow');
+      const offset = numberOption(parsed, 'offset');
+      response = await catalogCall(target, parsed, dependencies, 'bureau.workflows.runs.list', {
+        ...(workflow === undefined ? {} : { workflow }),
+        ...(status === undefined ? {} : { status }),
+        ...(limit === undefined ? {} : { limit }),
+        ...(cursor !== undefined
+          ? { offset: Number(cursor) }
+          : offset === undefined
+            ? {}
+            : { offset }),
+      });
+    }
+  } else if (
+    (status !== undefined && !isTaskStatus(status)) ||
+    (origin !== undefined && !isTaskOrigin(origin))
+  ) {
+    response = await rpc(target, parsed, dependencies, method, raw);
+  } else {
+    const contextId = option(parsed, 'context');
+    const agentName = option(parsed, 'agent-name');
+    response = await catalogCall(target, parsed, dependencies, 'bureau.tasks.list', {
+      ...(contextId === undefined ? {} : { contextId }),
+      ...(agentName === undefined ? {} : { agentName }),
+      ...(status === undefined ? {} : { status }),
+      ...(origin === undefined ? {} : { origin }),
+      ...(limit === undefined ? {} : { limit }),
+      ...(cursor === undefined ? {} : { pageToken: cursor }),
+    });
+  }
   const body = record(response.data);
   const candidate = body?.[kind === 'workflow' ? 'runs' : 'tasks'];
   const values = Array.isArray(candidate) ? candidate : [];
@@ -334,19 +420,17 @@ async function getOrInspect(
   const rawId = identifier(parsed);
   if (inspect && kind !== 'task')
     throw Object.assign(new Error('runs inspect supports --kind task only.'), { usage: true });
-  const method = inspect
-    ? 'bureau.tasks.inspect'
+  const step = inspect ? numberOption(parsed, 'step') : undefined;
+  const response = inspect
+    ? await catalogCall(target, parsed, dependencies, 'bureau.tasks.inspect', {
+        taskId: rawId,
+        ...(step === undefined ? {} : { step }),
+      })
     : kind === 'task'
-      ? 'bureau.tasks.get'
-      : 'bureau.workflows.runs.get';
-  const params: RecordValue = inspect
-    ? { taskId: rawId }
-    : kind === 'task'
-      ? { taskId: rawId }
-      : { runId: rawId };
-  if (inspect && option(parsed, 'step') !== undefined)
-    params['step'] = numberOption(parsed, 'step');
-  const response = await rpc(target, parsed, dependencies, method, params);
+      ? await catalogCall(target, parsed, dependencies, 'bureau.tasks.get', { taskId: rawId })
+      : await catalogCall(target, parsed, dependencies, 'bureau.workflows.runs.get', {
+          runId: rawId,
+        });
   const data = withIdentifier(kind, response.data, rawId);
   // A task read as text says how it stands, and what it used and cost (COR-2525); as JSON it is the
   // task as the Bureau answered it, `usage.costUsd` and all.
@@ -398,18 +482,23 @@ async function cancel(
   // The operation's own answer to `dryRun: true`, printed as the server sent it.
   if (isDryRun(parsed))
     return kind === 'task'
-      ? rpc(target, parsed, dependencies, 'bureau.tasks.cancel', { taskId: rawId, dryRun: true })
-      : rpc(target, parsed, dependencies, 'weft.workflows.cancel', {
+      ? catalogCall(target, parsed, dependencies, 'bureau.tasks.cancel', {
+          taskId: rawId,
+          dryRun: true,
+        })
+      : catalogCall(target, parsed, dependencies, 'weft.workflows.cancel', {
           workflowId: rawId,
           dryRun: true,
         });
   const response =
     kind === 'task'
-      ? await rpc(target, parsed, dependencies, 'bureau.tasks.cancel', {
+      ? await catalogCall(target, parsed, dependencies, 'bureau.tasks.cancel', {
           taskId: rawId,
           waitMilliseconds: numberOption(parsed, 'wait') ?? 0,
         })
-      : await rpc(target, parsed, dependencies, 'weft.workflows.cancel', { workflowId: rawId });
+      : await catalogCall(target, parsed, dependencies, 'weft.workflows.cancel', {
+          workflowId: rawId,
+        });
   const body = record(response.data) ?? {};
   if (body['status'] === 'already-terminal')
     return { ...response, data: { kind, id: qualified(kind, rawId), ...body, terminal: true } };
@@ -490,7 +579,7 @@ async function explain(
   const rawId = identifier(parsed);
   try {
     if (parsed.options.get('model') === true) {
-      const response = await rpc(
+      const response = await catalogCall(
         target,
         parsed,
         dependencies,
@@ -503,7 +592,7 @@ async function explain(
       if (written === undefined || parsed.output !== 'text') return response;
       return { ...response, data: modelExplanationText(written) };
     }
-    const response = await rpc(target, parsed, dependencies, 'bureau.tasks.explain', {
+    const response = await catalogCall(target, parsed, dependencies, 'bureau.tasks.explain', {
       runId: rawId,
     });
     const explanation = record(response.data);
@@ -547,7 +636,7 @@ async function retry(
   if (step === 0) throw Object.assign(new Error('Option --step counts from 1.'), { usage: true });
   let response: CliCommandResult;
   try {
-    response = await rpc(target, parsed, dependencies, 'bureau.workflows.runs.retry', {
+    response = await catalogCall(target, parsed, dependencies, 'bureau.workflows.runs.retry', {
       runId: rawId,
       ...(step === undefined ? {} : { step }),
     });
@@ -588,7 +677,7 @@ export async function executeRuns(
   if (action === 'explain') return explain(target, parsed, dependencies);
   if (action === 'retry') return retry(target, parsed, dependencies);
   throw Object.assign(
-    new Error('Usage: runs list|get|inspect|explain|retry|watch|cancel [options].'),
+    new Error('Usage: runs list|get|inspect|explain|retry|watch|cancel|respond [options].'),
     {
       usage: true,
     },
@@ -603,23 +692,27 @@ export async function executeAudit(
 ): Promise<CliCommandResult> {
   if ((parsed.arguments[0] ?? 'list') !== 'list')
     throw Object.assign(new Error('Usage: audit list [options].'), { usage: true });
-  const params: RecordValue = {
-    ...(option(parsed, 'run-id') === undefined ? {} : { runId: option(parsed, 'run-id') }),
-    ...(option(parsed, 'type') === undefined ? {} : { type: option(parsed, 'type') }),
-    ...(option(parsed, 'principal') === undefined
-      ? {}
-      : { principal: option(parsed, 'principal') }),
-    ...(numberOption(parsed, 'since') === undefined
-      ? {}
-      : { since: numberOption(parsed, 'since') }),
-    ...(numberOption(parsed, 'until') === undefined
-      ? {}
-      : { until: numberOption(parsed, 'until') }),
-    ...(option(parsed, 'format') === undefined ? {} : { format: option(parsed, 'format') }),
-    ...(option(parsed, 'cursor') === undefined ? {} : { cursor: option(parsed, 'cursor') }),
-    ...(numberOption(parsed, 'limit') === undefined
-      ? {}
-      : { limit: numberOption(parsed, 'limit') }),
+  const runId = option(parsed, 'run-id');
+  const type = option(parsed, 'type');
+  const principal = option(parsed, 'principal');
+  const since = numberOption(parsed, 'since');
+  const until = numberOption(parsed, 'until');
+  const format = option(parsed, 'format');
+  const cursor = option(parsed, 'cursor');
+  const limit = numberOption(parsed, 'limit');
+  const params = {
+    ...(runId === undefined ? {} : { runId }),
+    ...(type === undefined ? {} : { type }),
+    ...(principal === undefined ? {} : { principal }),
+    ...(since === undefined ? {} : { since }),
+    ...(until === undefined ? {} : { until }),
+    ...(cursor === undefined ? {} : { cursor }),
+    ...(limit === undefined ? {} : { limit }),
   };
-  return rpc(target, parsed, dependencies, 'bureau.audit.query', params);
+  if (format !== undefined && format !== 'json' && format !== 'jsonl')
+    return rpc(target, parsed, dependencies, 'bureau.audit.query', { ...params, format });
+  return catalogCall(target, parsed, dependencies, 'bureau.audit.query', {
+    ...params,
+    ...(format === undefined ? {} : { format }),
+  });
 }

@@ -1,4 +1,4 @@
-import { request, type CliTarget } from './cli-client-transport.ts';
+import { catalogCall, request, type CliTarget } from './cli-client-transport.ts';
 import type { CliClientDependencies, CliCommandResult, Parsed } from './cli-client.ts';
 import { isDryRun } from './cli-destructive.ts';
 
@@ -73,26 +73,27 @@ async function memory(
 ): Promise<CliCommandResult> {
   const action = parsed.arguments[0] ?? 'list';
   const agentId = agent(parsed);
-  if (action === 'list')
-    return rpc(target, parsed, dependencies, 'bureau.memory.list', {
+  if (action === 'list') {
+    const limit = integerOption(parsed, 'limit');
+    const offset = integerOption(parsed, 'offset');
+    return catalogCall(target, parsed, dependencies, 'bureau.memory.list', {
       agentId,
-      ...(integerOption(parsed, 'limit') === undefined
-        ? {}
-        : { limit: integerOption(parsed, 'limit') }),
-      ...(integerOption(parsed, 'offset') === undefined
-        ? {}
-        : { offset: integerOption(parsed, 'offset') }),
+      ...(limit === undefined ? {} : { limit }),
+      ...(offset === undefined ? {} : { offset }),
     });
-  if (action === 'search')
-    return rpc(target, parsed, dependencies, 'bureau.memory.search', {
+  }
+  if (action === 'search') {
+    const limit = integerOption(parsed, 'limit');
+    return catalogCall(target, parsed, dependencies, 'bureau.memory.search', {
       agentId,
       query: option(parsed, 'query') ?? parsed.arguments[1] ?? '',
-      ...(integerOption(parsed, 'limit') === undefined
-        ? {}
-        : { limit: integerOption(parsed, 'limit') }),
+      ...(limit === undefined ? {} : { limit }),
     });
+  }
   if (action === 'export') {
-    const response = await rpc(target, parsed, dependencies, 'bureau.memory.export', { agentId });
+    const response = await catalogCall(target, parsed, dependencies, 'bureau.memory.export', {
+      agentId,
+    });
     const value = record(response.data);
     const memories = Array.isArray(value['memories']) ? value['memories'] : [];
     const limit = integerOption(parsed, 'limit') ?? (memories.length || 1);
@@ -107,25 +108,34 @@ async function memory(
     };
   }
   if (action === 'get')
-    return rpc(target, parsed, dependencies, 'bureau.memory.get', {
+    return catalogCall(target, parsed, dependencies, 'bureau.memory.get', {
       agentId,
       id: identifier(parsed),
     });
-  if (action === 'remember')
-    return rpc(target, parsed, dependencies, 'bureau.memory.remember', {
+  if (action === 'remember') {
+    const content = memoryInput(parsed);
+    const kind = option(parsed, 'kind');
+    if (kind !== undefined && kind !== 'fact' && kind !== 'how-to')
+      return rpc(target, parsed, dependencies, 'bureau.memory.remember', {
+        agentId,
+        content,
+        kind,
+      });
+    return catalogCall(target, parsed, dependencies, 'bureau.memory.remember', {
       agentId,
-      content: memoryInput(parsed),
-      ...(option(parsed, 'kind') === undefined ? {} : { kind: option(parsed, 'kind') }),
+      content,
+      ...(kind === undefined ? {} : { kind }),
     });
+  }
   if (action === 'correct')
-    return rpc(target, parsed, dependencies, 'bureau.memory.correct', {
+    return catalogCall(target, parsed, dependencies, 'bureau.memory.correct', {
       agentId,
       id: identifier(parsed),
       content: memoryInput(parsed),
     });
   // `memory forget` cannot be undone: `gateDestructiveAction` asks before this runs.
   if (action === 'forget')
-    return rpc(target, parsed, dependencies, 'bureau.memory.forget', {
+    return catalogCall(target, parsed, dependencies, 'bureau.memory.forget', {
       agentId,
       id: identifier(parsed),
       ...(isDryRun(parsed) ? { dryRun: true } : {}),
