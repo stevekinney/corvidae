@@ -628,6 +628,7 @@ export function createGitHubCiEvidenceProvider(
         head: request.candidate,
         branch: dispatchRef,
         repository: request.repository,
+        request: request.requestKey,
       });
       preparedKey = request.requestKey;
     },

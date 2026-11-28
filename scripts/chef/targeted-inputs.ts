@@ -76,6 +76,7 @@ export interface TargetedDependencies {
     head: string;
     branch: string;
     repository: string;
+    request: string;
   }) => void;
   runner: Runner;
   /** Whether a path exists, from the repository root. */

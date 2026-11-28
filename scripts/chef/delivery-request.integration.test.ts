@@ -104,6 +104,7 @@ function assignmentFor(identifier: string, criteria: string[]): Assignment {
 function answers(extra: Record<string, RunnerResult> = {}): Record<string, RunnerResult> {
   return {
     'rev-parse HEAD': reply(`${HEAD}\n`),
+    'status --porcelain': reply(),
     [`api repos/${REPOSITORY}/git/ref/heads/${BRANCH}`]: reply(
       JSON.stringify({ object: { sha: HEAD } }),
     ),
@@ -907,6 +908,23 @@ scenarios.describe('prepare', () => {
     failed = false;
     await setup.prepared();
     expect(setup.dispatched).toHaveLength(1);
+  });
+
+  scenarios.scenario('a worktree changed during preflight cannot dispatch', async () => {
+    const table = answers();
+    const setup = await harness(
+      {
+        preflight: () => {
+          table['status --porcelain'] = reply(' M changed.ts\n');
+        },
+      },
+      {},
+      table,
+    );
+    expect(String(await rejectionOf(setup.prepared()))).toContain(
+      'worktree changed during preflight',
+    );
+    expect(setup.dispatched).toHaveLength(0);
   });
 
   scenarios.scenario(

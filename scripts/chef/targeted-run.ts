@@ -48,6 +48,7 @@
 // (one-way doors and whole-suite plans), computed the same way for explicit inputs. Exit codes: 0 dispatched (or printed), 2 invalid input,
 // with nothing dispatched.
 
+import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -190,9 +191,12 @@ export function run(
   argv: string[],
   dependencies: TargetedDependencies = {
     runner: defaultRunner,
-    exists: (path) => existsSync(resolve(REPOSITORY_ROOT, path)),
-    knownSlugs: () => preparedSlugs(defaultRunner),
-    context: (known) => repositoryContext(REPOSITORY_ROOT, known),
+    exists: (path) => existsSync(resolve(process.cwd(), path)),
+    knownSlugs: () =>
+      preparedSlugs((command, options) =>
+        defaultRunner(command, { ...options, cwd: REPOSITORY_ROOT }),
+      ),
+    context: (known) => repositoryContext(process.cwd(), known),
   },
 ): { code: number; output: string; notes: string[] } {
   const parsed = parseOptions(argv, {
@@ -393,13 +397,21 @@ export function run(
   if (approvalPath !== undefined) notes.push(`recorded coordinator decision: ${approvalPath}`);
   if (!dryRun && approvalPath === undefined) {
     if (requiredCheck !== undefined) {
+      if (git(runner, ['status', '--porcelain']) !== '')
+        throw new UsageError('candidate worktree must be clean.');
       (dependencies.preflight ?? candidatePreflight)({
-        root: REPOSITORY_ROOT,
+        root: process.cwd(),
         base: git(runner, ['rev-parse', 'origin/main']),
         head: expectedHead ?? '',
         branch: ref,
         repository: loadRepositoryConfig().repository,
+        request: createHash('sha256').update(requiredCheck).digest('hex'),
       });
+      if (
+        git(runner, ['rev-parse', '--verify', 'HEAD']) !== expectedHead ||
+        git(runner, ['status', '--porcelain']) !== ''
+      )
+        throw new UsageError('candidate worktree changed during preflight.');
     }
     const result = runner(command);
     if (result.code !== 0)

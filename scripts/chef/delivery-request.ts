@@ -770,13 +770,26 @@ export async function prepare(
               `${found.length} runs carry request key ${identity.requestKey}: a second dispatch for this head cannot be told from the first; push a new head.`,
             );
           if (found.length > 0 || dispatchAttempted(pendingFile, identity.requestKey)) return;
+          if (
+            git(runner, cwd, ['rev-parse', 'HEAD']) !== options.head ||
+            git(runner, cwd, ['status', '--porcelain']) !== ''
+          )
+            throw new UsageError(
+              'candidate worktree must be clean and remain at the requested head.',
+            );
           dependencies.preflight({
             root: cwd,
             base: options.base,
             head: options.head,
             branch: options.branch,
             repository,
+            request: identity.requestKey,
           });
+          if (
+            git(runner, cwd, ['rev-parse', 'HEAD']) !== options.head ||
+            git(runner, cwd, ['status', '--porcelain']) !== ''
+          )
+            throw new UsageError('candidate worktree changed during preflight.');
           writeWhole(
             pendingFile,
             JSON.stringify({
