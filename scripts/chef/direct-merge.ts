@@ -39,7 +39,11 @@
 //                 code untested, and a change that adds nothing must not be held for it);
 //   5. merge      `git push origin <commit>:refs/heads/<default>`, where the commit is ONE squash
 //                 commit, `git commit-tree <tree> -p <base> -F <message file>`. A rejected push (the
-//                 default branch moved after the fetch) changes nothing; run it again;
+//                 default branch moved after the fetch) merges nothing: a fresh read that does not
+//                 find the commit on the default branch records it `provider-refused`, and a
+//                 relaunch attempts the same request again on the new base. A push whose response
+//                 was lost stays pending, and the relaunch confirms it if it landed, never pushing
+//                 it twice;
 //   6. delete     the remote branch is deleted. A failure leaves `merged` true;
 //   7. usage      optional spend record, as `merge-gate.ts` appends it, with the column that holds a
 //                 pull request number there holding `branch:<name>` here.
@@ -150,6 +154,20 @@ function guardsDetail(result: GuardsResult): string {
   if (first === undefined) return 'a text guard failed on the merged tree';
   const others = rest.length === 0 ? '' : ` (also: ${rest.map((one) => one.guard).join(', ')})`;
   return `${first.guard} failed on the merged tree: ${first.output}${others}`;
+}
+
+/**
+ * Fetches the default branch and reads whether `commit` is on it: `landed`, `absent` (Git's
+ * `--is-ancestor` exit 1), or `unread` when the fetch or the read failed in any other way.
+ */
+function landedOnDefault(
+  git: (...args: string[]) => ReturnType<Runner>,
+  defaultBranch: string,
+  commit: string,
+): 'landed' | 'absent' | 'unread' {
+  if (git('fetch', 'origin', defaultBranch).code !== 0) return 'unread';
+  const ancestry = git('merge-base', '--is-ancestor', commit, `origin/${defaultBranch}`).code;
+  return ancestry === 0 ? 'landed' : ancestry === 1 ? 'absent' : 'unread';
 }
 
 /** A branch name that is safe as a Git ref and cannot be read as an option. */
@@ -376,11 +394,38 @@ async function directMergeCore(
   );
 
   const pushed = git('push', 'origin', `${commit}:refs/heads/${defaultBranch}`);
-  if (pushed.code !== 0)
+  if (pushed.code !== 0) {
+    const pushFailure = `git push origin ${commit.slice(0, 12)}:refs/heads/${defaultBranch} did not confirm success (exit ${pushed.code}): ${firstLine(pushed.stderr)}.`;
+    // `main` only moves forward, so a prepared commit absent from a fresh read never landed: the
+    // provider refused it (usually because `main` moved after the fetch). Recording that makes a
+    // relaunch an ordinary fresh attempt; a commit that did land is left pending for the relaunch
+    // to confirm, never to push again.
+    if (landedOnDefault(git, defaultBranch, commit) === 'absent') {
+      await recordDeliveryMergeObservation(
+        verification,
+        {
+          route: 'branch',
+          branch: options.branch,
+          reviewedHead: options.head,
+          base: attested.base,
+          integrationTree: attested.tree,
+          ...landed,
+          mergeCommit: commit,
+          state: 'provider-refused',
+        },
+        'unresolved',
+        partial.verification,
+      );
+      return fail(
+        'merge',
+        `${pushFailure} origin/${defaultBranch} moved and does not hold the prepared commit, so nothing was merged; relaunch the delivery to merge onto the new base.`,
+      );
+    }
     return fail(
       'merge',
-      `git push origin ${commit.slice(0, 12)}:refs/heads/${defaultBranch} did not confirm success (exit ${pushed.code}): ${firstLine(pushed.stderr)}. Delivery must inspect this prepared commit before any further action.`,
+      `${pushFailure} Its outcome is unread; relaunch the delivery, which confirms the prepared commit if it landed and attempts again only if it did not.`,
     );
+  }
   report.merged = true;
   report.mergeCommit = commit;
 
@@ -503,21 +548,45 @@ async function recoverDirectMerge(
     failedStep: null,
     detail: null,
   };
-  const fetched = git('fetch', 'origin', config.defaultBranch);
   const commit = receipt.mergeCommit;
+  const unconfirmed = (detail: string): DirectMergeReport => ({
+    ...report,
+    failedStep: 'recovery',
+    detail,
+  });
+  if (commit === undefined)
+    return unconfirmed('the original direct merge names no prepared commit; it will not be attempted again.');
+  const onDefault = landedOnDefault(git, config.defaultBranch, commit);
+  if (onDefault === 'unread')
+    return unconfirmed(
+      `could not read origin/${config.defaultBranch} to settle the original direct merge; nothing changed, run the delivery again.`,
+    );
+  // `main` only moves forward: a pending or refused attempt whose commit is not on it never landed.
+  // Record the refusal on the same operation, then let the core attempt the same request afresh,
+  // with all of its checks, on the current base. A confirmed merge never falls through.
   if (
-    commit === undefined ||
-    fetched.code !== 0 ||
-    git('merge-base', '--is-ancestor', commit, `origin/${config.defaultBranch}`).code !== 0 ||
+    onDefault === 'absent' &&
+    operation.outcome !== 'observed' &&
+    receipt.state !== 'confirmed-merge'
+  ) {
+    if (receipt.state === 'pending-provider-outcome')
+      await recordDeliveryMergeObservation(
+        verification,
+        { ...receipt, state: 'provider-refused' },
+        'unresolved',
+        partial.verification,
+      );
+    return undefined;
+  }
+  if (
+    onDefault !== 'landed' ||
     git('rev-parse', `${commit}^`).stdout.trim() !== (receipt.landedBase ?? receipt.base) ||
     git('rev-parse', `${commit}^{tree}`).stdout.trim() !==
       (receipt.landedTree ?? receipt.integrationTree)
   )
-    return {
-      ...report,
-      failedStep: 'recovery',
-      detail: 'the original direct merge remains unconfirmed; it will not be attempted again.',
-    };
+    return unconfirmed(
+      'the original direct merge remains unconfirmed; it will not be attempted again.',
+    );
   report.merged = true;
   await recordDeliveryMergeObservation(
     verification,

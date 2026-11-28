@@ -76,7 +76,12 @@ export interface DeliveryMergeObservation {
   landedBase?: string;
   landedTree?: string;
   mergeCommit?: string;
-  state: 'pending-provider-outcome' | 'confirmed-merge';
+  /**
+   * `provider-refused`: a fresh read of the provider showed the pending attempt did not land (the
+   * prepared commit is not on `main`, or the pull request is still open at the reviewed head), so
+   * a relaunch may attempt the same request again. Recorded with outcome `unresolved`.
+   */
+  state: 'pending-provider-outcome' | 'provider-refused' | 'confirmed-merge';
   branch?: string;
   pullRequest?: number;
 }
@@ -146,7 +151,9 @@ export function validateDeliveryMergeObservation(
     value.reviewedHead !== request.revision ||
     value.base !== request.base ||
     value.integrationTree !== request.integrationTree ||
-    (value.state !== 'pending-provider-outcome' && value.state !== 'confirmed-merge') ||
+    (value.state !== 'pending-provider-outcome' &&
+      value.state !== 'provider-refused' &&
+      value.state !== 'confirmed-merge') ||
     (value.state === 'confirmed-merge' && !isCommit(value.mergeCommit)) ||
     (value.mergeCommit !== undefined && !isCommit(value.mergeCommit)) ||
     (value.route === 'branch' && (typeof value.branch !== 'string' || value.branch === '')) ||
