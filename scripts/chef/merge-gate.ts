@@ -65,12 +65,8 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import {
-  acquireHostLock,
-  processStartTime,
-  type AcquireHostLockOptions,
-  type HostLockHolder,
-} from '../run-exclusively.ts';
+import { processStartTime, type HostLockHolder } from '../../packages/process-lease/src/index.ts';
+import { acquireHostLock, type AcquireHostLockOptions } from '../run-exclusively.ts';
 import {
   isDeliveryMergeObservation,
   loadDeliveryVerification,
@@ -379,7 +375,7 @@ async function mergeGateCore(
   if (ciEvidenceProblem !== undefined) return fail('verification', ciEvidenceProblem);
   const landingProblem = await validateLandingEvidence(
     verification,
-    { route: 'pull-request', defaultBranch, integrationTree },
+    { route: 'pull-request', defaultBranch, integrationTree, incomingBase: report.base ?? '' },
     {
       runner,
       ...(partial.verification?.ciProvider === undefined
@@ -440,11 +436,37 @@ async function mergeGateCore(
     '--match-head-commit',
     head,
   ]);
-  if (merge.code !== 0)
+  if (merge.code !== 0) {
+    const mergeFailure = `gh pr merge failed (exit ${merge.code}): ${firstLine(merge.stderr || merge.stdout)}`;
+    // A pull request merges at most once, so one still open at the reviewed head after the call
+    // was refused: record that, and a relaunch attempts the same request again. Any other reading
+    // stays pending for the relaunch to settle.
+    const after = viewPullRequest(runner, repository, options.pr, 'headRefOid,state');
+    if (typeof after !== 'string' && after.state === 'OPEN' && after.headRefOid === head) {
+      await recordDeliveryMergeObservation(
+        verification,
+        {
+          route: 'pull-request',
+          pullRequest: options.pr,
+          reviewedHead: head,
+          base: attested.base,
+          integrationTree: attested.tree,
+          ...landed,
+          state: 'provider-refused',
+        },
+        'unresolved',
+        partial.verification,
+      );
+      return fail(
+        'merge',
+        `${mergeFailure}. The pull request is still open at the reviewed head, so nothing was merged; relaunch the delivery.`,
+      );
+    }
     return fail(
       'merge',
-      `gh pr merge failed (exit ${merge.code}): ${firstLine(merge.stderr || merge.stdout)}`,
+      `${mergeFailure}. Its outcome is unread; relaunch the delivery, which confirms the merge if it happened.`,
     );
+  }
 
   // 7. confirm
   const merged = viewPullRequest(runner, repository, options.pr, 'state,mergeCommit');
@@ -568,8 +590,28 @@ async function recoverPullRequestMerge(
     options.pr,
     'headRefOid,state,mergeCommit',
   );
+  if (typeof view === 'string')
+    return unresolved(
+      `could not read pull request #${options.pr} to settle the original merge (${view}); nothing changed, run the delivery again.`,
+    );
+  // Still open at the reviewed head: the original merge never happened. Record the refusal on the
+  // same operation and let the core attempt the same request afresh, with all of its checks.
   if (
-    typeof view === 'string' ||
+    view.state === 'OPEN' &&
+    view.headRefOid === receipt.reviewedHead &&
+    operation.outcome !== 'observed' &&
+    receipt.state !== 'confirmed-merge'
+  ) {
+    if (receipt.state === 'pending-provider-outcome')
+      await recordDeliveryMergeObservation(
+        verification,
+        { ...receipt, state: 'provider-refused' },
+        'unresolved',
+        partial.verification,
+      );
+    return undefined;
+  }
+  if (
     view.state !== 'MERGED' ||
     view.headRefOid !== receipt.reviewedHead ||
     typeof view.mergeCommit?.oid !== 'string'

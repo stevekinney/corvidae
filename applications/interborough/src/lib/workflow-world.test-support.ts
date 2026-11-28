@@ -388,7 +388,7 @@ export type World = {
   installedRevisions: Record<string, unknown[]>;
   /** The starts `bureau.workflows.start` accepted, in order. */
   startedRuns: Array<{ id: string; input: unknown }>;
-  /** The starts the engine accepted through `POST /workflows`, in order: a code-defined type is started there. */
+  /** The starts the engine accepted through `weft.workflows.start`, in order: a code-defined type is started there. */
   engineStarts: Array<{ type: string; input: unknown }>;
   /** What `bureau.workflows.signal` answers. */
   signalAnswer: SignalResult;
@@ -1022,6 +1022,22 @@ export function installWorkflowWorld(world: World = emptyWorld()): WorkflowStub 
   };
 
   const weftHandlers: Record<string, (params: Record<string, unknown>) => unknown> = {
+    'weft.schedules.get': (params) => {
+      const schedule = findSchedule(String(params['scheduleId']));
+      if (schedule === undefined)
+        throw workflowFaults.notFound(`schedule ${String(params['scheduleId'])}`);
+      return schedule;
+    },
+    'weft.schedules.list': (params) => {
+      if (world.failSchedules) throw workflowFaults.unavailable();
+      const items = world.schedules.filter(
+        (schedule) =>
+          params['workflowType'] === undefined || schedule.workflowType === params['workflowType'],
+      );
+      const offset = typeof params['offset'] === 'number' ? params['offset'] : 0;
+      const limit = typeof params['limit'] === 'number' ? params['limit'] : 50;
+      return { items: items.slice(offset, offset + limit), total: items.length, offset, limit };
+    },
     'weft.workflows.definitions.list': () => ({
       definitions: world.definitions.map(
         ({ contractHash: _hash, contract: _contract, ...summary }) => summary,
@@ -1032,6 +1048,10 @@ export function installWorkflowWorld(world: World = emptyWorld()): WorkflowStub 
       if (found === undefined)
         throw workflowFaults.notFound(`definition ${String(params['name'])}`);
       return found;
+    },
+    'weft.workflows.start': (params) => {
+      world.engineStarts.push({ type: String(params['type']), input: params['input'] ?? null });
+      return { id: `engine-run-${String(world.engineStarts.length)}` };
     },
     'weft.workflows.list': (params) => {
       const status = params['status'];
@@ -1055,7 +1075,12 @@ export function installWorkflowWorld(world: World = emptyWorld()): WorkflowStub 
       // A page is `limit` runs from `offset`, and the total counts every match, as the engine does.
       const offset = typeof params['offset'] === 'number' ? params['offset'] : 0;
       const limit = typeof params['limit'] === 'number' ? params['limit'] : matching.length;
-      return { items: matching.slice(offset, offset + limit), total: matching.length };
+      return {
+        items: matching.slice(offset, offset + limit).map((run) => ({ version: '1', ...run })),
+        total: matching.length,
+        offset,
+        limit,
+      };
     },
     // The runs counted by the one dimension asked for (`type` or `status`), among those whose status
     // the filter names, as the engine counts them.
@@ -1201,19 +1226,6 @@ export function installWorkflowWorld(world: World = emptyWorld()): WorkflowStub 
       : /\/schedules(?:\/([^/]+)(?:\/(pause|resume))?)?$/.exec(url.pathname);
     if (scheduleRoute !== null) {
       return answerSchedule(scheduleRoute[1], scheduleRoute[2], init, url);
-    }
-    if (
-      init?.method === 'POST' &&
-      typeof init.body === 'string' &&
-      url.pathname.endsWith('/workflows')
-    ) {
-      const body: unknown = JSON.parse(init.body);
-      const request = isRecord(body) ? body : {};
-      calls.push({ method: 'POST /workflows', params: request });
-      const override = overrides.get('POST /workflows');
-      if (override !== undefined) return Response.json(await override(request));
-      world.engineStarts.push({ type: String(request['type']), input: request['input'] ?? null });
-      return Response.json({ id: `engine-run-${String(world.engineStarts.length)}` });
     }
     if (typeof init?.body === 'string') {
       const body: unknown = JSON.parse(init.body);

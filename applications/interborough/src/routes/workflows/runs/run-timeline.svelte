@@ -6,7 +6,7 @@
    * with it. Only a run the engine answered for mounts this, so a caller without engine access
    * never opens them. Stream links need `streams:read`.
    */
-  import type { WorkflowState } from '@lostgradient/weft';
+  import type { WorkflowReadState as WorkflowState } from '../../../lib/client.ts';
   import { useQueryClient } from '@tanstack/svelte-query';
   import { onDestroy, untrack } from 'svelte';
 
@@ -19,9 +19,10 @@
   interface RunTimelineProps {
     engine: RunEngine;
     workflow: WorkflowState;
+    documentWorkflow?: boolean | undefined;
   }
 
-  let { engine, workflow }: RunTimelineProps = $props();
+  let { engine, workflow, documentWorkflow = false }: RunTimelineProps = $props();
 
   const principal = getPrincipalStore();
   const canReadStreams = $derived(principal.hasScope('streams:read'));
@@ -36,6 +37,7 @@
 <TimelineTab
   client={engine.client}
   {workflow}
+  {documentWorkflow}
   {liveObservations}
   finalizerStatus={engine.finalizerStatus}
   {canReadStreams}

@@ -22,8 +22,10 @@
  * module-scope set; `import.meta.hot?.dispose` closes them all before Vite
  * swaps this module out, so a hot edit never leaves an orphaned connection.
  */
+import type { ServerSentEventFrame } from '@lostgradient/backchannel/client';
+
 import { computeReconnectDelayMs } from './backoff.ts';
-import { readServerSentEventStream, type ServerSentEventFrame } from './sse-reader.ts';
+import { readServerSentEventStream } from './sse-reader.ts';
 import type { LiveSource, LiveSourceStatus } from './types.ts';
 
 /** One envelope from the fleet feed — the wire shape documented in plan Appendix A. */
@@ -52,6 +54,8 @@ export interface FleetEventFilter {
  * optional server-side filter.
  */
 export interface FleetEventSourceConfig {
+  /** Disable the deployment-wide feed when this session cannot use it. */
+  readonly enabled?: boolean;
   /** Same-origin-relative (`''`, `'/api'`) or absolute; never includes `/v1/events/sse` itself. */
   readonly baseUrl: string;
   readonly headers?: Record<string, string>;
@@ -184,6 +188,7 @@ export class FleetEventSource implements LiveSource<FleetEventFrame> {
   }
 
   readonly #baseUrl: string;
+  readonly #enabled: boolean;
   readonly #headers: Record<string, string>;
   readonly #connectionFilter: FleetEventFilter | undefined;
   readonly #computeReconnectDelayMs: (attempt: number) => number;
@@ -209,6 +214,7 @@ export class FleetEventSource implements LiveSource<FleetEventFrame> {
   #connected: ReturnType<typeof Promise.withResolvers<void>> = Promise.withResolvers();
 
   constructor(config: FleetEventSourceConfig) {
+    this.#enabled = config.enabled ?? true;
     this.#baseUrl = config.baseUrl;
     this.#headers = config.headers ?? {};
     this.#connectionFilter = config.filter;
@@ -262,7 +268,13 @@ export class FleetEventSource implements LiveSource<FleetEventFrame> {
   }
 
   #ensureConnected(): void {
-    if (this.#closed || this.#abortController !== null || this.#reconnectTimer !== null) return;
+    if (
+      !this.#enabled ||
+      this.#closed ||
+      this.#abortController !== null ||
+      this.#reconnectTimer !== null
+    )
+      return;
     this.#connected = Promise.withResolvers();
     this.#setReconnectAttempt(0);
     void this.#connect();

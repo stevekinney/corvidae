@@ -10,6 +10,7 @@ import {
   RECENT_CALL_COUNT,
   RECENT_CALL_WINDOW_MILLISECONDS,
 } from './a2a-calls.ts';
+import { createBureauClient } from './bureau-api.ts';
 import type { AuditRecord } from './bureau-audit.ts';
 import { installBureauStub, type BureauStub } from './bureau-stub.test-support.ts';
 
@@ -70,7 +71,7 @@ describe('the recent calls', () => {
       },
     });
 
-    const calls = await getRecentCalls({ now: NOW });
+    const calls = await getRecentCalls(createBureauClient({ baseUrl: '' }), { now: NOW });
 
     expect(calls).toHaveLength(RECENT_CALL_COUNT);
     expect(calls.map((call) => call.taskId)).toEqual(
@@ -86,6 +87,6 @@ describe('the recent calls', () => {
   test('are none when the trail keeps none', async () => {
     stub = installBureauStub({ 'bureau.audit.query': () => ({ records: [], nextCursor: null }) });
 
-    expect(await getRecentCalls({ now: NOW })).toEqual([]);
+    expect(await getRecentCalls(createBureauClient({ baseUrl: '' }), { now: NOW })).toEqual([]);
   });
 });

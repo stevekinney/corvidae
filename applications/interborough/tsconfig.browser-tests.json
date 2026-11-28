@@ -1,0 +1,19 @@
+{
+  "extends": "./tsconfig.json",
+  "exclude": [
+    "node_modules",
+    "coverage",
+    "build",
+    "test-output",
+    "src/host/server-integration/**",
+    "src/host/refund-operations.ts",
+    "src/private-routes/**/*.server.ts",
+    "tests/panels/pending-review.spec.ts",
+    "tests/panels/reference-host.ts",
+    "tests/e2e/refund-approval-race.spec.ts",
+    "tests/e2e/refund-race.test-support.ts",
+    "tests/e2e/refund-race-host.test-support.ts",
+    "tests/e2e/refund-https-proxy.test-support.ts"
+  ],
+  "references": [{ "path": "../../packages/velveteen/tsconfig.source.json" }]
+}

@@ -24,9 +24,9 @@
       "date": "2026-11-19",
       "source": "Owner review of the live app, 2026-11-19 (chef-sdlc-architecture-review-2026-11-19-corrections.md, section 2)",
       "guard": {
-        "script": "scripts/check-sidebar-no-headings.ts",
-        "test": "scripts/check-sidebar-no-headings.test.ts",
-        "allowlist": "scripts/sidebar-no-headings-allowlist.json"
+        "script": "applications/interborough/scripts/check-sidebar-no-headings.ts",
+        "test": "applications/interborough/scripts/check-sidebar-no-headings.test.ts",
+        "allowlist": "applications/interborough/scripts/sidebar-no-headings-allowlist.json"
       },
       "scans": ["applications/interborough/src"]
     },
@@ -47,9 +47,9 @@
       "date": "2026-11-19",
       "source": "Owner review of the live app, 2026-11-19 (chef-sdlc-architecture-review-2026-11-19-corrections.md, sections 1 and 2)",
       "guard": {
-        "script": "scripts/check-visible-text-leaks.ts",
-        "test": "scripts/check-visible-text-leaks.test.ts",
-        "allowlist": "scripts/visible-text-leaks-allowlist.json"
+        "script": "applications/interborough/scripts/check-visible-text-leaks.ts",
+        "test": "applications/interborough/scripts/check-visible-text-leaks.test.ts",
+        "allowlist": "applications/interborough/scripts/visible-text-leaks-allowlist.json"
       },
       "scans": ["applications/interborough/src"]
     },
@@ -59,11 +59,51 @@
       "date": "2026-11-19",
       "source": "Owner review of the live app, 2026-11-19, six different empty-state patterns (chef-sdlc-architecture-review-2026-11-19-corrections.md, sections 1 and 2)",
       "guard": {
-        "script": "scripts/check-empty-state-layout.ts",
-        "test": "scripts/check-empty-state-layout.test.ts",
-        "allowlist": "scripts/empty-state-layout-allowlist.json"
+        "script": "applications/interborough/scripts/check-empty-state-layout.ts",
+        "test": "applications/interborough/scripts/check-empty-state-layout.test.ts",
+        "allowlist": "applications/interborough/scripts/empty-state-layout-allowlist.json"
       },
       "scans": ["applications/interborough/src"]
+    },
+    {
+      "id": "spacing-from-the-scale",
+      "rule": "Margin, padding, gap and inset values come from Cinder's spacing tokens, never a raw px, rem or em length.",
+      "date": "2026-11-25",
+      "source": "Owner review of the live app: spacing off the scale, such as a caption 4px under its table, was noticed only by the review's geometry audit after the page was built (COR-2692)",
+      "guard": {
+        "script": "scripts/check-spacing-tokens.ts",
+        "test": "scripts/check-spacing-tokens.test.ts",
+        "allowlist": "scripts/spacing-tokens-allowlist.json"
+      },
+      "scans": ["components/cinder/src", "components/chat/src", "applications/interborough/src"]
+    },
+    {
+      "id": "cinder-term-value-lists",
+      "rule": "A term and value list is Cinder's DescriptionList, Inspector or KeyFacts, which put each pair on one line: no raw dl element.",
+      "date": "2026-11-25",
+      "source": "Owner review of the live app, 2026-11-25, label and value pairs drawn as two lines each (COR-2693)",
+      "guard": {
+        "script": "scripts/check-cinder-term-value-lists.ts",
+        "test": "scripts/check-cinder-term-value-lists.test.ts",
+        "allowlist": "scripts/cinder-term-value-lists-allowlist.json"
+      },
+      "scans": ["applications/interborough/src"]
+    },
+    {
+      "id": "destructive-actions-look-dangerous",
+      "rule": "A button or confirm whose label starts with a destructive verb (Delete, Remove, Terminate, Destroy, Purge, Revoke, Drop, Wipe) renders the danger treatment: a Button is danger or ghost-danger, never soft-danger, and an InlineConfirm or ConfirmDialog is destructive.",
+      "date": "2026-11-25",
+      "source": "Owner live review, 2026-11-25, item 23: an accent-coloured destructive action, then a soft-danger face that read lighter than its secondary",
+      "guard": {
+        "script": "scripts/check-destructive-danger-variant.ts",
+        "test": "scripts/check-destructive-danger-variant.test.ts",
+        "allowlist": "scripts/destructive-danger-variant-allowlist.json"
+      },
+      "scans": [
+        "applications/interborough/src",
+        "components/chat/src",
+        "applications/playground/src"
+      ]
     },
     {
       "id": "status-words-are-badges",
