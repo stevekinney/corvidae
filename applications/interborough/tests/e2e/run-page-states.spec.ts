@@ -29,6 +29,9 @@ test.use({ baseURL: E2E_SHOWCASE_URL, timezoneId: SAMPLE_TIME_ZONE });
 
 const SOURCE = 'run-page-states.spec.ts';
 const WIDTHS = [1280, 375] as const;
+const RUN_AGAIN_DESKTOP_WIDTHS = [1280, 1920] as const;
+const RUN_AGAIN_PHONE_WIDTHS = [320, 375] as const;
+const SINCE_HELP = 'Only include changes merged after this date. Defaults to the last release.';
 
 /** Opens `path` at `width` and waits until the run's header says its status. */
 async function openRun(page: Page, path: string, width: number): Promise<void> {
@@ -259,6 +262,90 @@ for (const width of WIDTHS) {
     });
   });
 }
+
+test.describe('Run Again keeps Start run by the final field', () => {
+  for (const width of RUN_AGAIN_DESKTOP_WIDTHS) {
+    test(`at ${String(width)} pixels`, async ({ page }) => {
+      const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
+      await openRun(page, `/runs/${encodeURIComponent(world.runs.failed)}`, width);
+      await page.getByRole('link', { name: 'Run again' }).click();
+      const setup = page.locator('[data-page="run-setup"]');
+      const start = setup.getByRole('button', { name: 'Start run' });
+      await expect(start).toBeEnabled();
+
+      await expect(setup.getByRole('group', { name: 'When to run' })).toBeVisible();
+      const { startBox, fieldsBox } = await readBoxes(page, {
+        startBox: start,
+        fieldsBox: setup.getByTestId('run-setup-fields'),
+      });
+      const space = await setup.evaluate((element) => {
+        const ruler = document.createElement('span');
+        ruler.style.position = 'absolute';
+        ruler.style.inlineSize = 'var(--cinder-space-6)';
+        element.append(ruler);
+        const pixels = ruler.getBoundingClientRect().width;
+        ruler.remove();
+        return pixels;
+      });
+      const gap = startBox.y - (fieldsBox.y + fieldsBox.height);
+      expect(gap).toBeGreaterThanOrEqual(0);
+      expect(gap).toBeLessThanOrEqual(space * 4);
+      expect(startBox.x + startBox.width).toBeCloseTo(fieldsBox.x + fieldsBox.width, 0);
+
+      if (width === 1280) {
+        await captureForDesignReview(page, {
+          route: '/workflows/:workflow/run',
+          state: 'COR-2812 Run Again setup action',
+          source: SOURCE,
+          ready: async () => {
+            await expect(start).toBeEnabled();
+            await reveal(start);
+          },
+        });
+      }
+    });
+  }
+
+  for (const width of RUN_AGAIN_PHONE_WIDTHS) {
+    test(`keeps Since help above a reachable Start run at ${String(width)} pixels`, async ({
+      page,
+    }) => {
+      const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
+      await openRun(page, `/runs/${encodeURIComponent(world.runs.failed)}`, width);
+      await page.getByRole('link', { name: 'Run again' }).click();
+      const setup = page.locator('[data-page="run-setup"]');
+      const since = setup.getByLabel(/^Since/);
+      const help = setup.getByText(SINCE_HELP, { exact: true });
+      const start = setup.getByRole('button', { name: 'Start run' });
+      await expect(since).toHaveValue('');
+      await expect(setup.getByRole('radio', { name: 'Now' })).toBeChecked();
+      await expect(setup.getByRole('radio', { name: 'On a schedule' })).toBeVisible();
+      await since.press('Enter');
+      await expect(page).toHaveURL(/\/workflows\/.*\/run/);
+      await expect(start).toBeEnabled();
+      await expect(help).toBeVisible();
+      await help.scrollIntoViewIfNeeded();
+      await expect(help).toBeInViewport();
+      await start.scrollIntoViewIfNeeded();
+      await expect(start).toBeInViewport();
+      const positions = await setup.evaluate((element, helpText) => {
+        const help = [...element.querySelectorAll<HTMLElement>('*')].find(
+          (candidate) => candidate.textContent?.trim() === helpText,
+        );
+        const start = [...element.querySelectorAll<HTMLButtonElement>('button')].find(
+          (button) => button.textContent?.trim() === 'Start run',
+        );
+        if (help === undefined || start === undefined)
+          throw new Error('The Run Again setup did not render its Since help and Start run.');
+        return {
+          helpBottom: help.getBoundingClientRect().bottom,
+          startTop: start.getBoundingClientRect().top,
+        };
+      }, SINCE_HELP);
+      expect(positions.helpBottom).toBeLessThanOrEqual(positions.startTop);
+    });
+  }
+});
 
 const FAILED_STEP_VIEWS = [
   ['Input', 'Fields'],
