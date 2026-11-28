@@ -43,6 +43,7 @@ const HIGH_CONTRAST_BLOCK = `@media (prefers-contrast: more) {
   [data-theme='dark'],
   [data-theme='light'] {
     --cinder-border-control: var(--cinder-border-contrast);
+    --cinder-border-control-quiet: var(--cinder-border-contrast);
     --cinder-border-control-hover: var(--cinder-border-contrast-hover);
   }
 }`;

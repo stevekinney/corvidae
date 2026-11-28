@@ -62,6 +62,8 @@
     labelOverride?: string | undefined;
     /** The shared control treatment selected by the owning Settings page for its inputs and selects. */
     controlAppearance?: 'outlined' | 'filled' | undefined;
+    /** The shared quiet resting edge selected by the owning Settings page for filled controls. */
+    controlQuietBorder?: boolean | undefined;
     /** The intermediate width at which the owning page stacks controls below explanatory copy. */
     controlStackAt?: 'tablet' | undefined;
     /**
@@ -121,6 +123,7 @@
     descriptionOverride,
     labelOverride,
     controlAppearance,
+    controlQuietBorder = false,
     controlStackAt,
     inForce,
     rowChoices,
@@ -345,6 +348,7 @@
           {label}
           labelVisible={false}
           {...controlAppearance === undefined ? {} : { appearance: controlAppearance }}
+          {...controlQuietBorder ? { quietBorder: true } : {}}
           options={spec.options.map((option) => ({ value: option, label: optionLabel(option) }))}
           {...typeof draft === 'string' ? { value: draft } : {}}
           disabled={inert}
@@ -360,6 +364,7 @@
           // hidden-label-allowed: the SettingRow beside the select draws its label, name and description
           labelVisible={false}
           {...controlAppearance === undefined ? {} : { appearance: controlAppearance }}
+          {...controlQuietBorder ? { quietBorder: true } : {}}
           presentation="listbox"
           placeholder={emptyOption}
           options={[{ value: '', label: emptyOption }, ...(rowChoices ?? [])]}
@@ -376,6 +381,7 @@
           {label}
           labelVisible={false}
           {...controlAppearance === undefined ? {} : { appearance: controlAppearance }}
+          {...controlQuietBorder ? { quietBorder: true } : {}}
           options={hasValue ? choices : [{ value: '', label: emptyOption }, ...choices]}
           value={typeof draft === 'string' ? draft : ''}
           disabled={inert}
@@ -416,6 +422,7 @@
             {id}
             value={typeof draft === 'number' ? draft : null}
             {...controlAppearance === undefined ? {} : { appearance: controlAppearance }}
+            {...controlQuietBorder ? { quietBorder: true } : {}}
             disabled={inert}
             {...typeof inForce === 'number' ? { placeholder: String(inForce) } : {}}
             {...unit === undefined ? {} : { adornment: unit }}

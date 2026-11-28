@@ -336,6 +336,18 @@ describe('FormSection grouped', () => {
     expect(section?.hasAttribute('data-grouped')).toBe(false);
     expect(section?.getAttribute('data-columns')).toBe('2');
   });
+
+  test('exposes the opt-in muted structural border only for grouped cards', () => {
+    const { container } = render(FormSection, {
+      props: { heading: 'Runs', grouped: true, borderTone: 'muted', children: twoRows },
+    });
+    expect(container.querySelector('.cinder-form-section')?.getAttribute('data-cinder-border-tone')).toBe(
+      'muted',
+    );
+    expect(formSectionStyles).toMatch(
+      /\[data-grouped='true'\]\[data-cinder-border-tone='muted'\][\s\S]*?border-color: var\(--cinder-border-muted\);/,
+    );
+  });
 });
 
 describe('FormSection with no children', () => {

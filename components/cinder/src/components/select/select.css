@@ -106,6 +106,12 @@
     border-radius: var(--cinder-radius-lg);
   }
 
+  /* An opt-in for dense settings only. The quiet edge remains at least 3:1 against each adjacent
+     surface; hover, keyboard focus, invalid, disabled, and high-contrast states below take over. */
+  .cinder-select[data-cinder-quiet-border] {
+    border-color: var(--cinder-border-control-quiet);
+  }
+
   /* The comfortable density's filled select is 48px, the `lg` step, at the default `md` size. */
   .cinder-select:where([data-density='comfortable'] *):not(
       [data-cinder-appearance='outlined']

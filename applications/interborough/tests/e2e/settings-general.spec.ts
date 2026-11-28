@@ -346,7 +346,9 @@ test.describe('Settings › General', () => {
       .locator('xpath=ancestor::section[1]')
       .locator('.cinder-form-section__grid');
     await expect(number).toHaveAttribute('data-cinder-appearance', 'filled');
+    await expect(number).toHaveAttribute('data-cinder-quiet-border');
     await expect(select).toHaveAttribute('data-cinder-appearance', 'filled');
+    await expect(select).toHaveAttribute('data-cinder-quiet-border');
     const controlStyles = await Promise.all(
       [
         { name: 'number', control: number },
@@ -396,7 +398,6 @@ test.describe('Settings › General', () => {
             const ground = paint(style.backgroundColor, style.backgroundColor);
             const edge = paint(style.backgroundColor, style.borderTopColor);
             const surroundingGround = paint(surroundingColor, surroundingColor);
-            const surroundingEdge = paint(surroundingColor, style.borderTopColor);
             return {
               background: style.backgroundColor,
               border: style.borderTopColor,
@@ -405,22 +406,28 @@ test.describe('Settings › General', () => {
                 (Math.min(luminance(ground), luminance(edge)) + 0.05),
               surrounding: surroundingColor,
               surroundingContrast:
-                (Math.max(luminance(surroundingGround), luminance(surroundingEdge)) + 0.05) /
-                (Math.min(luminance(surroundingGround), luminance(surroundingEdge)) + 0.05),
+                (Math.max(luminance(surroundingGround), luminance(edge)) + 0.05) /
+                (Math.min(luminance(surroundingGround), luminance(edge)) + 0.05),
             };
           };
           const candidate = measure();
           const hadFilledGroup = surface.classList.contains('cinder-input-group--filled');
+          const hadQuietGroup = surface.classList.contains('cinder-input-group--quiet-border');
+          const hadQuietBorder = element.hasAttribute('data-cinder-quiet-border');
           if (controlName === 'number') {
             surface.classList.remove('cinder-input-group--filled');
+            surface.classList.remove('cinder-input-group--quiet-border');
             surface.classList.add('cinder-input-group--outlined');
           }
+          element.removeAttribute('data-cinder-quiet-border');
           element.setAttribute('data-cinder-appearance', 'outlined');
           const baseline = measure();
           element.setAttribute('data-cinder-appearance', 'filled');
+          if (hadQuietBorder) element.setAttribute('data-cinder-quiet-border', '');
           if (controlName === 'number') {
             surface.classList.remove('cinder-input-group--outlined');
             if (hadFilledGroup) surface.classList.add('cinder-input-group--filled');
+            if (hadQuietGroup) surface.classList.add('cinder-input-group--quiet-border');
           }
           return { name: controlName, baseline, candidate };
         }, name),
@@ -451,17 +458,22 @@ test.describe('Settings › General', () => {
         }),
       ).toBe(true);
     }
+    await captureForDesignReview(page, {
+      route: ROUTE,
+      state: 'General stacked rows and quiet controls focused',
+      source: SOURCE,
+    });
     expect(
       await toolsGroup.evaluate((element) => {
         const root = getComputedStyle(document.documentElement);
         const tokenProbe = document.createElement('div');
-        tokenProbe.style.borderTop = '1px solid var(--cinder-border)';
+        tokenProbe.style.borderTop = '1px solid var(--cinder-border-muted)';
         document.body.append(tokenProbe);
         const structuralBorder = getComputedStyle(tokenProbe).borderTopColor;
         tokenProbe.remove();
         return (
           getComputedStyle(element).borderTopColor === structuralBorder &&
-          root.getPropertyValue('--cinder-border').trim() !== ''
+          root.getPropertyValue('--cinder-border-muted').trim() !== ''
         );
       }),
     ).toBe(true);
@@ -473,6 +485,13 @@ test.describe('Settings › General', () => {
         `General resting control boundary contrast is below 3:1: ${JSON.stringify(contrastFailures)}`,
       );
     }
+    expect(
+      controlStyles.every(
+        (style) =>
+          style.candidate.surfaceContrast < style.baseline.surfaceContrast &&
+          style.candidate.surroundingContrast < style.baseline.surroundingContrast,
+      ),
+    ).toBe(true);
     await page.setViewportSize({ width: 1280, height: 900 });
     const wideGeometry = await runRow.evaluate((element) => {
       const description = element.querySelector<HTMLElement>('.cinder-form-field__description');

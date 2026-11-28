@@ -87,6 +87,13 @@ export type InputProps = Omit<HTMLInputAttributes, 'class' | 'size'> &
      */
     appearance?: 'outlined' | 'filled' | undefined;
     /**
+     * Uses Cinder's opt-in quiet resting boundary for a filled control in a dense settings
+     * surface. It remains at least 3:1 against both adjacent surfaces; hover, focus, invalid,
+     * disabled, and high-contrast states keep their standard treatments.
+     * @default false
+     */
+    quietBorder?: boolean;
+    /**
      * Height step from the shared `--cinder-control-height-*` scale: `sm` 28px, `md` 32px,
      * `lg` 40px, the same heights as a Button of that size. Replaces the native character-width
      * `size` attribute, which Cinder does not forward; set a width with CSS instead.

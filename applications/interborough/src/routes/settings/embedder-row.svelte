@@ -402,6 +402,8 @@
         // hidden-label-allowed: the SettingRow beside the select draws its label, name and description
         labelVisible={false}
         presentation="listbox"
+        appearance="filled"
+        quietBorder
         {options}
         {value}
         disabled={inert}

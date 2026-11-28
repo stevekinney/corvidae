@@ -39,6 +39,7 @@
     size = 'md',
     variant = 'default',
     appearance,
+    quietBorder = false,
     tone = 'default',
     flush = false,
     presentation = 'native',
@@ -169,6 +170,7 @@
       {size}
       {variant}
       appearance={resolvedAppearance}
+      {quietBorder}
       disabled={field.disabled}
       readonly={blocked}
       aria-disabled={staleInert ? 'true' : undefined}
@@ -191,6 +193,7 @@
             size
           ]} select-variant-{variant}"
           data-cinder-appearance={resolvedAppearance}
+          data-cinder-quiet-border={quietBorder || undefined}
           disabled={field.disabled}
           required={field.required}
           {name}
@@ -210,6 +213,7 @@
             size
           ]} select-variant-{variant}"
           data-cinder-appearance={resolvedAppearance}
+          data-cinder-quiet-border={quietBorder || undefined}
           disabled={field.disabled}
           required={field.required}
           {name}

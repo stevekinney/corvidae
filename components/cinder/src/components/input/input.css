@@ -114,6 +114,13 @@
     border-radius: var(--cinder-radius-lg);
   }
 
+  /* An opt-in for dense settings only: this remains a 3:1 boundary against the filled control
+     and the immediately surrounding surface, but lets a row's field recede below the page's
+     ordinary outlined controls. State selectors below deliberately replace it. */
+  .cinder-input[data-cinder-quiet-border] {
+    border-color: var(--cinder-border-control-quiet);
+  }
+
   /* The comfortable density's filled field is 48px, the `lg` step, at the default `md` size.
      A `sm` field keeps its own height, and `lg` is already 48px. */
   .cinder-input:where([data-density='comfortable'] *):not(
@@ -408,6 +415,10 @@
     transition:
       border-color var(--cinder-duration-fast) var(--cinder-ease-standard),
       box-shadow var(--cinder-duration-fast) var(--cinder-ease-standard);
+  }
+
+  .cinder-input-group--quiet-border {
+    border-color: var(--cinder-border-control-quiet);
   }
 
   /* Inner input: strip its own chrome, inherit the group's. `border-style`

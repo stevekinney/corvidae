@@ -133,6 +133,12 @@ export type SelectProps<T extends string = string> = Omit<
    */
   appearance?: 'outlined' | 'filled' | undefined;
   /**
+   * Uses Cinder's opt-in quiet resting boundary for a filled control in a dense settings surface.
+   * Hover, focus, invalid, disabled, and high-contrast states keep their standard treatments.
+   * @default false
+   */
+  quietBorder?: boolean;
+  /**
    * Colour of the value. `accent` draws it in the accent colour and weight, for the one select that
    * names what the container it sits in is about to do (the agent a new chat is with), beside
    * `default` controls that only set options.

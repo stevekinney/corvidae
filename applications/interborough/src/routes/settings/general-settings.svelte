@@ -240,6 +240,7 @@
       keyState={stateOf(key)}
       {autosave}
       controlAppearance="filled"
+      controlQuietBorder
       controlStackAt="tablet"
       inForce={snapshot.effective[key]}
       appliedNote={appliedNoteOf(key)}
@@ -285,6 +286,7 @@
     {:else}
       <FormSection
         grouped
+        borderTone="muted"
         heading={SETTINGS_COPY.general.sections[section.id].title}
         {...section.id === 'runs'
           ? { description: SETTINGS_COPY.general.sections.runs.description }
@@ -304,6 +306,7 @@
 
   <FormSection
     grouped
+    borderTone="muted"
     heading={SETTINGS_COPY.general.sections.preferences.title}
     description={SETTINGS_COPY.general.sections.preferences.description}
   >
@@ -349,6 +352,7 @@
               label={copy.label}
               labelVisible={false}
               appearance="filled"
+              quietBorder
               value={layout.sidebarCollapsed ? 'collapsed' : 'expanded'}
               options={[
                 { value: 'expanded', label: copy.options.expanded },
@@ -377,6 +381,7 @@
               label={copy.label}
               labelVisible={false}
               appearance="filled"
+              quietBorder
               value={agentChoice}
               options={(agents.data ?? [])
                 .filter((agent) => agent.ready || agent.name === agentChoice)
@@ -417,7 +422,7 @@
        setting. One row, the data folder, for troubleshooting, with its Copy button; secret
        references never render. -->
   {#if dataFolder !== undefined}
-    <FormSection grouped heading={SETTINGS_COPY.about.title}>
+    <FormSection grouped borderTone="muted" heading={SETTINGS_COPY.about.title}>
       <div class="weft-general__row" data-setting="data-folder">
         <SettingRow
           id="weft-settings-data-folder"
