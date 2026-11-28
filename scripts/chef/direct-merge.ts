@@ -416,9 +416,12 @@ async function directMergeCore(
         'unresolved',
         partial.verification,
       );
+      const moved = git('rev-parse', `origin/${defaultBranch}`).stdout.trim() !== base;
       return fail(
         'merge',
-        `${pushFailure} origin/${defaultBranch} moved and does not hold the prepared commit, so nothing was merged; relaunch the delivery to merge onto the new base.`,
+        moved
+          ? `${pushFailure} origin/${defaultBranch} moved and does not hold the prepared commit, so nothing was merged; relaunch the delivery to merge onto the new base.`
+          : `${pushFailure} origin/${defaultBranch} did not move and does not hold the prepared commit, so nothing was merged; remove the cause of the refusal before relaunching.`,
       );
     }
     return fail(
@@ -555,7 +558,9 @@ async function recoverDirectMerge(
     detail,
   });
   if (commit === undefined)
-    return unconfirmed('the original direct merge names no prepared commit; it will not be attempted again.');
+    return unconfirmed(
+      'the original direct merge names no prepared commit; it will not be attempted again.',
+    );
   const onDefault = landedOnDefault(git, config.defaultBranch, commit);
   if (onDefault === 'unread')
     return unconfirmed(
