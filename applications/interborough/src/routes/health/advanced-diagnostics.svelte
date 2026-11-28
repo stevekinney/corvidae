@@ -11,7 +11,7 @@
    * Checks counts the same problems as Needs attention, by area, from the one list the Bureau
    * gives, so opening Advanced never says all is well while the list above says otherwise.
    */
-  import { Collapsible } from '@lostgradient/cinder';
+  import { Collapsible, Link } from '@lostgradient/cinder';
   import { createQuery } from '@tanstack/svelte-query';
 
   import { useFleetEventsLive } from '../../app/live-polling.svelte.ts';
@@ -125,8 +125,9 @@
           <p class="ib-advanced__row-title">{row.title}</p>
           <p class="ib-advanced__row-line">{row.line}</p>
         </div>
-        <a
+        <Link
           class="ib-advanced__link"
+          variant="more"
           href={router.href(`/health?advanced=${row.section}`)}
           aria-expanded={section === row.section}
           onclick={(event) => {
@@ -142,8 +143,8 @@
             show(section === row.section ? 'open' : row.section);
           }}
         >
-          {section === row.section ? copy.close : row.action} ›
-        </a>
+          {section === row.section ? copy.close : row.action}
+        </Link>
       </li>
       {#if section === row.section}
         <li class="ib-advanced__panel" aria-label={copy.sectionLabel(row.title)}>
@@ -194,6 +195,12 @@
     border-block-end: 1px solid var(--cinder-border-muted);
   }
 
+  @media (min-width: 40rem) {
+    .ib-advanced__row {
+      justify-content: flex-start;
+    }
+  }
+
   .ib-advanced__text {
     min-width: 0;
   }
@@ -210,17 +217,6 @@
   .ib-advanced__row-line {
     color: var(--cinder-text-muted);
     font-size: var(--cinder-text-sm);
-  }
-
-  .ib-advanced__link {
-    color: var(--cinder-accent-text);
-    font-size: var(--cinder-text-sm);
-    font-weight: 600;
-    text-decoration: none;
-  }
-
-  .ib-advanced__link:hover {
-    text-decoration: underline;
   }
 
   .ib-advanced__panel {
