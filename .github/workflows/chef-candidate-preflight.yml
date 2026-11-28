@@ -46,33 +46,27 @@ jobs:
           ref: ${{ inputs.candidate }}
           fetch-depth: 0
           persist-credentials: false
-      - name: Verify checked-out candidate and base
-        env:
-          CANDIDATE: ${{ inputs.candidate }}
-          BASE: ${{ inputs.base }}
-        run: |
-          test "$(git rev-parse HEAD)" = "$CANDIDATE"
-          git merge-base --is-ancestor "$BASE" "$CANDIDATE"
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: package.json
-      - run: bun install --frozen-lockfile
-      - name: Lint and type-check affected workspaces
+      - name: Install and check the candidate
         env:
+          CANDIDATE: ${{ inputs.candidate }}
+          BASE: ${{ inputs.base }}
           TURBO_SCM_BASE: ${{ inputs.base }}
           TURBO_SCM_HEAD: ${{ inputs.candidate }}
         run: |
+          set -euo pipefail
+          unset GITHUB_ENV GITHUB_PATH GITHUB_OUTPUT GITHUB_STATE GITHUB_STEP_SUMMARY BASH_ENV ENV
+          test "$(git rev-parse HEAD)" = "$CANDIDATE"
+          git merge-base --is-ancestor "$BASE" "$CANDIDATE"
+          bun install --frozen-lockfile
           bunx turbo run lint typecheck --affected --dry=json > "$RUNNER_TEMP/preflight-plan.json"
           if [ "$(jq '.tasks | length' "$RUNNER_TEMP/preflight-plan.json")" -eq 0 ] && ! git diff --name-only "$TURBO_SCM_BASE" "$TURBO_SCM_HEAD" | awk 'index($0,"/") == 0 || /^scripts\// { found=1 } END { exit !found }'; then
             echo 'No affected lint or type-check task was selected.' >&2
             exit 1
           fi
           bunx turbo run lint typecheck --affected --continue --concurrency=4
-      - name: Lint and type-check changed root scripts
-        env:
-          BASE: ${{ inputs.base }}
-          CANDIDATE: ${{ inputs.candidate }}
-        run: |
           if git diff --name-only "$BASE" "$CANDIDATE" | awk 'index($0,"/") == 0 || /^scripts\// { found=1 } END { exit !found }'; then
             bun run lint:root
             bun run typecheck:root

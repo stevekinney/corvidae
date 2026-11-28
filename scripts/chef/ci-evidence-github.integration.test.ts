@@ -509,6 +509,34 @@ scenarios.scenario('request CLI reports the exact authenticated run', async () =
 });
 
 scenarios.scenario(
+  'request CLI sends the frozen candidate to preflight without changing checkout',
+  async () => {
+    const input = request();
+    const directory = mkdtempSync(join(scratch, 'github-cli-preflight-'));
+    directories.push(directory);
+    const requestFile = join(directory, 'request.json');
+    writeFileSync(requestFile, JSON.stringify(input));
+    let checked = '';
+    const result = await runCiEvidence(
+      ['--request', requestFile, '--state-directory', directory, '--ref', 'candidate-branch'],
+      {
+        findRuns: async () => [],
+        preflight: async (request) => {
+          checked = request.candidate;
+        },
+        dispatch: async () => {},
+      },
+    );
+    expect(checked).toBe(input.candidate);
+    expect(result.code).toBe(1);
+    expect(JSON.parse(result.output)).toMatchObject({
+      state: 'unresolved',
+      requestKey: input.requestKey,
+    });
+  },
+);
+
+scenarios.scenario(
   'refuses a green aggregate when a required provider job was skipped',
   async () => {
     const input = request();
