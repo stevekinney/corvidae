@@ -370,11 +370,8 @@ test.describe('the list (/checks) on a phone, a tablet, with scorers, a menu ope
     await expect(
       page.locator('.cinder-filter-bar__menu-row .cinder-filter-bar__menu-label'),
     ).toHaveText(['Check', 'Outcome', 'Agent', 'Time']);
-    await captureForDesignReview(page, {
-      route: '/checks',
-      state: 'filter menu open',
-      source: SOURCE,
-    });
+    // The same screen the COR-2736 case above captures at 375 ("filter menu open"): captured twice
+    // under one name, the second would overwrite the first, so this case only asserts and checks.
     await checkA11y('checks with the filter menu open');
   });
 

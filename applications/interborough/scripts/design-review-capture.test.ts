@@ -14,6 +14,7 @@ import {
   captureForDesignReview,
   DESIGN_REVIEW_PHONE,
   designReviewSlug,
+  drawnColorScheme,
   designReviewWorld,
   nextFrame,
   proveWitnessFrame,
@@ -703,6 +704,18 @@ describe('capture file names', () => {
       designReviewSlug({ ...capture, tab: 'skills' }, 1280, 'light', 'sample-world'),
     ];
     expect(new Set(names).size).toBe(names.length);
+  });
+
+  test('name the scheme the page draws, not the one the run was started with', () => {
+    // A specification that sets its own scheme (`test.use({ colorScheme: 'dark' })`) under a light
+    // run drew a dark page and named it light, so its light and dark cases wrote one name.
+    expect(drawnColorScheme({ dataTheme: null, prefersDark: true }, 'light')).toBe('dark');
+    expect(drawnColorScheme({ dataTheme: null, prefersDark: false }, 'dark')).toBe('light');
+    // An application theme chosen in the page wins over the system's.
+    expect(drawnColorScheme({ dataTheme: 'dark', prefersDark: false }, 'light')).toBe('dark');
+    expect(drawnColorScheme({ dataTheme: 'light', prefersDark: true }, 'dark')).toBe('light');
+    // Nothing read: the run's own scheme.
+    expect(drawnColorScheme(undefined, 'dark')).toBe('dark');
   });
 
   test('read the world from the host that served the page', () => {
