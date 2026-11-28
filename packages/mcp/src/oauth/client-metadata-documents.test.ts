@@ -82,6 +82,25 @@ describe('safeFetchPublicHttpsUrl', () => {
     expect(fetchCalled).toBe(false);
   });
 
+  it('fetches with manual redirects and refuses a redirect response', async () => {
+    const redirected = async () =>
+      new Response(null, { status: 302, headers: { location: 'https://other.test/' } });
+    expect(
+      await rejectionOf(
+        safeFetchPublicHttpsUrl(validDocumentUrl, {
+          lookupImpl: lookupResolvingTo(publicAddress),
+          fetchImpl: redirected,
+        }),
+      ),
+    ).toMatchObject({ reason: 'redirect_refused' });
+    expect(
+      await fetchClientIdMetadataDocument(validDocumentUrl, {
+        lookupImpl: lookupResolvingTo(publicAddress),
+        fetchImpl: redirected,
+      }),
+    ).toBeNull();
+  });
+
   it('disables redirects on the fetch operation', async () => {
     let receivedRedirect: RequestRedirect | undefined;
     await safeFetchPublicHttpsUrl(validDocumentUrl, {
@@ -91,7 +110,7 @@ describe('safeFetchPublicHttpsUrl', () => {
         return new Response();
       },
     });
-    expect(receivedRedirect).toBe('error');
+    expect(receivedRedirect).toBe('manual');
   });
 });
 
@@ -504,7 +523,7 @@ describe('fetchClientIdMetadataDocument', () => {
       await lookup;
     });
 
-    it('passes redirect: "error" to fetch so a redirect to an internal target cannot be followed', async () => {
+    it('passes redirect: "manual" to fetch so a redirect to an internal target is refused, not followed', async () => {
       let observedRedirectMode: string | undefined;
       const result = await fetchClientIdMetadataDocument(validDocumentUrl, {
         fetchImpl: async (_input, init) => {
@@ -514,7 +533,7 @@ describe('fetchClientIdMetadataDocument', () => {
         lookupImpl: lookupResolvingTo(publicAddress),
       });
       expect(result).not.toBeNull();
-      expect(observedRedirectMode).toBe('error');
+      expect(observedRedirectMode).toBe('manual');
     });
 
     describe('DNS lookup resource bounding', () => {

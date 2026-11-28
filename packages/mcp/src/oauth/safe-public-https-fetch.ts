@@ -140,10 +140,16 @@ export async function safeFetchPublicHttpsUrl(
     options.lookupImpl ?? lookupAll,
     options.dnsTimeoutMs ?? defaultFetchTimeoutMilliseconds,
   );
-  return (options.fetchImpl ?? fetch)(url, {
+  // workerd rejects `redirect: 'error'`, so fetch with `manual` and refuse any redirect ourselves.
+  const response = await (options.fetchImpl ?? fetch)(url, {
     method: 'GET',
-    redirect: 'error',
+    redirect: 'manual',
     ...(options.headers ? { headers: options.headers } : {}),
     signal: AbortSignal.timeout(options.fetchTimeoutMs ?? defaultFetchTimeoutMilliseconds),
   });
+  if (response.type === 'opaqueredirect' || (response.status >= 300 && response.status < 400)) {
+    await response.body?.cancel().catch(() => {});
+    throw new ClientMetadataDocumentFetchError('redirect_refused');
+  }
+  return response;
 }
