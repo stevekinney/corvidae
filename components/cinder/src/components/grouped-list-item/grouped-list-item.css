@@ -319,6 +319,37 @@
     color: var(--cinder-text-subtle);
   }
 
+  /* A row wide enough to keep its parts on one line centres its trailing cluster (the value, the
+     stale marker, the chevron and any actions) on the row as one unit, so a two-line row's
+     chevron sits at the row's centre and a status beside a button shares its centre line
+     (2026-11-28 review, superseding COR-2329's title-line placement on wide rows). A suggested
+     row (COR-2441), a time-led row and a narrow row keep the value on the title's first line,
+     where their wrapped layouts put it. A row with no trailing value has no narrow layout, so its
+     chevron centres at every width; one with a value centres only while the row measures 26rem
+     or more (below, the narrow rules above take over). */
+  .cinder-grouped-list-item:not(
+      .cinder-grouped-list-item--trailing,
+      .cinder-grouped-list-item--timed,
+      [data-cinder-suggested]
+    )
+    .cinder-grouped-list-item__chevron {
+    align-self: center;
+  }
+
+  @container cinder-grouped-list-item (width >= 26rem) {
+    .cinder-grouped-list-item--trailing:not(
+        .cinder-grouped-list-item--timed,
+        [data-cinder-suggested]
+      )
+      :is(
+        .cinder-grouped-list-item__trailing,
+        .cinder-grouped-list-item__stale,
+        .cinder-grouped-list-item__chevron
+      ) {
+      align-self: center;
+    }
+  }
+
   /* The action column has a fixed width, the size of a touch target, so a badge or a longer value
      in the row never moves the click target. */
   .cinder-grouped-list-item__action {

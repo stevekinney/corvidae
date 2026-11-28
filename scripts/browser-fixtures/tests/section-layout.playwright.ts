@@ -318,10 +318,12 @@ test.describe('GroupedList layout', () => {
         const at = `row ${index} at ${width}`;
         // One line, never broken.
         expect(trailing.height, `${at}: the value is one line`).toBeLessThanOrEqual(titleLine + 1);
-        // Centred on the title's first line, not on the row; the chevron too.
-        const firstLine = title.y + titleLine / 2;
-        expect(Math.abs(trailing.y + trailing.height / 2 - firstLine), at).toBeLessThanOrEqual(1);
-        expect(Math.abs(chevron.y + chevron.height / 2 - firstLine), at).toBeLessThanOrEqual(1);
+        // A wide row centres the value and the chevron on the row as one cluster (2026-11-28
+        // review, superseding the title-line placement here); a narrow row, whose subtitle runs
+        // under both, keeps them on the title's first line.
+        const line = width >= 1024 ? content.y + content.height / 2 : title.y + titleLine / 2;
+        expect(Math.abs(trailing.y + trailing.height / 2 - line), at).toBeLessThanOrEqual(1);
+        expect(Math.abs(chevron.y + chevron.height / 2 - line), at).toBeLessThanOrEqual(1);
         if (width < 1024) {
           // The subtitle takes the full width under the title and the value.
           expect(subtitle.y, at).toBeGreaterThanOrEqual(trailing.y + trailing.height - 1);

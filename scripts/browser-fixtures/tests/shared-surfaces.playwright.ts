@@ -124,6 +124,52 @@ test.describe('DockedActionBar', () => {
   });
 });
 
+type RowCentres = { row: number; parts: Record<string, number> }[];
+
+function trailingCentres(page: Page): Promise<RowCentres> {
+  return page.getByTestId('trailing').evaluate((root): RowCentres => {
+    const centre = (element: Element) => {
+      const box = element.getBoundingClientRect();
+      return box.top + box.height / 2;
+    };
+    return [...root.querySelectorAll('.cinder-grouped-list-item')].map((row) => {
+      const content = row.querySelector('.cinder-grouped-list-item__content')!;
+      const style = getComputedStyle(content);
+      const box = content.getBoundingClientRect();
+      const inner =
+        box.top +
+        parseFloat(style.paddingTop) +
+        (box.height - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom)) / 2;
+      const parts: Record<string, number> = {};
+      for (const [name, selector] of [
+        ['dot', '.cinder-grouped-list-item__trailing .cinder-status-dot'],
+        ['chevron', '.cinder-grouped-list-item__chevron svg'],
+        ['button', '.cinder-grouped-list-item__actions .cinder-button'],
+      ] as const) {
+        const element = row.querySelector(selector);
+        if (element !== null) parts[name] = centre(element);
+      }
+      return { row: inner, parts };
+    });
+  });
+}
+
+test.describe('GroupedListItem trailing cluster', () => {
+  test('on a two-line row at 1280px the value, chevron and actions share the row centre', async ({
+    page,
+  }) => {
+    await openAt(page, 1280);
+    const rows = await trailingCentres(page);
+    expect(rows).toHaveLength(2);
+    expect(Object.keys(rows[0]!.parts).sort()).toEqual(['chevron', 'dot']);
+    expect(Object.keys(rows[1]!.parts).sort()).toEqual(['button', 'dot']);
+    for (const { row, parts } of rows) {
+      for (const centre of Object.values(parts))
+        expect(Math.abs(centre - row)).toBeLessThanOrEqual(1);
+    }
+  });
+});
+
 /** How many average characters wide an element's widest line is. */
 function measureInCharacters(page: Page, selector: string): Promise<number> {
   return page

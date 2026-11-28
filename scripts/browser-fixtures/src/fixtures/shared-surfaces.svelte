@@ -9,6 +9,7 @@
     GroupedListItem,
     Meter,
     PageHeader,
+    StatusDot,
   } from '@lostgradient/cinder';
 </script>
 
@@ -44,6 +45,23 @@
         {#snippet title()}Newsletters to Reading{/snippet}
         {#snippet subtitle()}Moves every message from a sender you have marked as a newsletter into
           the Reading label, skips the inbox, and marks it read after seven days.{/snippet}
+      </GroupedListItem>
+    </GroupedList>
+  </div>
+
+  <!-- A two-line row centres its trailing cluster (value, chevron, actions) on the row as one
+       unit, so a status and a button beside it share a centre line. -->
+  <div data-testid="trailing">
+    <GroupedList>
+      <GroupedListItem href="/rules/newsletters">
+        {#snippet title()}Newsletters to Reading{/snippet}
+        {#snippet subtitle()}Ran 4 minutes ago{/snippet}
+        {#snippet trailing()}<StatusDot word="Running" />{/snippet}
+      </GroupedListItem>
+      <GroupedListItem actions={[{ label: 'Pause', onclick: () => {} }]}>
+        {#snippet title()}Receipts to Finance{/snippet}
+        {#snippet subtitle()}Ran an hour ago{/snippet}
+        {#snippet trailing()}<StatusDot word="Running" />{/snippet}
       </GroupedListItem>
     </GroupedList>
   </div>
