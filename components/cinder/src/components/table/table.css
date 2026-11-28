@@ -1000,26 +1000,41 @@
  * A framed table that scrolls sideways keeps its first column, the row's name, in place while the
  * other columns scroll under it, so a row is never a run of values with no name (2026-11-28
  * review). The cell paints the table's fill under the row's own state colour, since the columns
- * scroll beneath it, and a hairline marks its inline end. A `fit` table never scrolls, a
- * selectable table's first column is its checkbox, and a frameless table has no fill to paint,
- * so none of them pins.
+ * scroll beneath it; it draws no rule of its own, so a table wide enough to need no scrolling
+ * looks exactly as it did, and the inline-end fade is the scroll cue. It keeps `z-index: auto`:
+ * it paints over the scrolling cells (positioned, later in the stacking order) but under a sticky
+ * header (`z-index: 1`) when the body scrolls up beneath it. A `fit` table never scrolls, a
+ * selectable table's first column is its checkbox, a frameless table has no fill to paint, and a
+ * cell spanning the row has nothing to pin, so none of them pins.
  * ---------------------------------------- */
 
   .cinder-table-scroll:not([data-cinder-frameless])
     > .cinder-table:not([data-cinder-fit], [data-cinder-selectable], [data-cinder-stacked])
     > :is(.cinder-table__header, .cinder-table__body)
     > .cinder-table__row
-    > :first-child {
+    > :first-child:not([colspan]) {
     /* @runtime-state */
     --_cinder-table-pin-tint: transparent;
 
     position: sticky;
     inset-inline-start: 0;
-    z-index: 1;
     background:
       linear-gradient(var(--_cinder-table-pin-tint), var(--_cinder-table-pin-tint)),
       var(--_cinder-table-fill);
-    box-shadow: inset calc(var(--cinder-border-width) * -1) 0 0 var(--cinder-border-muted);
+  }
+
+  /* The header's pinned cell keeps the header's own background hook over the fill. */
+  .cinder-table-scroll:not([data-cinder-frameless])
+    > .cinder-table:not([data-cinder-fit], [data-cinder-selectable], [data-cinder-stacked])
+    > .cinder-table__header
+    > .cinder-table__row
+    > :first-child:not([colspan]) {
+    background:
+      linear-gradient(
+        var(--cinder-table-header-background, transparent),
+        var(--cinder-table-header-background, transparent)
+      ),
+      var(--_cinder-table-fill);
   }
 
   .cinder-table-scroll:not([data-cinder-frameless])
@@ -1038,14 +1053,6 @@
       > :first-child {
       --_cinder-table-pin-tint: var(--_cinder-table-row-hover);
     }
-  }
-
-  .cinder-table-scroll:not([data-cinder-frameless])
-    > .cinder-table:not([data-cinder-fit], [data-cinder-selectable], [data-cinder-stacked])
-    > :is(.cinder-table__header, .cinder-table__body)
-    > .cinder-table__row
-    > :first-child:dir(rtl) {
-    box-shadow: inset var(--cinder-border-width) 0 0 var(--cinder-border-muted);
   }
 
   @media (forced-colors: active) {

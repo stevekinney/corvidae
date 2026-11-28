@@ -311,6 +311,38 @@ test.describe('Table on a phone', () => {
     expect(table.scrollLeft).toBeGreaterThan(0);
     expect(Math.abs(table.firstCellLeftAfter - table.firstCellLeftBefore)).toBeLessThanOrEqual(1);
   });
+
+  test('at 1280px a table that fits draws no rule after its pinned column', async ({ page }) => {
+    await openAt(page, 1280);
+    const style = await page
+      .locator('[data-testid="table"] tbody tr > :first-child')
+      .first()
+      .evaluate((cell) => {
+        const computed = getComputedStyle(cell);
+        return { shadow: computed.boxShadow, inlineEnd: computed.borderRightStyle };
+      });
+    expect(style.shadow).toBe('none');
+    expect(style.inlineEnd).toBe('none');
+  });
+
+  test('a sticky header stays over the pinned column when the body scrolls under it', async ({
+    page,
+  }) => {
+    await openAt(page, 375);
+    const onTop = await page.getByTestId('table-sticky').evaluate(async (root) => {
+      const scroller = root.querySelector<HTMLElement>('.cinder-table-scroll')!;
+      scroller.scrollIntoView({ block: 'center' });
+      scroller.scrollTop = 60;
+      scroller.scrollLeft = 80;
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      const header = root.querySelector('thead tr > :first-child')!;
+      const box = header.getBoundingClientRect();
+      const hit = document.elementFromPoint(box.left + 4, box.top + box.height / 2);
+      return { scrolled: scroller.scrollTop > 0, onTop: header === hit || header.contains(hit) };
+    });
+    expect(onTop.scrolled).toBe(true);
+    expect(onTop.onTop).toBe(true);
+  });
 });
 
 /** How many average characters wide an element's widest line is. */

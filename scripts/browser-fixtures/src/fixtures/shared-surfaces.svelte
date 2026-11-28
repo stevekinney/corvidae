@@ -125,6 +125,33 @@
     </Table>
   </div>
 
+  <!-- A wide table with a sticky header in a bounded box: the pinned first column stays under the
+       header when the body scrolls up beneath it. -->
+  <div data-testid="table-sticky">
+    <Table caption="Rule runs by hour" stickyHeader scrollContainerProps={{ class: 'sticky-box' }}>
+      <TableHeader>
+        <TableRow>
+          <TableHeaderCell>Rule</TableHeaderCell>
+          <TableHeaderCell>Runs today</TableHeaderCell>
+          <TableHeaderCell>Messages moved</TableHeaderCell>
+          <TableHeaderCell>Spent</TableHeaderCell>
+          <TableHeaderCell>Last run</TableHeaderCell>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {#each ['Newsletters', 'Receipts', 'Travel', 'Social', 'Promotions', 'Updates'] as rule (rule)}
+          <TableRow>
+            <TableCell>{rule}</TableCell>
+            <TableCell>96</TableCell>
+            <TableCell>80</TableCell>
+            <TableCell>$0.40</TableCell>
+            <TableCell>An hour ago</TableCell>
+          </TableRow>
+        {/each}
+      </TableBody>
+    </Table>
+  </div>
+
   <!-- A grouped FormSection, a Table and a GroupedList under Section headings are one surface,
        with one text inset, and a heading at a level is one size. -->
   <div data-testid="surfaces" class="statistic-column">
@@ -211,6 +238,11 @@
   .example-frame {
     display: grid;
     gap: var(--cinder-space-6);
+  }
+
+  :global(.sticky-box) {
+    max-block-size: var(--cinder-space-32);
+    overflow-y: auto;
   }
 
   .statistic-column {
