@@ -352,16 +352,34 @@ for (const width of [320, 375] as const) {
   test(`/runs/:run phone failure disclosure keeps frame names and line numbers intact at ${width}px`, async ({
     page,
   }) => {
-    const jsonRpcRequests: string[] = [];
+    type FailureDataRead = {
+      readonly method?: string;
+      readonly params?: { readonly runId?: string; readonly workflowId?: string };
+    };
+    const failureDataReads: string[] = [];
     page.on('request', (request) => {
-      if (request.url().endsWith('/jsonrpc')) jsonRpcRequests.push(request.postData() ?? '');
+      if (!request.url().endsWith('/jsonrpc')) return;
+      const call = request.postDataJSON() as FailureDataRead | null;
+      const failureId = world.runs.failed;
+      const selectedRun =
+        call?.params?.runId === failureId || call?.params?.workflowId === failureId;
+      if (!selectedRun || call.method === undefined) return;
+      failureDataReads.push(`${call.method}(${call.params?.runId ?? call.params?.workflowId})`);
     });
     const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
     await openRun(page, `/runs/${encodeURIComponent(world.runs.failed)}`, width);
     const alert = page.getByTestId('run-step-failure');
     const details = alert.getByRole('button', { name: 'Show the error details' });
     await expect(alert.locator('[data-explanation="summary"]')).toBeVisible();
-    const readsBeforeDisclosure = jsonRpcRequests.length;
+    await expect
+      .poll(() => failureDataReads)
+      .toEqual(
+        expect.arrayContaining([
+          `bureau.tasks.explain(${world.runs.failed})`,
+          `weft.workflows.get(${world.runs.failed})`,
+        ]),
+      );
+    const readsBeforeDisclosure = [...failureDataReads];
 
     await details.focus();
     await details.press('Enter');
@@ -398,7 +416,10 @@ for (const width of [320, 375] as const) {
     expect(geometry.stackOverflows).toBe(true);
     expect(geometry.locationIsInitiallyVisible).toBe(true);
     expect(geometry.overflowWrap).toBe('normal');
-    expect(jsonRpcRequests).toHaveLength(readsBeforeDisclosure);
+    expect(
+      failureDataReads,
+      'opening error details must not read the selected failed run again',
+    ).toEqual(readsBeforeDisclosure);
     await stack.focus();
     await expect(stack).toBeFocused();
     const scrollBeforeKeyboard = await stack.evaluate((element) => element.scrollLeft);

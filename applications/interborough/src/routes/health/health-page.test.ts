@@ -553,7 +553,7 @@ describe('Advanced', () => {
     expect(advanced.querySelector('[data-section="checks"]')).not.toBeNull();
     expect(
       within(advanced)
-        .getByRole('link', { name: 'Close', exact: true })
+        .getByRole('link', { name: /^Close$/ })
         .getAttribute('aria-expanded'),
     ).toBe('true');
     expect(advanced.querySelector('[aria-label="Alerts detail"]')).not.toBeNull();
@@ -566,7 +566,7 @@ describe('Advanced', () => {
     expect(advanced.textContent).toContain('Metrics, alerts and checks');
     const trigger = advanced.querySelector('button[aria-expanded]');
     expect(trigger?.getAttribute('aria-expanded')).toBe('false');
-    expect(view.queryByRole('link', { name: 'Open metrics', exact: true })).toBeNull();
+    expect(view.queryByRole('link', { name: /^Open metrics$/ })).toBeNull();
     // It is the last thing on the page.
     expect(
       view.container
@@ -577,9 +577,9 @@ describe('Advanced', () => {
 
   test('the Overview deep link opens three rows with a link on each', async () => {
     const view = open('/health?advanced=open');
-    await view.findByRole('link', { name: 'Open metrics', exact: true });
-    expect(view.getByRole('link', { name: 'Open alerts', exact: true })).not.toBeNull();
-    expect(view.getByRole('link', { name: 'Open system checks', exact: true })).not.toBeNull();
+    await view.findByRole('link', { name: /^Open metrics$/ });
+    expect(view.getByRole('link', { name: /^Open alerts$/ })).not.toBeNull();
+    expect(view.getByRole('link', { name: /^Open system checks$/ })).not.toBeNull();
     const advanced = view.getByTestId('advanced-diagnostics');
     expect(advanced.querySelector('button[aria-expanded]')?.getAttribute('aria-expanded')).toBe(
       'true',
