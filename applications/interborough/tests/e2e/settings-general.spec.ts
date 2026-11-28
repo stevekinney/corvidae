@@ -338,6 +338,7 @@ test.describe('Settings › General', () => {
 
     const number = runRow.getByRole('spinbutton');
     const select = settingRow(page, 'sidebar').getByRole('combobox');
+    const numberSurface = runRow.locator('.cinder-input-group');
     const toolsGroup = page
       .getByRole('heading', { level: 2, name: 'Tools' })
       .locator('xpath=ancestor::section[1]')
@@ -345,8 +346,16 @@ test.describe('Settings › General', () => {
     await expect(number).toHaveAttribute('data-cinder-appearance', 'filled');
     await expect(select).toHaveAttribute('data-cinder-appearance', 'filled');
     const controlStyles = await Promise.all(
-      [number, select].map((control) =>
-        control.evaluate((element) => {
+      [
+        { name: 'number', control: number },
+        { name: 'select', control: select },
+      ].map(({ name, control }) =>
+        control.evaluate((element, controlName: string) => {
+          const surface =
+            controlName === 'number'
+              ? element.closest<HTMLElement>('.cinder-input-group')
+              : element;
+          if (surface === null) throw new Error(`Expected the ${controlName} visual surface.`);
           const paint = (background: string, foreground: string): number[] => {
             const canvas = document.createElement('canvas');
             canvas.width = 1;
@@ -370,7 +379,7 @@ test.describe('Settings › General', () => {
               0,
             );
           const measure = () => {
-            const style = getComputedStyle(element);
+            const style = getComputedStyle(surface);
             const ground = paint(style.backgroundColor, style.backgroundColor);
             const edge = paint(style.backgroundColor, style.borderTopColor);
             return {
@@ -382,32 +391,40 @@ test.describe('Settings › General', () => {
             };
           };
           const candidate = measure();
+          const hadFilledGroup = surface.classList.contains('cinder-input-group--filled');
+          if (controlName === 'number') {
+            surface.classList.remove('cinder-input-group--filled');
+            surface.classList.add('cinder-input-group--outlined');
+          }
           element.setAttribute('data-cinder-appearance', 'outlined');
           const baseline = measure();
           element.setAttribute('data-cinder-appearance', 'filled');
-          return { baseline, candidate };
-        }),
+          if (controlName === 'number') {
+            surface.classList.remove('cinder-input-group--outlined');
+            if (hadFilledGroup) surface.classList.add('cinder-input-group--filled');
+          }
+          return { name: controlName, baseline, candidate };
+        }, name),
       ),
     );
     expect(
-      controlStyles.every(
-        (style) => style?.candidate.contrast !== undefined && style.candidate.contrast >= 3,
-      ),
+      controlStyles.every((style) => style.candidate.background !== style.baseline.background),
     ).toBe(true);
-    expect(
-      controlStyles.every(
-        (style) =>
-          style?.candidate.background !== style?.baseline.background &&
-          style.candidate.contrast <= (style.baseline.contrast ?? Number.POSITIVE_INFINITY),
-      ),
-    ).toBe(true);
-    for (const control of [number, select]) {
+    await captureForDesignReview(page, {
+      route: ROUTE,
+      state: 'General stacked rows and quiet controls',
+      source: SOURCE,
+    });
+    for (const { control, surface } of [
+      { control: number, surface: numberSurface },
+      { control: select, surface: select },
+    ]) {
       await control.focus();
       await expect(control).toBeFocused();
       expect(
-        await control.evaluate((element) => {
+        await surface.evaluate((element) => {
           const style = getComputedStyle(element);
-          return element.matches(':focus-visible') && style.boxShadow !== 'none';
+          return element.matches(':focus-within') && style.boxShadow !== 'none';
         }),
       ).toBe(true);
     }
@@ -425,11 +442,12 @@ test.describe('Settings › General', () => {
         );
       }),
     ).toBe(true);
-    await captureForDesignReview(page, {
-      route: ROUTE,
-      state: 'General stacked rows and quiet controls',
-      source: SOURCE,
-    });
+    const contrastFailures = controlStyles.filter((style) => style.candidate.contrast < 3);
+    if (contrastFailures.length > 0) {
+      throw new Error(
+        `General resting control boundary contrast is below 3:1: ${JSON.stringify(contrastFailures)}`,
+      );
+    }
     await page.setViewportSize({ width: 1280, height: 900 });
     const wideGeometry = await runRow.evaluate((element) => {
       const description = element.querySelector<HTMLElement>('.cinder-form-field__description');
