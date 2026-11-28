@@ -1,6 +1,7 @@
 <script lang="ts">
   import {
     Badge,
+    Banner,
     Breadcrumbs,
     Button,
     DockedActionBar,
@@ -60,6 +61,17 @@
     <PageHeader title="Budget" headingLevel={2} />
   </div>
 
+  <!-- Every banner tone has one edge treatment, and the neutral fill stands off the page. -->
+  <div data-testid="banners" class="banner-stack">
+    <Banner variant="neutral" dismissible={false} title="Heads up"
+      >Rules run every five minutes.</Banner
+    >
+    <Banner variant="info" dismissible={false} title="Note">Digests send at 8 am.</Banner>
+    <Banner variant="warning" dismissible={false} title="Almost out"
+      >Today's budget is 90% spent.</Banner
+    >
+  </div>
+
   <!-- Every badge tone is one pill shape in both themes: its fill stands off the surface. -->
   {#snippet badges()}
     <Badge variant="neutral">Neutral</Badge>
@@ -91,6 +103,11 @@
   .example-frame {
     display: grid;
     gap: var(--cinder-space-6);
+  }
+
+  .banner-stack {
+    display: grid;
+    gap: var(--cinder-space-3);
   }
 
   .badge-row {

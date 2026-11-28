@@ -171,26 +171,31 @@ async function openInTheme(page: Page, theme: Theme): Promise<void> {
 /**
  * The painted colours of each pair of elements. Each colour is drawn into a canvas pixel over the
  * colours behind it, so any colour function the browser accepts (oklch, color-mix, light-dark)
- * is read back as the sRGB it paints.
+ * is read back as the sRGB it paints. A selector ending in ` @border` reads that element's
+ * top border, painted over its own background.
  */
 function paintedPairs(
   page: Page,
   pairs: ReadonlyArray<readonly [string, string]>,
-  property: 'backgroundColor' = 'backgroundColor',
 ): Promise<ReadonlyArray<readonly [Rgb, Rgb]>> {
   return page.evaluate(
-    ({ pairs, property }) => {
+    ({ pairs }) => {
       const canvas = document.createElement('canvas');
       canvas.width = 1;
       canvas.height = 1;
       const context = canvas.getContext('2d', { willReadFrequently: true })!;
-      /** The nearest ancestor-or-self colour that is not transparent, over white. */
-      const painted = (element: Element | null): [number, number, number] => {
+      const opaque = (color: string) =>
+        !/rgba\(0, 0, 0, 0\)|transparent/.test(color) && !color.includes('/ 0)');
+      /** The colour a selector paints, over every colour behind it down to the page. */
+      const painted = (selector: string): [number, number, number] => {
+        const border = selector.endsWith(' @border');
+        const element = document.querySelector(border ? selector.slice(0, -8) : selector);
         const layers: string[] = [];
+        if (border && element !== null) layers.push(getComputedStyle(element).borderTopColor);
         for (let node = element; node !== null; node = node.parentElement) {
-          const color = getComputedStyle(node)[property];
+          const color = getComputedStyle(node).backgroundColor;
           layers.unshift(color);
-          if (!/rgba\(0, 0, 0, 0\)|transparent/.test(color) && !color.includes('/ 0)')) break;
+          if (opaque(color)) break;
         }
         context.fillStyle = getComputedStyle(document.body).backgroundColor;
         context.fillRect(0, 0, 1, 1);
@@ -201,12 +206,9 @@ function paintedPairs(
         const [r, g, b] = context.getImageData(0, 0, 1, 1).data;
         return [r!, g!, b!];
       };
-      return pairs.map(
-        ([a, b]) =>
-          [painted(document.querySelector(a)), painted(document.querySelector(b))] as const,
-      );
+      return pairs.map(([a, b]) => [painted(a), painted(b)] as const);
     },
-    { pairs, property },
+    { pairs },
   );
 }
 
@@ -247,6 +249,25 @@ function okDistance(first: Rgb, second: Rgb): number {
 
 for (const theme of ['light', 'dark'] as const) {
   test.describe(`Colour in ${theme}`, () => {
+    test('every banner tone draws one edge, its own fill, and the neutral fill stands off the page', async ({
+      page,
+    }) => {
+      await openInTheme(page, theme);
+      const variants = ['neutral', 'info', 'warning'];
+      const banner = (variant: string) =>
+        `[data-testid="banners"] .cinder-banner[data-cinder-variant="${variant}"]`;
+      const edges = await paintedPairs(
+        page,
+        variants.map((variant) => [`${banner(variant)} @border`, banner(variant)] as const),
+      );
+      for (const [edge, fill] of edges) expect(okDistance(edge, fill)).toBeLessThan(0.5);
+      const [[neutral, ground]] = await paintedPairs(page, [
+        [banner('neutral'), '[data-testid="banners"]'],
+      ]);
+      // The grey neutral fill measured about 1 against a light page before the fix: faded.
+      expect(okDistance(neutral!, ground!)).toBeGreaterThanOrEqual(3);
+    });
+
     for (const surface of ['badges', 'badges-raised'] as const) {
       test(`every badge tone keeps a pill fill that stands off ${surface}`, async ({ page }) => {
         await openInTheme(page, theme);
