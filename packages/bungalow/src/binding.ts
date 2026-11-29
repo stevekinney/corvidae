@@ -62,7 +62,9 @@ export async function openBindingBungalow(options: OpenBindingBungalowOptions): 
   const deploymentKey = `${descriptor.prefix}deployment-id`;
   const workspaceKey = `${descriptor.prefix}workspace-id`;
   const configurationKey = `${descriptor.prefix}configuration.json`;
-  const resourceLocation = `r2://${encodeURIComponent(descriptor.bucketId)}/${descriptor.prefix}`;
+  // Claims keep the established S3 namespace so an S3-backed home can reopen through R2. The
+  // configured identifier is encoded because unlike an S3 bucket name it may be account-qualified.
+  const resourceLocation = `s3://${encodeURIComponent(descriptor.bucketId)}/${descriptor.prefix}`;
   const existingDeployment = await readObject(client, deploymentKey, 'read deployment ID');
   const existingWorkspace = await readObject(client, workspaceKey, 'read workspace identity');
   if (existingDeployment === undefined && existingWorkspace !== undefined) {

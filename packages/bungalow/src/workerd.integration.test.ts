@@ -5,6 +5,7 @@ import { describe, expect, test } from 'bun:test';
 import type { R2Bucket } from '@lostgradient/object-store';
 import { checkBungalow } from './conformance.ts';
 import { openBindingBungalow, resolveWorkerBungalowDescriptor } from './index.ts';
+import { generateUlid } from './ulid.ts';
 
 const entry = new URL('./workerd-fixture.test-support.ts', import.meta.url).pathname;
 
@@ -223,6 +224,13 @@ describe('Worker bindings', () => {
           descriptor: firstDescriptor,
           databaseWorkspaceClaim: claim,
         });
+        const persisted = await d1
+          .prepare('SELECT resource FROM claims WHERE workspace = ?')
+          .bind(first.workspaceId)
+          .first();
+        // This is byte-for-byte the claim an S3 home with bucket `account/one` and root prefix
+        // already holds; a Worker binding is only another transport to that same home.
+        expect(persisted?.resource).toBe('s3://account%2Fone/');
         for (const key of ['deployment-id', 'workspace-id']) {
           const marker = await firstBucket.get(key);
           if (marker === null) throw new Error('The first bucket has no marker.');
@@ -247,6 +255,40 @@ describe('Worker bindings', () => {
           databaseWorkspaceClaim: claim,
         });
         expect(reopened.workspaceId).toBe(first.workspaceId);
+      },
+    );
+  });
+
+  test('reuses an existing S3 claim namespace and identities through an R2 binding', async () => {
+    await withWorker(
+      { entry, d1Databases: ['BUNGALOW_TEST_D1'], r2Buckets: ['BUNGALOW_TEST_BUCKET'] },
+      async ({ getD1Database, getR2Bucket }) => {
+        const bucket = (await getR2Bucket('BUNGALOW_TEST_BUCKET')) as unknown as R2Bucket;
+        const workspaceId = generateUlid();
+        await bucket.put('deployment-id', new TextEncoder().encode(`${workspaceId}\n`), {
+          onlyIf: new Headers({ 'if-none-match': '*' }),
+        });
+        await bucket.put('workspace-id', new TextEncoder().encode(`${workspaceId}\n`), {
+          onlyIf: new Headers({ 'if-none-match': '*' }),
+        });
+        const descriptor = resolveWorkerBungalowDescriptor({
+          name: 'bungalow-test',
+          env: {
+            BUNGALOW_TEST_D1: await getD1Database('BUNGALOW_TEST_D1'),
+            BUNGALOW_TEST_BUCKET: bucket,
+            BUNGALOW_TEST_BUCKET_ID: 'legacy-s3-bucket',
+          },
+        });
+        using home = await openBindingBungalow({
+          name: 'bungalow-test',
+          descriptor,
+          databaseWorkspaceClaim: async (_database, resource, claimedWorkspace) => {
+            expect(resource).toBe('s3://legacy-s3-bucket/');
+            expect(claimedWorkspace).toBe(workspaceId);
+          },
+        });
+        expect(home.deploymentId).toBe(workspaceId);
+        expect(home.workspaceId).toBe(workspaceId);
       },
     );
   });
