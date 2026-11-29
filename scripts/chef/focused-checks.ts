@@ -16,7 +16,9 @@
 //                   slots, waiting at most five minutes for them, then `not run locally: pool busy`)
 //   tests           the direct tests only (owner decision, 2026-11-16): each changed
 //                   `*.test.ts` file, and the test files beside each changed source file (same
-//                   directory, same stem). Never `affected-tests.ts`'s dependency graph, which
+//                   directory, same stem), plus the fast-lane tests `scripts/computed-path-tests.ts`
+//                   lists for the changed paths, which read files by a path no sibling or import
+//                   names. Never `affected-tests.ts`'s dependency graph, which
 //                   hung over 60 minutes per run on the shared pool. The selection is written as a
 //                   manifest that narrows each workspace's own `test` lane (`tests`) and the root
 //                   `test:self` lane (`tests:root`).
@@ -76,6 +78,7 @@ import {
   poolBusyExitCode,
   poolWaitVariable,
 } from '../bun-test-pool.ts';
+import { computedPathTests } from '../computed-path-tests.ts';
 import { terminateProcessGroup } from '../run-exclusively.ts';
 import { directoryGlob, workspaceParentDirectories } from '../workspace-directories.ts';
 import {
@@ -191,14 +194,22 @@ export function documentGuardTests(
  * the test files beside each changed source file, in its directory and with its stem
  * (`a.ts` selects `a.test.ts`, `a.slow.test.ts` and `a.integration.test.ts`). The import graph is
  * never read. A changed governed document also selects the `scriptTests` that name it
- * (`documentGuardTests`). A path that no longer exists selects nothing. Pure given its inputs.
+ * (`documentGuardTests`). Of `testPaths`, the repository's test files, it also selects the
+ * fast-lane tests `computedPathTests` lists for the change: a test that reads files by a path it
+ * computes has no sibling to find it, so without the list a change to what it reads lands with
+ * that test unrun (on 2026-11-29 a Cinder props change left `api-contract.test.ts` red on five
+ * `main` runs). A path that no longer exists selects nothing. Pure given its inputs.
  */
 export function directTests(
   changed: readonly string[],
   exists: (path: string) => boolean,
   scriptTests: ReadonlyMap<string, string> = new Map(),
+  testPaths: Iterable<string> = [],
 ): string[] {
   const selected = new Set<string>();
+  for (const { path } of computedPathTests(changed, testPaths))
+    if (!ISOLATED_SUFFIXES.some((suffix) => path.endsWith(suffix)) && exists(path))
+      selected.add(path);
   for (const test of documentGuardTests(changed.filter(exists), scriptTests))
     if (exists(test)) selected.add(test);
   for (const path of changed) {
@@ -486,6 +497,11 @@ export function readScriptTests(root: string): Map<string, string> {
   return tests;
 }
 
+/** Every tracked `*.test.ts` file, repository-relative. */
+function readTestPaths(runner: Runner, root: string): string[] {
+  return gitLines(runner, root, ['ls-files', '--', '*.test.ts']);
+}
+
 export interface StepResult {
   name: string;
   command: string;
@@ -541,6 +557,8 @@ export interface FocusedDependencies {
   fixtureSpecs?: (root: string) => ReadonlyMap<string, string>;
   /** Each `*.test.ts` file under `scripts/` and its source, which a governed document change reads. */
   scriptTests?: (root: string) => ReadonlyMap<string, string>;
+  /** Every tracked test file, which the computed-path rules select from. */
+  testPaths?: (root: string) => string[];
   /** Progress lines; standard error by default. */
   log?: (line: string) => void;
 }
@@ -710,10 +728,17 @@ export async function runChecks(
   );
   if (fixtureAdvice !== undefined) warnings.push(fixtureAdvice);
 
+  let testPaths: string[];
+  try {
+    testPaths = (dependencies.testPaths ?? ((at: string) => readTestPaths(runner, at)))(root);
+  } catch (error) {
+    return failure(`focused-checks: could not list the test files (${describeError(error)}).`);
+  }
   const candidates = directTests(
     changed,
     exists,
     (dependencies.scriptTests ?? readScriptTests)(root),
+    [...testPaths, ...changed],
   );
   const browserTests = candidates.filter(
     (path) =>
