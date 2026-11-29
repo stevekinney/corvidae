@@ -515,6 +515,7 @@
         "src/fixtures/shared-surfaces.svelte",
         "src/fixtures/stacked-rows-leading-edge.svelte",
         "src/fixtures/table-first-paint.svelte",
+        "src/fixtures/filter-bar-first-paint.svelte",
         "fixtures/workspace-web-components.ts"
       ],
       "project": ["src/**/*.{ts,svelte}", "scripts/**/*.ts", "tests/**/*.playwright.ts"]

@@ -199,6 +199,11 @@
   // fit is never seen; a change of `fitted` redraws and measures again, and the remembered needs
   // stop that at the form that fits.
   $effect(() => {
+    // The client has run the bar's layout: the server's wrapped first-paint form (filter-bar.css)
+    // gives way to the measured one. It is set on the element itself, ahead of the measurement
+    // below, because the measurement reads the row as it will stay drawn, and a template attribute
+    // would not reach the DOM until after this effect. It is never in server markup.
+    untrack(() => barElement)?.setAttribute('data-cinder-measured', '');
     void measureRequest;
     const drawn = form;
     const key = contentsKey;

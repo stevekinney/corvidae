@@ -153,6 +153,39 @@ describe('FilterBar structure', () => {
     expect(rule).toContain('flex-wrap: nowrap');
   });
 
+  // COR-2772: the server draws the wide form wrapped; the client marks the bar once its layout
+  // effect has run, so the one-row declarations take over. The server markup is proven in
+  // filter-bar.ssr.integration.test.ts.
+  test('marks the root as measured once the client has run its layout, whatever the bar holds', () => {
+    const auto = render(FilterBar, {
+      segments: RUN_SEGMENTS,
+      segmentsLabel: 'Status',
+      facets: [STARTED_BY, AGENT],
+    });
+    expect(
+      auto.container.querySelector('.cinder-filter-bar')?.getAttribute('data-cinder-measured'),
+    ).toBe('');
+    cleanup();
+
+    const forced = render(FilterBar, {
+      layout: 'narrow',
+      segments: RUN_SEGMENTS,
+      segmentsLabel: 'Status',
+      facets: [STARTED_BY],
+    });
+    expect(
+      forced.container.querySelector('.cinder-filter-bar')?.getAttribute('data-cinder-measured'),
+    ).toBe('');
+    cleanup();
+
+    const nothingToFold = render(FilterBar, { facets: [KIND] });
+    expect(
+      nothingToFold.container
+        .querySelector('.cinder-filter-bar')
+        ?.getAttribute('data-cinder-measured'),
+    ).toBe('');
+  });
+
   test('omits the search field when searchVisible is false', () => {
     const { container } = render(FilterBar, { searchVisible: false, facets: [KIND] });
     expect(container.querySelector('.cinder-search-field')).toBeNull();
@@ -1289,12 +1322,16 @@ describe('FilterBar search', () => {
 });
 
 describe('FilterBar styles', () => {
-  test('only the narrow row wraps, and the search is the one control that gives way', () => {
+  test('only the narrow row and the server’s first paint wrap, and the search is the one control that gives way', () => {
     expect(filterBarCss).toMatch(/\.cinder-filter-bar__row \{[^}]*flex-wrap: nowrap;/);
     const wrapping = [...filterBarCss.matchAll(/([^{}]+)\{[^}]*flex-wrap: wrap;/g)].map((rule) =>
-      (rule[1] ?? '').replace(/\/\*[\s\S]*?\*\//g, '').trim(),
+      (rule[1] ?? '')
+        .replace(/\/\*[\s\S]*?\*\//g, '')
+        .replaceAll(/\s+/g, ' ')
+        .trim(),
     );
     expect(wrapping).toEqual([
+      '.cinder-filter-bar:not([data-cinder-measured]) .cinder-filter-bar__row',
       ".cinder-filter-bar[data-cinder-layout='narrow'] .cinder-filter-bar__row",
     ]);
     expect(filterBarCss).toContain('.cinder-filter-bar__row > .cinder-filter-bar__search');

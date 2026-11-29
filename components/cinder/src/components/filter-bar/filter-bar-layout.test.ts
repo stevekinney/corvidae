@@ -4,6 +4,7 @@
  * 640px, tablet under 1024px) and steps down further when its own width cannot hold the wider form.
  */
 import { afterAll, afterEach, describe, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
 
 import { setupHappyDom } from '@lostgradient/testing';
 
@@ -133,6 +134,7 @@ afterAll(() => {
 const { cleanup, render } = await import('@testing-library/svelte');
 const { flushSync } = await import('svelte');
 const { default: FilterBar } = await import('./filter-bar.svelte');
+const { declarationsFor } = await import('@lostgradient/component-tooling/test/css.ts');
 
 function setViewport(width: number): void {
   viewportWidth = width;
@@ -452,5 +454,26 @@ describe('FilterBar layout by its measured width', () => {
     });
     setBarWidth(4000);
     expect(layoutOf(container)).toBe('narrow');
+  });
+});
+
+describe('FilterBar first paint (COR-2772)', () => {
+  const css = readFileSync(new URL('./filter-bar.css', import.meta.url), 'utf8');
+  const row = '.cinder-filter-bar__row';
+  const search = `${row} > .cinder-filter-bar__search`;
+  const unmeasured = '.cinder-filter-bar:not([data-cinder-measured])';
+
+  test('a bar the client has not measured wraps, and its search takes its own line instead of shrinking away', () => {
+    expect(declarationsFor(css, `${unmeasured} ${row}`).get('flex-wrap')).toBe('wrap');
+    const field = declarationsFor(css, `${unmeasured} ${search}`);
+    expect(field.get('flex')).toBe('1 1 min(11rem, 100%)');
+    expect(field.get('min-inline-size')).toBe('min(11rem, 100%)');
+  });
+
+  test('a bar with data-cinder-measured keeps one row and the search field’s own basis', () => {
+    expect(declarationsFor(css, row).get('flex-wrap')).toBe('nowrap');
+    const field = declarationsFor(css, search);
+    expect(field.get('flex')).toBe('1 1 11rem');
+    expect(field.get('min-inline-size')).toBe('0');
   });
 });

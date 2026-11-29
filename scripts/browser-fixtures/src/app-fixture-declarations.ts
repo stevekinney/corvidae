@@ -148,6 +148,7 @@ export const appFixtureDeclarations = {
   'feed-boundary': ['assertion'],
   'file-upload': ['assertion'],
   'filter-bar': ['assertion'],
+  'filter-bar-first-paint': ['assertion'],
   'focus-trap': ['assertion'],
   'form-field': ['assertion', 'optional-labels'],
   'form-section': ['assertion'],

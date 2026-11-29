@@ -52,6 +52,22 @@
     max-inline-size: 20rem;
   }
 
+  /* The first paint. The server has no viewport and measures nothing, so it draws the wide form;
+   * until the client sets `data-cinder-measured` (its layout effect has run) that form wraps, and
+   * the search field takes its own line when the row is full instead of shrinking to nothing, so
+   * the bar never overflows at any width. The segments scroll inside their own box when they are
+   * wider than a line. A bar with the attribute keeps the one-row declarations above. */
+  .cinder-filter-bar:not([data-cinder-measured]) .cinder-filter-bar__row {
+    flex-wrap: wrap;
+  }
+
+  .cinder-filter-bar:not([data-cinder-measured])
+    .cinder-filter-bar__row
+    > .cinder-filter-bar__search {
+    flex: 1 1 min(11rem, 100%);
+    min-inline-size: min(11rem, 100%);
+  }
+
   /* The icon button sits inside the popover's display-contents wrapper, so it is reached by
    * descent rather than as a direct child. */
   .cinder-filter-bar[data-cinder-search-position='end']
