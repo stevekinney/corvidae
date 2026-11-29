@@ -79,7 +79,7 @@
       <p class="ib-agent-hooks__line">{copy.intro(name)}</p>
       {@render newHook()}
     </div>
-    <HookRows hooks={hooks.data} />
+    <HookRows hooks={hooks.data} showEventCodes />
   {/if}
 </div>
 
