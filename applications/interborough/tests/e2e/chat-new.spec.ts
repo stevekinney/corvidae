@@ -168,6 +168,51 @@ test.describe('New chat on the sample world (23a, 23b, 23c, 23e, 23g, 23j)', () 
     });
   });
 
+  test('on a 320 by 640 phone, says the agents continue in a band of its own, over nothing, and drops it at the end (COR-2725)', async ({
+    page,
+  }) => {
+    await open(page, '/chats/new', 320);
+    await page.setViewportSize({ width: 320, height: 640 });
+    const more = page.getByRole('button', { name: 'More agents' });
+    await expect(more).toBeVisible();
+    // At rest the cue overlaps no agent, prompt or lead: it stands in the band above the composer,
+    // outside the scroll box, not over the choices.
+    const overlaps = await page.evaluate(() => {
+      const cue = [...document.querySelectorAll('button')].find(
+        (button) => button.textContent?.trim() === 'More agents',
+      );
+      if (cue === undefined) return ['no cue'];
+      const box = cue.getBoundingClientRect();
+      // What the person can see of a choice is what the scroll box shows of it: a choice cut off by
+      // the box's end is under the box, not under the cue.
+      const log = document.querySelector('[role="log"]')!.getBoundingClientRect();
+      const hits: string[] = [];
+      for (const element of document.querySelectorAll(
+        '[data-testid="new-chat-choices"] button, [data-testid="new-chat-choices"] span',
+      )) {
+        const rect = element.getBoundingClientRect();
+        if (
+          rect.width > 0 &&
+          rect.top < log.bottom &&
+          rect.bottom > log.top &&
+          rect.left < box.right &&
+          rect.right > box.left &&
+          rect.top < box.bottom &&
+          rect.bottom > box.top
+        ) {
+          hits.push((element.textContent ?? '').trim());
+        }
+      }
+      return hits;
+    });
+    expect(overlaps).toEqual([]);
+    // Scrolled to the end, the last agent is whole in view and the cue is gone.
+    await page.getByRole('log').evaluate((log) => {
+      log.scrollTop = log.scrollHeight;
+    });
+    await expect(more).toHaveCount(0);
+  });
+
   test('lists the chats under their days beside it (23e)', async ({ page }) => {
     await open(page, '/chats/new');
     const list = chatList(page);

@@ -77,7 +77,7 @@
     type Message,
   } from '@lostgradient/chat';
   import { parseStepRowIdentifier } from '@lostgradient/operative/message-identifiers';
-  import { CircleHelp, GitBranch, Workflow } from '@lucide/svelte';
+  import { ChevronDown, CircleHelp, GitBranch, Workflow } from '@lucide/svelte';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 
   import { useChatReadiness } from '../../app/chat-readiness.svelte.ts';
@@ -598,6 +598,9 @@
 
   // The settings share one revision, so while one is being changed the others wait for it.
   let steering = $state(false);
+  // Whether a new chat's list of other agents is cut off by the end of the scroll box (the phone
+  // says so in a band above the composer; `new-chat-choices.svelte` measures it).
+  let moreAgents = $state(false);
   // When the change the person made takes effect, as the line under the composer says it: which
   // setting, which value, and from when, which depends on whether a run is going.
   let appliesNote = $state<string | undefined>(undefined);
@@ -2653,7 +2656,9 @@
             : {}}
           questionDock={dockedRequest === undefined ? undefined : hostQuestionDock}
           composerHeader={choosing && agent !== '' ? newChatHeader : undefined}
-          composerLead={choosing && (fromWorkflows || agent === '') ? newChatLead : undefined}
+          composerLead={choosing && (fromWorkflows || agent === '' || (phone.current && moreAgents))
+            ? newChatLead
+            : undefined}
           composerFooter={!choosing
             ? undefined
             : startFailure !== undefined
@@ -3036,6 +3041,7 @@
         blocked={composerStatus?.kind === 'blocked'}
         onChoose={chooseAgent}
         onExample={fillComposer}
+        onMoreChange={(more) => (moreAgents = more)}
       />
     {/snippet}
 
@@ -3069,6 +3075,26 @@
           />
         {/if}
       </div>
+      <!-- The list of agents continues past the end of the scroll box: said in a band of its own
+           above the composer, outside the box, so it covers none of the choices. -->
+      {#if phone.current && moreAgents}
+        <div class="ib-new-chat-more">
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onclick={() =>
+              document
+                .querySelector<HTMLElement>(
+                  '[data-testid="other-agents"] [data-agent]:last-of-type',
+                )
+                ?.scrollIntoView({ block: 'nearest' })}
+          >
+            {#snippet leadingIcon()}<ChevronDown aria-hidden="true" />{/snippet}
+            {CHAT_COPY.newChatWelcome.moreAgents}
+          </Button>
+        </div>
+      {/if}
     {/snippet}
 
     <!-- The agent a new chat is with, at the top of the composer. -->

@@ -2,9 +2,8 @@
  * The "Or chat with" row of a new chat leaves out the agent the chat is with and an agent a plugin
  * hides from Chat (COR-2233).
  */
-import { cleanup, fireEvent, render } from '@testing-library/svelte';
+import { cleanup, render } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
-import { tick } from 'svelte';
 
 import type { AgentSummary } from '../../lib/bureau-client.ts';
 import NewChatChoices from './new-chat-choices.svelte';
@@ -56,28 +55,24 @@ describe('a list of agents that continues past the scroll box', () => {
     onExample: () => {},
   };
 
-  test('says so with a visible control, and takes the last agent into view when it is pressed', async () => {
-    const { getByTestId, queryByRole, getByRole } = render(NewChatChoices, { props } as never);
+  test('tells the page while the last agent is cut off, and draws no cue over the choices itself', async () => {
+    const said: boolean[] = [];
+    const { getByTestId, queryByRole } = render(NewChatChoices, {
+      props: { ...props, onMoreChange: (more: boolean) => said.push(more) },
+    } as never);
     const last = getByTestId('other-agents').querySelector('[data-agent]:last-of-type')!;
-    const scrolled: Element[] = [];
-    last.scrollIntoView = function (this: Element) {
-      scrolled.push(this);
-    };
 
-    // The last agent is watched, and while it is whole in view nothing is said.
+    // The last agent is watched.
     const live = observers.filter((record) => !record.disconnected);
     expect(live.some((record) => record.observed.includes(last))).toBe(true);
-    expect(queryByRole('button', { name: 'More agents' })).toBeNull();
 
-    // Cut off by the end of the scroll box: the list says it continues, and the control is the way.
+    // Cut off by the end of the scroll box: the page is told, so it can say so outside the box.
     for (const record of live) record.callback([{ isIntersecting: true, intersectionRatio: 0.4 }]);
-    await tick();
-    await fireEvent.click(getByRole('button', { name: 'More agents' }));
-    expect(scrolled).toEqual([last]);
-
-    // Whole in view again: the control goes.
+    expect(said.at(-1)).toBe(true);
+    // Whole in view again: the page is told that too.
     for (const record of live) record.callback([{ isIntersecting: true, intersectionRatio: 1 }]);
-    await tick();
+    expect(said.at(-1)).toBe(false);
+    // The cue is never drawn among the choices, where it covered them.
     expect(queryByRole('button', { name: 'More agents' })).toBeNull();
   });
 });

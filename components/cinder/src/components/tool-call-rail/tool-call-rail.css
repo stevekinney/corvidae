@@ -149,7 +149,10 @@
     display: grid;
     grid-template-columns:
       var(--cinder-tool-call-rail-name-width, 7.75rem)
-      var(--cinder-tool-call-rail-input-width, fit-content(7.25rem))
+      var(
+        --cinder-tool-call-rail-input-width,
+        min(var(--_cinder-tool-call-rail-input-fit, 7.25rem), 7.25rem)
+      )
       minmax(0, 1fr)
       var(--cinder-tool-call-rail-duration-width, 3rem);
     column-gap: var(--cinder-space-2-5);

@@ -610,6 +610,38 @@ test.describe('the chat list at other widths', () => {
     // "$42.00, delive…" beside an input that holds "4471" in a 120px slot (COR-2725).
     const result = page.locator('.cinder-tool-call-rail__result', { hasText: '$42.00' }).first();
     await expect(result).toBeVisible();
+    // No row's text sits under the Hide chats handle (a mouse here), so the Say hello time reads
+    // "4:12 PM" whole: every run of text in the list pane is clear of the handle's box.
+    const covered = await page.evaluate(() => {
+      const pane = document.querySelector('.cinder-list-detail__list');
+      const toggle = document.querySelector('.cinder-list-detail__toggle');
+      if (pane === null || toggle === null) return ['no list or handle'];
+      const handle = toggle.getBoundingClientRect();
+      const hits: string[] = [];
+      const walker = document.createTreeWalker(pane, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+        if ((node.textContent ?? '').trim() === '') continue;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        // Text a box clips (a preview ending in an ellipsis) is seen only inside that box.
+        const box = node.parentElement!.getBoundingClientRect();
+        for (const rect of range.getClientRects()) {
+          const left = Math.max(rect.left, box.left);
+          const right = Math.min(rect.right, box.right);
+          if (
+            right > left &&
+            left < handle.right &&
+            right > handle.left &&
+            rect.top < handle.bottom &&
+            rect.bottom > handle.top
+          ) {
+            hits.push((node.textContent ?? '').trim());
+          }
+        }
+      }
+      return hits;
+    });
+    expect(covered).toEqual([]);
     const measured = await result.evaluate((element) => {
       const row = element.closest('.cinder-tool-call-rail__row')!;
       const width = (selector: string) =>

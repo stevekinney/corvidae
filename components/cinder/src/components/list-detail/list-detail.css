@@ -109,17 +109,19 @@
     box-shadow: var(--cinder-shadow-sm);
   }
 
-  /* A touch screen cannot hover, so the handle is always on show and floats over the rows at the
-   * divider: the list keeps a gutter as wide as the part of the handle past a row's end padding, so
-   * the time at the end of the row under it is never covered. */
-  @media (hover: none), (pointer: coarse) {
-    .cinder-list-detail[data-cinder-layout='split']:not([data-cinder-list-collapsed])
-      .cinder-list-detail__split:has(> .cinder-list-detail__toggle)
-      .cinder-list-detail__list {
-      padding-inline-end: calc(
-        var(--cinder-button-height-sm) + var(--cinder-space-1) - var(--cinder-space-3)
-      );
-    }
+  /* The handle floats over the list's rows at the divider, with a mouse (it shows on hover and on
+   * focus) and with a finger (always). The pane is never padded for it: its search, segments and
+   * heading bands keep their whole width. The list instead names how far a row's text keeps from the
+   * row's end, the handle's width past a row's end padding, and a row that reads the name (the
+   * stacked list item does) keeps its text clear, so the time at the end of the row under the handle
+   * is never covered. Only the side-by-side layout draws the handle beside the list, and only there
+   * is the name set. */
+  .cinder-list-detail[data-cinder-layout='split']:not([data-cinder-list-collapsed])
+    .cinder-list-detail__split:has(> .cinder-list-detail__toggle)
+    .cinder-list-detail__list {
+    --cinder-list-detail-handle-inset: calc(
+      var(--cinder-button-height-sm) + var(--cinder-space-1) * 2 - var(--cinder-space-3)
+    );
   }
 
   /* With a pointer that hovers, the handle shows while the list, the divider or the handle itself

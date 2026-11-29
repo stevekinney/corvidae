@@ -256,8 +256,10 @@ describe('ToolCallRail rows', () => {
   test('the input column is as wide as its content, up to its cap, so the result keeps the rest', () => {
     // A fixed 7.25rem slot held "4471" and cut "$42.00, delivered Mon" to "$42.00, delive…".
     const row = cssText.match(/\n {2}\.cinder-tool-call-rail__row \{[^}]*\}/)?.[0] ?? '';
+    // One width for the whole rail, measured from its widest input (a per-row fit-content gave each
+    // row its own edge): the rail root carries it, the cap is the fallback and the ceiling.
     expect(row.replace(/\s+/g, ' ')).toContain(
-      'var(--cinder-tool-call-rail-input-width, fit-content(7.25rem)) minmax(0, 1fr)',
+      'var( --cinder-tool-call-rail-input-width, min(var(--_cinder-tool-call-rail-input-fit, 7.25rem), 7.25rem) ) minmax(0, 1fr)',
     );
   });
 

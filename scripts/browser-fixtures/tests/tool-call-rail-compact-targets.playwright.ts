@@ -39,6 +39,50 @@ test('the desktop summary has a 24px target without reaching its first row', asy
   await expect(summary).toHaveAttribute('aria-expanded', 'false');
 });
 
+test('a rail’s rows share one input edge and one result edge, and the result keeps the spare room (COR-2725)', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await open(page);
+  const rail = page.getByTestId('tool-call-rail-columns');
+  const read = await rail.evaluate((element) => {
+    const rows = [...element.querySelectorAll('.cinder-tool-call-rail__row')];
+    const left = (row: Element, selector: string) =>
+      row.querySelector(selector)?.getBoundingClientRect().left ?? Number.NaN;
+    return {
+      inputs: rows.map((row) => left(row, '.cinder-tool-call-rail__input')),
+      results: rows.map((row) => left(row, '.cinder-tool-call-rail__result')),
+      inputWidth:
+        rows[0]?.querySelector('.cinder-tool-call-rail__input')?.getBoundingClientRect().width ?? 0,
+      rem: Number.parseFloat(getComputedStyle(document.documentElement).fontSize),
+    };
+  });
+  expect(read.inputs).toHaveLength(2);
+  expect(Math.abs((read.inputs[0] ?? 0) - (read.inputs[1] ?? 1))).toBeLessThan(0.5);
+  expect(Math.abs((read.results[0] ?? 0) - (read.results[1] ?? 1))).toBeLessThan(0.5);
+  // The widest input here is "ORDER-4471": the column is as wide as that, under its 7.25rem cap.
+  expect(read.inputWidth).toBeLessThan(7.25 * read.rem);
+});
+
+test('a name the row cuts off keeps a tooltip with all of it, and a name shown whole has none (COR-2725)', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await open(page);
+  const cut = page.locator('[data-cinder-tool-call-row="columns-cut"]');
+  const whole = page.locator('[data-cinder-tool-call-row="columns-whole"]');
+  await expect(cut.locator('.cinder-tool-call-rail__name-text')).toHaveText(
+    'Request human input for approval',
+  );
+  const tooltipOf = async (row: typeof cut) =>
+    row.evaluate((element) => {
+      const id = element.getAttribute('aria-describedby');
+      return id === null ? null : (document.getElementById(id)?.textContent ?? null);
+    });
+  await expect.poll(() => tooltipOf(cut)).toBe('Request human input for approval');
+  expect(await tooltipOf(whole)).toBeNull();
+});
+
 test('coarse two-line rows stay compact and retain adjacent and linked ownership', async ({
   browser,
 }) => {

@@ -31,6 +31,26 @@
     },
   ];
 
+  // A wide rail of two rows: inputs of different widths and a name the name column cuts off.
+  const columnCalls: ToolCallRailCall[] = [
+    {
+      id: 'columns-cut',
+      name: 'Request human input for approval',
+      input: 'Q1',
+      result: 'Question asked and waiting for a person to answer it',
+      duration: '0.1s',
+      status: 'done',
+    },
+    {
+      id: 'columns-whole',
+      name: 'Lookup order',
+      input: 'ORDER-4471',
+      result: 'Delivered Monday',
+      duration: '0.2s',
+      status: 'done',
+    },
+  ];
+
   let selectedId = $state<string>();
 </script>
 
@@ -38,7 +58,17 @@
   <ToolCallRail {calls} {selectedId} onSelect={(id) => (selectedId = id)} />
 </div>
 
+<div class="wide-fixture" data-testid="tool-call-rail-columns">
+  <ToolCallRail calls={columnCalls} />
+</div>
+
 <style>
+  .wide-fixture {
+    inline-size: 44rem;
+    max-inline-size: 100%;
+    padding: var(--cinder-space-4);
+  }
+
   .fixture {
     inline-size: calc(4 * var(--cinder-space-20));
     max-inline-size: 100%;
