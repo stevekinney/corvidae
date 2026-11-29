@@ -189,6 +189,29 @@ describe('the browser suites workflow', () => {
     expect(jobText(job)).not.toMatch(/\n {4}continue-on-error:/u);
   });
 
+  // A shard count changed in one place but not the others runs some cases twice or never.
+  test.each(['fixtures', 'interborough'])(
+    'gives the %s job one shard count in its matrix, its name and PLAYWRIGHT_SHARD',
+    (job) => {
+      const text = jobText(job);
+      const matrix = /\n {8}shard: \[([\d, ]+)\]\n/u.exec(text)?.[1];
+      expect(matrix).toBeDefined();
+      const shards = matrix!.split(',').map((value) => Number(value.trim()));
+      expect(shards).toEqual(shards.map((_, index) => index + 1));
+      expect(text).toContain(`PLAYWRIGHT_SHARD: \${{ matrix.shard }}/${String(shards.length)}\n`);
+      expect(text).toMatch(
+        new RegExp(
+          `name: .*\\(\\$\\{\\{ matrix\\.shard \\}\\}/${String(shards.length)}\\)\\n`,
+          'u',
+        ),
+      );
+    },
+  );
+
+  test('runs Interborough end-to-end on seven shards', () => {
+    expect(jobText('interborough')).toContain('shard: [1, 2, 3, 4, 5, 6, 7]\n');
+  });
+
   test('keeps a real Interborough Turborepo invocation and failed-run artifact for every consumer', () => {
     const interborough = jobText('interborough');
     expect(interborough).toContain(

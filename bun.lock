@@ -53,11 +53,11 @@
         "@lostgradient/credentials": "workspace:*",
         "@lostgradient/cryptography": "workspace:*",
         "@lostgradient/environmentalist": "catalog:",
+        "@lostgradient/hoard": "workspace:*",
         "@lostgradient/interborough-plugin": "workspace:*",
         "@lostgradient/markdown": "workspace:*",
         "@lostgradient/mcp": "workspace:*",
         "@lostgradient/memory": "workspace:*",
-        "@lostgradient/object-store": "workspace:*",
         "@lostgradient/operative": "workspace:*",
         "@lostgradient/operative-anthropic": "workspace:*",
         "@lostgradient/operative-gemini": "workspace:*",
@@ -222,7 +222,6 @@
         "@shikijs/themes": "catalog:",
         "@shikijs/types": "catalog:",
         "@tanstack/virtual-core": "catalog:",
-        "ajv": "catalog:",
         "ajv-formats": "catalog:",
         "culori": "catalog:",
         "esm-env": "catalog:",
@@ -247,6 +246,7 @@
         "@types/culori": "catalog:",
         "@types/js-yaml": "catalog:",
         "@types/qrcode": "catalog:",
+        "ajv": "catalog:",
         "chalk": "catalog:",
         "change-case": "catalog:",
         "happy-dom": "catalog:",
@@ -463,11 +463,12 @@
       "name": "@lostgradient/bungalow",
       "dependencies": {
         "@lostgradient/cryptography": "workspace:*",
-        "@lostgradient/object-store": "workspace:*",
+        "@lostgradient/hoard": "workspace:*",
       },
       "devDependencies": {
         "@lostgradient/testing": "workspace:*",
         "@lostgradient/typescript": "workspace:*",
+        "@lostgradient/workerd-testing": "workspace:*",
         "@types/bun": "catalog:",
         "oxlint": "catalog:",
         "typescript": "catalog:",
@@ -482,18 +483,18 @@
         "@lostgradient/backchannel-armorer": "workspace:*",
         "@lostgradient/backchannel-mcp": "workspace:*",
         "@lostgradient/cryptography": "workspace:*",
+        "@lostgradient/hoard": "workspace:*",
         "@lostgradient/interborough-plugin": "workspace:*",
         "@lostgradient/lifecycle": "workspace:*",
         "@lostgradient/memory": "workspace:*",
-        "@lostgradient/object-store": "workspace:*",
         "@lostgradient/operative": "workspace:*",
         "@lostgradient/storage": "workspace:*",
         "@lostgradient/weft": "workspace:*",
-        "ajv": "catalog:",
         "armorer": "workspace:*",
         "conversationalist": "workspace:*",
         "gray-matter": "catalog:",
         "js-yaml": "catalog:",
+        "json-schema-library": "catalog:",
         "zod": "catalog:",
       },
       "devDependencies": {
@@ -506,6 +507,7 @@
         "@modelcontextprotocol/client": "catalog:",
         "@types/bun": "catalog:",
         "@types/js-yaml": "catalog:",
+        "ajv": "catalog:",
         "oxlint": "catalog:",
         "typescript": "catalog:",
       },
@@ -669,6 +671,21 @@
         "typescript": "catalog:",
       },
     },
+    "packages/hoard": {
+      "name": "@lostgradient/hoard",
+      "dependencies": {
+        "@lostgradient/cryptography": "workspace:*",
+        "saxes": "catalog:",
+      },
+      "devDependencies": {
+        "@lostgradient/testing": "workspace:*",
+        "@lostgradient/typescript": "workspace:*",
+        "@lostgradient/workerd-testing": "workspace:*",
+        "@types/bun": "catalog:",
+        "oxlint": "catalog:",
+        "typescript": "catalog:",
+      },
+    },
     "packages/interborough-plugin": {
       "name": "@lostgradient/interborough-plugin",
       "dependencies": {
@@ -787,21 +804,6 @@
         "typescript": "catalog:",
       },
     },
-    "packages/object-store": {
-      "name": "@lostgradient/object-store",
-      "dependencies": {
-        "@lostgradient/cryptography": "workspace:*",
-        "saxes": "catalog:",
-      },
-      "devDependencies": {
-        "@lostgradient/testing": "workspace:*",
-        "@lostgradient/typescript": "workspace:*",
-        "@lostgradient/workerd-testing": "workspace:*",
-        "@types/bun": "catalog:",
-        "oxlint": "catalog:",
-        "typescript": "catalog:",
-      },
-    },
     "packages/operative": {
       "name": "@lostgradient/operative",
       "dependencies": {
@@ -813,9 +815,9 @@
         "@lostgradient/weft": "workspace:*",
         "@opentelemetry/api": "catalog:",
         "@standard-schema/spec": "catalog:",
-        "ajv": "catalog:",
         "armorer": "workspace:*",
         "conversationalist": "workspace:*",
+        "json-schema-library": "catalog:",
         "zod": "catalog:",
       },
       "devDependencies": {
@@ -823,6 +825,7 @@
         "@lostgradient/storage-lmdb": "workspace:*",
         "@lostgradient/testing": "workspace:*",
         "@lostgradient/typescript": "workspace:*",
+        "@lostgradient/workerd-testing": "workspace:*",
         "@types/bun": "catalog:",
         "oxlint": "catalog:",
         "typescript": "catalog:",
@@ -1875,6 +1878,8 @@
 
     "@lostgradient/groom": ["@lostgradient/groom@workspace:scripts/groom"],
 
+    "@lostgradient/hoard": ["@lostgradient/hoard@workspace:packages/hoard"],
+
     "@lostgradient/interborough": ["@lostgradient/interborough@workspace:applications/interborough"],
 
     "@lostgradient/interborough-plugin": ["@lostgradient/interborough-plugin@workspace:packages/interborough-plugin"],
@@ -1888,8 +1893,6 @@
     "@lostgradient/memory": ["@lostgradient/memory@workspace:packages/memory"],
 
     "@lostgradient/node-host": ["@lostgradient/node-host@workspace:packages/node-host"],
-
-    "@lostgradient/object-store": ["@lostgradient/object-store@workspace:packages/object-store"],
 
     "@lostgradient/operative": ["@lostgradient/operative@workspace:packages/operative"],
 

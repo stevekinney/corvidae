@@ -238,7 +238,7 @@ describe('Turborepo cache in the workflows', () => {
       job: 'interborough',
       task: '//#ci:browser-interborough',
       script: 'ci:browser-interborough',
-      shards: 6,
+      shards: 7,
     },
   ])('the $job browser suite', ({ job, task, script, shards }) => {
     const turbo = JSON.parse(readFileSync(resolve(root, 'turbo.json'), 'utf8')) as {
