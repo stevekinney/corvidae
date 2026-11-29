@@ -207,6 +207,7 @@
         "**/*.playwright.ts",
         "**/*.spec.ts",
         "src/oauth/workerd-fixture.ts",
+        "src/oauth/workerd-real-fetch-fixture.ts",
         "src/oauth/postgres.workerd-fixture.ts",
         "src/connector-smoke-inspector.ts!",
         "src/deployed-oauth.ts!",

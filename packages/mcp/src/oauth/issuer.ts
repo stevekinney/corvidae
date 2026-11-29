@@ -51,6 +51,25 @@ const escape = (value: string) =>
 const json = (payload: unknown, status = 200) =>
   Response.json(payload, { status, headers: { 'cache-control': 'no-store' } });
 const error = (name: string, status = 400) => json({ error: name }, status);
+const loopbackHosts = ['localhost', '127.0.0.1', '[::1]'];
+/**
+ * RFC 8252 section 7.3: a loopback redirect matches its registration with the port ignored.
+ * Every other redirect URI is an exact match.
+ */
+function redirectUriMatches(registered: string, requested: string): boolean {
+  if (registered === requested) return true;
+  if (!isValidRedirectUri(requested) || !isValidRedirectUri(registered)) return false;
+  const left = new URL(registered);
+  const right = new URL(requested);
+  return (
+    left.protocol === 'http:' &&
+    right.protocol === 'http:' &&
+    loopbackHosts.includes(left.hostname) &&
+    left.hostname === right.hostname &&
+    left.pathname === right.pathname &&
+    left.search === right.search
+  );
+}
 const registration = z.object({
   client_name: z.string().min(1).max(200).refine(isValidClientName).default('Unknown Client'),
   redirect_uris: z.array(z.string().max(2048).refine(isValidRedirectUri)).min(1).max(10),
@@ -307,7 +326,7 @@ function createHostedOAuth(configuration: Options) {
     const challenge = form.get('code_challenge') ?? '';
     if (
       !client ||
-      !client.redirectUris.includes(redirect) ||
+      !client.redirectUris.some((registered) => redirectUriMatches(registered, redirect)) ||
       form.get('response_type') !== 'code' ||
       !client.grantTypes.includes('authorization_code') ||
       form.get('code_challenge_method') !== 'S256' ||
