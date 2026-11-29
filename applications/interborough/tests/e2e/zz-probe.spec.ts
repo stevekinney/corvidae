@@ -63,22 +63,66 @@ test('probe storage :has rules at 375', async ({ page }) => {
       return removed;
     };
     out.push(`baseline ${measure()}ms`);
-    const steps: [string, (selector: string) => boolean][] = [
-      ['has of a sibling or parent table', (s) => /:has\(~|:has\(> \.cinder-table\[/.test(s)],
-      ['has sizing', (s) => s.includes('[data-cinder-sizing])')],
-      ['has caption', (s) => s.includes(':has(caption)')],
-      ['has stack-title', (s) => s.includes('th[data-cinder-stack-title])')],
-      ['row has controls', (s) => s.includes(':has(> .cinder-table__cell[data-cinder-controls])')],
-      [
-        'table has controls',
-        (s) => s.includes(':has(> .cinder-table__body > .cinder-table__row >'),
-      ],
-      ['any has', (s) => s.includes(':has(')],
-    ];
-    for (const [label, test] of steps) {
-      const removed = pruneAll(test);
-      out.push(`after removing ${label} (${removed} rules): ${measure()}ms`);
+    // The experiment: the table-level :has() guards become two attributes on the table.
+    const tableHas = String.raw`:has\(> \.cinder-table__body > \.cinder-table__row > \.cinder-table__cell\[data-cinder-controls(?:=(?:""|''))?\]\)`;
+    const negative = new RegExp(`:not\\(${tableHas}\\)`, 'g');
+    const positive = new RegExp(tableHas, 'g');
+    let sample = '';
+    const rewrite = (group: Group): number => {
+      let changed = 0;
+      for (let index = group.cssRules.length - 1; index >= 0; index -= 1) {
+        const rule = group.cssRules[index];
+        if (rule === undefined) continue;
+        if (rule instanceof CSSStyleRule) {
+          if (rule.selectorText.includes(':has(> .cinder-table__body')) {
+            if (sample === '') sample = rule.selectorText.slice(0, 400);
+            const next = rule.cssText.replace(negative, '[data-cinder-no-controls]').replace(positive, '[data-cinder-with-controls]');
+            if (next !== rule.cssText) {
+              group.deleteRule(index);
+              group.insertRule(next, index);
+              changed += 1;
+            }
+          }
+        } else if (rule instanceof CSSImportRule) {
+          if (rule.styleSheet) changed += rewrite(rule.styleSheet);
+        } else if ('cssRules' in rule) {
+          changed += rewrite(rule as CSSGroupingRule);
+        }
+      }
+      return changed;
+    };
+    let rewritten = 0;
+    for (const sheet of [...document.styleSheets, ...document.adoptedStyleSheets]) {
+      try {
+        rewritten += rewrite(sheet);
+      } catch {
+        // A sheet this page may not read.
+      }
     }
+    document.querySelector('main .cinder-table')?.setAttribute('data-cinder-no-controls', '');
+    out.push(`rewrote ${rewritten} rules; sample ${sample}`);
+    out.push(`after the rewrite: ${measure()}ms`);
+    const remaining = new Set<string>();
+    const collect = (group: Group): void => {
+      for (const rule of Array.from(group.cssRules)) {
+        if (rule instanceof CSSStyleRule) {
+          const found = /:has\([^)]{0,80}/.exec(rule.selectorText);
+          if (found) remaining.add(found[0]);
+        } else if (rule instanceof CSSImportRule) {
+          if (rule.styleSheet) collect(rule.styleSheet);
+        } else if ('cssRules' in rule) collect(rule as CSSGroupingRule);
+      }
+    };
+    for (const sheet of [...document.styleSheets, ...document.adoptedStyleSheets]) {
+      try {
+        collect(sheet);
+      } catch {
+        // A sheet this page may not read.
+      }
+    }
+    out.push(`remaining has forms: ${[...remaining].slice(0, 12).join(' | ')}`);
+    const removed = pruneAll((s) => s.includes(':has('));
+    out.push(`after removing every remaining has (${removed} rules): ${measure()}ms`);
     return out;
   });
   throw new Error(`PROBE\n${report.join('\n')}`);
