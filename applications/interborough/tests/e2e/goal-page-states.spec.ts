@@ -54,7 +54,7 @@ async function openGoal(page: Page, path: string, width: number): Promise<void> 
 }
 
 for (const width of [1280, 375] as const) {
-  test(`unknown goal full state (68u) at ${String(width)}px`, async ({ page }) => {
+  test(`/goals/:goal unknown goal full state (68u) at ${String(width)}px`, async ({ page }) => {
     const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
     await page.clock.setFixedTime(SAMPLE_NOW);
     await page.setViewportSize({ width, height: 900 });
