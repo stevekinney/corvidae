@@ -166,6 +166,39 @@ test('Discovery documents lists the three documents, each with its address and a
   await expect(panel.locator('[data-document="tools"] .cinder-copyable-value')).toContainText(
     /\/mcp/,
   );
+  await page.setViewportSize({ width: 768, height: 1024 });
+  const first = panel.locator('[data-document="openapi"]');
+  const label = first.locator('.cinder-form-field__label');
+  const description = first.locator('.cinder-form-field__description');
+  await expect(label).toHaveText('OpenAPI description');
+  await expect(description).toHaveText('Every operation, for generating a client.');
+  await expect(first.getByRole('button', { name: 'Copy OpenAPI description' })).toBeVisible();
+  const geometry = await first.evaluate((node) => {
+    const label = node.querySelector<HTMLElement>('.cinder-form-field__label');
+    const description = node.querySelector<HTMLElement>('.cinder-form-field__description');
+    const address = node.querySelector<HTMLElement>('.ib-discovery__address');
+    if (label === null || description === null || address === null)
+      throw new Error('Missing row part.');
+    const lines = (element: HTMLElement) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      return range.getClientRects().length;
+    };
+    return {
+      description: description.getBoundingClientRect(),
+      address: address.getBoundingClientRect(),
+      lines: [lines(label), lines(description)],
+    };
+  });
+  expect(geometry.address.y).toBeGreaterThanOrEqual(
+    geometry.description.y + geometry.description.height,
+  );
+  expect(geometry.lines).toEqual([1, 1]);
+  await captureForDesignReview(page, {
+    route: ROUTE,
+    state: 'discovery-documents-tablet',
+    source: SOURCE,
+  });
   await captureAtEveryWidth(page, 'discovery-documents', 'Discovery documents');
 });
 
