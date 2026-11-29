@@ -92,6 +92,22 @@ async function readTopbar(page: Page) {
   });
 }
 
+// Reproduction of the /chats flake: on the sample world /chats opens its latest chat once the list
+// has loaded, so the page the "plain title" cases read is only the instant before that.
+test('reproduction: /chats settles on an open chat whose current crumb is a button', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/chats');
+  await expect(page).toHaveURL(/\/chats\/[^/?]+/);
+  await expect(page.locator('[data-view="chat"]')).toHaveAttribute('data-state', 'ready');
+  const read = await readTopbar(page);
+  const tag = await page
+    .locator('.weft-shell-topbar .cinder-breadcrumbs__current')
+    .evaluate((element) => element.tagName);
+  expect(read!.titleWords, `${page.url()} current crumb <${tag}>`).toBeDefined();
+});
+
 for (const width of [1280, 1920]) {
   for (const path of ['/chats', '/agents']) {
     test(`centres a plain title's words on the search field's words on ${path}, at ${width} pixels`, async ({
