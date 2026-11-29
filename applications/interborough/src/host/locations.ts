@@ -19,7 +19,7 @@ import {
   workflowFileDirectory,
   workflowObjectSource,
 } from '@lostgradient/bureau/sources';
-import type { S3ObjectStoreOperations } from '@lostgradient/object-store';
+import type { S3ObjectStoreOperations } from '@lostgradient/hoard';
 import { storageConditionalBatch, type Storage } from '@lostgradient/storage';
 import { BunSQLiteStorage } from '@lostgradient/storage-bun-sqlite';
 import { PostgresStorage } from '@lostgradient/storage-postgres';

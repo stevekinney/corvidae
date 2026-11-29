@@ -53,11 +53,11 @@
         "@lostgradient/credentials": "workspace:*",
         "@lostgradient/cryptography": "workspace:*",
         "@lostgradient/environmentalist": "catalog:",
+        "@lostgradient/hoard": "workspace:*",
         "@lostgradient/interborough-plugin": "workspace:*",
         "@lostgradient/markdown": "workspace:*",
         "@lostgradient/mcp": "workspace:*",
         "@lostgradient/memory": "workspace:*",
-        "@lostgradient/object-store": "workspace:*",
         "@lostgradient/operative": "workspace:*",
         "@lostgradient/operative-anthropic": "workspace:*",
         "@lostgradient/operative-gemini": "workspace:*",
@@ -319,35 +319,6 @@
         "typescript": "catalog:",
       },
     },
-    "packages/component-tooling": {
-      "name": "@lostgradient/component-tooling",
-      "dependencies": {
-        "@lostgradient/environmentalist": "catalog:",
-        "@tanstack/virtual-core": "catalog:",
-        "ajv": "catalog:",
-        "ajv-formats": "catalog:",
-        "esm-env": "catalog:",
-        "postcss": "catalog:",
-        "postcss-selector-parser": "catalog:",
-        "prettier": "catalog:",
-        "svelte": "catalog:",
-        "svelte2tsx": "catalog:",
-        "ts-morph": "catalog:",
-        "typescript": "catalog:",
-        "zod": "catalog:",
-      },
-      "devDependencies": {
-        "@lostgradient/testing": "workspace:*",
-        "@lostgradient/typescript": "workspace:*",
-        "@testing-library/dom": "catalog:",
-        "@testing-library/jest-dom": "catalog:",
-        "@testing-library/svelte": "catalog:",
-        "@types/bun": "catalog:",
-        "happy-dom": "catalog:",
-        "oxlint": "catalog:",
-        "oxlint-tsgolint": "catalog:",
-      },
-    },
     "configuration/typescript": {
       "name": "@lostgradient/typescript",
     },
@@ -492,7 +463,7 @@
       "name": "@lostgradient/bungalow",
       "dependencies": {
         "@lostgradient/cryptography": "workspace:*",
-        "@lostgradient/object-store": "workspace:*",
+        "@lostgradient/hoard": "workspace:*",
       },
       "devDependencies": {
         "@lostgradient/testing": "workspace:*",
@@ -512,10 +483,10 @@
         "@lostgradient/backchannel-armorer": "workspace:*",
         "@lostgradient/backchannel-mcp": "workspace:*",
         "@lostgradient/cryptography": "workspace:*",
+        "@lostgradient/hoard": "workspace:*",
         "@lostgradient/interborough-plugin": "workspace:*",
         "@lostgradient/lifecycle": "workspace:*",
         "@lostgradient/memory": "workspace:*",
-        "@lostgradient/object-store": "workspace:*",
         "@lostgradient/operative": "workspace:*",
         "@lostgradient/storage": "workspace:*",
         "@lostgradient/weft": "workspace:*",
@@ -583,6 +554,35 @@
         "oxlint": "catalog:",
         "oxlint-tsgolint": "catalog:",
         "typescript": "catalog:",
+      },
+    },
+    "packages/component-tooling": {
+      "name": "@lostgradient/component-tooling",
+      "dependencies": {
+        "@lostgradient/environmentalist": "catalog:",
+        "@tanstack/virtual-core": "catalog:",
+        "ajv": "catalog:",
+        "ajv-formats": "catalog:",
+        "esm-env": "catalog:",
+        "postcss": "catalog:",
+        "postcss-selector-parser": "catalog:",
+        "prettier": "catalog:",
+        "svelte": "catalog:",
+        "svelte2tsx": "catalog:",
+        "ts-morph": "catalog:",
+        "typescript": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@lostgradient/testing": "workspace:*",
+        "@lostgradient/typescript": "workspace:*",
+        "@testing-library/dom": "catalog:",
+        "@testing-library/jest-dom": "catalog:",
+        "@testing-library/svelte": "catalog:",
+        "@types/bun": "catalog:",
+        "happy-dom": "catalog:",
+        "oxlint": "catalog:",
+        "oxlint-tsgolint": "catalog:",
       },
     },
     "packages/connected-apps": {
@@ -662,6 +662,21 @@
     },
     "packages/cryptography": {
       "name": "@lostgradient/cryptography",
+      "devDependencies": {
+        "@lostgradient/testing": "workspace:*",
+        "@lostgradient/typescript": "workspace:*",
+        "@lostgradient/workerd-testing": "workspace:*",
+        "@types/bun": "catalog:",
+        "oxlint": "catalog:",
+        "typescript": "catalog:",
+      },
+    },
+    "packages/hoard": {
+      "name": "@lostgradient/hoard",
+      "dependencies": {
+        "@lostgradient/cryptography": "workspace:*",
+        "saxes": "catalog:",
+      },
       "devDependencies": {
         "@lostgradient/testing": "workspace:*",
         "@lostgradient/typescript": "workspace:*",
@@ -785,21 +800,6 @@
         "@types/bun": "catalog:",
         "@types/node": "catalog:",
         "@types/ws": "catalog:",
-        "oxlint": "catalog:",
-        "typescript": "catalog:",
-      },
-    },
-    "packages/object-store": {
-      "name": "@lostgradient/object-store",
-      "dependencies": {
-        "@lostgradient/cryptography": "workspace:*",
-        "saxes": "catalog:",
-      },
-      "devDependencies": {
-        "@lostgradient/testing": "workspace:*",
-        "@lostgradient/typescript": "workspace:*",
-        "@lostgradient/workerd-testing": "workspace:*",
-        "@types/bun": "catalog:",
         "oxlint": "catalog:",
         "typescript": "catalog:",
       },
@@ -1876,6 +1876,8 @@
 
     "@lostgradient/groom": ["@lostgradient/groom@workspace:scripts/groom"],
 
+    "@lostgradient/hoard": ["@lostgradient/hoard@workspace:packages/hoard"],
+
     "@lostgradient/interborough": ["@lostgradient/interborough@workspace:applications/interborough"],
 
     "@lostgradient/interborough-plugin": ["@lostgradient/interborough-plugin@workspace:packages/interborough-plugin"],
@@ -1889,8 +1891,6 @@
     "@lostgradient/memory": ["@lostgradient/memory@workspace:packages/memory"],
 
     "@lostgradient/node-host": ["@lostgradient/node-host@workspace:packages/node-host"],
-
-    "@lostgradient/object-store": ["@lostgradient/object-store@workspace:packages/object-store"],
 
     "@lostgradient/operative": ["@lostgradient/operative@workspace:packages/operative"],
 

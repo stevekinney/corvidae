@@ -2,7 +2,7 @@ import { mkdtempSync, readdirSync, rmSync, unlinkSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
-import type { ObjectPresigner } from '@lostgradient/object-store';
+import type { ObjectPresigner } from '@lostgradient/hoard';
 import type {
   ConfigurationSnapshot,
   ConfigurationWriteCapability,

@@ -1,4 +1,4 @@
-import type { R2Bucket } from '@lostgradient/object-store';
+import type { R2Bucket } from '@lostgradient/hoard';
 import type { D1DatabaseBinding } from './bungalow.ts';
 import { BungalowInputError } from './errors.ts';
 import { bungalowVariable, type BungalowEnvironment } from './resolve-root.ts';

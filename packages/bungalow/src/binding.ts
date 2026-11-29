@@ -2,7 +2,7 @@ import {
   createR2ObjectOperations,
   ObjectStoreError,
   type ObjectStoreOperations,
-} from '@lostgradient/object-store';
+} from '@lostgradient/hoard';
 
 import type { Bungalow, OpenBindingBungalowOptions } from './bungalow.ts';
 import {

@@ -1,4 +1,4 @@
-export { createSigV4Presigner } from '@lostgradient/object-store';
+export { createSigV4Presigner } from '@lostgradient/hoard';
 export type {
   ObjectPresigner,
   ObjectStoreOperations,
@@ -6,7 +6,7 @@ export type {
   PresignOptions,
   S3ObjectStoreOperations,
   SigV4PresignerOptions,
-} from '@lostgradient/object-store';
+} from '@lostgradient/hoard';
 export { openBindingBungalow } from './binding.ts';
 export { openBungalow, openLocalBungalow, openTemporaryBungalow } from './bungalow.ts';
 export type {

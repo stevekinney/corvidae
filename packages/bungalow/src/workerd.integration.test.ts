@@ -2,7 +2,7 @@ import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { withWorker } from '@lostgradient/workerd-testing';
 import { describe, expect, test } from 'bun:test';
 
-import type { R2Bucket } from '@lostgradient/object-store';
+import type { R2Bucket } from '@lostgradient/hoard';
 import { checkBungalow } from './conformance.ts';
 import { openBindingBungalow, resolveWorkerBungalowDescriptor } from './index.ts';
 import { generateUlid } from './ulid.ts';

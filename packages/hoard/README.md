@@ -1,4 +1,4 @@
-# `@lostgradient/object-store`
+# `@lostgradient/hoard`
 
 The shared contract lists objects, reads bytes with their opaque quoted ETag, and performs conditional writes. An `absent` write succeeds only once; an `etag` write succeeds only when that ETag is current. A stale condition leaves stored bytes unchanged.
 
@@ -16,7 +16,7 @@ import {
   presignObjectUpload,
   presignUploadPart,
   startMultipartUpload,
-} from '@lostgradient/object-store';
+} from '@lostgradient/hoard';
 
 const presigner = createSigV4Presigner({
   endpoint: `https://${accountId}.r2.cloudflarestorage.com`,
