@@ -28,7 +28,9 @@ test('skips wildcard and metadata subpaths, and fails when nothing is importable
       './feature': './feature.js',
     }),
   ).toBe('@lostgradient/x/feature');
-  expect(() => selectRegistrySmokeSpecifier('@lostgradient/x', { './package.json': 'p' })).toThrow();
+  expect(() =>
+    selectRegistrySmokeSpecifier('@lostgradient/x', { './package.json': 'p' }),
+  ).toThrow();
 });
 
 test('the registry smoke step in the release workflow selects its specifier with the script', async () => {
@@ -36,5 +38,5 @@ test('the registry smoke step in the release workflow selects its specifier with
     new URL('../.github/workflows/cinder-npm-release.yml', import.meta.url),
   ).text();
   expect(workflow).toContain('scripts/registry-smoke-specifier.ts');
-  expect(workflow).not.toContain('node --input-type=module -e \'await import(process.env.NPM_NAME)');
+  expect(workflow).not.toContain("node --input-type=module -e 'await import(process.env.NPM_NAME)");
 });
