@@ -1,0 +1,64 @@
+{
+  "issue": "COR-2837_COR-2838",
+  "branch": "worktree-agent-ae2ada34cfb6edced",
+  "checkedAt": "56ac2e05cbacd6927d68c37ad0e551c6dc35cc03",
+  "briefVersion": "3a297ef9fea6",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "COR-2837 AC1",
+      "status": "met-on-branch",
+      "evidence": "multipart.test.ts fixed-clock vector; same signature as Bun.S3Client.presign"
+    },
+    {
+      "id": "COR-2837 AC2",
+      "status": "met-on-branch",
+      "evidence": "multipart.test.ts stub fetch tests for start/complete/abort"
+    },
+    {
+      "id": "COR-2837 AC3",
+      "status": "met-on-branch",
+      "evidence": "multipart.test.ts TypeError cases"
+    },
+    {
+      "id": "COR-2837 AC4",
+      "status": "met-on-branch",
+      "evidence": "multipart.test.ts redaction tests"
+    },
+    {
+      "id": "COR-2837 AC5",
+      "status": "met-on-branch",
+      "evidence": "multipart.integration.test.ts passes under workerd"
+    },
+    {
+      "id": "COR-2837 AC6",
+      "status": "met-on-branch",
+      "evidence": "README section; operations-contract.integration and s3.test pass"
+    },
+    {
+      "id": "COR-2838 AC1",
+      "status": "met-on-branch",
+      "evidence": "R2ObjectStoreOperations exported; R2Bucket.delete"
+    },
+    {
+      "id": "COR-2838 AC2",
+      "status": "met-on-branch",
+      "evidence": "r2.test.ts present and absent key"
+    },
+    {
+      "id": "COR-2838 AC3",
+      "status": "met-on-branch",
+      "evidence": "r2.test.ts binding failure"
+    },
+    {
+      "id": "COR-2838 AC4",
+      "status": "met-on-branch",
+      "evidence": "operations-contract.integration.test.ts R2 delete then read undefined"
+    },
+    {
+      "id": "COR-2838 AC5",
+      "status": "met-on-branch",
+      "evidence": "shared interface and S3 remove unchanged; existing tests pass"
+    }
+  ]
+}

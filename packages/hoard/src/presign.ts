@@ -7,6 +7,8 @@ export type PresignOptions = {
   readonly expiresIn?: number;
   readonly bucket?: string;
   readonly query?: Readonly<Record<string, string>>;
+  /** Headers bound into the signature. The caller must send exactly these values. */
+  readonly headers?: Readonly<Record<string, string>>;
 };
 export type ObjectPresigner = (key: string, options?: PresignOptions) => string;
 export type SigV4PresignerOptions = {
@@ -70,12 +72,23 @@ export function createSigV4Presigner(options: SigV4PresignerOptions): ObjectPres
     const time = amzDate(now());
     const day = time.slice(0, 8);
     const scope = `${day}/${region}/s3/aws4_request`;
+    const signedHeaders = new Map<string, string>([['host', host]]);
+    for (const [name, value] of Object.entries(presign.headers ?? {})) {
+      const lowered = name.toLowerCase();
+      if (lowered === 'host' || signedHeaders.has(lowered)) {
+        throw new TypeError('A signed header is repeated or is the host header.');
+      }
+      signedHeaders.set(lowered, value.trim().replace(/\s+/g, ' '));
+    }
+    const headerNames = [...signedHeaders.keys()].toSorted(compare);
+    const signedHeaderList = headerNames.join(';');
+    const canonicalHeaders = headerNames.map((name) => `${name}:${signedHeaders.get(name)}\n`);
     const parameters: [string, string][] = [
       ['X-Amz-Algorithm', ALGORITHM],
       ['X-Amz-Credential', `${accessKeyId}/${scope}`],
       ['X-Amz-Date', time],
       ['X-Amz-Expires', String(expiresIn)],
-      ['X-Amz-SignedHeaders', 'host'],
+      ['X-Amz-SignedHeaders', signedHeaderList],
     ];
     if (sessionToken !== undefined) parameters.push(['X-Amz-Security-Token', sessionToken]);
     for (const [name, value] of Object.entries(presign.query ?? {})) parameters.push([name, value]);
@@ -89,8 +102,8 @@ export function createSigV4Presigner(options: SigV4PresignerOptions): ObjectPres
       method,
       path,
       canonicalQuery,
-      `host:${host}\n`,
-      'host',
+      canonicalHeaders.join(''),
+      signedHeaderList,
       'UNSIGNED-PAYLOAD',
     ].join('\n');
     const stringToSign = [ALGORITHM, time, scope, sha256HexSync(canonicalRequest)].join('\n');

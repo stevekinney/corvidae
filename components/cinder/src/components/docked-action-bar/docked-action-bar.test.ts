@@ -29,6 +29,27 @@ function dockedBox(height: number): DOMRect {
   return { height, top: window.innerHeight - height, bottom: window.innerHeight } as DOMRect;
 }
 
+/**
+ * Measures every HTMLElement as `box()` until the returned restore runs. The restore puts back the
+ * prototype's own property exactly, deleting it when there was none: assigning the inherited
+ * method back would leave an own `HTMLElement.prototype.getBoundingClientRect` that shadows a
+ * later file's `Element.prototype` stub in the same process.
+ */
+function measureHtmlElements(box: () => DOMRect): () => void {
+  const own = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'getBoundingClientRect');
+  Object.defineProperty(HTMLElement.prototype, 'getBoundingClientRect', {
+    configurable: true,
+    writable: true,
+    value: box,
+  });
+  return () => {
+    if (own) Object.defineProperty(HTMLElement.prototype, 'getBoundingClientRect', own);
+    else Reflect.deleteProperty(HTMLElement.prototype, 'getBoundingClientRect');
+  };
+}
+
+const HAD_OWN_RECT = Object.hasOwn(HTMLElement.prototype, 'getBoundingClientRect');
+
 class TestResizeObserver {
   static instances: TestResizeObserver[] = [];
   private readonly callback: ResizeObserverCallback;
@@ -175,13 +196,12 @@ describe('DockedActionBar off state (row 56e)', () => {
 describe('DockedActionBar and the page (rows 04u, 04w)', () => {
   test('updates its published height when ResizeObserver reports a changed bar', () => {
     const originalResizeObserver = Object.getOwnPropertyDescriptor(globalThis, 'ResizeObserver');
-    const originalRect = HTMLElement.prototype.getBoundingClientRect;
     let height = 71.2;
     Object.defineProperty(globalThis, 'ResizeObserver', {
       configurable: true,
       value: TestResizeObserver,
     });
-    HTMLElement.prototype.getBoundingClientRect = () => dockedBox(height);
+    const restoreRect = measureHtmlElements(() => dockedBox(height));
 
     try {
       const bar = document.createElement('div');
@@ -195,7 +215,7 @@ describe('DockedActionBar and the page (rows 04u, 04w)', () => {
       stop();
       expect(rootProperty(DOCKED_BAR_HEIGHT_PROPERTY)).toBe('');
     } finally {
-      HTMLElement.prototype.getBoundingClientRect = originalRect;
+      restoreRect();
       if (originalResizeObserver) {
         Object.defineProperty(globalThis, 'ResizeObserver', originalResizeObserver);
       } else {
@@ -220,8 +240,7 @@ describe('DockedActionBar and the page (rows 04u, 04w)', () => {
   });
 
   test('publishes its height while mounted and removes it on unmount', async () => {
-    const original = HTMLElement.prototype.getBoundingClientRect;
-    HTMLElement.prototype.getBoundingClientRect = () => dockedBox(71.2);
+    const restoreRect = measureHtmlElements(() => dockedBox(71.2));
     try {
       const { unmount } = render(DockedActionBar, { actions: textSnippet('buttons') });
       await waitUntil(() => rootProperty(DOCKED_BAR_HEIGHT_PROPERTY) !== '');
@@ -229,8 +248,14 @@ describe('DockedActionBar and the page (rows 04u, 04w)', () => {
       unmount();
       expect(rootProperty(DOCKED_BAR_HEIGHT_PROPERTY)).toBe('');
     } finally {
-      HTMLElement.prototype.getBoundingClientRect = original;
+      restoreRect();
     }
+  });
+
+  test('leaves no own getBoundingClientRect on HTMLElement.prototype behind it', () => {
+    // A leftover own property shadowed Table's Element.prototype stub when both files ran in one
+    // process, and Table's container test hung until the hang guard.
+    expect(Object.hasOwn(HTMLElement.prototype, 'getBoundingClientRect')).toBe(HAD_OWN_RECT);
   });
 
   test('publishes the keyboard inset while mounted', async () => {
@@ -249,19 +274,18 @@ describe('docked-action-bar.css', () => {
     expect(cssText).toMatch(/env\(safe-area-inset-bottom\)/);
   });
 
-  test('makes every button and field 44px on touch without a cross-component custom property', () => {
-    const touch = cssText.slice(cssText.indexOf('@media (pointer: coarse)'));
-    expect(touch).toMatch(
-      /\.cinder-button:is\(\s*\.button-size-extra-small,\s*\.button-size-small,\s*\.button-size-medium,\s*\.button-size-large\s*\)/,
-    );
-    expect(touch).toMatch(/\.cinder-input\.cinder-input/);
-    expect(touch).toContain('min-height: var(--cinder-touch-target-min);');
+  test('draws its controls compact on every pointer and width: only the hit area grows', () => {
+    // Owner rule (2026-11-28 review): a phone control is drawn compact and only its hit area grows,
+    // which Button's own pseudo-element does. The bar never raises a control's face.
+    expect(cssText).not.toContain('--cinder-touch-target-min');
+    expect(cssText).not.toMatch(/min-height/);
     expect(cssText).not.toMatch(/--cinder-(?:button|control)-height/);
-    // A narrow bar is 44px whatever the pointer, so a 375px bar under a mouse is too (row 26p).
-    const narrow = cssText.slice(cssText.indexOf('@container (inline-size < 32rem)'));
-    expect(narrow).toMatch(
-      /\.cinder-button:is\(\s*\.button-size-extra-small,\s*\.button-size-small,\s*\.button-size-medium,\s*\.button-size-large\s*\)[^}]*min-height: var\(--cinder-touch-target-min\)/s,
-    );
+  });
+
+  test("insets its content by a GroupedList row's 16px text edge", () => {
+    const rule = cssText.slice(cssText.indexOf('.cinder-docked-action-bar {'));
+    const block = rule.slice(0, rule.indexOf('}'));
+    expect(block).toContain('padding: var(--cinder-space-2-5) var(--cinder-space-4);');
   });
 
   test('docks to the bottom of a short page: the bar pushes itself down, with no fixed space above it (row 04u)', () => {
@@ -295,13 +319,14 @@ describe('docked-action-bar.css', () => {
   });
 
   test('a narrow bar wraps its actions instead of overflowing (row 56e)', () => {
-    const narrow = cssText.slice(cssText.indexOf('@container (inline-size < 32rem)'));
+    const narrow = cssText.slice(cssText.indexOf('@container (inline-size < 40rem)'));
     const actions = narrow.slice(narrow.indexOf('.cinder-docked-action-bar__actions {'));
     expect(actions.slice(0, actions.indexOf('}'))).toContain('flex-wrap: wrap;');
   });
 
   test('is a container, and puts a narrow bar actions on their own shared row', () => {
     expect(cssText).toMatch(/container-type:\s*inline-size;/);
-    expect(cssText).toMatch(/@container \(inline-size < 32rem\)/);
+    // Below 40rem the content stacks above the actions (2026-11-28 review).
+    expect(cssText).toMatch(/@container \(inline-size < 40rem\)/);
   });
 });

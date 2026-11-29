@@ -38,7 +38,7 @@ Groups related form fields under a heading with optional description and layout 
 
 ## Grouped sections
 
-`grouped` draws the children as one bordered card with a divider between them, under a larger heading and its description. It is the frame of a settings page: each child is a [`SettingRow`](../setting-row/README.md), and a grouped section is always one column whatever `columns` says.
+`grouped` draws the children as one card with a divider between them, on the GroupedList's surface (the raised fill, no border, the surface radius, a 16px inset), under its heading and description. The heading steps with `headingLevel` as a Section title does: large at level 2, the base size at level 3, smaller and muted below that. It is the frame of a settings page: each child is a [`SettingRow`](../setting-row/README.md), and a grouped section is always one column whatever `columns` says.
 
 ```svelte
 <script lang="ts">
@@ -64,7 +64,7 @@ A section with no children draws its heading and description alone, for a list t
 | `class` | `string` | no | — | Additional class merged with `.cinder-form-section`. |
 | `columns` | `1` \| `2` \| `3` \| `4` | no | — | Column ceiling. Container queries pick the actual rendered count. Default 2. |
 | `description` | `string` | no | — | Optional descriptive paragraph rendered under the heading/legend. |
-| `grouped` | `boolean` | no | — | Draws the children as one bordered card, each child separated from the next by a divider, under a larger heading and description. For a page of settings: the children are `SettingRow`s, and a grouped section is always one column. |
+| `grouped` | `boolean` | no | — | Draws the children as one card on the GroupedList's surface, each child separated from the next by a divider, under a heading sized by its level as a Section title is, and its description. For a page of settings: the children are `SettingRow`s, and a grouped section is always one column. |
 | `heading` | `string` | no | — | Heading text rendered as `<h{level}>`. |
 | `headingLevel` | `2` \| `3` \| `4` \| `5` \| `6` | no | — | Heading level. Default 2. |
 | `meta` | `string` | no | — | A short muted note beside the heading, on its baseline ("Read with every chat", "3 of 9"). It says what the section is for or how much is in it; a sentence of guidance is the `description`. |

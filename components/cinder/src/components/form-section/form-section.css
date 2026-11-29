@@ -111,6 +111,21 @@
     margin-block-end: var(--cinder-space-0-5);
   }
 
+  /* A grouped section's heading steps with its level as a Section title does, so a settings page
+     that mixes the two has one heading size per level: level 2 at the large size, level 3 at the
+     base size, level 4 and deeper smaller and muted (2026-11-28 review). A legend keeps the base
+     size. */
+  .cinder-form-section[data-grouped='true'] .cinder-form-section__heading[data-level='2'] {
+    font-size: var(--cinder-text-lg);
+    line-height: var(--cinder-leading-tight);
+  }
+
+  .cinder-form-section[data-grouped='true']
+    .cinder-form-section__heading:is([data-level='4'], [data-level='5'], [data-level='6']) {
+    font-size: var(--cinder-text-sm);
+    color: var(--cinder-text-muted);
+  }
+
   .cinder-form-section[data-grouped='true'] .cinder-form-section__description {
     font-size: var(--cinder-text-sm);
     margin-block-end: var(--cinder-space-2);
@@ -119,10 +134,18 @@
   .cinder-form-section[data-grouped='true'] .cinder-form-section__grid {
     gap: 0;
     margin-block-start: var(--cinder-space-2);
-    border: var(--cinder-border-width) solid var(--cinder-border);
-    border-radius: var(--cinder-radius-lg);
+    /* The GroupedList's surface: its raised fill, no border and the surface radius, so a settings
+       page's form groups and lists read as one kind of surface (2026-11-28 review). */
+    border: 0;
+    border-radius: var(--cinder-radius-surface);
     background: var(--cinder-surface-raised);
     overflow: hidden;
+  }
+
+  @media (forced-colors: active) {
+    .cinder-form-section[data-grouped='true'] .cinder-form-section__grid {
+      border: 1px solid CanvasText;
+    }
   }
 
   .cinder-form-section[data-grouped='true'] .cinder-form-section__grid > * {

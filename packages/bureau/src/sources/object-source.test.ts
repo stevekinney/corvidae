@@ -9,7 +9,7 @@ import {
   createS3ObjectOperations,
   createSigV4Presigner,
   type S3ObjectStoreOperations,
-} from '@lostgradient/object-store';
+} from '@lostgradient/hoard';
 import { createS3TestServer, type S3TestServer } from '@lostgradient/testing/s3-server';
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { waitUntil } from '@lostgradient/testing/wait-until';

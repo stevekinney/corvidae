@@ -20,11 +20,23 @@ export interface R2Bucket {
     value: Uint8Array,
     options: { readonly onlyIf: Headers },
   ): Promise<{ readonly httpEtag: string } | null>;
+  /** R2 deletes succeed for an absent key and accept no condition. */
+  delete(keys: string | string[]): Promise<void>;
 }
 
-/** Create operations over an R2 binding. R2 exposes no conditional delete operation here. */
-export function createR2ObjectOperations(bucket: R2Bucket): ObjectStoreOperations {
+/** The R2-only extension: R2's binding has no conditional delete, so this delete is unconditional by name. */
+export interface R2ObjectStoreOperations extends ObjectStoreOperations {
+  /** Delete one key whatever its current ETag. An absent key is not an error. */
+  deleteUnconditionally(key: string): Promise<void>;
+}
+
+/** Create operations over an R2 binding, including an explicit unconditional delete. */
+export function createR2ObjectOperations(bucket: R2Bucket): R2ObjectStoreOperations {
   return {
+    deleteUnconditionally: (key) =>
+      guarded('DELETE', key, async () => {
+        await bucket.delete(key);
+      }),
     list: (prefix, continuationToken) =>
       guarded('LIST', prefix, async (): Promise<ListedPage> => {
         const page = await bucket.list({
