@@ -135,13 +135,17 @@ async function openRuns(page: Page, path = '/runs', width = 1280): Promise<void>
  */
 async function openFilterMenuOn(page: Page, row: string): Promise<void> {
   const menuRow = page.locator('.cinder-filter-bar__menu-row', { hasText: row });
-  if (!(await menuRow.isVisible())) {
+  // A toggle (Retrying) is a checkbox row: one tap, with no section to open.
+  const checkboxRow = page.locator('.cinder-filter-bar__menu-check', { hasText: row });
+  const listed = menuRow.or(checkboxRow);
+  if (!(await listed.isVisible())) {
     await filterBar(page)
       .getByRole('button', { name: /^Filter/ })
       .first()
       .click();
   }
-  await expect(menuRow).toBeVisible();
+  await expect(listed).toBeVisible();
+  if (await checkboxRow.isVisible()) return;
   if ((await menuRow.getAttribute('aria-expanded')) !== 'true') await menuRow.click();
   await expect(menuRow).toHaveAttribute('aria-expanded', 'true');
 }

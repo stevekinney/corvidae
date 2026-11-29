@@ -122,7 +122,11 @@ export type FacetDefinition = SelectFacet | ChoiceFacet | ToggleFacet | CustomFa
 
 /** An applied filter entry: a facet key paired with its current value and display label. */
 export type AppliedFilter = {
-  /** The facet key this filter belongs to. */
+  /**
+   * The facet key this filter belongs to: a filter's key is its facet's key, so its value shows on
+   * that facet's control or row. A filter whose key matches no facet is drawn as a chip of its own,
+   * and as its own row in the Filter menu.
+   */
   key: string;
   /** The current value of the filter. For a multiple choice facet it is the values joined by a comma. */
   value: string;

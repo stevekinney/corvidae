@@ -11,6 +11,7 @@
   const choiceContainment =
     new URLSearchParams(globalThis.location.search).get('choice-containment') === '1';
   const appliedFirst = new URLSearchParams(globalThis.location.search).has('appliedFirst');
+  const menuRows = new URLSearchParams(globalThis.location.search).has('menuRows');
 
   const segments = [
     { value: 'all', label: 'All', count: 19 },
@@ -142,6 +143,55 @@
   ];
   let wideApplied = $state<AppliedFilter[]>(appliedFirstInitial());
   let columnApplied = $state<AppliedFilter[]>(appliedFirstInitial());
+
+  // The menu-rows section (COR-2817): Status and Type are choices, Region a select, Missed runs a
+  // toggle and Workflow ID a custom facet with a text field.
+  function menuRowsFacets(control: CustomFacet['control']): FacetDefinition[] {
+    return [
+      {
+        type: 'choice',
+        key: 'status',
+        label: 'Status',
+        multiple: false,
+        options: [
+          { value: 'failed', label: 'Failed' },
+          { value: 'running', label: 'Running' },
+        ],
+      },
+      {
+        type: 'choice',
+        key: 'type',
+        label: 'Type',
+        multiple: false,
+        options: [
+          { value: 'chat', label: 'Chat' },
+          { value: 'goal', label: 'Goal' },
+        ],
+      },
+      {
+        type: 'select',
+        key: 'region',
+        label: 'Region',
+        options: [
+          { value: 'eu', label: 'Europe' },
+          { value: 'us', label: 'United States' },
+        ],
+      },
+      { type: 'toggle', key: 'missed', label: 'Missed runs' },
+      { type: 'custom', key: 'workflowId', label: 'Workflow ID', control },
+    ];
+  }
+
+  // Status, Region, Missed runs and Workflow ID are applied, the last keyed to its custom facet, and
+  // one more filter, Updated, has no facet to draw it.
+  let menuRowsNarrowApplied = $state<AppliedFilter[]>([
+    { key: 'status', value: 'failed', label: 'Status' },
+    { key: 'region', value: 'eu', label: 'Region' },
+    { key: 'missed', value: 'true', label: 'Missed runs' },
+    { key: 'workflowId', value: 'wf_1', label: 'Workflow ID' },
+    { key: 'updated', value: 'Last 24 hours', label: 'Updated' },
+  ]);
+  let menuRowsColumnApplied = $state<AppliedFilter[]>([]);
 </script>
 
 {#snippet wideWorkflowId(control: {
@@ -158,6 +208,22 @@
   disabled: boolean;
 })}
   <WorkflowIdControl {...control} testId="applied-first-column-workflow-id" />
+{/snippet}
+
+{#snippet menuRowsNarrowWorkflowId(control: {
+  value: string;
+  onValueChange: (value: string) => void;
+  disabled: boolean;
+})}
+  <WorkflowIdControl {...control} testId="menu-rows-narrow-workflow-id" />
+{/snippet}
+
+{#snippet menuRowsColumnWorkflowId(control: {
+  value: string;
+  onValueChange: (value: string) => void;
+  disabled: boolean;
+})}
+  <WorkflowIdControl {...control} testId="menu-rows-column-workflow-id" />
 {/snippet}
 
 <FilterBar
@@ -305,7 +371,83 @@
   </div>
 {/if}
 
+<!-- COR-2817: the Filter menu's rows (`?menuRows=1`). The first bar is the narrow form, whose menu
+     holds every facet: Status, Region, Missed runs and Workflow ID are applied, and Updated is an
+     applied filter no facet draws. The second sits in a 600px column whose `foldOrder` puts Missed
+     runs first, so at 768px it is the medium form with the toggle folded into the menu. Both bars
+     remove a filter for real, so a removal shows as the row's remove button and summary going
+     away. -->
+{#if menuRows}
+  <div data-testid="filter-bar-menu-rows-narrow" class="margin-block-start-8">
+    <FilterBar
+      aria-label="Menu rows, narrow"
+      layout="narrow"
+      facets={menuRowsFacets(menuRowsNarrowWorkflowId)}
+      appliedFilters={menuRowsNarrowApplied}
+      onFacetChange={(key, value) =>
+        (menuRowsNarrowApplied = withFilter(
+          menuRowsNarrowApplied,
+          menuRowsFacets(menuRowsNarrowWorkflowId),
+          key,
+          value === '' ? [] : [value],
+        ))}
+      onFacetValuesChange={(key, values) =>
+        (menuRowsNarrowApplied = withFilter(
+          menuRowsNarrowApplied,
+          menuRowsFacets(menuRowsNarrowWorkflowId),
+          key,
+          values,
+        ))}
+      onFilterRemove={(key) =>
+        (menuRowsNarrowApplied = withFilter(
+          menuRowsNarrowApplied,
+          menuRowsFacets(menuRowsNarrowWorkflowId),
+          key,
+          [],
+        ))}
+    />
+  </div>
+  <div
+    data-testid="filter-bar-menu-rows-column"
+    class="filter-bar-menu-rows-column margin-block-start-8"
+  >
+    <FilterBar
+      aria-label="Menu rows, in a column"
+      facets={menuRowsFacets(menuRowsColumnWorkflowId)}
+      appliedFilters={menuRowsColumnApplied}
+      foldOrder={['missed', 'workflowId', 'region', 'type', 'status']}
+      searchPlaceholder="Search runs"
+      onFacetChange={(key, value) =>
+        (menuRowsColumnApplied = withFilter(
+          menuRowsColumnApplied,
+          menuRowsFacets(menuRowsColumnWorkflowId),
+          key,
+          value === '' ? [] : [value],
+        ))}
+      onFacetValuesChange={(key, values) =>
+        (menuRowsColumnApplied = withFilter(
+          menuRowsColumnApplied,
+          menuRowsFacets(menuRowsColumnWorkflowId),
+          key,
+          values,
+        ))}
+      onFilterRemove={(key) =>
+        (menuRowsColumnApplied = withFilter(
+          menuRowsColumnApplied,
+          menuRowsFacets(menuRowsColumnWorkflowId),
+          key,
+          [],
+        ))}
+    />
+  </div>
+{/if}
+
 <style>
+  .filter-bar-menu-rows-column {
+    inline-size: 600px;
+    max-inline-size: 100%;
+  }
+
   .filter-bar-applied-first-wide {
     inline-size: 1100px;
     max-inline-size: 100%;

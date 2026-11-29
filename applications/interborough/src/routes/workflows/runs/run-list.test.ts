@@ -230,6 +230,11 @@ async function openMenuRow(view: ReturnType<typeof open>, label: string): Promis
     await fireEvent.click(view.getByRole('button', { name: 'Filter' }));
     flushSync();
   }
+  // A toggle (Retrying) is a checkbox row, one tap with no section to open; the other facets open.
+  const checkbox = [...document.querySelectorAll('.cinder-filter-bar__menu-check')].find(
+    (candidate) => candidate.textContent.includes(label),
+  );
+  if (checkbox !== undefined) return;
   const row = [
     ...document.querySelectorAll<HTMLButtonElement>('.cinder-filter-bar__menu-row'),
   ].find((candidate) => candidate.textContent?.includes(label));
@@ -239,14 +244,14 @@ async function openMenuRow(view: ReturnType<typeof open>, label: string): Promis
 }
 
 /**
- * The open Filter menu's controls, by selector: the menu is a popover outside the page's tree,
- * which a query by role does not reach. Only the open row's control is in the menu.
+ * A toggle's checkbox in the open Filter menu, by the row's label: the menu is a popover outside
+ * the page's tree, which a query by role does not reach.
  */
-function menuCheckbox(): HTMLInputElement {
-  const found = document.querySelector<HTMLInputElement>(
-    '.cinder-filter-bar__menu input[type="checkbox"]',
-  );
-  if (found === null) throw new Error('The Filter menu holds no checkbox.');
+function menuCheckbox(label: string): HTMLInputElement {
+  const found = [...document.querySelectorAll<HTMLElement>('.cinder-filter-bar__menu-check')]
+    .find((candidate) => candidate.textContent.includes(label))
+    ?.querySelector<HTMLInputElement>('input[type="checkbox"]');
+  if (found === null || found === undefined) throw new Error(`The Filter menu has no ${label}.`);
   return found;
 }
 
@@ -273,11 +278,15 @@ describe('the Retrying and Failed at step filters (COR-2535)', () => {
       expect(view.getByRole('button', { name: chip })).not.toBeNull();
     }
     await openMenuRow(view, TASK_COPY.retryingLabel);
-    const rows = [...document.querySelectorAll('.cinder-filter-bar__menu-label')].map(
-      (label) => label.textContent,
+    const rows = [...document.querySelectorAll('.cinder-filter-bar__menu-section')].map((section) =>
+      section
+        .querySelector('.cinder-filter-bar__menu-label, .cinder-filter-bar__menu-check')
+        ?.textContent.replaceAll(/\s+/g, ' ')
+        .trim(),
     );
+    // The toggles are checkbox rows, which carry their count ("Needs attention 0").
     expect(rows).toEqual([
-      RUN_ATTENTION_COPY.filter,
+      `${RUN_ATTENTION_COPY.filter} 0`,
       TASK_COPY.retryingLabel,
       TASK_COPY.failedStepLabel,
     ]);
@@ -308,7 +317,7 @@ describe('the Retrying and Failed at step filters (COR-2535)', () => {
     ).toBe(false);
 
     await openMenuRow(view, TASK_COPY.retryingLabel);
-    await fireEvent.click(menuCheckbox());
+    await fireEvent.click(menuCheckbox(TASK_COPY.retryingLabel));
     await waitFor(() => expect(router.search.get('retrying')).toBe('true'));
     await waitFor(() => expect(rowIds(view.container)).toEqual(['charge-retrying']));
     expect(lastTasksRequest()).toMatchObject({ retrying: true });

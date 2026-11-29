@@ -81,27 +81,28 @@ function open(path: string) {
 const rowIds = (container: HTMLElement) =>
   [...container.querySelectorAll('[data-run]')].map((row) => row.getAttribute('data-run') ?? '');
 
-/** Opens the bar's Filter menu on its Needs attention row, and returns the row. */
+/**
+ * Opens the bar's Filter menu, where Needs attention is a checkbox row of its own (one tap, with no
+ * section to open), and returns the row.
+ */
 async function openAttentionRow(view: ReturnType<typeof open>): Promise<HTMLElement> {
   if (document.querySelector('.cinder-filter-bar__menu') === null) {
     await fireEvent.click(view.getByRole('button', { name: 'Filter' }));
     flushSync();
   }
-  const row = [
-    ...document.querySelectorAll<HTMLButtonElement>('.cinder-filter-bar__menu-row'),
-  ].find((candidate) => candidate.textContent?.includes(RUN_ATTENTION_COPY.filter));
+  const row = [...document.querySelectorAll<HTMLElement>('.cinder-filter-bar__menu-check')].find(
+    (candidate) => candidate.textContent.includes(RUN_ATTENTION_COPY.filter),
+  );
   if (row === undefined) throw new Error('The Filter menu has no Needs attention row.');
-  if (row.getAttribute('aria-expanded') !== 'true') await fireEvent.click(row);
-  flushSync();
   return row;
 }
 
-/** The open Filter menu's checkbox: the menu is a popover outside the page's tree. */
+/** The open Filter menu's Needs attention checkbox: the menu is a popover outside the page's tree. */
 function menuCheckbox(): HTMLInputElement {
-  const found = document.querySelector<HTMLInputElement>(
-    '.cinder-filter-bar__menu input[type="checkbox"]',
-  );
-  if (found === null) throw new Error('The Filter menu holds no checkbox.');
+  const found = [...document.querySelectorAll<HTMLElement>('.cinder-filter-bar__menu-check')]
+    .find((candidate) => candidate.textContent.includes(RUN_ATTENTION_COPY.filter))
+    ?.querySelector<HTMLInputElement>('input[type="checkbox"]');
+  if (found === null || found === undefined) throw new Error('The Filter menu holds no checkbox.');
   return found;
 }
 

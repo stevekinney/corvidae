@@ -21,7 +21,9 @@ Roving-tabindex Toolbar semantics are intentionally NOT applied to the outer con
 | Toggle chip | `button`, `aria-pressed` | Name includes the count ("Missed runs 1"). The dot is decorative. |
 | Search | `type="search"` | Provided by `SearchField`. In the search-folded and medium layouts an icon button named "Search" opens it in a dialog; in the narrow layout it is the Filter menu's Search row. |
 | Filter button | `button`, `aria-haspopup="dialog"`, `aria-expanded` | Named "Filter", or "Filter, 2 applied" while filters are applied. |
-| Filter menu rows | `button`, `aria-expanded`, `aria-controls` | One row per facet and one for Search; a row opens its controls in place beneath it. |
+| Filter menu rows | `button`, `aria-expanded`, `aria-controls` | One row per choice, select or custom facet and one for Search; a row opens its controls in place beneath it. |
+| Filter menu remove button | `button` beside the row button | `aria-label="Remove filter: Region: Europe"`, on every applied choice, select, custom or unmatched filter. It removes in one tap and does not open the row; its 44px touch target is a hit area that takes no layout space. |
+| Filter menu toggle row | `checkbox` | A toggle facet is one checkbox row, named by its label and count, with no `aria-expanded` or `aria-controls`. One tap turns it on, and another turns it off; it has no remove button. |
 | Live region | `role="status"` (`aria-live="polite"`, `aria-atomic="true"`) | Always in DOM; announces the active filter count and values on change. Never conditionally rendered. |
 
 ## Keyboard

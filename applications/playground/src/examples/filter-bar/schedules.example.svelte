@@ -1,7 +1,7 @@
 <script lang="ts" module>
   export const title = 'Schedules filter bar';
   export const description =
-    'Segments that partition the list, a "Missed runs" toggle chip with a warning dot beside them (not a fourth segment, because a schedule can be both active and missed), and "Agent" and "Workflow" chips. No search field.';
+    'Segments that partition the list, a "Missed runs" toggle chip with a warning dot beside them (not a fourth segment, because a schedule can be both active and missed), and "Agent" and "Workflow" chips. No search field. In the narrow form and the Filter menu the toggle is one checkbox row, and an applied facet has a remove button beside its row.';
 </script>
 
 <script lang="ts">

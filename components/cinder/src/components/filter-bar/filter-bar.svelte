@@ -390,6 +390,39 @@
     return [...applied, ...waiting, ...controls];
   });
 
+  // The rows of the Filter menu. Each facet is a row, and the narrow form (`whole`) adds a row for
+  // each applied filter no facet draws. By default they are the facets in `facets` order, then those
+  // filters. With `appliedPlacement="leading"` the narrow menu lists the applied rows first, in
+  // `appliedFilters` order (the filters no facet draws among them), then the facets that have no
+  // value, in `facets` order.
+  type MenuItem =
+    | { id: string; kind: 'facet'; facet: FacetDefinition }
+    | { id: string; kind: 'orphan'; filter: AppliedFilter };
+
+  function menuItemsFor(menuFacets: readonly FacetDefinition[], whole: boolean): MenuItem[] {
+    const facetItems = menuFacets.map((facet): MenuItem => ({
+      id: `facet:${facet.key}`,
+      kind: 'facet',
+      facet,
+    }));
+    const orphanItems = whole
+      ? orphanFilters.map((filter): MenuItem => ({
+          id: `orphan:${filter.key}`,
+          kind: 'orphan',
+          filter,
+        }))
+      : [];
+    if (!whole || appliedPlacement !== 'leading') return [...facetItems, ...orphanItems];
+    const everything = [...facetItems, ...orphanItems];
+    const applied = appliedFilters.flatMap((filter) =>
+      everything.filter((item) =>
+        item.kind === 'facet' ? item.facet.key === filter.key : item.filter.key === filter.key,
+      ),
+    );
+    const taken = new Set(applied.map((item) => item.id));
+    return [...applied, ...everything.filter((item) => !taken.has(item.id))];
+  }
+
   function handleSegmentChange(next: string): void {
     if (segmentValue === undefined) internalSegment = next;
     onSegmentChange?.(next);
@@ -611,80 +644,102 @@
     {/snippet}
 
     <div id={`${generatedId}-menu`} class="cinder-filter-bar__menu">
-      {#each menuFacets as facet (facet.key)}
-        {@const summary = facetSummary(facet)}
-        {@const open = menuSection === facet.key}
-        {@const applied = appliedFilterFor(facet.key)}
-        <div class="cinder-filter-bar__menu-section">
-          <button
-            type="button"
-            class="cinder-filter-bar__menu-row"
-            aria-expanded={open}
-            aria-controls={`${generatedId}-menu-${facet.key}`}
-            {disabled}
-            onclick={() => toggleSection(facet.key)}
-          >
-            <span class="cinder-filter-bar__menu-label">{facet.label}</span>
-            {#if summary !== ''}
+      {#each menuItemsFor(menuFacets, whole) as item (item.id)}
+        {#if item.kind === 'orphan'}
+          {@const filter = item.filter}
+          {@const summary = appliedValues(filter).join(', ')}
+          <div class="cinder-filter-bar__menu-section">
+            <div class="cinder-filter-bar__menu-row" data-cinder-static="">
+              <span class="cinder-filter-bar__menu-label">{filter.label}</span>
               <span class="cinder-filter-bar__menu-value">{summary}</span>
-            {/if}
-          </button>
-          {#if open}
-            <div id={`${generatedId}-menu-${facet.key}`} class="cinder-filter-bar__menu-body">
-              {#if facet.type === 'choice'}
-                <FilterBarOptions
-                  {facet}
-                  values={applied === undefined ? [] : appliedValues(applied)}
-                  titleId={`${generatedId}-menu-${facet.key}-title`}
-                  titleVisible={false}
-                  {disabled}
-                  onValuesChange={(values) => changeFacetValues(facet, values)}
-                  onValueChange={(value) => onFacetChange?.(facet.key, value)}
-                  onRemove={facet.multiple === false && applied !== undefined
-                    ? (origin) => handleFilterRemove(facet.key, origin)
-                    : undefined}
-                />
-              {:else if facet.type === 'select'}
-                <FilterBarOptions
-                  facet={asSingleChoice(facet)}
-                  values={[toControlValue(resolveFacetValue(facet.key))]}
-                  titleId={`${generatedId}-menu-${facet.key}-title`}
-                  titleVisible={false}
-                  {disabled}
-                  onValuesChange={() => {}}
-                  onValueChange={(value) => onFacetChange?.(facet.key, fromControlValue(value))}
-                />
-              {:else if facet.type === 'toggle'}
-                <Checkbox
-                  label={facet.count === undefined ? facet.label : `${facet.label} ${facet.count}`}
-                  checked={applied !== undefined}
-                  disabled={disabled || facet.disabled === true}
-                  onValueChange={(next) => onFacetChange?.(facet.key, next ? 'true' : '')}
-                />
-              {:else}
-                {@render customControl(facet)}
+              <button
+                type="button"
+                class="cinder-filter-bar__chip-remove"
+                {disabled}
+                aria-label={`Remove filter: ${filter.label}: ${summary}`}
+                onclick={(event) => handleFilterRemove(filter.key, event.currentTarget)}
+              >
+                <X class="cinder-icon-xs" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        {:else if item.facet.type === 'toggle'}
+          {@const facet = item.facet}
+          <div class="cinder-filter-bar__menu-section">
+            <!-- A toggle is on or off, so its row is its checkbox: one tap, no section to open. -->
+            <div class="cinder-filter-bar__menu-check">
+              <Checkbox
+                label={facet.count === undefined ? facet.label : `${facet.label} ${facet.count}`}
+                checked={appliedFilterFor(facet.key) !== undefined}
+                disabled={disabled || facet.disabled === true}
+                onValueChange={(next) => onFacetChange?.(facet.key, next ? 'true' : '')}
+              />
+            </div>
+          </div>
+        {:else}
+          {@const facet = item.facet}
+          {@const summary = facetSummary(facet)}
+          {@const open = menuSection === facet.key}
+          {@const applied = appliedFilterFor(facet.key)}
+          <div class="cinder-filter-bar__menu-section">
+            <div class="cinder-filter-bar__menu-line">
+              <button
+                type="button"
+                class="cinder-filter-bar__menu-row"
+                aria-expanded={open}
+                aria-controls={`${generatedId}-menu-${facet.key}`}
+                {disabled}
+                onclick={() => toggleSection(facet.key)}
+              >
+                <span class="cinder-filter-bar__menu-label">{facet.label}</span>
+                {#if summary !== ''}
+                  <span class="cinder-filter-bar__menu-value">{summary}</span>
+                {/if}
+              </button>
+              {#if applied !== undefined}
+                <button
+                  type="button"
+                  class="cinder-filter-bar__chip-remove"
+                  disabled={disabled || (facet.type !== 'custom' && facet.disabled === true)}
+                  aria-label={`Remove filter: ${facet.label}: ${summary}`}
+                  onclick={(event) => handleFilterRemove(facet.key, event.currentTarget)}
+                >
+                  <X class="cinder-icon-xs" aria-hidden="true" />
+                </button>
               {/if}
             </div>
-          {/if}
-        </div>
-      {/each}
-      {#each whole ? orphanFilters : [] as filter (filter.key)}
-        {@const summary = appliedValues(filter).join(', ')}
-        <div class="cinder-filter-bar__menu-section">
-          <div class="cinder-filter-bar__menu-row" data-cinder-static="">
-            <span class="cinder-filter-bar__menu-label">{filter.label}</span>
-            <span class="cinder-filter-bar__menu-value">{summary}</span>
-            <button
-              type="button"
-              class="cinder-filter-bar__chip-remove"
-              {disabled}
-              aria-label={`Remove filter: ${filter.label}: ${summary}`}
-              onclick={(event) => handleFilterRemove(filter.key, event.currentTarget)}
-            >
-              <X class="cinder-icon-xs" aria-hidden="true" />
-            </button>
+            {#if open}
+              <div id={`${generatedId}-menu-${facet.key}`} class="cinder-filter-bar__menu-body">
+                {#if facet.type === 'choice'}
+                  <FilterBarOptions
+                    {facet}
+                    values={applied === undefined ? [] : appliedValues(applied)}
+                    titleId={`${generatedId}-menu-${facet.key}-title`}
+                    titleVisible={false}
+                    {disabled}
+                    onValuesChange={(values) => changeFacetValues(facet, values)}
+                    onValueChange={(value) => onFacetChange?.(facet.key, value)}
+                    onRemove={facet.multiple === false && applied !== undefined
+                      ? (origin) => handleFilterRemove(facet.key, origin)
+                      : undefined}
+                  />
+                {:else if facet.type === 'select'}
+                  <FilterBarOptions
+                    facet={asSingleChoice(facet)}
+                    values={[toControlValue(resolveFacetValue(facet.key))]}
+                    titleId={`${generatedId}-menu-${facet.key}-title`}
+                    titleVisible={false}
+                    {disabled}
+                    onValuesChange={() => {}}
+                    onValueChange={(value) => onFacetChange?.(facet.key, fromControlValue(value))}
+                  />
+                {:else}
+                  {@render customControl(facet)}
+                {/if}
+              </div>
+            {/if}
           </div>
-        </div>
+        {/if}
       {/each}
       {#if whole && searchVisible}
         <div class="cinder-filter-bar__menu-section">

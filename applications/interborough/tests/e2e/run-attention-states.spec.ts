@@ -400,11 +400,12 @@ test.describe('/runs: badges and the Needs attention chip (COR-2528)', () => {
           bar.getByRole('button', { name: new RegExp(`^${RUN_ATTENTION_COPY.filter}`) }),
         ).toHaveCount(0);
         await bar.getByRole('button', { name: 'Filter', exact: true }).click();
+        // A toggle is a checkbox row of the menu: one tap, with no section to open.
         await page
-          .locator('.cinder-filter-bar__menu-row')
+          .locator('.cinder-filter-bar__menu-check')
           .filter({ hasText: RUN_ATTENTION_COPY.filter })
+          .locator('input[type="checkbox"]')
           .click();
-        await page.locator('.cinder-filter-bar__menu input[type="checkbox"]').click();
         await expect(page).toHaveURL(/[?&]attention=1(&|$)/);
         // While it is on, the row shows it as a removable chip.
         await expect(

@@ -134,7 +134,8 @@ afterAll(() => {
 const { cleanup, render } = await import('@testing-library/svelte');
 const { flushSync } = await import('svelte');
 const { default: FilterBar } = await import('./filter-bar.svelte');
-const { declarationsFor } = await import('@lostgradient/component-tooling/test/css.ts');
+const { atRuleDeclarationsFor, declarationsFor } =
+  await import('@lostgradient/component-tooling/test/css.ts');
 
 function setViewport(width: number): void {
   viewportWidth = width;
@@ -475,5 +476,37 @@ describe('FilterBar first paint (COR-2772)', () => {
     const field = declarationsFor(css, search);
     expect(field.get('flex')).toBe('1 1 11rem');
     expect(field.get('min-inline-size')).toBe('0');
+  });
+});
+
+describe('FilterBar remove button hit area (COR-2817)', () => {
+  const css = readFileSync(new URL('./filter-bar.css', import.meta.url), 'utf8');
+
+  test('reaches the touch target through a pseudo-element on a coarse pointer, and draws none otherwise', () => {
+    // The pseudo-element is in the coarse pointer's at-rule, as a Button draws its own, and takes no
+    // layout space: it is positioned over the button, never in the flow.
+    const hitArea = atRuleDeclarationsFor(
+      css,
+      'media',
+      '(any-pointer: coarse)',
+      'button.cinder-filter-bar__chip-trigger::before, .cinder-filter-bar__chip-remove::before',
+    );
+    expect(hitArea.get('position')).toBe('absolute');
+    expect(hitArea.get('content')).toBe("''");
+    expect(hitArea.get('inset-block')).toContain('var(--cinder-touch-target-min)');
+    expect(hitArea.get('inset-inline')).toContain('var(--cinder-touch-target-min)');
+    const anchor = atRuleDeclarationsFor(
+      css,
+      'media',
+      '(any-pointer: coarse)',
+      'button.cinder-filter-bar__chip-trigger, .cinder-filter-bar__chip-remove',
+    );
+    expect(anchor.get('position')).toBe('relative');
+    // The plain rule paints no pseudo-element, and no rule outside the at-rule asks for one.
+    const plain = declarationsFor(css, '.cinder-filter-bar__chip-remove');
+    expect(plain.has('content')).toBe(false);
+    expect(plain.has('position')).toBe(false);
+    const outside = css.replace(/@media \(any-pointer: coarse\) \{[\s\S]*?\n {2}\}\n/g, '');
+    expect(outside).not.toMatch(/chip-remove::before/);
   });
 });

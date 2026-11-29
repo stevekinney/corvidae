@@ -24,6 +24,15 @@ The layout is chosen in script, because the controls that disappear move into a 
 | `medium` | Viewport 640px to 1023px | The segments folded into a "Status: All 19" select and the search as an icon button that opens a popover. The facet chips stay in the row while they fit. When the row cannot hold them, the unapplied choice and toggle chips (not `menuOnly` ones) move one at a time into a Filter menu behind an icon button, first in `foldOrder` order (list the least used first) and then from the end of the facet list. A chip with an applied filter never moves, and the bar folds to `narrow` only after every unapplied chip has moved. |
 | `narrow` | Viewport under 640px | Only the Status select and a Filter button. The Filter menu lists every facet and Search, and a row opens its options in place. |
 
+### The Filter menu
+
+Both the narrow menu and the medium menu (the chips folded out of the row, and the `menuOnly` facets) draw one row per facet:
+
+- A choice, select or custom facet is a row that opens its controls in place. While it has an applied filter its row shows the summary, and a remove button beside the row ("Remove filter: Region: Europe") calls `onFilterRemove` in one tap without opening the row. The button's 44px touch target is a hit area that takes no layout space, so an applied row is as tall as one with no value.
+- A toggle facet is one checkbox row, with nothing to open: one tap turns it on (`onFacetChange(key, 'true')`) and another turns it off (`onFacetChange(key, '')`). It has no remove button, because its checkbox is the control.
+- Each applied filter is named once. An `AppliedFilter`'s `key` is its facet's key, so its value is on that facet's row. A filter whose key no facet owns draws as a row of its own, with the same remove button, after the facets. A filter keyed differently from the facet it was meant for is therefore a row beside that facet's row, not a duplicate of it.
+- With `appliedPlacement="leading"` the narrow menu lists the applied rows first, in `appliedFilters` order (the filters no facet draws among them), then the facets that have no value in `facets` order, then Search.
+
 The bar also measures its own row, so a wide viewport beside a wide sidebar steps down instead of overflowing: it takes the narrower of what the viewport asks for and the widest form whose drawn controls fit, with the search field at no less than its 11rem basis. The fit is read from the rendered row (the far edge of its last control against its width, never its `scrollWidth`, which also counts a hit area drawn past a control's box), never estimated from the length of the labels, and it is decided after the DOM updates and before the browser paints, so a form that does not fit is never seen. A form it has not drawn with the current labels, counts and chips is drawn once to be measured, except while focus or an open popup is inside the bar, so a count that changes under an open Status select does not remount it; the bar measures again when focus leaves. Wherever the row has no layout to measure (a hidden bar, or a DOM with no layout), the viewport alone decides. On the server there is no viewport either, so it draws the wide controls, wrapped (the controls wrap onto further lines, and the search field takes its own line when the row is full instead of shrinking to nothing, and the segments scroll inside their own box when they are wider than a line), until the client measures and `data-cinder-measured` marks that point; a bar drawn that way is replaced by the measured form on hydration. Pass `layout` to force one. A bar with no segments, chips or toggles (selects and a search field alone) has nothing to fold, so it keeps one form and stacks its controls in one column inside a narrow container, as a list pane's filters do.
 
 An applied choice chip is drawn after the chips still waiting for a value, whatever order the facets are listed in, in the DOM as well as on screen. The facets are one keyed list, so a chip that gains a value moves without remounting and its popover stays open. An applied filter that no facet draws (a window a link put in the address) still gets a removable chip, and in the narrow form a row in the Filter menu.
@@ -234,7 +243,7 @@ type CustomFacet = {
 };
 
 type AppliedFilter = {
-  key: string; // matches a facet key
+  key: string; // is its facet's key; a filter that matches no facet draws as a row of its own
   value: string; // the chosen value; a multiple choice facet joins its values with a comma
   label: string; // the facet's label
   values?: readonly string[]; // the chosen values of a multiple choice facet; wins over `value`

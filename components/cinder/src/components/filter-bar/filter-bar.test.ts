@@ -818,10 +818,14 @@ describe('FilterBar menu-only facets (COR-2535)', () => {
   };
   const RETRYING = { type: 'toggle' as const, key: 'retrying', label: 'Retrying', menuOnly: true };
 
+  // A toggle's row is its checkbox, so it names itself by its own text.
   function menuRows(): string[] {
-    return [...document.querySelectorAll('.cinder-filter-bar__menu-row')].map((row) =>
-      textOf(row.querySelector('.cinder-filter-bar__menu-label')),
-    );
+    return [...document.querySelectorAll('.cinder-filter-bar__menu-section')].flatMap((section) => {
+      const named = section.querySelector(
+        '.cinder-filter-bar__menu-label, .cinder-filter-bar__menu-check',
+      );
+      return named === null ? [] : [textOf(named)];
+    });
   }
 
   test.each(['wide', 'medium'] as const)(
@@ -1071,6 +1075,188 @@ describe('FilterBar appliedPlacement (COR-2815)', () => {
     const after = chipTrigger(container, 'Kind');
     expect(after).toBe(trigger);
     expect(after.getAttribute('aria-expanded')).toBe('true');
+  });
+});
+
+describe('FilterBar Filter menu rows (COR-2817)', () => {
+  const REGION = {
+    type: 'select' as const,
+    key: 'region',
+    label: 'Region',
+    options: [{ value: 'eu', label: 'Europe' }],
+  };
+  const MISSED_RUNS = { type: 'toggle' as const, key: 'missed', label: 'Missed runs' };
+  const control = createRawSnippet(() => ({
+    render: () => '<input aria-label="Workflow ID field" />',
+    setup: () => {},
+  }));
+  const WORKFLOW_ID = {
+    type: 'custom' as const,
+    key: 'workflowId',
+    label: 'Workflow ID',
+    control,
+  };
+  const REGION_APPLIED = { key: 'region', value: 'eu', label: 'Region' };
+  const MISSED_APPLIED = { key: 'missed', value: 'true', label: 'Missed runs' };
+  const WORKFLOW_APPLIED = { key: 'workflowId', value: 'wf_1', label: 'Workflow ID' };
+  const ORPHAN_APPLIED = { key: 'updated', value: 'Last 24 hours', label: 'Updated' };
+
+  async function openMenu(container: HTMLElement): Promise<HTMLElement> {
+    await fireEvent.click(
+      container.querySelector<HTMLButtonElement>('.cinder-filter-bar__menu-button')!,
+    );
+    flushSync();
+    return document.querySelector<HTMLElement>('.cinder-filter-bar__menu')!;
+  }
+
+  /** What each row of the menu is named: its label, or for a toggle's checkbox row, its text. */
+  function rowLabels(menu: HTMLElement): string[] {
+    return [...menu.querySelectorAll('.cinder-filter-bar__menu-section')].flatMap((section) => {
+      const named = section.querySelector(
+        '.cinder-filter-bar__menu-label, .cinder-filter-bar__menu-check',
+      );
+      return named === null ? [] : [textOf(named)];
+    });
+  }
+
+  test('an applied choice, select or custom row has a remove button beside it, in the narrow menu', async () => {
+    const removed: string[] = [];
+    const { container } = render(FilterBar, {
+      layout: 'narrow',
+      searchVisible: false,
+      facets: [AGENT, REGION, WORKFLOW_ID, MISSED_RUNS],
+      appliedFilters: [
+        { key: 'agent', value: 'tool-runner', label: 'Agent' },
+        REGION_APPLIED,
+        WORKFLOW_APPLIED,
+        MISSED_APPLIED,
+      ],
+      onFilterRemove: (key: string) => removed.push(key),
+    });
+    const menu = await openMenu(container);
+    expect(
+      [...menu.querySelectorAll('.cinder-filter-bar__chip-remove')].map((button) =>
+        button.getAttribute('aria-label'),
+      ),
+    ).toEqual([
+      'Remove filter: Agent: Tool runner',
+      'Remove filter: Region: Europe',
+      'Remove filter: Workflow ID: wf_1',
+    ]);
+    // The remove button is beside the row button, never inside it, so pressing it opens nothing.
+    const line = menu.querySelector(
+      '.cinder-filter-bar__menu-line:has(.cinder-filter-bar__chip-remove)',
+    )!;
+    expect(line.firstElementChild?.classList.contains('cinder-filter-bar__menu-row')).toBe(true);
+    expect(line.lastElementChild?.classList.contains('cinder-filter-bar__chip-remove')).toBe(true);
+    await fireEvent.click(
+      menu.querySelector<HTMLButtonElement>('[aria-label="Remove filter: Region: Europe"]')!,
+    );
+    flushSync();
+    expect(removed).toEqual(['region']);
+    expect(menu.querySelector('[aria-expanded="true"]')).toBeNull();
+  });
+
+  test('the medium menu has the remove button on a menu-only custom facet that has a value', async () => {
+    const removed: string[] = [];
+    const { container } = render(FilterBar, {
+      layout: 'medium',
+      searchVisible: false,
+      facets: [AGENT, { ...WORKFLOW_ID, menuOnly: true }, { ...MISSED_RUNS, menuOnly: true }],
+      appliedFilters: [WORKFLOW_APPLIED],
+      onFilterRemove: (key: string) => removed.push(key),
+    });
+    const menu = await openMenu(container);
+    await fireEvent.click(
+      menu.querySelector<HTMLButtonElement>('[aria-label="Remove filter: Workflow ID: wf_1"]')!,
+    );
+    flushSync();
+    expect(removed).toEqual(['workflowId']);
+    // A menu-only toggle has no remove button: its checkbox is the control.
+    expect(menu.querySelectorAll('.cinder-filter-bar__chip-remove')).toHaveLength(1);
+  });
+
+  test('a toggle facet is one checkbox row in both forms, with nothing to open', async () => {
+    for (const layout of ['narrow', 'medium'] as const) {
+      const changes: [string, string][] = [];
+      const { container, rerender } = render(FilterBar, {
+        layout,
+        searchVisible: false,
+        facets: [{ ...MISSED_RUNS, menuOnly: true }, AGENT],
+        onFacetChange: (key: string, value: string) => changes.push([key, value]),
+      });
+      const menu = await openMenu(container);
+      const row = menu.querySelector('.cinder-filter-bar__menu-check')!;
+      expect(row.querySelector('[aria-expanded]')).toBeNull();
+      expect(row.querySelector('[aria-controls]')).toBeNull();
+      const box = row.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+      await fireEvent.click(box);
+      flushSync();
+      expect(changes).toEqual([['missed', 'true']]);
+      await rerender({ appliedFilters: [MISSED_APPLIED] } as never);
+      flushSync();
+      await fireEvent.click(box);
+      flushSync();
+      expect(changes).toEqual([
+        ['missed', 'true'],
+        ['missed', ''],
+      ]);
+      cleanup();
+    }
+  });
+
+  test('each applied filter is named once: a custom facet with its key, and an orphan with none', async () => {
+    const { container } = render(FilterBar, {
+      layout: 'narrow',
+      searchVisible: false,
+      facets: [WORKFLOW_ID],
+      appliedFilters: [WORKFLOW_APPLIED, ORPHAN_APPLIED],
+    });
+    const menu = await openMenu(container);
+    expect(rowLabels(menu)).toEqual(['Workflow ID', 'Updated']);
+    // A custom facet whose filter has another key is an orphan beside the facet's own row.
+    cleanup();
+    const unmatched = render(FilterBar, {
+      layout: 'narrow',
+      searchVisible: false,
+      facets: [WORKFLOW_ID],
+      appliedFilters: [{ ...WORKFLOW_APPLIED, key: 'workflow-id' }],
+    });
+    const other = await openMenu(unmatched.container);
+    expect(rowLabels(other)).toEqual(['Workflow ID', 'Workflow ID']);
+  });
+
+  test('the narrow menu lists the applied rows first with appliedPlacement leading, and the facets order without it', async () => {
+    const facets = [AGENT, REGION, WORKFLOW_ID, MISSED_RUNS];
+    const appliedFilters = [ORPHAN_APPLIED, MISSED_APPLIED, REGION_APPLIED];
+    const leading = render(FilterBar, {
+      layout: 'narrow',
+      searchVisible: false,
+      appliedPlacement: 'leading',
+      facets,
+      appliedFilters,
+    });
+    expect(rowLabels(await openMenu(leading.container))).toEqual([
+      'Updated',
+      'Missed runs',
+      'Region',
+      'Agent',
+      'Workflow ID',
+    ]);
+    cleanup();
+    const trailing = render(FilterBar, {
+      layout: 'narrow',
+      searchVisible: false,
+      facets,
+      appliedFilters,
+    });
+    expect(rowLabels(await openMenu(trailing.container))).toEqual([
+      'Agent',
+      'Region',
+      'Workflow ID',
+      'Missed runs',
+      'Updated',
+    ]);
   });
 });
 
