@@ -590,7 +590,8 @@ test.describe('the sample world', () => {
         expect(Math.max(...heights)).toBeGreaterThanOrEqual(44);
       }
 
-      // 06p: the columns, the absolute times, and the table in its own box with no sideways page scroll.
+      // 06p: the columns and the absolute times, with no sideways page scroll. 5ec81a7318
+      // (COR-2810) replaced 06p's table in its own scrolling box with fitted rows on a phone.
       await expect(main.locator('.cinder-data-table thead th')).toHaveText([
         'Key',
         'Group',

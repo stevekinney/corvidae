@@ -1,64 +1,87 @@
-/** Temporary probe: what makes the fitted phone Storage table slow. Never merged. */
+/** Temporary probe: what makes the fitted phone Storage table slow to load. Never merged. */
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
 
 test.use({ baseURL: E2E_SHOWCASE_URL });
 
-test('probe storage phone cost', async ({ page }) => {
-  await page.addInitScript(() => {
-    const tasks: number[] = [];
-    (window as unknown as { __tasks: number[] }).__tasks = tasks;
-    new PerformanceObserver((list) => {
-      for (const entry of list.getEntries()) tasks.push(Math.round(entry.duration));
-    }).observe({ type: 'longtask', buffered: true });
-  });
-  const timings: Record<string, number> = {};
-  let mark = Date.now();
-  const lap = (label: string) => {
-    const now = Date.now();
-    timings[label] = now - mark;
-    mark = now;
-  };
-  await page.setViewportSize({ width: 375, height: 900 });
-  lap('setViewportSize');
-  await page.goto('/health/storage');
-  lap('goto');
-  await expect(page.locator('main tbody tr[data-cinder-row-id]').first()).toBeVisible();
-  lap('firstRowVisible');
-  await page.setViewportSize({ width: 376, height: 900 });
-  lap('resize 376');
-  await page.setViewportSize({ width: 375, height: 900 });
-  lap('resize 375');
-  const inPage = await page.evaluate(() => {
-    const out: Record<string, number> = {};
-    const time = (label: string, mutate: () => void) => {
-      mutate();
-      const started = performance.now();
-      void document.body.offsetHeight;
-      out[label] = Math.round(performance.now() - started);
+type TraceEvent = {
+  name?: string;
+  ph?: string;
+  dur?: number;
+  id?: string;
+  args?: {
+    elementCount?: number;
+    data?: {
+      functionName?: string;
+      url?: string;
+      cpuProfile?: {
+        nodes?: { id: number; callFrame: { functionName: string; url: string; lineNumber: number } }[];
+        samples?: number[];
+      };
+      timeDeltas?: number[];
     };
-    const table = document.querySelector<HTMLElement>('main .cinder-table');
-    const rows = [...document.querySelectorAll<HTMLElement>('main tbody tr[data-cinder-row-id]')];
-    if (!table) return { error: 'no table' };
-    let n = 0;
-    time('attribute on a row', () => rows[3]?.setAttribute('data-probe', String(n++)));
-    time('attribute on a row again', () => rows[4]?.setAttribute('data-probe', String(n++)));
-    time('style variable on table', () => table.style.setProperty('--probe', String(n++)));
-    time('fit off', () => table.removeAttribute('data-cinder-fit'));
-    time('fit on', () => table.setAttribute('data-cinder-fit', ''));
-    const container = document.querySelector<HTMLElement>('main .cinder-table-container');
-    time('container fit off', () => container?.removeAttribute('data-cinder-fit'));
-    time('container fit on', () => container?.setAttribute('data-cinder-fit', 'true'));
-    for (const row of rows.slice(20)) row.remove();
-    out['rows left'] = document.querySelectorAll('main tbody tr[data-cinder-row-id]').length;
-    time('attribute on a row, 20 rows', () => rows[3]?.setAttribute('data-probe', String(n++)));
-    time('fit off, 20 rows', () => table.removeAttribute('data-cinder-fit'));
-    time('fit on, 20 rows', () => table.setAttribute('data-cinder-fit', ''));
-    const tasks = (window as unknown as { __tasks: number[] }).__tasks;
-    out['longtasks'] = tasks.length;
-    out['longest'] = Math.max(0, ...tasks);
-    out['total long'] = tasks.reduce((sum, value) => sum + value, 0);
-    return out;
+  };
+};
+
+function summarize(buffer: Buffer): unknown {
+  const events = (JSON.parse(buffer.toString('utf8')) as { traceEvents: TraceEvent[] })
+    .traceEvents;
+  const byName = new Map<string, { count: number; micros: number; elements: number }>();
+  for (const event of events) {
+    if (event.ph !== 'X' || event.dur === undefined || event.name === undefined) continue;
+    const entry = byName.get(event.name) ?? { count: 0, micros: 0, elements: 0 };
+    entry.count += 1;
+    entry.micros += event.dur;
+    entry.elements += event.args?.elementCount ?? 0;
+    byName.set(event.name, entry);
+  }
+  const events_ = [...byName.entries()]
+    .sort((a, b) => b[1].micros - a[1].micros)
+    .slice(0, 14)
+    .map(
+      ([name, v]) =>
+        `${name}: n=${v.count} ms=${Math.round(v.micros / 1000)} elements=${v.elements}`,
+    );
+  const nodes = new Map<string, string>();
+  const self = new Map<string, number>();
+  for (const event of events) {
+    if (event.name !== 'ProfileChunk') continue;
+    const profile = event.args?.data?.cpuProfile;
+    for (const node of profile?.nodes ?? []) {
+      const frame = node.callFrame;
+      nodes.set(
+        `${event.id}:${node.id}`,
+        `${frame.functionName || '(anonymous)'} ${frame.url.split('/').slice(-2).join('/')}:${frame.lineNumber}`,
+      );
+    }
+    const deltas = event.args?.data?.timeDeltas ?? [];
+    (profile?.samples ?? []).forEach((sample, index) => {
+      const label = nodes.get(`${event.id}:${sample}`) ?? `node ${sample}`;
+      self.set(label, (self.get(label) ?? 0) + (deltas[index] ?? 0));
+    });
+  }
+  const functions = [...self.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 16)
+    .map(([label, micros]) => `${Math.round(micros / 1000)}ms ${label}`);
+  return { events_, functions };
+}
+
+for (const width of [375]) {
+  test(`probe storage cold load at ${width}`, async ({ page, browser }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await browser.startTracing(page, {
+      categories: [
+        'devtools.timeline',
+        'disabled-by-default-devtools.timeline',
+        'disabled-by-default-v8.cpu_profiler',
+      ],
+    });
+    const started = Date.now();
+    await page.goto('/health/storage');
+    await expect(page.locator('main tbody tr[data-cinder-row-id]').first()).toBeVisible();
+    const elapsed = Date.now() - started;
+    const trace = await browser.stopTracing();
+    throw new Error(`PROBE ${width} ${elapsed}ms ${JSON.stringify(summarize(trace))}`);
   });
-  throw new Error(`PROBE ${JSON.stringify({ timings, inPage })}`);
-});
+}
