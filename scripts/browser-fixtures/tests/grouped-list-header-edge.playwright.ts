@@ -139,7 +139,8 @@ for (const width of [375, 1280] as const) {
     const edges = await page.evaluate(() => {
       const alpha = (element: Element | null) => {
         if (element === null) throw new Error('missing group');
-        const colour = getComputedStyle(element).borderTopColor;
+        // The page edge is drawn on the group's `::after` overlay, which takes no layout.
+        const colour = getComputedStyle(element, '::after').borderTopColor;
         const parts = colour.match(/[\d.]+/g)?.map(Number) ?? [];
         return colour.startsWith('rgba') || colour.includes('/') ? (parts.at(-1) ?? 0) : 1;
       };
