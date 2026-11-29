@@ -488,6 +488,8 @@ export const AGENTS_COPY = {
   searchLabel: 'Search agents',
   searchPlaceholder: 'Search agents',
   clearAction: 'Clear filters',
+  /** What the segments choose, and the prefix of the narrow form's select: "Status: Available". */
+  statusLabel: 'Status',
   /** The segments of the list: every agent, and the ones that can run (row 11c). */
   segments: { all: 'All', available: 'Available' },
   /** The card of the agents that can run, and the card of the ones a disabled plugin holds back (rows 36d and 36j). */

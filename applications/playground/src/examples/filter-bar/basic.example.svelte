@@ -62,6 +62,7 @@
 <FilterBar
   aria-label="Run filters"
   {segments}
+  segmentsLabel="Status"
   {segmentValue}
   {facets}
   {appliedFilters}

@@ -39,6 +39,8 @@ export const WORKFLOW_COPY = {
     subtitle: 'Repeatable sequences of steps you built.',
     /** The segments above the rows, and the name of the group they form. */
     segmentsLabel: 'Show workflows',
+    /** What the segments choose, and the prefix of the narrow form's select: "Status: Paused". */
+    statusLabel: 'Status',
     segments: { all: 'All', paused: 'Paused', problems: 'Problems' },
     searchLabel: 'Search workflows',
     searchPlaceholder: 'Search workflows',

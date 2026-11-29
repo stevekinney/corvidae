@@ -38,6 +38,7 @@
 <FilterBar
   aria-label="Workflow filters"
   {segments}
+  segmentsLabel="Status"
   {segmentValue}
   {facets}
   {appliedFilters}

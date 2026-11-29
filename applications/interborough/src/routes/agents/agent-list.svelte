@@ -366,6 +366,7 @@
       <FilterBar
         aria-label={AGENTS_COPY.filtersLabel}
         {segments}
+        segmentsLabel={AGENTS_COPY.statusLabel}
         segmentValue={segment}
         onSegmentChange={(value) => (segment = value === 'available' ? 'available' : 'all')}
         searchQuery={search}

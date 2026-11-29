@@ -70,6 +70,7 @@
 <FilterBar
   aria-label="Workflow filters"
   {segments}
+  segmentsLabel="Status"
   {segmentValue}
   {facets}
   {appliedFilters}
@@ -94,6 +95,7 @@
   <FilterBar
     aria-label="Run filters in a narrower column"
     {segments}
+    segmentsLabel="Status"
     {segmentValue}
     {facets}
     {appliedFilters}
@@ -126,6 +128,7 @@
   <FilterBar
     aria-label="Run filters with chips folded in order"
     {segments}
+    segmentsLabel="Status"
     segmentValue="all"
     facets={[
       facets[0] as FacetDefinition,

@@ -20,6 +20,7 @@
 
 <FilterBar
   aria-label="Disabled filter bar"
+  segmentsLabel="Status"
   segments={[
     { value: 'all', label: 'All', count: 3 },
     { value: 'failed', label: 'Failed', count: 1 },

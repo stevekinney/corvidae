@@ -4,6 +4,8 @@ export const REVIEWS_COPY = {
   description: 'Approvals, questions and workflow reviews waiting on you.',
   /** The accessible name of the segments that say which reviews are listed; narrow, they read "Status: Waiting 2". */
   tabsLabel: 'Reviews by state',
+  /** What the segments choose, and the prefix of the narrow form's select: "Status: Waiting 2". */
+  statusLabel: 'Status',
   /** The segments of the list: the words ahead of their counts. */
   tabs: { waiting: 'Waiting', done: 'Done' },
   /** The accessible name of each list. */

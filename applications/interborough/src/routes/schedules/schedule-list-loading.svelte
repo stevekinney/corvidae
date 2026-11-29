@@ -85,6 +85,7 @@
     aria-label={SCHEDULE_COPY.filtersLabel}
     searchVisible={false}
     segments={placeholders}
+    segmentsLabel={SCHEDULE_COPY.statusLabel}
     {segmentValue}
     facets={chips}
     {appliedFilters}

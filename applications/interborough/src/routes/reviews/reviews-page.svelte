@@ -443,6 +443,7 @@
       aria-label={REVIEWS_COPY.tabsLabel}
       searchVisible={false}
       {segments}
+      segmentsLabel={REVIEWS_COPY.statusLabel}
       segmentValue={activeTab}
       onSegmentChange={writeTab}
     />
