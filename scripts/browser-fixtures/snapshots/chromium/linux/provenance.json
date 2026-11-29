@@ -13,11 +13,15 @@
       "suiteExitCode": 0
     },
     "approval-card": {
-      "renderedSourceSha": "46c7b32ff20062cf12638ccd31f661cf84431b36",
+      "renderedSourceSha": "1c9e4242993949831dec889de1f091e57b39f8c2",
       "suiteExitCode": 0
     },
     "breadcrumbs": {
       "renderedSourceSha": "8c7f3c034f3337ff916453bcd12a80bf4fdb9b9b",
+      "suiteExitCode": 0
+    },
+    "card": {
+      "renderedSourceSha": "1c9e4242993949831dec889de1f091e57b39f8c2",
       "suiteExitCode": 0
     },
     "chat": {
@@ -41,35 +45,51 @@
       "suiteExitCode": 0
     },
     "description-list": {
-      "renderedSourceSha": "988852ec548b6e664c0f5babb556e64495fca8b9",
+      "renderedSourceSha": "1c9e4242993949831dec889de1f091e57b39f8c2",
       "suiteExitCode": 0
     },
     "drawer": {
-      "renderedSourceSha": "3ab69aa74a9c1df0aa3d27138a912fd3093f5f4f",
+      "renderedSourceSha": "1c9e4242993949831dec889de1f091e57b39f8c2",
       "suiteExitCode": 0
     },
     "grouped-list": {
-      "renderedSourceSha": "3ab69aa74a9c1df0aa3d27138a912fd3093f5f4f",
+      "renderedSourceSha": "1c9e4242993949831dec889de1f091e57b39f8c2",
       "suiteExitCode": 0
     },
     "grouped-list-header-edge": {
-      "renderedSourceSha": "3ab69aa74a9c1df0aa3d27138a912fd3093f5f4f",
+      "renderedSourceSha": "1c9e4242993949831dec889de1f091e57b39f8c2",
       "suiteExitCode": 0
     },
     "grouped-list-item": {
-      "renderedSourceSha": "3ab69aa74a9c1df0aa3d27138a912fd3093f5f4f",
+      "renderedSourceSha": "1c9e4242993949831dec889de1f091e57b39f8c2",
       "suiteExitCode": 0
     },
     "grouped-list-more": {
-      "renderedSourceSha": "3ab69aa74a9c1df0aa3d27138a912fd3093f5f4f",
+      "renderedSourceSha": "1c9e4242993949831dec889de1f091e57b39f8c2",
+      "suiteExitCode": 0
+    },
+    "inspector": {
+      "renderedSourceSha": "1c9e4242993949831dec889de1f091e57b39f8c2",
+      "suiteExitCode": 0
+    },
+    "inspector-row": {
+      "renderedSourceSha": "1c9e4242993949831dec889de1f091e57b39f8c2",
       "suiteExitCode": 0
     },
     "json-viewer": {
       "renderedSourceSha": "e01f5724ce38dd5a0b00deec9846384bdcbfcdf3",
       "suiteExitCode": 0
     },
+    "link": {
+      "renderedSourceSha": "1c9e4242993949831dec889de1f091e57b39f8c2",
+      "suiteExitCode": 0
+    },
+    "list-detail": {
+      "renderedSourceSha": "1c9e4242993949831dec889de1f091e57b39f8c2",
+      "suiteExitCode": 0
+    },
     "markdown-editor": {
-      "renderedSourceSha": "2a0143ee0a04a6dc0d5a2b1777e3b4db5e2260f1",
+      "renderedSourceSha": "1c9e4242993949831dec889de1f091e57b39f8c2",
       "suiteExitCode": 0
     },
     "markdown-editor-template-placeholders": {
@@ -112,16 +132,24 @@
       "renderedSourceSha": "2a0143ee0a04a6dc0d5a2b1777e3b4db5e2260f1",
       "suiteExitCode": 0
     },
+    "sidebar": {
+      "renderedSourceSha": "1c9e4242993949831dec889de1f091e57b39f8c2",
+      "suiteExitCode": 0
+    },
     "stacked-rows-leading-edge": {
       "renderedSourceSha": "6f51e3e39d8d0795dedcff787b9a324129c902b2",
       "suiteExitCode": 0
     },
     "table": {
-      "renderedSourceSha": "988852ec548b6e664c0f5babb556e64495fca8b9",
+      "renderedSourceSha": "1c9e4242993949831dec889de1f091e57b39f8c2",
+      "suiteExitCode": 0
+    },
+    "theme-surfaces": {
+      "renderedSourceSha": "1c9e4242993949831dec889de1f091e57b39f8c2",
       "suiteExitCode": 0
     },
     "token-computation": {
-      "renderedSourceSha": "2a0143ee0a04a6dc0d5a2b1777e3b4db5e2260f1",
+      "renderedSourceSha": "1c9e4242993949831dec889de1f091e57b39f8c2",
       "suiteExitCode": 0
     },
     "tool-call-rail": {
