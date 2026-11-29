@@ -45,7 +45,9 @@
     /* Beside a ListDetail's Hide handle the rows keep their text that far from their end
        (`--_cinder-list-detail-handle-inset`); the label at the band's end keeps it too, so the
        times and the label end on one edge. The band itself keeps its whole width. */
-    padding-inline-end: calc(var(--cinder-space-3-5) + var(--_cinder-list-detail-handle-inset, 0px));
+    padding-inline-end: calc(
+      var(--cinder-space-3-5) + var(--_cinder-list-detail-handle-inset, 0px)
+    );
     border-block-end: var(--cinder-border-width) solid var(--cinder-border-muted);
     background: var(--cinder-surface-inset);
     color: var(--cinder-text-muted);
