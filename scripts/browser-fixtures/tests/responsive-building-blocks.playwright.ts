@@ -136,7 +136,10 @@ test.describe('at a 375px phone viewport', () => {
     expect(wrapped.scrollWidth).toBeLessThanOrEqual(wrapped.clientWidth);
 
     // The short column keeps its value whole beside the wrapped one.
-    await expect(table.getByRole('cell', { name: '4 KB' })).toBeInViewport();
+    // The wrapped 2,000-character key makes a tall row, so scroll to the size cell first.
+    const sizeCell = table.getByRole('cell', { name: '4 KB' });
+    await sizeCell.scrollIntoViewIfNeeded();
+    await expect(sizeCell).toBeInViewport();
     await expectNoSidewaysScroll(page);
   });
 
