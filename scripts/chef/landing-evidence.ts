@@ -16,7 +16,8 @@
 //      digest this check computes (`landing-plan.ts`); a plan that needs the full run (a one-way
 //      door or a whole-suite change) is covered only by a bound `main.yml` run;
 //   4. an interface path (`applications/interborough/src/{app,routes,views,styles}`,
-//      `components/*/src`) has a design verdict with no failing row (`design-verdict.ts`);
+//      `components/*/src`) has a design verdict with no failing row and no comparison veto
+//      (`design-verdict.ts`);
 //   5. a one-way door goes through a pull request.
 //
 // The plan is computed here, from `git diff --name-only <base>...<head>` with every status and the
@@ -26,7 +27,7 @@
 // Every read fails closed: a `gh` or git failure, an unreadable answer or a missing dependency is a
 // refusal, never a pass.
 
-import { readFileSync } from 'node:fs';
+import { lstatSync, readFileSync } from 'node:fs';
 
 import { compare, readFailures, recentMainRuns } from './ci-compare.ts';
 import { createGitHubCiEvidenceProvider } from './ci-evidence-github.ts';
@@ -34,7 +35,12 @@ import { ciEvidenceRequestKey, type CiEvidenceProvider } from './ci-evidence.ts'
 import { batchVerificationPlanDigest } from './delivery-completion.ts';
 import type { LoadedDeliveryVerification } from './delivery-verification.ts';
 import { designDigest, exclusionResult } from './design-exclusions.ts';
-import { designVerdictPath, failingVerdictRows } from './design-verdict.ts';
+import {
+  comparisonProblem,
+  designStagingPath,
+  designVerdictPath,
+  failingVerdictRows,
+} from './design-verdict.ts';
 import { changedPaths, landingPlan, type LandingPlan } from './landing-plan.ts';
 import { defaultRunner, type Runner } from './process-runner.ts';
 
@@ -42,7 +48,7 @@ export interface LandingDependencies {
   /** Answers `gh` and `git` commands; the merge's own runner, so one fake serves a test. */
   runner: Runner;
   ciProvider?: Pick<CiEvidenceProvider, 'findRuns'>;
-  /** The text of a verdicts file, or `undefined` when there is none. */
+  /** The text of a design evidence file, or `undefined` when there is none. */
   readVerdicts?: (path: string) => string | undefined;
 }
 
@@ -85,6 +91,28 @@ export function interfacePaths(changed: readonly string[]): string[] {
 
 /** The run name `targeted-checks.yml` takes from its `plan_digest` input. */
 export const targetedRunName = (digest: string): string => `targeted ${digest}`;
+
+function readComparison(
+  path: string,
+  staging: string,
+  read: NonNullable<LandingDependencies['readVerdicts']>,
+): { text: string | undefined; problem?: string } {
+  try {
+    if (lstatSync(staging, { throwIfNoEntry: false }) !== undefined)
+      return { text: undefined, problem: 'design evidence is being published for the head' };
+    let text: string | undefined;
+    try {
+      text = read(path);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    }
+    if (lstatSync(staging, { throwIfNoEntry: false }) !== undefined)
+      return { text, problem: 'design evidence is being published for the head' };
+    return { text };
+  } catch {
+    return { text: undefined, problem: 'design comparison evidence could not be read' };
+  }
+}
 
 interface ListedRun {
   id: number;
@@ -354,17 +382,26 @@ export async function validateLandingEvidence(
 
   const interfaces = interfacePaths(plan.changed);
   if (interfaces.length > 0) {
-    const path = designVerdictPath(verification.state.stateDirectory, request.revision);
+    const { stateDirectory } = verification.state;
+    const path = designVerdictPath(stateDirectory, request.revision);
+    const staging = designStagingPath(stateDirectory, request.revision);
+    const comparisonPath = path.replace(/\.verdicts$/, '.comparison.json');
+    const read = dependencies.readVerdicts ?? ((file: string) => readFileSync(file, 'utf8'));
+    const comparison = readComparison(comparisonPath, staging, read);
+    if (comparison.problem !== undefined) return comparison.problem;
+    if (comparison.text !== undefined) {
+      const problem = comparisonProblem(comparison.text, request.revision);
+      if (problem !== undefined) return problem;
+    }
     let text: string | undefined;
     try {
-      text = (dependencies.readVerdicts ?? ((file) => readFileSync(file, 'utf8')))(path);
+      text = read(path);
     } catch {
       text = undefined;
     }
     if (text === undefined)
       return `${interfaces[0]} is an interface path and ${path} records no design verdict for the head`;
     let failing = failingVerdictRows(text);
-    const read = dependencies.readVerdicts ?? ((file: string) => readFileSync(file, 'utf8'));
     try {
       const exclusions = read(path.replace(/\.verdicts$/, '.exclusions.json'));
       if (exclusions !== undefined) {
@@ -396,6 +433,11 @@ export async function validateLandingEvidence(
         return 'design exclusion evidence could not be read';
     }
     if (failing.length > 0) return `the design verdict has failing rows: ${failing.join('; ')}`;
+    // A writer that finished during these reads may have changed the recording mode.
+    const current = readComparison(comparisonPath, staging, read);
+    if (current.problem !== undefined) return current.problem;
+    if (current.text !== comparison.text)
+      return 'the design comparison changed during verification';
   }
   return undefined;
 }

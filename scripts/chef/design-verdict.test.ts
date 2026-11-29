@@ -1,5 +1,6 @@
-import { describe, expect, test } from 'bun:test';
+import { describe, expect, spyOn, test } from 'bun:test';
 import { createHash } from 'node:crypto';
+import * as filesystem from 'node:fs';
 import {
   existsSync,
   mkdirSync,
@@ -13,6 +14,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { SWEEP_CATEGORIES } from './design-coverage.ts';
+import { designDigest, designFingerprint } from './design-exclusions.ts';
 import {
   designVerdictPath,
   failingVerdictRows,
@@ -459,6 +461,123 @@ describe('design-verdict comparison', () => {
       writeFileSync(fixture.screens, '');
       expect(run([...argv, ...capture.arguments, ...fixture.arguments]).code).toBe(1);
       expect(snapshot()).toEqual(previous);
+    });
+  });
+
+  test.each(['directory collision', 'interrupted rename'])(
+    'preserves a usable prior record after %s',
+    (failure) => {
+      withDirectory((directory) => {
+        const { argv, capture, fixture, target, rows, output } = comparisonInputs(directory);
+        const captureOnly = [...argv, ...capture.arguments];
+        const withFixture = [...captureOnly, ...fixture.arguments];
+        expect(run(captureOnly).code).toBe(0);
+        const names = readdirSync(target).toSorted();
+        const snapshot = () => names.map((name) => readFileSync(join(target, name)));
+        const previous = snapshot();
+        const updatedRows = '11a | matches | revised evidence\n';
+        writeFileSync(rows, updatedRows);
+
+        const blockedOutput = output('fixture-diff.json');
+        const rename = filesystem.renameSync;
+        let publishedRows: string | undefined;
+        let publishedFixture: Buffer | undefined;
+        if (failure === 'directory collision') mkdirSync(blockedOutput);
+        const renameSpy = spyOn(filesystem, 'renameSync').mockImplementation((from, to) => {
+          if (failure === 'interrupted rename' && to === output('comparison.json')) {
+            publishedRows = readFileSync(output('verdicts'), 'utf8');
+            publishedFixture = readFileSync(blockedOutput);
+            throw new Error('simulated I/O failure publishing the comparison');
+          }
+          rename(from, to);
+        });
+        try {
+          expect(() => run(withFixture)).toThrow(
+            failure === 'directory collision'
+              ? 'fixture-diff.json'
+              : 'simulated I/O failure publishing the comparison',
+          );
+        } finally {
+          renameSpy.mockRestore();
+        }
+        if (failure === 'interrupted rename') {
+          expect(publishedRows).toBe(updatedRows);
+          expect(publishedFixture).toEqual(readFileSync(fixture.report));
+        }
+
+        expect(snapshot()).toEqual(previous);
+        expect(readdirSync(target).toSorted()).toEqual(
+          failure === 'directory collision'
+            ? [...names, `${HEAD}.fixture-diff.json`].toSorted()
+            : names,
+        );
+        if (failure === 'directory collision') rmSync(blockedOutput, { recursive: true });
+        expect(run(withFixture).code).toBe(0);
+        expect(readFileSync(output('verdicts'), 'utf8')).toBe(updatedRows);
+      });
+    },
+  );
+
+  test('switches modes only after validation and retires evidence for exactly the recorded head', () => {
+    withDirectory((directory) => {
+      const { argv, capture, fixture, target, output, rows } = comparisonInputs(directory);
+      const coverageFlags = coverage(directory);
+      const ledgerPath = join(directory, 'coverage-ledger.txt');
+      const exclusions = join(directory, 'exclusions.json');
+      const legacyRows = '11a | drifted | Existing spacing issue\n';
+      const legacyLedger = readFileSync(ledgerPath, 'utf8');
+      writeFileSync(rows, legacyRows);
+      writeFileSync(
+        exclusions,
+        JSON.stringify({
+          head: HEAD,
+          base: CAPTURE_BEFORE,
+          verdictDigest: designDigest(legacyRows),
+          ledgerDigest: designDigest(legacyLedger),
+          exclusions: [
+            {
+              fingerprint: designFingerprint('verdict', legacyRows.trimEnd()),
+              baselineEvidence: 'Base capture shows the same spacing',
+              ownerApproval: 'https://linear.app/lost-gradient/issue/COR-2736/example#comment-123',
+              issue: 'https://linear.app/lost-gradient/issue/COR-2736/example',
+            },
+          ],
+        }),
+      );
+      expect(
+        run([...argv, ...coverageFlags, '--base', CAPTURE_BEFORE, '--exclusions', exclusions]).code,
+      ).toBe(0);
+      const unrelated = [
+        `${CAPTURE_BEFORE}.comparison.json`,
+        `${CAPTURE_BEFORE}.ledger`,
+        `${HEAD}.notes`,
+      ];
+      for (const name of unrelated) writeFileSync(join(target, name), name);
+      const snapshot = () =>
+        readdirSync(target)
+          .toSorted()
+          .map((name) => [name, readFileSync(join(target, name))]);
+      const priorLegacy = snapshot();
+      writeFileSync(rows, ROWS);
+      writeFileSync(capture.screens, '');
+      expect(run([...argv, ...capture.arguments]).code).toBe(1);
+      expect(snapshot()).toEqual(priorLegacy);
+
+      writeFileSync(capture.screens, SCREEN_ROWS.replace('better |', 'regressed | See image'));
+      expect(run([...argv, ...capture.arguments, ...fixture.arguments]).code).toBe(0);
+      for (const suffix of ['ledger', 'rows', 'exclusions.json'])
+        expect(existsSync(output(suffix))).toBe(false);
+      const priorComparison = snapshot();
+      writeFileSync(ledgerPath, '');
+      expect(run([...argv, ...coverageFlags]).code).toBe(1);
+      expect(snapshot()).toEqual(priorComparison);
+
+      writeFileSync(ledgerPath, legacyLedger);
+      expect(run([...argv, ...coverageFlags]).code).toBe(0);
+      expect(readdirSync(target).toSorted()).toEqual(
+        [...unrelated, `${HEAD}.ledger`, `${HEAD}.verdicts`].toSorted(),
+      );
+      for (const name of unrelated) expect(readFileSync(join(target, name), 'utf8')).toBe(name);
     });
   });
 

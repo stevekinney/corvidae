@@ -46,7 +46,16 @@
 // must remain unexcluded and blocking.
 
 import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  linkSync,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 
 import { z } from 'zod';
@@ -123,12 +132,123 @@ function coverageRow(blocking: readonly string[]): string {
 }
 
 const screenStatus = z.enum(['unchanged', 'changed', 'added', 'removed', 'resized']);
+const commitSha = z.string().regex(/^[0-9a-f]{40}$/);
+const screenCounts = z.record(screenStatus, z.number().int().nonnegative());
 const diffReport = z.object({
-  beforeSha: z.string().regex(/^[0-9a-f]{40}$/),
+  beforeSha: commitSha,
   afterSha: z.string(),
-  counts: z.record(screenStatus, z.number().int().nonnegative()),
+  counts: screenCounts,
   screens: z.array(z.object({ viewport: z.string().min(1), status: screenStatus })),
 });
+const sha256 = z.string().regex(/^[0-9a-f]{64}$/);
+const comparisonSource = z.object({
+  beforeSha: commitSha,
+  reportDigest: sha256,
+  screensDigest: sha256,
+  counts: screenCounts,
+  regressed: z.array(z.string().min(1)),
+  unsure: z.array(z.string().min(1)),
+});
+const comparisonRecord = z.object({
+  head: commitSha,
+  pass: z.boolean(),
+  sources: z.object({ capture: comparisonSource, fixture: comparisonSource.nullable() }),
+});
+
+function sourcesPass(sources: z.infer<typeof comparisonRecord>['sources']): boolean {
+  return Object.values(sources).every(
+    (source) => source === null || (source.regressed.length === 0 && source.unsure.length === 0),
+  );
+}
+
+/** Check the optional landing veto carried by a recorded comparison. */
+export function comparisonProblem(text: string, head: string): string | undefined {
+  try {
+    const parsed = comparisonRecord.safeParse(JSON.parse(text));
+    if (
+      !parsed.success ||
+      parsed.data.head !== head ||
+      parsed.data.pass !== sourcesPass(parsed.data.sources)
+    )
+      return 'invalid design comparison for the head';
+    return parsed.data.pass ? undefined : 'the design comparison blocks landing';
+  } catch {
+    return 'invalid design comparison for the head';
+  }
+}
+
+/** The same-head publication fence used by both recording modes and the landing gate. */
+export function designStagingPath(stateDirectory: string, head: string): string {
+  return join(dirname(designVerdictPath(stateDirectory, head)), `.${head}.comparison-staging`);
+}
+
+function publishEvidence(
+  stateDirectory: string,
+  head: string,
+  files: ReadonlyMap<string, Buffer | string>,
+  retired: readonly string[],
+): void {
+  const staging = designStagingPath(stateDirectory, head);
+  const directory = dirname(staging);
+  mkdirSync(directory, { recursive: true });
+  mkdirSync(staging);
+  let keepFence = false;
+  try {
+    const backups = new Map<string, string | undefined>();
+    // Keep publication in input order so the comparison is renamed after its evidence.
+    for (const suffix of [...retired, ...files.keys()]) {
+      const destination = join(directory, `${head}.${suffix}`);
+      const existing = lstatSync(destination, { throwIfNoEntry: false });
+      if (existing && !existing.isFile())
+        throw new Error(`Expected a regular file at ${destination}`);
+      const backup = existing && join(staging, `previous.${suffix}`);
+      if (backup !== undefined) linkSync(destination, backup);
+      backups.set(suffix, backup);
+    }
+    for (const [suffix, bytes] of files) writeFileSync(join(staging, suffix), bytes);
+
+    const changed: string[] = [];
+    try {
+      for (const [suffix, backup] of backups) {
+        const destination = join(directory, `${head}.${suffix}`);
+        if (files.has(suffix)) renameSync(join(staging, suffix), destination);
+        else if (backup !== undefined) unlinkSync(destination);
+        else continue;
+        changed.push(suffix);
+      }
+    } catch (publicationError) {
+      const rollbackErrors: unknown[] = [];
+      for (const suffix of changed.toReversed()) {
+        try {
+          const destination = join(directory, `${head}.${suffix}`);
+          const backup = backups.get(suffix);
+          if (backup === undefined) unlinkSync(destination);
+          else renameSync(backup, destination);
+        } catch (error) {
+          rollbackErrors.push(error);
+        }
+      }
+      keepFence = rollbackErrors.length > 0;
+      if (keepFence)
+        throw new AggregateError(rollbackErrors, 'Design evidence rollback failed', {
+          cause: publicationError,
+        });
+      throw publicationError;
+    }
+  } finally {
+    // Landing must refuse the head if any prior evidence could not be restored.
+    if (!keepFence) rmSync(staging, { recursive: true, force: true });
+  }
+}
+
+const legacySupplement = ['rows', 'exclusions.json'];
+const fixtureFiles = ['fixture-diff.json', 'fixture-screens.txt'];
+const comparisonFiles = [
+  'comparison.json',
+  'capture-diff.json',
+  'capture-screens.txt',
+  ...fixtureFiles,
+];
 
 function comparisonDigest(bytes: Uint8Array): string {
   return createHash('sha256').update(bytes).digest('hex');
@@ -238,46 +358,24 @@ function recordComparison(
     return { code: 1, output: `refused: ${problems.join('; ')}` };
 
   const sources = { capture: capture.evidence, fixture: fixture?.evidence ?? null };
-  const pass = Object.values(sources).every(
-    (source) => source === null || (source.regressed.length === 0 && source.unsure.length === 0),
-  );
-  const inputs = new Map([
-    [`${head}.verdicts`, rows],
-    [`${head}.capture-diff.json`, capture.report],
-    [`${head}.capture-screens.txt`, capture.screensBytes],
+  const pass = sourcesPass(sources);
+  const inputs = new Map<string, Buffer | string>([
+    ['verdicts', rows],
+    ['capture-diff.json', capture.report],
+    ['capture-screens.txt', capture.screensBytes],
   ]);
-  const fixtureReportName = `${head}.fixture-diff.json`;
-  const fixtureScreensName = `${head}.fixture-screens.txt`;
   if (fixture !== null) {
-    inputs.set(fixtureReportName, fixture.report);
-    inputs.set(fixtureScreensName, fixture.screensBytes);
+    inputs.set('fixture-diff.json', fixture.report);
+    inputs.set('fixture-screens.txt', fixture.screensBytes);
   }
-
-  const directory = dirname(designVerdictPath(resolve(stateDirectory), head));
-  const comparisonName = `${head}.comparison.json`;
-  const comparisonPath = join(directory, comparisonName);
-  const staging = join(directory, `.${head}.comparison-staging`);
-  mkdirSync(directory, { recursive: true });
-  // An exclusive staging directory keeps two comparison writers for the same head from interleaving.
-  mkdirSync(staging);
-  try {
-    for (const [name, bytes] of inputs) writeFileSync(join(staging, name), bytes);
-    writeFileSync(
-      join(staging, comparisonName),
-      `${JSON.stringify({ head, pass, sources }, null, 2)}\n`,
-    );
-
-    // Invalidate the old record before changing its inputs. A partial publish cannot authorize landing.
-    rmSync(comparisonPath, { force: true });
-    for (const name of inputs.keys()) renameSync(join(staging, name), join(directory, name));
-    if (fixture === null) {
-      rmSync(join(directory, fixtureReportName), { force: true });
-      rmSync(join(directory, fixtureScreensName), { force: true });
-    }
-    renameSync(join(staging, comparisonName), comparisonPath);
-  } finally {
-    rmSync(staging, { recursive: true, force: true });
-  }
+  inputs.set('comparison.json', `${JSON.stringify({ head, pass, sources }, null, 2)}\n`);
+  const state = resolve(stateDirectory);
+  publishEvidence(state, head, inputs, [
+    'ledger',
+    ...legacySupplement,
+    ...(fixture === null ? fixtureFiles : []),
+  ]);
+  const comparisonPath = designVerdictPath(state, head).replace(/\.verdicts$/, '.comparison.json');
   return {
     code: 0,
     output: `recorded ${comparisonPath}${pass ? '' : ' (comparison blocks landing)'}`,
@@ -358,23 +456,21 @@ export function run(argv: string[]): { code: number; output: string } {
     ledger.blocking.length === 0
       ? rowsText
       : `${rowsText.trimEnd()}\n${coverageRow(ledger.blocking)}\n`;
-  const target = designVerdictPath(resolve(stateDirectory), head);
-  mkdirSync(dirname(target), { recursive: true });
-  writeFileSync(`${target}.tmp`, text);
-  renameSync(`${target}.tmp`, target);
-  writeFileSync(target.replace(/\.verdicts$/, '.ledger'), ledgerText);
-  const exclusionPath = target.replace(/\.verdicts$/, '.exclusions.json');
-  const rowsPath = target.replace(/\.verdicts$/, '.rows');
-  if (exclusionText === undefined) {
-    rmSync(exclusionPath, { force: true });
-    rmSync(rowsPath, { force: true });
-  } else {
-    writeFileSync(rowsPath, rowsText);
-    writeFileSync(
-      exclusionPath,
+  const inputs = new Map([['ledger', ledgerText]]);
+  if (exclusionText !== undefined) {
+    inputs.set('rows', rowsText);
+    inputs.set(
+      'exclusions.json',
       JSON.stringify({ attestation: exclusionText, recordedDigest: designDigest(text) }),
     );
   }
+  inputs.set('verdicts', text);
+  const state = resolve(stateDirectory);
+  publishEvidence(state, head, inputs, [
+    ...comparisonFiles,
+    ...(exclusionText === undefined ? legacySupplement : []),
+  ]);
+  const target = designVerdictPath(state, head);
   const failing =
     exclusionText === undefined
       ? failingVerdictRows(text)
