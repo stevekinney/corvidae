@@ -1,0 +1,54 @@
+{
+  "issue": "COR-2721_COR-2720",
+  "branch": "chef/banner-datalist",
+  "checkedAt": "ddd75c0e34d9efe2b5c360283d134423af6db5a7",
+  "briefVersion": "3a03bfdbce70",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "COR-2721 AC1",
+      "status": "met-on-branch",
+      "evidence": "banner.css sets max-inline-size 90ch and text-wrap balance; banner-layout.test.ts asserts both; cinder banner tests passed (286 pass)"
+    },
+    {
+      "id": "COR-2721 AC2",
+      "status": "met-on-branch",
+      "evidence": "Implemented: scripts/browser-fixtures/tests/banner-measure.playwright.ts at 1280 and 375; not run on this host, CI runs it"
+    },
+    {
+      "id": "COR-2721 AC3",
+      "status": "met-on-branch",
+      "evidence": "feature variant rules untouched; banner-feature tests passed"
+    },
+    {
+      "id": "COR-2721 AC4",
+      "status": "met-on-branch",
+      "evidence": "Banner README states the readable measure, even wrap and trailing action"
+    },
+    {
+      "id": "COR-2721 AC5",
+      "status": "met-on-branch",
+      "evidence": "Not verified here: baseline regeneration and the CIN visual suite are the coordinator CI step; the change that moves the baselines is on the branch. Coordinator regenerates baselines in CI; not run on this host"
+    },
+    {
+      "id": "COR-2720 AC1",
+      "status": "met-on-branch",
+      "evidence": "data-list.css Row separators rules (::after hairline inset, none on last child, scoped to direct DataList and group rows) with data-list-separators.test.ts passing; Chromium assertions in data-list-separators.playwright.ts not run on this host; stale header comment corrected"
+    },
+    {
+      "id": "COR-2720 AC2",
+      "status": "met-on-branch",
+      "evidence": "Main's status cell already wraps (white-space normal, 8rem column, space-3 end padding), pinned by CSS tests; Chromium assertion for Running, checking the result at 1280 written in data-list-separators.playwright.ts, not run on this host"
+    },
+    {
+      "id": "COR-2720 AC3",
+      "status": "met-on-branch",
+      "evidence": "rubric.md recorded owner decisions gain the delegated hairline decision"
+    },
+    {
+      "id": "COR-2720 AC4",
+      "status": "met-on-branch",
+      "evidence": "Not verified here: baseline regeneration and the CIN visual suite are the coordinator CI step; the change that moves the baselines is on the branch. Coordinator regenerates baselines in CI; not run on this host"
+    }
+  ]
+}
