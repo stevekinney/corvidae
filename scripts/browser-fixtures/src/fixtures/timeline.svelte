@@ -25,7 +25,9 @@
     },
   ];
 
-  // Drawn only behind `?longTitle=1`, so the default fixture's baselines stay as they are: a
+  // The default content (the incident rail and a 20rem-wide horizontal rail, which is wider than a
+  // 320px viewport) is left out when either query section is drawn, so the page measures only the
+  // section under test. Drawn only behind `?longTitle=1`, so the default fixture's baselines stay as they are: a
   // 120-character title with no spaces (an identifier, in monospace), one with spaces, and a short
   // plain one as the control for the title's family.
   const showLongTitle = new URLSearchParams(globalThis.location.search).has('longTitle');
@@ -87,34 +89,36 @@
   };
 </script>
 
-<Timeline {entries} label="Incident timeline">
-  {#snippet marker(entry)}
-    <!-- The marker box is a centered inline-flex container, so each icon sits
+{#if !showLongTitle && !showNoTimestamp}
+  <Timeline {entries} label="Incident timeline">
+    {#snippet marker(entry)}
+      <!-- The marker box is a centered inline-flex container, so each icon sits
          optically centered. State is not colour-alone: each tone gets a
          distinct glyph shape, the tone prop still drives the marker's
          semantic styling, and the entry titles carry the state in prose. -->
-    {#if entry.tone === 'success'}
-      <span aria-hidden="true">•</span>
-    {:else if entry.tone === 'warning'}
-      <span aria-hidden="true">•</span>
-    {:else}
-      <span aria-hidden="true">•</span>
-    {/if}
-  {/snippet}
+      {#if entry.tone === 'success'}
+        <span aria-hidden="true">•</span>
+      {:else if entry.tone === 'warning'}
+        <span aria-hidden="true">•</span>
+      {:else}
+        <span aria-hidden="true">•</span>
+      {/if}
+    {/snippet}
 
-  {#snippet children(entry)}
-    {details[entry.id]}
-  {/snippet}
-</Timeline>
-
-<button id="before-horizontal-timeline" type="button">Before horizontal timeline</button>
-<div id="example-mount-horizontal" class="horizontal-layout">
-  <Timeline {entries} orientation="horizontal" label="Horizontal incident timeline">
     {#snippet children(entry)}
       {details[entry.id]}
     {/snippet}
   </Timeline>
-</div>
+
+  <button id="before-horizontal-timeline" type="button">Before horizontal timeline</button>
+  <div id="example-mount-horizontal" class="horizontal-layout">
+    <Timeline {entries} orientation="horizontal" label="Horizontal incident timeline">
+      {#snippet children(entry)}
+        {details[entry.id]}
+      {/snippet}
+    </Timeline>
+  </div>
+{/if}
 
 {#if showLongTitle}
   <div data-testid="long-title-timelines">

@@ -29,9 +29,16 @@ for (const { name, viewport, touch } of configurations) {
         Array.from(element.querySelectorAll('.cinder-timeline-item__header')).map((header) => {
           const title = header.querySelector('.cinder-timeline-item__title')!;
           const time = header.querySelector('.cinder-timeline-item__time')!;
-          const range = document.createRange();
-          range.selectNodeContents(title);
-          const firstLine = range.getClientRects()[0]!;
+          // The title is a block-level flex item with no padding or border, so its first line box
+          // starts at its top edge and is one computed line-height tall. A text Range would give the
+          // glyphs' content area instead, which sits a pixel or two inside the line box and is not
+          // what the criterion names.
+          const titleStyle = getComputedStyle(title);
+          const titleTop = title.getBoundingClientRect().top;
+          const firstLine = {
+            top: titleTop,
+            bottom: titleTop + Number.parseFloat(titleStyle.lineHeight),
+          };
           const timeBox = time.getBoundingClientRect();
           const titleBox = title.getBoundingClientRect();
           const headerBox = header.getBoundingClientRect();

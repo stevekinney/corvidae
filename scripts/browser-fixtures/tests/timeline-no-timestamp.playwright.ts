@@ -18,6 +18,7 @@ import { expect, test } from '@playwright/test';
 const configurations = [
   { name: '1280px', viewport: { width: 1280, height: 800 }, touch: false },
   { name: '320px', viewport: { width: 320, height: 800 }, touch: false },
+  { name: '320px with touch', viewport: { width: 320, height: 800 }, touch: true },
   { name: '375px with touch', viewport: { width: 375, height: 800 }, touch: true },
 ];
 
