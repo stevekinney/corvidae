@@ -16,7 +16,7 @@ Read this when the scope is a whole Linear project, or any work that spans more 
 
 ## Main health
 
-GitHub Actions is the full tier: the `main` workflow runs the full suite on every push to `main`, and its latest completed run is `main`'s health. `merge-gate.ts` warns, and never refuses, while that run is red, and reports `main health unknown` and proceeds when GitHub cannot be read. A pull request that repairs `main` is declared with `--fixes-main` on `bun scripts/chef/deliver.ts`. Read the run at a batch boundary or the end of a program run with `gh run list --workflow main.yml --branch main --limit 3`; nothing is run locally for it.
+GitHub Actions is the full tier: the `main` workflow runs the full suite nightly on `main` and on dispatch (no run per push, owner decision 2026-11-29), and its latest completed run is `main`'s health. `merge-gate.ts` warns, and never refuses, while that run is red, and reports `main health unknown` and proceeds when GitHub cannot be read. A pull request that repairs `main` is declared with `--fixes-main` on `bun scripts/chef/deliver.ts`. Read the run at a batch boundary or the end of a program run with `gh run list --workflow main.yml --branch main --limit 3`; nothing is run locally for it.
 
 When the `main` run is red, read the failed jobs with `gh run view <id> --log-failed` and route each failure to the pull request that changed its package to its owner as a fix forward ([triaging a failed gate](review-and-deliver.md#triaging-a-failed-gate)).
 

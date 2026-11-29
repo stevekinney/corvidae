@@ -8,7 +8,11 @@ type WorkflowJob = { name?: string; needs?: string | string[]; if?: string };
 
 const pullRequestWorkflow = Bun.YAML.parse(
   await Bun.file(new URL('../.github/workflows/pull-request.yml', import.meta.url)).text(),
-) as { on: WorkflowTrigger; jobs: Record<string, WorkflowJob> };
+) as {
+  on: WorkflowTrigger;
+  concurrency: unknown;
+  jobs: Record<string, WorkflowJob>;
+};
 const mainWorkflow = Bun.YAML.parse(
   await Bun.file(new URL('../.github/workflows/main.yml', import.meta.url)).text(),
 ) as { on: WorkflowTrigger };
@@ -50,6 +54,13 @@ describe('required status check workflow contract', () => {
         .toSorted(),
     );
     expect(evidence?.if).toBe(`\${{ always() && ${OPT_IN_LABEL} }}`);
+  });
+
+  test('adding another label never cancels an in-progress ci run', () => {
+    expect(pullRequestWorkflow.concurrency).toEqual({
+      group: 'pull-request-${{ github.event.pull_request.number }}-${{ github.event.label.name }}',
+      'cancel-in-progress': true,
+    });
   });
 
   test('main.yml runs nightly and on dispatch, never per push', () => {

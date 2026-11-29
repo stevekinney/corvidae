@@ -5,8 +5,8 @@
 //
 // It runs no test gate, changes no working tree and never merges the default branch into the branch.
 // The worker ran its focused checks before pushing; the text guards (`bun run lint:guards`) run here
-// on the exact tree that is pushed, in a temporary worktree, and GitHub Actions' full suite on every
-// push to `main` is the backstop (AGENTS.md "Gate on local checks").
+// on the exact tree that is pushed, in a temporary worktree, and GitHub Actions' nightly full suite
+// on `main` is the backstop (AGENTS.md "Gate on local checks").
 //
 // The steps run in order and stop at the first failure, which is named:
 //   1. head       fetch `origin/<default>` and the branch; `origin/<branch>` must be exactly the head

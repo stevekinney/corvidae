@@ -14,7 +14,9 @@ permissions:
   actions: read
 
 concurrency:
-  group: pull-request-${{ github.event.pull_request.number }}
+  # The label is part of the group: adding any other label starts a run whose jobs all skip, and
+  # with the pull request number alone that run would cancel an in-progress `ci` run.
+  group: pull-request-${{ github.event.pull_request.number }}-${{ github.event.label.name }}
   cancel-in-progress: true
 
 env:
