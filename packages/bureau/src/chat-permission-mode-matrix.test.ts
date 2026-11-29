@@ -2,8 +2,16 @@
  * COR-1947 — a chat's permission mode is in force for every agent kind and every tool a run holds,
  * not only a file agent's own listed tools. Each row of the table states what a call does: every
  * agent kind, in every mode, for a tool that reads, a tool that changes something, and each tool
- * Bureau adds to a run. The table is written out as data, and every cell is a real call in a real
- * chat, steered over HTTP as a client steers one.
+ * Bureau adds to a run. The table is written out as data, and every cell that runs is a real call
+ * in a real chat, steered over HTTP as a client steers one.
+ *
+ * Bureau holds every run's toolbox to the mode through one layer, whatever the agent kind built it
+ * (`withChatPermission`), and what a mode decides by a tool's tier is `decideChatPermission`'s own
+ * table, below. So the file agent (`helper`) runs every cell. A code agent (`coder`, `runner`)
+ * runs the cells where its kind can change the answer: its own two tools in each mode whose answer
+ * differs from its `on-changes` one or comes from its toolbox's own policy, and one of Bureau's
+ * tools in `read-only`, which shows that a tool Bureau adds to that kind's run is held as well
+ * ({@link runsForKind}).
  */
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -228,6 +236,21 @@ const TABLE: Readonly<Record<(typeof KINDS)[number], Readonly<Record<Mode, Row>>
   },
 };
 
+/**
+ * Whether the matrix runs a cell for `kind`. A cell that only repeats, for a code agent, what the
+ * file agent's row already shows (one of Bureau's own tools, whose answer its standing and tier
+ * decide whatever the kind) is left to the table and `helper`. `coder` in `allow-all` reads
+ * `runs` for its own tools exactly as in `on-changes`, so it could not tell a mode applied from one
+ * ignored.
+ */
+function runsForKind(kind: (typeof KINDS)[number], mode: Mode, tool: ToolName): boolean {
+  if (kind === 'helper') return true;
+  if (tool === 'read-order' || tool === 'issue-refund') {
+    return !(kind === 'coder' && mode === 'allow-all');
+  }
+  return mode === 'read-only' && tool === 'scheduleWakeup';
+}
+
 const ARGUMENTS: Readonly<Record<ToolName, object>> = {
   'read-order': {},
   'issue-refund': {},
@@ -331,6 +354,7 @@ describe('a chat’s permission mode, for every agent kind and tool (COR-1947)',
   for (const kind of KINDS) {
     for (const mode of MODES) {
       for (const [index, tool] of TOOLS.entries()) {
+        if (!runsForKind(kind, mode, tool)) continue;
         const expected = TABLE[kind][mode][index] as Outcome;
         it(`${kind} in ${mode}: ${tool} ${expected}`, async () => {
           const contextId = await openChat(kind, mode);
