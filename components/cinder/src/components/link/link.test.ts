@@ -175,6 +175,11 @@ describe('Link variant prop (COR-2329)', () => {
     expect(fine).toMatch(
       /\.cinder-link\[data-variant='more'\]::before \{[^}]*inset-block: min\(0px, calc\(\(100% - var\(--_cinder-link-hit\)\) \/ 2\)\)/,
     );
+    // Fractional faces round each halved inset down a layout unit, so the area never measures
+    // exactly the hit size without a floor.
+    expect(fine).toMatch(
+      /\.cinder-link\[data-variant='more'\]::before \{[^}]*min-block-size: var\(--_cinder-link-hit\); min-inline-size: var\(--_cinder-link-hit\);/,
+    );
     expect(fine).toMatch(/--_cinder-link-hit: 1\.5rem;/);
     expect(fine).toMatch(/\.cinder-link\[data-variant='more'\] \{[^}]*z-index: 1;/);
     expect(coarse).toMatch(/--_cinder-link-hit: var\(--cinder-touch-target-min\);/);

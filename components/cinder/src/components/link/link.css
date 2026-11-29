@@ -67,6 +67,10 @@
     position: absolute;
     inset-block: min(0px, calc((100% - var(--_cinder-link-hit)) / 2));
     inset-inline: min(0px, calc((100% - var(--_cinder-link-hit)) / 2));
+    /* The halved insets above each lose a layout unit (1/64px) when the face is fractional, which
+     * left a 44px hit area measuring 43.98px. The floor makes the area exactly the hit size. */
+    min-block-size: var(--_cinder-link-hit);
+    min-inline-size: var(--_cinder-link-hit);
   }
 
   @media (any-pointer: coarse) {
