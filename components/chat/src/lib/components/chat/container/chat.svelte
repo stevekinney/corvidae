@@ -235,6 +235,7 @@
     style,
     onLoadHistory,
     onStopGenerating,
+    onStopParkedApproval,
     onJumpToLatest,
     onScrollStateChange,
     onUnreadIndicatorChange,
@@ -1698,6 +1699,12 @@
       composerStatus?.kind !== 'blocked' &&
       !isComposerNoticeStatus(composerStatus),
   );
+  // A host may stop a run parked on an approval without misrepresenting it as a stream. The
+  // capability is deliberately scoped to a current, unresolved approval: lapsed and decided
+  // approvals retain the ordinary composer, as do hosts that omit the callback.
+  const composerStopping = $derived(
+    composerSending || (approvalWaiting && onStopParkedApproval !== undefined),
+  );
   let approvalFullyVisible = $state(false);
   // Whether the waiting approval's arrival placement has settled; the reminder is drawn only from
   // a settled placement, so it never takes room from the transcript while the card is being placed.
@@ -2034,7 +2041,11 @@
   /** Stopping the run sets the waiting follow-ups aside, so they are not sent behind it. */
   function stopGenerating(): void {
     followUps.discard('stopped');
-    handleStopGenerating();
+    if (composerSending) {
+      handleStopGenerating();
+      return;
+    }
+    void onStopParkedApproval?.();
   }
 
   /** Puts follow-ups back in the composer: their words after the draft, their files attached. */
@@ -3119,7 +3130,7 @@
           paused={disabled}
           {pausedReason}
           sendDisabledReason={composerSendDisabledReason}
-          sending={composerSending}
+          sending={composerStopping}
           starting={composerStarting ?? composerWaitsForHistory}
           clearOnSubmit={clearComposerOnSubmit}
           allowFollowUp={followUpsEnabled && !composerCompact}
@@ -3131,7 +3142,7 @@
           markdownStyling={composerMarkdownStyling}
           status={resolvedComposerStatus ?? availabilityComposerStatus}
           {allowAttachments}
-          onstop={composerSending ? stopGenerating : undefined}
+          onstop={composerStopping ? stopGenerating : undefined}
           {onComposerInput}
           {oncomposerkeydown}
           {oncomposerselectionchange}
