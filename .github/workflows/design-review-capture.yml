@@ -16,15 +16,14 @@
 #
 # It runs in the image and with the setup of the Interborough end-to-end job in `browser-suites.yml`, so
 # the fonts, and with them the layout, are the ones its end-to-end layout checks measure: Linux, not
-# macOS. The ref checked out is the one the run was dispatched on. `workflow_call` takes the same inputs
-# so another workflow can run it; `scripts/browser-fixtures/scripts/browser-suites-workflow.test.ts`
+# macOS. A dispatch captures its own ref. A reusable call can select a ref and namespace its artifacts;
+# `scripts/browser-fixtures/scripts/browser-suites-workflow.test.ts`
 # keeps the image tag equal to the Playwright that `bun.lock` resolves, and
 # `applications/interborough/scripts/design-review-shards.test.ts` keeps the matrix equal to the plan.
 #
-# A shard exits 0 when it wrote at least one capture or when the filter reaches none of its files, 1 when
-# it wrote none, and 2 on bad usage or a taken end-to-end port, and its conclusion follows it. The upload
-# runs either way, because the captures are taken before a specification's assertions, so a failing
-# specification keeps them and the shard's `summary.json` records its exit code. On CI the script's host
+# For filtered captures, the workflow checks the saved Playwright evidence before clearing an empty
+# run. The upload runs either way and retains the Playwright JSON and its exit code in `summary.json`.
+# On CI the script's host
 # admission reports memory and never waits (`scripts/run-exclusively.ts`), and Playwright starts its own
 # server rather than reusing one.
 name: Design review capture
@@ -49,6 +48,14 @@ on:
         default: both
   workflow_call:
     inputs:
+      ref:
+        description: Revision to capture. Empty uses the caller's ref.
+        type: string
+        default: ''
+      artifact_suffix:
+        description: Suffix to append to the capture artifact names.
+        type: string
+        default: ''
       grep:
         description: Playwright title filter, for example /agents. Empty captures every page.
         type: string
@@ -119,6 +126,7 @@ jobs:
       - run: apt-get update && apt-get install -y --no-install-recommends git unzip
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
           persist-credentials: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
@@ -140,13 +148,79 @@ jobs:
         run: |
           arguments=(--out "$GITHUB_WORKSPACE/design-review-capture" --scheme "$CAPTURE_SCHEME" --data "$CAPTURE_DATA" --shard "$CAPTURE_SHARD/6")
           if [ -n "$CAPTURE_GREP" ]; then arguments+=(--grep "$CAPTURE_GREP"); fi
-          bun scripts/design-review-capture.ts "${arguments[@]}"
+          status=0
+          bun scripts/design-review-capture.ts "${arguments[@]}" || status=$?
+          if [ -z "$CAPTURE_GREP" ] || [ "$status" -gt 1 ]; then exit "$status"; fi
+
+          # The workflow supplies the check even when the checked-out capture script is older.
+          bun - "$status" <<'JS'
+          function parseEvidence(text) {
+            try {
+              return JSON.parse(text);
+            } catch {
+              return undefined;
+            }
+          }
+
+          export function checkFilteredShard(status, scheme, grep, summaryText, reportText) {
+            const summary = parseEvidence(summaryText);
+            if ((status !== 0 && status !== 1) || !grep || summary?.grep !== grep ||
+                !Number.isSafeInteger(summary.captures) || summary.captures < 0 ||
+                !Array.isArray(summary.runs)) return undefined;
+
+            // The capture planner can skip the shard before starting Playwright.
+            if (summary.runs.length === 0) {
+              if (status === 0 && summary.captures === 0 && summary.clean === true &&
+                  reportText === undefined) return summary;
+              return undefined;
+            }
+
+            const [run] = summary.runs;
+            if (summary.runs.length !== 1 || run?.scheme !== scheme ||
+                !Array.isArray(run.ranNothing) || run.ranNothing.length !== 0) return undefined;
+            if (summary.captures > 0) {
+              if (status === 0 && run.exitCode === 0 && summary.clean === true) return summary;
+              return undefined;
+            }
+            if (run.exitCode !== 1) return undefined;
+
+            const report = parseEvidence(reportText);
+            const errors = report?.errors;
+            if (Array.isArray(report?.suites) && report.suites.length === 0 &&
+              ['expected', 'skipped', 'unexpected', 'flaky'].every((count) => report.stats?.[count] === 0) &&
+              Array.isArray(errors) && errors.length === 1 &&
+              typeof errors[0]?.message === 'string' &&
+              errors[0].message.split(/\r?\n/, 1)[0] === 'Error: No tests found.') {
+              return { ...summary, clean: true };
+            }
+            return undefined;
+          }
+
+          if (import.meta.main) {
+            const { CAPTURE_SCHEME: scheme, CAPTURE_GREP: grep, GITHUB_WORKSPACE: workspace } = process.env;
+            const directory = `${workspace}/design-review-capture`;
+            const summaryFile = Bun.file(`${directory}/summary.json`);
+            const report = Bun.file(`${directory}/playwright-${scheme}.json`);
+            const summary = checkFilteredShard(
+              Number(Bun.argv[2]), scheme, grep,
+              await summaryFile.text(),
+              (await report.exists()) ? await report.text() : undefined,
+            );
+            if (summary === undefined) {
+              console.error(`Filtered ${scheme} capture failed. See the shard's summary and Playwright report.`);
+              process.exitCode = 1;
+            } else if (summary.captures === 0 && summary.runs.length === 1) {
+              // Merge consumes clean; keep the raw exit and reporter evidence for review.
+              await Bun.write(summaryFile, JSON.stringify(summary, null, 2) + '\n');
+            }
+          }
+          JS
       # A failed upload must not hide the capture's own conclusion, so it does not fail the job.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ always() }}
         continue-on-error: true
         with:
-          name: design-review-capture-${{ github.run_id }}-${{ matrix.scheme }}-${{ matrix.shard }}
+          name: design-review-capture-${{ github.run_id }}-${{ matrix.scheme }}-${{ matrix.shard }}${{ inputs.artifact_suffix }}
           path: design-review-capture/
           retention-days: 1
           if-no-files-found: warn
@@ -162,6 +236,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
           persist-credentials: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
@@ -171,14 +246,22 @@ jobs:
       # `manifest.jsonl` and a `summary.json`.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: design-review-capture-${{ github.run_id }}-*
+          pattern: design-review-capture-${{ github.run_id }}-{light,dark}-[1-6]${{ inputs.artifact_suffix }}
           path: shards
       - name: Merge
         working-directory: applications/interborough
         shell: bash
         env:
           CAPTURE_SCHEME: ${{ inputs.scheme }}
+          ARTIFACT_SUFFIX: ${{ inputs.artifact_suffix }}
         run: |
+          # The merge script parses the scheme and shard from the end of each directory name.
+          if [ -n "$ARTIFACT_SUFFIX" ]; then
+            shopt -s nullglob
+            for artifact in "$GITHUB_WORKSPACE"/shards/*"$ARTIFACT_SUFFIX"; do
+              mv -- "$artifact" "${artifact%"$ARTIFACT_SUFFIX"}"
+            done
+          fi
           case "$CAPTURE_SCHEME" in
             light) schemes=light ;;
             dark) schemes=dark ;;
@@ -188,7 +271,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ always() }}
         with:
-          name: design-review-capture-${{ github.run_id }}
+          name: design-review-capture-${{ github.run_id }}${{ inputs.artifact_suffix }}
           path: design-review-merged/
           retention-days: 3
           if-no-files-found: warn
