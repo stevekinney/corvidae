@@ -8,7 +8,7 @@ import {
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
-import { dirname } from 'node:path';
+import { dirname, resolve as resolvePath } from 'node:path';
 import { environmentConfiguration } from '../environment-configuration.ts';
 import type { MaskRule } from '../visual-fixtures.ts';
 import { screenshotPath, type ArtifactKey } from './artifact-path.ts';
@@ -19,13 +19,14 @@ import { loadManifest } from './manifest.ts';
 // Visual diff mode
 // ---------------------------------------------------------------------------
 
-/** The three operating modes for snapshot diffing. */
-export type VisualDiffMode = 'off' | 'report' | 'block';
+/** The operating modes for fixture screenshots. */
+export type VisualDiffMode = 'off' | 'report' | 'block' | 'capture';
 
 const VALID_MODES: ReadonlySet<VisualDiffMode> = new Set<VisualDiffMode>([
   'off',
   'report',
   'block',
+  'capture',
 ]);
 
 /** Type guard narrowing an arbitrary string to a {@link VisualDiffMode}. */
@@ -49,7 +50,7 @@ export function resolveVisualDiffMode(): VisualDiffMode {
   }
 
   process.emitWarning(
-    `[cinder/testing] CINDER_VISUAL_DIFF="${raw}" is not a valid mode (off | report | block). Falling back to 'off'.`,
+    `[cinder/testing] CINDER_VISUAL_DIFF="${raw}" is not a valid mode (off | report | block | capture). Falling back to 'off'.`,
   );
   return 'off';
 }
@@ -60,7 +61,7 @@ export function resolveVisualDiffMode(): VisualDiffMode {
 
 /** Options for {@link captureScreenshot}. */
 export type CaptureScreenshotOptions = {
-  /** Mask rules from the fixture file. Elements matching these testIds are hidden during pixel comparison. */
+  /** Mask rules from the fixture file for capture and pixel comparison. */
   masks?: MaskRule[];
 };
 
@@ -329,6 +330,8 @@ function screenshotOptions(
  *
  * - `'off'` (default): writes a PNG to `screenshots/<slug>/` for manual review.
  *   No pixel comparison is performed.
+ * - `'capture'`: writes a PNG under `CINDER_VISUAL_CAPTURE_DIRECTORY` using the
+ *   baseline's relative filename. No baseline lookup or comparison is performed.
  * - `'block'`: calls `expect(page).toHaveScreenshot(...)` against the committed
  *   baseline. The test fails immediately when pixels differ beyond tolerance.
  * - `'report'`: non-blocking comparison. When a baseline exists, the diff is
@@ -357,6 +360,20 @@ export async function captureScreenshot(
   await waitForStableLayout(page);
 
   const mode = resolveVisualDiffMode();
+
+  if (mode === 'capture') {
+    const directory = environmentConfiguration().cinderVisualCaptureDirectory;
+    if (directory === undefined || directory === '') {
+      throw new Error(
+        'CINDER_VISUAL_CAPTURE_DIRECTORY is required when CINDER_VISUAL_DIFF=capture.',
+      );
+    }
+
+    const path = resolvePath(directory, ...screenshotName(key));
+    await mkdir(dirname(path), { recursive: true });
+    await page.screenshot(missingBaselineCaptureOptions(screenshotOptions(page, options), path));
+    return;
+  }
 
   if (mode === 'off') {
     await captureOffMode(page, key);

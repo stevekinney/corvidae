@@ -12,6 +12,10 @@ const schema = z.object({
     .optional()
     .transform((value) => value === '1')
     .meta({ env: 'CINDER_UPDATE_SNAPSHOTS' }),
+  cinderVisualCaptureDirectory: z
+    .string()
+    .optional()
+    .meta({ env: 'CINDER_VISUAL_CAPTURE_DIRECTORY' }),
   cinderVisualDiff: z.string().optional().meta({ env: 'CINDER_VISUAL_DIFF' }),
   corvidaeNodeBinary: z.string().optional().meta({ env: 'CORVIDAE_NODE_BINARY' }),
   nodeEnv: z.string().optional().meta({ env: 'NODE_ENV' }),
@@ -35,6 +39,7 @@ function loadEnvironment() {
     BROWSER_FIXTURE_URL: 'browserFixtureUrl',
     CINDER_TEST_COMPONENTS: 'cinderTestComponents',
     CINDER_UPDATE_SNAPSHOTS: 'cinderUpdateSnapshots',
+    CINDER_VISUAL_CAPTURE_DIRECTORY: 'cinderVisualCaptureDirectory',
     CINDER_VISUAL_DIFF: 'cinderVisualDiff',
     CORVIDAE_NODE_BINARY: 'corvidaeNodeBinary',
     NODE_ENV: 'nodeEnv',

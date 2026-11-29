@@ -109,9 +109,10 @@
   /** The checks the picker offers, each named in words with its version small beside it. */
   const checkOptions = $derived(
     form.choices.map((entry) => {
-      const version = entry.listed
-        ? copy.checkVersion(entry.version)
-        : copy.checkVersionNotInstalled(entry.version);
+      const version =
+        entry.listed || form.validators === undefined
+          ? copy.checkVersion(entry.version)
+          : copy.checkVersionNotInstalled(entry.version);
       return {
         value: entry.key,
         label: entry.label,
@@ -246,7 +247,7 @@
           onChange={(next) => (form.configuration = next)}
         />
       </div>
-    {:else if form.storedSettings !== undefined}
+    {:else if (form.validators !== undefined || checksFailed) && form.storedSettings !== undefined}
       <!-- A check the Bureau no longer lists has no schema to draw a form from, so what the goal
            keeps of it is read, never edited, and never lost. -->
       <div class="ib-goal-form__stored" data-testid="goal-check-stored-settings">

@@ -193,6 +193,18 @@ function git(runner: Runner, args: string[]): string {
   return result.stdout.trim();
 }
 
+/**
+ * The branch a run dispatches against when `--ref` is absent: the remote branch the current branch
+ * tracks, by its name on the remote, else the local name. A worker's local branch often tracks, or
+ * is pushed as, a differently named remote branch; the workflow only runs on a remote one.
+ */
+export function currentBranchRef(runner: Runner): string {
+  const local = git(runner, ['rev-parse', '--abbrev-ref', 'HEAD']);
+  const merge = runner(['git', 'config', '--get', `branch.${local}.merge`]);
+  const upstream = merge.code === 0 ? merge.stdout.trim().replace(/^refs\/heads\//, '') : '';
+  return upstream === '' ? local : upstream;
+}
+
 function targetedOptions(argv: string[]) {
   return parseOptions(argv, {
     values: [
@@ -379,7 +391,7 @@ function runTargeted(
     if (explicitLane.config !== '' && explicitLane.workspace === '' && fullDispatch)
       notes.push('--unit-config is ignored: the plan dispatches the full run');
   }
-  const ref = parsed.values['ref'] ?? git(runner, ['rev-parse', '--abbrev-ref', 'HEAD']);
+  const ref = parsed.values['ref'] ?? currentBranchRef(runner);
   if (!/^[\w./-]+$/.test(ref)) throw new UsageError(`'${ref}' is not a branch name.`);
   const problems = validateInputs(inputs, dependencies);
   if (problems.length > 0) throw new UsageError(problems.join('\n'));

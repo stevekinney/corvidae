@@ -1,22 +1,27 @@
 # No status check is required for main (.github/required-status-checks.json): this workflow is opt-in.
 # This is the quick tier, `bun run check`, split into jobs, plus the browser suites
 # (`browser-suites.yml`) when a change reaches them. The full tier runs from `main.yml`.
+#
+# Opt-in (owner decision, 2026-11-29): the jobs run only while the pull request carries the `ci`
+# label, and never on open or push, because only label changes trigger the workflow. Add `ci` to
+# run them; remove and re-add it to run them again on a new head.
+#
+# The `fast-track` label, with `ci`, skips the tests and the browser suites and keeps format, the
+# root lint and type-check, and the affected workspaces' lint and type-check. Evidence aggregate
+# records the skipped jobs as not applicable. Any label change starts a run, with the labels the
+# pull request then has, that cancels the previous one.
 name: Pull request
 
-# Opt-in (owner decision, 2026-11-29): a pull request runs these checks only when the `ci` label is
-# added to it, never on open or push. Remove and re-add the label to run them again on a new head.
 on:
   pull_request:
-    types: [labeled]
+    types: [labeled, unlabeled]
 
 permissions:
   contents: read
   actions: read
 
 concurrency:
-  # The label is part of the group: adding any other label starts a run whose jobs all skip, and
-  # with the pull request number alone that run would cancel an in-progress `ci` run.
-  group: pull-request-${{ github.event.pull_request.number }}-${{ github.event.label.name }}
+  group: pull-request-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 env:
@@ -63,7 +68,7 @@ env:
 jobs:
   static:
     name: Format and root checks
-    if: ${{ github.event.label.name == 'ci' }}
+    if: ${{ contains(github.event.pull_request.labels.*.name, 'ci') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -81,7 +86,7 @@ jobs:
       - uses: ./.github/actions/turbo-cache/restore
         with:
           name: pr-static
-      - run: bun scripts/chef/ci-replay.ts run -- bun run format:check
+      - run: bun scripts/chef/ci-replay.ts run -- bun scripts/check-changed-format.ts
         env:
           CI_REPLAY_TOKEN: ${{ github.token }}
       - run: bun scripts/chef/ci-replay.ts run -- bun run lint:root
@@ -119,7 +124,7 @@ jobs:
 
   workspaces:
     name: Affected workspaces lint and type-check
-    if: ${{ github.event.label.name == 'ci' }}
+    if: ${{ contains(github.event.pull_request.labels.*.name, 'ci') }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -170,7 +175,7 @@ jobs:
 
   tests:
     name: Affected fast-lane tests
-    if: ${{ github.event.label.name == 'ci' }}
+    if: ${{ contains(github.event.pull_request.labels.*.name, 'ci') && !contains(github.event.pull_request.labels.*.name, 'fast-track') }}
     outputs:
       junit_artifact: ${{ steps.junit.outputs.artifact-id }}
     runs-on: ubuntu-latest
@@ -256,7 +261,7 @@ jobs:
   # sits in no workspace, so a change to it selects both by name.
   browser-selection:
     name: Browser suites selection
-    if: ${{ github.event.label.name == 'ci' }}
+    if: ${{ contains(github.event.pull_request.labels.*.name, 'ci') && !contains(github.event.pull_request.labels.*.name, 'fast-track') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     outputs:
@@ -316,7 +321,7 @@ jobs:
   evidence:
     name: Evidence aggregate
     needs: [static, workspaces, tests, browser-selection, browser]
-    if: ${{ always() && github.event.label.name == 'ci' }}
+    if: ${{ always() && contains(github.event.pull_request.labels.*.name, 'ci') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -342,7 +347,7 @@ jobs:
         env:
           CI_REPLAY_TOKEN: ${{ github.token }}
           CI_EVIDENCE_NEEDS: ${{ toJSON(needs) }}
-          CI_EVIDENCE_NOT_APPLICABLE: ${{ needs.browser-selection.outputs.fixtures != 'true' && needs.browser-selection.outputs.interborough != 'true' && '["browser"]' || '[]' }}
+          CI_EVIDENCE_NOT_APPLICABLE: ${{ contains(github.event.pull_request.labels.*.name, 'fast-track') && '["tests","browser-selection","browser"]' || needs.browser-selection.outputs.fixtures != 'true' && needs.browser-selection.outputs.interborough != 'true' && '["browser"]' || '[]' }}
           CI_EVIDENCE_EXPECTED_JOBS: '["static","workspaces","tests","browser-selection","browser"]'
           CI_EVIDENCE_TEST_REPORT_DIRECTORY: ci-evidence-tests
         run: bun scripts/chef/ci-replay.ts run -- bun scripts/chef/ci-evidence-workflow.ts ci-evidence-receipt.json

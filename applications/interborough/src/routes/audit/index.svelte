@@ -335,13 +335,20 @@
       target: event.target,
     })),
   );
-  const columns: DataTableColumn<EventRow>[] = [
+  const columns = $derived<DataTableColumn<EventRow>[]>([
     { key: 'when', label: copy.columns.when },
     { key: 'who', label: copy.columns.who },
     // What is the row's header and the only semibold cell (row 82f); When is a plain time.
     { key: 'what', label: copy.columns.what, rowHeader: true },
-    { key: 'target', label: copy.columns.target, truncate: true, maxWidth: TARGET_COLUMN_WIDTH },
-  ];
+    // The phone's fitted list preserves the target as a wrapped card value; desktop keeps its
+    // compact one-line target, which retains Cinder's full-text tooltip.
+    {
+      key: 'target',
+      label: copy.columns.target,
+      truncate: !phoneViewport.current,
+      maxWidth: TARGET_COLUMN_WIDTH,
+    },
+  ]);
 
   const selectionLocation = routerSelectionLocationFor('/health/audit');
 

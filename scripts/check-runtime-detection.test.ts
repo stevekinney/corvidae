@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import ts from 'typescript';
 import {
+  entriesWithoutReason,
   findRuntimeDetection,
   isProductionSource,
   judge,
@@ -181,12 +182,14 @@ describe('scanning a repository', () => {
     ));
 });
 
-test('the repository holds no runtime detection outside the allowlist', async () => {
-  const allowlist: RuntimeDetectionAllowlistEntry[] = await Bun.file(
-    join(import.meta.dir, 'runtime-detection-allowlist.json'),
-  ).json();
-  const verdict = judge(await scan(), allowlist);
-  expect(verdict.unlisted).toEqual([]);
-  expect(verdict.stale).toEqual([]);
-  for (const entry of allowlist) expect(entry.reason.trim().length).toBeGreaterThanOrEqual(20);
+test('an allowlist entry needs a reason of at least 20 characters', () => {
+  const entry = (reason: string): RuntimeDetectionAllowlistEntry => ({
+    file: 'packages/a/src/a.ts',
+    kind: 'typeof-bun',
+    count: 1,
+    reason,
+  });
+  const explained = entry('twenty characters ok');
+  const padded = entry('   too short         ');
+  expect(entriesWithoutReason([explained, padded])).toEqual([padded]);
 });
