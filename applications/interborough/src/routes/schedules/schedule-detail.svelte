@@ -270,7 +270,8 @@
     <NotFoundState
       title={copy.notFound.title}
       description={copy.notFound.description}
-      view="schedules"
+      back={copy.notFound.back}
+      search={false}
     />
   {:else}
     {@const allowed = actionsOf(target)}

@@ -16,7 +16,10 @@ import type { Page } from '@playwright/test';
 import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
 import { chooseAuditFilter } from './audit-support.ts';
 import { answerAuditAsDesigned } from './board-activity-world.ts';
-import { captureForDesignReview } from './design-review-capture.ts';
+import {
+  captureForDesignReview,
+  captureForDesignReviewWithPhone,
+} from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
 
@@ -429,7 +432,7 @@ test.describe('Health › Audit log on the sample world', () => {
       'Answer in as many sentences as the question needs, and',
       'link the order page whenever an order number appears.',
       footer,
-      ...Array.from({ length: 60 }, (_, index) => `Follow rule ${index + 1} before replying.`),
+      ...Array.from({ length: 59 }, (_, index) => `Follow rule ${index + 1} before replying.`),
     ].join('\n');
     await answerBureau(page, {
       'bureau.audit.query': (params) =>
@@ -491,22 +494,64 @@ test.describe('Health › Audit log on the sample world', () => {
 
     // 82q: a diff clamped to a few lines, with a footer that counts and a Show all at its right.
     const diff = pane.getByTestId('audit-instruction-diff');
-    await expect(diff).toContainText(/Showing 6 of \d+ changed lines/);
-    await expect(diff.locator('.cinder-source-diff-viewer__line-code').first()).toHaveText(header);
+    await expect(diff).toContainText('Showing 6 of 64 changed lines');
+    const context = diff.locator('[data-cinder-line-kind="context"]');
+    await expect(context.filter({ hasText: header })).toHaveCount(1);
+    await expect(context.filter({ hasText: footer })).toHaveCount(1);
     const removed = diff.locator('[data-cinder-line-kind="removal"]');
     await expect(removed.first()).toContainText('Always answer within two sentences.');
+    const added = diff.locator('[data-cinder-line-kind="addition"]');
+    await expect(added.nth(0)).toContainText(
+      'Answer in as many sentences as the question needs, and',
+    );
+    await expect(added.nth(1)).toContainText(
+      'link the order page whenever an order number appears.',
+    );
     const showAll = diff.getByRole('button', { name: 'Show all' });
-    await expect(showAll).toBeVisible();
+    const expectShowAllTarget = async () => {
+      await expect(showAll).toBeVisible();
+      const target = await showAll.evaluate((element) => {
+        const touch = matchMedia('(any-pointer: coarse)').matches;
+        if (touch) element.scrollIntoView({ block: 'center' });
+        const { x, y, width, height } = element.getBoundingClientRect();
+        const footer = element.parentElement;
+        if (footer === null) throw new Error('Show all has no footer');
+        const footerRight =
+          footer.getBoundingClientRect().right -
+          Number.parseFloat(getComputedStyle(footer).paddingRight);
+        const centerX = x + width / 2;
+        const centerY = y + height / 2;
+        const targetHeight = touch ? 44 : 24;
+        const targetEdges = [
+          { x: centerX, y: centerY - targetHeight / 2 + 1 },
+          { x: centerX, y: centerY + targetHeight / 2 - 1 },
+        ];
+        return {
+          width,
+          height,
+          rightInset: footerRight - (x + width),
+          reachesTargetEdges: targetEdges.every(
+            ({ x, y }) => document.elementFromPoint(x, y) === element,
+          ),
+        };
+      });
+      expect(target.width).toBeGreaterThanOrEqual(24);
+      expect(target.height).toBeGreaterThanOrEqual(24);
+      expect(Math.abs(target.rightInset)).toBeLessThan(1);
+      expect(target.reachesTargetEdges).toBe(true);
+    };
+    await expectShowAllTarget();
 
-    await captureForDesignReview(page, {
+    await captureForDesignReviewWithPhone(page, {
       route: '/health/audit',
       state: 'a long change',
       source: SOURCE,
+      ready: expectShowAllTarget,
     });
     await checkA11y('health audit log, a long change');
     await showAll.click();
     await expect(diff.getByRole('button', { name: 'Show all' })).toHaveCount(0);
-    await expect(diff).toContainText('Follow rule 60 before replying.');
+    await expect(diff).toContainText('Follow rule 59 before replying.');
   });
 
   test('a very long target is one line in its row and whole in the pane, with its length and Copy key', async ({
@@ -617,6 +662,33 @@ test.describe('Health › Audit log on the sample world', () => {
       client: document.documentElement.clientWidth,
     }));
     expect(widths.scroll).toBeLessThanOrEqual(widths.client);
+  });
+
+  test('at 320 wide, an Agents row is whole and opens without horizontal clipping', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await answerAuditAsDesigned(page);
+    await openAudit(page);
+    await chooseAuditFilter(page, 'Who', 'Agents');
+
+    const row = rows(page).first();
+    await expect(row).toContainText('Tool runner');
+    await expect(row).toContainText('Asked to refund order 4471');
+    const cells = row.locator('th, td');
+    await expect(cells).toHaveCount(4);
+    const cellWidths = await cells.evaluateAll((all) =>
+      all.map((cell) => ({ client: cell.clientWidth, scroll: cell.scrollWidth })),
+    );
+    for (const cell of cellWidths) expect(cell.scroll).toBeLessThanOrEqual(cell.client);
+
+    await captureForDesignReview(page, {
+      route: '/health/audit',
+      state: 'Agents filtered at 320px',
+      source: SOURCE,
+    });
+    await row.click();
+    await expect(page.getByTestId('audit-detail')).toBeVisible();
   });
 
   test('narrows by who, action and text, holds the filters in the address, and opens the first event each filter lists', async ({

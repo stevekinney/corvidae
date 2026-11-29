@@ -60,6 +60,7 @@
   import { queryAudit } from '../../lib/bureau-audit.ts';
   import { combinePages } from '../../lib/combine-pages.ts';
   import { faultErrorStateAdvice } from '../../lib/faults.ts';
+  import { phoneViewport } from '../../lib/phone-viewport.svelte.ts';
   import { createBureauClient } from '../../lib/bureau-api.ts';
   import { queryKeys } from '../../lib/query.ts';
   import { router } from '../../lib/router.svelte.ts';
@@ -604,6 +605,7 @@
                 {rows}
                 caption={copy.caption}
                 density="condensed"
+                fit={phoneViewport.current}
                 class="ib-audit__table"
                 getRowId={(row) => row.id}
                 groupBy={(row) => dayGroupOf(row.at, now)}

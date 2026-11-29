@@ -26,12 +26,18 @@ import { readBoxes } from './read-boxes.ts';
 test.use({ baseURL: E2E_SHOWCASE_URL, timezoneId: SAMPLE_TIME_ZONE });
 
 const SOURCE = 'goal-page-states.spec.ts';
-const WIDTHS = [1280, 375] as const;
+const WIDTHS = [1280, 1920, 375] as const;
 
 type JsonRecord = Record<string, unknown>;
 
 /** When the captioned working goal was created and made its first attempt: Mon, Nov 2, 10:41 AM (67x). */
 const WORKING_GOAL_CREATED = Date.parse('2026-11-02T10:41:00-06:00');
+/** The two attempts the captioned state shows, in its viewer's Central time. */
+const WORKING_ATTEMPT_TIMES = {
+  first: Date.parse('2026-11-02T10:41:00-06:00'),
+  newest: Date.parse('2026-11-02T10:44:00-06:00'),
+} as const;
+const WORKING_FIRST_ATTEMPT_FEEDBACK = 'Summary listed 3 of 4 refunds waiting for approval';
 /** How long the run of the attempt being checked took: the sample world's second attempt's run. */
 const WORKING_ATTEMPT_RUN_MILLISECONDS =
   SAMPLE_WORLD_DURATIONS.summarizeRefundsSecondAttempt * 1000;
@@ -114,19 +120,6 @@ async function answerAsWorkingGoal(page: Page): Promise<void> {
     const goal = answer.result ?? {};
     const attempts = (goal['attempts'] as JsonRecord[] | undefined) ?? [];
     const newest = Math.max(...attempts.map((attempt) => Number(attempt['attemptIndex'])));
-    // The captioned goal is today's (67x: created Mon, Nov 2, 10:41 AM, its first attempt then):
-    // every time the goal records moves by the same amount, so each attempt keeps its own span, and
-    // what each attempt's run took is still read from the run.
-    const first = attempts.find((attempt) => Number(attempt['attemptIndex']) === 0);
-    const shift =
-      WORKING_GOAL_CREATED - Date.parse(String(first?.['startedAt'] ?? goal['createdAt']));
-    const moved = (value: unknown): unknown =>
-      typeof value === 'string' && Number.isFinite(Date.parse(value))
-        ? new Date(Date.parse(value) + shift).toISOString()
-        : value;
-    const newestStarted = attempts.find((attempt) => Number(attempt['attemptIndex']) === newest)?.[
-      'startedAt'
-    ];
     await route.fulfill({
       response,
       json: {
@@ -137,24 +130,28 @@ async function answerAsWorkingGoal(page: Page): Promise<void> {
           terminalReason: null,
           closedAt: null,
           cancellation: null,
-          createdAt: moved(goal['createdAt']),
+          createdAt: new Date(WORKING_GOAL_CREATED).toISOString(),
           // The move to checking is the goal's last write, made as the newest attempt's run ended.
           updatedAt: new Date(
-            Date.parse(String(moved(newestStarted))) + WORKING_ATTEMPT_RUN_MILLISECONDS,
+            WORKING_ATTEMPT_TIMES.newest + WORKING_ATTEMPT_RUN_MILLISECONDS,
           ).toISOString(),
           attempts: attempts.map((attempt) =>
             Number(attempt['attemptIndex']) === newest
               ? {
                   ...attempt,
-                  startedAt: moved(attempt['startedAt']),
+                  startedAt: new Date(WORKING_ATTEMPT_TIMES.newest).toISOString(),
                   status: 'evaluating',
                   completedAt: null,
                   finishReason: null,
                 }
               : {
                   ...attempt,
-                  startedAt: moved(attempt['startedAt']),
-                  completedAt: moved(attempt['completedAt']),
+                  startedAt: new Date(WORKING_ATTEMPT_TIMES.first).toISOString(),
+                  completedAt: new Date(
+                    WORKING_ATTEMPT_TIMES.first +
+                      SAMPLE_WORLD_DURATIONS.summarizeRefundsFirstAttempt * 1000,
+                  ).toISOString(),
+                  feedback: WORKING_FIRST_ATTEMPT_FEEDBACK,
                 },
           ),
         },
@@ -172,12 +169,45 @@ for (const width of WIDTHS) {
       const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
       await answerAsWorkingGoal(page);
       await openGoal(page, `/goals/${encodeURIComponent(world.goals.summarizeRefunds)}`, width);
-      await expect(page.locator('[data-attempt]').first()).toHaveAttribute(
-        'data-status-word',
-        /Running/,
+      const attempts = page.locator('[data-attempt]');
+      const checking = attempts.first();
+      const previous = attempts.nth(1);
+      await expect(checking).toHaveAttribute('data-status-word', 'Running, checking the result');
+      // What its run took, never the time since it started (67x), with the recorded first
+      // attempt and check feedback beside it. The visible copy has commas, not middle dots.
+      await expect(checking).toContainText('10:44 AM');
+      await expect(checking).toContainText('Tool runner, Agent took 1 min 12 s');
+      await expect(previous).toHaveAttribute('data-status-word', 'Check not met');
+      await expect(previous).toContainText('10:41 AM');
+      await expect(previous).toContainText(
+        'Tool runner, took 2 min 5 s, summary listed 3 of 4 refunds waiting for approval',
       );
-      // What its run took, never the time since it started (67x).
-      await expect(page.locator('[data-attempt]').first()).toContainText('Agent took 1 min 12 s');
+      await expect(page.getByTestId('goal-facts')).toContainText('Mon, Nov 2, 10:41 AM by you');
+
+      const status = checking.locator(
+        width >= 640
+          ? '.cinder-stacked-list-item__status'
+          : '.cinder-stacked-list-item__status-inline',
+      );
+      await expect(status).toHaveText('Running, checking the result');
+      expect(await status.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
+        true,
+      );
+      const {
+        status: statusBox,
+        title,
+        time,
+      } = await readBoxes(page, {
+        status,
+        title: checking.getByRole('link', { name: 'Attempt 2', exact: true }),
+        time: checking.locator('time'),
+      });
+      if (width >= 640) {
+        expect(title.x).toBeGreaterThanOrEqual(statusBox.x + statusBox.width - 1);
+        expect(time.x).toBeGreaterThanOrEqual(title.x + title.width - 1);
+      } else {
+        expect(statusBox.y).toBeGreaterThanOrEqual(title.y + title.height - 1);
+      }
       await captureForDesignReview(page, {
         route: '/goals/:goal',
         state: 'working',
@@ -258,5 +288,34 @@ for (const width of WIDTHS) {
       await attempt.click();
       await expect(page).toHaveURL((url) => url.pathname === expectedPath);
     });
+  });
+}
+
+for (const width of [1280, 768, 375]) {
+  test(`/goals/:goal Summarize open refunds stop confirmation while checking at ${String(width)}px`, async ({
+    page,
+  }) => {
+    const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
+    await answerAsWorkingGoal(page);
+    await openGoal(page, `/goals/${encodeURIComponent(world.goals.summarizeRefunds)}`, width);
+    await page.getByRole('button', { name: 'Stop goal', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Stop Summarize open refunds?' });
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toContainText(
+      'Attempt 2 has finished and its result is being checked. Stopping cancels the check, and the work the attempt did stays in its run. No more attempts start. You can start the goal again later.',
+    );
+    const cancel = dialog.getByRole('button', { name: 'Keep running', exact: true });
+    await expect(cancel).toBeVisible();
+    const stop = dialog.getByRole('button', { name: 'Stop goal', exact: true });
+    await expect(stop).toBeEnabled();
+    await expect(stop.locator('svg')).toHaveCount(1);
+    await captureForDesignReview(page, {
+      route: '/goals/:goal',
+      state: 'stop goal confirmation while checking',
+      source: SOURCE,
+    });
+    await cancel.click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Stop goal', exact: true })).toBeEnabled();
   });
 }

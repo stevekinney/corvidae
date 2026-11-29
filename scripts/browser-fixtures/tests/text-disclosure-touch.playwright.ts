@@ -11,7 +11,7 @@ const TOGGLE = '.cinder-text__toggle';
 const ACTION = '[data-testid="clamped-text-action"]';
 
 async function openText(page: Page): Promise<void> {
-  await page.goto(fixtureRoute('text'), { waitUntil: 'load' });
+  await page.goto(`${fixtureRoute('text')}&case=text-disclosure`, { waitUntil: 'load' });
   await page.locator(TOGGLE).waitFor({ state: 'visible' });
 }
 

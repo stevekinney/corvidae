@@ -112,7 +112,7 @@ function sayHello(): Goal {
 }
 
 /** The captioned working goal (Nov 2): attempt 2's result is being checked. */
-function checkingRefunds(finishReason: string | null = null): Goal {
+function checkingRefunds(finishReason: string | null = null, withFeedback = false): Goal {
   return goalFixture('summarize-open-refunds', {
     agentName: 'tool-runner',
     identity: { name: 'Summarize open refunds', version: '1' },
@@ -128,6 +128,7 @@ function checkingRefunds(finishReason: string | null = null): Goal {
         status: 'failed',
         startedAt: '2026-11-02T16:41:00.000Z',
         completedAt: '2026-11-02T16:43:05.000Z',
+        feedback: withFeedback ? 'Summary listed 3 of 4 refunds waiting for approval' : null,
       }),
       goalAttemptFixture('working-2', {
         attemptIndex: 1,
@@ -505,7 +506,7 @@ describe('a goal that is done (rows 67t, 67u and 67v)', () => {
 
 describe('a goal whose result is being checked (rows 67w, 67x and 67y)', () => {
   test('lists attempt 2 as Running, checking the result, with what the agent took', () => {
-    const rows = attemptRows(checkingRefunds(), {
+    const rows = attemptRows(checkingRefunds(null, true), {
       agent: 'Tool runner',
       zone: ZONE,
       now: 0,
@@ -513,7 +514,11 @@ describe('a goal whose result is being checked (rows 67w, 67x and 67y)', () => {
     });
     expect(rows.map((row) => [row.title, row.word, row.lineTwo])).toEqual([
       ['Attempt 2', 'Running, checking the result', 'Tool runner, Agent took 1 min 12 s'],
-      ['Attempt 1', 'Check not met', 'Tool runner, took 2 min 5 s'],
+      [
+        'Attempt 1',
+        'Check not met',
+        'Tool runner, took 2 min 5 s, summary listed 3 of 4 refunds waiting for approval',
+      ],
     ]);
   });
 

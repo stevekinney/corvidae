@@ -15,6 +15,8 @@ import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 
 import { ConnectionMonitor } from '../../app/connection.svelte.ts';
+import { VIEW_COPY } from '../../app/copy/view-pages.ts';
+import { RETRY_LABEL } from '../../app/copy/views.ts';
 import { WORKFLOW_COPY } from '../../app/copy/workflows.ts';
 import { STUB_REMOTE_WORKFLOW_DIRECTORY, StubFault } from '../../lib/bureau-stub.test-support.ts';
 import { router } from '../../lib/router.svelte.ts';
@@ -637,15 +639,12 @@ describe('an invalid file', () => {
 });
 
 describe('while the file loads', () => {
-  test('shows the heading and the tabs at once, with Save off (row 65u)', async () => {
-    let reads = 0;
+  test('shows the heading and the tabs at once, with Save off and no file path (row 65u)', async () => {
     const answer = held<unknown>();
     const { container, getByRole } = open('/workflows/digest/edit');
-    const file = stub?.file('digest');
     stub?.on('bureau.workflows.get', () => {
-      reads += 1;
-      // The frame's probe reads first and finds the file; the page's own read waits.
-      return reads === 1 ? file : answer.promise;
+      // The frame and page share this first read, so holding it holds the editor too.
+      return answer.promise;
     });
 
     await waitFor(() => expect(editorOf(container)?.dataset['condition']).toBe('loading'));
@@ -656,27 +655,29 @@ describe('while the file loads', () => {
     expect((getByRole('button', { name: EDITOR.saveAction }) as HTMLButtonElement).disabled).toBe(
       true,
     );
+    expect(root.querySelector('[data-testid="workflow-file-path"]')).toBeNull();
 
-    answer.settle(file);
+    answer.settle(stub?.file('digest'));
     await waitFor(() => expect(editorOf(container)?.dataset['condition']).toBe('ready'));
   });
 });
 
 describe('a read or a write that fails', () => {
-  test('says the workflow could not be loaded when the page’s read fails after the frame’s, and reads again on retry', async () => {
+  test('shows the frame error when the shared first read fails, and opens the editor on retry', async () => {
     const { container, findByRole } = open('/workflows/digest/edit');
     let reads = 0;
     const original = stub?.world.files[0];
     stub?.on('bureau.workflows.get', () => {
       reads += 1;
-      // The frame's probe reads first and finds the file; the page's read is refused.
-      if (reads === 1 || reads > 2) return original;
-      throw workflowFaults.unprocessable('Refused.');
+      if (reads === 1) throw workflowFaults.unavailable();
+      return original;
     });
-    await waitFor(() => expect(container.textContent).toContain(WORKFLOW_COPY.loadFailed.title));
-    await fireEvent.click(await findByRole('button', { name: 'Try again' }));
+    expect(
+      await findByRole('heading', { level: 1, name: VIEW_COPY.workflows.error.title }),
+    ).not.toBeNull();
+    await fireEvent.click(await findByRole('button', { name: RETRY_LABEL }));
     await ready(container);
-    expect(container.textContent).not.toContain(WORKFLOW_COPY.loadFailed.title);
+    expect(reads).toBe(2);
   });
 
   test('says the installation does not let you, for a forbidden save, and writes nothing', async () => {

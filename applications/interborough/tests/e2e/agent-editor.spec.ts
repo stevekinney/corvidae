@@ -4,7 +4,7 @@
  * and the abilities of the chosen model. The host's home connects one provider (`anthropic`), so
  * the others are not connected. The editor's other fields are in `24-define-agents.spec.ts`; Try it and Duplicate are at the end of this file.
  */
-import type { APIRequestContext, Page } from '@playwright/test';
+import type { APIRequestContext, Page, Route } from '@playwright/test';
 import { existsSync } from 'node:fs';
 
 import { AGENT_EDITOR_COPY, AGENT_PAGE_COPY } from '../../src/app/copy/agents.ts';
@@ -15,6 +15,7 @@ import {
   addTools,
   agentDirectory,
   bureau,
+  createAgentFile,
   faultCodeOf,
   readAgent,
   readCatalog,
@@ -26,6 +27,52 @@ import { readBoxes } from './read-boxes.ts';
 
 const copy = AGENT_EDITOR_COPY.model;
 const WIDTHS = [375, 1280] as const;
+
+test('/agents/:agent/edit keeps the named heading while its definition loads (43h)', async ({
+  page,
+  request,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const agentId = `e2e-editor-loading-${crypto.randomUUID()}`;
+  const release = Promise.withResolvers<void>();
+  const waiting = Promise.withResolvers<void>();
+  let created = false;
+  await page.route('**/jsonrpc', async (route: Route) => {
+    const call = route.request().postDataJSON() as { method?: string } | null;
+    if (call?.method !== 'bureau.agents.catalog') return route.fallback();
+    // The frame probe seeds only the saved name. Holding the editor's catalog read keeps its
+    // named loading shell visible without racing unrelated definition reads.
+    waiting.resolve();
+    await release.promise;
+    return route.fallback();
+  });
+  try {
+    await createAgentFile(request, agentId, { name: 'Tool runner' });
+    created = true;
+    const navigation = page.goto(`/agents/${agentId}/edit`);
+    void navigation.catch((error: unknown) => waiting.reject(error));
+    await waiting.promise;
+    await expect(
+      page.getByRole('heading', { level: 1, name: AGENT_EDITOR_COPY.editHeading('Tool runner') }),
+    ).toBeVisible();
+    await expect(page.getByTestId('agent-loading')).toBeVisible();
+    await expect(
+      page.locator('[data-testid="agent-loading"] .cinder-skeleton-field-control'),
+    ).toHaveCount(4);
+    await captureForDesignReview(page, {
+      route: '/agents/:agent/edit',
+      state: 'loading agent',
+      source: 'agent-editor.spec.ts',
+    });
+    release.resolve();
+    await navigation;
+    await expect(page.locator('[data-view="agent-editor"]')).toHaveAttribute('data-state', 'ready');
+  } finally {
+    release.resolve();
+    await page.unroute('**/jsonrpc');
+    if (created) await removeAgent(request, agentId);
+  }
+});
 
 for (const width of WIDTHS) {
   test.describe(`the model field at ${width} pixels`, () => {

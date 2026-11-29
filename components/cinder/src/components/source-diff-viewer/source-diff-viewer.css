@@ -43,24 +43,25 @@
     box-shadow: var(--_cinder-focus-ring-shadow);
   }
 
-  .cinder-source-diff-viewer__show-all {
-    appearance: none;
-    display: inline-flex;
-    align-items: center;
+  .cinder-source-diff-viewer__show-all.cinder-button {
     gap: var(--cinder-space-1);
-    padding: 0;
-    border: 0;
-    border-radius: var(--cinder-radius-sm);
-    background: none;
-    color: var(--cinder-accent-text);
     font: inherit;
-    font-weight: var(--cinder-font-medium);
-    white-space: nowrap;
-    cursor: pointer;
+    text-decoration: none;
+  }
+
+  /* The default footer's action must own the fine-pointer 24px floor too. On a coarse pointer,
+     Button supplies its non-layout 44px hit target without changing this link-like face. */
+  .cinder-source-diff-viewer:not([data-cinder-variant='inline'])
+    .cinder-source-diff-viewer__show-all.cinder-button {
+    min-block-size: var(--_cinder-painted-height-xs);
+  }
+
+  .cinder-source-diff-viewer__footer-status + .cinder-source-diff-viewer__show-all {
+    margin-inline-start: auto;
   }
 
   @media (hover: hover) {
-    .cinder-source-diff-viewer__show-all:hover {
+    .cinder-source-diff-viewer__show-all.cinder-button:hover {
       text-decoration: underline;
       text-underline-offset: 0.15em;
     }
@@ -191,6 +192,18 @@
     padding: 0;
     border: 0;
     background: none;
+  }
+
+  @media (any-pointer: coarse) {
+    /* Reserve Button's hit-area overhang, including when the diff frame clips its contents. */
+    .cinder-source-diff-viewer
+      .cinder-source-diff-viewer__footer:has(> .cinder-source-diff-viewer__show-all) {
+      padding-block: calc((var(--cinder-touch-target-min) - var(--_cinder-painted-height-xs)) / 2);
+    }
+
+    .cinder-source-diff-viewer__show-all.cinder-button[data-cinder-hit-target='44'] {
+      min-block-size: var(--_cinder-painted-height-xs);
+    }
   }
 
   @media (forced-colors: active) {

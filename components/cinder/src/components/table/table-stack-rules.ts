@@ -217,15 +217,16 @@ const CARD_RULES: readonly StackRule[] = [
     declarations:
       'content: attr(data-cinder-stack-label); flex: 0 0 var(--_cinder-table-stack-label-size); color: var(--cinder-text-muted); font-weight: var(--cinder-font-normal);',
   },
-  // A field's value shares the line with its label and wraps inside its own column.
+  // A field's value shares the line with its label and wraps inside its own column, even when its
+  // desktop presentation keeps one line.
   {
     selectors: ['& .cinder-table__body .cinder-table__cell > *'],
-    declarations: 'min-inline-size: 0;',
+    declarations: 'min-inline-size: 0; white-space: normal;',
   },
-  // A truncating value fills what its label leaves and ends in an ellipsis there.
+  // A truncating value fills what its label leaves and wraps as the full card value.
   {
     selectors: ['& .cinder-table__body .cinder-table__cell > .cinder-table__cell-text'],
-    declarations: 'flex: 1 1 0;',
+    declarations: 'flex: 1 1 0; overflow: visible; text-overflow: clip; white-space: normal;',
   },
   // A cell with nothing in it, and its label, are not drawn. The server marks a cell with no content
   // at all; a cell whose content rendered nothing (an `{#if}` that is false) holds only comments, so

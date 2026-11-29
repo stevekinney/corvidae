@@ -1503,6 +1503,7 @@
       .cinder-table__cell
       > * {
       min-inline-size: 0;
+      white-space: normal;
     }
     .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):not(
         :has(
@@ -1513,6 +1514,9 @@
       .cinder-table__cell
       > .cinder-table__cell-text {
       flex: 1 1 0;
+      overflow: visible;
+      text-overflow: clip;
+      white-space: normal;
     }
     .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):not(
         :has(
@@ -2585,6 +2589,7 @@
       .cinder-table__cell
       > * {
       min-inline-size: 0;
+      white-space: normal;
     }
     .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:not(
         :has(
@@ -2595,6 +2600,9 @@
       .cinder-table__cell
       > .cinder-table__cell-text {
       flex: 1 1 0;
+      overflow: visible;
+      text-overflow: clip;
+      white-space: normal;
     }
     .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:not(
         :has(
