@@ -1,7 +1,7 @@
 {
   "issue": "COR-2793_COR-2849_COR-2854",
   "branch": "chef/timeline-payload",
-  "checkedAt": "15e4937da86165d0937071c6315973d71ec75f32",
+  "checkedAt": "fcaa16e6d532eefe2bba7c1037cb6ce246f0c39d",
   "briefVersion": "9bbc91e7664a",
   "status": "READY",
   "criteria": [
