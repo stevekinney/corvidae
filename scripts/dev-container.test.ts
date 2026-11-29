@@ -62,6 +62,10 @@ describe('the Dev Container', () => {
     expect(dockerfile).toMatch(/^ENV TURBO_CONCURRENCY=1$/mu);
   });
 
+  test('runs the routed root stages itself instead of sending them to a Sprite', () => {
+    expect(dockerfile).toMatch(/^ENV CORVIDAE_RUN_LOCALLY=1$/mu);
+  });
+
   test('installs Chromium for the Playwright version the lockfile resolves', () => {
     // COR-1379: the browser-fixture suite in `bun run test` failed with no browser installed.
     const locked = /"playwright-core": \["playwright-core@([^"]+)"/u.exec(lockfile)?.[1];

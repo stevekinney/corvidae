@@ -317,7 +317,7 @@ describe('internal workspace architecture', () => {
     const { scripts = {} } = await readManifest('.');
     // The whole chain runs under one host lock, so a validate keeps its place from lint to audit
     // instead of rejoining the queue at every stage.
-    const validationChain = scripts['validate']?.match(
+    const validationChain = scripts['validate:local']?.match(
       /^bun scripts\/run-exclusively\.ts '([^']+)'$/,
     );
     const validationStages = validationChain?.[1]?.split(' && ');
@@ -331,8 +331,9 @@ describe('internal workspace architecture', () => {
       // runs through the same `test` task the per-pull-request checks run, so a suite they just ran
       // is a cache hit here. Coverage is a report (`bun run coverage`), never part of this chain.
       'turbo run lint typecheck test:self test test:browser-fixtures',
-      // COR-1499: slow correctness tests run serially after the parallel phase.
-      'bun run test:slow',
+      // COR-1499: slow correctness tests run serially after the parallel phase, here and not on a
+      // second Sprite: `validate:local` runs where the chain already is.
+      'bun run test:slow:local',
       'bun run format:check',
       'bun run audit',
     ]);
@@ -342,8 +343,15 @@ describe('internal workspace architecture', () => {
     for (const stage of ['lint', 'typecheck', 'build']) {
       expect(scripts[stage], stage).toMatch(/^bun scripts\/run-exclusively\.ts '[^']+'$/);
     }
-    for (const stage of ['test', 'test:slow', 'coverage']) {
+    for (const stage of ['test', 'test:slow:local', 'coverage']) {
       expect(scripts[stage], stage).toMatch(/^bun scripts\/run-exclusively\.ts --shared '[^']+'$/);
+    }
+    // The heavy stages run on a Fly.io Sprite by default: each is a wrapper around its local
+    // script, which runs only under CI=true (GitHub Actions and the Sprite) or CORVIDAE_RUN_LOCALLY.
+    for (const stage of ['test:slow', 'validate', 'harden', 'test:browser:interborough']) {
+      expect(scripts[stage], stage).toBe(
+        `bun scripts/sprite-lane.ts --route ${stage} -- bun run ${stage}:local`,
+      );
     }
     expect(scripts['typecheck']).toBe(
       "bun scripts/run-exclusively.ts 'bun run typecheck:root && turbo run typecheck'",
@@ -374,7 +382,7 @@ describe('internal workspace architecture', () => {
     expect(scripts['test:self:slow']).toBe(
       'bun scripts/bun-test-selected.ts ./scripts/*.slow.test.ts ./scripts/chef/*.slow.test.ts ./scripts/*.integration.test.ts ./scripts/chef/*.integration.test.ts ./scripts/browser-fixtures/scripts/*.slow.test.ts ./scripts/browser-fixtures/scripts/*.integration.test.ts',
     );
-    expect(scripts['test:slow']).toBe(
+    expect(scripts['test:slow:local']).toBe(
       "bun scripts/run-exclusively.ts --shared 'turbo run test:slow test:self:slow --concurrency=1'",
     );
     // The browser suites are not part of `validate` (CI's `main` workflow runs it); each holds the
@@ -382,15 +390,15 @@ describe('internal workspace architecture', () => {
     // browsers are not installed on the host.
     // Interborough's suite runs on a free block of ports and never reuses a server
     // (`applications/interborough/scripts/run-gated-browser-suite.ts`).
-    expect(scripts['test:browser:interborough']).toBe(
+    expect(scripts['test:browser:interborough:local']).toBe(
       "bun scripts/run-exclusively.ts 'bun applications/interborough/scripts/run-gated-browser-suite.ts'",
     );
     expect(scripts['test:browser:chromium']).toBe(
       "bun scripts/run-exclusively.ts 'bun scripts/browser-fixtures/scripts/prepare-manifest.ts && bun --bun playwright test --config scripts/browser-fixtures/playwright.config.ts --project=chromium'",
     );
-    expect(scripts['validate']).not.toContain('playwright');
-    expect(scripts['validate']).not.toContain('test:browser:chromium');
-    expect(scripts['validate']).not.toContain('test:browser:interborough');
+    expect(scripts['validate:local']).not.toContain('playwright');
+    expect(scripts['validate:local']).not.toContain('test:browser:chromium');
+    expect(scripts['validate:local']).not.toContain('test:browser:interborough');
     // The guard runs `bun audit --audit-level=high` with only the exceptions registered in
     // scripts/audit-exceptions.ts, and fails when one goes stale, expires, or widens.
     expect(scripts['audit']).toBe('bun scripts/check-audit-exceptions.ts');

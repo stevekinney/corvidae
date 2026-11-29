@@ -1,17 +1,25 @@
 #!/usr/bin/env bun
 /**
- * Sprite lane: run the isolated test lane (`test:slow`, the `*.slow.test.ts` and
- * `*.integration.test.ts` files) on a disposable Fly.io Sprite instead of this host, so the tests
- * that start processes stop contending with every other session here.
+ * Sprite lane: run the heavy root stages on a disposable Fly.io Sprite instead of this host, so they
+ * stop heating it and contending with every other session here. The default stage is the
+ * isolated test lane (`test:slow`, the `*.slow.test.ts` and `*.integration.test.ts` files); the
+ * others are in `ROUTED_STAGES`.
  *
  * Usage (from a checkout; wrap it in `with-turborepo-cache` to share the remote cache):
- *   bun scripts/sprite-lane.ts [--commit <sha>] [--concurrency <n>] [--repeat <n>] [--force]
- *       [--keep] [--json]
+ *   bun scripts/sprite-lane.ts [--stage <stage>] [--commit <sha>] [--concurrency <n>]
+ *       [--repeat <n>] [--force] [--keep] [--json] [-- <stage arguments>]
+ *   bun scripts/sprite-lane.ts --route <stage> -- <local command>
+ *
+ * `--route` is what each routed root script runs (`"validate": "bun scripts/sprite-lane.ts --route
+ * validate -- bun run validate:local"`): under `CI=true` or `CORVIDAE_RUN_LOCALLY=1` it runs the
+ * local command, and otherwise it runs the stage on a Sprite at `HEAD`, refusing when `HEAD` is
+ * dirty or not pushed. Before each Sprite it destroys runner Sprites (`corvidae-lane-*`) older than
+ * six hours, which a killed session left behind.
  *
  * It creates one Sprite, clones the repository's `origin` at `--commit` (default: `origin/main`,
  * so the commit must be pushed), installs what the lane needs, checks that the Sprite matches the
  * GitHub Actions runner `main.yml` uses (see `RUNNER_PARITY`), and runs the lane `--repeat` times
- * (default 1). Each run mirrors `main.yml`'s `tests-slow` job: the root `test:slow` script with
+ * (default 1). A `test:slow` run mirrors `main.yml`'s `tests-slow` job: the root `test:slow` script with
  * `--continue` and Ventriloquist excluded, then Ventriloquist alone at concurrency 1. The one
  * difference is `--concurrency` (default 4): the root script runs one task at a time because this
  * host is shared, and a Sprite runs nothing else.
@@ -30,7 +38,7 @@
  */
 
 import { createHash, randomBytes } from 'node:crypto';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
@@ -71,7 +79,28 @@ const CONNECTION_FAILURES_ALLOWED = 5;
 /** A run still unfinished after this many wait calls (about four hours) is reported as stalled. */
 const WAIT_CALLS_ALLOWED = 24;
 
+/**
+ * The root scripts that run on a Sprite by default (`--route`), and that `--stage` accepts. Each is
+ * a `package.json` wrapper around its `<stage>:local` script. The Chromium fixture suite is not one:
+ * its screenshot baselines reproduce only on the arm64 GitHub runner, and a Sprite is x86_64.
+ */
+export const ROUTED_STAGES = [
+  'test:slow',
+  'validate',
+  'harden',
+  'test:browser:interborough',
+] as const;
+type Stage = (typeof ROUTED_STAGES)[number];
+
+/** A runner Sprite older than this is one a killed session left behind (a run is capped near 4 h). */
+const LEAKED_SPRITE_HOURS = 6;
+const SPRITE_PREFIX = 'corvidae-lane-';
+
 export interface SpriteLaneOptions {
+  /** The root script to run; `test:slow` mirrors `main.yml`'s `tests-slow` job. */
+  stage: Stage;
+  /** Arguments passed on to the stage's script, as `bun run <stage> <arguments>` would. */
+  stageArguments: string[];
   commit: string | undefined;
   concurrency: number;
   repeat: number;
@@ -105,9 +134,20 @@ function positiveInteger(name: string, value: string | undefined, fallback: numb
   return Number(value);
 }
 
+function parseStage(value: string | undefined): Stage {
+  if (value === undefined) return 'test:slow';
+  const stage = ROUTED_STAGES.find((candidate) => candidate === value);
+  if (stage === undefined) {
+    throw new UsageError(`--stage must be one of ${ROUTED_STAGES.join(', ')}.`);
+  }
+  return stage;
+}
+
 export function parseSpriteLaneOptions(argv: string[]): SpriteLaneOptions {
-  const parsed = parseOptions(argv, {
-    values: ['commit', 'concurrency', 'repeat'],
+  const separator = argv.indexOf('--');
+  const options = separator === -1 ? argv : argv.slice(0, separator);
+  const parsed = parseOptions(options, {
+    values: ['commit', 'concurrency', 'repeat', 'stage'],
     flags: ['force', 'keep', 'json'],
   });
   if (parsed.positionals.length > 0) {
@@ -118,6 +158,8 @@ export function parseSpriteLaneOptions(argv: string[]): SpriteLaneOptions {
     throw new UsageError('--commit must be a commit SHA.');
   }
   return {
+    stage: parseStage(parsed.values['stage']),
+    stageArguments: separator === -1 ? [] : argv.slice(separator + 1),
     commit,
     concurrency: positiveInteger('concurrency', parsed.values['concurrency'], 4),
     repeat: positiveInteger('repeat', parsed.values['repeat'], 1),
@@ -152,6 +194,88 @@ export function separateLaneCommand(force: boolean): string {
     shellQuote(`--filter=${SEPARATE_WORKSPACE}`),
     ...(force ? ['--force'] : []),
   ].join(' ');
+}
+
+/**
+ * The two shell lines a run executes. Plain `test:slow` is the `main.yml` mirror at `concurrency`;
+ * every other stage, or `test:slow` with arguments, is `bun run <stage> <arguments>`, which on the
+ * Sprite (`CI=true`) runs the stage's local script. The second line is then a no-op.
+ */
+export function stageCommands(
+  options: Pick<SpriteLaneOptions, 'stage' | 'stageArguments' | 'concurrency' | 'force'>,
+  rootScript: string,
+): { main: string; separate: string } {
+  if (options.stage === 'test:slow' && options.stageArguments.length === 0) {
+    return {
+      // The root script already starts with `bun scripts/run-exclusively.ts --shared`.
+      main: mainLaneCommand(rootScript, options.concurrency, options.force),
+      separate: separateLaneCommand(options.force),
+    };
+  }
+  return {
+    main: ['bun', 'run', options.stage, ...options.stageArguments].map(shellQuote).join(' '),
+    separate: 'true',
+  };
+}
+
+export type RouteDecision =
+  { kind: 'local' } | { kind: 'sprite'; commit: string } | { kind: 'refuse'; reason: string };
+
+/**
+ * Where a routed stage runs. Locally under `CI=true` (GitHub Actions, and the Sprite itself, whose
+ * `env.sh` sets it) or `CORVIDAE_RUN_LOCALLY=1`; otherwise on a Sprite at `HEAD`, which must be
+ * committed and pushed, because the Sprite clones `origin` and would otherwise test other code.
+ */
+export function decideRoute(input: {
+  environment: Record<string, string | undefined>;
+  spriteAvailable: boolean;
+  status: string;
+  head: string;
+  pushed: boolean;
+}): RouteDecision {
+  if (input.environment['CI'] === 'true' || input.environment['CORVIDAE_RUN_LOCALLY'] === '1') {
+    return { kind: 'local' };
+  }
+  const local = 'or set CORVIDAE_RUN_LOCALLY=1 to run it on this machine';
+  if (!input.spriteAvailable) {
+    return {
+      kind: 'refuse',
+      reason: `the sprite command line is not signed in (sprite org list); sign in, ${local}`,
+    };
+  }
+  if (input.status.trim() !== '') {
+    return {
+      kind: 'refuse',
+      reason: `the working tree has changes a Sprite would not see; commit and push them, ${local}`,
+    };
+  }
+  if (!input.pushed) {
+    return {
+      kind: 'refuse',
+      reason: `HEAD ${input.head.slice(0, 10)} is not on origin; push it, ${local}`,
+    };
+  }
+  return { kind: 'sprite', commit: input.head };
+}
+
+/** The runner Sprites in a `sprite api /v1/sprites` listing old enough to have been left behind. */
+export function leakedSprites(listing: string, now: number): string[] {
+  let data: unknown;
+  try {
+    data = (JSON.parse(listing) as { data?: unknown }).data;
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(data)) return [];
+  const cutoff = now - LEAKED_SPRITE_HOURS * 3_600_000;
+  return data.flatMap((entry: { name?: unknown; created_at?: unknown }) =>
+    typeof entry.name === 'string' &&
+    entry.name.startsWith(SPRITE_PREFIX) &&
+    typeof entry.created_at === 'string' &&
+    Date.parse(entry.created_at) < cutoff
+      ? [entry.name]
+      : [],
+  );
 }
 
 /**
@@ -210,7 +334,7 @@ rm -rf .turbo/cache
 {
   start=$(date +%s)
   bun install --frozen-lockfile
-  bun scripts/run-exclusively.ts --shared ${shellQuote(mainCommand)}
+  ${mainCommand}
   main_exit=$?
   middle=$(date +%s)
   ${separateCommand}
@@ -440,13 +564,8 @@ function prepare(context: SpriteLaneContext, options: SpriteLaneOptions): Versio
     'setup.sh',
     setupScript(context.repository, context.commit, context.bunVersion),
   );
-  const runFile = context.writeTemporary(
-    'run.sh',
-    runScript(
-      mainLaneCommand(context.rootScript, options.concurrency, options.force),
-      separateLaneCommand(options.force),
-    ),
-  );
+  const commands = stageCommands(options, context.rootScript);
+  const runFile = context.writeTemporary('run.sh', runScript(commands.main, commands.separate));
   context.progress(`sprite-lane: preparing ${context.spriteName} at ${context.commit}`);
   const setup = exec(
     context,
@@ -545,26 +664,33 @@ function gitValue(runner: Runner, command: string[], description: string): strin
   return value;
 }
 
-function main(argv: string[]): number {
-  let options: SpriteLaneOptions;
-  try {
-    options = parseSpriteLaneOptions(argv);
-  } catch (error) {
-    if (!(error instanceof UsageError)) throw error;
-    process.stderr.write(`sprite-lane: ${error.message}\n`);
-    return 2;
+/** Destroy the runner Sprites a killed session left behind; never touches any other Sprite. */
+function sweepLeakedSprites(runner: Runner, progress: (line: string) => void): void {
+  const listing = runner(['sprite', 'api', '/v1/sprites']);
+  if (listing.code !== 0) return;
+  for (const name of leakedSprites(listing.stdout, Date.now())) {
+    const destroyed = runner(['sprite', 'destroy', name, '--force']).code === 0;
+    progress(`sprite-lane: ${destroyed ? 'destroyed' : 'could not destroy'} leaked Sprite ${name}`);
   }
-  const runner = defaultRunner;
-  const commit =
-    options.commit === undefined
-      ? gitValue(runner, ['rev-parse', 'origin/main'], 'origin/main')
-      : gitValue(runner, ['rev-parse', '--verify', `${options.commit}^{commit}`], options.commit);
+}
+
+/** The last `count` lines of `path`, or nothing when it cannot be read. */
+function tail(path: string, count: number): string {
+  try {
+    return readFileSync(path, 'utf8').split('\n').slice(-count).join('\n');
+  } catch {
+    return '';
+  }
+}
+
+function runOnSprite(runner: Runner, options: SpriteLaneOptions, commit: string): number {
   // The pinned Bun and the lane script come from the commit the Sprite runs, not this checkout.
   const manifest = JSON.parse(
     gitValue(runner, ['show', `${commit}:package.json`], `package.json at ${commit}`),
   ) as { packageManager?: string; scripts?: Record<string, string> };
   const bunVersion = /^bun@(.+)$/.exec(manifest.packageManager ?? '')?.[1];
-  const rootScript = manifest.scripts?.['test:slow'];
+  // A routed `test:slow` is a wrapper; the lane command is its local script.
+  const rootScript = manifest.scripts?.['test:slow:local'] ?? manifest.scripts?.['test:slow'];
   if (bunVersion === undefined || rootScript === undefined) {
     process.stderr.write(
       `sprite-lane: package.json at ${commit} names no pinned Bun or no test:slow script\n`,
@@ -574,13 +700,15 @@ function main(argv: string[]): number {
   const environment = rootScriptEnvironment();
   const token = environment['TURBO_TOKEN'];
   const team = environment['TURBO_TEAM'];
-  const spriteName = `corvidae-lane-${commit.slice(0, 10)}-${randomBytes(3).toString('hex')}`;
+  const spriteName = `${SPRITE_PREFIX}${commit.slice(0, 10)}-${randomBytes(3).toString('hex')}`;
   const scratch = join(tmpdir(), spriteName);
   mkdirSync(scratch, { recursive: true });
   const progress = (line: string): void => void process.stderr.write(`${line}\n`);
+  sweepLeakedSprites(runner, progress);
   if (token === undefined || token === '' || team === undefined || team === '') {
     progress('sprite-lane: TURBO_TOKEN or TURBO_TEAM is unset; running without the remote cache');
   }
+  progress(`sprite-lane: running ${options.stage} on a Sprite`);
   const result = runSpriteLane(
     {
       runner,
@@ -603,7 +731,93 @@ function main(argv: string[]): number {
   process.stdout.write(
     options.json ? `${JSON.stringify(result)}\n` : `${summarizeSpriteLane(result).join('\n')}\n`,
   );
+  for (const run of result.runs) {
+    if (run.mainExit === 0 && run.separateExit === 0) continue;
+    progress(
+      `\nsprite-lane: the end of ${run.label}'s log:\n${tail(join(run.directory, 'log'), 60)}`,
+    );
+  }
   return result.code;
+}
+
+/**
+ * `--route <stage> -- <local command>`: what a routed `package.json` script runs. It runs the
+ * local command where `decideRoute` says so, and otherwise the stage on a Sprite at `HEAD`.
+ */
+function route(argv: string[]): number {
+  const separator = argv.indexOf('--');
+  const local = separator === -1 ? [] : argv.slice(separator + 1);
+  let stage: Stage;
+  try {
+    stage = parseStage(argv[1]);
+    if (separator !== 2 || local.length === 0) {
+      throw new UsageError('usage: --route <stage> -- <local command>');
+    }
+  } catch (error) {
+    if (!(error instanceof UsageError)) throw error;
+    process.stderr.write(`sprite-lane: ${error.message}\n`);
+    return 2;
+  }
+  const environment = rootScriptEnvironment();
+  const runLocally = (): number =>
+    Bun.spawnSync(local, { stdio: ['inherit', 'inherit', 'inherit'] }).exitCode ?? 1;
+  if (
+    decideRoute({ environment, spriteAvailable: true, status: '', head: '', pushed: true }).kind ===
+    'local'
+  ) {
+    return runLocally();
+  }
+  const runner = defaultRunner;
+  const head = gitValue(runner, ['rev-parse', 'HEAD'], 'HEAD');
+  const decision = decideRoute({
+    environment,
+    spriteAvailable: runner(['sprite', 'org', 'list']).code === 0,
+    status: runner(['git', 'status', '--porcelain']).stdout,
+    head,
+    pushed: runner(['git', 'branch', '--remotes', '--contains', head]).stdout.trim() !== '',
+  });
+  if (decision.kind === 'local') return runLocally();
+  if (decision.kind === 'refuse') {
+    process.stderr.write(`sprite-lane: not running ${stage}: ${decision.reason}\n`);
+    return 1;
+  }
+  // `bun run <stage>` appends its arguments after the local script; they go to the Sprite's run.
+  const localScript = ['bun', 'run', `${stage}:local`];
+  const stageArguments = localScript.every((word, index) => local[index] === word)
+    ? local.slice(localScript.length)
+    : [];
+  return runOnSprite(
+    runner,
+    {
+      stage,
+      stageArguments,
+      commit: decision.commit,
+      concurrency: 4,
+      repeat: 1,
+      force: false,
+      keep: false,
+      json: false,
+    },
+    decision.commit,
+  );
+}
+
+function main(argv: string[]): number {
+  if (argv[0] === '--route') return route(argv);
+  let options: SpriteLaneOptions;
+  try {
+    options = parseSpriteLaneOptions(argv);
+  } catch (error) {
+    if (!(error instanceof UsageError)) throw error;
+    process.stderr.write(`sprite-lane: ${error.message}\n`);
+    return 2;
+  }
+  const runner = defaultRunner;
+  const commit =
+    options.commit === undefined
+      ? gitValue(runner, ['rev-parse', 'origin/main'], 'origin/main')
+      : gitValue(runner, ['rev-parse', '--verify', `${options.commit}^{commit}`], options.commit);
+  return runOnSprite(runner, options, commit);
 }
 
 if (import.meta.main) process.exitCode = main(process.argv.slice(2));

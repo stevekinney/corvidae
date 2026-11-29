@@ -5,7 +5,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Runner, RunnerOptions, RunnerResult } from './chef/process-runner.ts';
 import {
+  decideRoute,
   launchCommand,
+  leakedSprites,
   mainLaneCommand,
   marker,
   parityProblems,
@@ -13,28 +15,33 @@ import {
   parseDone,
   parseSpriteLaneOptions,
   parseVersions,
+  ROUTED_STAGES,
   RUNNER_PARITY,
   runScript,
   runSpriteLane,
   separateLaneCommand,
   setupScript,
-  type SpriteLaneContext,
-  type SpriteLaneOptions,
+  stageCommands,
   summarizeSpriteLane,
   waitCommand,
+  type SpriteLaneContext,
+  type SpriteLaneOptions,
 } from './sprite-lane.ts';
 
 const repositoryRoot = join(import.meta.dir, '..');
-const rootScript = (
+const rootScripts = (
   JSON.parse(readFileSync(join(repositoryRoot, 'package.json'), 'utf8')) as {
     scripts: Record<string, string>;
   }
-).scripts['test:slow'] as string;
+).scripts;
+const rootScript = rootScripts['test:slow:local'] as string;
 
 const matching = { os: RUNNER_PARITY.os, postgres: '18.7', node: '24.22.1', bun: '1.4.4' };
 const versionsLine = `SPRITE_LANE versions os=${matching.os} postgres=${matching.postgres} node=${matching.node} bun=${matching.bun}`;
 
 const defaults: SpriteLaneOptions = {
+  stage: 'test:slow',
+  stageArguments: [],
   commit: undefined,
   concurrency: 4,
   repeat: 1,
@@ -60,8 +67,14 @@ describe('sprite lane options', () => {
         '--force',
         '--keep',
         '--json',
+        '--stage',
+        'validate',
+        '--',
+        '--keep',
       ]),
     ).toEqual({
+      stage: 'validate',
+      stageArguments: ['--keep'],
       commit: 'abcdef1',
       concurrency: 6,
       repeat: 3,
@@ -71,10 +84,77 @@ describe('sprite lane options', () => {
     });
   });
 
-  it('refuses a malformed commit, a zero count and a stray argument', () => {
+  it('refuses a malformed commit, a zero count, a stray argument and an unknown stage', () => {
     expect(() => parseSpriteLaneOptions(['--commit', 'main'])).toThrow('commit SHA');
     expect(() => parseSpriteLaneOptions(['--repeat', '0'])).toThrow('positive integer');
     expect(() => parseSpriteLaneOptions(['extra'])).toThrow('Unexpected argument');
+    expect(() => parseSpriteLaneOptions(['--stage', 'test:browser:chromium'])).toThrow(
+      '--stage must be one of',
+    );
+  });
+});
+
+describe('sprite lane routing', () => {
+  const ready = { spriteAvailable: true, status: '', head: 'abcdef1234567890', pushed: true };
+
+  it('runs locally on CI, on the Sprite itself, and when asked', () => {
+    expect(decideRoute({ ...ready, environment: { CI: 'true' } })).toEqual({ kind: 'local' });
+    expect(decideRoute({ ...ready, environment: { CORVIDAE_RUN_LOCALLY: '1' } })).toEqual({
+      kind: 'local',
+    });
+  });
+
+  it('runs a clean, pushed HEAD on a Sprite', () => {
+    expect(decideRoute({ ...ready, environment: {} })).toEqual({
+      kind: 'sprite',
+      commit: 'abcdef1234567890',
+    });
+  });
+
+  it('refuses rather than test code the Sprite would not see', () => {
+    const dirty = decideRoute({ ...ready, environment: {}, status: ' M scripts/a.ts\n' });
+    expect(dirty).toMatchObject({ kind: 'refuse' });
+    expect(dirty.kind === 'refuse' && dirty.reason).toContain('commit and push');
+    const unpushed = decideRoute({ ...ready, environment: {}, pushed: false });
+    expect(unpushed.kind === 'refuse' && unpushed.reason).toContain('is not on origin');
+    const signedOut = decideRoute({ ...ready, environment: {}, spriteAvailable: false });
+    expect(signedOut.kind === 'refuse' && signedOut.reason).toContain('CORVIDAE_RUN_LOCALLY=1');
+  });
+
+  it('routes each heavy root script through the runner to its local script', () => {
+    for (const stage of ROUTED_STAGES) {
+      expect(rootScripts[stage]).toBe(
+        `bun scripts/sprite-lane.ts --route ${stage} -- bun run ${stage}:local`,
+      );
+      expect(rootScripts[`${stage}:local`]).toStartWith('bun scripts/run-exclusively.ts ');
+    }
+  });
+
+  it('runs every other stage as its root script, which runs locally on the Sprite', () => {
+    expect(stageCommands({ ...defaults, stage: 'validate' }, rootScript)).toEqual({
+      main: `'bun' 'run' 'validate'`,
+      separate: 'true',
+    });
+    expect(
+      stageCommands({ ...defaults, stageArguments: ['--filter=@lostgradient/weft'] }, rootScript)
+        .main,
+    ).toBe(`'bun' 'run' 'test:slow' '--filter=@lostgradient/weft'`);
+    expect(stageCommands(defaults, rootScript).main).toStartWith(
+      `bun scripts/run-exclusively.ts --shared 'turbo run test:slow test:self:slow --concurrency=4`,
+    );
+  });
+
+  it('sweeps only runner Sprites old enough to have been left behind', () => {
+    const now = Date.parse('2026-11-30T12:00:00Z');
+    const listing = JSON.stringify({
+      data: [
+        { name: 'corvidae-lane-abc-1', created_at: '2026-11-30T05:00:00Z' },
+        { name: 'corvidae-lane-abc-2', created_at: '2026-11-30T11:00:00Z' },
+        { name: 'yes-chef-pilot-a', created_at: '2026-11-01T00:00:00Z' },
+      ],
+    });
+    expect(leakedSprites(listing, now)).toEqual(['corvidae-lane-abc-1']);
+    expect(leakedSprites('not json', now)).toEqual([]);
   });
 });
 
@@ -120,9 +200,9 @@ describe('sprite lane commands', () => {
   });
 
   it('writes the done file last, after the log is closed', () => {
-    const script = runScript('turbo run test:slow', 'turbo run other');
+    const script = runScript(`'bun' 'run' 'validate'`, 'true');
     expect(script.indexOf('> "$directory/log"')).toBeLessThan(script.indexOf('/done"'));
-    expect(script).toContain(`bun scripts/run-exclusively.ts --shared 'turbo run test:slow'`);
+    expect(script).toContain(`\n  'bun' 'run' 'validate'\n  main_exit=$?`);
   });
 
   it('exports no variable a turbo.json task hashes except CI, so cache keys match CI', () => {
