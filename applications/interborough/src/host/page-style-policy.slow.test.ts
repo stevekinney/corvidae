@@ -5,6 +5,9 @@
  * (`tool-source-routes.ts`), which render no Cinder Table. The native document template and Svelte
  * components supply the page head. If a page ever gains a policy, it must allow
  * inline styles (`style-src 'unsafe-inline'`, or a nonce the Table's style carries).
+ *
+ * It walks the host and source directories, so it runs in the slow lane (COR-2846): a tree walk is
+ * load-sensitive and never belongs in the fast default suite.
  */
 import { describe, expect, test } from 'bun:test';
 import { readdir } from 'node:fs/promises';
