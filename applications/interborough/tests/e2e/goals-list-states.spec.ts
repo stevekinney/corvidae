@@ -110,9 +110,10 @@ test('/goals removes the folded Agent filter and retains Gave up (68j)', async (
   await matchingNarrowControlGeometry(page);
   const clearAll = page.getByRole('button', { name: 'Clear filters' });
   await expect(clearAll).toBeVisible();
-  await expect(
-    clearAll.locator('xpath=ancestor::*[contains(@class, "cinder-empty-state")][1]'),
-  ).toHaveAttribute('data-cinder-placement', 'page');
+  await expect(clearAll.locator('xpath=ancestor::*[@data-cinder-placement][1]')).toHaveAttribute(
+    'data-cinder-placement',
+    'page',
+  );
   const clearOffset = await clearAll.evaluate((button) => {
     const state = button.closest<HTMLElement>('.cinder-empty-state');
     if (state === null) throw new Error('The filtered empty state is incomplete.');
