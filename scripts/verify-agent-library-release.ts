@@ -4,8 +4,8 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { z } from 'zod';
 import { catalog } from '../package.json';
-import { libraryManifests, releaseEntries } from './agent-library-release-entries.ts';
 import { sveltePlugin } from '../testing/testing/src/svelte-plugin.ts';
+import { libraryManifests, releaseEntries } from './agent-library-release-entries.ts';
 
 const library = z
   .enum([
@@ -56,11 +56,10 @@ async function reportRemovedEntryPoints(
   current: Record<string, unknown>,
 ): Promise<string[]> {
   // The directory sits outside the repository: npm reads the repository's overrides otherwise.
-  const registry =
-    await $`npm view ${name}@${previousMcpVersion} exports --json --prefer-online`
-      .cwd(directory)
-      .quiet()
-      .nothrow();
+  const registry = await $`npm view ${name}@${previousMcpVersion} exports --json --prefer-online`
+    .cwd(directory)
+    .quiet()
+    .nothrow();
   if (registry.exitCode !== 0) {
     throw new Error(
       `Could not read ${name}@${previousMcpVersion} from the registry: ${registry.stderr.toString()}`,
@@ -73,7 +72,7 @@ async function reportRemovedEntryPoints(
     ? `${name}@${previousMcpVersion} export subpaths this release no longer ships: ${removed.join(', ')}`
     : `${name} still ships every export subpath of ${previousMcpVersion}`;
   process.stdout.write(report + '\n');
-  const summary = process.env.GITHUB_STEP_SUMMARY;
+  const summary = process.env['GITHUB_STEP_SUMMARY'];
   if (summary) await appendFile(summary, report + '\n');
   return removed;
 }
@@ -364,7 +363,9 @@ try {
     // entries a Worker uses import and run without them.
     for (const absent of ['pg', '@lostgradient/storage-postgres']) {
       if (await Bun.file(join(consumer, 'node_modules', absent, 'package.json')).exists()) {
-        throw new Error(`${absent} was installed for a consumer that never imports ./oauth/postgres`);
+        throw new Error(
+          `${absent} was installed for a consumer that never imports ./oauth/postgres`,
+        );
       }
     }
     const verificationFile = join(consumer, 'verify.mjs');
@@ -400,8 +401,10 @@ try {
     await assertSingleStorage(consumer, ['mcp']);
 
     // Case two: a consumer that installs the optional peers and imports ./oauth/postgres.
-    const installed: { peerDependencies: Record<string, string>; exports: Record<string, unknown> } =
-      await Bun.file(join(consumer, 'node_modules/@lostgradient/mcp/package.json')).json();
+    const installed: {
+      peerDependencies: Record<string, string>;
+      exports: Record<string, unknown>;
+    } = await Bun.file(join(consumer, 'node_modules/@lostgradient/mcp/package.json')).json();
     const peerConsumer = await mkdtemp(join(tmpdir(), 'corvidae-agent-library-peer-consumer-'));
     try {
       await Bun.write(join(peerConsumer, 'package.json'), '{"private":true,"type":"module"}');

@@ -147,10 +147,9 @@ const manifestPeers: Record<string, string> =
   'peerDependencies' in workspaceManifest ? workspaceManifest.peerDependencies : {};
 const manifestOptionalPeers = new Set(
   Object.entries(
-    ('peerDependenciesMeta' in workspaceManifest ? workspaceManifest.peerDependenciesMeta : {}) as Record<
-      string,
-      { optional?: boolean }
-    >,
+    ('peerDependenciesMeta' in workspaceManifest
+      ? workspaceManifest.peerDependenciesMeta
+      : {}) as Record<string, { optional?: boolean }>,
   )
     .filter(([, meta]) => meta.optional === true)
     .map(([name]) => name),
@@ -312,7 +311,12 @@ try {
     .toSorted()
     .map((name) => [name, dependencyVersion(name)] as const);
   const optionalPeer = library === 'armorer' ? '@openai/agents' : '@anthropic-ai/sdk';
-  const peerNames = new Set(['zod', '@opentelemetry/api', optionalPeer, ...Object.keys(manifestPeers)]);
+  const peerNames = new Set([
+    'zod',
+    '@opentelemetry/api',
+    optionalPeer,
+    ...Object.keys(manifestPeers),
+  ]);
   const optionalPeerNames = new Set([optionalPeer, ...manifestOptionalPeers]);
   const dependencies = Object.fromEntries(
     dependencyVersions.filter(([name]) => !peerNames.has(name)),
