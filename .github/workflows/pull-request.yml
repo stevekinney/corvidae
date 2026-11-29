@@ -75,7 +75,7 @@ jobs:
       - uses: ./.github/actions/turbo-cache/restore
         with:
           name: pr-static
-      - run: bun scripts/chef/ci-replay.ts run -- bun run format:check
+      - run: bun scripts/chef/ci-replay.ts run -- bun scripts/check-changed-format.ts
         env:
           CI_REPLAY_TOKEN: ${{ github.token }}
       - run: bun scripts/chef/ci-replay.ts run -- bun run lint:root
