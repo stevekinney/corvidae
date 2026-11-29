@@ -216,7 +216,7 @@ export type UpdateRunTarget = {
   extractCommitted: (sha: string, destination: string) => void;
 };
 
-type Output = { stdout: (text: string) => void; stderr: (text: string) => void };
+export type Output = { stdout: (text: string) => void; stderr: (text: string) => void };
 
 /** Decide, report, and apply a finished update run. Returns the wrapper's exit code. */
 export async function applyUpdateRun(
@@ -362,26 +362,34 @@ function appliedSummary(
   return `Applied ${applied} baselines and ${provenance}; ${orphans}; kept ${report.restored.length} restored baselines.`;
 }
 
+/**
+ * The working tree's Linux baselines, with the committed ones read from the rendered commit's
+ * archive under `runDirectory`. A local refresh and a CI refresh (`refresh-baselines-ci.ts`) both
+ * apply through it.
+ */
+export function workingTreeTarget(runDirectory: string): UpdateRunTarget {
+  return {
+    baselineDirectory: resolve(REPOSITORY_ROOT, LINUX_BASELINE_DIRECTORY),
+    extractCommitted: (sha, destination) => {
+      extractCommitArchive(
+        sha,
+        join(runDirectory, 'committed.tar'),
+        [LINUX_BASELINE_DIRECTORY, 'scripts/browser-fixtures/tests'],
+        destination,
+      );
+    },
+  };
+}
+
+/** The wrapper's output: everything it prints goes to the terminal. */
+export const terminalOutput: Output = {
+  stdout: (text) => process.stdout.write(text),
+  stderr: (text) => process.stderr.write(text),
+};
+
 async function main(): Promise<number> {
   const run = await startRendererRun('update', process.argv.slice(2));
-  return applyUpdateRun(
-    run,
-    {
-      baselineDirectory: resolve(REPOSITORY_ROOT, LINUX_BASELINE_DIRECTORY),
-      extractCommitted: (sha, destination) => {
-        extractCommitArchive(
-          sha,
-          join(run.runDirectory, 'committed.tar'),
-          [LINUX_BASELINE_DIRECTORY, 'scripts/browser-fixtures/tests'],
-          destination,
-        );
-      },
-    },
-    {
-      stdout: (text) => process.stdout.write(text),
-      stderr: (text) => process.stderr.write(text),
-    },
-  );
+  return applyUpdateRun(run, workingTreeTarget(run.runDirectory), terminalOutput);
 }
 
 if (import.meta.main) {

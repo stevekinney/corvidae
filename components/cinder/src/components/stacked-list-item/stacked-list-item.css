@@ -331,7 +331,7 @@
     min-inline-size: 0;
     padding-inline-end: var(--cinder-space-3);
     overflow: hidden;
-    white-space: nowrap;
+    white-space: normal;
   }
 
   /* The status word and the time sit on the baseline of the title's first line. Each cell opens
