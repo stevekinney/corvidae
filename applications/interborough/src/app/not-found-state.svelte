@@ -53,7 +53,9 @@
   );
   const openSearch = getSearchOpener();
   const recoveryVariant = $derived(
-    view === 'home' && create === undefined && !neutralError ? 'ghost' : 'secondary',
+    view === 'home' && back === undefined && create === undefined && !neutralError
+      ? 'ghost'
+      : 'secondary',
   );
 
   usePageLabel(() => ({ path: router.pathname, label: NOT_FOUND_COPY.breadcrumb }));
