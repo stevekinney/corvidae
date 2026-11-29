@@ -555,7 +555,10 @@
           type="button"
           variant="link"
           size="xs"
-          class="cinder-source-diff-viewer__show-all"
+          class={classNames(
+            'cinder-source-diff-viewer__show-all',
+            variant !== 'inline' && 'cinder-source-diff-viewer__show-all-floor',
+          )}
           onclick={() => showAll()}
         >
           {#if variant === 'inline'}
