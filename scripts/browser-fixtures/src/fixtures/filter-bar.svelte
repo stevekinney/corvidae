@@ -12,6 +12,7 @@
     new URLSearchParams(globalThis.location.search).get('choice-containment') === '1';
   const appliedFirst = new URLSearchParams(globalThis.location.search).has('appliedFirst');
   const menuRows = new URLSearchParams(globalThis.location.search).has('menuRows');
+  const menuLabel = new URLSearchParams(globalThis.location.search).has('menuLabel');
 
   const segments = [
     { value: 'all', label: 'All', count: 19 },
@@ -192,6 +193,29 @@
     { key: 'updated', value: 'Last 24 hours', label: 'Updated' },
   ]);
   let menuRowsColumnApplied = $state<AppliedFilter[]>([]);
+
+  // The menu-label section (COR-2819): eight choice chips, more than a 600px column holds in one
+  // row, so the bar folds some of them into its Filter menu and the menu button is on screen.
+  const menuLabelFacets: FacetDefinition[] = [
+    'Status',
+    'Type',
+    'Kind',
+    'Region',
+    'Agent',
+    'Owner',
+    'Team',
+    'Source',
+  ].map((label): FacetDefinition => ({
+    type: 'choice',
+    key: label.toLowerCase(),
+    label,
+    multiple: false,
+    options: [
+      { value: 'first', label: `${label} one` },
+      { value: 'second', label: `${label} two` },
+    ],
+  }));
+  const menuLabelApplied: AppliedFilter[] = [{ key: 'status', value: 'first', label: 'Status' }];
 </script>
 
 {#snippet wideWorkflowId(control: {
@@ -442,7 +466,40 @@
   </div>
 {/if}
 
+<!-- COR-2819: the Filter menu button's visible label (`?menuLabel=1`). Two bars with the same facets
+     in a column that is 100% wide up to 600px: at 768px, and at 1280px in a column that cannot hold
+     eight chips, each folds into the medium form, and on a phone each is narrow from its width. The
+     first leaves the button as it is (an icon alone in the medium form); the second names it "Add
+     filter" and has one filter applied. -->
+{#if menuLabel}
+  <div data-testid="filter-bar-menu-label-default" class="filter-bar-menu-label-column">
+    <FilterBar
+      aria-label="Menu label, unset"
+      facets={menuLabelFacets}
+      appliedFilters={[]}
+      searchPlaceholder="Search runs"
+    />
+  </div>
+  <div
+    data-testid="filter-bar-menu-label-set"
+    class="filter-bar-menu-label-column margin-block-start-8"
+  >
+    <FilterBar
+      aria-label="Menu label, Add filter"
+      menuLabel="Add filter"
+      facets={menuLabelFacets}
+      appliedFilters={menuLabelApplied}
+      searchPlaceholder="Search runs"
+    />
+  </div>
+{/if}
+
 <style>
+  .filter-bar-menu-label-column {
+    inline-size: 100%;
+    max-inline-size: 600px;
+  }
+
   .filter-bar-menu-rows-column {
     inline-size: 600px;
     max-inline-size: 100%;

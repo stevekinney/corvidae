@@ -236,6 +236,14 @@ export type FilterBarProps = Omit<HTMLAttributes<HTMLDivElement>, 'class' | 'chi
      */
     appliedPlacement?: 'trailing' | 'leading';
     /**
+     * Names the Filter menu button visibly ("Add filter"). Unset (the default), the narrow form's
+     * button reads "Filter" and the medium form's is an icon alone named "Filter", so a bar that
+     * does not ask keeps the room the icon gives it. Set, both forms show the funnel icon, this
+     * text and the applied count, and the accessible name is this text, or this text followed by
+     * ", 2 applied" while filters are applied.
+     */
+    menuLabel?: string;
+    /**
      * The keys of the choice and toggle facets, least used first, in the order their chips move into
      * a Filter menu when the medium form cannot hold them. A chip with an applied filter never moves,
      * so a filter that is on stays visible and removable; the bar folds to `narrow` only once every

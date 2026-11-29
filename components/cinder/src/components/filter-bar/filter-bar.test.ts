@@ -1260,6 +1260,78 @@ describe('FilterBar Filter menu rows (COR-2817)', () => {
   });
 });
 
+describe('FilterBar menuLabel (COR-2819)', () => {
+  const FACETS = [AGENT, { ...MISSED, menuOnly: true }];
+  const APPLIED = [{ key: 'agent', value: 'tool-runner', label: 'Agent' }];
+
+  function menuButton(container: HTMLElement): HTMLButtonElement {
+    return container.querySelector<HTMLButtonElement>('.cinder-filter-bar__menu-button')!;
+  }
+
+  test('unset, the narrow button reads "Filter" and the medium one is an icon named "Filter"', () => {
+    const narrow = render(FilterBar, { layout: 'narrow', facets: FACETS });
+    expect(textOf(menuButton(narrow.container))).toBe('Filter');
+    expect(menuButton(narrow.container).getAttribute('aria-label')).toBe('Filter');
+    cleanup();
+
+    const medium = render(FilterBar, { layout: 'medium', facets: FACETS });
+    const button = menuButton(medium.container);
+    expect(textOf(button)).toBe('');
+    expect(button.hasAttribute('data-cinder-icon-only')).toBe(true);
+    expect(button.getAttribute('aria-label')).toBe('Filter');
+  });
+
+  test('set, the narrow form reads the label and names it with the applied count', () => {
+    const clear = render(FilterBar, { layout: 'narrow', menuLabel: 'Add filter', facets: FACETS });
+    expect(textOf(menuButton(clear.container))).toBe('Add filter');
+    expect(menuButton(clear.container).getAttribute('aria-label')).toBe('Add filter');
+    cleanup();
+
+    const applied = render(FilterBar, {
+      layout: 'narrow',
+      menuLabel: 'Add filter',
+      facets: FACETS,
+      appliedFilters: APPLIED,
+    });
+    const button = menuButton(applied.container);
+    expect(button.getAttribute('aria-label')).toBe('Add filter, 1 applied');
+    expect(textOf(button)).toBe('Add filter 1');
+    expect(
+      button.querySelector('.cinder-filter-bar__menu-count')?.getAttribute('aria-hidden'),
+    ).toBe('true');
+  });
+
+  test('set, the medium form draws the funnel, the label and the applied count, and is not icon-only', () => {
+    const clear = render(FilterBar, { layout: 'medium', menuLabel: 'Add filter', facets: FACETS });
+    const plain = menuButton(clear.container);
+    expect(plain.hasAttribute('data-cinder-icon-only')).toBe(false);
+    expect(textOf(plain)).toBe('Add filter');
+    expect(plain.querySelector('svg')).not.toBeNull();
+    expect(plain.getAttribute('aria-label')).toBe('Add filter');
+    expect(plain.querySelector('.cinder-filter-bar__menu-count')).toBeNull();
+    cleanup();
+
+    const applied = render(FilterBar, {
+      layout: 'medium',
+      menuLabel: 'Add filter',
+      facets: FACETS,
+      appliedFilters: APPLIED,
+    });
+    const button = menuButton(applied.container);
+    expect(button.getAttribute('aria-label')).toBe('Add filter, 1 applied');
+    expect(textOf(button.querySelector('.cinder-filter-bar__menu-count'))).toBe('1');
+    expect(
+      button.querySelector('.cinder-filter-bar__menu-count')?.getAttribute('aria-hidden'),
+    ).toBe('true');
+  });
+
+  test('an empty label counts as none', () => {
+    const { container } = render(FilterBar, { layout: 'medium', menuLabel: '', facets: FACETS });
+    expect(menuButton(container).hasAttribute('data-cinder-icon-only')).toBe(true);
+    expect(menuButton(container).getAttribute('aria-label')).toBe('Filter');
+  });
+});
+
 describe('FilterBar pressed toggle (COR-2535)', () => {
   test('is a quiet tint with its tone dot as the one mark, and no check', () => {
     const rule =

@@ -80,6 +80,7 @@
     facets = [],
     appliedFilters = [],
     appliedPlacement = 'trailing',
+    menuLabel,
     foldOrder = [],
     layout: forcedLayout = 'auto',
     disabled = false,
@@ -93,6 +94,12 @@
   }: FilterBarProps = $props();
 
   const searchId = $derived(`${generatedId}-search`);
+
+  // The visible name of the Filter menu button, when the consumer gives one. An empty one names
+  // nothing, so it counts as none and the button keeps its icon-only and "Filter" forms.
+  const menuLabelText = $derived(
+    menuLabel === undefined || menuLabel === '' ? undefined : menuLabel,
+  );
 
   const segments = $derived(segmentsProp ?? []);
   // What the segments choose differs by page, so there is no default name. An untyped caller that
@@ -170,6 +177,7 @@
         isMenuOnly(facet),
       ]),
       appliedFilters.map((filter) => [filter.key, filter.label, appliedValues(filter)]),
+      menuLabelText ?? null,
       foldOrder,
       searchVisible,
       searchAtStart,
@@ -609,19 +617,21 @@
 {#snippet filterMenu(menuFacets: readonly FacetDefinition[], whole: boolean)}
   <Popover bind:open={menuOpen} label="Filter" placement="bottom-start">
     {#snippet trigger()}
-      {#if whole}
+      {#if whole || menuLabelText !== undefined}
         <Button
           type="button"
           variant="secondary"
           class="cinder-filter-bar__menu-button"
           {disabled}
-          aria-label={appliedCount === 0 ? 'Filter' : `Filter, ${appliedCount} applied`}
+          aria-label={appliedCount === 0
+            ? (menuLabelText ?? 'Filter')
+            : `${menuLabelText ?? 'Filter'}, ${appliedCount} applied`}
           aria-haspopup="dialog"
           aria-expanded={menuOpen}
           onclick={() => (menuOpen = !menuOpen)}
         >
           {#snippet leadingIcon()}<Funnel class="cinder-icon-xs" />{/snippet}
-          Filter
+          {menuLabelText ?? 'Filter'}
           {#if appliedCount > 0}
             <span class="cinder-filter-bar__menu-count" aria-hidden="true">{appliedCount}</span>
           {/if}
