@@ -18,9 +18,10 @@ type FormSectionSharedProps = {
   /** Column ceiling. Container queries pick the actual rendered count. Default 2. */
   columns?: 1 | 2 | 3 | 4;
   /**
-   * Draws the children as one bordered card, each child separated from the next by a divider, under
-   * a larger heading and description. For a page of settings: the children are `SettingRow`s, and a
-   * grouped section is always one column.
+   * Draws the children as one card on the GroupedList's surface, each child separated from the next
+   * by a divider, under a heading sized by its level as a Section title is, and its description.
+   * For a page of settings: the children are `SettingRow`s, and a grouped section is always one
+   * column.
    */
   grouped?: boolean;
   /** Additional class merged with `.cinder-form-section`. */

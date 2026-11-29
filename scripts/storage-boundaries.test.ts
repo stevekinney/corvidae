@@ -43,6 +43,7 @@ const bureauName = '@lostgradient/bureau';
 const storageWorkspaceDevelopmentDependencies = new Set([
   '@lostgradient/typescript',
   '@lostgradient/testing',
+  '@lostgradient/workerd-testing',
 ]);
 
 /** The adapters Weft uses at runtime: the CLI's Bun SQLite and the service worker's IndexedDB. */
@@ -257,7 +258,10 @@ describe('the boundary guard', () => {
         {
           name: storageName,
           dependencies: { '@lostgradient/environmentalist': 'catalog:' },
-          devDependencies: { '@lostgradient/typescript': 'workspace:*' },
+          devDependencies: {
+            '@lostgradient/typescript': 'workspace:*',
+            '@lostgradient/workerd-testing': 'workspace:*',
+          },
         },
       ],
       [
@@ -287,11 +291,23 @@ describe('the boundary guard', () => {
     bureauName,
     '@lostgradient/typescript',
     '@lostgradient/testing',
+    '@lostgradient/workerd-testing',
     '@lostgradient/memory',
   ]);
 
   test('accepts the intended graph, and treats a catalog dependency as external', () => {
     expect(boundaryViolations(fixture(), names)).toEqual([]);
+  });
+
+  test('rejects the workerd test harness in production dependency fields', () => {
+    for (const field of ['dependencies', 'peerDependencies', 'optionalDependencies'] as const) {
+      const graph = fixture();
+      const storage = graph.get(storageName) as Manifest;
+      storage[field] = { '@lostgradient/workerd-testing': 'workspace:*' };
+      expect(boundaryViolations(graph, names)).toEqual([
+        `${storageName} names the workspace package @lostgradient/workerd-testing in ${field}`,
+      ]);
+    }
   });
 
   test('rejects an adapter that depends on another adapter', () => {

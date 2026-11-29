@@ -8,7 +8,7 @@
  * None of these fixtures touch the real corpus under `src/tokens/`, so a fix
  * here can never change what `tokens:generate` emits for the committed
  * files (documentation/tokens.md's real $description text has no newline in it --
- * see `completeness.test.ts`'s sibling `registry.test.ts`/`generate.test.ts`
+ * see `completeness.slow.test.ts`'s sibling `registry.test.ts`/`generate.test.ts`
  * files for the equivalent "this fixture is synthetic" note).
  */
 
@@ -57,7 +57,7 @@ describe('CIN-470: toTableCell escapes pipes by backslash parity, not unconditio
   });
 
   test('both cases decode back to their original values through the drift parser inverse', async () => {
-    // Mirrors `tokens-doc-drift.test.ts`'s `extractDocTokens` decode exactly,
+    // Mirrors `tokens-doc-drift.slow.test.ts`'s `extractDocTokens` decode exactly,
     // so this test fails the same way that test would if the two sides ever
     // disagreed again.
     for (const raw of ['foo|bar', 'foo\\|bar']) {

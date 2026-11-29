@@ -18,16 +18,16 @@
 
   .cinder-table {
     width: 100%;
-    /* One framed style, matching the list surfaces (DataList, StackedList):
-     * a hairline border and the surface radius around the whole table. A
-     * collapsed-border table cannot round its corners, so the table separates
-     * its borders and each cell draws only its own bottom edge. `overflow: clip`
+    /* One framed style, the GroupedList's surface: the raised fill, no border and the surface
+     * radius around the whole table (2026-11-28 review; it was the page's fill in dark, a hairline
+     * and a smaller radius). A collapsed-border table cannot round its corners, so the table
+     * separates its borders and each cell draws only its own bottom edge. `overflow: clip`
      * rounds the row hover fill at the corners without becoming a scroll
      * container, so a sticky header still pins to the real scroll parent. */
     border-collapse: separate;
     border-spacing: 0;
-    border: var(--cinder-border-width) solid var(--cinder-border-muted);
-    border-radius: var(--cinder-radius-lg);
+    border: 0;
+    border-radius: var(--cinder-radius-surface);
     overflow: clip;
     font-size: var(--cinder-text-sm);
     color: var(--cinder-text-default);
@@ -35,7 +35,7 @@
      * dark. The header row and the hover read this fill too: the header is set apart by muted
      * text and a hairline, never by a darker band, and a hovered row takes a faint accent tint
      * of the same fill (a translucent tint when the fill is transparent). */
-    --_cinder-table-fill: var(--cinder-surface);
+    --_cinder-table-fill: var(--cinder-surface-raised);
     --_cinder-table-hover-accent-share: 3%;
     --_cinder-table-row-hover: color-mix(
       in oklch,
@@ -64,14 +64,27 @@
     align-items: flex-start;
     inline-size: 100%;
     max-inline-size: 100%;
+    /* Its width is its container's, never its table's: without inline-size containment the box's
+     * min-content width is the table's, so in a grid or flex column (a page's own layout) the
+     * column grew to the table, the page scrolled sideways, and the box never overflowed to show
+     * its scrollbar and fade, nor measured narrow enough for a `fit` table to stack (2026-11-28
+     * review: trailing columns clipped at 375 with no scroll cue). */
+    contain: inline-size;
     overflow-x: auto;
     overscroll-behavior-inline: contain;
     -webkit-overflow-scrolling: touch;
-    border: var(--cinder-border-width) solid var(--cinder-border-muted);
-    border-radius: var(--cinder-radius-lg);
-    background: var(--cinder-surface);
+    border: 0;
+    border-radius: var(--cinder-radius-surface);
+    background: var(--cinder-surface-raised);
     /* The fade is opaque in the surface color; see _scroll-fade.css rule 1. */
-    --_cinder-scroll-fade-color: var(--cinder-surface);
+    --_cinder-scroll-fade-color: var(--cinder-surface-raised);
+  }
+
+  @media (forced-colors: active) {
+    .cinder-table-scroll:not([data-cinder-frameless]),
+    .cinder-table:not(.cinder-table-scroll > .cinder-table, [data-cinder-frameless]) {
+      border: 1px solid CanvasText;
+    }
   }
 
   /* Frameless (COR-2311): a queue or list view sits on the page with no outline, radius or fill.
@@ -96,6 +109,14 @@
     .cinder-table[data-cinder-frameless][data-cinder-sticky-header]
     > .cinder-table__header {
     background: var(--cinder-surface-raised);
+  }
+
+  /* A table that keeps its frame inside a Card (`framed`) sits on the card's own raised fill, so
+   * the fill alone would draw no frame: it keeps the hairline there. */
+  .cinder-card[data-cinder-variant='card'] .cinder-table-scroll:not([data-cinder-frameless]),
+  .cinder-card[data-cinder-variant='card']
+    .cinder-table:not(.cinder-table-scroll > .cinder-table, [data-cinder-frameless]) {
+    border: var(--cinder-border-width) solid var(--cinder-border-muted);
   }
 
   .cinder-table-scroll > .cinder-table {
@@ -258,6 +279,66 @@
     padding-block: var(--cinder-space-2);
     text-align: center;
     vertical-align: middle;
+  }
+
+  /* A framed table's outer cells inset their text by a GroupedList row's 16px, so the first and
+   * last words of every row sit on the edges a list's rows use; the columns between keep their
+   * own padding (2026-11-28 review). A frameless table sits on the page with no surface to inset
+   * from, and a selection column keeps its checkbox's padding. The 16px is a floor: a header's
+   * scoped `--cinder-table-header-padding-inline` alias still wins when it asks for more. The
+   * stacked forms' generated rules (COR-2771) are more specific and reset a card's cells. */
+  .cinder-table:not([data-cinder-frameless])
+    > .cinder-table__body
+    > .cinder-table__row
+    > .cinder-table__cell:not(.cinder-table__cell--selection):first-child {
+    padding-inline-start: var(--cinder-space-4);
+  }
+
+  .cinder-table:not([data-cinder-frameless])
+    > .cinder-table__body
+    > .cinder-table__row
+    > .cinder-table__cell:last-child {
+    padding-inline-end: var(--cinder-space-4);
+  }
+
+  .cinder-table:not([data-cinder-frameless])
+    > .cinder-table__header
+    > .cinder-table__row
+    > .cinder-table__header-cell:not(.cinder-table__header-cell--selection):first-child {
+    padding-inline-start: max(
+      var(--cinder-space-4),
+      var(--cinder-table-header-padding-inline, var(--cinder-space-3))
+    );
+  }
+
+  .cinder-table:not([data-cinder-frameless])
+    > .cinder-table__header
+    > .cinder-table__row
+    > .cinder-table__header-cell:last-child {
+    padding-inline-end: max(
+      var(--cinder-space-4),
+      var(--cinder-table-header-padding-inline, var(--cinder-space-3))
+    );
+  }
+
+  .cinder-table[data-cinder-density='spacious']:not([data-cinder-frameless])
+    > .cinder-table__header
+    > .cinder-table__row
+    > .cinder-table__header-cell:not(.cinder-table__header-cell--selection):first-child {
+    padding-inline-start: max(
+      var(--cinder-space-4),
+      var(--cinder-table-header-padding-inline-spacious, var(--cinder-space-4))
+    );
+  }
+
+  .cinder-table[data-cinder-density='spacious']:not([data-cinder-frameless])
+    > .cinder-table__header
+    > .cinder-table__row
+    > .cinder-table__header-cell:last-child {
+    padding-inline-end: max(
+      var(--cinder-space-4),
+      var(--cinder-table-header-padding-inline-spacious, var(--cinder-space-4))
+    );
   }
 
   /* ----------------------------------------

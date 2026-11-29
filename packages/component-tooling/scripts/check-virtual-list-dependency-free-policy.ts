@@ -146,7 +146,7 @@ export type FindDependencyViolationsOptions = {
 /**
  * Returns one {@link DependencyViolation} per disallowed specifier in `content`.
  * Pure and filesystem-free so it can be exercised directly against fabricated
- * source text (see `_internal/dependency-free.test.ts`).
+ * source text (see `_internal/dependency-free.slow.test.ts`).
  *
  * See {@link resolveViolationReason} for the shipped-source versus test-file rules.
  */

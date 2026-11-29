@@ -29,7 +29,7 @@
     "tokens:seed": "bun scripts/tokens/generate-validators.ts && bun scripts/tokens/generate-artifacts.ts --ignored-only",
     "metadata": "bun run tokens:seed &&bun ../../packages/component-tooling/scripts/generate-component-artifacts.ts",
     "lint": "oxlint --deny-warnings --type-aware --tsconfig ./tsconfig.json src scripts && bun run lint:checks && bun ../../scripts/check-inherited-key-reads.ts",
-    "lint:checks": "bun run check:prop-conventions && bun run check:test-cleanup && bun ../../packages/component-tooling/scripts/check-aggregator-completeness.ts && bun ../../packages/component-tooling/scripts/check-component-css-raw-colors.ts --strict && bun ../../packages/component-tooling/scripts/check-component-constraints.ts && bun ../../packages/component-tooling/scripts/check-component-examples.ts && bun ../../packages/component-tooling/scripts/generate-component-artifacts.ts --check && bun ../../packages/component-tooling/scripts/check-component-inventory.ts && bun ../../packages/component-tooling/scripts/convert-component-metadata.ts --check && bun ../../packages/component-tooling/scripts/check-component-variable-registry.ts && bun ../../packages/component-tooling/scripts/check-css-duplication.ts && bun ../../packages/component-tooling/scripts/check-data-cinder-boolean-attributes.ts && bun ../../packages/component-tooling/scripts/check-design-token-literals.ts --strict && bun ../../packages/component-tooling/scripts/check-no-bare-console-warn.ts && bun ../../packages/component-tooling/scripts/check-no-inline-match-media.ts && bun ../../packages/component-tooling/scripts/check-no-static-style-attributes.ts && bun ../../packages/component-tooling/scripts/check-placeholder-docs.ts && bun ../../packages/component-tooling/scripts/check-platform-features.ts --strict && bun ../../packages/component-tooling/scripts/check-prose-component-references.ts && bun ../../packages/component-tooling/scripts/check-readme-usage.ts && bun ../../packages/component-tooling/scripts/check-svelte-ts-runtime-types.ts && bun ../../packages/component-tooling/scripts/check-token-naming.ts && bun ../../packages/component-tooling/scripts/check-token-registry-privacy.ts && bun ../../packages/component-tooling/scripts/check-virtual-list-dependency-free.ts && bun run tokens:check",
+    "lint:checks": "bun run check:prop-conventions && bun run check:test-cleanup && bun run check:hot-path-tests && bun ../../packages/component-tooling/scripts/check-aggregator-completeness.ts && bun ../../packages/component-tooling/scripts/check-component-css-raw-colors.ts --strict && bun ../../packages/component-tooling/scripts/check-component-constraints.ts && bun ../../packages/component-tooling/scripts/check-component-examples.ts && bun ../../packages/component-tooling/scripts/generate-component-artifacts.ts --check && bun ../../packages/component-tooling/scripts/check-component-inventory.ts && bun ../../packages/component-tooling/scripts/convert-component-metadata.ts --check && bun ../../packages/component-tooling/scripts/check-component-variable-registry.ts && bun ../../packages/component-tooling/scripts/check-css-duplication.ts && bun ../../packages/component-tooling/scripts/check-data-cinder-boolean-attributes.ts && bun ../../packages/component-tooling/scripts/check-design-token-literals.ts --strict && bun ../../packages/component-tooling/scripts/check-no-bare-console-warn.ts && bun ../../packages/component-tooling/scripts/check-no-inline-match-media.ts && bun ../../packages/component-tooling/scripts/check-no-static-style-attributes.ts && bun ../../packages/component-tooling/scripts/check-placeholder-docs.ts && bun ../../packages/component-tooling/scripts/check-platform-features.ts --strict && bun ../../packages/component-tooling/scripts/check-prose-component-references.ts && bun ../../packages/component-tooling/scripts/check-readme-usage.ts && bun ../../packages/component-tooling/scripts/check-svelte-ts-runtime-types.ts && bun ../../packages/component-tooling/scripts/check-token-naming.ts && bun ../../packages/component-tooling/scripts/check-token-registry-privacy.ts && bun ../../packages/component-tooling/scripts/check-virtual-list-dependency-free.ts && bun run tokens:check",
     "typecheck": "svelte-check --workspace . --tsconfig ./tsconfig.browser.json --fail-on-warnings && svelte-check --workspace . --tsconfig ./tsconfig.json --fail-on-warnings",
     "release:check": "bun ../../scripts/check-documentation-coverage.ts && bun ../../scripts/check-documentation-code-blocks.ts",
     "test": "TZ=UTC LANG=en_US.UTF-8 bun ../../scripts/bun-test-junit.ts --conditions browser --conditions svelte --parallel=4 --path-ignore-patterns='**/*.slow.test.ts' --path-ignore-patterns='**/*.integration.test.ts' src scripts",
@@ -43,6 +43,7 @@
     "design-system:url": "bun scripts/design-system/url.ts",
     "check:prop-conventions": "bun ../../packages/component-tooling/scripts/check-prop-conventions.ts src/components",
     "check:test-cleanup": "bun ../../packages/component-tooling/scripts/check-test-cleanup.ts",
+    "check:hot-path-tests": "bun ../../packages/component-tooling/scripts/check-hot-path-tests.ts",
     "lint:fix": "oxlint --deny-warnings --fix --type-aware --tsconfig ./tsconfig.json src scripts"
   },
   "dependencies": {
@@ -62,7 +63,6 @@
     "@shikijs/themes": "catalog:",
     "@shikijs/types": "catalog:",
     "@tanstack/virtual-core": "catalog:",
-    "ajv": "catalog:",
     "ajv-formats": "catalog:",
     "culori": "catalog:",
     "esm-env": "catalog:",
@@ -85,6 +85,7 @@
     "@types/culori": "catalog:",
     "@types/js-yaml": "catalog:",
     "@types/qrcode": "catalog:",
+    "ajv": "catalog:",
     "chalk": "catalog:",
     "change-case": "catalog:",
     "happy-dom": "catalog:",

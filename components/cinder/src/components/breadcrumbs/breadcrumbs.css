@@ -259,7 +259,9 @@
     min-inline-size: 0;
     align-items: center;
     position: relative;
-    padding-inline: var(--cinder-space-1) var(--cinder-space-2);
+    /* The link starts on the trail's edge, so its box and its hit area stay inside a trail that
+       clips sideways; only its chevron hangs (below). The separator after it sets the gap. */
+    padding-inline: 0;
     border-radius: var(--cinder-radius-sm);
     color: var(--cinder-accent-text);
     font-size: var(--cinder-text-base);
@@ -267,10 +269,14 @@
   }
 
   /* A 44px hit area that takes no layout space. */
+  /* A short label ("Chat") draws a link narrower than 44px: the hit area then reaches past its
+     inline end, toward the separator, and never past its start, which sits on an edge a trail may
+     clip. */
   .cinder-breadcrumbs__back::after {
     content: '';
     position: absolute;
-    inset-inline: 0;
+    inset-inline-start: 0;
+    inset-inline-end: min(0px, calc(100% - var(--cinder-touch-target-min)));
     inset-block: 50% auto;
     block-size: var(--cinder-touch-target-min);
     transform: translateY(-50%);
@@ -296,10 +302,20 @@
     }
   }
 
+  /* The chevron hangs: lucide's chevron draws its ink a third of the way into its 18px box, so the
+     box starts 6px before the link's edge and the ink starts on it, the edge a page title below
+     shares (2026-11-28 review). What hangs out is the empty side bearing, so a trail that clips
+     sideways cuts no ink, and the link's own hit area is unmoved. */
   .cinder-breadcrumbs__back-icon {
     flex: none;
     inline-size: 1.125rem;
     block-size: 1.125rem;
+    margin-inline-start: calc(var(--cinder-space-1-5) * -1);
+  }
+
+  /* The separator between the back link and the current page shows only in the phone form. */
+  .cinder-breadcrumbs__back-separator {
+    display: none;
   }
 
   .cinder-breadcrumbs__back-label {
@@ -384,11 +400,16 @@
     .cinder-breadcrumbs[data-cinder-phone-below='640px'] {
       display: flex;
       align-items: center;
+      gap: var(--cinder-space-2);
       min-inline-size: 0;
     }
 
     .cinder-breadcrumbs[data-cinder-phone-below='640px'] .cinder-breadcrumbs__back {
       display: inline-flex;
+    }
+
+    .cinder-breadcrumbs[data-cinder-phone-below='640px'] .cinder-breadcrumbs__back-separator {
+      display: inline;
     }
 
     .cinder-breadcrumbs[data-cinder-phone-below='640px']

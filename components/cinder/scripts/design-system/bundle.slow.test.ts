@@ -1,7 +1,7 @@
 /**
  * Builds the real `components/bundle.js`, Cinder's components and the editor's, and runs it in the
  * test's DOM, in the slow lane: bundling every component takes longer than the fast lane's
- * budget. The entry, header and runtime are covered quickly in `bundle.test.ts` and
+ * budget. The entry, header and runtime are covered quickly in `bundle-source.slow.test.ts` and
  * `bundle-runtime.test.ts`.
  */
 import {

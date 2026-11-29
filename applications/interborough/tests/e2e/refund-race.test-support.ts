@@ -9,8 +9,10 @@ import {
 } from '@lostgradient/testing/temporary-path';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { join } from 'node:path';
+import { prebuildPanels, workspacePanels } from '../../scripts/build-release.ts';
 import { startHost } from '../../src/host/host.ts';
 import { createHostStorage, disposeHostStorage } from '../../src/host/locations.ts';
+import { PANEL_PREBUILT_DIRECTORY_VARIABLE } from '../../src/host/panel-mounts.ts';
 import {
   createFreshDatabaseUrl,
   remoteEnvironment,
@@ -19,6 +21,24 @@ import { createSyntheticIssuer } from '../../src/host/server-integration/synthet
 import { startRefundProxy } from './refund-https-proxy.test-support.ts';
 
 type Host = { pid: number; url: string; control: string };
+
+/**
+ * The workspace plugins' panels, built once per process the way a release prebuilds them.
+ *
+ * These hosts keep their home in PostgreSQL and S3, which has no local directory for the panel
+ * build cache, so every host process compiled every panel at start: about 20 seconds per case,
+ * most of each case's time. Every host of this fixture reads the pages from here instead, as a
+ * shipped release does. A panel missing from the directory still builds at start.
+ */
+let prebuiltPanels: Promise<string> | undefined;
+function prebuiltPanelDirectory(): Promise<string> {
+  return (prebuiltPanels ??= (async () => {
+    const directory = createTemporaryDirectory('refund-race-panels');
+    process.once('exit', () => removeTemporaryPath(directory));
+    await prebuildPanels(directory, await workspacePanels());
+    return directory;
+  })());
+}
 export async function startRefundRace(
   buildDirectory: string,
   options: {
@@ -150,11 +170,14 @@ export async function startRefundRace(
   };
   try {
     setupStage = 'creating database';
-    const environment = remoteEnvironment(
-      await createFreshDatabaseUrl(database),
-      bucket,
-      `refund-${crypto.randomUUID()}/`,
-    );
+    const environment: Record<string, string> = {
+      ...remoteEnvironment(
+        await createFreshDatabaseUrl(database),
+        bucket,
+        `refund-${crypto.randomUUID()}/`,
+      ),
+      [PANEL_PREBUILT_DIRECTORY_VARIABLE]: await prebuiltPanelDirectory(),
+    };
     setupStage = 'opening bootstrap host';
     const bootstrap = await acquire(
       async () => {

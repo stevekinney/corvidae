@@ -19,7 +19,9 @@ on:
           - storage
           - storage-postgres
           - storage-d1
+          - storage-cloudflare
           - credentials
+          - workerd-testing
         required: true
       version:
         description: Version to pack or publish, without build metadata.
@@ -41,7 +43,7 @@ on:
         description: Published Weft dependency version for Operative.
         type: string
       storage-version:
-        description: Published Storage dependency version for Storage Postgres, Storage D1, and Credentials.
+        description: Published Storage dependency version for Storage Postgres, Storage D1, Storage Cloudflare, and Credentials.
         type: string
       publish:
         description: Publish the tested tarball from protected main.
@@ -81,7 +83,7 @@ jobs:
           PUBLISH: ${{ inputs.publish }}
         run: |
           case "$PACKAGE" in
-            markdown|cinder|editor|chat|cinder-mcp|bungalow|operative|storage|storage-postgres|storage-d1|credentials)
+            markdown|cinder|editor|chat|cinder-mcp|bungalow|operative|storage|storage-postgres|storage-d1|storage-cloudflare|credentials|workerd-testing)
               npm_name="@lostgradient/$PACKAGE"
               tarball="lostgradient-$PACKAGE-$VERSION.tgz"
               ;;
@@ -115,7 +117,7 @@ jobs:
             echo '::error::Set armorer-version, conversationalist-version, and weft-version for Operative.'
             exit 1
           fi
-          if [[ "$PACKAGE" == storage-postgres || "$PACKAGE" == storage-d1 || "$PACKAGE" == credentials ]] && [[ -z "$STORAGE_VERSION" ]]; then
+          if [[ "$PACKAGE" == storage-postgres || "$PACKAGE" == storage-d1 || "$PACKAGE" == storage-cloudflare || "$PACKAGE" == credentials ]] && [[ -z "$STORAGE_VERSION" ]]; then
             echo '::error::Set storage-version to the published Storage version.'
             exit 1
           fi
@@ -152,7 +154,7 @@ jobs:
             cinder-mcp)
               bun packages/cinder-mcp/scripts/pack-release.ts --version "$VERSION" --cinder-version "$CINDER_VERSION" --outdir "$output" > "$output/receipt.json"
               ;;
-            armorer|conversationalist|bungalow|operative|storage|storage-postgres|storage-d1|credentials)
+            armorer|conversationalist|bungalow|operative|storage|storage-postgres|storage-d1|storage-cloudflare|credentials|workerd-testing)
               bun scripts/pack-agent-library-release.ts --package "$PACKAGE" --version "$VERSION" --armorer-version "$ARMORER_VERSION" --conversationalist-version "$CONVERSATIONALIST_VERSION" --weft-version "$WEFT_VERSION" --storage-version "$STORAGE_VERSION" --outdir "$output" > "$output/receipt.json"
               ;;
           esac
@@ -197,9 +199,9 @@ jobs:
         run: |
           tarball="$RUNNER_TEMP/cinder-npm-package/$TARBALL"
           case "$PACKAGE" in
-            armorer|conversationalist|bungalow|operative|storage|storage-postgres|storage-d1|credentials)
+            armorer|conversationalist|bungalow|operative|storage|storage-postgres|storage-d1|storage-cloudflare|credentials|workerd-testing)
               dependencies=()
-              if [[ "$PACKAGE" == storage-postgres || "$PACKAGE" == storage-d1 || "$PACKAGE" == credentials ]] && [[ "$PUBLISH" != true ]]; then
+              if [[ "$PACKAGE" == storage-postgres || "$PACKAGE" == storage-d1 || "$PACKAGE" == storage-cloudflare || "$PACKAGE" == credentials ]] && [[ "$PUBLISH" != true ]]; then
                 staging="$RUNNER_TEMP/storage-dependency"
                 bun scripts/pack-agent-library-release.ts --package storage --version "$STORAGE_VERSION" --outdir "$staging"
                 dependencies+=("$staging/lostgradient-storage-$STORAGE_VERSION.tgz")

@@ -5,6 +5,7 @@
  * the search narrow what was read. Each event is worded from its record and from what the page
  * looks up for it.
  */
+import { stubPrototypeMethod } from '@lostgradient/testing';
 import { quietFor } from '@lostgradient/testing/wait-until';
 import { HttpClient } from '@lostgradient/weft';
 import type { QueryClient } from '@tanstack/svelte-query';
@@ -31,23 +32,28 @@ import { AUDIT_LOOKUPS_IN_FLIGHT } from './audit-lookups.svelte.ts';
 let stub: BureauStub | undefined;
 // ListDetail opens the newest event only once it measures itself wide, and happy-dom has no layout,
 // so every element is given a desktop width.
-const measure = HTMLElement.prototype.getBoundingClientRect;
+let restoreMeasure = () => {};
 beforeEach(() => {
   setSystemTime(new Date(NOW));
-  HTMLElement.prototype.getBoundingClientRect = () =>
-    ({
-      width: 1280,
-      height: 800,
-      x: 0,
-      y: 0,
-      top: 0,
-      left: 0,
-      right: 1280,
-      bottom: 800,
-    }) as DOMRect;
+  restoreMeasure = stubPrototypeMethod(
+    HTMLElement.prototype,
+    'getBoundingClientRect',
+    () =>
+      ({
+        width: 1280,
+        height: 800,
+        x: 0,
+        y: 0,
+        top: 0,
+        left: 0,
+        right: 1280,
+        bottom: 800,
+      }) as DOMRect,
+  );
 });
 afterEach(() => {
-  HTMLElement.prototype.getBoundingClientRect = measure;
+  restoreMeasure();
+  restoreMeasure = () => {};
   jest.useRealTimers();
   setSystemTime();
   cleanup();
@@ -832,28 +838,32 @@ describe('Export', () => {
   let originalRevoke: typeof URL.revokeObjectURL;
   let blobs: Blob[];
   let names: string[];
-  let originalClick: typeof HTMLAnchorElement.prototype.click;
+  let restoreClick = () => {};
 
   beforeEach(() => {
     blobs = [];
     names = [];
     originalCreate = URL.createObjectURL;
     originalRevoke = URL.revokeObjectURL;
-    originalClick = HTMLAnchorElement.prototype.click;
     URL.createObjectURL = (blob) => {
       blobs.push(blob as Blob);
       return 'blob:audit';
     };
     URL.revokeObjectURL = () => {};
-    HTMLAnchorElement.prototype.click = function click(this: HTMLAnchorElement) {
-      names.push(this.download);
-    };
+    restoreClick = stubPrototypeMethod(
+      HTMLAnchorElement.prototype,
+      'click',
+      function click(this: HTMLAnchorElement) {
+        names.push(this.download);
+      },
+    );
   });
 
   afterEach(() => {
     URL.createObjectURL = originalCreate;
     URL.revokeObjectURL = originalRevoke;
-    HTMLAnchorElement.prototype.click = originalClick;
+    restoreClick();
+    restoreClick = () => {};
   });
 
   test('downloads every page the filters match as JSON Lines, events only, newest first', async () => {

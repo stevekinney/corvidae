@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, jest, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 
-import { setupHappyDom } from '@lostgradient/testing';
+import { setupHappyDom, stubPrototypeMethod } from '@lostgradient/testing';
 
 setupHappyDom();
 
@@ -331,10 +331,14 @@ describe('InlineConfirm', () => {
     async (_name, modality, visible) => {
       const focusOptions: Array<FocusOptions | undefined> = [];
       const original = HTMLElement.prototype.focus;
-      HTMLElement.prototype.focus = function (this: HTMLElement, options?: FocusOptions) {
-        if (this.hasAttribute('data-cinder-inline-cancel')) focusOptions.push(options);
-        original.call(this, options);
-      };
+      const restoreFocus = stubPrototypeMethod(
+        HTMLElement.prototype,
+        'focus',
+        function (this: HTMLElement, options?: FocusOptions) {
+          if (this.hasAttribute('data-cinder-inline-cancel')) focusOptions.push(options);
+          original.call(this, options);
+        },
+      );
       try {
         const view = render(InlineConfirm, {
           prompt: 'Delete this comment?',
@@ -346,7 +350,7 @@ describe('InlineConfirm', () => {
         await waitFor(() => expect(focusOptions).toHaveLength(1));
         expect(focusOptions[0]).toEqual({ preventScroll: true, focusVisible: visible });
       } finally {
-        HTMLElement.prototype.focus = original;
+        restoreFocus();
       }
     },
   );

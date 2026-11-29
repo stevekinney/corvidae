@@ -71,7 +71,7 @@ export const COMPONENT_AUTHORING_CHECKLIST = [
   },
   {
     id: 'token-delivery-artifacts',
-    text: 'For every new token, add check-token-contrast.test.ts coverage and its documentation/tokens.md entry; tokens-doc-drift.test.ts must stay green.',
+    text: 'For every new token, add check-token-contrast.test.ts coverage and its documentation/tokens.md entry; tokens-doc-drift.slow.test.ts must stay green.',
     references: ['#310'],
   },
   {

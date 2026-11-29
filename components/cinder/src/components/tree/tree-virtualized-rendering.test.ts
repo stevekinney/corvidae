@@ -3,7 +3,7 @@ import { Virtualizer } from '@tanstack/virtual-core';
 import { afterEach, describe, expect, test } from 'bun:test';
 import { createRawSnippet } from 'svelte';
 
-import { setupHappyDom } from '@lostgradient/testing';
+import { setupHappyDom, stubPrototypeMethod } from '@lostgradient/testing';
 import type { TreeDataItem } from '../../_internal/tree-data.ts';
 
 setupHappyDom();
@@ -152,27 +152,31 @@ describe('Tree — virtualized data path', () => {
     // unsized reports its true content height instead.
     const originalGetBoundingClientRect = HTMLElement.prototype.getBoundingClientRect;
     const intrinsicHeightByIndex = new Map<number, number>([[0, 80]]);
-    HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement): DOMRect {
-      const indexAttribute = this.dataset['cinderVirtualIndex'];
-      const intrinsic =
-        indexAttribute === undefined
-          ? undefined
-          : intrinsicHeightByIndex.get(Number.parseInt(indexAttribute, 10));
-      if (intrinsic === undefined) return originalGetBoundingClientRect.call(this);
-      const imposed = (this.getAttribute('style') ?? '').match(/block-size:\s*([\d.]+)px/);
-      const height = imposed ? Number.parseFloat(imposed[1]!) : intrinsic;
-      return {
-        width: 100,
-        height,
-        top: 0,
-        right: 100,
-        bottom: height,
-        left: 0,
-        x: 0,
-        y: 0,
-        toJSON: () => ({}),
-      };
-    };
+    const restoreRect = stubPrototypeMethod(
+      HTMLElement.prototype,
+      'getBoundingClientRect',
+      function (this: HTMLElement): DOMRect {
+        const indexAttribute = this.dataset['cinderVirtualIndex'];
+        const intrinsic =
+          indexAttribute === undefined
+            ? undefined
+            : intrinsicHeightByIndex.get(Number.parseInt(indexAttribute, 10));
+        if (intrinsic === undefined) return originalGetBoundingClientRect.call(this);
+        const imposed = (this.getAttribute('style') ?? '').match(/block-size:\s*([\d.]+)px/);
+        const height = imposed ? Number.parseFloat(imposed[1]!) : intrinsic;
+        return {
+          width: 100,
+          height,
+          top: 0,
+          right: 100,
+          bottom: height,
+          left: 0,
+          x: 0,
+          y: 0,
+          toJSON: () => ({}),
+        };
+      },
+    );
 
     try {
       const { container } = render(Tree, {
@@ -195,7 +199,7 @@ describe('Tree — virtualized data path', () => {
         expect(Number.parseFloat(offset?.[1] ?? '0')).toBeGreaterThan(20);
       });
     } finally {
-      HTMLElement.prototype.getBoundingClientRect = originalGetBoundingClientRect;
+      restoreRect();
     }
   });
 });

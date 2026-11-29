@@ -1,5 +1,5 @@
 {
-  "name": "@lostgradient/object-store",
+  "name": "@lostgradient/hoard",
   "private": true,
   "description": "Conditional object-store operations for S3-compatible stores and Cloudflare R2",
   "type": "module",

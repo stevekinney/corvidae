@@ -1,4 +1,5 @@
 /** The audit export: every page the filters match, JSON Lines, and the file it is saved as. */
+import { stubPrototypeMethod } from '@lostgradient/testing';
 import { afterEach, describe, expect, test } from 'bun:test';
 
 import { createBureauClient } from '../../lib/bureau-api.ts';
@@ -93,7 +94,6 @@ describe('downloadText', () => {
     const revoked: string[] = [];
     const originalCreate = URL.createObjectURL;
     const originalRevoke = URL.revokeObjectURL;
-    const originalClick = HTMLAnchorElement.prototype.click;
     URL.createObjectURL = (blob) => {
       saved.push({ blob: blob as Blob, name: '' });
       return 'blob:one';
@@ -101,15 +101,19 @@ describe('downloadText', () => {
     URL.revokeObjectURL = (url) => {
       revoked.push(url);
     };
-    HTMLAnchorElement.prototype.click = function click(this: HTMLAnchorElement) {
-      saved[0]!.name = this.download;
-    };
+    const restoreClick = stubPrototypeMethod(
+      HTMLAnchorElement.prototype,
+      'click',
+      function click(this: HTMLAnchorElement) {
+        saved[0]!.name = this.download;
+      },
+    );
     try {
       downloadText('{"a":1}\n', 'file.jsonl', JSON_LINES_TYPE);
     } finally {
       URL.createObjectURL = originalCreate;
       URL.revokeObjectURL = originalRevoke;
-      HTMLAnchorElement.prototype.click = originalClick;
+      restoreClick();
     }
     expect(saved[0]?.name).toBe('file.jsonl');
     expect(saved[0]?.blob.type).toBe(JSON_LINES_TYPE);

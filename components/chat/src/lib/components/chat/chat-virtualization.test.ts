@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import { afterAll, afterEach, describe, expect, test } from 'bun:test';
 
-import { setupHappyDom } from '@lostgradient/testing';
+import { setupHappyDom, stubPrototypeMethod } from '@lostgradient/testing';
 import { quietFor } from '@lostgradient/testing/wait-until';
 import type { ChatAdapterErrorEvent } from './adapter/chat-adapter.ts';
 import type { ConversationHistory, Message, MessageRole } from './conversation-model.ts';
@@ -284,13 +284,17 @@ describe('Chat virtualization', () => {
 
   test('appending at the virtualized bottom corrects scroll after row measurement expands', async () => {
     const originalGetBoundingClientRect = HTMLElement.prototype.getBoundingClientRect;
-    HTMLElement.prototype.getBoundingClientRect = function getVirtualRowRect() {
-      if (this instanceof HTMLElement && this.classList.contains('chat-virtual-row')) {
-        const height = this.textContent?.includes('Message 20') ? 120 : 20;
-        return new DOMRect(0, 0, 100, height);
-      }
-      return originalGetBoundingClientRect.call(this);
-    };
+    const restoreGetBoundingClientRect = stubPrototypeMethod(
+      HTMLElement.prototype,
+      'getBoundingClientRect',
+      function getVirtualRowRect(this: HTMLElement) {
+        if (this instanceof HTMLElement && this.classList.contains('chat-virtual-row')) {
+          const height = this.textContent?.includes('Message 20') ? 120 : 20;
+          return new DOMRect(0, 0, 100, height);
+        }
+        return originalGetBoundingClientRect.call(this);
+      },
+    );
 
     try {
       let conversation = longConversation(20);
@@ -309,7 +313,7 @@ describe('Chat virtualization', () => {
       await waitFor(() => expect(container.textContent).toContain('Message 20'));
       await waitFor(() => expect(timeline.scrollTop).toBeGreaterThan(340));
     } finally {
-      HTMLElement.prototype.getBoundingClientRect = originalGetBoundingClientRect;
+      restoreGetBoundingClientRect();
     }
   });
 

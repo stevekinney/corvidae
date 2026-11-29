@@ -113,6 +113,14 @@
         }
       }
     },
+    "@lostgradient/storage-cloudflare": {
+      "exports": {
+        ".": {
+          "types": "./dist/index.d.ts",
+          "default": "./dist/index.js"
+        }
+      }
+    },
     "@lostgradient/storage-d1": {
       "exports": {
         ".": {
@@ -419,6 +427,14 @@
           "bun": "./src/templates/types.ts",
           "import": "./dist/templates/types.js",
           "default": "./dist/templates/types.js"
+        }
+      }
+    },
+    "@lostgradient/workerd-testing": {
+      "exports": {
+        ".": {
+          "types": "./dist/index.d.ts",
+          "default": "./dist/index.js"
         }
       }
     }

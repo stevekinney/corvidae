@@ -7,7 +7,7 @@ import {
   DEFAULT_TEST_VIEWPORT,
   setTestViewportWidth,
 } from '@lostgradient/component-tooling/test/viewport.ts';
-import { setupHappyDom } from '@lostgradient/testing';
+import { setupHappyDom, stubPrototypeMethod } from '@lostgradient/testing';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { containerRules, DEFAULT_QUERIES, stackDeclarations } from './table-stack.test-support.ts';
 
@@ -215,7 +215,7 @@ describe('Table stackBelow', () => {
 
 describe('Table scroll and stack by container', () => {
   const ORIGINAL_RESIZE_OBSERVER = globalThis.ResizeObserver;
-  const ORIGINAL_RECT = Element.prototype.getBoundingClientRect;
+  let restoreRect = (): void => {};
 
   class StubResizeObserver {
     static instances: StubResizeObserver[] = [];
@@ -243,20 +243,27 @@ describe('Table scroll and stack by container', () => {
   }
 
   function measureScrollBoxes(width: number): void {
-    Element.prototype.getBoundingClientRect = function (this: Element): DOMRect {
-      const measured = this.classList.contains('cinder-table-container') ? width : 0;
-      return {
-        width: measured,
-        height: 0,
-        x: 0,
-        y: 0,
-        top: 0,
-        left: 0,
-        right: measured,
-        bottom: 0,
-        toJSON: () => ({}),
-      };
-    };
+    // A test may remeasure: take the previous stub out first, so the last restore reaches the
+    // prototype's own method rather than an earlier stub.
+    restoreRect();
+    restoreRect = stubPrototypeMethod(
+      Element.prototype,
+      'getBoundingClientRect',
+      function (this: Element): DOMRect {
+        const measured = this.classList.contains('cinder-table-container') ? width : 0;
+        return {
+          width: measured,
+          height: 0,
+          x: 0,
+          y: 0,
+          top: 0,
+          left: 0,
+          right: measured,
+          bottom: 0,
+          toJSON: () => ({}),
+        };
+      },
+    );
   }
 
   afterEach(() => {
@@ -264,7 +271,8 @@ describe('Table scroll and stack by container', () => {
       configurable: true,
       value: ORIGINAL_RESIZE_OBSERVER,
     });
-    Element.prototype.getBoundingClientRect = ORIGINAL_RECT;
+    restoreRect();
+    restoreRect = () => {};
     StubResizeObserver.instances = [];
   });
 

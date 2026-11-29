@@ -302,13 +302,15 @@
  * exceeding the 0.02 ΔL threshold. See documentation/css-audit/status-triple-equivalence.md.
  * ---------------------------------------- */
 
-  /* Neutral is a notice, not a status, so it takes the neutral tokens instead of the status-surface
-   * recipe, which tints from a status hue. */
+  /* Neutral is a notice, not a status, so it tints from the accent hue rather than a status hue,
+   * through the same recipe as every tone: one edge treatment (the border painted in the fill)
+   * for all of them. The neutral tokens drew a visible grey border no other tone had, and a grey
+   * fill a point off the page that read as faded in light (2026-11-28 review). */
   .cinder-banner[data-cinder-variant='neutral'] {
     --_cinder-banner-ring: var(--cinder-ring-color);
-    border-color: var(--cinder-status-neutral-border);
-    background: var(--cinder-status-neutral-background);
-    color: var(--cinder-status-neutral-text);
+    --_cinder-status-base: var(--cinder-accent-solid);
+    --_cinder-status-fg-chroma-light: 0.08;
+    --_cinder-status-fg-chroma-dark: 0.06;
   }
 
   .cinder-banner[data-cinder-variant='info'] {
