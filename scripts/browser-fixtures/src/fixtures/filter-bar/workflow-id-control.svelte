@@ -25,7 +25,8 @@
 </div>
 
 <style>
+  /* A text field's width in a row of chips. */
   .filter-bar-workflow-id {
-    inline-size: 9rem;
+    inline-size: var(--filter-bar-fixture-field, 9rem);
   }
 </style>

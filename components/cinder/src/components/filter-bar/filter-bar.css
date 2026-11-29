@@ -256,6 +256,21 @@
     }
   }
 
+  /* The segments scroll sideways inside their container, and overflow on one axis clips the other,
+   * so a segment's 44px hit area (7px past its painted face) would be cut at the container's edge.
+   * On a coarse pointer the container keeps that room as padding and hands it back with a matching
+   * negative margin, as it already does for the focus ring, so the layout box does not change. */
+  @media (any-pointer: coarse) {
+    .cinder-filter-bar .cinder-segmented-control-container {
+      --_cinder-filter-bar-hit-room: max(
+        var(--_cinder-segmented-control-ring-room),
+        calc((var(--cinder-touch-target-min) - var(--_cinder-filter-bar-control-height)) / 2)
+      );
+      padding-block: var(--_cinder-filter-bar-hit-room);
+      margin-block: calc(-1 * var(--_cinder-filter-bar-hit-room));
+    }
+  }
+
   @media (hover: hover) {
     .cinder-filter-bar__chip:not([data-cinder-disabled], [data-cinder-applied]):hover {
       background: var(--cinder-surface-hover);

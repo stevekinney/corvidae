@@ -91,7 +91,7 @@ test('at 375px with touch each applied row has a remove button whose 44px target
     expect(await menu.locator('.cinder-filter-bar__chip-remove').count()).toBe(APPLIED_ROWS.length);
 
     const statusRow = menu.locator('.cinder-filter-bar__menu-section', {
-      has: page.locator('.cinder-filter-bar__menu-label', { hasText: /^Status$/u }),
+      has: page.getByText('Status', { exact: true }),
     });
     await expect(statusRow.locator('.cinder-filter-bar__menu-value')).toHaveText('Failed');
     await menu.getByRole('button', { name: 'Remove filter: Status: Failed', exact: true }).click();

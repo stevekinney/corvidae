@@ -506,6 +506,16 @@ describe('FilterBar remove button hit area (COR-2817)', () => {
     const plain = declarationsFor(css, '.cinder-filter-bar__chip-remove');
     expect(plain.has('content')).toBe(false);
     expect(plain.has('position')).toBe(false);
+    // The segments' container clips what a segment draws past its box, so on a coarse pointer it
+    // keeps room for the hit area as padding it hands back as margin: no layout box moves.
+    const room = atRuleDeclarationsFor(
+      css,
+      'media',
+      '(any-pointer: coarse)',
+      '.cinder-filter-bar .cinder-segmented-control-container',
+    );
+    expect(room.get('padding-block')).toBe('var(--_cinder-filter-bar-hit-room)');
+    expect(room.get('margin-block')).toBe('calc(-1 * var(--_cinder-filter-bar-hit-room))');
     const outside = css.replace(/@media \(any-pointer: coarse\) \{[\s\S]*?\n {2}\}\n/g, '');
     expect(outside).not.toMatch(/chip-remove::before/);
   });

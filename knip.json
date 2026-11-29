@@ -62,6 +62,7 @@
         "src/index.ts",
         "src/web-components/browser-renderer.svelte.ts!",
         "src/web-components/element-lifecycle.ts!",
+        "src/components/filter-bar/filter-bar.type-test.ts",
         "**/*.test.ts",
         "**/*.integration.test.ts",
         "**/*.slow.test.ts",
@@ -516,6 +517,7 @@
         "src/fixtures/stacked-rows-leading-edge.svelte",
         "src/fixtures/table-first-paint.svelte",
         "src/fixtures/filter-bar-first-paint.svelte",
+        "src/fixtures/filter-bar/workflow-id-control.svelte",
         "fixtures/workspace-web-components.ts"
       ],
       "project": ["src/**/*.{ts,svelte}", "scripts/**/*.ts", "tests/**/*.playwright.ts"]
@@ -566,6 +568,8 @@
         "**/*.fixture.svelte",
         "**/*.playwright.ts",
         "**/*.spec.ts",
+        "src/examples/filter-bar/applied-first.example.svelte",
+        "src/examples/filter-bar/menu-label.example.svelte",
         "scripts/export-tailwind-theme.ts!",
         "scripts/static-export.ts!",
         "src/shell-app/shell-entry.ts!",

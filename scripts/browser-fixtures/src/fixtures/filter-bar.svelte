@@ -341,10 +341,7 @@
      is wide (1100px holds every control). The second sits in a 600px column whose `foldOrder` puts
      Started first, so at 768px it is the medium form with Started in the Filter menu. -->
 {#if appliedFirst}
-  <div
-    data-testid="filter-bar-applied-first-wide"
-    class="filter-bar-applied-first-wide margin-block-start-8"
-  >
+  <div data-testid="filter-bar-applied-first-wide" class="margin-block-start-8" data-column="wide">
     <FilterBar
       aria-label="Applied filters first, wide"
       appliedPlacement="leading"
@@ -366,7 +363,8 @@
   </div>
   <div
     data-testid="filter-bar-applied-first-column"
-    class="filter-bar-applied-first-column margin-block-start-8"
+    class="margin-block-start-8"
+    data-column="column"
   >
     <FilterBar
       aria-label="Applied filters first, in a column"
@@ -431,10 +429,7 @@
         ))}
     />
   </div>
-  <div
-    data-testid="filter-bar-menu-rows-column"
-    class="filter-bar-menu-rows-column margin-block-start-8"
-  >
+  <div data-testid="filter-bar-menu-rows-column" class="margin-block-start-8" data-column="column">
     <FilterBar
       aria-label="Menu rows, in a column"
       facets={menuRowsFacets(menuRowsColumnWorkflowId)}
@@ -472,7 +467,7 @@
      first leaves the button as it is (an icon alone in the medium form); the second names it "Add
      filter" and has one filter applied. -->
 {#if menuLabel}
-  <div data-testid="filter-bar-menu-label-default" class="filter-bar-menu-label-column">
+  <div data-testid="filter-bar-menu-label-default" data-column="shrinking">
     <FilterBar
       aria-label="Menu label, unset"
       facets={menuLabelFacets}
@@ -480,10 +475,7 @@
       searchPlaceholder="Search runs"
     />
   </div>
-  <div
-    data-testid="filter-bar-menu-label-set"
-    class="filter-bar-menu-label-column margin-block-start-8"
-  >
+  <div data-testid="filter-bar-menu-label-set" class="margin-block-start-8" data-column="shrinking">
     <FilterBar
       aria-label="Menu label, Add filter"
       menuLabel="Add filter"
@@ -495,24 +487,23 @@
 {/if}
 
 <style>
-  .filter-bar-menu-label-column {
+  /* The columns of the newer sections. Each width is a custom property with its value as the
+   * fallback, so a spec can read the column it is measuring. A `wide` column holds the wide form, a
+   * `column` the medium form, and a `shrinking` one follows the viewport up to the medium form's
+   * width. */
+  [data-column='wide'] {
+    inline-size: var(--filter-bar-fixture-wide-column, 1100px);
+    max-inline-size: 100%;
+  }
+
+  [data-column='column'] {
+    inline-size: var(--filter-bar-fixture-column, 600px);
+    max-inline-size: 100%;
+  }
+
+  [data-column='shrinking'] {
     inline-size: 100%;
-    max-inline-size: 600px;
-  }
-
-  .filter-bar-menu-rows-column {
-    inline-size: 600px;
-    max-inline-size: 100%;
-  }
-
-  .filter-bar-applied-first-wide {
-    inline-size: 1100px;
-    max-inline-size: 100%;
-  }
-
-  .filter-bar-applied-first-column {
-    inline-size: 600px;
-    max-inline-size: 100%;
+    max-inline-size: var(--filter-bar-fixture-column, 600px);
   }
 
   .filter-bar-search-folded-layout {

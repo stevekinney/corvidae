@@ -54,8 +54,9 @@ async function expectIncreasing(controls: readonly Locator[]): Promise<void> {
   }
 }
 
-function chip(bar: Locator, text: string | RegExp): Locator {
-  return bar.locator('.cinder-filter-bar__row .cinder-filter-bar__chip', { hasText: text });
+/** A chip's trigger in the row, by its exact accessible name: "Type: Chat", or "Kind" while it waits. */
+function chip(bar: Locator, name: string): Locator {
+  return bar.locator('.cinder-filter-bar__row').getByRole('button', { name, exact: true }).first();
 }
 
 async function rowOverflow(bar: Locator): Promise<number> {
@@ -75,9 +76,9 @@ test('at 1280px the wide bar reads Type, Status, Kind, Started, Workflow ID, wit
     await expect(bar).toHaveAttribute('data-cinder-layout', 'wide');
     await expect(bar).toHaveAttribute('data-cinder-applied-placement', 'leading');
     await expectIncreasing([
-      chip(bar, /^Type:/u),
-      chip(bar, /^Status:/u),
-      chip(bar, /^Kind$/u),
+      chip(bar, 'Type: Chat'),
+      chip(bar, 'Status: Failed'),
+      chip(bar, 'Kind'),
       bar.locator('.cinder-filter-bar__toggle', { hasText: 'Started' }),
       page.getByTestId('applied-first-wide-workflow-id'),
     ]);
@@ -97,7 +98,7 @@ test('at 768px the column bar folds Started into the Filter menu and keeps the a
     await expect(bar.locator('.cinder-filter-bar__row .cinder-filter-bar__toggle')).toHaveCount(0);
     await expect(bar).toHaveAttribute('data-cinder-folded', /^[1-9]/u);
     await expect(bar.locator('.cinder-filter-bar__menu-button')).toBeVisible();
-    await expectIncreasing([chip(bar, /^Type:/u), chip(bar, /^Status:/u)]);
+    await expectIncreasing([chip(bar, 'Type: Chat'), chip(bar, 'Status: Failed')]);
     expect(await rowOverflow(bar)).toBeLessThanOrEqual(0);
   } finally {
     await close();
@@ -143,8 +144,8 @@ test('a chip that gains a value keeps its popover, and a removal puts focus on t
     await expect(applied).toHaveAttribute('aria-expanded', 'true');
     // Where appliedFilters puts it: after Status, before Started.
     await expectIncreasing([
-      chip(bar, /^Status:/u),
-      chip(bar, /^Kind:/u),
+      chip(bar, 'Status: Failed'),
+      chip(bar, 'Kind: Fact'),
       bar.locator('.cinder-filter-bar__toggle', { hasText: 'Started' }),
     ]);
 
@@ -165,7 +166,7 @@ test('without the prop the fold-order section keeps its applied chips after the 
   try {
     const bar = page.getByRole('search', { name: 'Run filters with chips folded in order' });
     await expect(bar).not.toHaveAttribute('data-cinder-applied-placement', /.*/u);
-    await expectIncreasing([chip(bar, /^Started by:/u), chip(bar, /^Agent:/u)]);
+    await expectIncreasing([chip(bar, 'Started by: Chats'), chip(bar, 'Agent: Tool runner')]);
   } finally {
     await close();
   }
