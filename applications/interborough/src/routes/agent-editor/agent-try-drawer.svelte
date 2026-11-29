@@ -46,6 +46,7 @@
   import { router } from '../../lib/router.svelte.ts';
   import { approvalQuestion, declaredSummary } from '../../lib/tool-text.ts';
   import { composerStatusOf } from '../chat/composer-state.ts';
+  import type { ChatSessionState } from '../chat/chat-session.svelte.ts';
   import { toolDisplayName } from '../chat/tool-activity.ts';
   import type { AgentEditorState } from './agent-editor-state.svelte.ts';
   import { AgentTrySession, type TryPlacement } from './agent-try-session.svelte.ts';
