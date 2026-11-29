@@ -1,7 +1,7 @@
 /**
  * A Banner's actions sit at the inline end of the message row on a wide banner and drop under the
  * message below 560px of the banner's own width (owner decision 2026-11-13, reversing COR-2314's
- * actions-under-the-message at every width); the message is capped at 68 characters, and a button
+ * actions-under-the-message at every width); the message keeps the 90-character readable measure and wraps evenly, and a button
  * label never wraps. happy-dom does not compute styles from stylesheets, so the layout is pinned
  * against the CSS source, as `callout.test.ts` does for Callout, and measured in a browser by
  * `scripts/browser-fixtures/tests/banner-actions-layout.playwright.ts`.
@@ -48,8 +48,10 @@ describe('Banner layout', () => {
     expect(glyph.get('vertical-align')).toBe('round(calc(0.5cap - 0.5rem), 1px)');
   });
 
-  test('the message is capped at 68ch', () => {
-    expect(declarationsFor(css, '.cinder-banner__content').get('max-inline-size')).toBe('68ch');
+  test('the message keeps the 90ch readable measure and wraps evenly', () => {
+    const content = declarationsFor(css, '.cinder-banner__content');
+    expect(content.get('max-inline-size')).toBe('90ch');
+    expect(content.get('text-wrap')).toBe('balance');
   });
 
   test('the banner is its own inline-size container, with a track for the trailing actions', () => {

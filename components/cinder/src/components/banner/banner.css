@@ -103,8 +103,11 @@
     grid-column: 2;
     grid-row: 1;
     min-width: 0;
-    /* A line of words stays readable: the message never runs wider than 68 characters. */
-    max-inline-size: 68ch;
+    /* A line of words stays readable: the message never runs wider than the owner's ninety-character
+     * measure, and a message that needs two lines splits them evenly, so a wrapped banner reads as
+     * deliberate. The actions stay at the band's trailing edge in their own grid track. */
+    max-inline-size: 90ch;
+    text-wrap: balance;
   }
 
   /* A glyph at the start, beside the first line of the message, not centred on a two-line message.
