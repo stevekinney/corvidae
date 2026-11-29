@@ -1449,12 +1449,12 @@
         )
       )
       .cinder-table__body
-      .cinder-table__cell
+      .cinder-table__cell[data-cinder-truncate]
       > .cinder-table__cell-text {
       flex: 1 1 0;
-      overflow: visible;
-      text-overflow: clip;
-      white-space: normal;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
     .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):not(
         :has(
@@ -2520,12 +2520,12 @@
         )
       )
       .cinder-table__body
-      .cinder-table__cell
+      .cinder-table__cell[data-cinder-truncate]
       > .cinder-table__cell-text {
       flex: 1 1 0;
-      overflow: visible;
-      text-overflow: clip;
-      white-space: normal;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
     .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:not(
         :has(

@@ -691,6 +691,7 @@ test.describe('Health › Audit log on the sample world', () => {
     await expect(row).toContainText('Asked to refund order 4471');
     const cells = row.locator('th, td');
     await expect(cells).toHaveCount(4);
+    await expect(cells.last()).not.toHaveAttribute('data-cinder-truncate');
     const cellWidths = await cells.evaluateAll((all) =>
       all.map((cell) => ({ client: cell.clientWidth, scroll: cell.scrollWidth })),
     );
