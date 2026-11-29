@@ -910,9 +910,13 @@ describe('workflow scripts', () => {
       },
     );
     const prompt = delivery.calls.find((call) => call.label === 'dispatch COR-7')?.prompt ?? '';
+    // Several commands share one prompt line, so isolate each command: the text from its flag up to
+    // the next `targeted-run.ts` mention.
+    const segments = prompt.split('targeted-run.ts ').slice(1);
     for (const flag of ['--dry-run --json', '--approve', '--decision']) {
-      const line = prompt.split('\n').find((text) => text.includes(`targeted-run.ts ${flag}`));
-      expect(line, flag).toContain(`--ref ${pushed}`);
+      const matching = segments.filter((segment) => segment.startsWith(flag));
+      expect(matching.length, flag).toBe(1);
+      expect(matching[0], flag).toContain(`--ref ${pushed}`);
     }
     expect(delivery.result[0]?.evidenceRequest?.['ref']).toBe(pushed);
   });
