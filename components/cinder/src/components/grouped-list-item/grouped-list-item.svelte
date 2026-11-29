@@ -93,10 +93,6 @@
     hasActions && 'cinder-grouped-list-item--actions',
     trailing !== undefined && 'cinder-grouped-list-item--trailing',
     showChevron && 'cinder-grouped-list-item--chevron',
-    // A row whose title's first line is not at the top of its content keeps its chevron in the flow.
-    (suggested ||
-      (leading !== undefined && (leadingKind === 'avatar' || leadingKind === 'media'))) &&
-      'cinder-grouped-list-item--flow-chevron',
     !showChevron && chevronColumn && 'cinder-grouped-list-item--chevron-column',
     arriving && 'cinder-grouped-list-item--arriving',
     className,

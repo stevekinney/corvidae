@@ -157,8 +157,17 @@
     border: var(--cinder-border-width) solid var(--_cinder-page-edge);
   }
 
+  /* Dense settings pages opt into a quiet structural edge. The ordinary grouped form remains
+     borderless, while this explicit tone supplies the border width that its colour requires. */
+  .cinder-form-section[data-grouped='true'][data-cinder-border-tone='muted']
+    .cinder-form-section__grid {
+    border: var(--cinder-border-width) solid var(--cinder-border-muted);
+  }
+
   @media (forced-colors: active) {
-    .cinder-form-section[data-grouped='true'] .cinder-form-section__grid {
+    .cinder-form-section[data-grouped='true'] .cinder-form-section__grid,
+    .cinder-form-section[data-grouped='true'][data-cinder-border-tone='muted']
+      .cinder-form-section__grid {
       border: 1px solid CanvasText;
     }
   }

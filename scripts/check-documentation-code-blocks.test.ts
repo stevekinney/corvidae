@@ -286,10 +286,14 @@ describe('publishedModuleMap', () => {
       join(repositoryRoot, 'scripts/published-exports.json'),
     ).json();
     const roots: Record<string, string> = {
+      '@lostgradient/backchannel': 'packages/backchannel',
+      '@lostgradient/backchannel-mcp': 'packages/backchannel-mcp',
+      '@lostgradient/backchannel-svelte': 'packages/backchannel-svelte',
       '@lostgradient/cinder': 'components/cinder',
       '@lostgradient/credentials': 'packages/credentials',
       '@lostgradient/editor': 'components/editor',
       '@lostgradient/markdown': 'packages/markdown',
+      '@lostgradient/mcp': 'packages/mcp',
       '@lostgradient/storage': 'packages/storage',
       '@lostgradient/storage-cloudflare': 'packages/storage-cloudflare',
       '@lostgradient/storage-d1': 'packages/storage-d1',
@@ -312,7 +316,7 @@ describe('publishedModuleMap', () => {
     }
   });
 
-  test('prefers a source condition and skips JSON and stylesheet exports', () => {
+  test('prefers a source condition and skips JSON, stylesheet and Svelte component exports', () => {
     const editorRoot = join(repositoryRoot, 'components/editor');
     const surface = {
       packages: {
@@ -322,6 +326,11 @@ describe('publishedModuleMap', () => {
             './package.json': './package.json',
             './examples': './dist/examples.json',
             './styles': { types: './dist/review-editor.css.d.ts' },
+            './provider': {
+              types: './dist/Provider.svelte.d.ts',
+              svelte: './dist/Provider.svelte',
+              default: './dist/Provider.svelte',
+            },
           },
         },
       },

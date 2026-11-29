@@ -61,6 +61,7 @@ A section with no children draws its heading and description alone, for a list t
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `as` | `"section"` \| `"fieldset"` | no | — | Wrapper element. Default. |
+| `borderTone` | `"default"` \| `"muted"` | no | — | The grouped card's structural edge. `muted` is an opt-in for a dense settings page where the card's surface and row dividers already establish the group. |
 | `class` | `string` | no | — | Additional class merged with `.cinder-form-section`. |
 | `columns` | `1` \| `2` \| `3` \| `4` | no | — | Column ceiling. Container queries pick the actual rendered count. Default 2. |
 | `description` | `string` | no | — | Optional descriptive paragraph rendered under the heading/legend. |

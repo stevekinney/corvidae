@@ -258,6 +258,26 @@ describe('the recipe and the archetype pages are built from real components', ()
       });
     }
   });
+
+  test('a row with a disclosure chevron carries the chevron modifier, as the component writes it (COR-2688)', () => {
+    // The chevron is out of flow, so the modifier is what reserves its column: a row without it
+    // draws its trailing value under the glyph.
+    for (const { name, text } of markupFragments()) {
+      const rows = [
+        ...text.matchAll(
+          /<li\b[^>]*class="(cinder-grouped-list-item\b[^"]*)"[^>]*>([\s\S]*?)<\/li>/g,
+        ),
+      ];
+      const unreserved = rows
+        .filter(([, , body]) => (body ?? '').includes('cinder-grouped-list-item__chevron'))
+        .filter(
+          ([, classes]) =>
+            !(classes ?? '').split(/\s+/).includes('cinder-grouped-list-item--chevron'),
+        )
+        .map(([, classes]) => classes);
+      expect({ name, unreserved }).toEqual({ name, unreserved: [] });
+    }
+  });
 });
 
 describe('the shared layout', () => {

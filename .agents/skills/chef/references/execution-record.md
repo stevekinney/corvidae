@@ -7,10 +7,10 @@ A run keeps one note at `<main checkout>/tmp/chef/<YYYY-MM-DD-HHMMSS>-<work-name
 Keep the note under 300 lines. Rewrite sections with `bun scripts/chef/note.ts state <note> --section "<heading>" --file <content>` and table cells with `bun scripts/chef/note.ts row <note> --key <k> --column <c> --value <v>`. Put events in the log via `bun scripts/chef/note.ts log <note> --file <entry>`.
 
 - **Identity:** run identifier, start time and timezone, scope, source links, and status.
-- **Acceptance:** one row per requirement with its owning package, binary completion predicate, verification command, and result.
+- **Acceptance:** requirement, owning package, binary predicate, check and result.
 - **Plan:** the package table (outcome, files, dependencies, batch, model and effort with a reason, verification), the dependency graph, and the critical path.
 - **Execution state:** each package's status (`planned`, `running`, `review`, `blocked`, `complete`), worker, branch and worktree, head, review findings, and next action.
-- **Evidence:** revision, command and directory, exit code, and evidence path; a result is reused only while all of these still hold.
+- **Evidence:** revision, comparison base, command, inputs, exit and artifact. See [hold queue](../../../../documentation/repository/delivery-requests.md#release-ready-work-independently) and [reuse](../../../../documentation/repository/test-lanes-and-checks.md#scoping-and-reusing-evidence).
 - **Decisions:** one timestamped line each, with what it invalidates.
 - **Corrections:** attempts per defect/acceptance criterion across workers and follow-ups, which no replacement resets, and the causal reassessment after two unsuccessful attempts.
 - **Outcome accounting:** identify each accepted outcome and link all attempts. Record source/task; provider; model/effort (or `unknown`); policy revision; completed criteria; reviewer effort; human intervention; verification time; and dated prices. Use `bun scripts/chef/transcript-usage.ts <transcript>` and `bun scripts/chef/outcome-accounting.ts verify-task-bank <path>` to count linked paths once; missing or unpriced data stays unknown. Account-wide usage is not outcome spend.

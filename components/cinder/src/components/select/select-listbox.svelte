@@ -46,6 +46,7 @@
     size = 'md',
     variant = 'default',
     appearance,
+    quietBorder = false,
     disabled = false,
     readonly = false,
     required = false,
@@ -71,6 +72,7 @@
     size?: 'sm' | 'md' | 'lg' | undefined;
     variant?: SelectVariant | undefined;
     appearance?: 'outlined' | 'filled' | undefined;
+    quietBorder?: boolean | undefined;
     disabled?: boolean | undefined;
     readonly?: boolean | undefined;
     required?: boolean | undefined;
@@ -512,6 +514,7 @@
       className,
     )}
     data-cinder-appearance={appearance}
+    data-cinder-quiet-border={quietBorder || undefined}
     data-cinder-presentation="listbox"
     data-cinder-empty={selectedOption === undefined && placeholder === undefined
       ? 'true'

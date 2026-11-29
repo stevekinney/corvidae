@@ -350,7 +350,7 @@ test.describe('the sample world', () => {
         'aria-expanded',
         'false',
       );
-      await expect(advanced.getByText('Open metrics ›')).toBeHidden();
+      await expect(advanced.getByRole('link', { name: 'Open metrics', exact: true })).toBeHidden();
 
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
         true,
@@ -436,6 +436,64 @@ test.describe('the sample world', () => {
     });
   }
 
+  test('Health Advanced keeps actions beside the corresponding label', async ({ page }) => {
+    for (const width of [1280, 1920]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto('/health');
+      await settled(page);
+      const advanced = page.getByTestId('advanced-diagnostics');
+      const disclosure = advanced.locator('button[aria-expanded]');
+      await disclosure.focus();
+      await page.keyboard.press('Enter');
+      await expect(disclosure).toHaveAttribute('aria-expanded', 'true');
+      await expect(disclosure).toBeFocused();
+      await showAdvanced(page);
+
+      for (const row of await advanced.locator('[data-section]').all()) {
+        const action = row.locator('.ib-advanced__link');
+        await expect(action).toHaveAttribute('data-cinder-link');
+        await expect(action).toHaveAttribute('data-variant', 'more');
+        // Chromium can round the measured hit area down by one layout unit.
+        expect(await touchHeight(action)).toBeGreaterThanOrEqual(24 - 1 / 64);
+        const geometry = await row.evaluate((element) => {
+          const text = element.querySelector('.ib-advanced__text');
+          const action = element.querySelector('.ib-advanced__link');
+          if (!(text instanceof HTMLElement) || !(action instanceof HTMLElement)) {
+            throw new Error('Advanced row is missing its text or action.');
+          }
+          const textBox = text.getBoundingClientRect();
+          const actionBox = action.getBoundingClientRect();
+          const measure = document.createElement('div');
+          measure.style.width = 'var(--cinder-space-6)';
+          element.append(measure);
+          const maxGap = measure.getBoundingClientRect().width;
+          measure.remove();
+          return {
+            gap: actionBox.left - textBox.right,
+            maxGap,
+            overlapsTextLine: actionBox.top < textBox.bottom && actionBox.bottom > textBox.top,
+          };
+        });
+        expect(geometry.overlapsTextLine).toBe(true);
+        expect(geometry.gap).toBeLessThanOrEqual(geometry.maxGap);
+      }
+
+      if (width === 1280) {
+        await captureForDesignReview(page, {
+          route: '/health',
+          state: 'advanced actions beside labels',
+          source: SOURCE,
+          ready: showAdvanced,
+        });
+      }
+
+      await disclosure.focus();
+      await page.keyboard.press('Enter');
+      await expect(disclosure).toHaveAttribute('aria-expanded', 'false');
+      await expect(disclosure).toBeFocused();
+    }
+  });
+
   test('the Overview deep link opens Advanced with Metrics, Alerts and Checks, each with a link', async ({
     page,
     checkA11y,
@@ -453,17 +511,19 @@ test.describe('the sample world', () => {
     await expect(advanced.locator('[data-section="metrics"]')).toContainText(
       'Storage use, runs started, time to finish; each opens its chart.',
     );
-    await expect(advanced.getByText('Open metrics ›')).toBeVisible();
+    await expect(advanced.getByRole('link', { name: 'Open metrics', exact: true })).toBeVisible();
     await expect(advanced.locator('[data-section="alerts"]')).toContainText(
       /storage\.size, firing since \d{1,2}:\d{2} (AM|PM), 1 rule/,
     );
-    await expect(advanced.getByText('Open alerts ›')).toBeVisible();
+    await expect(advanced.getByRole('link', { name: 'Open alerts', exact: true })).toBeVisible();
     // Checks says the same three problems Needs attention does.
     await expect(advanced.locator('[data-section="checks"]')).toContainText(
       '3 need attention, Storage, Schedules, Providers',
     );
     await expect(advanced.locator('[data-section="checks"]')).not.toContainText('Plugins');
-    await expect(advanced.getByText('Open system checks ›')).toBeVisible();
+    await expect(
+      advanced.getByRole('link', { name: 'Open system checks', exact: true }),
+    ).toBeVisible();
     await captureForDesignReview(page, {
       route: '/health',
       state: 'advanced from Overview deep link',
@@ -473,13 +533,24 @@ test.describe('the sample world', () => {
     await checkA11y('health, Advanced expanded');
 
     // A link opens its panel under the row, and the address says which.
-    await advanced.getByText('Open alerts ›').click();
+    await advanced.getByRole('link', { name: 'Open alerts', exact: true }).click();
     await expect(page).toHaveURL(/\/health\?advanced=alerts$/);
     await expect(advanced.getByRole('listitem', { name: 'Alerts detail' })).toBeVisible();
   });
 
   test.describe('on a touch phone', () => {
     test.use({ viewport: { width: 375, height: 900 }, hasTouch: true, isMobile: true });
+
+    test('Advanced actions keep Cinder’s coarse-pointer hit area', async ({ page }) => {
+      await page.goto('/health?advanced=open');
+      await settled(page);
+      const advanced = page.getByTestId('advanced-diagnostics');
+      await showAdvanced(page);
+      for (const action of await advanced.locator('.ib-advanced__link').all()) {
+        await expect(action).toHaveAttribute('data-variant', 'more');
+        expect(await touchHeight(action)).toBeGreaterThanOrEqual(44);
+      }
+    });
 
     test('the Storage tab stays selected after responsive tab measurement, warns without inventing a capacity, and scrolls its table inside its own box', async ({
       page,

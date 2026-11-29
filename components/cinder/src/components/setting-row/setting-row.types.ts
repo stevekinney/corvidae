@@ -122,6 +122,12 @@ export type SettingRowProps = {
    * @default "end"
    */
   controlAlign?: 'end' | 'stretch';
+  /**
+   * Stacks the control under its explanatory copy. The owning page decides when to apply this
+   * state; the automatic 30rem container fallback still applies when it is omitted.
+   * @default false
+   */
+  stacked?: boolean;
   /** The setting's control, rendered with `FormField` context applied. */
   control: Snippet;
   /** Optional disclosure content rendered beneath the row. */

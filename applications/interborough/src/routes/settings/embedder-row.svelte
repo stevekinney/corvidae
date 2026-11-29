@@ -70,9 +70,11 @@
     keyState: SettingKeyState;
     /** The embedder the setting holds now, else the one it applies by while it holds none. */
     stored: string | undefined;
+    /** Whether General's tablet layout currently stacks its explanatory rows. */
+    stacked: boolean;
   }
 
-  let { name, node, keyState, stored }: Props = $props();
+  let { name, node, keyState, stored, stacked }: Props = $props();
 
   const copy = EMBEDDER_COPY;
   const queryClient = useQueryClient();
@@ -381,6 +383,7 @@
     label={settingLabel(name)}
     {...phoneViewport.current ? {} : { identifier: name }}
     {description}
+    {stacked}
     {...cause !== undefined || (embedding !== undefined && embedding.embedders.length === 1)
       ? { descriptionAction }
       : {}}
@@ -401,6 +404,8 @@
         // hidden-label-allowed: the SettingRow beside the select draws its label, name and description
         labelVisible={false}
         presentation="listbox"
+        appearance="outlined"
+        quietBorder
         {options}
         {value}
         disabled={inert}
