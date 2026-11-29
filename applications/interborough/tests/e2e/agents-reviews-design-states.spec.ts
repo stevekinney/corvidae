@@ -20,7 +20,7 @@ import { join } from 'node:path';
 import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
 import { designReviewCaptureDirectory } from '../../scripts/environment-configuration.ts';
 
-import { AGENT_EDITOR_COPY, AGENT_PAGE_COPY } from '../../src/app/copy/agents.ts';
+import { AGENTS_COPY, AGENT_EDITOR_COPY, AGENT_PAGE_COPY } from '../../src/app/copy/agents.ts';
 import { MEMORY_COPY } from '../../src/app/copy/memory.ts';
 import { REVIEWS_COPY } from '../../src/app/copy/reviews.ts';
 import { REVIEW_ALREADY_RESOLVED } from '../../src/lib/bureau-reviews.ts';
@@ -92,6 +92,24 @@ async function changedAnswer(route: Route, change: (result: Record<string, unkno
   await route.fulfill({ response, json: body });
 }
 
+/** Turns the ready showcase Tool runner into a file-backed row without changing the host. */
+async function showFileBackedToolRunner(page: Page): Promise<void> {
+  await standIn(page, 'bureau.agents.list', async (route) => {
+    await changedAnswer(route, (result) => {
+      const agents = result['agents'];
+      if (!Array.isArray(agents))
+        throw new Error('The Agent action witness expected a Bureau agents-list result.');
+      const toolRunner = agents.find(
+        (agent): agent is Record<string, unknown> =>
+          typeof agent === 'object' && agent !== null && agent['name'] === 'demo:tool-runner',
+      );
+      if (toolRunner === undefined)
+        throw new Error('The Agent action witness needs the showcase Tool runner.');
+      toolRunner['kind'] = 'file';
+    });
+  });
+}
+
 const ORDERS = ['4471', '4472', '4480', '4493', '4501'] as const;
 
 /** Twenty-five approvals decided over the last day, latest first, as `bureau.reviews.list` gives them. */
@@ -126,6 +144,56 @@ function decidedApprovals(now: number): Record<string, unknown>[] {
     };
   });
 }
+
+test('[agents-row-actions-witness] /agents shows the ready file-agent action slot and provider reason', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await showFileBackedToolRunner(page);
+
+  try {
+    await page.goto('/agents');
+    const available = page.getByTestId('agents-available');
+    await expect(available).toBeVisible();
+    const toolRunner = available.locator('[data-agent="demo:tool-runner"]');
+    const actions = toolRunner.locator('.ib-agent-row__actions');
+    await expect(toolRunner).toBeVisible();
+    const actionIds = await actions
+      .locator('[data-testid]')
+      .evaluateAll((elements) => elements.map((element) => element.getAttribute('data-testid')));
+    expect(actionIds).toEqual(['agent-memory', 'agent-new-chat', 'agent-edit']);
+
+    const memory = toolRunner.getByTestId('agent-memory');
+    const blockedChat = toolRunner.getByTestId('agent-new-chat');
+    const edit = toolRunner.getByTestId('agent-edit');
+    await expect(memory).toHaveAccessibleName('Memory of Tool runner');
+    await expect(blockedChat).toHaveAccessibleName('New chat with Tool runner');
+    await expect(edit).toHaveAccessibleName('Edit Tool runner');
+    await expect(blockedChat).toHaveAttribute('aria-disabled', 'true');
+    await expect(toolRunner.getByText(AGENTS_COPY.row.connectToChat, { exact: true })).toHaveText(
+      AGENTS_COPY.row.connectToChat,
+    );
+    await expect(blockedChat).toHaveAttribute(
+      'aria-describedby',
+      expect.stringContaining('demo:tool-runner-new-chat-reason'),
+    );
+    for (const action of [memory, blockedChat, edit]) {
+      await expect(action).not.toHaveAttribute('title');
+      await expect(action.locator('xpath=..')).toHaveClass(/cinder-tooltip-wrapper/);
+    }
+
+    await blockedChat.locator('xpath=..').hover();
+    await expect(page.getByRole('tooltip', { name: AGENTS_COPY.row.connectToChat })).toBeVisible();
+
+    await captureForDesignReview(page, {
+      route: '/agents',
+      state: 'ready file-backed Tool runner actions and provider reason',
+      source: SOURCE,
+    });
+  } finally {
+    if (!page.isClosed()) await page.unrouteAll({ behavior: 'wait' });
+  }
+});
 
 for (const width of [375, 1280]) {
   test(`/agents/:agent/access and /agents/:agent/settings show agent limit controls at ${width} pixels`, async ({
