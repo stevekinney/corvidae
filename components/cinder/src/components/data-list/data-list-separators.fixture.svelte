@@ -5,7 +5,7 @@
 
   const rows: { id: string; title: string; status: StatusDotWordLabel }[] = [
     { id: 'one', title: 'Attempt 1', status: 'Running, checking the result' },
-    { id: 'two', title: 'Attempt 2', status: 'Passed' },
+    { id: 'two', title: 'Attempt 2', status: 'Done' },
     { id: 'three', title: 'Attempt 3', status: 'Failed' },
   ];
 </script>
