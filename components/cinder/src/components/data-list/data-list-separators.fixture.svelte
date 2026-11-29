@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { DataList } from '../data-list/index.ts';
-  import { StatusDot } from '../status-dot/index.ts';
-  import { StackedListItem } from './index.ts';
+  import { StackedListItem } from '../stacked-list-item/index.ts';
+  import { StatusDot, type StatusDotWordLabel } from '../status-dot/index.ts';
+  import { DataList } from './index.ts';
 
-  const rows = [
+  const rows: { id: string; title: string; status: StatusDotWordLabel }[] = [
     { id: 'one', title: 'Attempt 1', status: 'Running, checking the result' },
     { id: 'two', title: 'Attempt 2', status: 'Passed' },
     { id: 'three', title: 'Attempt 3', status: 'Failed' },

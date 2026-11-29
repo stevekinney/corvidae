@@ -14,7 +14,7 @@ const TOLERANCE = 1;
 
 test.beforeEach(async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto(fixtureRoute('stacked-list-item', { fixtureName: 'separators' }), {
+  await page.goto(fixtureRoute('data-list', { fixtureName: 'separators' }), {
     waitUntil: 'load',
   });
 });

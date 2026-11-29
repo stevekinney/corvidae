@@ -2,7 +2,7 @@
  * A DataList draws a quiet hairline between its rows, inset to their text, and none after the last
  * row of a list or a group (the owner's delegated decision of 2026-11-25: the one exception to "no
  * rules inside groups"). happy-dom computes no styles from stylesheets, so the rules are pinned
- * against the CSS source; `scripts/browser-fixtures/tests/stacked-list-item-separators.playwright.ts`
+ * against the CSS source; `scripts/browser-fixtures/tests/data-list-separators.playwright.ts`
  * measures them in a browser.
  */
 

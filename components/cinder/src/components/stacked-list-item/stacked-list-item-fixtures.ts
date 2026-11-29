@@ -30,12 +30,6 @@ export default [
     name: 'wrap-meta',
     host: './stacked-list-item-wrap-meta.fixture.svelte',
   },
-  // A three-row ungrouped DataList and a three-row group: a hairline between rows and none after
-  // the last, and a status longer than the status column that wraps without touching the title.
-  {
-    name: 'separators',
-    host: './stacked-list-item-separators.fixture.svelte',
-  },
   // The missed runs' group row with a compact line two (`metaCompact`): the few words on a phone,
   // the whole line wider, and a row that follows the window keeping its status column (05w, 05x).
   {
