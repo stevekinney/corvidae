@@ -53,7 +53,7 @@ describe('the Agents list while it loads', () => {
     return rendered;
   }
 
-  test('draws the header at once and nothing for the read until 300 ms, then four placeholder rows', () => {
+  test('draws the header at once and nothing for the read until 300 ms, then Status controls and four placeholder rows', () => {
     jest.useFakeTimers();
     const { container } = openHanging();
 
@@ -65,6 +65,11 @@ describe('the Agents list while it loads', () => {
 
     advance(1);
     expect(container.querySelectorAll('.cinder-skeleton-row')).toHaveLength(4);
+    expect(container.querySelectorAll('[data-cinder-count-pending]')).toHaveLength(2);
+    expect(within(container).getByRole('radio', { name: /^All\s*,\s*loading/ })).not.toBeNull();
+    expect(
+      within(container).getByRole('radio', { name: /^Available\s*,\s*loading/ }),
+    ).not.toBeNull();
     expectHeader(container);
     // No segments, no cards and no empty state are drawn before the agents are known.
     expect(container.querySelector('[data-testid="agents-available"]')).toBeNull();
