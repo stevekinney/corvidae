@@ -126,34 +126,58 @@ describe('surfaces that met the page by fill draw the hairline on a white page',
     });
   }
 
-  // A framed Table's frame is a scroll box, and an overlay inside a scroll box scrolls away with the
-  // columns; its `::after` is already the scroll fade. So the frame draws the page edge as an outline
-  // inset by its own width: it takes no layout, follows the radius and stays put while the columns
-  // scroll. The focus ring is a box-shadow, so the outline is free at rest.
-  const TABLE_FRAMES = [
-    '.cinder-table-scroll:not([data-cinder-frameless])',
-    '.cinder-table:not(.cinder-table-scroll > .cinder-table, [data-cinder-frameless])',
-  ];
+  // A framed Table's frame is a scroll box. An overlay inside it would scroll with the columns, an
+  // outline is painted under the rows and the opaque scroll fade (design review round 3), and its
+  // `::after` is the fade. So the frame's edge is a sticky `::before` the full width of the box, with
+  // a negative end margin so it takes no room, pinned to both inline ends so it never scrolls, and
+  // stacked above the rows and the fade. A table with no scroll box draws it on its own `::after`.
+  test('a framed Table scroll box draws the page edge on a sticky overlay that never scrolls', () => {
+    const source = css('../components/table/table.css');
+    const edge = '.cinder-table-scroll:not([data-cinder-frameless])::before';
+    expect(declarations(source, edge, 'content')).toContain("''");
+    expect(declarations(source, edge, 'position')).toContain('sticky');
+    expect(declarations(source, edge, 'inset-inline')).toContain('0');
+    expect(declarations(source, edge, 'inline-size')).toContain('100%');
+    expect(declarations(source, edge, 'margin-inline-end')).toContain('-100%');
+    expect(declarations(source, edge, 'z-index')).toContain('2');
+    expect(declarations(source, edge, 'pointer-events')).toContain('none');
+    expect(declarations(source, edge, 'border')).toContain(HAIRLINE);
+    // No outline is left on the frame: it was painted under the rows and the fade.
+    expect(
+      declarations(source, '.cinder-table-scroll:not([data-cinder-frameless])', 'outline'),
+    ).toEqual([]);
+  });
 
-  for (const selector of TABLE_FRAMES) {
-    test(`a framed Table (${selector}) draws the page edge as an inset outline`, () => {
-      const source = css('../components/table/table.css');
-      expect(declarations(source, selector, 'outline')).toContain(HAIRLINE);
-      expect(declarations(source, selector, 'outline-offset')).toContain(
-        'calc(var(--cinder-border-width) * -1)',
-      );
-    });
-  }
+  test('a framed Table with no scroll box draws the page edge on its own overlay', () => {
+    const source = css('../components/table/table.css');
+    const table =
+      '.cinder-table:not(.cinder-table-scroll > .cinder-table, [data-cinder-frameless])';
+    expect(declarations(source, table, 'position')).toContain('relative');
+    expect(declarations(source, `${table}::after`, 'border')).toContain(HAIRLINE);
+    expect(declarations(source, `${table}::after`, 'inset')).toContain('0');
+  });
 
-  test('a framed Table inside a Card keeps its muted border and draws no page outline', () => {
+  test('a framed Table inside a Card keeps its muted border and draws no page edge', () => {
     const source = css('../components/table/table.css');
     expect(
       declarations(
         source,
-        ".cinder-card[data-cinder-variant='card'] .cinder-table-scroll:not([data-cinder-frameless])",
-        'outline',
+        ".cinder-card[data-cinder-variant='card'] .cinder-table-scroll:not([data-cinder-frameless])::before",
+        'content',
       ),
-    ).toContain('0');
+    ).toContain('none');
+  });
+
+  // A grouped FormSection with the muted tone already draws its own quiet border, in both themes, so
+  // the page-edge overlay stands down there: one edge, never two stacked lines (design review round 3).
+  test('a muted grouped FormSection draws one edge, its own border, and no page-edge overlay', () => {
+    const source = css('../components/form-section/form-section.css');
+    const muted =
+      ".cinder-form-section[data-grouped='true'][data-cinder-border-tone='muted'] .cinder-form-section__grid";
+    expect(declarations(source, muted, 'border')).toContain(
+      'var(--cinder-border-width) solid var(--cinder-border-muted)',
+    );
+    expect(declarations(source, `${muted}::after`, 'content')).toContain('none');
   });
 
   // A GroupedList inside a grouped FormSection sits on the section's surface, so it draws no edge of

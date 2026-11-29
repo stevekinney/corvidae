@@ -163,6 +163,8 @@ const CARD_RULES: readonly StackRule[] = [
     declarations:
       'border: 0; border-radius: 0; background: transparent; --_cinder-scroll-fade-color: var(--cinder-surface-canvas); inline-size: auto; max-inline-size: none; padding-inline-start: var(--cinder-space-3); margin-inline-start: calc(var(--cinder-space-3) * -1);',
   },
+  // The card form draws no frame, so it draws no page edge either (COR-2697).
+  { selectors: ['@scroll::before', '&::after'], declarations: 'content: none;' },
   // DataTable's scroll box holds the sort control above the rows, so it stacks them.
   { selectors: ['.cinder-data-table@scroll'], declarations: 'display: block;' },
   // The table draws no frame here, so it does not clip: the row tint reaches past its start.
