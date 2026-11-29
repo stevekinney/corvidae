@@ -13,6 +13,7 @@ import type { APIRequestContext, Page } from '@playwright/test';
 import { AGENT_PAGE_COPY } from '../../src/app/copy/agents.ts';
 import { bureau, createAgentFile, readAgent, removeAgent } from './agent-support.ts';
 import { deleteChats, newThreadId, runToEnd } from './chat-support.ts';
+import { captureForDesignReview } from './design-review-capture.ts';
 import { expect, test } from './fixtures.ts';
 import { TEXT_ECHO_AGENT_NAME } from './text-echo-agent.ts';
 import { expectTabOpen } from './workflow-support.ts';
@@ -106,7 +107,7 @@ test.describe('the Chats tab', () => {
 });
 
 test.describe('the Instructions tab', () => {
-  test('renders the body as a document, leaves Edit to the header, and says there are no reference documents', async ({
+  test('/agents/:agent/instructions and /agents/:agent/edit?section=references: renders the body as a document, leaves Edit to the header, and says there are no reference documents', async ({
     page,
     request,
   }) => {
@@ -124,8 +125,20 @@ test.describe('the Instructions tab', () => {
     await expect(
       page.getByRole('main').getByRole('link', { name: 'Edit', exact: true }),
     ).toHaveCount(1);
-    await page.getByTestId('agent-header').getByRole('link', { name: 'Edit', exact: true }).click();
-    await expect(page).toHaveURL(new RegExp(`/agents/${id}/edit$`));
+    await captureForDesignReview(page, {
+      route: '/agents/:agent/instructions',
+      tab: 'Instructions',
+      state: '39r reference documents source link',
+      source: 'agent-page.spec.ts',
+    });
+    await page.getByTestId('agent-no-references').getByRole('link', { name: 'the editor' }).click();
+    await expect(page).toHaveURL(new RegExp(`/agents/${id}/edit\\?section=references$`));
+    await expect(page.locator('#agent-reference-documents')).toBeFocused();
+    await captureForDesignReview(page, {
+      route: '/agents/:agent/edit?section=references',
+      state: 'reference documents deep-link focus',
+      source: 'agent-page.spec.ts',
+    });
   });
 
   test('gives each tab its own path, which a reload keeps, and replaces an old ?tab= address', async ({

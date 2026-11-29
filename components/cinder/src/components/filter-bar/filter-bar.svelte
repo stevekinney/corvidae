@@ -450,7 +450,7 @@
       id={`${generatedId}-segments`}
       class="cinder-filter-bar__segments-select"
       presentation="listbox"
-      data-cinder-compact-touch=""
+      data-cinder-compact-touch={layout === 'narrow' ? '' : undefined}
       label={segmentsLabel}
       labelVisible={false}
       valuePrefix={`${segmentsLabel}:`}
@@ -579,6 +579,9 @@
                   {disabled}
                   onValuesChange={(values) => changeFacetValues(facet, values)}
                   onValueChange={(value) => onFacetChange?.(facet.key, value)}
+                  onRemove={facet.multiple === false && applied !== undefined
+                    ? (origin) => handleFilterRemove(facet.key, origin)
+                    : undefined}
                 />
               {:else if facet.type === 'select'}
                 <FilterBarOptions
@@ -690,7 +693,7 @@
         {disabled}
         onValuesChange={(values) => changeFacetValues(facet, values)}
         onValueChange={(value) => onFacetChange?.(facet.key, value)}
-        onRemove={() => handleFilterRemove(facet.key)}
+        onRemove={(origin) => handleFilterRemove(facet.key, origin)}
       />
     {:else if facet.type === 'toggle'}
       {@render toggleControl(facet)}

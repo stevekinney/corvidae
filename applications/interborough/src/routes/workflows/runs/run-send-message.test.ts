@@ -13,7 +13,7 @@ import {
   type BureauWorldStub,
 } from '../../../lib/bureau-world.test-support.ts';
 import RunSendMessageHarness from './run-send-message.test-harness.svelte';
-import { canSendMessage } from './run-send-message.ts';
+import { canOpenLinkedChatComposerForApproval, canSendMessage } from './run-send-message.ts';
 
 let stub: BureauWorldStub | undefined;
 afterEach(() => {
@@ -39,6 +39,48 @@ describe('which runs take a message', () => {
     ['a run that has not started', { kind: 'chat', status: 'submitted', openWaits: [] }, false],
   ])('%s', (_name, task, expected) => {
     expect(canSendMessage(task)).toBe(expected);
+  });
+});
+
+describe('which pending approvals lead to Chat’s composer', () => {
+  test.each([
+    [
+      'a linked chat approval with a model available',
+      { kind: 'chat', status: 'input-required', openWaits: [{ kind: 'tool-approval' }] },
+      'chat',
+      true,
+      true,
+    ],
+    [
+      'an approval with no model provider',
+      { kind: 'chat', status: 'input-required', openWaits: [{ kind: 'tool-approval' }] },
+      'chat',
+      false,
+      false,
+    ],
+    [
+      'a terminal chat run',
+      { kind: 'chat', status: 'completed', openWaits: [{ kind: 'tool-approval' }] },
+      'chat',
+      true,
+      false,
+    ],
+    [
+      'a human wait',
+      { kind: 'chat', status: 'input-required', openWaits: [{ kind: 'human-wait' }] },
+      'chat',
+      true,
+      false,
+    ],
+    [
+      'a workflow session',
+      { kind: 'schedule-fire', status: 'input-required', openWaits: [{ kind: 'tool-approval' }] },
+      'schedule',
+      true,
+      false,
+    ],
+  ])('%s', (_name, task, origin, modelAvailable, expected) => {
+    expect(canOpenLinkedChatComposerForApproval(task, origin, modelAvailable)).toBe(expected);
   });
 });
 

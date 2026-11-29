@@ -250,7 +250,7 @@ describe('the Instructions tab', () => {
       'Documents are added and removed in the editor, so each change becomes a version.',
     );
     expect(within(note).getByRole('link', { name: 'Edit agent' }).getAttribute('href')).toBe(
-      '/agents/researcher/edit',
+      '/agents/researcher/edit?section=references',
     );
     // The header holds the one Edit; the tab does not repeat it (sweep S51).
     const edits = await findAllByRole('link', { name: 'Edit' });
@@ -271,7 +271,7 @@ describe('the Instructions tab', () => {
     );
     expect(within(line).getAllByRole('link')).toHaveLength(1);
     expect(within(line).getByRole('link', { name: 'the editor' }).getAttribute('href')).toBe(
-      '/agents/researcher/edit',
+      '/agents/researcher/edit?section=references',
     );
     expect(container.querySelector('[data-cinder-kind="first-use"]')).toBeNull();
     expect(container.textContent).not.toContain('No reference documents');

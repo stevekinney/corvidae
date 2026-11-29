@@ -385,6 +385,12 @@ describe('Home', () => {
     // question says the question.
     expect(rows[0]).toContain('I found order 4471 ($42.00). I need your approval to refund it.');
     expect(rows[0]).toContain('10:42 AM');
+    const waitingStatus = within(card)
+      .getAllByRole('listitem')[0]
+      ?.querySelector('.cinder-status-dot');
+    expect(waitingStatus).toHaveAttribute('data-cinder-status', 'warning');
+    expect(waitingStatus).toHaveTextContent('Waiting on you');
+    expect(within(card).queryByText('Waiting on you', { selector: '.cinder-badge' })).toBeNull();
     expect(rows[1]).toContain('Which environment should the release go to?');
     expect(rows[2]).toContain('Done');
     expect(rows[2]).toContain('Yesterday, 4:12 PM');
@@ -457,6 +463,12 @@ describe('Home with nothing waiting on you and a provider connected', () => {
       .getAllByRole('listitem')
       .map((row) => row.textContent?.replaceAll(/\s+/g, ' ').trim());
     for (const row of rows) expect(row).toContain('Done');
+    for (const row of within(card).getAllByRole('listitem')) {
+      const status = row.querySelector('.cinder-status-dot');
+      expect(status).toHaveAttribute('data-cinder-status', 'success');
+      expect(status).toHaveTextContent('Done');
+    }
+    expect(within(card).queryByText('Done', { selector: '.cinder-badge' })).toBeNull();
     expect(rows[0]).toContain('You approved it. Refunded $42.00 to the original payment method.');
     expect(rows[0]).toContain('10:42 AM');
     expect(rows[1]).toContain('You answered Staging.');
