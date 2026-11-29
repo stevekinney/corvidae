@@ -17,6 +17,8 @@ type FormSectionSharedProps = {
   meta?: string;
   /** Column ceiling. Container queries pick the actual rendered count. Default 2. */
   columns?: 1 | 2 | 3 | 4;
+  /** Space between ungrouped fields. `loose` uses Cinder's `space-6` step. @default "default" */
+  gap?: 'default' | 'loose';
   /**
    * Draws the children as one card on the GroupedList's surface, each child separated from the next
    * by a divider, under a heading sized by its level as a Section title is, and its description.

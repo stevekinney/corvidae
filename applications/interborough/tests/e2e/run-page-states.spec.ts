@@ -264,7 +264,7 @@ for (const width of WIDTHS) {
   });
 }
 
-test.describe('Run Again keeps Start run by the final field', () => {
+test.describe('/workflows/:workflow/run — Run Again keeps Start run by the final field', () => {
   for (const width of RUN_AGAIN_DESKTOP_WIDTHS) {
     test(`at ${String(width)} pixels`, async ({ page }) => {
       const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);

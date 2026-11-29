@@ -80,6 +80,10 @@
     grid-template-columns: 1fr; /* default: single column */
   }
 
+  .cinder-form-section[data-gap='loose'] .cinder-form-section__grid {
+    gap: var(--cinder-space-6);
+  }
+
   @container cinder-form-section (min-width: 40rem) {
     .cinder-form-section[data-columns='2'] .cinder-form-section__grid,
     .cinder-form-section[data-columns='3'] .cinder-form-section__grid,
