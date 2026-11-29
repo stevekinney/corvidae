@@ -24,6 +24,7 @@
     meta,
     columns = 2,
     grouped = false,
+    borderTone = 'default',
     class: className,
     children,
   }: FormSectionProps = $props();
@@ -48,6 +49,7 @@
     class={classNames('cinder-form-section', className)}
     data-columns={columnCount}
     data-grouped={grouped ? 'true' : undefined}
+    data-cinder-border-tone={grouped ? borderTone : undefined}
   >
     {#if heading}
       <legend class="cinder-form-section__legend"
@@ -70,6 +72,7 @@
     class={classNames('cinder-form-section', className)}
     data-columns={columnCount}
     data-grouped={grouped ? 'true' : undefined}
+    data-cinder-border-tone={grouped ? borderTone : undefined}
   >
     {#if heading && meta}
       <div class="cinder-form-section__title">

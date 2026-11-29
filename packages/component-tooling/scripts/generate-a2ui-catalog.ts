@@ -81,6 +81,8 @@ export const EXCLUDED_CINDER_PROPERTIES: ReadonlySet<string> = new Set([
   'src',
   'html',
   'groupClassName',
+  // A host-selected cosmetic density treatment for General Settings, not model content.
+  'quietBorder',
 ]);
 
 /**

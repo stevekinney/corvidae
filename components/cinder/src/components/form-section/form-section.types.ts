@@ -24,6 +24,11 @@ type FormSectionSharedProps = {
    * column.
    */
   grouped?: boolean;
+  /**
+   * The grouped card's structural edge. `muted` is an opt-in for a dense settings page where the
+   * card's surface and row dividers already establish the group.
+   */
+  borderTone?: 'default' | 'muted';
   /** Additional class merged with `.cinder-form-section`. */
   class?: string;
   /**
