@@ -579,6 +579,9 @@
                   {disabled}
                   onValuesChange={(values) => changeFacetValues(facet, values)}
                   onValueChange={(value) => onFacetChange?.(facet.key, value)}
+                  onRemove={facet.multiple === false && applied !== undefined
+                    ? (origin) => handleFilterRemove(facet.key, origin)
+                    : undefined}
                 />
               {:else if facet.type === 'select'}
                 <FilterBarOptions
