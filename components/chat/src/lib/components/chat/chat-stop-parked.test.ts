@@ -78,9 +78,7 @@ describe('Chat parked approval stop', () => {
       onStopParkedApproval: () => stops.push('stopped'),
     });
 
-    const stop = container.querySelector<HTMLButtonElement>(
-      'button[aria-label="Stop generating"]',
-    );
+    const stop = container.querySelector<HTMLButtonElement>('button[aria-label="Stop generating"]');
     expect(stop).not.toBeNull();
     expect(container.querySelector('button[aria-label="Send message"]')).toBeNull();
 
