@@ -47,6 +47,10 @@ function partNumberOf(partNumber: number): string {
   return String(partNumber);
 }
 
+function requireKey(key: string): void {
+  if (typeof key !== 'string' || key === '') throw new TypeError('key must be a non-empty string.');
+}
+
 function uploadIdOf(uploadId: string): string {
   if (typeof uploadId !== 'string' || uploadId === '') {
     throw new TypeError('uploadId must be a non-empty string.');
@@ -67,6 +71,7 @@ export function presignObjectUpload(
   key: string,
   options: PresignedUploadOptions = {},
 ): string {
+  requireKey(key);
   const expiresIn = expiry(options.expiresIn);
   return presigner(key, {
     method: 'PUT',
@@ -83,6 +88,7 @@ export function presignUploadPart(
   key: string,
   options: PresignedUploadPartOptions,
 ): string {
+  requireKey(key);
   const partNumber = partNumberOf(options.partNumber);
   const uploadId = uploadIdOf(options.uploadId);
   const expiresIn = expiry(options.expiresIn);
@@ -95,6 +101,7 @@ export async function startMultipartUpload(
   key: string,
   start: { readonly contentType?: string } = {},
 ): Promise<string> {
+  requireKey(key);
   const send = options.fetch ?? globalThis.fetch;
   return guarded('CREATE_MULTIPART_UPLOAD', key, async () => {
     const headers =
@@ -134,6 +141,7 @@ export async function completeMultipartUpload(
   key: string,
   completion: { readonly uploadId: string; readonly parts: readonly UploadedPart[] },
 ): Promise<void> {
+  requireKey(key);
   const uploadId = uploadIdOf(completion.uploadId);
   if (completion.parts.length === 0) throw new TypeError('parts must not be empty.');
   if (completion.parts.length > MAXIMUM_PART_NUMBER) {
@@ -205,6 +213,7 @@ export async function abortMultipartUpload(
   key: string,
   abort: { readonly uploadId: string },
 ): Promise<void> {
+  requireKey(key);
   const uploadId = uploadIdOf(abort.uploadId);
   const send = options.fetch ?? globalThis.fetch;
   await guarded('ABORT_MULTIPART_UPLOAD', key, async () => {

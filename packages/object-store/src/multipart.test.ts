@@ -157,6 +157,22 @@ describe('multipart validation', () => {
     ).not.toThrow();
   });
 
+  test('rejects an empty key and an empty upload ID', async () => {
+    expect(() => presignObjectUpload(presigner, '')).toThrow(TypeError);
+    expect(() => presignUploadPart(presigner, '', { uploadId: 'u', partNumber: 1 })).toThrow(
+      TypeError,
+    );
+    expect(() => presignUploadPart(presigner, 'k', { uploadId: '', partNumber: 1 })).toThrow(
+      TypeError,
+    );
+    const { calls, options } = stubFetch([]);
+    expect(await rejectionOf(startMultipartUpload(options, ''))).toBeInstanceOf(TypeError);
+    expect(await rejectionOf(abortMultipartUpload(options, 'k', { uploadId: '' }))).toBeInstanceOf(
+      TypeError,
+    );
+    expect(calls).toHaveLength(0);
+  });
+
   test('rejects an expiry over 604800 seconds', () => {
     expect(() => presignObjectUpload(presigner, 'k', { expiresIn: 604_801 })).toThrow(TypeError);
     expect(() =>
