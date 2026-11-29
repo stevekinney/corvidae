@@ -1,28 +1,10 @@
 {
   "schemaVersion": 2,
   "componentScope": "all",
-  "renderedSourceSha": "46be0bdc36e273e24617c93aa9d78bc279aa5591",
+  "renderedSourceSha": "614f0f5ec46169184aa450ab1a1a2e910646ad79",
   "playwrightVersion": "1.63.0",
   "osCodename": "jammy",
   "architecture": "arm64",
   "dockerImageTag": "corvidae-browser-fixtures:1.63.0-jammy-arm64",
-  "suiteExitCode": 0,
-  "componentRenders": {
-    "grouped-list": {
-      "renderedSourceSha": "81ca4193e82f0596005da67b92b1f35148b1ba1c",
-      "suiteExitCode": 0
-    },
-    "grouped-list-header-edge": {
-      "renderedSourceSha": "81ca4193e82f0596005da67b92b1f35148b1ba1c",
-      "suiteExitCode": 0
-    },
-    "grouped-list-more": {
-      "renderedSourceSha": "81ca4193e82f0596005da67b92b1f35148b1ba1c",
-      "suiteExitCode": 0
-    },
-    "link": {
-      "renderedSourceSha": "81ca4193e82f0596005da67b92b1f35148b1ba1c",
-      "suiteExitCode": 0
-    }
-  }
+  "suiteExitCode": 0
 }
