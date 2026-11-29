@@ -52,6 +52,7 @@ afterEach(() => {
 
 /** ListDetail measures its own width, and happy-dom has no layout, so the page is given one. */
 function measuredAt(width: number): void {
+  restoreMeasure?.();
   restoreMeasure = stubPrototypeMethod(
     HTMLElement.prototype,
     'getBoundingClientRect',
