@@ -104,6 +104,7 @@ function assignmentFor(identifier: string, criteria: string[]): Assignment {
 function answers(extra: Record<string, RunnerResult> = {}): Record<string, RunnerResult> {
   return {
     'rev-parse HEAD': reply(`${HEAD}\n`),
+    '-c core.fsmonitor=false status --porcelain': reply(),
     [`api repos/${REPOSITORY}/git/ref/heads/${BRANCH}`]: reply(
       JSON.stringify({ object: { sha: HEAD } }),
     ),
@@ -251,6 +252,7 @@ async function harness(
     wait: async (milliseconds) => {
       waits.push(milliseconds);
     },
+    preflight: () => {},
     dispatch: (ref, binding, cwd) => {
       const command = dispatchVerificationRun(
         () => reply('https://github.com/acme/widgets/actions/runs/4242\n'),
@@ -399,6 +401,7 @@ scenarios.describe('prepare', () => {
         BRANCH,
       ]);
       expect(Object.keys(inputs).toSorted()).toEqual([
+        'chef_candidate',
         'verification_base',
         'verification_plan',
         'verification_request',
@@ -415,6 +418,7 @@ scenarios.describe('prepare', () => {
       expect(inputs['verification_plan']).toBe(batchVerificationPlanDigest(request.members));
       expect(inputs['verification_plan']).toBe(identity?.verificationPlanDigest ?? '');
       expect(inputs['verification_base']).toBe(BASE);
+      expect(inputs['chef_candidate']).toBe(HEAD);
 
       // landing-evidence binds a run built only from those inputs, and nothing else.
       for (const route of ['branch', 'pull-request'] as const) {
@@ -891,6 +895,37 @@ scenarios.describe('prepare', () => {
       expect(sent).toHaveLength(1);
     },
   );
+
+  scenarios.scenario('failed preflight refuses dispatch without consuming the retry', async () => {
+    let failed = true;
+    const setup = await harness({
+      preflight: () => {
+        if (failed) throw new Error('lint failed');
+      },
+    });
+    expect(String(await rejectionOf(setup.prepared()))).toContain('lint failed');
+    expect(setup.dispatched).toHaveLength(0);
+    failed = false;
+    await setup.prepared();
+    expect(setup.dispatched).toHaveLength(1);
+  });
+
+  scenarios.scenario('a worktree changed during preflight cannot dispatch', async () => {
+    const table = answers();
+    const setup = await harness(
+      {
+        preflight: () => {
+          table['-c core.fsmonitor=false status --porcelain'] = reply(' M changed.ts\n');
+        },
+      },
+      {},
+      table,
+    );
+    expect(String(await rejectionOf(setup.prepared()))).toContain(
+      'worktree changed during preflight',
+    );
+    expect(setup.dispatched).toHaveLength(0);
+  });
 
   scenarios.scenario(
     'plans from every changed path, deletions included, and hashes only the kept ones',
