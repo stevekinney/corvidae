@@ -75,7 +75,9 @@ describe('Chat parked approval stop', () => {
     const { container } = render(Chat, {
       id: 'chat-stop-parked',
       conversation: approvalConversation('stop-parked'),
-      onStopParkedApproval: () => stops.push('stopped'),
+      onStopParkedApproval: () => {
+        stops.push('stopped');
+      },
     });
 
     const stop = container.querySelector<HTMLButtonElement>('button[aria-label="Stop generating"]');
