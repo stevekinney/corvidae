@@ -1,19 +1,19 @@
 {
   "issue": "COR-2710",
   "branch": "chef/cor-2710",
-  "checkedAt": "5256b7985f96df9985b86841e24d7014afa8f89a",
+  "checkedAt": "4c97da1e322fee6d5610dca386516209995f5990",
   "briefVersion": "43a62a380100",
   "status": "BLOCKED",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "packages/mcp/package.json moves @lostgradient/storage-postgres, pg and @types/pg to optional peerDependencies (dev dependencies keep the workspace resolving; bun.lock updated). The packed mcp tarball imports nothing from them outside oauth/postgres.js. bun scripts/verify-agent-library-release.ts mcp: consumer one installs the tarball alone, asserts pg and storage-postgres absent from node_modules, and runs ./http and ./oauth on Node and Bun; consumer two installs the peers and imports ./oauth/postgres on Node and Bun. Exit 0."
+      "evidence": "packages/mcp/package.json moves @lostgradient/storage-postgres, pg and @types/pg to optional peerDependencies (dev dependencies keep the workspace resolving; peer is workspace:* and the packer publishes ^0.1.0; bun.lock updated). The packed mcp tarball imports nothing from them outside oauth/postgres.js. bun scripts/verify-agent-library-release.ts mcp exit 0: consumer one installs the tarball alone, asserts pg and storage-postgres absent from node_modules, and runs ./http and ./oauth on Node and Bun; consumer two installs the peers and imports ./oauth/postgres on Node and Bun."
     },
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "Workflow, packer and verifier accept backchannel, backchannel-svelte, mcp, backchannel-mcp; new inputs credentials-version, backchannel-version, mcp-version; 12 workflow_dispatch inputs (limit 25), asserted by scripts/npm-library-release-workflow.test.ts. Each tarball packs and verifies in Node and Bun consumers locally (verify-agent-library-release.ts exit 0 for all four); publint --strict and attw --profile esm-only pass for all four."
+      "evidence": "Workflow, packer and verifier accept backchannel, backchannel-svelte, mcp, backchannel-mcp; new inputs credentials-version, backchannel-version, mcp-version; 12 workflow_dispatch inputs (limit 25), asserted by scripts/npm-library-release-workflow.test.ts. Each tarball packs and verifies in Node and Bun consumers (verify-agent-library-release.ts exit 0 for all four); publint --strict and attw --profile esm-only exit 0 for all four."
     },
     {
       "id": "AC3",
@@ -23,7 +23,7 @@
     {
       "id": "AC4",
       "status": "not-met",
-      "evidence": "Not verified: post-merge. Publishing from protected main and npm view dist matching the receipt are the coordinator's steps; the workflow can publish all four with trusted publishing. The three Backchannel names exist on npm as 0.0.0-bootstrap.0 and 0.0.0-stage placeholders."
+      "evidence": "Not verified: post-merge. Publishing from protected main and npm view dist matching the receipt are the coordinator's steps; the workflow can publish all four with trusted publishing. Nobody has confirmed that npm's trusted publisher for @lostgradient/mcp points at this workflow (Protokit published it until now). The three Backchannel names exist on npm only as 0.0.0-bootstrap.0 and 0.0.0-stage placeholders."
     },
     {
       "id": "AC5",
