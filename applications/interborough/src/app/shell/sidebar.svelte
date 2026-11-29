@@ -28,7 +28,7 @@
 
   import { buildCommit } from '../../lib/build-commit.ts';
   import { usePluginPages } from '../../lib/plugin-page-queries.svelte.ts';
-  import { router } from '../../lib/router.svelte.ts';
+  import { reviewsNavigation } from '../../lib/reviews-navigation.ts';
   import { usePendingReviewsCount } from '../../routes/reviews/pending-reviews-count.svelte.ts';
   import { PLUGIN_PAGE_COPY } from '../copy/plugin-pages.ts';
   import { NAVIGATION_COPY, SHORTCUT_COPY } from '../copy/shell.ts';
@@ -55,6 +55,7 @@
 
   // The shell provides one object that the top bar's menu button shares. A sidebar mounted without
   // the shell, as the standalone views and most tests are, keeps its own.
+  const router = reviewsNavigation();
   const shell: ShellNavigation =
     getShellNavigation() ?? new ShellNavigation(getLayoutPreferences() ?? new LayoutPreferences());
 
@@ -98,12 +99,16 @@
   const keyboard = getKeyboardPreferences();
   const showNewChatKey = $derived(keyboard?.singleKeyShortcuts ?? true);
 
-  function onNavClick(event: MouseEvent, path: string): void {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
+  function onNavClick(event: MouseEvent): void {
+    if (
+      event.defaultPrevented ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey ||
+      event.button !== 0
+    )
       return;
-    }
-    event.preventDefault();
-    router.navigate(path);
     shell.close();
   }
 
@@ -190,7 +195,7 @@
           count={reviewsCount}
           countLabel={NAVIGATION_COPY.reviewsCountLabel}
           active={isActivePath(destination.path)}
-          onclick={(event) => onNavClick(event, destination.path)}
+          onclick={onNavClick}
         >
           {#snippet icon()}<Icon size="1rem" />{/snippet}
           {label}
@@ -201,7 +206,7 @@
           {label}
           {...healthSignal}
           active={isActivePath(destination.path)}
-          onclick={(event) => onNavClick(event, destination.path)}
+          onclick={onNavClick}
         >
           {#snippet icon()}<Icon size="1rem" />{/snippet}
           {label}
@@ -211,7 +216,7 @@
           href={router.href(destination.path)}
           {label}
           active={isActivePath(destination.path)}
-          onclick={(event) => onNavClick(event, destination.path)}
+          onclick={onNavClick}
         >
           {#snippet icon()}<Icon size="1rem" />{/snippet}
           {label}
@@ -225,7 +230,7 @@
         label={entry.title}
         badge={PLUGIN_PAGE_COPY.badge}
         active={router.pathname === entry.path}
-        onclick={(event) => onNavClick(event, entry.path)}
+        onclick={onNavClick}
       >
         {#snippet icon()}<Icon size="1rem" />{/snippet}
         {entry.title}

@@ -1,16 +1,34 @@
 import armorer from '../packages/armorer/package.json';
 import bungalow from '../packages/bungalow/package.json';
 import conversationalist from '../packages/conversationalist/package.json';
-
+import credentials from '../packages/credentials/package.json';
 import operative from '../packages/operative/package.json';
+import storageD1 from '../packages/storage-d1/package.json';
+import storagePostgres from '../packages/storage-postgres/package.json';
+import storage from '../packages/storage/package.json';
 
-export const libraryManifests = { armorer, bungalow, conversationalist, operative };
+export const libraryManifests = {
+  armorer,
+  bungalow,
+  conversationalist,
+  credentials,
+  operative,
+  storage,
+  'storage-d1': storageD1,
+  'storage-postgres': storagePostgres,
+};
 
 // Workspace manifests expose the imports used in Corvidae. npm also exposes
 // the documented entry points of the previously published libraries.
 export const releaseEntries = {
   bungalow: bungalow.exports,
   operative: operative.exports,
+  credentials: credentials.exports,
+  // The `./testing` subpaths stay in the workspace: they import bun:test and the private
+  // testing workspace, which a published package cannot depend on.
+  storage: { '.': storage.exports['.'], './sql': storage.exports['./sql'] },
+  'storage-d1': storageD1.exports,
+  'storage-postgres': storagePostgres.exports,
   armorer: {
     './mcp': './src/integrations/mcp/index.ts',
     './core': './src/core/index.ts',

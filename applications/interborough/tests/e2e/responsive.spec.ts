@@ -218,6 +218,8 @@ const MARKERS: Readonly<Record<string, RegExp>> = {
   // The endpoint's address, which only this page prints.
   '/settings/mcp': /\/bureau\/mcp/,
   // Each tab of the API reference prints a value only its own read gives.
+  '/settings/api-keys': /Issue key/,
+  '/settings/connected-apps': /Connector sign-in is disabled/,
   '/settings/api-reference': /\/api\//,
   '/settings/api-reference (discovery)': /\/openapi\.json/,
   '/settings/api-reference (scopes)': /hooks:write/,
@@ -1126,7 +1128,9 @@ for (const width of [768, 1280]) {
       'table',
     );
     await expect(section.locator('thead th')).toHaveCount(4);
-    await expect(section.locator('.cinder-table__stack-sort')).toHaveCount(0);
+    // The stacked sort control is in the server's HTML of a sortable fit table, and CSS draws it
+    // only in the card form, so a wide table holds it hidden (COR-2771).
+    await expect(section.locator('.cinder-table__stack-sort')).toBeHidden();
   });
 }
 

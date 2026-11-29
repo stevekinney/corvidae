@@ -78,8 +78,9 @@ test.describe('Settings › MCP', () => {
     await expect(generic).toContainText('"type": "http"');
     await expect(generic).toContainText(`"url": "${ENDPOINT}"`);
 
-    // No credential: the endpoint needs none, so the page names no key, token or header.
-    await expect(page.locator('main')).not.toContainText(/authorization|bearer|api[-_ ]key|token/i);
+    // This connection requires no credential in either client configuration.
+    const connection = page.getByRole('group', { name: 'MCP connection' });
+    await expect(connection).not.toContainText(/authorization|bearer|api[-_ ]key|token/i);
 
     await checkA11y('settings mcp at 1280px');
     await captureAtEveryWidth(page, 'ready');
@@ -88,5 +89,43 @@ test.describe('Settings › MCP', () => {
     await page.setViewportSize({ width: 375, height: 900 });
     await expect(page.getByRole('combobox', { name: 'Section' })).toHaveValue('/settings/mcp');
     await page.setViewportSize({ width: 1280, height: 900 });
+  });
+});
+
+test.describe('Settings › MCP on a touch phone', () => {
+  test.use({ hasTouch: true, isMobile: true });
+
+  test('keeps the Section selector above the sticky restart cover', async ({ page }) => {
+    for (const width of [320, 375]) {
+      await page.setViewportSize({ width, height: 640 });
+      await page.goto(`${E2E_SHOWCASE_URL}${ROUTE}`);
+      const section = page.getByRole('combobox', { name: 'Section' });
+      const banner = page.getByTestId('settings-restart-summary');
+      await expect(section).toHaveValue(ROUTE);
+      await expect(banner).toBeVisible();
+      const coverSeparation = await banner.evaluate((element) => {
+        const select = document.querySelector('#weft-settings-section');
+        if (!select) throw new Error('The Settings Section selector is missing.');
+        const cover = getComputedStyle(element, '::before');
+        const border = getComputedStyle(element);
+        const coverTop =
+          element.getBoundingClientRect().bottom -
+          Number.parseFloat(border.borderBottomWidth) -
+          Number.parseFloat(cover.insetBlockEnd) -
+          Number.parseFloat(cover.blockSize);
+        return coverTop - select.getBoundingClientRect().bottom;
+      });
+      expect(coverSeparation).toBeGreaterThanOrEqual(-0.5);
+      if (width === 375) {
+        await captureForDesignReview(page, {
+          route: ROUTE,
+          state: 'section-clears-restart-cover',
+          source: SOURCE,
+        });
+      }
+      await section.selectOption('/settings');
+      await expect(page).toHaveURL(/\/settings$/u);
+      await expect(page.getByRole('combobox', { name: 'Section' })).toHaveValue('/settings');
+    }
   });
 });

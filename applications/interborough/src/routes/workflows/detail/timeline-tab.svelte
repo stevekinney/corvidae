@@ -40,7 +40,6 @@
   } from '@lostgradient/cinder';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
   import type {
-    WeftClientActivity,
     HttpClient,
     WorkflowFinalizerStatus,
     WorkflowTimelineEntry,
@@ -104,14 +103,17 @@
     readonly client: {
       readonly operations: Pick<
         HttpClient['operations'],
-        typeof PENDING_ASYNC_ACTIVITY_OPERATION | 'weft.workflows.timeline.get'
+        | typeof PENDING_ASYNC_ACTIVITY_OPERATION
+        | 'weft.workflows.timeline.get'
+        | 'weft.activities.complete'
+        | 'weft.activities.fail'
       > &
         Partial<Pick<HttpClient['operations'], 'weft.tasks.get'>> &
         Partial<StreamChunksClient['operations']> &
         LogsClient['operations'];
-      readonly activity: Pick<WeftClientActivity, 'complete' | 'completeExceptionally'>;
     };
     readonly workflow: WorkflowState;
+    readonly documentWorkflow?: boolean | undefined;
     readonly liveObservations: WorkflowLiveObservations;
     /** `weft.workflows.finalizer.get` result, fetched once by `runs/run-engine.svelte.ts` and shared with the header badge — see `finalizer-strip.svelte`'s module doc. */
     readonly finalizerStatus: WorkflowFinalizerStatus | null | undefined;
@@ -124,6 +126,7 @@
   let {
     client,
     workflow,
+    documentWorkflow = false,
     liveObservations,
     finalizerStatus,
     canReadStreams = false,
@@ -481,6 +484,7 @@
         {#snippet detail(entry)}
           <StepDetail
             {entry}
+            documentWorkflowId={documentWorkflow ? workflow.id : undefined}
             bar={bars.get(entry.step)}
             open={openSteps.has(entry.step)}
             logs={linesUnder(entry.step)}

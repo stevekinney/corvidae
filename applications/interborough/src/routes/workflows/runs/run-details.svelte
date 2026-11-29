@@ -15,6 +15,7 @@
     type DescriptionListItem,
   } from '@lostgradient/cinder';
   import type { WorkflowReadState as WorkflowState } from '../../../lib/client.ts';
+  import { tick } from 'svelte';
 
   import { COST_COPY } from '../../../app/copy/cost.ts';
   import { RUN_DETAIL_COPY, RUN_PAGE_COPY } from '../../../app/copy/runs.ts';
@@ -147,15 +148,6 @@
         workflow.status === 'suspended'),
   );
 
-  /** Opens a link in place, leaving a modified click to the browser. */
-  function open(event: MouseEvent, path: string): void {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
-      return;
-    }
-    event.preventDefault();
-    router.navigate(path);
-  }
-
   // A schedule's chat run (row 55m) keeps its Schedule row, has no Tags row and says whether it was
   // the schedule's last run; a workflow file's instance a schedule started (row 55d) says the
   // schedule once, in Started by, keeps its Tags, and says what came from it under Related runs.
@@ -185,6 +177,14 @@
   // The run's tags, as Cinder's tag list says them: a person's own, and the system's counted.
   const tagsFact = $derived(runTagsFact(workflow?.tags));
   let editingTags = $state(false);
+  let rail = $state<HTMLElement>();
+  async function closeTags(): Promise<void> {
+    editingTags = false;
+    await tick();
+    [...(rail?.querySelectorAll('button') ?? [])]
+      .find((button) => button.textContent?.trim() === RUN_PAGE_COPY.addTag)
+      ?.focus();
+  }
   const showTags = $derived(
     engine !== undefined && workflow !== undefined && scheduleRules.tags && !editingTags,
   );
@@ -347,36 +347,28 @@
 {#snippet scheduleLink()}
   {#if schedule !== undefined}
     {@const path = scheduleDetailPath(schedule.id)}
-    <a class="ib-run-value" href={router.href(path)} onclick={(event) => open(event, path)}
-      >{schedule.description ?? schedule.id}</a
-    >
+    <a class="ib-run-value" href={router.href(path)}>{schedule.description ?? schedule.id}</a>
   {/if}
 {/snippet}
 
 {#snippet sessionLink()}
   {#if session !== undefined}
     {@const path = session}
-    <a class="ib-run-value" href={router.href(path)} onclick={(event) => open(event, path)}
-      >{TASK_COPY.openSession}</a
-    >
+    <a class="ib-run-value" href={router.href(path)}>{TASK_COPY.openSession}</a>
   {/if}
 {/snippet}
 
 {#snippet goalLink()}
   {#if goal !== undefined}
     {@const path = goalPath(goal.goalRunId)}
-    <a class="ib-run-value" href={router.href(path)} onclick={(event) => open(event, path)}
-      >{goalName(goal)}</a
-    >
+    <a class="ib-run-value" href={router.href(path)}>{goalName(goal)}</a>
   {/if}
 {/snippet}
 
 {#snippet workflowLink()}
   {#if workflowType !== undefined}
     {@const path = workflowTypePath(workflowType)}
-    <a class="ib-run-value" href={router.href(path)} onclick={(event) => open(event, path)}
-      >{workflowTypeName(workflowType)}</a
-    >
+    <a class="ib-run-value" href={router.href(path)}>{workflowTypeName(workflowType)}</a>
   {/if}
 {/snippet}
 
@@ -414,13 +406,13 @@
 
 <!-- The rail is a landmark named as its first Section is titled; each block in it is a Cinder
      Section, spaced as the page's main column spaces its blocks. -->
-<aside class="ib-run__rail" aria-label={RUN_PAGE_COPY.detailsHeading}>
+<aside bind:this={rail} class="ib-run__rail" aria-label={RUN_PAGE_COPY.detailsHeading}>
   <Section title={RUN_PAGE_COPY.detailsHeading} data-section="details">
     <Stack gap="var(--cinder-space-3)">
       <DescriptionList {items} variant="default" />
       {#if engine !== undefined && workflow !== undefined && editingTags && scheduleRules.tags}
         <!-- Add a tag opens the editor in place of the Tags row. -->
-        <RunTags client={engine.client} {workflow} {tagGate} />
+        <RunTags client={engine.client} {workflow} {tagGate} onClose={() => void closeTags()} />
       {/if}
     </Stack>
   </Section>

@@ -12,7 +12,7 @@ import type { BrowserContext, Page } from '@playwright/test';
 import { TASK_COPY } from '../../src/app/copy/tasks.ts';
 import { taskCursorKey } from '../../src/routes/workflows/runs/task-follower.svelte.ts';
 import { expectWaiting, newThreadId, releaseBarrier, runToEnd, startRun } from './chat-support.ts';
-import { expect, goOffline, test, type PageErrorLog } from './fixtures.ts';
+import { expect, goOffline, loggedFailedResponse, test, type PageErrorLog } from './fixtures.ts';
 import { bureauCall, expectEngineMissesForRuns, taskOfSession } from './task-support.ts';
 
 const WIDTHS = [375, 1280] as const;
@@ -168,6 +168,7 @@ test.describe('the runs of a chat', () => {
   test('narrow by what started them, and the retired Tasks addresses are not routes', async ({
     page,
     request,
+    pageErrors,
   }) => {
     const threadId = newThreadId('runs-list');
     await runToEnd(request, 'demo:assistant', threadId, 'Say hello');
@@ -178,10 +179,17 @@ test.describe('the runs of a chat', () => {
     await expect(page.locator('[data-run^="goal-"]')).toHaveCount(0);
 
     // Pre-release, an old address has no redirect: `/tasks` is no route, and the outlet says so.
-    await page.goto('/tasks');
+    pageErrors.expect({
+      pattern: loggedFailedResponse(404, /\/tasks(?:\/[^/:]+)?(?=$|:\d+\))/),
+      reason: 'The two retired document addresses each return a native not-found response.',
+      count: 2,
+    });
+    const retiredList = await page.goto('/tasks');
+    expect(retiredList?.status()).toBe(404);
     await expect(page).toHaveURL(/\/tasks$/);
     await expect(page.locator('[data-run]')).toHaveCount(0);
-    await page.goto(`/tasks/${task.id}`);
+    const retiredDetail = await page.goto(`/tasks/${task.id}`);
+    expect(retiredDetail?.status()).toBe(404);
     await expect(page).toHaveURL(new RegExp(`/tasks/${task.id}$`));
     await expect(page.locator('[data-run]')).toHaveCount(0);
     await expect(

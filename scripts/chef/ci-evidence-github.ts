@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 
 import { unzipSync } from 'fflate';
+import { candidatePreflight } from './candidate-preflight.ts';
 
 import {
   CiEvidenceError,
@@ -65,6 +66,7 @@ export interface GitHubCiEvidenceProviderOptions {
   raw?: RawCommandTransport;
   git?: GitReader;
   cwd?: string;
+  preflight?: typeof candidatePreflight;
 }
 
 interface Receipt {
@@ -380,6 +382,7 @@ export function createGitHubCiEvidenceProvider(
   const git = options.git ?? defaultGit(options.cwd ?? process.cwd());
   const transport = createGitHubEvidenceTransport(options.repository, raw, options.cwd);
   const dispatchRef = options.dispatchRef;
+  let preparedKey: string | undefined;
   const findRuns = async (request: CiEvidenceRequest): Promise<CiEvidenceObservation[]> => {
     if (request.repository !== options.repository)
       throw new CiEvidenceError('CI evidence request repository differs from provider');
@@ -616,7 +619,23 @@ export function createGitHubCiEvidenceProvider(
       }
       return [...runs.values()];
     },
+    async preflight(request) {
+      if (dispatchRef === undefined)
+        throw new CiEvidenceError('CI evidence dispatch requires a named branch');
+      (options.preflight ?? candidatePreflight)({
+        root: options.cwd ?? process.cwd(),
+        base: request.base,
+        head: request.candidate,
+        branch: dispatchRef,
+        repository: request.repository,
+        request: request.requestKey,
+      });
+      preparedKey = request.requestKey;
+    },
     async dispatch(request) {
+      if (preparedKey !== request.requestKey)
+        throw new CiEvidenceError('CI evidence dispatch requires a fresh candidate preflight');
+      preparedKey = undefined;
       if (dispatchRef === undefined || !/^[A-Za-z0-9._/-]+$/.test(dispatchRef))
         throw new CiEvidenceError('CI evidence dispatch requires a named branch');
       const reference = query(raw, [
@@ -644,6 +663,8 @@ export function createGitHubCiEvidenceProvider(
         `verification_plan=${request.verificationPlanDigest}`,
         '-f',
         `verification_base=${request.base}`,
+        '-f',
+        `chef_candidate=${request.candidate}`,
       ]);
       if (result.exitCode !== 0) throw new CiEvidenceError('CI evidence dispatch failed');
     },

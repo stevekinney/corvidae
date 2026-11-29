@@ -11,6 +11,7 @@
    */
   import { Badge, Button, Collapsible, ErrorState, Stack, Text } from '@lostgradient/cinder';
   import { FailureExplanation } from '@lostgradient/plugin-inspectors/failure-explanation';
+  import { displayStack } from '../../../lib/run-diagnostic-display.ts';
   import {
     buildExplanationModel,
     FAILURE_EXPLANATION_LABELS,
@@ -121,14 +122,6 @@
   const connect = CHAT_COPY.readiness['needs-provider'];
   const connectPath = CHAT_READINESS_PATHS['needs-provider'];
 
-  /** Opens the page that connects a provider inside the application, unless a new tab was asked for. */
-  function goToProviders(event: MouseEvent): void {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
-      return;
-    }
-    event.preventDefault();
-    router.navigate(connectPath);
-  }
   const paragraphs = $derived((written?.text ?? '').split(/\n{2,}/).filter((part) => part !== ''));
   const writtenCost = $derived(formatCost(written?.costUsd));
 
@@ -217,12 +210,7 @@
             <Plug />
           {/snippet}
           {#snippet secondaryAction()}
-            <Button
-              variant="secondary"
-              href={router.href(connectPath)}
-              label={connect.action}
-              onclick={goToProviders}
-            />
+            <Button variant="secondary" href={router.href(connectPath)} label={connect.action} />
           {/snippet}
         </ErrorState>
       {:else}
@@ -251,7 +239,7 @@
   {/if}
   {#if errorStack !== undefined && errorStack.length > 0}
     <Collapsible variant="flat" trigger={copy.inBlock.errorDetails}>
-      <pre class="weft-send-tab__result" data-explanation="stack">{errorStack}</pre>
+      <pre class="weft-send-tab__result" data-explanation="stack">{displayStack(errorStack)}</pre>
     </Collapsible>
   {/if}
 </div>

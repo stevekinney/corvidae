@@ -14,8 +14,6 @@
         "@types/bun": "catalog:",
         "@types/node": "catalog:",
         "@types/pngjs": "catalog:",
-        "ajv": "catalog:",
-        "ajv-formats": "catalog:",
         "fflate": "catalog:",
         "knip": "6.47.0",
         "oxlint": "catalog:",
@@ -48,9 +46,10 @@
         "@lostgradient/backchannel-svelte": "workspace:*",
         "@lostgradient/bungalow": "workspace:*",
         "@lostgradient/bureau": "workspace:*",
-        "@lostgradient/bureau-client": "workspace:*",
+        "@lostgradient/bureau-sdk": "workspace:*",
         "@lostgradient/chat": "workspace:*",
         "@lostgradient/cinder": "workspace:*",
+        "@lostgradient/connected-apps": "workspace:*",
         "@lostgradient/credentials": "workspace:*",
         "@lostgradient/cryptography": "workspace:*",
         "@lostgradient/environmentalist": "catalog:",
@@ -113,7 +112,6 @@
         "openid-client": "catalog:",
         "oxlint": "catalog:",
         "oxlint-tsgolint": "catalog:",
-        "prettier": "catalog:",
         "svelte-check": "catalog:",
         "typescript": "catalog:",
       },
@@ -224,7 +222,6 @@
         "@shikijs/themes": "catalog:",
         "@shikijs/types": "catalog:",
         "@tanstack/virtual-core": "catalog:",
-        "ajv": "catalog:",
         "ajv-formats": "catalog:",
         "culori": "catalog:",
         "esm-env": "catalog:",
@@ -249,6 +246,7 @@
         "@types/culori": "catalog:",
         "@types/js-yaml": "catalog:",
         "@types/qrcode": "catalog:",
+        "ajv": "catalog:",
         "chalk": "catalog:",
         "change-case": "catalog:",
         "happy-dom": "catalog:",
@@ -309,6 +307,7 @@
         "svelte": "catalog:",
       },
       "devDependencies": {
+        "@lostgradient/terminal-testing": "workspace:*",
         "@lostgradient/testing": "workspace:*",
         "@lostgradient/typescript": "workspace:*",
         "@playwright/test": "catalog:",
@@ -320,7 +319,7 @@
         "typescript": "catalog:",
       },
     },
-    "internal/component-tooling": {
+    "packages/component-tooling": {
       "name": "@lostgradient/component-tooling",
       "dependencies": {
         "@lostgradient/environmentalist": "catalog:",
@@ -349,7 +348,7 @@
         "oxlint-tsgolint": "catalog:",
       },
     },
-    "internal/typescript": {
+    "configuration/typescript": {
       "name": "@lostgradient/typescript",
     },
     "packages/api-key-settings": {
@@ -520,11 +519,11 @@
         "@lostgradient/operative": "workspace:*",
         "@lostgradient/storage": "workspace:*",
         "@lostgradient/weft": "workspace:*",
-        "ajv": "catalog:",
         "armorer": "workspace:*",
         "conversationalist": "workspace:*",
         "gray-matter": "catalog:",
         "js-yaml": "catalog:",
+        "json-schema-library": "catalog:",
         "zod": "catalog:",
       },
       "devDependencies": {
@@ -537,12 +536,13 @@
         "@modelcontextprotocol/client": "catalog:",
         "@types/bun": "catalog:",
         "@types/js-yaml": "catalog:",
+        "ajv": "catalog:",
         "oxlint": "catalog:",
         "typescript": "catalog:",
       },
     },
-    "packages/bureau-client": {
-      "name": "@lostgradient/bureau-client",
+    "packages/bureau-sdk": {
+      "name": "@lostgradient/bureau-sdk",
       "dependencies": {
         "@lostgradient/backchannel": "workspace:*",
         "@lostgradient/backchannel-svelte": "workspace:*",
@@ -815,9 +815,9 @@
         "@lostgradient/weft": "workspace:*",
         "@opentelemetry/api": "catalog:",
         "@standard-schema/spec": "catalog:",
-        "ajv": "catalog:",
         "armorer": "workspace:*",
         "conversationalist": "workspace:*",
+        "json-schema-library": "catalog:",
         "zod": "catalog:",
       },
       "devDependencies": {
@@ -825,6 +825,7 @@
         "@lostgradient/storage-lmdb": "workspace:*",
         "@lostgradient/testing": "workspace:*",
         "@lostgradient/typescript": "workspace:*",
+        "@lostgradient/workerd-testing": "workspace:*",
         "@types/bun": "catalog:",
         "oxlint": "catalog:",
         "typescript": "catalog:",
@@ -1047,6 +1048,7 @@
         "@electric-sql/pglite": "catalog:",
         "@lostgradient/testing": "workspace:*",
         "@lostgradient/typescript": "workspace:*",
+        "@lostgradient/workerd-testing": "workspace:*",
         "@types/bun": "catalog:",
         "@types/pg": "catalog:",
         "oxlint": "catalog:",
@@ -1111,6 +1113,7 @@
     "packages/ventriloquist": {
       "name": "@lostgradient/ventriloquist",
       "devDependencies": {
+        "@lostgradient/terminal-testing": "workspace:*",
         "@lostgradient/testing": "workspace:*",
         "@lostgradient/typescript": "workspace:*",
         "@types/bun": "catalog:",
@@ -1251,7 +1254,7 @@
     "plugins/inspectors": {
       "name": "@lostgradient/plugin-inspectors",
       "dependencies": {
-        "@lostgradient/bureau-client": "workspace:*",
+        "@lostgradient/bureau-sdk": "workspace:*",
         "@lostgradient/interborough-plugin": "workspace:*",
         "@modelcontextprotocol/ext-apps": "catalog:",
         "@tanstack/svelte-query": "catalog:",
@@ -1406,6 +1409,20 @@
         "@lostgradient/testing": "workspace:*",
         "@lostgradient/typescript": "workspace:*",
         "@types/bun": "catalog:",
+        "oxlint": "catalog:",
+        "typescript": "catalog:",
+      },
+    },
+    "testing/terminal": {
+      "name": "@lostgradient/terminal-testing",
+      "version": "0.0.0",
+      "devDependencies": {
+        "@lostgradient/testing": "workspace:*",
+        "@lostgradient/typescript": "workspace:*",
+        "@types/bun": "catalog:",
+        "@types/node": "catalog:",
+        "ajv": "catalog:",
+        "ajv-formats": "catalog:",
         "oxlint": "catalog:",
         "typescript": "catalog:",
       },
@@ -1835,7 +1852,7 @@
 
     "@lostgradient/bureau": ["@lostgradient/bureau@workspace:packages/bureau"],
 
-    "@lostgradient/bureau-client": ["@lostgradient/bureau-client@workspace:packages/bureau-client"],
+    "@lostgradient/bureau-sdk": ["@lostgradient/bureau-sdk@workspace:packages/bureau-sdk"],
 
     "@lostgradient/chat": ["@lostgradient/chat@workspace:components/chat"],
 
@@ -1843,7 +1860,7 @@
 
     "@lostgradient/cinder-mcp": ["@lostgradient/cinder-mcp@workspace:packages/cinder-mcp"],
 
-    "@lostgradient/component-tooling": ["@lostgradient/component-tooling@workspace:internal/component-tooling"],
+    "@lostgradient/component-tooling": ["@lostgradient/component-tooling@workspace:packages/component-tooling"],
 
     "@lostgradient/connected-apps": ["@lostgradient/connected-apps@workspace:packages/connected-apps"],
 
@@ -1937,9 +1954,11 @@
 
     "@lostgradient/terminal-example": ["@lostgradient/terminal-example@workspace:applications/terminal-example"],
 
+    "@lostgradient/terminal-testing": ["@lostgradient/terminal-testing@workspace:testing/terminal"],
+
     "@lostgradient/testing": ["@lostgradient/testing@workspace:testing/testing"],
 
-    "@lostgradient/typescript": ["@lostgradient/typescript@workspace:internal/typescript"],
+    "@lostgradient/typescript": ["@lostgradient/typescript@workspace:configuration/typescript"],
 
     "@lostgradient/velveteen": ["@lostgradient/velveteen@workspace:packages/velveteen"],
 

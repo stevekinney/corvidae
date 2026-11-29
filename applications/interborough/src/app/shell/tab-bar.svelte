@@ -10,12 +10,13 @@
   import { NavigationBar, NavigationItem } from '@lostgradient/cinder';
   import { Ellipsis } from '@lucide/svelte';
 
-  import { router } from '../../lib/router.svelte.ts';
+  import { reviewsNavigation } from '../../lib/reviews-navigation.ts';
   import { NAVIGATION_COPY } from '../copy/shell.ts';
   import { VIEW_COPY } from '../copy/view-pages.ts';
   import { DESTINATIONS, isActiveDestinationPath, TAB_BAR_VIEWS } from './destinations.ts';
   import { getShellNavigation } from './shell-navigation.svelte.ts';
 
+  const router = reviewsNavigation();
   const shell = getShellNavigation();
 
   const tabs = TAB_BAR_VIEWS.map((view) => {
@@ -25,12 +26,16 @@
   });
 
   /** A tab opens its page without leaving the application, unless the click asks for a new tab. */
-  function onTabClick(event: MouseEvent, path: string): void {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
+  function onTabClick(event: MouseEvent): void {
+    if (
+      event.defaultPrevented ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey ||
+      event.button !== 0
+    )
       return;
-    }
-    event.preventDefault();
-    router.navigate(path);
     shell?.close();
   }
 </script>
@@ -45,7 +50,7 @@
           {variant}
           href={router.href(destination.path)}
           active={isActiveDestinationPath(router.pathname, destination.path)}
-          onclick={(event) => onTabClick(event, destination.path)}
+          onclick={onTabClick}
         >
           {#snippet icon()}<Icon aria-hidden="true" />{/snippet}
           {label}

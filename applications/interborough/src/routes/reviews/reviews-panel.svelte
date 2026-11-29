@@ -27,10 +27,10 @@
     type DataListGroup,
   } from '@lostgradient/cinder';
   import { Check } from '@lucide/svelte';
-  import { getReviewsHost } from '@lostgradient/bureau-client/reviews/svelte';
-  import { useToolApprovalActions } from '@lostgradient/bureau-client/reviews/ui';
-  import type { ApprovalOutcome } from '@lostgradient/bureau-client/reviews/ui';
-  import type { ReviewsOperationTypes } from '@lostgradient/bureau-client/reviews';
+  import { getReviewsHost } from '@lostgradient/bureau-sdk/reviews/svelte';
+  import { useToolApprovalActions } from '@lostgradient/bureau-sdk/reviews/ui';
+  import type { ApprovalOutcome } from '@lostgradient/bureau-sdk/reviews/ui';
+  import type { ReviewsOperationTypes } from '@lostgradient/bureau-sdk/reviews';
 
   import { REVIEWS_COPY } from '../../app/copy/reviews.ts';
   import ListPageEmpty from '../../app/list-page-empty.svelte';
@@ -45,6 +45,7 @@
   import { agentLabel } from '../../lib/agent-label.ts';
   import { useAgentDisplayName } from '../../lib/agent-display-name.svelte.ts';
   import { routerSelectionLocationFor } from '../../lib/router-selection-location.ts';
+  import { reviewsNavigation } from '../../lib/reviews-navigation.ts';
   import type { ScopeGate } from '../../lib/scopes.svelte.ts';
   import { shortcuts } from '../../lib/shortcuts.ts';
   import ApprovalPane from './approval-pane.svelte';
@@ -140,7 +141,7 @@
       : LIST_WIDTH;
 
   const zone = viewerTimeZone();
-  const selection = routerSelectionLocationFor('/reviews');
+  const selection = routerSelectionLocationFor('/reviews', reviewsNavigation());
   let selectedKey = $state<string | null>(null);
   let frameElement = $state<HTMLElement | undefined>();
   let detailElement = $state<HTMLElement | undefined>();

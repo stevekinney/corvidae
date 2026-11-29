@@ -1,9 +1,12 @@
 import { describe, expect, test } from 'bun:test';
-import { existsSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { runWithHangGuard } from '../../testing/testing/src/hang-guard.ts';
+import { rootScriptEnvironment } from '../environment-configuration.ts';
 
 import { REPOSITORY_ROOT, repositoryContext } from './evidence-plan.ts';
 import type { Runner } from './process-runner.ts';
+import { createScenarios } from './scenario.test-support.ts';
 import type { TargetedDependencies } from './targeted-inputs.ts';
 import { run } from './targeted-run.ts';
 
@@ -34,3 +37,70 @@ describe('a plan reaching scripts/groom', () => {
     );
   });
 });
+
+const scenarios = createScenarios();
+scenarios.scenario(
+  'trusted invocation reads the candidate fixture manifest without loading its env file',
+  async () => {
+    const scratch = join(REPOSITORY_ROOT, 'tmp/chef/chef-exact-sha-preflight');
+    mkdirSync(scratch, { recursive: true });
+    const directory = mkdtempSync(join(scratch, 'candidate-env-'));
+    try {
+      const candidate = join(directory, 'candidate');
+      const tools = join(directory, 'tools');
+      const witness = join(directory, 'witness');
+      mkdirSync(join(candidate, 'applications/interborough/tests/e2e'), { recursive: true });
+      mkdirSync(join(candidate, 'scripts/browser-fixtures/.playwright'), { recursive: true });
+      mkdirSync(tools);
+      writeFileSync(join(candidate, '.env'), 'CHEF_CANDIDATE_ENV_SENTINEL=loaded\n');
+      writeFileSync(join(candidate, 'applications/interborough/tests/e2e/example.spec.ts'), '');
+      writeFileSync(
+        join(candidate, 'scripts/browser-fixtures/.playwright/manifest.json'),
+        JSON.stringify({
+          digest: 'candidate-manifest',
+          entries: [
+            { name: 'Candidate only', slug: 'candidate-only', route: '/page/candidate-only' },
+          ],
+        }),
+      );
+      writeFileSync(
+        join(tools, 'git'),
+        '#!/bin/bash\nprintf "%s|%s|%s\\n" "$PWD" "${CHEF_CANDIDATE_ENV_SENTINEL-unset}" "$*" >> "$WITNESS"\n',
+        { mode: 0o755 },
+      );
+      const environment = rootScriptEnvironment();
+      const result = await runWithHangGuard(
+        [
+          process.execPath,
+          '--no-env-file',
+          'scripts/chef/targeted-run.ts',
+          '--worktree',
+          candidate,
+          '--ref',
+          'chef/example',
+          '--e2e-spec',
+          'tests/e2e/example.spec.ts',
+          '--fixture-components',
+          'candidate-only',
+          '--dry-run',
+          '--json',
+        ],
+        {
+          cwd: REPOSITORY_ROOT,
+          env: { ...environment, PATH: `${tools}:${environment['PATH']}`, WITNESS: witness },
+        },
+      );
+      expect(result.exitCode).toBe(0);
+      expect(JSON.parse(result.stdout.toString()).inputs.fixtureComponents).toEqual([
+        'candidate-only',
+      ]);
+      const calls = readFileSync(witness, 'utf8');
+      expect(calls).toContain(`${candidate}|unset|diff`);
+      expect(calls).not.toContain('|loaded|');
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  },
+);
+
+await scenarios.settled();

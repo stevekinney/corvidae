@@ -55,4 +55,19 @@ describe('DropdownTrigger as half of a split button', () => {
     expect(trigger(styled.container).classList.contains('cinder-button')).toBe(true);
     expect(trigger(styled.container).classList.contains('button-variant-ghost')).toBe(true);
   });
+
+  // COR-2826: VideoPlayer's "Playback speed" trigger (a variant and size, outside any header) was
+  // about 28px wide under touch: it is a `.cinder-button`, so dropdown.css's own-face hit area
+  // skipped it, and without the attribute button.css's skipped it too. Every trigger drawn as a
+  // Button carries the attribute, as every Button does; the trigger's own face carries none.
+  test('a trigger drawn as a Button carries the 44px hit-target attribute; its own face does not', () => {
+    const plain = render(SplitButtonFixture, { grouped: false });
+    expect(trigger(plain.container).hasAttribute('data-cinder-hit-target')).toBe(false);
+    cleanup();
+    const styled = render(SplitButtonFixture, { grouped: false, triggerVariant: 'soft' });
+    expect(trigger(styled.container).dataset['cinderHitTarget']).toBe('44');
+    cleanup();
+    const grouped = render(SplitButtonFixture, { actionSize: 'sm' });
+    expect(trigger(grouped.container).dataset['cinderHitTarget']).toBe('44');
+  });
 });

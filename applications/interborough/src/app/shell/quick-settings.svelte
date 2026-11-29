@@ -21,7 +21,7 @@
   import { ChevronRight, Settings, SlidersHorizontal } from '@lucide/svelte';
 
   import { phoneViewport } from '../../lib/phone-viewport.svelte.ts';
-  import { router } from '../../lib/router.svelte.ts';
+  import { reviewsNavigation } from '../../lib/reviews-navigation.ts';
   import { QUICK_SETTINGS_COPY } from '../copy/settings.ts';
   import type { LayoutPreferences } from '../layout-preferences.svelte.ts';
   import type { ThemeStore } from '../theme.svelte.ts';
@@ -32,16 +32,15 @@
   }
 
   let { theme, layout }: QuickSettingsProps = $props();
+  const router = reviewsNavigation();
 
   let open = $state(false);
 
   function openAllSettings(event: MouseEvent): void {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
+    // Velveteen can already own a plain click when the popover receives it.
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0)
       return;
-    }
-    event.preventDefault();
     open = false;
-    router.navigate('/settings');
   }
 </script>
 

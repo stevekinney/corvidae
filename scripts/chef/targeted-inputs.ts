@@ -10,7 +10,7 @@ const E2E_SPEC = /^tests\/e2e\/[\w.-]+\.spec\.ts$/;
  * equal to the manifest's `workspaces`.
  */
 export const WORKSPACE =
-  /^(?:(?:applications|components|packages|plugins|testing|internal)\/[\w.-]+|scripts\/(?:browser-fixtures|groom))$/;
+  /^(?:(?:applications|components|packages|plugins|testing|configuration)\/[\w.-]+|scripts\/(?:browser-fixtures|groom))$/;
 const SAFE_PATH = /^[\w@./-]+$/;
 /**
  * The most characters the `unit_lanes` input takes in one dispatch. GitHub caps all of a dispatch's
@@ -70,6 +70,14 @@ export interface TargetedInputs {
 }
 
 export interface TargetedDependencies {
+  preflight?: (input: {
+    root: string;
+    base: string;
+    head: string;
+    branch: string;
+    repository: string;
+    request: string;
+  }) => void;
   runner: Runner;
   /** Whether a path exists, from the repository root. */
   exists: (path: string) => boolean;
@@ -145,11 +153,12 @@ export function validateInputs(
   dependencies: TargetedDependencies,
 ): string[] {
   const problems: string[] = [];
-  const known = dependencies.knownSlugs();
-  try {
-    parseComponentFilter(inputs.fixtureComponents.join(','), known);
-  } catch (error) {
-    problems.push(error instanceof Error ? error.message : String(error));
+  if (inputs.fixtureComponents.length > 0) {
+    try {
+      parseComponentFilter(inputs.fixtureComponents.join(','), dependencies.knownSlugs());
+    } catch (error) {
+      problems.push(error instanceof Error ? error.message : String(error));
+    }
   }
   for (const spec of inputs.fixtureSpecs)
     if (!FIXTURE_SPEC.test(spec) || !dependencies.exists(spec))

@@ -38,7 +38,7 @@ function context(paths: string[] = []): EvidenceContext {
       const byWorkspace = new Map<string, string[]>();
       for (const file of changed) {
         const match =
-          /^((?:applications|components|packages|plugins|testing|internal)\/[\w.-]+)\/.+\.test\.ts$/.exec(
+          /^((?:applications|components|packages|plugins|testing|configuration)\/[\w.-]+)\/.+\.test\.ts$/.exec(
             file,
           );
         if (match?.[1] !== undefined)
@@ -94,6 +94,7 @@ function fake(
       exists: (path) => existing.includes(path),
       knownSlugs: () => known,
       context: () => context(changed),
+      preflight: () => {},
     },
     calls,
   };
@@ -598,6 +599,54 @@ describe('run', () => {
         `chef_candidate=${head}`,
       ],
     ]);
+    expect(calls).toContainEqual(['git', '-c', 'core.fsmonitor=false', 'status', '--porcelain']);
+  });
+
+  test('a failed required preflight does not dispatch', () => {
+    const { dependencies, calls } = fake([]);
+    dependencies.preflight = () => {
+      throw new Error('lint failed');
+    };
+    expect(() =>
+      run(
+        [
+          '--ref',
+          'b',
+          '--fixture-components',
+          'approval-card',
+          '--required-check',
+          'COR-2652:AC1',
+          '--head',
+          head,
+        ],
+        dependencies,
+      ),
+    ).toThrow('lint failed');
+    expect(calls.some((call) => call[0] === 'gh')).toBe(false);
+  });
+
+  test('passes the explicit candidate worktree to the required preflight', () => {
+    const { dependencies } = fake([]);
+    let root = '';
+    dependencies.preflight = (input) => {
+      root = input.root;
+    };
+    run(
+      [
+        '--worktree',
+        '/candidate-checkout',
+        '--ref',
+        'b',
+        '--fixture-components',
+        'approval-card',
+        '--required-check',
+        'COR-2652:AC1',
+        '--head',
+        head,
+      ],
+      dependencies,
+    );
+    expect(root).toBe('/candidate-checkout');
   });
 
   test('refuses an unknown slug with the valid ones, before any dispatch', () => {

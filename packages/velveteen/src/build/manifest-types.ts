@@ -50,6 +50,8 @@ export type ProductionGraphOptions = {
   staticDirectory?: string;
   basePath?: string;
   transportModule?: string;
+  browserPlugins?: readonly Bun.BunPlugin[];
+  browserConditions?: readonly string[];
 };
 export type ProductionGraphResult = {
   manifest: ProductionManifest;

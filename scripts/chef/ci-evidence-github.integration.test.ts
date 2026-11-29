@@ -130,6 +130,7 @@ function fixture(
   const provider = createGitHubCiEvidenceProvider({
     repository: input.repository,
     dispatchRef: 'candidate-branch',
+    preflight: () => {},
     git,
     raw: {
       run(argv) {
@@ -262,6 +263,12 @@ scenarios.scenario(
   async () => {
     const input = request();
     const { commands, provider } = fixture(input);
+    expect(await throwingRejectionOf(provider.dispatch(input))).toThrow(
+      'fresh candidate preflight',
+    );
+    expect(commands.some((command) => command.slice(0, 3).join(' ') === 'gh workflow run')).toBe(
+      false,
+    );
     const runs = await provider.findRuns(input);
     expect(runs).toEqual([
       expect.objectContaining({
@@ -271,6 +278,7 @@ scenarios.scenario(
         jobs: ['Evidence aggregate'],
       }),
     ]);
+    await provider.preflight?.(input);
     await provider.dispatch(input);
     expect(commands.at(-1)).toEqual([
       'gh',
@@ -287,6 +295,8 @@ scenarios.scenario(
       `verification_plan=${input.verificationPlanDigest}`,
       '-f',
       `verification_base=${input.base}`,
+      '-f',
+      `chef_candidate=${input.candidate}`,
     ]);
   },
 );
@@ -497,6 +507,34 @@ scenarios.scenario('request CLI reports the exact authenticated run', async () =
     run: { id: 17, attempt: 2 },
   });
 });
+
+scenarios.scenario(
+  'request CLI sends the frozen candidate to preflight without changing checkout',
+  async () => {
+    const input = request();
+    const directory = mkdtempSync(join(scratch, 'github-cli-preflight-'));
+    directories.push(directory);
+    const requestFile = join(directory, 'request.json');
+    writeFileSync(requestFile, JSON.stringify(input));
+    let checked = '';
+    const result = await runCiEvidence(
+      ['--request', requestFile, '--state-directory', directory, '--ref', 'candidate-branch'],
+      {
+        findRuns: async () => [],
+        preflight: async (request) => {
+          checked = request.candidate;
+        },
+        dispatch: async () => {},
+      },
+    );
+    expect(checked).toBe(input.candidate);
+    expect(result.code).toBe(1);
+    expect(JSON.parse(result.output)).toMatchObject({
+      state: 'unresolved',
+      requestKey: input.requestKey,
+    });
+  },
+);
 
 scenarios.scenario(
   'refuses a green aggregate when a required provider job was skipped',
