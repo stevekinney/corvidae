@@ -332,6 +332,88 @@ export function createRunOperations<D extends AgentDefinitions>(
       await peers.closeCanceledFireHumanWaits(runId, outcome.principal);
   }
 
+  /**
+   * Stops a tool approval that outlived the invocation which requested it. Unlike a human wait,
+   * that invocation can already be terminal, so `abortRun` and `cancelDurableRun` have nothing
+   * left for the workflow engine to cancel. The approval itself is nevertheless the task's live
+   * operation and must be revoked before its task records a cancellation.
+   */
+  async function cancelParkedToolApproval(runId: string): Promise<boolean> {
+    const approvalToolbox = runToolboxesByRunId.get(runId) ?? runtime.baseToolbox;
+    const runState = store.getRun(runId);
+    const firesSession = terminalReviewSessions.get(runId);
+    const sessionId = runState
+      ? peers.getRunSessionIdentifier(runState)
+      : (firesSession?.sessionId ?? '');
+    const agentName = runState ? findRunAgentName(runState) : firesSession?.agentName;
+    const approvals = new Map<string, Extract<PendingReview, { kind: 'tool-approval' }>>();
+    for (const review of peers.listPendingReviews()) {
+      if (review.kind === 'tool-approval' && review.runId === runId)
+        approvals.set(review.id, review);
+    }
+    for (const [reviewId, approval] of pendingApprovalOverrides) {
+      if (
+        !reviewId.startsWith(`approval:${runId}:`) ||
+        resolvedReviewIds.has(reviewId) ||
+        invalidApprovalReviewIds.has(reviewId)
+      )
+        continue;
+      approvals.set(reviewId, {
+        kind: 'tool-approval',
+        id: reviewId,
+        runId,
+        sessionId,
+        agentName,
+        approval,
+        requestedAt: 0,
+        ageMilliseconds: 0,
+        status: 'pending',
+        round: pendingApprovalRounds.get(reviewId) ?? 0,
+      });
+    }
+    if (approvals.size === 0) return false;
+
+    // An approval and Stop race on Armorer's binding. A revocation that wins a reservation keeps
+    // the approval from committing; a consumed binding proves approval won, so Stop must not
+    // overwrite its later terminal task result with `canceled`.
+    const canceled: Extract<PendingReview, { kind: 'tool-approval' }>[] = [];
+    let approvalWon = false;
+    for (const review of approvals.values()) {
+      if (
+        review.approval.approvalBinding === undefined ||
+        review.approval.approvalToken === undefined
+      )
+        canceled.push(review);
+      else {
+        try {
+          await approvalToolbox.revokeApproval(review.approval as SignedPendingToolApproval);
+          canceled.push(review);
+        } catch (error) {
+          if (
+            error !== null &&
+            typeof error === 'object' &&
+            (error as { code?: unknown }).code === 'already-consumed'
+          ) {
+            approvalWon = true;
+            continue;
+          }
+          if (!isTerminalApprovalBindingError(error)) throw error;
+          canceled.push(review);
+        }
+      }
+    }
+    for (const review of canceled) {
+      resolvedReviewIds.add(review.id);
+      if (scheduledFireApprovalRuns.has(runId)) {
+        await peers.closeCanceledFireReview(review, 'system:run-abort');
+        await peers.releaseScheduledFireApproval(runId, review.id, 'canceled');
+      } else {
+        await peers.recordReviewStatusTransition(review, 'canceled', 'system:run-abort');
+      }
+    }
+    return canceled.length > 0 && !approvalWon;
+  }
+
   async function deleteRun(id: string): Promise<void> {
     const runState = store.getRun(id);
     if (!runState) {
@@ -944,6 +1026,7 @@ export function createRunOperations<D extends AgentDefinitions>(
     abortRun,
     listAbortingRuns,
     revokePendingApprovalsForRun,
+    cancelParkedToolApproval,
     deleteRun,
     getDurableRun,
     durableEngine,
