@@ -118,11 +118,11 @@ describe('accumulating a reported cost', () => {
         return true;
       },
     };
-    accumulateUsage(runState, emitter as never, 0, USAGE, costEstimation);
+    accumulateUsage(runState, emitter, 0, USAGE, costEstimation);
     expect(Object.hasOwn(runState.totalUsage, 'reportedCost')).toBe(false);
 
-    accumulateUsage(runState, emitter as never, 1, reporting(0.004), costEstimation);
-    accumulateUsage(runState, emitter as never, 2, reporting(0.006), costEstimation);
+    accumulateUsage(runState, emitter, 1, reporting(0.004), costEstimation);
+    accumulateUsage(runState, emitter, 2, reporting(0.006), costEstimation);
 
     expect(runState.totalUsage.reportedCost).toBeCloseTo(0.01, 12);
     expect(events[0]?.totalUsage.reportedCost).toBeUndefined();
@@ -218,7 +218,7 @@ describe('cost limits count a reported cost', () => {
       stopWhen: noToolCalls(),
       costEstimation,
       costBudget: { perRunUsd: 0.015 },
-    } as RunOptions);
+    });
     expect(result.finishReason).toBe('budget-exceeded');
     expect(result.steps).toHaveLength(2);
     expect(result.costEstimate?.totalCost).toBeCloseTo(0.02, 12);
