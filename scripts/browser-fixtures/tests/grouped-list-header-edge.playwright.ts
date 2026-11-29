@@ -66,6 +66,32 @@ async function expectOnTheEdge(page: Page, width: number): Promise<void> {
   const rtl = await edges(page, 'rtl');
   expect(Math.abs(rtl.headerRight - rtl.groupRight)).toBeLessThanOrEqual(1);
   expect(Math.abs(rtl.groupRight - rtl.titleRight - 16)).toBeLessThanOrEqual(1);
+  // A right-to-left row draws its chevron at the inline end, on the left, with the row's text at
+  // least 12px clear of it (COR-2688): never on the text at the inline start.
+  const chevrons = await page.getByTestId('rtl').evaluate((root) =>
+    [...root.querySelectorAll<HTMLElement>('.cinder-grouped-list-item')]
+      .map((row) => {
+        const icon = row.querySelector('.cinder-grouped-list-item__chevron svg');
+        const title = row.querySelector('.cinder-grouped-list-item__title');
+        if (icon === null || title === null) return null;
+        const rowBox = row.getBoundingClientRect();
+        const iconBox = icon.getBoundingClientRect();
+        const range = document.createRange();
+        range.selectNodeContents(title);
+        const textBox = range.getBoundingClientRect();
+        return {
+          iconRight: iconBox.right,
+          rowCentre: rowBox.left + rowBox.width / 2,
+          textLeft: textBox.left,
+        };
+      })
+      .filter((row) => row !== null),
+  );
+  expect(chevrons.length).toBeGreaterThan(0);
+  for (const chevron of chevrons) {
+    expect(chevron.iconRight).toBeLessThan(chevron.rowCentre);
+    expect(chevron.textLeft - chevron.iconRight).toBeGreaterThanOrEqual(12 - 1);
+  }
   if (width === 320) {
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),

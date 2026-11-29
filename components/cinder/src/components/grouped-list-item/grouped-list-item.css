@@ -9,7 +9,7 @@
  * ======================================== */
 
   .cinder-grouped-list-item {
-    /* One line of the title: the line a trailing value and the chevron sit on. */
+    /* One line of the title: the line a trailing value sits on. */
     /* @runtime-state */
     --_cinder-grouped-list-item-title-line: calc(
       var(--cinder-text-base) * var(--cinder-leading-snug, 1.35)
@@ -46,7 +46,8 @@
 
   /* A glyph sits on the title's first line at every width, never in the middle of a row its text
      makes taller: a box one title line tall, at the content's block-start padding, centres it on
-     that line, so the glyph, the trailing value and the chevron share one line on every row. */
+     that line, so the glyph and the trailing value share the title's line on every row. (The
+     disclosure chevron centres on the row instead, COR-2688.) */
   .cinder-grouped-list-item__leading[data-cinder-leading='icon'] {
     align-self: flex-start;
     min-inline-size: 1.75rem;
@@ -95,10 +96,10 @@
     border-block-end-color: transparent;
   }
 
-  /* A row with a trailing value or a chevron sets them on the title's first line (below). Its
-     content is one wrapping flex line centred in the row's height: a row taller than its text (the
-     44px minimum, or an avatar beside it) centres the text as before, and the value and the chevron
-     still sit at the top of that line, on the title's first line. */
+  /* A row with a trailing value sets it on the title's first line (below). Its content is one
+     wrapping flex line centred in the row's height: a row taller than its text (the 44px minimum,
+     or an avatar beside it) centres the text as before, and the value still sits at the top of that
+     line, on the title's first line. */
   .cinder-grouped-list-item:is(
       .cinder-grouped-list-item--trailing,
       .cinder-grouped-list-item--linked
@@ -291,9 +292,9 @@
     color: var(--cinder-text-muted);
   }
 
-  /* A trailing value is one line ("Yesterday, 4:12 PM" never breaks), and it and the chevron sit on
-     the title's first line rather than the middle of the row: each sits at the top of the content
-     in a line one title line tall (COR-2329). */
+  /* A trailing value is one line ("Yesterday, 4:12 PM" never breaks), and it sits on the title's
+     first line rather than the middle of the row, at the top of the content in a line one title
+     line tall (COR-2329). The chevron centres on the row (COR-2688). */
   .cinder-grouped-list-item__trailing {
     position: relative;
     z-index: 1;
@@ -310,19 +311,36 @@
     white-space: nowrap;
   }
 
+  /* The disclosure chevron says the whole row opens, so it centres on the row (COR-2688, owner: "Look
+     at the alignment of the caret on these rows"), at every width and in every row form: it is
+     placed against the row, out of the content's wrapping, and its column is reserved as the
+     content's end padding (below). It takes no pointer, so a press on it reaches the row's link.
+     The box covers the whole row and pushes the glyph to the inline end with `justify-content`,
+     which follows the row's direction at run time; a one-sided `inset-inline-end` is lowered by the
+     CSS bundler to `right:` with a `:lang()` switch, and lands on the text in a `dir="rtl"` row whose
+     language it does not list. */
   .cinder-grouped-list-item__chevron {
-    display: inline-flex;
-    flex: none;
+    position: absolute;
+    inset: 0;
+    display: flex;
     align-items: center;
-    align-self: flex-start;
-    min-block-size: var(--_cinder-grouped-list-item-title-line);
+    justify-content: flex-end;
+    padding-inline-end: var(--cinder-space-2);
     color: var(--cinder-text-subtle);
+    pointer-events: none;
   }
 
-  /* A trailing value and the chevron sit on the title's first line at every width (COR-2329), so
-     every list on a page places its times alike. The one exception is a row with text actions:
-     its buttons centre on the row, so while they share the row's line (26rem or wider) the value
-     and the chevron centre with them as one cluster, and a status never sits on a different
+  .cinder-grouped-list-item--chevron > .cinder-grouped-list-item__content {
+    padding-inline-end: calc(
+      var(--cinder-space-2) + var(--_cinder-grouped-list-item-chevron-column)
+    );
+  }
+
+  /* A trailing value sits on the title's first line at every width (COR-2329), so every list on a
+     page places its times alike; the disclosure chevron centres on the row at every width instead
+     (COR-2688, above). The one exception for the value is a row with text actions: its buttons
+     centre on the row, so while they share the row's line (26rem or wider) the value centres with
+     them as one cluster, and a status never sits on a different
      centre line from the button beside it (2026-11-28 review; owner decision the same day, after
      centring every wide row put Home's times in two places). A suggested row (COR-2441) and a
      time-led row keep their own layouts. */
@@ -331,11 +349,7 @@
         .cinder-grouped-list-item--timed,
         [data-cinder-suggested]
       )
-      :is(
-        .cinder-grouped-list-item__trailing,
-        .cinder-grouped-list-item__stale,
-        .cinder-grouped-list-item__chevron
-      ) {
+      :is(.cinder-grouped-list-item__trailing, .cinder-grouped-list-item__stale) {
       align-self: center;
     }
   }
@@ -421,41 +435,13 @@
       order: 1;
     }
 
-    /* The chevron leaves the wrapping: it is pinned to the title's first line at the content's
-       inline end, and its column is reserved as padding, so the title and the value measure
-       against what is left and the value, never the chevron, drops to a line of its own. It
-       takes no pointer, so a press on it reaches the row's link beneath. A row whose title does not
-       start at the top of its content (a suggested row's label above it, or an avatar or a
-       thumbnail that centres the text in a taller row) keeps its chevron in the flow, and a
-       time-led row keeps it in its own grid (below). */
-    .cinder-grouped-list-item--trailing.cinder-grouped-list-item--chevron:not(
-        .cinder-grouped-list-item--flow-chevron,
-        .cinder-grouped-list-item--timed
-      )
-      > .cinder-grouped-list-item__content {
-      padding-inline-end: calc(
-        var(--cinder-space-2) + var(--_cinder-grouped-list-item-chevron-column)
-      );
-    }
-
-    .cinder-grouped-list-item--trailing:not(
-        .cinder-grouped-list-item--flow-chevron,
-        .cinder-grouped-list-item--timed
-      )
-      .cinder-grouped-list-item__chevron {
-      position: absolute;
-      inset-block-start: var(--cinder-space-2-5);
-      inset-inline-end: var(--cinder-space-2);
-      block-size: var(--_cinder-grouped-list-item-title-line);
-      pointer-events: none;
-    }
-
-    /* Only the first line gives the chevron's column up: the subtitle runs under it, to the
-       content's inline end, on a linked row and on one that keeps the column alike. */
-    .cinder-grouped-list-item--trailing:is(
+    /* A row that only keeps the chevron's column (no chevron drawn) lets its subtitle run under
+       that column to the content's inline end. A row that draws a chevron keeps the column clear,
+       since its chevron centres on the row, across the subtitle's line (COR-2688). */
+    .cinder-grouped-list-item--trailing.cinder-grouped-list-item--chevron-column:not(
         .cinder-grouped-list-item--chevron,
-        .cinder-grouped-list-item--chevron-column
-      ):not(.cinder-grouped-list-item--timed, .cinder-grouped-list-item--flow-chevron)
+        .cinder-grouped-list-item--timed
+      )
       .cinder-grouped-list-item__subtitle {
       margin-inline-end: calc(var(--_cinder-grouped-list-item-chevron-column) * -1);
     }
@@ -542,7 +528,6 @@
         .cinder-grouped-list-item__stale,
         .cinder-grouped-list-item__trailing,
         .cinder-grouped-list-item__photo,
-        .cinder-grouped-list-item__chevron,
         .cinder-grouped-list-item__action
       ) {
       grid-row: 1;
@@ -568,8 +553,8 @@
   }
 
   /* A suggested row with a trailing value or a chevron takes the narrow layout at every width
-     (COR-2441): the word "Suggested" on a line of its own above, and the value and the chevron on
-     the title's first line. Wide, the text column is a block with the word above the title, and
+     (COR-2441): the word "Suggested" on a line of its own above, and the value on the title's first
+     line; the chevron centres on the row (COR-2688). Wide, the text column is a block with the word above the title, and
      a vertically centred value would sit between the word and the title and read "Suggested
      Friday". A time-led row keeps its text column. */
   .cinder-grouped-list-item[data-cinder-suggested]:not(.cinder-grouped-list-item--timed):is(

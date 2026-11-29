@@ -173,17 +173,18 @@ test.describe('GroupedListItem trailing cluster', () => {
     }
   });
 
-  test('at 1280px a linked two-line row keeps its value and chevron on the title line', async ({
+  test('at 1280px a linked two-line row keeps its value on the title line and centres its chevron on the row', async ({
     page,
   }) => {
     // Owner decision (2026-11-28): every list places its times alike, on the title's first line;
-    // centring every wide row put Home's times in two places beside narrower cards.
+    // centring every wide row put Home's times in two places beside narrower cards. The disclosure
+    // chevron is the exception: it says the whole row opens, so it centres on the row (COR-2688;
+    // owner, 2026-11-29, when the two decisions met).
     await openAt(page, 1280);
     const [linked] = await trailingCentres(page);
     expect(Object.keys(linked!.parts).toSorted()).toEqual(['chevron', 'value']);
-    for (const centre of Object.values(linked!.parts)) {
-      expect(Math.abs(centre - linked!.titleLine)).toBeLessThanOrEqual(1);
-    }
+    expect(Math.abs(linked!.parts['value']! - linked!.titleLine)).toBeLessThanOrEqual(1);
+    expect(Math.abs(linked!.parts['chevron']! - linked!.row)).toBeLessThanOrEqual(1);
   });
 });
 
