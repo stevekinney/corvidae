@@ -1,0 +1,149 @@
+{
+  "issue": "COR-2794_COR-2807_COR-2853",
+  "branch": "chef/segmented-control",
+  "checkedAt": "7bf5609c452106e3a2db9615078cfb397f8161ed",
+  "briefVersion": "5bc556c9e245",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "COR-2794/AC1",
+      "status": "met-on-branch",
+      "evidence": "spacing prop ('default' | 'compact') in segmented-control.types.ts and .svelte, carried as data-cinder-spacing on the div and nav roots; unit tests cover default and compact (84 pass)."
+    },
+    {
+      "id": "COR-2794/AC2",
+      "status": "met-on-branch",
+      "evidence": "Compact rule after the 12px rule pads var(--cinder-space-2) on attached horizontal sm and md only; unit tests read it with declarationsFor and show lg is untouched and only two selectors name the attribute."
+    },
+    {
+      "id": "COR-2794/AC3",
+      "status": "met-on-branch",
+      "evidence": "Implemented as segmented-control-compact.playwright.ts on the ?compact=1 fixture section (343px column set by setFixtureWidth); asserts scrollWidth <= clientWidth, one row, 8px padding, label inset >= 8px, default scrolls, and prints widths. NOT RUN on this host; six labels at 8px is borderline (estimate about 340px of 343px), so the CI measurement decides."
+    },
+    {
+      "id": "COR-2794/AC4",
+      "status": "met-on-branch",
+      "evidence": "Spec at 1280px with hasTouch checks both controls render and the option ::after height is about 44px. Existing hit-area unit tests pass unchanged. Browser part not run on this host."
+    },
+    {
+      "id": "COR-2794/AC5",
+      "status": "met-on-branch",
+      "evidence": "README, meta.json, examples.json (compact-spacing example) and a11y.md describe spacing; generate-component-artifacts.ts --fix exit 0 and the check run exit 0; cinder lint inside focused-checks 0 warnings 0 errors."
+    },
+    {
+      "id": "COR-2794/AC6",
+      "status": "not-met",
+      "evidence": "Baselines not regenerated: the Docker visual run is barred on this host. The ?compact=1 section is query-gated, so no existing baseline should move; the coordinator runs the visual suite in CI."
+    },
+    {
+      "id": "COR-2794/AC7",
+      "status": "not-met",
+      "evidence": "Design review capture is barred on this host; the coordinator runs it for ?compact=1 in light and dark at 1280px and 375px."
+    },
+    {
+      "id": "COR-2794/AC8",
+      "status": "met-on-branch",
+      "evidence": "Interborough passes no spacing, so data-cinder-spacing='default' and the 12px rule apply as before; interborough typecheck and lint pass in focused-checks. test:browser:interborough not run on this host."
+    },
+    {
+      "id": "COR-2807/AC1",
+      "status": "needs-decision",
+      "evidence": "Not implemented. The five controls cannot all scroll: segmented-control.svelte stacks an overflowing horizontal control that is not density=toolbar and not overflow=select, tablist and navigation included."
+    },
+    {
+      "id": "COR-2807/AC2",
+      "status": "needs-decision",
+      "evidence": "Not implemented; blocked on the same stacking conflict."
+    },
+    {
+      "id": "COR-2807/AC3",
+      "status": "needs-decision",
+      "evidence": "Not implemented; the fixture section cannot hold five scrolling controls (attached sm, attached md, tablist and detached md stack)."
+    },
+    {
+      "id": "COR-2807/AC4",
+      "status": "needs-decision",
+      "evidence": "Not implemented; blocked on the same stacking conflict."
+    },
+    {
+      "id": "COR-2807/AC5",
+      "status": "needs-decision",
+      "evidence": "Not implemented; blocked on the same stacking conflict."
+    },
+    {
+      "id": "COR-2807/AC6",
+      "status": "needs-decision",
+      "evidence": "Not implemented."
+    },
+    {
+      "id": "COR-2807/AC7",
+      "status": "needs-decision",
+      "evidence": "Not implemented."
+    },
+    {
+      "id": "COR-2807/AC8",
+      "status": "needs-decision",
+      "evidence": "Not implemented."
+    },
+    {
+      "id": "COR-2807/AC9",
+      "status": "needs-decision",
+      "evidence": "Not implemented."
+    },
+    {
+      "id": "COR-2807/AC10",
+      "status": "needs-decision",
+      "evidence": "Not implemented."
+    },
+    {
+      "id": "COR-2807/AC11",
+      "status": "needs-decision",
+      "evidence": "Not implemented."
+    },
+    {
+      "id": "COR-2853/AC1",
+      "status": "met-on-branch",
+      "evidence": "segmented-control.css rule after the disabled-text rule sets background var(--cinder-fill-disabled) on :disabled and [aria-disabled=true] options that are not selected, current or pressed, in horizontal controls that are not tablist, navigation or disabled; unit tests (declarationsFor) pass, 84 pass."
+    },
+    {
+      "id": "COR-2853/AC2",
+      "status": "met-on-branch",
+      "evidence": "Spec computes contrast from rendered colours through a canvas in light and dark and asserts >= 3:1; token arithmetic gives about 3.6:1 light and 4.0:1 dark. Spec not run on this host."
+    },
+    {
+      "id": "COR-2853/AC3",
+      "status": "met-on-branch",
+      "evidence": "The change adds only a background. Spec pins control and option heights (28/26 sm, 32/30 md, 32/32 detached), the 16px column gap and no vertical scroll range at 320px, 1280px fine and 375px touch, plus focus on a native disabled and an aria-disabled selected option. Values at 188c8d52af were not measured here: the pins come from the control tiers and fixture geometry. Not run on this host."
+    },
+    {
+      "id": "COR-2853/AC4",
+      "status": "met-on-branch",
+      "evidence": "?disabled=1 section added to the existing segmented-control fixture (attached md, detached md, attached sm with a disabled and a disabled selected option, tablist, navigation); no new fixture; segmented-control-disabled.playwright.ts added."
+    },
+    {
+      "id": "COR-2853/AC5",
+      "status": "met-on-branch",
+      "evidence": "Spec asserts the disabled tab and the disabled navigation option are transparent; the selector excludes both variants (unit tested)."
+    },
+    {
+      "id": "COR-2853/AC6",
+      "status": "met-on-branch",
+      "evidence": "README, a11y.md, meta.json and examples.json (disabled-option) describe the face and say to draw an unavailable option disabled rather than omit it; generator --fix and check exit 0; lint 0 errors."
+    },
+    {
+      "id": "COR-2853/AC7",
+      "status": "not-met",
+      "evidence": "Baselines not regenerated: Docker visual run barred on this host. The default segmented-control fixture draws a disabled Diff in six controls, so its light and dark baselines are expected to move; the CI run lists them."
+    },
+    {
+      "id": "COR-2853/AC8",
+      "status": "not-met",
+      "evidence": "Design review capture barred on this host; the coordinator runs it for ?disabled=1."
+    },
+    {
+      "id": "COR-2853/AC9",
+      "status": "not-met",
+      "evidence": "test:browser:interborough barred on this host. Interborough screens with a disabled Segment gain the fill; candidates by grep: routes/chat/chats.svelte and routes/hooks/hook-editor.svelte."
+    }
+  ]
+}
