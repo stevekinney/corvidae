@@ -1,0 +1,139 @@
+{
+  "issue": "COR-2793_COR-2849_COR-2854",
+  "branch": "chef/timeline-payload",
+  "checkedAt": "15e4937da86165d0937071c6315973d71ec75f32",
+  "briefVersion": "9bbc91e7664a",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "COR-2793/AC1",
+      "status": "met-on-branch",
+      "evidence": "Verified: timeline.css header nowrap; time flex none and nowrap; title min-inline-size 0 and overflow-wrap anywhere, scoped away from the list variant; timeline.test.ts reads them with declarationsFor and passes"
+    },
+    {
+      "id": "COR-2793/AC2",
+      "status": "met-on-branch",
+      "evidence": "Verified: titleMonospace on TimelineEntry and the item sets data-cinder-monospace and font-family var(--cinder-font-mono); both cases unit-tested"
+    },
+    {
+      "id": "COR-2793/AC3",
+      "status": "met-on-branch",
+      "evidence": "Implemented, NOT VERIFIED (browser suite is CI-only): timeline-header.playwright.ts and the ?longTitle=1 fixture. Wording conflict: AC3 says the time is on the title's right, but the DOM puts the time before the title, so the spec asserts side by side with the time first"
+    },
+    {
+      "id": "COR-2793/AC4",
+      "status": "met-on-branch",
+      "evidence": "Implemented, NOT VERIFIED (CI-only): computed first-family assertion in timeline-header.playwright.ts"
+    },
+    {
+      "id": "COR-2793/AC5",
+      "status": "met-on-branch",
+      "evidence": "Verified: README section, meta useWhen, examples entry; generator --fix and cinder bun run lint exit 0"
+    },
+    {
+      "id": "COR-2793/AC6",
+      "status": "met-on-branch",
+      "evidence": "NOT VERIFIED (CI-only): Docker baselines are the coordinator's"
+    },
+    {
+      "id": "COR-2793/AC7",
+      "status": "met-on-branch",
+      "evidence": "NOT VERIFIED (CI-only): design review capture is the coordinator's"
+    },
+    {
+      "id": "COR-2793/AC8",
+      "status": "met-on-branch",
+      "evidence": "NOT VERIFIED (CI-only): Interborough browser suite is the coordinator's"
+    },
+    {
+      "id": "COR-2849/AC1",
+      "status": "met-on-branch",
+      "evidence": "Verified: timeline-item.svelte draws the time only when timestamp.trim() is non-empty; unit tests cover empty, whitespace, real and empty datetime"
+    },
+    {
+      "id": "COR-2849/AC2",
+      "status": "met-on-branch",
+      "evidence": "Verified: types stay required strings with doc comments; timeline.types.test.ts accepting case; cinder typecheck exit 0"
+    },
+    {
+      "id": "COR-2849/AC3",
+      "status": "met-on-branch",
+      "evidence": "Verified: ?noTimestamp=1 section with three containers in timeline.svelte; lint:root exit 0 in focused checks"
+    },
+    {
+      "id": "COR-2849/AC4",
+      "status": "met-on-branch",
+      "evidence": "Implemented, NOT VERIFIED (CI-only): timeline-no-timestamp.playwright.ts. Pinned control values at 188c8d52af are not recorded (they need a browser at that commit); the spec holds the control to the relational bound"
+    },
+    {
+      "id": "COR-2849/AC5",
+      "status": "met-on-branch",
+      "evidence": "Implemented, NOT VERIFIED (CI-only): marker-to-first-line centre assertion in the spec"
+    },
+    {
+      "id": "COR-2849/AC6",
+      "status": "met-on-branch",
+      "evidence": "Verified: README, meta, examples updated; generator --fix and lint exit 0"
+    },
+    {
+      "id": "COR-2849/AC7",
+      "status": "met-on-branch",
+      "evidence": "NOT VERIFIED (CI-only): baselines are the coordinator's; entries with a time should not move"
+    },
+    {
+      "id": "COR-2849/AC8",
+      "status": "met-on-branch",
+      "evidence": "NOT VERIFIED (CI-only): design review is the coordinator's"
+    },
+    {
+      "id": "COR-2849/AC9",
+      "status": "met-on-branch",
+      "evidence": "NOT VERIFIED (CI-only): Interborough browser suite is the coordinator's"
+    },
+    {
+      "id": "COR-2854/AC1",
+      "status": "met-on-branch",
+      "evidence": "Verified: payload-inspector.css inline rule wraps (white-space normal, overflow-wrap anywhere, no text-overflow, no overflow); test rewritten with declarationsFor; payload-inspector tests pass"
+    },
+    {
+      "id": "COR-2854/AC2",
+      "status": "met-on-branch",
+      "evidence": "Implemented, NOT VERIFIED (CI-only): payload-inspector-summary-wrap.playwright.ts"
+    },
+    {
+      "id": "COR-2854/AC3",
+      "status": "met-on-branch",
+      "evidence": "Implemented, NOT VERIFIED (CI-only): the 600px test holds the line to one line with values inside; pinned rects at 188c8d52af are not recorded (they need a browser at that commit)"
+    },
+    {
+      "id": "COR-2854/AC4",
+      "status": "met-on-branch",
+      "evidence": "Verified: ?summaryWrap=1 section with three cards; the spec sets the 180, 343 and 600px columns with setFixtureWidth because the fixture token-literal guard forbids raw sizes in fixtures (tokens:fixtures exit 0)"
+    },
+    {
+      "id": "COR-2854/AC5",
+      "status": "met-on-branch",
+      "evidence": "Implemented, NOT VERIFIED (CI-only): relational header-row assertion; rects at 188c8d52af not pinned; existing pointer-target and header-count specs are the coordinator's to run"
+    },
+    {
+      "id": "COR-2854/AC6",
+      "status": "met-on-branch",
+      "evidence": "Verified: README, a11y, meta, examples updated; generator --fix and lint exit 0"
+    },
+    {
+      "id": "COR-2854/AC7",
+      "status": "met-on-branch",
+      "evidence": "NOT VERIFIED (CI-only): baselines are the coordinator's"
+    },
+    {
+      "id": "COR-2854/AC8",
+      "status": "met-on-branch",
+      "evidence": "NOT VERIFIED (CI-only): design review is the coordinator's"
+    },
+    {
+      "id": "COR-2854/AC9",
+      "status": "met-on-branch",
+      "evidence": "NOT VERIFIED (CI-only): Interborough browser suite is the coordinator's"
+    }
+  ]
+}
