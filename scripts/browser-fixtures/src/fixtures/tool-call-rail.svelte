@@ -62,6 +62,16 @@
     },
   ];
 
+  // A rail whose only call is no longer waiting: its name carries the "No longer waiting" badge.
+  const expiredOnly: ToolCallRailCall[] = [
+    {
+      id: 'expired-only',
+      name: 'Discover agents',
+      input: '12',
+      status: 'expired',
+    },
+  ];
+
   let selectedId = $state<string>();
 </script>
 
@@ -75,6 +85,10 @@
 
 <div class="wide-fixture" data-testid="tool-call-rail-waiting-only">
   <ToolCallRail calls={waitingOnly} />
+</div>
+
+<div class="wide-fixture" data-testid="tool-call-rail-expired-only">
+  <ToolCallRail calls={expiredOnly} />
 </div>
 
 <style>

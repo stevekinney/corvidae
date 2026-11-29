@@ -97,6 +97,20 @@ test('a rail whose only call is waiting reads that call’s badged name in full 
     .toBeLessThanOrEqual(0);
 });
 
+test('a rail whose only call is no longer waiting reads its badged name in full (COR-2725)', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await open(page);
+  const name = page
+    .getByTestId('tool-call-rail-expired-only')
+    .locator('.cinder-tool-call-rail__name-text');
+  await expect(name).toHaveText('Discover agents');
+  await expect
+    .poll(() => name.evaluate((element) => element.scrollWidth - element.clientWidth))
+    .toBeLessThanOrEqual(0);
+});
+
 test('coarse two-line rows stay compact and retain adjacent and linked ownership', async ({
   browser,
 }) => {

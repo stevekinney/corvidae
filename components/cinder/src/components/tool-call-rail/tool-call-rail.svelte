@@ -190,28 +190,28 @@
       if (cut) cutNames.add(id);
       else cutNames.delete(id);
       const input = row.querySelector<HTMLElement>('.cinder-tool-call-rail__input');
-      if (row.closest('[data-cinder-status="waiting"]') !== null) {
-        // A waiting call's input sits in the result column, so it does not size the input column.
-        // Its badged name spans the name and input columns, so the input column must hold what the
-        // name and its badge need past the name column, or a rail of waiting calls cuts the name.
-        const badged = row.querySelector<HTMLElement>('.cinder-tool-call-rail__name');
-        if (badged !== null && name !== null) {
-          const nameRange = document.createRange();
-          nameRange.selectNodeContents(name);
-          const badge = badged.querySelector<HTMLElement>('.cinder-badge');
-          const gap = Number.parseFloat(getComputedStyle(badged).columnGap) || 0;
-          const need =
-            nameRange.getBoundingClientRect().width +
-            gap +
-            (badge?.getBoundingClientRect().width ?? 0);
-          const columns = getComputedStyle(row);
-          const nameColumn =
-            Number.parseFloat(columns.gridTemplateColumns.split(' ')[0] ?? '') || 0;
-          const columnGap = Number.parseFloat(columns.columnGap) || 0;
-          widest = Math.max(widest, need - nameColumn - columnGap);
-        }
-        continue;
+      // Every badged name (Waiting on you, No longer waiting, whatever the badge says) spans the
+      // name and input columns, so the input column must hold what the name and its badge need
+      // past the name column, or the name is cut with room to spare.
+      const badged = row.querySelector<HTMLElement>(
+        '.cinder-tool-call-rail__name[data-cinder-badged]',
+      );
+      if (badged !== null && name !== null) {
+        const nameRange = document.createRange();
+        nameRange.selectNodeContents(name);
+        const badge = badged.querySelector<HTMLElement>('.cinder-badge');
+        const gap = Number.parseFloat(getComputedStyle(badged).columnGap) || 0;
+        const need =
+          nameRange.getBoundingClientRect().width +
+          gap +
+          (badge?.getBoundingClientRect().width ?? 0);
+        const columns = getComputedStyle(row);
+        const nameColumn = Number.parseFloat(columns.gridTemplateColumns.split(' ')[0] ?? '') || 0;
+        const columnGap = Number.parseFloat(columns.columnGap) || 0;
+        widest = Math.max(widest, need - nameColumn - columnGap);
       }
+      // A waiting call's input sits in the result column, so it does not size the input column.
+      if (row.closest('[data-cinder-status="waiting"]') !== null) continue;
       if (input === null) continue;
       const range = document.createRange();
       range.selectNodeContents(input);

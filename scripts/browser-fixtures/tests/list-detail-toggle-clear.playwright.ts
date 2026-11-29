@@ -91,7 +91,8 @@ for (const pointer of ['touch', 'mouse'] as const) {
           const probe = document.createElement('div');
           probe.style.cssText =
             'position:absolute;visibility:hidden;inline-size:var(--cinder-list-detail-handle-inset, 0px)';
-          list.append(probe);
+          // The inset is named on the rows' region, which the heading bands and rows sit in.
+          (root.querySelector('.cinder-list-detail__rows') ?? list).append(probe);
           const inset = probe.getBoundingClientRect().width;
           probe.remove();
           return {

@@ -115,10 +115,12 @@
    * row's end, the handle's width past a row's end padding, and a row that reads the name (the
    * stacked list item does) keeps its text clear, so the time at the end of the row under the handle
    * is never covered. Only the side-by-side layout draws the handle beside the list, and only there
-   * is the name set. */
-  .cinder-list-detail[data-cinder-layout='split']:not([data-cinder-list-collapsed])
-    .cinder-list-detail__split:has(> .cinder-list-detail__toggle)
-    .cinder-list-detail__list {
+   * is the name set, on the rows' region (the header's search and segments never read it). The
+   * component marks the root `data-cinder-handle-inset` only while the list is 16rem wide or more:
+   * in a narrower list a row's fixed columns overflow and ignore the inset, which would leave the
+   * heading's trailing label alone on the inset edge, so the heading and the rows take it together
+   * or not at all. */
+  .cinder-list-detail[data-cinder-handle-inset] .cinder-list-detail__rows {
     /* @runtime-state */
     --cinder-list-detail-handle-inset: calc(
       var(--cinder-button-height-sm) + var(--cinder-space-1) * 2 - var(--cinder-space-3)

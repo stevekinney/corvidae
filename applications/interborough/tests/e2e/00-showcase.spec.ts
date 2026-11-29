@@ -24,6 +24,7 @@ import { connectProviderWithModels } from './chat-states-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_BASE_URL, E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, goOffline, test } from './fixtures.ts';
+import { tooltipIsOverRow } from './list-edges.ts';
 import { readBoxes } from './read-boxes.ts';
 import { listEngineReviews } from './review-support.ts';
 import {
@@ -166,6 +167,9 @@ async function showCutNameTooltip(page: Page): Promise<void> {
     .filter({ hasText: 'Request human input' });
   await expect(row).toBeVisible();
   await page.mouse.move(0, 0);
+  // Open it again at this size: the capture helper resizes the page between its views, and a
+  // tooltip opened at the earlier size is not guaranteed to have moved by the time it is shot.
+  await row.blur();
   await row.focus();
   const cut = await row
     .locator('.cinder-tool-call-rail__name-text')
@@ -176,6 +180,8 @@ async function showCutNameTooltip(page: Page): Promise<void> {
         .locator('[role="tooltip"][data-cinder-visible]')
         .filter({ hasText: 'Request human input' }),
     ).toBeVisible();
+    // And beside its own row, not where the row was at another width.
+    await expect.poll(() => tooltipIsOverRow(page, row, 'Request human input')).toBe(true);
   }
 }
 

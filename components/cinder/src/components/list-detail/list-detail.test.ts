@@ -949,8 +949,16 @@ describe('ListDetail', () => {
       // pane itself is never padded (its search, segments and heading bands keep their width); the
       // list names how far a row's text keeps from its end, and only a row reads it. The name is set
       // only where the handle is drawn beside the list: the side-by-side layout with a toggle.
+      // It is set only while the list is wide enough for its rows to take it (a row's fixed columns
+      // overflow in a narrower list and ignore the inset, which left the heading's label alone on
+      // the inset edge): the heading and the rows take it together or not at all.
+      const svelte = await Bun.file(new URL('./list-detail.svelte', import.meta.url)).text();
+      expect(svelte).toContain("data-cinder-handle-inset={handleInset ? '' : undefined}");
+      expect(svelte).toMatch(
+        /const handleInset = \$derived\(\s*toggleShown && !below && !collapsed && listPaneWidth >= HANDLE_INSET_MINIMUM_LIST_WIDTH/,
+      );
       const inset = css.match(
-        /\.cinder-list-detail\[data-cinder-layout='split'\]:not\(\[data-cinder-list-collapsed\]\)\s+\.cinder-list-detail__split:has\(> \.cinder-list-detail__toggle\)\s+\.cinder-list-detail__list \{([^}]*)\}/,
+        /\.cinder-list-detail\[data-cinder-handle-inset\] \.cinder-list-detail__rows \{([^}]*)\}/,
       );
       expect(inset?.[1]?.replace(/\s+/g, ' ')).toContain(
         '--cinder-list-detail-handle-inset: calc( var(--cinder-button-height-sm) + var(--cinder-space-1) * 2 - var(--cinder-space-3) );',
