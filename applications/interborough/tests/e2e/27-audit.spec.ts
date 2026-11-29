@@ -116,33 +116,25 @@ test.describe('/health/audit compact controls on touch', () => {
       expect(searchGeometry.height).toBeLessThanOrEqual(33);
       expect(searchGeometry.target).toBeGreaterThanOrEqual(44);
       expect(searchGeometry.reaches).toBe(true);
-      // A phone row is a card of wrapped, labelled fields (COR-2023, f55d3046be), so at 320px the
-      // first one can be taller than the room above the tab bar. What must hold is that its
-      // leading field is whole above the bar and that the row can be hit where it shows.
-      const { firstEvent, firstField, navigation } = await readBoxes(page, {
+      const { firstEvent, navigation } = await readBoxes(page, {
         firstEvent: events(page).first(),
-        firstField: events(page).first().locator('th, td').first(),
         navigation: page.locator('nav.weft-shell-tab-bar'),
       });
       expect(firstEvent.y).toBeGreaterThanOrEqual(0);
-      expect(firstField.y + firstField.height).toBeLessThanOrEqual(navigation.y);
+      expect(firstEvent.y + firstEvent.height).toBeLessThanOrEqual(navigation.y);
       expect(
         await events(page)
           .first()
           .evaluate((row) => {
             const scrollBox = row.closest('.cinder-table-scroll');
             if (scrollBox === null) throw new Error('Audit event has no table scroll viewport');
-            const bar = document.querySelector('nav.weft-shell-tab-bar');
-            if (bar === null) throw new Error('Audit page has no tab bar');
             const box = row.getBoundingClientRect();
             const clip = scrollBox.getBoundingClientRect();
-            // The cells can be wider than the viewport. Hit the middle of the row's visible part,
-            // which ends where the tab bar begins.
+            // The cells can be wider than the viewport. Hit the middle of the visible row.
             const left = Math.max(box.left, clip.left, 0);
             const right = Math.min(box.right, clip.right, innerWidth);
             if (right <= left) return false;
-            const bottom = Math.min(box.bottom, bar.getBoundingClientRect().top);
-            const hit = document.elementFromPoint((left + right) / 2, (box.top + bottom) / 2);
+            const hit = document.elementFromPoint((left + right) / 2, box.top + box.height / 2);
             return hit !== null && row.contains(hit);
           }),
       ).toBe(true);
