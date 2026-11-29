@@ -1,4 +1,4 @@
-import { rethrow } from '@lostgradient/testing/module-scope-scenario';
+import { outcomeOf, rethrow, ScenarioHangError } from '@lostgradient/testing/module-scope-scenario';
 import {
   createTemporaryDirectory,
   removeTemporaryPath,
@@ -253,7 +253,7 @@ for (const row of [
       proxy.setPhase(phase);
       controller.abort();
       expect(await pending).toBe('aborted');
-      release.resolve();
+      await proxy.ingressAborted;
       const failure = await proxy.drain().then(
         () => undefined,
         (error: unknown) => error,
@@ -364,7 +364,7 @@ for (const row of [
       proxy.setPhase('identity-change');
       controller.abort();
       expect(await pending).toBe('aborted');
-      release.resolve();
+      await proxy.ingressAborted;
       const failure = await proxy.drain().then(
         () => undefined,
         (error: unknown) => error,
@@ -488,3 +488,51 @@ for (const row of [
     () => rethrow(scenario5),
   );
 }
+
+// The client never aborts, so ingress never observes an abort; the hang guard must fail the case
+// and run its cleanup. The fixture is built before the guard is armed, and the guard is a short
+// one, so the test stays quick and its only open question is the withheld abort: the cases above
+// keep the repository's default guard.
+const withheldDirectory = createTemporaryDirectory('refund-proxy-withheld-abort');
+const withheldEntered = Promise.withResolvers<void>();
+const withheldRelease = Promise.withResolvers<void>();
+const withheldUpstream = Bun.serve({
+  hostname: '127.0.0.1',
+  port: 0,
+  async fetch() {
+    withheldEntered.resolve();
+    await withheldRelease.promise;
+    return Response.json({ reviews: [] });
+  },
+});
+const withheldProxy = await startRefundProxy(withheldDirectory).catch(async (error: unknown) => {
+  await withheldUpstream.stop(true);
+  removeTemporaryPath(withheldDirectory);
+  throw error;
+});
+withheldProxy.setTargets([withheldUpstream.url.toString()]);
+void fetch(`${withheldProxy.origin}/jsonrpc`, {
+  method: 'POST',
+  headers: { 'x-refund-fixture-host': '0', 'content-type': 'application/json' },
+  body: JSON.stringify({ method: 'bureau.reviews.list', params: {} }),
+  tls: { rejectUnauthorized: false },
+}).catch(() => undefined);
+await withheldEntered.promise;
+let withheldCleaned = false;
+const withheldAbort = await outcomeOf(
+  async () => {
+    await withheldProxy.ingressAborted;
+  },
+  250,
+  async () => {
+    withheldRelease.resolve();
+    await withheldProxy.close();
+    await withheldUpstream.stop(true);
+    removeTemporaryPath(withheldDirectory);
+    withheldCleaned = true;
+  },
+);
+it('fails and cleans up a case whose ingress abort is never observed', () => {
+  expect(withheldAbort).toBeInstanceOf(ScenarioHangError);
+  expect(withheldCleaned).toBe(true);
+});

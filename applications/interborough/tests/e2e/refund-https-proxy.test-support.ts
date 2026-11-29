@@ -44,6 +44,7 @@ export async function startRefundProxy(directory: string) {
   let oldIdentity: string | undefined;
   let sequence = 0;
   const active = new Set<Promise<unknown>>();
+  const ingressAbort = Promise.withResolvers<void>();
   let targets: readonly string[] = [];
   let hostScript = '';
   const proxy = Bun.serve({
@@ -58,6 +59,8 @@ export async function startRefundProxy(directory: string) {
       const path = new URL(request.url).pathname;
       const host = request.headers.get('x-refund-fixture-host');
       const ingressPhase = phase;
+      if (request.signal.aborted) ingressAbort.resolve();
+      else request.signal.addEventListener('abort', () => ingressAbort.resolve(), { once: true });
       const requestIdentity = request.headers.get('x-interborough-expected-identity');
       let procedure: string | undefined;
       let started: number | undefined;
@@ -178,6 +181,8 @@ export async function startRefundProxy(directory: string) {
     calls,
     reads,
     cancellations,
+    /** Settles once the proxy has observed a client abort on an ingress request. */
+    ingressAborted: ingressAbort.promise,
     allowOldIdentityContextCancellation(identity: string) {
       if (!identity) throw new Error('Missing old identity');
       oldIdentity = identity;
