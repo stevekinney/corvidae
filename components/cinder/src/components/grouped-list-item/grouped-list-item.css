@@ -319,25 +319,15 @@
     color: var(--cinder-text-subtle);
   }
 
-  /* A row wide enough to keep its parts on one line centres its trailing cluster (the value, the
-     stale marker, the chevron and any actions) on the row as one unit, so a two-line row's
-     chevron sits at the row's centre and a status beside a button shares its centre line
-     (2026-11-28 review, superseding COR-2329's title-line placement on wide rows). A suggested
-     row (COR-2441), a time-led row and a narrow row keep the value on the title's first line,
-     where their wrapped layouts put it. A row with no trailing value has no narrow layout, so its
-     chevron centres at every width; one with a value centres only while the row measures 26rem
-     or more (below, the narrow rules above take over). */
-  .cinder-grouped-list-item:not(
-      .cinder-grouped-list-item--trailing,
-      .cinder-grouped-list-item--timed,
-      [data-cinder-suggested]
-    )
-    .cinder-grouped-list-item__chevron {
-    align-self: center;
-  }
-
+  /* A trailing value and the chevron sit on the title's first line at every width (COR-2329), so
+     every list on a page places its times alike. The one exception is a row with text actions:
+     its buttons centre on the row, so while they share the row's line (26rem or wider) the value
+     and the chevron centre with them as one cluster, and a status never sits on a different
+     centre line from the button beside it (2026-11-28 review; owner decision the same day, after
+     centring every wide row put Home's times in two places). A suggested row (COR-2441) and a
+     time-led row keep their own layouts. */
   @container cinder-grouped-list-item (width >= 26rem) {
-    .cinder-grouped-list-item--trailing:not(
+    .cinder-grouped-list-item--actions.cinder-grouped-list-item--trailing:not(
         .cinder-grouped-list-item--timed,
         [data-cinder-suggested]
       )

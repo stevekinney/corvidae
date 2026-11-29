@@ -124,7 +124,7 @@ test.describe('DockedActionBar', () => {
   });
 });
 
-type RowCentres = { row: number; parts: Record<string, number> }[];
+type RowCentres = { row: number; titleLine: number; parts: Record<string, number> }[];
 
 function trailingCentres(page: Page): Promise<RowCentres> {
   return page.getByTestId('trailing').evaluate((root): RowCentres => {
@@ -142,30 +142,47 @@ function trailingCentres(page: Page): Promise<RowCentres> {
         (box.height - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom)) / 2;
       const parts: Record<string, number> = {};
       for (const [name, selector] of [
-        ['dot', '.cinder-grouped-list-item__trailing .cinder-status-dot'],
+        ['value', '.cinder-grouped-list-item__trailing'],
         ['chevron', '.cinder-grouped-list-item__chevron svg'],
         ['button', '.cinder-grouped-list-item__actions .cinder-button'],
       ] as const) {
         const element = row.querySelector(selector);
         if (element !== null) parts[name] = centre(element);
       }
-      return { row: inner, parts };
+      const title = row.querySelector('.cinder-grouped-list-item__title')!;
+      const titleLine =
+        title.getBoundingClientRect().top +
+        Number.parseFloat(getComputedStyle(title).lineHeight) / 2;
+      return { row: inner, titleLine, parts };
     });
   });
 }
 
 test.describe('GroupedListItem trailing cluster', () => {
-  test('on a two-line row at 1280px the value, chevron and actions share the row centre', async ({
+  test('at 1280px a two-line row with text actions centres its value with its button', async ({
     page,
   }) => {
     await openAt(page, 1280);
     const rows = await trailingCentres(page);
     expect(rows).toHaveLength(2);
-    expect(Object.keys(rows[0]!.parts).toSorted()).toEqual(['chevron', 'dot']);
-    expect(Object.keys(rows[1]!.parts).toSorted()).toEqual(['button', 'dot']);
-    for (const { row, parts } of rows) {
-      for (const centre of Object.values(parts))
-        expect(Math.abs(centre - row)).toBeLessThanOrEqual(1);
+    // The status sat about 10px above the button's centre line before the fix.
+    const withActions = rows[1]!;
+    expect(Object.keys(withActions.parts).toSorted()).toEqual(['button', 'value']);
+    for (const centre of Object.values(withActions.parts)) {
+      expect(Math.abs(centre - withActions.row)).toBeLessThanOrEqual(1);
+    }
+  });
+
+  test('at 1280px a linked two-line row keeps its value and chevron on the title line', async ({
+    page,
+  }) => {
+    // Owner decision (2026-11-28): every list places its times alike, on the title's first line;
+    // centring every wide row put Home's times in two places beside narrower cards.
+    await openAt(page, 1280);
+    const [linked] = await trailingCentres(page);
+    expect(Object.keys(linked!.parts).toSorted()).toEqual(['chevron', 'value']);
+    for (const centre of Object.values(linked!.parts)) {
+      expect(Math.abs(centre - linked!.titleLine)).toBeLessThanOrEqual(1);
     }
   });
 });
