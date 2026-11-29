@@ -199,7 +199,7 @@ function controlProblem(
     typeof result['shared'] !== 'boolean'
   )
     return { problem: `${job}: ${file} is not a gate-run.ts control --json result` };
-  if (result['baseFailures'] < 1 || result['shared'] !== true)
+  if (result['baseFailures'] < 1 || !result['shared'])
     return { problem: `${job}: the control's base did not fail, so the failure is not shared` };
   const baseTests = (
     result['rows'] as { tree?: unknown; exitCode?: unknown; failingTests?: unknown }[]

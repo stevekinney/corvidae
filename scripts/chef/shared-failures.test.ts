@@ -382,7 +382,7 @@ describe('the report lists each accepted shared failure with its evidence (AC4)'
   });
 
   test('the delivery report prints them', () => {
-    const report: DeliverReport = {
+    const plain: DeliverReport = {
       pr: 7,
       branch: null,
       merged: true,
@@ -398,12 +398,12 @@ describe('the report lists each accepted shared failure with its evidence (AC4)'
       worktree: null,
       swept: null,
       ledgerWarning: null,
-      sharedFailures: entries,
     };
+    const report: DeliverReport = { ...plain, sharedFailures: entries };
     const output = renderDeliver(report);
     expect(output).toContain(`shared failure accepted: ${BROWSER} of run 100`);
     expect(output).toContain('control /state/control.json');
-    expect(renderDeliver({ ...report, sharedFailures: undefined })).not.toContain('shared failure');
+    expect(renderDeliver(plain)).not.toContain('shared failure');
   });
 
   test('the completion comment lists them, and says nothing without any', () => {

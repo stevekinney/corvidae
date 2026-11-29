@@ -113,8 +113,8 @@ function runnerOf(table: Record<string, RunnerResult>): Runner {
 }
 
 /** A red run: the browser job and the aggregate failed, and every other job succeeded. */
-const RED: CiEvidenceObservation = {
-  state: 'failed',
+const RED = {
+  state: 'failed' as const,
   id: LANDING_RUN_ID,
   attempt: 1,
   failedJobs: [BROWSER, 'Evidence aggregate'],
@@ -180,7 +180,7 @@ async function setup(table: Record<string, RunnerResult> = answers()): Promise<S
         read: () => undefined,
         selectUnitTests: () => [],
       }),
-    provider: { findRuns: async () => observed.runs as never },
+    provider: { findRuns: async () => observed.runs },
     readJobs: () => [{ name: EVIDENCE_JOB, runner: RUNNER_NAME, startedAt: 't' }],
     now: () => NOW,
     wait: async () => {},
@@ -323,7 +323,7 @@ scenarios.describe('delivery of a run red only on shared failures', () => {
       redCheckDependencies(world.state, {
         ...RED,
         failedJobs: [BROWSER, 'Unit tests (lane 3)', 'Evidence aggregate'],
-      } as CiEvidenceObservation),
+      }),
     );
     expect(problems.join('\n')).toContain('Unit tests (lane 3)');
     // The landing check refuses it too, independently of the verification step.
