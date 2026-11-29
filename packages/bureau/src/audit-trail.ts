@@ -1852,7 +1852,10 @@ export function createAuditTrail<D extends AgentDefinitions = AgentDefinitions>(
     // tracked by `entry.runId` (AB-228) so a `query({ runId: entry.runId })`
     // immediately following this write observes it without waiting on any
     // OTHER owner's in-flight write.
-    trackWrite(observedWrite.then(() => undefined), entry.runId);
+    trackWrite(
+      observedWrite.then(() => undefined),
+      entry.runId,
+    );
 
     if (writeOptions?.strict) {
       return rawWrite.catch((error: unknown) => {
