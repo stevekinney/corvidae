@@ -1,0 +1,34 @@
+{
+  "issue": "COR-2710",
+  "branch": "chef/cor-2710",
+  "checkedAt": "5256b7985f96df9985b86841e24d7014afa8f89a",
+  "briefVersion": "43a62a380100",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "packages/mcp/package.json moves @lostgradient/storage-postgres, pg and @types/pg to optional peerDependencies (dev dependencies keep the workspace resolving; bun.lock updated). The packed mcp tarball imports nothing from them outside oauth/postgres.js. bun scripts/verify-agent-library-release.ts mcp: consumer one installs the tarball alone, asserts pg and storage-postgres absent from node_modules, and runs ./http and ./oauth on Node and Bun; consumer two installs the peers and imports ./oauth/postgres on Node and Bun. Exit 0."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "Workflow, packer and verifier accept backchannel, backchannel-svelte, mcp, backchannel-mcp; new inputs credentials-version, backchannel-version, mcp-version; 12 workflow_dispatch inputs (limit 25), asserted by scripts/npm-library-release-workflow.test.ts. Each tarball packs and verifies in Node and Bun consumers locally (verify-agent-library-release.ts exit 0 for all four); publint --strict and attw --profile esm-only pass for all four."
+    },
+    {
+      "id": "AC3",
+      "status": "not-met",
+      "evidence": "Not verified: post-merge. The publish:false run from main is the coordinator's step. Locally: the four tarballs build and verify in clean Node and Bun consumers, and the verifier reads npm view @lostgradient/mcp@0.2.6 exports and lists every subpath 0.3.0 drops: ., ./env, ./logger, ./metrics, ./version, ./sveltekit, ./rate-limit, ./oauth/stores, ./package.json, ./oauth/testing, ./environment-schema, ./oauth/client-metadata-documents."
+    },
+    {
+      "id": "AC4",
+      "status": "not-met",
+      "evidence": "Not verified: post-merge. Publishing from protected main and npm view dist matching the receipt are the coordinator's steps; the workflow can publish all four with trusted publishing. The three Backchannel names exist on npm as 0.0.0-bootstrap.0 and 0.0.0-stage placeholders."
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "scripts/published-exports.json lists the four packages; documentation/repository/workspace-layout.md gives the release order (credentials, backchannel, then backchannel-svelte and mcp, then backchannel-mcp) and the removed-subpath check; check-documentation-code-blocks tests pass. The completion comment listing removed subpaths is a post-merge step; the list is in AC3."
+    }
+  ]
+}
