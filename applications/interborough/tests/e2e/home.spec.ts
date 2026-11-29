@@ -1381,6 +1381,86 @@ test.describe('Home on a tablet (05s)', () => {
   });
 });
 
+for (const width of [320, 375, 1280]) {
+  test(`Home model provider gate and Assistant recovery at ${width}px (01p, 01q, 01r)`, async ({
+    page,
+  }) => {
+    await openHome(page, width);
+    const card = page.getByTestId('home-start-chat');
+    const agent = card.getByRole('combobox', { name: 'Agent' });
+    await expect(agent).toContainText('Assistant');
+    await agent.click();
+    await page.getByRole('option', { name: /Tool runner/ }).click();
+
+    const blocked = card.locator('[data-chat-composer-status="blocked"]');
+    const reason = blocked.getByText('Connect a model provider to chat', { exact: true });
+    await expect(reason).toBeVisible();
+    await expect(blocked.locator('svg.lucide-triangle-alert')).toBeVisible();
+    await expect(card.getByPlaceholder('Ask an agent to do something')).toHaveCount(0);
+    await expect(agent).toHaveCount(0);
+    const connect = blocked.getByRole('link', { name: 'Connect a provider', exact: true });
+    await expect(connect).toHaveAttribute('href', '/settings/models');
+    const useAssistant = blocked.getByRole('button', { name: 'Use Assistant', exact: true });
+    await expect(useAssistant).toHaveClass(/button-variant-ghost/);
+    const geometry = await blocked.evaluate((row) => {
+      const reason = row.querySelector('.chat-input-blocked-message')?.getBoundingClientRect();
+      const text = row.querySelector('.chat-input-blocked-reason');
+      const actions = row.querySelector('.chat-input-blocked-actions')?.getBoundingClientRect();
+      const assistant = row
+        .querySelector('.chat-input-blocked-actions button')
+        ?.getBoundingClientRect();
+      const provider = row.querySelector('.chat-input-blocked-actions a')?.getBoundingClientRect();
+      if (
+        text === null ||
+        reason === undefined ||
+        actions === undefined ||
+        assistant === undefined ||
+        provider === undefined
+      )
+        throw new Error('Incomplete blocked row');
+      const range = document.createRange();
+      range.selectNodeContents(text);
+      const visibleText = range.getBoundingClientRect();
+      return {
+        actionsStart: actions.left,
+        actionsEnd: actions.right,
+        actionsTop: actions.top,
+        textEnd: visibleText.right,
+        reasonBottom: reason.bottom,
+        rowEnd: row.getBoundingClientRect().right,
+        assistantTop: assistant.top,
+        providerTop: provider.top,
+      };
+    });
+    await captureForDesignReview(page, {
+      route: '/',
+      state: `home model provider blocked at ${width}px`,
+      source: SOURCE,
+      ready: () => blocked.scrollIntoViewIfNeeded(),
+    });
+    await useAssistant.click();
+    await expect(blocked).toHaveCount(0);
+    await expect(agent).toContainText('Assistant');
+    await expect(card.getByPlaceholder('Ask an agent to do something')).toBeEditable();
+    await captureForDesignReview(page, {
+      route: '/',
+      state: `home Assistant restored at ${width}px`,
+      source: SOURCE,
+      ready: () => card.scrollIntoViewIfNeeded(),
+    });
+    expect(geometry.actionsEnd).toBeLessThanOrEqual(geometry.rowEnd + 1);
+    if (width < 640) {
+      expect(geometry.actionsTop).toBeGreaterThanOrEqual(geometry.reasonBottom - 1);
+      expect(Math.abs(geometry.assistantTop - geometry.providerTop)).toBeLessThanOrEqual(1);
+    } else {
+      expect(
+        geometry.actionsTop >= geometry.reasonBottom - 1 ||
+          geometry.actionsStart >= geometry.textEnd - 1,
+      ).toBe(true);
+    }
+  });
+}
+
 // Sending starts a chat, which another specification's host would count. The journey host is opened
 // by `90-journey.spec.ts` alone, which runs before this one, so a chat made here changes nothing
 // anyone counts.

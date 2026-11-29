@@ -2902,6 +2902,7 @@
   @media (max-width: 639.98px) {
     .chat-input-blocked-actions {
       flex: 1 0 100%;
+      column-gap: var(--cinder-space-1);
     }
 
     .chat-input-blocked-actions :global(.cinder-button) {
