@@ -1,10 +1,9 @@
 /**
- * Keep every empty state in Interborough on Cinder's one `EmptyState` layout.
+ * Keep every empty state in Interborough on Cinder's `EmptyState` placements.
  *
  * Owner standing order (2026-11-19, "I keep telling you"): an empty state looks the same on every
- * screen. On 2026-11-19 the owner counted six different patterns: the Cinder component in three
- * layouts and two sizes, a hand-rolled `<p class="...__empty">` line, and a bare `{copy.empty}`
- * paragraph. The one pattern is Cinder's `EmptyState` with its defaults.
+ * screen. On 2026-11-25 the owner kept exactly two placements: content at its leading edge, and
+ * a centred whole route or dialog body. There is no layout, size or alignment escape hatch.
  *
  * The scan is textual, in each non-test Svelte file under `applications/interborough/src`. It
  * reports:
@@ -86,9 +85,9 @@ if (import.meta.main) {
   runCountGuard({
     name: 'check-empty-state-layout',
     advice:
-      'an empty state is hand-rolled or is a variant of the component.\n' +
-      "Use Cinder's EmptyState with its defaults: one layout, no layout, size or align prop.",
-    passed: 'every empty state is the one EmptyState layout beyond the allowlist',
+      'an empty state is hand-rolled or uses an unsupported EmptyState variant.\n' +
+      'Use Cinder\'s EmptyState with its content default or placement="page" for a whole route or dialog; never pass layout, size or align.',
+    passed: 'every empty state uses Cinder placement beyond the allowlist',
     directories: SCANNED_DIRECTORIES,
     extensions: new Set(['.svelte']),
     exclude: /\.test-harness\.svelte$/,

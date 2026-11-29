@@ -18,6 +18,7 @@ import { AGENTS_COPY } from '../../src/app/copy/agents.ts';
 import { CAPABILITIES_COPY } from '../../src/app/copy/capabilities.ts';
 import { GOALS_COPY } from '../../src/app/copy/goals.ts';
 import { SETTINGS_COPY } from '../../src/app/copy/settings.ts';
+import { PALETTE_COPY } from '../../src/app/copy/shell.ts';
 import { TASK_COPY } from '../../src/app/copy/tasks.ts';
 import { VIEW_COPY } from '../../src/app/copy/view-pages.ts';
 import { NOT_FOUND_ROUTE_COPY, RETRY_LABEL } from '../../src/app/copy/views.ts';
@@ -969,12 +970,31 @@ for (const width of WIDTHS) {
 
     const frame = page.locator('[data-view="not-found"]');
     await expect(frame).toHaveAttribute('data-state', 'not-found');
+    await expect(frame.locator('.cinder-empty-state')).toHaveAttribute(
+      'data-cinder-placement',
+      'page',
+    );
     await expect(frame.getByRole('heading', { level: 1 })).toHaveText(NOT_FOUND_ROUTE_COPY.title);
     await expect(frame).toContainText(NOT_FOUND_ROUTE_COPY.description);
     await expect(frame.locator('.cinder-empty-state-action > *')).toHaveText([
       'Back to Home',
       'Search everything',
     ]);
+    const recoveryGeometry = await frame.locator('.cinder-empty-state').evaluate((state) => {
+      const description = state
+        .querySelector('.cinder-empty-state-description')!
+        .getBoundingClientRect();
+      const buttons = [...state.querySelectorAll('.cinder-empty-state-action > *')];
+      const first = buttons[0]!.getBoundingClientRect();
+      const last = buttons.at(-1)!.getBoundingClientRect();
+      return {
+        descriptionCenter: (description.left + description.right) / 2,
+        actionCenter: (first.left + last.right) / 2,
+      };
+    });
+    expect(
+      Math.abs(recoveryGeometry.actionCenter - recoveryGeometry.descriptionCenter),
+    ).toBeLessThanOrEqual(2);
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
     ).toBe(true);
@@ -985,7 +1005,19 @@ for (const width of WIDTHS) {
     });
     await checkA11y(`not-found route at ${width}px`);
 
-    await frame.getByRole('link', { name: 'Back to Home' }).click();
+    const back = frame.getByRole('link', { name: 'Back to Home' });
+    const search = frame.getByRole('button', { name: 'Search everything' });
+    await back.focus();
+    await expect(back).toBeFocused();
+    await search.focus();
+    await expect(search).toBeFocused();
+    await page.keyboard.press('Enter');
+    const palette = page.getByRole('dialog', { name: PALETTE_COPY.label });
+    await expect(palette).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(palette).toBeHidden();
+    await back.focus();
+    await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/\/$/);
   });
 

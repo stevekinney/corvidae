@@ -50,12 +50,11 @@ export type EmptyStateAction = {
 };
 
 /**
- * An empty state has one layout wherever it sits, a page, a tab, a section or a panel (owner
- * report, 2026-11-19): the disc, the title, the sentence and the buttons stacked and centred
- * across, top-aligned at one offset rather than centred in the height, never in a box, with the
- * words held to a measure of about 60 characters. There is no size, alignment, border or row
- * variant for a caller to pick; a section that is empty shows the state alone, with no heading
- * above it saying the same thing.
+ * An empty state is stacked, top-aligned at one offset rather than centred in the height, never
+ * in a box, with the words held to a measure of about 60 characters. In content it follows the
+ * leading edge; a whole route or dialog body uses the centred page placement. There is no size,
+ * alignment, border or row variant for a caller to pick; a section that is empty shows the state
+ * alone, with no heading above it saying the same thing.
  */
 export type EmptyStateProps = Omit<HTMLAttributes<HTMLDivElement>, 'class'> & {
   /** Primary heading text rendered as a heading element at the configured `headingLevel`. */
@@ -69,6 +68,12 @@ export type EmptyStateProps = Omit<HTMLAttributes<HTMLDivElement>, 'class'> & {
    * @default 3
    */
   headingLevel?: 1 | 2 | 3 | 4 | 5 | 6;
+  /**
+   * Where the state sits. Use `'content'` for a list, table, tab, section or panel. Use `'page'`
+   * only when the state fills a whole route or a whole dialog body.
+   * @default 'content'
+   */
+  placement?: 'content' | 'page';
   /**
    * Why the view is empty. It sets the disc tint and the default glyph (first use, filtered, done, blocked, not found or disabled).
    * Every kind renders its `actions`; `'filtered'` also adds a secondary "Clear filters" button

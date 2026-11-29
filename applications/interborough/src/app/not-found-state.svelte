@@ -76,6 +76,7 @@
 {:else}
   <EmptyState
     kind={create === undefined ? 'not-found' : 'first-use'}
+    placement="page"
     {title}
     {description}
     headingLevel={1}
