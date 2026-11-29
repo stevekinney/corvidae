@@ -264,7 +264,24 @@ describe('Worker bindings', () => {
       { entry, d1Databases: ['BUNGALOW_TEST_D1'], r2Buckets: ['BUNGALOW_TEST_BUCKET'] },
       async ({ getD1Database, getR2Bucket }) => {
         const bucket = (await getR2Bucket('BUNGALOW_TEST_BUCKET')) as unknown as R2Bucket;
+        const database = await getD1Database('BUNGALOW_TEST_D1');
+        const d1 = database as unknown as {
+          prepare(query: string): {
+            run(): Promise<unknown>;
+            bind(...values: string[]): {
+              run(): Promise<unknown>;
+              first(): Promise<{ resource: string } | null>;
+            };
+          };
+        };
+        await d1
+          .prepare('CREATE TABLE claims (workspace TEXT PRIMARY KEY, resource TEXT NOT NULL)')
+          .run();
         const workspaceId = generateUlid();
+        await d1
+          .prepare('INSERT INTO claims (workspace, resource) VALUES (?, ?)')
+          .bind(workspaceId, 's3://legacy-s3-bucket/')
+          .run();
         await bucket.put('deployment-id', new TextEncoder().encode(`${workspaceId}\n`), {
           onlyIf: new Headers({ 'if-none-match': '*' }),
         });
@@ -274,7 +291,7 @@ describe('Worker bindings', () => {
         const descriptor = resolveWorkerBungalowDescriptor({
           name: 'bungalow-test',
           env: {
-            BUNGALOW_TEST_D1: await getD1Database('BUNGALOW_TEST_D1'),
+            BUNGALOW_TEST_D1: database,
             BUNGALOW_TEST_BUCKET: bucket,
             BUNGALOW_TEST_BUCKET_ID: 'legacy-s3-bucket',
           },
@@ -283,12 +300,23 @@ describe('Worker bindings', () => {
           name: 'bungalow-test',
           descriptor,
           databaseWorkspaceClaim: async (_database, resource, claimedWorkspace) => {
-            expect(resource).toBe('s3://legacy-s3-bucket/');
-            expect(claimedWorkspace).toBe(workspaceId);
+            const existing = await d1
+              .prepare('SELECT resource FROM claims WHERE workspace = ?')
+              .bind(claimedWorkspace ?? '')
+              .first();
+            if (existing?.resource !== resource) throw new Error('the persisted S3 claim changed');
           },
         });
         expect(home.deploymentId).toBe(workspaceId);
         expect(home.workspaceId).toBe(workspaceId);
+        expect(
+          (
+            await d1
+              .prepare('SELECT resource FROM claims WHERE workspace = ?')
+              .bind(workspaceId)
+              .first()
+          )?.resource,
+        ).toBe('s3://legacy-s3-bucket/');
       },
     );
   });
