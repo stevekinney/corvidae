@@ -652,6 +652,26 @@ describe('runChecks', () => {
     expect(result.output).toContain('dry run, 4 steps planned');
   });
 
+  test('--no-tests keeps format, lint and type-check and plans no test lane', async () => {
+    const { runner } = fakeRunner({ changed: ['scripts/chef/a.ts', 'packages/weft/src/b.ts'] });
+    const withTests = dependencies(runner);
+    const full = await run(['--dry-run'], withTests, '/repo');
+    expect(full.output).toContain('tests:root:');
+    const deps = dependencies(runner);
+    let written = 0;
+    deps.writeSelection = () => {
+      written += 1;
+      return 'digest';
+    };
+    const result = await run(['--dry-run', '--no-tests'], deps, '/repo');
+    expect(result.code).toBe(0);
+    for (const name of ['prettier:', 'lint:root:', 'typecheck:root:', 'turbo:'])
+      expect(result.output).toContain(name);
+    expect(result.output).not.toMatch(/^ {2}tests/mu);
+    expect(result.output).toContain('dry run, 4 steps planned');
+    expect(written).toBe(0);
+  });
+
   test('--json reports ok, steps and warnings; an oversized diff warns without failing', async () => {
     const { runner } = fakeRunner({
       changed: ['scripts/a.ts'],
