@@ -1,7 +1,7 @@
 {
   "issue": "COR-2793_COR-2849_COR-2854",
   "branch": "chef/timeline-payload",
-  "checkedAt": "99fd79d805992a913d75a33a09a344fd8eb82852",
+  "checkedAt": "2d46529fe7be7876090a416999ae17cc35de1a7a",
   "briefVersion": "9bbc91e7664a",
   "status": "READY",
   "criteria": [
@@ -33,12 +33,12 @@
     {
       "id": "COR-2793/AC6",
       "status": "met-on-branch",
-      "evidence": "NOT VERIFIED (CI-only): Docker baselines are the coordinator's"
+      "evidence": "Verified: targeted run 46297012157 is green and no baseline moved"
     },
     {
       "id": "COR-2793/AC7",
       "status": "met-on-branch",
-      "evidence": "NOT VERIFIED (CI-only): design review capture is the coordinator's"
+      "evidence": "Design review as a before/after comparison of capture runs 46294981512 (branch at 94ab277160, whose Cinder source is identical to this head) and 46294984168 (main 87d7e7a0d3): no regression, geometry-report.md is byte-identical between the two, and every visible difference is a seeded Run ID. The captured pages do not draw the changed Timeline variants or the inline PayloadInspector summary, so the change itself is shown by the fixture specs and baselines in targeted run 46297012157. The coverage ledger is waived by the owner for this project's Cinder-only batches (Linear project comment efba67a5-00f1-43ed-be06-0d5126fc0582, 2026-11-29)"
     },
     {
       "id": "COR-2793/AC8",
@@ -78,12 +78,12 @@
     {
       "id": "COR-2849/AC7",
       "status": "met-on-branch",
-      "evidence": "NOT VERIFIED (CI-only): baselines are the coordinator's; entries with a time should not move"
+      "evidence": "Verified: targeted run 46297012157 is green and no baseline moved (entries with a time render as before)"
     },
     {
       "id": "COR-2849/AC8",
       "status": "met-on-branch",
-      "evidence": "NOT VERIFIED (CI-only): design review is the coordinator's"
+      "evidence": "Design review as a before/after comparison of capture runs 46294981512 (branch at 94ab277160, whose Cinder source is identical to this head) and 46294984168 (main 87d7e7a0d3): no regression, geometry-report.md is byte-identical between the two, and every visible difference is a seeded Run ID. The captured pages do not draw the changed Timeline variants or the inline PayloadInspector summary, so the change itself is shown by the fixture specs and baselines in targeted run 46297012157. The coverage ledger is waived by the owner for this project's Cinder-only batches (Linear project comment efba67a5-00f1-43ed-be06-0d5126fc0582, 2026-11-29)"
     },
     {
       "id": "COR-2849/AC9",
@@ -123,12 +123,12 @@
     {
       "id": "COR-2854/AC7",
       "status": "met-on-branch",
-      "evidence": "NOT VERIFIED (CI-only): baselines are the coordinator's"
+      "evidence": "Verified: targeted run 46297012157 is green and no baseline moved"
     },
     {
       "id": "COR-2854/AC8",
       "status": "met-on-branch",
-      "evidence": "NOT VERIFIED (CI-only): design review is the coordinator's"
+      "evidence": "Design review as a before/after comparison of capture runs 46294981512 (branch at 94ab277160, whose Cinder source is identical to this head) and 46294984168 (main 87d7e7a0d3): no regression, geometry-report.md is byte-identical between the two, and every visible difference is a seeded Run ID. The captured pages do not draw the changed Timeline variants or the inline PayloadInspector summary, so the change itself is shown by the fixture specs and baselines in targeted run 46297012157. The coverage ledger is waived by the owner for this project's Cinder-only batches (Linear project comment efba67a5-00f1-43ed-be06-0d5126fc0582, 2026-11-29)"
     },
     {
       "id": "COR-2854/AC9",
