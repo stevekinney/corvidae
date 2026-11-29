@@ -20,7 +20,7 @@ const TOLERANCE = 2;
 for (const theme of ['light', 'dark'] as const) {
   for (const viewport of [
     { name: 'desktop', width: 1280, height: 900 },
-    { name: 'phone', width: 375, height: 800 },
+    { name: 'mobile', width: 375, height: 800 },
   ] as const) {
     test(`the banner action trails the message (${theme}, ${viewport.name})`, async ({
       componentPage,
@@ -48,7 +48,8 @@ for (const theme of ['light', 'dark'] as const) {
           Number.parseFloat(style.paddingInlineEnd) + Number.parseFloat(style.borderInlineEndWidth)
         );
       });
-      const lastRight = (await dismiss.count()) > 0 ? (await boxOf(dismiss)).right : action.right;
+      const dismissBox = (await dismiss.count()) > 0 ? await boxOf(dismiss) : undefined;
+      const lastRight = dismissBox === undefined ? action.right : dismissBox.right;
 
       if (viewport.width >= 1280) {
         // The row's last item ends within the band's end padding, not beside the capped message.
