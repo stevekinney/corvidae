@@ -113,6 +113,14 @@
         }
       }
     },
+    "@lostgradient/storage-cloudflare": {
+      "exports": {
+        ".": {
+          "types": "./dist/index.d.ts",
+          "default": "./dist/index.js"
+        }
+      }
+    },
     "@lostgradient/storage-d1": {
       "exports": {
         ".": {

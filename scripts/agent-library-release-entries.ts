@@ -3,6 +3,7 @@ import bungalow from '../packages/bungalow/package.json';
 import conversationalist from '../packages/conversationalist/package.json';
 import credentials from '../packages/credentials/package.json';
 import operative from '../packages/operative/package.json';
+import storageCloudflare from '../packages/storage-cloudflare/package.json';
 import storageD1 from '../packages/storage-d1/package.json';
 import storagePostgres from '../packages/storage-postgres/package.json';
 import storage from '../packages/storage/package.json';
@@ -15,6 +16,7 @@ export const libraryManifests = {
   credentials,
   operative,
   storage,
+  'storage-cloudflare': storageCloudflare,
   'storage-d1': storageD1,
   'storage-postgres': storagePostgres,
   'workerd-testing': workerdTesting,
@@ -30,6 +32,7 @@ export const releaseEntries = {
   // The `./testing` subpaths stay in the workspace: they import bun:test and the private
   // testing workspace, which a published package cannot depend on.
   storage: { '.': storage.exports['.'], './sql': storage.exports['./sql'] },
+  'storage-cloudflare': storageCloudflare.exports,
   'storage-d1': storageD1.exports,
   'storage-postgres': storagePostgres.exports,
   armorer: {

@@ -291,6 +291,7 @@ describe('publishedModuleMap', () => {
       '@lostgradient/editor': 'components/editor',
       '@lostgradient/markdown': 'packages/markdown',
       '@lostgradient/storage': 'packages/storage',
+      '@lostgradient/storage-cloudflare': 'packages/storage-cloudflare',
       '@lostgradient/storage-d1': 'packages/storage-d1',
       '@lostgradient/storage-postgres': 'packages/storage-postgres',
       '@lostgradient/weft': 'packages/weft',
