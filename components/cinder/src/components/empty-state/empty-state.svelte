@@ -99,7 +99,10 @@
     <p class="cinder-empty-state-description">{description}</p>
   {/if}
   {#if showClearFilters || showAction}
-    <div class="cinder-empty-state-action">
+    <div
+      class="cinder-empty-state-action"
+      data-cinder-clear-only={showClearFilters && !showAction ? '' : undefined}
+    >
       {#if showClearFilters}
         <Button variant="secondary" label={clearFiltersLabel} onclick={() => onClearFilters?.()} />
       {/if}
