@@ -20,7 +20,7 @@ import { readSampleWorldRecords } from '../../fixtures/sample-world-records.ts';
 import { isBureauCall } from './bureau-answer-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
-import { expect, test } from './fixtures.ts';
+import { expect, goOffline, test } from './fixtures.ts';
 import { readBoxes } from './read-boxes.ts';
 
 test.use({ baseURL: E2E_SHOWCASE_URL, timezoneId: SAMPLE_TIME_ZONE });
@@ -45,6 +45,56 @@ async function openGoal(page: Page, path: string, width: number): Promise<void> 
   await expect(
     page.getByTestId('goal-attempts-heading').or(page.getByTestId('goal-attempts-empty')),
   ).toBeVisible();
+}
+
+for (const width of [1280, 375] as const) {
+  test(`/goals/:goal retains its loaded state offline at ${String(width)}px (68v, 68w)`, async ({
+    page,
+    context,
+    pageErrors,
+  }) => {
+    const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
+    await answerAsWorkingGoal(page);
+    await openGoal(page, `/goals/${encodeURIComponent(world.goals.summarizeRefunds)}`, width);
+    const goal = page.locator('[data-page="goal"]');
+    const heading = goal.getByRole('heading', { name: 'Summarize open refunds', exact: true });
+    const edit = goal.getByRole('link', { name: 'Edit', exact: true });
+    const stop = goal.getByRole('button', { name: 'Stop goal', exact: true });
+    await expect(goal.locator('[data-attempt]')).toHaveCount(2);
+    await goOffline(context, pageErrors);
+    try {
+      await page.evaluate(() => window.dispatchEvent(new Event('offline')));
+      const banner = goal.getByRole('region', { name: 'Connection problem' });
+      const reason = goal.getByTestId('goal-offline-reason');
+      await expect(banner).toContainText('You’re offline.');
+      await expect(banner.getByRole('button', { name: 'Try again', exact: true })).toBeVisible();
+      await expect(reason).toHaveText('Edit and Stop goal are off until Interborough answers.');
+      await expect(goal.locator('[data-attempt]')).toHaveCount(2);
+      for (const action of [edit, stop]) {
+        await expect(action).toHaveAttribute('aria-disabled', 'true');
+        await expect(action).toHaveAttribute(
+          'aria-describedby',
+          (await reason.getAttribute('id')) ?? '',
+        );
+      }
+      const { title, notice, asked } = await readBoxes(page, {
+        title: heading,
+        notice: banner,
+        asked: goal.getByText('Asked', { exact: true }),
+      });
+      expect(notice.y).toBeGreaterThanOrEqual(title.y + title.height - 1);
+      expect(asked.y).toBeGreaterThanOrEqual(notice.y + notice.height - 1);
+      await captureForDesignReview(page, {
+        route: '/goals/:goal',
+        state: 'working goal offline with data',
+        source: SOURCE,
+      });
+    } finally {
+      await context.setOffline(false);
+    }
+    await expect(edit).toBeEnabled();
+    await expect(stop).toBeEnabled();
+  });
 }
 
 /**
