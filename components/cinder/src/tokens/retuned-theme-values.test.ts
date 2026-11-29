@@ -61,7 +61,7 @@ function expectColor(arm: 'light' | 'dark', [property, components, alpha]: Expec
 }
 
 // Raised has chroma 0, so its hue paints nothing. It is 255 rather than 0 because
-// `hue-travel.test.ts` fails any OKLCH mix whose operands are more than 40° apart, and the hover
+// `hue-travel.slow.test.ts` fails any OKLCH mix whose operands are more than 40° apart, and the hover
 // and pressed washes mix it toward the accent at hue 272.
 const LIGHT_VALUES: readonly ExpectedColor[] = [
   ['--cinder-surface-canvas', [0.971, 0.006, 265]],
