@@ -139,6 +139,31 @@ for (const viewport of VIEWPORTS) {
       await expect(archivedEntry(page)).toBeVisible();
       await expect(archivedEntry(page)).toHaveText(LIST.archivedTitle);
       await expect(chatRow(page, threadId)).toHaveCount(0);
+      if (viewport.width >= 768) {
+        // Beside the Hide chats handle the Archived chats chevron ends on the row times' edge, not
+        // out at the list's own edge (COR-2725).
+        await expect
+          .poll(() =>
+            page.evaluate(() => {
+              const right = (element: Element | null): number => {
+                if (element === null) return Number.NaN;
+                const range = document.createRange();
+                range.selectNodeContents(element);
+                return Math.max(...[...range.getClientRects()].map((rect) => rect.right));
+              };
+              const pane = document.querySelector('.cinder-list-detail__list')!;
+              const chevron = right(
+                pane.querySelector('.ib-chats__archived-entry .cinder-stacked-list-item__trailing'),
+              );
+              const times = [...pane.querySelectorAll('[data-chat] time')].map(right);
+              // The glyph's box ends a pixel or two before a time's last letter.
+              return times.length === 0 || times.every((edge) => Math.abs(edge - chevron) <= 3)
+                ? 'shared'
+                : `${chevron} vs ${times.join(',')}`;
+            }),
+          )
+          .toBe('shared');
+      }
       await checkA11y(`the chat list with archived chats at ${viewport.width}px`);
       await captureForDesignReview(page, {
         route: '/chats',

@@ -179,7 +179,7 @@ async function showCutNameTooltip(page: Page): Promise<void> {
   }
 }
 
-test('question waiting: the tool row that cuts its name off shows the whole name in a tooltip', async ({
+test('/chats/:chat (question waiting): the tool row that cuts its name off shows the whole name in a tooltip', async ({
   page,
 }) => {
   for (const width of [1280, 1920]) {

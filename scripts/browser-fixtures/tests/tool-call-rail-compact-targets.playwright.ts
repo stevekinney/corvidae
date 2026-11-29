@@ -83,6 +83,20 @@ test('a name the row cuts off keeps a tooltip with all of it, and a name shown w
   expect(await tooltipOf(whole)).toBeNull();
 });
 
+test('a rail whose only call is waiting reads that call’s badged name in full (COR-2725)', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await open(page);
+  const name = page
+    .getByTestId('tool-call-rail-waiting-only')
+    .locator('.cinder-tool-call-rail__name-text');
+  await expect(name).toHaveText('Issue refund');
+  await expect
+    .poll(() => name.evaluate((element) => element.scrollWidth - element.clientWidth))
+    .toBeLessThanOrEqual(0);
+});
+
 test('coarse two-line rows stay compact and retain adjacent and linked ownership', async ({
   browser,
 }) => {

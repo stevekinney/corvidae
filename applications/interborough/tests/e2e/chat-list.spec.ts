@@ -610,6 +610,31 @@ test.describe('the chat list at other widths', () => {
     // "$42.00, delive…" beside an input that holds "4471" in a 120px slot (COR-2725).
     const result = page.locator('.cinder-tool-call-rail__result', { hasText: '$42.00' }).first();
     await expect(result).toBeVisible();
+    // The row times, the day heading's trailing label ("Central time") and the Archived chats
+    // chevron end on one edge, with the handle's inset applied to all three (COR-2725).
+    const edges = await page.evaluate(() => {
+      const right = (element: Element | null): number => {
+        if (element === null) return Number.NaN;
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        return Math.max(...[...range.getClientRects()].map((rect) => rect.right));
+      };
+      const pane = document.querySelector('.cinder-list-detail__list')!;
+      return {
+        times: [...pane.querySelectorAll('[data-chat] time')].map(right),
+        labels: [...pane.querySelectorAll('.cinder-data-list-group__detail')].map(right),
+        chevron: right(
+          pane.querySelector('.ib-chats__archived-entry .cinder-stacked-list-item__trailing'),
+        ),
+      };
+    });
+    const shared = edges.times[0] ?? Number.NaN;
+    expect(edges.times.length).toBeGreaterThan(0);
+    // The Archived chats entry is there only when the world holds an archived chat.
+    const chevrons = Number.isNaN(edges.chevron) ? [] : [edges.chevron];
+    for (const edge of [...edges.times, ...edges.labels, ...chevrons]) {
+      expect(Math.abs(edge - shared), JSON.stringify(edges)).toBeLessThanOrEqual(1);
+    }
     // No row's text sits under the Hide chats handle (a mouse here), so the Say hello time reads
     // "4:12 PM" whole: every run of text in the list pane is clear of the handle's box.
     const covered = await page.evaluate(() => {

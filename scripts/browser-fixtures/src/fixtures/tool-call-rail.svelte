@@ -51,6 +51,17 @@
     },
   ];
 
+  // A rail whose only call waits: its badged name spans the name and input columns.
+  const waitingOnly: ToolCallRailCall[] = [
+    {
+      id: 'waiting-only',
+      name: 'Issue refund',
+      identifier: 'issue-refund',
+      input: '4471',
+      status: 'waiting',
+    },
+  ];
+
   let selectedId = $state<string>();
 </script>
 
@@ -60,6 +71,10 @@
 
 <div class="wide-fixture" data-testid="tool-call-rail-columns">
   <ToolCallRail calls={columnCalls} />
+</div>
+
+<div class="wide-fixture" data-testid="tool-call-rail-waiting-only">
+  <ToolCallRail calls={waitingOnly} />
 </div>
 
 <style>
