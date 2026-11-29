@@ -1,0 +1,18 @@
+{
+  "$schema": "../../../../../packages/component-tooling/src/schemas/component-meta.schema.json",
+  "category": "data-display",
+  "status": "beta",
+  "purpose": "Compares two screenshots side by side in panes that scroll together, or overlaid with a wipe the reader drags or steps with a slider.",
+  "tags": ["image-compare"],
+  "useWhen": [
+    "Checking what changed between two versions of the same screen, such as two review rounds."
+  ],
+  "avoidWhen": [
+    {
+      "reason": "Showing one large image to zoom and pan.",
+      "alternative": "zoom-pan-viewer"
+    }
+  ],
+  "related": ["slider", "zoom-pan-viewer"],
+  "rationale": "Nearest alternative: ZoomPanViewer — it pans and zooms one child; ImageCompare holds two images in register at their natural size."
+}

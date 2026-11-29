@@ -3,6 +3,7 @@ import { zipSync } from 'fflate';
 import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
+import { throwingRejectionOf } from '../../testing/testing/src/helpers/promise-outcome.ts';
 import {
   aggregateCiEvidence,
   ciEvidenceRequestKey,
@@ -58,6 +59,23 @@ function provider(
     },
   };
 }
+
+scenarios.scenario('preflight failure leaves a new dispatch retryable', async () => {
+  const evidence = store();
+  const input = request();
+  const source = provider([]);
+  let fail = true;
+  source.preflight = async () => {
+    if (fail) throw new Error('lint failed');
+  };
+  expect(await throwingRejectionOf(reconcileCiEvidenceRequest(evidence, input, source))).toThrow(
+    'lint failed',
+  );
+  expect(source.dispatches).toBe(0);
+  fail = false;
+  await reconcileCiEvidenceRequest(evidence, input, source);
+  expect(source.dispatches).toBe(1);
+});
 
 scenarios.scenario(
   'pins provider request identity, persists intent before dispatch, and reuses its authenticated run',

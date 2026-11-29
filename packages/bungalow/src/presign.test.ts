@@ -10,7 +10,7 @@ import {
   createSigV4Presigner,
   type PresignMethod,
   type SigV4PresignerOptions,
-} from '@lostgradient/object-store';
+} from '@lostgradient/hoard';
 
 type Credentials = Omit<SigV4PresignerOptions, 'now'>;
 

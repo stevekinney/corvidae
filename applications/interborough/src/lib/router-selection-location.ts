@@ -47,6 +47,8 @@ export function routerSelectionLocationFor(
       if (untrack(() => navigation.pathname) !== pathname) return;
       navigation.navigate(withSelection(navigation.pathname, navigation.search, parameter, key), {
         replace: true,
+        keep: true,
+        onlyIfIdle: true,
       });
     },
     pathTo: (parameter, key) => withSelection(pathname, new URLSearchParams(), parameter, key),

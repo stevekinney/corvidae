@@ -143,7 +143,7 @@
   function go(next: Partial<AuditDraft>): void {
     // Different filters list different events, so the open one gives way to the first they list.
     selectedKey = null;
-    router.navigate(pathOf({ ...applied, ...next }), { replace: true });
+    router.navigate(pathOf({ ...applied, ...next }), { replace: true, keep: true });
   }
 
   $effect(() => {
@@ -309,7 +309,10 @@
   function clear(): void {
     selectedKey = null;
     text = '';
-    router.navigate(pathOf({ actor: '', period: '7d', action: '', text: '' }), { replace: true });
+    router.navigate(pathOf({ actor: '', period: '7d', action: '', text: '' }), {
+      replace: true,
+      keep: true,
+    });
   }
 
   type EventRow = {

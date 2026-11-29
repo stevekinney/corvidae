@@ -82,6 +82,7 @@ export interface CiEvidenceProvider {
     request: AutomaticPullRequestEvidenceRequest,
   ): Promise<CiEvidenceRun[]>;
   dispatch(request: CiEvidenceRequest): Promise<void>;
+  preflight?(request: CiEvidenceRequest): Promise<void>;
 }
 
 interface StoredRequest {
@@ -308,6 +309,7 @@ export async function reconcileCiEvidenceRequest(
       return { state: 'unresolved', requestKey: request.requestKey, runs: observed };
     }
     if (!record.dispatchAttempted && request.event === 'workflow_dispatch') {
+      await provider.preflight?.(request);
       record.dispatchAttempted = true;
       record.state = 'intent';
       writeRecord(store, request.requestKey, record);

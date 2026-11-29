@@ -442,7 +442,7 @@ test.describe('returning to a session', () => {
       .getByRole('link', { name: new RegExp(`${label} first topic`) })
       .click();
 
-    expect(sessionOf(page)).toBe(first);
+    await expect(page).toHaveURL((url) => url.pathname === `/chats/${first}`);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(`${label} first topic`);
   });
 

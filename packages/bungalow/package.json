@@ -18,7 +18,7 @@
   },
   "dependencies": {
     "@lostgradient/cryptography": "workspace:*",
-    "@lostgradient/object-store": "workspace:*"
+    "@lostgradient/hoard": "workspace:*"
   },
   "devDependencies": {
     "@lostgradient/testing": "workspace:*",

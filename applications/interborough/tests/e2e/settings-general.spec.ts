@@ -161,6 +161,8 @@ test.describe('Settings › General', () => {
       'Allowed models',
       'A2A',
       'MCP',
+      'API keys',
+      'Connected apps',
       'Plugins',
       'Data and retention',
       'API reference',
