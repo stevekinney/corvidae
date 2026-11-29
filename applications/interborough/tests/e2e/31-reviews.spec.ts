@@ -1040,7 +1040,7 @@ test.describe('a tool approval', () => {
 test.describe('a phone tool approval', () => {
   test.use({ viewport: { width: 375, height: 640 }, hasTouch: true, isMobile: true });
 
-  test('a healthy pending run opens its linked Chat composer without sending a follow-up (COR-2023 row 06e)', async ({
+  test('/runs/:run: a healthy pending run opens its linked Chat composer without sending a follow-up (COR-2023 row 06e)', async ({
     page,
     request,
   }) => {
