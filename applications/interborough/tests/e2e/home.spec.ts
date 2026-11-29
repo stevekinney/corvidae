@@ -409,6 +409,9 @@ test.describe('Home on the sample world, with something waiting on you', () => {
     await expect(rows).toHaveCount(3);
     await expect(rows.nth(0)).toContainText('Waiting on you');
     await expect(rows.nth(0)).toContainText('Refund order 4471');
+    const waiting = rows.nth(0).locator('.cinder-status-dot');
+    await expect(waiting).toHaveAttribute('data-cinder-status', 'warning');
+    await expect(waiting).toHaveText('Waiting on you');
     // A chat that waits on an approval says what the agent said, and one that waits on a question
     // says the question.
     await expect(rows.nth(0)).toContainText(
@@ -419,8 +422,31 @@ test.describe('Home on the sample world, with something waiting on you', () => {
     // second chat last in, ahead of the release question (9:46 AM) and Say hello (yesterday).
     await expect(rows.nth(1)).toContainText('Done');
     await expect(rows.nth(1)).toContainText('Refund order 4472');
+    const done = rows.nth(1).locator('.cinder-status-dot');
+    await expect(done).toHaveAttribute('data-cinder-status', 'success');
+    await expect(done).toHaveText('Done');
     await expect(rows.nth(2)).toContainText('Which environment should the release go to?');
     await expect(rows.nth(2)).toContainText('Waiting on you');
+    await expect(rows.locator('.cinder-badge')).toHaveCount(0);
+    await captureForDesignReviewWithPhone(page, {
+      route: '/',
+      state: 'recent chat statuses',
+      source: SOURCE,
+      ready: async (current) => {
+        const currentRows = current
+          .getByRole('list', { name: 'Recent chats' })
+          .getByRole('listitem');
+        await expect(currentRows).toHaveCount(3);
+        await expect(currentRows.nth(0).locator('.cinder-status-dot')).toHaveAttribute(
+          'data-cinder-status',
+          'warning',
+        );
+        await expect(currentRows.nth(1).locator('.cinder-status-dot')).toHaveAttribute(
+          'data-cinder-status',
+          'success',
+        );
+      },
+    });
   });
 });
 
