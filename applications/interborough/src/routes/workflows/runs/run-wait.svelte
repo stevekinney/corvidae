@@ -23,6 +23,7 @@
     type ChatQuestionIssue,
     type QuestionAnswerRecord,
   } from '@lostgradient/chat';
+  import { Text, humanizeIdentifier } from '@lostgradient/cinder';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 
   import { REVIEWS_COPY } from '../../../app/copy/reviews.ts';
@@ -50,6 +51,7 @@
   import { queryKeys } from '../../../lib/query.ts';
   import { invalidateReviewQueries } from '../../../lib/review-queries.ts';
   import { approvalQuestion, declaredSummary } from '../../../lib/tool-text.ts';
+  import { phoneViewport } from '../../../lib/phone-viewport.svelte.ts';
 
   interface RunWaitProps {
     taskId: string;
@@ -99,6 +101,27 @@
   );
   const noProvider = $derived(catalog.data !== undefined && !hasAvailableModel(catalog.data));
   const undoSeconds = $derived(Math.round(answerUndoMilliseconds() / 1000));
+  /** The compact decision gains the approval's durable context only where its narrow view needs it. */
+  const phoneApprovalCaption = $derived.by(() => {
+    if (review.data?.kind !== 'tool-approval') return undefined;
+    const approval = review.data.approval;
+    if (approval.action.type !== 'approval') return undefined;
+    const action = approval.action;
+    return {
+      source: review.data.agentName === undefined ? undefined : agentName(review.data.agentName),
+      requestedAt: ago(review.data.requestedAt),
+      toolLabel: humanizeIdentifier(approval.toolName, { casing: 'sentence' }),
+      toolName: approval.toolName,
+      risk:
+        action.risk === 'high'
+          ? 'Dangerous'
+          : action.risk === 'medium'
+            ? 'Changes things'
+            : 'Reads',
+      irreversible: action.irreversible === true,
+      consequence: action.consequence,
+    };
+  });
 
   /** "1 h ago" for the card's kicker: the unit is set off from the number, as the page writes times. */
   function ago(requestedAt: number): string {
@@ -249,6 +272,28 @@
     </div>
   {:else}
     {@const approval = review.data.approval}
+    {#snippet phoneApprovalContext()}
+      {#if phoneApprovalCaption !== undefined}
+        <Text variant="caption"
+          >Approval from {phoneApprovalCaption.source ?? 'the agent'}, {phoneApprovalCaption.requestedAt}</Text
+        >
+      {/if}
+    {/snippet}
+    {#snippet phoneApprovalDetails()}
+      {#if phoneApprovalCaption !== undefined}
+        <Text variant="body"
+          >{phoneApprovalCaption.toolLabel}
+          <IdentifierText
+            text={phoneApprovalCaption.toolName}
+            identifiers={[phoneApprovalCaption.toolName]}
+          /></Text
+        >
+        <Text variant="caption"
+          >{phoneApprovalCaption.risk}{#if phoneApprovalCaption.irreversible}, Can't be undone{/if}{#if phoneApprovalCaption.consequence !== undefined}.
+            {phoneApprovalCaption.consequence}{/if}</Text
+        >
+      {/if}
+    {/snippet}
     <ApprovalDecision
       id={`run-wait-${wait.reviewId}`}
       identifiers={[approval.toolName]}
@@ -258,6 +303,13 @@
         summary: declaredSummary(approval.action.message, approval.reason),
       })}
       deciding={working}
+      {...phoneViewport.current && phoneApprovalCaption !== undefined
+        ? {
+            context: phoneApprovalContext,
+            details: phoneApprovalDetails,
+            ...(phoneApprovalCaption.risk === 'Dangerous' ? { tone: 'warning' as const } : {}),
+          }
+        : {}}
       onDecide={(decision) => void decide(decision)}
     />
     {#if failure !== undefined}<p class="ib-run-wait__note">{failure}</p>{/if}

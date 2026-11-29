@@ -10,6 +10,7 @@
 import type { APIRequestContext, Locator, Page } from '@playwright/test';
 
 import { HUMAN_INPUT_PROMPT } from '@lostgradient/plugin-demo';
+import { SAMPLE_NOW_MILLISECONDS } from '../../fixtures/sample-now.ts';
 import { designReviewColorScheme } from '../../scripts/environment-configuration.ts';
 import { REVIEWS_COPY } from '../../src/app/copy/reviews.ts';
 import { REVIEW_REMEMBER_MARKER, REVIEW_REMEMBER_TOOL } from './access-provider.ts';
@@ -35,6 +36,7 @@ const REFUND_APPROVAL = {
   arguments: { orderId: '4471', amount: '$42.00', reason: 'Arrived damaged' },
   risk: 'high',
   consequence: 'Sends $42.00 back to the original card.',
+  irreversible: true,
 } as const;
 const TRIAGE_APPROVAL = {
   toolName: 'triage-refunds',
@@ -48,6 +50,7 @@ type ApprovalCaptureFixture = {
   readonly arguments: Readonly<Record<string, string>>;
   readonly risk: 'high' | 'medium';
   readonly consequence?: string;
+  readonly irreversible?: boolean;
 };
 
 // Wide enough that the list and the open review show side by side (ListDetail shows one pane at a
@@ -114,50 +117,54 @@ async function useApprovalCaptureFixture(
 ): Promise<void> {
   await page.route('**/jsonrpc', async (route) => {
     const call = route.request().postDataJSON() as { method?: string };
-    if (call.method !== 'bureau.reviews.list') return route.fallback();
+    if (call.method !== 'bureau.reviews.list' && call.method !== 'bureau.reviews.get') {
+      return route.fallback();
+    }
     const response = await route.fetch();
     const body = (await response.json()) as {
-      result?: {
-        reviews?: Array<{
-          id: string;
-          approval?: { action: Record<string, unknown> };
-        }>;
+      result?: Record<string, unknown> & { reviews?: Array<Record<string, unknown>> };
+    };
+    const amend = (candidate: Record<string, unknown>) => {
+      const approval = candidate['approval'];
+      if (candidate['id'] !== review.id || approval === null || typeof approval !== 'object') {
+        return candidate;
+      }
+      const action = (approval as Record<string, unknown>)['action'];
+      return {
+        ...candidate,
+        agentName: 'tool-runner',
+        requestedAt: SAMPLE_NOW_MILLISECONDS - 4 * 60_000,
+        approval: {
+          ...(approval as Record<string, unknown>),
+          ...(fixture === TRIAGE_APPROVAL
+            ? {
+                reason:
+                  'Tool "triage-refunds" (mutating tier) requires approval (mode: on-changes).',
+              }
+            : {}),
+          toolName: fixture.toolName,
+          arguments: fixture.arguments,
+          action: {
+            ...(action as Record<string, unknown>),
+            message: fixture.question,
+            risk: fixture.risk,
+            ...(fixture.consequence === undefined ? {} : { consequence: fixture.consequence }),
+            ...(fixture.irreversible === undefined ? {} : { irreversible: fixture.irreversible }),
+          },
+        },
       };
     };
-    if (body.result?.reviews === undefined) return route.fulfill({ response });
+    if (body.result === undefined) return route.fulfill({ response });
+    const result =
+      call.method === 'bureau.reviews.list'
+        ? {
+            ...body.result,
+            reviews: (body.result.reviews ?? []).map(amend),
+          }
+        : amend(body.result);
     await route.fulfill({
       response,
-      json: {
-        ...body,
-        result: {
-          ...body.result,
-          reviews: body.result.reviews.map((candidate) => {
-            if (candidate.id !== review.id || candidate.approval === undefined) return candidate;
-            return {
-              ...candidate,
-              approval: {
-                ...candidate.approval,
-                ...(fixture === TRIAGE_APPROVAL
-                  ? {
-                      reason:
-                        'Tool "triage-refunds" (mutating tier) requires approval (mode: on-changes).',
-                    }
-                  : {}),
-                toolName: fixture.toolName,
-                arguments: fixture.arguments,
-                action: {
-                  ...candidate.approval.action,
-                  message: fixture.question,
-                  risk: fixture.risk,
-                  ...(fixture.consequence === undefined
-                    ? {}
-                    : { consequence: fixture.consequence }),
-                },
-              },
-            };
-          }),
-        },
-      },
+      json: { ...body, result },
     });
   });
 }
@@ -1040,7 +1047,7 @@ test.describe('a tool approval', () => {
 test.describe('a phone tool approval', () => {
   test.use({ viewport: { width: 375, height: 640 }, hasTouch: true, isMobile: true });
 
-  test('/runs/:run: a healthy pending run opens its linked Chat composer without sending a follow-up (COR-2023 row 06e)', async ({
+  test('/runs/:run a healthy pending run opens its linked Chat composer without sending a follow-up (COR-2023 row 06e)', async ({
     page,
     request,
   }) => {

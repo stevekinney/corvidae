@@ -1,4 +1,4 @@
-import { NOT_FOUND_COPY, STALE_COPY } from './views.ts';
+import { STALE_COPY } from './views.ts';
 
 /** The words the schedules area (`/schedules` and under it) uses outside its view states. */
 export const SCHEDULE_COPY = {
@@ -113,8 +113,10 @@ export const SCHEDULE_COPY = {
     loadFailed: 'The schedule could not be loaded',
     locked: { title: 'Schedule is locked' },
     notFound: {
-      title: 'This schedule doesn’t exist',
-      description: NOT_FOUND_COPY.description,
+      title: 'Schedule not found',
+      description:
+        'This schedule doesn’t exist, or it was deleted. Check the link, or go back to the list.',
+      back: { label: 'Back to schedules', href: '/schedules' },
     },
     /** The switch's visible label; its accessible name adds the schedule after it ("Active, Daily summary schedule"). */
     onSwitch: 'Active',
