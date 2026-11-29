@@ -137,12 +137,18 @@
 {/if}
 
 {#if showTouchReach}
-  <!-- Each column holds a 24px Button, 8px of space, the control, 8px of space, a 24px Button. The
-       spec sets each column to 343px. -->
+  <!-- Each 343px column holds a 24px Button, 8px of space, the control, 8px of space, a 24px
+       Button. A Button's own 44px hit area reaches 10px past its face and, being later in the
+       document, would win the press where it overlaps a control's, so each Button sits clear of the
+       options the spec presses: at the end of the column, or centred over the wide toolbar control. -->
   <div class="reach-columns" data-testid="touch-reach">
     {#each reachControls as control (control.key)}
       <div class="reach-column" data-testid={`reach-${control.key}`}>
-        <Button size="xs" variant="secondary">{`Before ${control.label}`}</Button>
+        <div
+          class={control.key === 'navigation' ? 'reach-neighbour-centre' : 'reach-neighbour-end'}
+        >
+          <Button size="xs" variant="secondary">Before</Button>
+        </div>
         {#if control.key === 'navigation'}
           <SegmentedControl
             id={`reach-${control.key}`}
@@ -169,7 +175,11 @@
             >
           </SegmentedControl>
         {/if}
-        <Button size="xs" variant="secondary">{`After ${control.label}`}</Button>
+        <div
+          class={control.key === 'navigation' ? 'reach-neighbour-centre' : 'reach-neighbour-end'}
+        >
+          <Button size="xs" variant="secondary">After</Button>
+        </div>
       </div>
     {/each}
   </div>
@@ -287,12 +297,12 @@
     justify-items: start;
   }
 
-  /* The spec sets each column's width to 343px (a 375px phone with 16px gutters), as DataTable's
-     fit spec sets its fixture's, so the stylesheet holds no raw length. */
+  /* Each column is 343px, a 375px phone with 16px gutters: 85.75 steps of the 4px space-1 token. */
   .disabled-column,
   .compact-column {
     display: grid;
     gap: var(--cinder-space-4);
+    inline-size: calc(var(--cinder-space-1) * 85.75);
   }
 
   .reach-columns {
@@ -305,5 +315,14 @@
     display: grid;
     gap: var(--cinder-space-2);
     justify-items: start;
+    inline-size: calc(var(--cinder-space-1) * 85.75);
+  }
+
+  .reach-neighbour-end {
+    justify-self: end;
+  }
+
+  .reach-neighbour-centre {
+    justify-self: center;
   }
 </style>

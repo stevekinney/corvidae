@@ -13,7 +13,7 @@
 
 import { expect, test, type Page } from '@playwright/test';
 
-import { fixtureRoute, setFixtureWidth } from './layout-fixture.ts';
+import { fixtureRoute } from './layout-fixture.ts';
 
 type StripMeasure = {
   clientWidth: number;
@@ -29,10 +29,7 @@ type StripMeasure = {
 async function openCompact(page: Page, width: number): Promise<void> {
   await page.setViewportSize({ width, height: 800 });
   await page.goto(`${fixtureRoute('segmented-control')}&compact=1`, { waitUntil: 'load' });
-  const column = page.getByTestId('compact-column');
-  await column.waitFor({ state: 'visible' });
-  // A 375px phone with 16px gutters leaves the column 343px.
-  await setFixtureWidth(column, '343px');
+  await page.getByTestId('compact-column').waitFor({ state: 'visible' });
 }
 
 function measure(page: Page, id: string): Promise<StripMeasure> {

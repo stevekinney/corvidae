@@ -20,7 +20,7 @@
 import { THEME_STORAGE_KEY, themeContextOptions } from '@lostgradient/testing';
 import { expect, test, type Page } from '@playwright/test';
 
-import { fixtureRoute, setFixtureWidth } from './layout-fixture.ts';
+import { fixtureRoute } from './layout-fixture.ts';
 
 const TRANSPARENT = 'rgba(0, 0, 0, 0)';
 /** The pixel tolerance for a rect the change must not move. */
@@ -37,10 +37,7 @@ async function openDisabled(page: Page, width: number, theme?: 'light' | 'dark')
   }
   await page.setViewportSize({ width, height: 900 });
   await page.goto(`${fixtureRoute('segmented-control')}&disabled=1`, { waitUntil: 'load' });
-  const column = page.getByTestId('disabled-column');
-  await column.waitFor({ state: 'visible' });
-  // A 375px phone with 16px gutters leaves the column 343px.
-  await setFixtureWidth(column, '343px');
+  await page.getByTestId('disabled-column').waitFor({ state: 'visible' });
 }
 
 /** The computed face of the option named `name` in the control `id`. */
@@ -192,8 +189,13 @@ const EXPECTED_HEIGHTS = {
   'segmented-disabled-tablist': { control: 30, option: 30 },
   'segmented-disabled-navigation': { control: 32, option: 30 },
 } as const;
-/** The fixture's column gap, 1rem. */
-const COLUMN_GAP = 16;
+/**
+ * The distance from one control's bottom edge to the next control's top edge, measured on the
+ * unchanged base (CI run 46302274305): the fixture's 16px column gap plus the next control's
+ * visible label row (a 19.5px line and the container's 8px gap), the container's own block
+ * padding and negative margin cancelling.
+ */
+const COLUMN_GAP = 43.5;
 
 function readLayout(page: Page): Promise<Layout> {
   return page.evaluate((ids) => {
