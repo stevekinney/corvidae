@@ -595,7 +595,8 @@ export function createAgUiMount(
       if (outcome.reason === 'owned-by-goal' || outcome.reason === 'owned-by-workflow') {
         return notFound('run', runId);
       }
-      if ((await bureau.tasks.get(runId))?.status === 'input-required') {
+      const current = await bureau.tasks.get(runId);
+      if (current?.status === 'input-required') {
         return json(
           {
             code: 'Conflict',

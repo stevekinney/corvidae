@@ -616,9 +616,7 @@ describe('Allow for the rest of this chat, in a tried agent’s chat (COR-1990)'
     expect(await bureau.tasks.get(tried.taskId)).toMatchObject({ status: 'canceled' });
     expect(pendingOf(bureau, tried.taskId)).toHaveLength(0);
     const messages = await handler(
-      new Request(
-        `http://localhost/ag-ui/threads/${encodeURIComponent(tried.contextId)}/messages`,
-      ),
+      new Request(`http://localhost/ag-ui/threads/${encodeURIComponent(tried.contextId)}/messages`),
     );
     expect(messages.status).toBe(200);
     const transcript = JSON.stringify(await messages.json());

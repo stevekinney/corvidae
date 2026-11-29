@@ -546,16 +546,21 @@ describe('cancel', () => {
         const agent = agentFor(served, observer);
         await agent.runAgent({ runId: 'client-parked-cancel' });
         expect(agent.pendingInterrupts).toHaveLength(1);
-        const firstFrame = (await observer.frames())[0];
+        const frames = await observer.frames();
+        const firstFrame = frames[0];
         expect(firstFrame).toBeDefined();
         const runId = String(bureauMetadata(firstFrame!.event)['runId']);
-        expect((await harness.bureau.tasks.get(runId))?.status).toBe('input-required');
+        const parked = await harness.bureau.tasks.get(runId);
+        expect(parked?.status).toBe('input-required');
 
         const address = `${served.base}/ag-ui/runs/${encodeURIComponent(runId)}/cancel`;
         const cancel = await fetch(address, { method: 'POST' });
         expect(cancel.status).toBe(200);
         expect(await cancel.json()).toEqual({ runId, status: 'aborting' });
-        await waitUntil(async () => (await harness.bureau.tasks.get(runId))?.status === 'canceled');
+        await waitUntil(async () => {
+          const canceled = await harness.bureau.tasks.get(runId);
+          return canceled?.status === 'canceled';
+        });
 
         const repeat = await fetch(address, { method: 'POST' });
         expect(repeat.status).toBe(200);
