@@ -182,6 +182,13 @@ export interface RuntimeDetectionVerdict {
 }
 
 /** Judges findings by file against the allowlist: an unlisted site and a stale entry both fail. */
+/** Allowlist entries whose reason is too short to tell a reviewer why the site must stay. */
+export function entriesWithoutReason(
+  allowlist: readonly RuntimeDetectionAllowlistEntry[],
+): RuntimeDetectionAllowlistEntry[] {
+  return allowlist.filter((entry) => entry.reason.trim().length < 20);
+}
+
 export function judge(
   findingsByFile: ReadonlyMap<string, RuntimeDetectionFinding[]>,
   allowlist: readonly RuntimeDetectionAllowlistEntry[],
@@ -243,6 +250,16 @@ export async function scan(
 async function main(): Promise<void> {
   const allowlist: RuntimeDetectionAllowlistEntry[] = await Bun.file(ALLOWLIST_FILE).json();
   const verdict = judge(await scan(), allowlist);
+  const unexplained = entriesWithoutReason(allowlist);
+  if (unexplained.length > 0) {
+    for (const entry of unexplained) {
+      process.stderr.write(
+        `check-runtime-detection — ${entry.file} (${entry.kind}) needs a reason of at least 20 characters in ${ALLOWLIST_FILE}.\n`,
+      );
+    }
+    process.exitCode = 1;
+    return;
+  }
   if (process.argv.includes('--shrink')) {
     await Bun.write(ALLOWLIST_FILE, `${JSON.stringify(verdict.shrunk, null, 2)}\n`);
     process.stdout.write(`check-runtime-detection — shrank ${ALLOWLIST_FILE}.\n`);
