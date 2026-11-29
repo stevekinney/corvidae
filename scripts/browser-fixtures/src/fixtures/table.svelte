@@ -130,7 +130,10 @@
     </TableBody>
   </Table>
 
-  <Table caption="Stored values" fit>
+  <!-- `stackBelow={false}`: this table is the fitted, truncating form (row 16c, COR-2365). A fit table
+       stacks below 640px (COR-2771) and a stacked row wraps a long value whole, so on a phone this
+       fixture holds the table to its columns to keep showing the ellipsis and the tooltip. -->
+  <Table caption="Stored values" fit stackBelow={false}>
     <TableHeader>
       <TableRow>
         <TableHeaderCell label="Key">Key</TableHeaderCell>

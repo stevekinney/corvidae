@@ -121,7 +121,14 @@ test.describe('/health/audit compact controls on touch', () => {
         navigation: page.locator('nav.weft-shell-tab-bar'),
       });
       expect(firstEvent.y).toBeGreaterThanOrEqual(0);
-      expect(firstEvent.y + firstEvent.height).toBeLessThanOrEqual(navigation.y);
+      // COR-2023 (Keep Audit event rows readable on phones) wraps a stacked row's values whole, so at
+      // 320 the first event is a 116px card and its end can fall behind the tab bar. What the test
+      // owes is that the first event is in view without scrolling: its top, and the 44px a finger
+      // needs to open it, are above the tab bar.
+      expect(
+        firstEvent.y + Math.min(firstEvent.height, 44),
+        JSON.stringify({ firstEvent, navigation }),
+      ).toBeLessThanOrEqual(navigation.y);
       expect(
         await events(page)
           .first()
