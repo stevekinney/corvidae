@@ -97,6 +97,10 @@ The distinction matters for assistive technology:
 
 If you find yourself wanting selection state on a `button-group`, you want `segmented-control`. If you find yourself wanting independent actions in a `segmented-control`, you want `button-group`.
 
+## Touch Target
+
+Under a coarse pointer each horizontal option answers a press 44px tall through a hit area that takes no layout space. The control's scroll box would clip that area on its block axis, scrolling or not, so the box pads its block axis to hold it and gives the padding back with a negative margin: each option's 44px hit area stays inside the scroll box, and the painted option keeps its height. A fine pointer is unchanged.
+
 ## Disabled Options
 
 A disabled option is announced as disabled through its native `disabled` attribute, or `aria-disabled="true"` when it is the chosen option or a link. Its face is the disabled text colour on the `--cinder-fill-disabled` chip (3:1 or better in both themes), so the state is not carried by colour alone and shows on a touch screen. Prefer drawing an unavailable option disabled over omitting it when the person needs to know it exists, and point `aria-describedby` at the reason. A disabled `tablist` or `navigation` option keeps a text-only face.

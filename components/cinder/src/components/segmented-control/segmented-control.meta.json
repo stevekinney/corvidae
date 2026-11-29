@@ -9,6 +9,7 @@
     "Picking a view filter where seeing every option beats hiding them inside a toggle or tabs control.",
     "Rendering route-backed filters as real links with `variant=\"navigation\"` and `Segment href`.",
     "Fitting a handful of short tabs, such as six, on one phone row with `spacing=\"compact\"` (8px padding).",
+    "Placing it on a phone: each option's 44px touch area stays inside its scroll box and moves no layout.",
     "Showing an option that is unavailable now as disabled (a flat fill), not omitted, so people see it exists."
   ],
   "avoidWhen": [

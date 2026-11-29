@@ -4,7 +4,10 @@ import { readFileSync } from 'node:fs';
 import { tick } from 'svelte';
 import { SvelteSet } from 'svelte/reactivity';
 
-import { declarationsFor } from '@lostgradient/component-tooling/test/css.ts';
+import {
+  atRuleDeclarationsFor,
+  declarationsFor,
+} from '@lostgradient/component-tooling/test/css.ts';
 import { setupHappyDom, trackTimers } from '@lostgradient/testing';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 
@@ -1445,6 +1448,41 @@ describe('SegmentedControl — spacing', () => {
     // reaches a detached, vertical or lg option.
     expect(css.match(/data-cinder-spacing/g)).toHaveLength(2);
     expect(declarationsFor(css, attachedHorizontal('compact', 'lg')).size).toBe(0);
+  });
+});
+
+// ── The hit area stays inside the scroll box (COR-2807) ─────────────────────
+
+describe('SegmentedControl — the 44px hit area stays inside the scroll box on a coarse pointer', () => {
+  const css = readFileSync(new URL('./segmented-control.css', import.meta.url), 'utf8');
+
+  test('a fine pointer keeps the container padding and margin as the ring room', () => {
+    const container = declarationsFor(css, '.cinder-segmented-control-container');
+    expect(container.get('padding')).toBe('var(--_cinder-segmented-control-ring-room)');
+    expect(container.get('margin')).toBe('calc(-1 * var(--_cinder-segmented-control-ring-room))');
+    expect(container.get('overflow-x')).toBe('auto');
+    expect(container.has('padding-block')).toBe(false);
+    expect(container.has('margin-block')).toBe(false);
+  });
+
+  test('the larger block padding and its matching negative margin exist only under a coarse pointer', () => {
+    const coarse = atRuleDeclarationsFor(
+      css,
+      'media',
+      '(any-pointer: coarse)',
+      '.cinder-segmented-control-container',
+    );
+    expect(coarse.get('padding-block')).toBe('var(--_cinder-segmented-control-hit-room)');
+    expect(coarse.get('margin-block')).toBe('calc(-1 * var(--_cinder-segmented-control-hit-room))');
+    // The room is the larger of the ring room and what the touch minimum asks of the smallest
+    // option, so a hit area never exceeds the padding box.
+    expect(coarse.get('--_cinder-segmented-control-hit-room')?.replaceAll(/\s+/g, ' ')).toBe(
+      'max( var(--_cinder-segmented-control-ring-room), calc((var(--cinder-touch-target-min) - (var(--_cinder-painted-height-sm) - 2px)) / 2) )',
+    );
+    // Nothing outside that media query declares the new padding.
+    expect(css.match(/padding-block: var\(--_cinder-segmented-control-hit-room\)/g)).toHaveLength(
+      1,
+    );
   });
 });
 

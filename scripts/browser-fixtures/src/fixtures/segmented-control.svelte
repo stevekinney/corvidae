@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Segment, SegmentedControl } from '@lostgradient/cinder';
+  import { Button, Segment, SegmentedControl } from '@lostgradient/cinder';
 
   type View = 'source' | 'rendered' | 'diff';
   let smValue = $state<View>('rendered');
@@ -21,6 +21,21 @@
   const query = new URLSearchParams(globalThis.location.search);
   const showCompact = query.has('compact');
   const showDisabled = query.has('disabled');
+  const showTouchReach = query.has('touchReach');
+  // The touch-reach section (COR-2807): five controls, each between two 24px Buttons.
+  const reachControls = [
+    { key: 'attached-sm', label: 'Attached sm', size: 'sm' },
+    { key: 'attached-md', label: 'Attached md', size: 'md' },
+    { key: 'navigation', label: 'Navigation toolbar', size: 'md' },
+    { key: 'tablist', label: 'Tab list', size: 'md' },
+    { key: 'detached-md', label: 'Detached md', size: 'md' },
+  ] as const;
+  let reachValues = $state<Record<string, string>>({
+    'attached-sm': 'queued',
+    'attached-md': 'queued',
+    tablist: 'queued',
+    'detached-md': 'queued',
+  });
   // The disabled section's controls: each has one option that is disabled and a neighbour that is
   // idle, so the spec compares the two faces (COR-2853).
   let disabledAttachedValue = $state('queued');
@@ -121,7 +136,46 @@
   </div>
 {/if}
 
-{#if !showCompact && !showDisabled}
+{#if showTouchReach}
+  <!-- Each column holds a 24px Button, 8px of space, the control, 8px of space, a 24px Button. The
+       spec sets each column to 343px. -->
+  <div class="reach-columns" data-testid="touch-reach">
+    {#each reachControls as control (control.key)}
+      <div class="reach-column" data-testid={`reach-${control.key}`}>
+        <Button size="xs" variant="secondary">{`Before ${control.label}`}</Button>
+        {#if control.key === 'navigation'}
+          <SegmentedControl
+            id={`reach-${control.key}`}
+            variant="navigation"
+            density="toolbar"
+            label={control.label}
+          >
+            {#each runTabs as tab, index (tab.href)}
+              <Segment href={tab.href} current={index === 0}>{tab.label}</Segment>
+            {/each}
+          </SegmentedControl>
+        {:else}
+          <SegmentedControl
+            id={`reach-${control.key}`}
+            size={control.size}
+            detached={control.key === 'detached-md'}
+            variant={control.key === 'tablist' ? 'tablist' : 'radiogroup'}
+            selectionMode="single"
+            bind:value={reachValues[control.key]}
+            label={control.label}
+          >
+            <Segment value="queued">Queued</Segment><Segment value="paused">Paused</Segment><Segment
+              value="done">Done</Segment
+            >
+          </SegmentedControl>
+        {/if}
+        <Button size="xs" variant="secondary">{`After ${control.label}`}</Button>
+      </div>
+    {/each}
+  </div>
+{/if}
+
+{#if !showCompact && !showDisabled && !showTouchReach}
   <div class="example-grid gap-4">
     <SegmentedControl
       id="segmented-sizing-sm"
@@ -239,5 +293,17 @@
   .compact-column {
     display: grid;
     gap: var(--cinder-space-4);
+  }
+
+  .reach-columns {
+    display: grid;
+    gap: var(--cinder-space-6);
+    justify-items: start;
+  }
+
+  .reach-column {
+    display: grid;
+    gap: var(--cinder-space-2);
+    justify-items: start;
   }
 </style>

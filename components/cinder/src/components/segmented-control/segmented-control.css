@@ -385,6 +385,25 @@
     }
   }
 
+  /* COR-2807: the container's `overflow-x: auto` clips its block axis too, scrolling or not, so the
+     hit area above would be cut at the container's padding box: about 34px at `sm` and 38px at
+     `md` of a 44px target. Under the same query that draws the area, the block padding grows to
+     reach it and a matching negative margin hands it back, as the ring room does, so no layout
+     moves and the painted option stays as tall as it was. The room is sized for the smallest
+     option, a `sm` option without a frame (a tab: the painted `sm` height less 2px), because the
+     container cannot read the control's own size variable; every larger option needs less, and
+     the extra room is invisible. A fine pointer keeps the plain rule above exactly. */
+  @media (any-pointer: coarse) {
+    .cinder-segmented-control-container {
+      --_cinder-segmented-control-hit-room: max(
+        var(--_cinder-segmented-control-ring-room),
+        calc((var(--cinder-touch-target-min) - (var(--_cinder-painted-height-sm) - 2px)) / 2)
+      );
+      padding-block: var(--_cinder-segmented-control-hit-room);
+      margin-block: calc(-1 * var(--_cinder-segmented-control-hit-room));
+    }
+  }
+
   .cinder-segmented-control[data-cinder-size='sm'] .cinder-segmented-control-option {
     padding-block: var(--cinder-space-1);
     padding-inline: var(--cinder-space-2);
