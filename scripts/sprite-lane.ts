@@ -21,7 +21,7 @@
  * environment: it is never on a command line or written to the Sprite's disk. `--force` executes
  * every task instead of replaying the cache (use it with `--repeat` to measure stability).
  *
- * Each run's log, result and JUnit reports land in `tmp/sprite-lane/<sprite>/<run>/` under the
+ * Each run's log and result land in `tmp/sprite-lane/<sprite>/<run>/` under the
  * main checkout. The Sprite is destroyed at the end, whatever happened, unless `--keep` is given.
  * Requires the `sprite` command line, signed in (`sprite org list`).
  *
@@ -29,7 +29,7 @@
  * usage.
  */
 
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -63,6 +63,9 @@ const UPLOADED_RUN = 'sprite-lane-run.sh';
 /** How long one wait call lasts on the Sprite before it reports `pending` and is reissued. */
 const WAIT_ROUNDS = 40;
 const WAIT_ROUND_SECONDS = 15;
+/** The encoded bytes fetched per call, below the ~64 KB that `sprite exec` returns reliably. */
+const TRANSFER_CHUNK_BYTES = 48 * 1024;
+const TRANSFER_ATTEMPTS = 4;
 /** Wait calls in a row that may fail to connect before the run is reported lost. */
 const CONNECTION_FAILURES_ALLOWED = 5;
 /** A run still unfinished after this many wait calls (about four hours) is reported as stalled. */
@@ -176,9 +179,10 @@ sudo systemctl disable --now postgresql || true
 bun_binary=$( { [ -x "$HOME/.bun/bin/bun" ] && [ "$("$HOME/.bun/bin/bun" --version)" = ${shellQuote(bunVersion)} ] && echo "$HOME/.bun/bin/bun"; } || bun -e 'console.log(process.execPath)')
 node_binary=$(node -p 'process.execPath')
 postgres_bin=$(ls -d /usr/lib/postgresql/*/bin | tail -n 1)
+# Export only what CI's runner also sets: a variable turbo.json hashes (CORVIDAE_NODE_BINARY is one)
+# would give every task a different cache key from CI's. The real node is found first on PATH.
 cat > ${LANE}/env.sh <<ENVIRONMENT
 export PATH="$HOME/corvidae/node_modules/.bin:$(dirname "$bun_binary"):$(dirname "$node_binary"):$postgres_bin:\\$PATH"
-export CORVIDAE_NODE_BINARY="$node_binary"
 export CI=true
 ENVIRONMENT
 . ${LANE}/env.sh
@@ -190,9 +194,9 @@ echo "SPRITE_LANE versions os=$VERSION_ID postgres=$("$postgres_bin/postgres" --
 }
 
 /**
- * The script one run executes, detached on the Sprite. It writes `<run>/log`, packs every
- * `test-output/junit` directory into `<run>/junit.tgz`, and writes `<run>/done` last, so `done`
- * existing means everything else is in place.
+ * The script one run executes, detached on the Sprite. It writes `<run>/log`, then `<run>/done`
+ * last, so `done` existing means the log is complete. (The isolated lane writes no JUnit reports:
+ * `bun-test-selected.ts` runs it, and only the fast lanes' `bun-test-junit.ts` writes them.)
  */
 export function runScript(mainCommand: string, separateCommand: string): string {
   return `#!/bin/bash
@@ -213,8 +217,6 @@ rm -rf .turbo/cache
   separate_exit=$?
   end=$(date +%s)
 } > "$directory/log" 2>&1
-find . -path ./node_modules -prune -o -type d -path '*/test-output/junit' -print0 \\
-  | tar --null -czf "$directory/junit.tgz" --files-from=- 2>/dev/null
 echo "$main_exit $separate_exit $((middle - start)) $((end - middle))" > "$directory/done"
 `;
 }
@@ -232,7 +234,8 @@ export function launchCommand(label: string): string {
     'if [ -n "$TURBO_TOKEN" ]; then export TURBO_TOKEN TURBO_TEAM; else unset TURBO_TOKEN TURBO_TEAM; fi',
     `setsid nohup ${LANE}/run.sh ${shellQuote(label)} </dev/null >/dev/null 2>&1 &`,
     'echo SPRITE_LANE launched',
-  ].join('; ');
+    // One command per line: `&` already ends a command, and `&;` is a shell syntax error.
+  ].join('\n');
 }
 
 /** One bounded wait on the Sprite: `done <fields>` when the run finished, else `pending`. */
@@ -366,16 +369,53 @@ function waitForRun(context: SpriteLaneContext, label: string): string {
   );
 }
 
+/** Read one chunk of an encoded file: `size` bytes from `offset`, with the command's result. */
+export function chunkCommand(path: string, offset: number, size: number): string {
+  return `tail -c +${offset + 1} ${path} | head -c ${size}`;
+}
+
+/** Encode a file for chunked transfer, and print its encoded length and the original's digest. */
+export function encodeCommand(path: string): string {
+  return `gzip -c ${path} | base64 -w0 > ${path}.b64 && echo "SPRITE_LANE encoded $(wc -c < ${path}.b64) $(sha256sum ${path} | cut -d' ' -f1)"`;
+}
+
+/**
+ * Copy a file off the Sprite. `sprite exec` drops the connection on a large standard output (a
+ * 4 MB log came back empty with "connection closed", and anything above about 64 KB failed some
+ * of the time), so the file goes gzipped and base64-encoded in `TRANSFER_CHUNK_BYTES` pieces, each
+ * retried, and the result is checked against the original's SHA-256.
+ */
+function fetchFile(context: SpriteLaneContext, path: string): Buffer {
+  const encoded = marker(exec(context, encodeCommand(path)).stdout, 'encoded');
+  const [lengthText, digest] = encoded?.split(' ') ?? [];
+  const length = Number(lengthText);
+  if (!Number.isInteger(length) || digest === undefined) {
+    throw new Error(`could not encode ${path} on the Sprite`);
+  }
+  const pieces: string[] = [];
+  for (let offset = 0; offset < length; offset += TRANSFER_CHUNK_BYTES) {
+    const size = Math.min(TRANSFER_CHUNK_BYTES, length - offset);
+    let piece: string | undefined;
+    for (let attempt = 0; attempt < TRANSFER_ATTEMPTS && piece === undefined; attempt += 1) {
+      const result = exec(context, chunkCommand(`${path}.b64`, offset, size));
+      if (result.code === 0 && result.stdout.length === size) piece = result.stdout;
+    }
+    if (piece === undefined) throw new Error(`could not copy ${path} off the Sprite at ${offset}`);
+    pieces.push(piece);
+  }
+  const contents = Buffer.from(Bun.gunzipSync(Buffer.from(pieces.join(''), 'base64')));
+  if (createHash('sha256').update(contents).digest('hex') !== digest) {
+    throw new Error(`${path} changed in transfer from the Sprite`);
+  }
+  return contents;
+}
+
 function collectRun(context: SpriteLaneContext, label: string, fields: string): RunResult {
   const [mainExit, separateExit, mainSeconds, separateSeconds] = parseDone(fields);
   const directory = join(context.outputDirectory, label);
   mkdirSync(directory, { recursive: true });
-  const log = exec(context, `cat ${LANE}/runs/${label}/log`).stdout;
+  const log = fetchFile(context, `${LANE}/runs/${label}/log`).toString('utf8');
   writeFileSync(join(directory, 'log'), log);
-  const archive = exec(context, `base64 -w0 ${LANE}/runs/${label}/junit.tgz`);
-  if (archive.code === 0 && archive.stdout.trim() !== '') {
-    writeFileSync(join(directory, 'junit.tgz'), Buffer.from(archive.stdout.trim(), 'base64'));
-  }
   const summary = parseCacheSummary(log);
   const result: RunResult = {
     label,

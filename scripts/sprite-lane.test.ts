@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test';
+import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -118,10 +119,26 @@ describe('sprite lane commands', () => {
     expect(script).toContain('SPRITE_LANE versions os=$VERSION_ID');
   });
 
-  it('writes the done file last, after the log and the JUnit archive', () => {
+  it('writes the done file last, after the log is closed', () => {
     const script = runScript('turbo run test:slow', 'turbo run other');
-    expect(script.indexOf('junit.tgz')).toBeLessThan(script.indexOf('/done"'));
+    expect(script.indexOf('> "$directory/log"')).toBeLessThan(script.indexOf('/done"'));
     expect(script).toContain(`bun scripts/run-exclusively.ts --shared 'turbo run test:slow'`);
+  });
+
+  it('exports no variable a turbo.json task hashes except CI, so cache keys match CI', () => {
+    const configuration = readFileSync(join(repositoryRoot, 'turbo.json'), 'utf8');
+    const hashed = new Set(
+      [...configuration.matchAll(/"env":\s*\[([^\]]*)\]/g)].flatMap((match) =>
+        [...(match[1] ?? '').matchAll(/"([A-Z0-9_]+)"/g)].map((name) => name[1] ?? ''),
+      ),
+    );
+    expect(hashed.has('CORVIDAE_NODE_BINARY')).toBe(true);
+    const exported = [
+      ...setupScript('https://example.test/corvidae.git', 'abc1234', '1.4.4').matchAll(
+        /^export ([A-Z0-9_]+)=/gm,
+      ),
+    ].map((match) => match[1] ?? '');
+    expect(exported.filter((name) => hashed.has(name))).toEqual(['CI']);
   });
 
   it('waits a bounded number of rounds for the done file, then reports pending', () => {
@@ -136,6 +153,15 @@ describe('sprite lane commands', () => {
     expect(command).toContain('IFS= read -r TURBO_TOKEN');
     expect(command).toContain('setsid nohup');
     expect(command).toEndWith('echo SPRITE_LANE launched');
+  });
+
+  it('never follows the background & with a separator, which bash rejects', () => {
+    expect(launchCommand('run-1')).not.toMatch(/&\s*;/);
+    expect(
+      launchCommand('run-1')
+        .split('\n')
+        .find((line) => line.includes('setsid')),
+    ).toEndWith('&');
   });
 });
 
@@ -199,17 +225,48 @@ function script(command: string[]): string {
   return command[0] === 'sprite' && command[1] === 'exec' ? (command.at(-1) ?? '') : '';
 }
 
+/** A log that does not compress into one chunk: each line carries a distinct digest. */
+const healthyLog = `${Array.from(
+  { length: 4_000 },
+  (_, index) => `(pass) test ${createHash('sha256').update(String(index)).digest('hex')}\n`,
+).join('')}Cached:    50 cached, 51 total\n`;
+
+/**
+ * Serve `contents` the way the Sprite does for `fetchFile`: the encode step reports the encoded
+ * length and the digest, and each chunk call returns that slice, failing the first time at
+ * `failFirstAt` (an offset) to stand in for a dropped connection.
+ */
+function serveFile(
+  contents: string,
+  options: { failFirstAt?: number; digest?: string } = {},
+): (body: string) => Partial<RunnerResult> | undefined {
+  const encoded = Buffer.from(Bun.gzipSync(Buffer.from(contents))).toString('base64');
+  const digest = options.digest ?? createHash('sha256').update(contents).digest('hex');
+  let failed = false;
+  return (body) => {
+    if (body.startsWith('gzip -c'))
+      return { stdout: `SPRITE_LANE encoded ${encoded.length} ${digest}\n` };
+    const chunk = /^tail -c \+(\d+) \S+ \| head -c (\d+)$/.exec(body);
+    if (chunk === null) return undefined;
+    const offset = Number(chunk[1]) - 1;
+    if (offset === options.failFirstAt && !failed) {
+      failed = true;
+      return { code: 1, stderr: 'Error: connection closed' };
+    }
+    return { stdout: encoded.slice(offset, offset + Number(chunk[2])) };
+  };
+}
+
 function healthySprite(
   done = '0 0 120 30',
+  file = serveFile(healthyLog),
 ): (command: string[], options?: RunnerOptions) => Partial<RunnerResult> {
   return (command) => {
     const body = script(command);
     if (body.includes('/setup.sh')) return { stdout: `${versionsLine}\n` };
     if (body.includes('setsid nohup')) return { stdout: 'SPRITE_LANE launched\n' };
     if (body.includes('seq 1')) return { stdout: `SPRITE_LANE done ${done}\n` };
-    if (body.startsWith('cat ')) return { stdout: 'Cached:    50 cached, 51 total\n' };
-    if (body.startsWith('base64')) return { stdout: Buffer.from('archive').toString('base64') };
-    return {};
+    return file(body) ?? {};
   };
 }
 
@@ -240,9 +297,31 @@ describe('runSpriteLane', () => {
     expect(calls[0]?.command).toEqual(['sprite', 'create', 'corvidae-lane-test']);
     expect(calls.at(-1)?.command).toEqual(['sprite', 'destroy', 'corvidae-lane-test', '--force']);
     expect(result.destroyed).toBe(true);
-    expect(readFileSync(join(result.runs[0]?.directory ?? '', 'junit.tgz'), 'utf8')).toBe(
-      'archive',
+    expect(readFileSync(join(result.runs[0]?.directory ?? '', 'log'), 'utf8')).toBe(healthyLog);
+  });
+
+  it('copies a log larger than one chunk in pieces, retrying a dropped chunk', () => {
+    const { runner, calls } = fakeSprite(
+      healthySprite('0 0 120 30', serveFile(healthyLog, { failFirstAt: 48 * 1024 })),
     );
+    const result = runSpriteLane(context(runner), defaults);
+    expect(result.code).toBe(0);
+    const chunks = calls.filter((call) => script(call.command).startsWith('tail -c'));
+    expect(chunks.length).toBeGreaterThan(1);
+    expect(
+      chunks.every((call) => Number(/head -c (\d+)/.exec(script(call.command))?.[1]) <= 48 * 1024),
+    ).toBe(true);
+    expect(readFileSync(join(result.runs[0]?.directory ?? '', 'log'), 'utf8')).toBe(healthyLog);
+  });
+
+  it('refuses a log whose digest does not match what the Sprite sent', () => {
+    const { runner } = fakeSprite(
+      healthySprite('0 0 120 30', serveFile(healthyLog, { digest: '0'.repeat(64) })),
+    );
+    const result = runSpriteLane(context(runner), defaults);
+    expect(result.code).toBe(1);
+    expect(result.problems[0]).toContain('changed in transfer');
+    expect(result.destroyed).toBe(true);
   });
 
   it('sends the cache token on standard input and never in a command', () => {
