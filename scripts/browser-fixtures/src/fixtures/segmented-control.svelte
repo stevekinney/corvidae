@@ -233,15 +233,11 @@
     justify-items: start;
   }
 
-  .disabled-column {
-    display: grid;
-    gap: 1rem;
-    inline-size: 343px;
-  }
-
+  /* The spec sets each column's width to 343px (a 375px phone with 16px gutters), as DataTable's
+     fit spec sets its fixture's, so the stylesheet holds no raw length. */
+  .disabled-column,
   .compact-column {
     display: grid;
-    gap: 1rem;
-    inline-size: 343px;
+    gap: var(--cinder-space-4);
   }
 </style>

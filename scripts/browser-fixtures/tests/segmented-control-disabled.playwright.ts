@@ -20,7 +20,7 @@
 import { THEME_STORAGE_KEY, themeContextOptions } from '@lostgradient/testing';
 import { expect, test, type Page } from '@playwright/test';
 
-import { fixtureRoute } from './layout-fixture.ts';
+import { fixtureRoute, setFixtureWidth } from './layout-fixture.ts';
 
 const TRANSPARENT = 'rgba(0, 0, 0, 0)';
 /** The pixel tolerance for a rect the change must not move. */
@@ -37,7 +37,10 @@ async function openDisabled(page: Page, width: number, theme?: 'light' | 'dark')
   }
   await page.setViewportSize({ width, height: 900 });
   await page.goto(`${fixtureRoute('segmented-control')}&disabled=1`, { waitUntil: 'load' });
-  await page.getByTestId('disabled-column').waitFor({ state: 'visible' });
+  const column = page.getByTestId('disabled-column');
+  await column.waitFor({ state: 'visible' });
+  // A 375px phone with 16px gutters leaves the column 343px.
+  await setFixtureWidth(column, '343px');
 }
 
 /** The computed face of the option named `name` in the control `id`. */
