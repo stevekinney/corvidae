@@ -11,7 +11,7 @@ import type { ObjectPresigner } from './presign.ts';
 
 const PRESIGNED_URL_LIFETIME_SECONDS = 300;
 
-async function drain(response: Response): Promise<number> {
+export async function drain(response: Response): Promise<number> {
   await response.arrayBuffer();
   return response.status;
 }
@@ -19,7 +19,7 @@ async function drain(response: Response): Promise<number> {
 type XmlNode = { readonly name: string; readonly children: XmlNode[]; text: string };
 
 /** Parse the listing as XML so malformed tokens and nested extension fields cannot impersonate root fields. */
-function parseXml(xml: string): XmlNode {
+export function parseXml(xml: string): XmlNode {
   const stack: XmlNode[] = [];
   let root: XmlNode | undefined;
   const parser = new SaxesParser();
@@ -56,7 +56,7 @@ function direct(node: XmlNode, name: string): readonly XmlNode[] {
   return node.children.filter((child) => child.name === name);
 }
 
-function field(node: XmlNode, name: string, required = false): string | undefined {
+export function field(node: XmlNode, name: string, required = false): string | undefined {
   const fields = direct(node, name);
   if (fields.length > 1 || (required && fields.length !== 1)) throw new Error('MalformedListing');
   const found = fields[0];
@@ -175,7 +175,7 @@ export function createS3ObjectOperations(
   };
 }
 
-function errorCodeFromBody(text: string, status: number): string {
+export function errorCodeFromBody(text: string, status: number): string {
   try {
     const code = field(parseXml(text), 'Code');
     return code !== undefined && /^[A-Za-z0-9_.-]{1,64}$/.test(code) ? code : `HTTP${status}`;

@@ -1,3 +1,16 @@
+export {
+  abortMultipartUpload,
+  completeMultipartUpload,
+  presignObjectUpload,
+  presignUploadPart,
+  startMultipartUpload,
+} from './multipart.ts';
+export type {
+  MultipartUploadOptions,
+  PresignedUploadOptions,
+  PresignedUploadPartOptions,
+  UploadedPart,
+} from './multipart.ts';
 export { ObjectStoreError } from './operations.ts';
 export type {
   ListedObject,
