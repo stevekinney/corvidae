@@ -45,6 +45,7 @@ export const appFixtureDeclarations = {
   'grouped-list': ['assertion'],
   'grouped-list-more': ['assertion'],
   'grouped-list-header-edge': ['assertion'],
+  'shared-surfaces': ['assertion'],
   'color-picker': ['assertion'],
   'area-chart': ['assertion'],
   'line-chart': ['assertion'],

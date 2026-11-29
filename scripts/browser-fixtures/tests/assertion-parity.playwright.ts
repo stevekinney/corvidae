@@ -93,7 +93,8 @@ for (const [density, blockToken, inlineToken, bodyBlockToken, bodyInlineToken] o
           return getComputedStyle(probe).getPropertyValue(property);
         };
         const values = {
-          backdrop: resolve('background-color', 'surface'),
+          // The GroupedList's raised surface (2026-11-28 review).
+          backdrop: resolve('background-color', 'surface-raised'),
           defaultFontSize: resolve('font-size', 'text-xs'),
           background: resolve('background-color', overrides.background),
           foreground: resolve('color', overrides.foreground),
@@ -104,6 +105,12 @@ for (const [density, blockToken, inlineToken, bodyBlockToken, bodyInlineToken] o
           bodyFontSize: resolve('font-size', 'text-sm'),
           bodyBlock: resolve('padding-block-start', bodyBlockToken),
           bodyInline: resolve('padding-inline-start', bodyInlineToken),
+          // A framed table's first column starts on a GroupedList row's 16px text inset, or
+          // further in when its density pads more (2026-11-28 review).
+          edgeInline: `${Math.max(
+            Number.parseFloat(resolve('padding-inline-start', 'space-4')),
+            Number.parseFloat(resolve('padding-inline-start', bodyInlineToken)),
+          )}px`,
         };
         probe.remove();
         return values;
@@ -113,7 +120,7 @@ for (const [density, blockToken, inlineToken, bodyBlockToken, bodyInlineToken] o
 
     expect(defaults.backgroundColor).toBe('rgba(0, 0, 0, 0)');
     expect(defaults.fontSize).toBe(expected.defaultFontSize);
-    expect(defaults.paddingInlineStart).toBe(expected.bodyInline);
+    expect(defaults.paddingInlineStart).toBe(expected.edgeInline);
     await expect(cell).toHaveCSS('background-color', expected.background);
     await expect(cell).toHaveCSS('color', expected.foreground);
     await expect(cell).toHaveCSS('font-size', expected.fontSize);
@@ -123,7 +130,7 @@ for (const [density, blockToken, inlineToken, bodyBlockToken, bodyInlineToken] o
     await expect(indicator).toHaveCSS('color', expected.foreground);
     await expect(body).toHaveCSS('font-size', expected.bodyFontSize);
     await expect(body).toHaveCSS('padding-block-start', expected.bodyBlock);
-    await expect(body).toHaveCSS('padding-inline-start', expected.bodyInline);
+    await expect(body).toHaveCSS('padding-inline-start', expected.edgeInline);
     await expect(header).toHaveCSS('background-color', expected.backdrop);
 
     await sort.hover();

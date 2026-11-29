@@ -27,7 +27,7 @@ import {
   SourceConflictError,
 } from './definition-source';
 import { type ObjectLocation } from './object-operations';
-import type { ObjectWriteCondition, S3ObjectStoreOperations } from '@lostgradient/object-store';
+import type { ObjectWriteCondition, S3ObjectStoreOperations } from '@lostgradient/hoard';
 import { OBJECT_POLL_INTERVAL_MILLISECONDS, createPolledObjects } from './polled-objects';
 import { assertSafeIdentifier } from './safe-identifier';
 
