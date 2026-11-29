@@ -1,7 +1,7 @@
 {
   "issue": "COR-2793_COR-2849_COR-2854",
   "branch": "chef/timeline-payload",
-  "checkedAt": "fcaa16e6d532eefe2bba7c1037cb6ce246f0c39d",
+  "checkedAt": "99fd79d805992a913d75a33a09a344fd8eb82852",
   "briefVersion": "9bbc91e7664a",
   "status": "READY",
   "criteria": [
@@ -63,7 +63,7 @@
     {
       "id": "COR-2849/AC4",
       "status": "met-on-branch",
-      "evidence": "Implemented, NOT VERIFIED (CI-only): timeline-no-timestamp.playwright.ts. Pinned control values at 188c8d52af are not recorded (they need a browser at that commit); the spec holds the control to the relational bound"
+      "evidence": "Spec timeline-no-timestamp.playwright.ts passed in targeted CI run 46296096425 at 8756c834ab; the control rects are now pinned within 0.5px from probe run 46296092919 on main (main's CSS stands in for 188c8d52af), compared as offsets from the body and title origin. The pinned version has not yet run in CI"
     },
     {
       "id": "COR-2849/AC5",
@@ -103,7 +103,7 @@
     {
       "id": "COR-2854/AC3",
       "status": "met-on-branch",
-      "evidence": "Implemented, NOT VERIFIED (CI-only): the 600px test holds the line to one line with values inside; pinned rects at 188c8d52af are not recorded (they need a browser at that commit)"
+      "evidence": "The 600px line and pair rects are pinned within 0.5px from probe run 46296092919 on main (stands in for 188c8d52af), relative to the card origin; the pinned version has not yet run in CI"
     },
     {
       "id": "COR-2854/AC4",
@@ -113,7 +113,7 @@
     {
       "id": "COR-2854/AC5",
       "status": "met-on-branch",
-      "evidence": "Implemented, NOT VERIFIED (CI-only): relational header-row assertion; rects at 188c8d52af not pinned; existing pointer-target and header-count specs are the coordinator's to run"
+      "evidence": "The count, Copy and switch rects are pinned within 0.5px from probe run 46296092919 on main, relative to the card origin; the pinned version has not yet run in CI; existing pointer-target and header-count specs are the coordinator's to run"
     },
     {
       "id": "COR-2854/AC6",
