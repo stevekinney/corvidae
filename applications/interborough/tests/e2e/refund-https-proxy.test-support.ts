@@ -50,6 +50,9 @@ export async function startRefundProxy(directory: string) {
   const proxy = Bun.serve({
     hostname: '127.0.0.1',
     port: 0,
+    // Bun closes an idle request after ten seconds, which would raise an ingress abort the client
+    // never made; only the client or the hang guard may end a request here.
+    idleTimeout: 0,
     tls: { key: await Bun.file(key).text(), cert: await Bun.file(certificate).text() },
     // The failure is retained for drain(); the client also receives a non-success response.
     error() {
