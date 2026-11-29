@@ -119,6 +119,7 @@
   .cinder-list-detail[data-cinder-layout='split']:not([data-cinder-list-collapsed])
     .cinder-list-detail__split:has(> .cinder-list-detail__toggle)
     .cinder-list-detail__list {
+    /* @runtime-state */
     --cinder-list-detail-handle-inset: calc(
       var(--cinder-button-height-sm) + var(--cinder-space-1) * 2 - var(--cinder-space-3)
     );
