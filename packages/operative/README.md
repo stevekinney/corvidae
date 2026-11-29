@@ -1,5 +1,7 @@
 # Operative
 
+This package runs on Cloudflare Workers with `nodejs_compat`.
+
 `@lostgradient/operative` is Corvidae's provider-agnostic agent runtime. It owns the loop that assembles context, calls a generate function, executes tools, records steps, handles stop conditions, emits events, manages sessions, and coordinates advanced runtime behavior.
 
 ## Workspace usage
