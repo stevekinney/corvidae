@@ -106,7 +106,18 @@ The script refuses, and copies nothing, when the run's head SHA is not the curre
 
 A fixture with no baseline yet does not get an actual from this route. Block mode (`CINDER_VISUAL_DIFF=block`, which the job sets) throws the missing-baseline error in `captureBlockMode` before it calls `toHaveScreenshot`, so Playwright never writes an `-actual.png` for it. The first baseline for a new fixture needs the local Docker pass (`bun run test:browser:update:docker`). The script would map a `new` actual if one appeared, but the job does not upload one today.
 
-A CI run does not write `provenance.json`, so this route changes images only; it is for a baseline whose source commit is already recorded, and a full refresh still runs the Docker workflow above.
+A CI run does not write `provenance.json`, so this route changes images only; it is for a baseline whose source commit is already recorded. A full refresh runs the Docker workflow above, or its CI form below.
+
+## Refreshing on CI
+
+A full refresh can render in CI's ephemeral arm64 runners instead of on this host, where load and memory pressure fail it or keep it from starting (COR-2856). It renders every baseline and applies the same way the local refresh does.
+
+- Commit and push the branch. Run `gh workflow run baseline-refresh.yml --ref <branch>` and note the run id. The workflow dispatches only once it is on `main`, and it runs the workflow and scripts from the branch it names, so the branch has to contain them.
+- `baseline-refresh.yml` renders six shards on `ubuntu-24.04-arm`. Each shard runs `bun scripts/browser-fixtures/scripts/refresh-baselines-ci.ts render`, which calls this guide's own Docker wrapper. With no `container:`, the runner builds and runs `scripts/browser-fixtures/Dockerfile` natively on arm64, so it is the authoritative renderer and the authenticity check holds.
+- Its merge job refuses, and uploads nothing, unless the shards are every shard of one full render of the dispatched commit on one renderer. It refuses a missing shard, another commit, a component scope, a shard with no provenance or report, differing provenance, an exit code other than 0 or 1, differing manifests, or a baseline two shards both rendered. Otherwise it uploads `baseline-refresh-<run id>`: the union of the shards' baselines, each shard's report, and one `provenance.json` with the combined exit code.
+- On a checkout at that commit, run `bun scripts/browser-fixtures/scripts/refresh-baselines-ci.ts apply <run id>` (`--accept-behavioural-failures` as for the local refresh). It downloads the artifact and refuses when its commit is not `HEAD`; a push after the dispatch means dispatching again at the new head. Then it hands the run to the local refresh's own decide, report and apply step.
+
+The merged run is a full, unfiltered render, so unlike a locally sharded run (`-- --shard=<n>/<total>`), which keeps every orphan and writes a top-level `provenance.json` per shard, it deletes orphans and writes one record. Review the report and `git status`, and commit, as for a local refresh. Prefer it for a full refresh, or whenever this host is loaded. A component-scoped refresh (`CINDER_TEST_COMPONENTS`) stays local: the CI path renders the full set only.
 
 ## The review report
 
