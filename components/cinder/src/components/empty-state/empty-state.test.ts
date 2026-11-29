@@ -273,6 +273,9 @@ describe('EmptyState kind', () => {
       props: { title: 'No matches', kind: 'filtered', onClearFilters },
     });
     expect(rootOf(container)?.getAttribute('data-cinder-kind')).toBe('filtered');
+    expect(
+      container.querySelector('.cinder-empty-state-action')?.getAttribute('data-cinder-clear-only'),
+    ).toBe('');
     await fireEvent.click(getByRole('button', { name: 'Clear filters' }));
     expect(onClearFilters).toHaveBeenCalledTimes(1);
   });
@@ -294,6 +297,9 @@ describe('EmptyState kind', () => {
     });
     const buttons = [...container.querySelectorAll('.cinder-empty-state-action button')];
     expect(buttons.map((button) => button.textContent?.trim())).toEqual(['Reset', 'Add item']);
+    expect(
+      container.querySelector('.cinder-empty-state-action')?.hasAttribute('data-cinder-clear-only'),
+    ).toBe(false);
   });
 
   test('done renders its action, so a quiet link can follow the confirmation', () => {
@@ -539,6 +545,14 @@ describe('EmptyState restyle', () => {
     expect(action.get('flex-wrap')).toBe('wrap');
     expect(action.get('justify-content')).toBe('flex-end');
     expect(action.get('max-inline-size')).toBe('60ch');
+  });
+
+  test('centres only the clear-only recovery action', () => {
+    const action = declarationsFor(
+      emptyStateCss,
+      '.cinder-empty-state-action[data-cinder-clear-only]',
+    );
+    expect(action.get('justify-content')).toBe('center');
   });
 
   test('names its group by the title', () => {

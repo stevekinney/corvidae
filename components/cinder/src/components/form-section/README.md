@@ -65,6 +65,7 @@ A section with no children draws its heading and description alone, for a list t
 | `class` | `string` | no | — | Additional class merged with `.cinder-form-section`. |
 | `columns` | `1` \| `2` \| `3` \| `4` | no | — | Column ceiling. Container queries pick the actual rendered count. Default 2. |
 | `description` | `string` | no | — | Optional descriptive paragraph rendered under the heading/legend. |
+| `gap` | `"default"` \| `"loose"` | no | `"default"` | Space between ungrouped fields. `loose` uses Cinder's `space-6` step. |
 | `grouped` | `boolean` | no | — | Draws the children as one card on the GroupedList's surface, each child separated from the next by a divider, under a heading sized by its level as a Section title is, and its description. For a page of settings: the children are `SettingRow`s, and a grouped section is always one column. |
 | `heading` | `string` | no | — | Heading text rendered as `<h{level}>`. |
 | `headingLevel` | `2` \| `3` \| `4` \| `5` \| `6` | no | — | Heading level. Default 2. |
