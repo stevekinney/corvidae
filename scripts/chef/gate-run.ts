@@ -25,7 +25,10 @@
 // and a commit with no `(#123)` suffix is named by its short hash.
 //
 // `control` runs a command alternately in a candidate and a base tree and compares how often each
-// fails, which tells a shared or pre-existing failure from one the candidate introduced.
+// fails, which tells a shared or pre-existing failure from one the candidate introduced. Each row
+// names the failing tests it saw (Bun `(fail)` lines and Playwright failure headings, at most ten).
+// Keep its `--json` result in a file (`... --json > <file>`): `delivery-request.ts prepare
+// --shared-failure "<job>=<file>"` reads it as the evidence that the base fails the same way.
 //
 // When many unrelated tests time out together (`read` counts the timeouts and, from
 // `starvedTimeoutCount` of them, says so), the host was starved, not the change broken: rerun only
@@ -52,7 +55,11 @@ import {
 
 export { UsageError };
 
-const failedTestLimit = 10;
+/** How many failing test names `read` and each `control` row keep. */
+export const failedTestLimit = 10;
+
+/** A Playwright failure heading, `  1) [chromium] › tests/e2e/x.spec.ts:69:3 › title`. */
+const playwrightFailure = /^\s*\d+\) \[[\w-]+\] › (.+?)\s*$/;
 
 /** `clean` is `undefined` when the status could not be read: unknown is never clean. */
 export interface TreeState {
@@ -143,6 +150,8 @@ export function readGateLog(text: string): GateLogSummary {
         .trim();
       if (name !== '') failedTests.push(name);
     }
+    const playwright = playwrightFailure.exec(line)?.[1];
+    if (playwright !== undefined) failedTests.push(playwright);
     if (line.includes('over budget')) overBudget += 1;
     if (timeoutPattern.test(line)) timedOut += 1;
   }

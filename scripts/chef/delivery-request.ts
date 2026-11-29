@@ -7,6 +7,7 @@
 //       --base <sha> --run <id> [--project <name>] --issue <ID> [--issue <ID> ...]
 //       [--route branch|pull-request] [--no-track] [--no-close] [--leave-open <ID> ...]
 //       [--classification behavior|no-behavior] [--context <json>] [--source-criteria <json>] [--wait-minutes <n>]
+//       [--shared-failure "<job name>=<control result file | run id>" ...]
 //       [--config <file>] [--json]
 //   bun scripts/chef/delivery-request.ts check --file <json> --digest <sha256>
 //       [--head <sha>] [--state-directory <dir>] [--config <file>] [--json]
@@ -45,6 +46,17 @@
 //      and prepare again. The execution state's authority is the project lease's
 //      (`project:<id>`, owner `linear:<run>`, from `linear.ts lease`) when `--project` is given.
 //      Without a project, every member instead retains its current `issue:<identifier>` claim.
+//   A bound run red only on failures `main` already has (AGENTS.md "Gate on local checks") lands
+//   through `--shared-failure`, repeatable, run once the bound run has finished red: the
+//   coordinator names each failed job with its evidence, either a `gate-run.ts control --json` result
+//   in which the base fails on the job's failing tests, or the id of a run on another branch whose
+//   same job failed on the same tests (`shared-failures.ts`). `prepare` refuses an entry whose
+//   evidence does not show the same failure, and a run whose failed jobs the entries do not all
+//   cover (`Evidence aggregate` needs none, but needs another failed job). The entries enter the
+//   digest-pinned file, and the earlier approval of the same request is replaced by the one that
+//   carries them, before any merge; `check` and `deliver.ts` then pass the red run, and the delivery
+//   report and completion comment list each accepted entry. Delivery infers nothing: a failed job
+//   without an entry still refuses.
 //   Members are tracked and closed on delivery by default (`--no-track` tracks none, `--no-close`
 //   closes none, `--leave-open <ID>` keeps one open). `--route` is the approval's route, `branch`
 //   unless the head lands by pull request; one-way doors need `pull-request`.
@@ -68,6 +80,7 @@ import { join, resolve } from 'node:path';
 
 import { readBatchBrief, refusalReasons, sourceContext } from './brief.ts';
 import { candidatePreflight } from './candidate-preflight.ts';
+import type { RunFailures } from './ci-compare.ts';
 import { createGitHubCiEvidenceProvider } from './ci-evidence-github.ts';
 import {
   CiEvidenceError,
@@ -118,6 +131,7 @@ import {
 } from './process-runner.ts';
 import { DEFAULT_CONFIGURATION_PATH, loadRepositoryConfig } from './repository-config.ts';
 import { resolveMainCheckout } from './repository-locations.ts';
+import { acceptSharedFailures, SharedFailureError, type SharedFailure } from './shared-failures.ts';
 import { inputsFromPlan } from './targeted-inputs.ts';
 import { dispatchVerificationRun, type VerificationBinding } from './targeted-run.ts';
 import {
@@ -169,6 +183,11 @@ export interface PrepareOptions {
   /** Coordinator-approved, per-member test bindings required before automatic PR reuse. */
   sourceCriteria?: PullRequestSourceCriteriaBinding | undefined;
   waitMinutes: number;
+  /**
+   * `<job name>=<evidence>` entries: failed jobs of the bound run accepted as `main`'s own failure
+   * (`shared-failures.ts`). Each is verified against the failed run before it is recorded.
+   */
+  sharedFailures?: string[] | undefined;
 }
 
 export interface PrepareResult {
@@ -215,6 +234,8 @@ export interface PrepareDependencies {
   preflight: typeof candidatePreflight;
   /** The current time in epoch milliseconds, read when the saved members are written and read. */
   now: () => number;
+  /** A run's failed jobs and tests for `--shared-failure`; `ci-compare.ts`'s `readFailures` by default. */
+  readRunFailures?: (id: string) => RunFailures;
 }
 
 function operationIdOf(branch: string, head: string): string {
@@ -452,6 +473,24 @@ function writeWhole(path: string, text: string): void {
   const staged = `${path}.${crypto.randomUUID()}`;
   writeFileSync(staged, text);
   renameSync(staged, path);
+}
+
+/**
+ * True when the request approved earlier is exactly `request` without its shared failures: the one
+ * change an approval may take before a provider outcome.
+ */
+function isSharedFailureAmendment(
+  earlierFile: string,
+  earlierDigest: string,
+  request: DeliveryRequest,
+): boolean {
+  try {
+    const earlier = readDeliveryRequest(earlierFile, earlierDigest);
+    const { sharedFailures: _accepted, ...rest } = request;
+    return earlier.sharedFailures === undefined && JSON.stringify(earlier) === JSON.stringify(rest);
+  } catch {
+    return false;
+  }
 }
 
 /** How long an attempt's saved members are reused: the lifetime of the project lease. */
@@ -830,7 +869,24 @@ export async function prepare(
     throw new UsageError(
       `no run carries request key ${identity.requestKey} yet; run the same command again (it dispatches nothing twice).`,
     );
-  if ('state' in observed && (observed.state === 'failed' || observed.state === 'canceled'))
+  let sharedFailures: SharedFailure[] | undefined;
+  if ((options.sharedFailures ?? []).length > 0) {
+    try {
+      sharedFailures = acceptSharedFailures(options.sharedFailures ?? [], {
+        runner,
+        repository,
+        branch: options.branch,
+        head: options.head,
+        observation: observed,
+        ...(dependencies.readRunFailures === undefined
+          ? {}
+          : { readRunFailures: dependencies.readRunFailures }),
+      });
+    } catch (error) {
+      if (error instanceof SharedFailureError) throw new UsageError(error.message);
+      throw error;
+    }
+  } else if ('state' in observed && (observed.state === 'failed' || observed.state === 'canceled'))
     throw new UsageError(
       `run ${observed.id} ${observed.state}: it cannot be replaced for this head; push a new head and prepare again.`,
     );
@@ -873,6 +929,7 @@ export async function prepare(
     worktree: resolve(cwd),
     members: finished,
     ciEvidence: [identity],
+    ...(sharedFailures === undefined ? {} : { sharedFailures }),
   };
   const text = JSON.stringify(request);
   const requestDigest = digest(text);
@@ -907,6 +964,27 @@ export async function prepare(
           finished.map((member) => member.assignment),
           { route: options.route, action: 'merge' },
           { state: dependencies.state },
+        );
+      else if (
+        sharedFailures !== undefined &&
+        existing.requestDigest !== requestDigest &&
+        existing.route === options.route &&
+        isSharedFailureAmendment(
+          join(
+            directory,
+            `${operationId.replaceAll(':', '-')}-${existing.requestDigest.slice(0, 12)}.json`,
+          ),
+          existing.requestDigest,
+          request,
+        )
+      )
+        // The run went red after the first approval: the same request plus the accepted entries.
+        await prepareDeliveryVerification(
+          binding,
+          finished.map((member) => member.assignment),
+          { route: options.route, action: 'merge' },
+          { state: dependencies.state },
+          existing.requestDigest,
         );
       else if (existing.requestDigest !== requestDigest || existing.route !== options.route)
         throw new UsageError(
@@ -1167,7 +1245,7 @@ export async function run(
       'digest',
       'state-directory',
     ],
-    repeated: ['issue', 'leave-open'],
+    repeated: ['issue', 'leave-open', 'shared-failure'],
     flags: ['no-track', 'no-close', 'json', 'help'],
   });
   if (parsed.flags.has('help')) return { code: 0, output: usageText() };
@@ -1244,6 +1322,9 @@ export async function run(
           ) as PullRequestSourceCriteriaBinding,
         }),
     waitMinutes: Number(parsed.values['wait-minutes'] ?? '10'),
+    ...(parsed.repeated['shared-failure'] === undefined
+      ? {}
+      : { sharedFailures: parsed.repeated['shared-failure'] }),
   };
   validatePrepare(options);
   let result: PrepareResult;
