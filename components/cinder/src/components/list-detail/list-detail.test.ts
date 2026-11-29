@@ -947,8 +947,10 @@ describe('ListDetail', () => {
       );
       // A touch screen always shows the handle, so the pane keeps a gutter for it: the rows end
       // before it and it never covers the time of the row under it.
+      // Only where the handle is drawn beside the list: the side-by-side layout with a toggle. The
+      // stacked phone layout shows no handle, so it keeps the list's full width.
       const gutter = css.match(
-        /@media \(hover: none\)[^{]*\{\s*\.cinder-list-detail:not\(\[data-cinder-list-collapsed\]\) \.cinder-list-detail__list \{([^}]*)\}/,
+        /@media \(hover: none\)[^{]*\{\s*\.cinder-list-detail\[data-cinder-layout='split'\]:not\(\[data-cinder-list-collapsed\]\)\s+\.cinder-list-detail__split:has\(> \.cinder-list-detail__toggle\)\s+\.cinder-list-detail__list \{([^}]*)\}/,
       );
       expect(gutter?.[1]?.replace(/\s+/g, ' ')).toContain(
         'padding-inline-end: calc( var(--cinder-button-height-sm) + var(--cinder-space-1) - var(--cinder-space-3) );',

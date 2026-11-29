@@ -60,3 +60,36 @@ for (const viewport of [
     });
   });
 }
+
+// A touch screen always shows the handle, so the side-by-side list keeps a gutter for it. The
+// stacked phone layout draws no handle, so its list keeps its whole width (COR-2725).
+test.describe('ListDetail touch gutter', () => {
+  test.use({ hasTouch: true, isMobile: true });
+
+  for (const viewport of [
+    { name: 'stacked phone at 375', width: 375, height: 800, gutter: false },
+    { name: 'stacked phone at 320', width: 320, height: 640, gutter: false },
+    { name: 'side by side at 768', width: 768, height: 900, gutter: true },
+  ] as const) {
+    test(`${viewport.name}: ${viewport.gutter ? 'the list keeps a gutter for the handle' : 'the list draws to the pane’s inline end'}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      await page.goto(fixtureRoute('list-detail', { fixtureName: 'list-collapsible-unselected' }), {
+        waitUntil: 'load',
+      });
+      await page.locator('.cinder-list-detail__list').waitFor();
+      const read = await page.locator('.cinder-list-detail').evaluate((root) => {
+        const list = root.querySelector('.cinder-list-detail__list');
+        if (list === null) throw new Error('Missing list');
+        return {
+          padding: Number.parseFloat(getComputedStyle(list).paddingInlineEnd),
+          handle: root.querySelector('.cinder-list-detail__toggle') !== null,
+        };
+      });
+      expect(read.handle).toBe(viewport.gutter);
+      if (viewport.gutter) expect(read.padding).toBeGreaterThan(0);
+      else expect(read.padding).toBe(0);
+    });
+  }
+});

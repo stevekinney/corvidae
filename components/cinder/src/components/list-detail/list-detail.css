@@ -113,7 +113,9 @@
    * divider: the list keeps a gutter as wide as the part of the handle past a row's end padding, so
    * the time at the end of the row under it is never covered. */
   @media (hover: none), (pointer: coarse) {
-    .cinder-list-detail:not([data-cinder-list-collapsed]) .cinder-list-detail__list {
+    .cinder-list-detail[data-cinder-layout='split']:not([data-cinder-list-collapsed])
+      .cinder-list-detail__split:has(> .cinder-list-detail__toggle)
+      .cinder-list-detail__list {
       padding-inline-end: calc(
         var(--cinder-button-height-sm) + var(--cinder-space-1) - var(--cinder-space-3)
       );

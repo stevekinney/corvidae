@@ -14,6 +14,15 @@ export default [
     },
   },
   {
+    // Nothing open, so the stacked phone layout shows the list.
+    name: 'list-collapsible-unselected',
+    host: './list-detail.fixture.svelte',
+    props: {
+      selectionParameter: null,
+      listCollapsible: true,
+    },
+  },
+  {
     name: 'list-collapsed',
     host: './list-detail.fixture.svelte',
     props: {
