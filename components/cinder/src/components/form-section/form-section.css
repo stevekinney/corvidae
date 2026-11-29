@@ -140,6 +140,21 @@
     border-radius: var(--cinder-radius-surface);
     background: var(--cinder-surface-raised);
     overflow: hidden;
+    position: relative;
+    /* The section is the surface: a GroupedList inside it draws no edge of its own, so its rows
+       share the section's edge rather than sitting 16px inside a second box (COR-2697 review). */
+    --_cinder-grouped-list-group-edge: transparent;
+  }
+
+  /* The page hairline parts the white section from the white light page; transparent in dark. It
+     is drawn on an overlay, so it takes no layout in either theme (COR-2697). */
+  .cinder-form-section[data-grouped='true'] .cinder-form-section__grid::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    border: var(--cinder-border-width) solid var(--_cinder-page-edge);
   }
 
   @media (forced-colors: active) {

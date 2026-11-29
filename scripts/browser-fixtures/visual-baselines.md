@@ -64,6 +64,8 @@ Set `CINDER_TEST_COMPONENTS=collapsible` on either Docker command to run the six
 
 A suite that completed with behavioural failures is applied only with `--accept-behavioural-failures`, after confirming each failure also occurs on an `origin/main` control. A screenshot failure is never accepted, and a run that crashed or was interrupted is never applied. The report records the suite's exit code and every failing test either way.
 
+The wrapper applies a baseline only when pixelmatch flags a pixel at the suite's threshold (0.1). So a change the comparison tolerates, such as the light canvas turning from a pale grey to white, leaves the old baselines in place: every one still passes, and every one still shows the old page. Pass `--apply-below-threshold` to apply renders whose decoded pixels differ at all as well. Renders whose pixels are identical keep their committed bytes, so a re-encode never churns history. The report's comparisons mark each such render `pixelsDiffer: true` (COR-2697).
+
 The terminal package owns its screenshot suite in `components/terminal/browser`. The root fixture sweep excludes it.
 
 ### Incomplete runs fail closed

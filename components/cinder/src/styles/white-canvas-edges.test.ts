@@ -81,6 +81,27 @@ describe('surfaces that met the page by fill draw the hairline on a white page',
       'border',
       'var(--_cinder-page-edge)',
     ],
+    // Design review round 2: these share GroupedList's surface (the raised fill, no border, the
+    // surface radius), so on the white page they need its edge too. The loading placeholder stands
+    // in for a GroupedList, so it draws the same edge and nothing moves when the list arrives.
+    [
+      '../components/form-section/form-section.css',
+      ".cinder-form-section[data-grouped='true'] .cinder-form-section__grid",
+      'border',
+      'var(--_cinder-page-edge)',
+    ],
+    [
+      '../components/statistic-group/statistic-group.css',
+      ".cinder-statistic-group[data-cinder-variant='default']",
+      'border',
+      'var(--_cinder-page-edge)',
+    ],
+    [
+      '../components/skeleton/skeleton.css',
+      '.cinder-skeleton-grouped',
+      'border',
+      'var(--_cinder-page-edge)',
+    ],
   ] as const;
 
   for (const [file, selector, property, edge] of OVERLAY_SURFACES) {
@@ -104,6 +125,48 @@ describe('surfaces that met the page by fill draw the hairline on a white page',
       );
     });
   }
+
+  // A framed Table's frame is a scroll box, and an overlay inside a scroll box scrolls away with the
+  // columns; its `::after` is already the scroll fade. So the frame draws the page edge as an outline
+  // inset by its own width: it takes no layout, follows the radius and stays put while the columns
+  // scroll. The focus ring is a box-shadow, so the outline is free at rest.
+  const TABLE_FRAMES = [
+    '.cinder-table-scroll:not([data-cinder-frameless])',
+    '.cinder-table:not(.cinder-table-scroll > .cinder-table, [data-cinder-frameless])',
+  ];
+
+  for (const selector of TABLE_FRAMES) {
+    test(`a framed Table (${selector}) draws the page edge as an inset outline`, () => {
+      const source = css('../components/table/table.css');
+      expect(declarations(source, selector, 'outline')).toContain(HAIRLINE);
+      expect(declarations(source, selector, 'outline-offset')).toContain(
+        'calc(var(--cinder-border-width) * -1)',
+      );
+    });
+  }
+
+  test('a framed Table inside a Card keeps its muted border and draws no page outline', () => {
+    const source = css('../components/table/table.css');
+    expect(
+      declarations(
+        source,
+        ".cinder-card[data-cinder-variant='card'] .cinder-table-scroll:not([data-cinder-frameless])",
+        'outline',
+      ),
+    ).toContain('0');
+  });
+
+  // A GroupedList inside a grouped FormSection sits on the section's surface, so it draws no edge of
+  // its own: the section is the surface, as in a modal drawer (no box in a box, one shared edge).
+  test('a GroupedList inside a grouped FormSection draws no edge of its own', () => {
+    expect(
+      declarations(
+        css('../components/form-section/form-section.css'),
+        ".cinder-form-section[data-grouped='true'] .cinder-form-section__grid",
+        '--_cinder-grouped-list-group-edge',
+      ),
+    ).toContain('transparent');
+  });
 
   test('a framed DescriptionList already draws its edge on an overlay', () => {
     expect(

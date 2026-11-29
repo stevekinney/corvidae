@@ -156,6 +156,27 @@ for (const width of [375, 1280] as const) {
     expect(edges.sheet).toBe(0);
     expect(edges.page).toBeGreaterThan(0);
   });
+
+  // A non-modal drawer is a region of the page, not a surface over it, so its group keeps the page
+  // hairline (design review round 2: no capture or test showed this case).
+  test(`in light, a group in a non-modal drawer draws the page hairline at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.emulateMedia({ colorScheme: 'light' });
+    await openFixture(page, 'drawer', { fixtureName: 'non-modal-grouped' });
+    const group = page.locator('.cinder-drawer__body .cinder-grouped-list__group');
+    await expect(group).toBeVisible();
+    const edge = await group.evaluate((element) => {
+      const style = getComputedStyle(element, '::after');
+      const colour = style.borderTopColor;
+      const parts = colour.match(/[\d.]+/g)?.map(Number) ?? [];
+      const alpha = colour.startsWith('rgba') || colour.includes('/') ? (parts.at(-1) ?? 0) : 1;
+      return { alpha, width: Number.parseFloat(style.borderTopWidth) };
+    });
+    expect(edge.alpha).toBeGreaterThan(0);
+    expect(edge.width).toBeGreaterThan(0);
+  });
 }
 
 // The page edge takes no layout in either theme (COR-2697, design review round 1): a group's own box

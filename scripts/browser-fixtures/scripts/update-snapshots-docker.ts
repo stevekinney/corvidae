@@ -1,5 +1,5 @@
 /**
- * `bun run test:browser:update:docker [--source <ref>] [--accept-behavioural-failures] [-- playwright args]`
+ * `bun run test:browser:update:docker [--source <ref>] [--accept-behavioural-failures] [--apply-below-threshold] [-- playwright args]`
  *
  * Regenerates the Linux visual baselines in the authoritative renderer (native
  * linux/arm64, Playwright jammy), from an exact commit, then writes a review
@@ -91,6 +91,8 @@ export async function startRendererRun(
   sha: string;
   runDirectory: string;
   acceptBehaviouralFailures: boolean;
+  /** Also apply renders whose pixels moved below the comparison threshold (COR-2697). */
+  applyBelowThreshold: boolean;
   /** Arguments forwarded to Playwright: any of them may narrow the selection. */
   forwarded: readonly string[];
   /** The `CINDER_TEST_COMPONENTS` scope the container ran under, as provenance records it. */
@@ -156,6 +158,7 @@ export async function startRendererRun(
     sha,
     runDirectory,
     acceptBehaviouralFailures: options.acceptBehaviouralFailures,
+    applyBelowThreshold: options.applyBelowThreshold,
     forwarded: options.forwarded,
     componentScope: normalizeProvenanceComponentScope(provenanceComponentScope(rawComponentScope)),
     results: readSuiteResults(outputDirectory),
@@ -303,7 +306,10 @@ export async function applyUpdateRun(
     );
     return 1;
   }
-  const applied = filesToApply(report);
+  // A default refresh applies only what the comparison threshold flags, so a page-wide shift it
+  // tolerates (the grey canvas turning white) stays stale. `--apply-below-threshold` applies those
+  // renders too, but never a re-encode whose pixels are identical (COR-2697).
+  const applied = filesToApply(report, { applyBelowThreshold: run.applyBelowThreshold });
   await applyBaselines(
     join(outputDirectory, 'linux'),
     target.baselineDirectory,

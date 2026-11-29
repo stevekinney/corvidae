@@ -80,10 +80,22 @@
     --_cinder-scroll-fade-color: var(--cinder-surface-raised);
   }
 
+  /* The page hairline parts a framed table from the white light page; transparent in dark. The frame
+   * is a scroll box, so an overlay inside it would scroll away with the columns (and its `::after`
+   * is the scroll fade): the edge is an outline inset by its own width instead, which takes no
+   * layout, follows the radius and stays put. The focus ring is a box-shadow, so the outline is free
+   * at rest; while focused, the ring stands in for it (COR-2697). */
+  .cinder-table-scroll:not([data-cinder-frameless]),
+  .cinder-table:not(.cinder-table-scroll > .cinder-table, [data-cinder-frameless]) {
+    outline: var(--cinder-border-width) solid var(--_cinder-page-edge);
+    outline-offset: calc(var(--cinder-border-width) * -1);
+  }
+
   @media (forced-colors: active) {
     .cinder-table-scroll:not([data-cinder-frameless]),
     .cinder-table:not(.cinder-table-scroll > .cinder-table, [data-cinder-frameless]) {
       border: 1px solid CanvasText;
+      outline: 0;
     }
   }
 
@@ -117,6 +129,8 @@
   .cinder-card[data-cinder-variant='card']
     .cinder-table:not(.cinder-table-scroll > .cinder-table, [data-cinder-frameless]) {
     border: var(--cinder-border-width) solid var(--cinder-border-muted);
+    /* The card is the surface here, so the table draws no page edge over its own border. */
+    outline: 0;
   }
 
   .cinder-table-scroll > .cinder-table {
