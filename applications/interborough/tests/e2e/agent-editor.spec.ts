@@ -120,9 +120,9 @@ for (const width of WIDTHS) {
       expect(backdropBox.height).toBeCloseTo(instructionsBox.height, 1);
       const paint = await instructions.evaluate((textarea) => {
         const surface = textarea.closest('.markdown-editor-surface');
-        const highlight = surface?.querySelector<HTMLElement>('.markdown-editor-source-highlight');
-        if (surface === null || highlight === null)
-          throw new Error('Source highlight surface is absent.');
+        if (surface === null) throw new Error('Source highlight surface is absent.');
+        const highlight = surface.querySelector<HTMLElement>('.markdown-editor-source-highlight');
+        if (highlight === null) throw new Error('Source highlight backdrop is absent.');
         const textareaStyle = getComputedStyle(textarea);
         const surfaceStyle = getComputedStyle(surface);
         const highlightStyle = getComputedStyle(highlight);
