@@ -156,6 +156,47 @@ test('gives every shared-showcase route an address', () => {
   for (const pattern of patterns) expect(addresses, pattern).toHaveProperty([pattern]);
 });
 
+/**
+ * Focuses the question-waiting tool row and, when the row cuts its name off ("Request human in…"),
+ * waits for the tooltip that gives the whole name: the state the design review reads (COR-2725).
+ */
+async function showCutNameTooltip(page: Page): Promise<void> {
+  const row = page
+    .locator('[data-cinder-tool-call-row]')
+    .filter({ hasText: 'Request human input' });
+  await expect(row).toBeVisible();
+  await page.mouse.move(0, 0);
+  await row.focus();
+  const cut = await row
+    .locator('.cinder-tool-call-rail__name-text')
+    .evaluate((name) => name.scrollWidth - name.clientWidth > 1);
+  if (cut) {
+    await expect(
+      page
+        .locator('[role="tooltip"][data-cinder-visible]')
+        .filter({ hasText: 'Request human input' }),
+    ).toBeVisible();
+  }
+}
+
+test('question waiting: the tool row that cuts its name off shows the whole name in a tooltip', async ({
+  page,
+}) => {
+  for (const width of [1280, 1920]) {
+    await page.setViewportSize({ width, height: HEIGHT });
+    await connectProviderWithModels(page);
+    await page.goto(`${E2E_SHOWCASE_URL}${addresses['/chats/:chat (question waiting)']}`);
+    await expect(page.locator('[data-chat-question-dock="host"]')).toBeVisible();
+    await showCutNameTooltip(page);
+    await captureForDesignReview(page, {
+      route: '/chats/:chat (question waiting)',
+      state: 'cut tool name tooltip',
+      source: '00-showcase.spec.ts',
+      ready: showCutNameTooltip,
+    });
+  }
+});
+
 const NAMES = [
   ...routes.filter((route) => route.redirect === undefined).map((route) => route.pattern),
   ...showcaseVariantNames(),

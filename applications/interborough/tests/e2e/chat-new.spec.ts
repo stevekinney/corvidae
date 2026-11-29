@@ -213,6 +213,33 @@ test.describe('New chat on the sample world (23a, 23b, 23c, 23e, 23g, 23j)', () 
     await expect(more).toHaveCount(0);
   });
 
+  test('on a phone, captures the agent list scrolled to its end, the last agent whole and no cue (COR-2725)', async ({
+    page,
+  }) => {
+    const scrollToEnd = async (target: Page): Promise<void> => {
+      const last = others(target).getByRole('button').last();
+      // The page may still be laying the list out, so scroll again until the last agent is whole.
+      await expect(async () => {
+        await target.getByRole('log').evaluate((log) => {
+          log.scrollTop = log.scrollHeight;
+        });
+        await expect(last).toBeInViewport({ ratio: 1, timeout: 1000 });
+      }).toPass();
+      await expect(target.getByRole('button', { name: 'More agents' })).toHaveCount(0);
+    };
+    for (const width of [320, 375]) {
+      await open(page, '/chats/new', width);
+      await page.setViewportSize({ width, height: 640 });
+      await scrollToEnd(page);
+      await captureForDesignReview(page, {
+        route: '/chats/new',
+        state: 'agent list scrolled to its end',
+        source: SOURCE,
+        ready: scrollToEnd,
+      });
+    }
+  });
+
   test('lists the chats under their days beside it (23e)', async ({ page }) => {
     await open(page, '/chats/new');
     const list = chatList(page);
