@@ -215,6 +215,7 @@ describe('the key table', () => {
       within(empty).getByText(STORAGE_COPY.noMatches.description('zz-', 'Chat sessions')),
     ).not.toBeNull();
     expect(empty.querySelector('.cinder-empty-state-icon svg.lucide-search')).not.toBeNull();
+    expect(empty.getAttribute('data-cinder-placement')).toBe('page');
     await fireEvent.click(
       within(empty).getByRole('button', { name: STORAGE_COPY.noMatches.clear }),
     );

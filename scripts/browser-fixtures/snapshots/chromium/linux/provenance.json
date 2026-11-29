@@ -8,6 +8,14 @@
   "dockerImageTag": "corvidae-browser-fixtures:1.63.0-jammy-arm64",
   "suiteExitCode": 0,
   "componentRenders": {
+    "card": {
+      "renderedSourceSha": "ec1f5efa5e4f5751a30ee938a6c43e851b456f88",
+      "suiteExitCode": 0
+    },
+    "empty-state": {
+      "renderedSourceSha": "ec1f5efa5e4f5751a30ee938a6c43e851b456f88",
+      "suiteExitCode": 0
+    },
     "grouped-list": {
       "renderedSourceSha": "81ca4193e82f0596005da67b92b1f35148b1ba1c",
       "suiteExitCode": 0
@@ -20,8 +28,16 @@
       "renderedSourceSha": "81ca4193e82f0596005da67b92b1f35148b1ba1c",
       "suiteExitCode": 0
     },
+    "json-schema-editor": {
+      "renderedSourceSha": "ec1f5efa5e4f5751a30ee938a6c43e851b456f88",
+      "suiteExitCode": 0
+    },
     "link": {
       "renderedSourceSha": "81ca4193e82f0596005da67b92b1f35148b1ba1c",
+      "suiteExitCode": 0
+    },
+    "list-detail": {
+      "renderedSourceSha": "ec1f5efa5e4f5751a30ee938a6c43e851b456f88",
       "suiteExitCode": 0
     }
   }

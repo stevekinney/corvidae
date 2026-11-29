@@ -33,9 +33,24 @@ describe('the not-found page', () => {
     );
     const root = container.querySelector('.cinder-empty-state');
     expect(root?.getAttribute('data-cinder-kind')).toBe('not-found');
+    expect(root?.getAttribute('data-cinder-placement')).toBe('page');
     const disc = root?.querySelector('.cinder-empty-state-icon');
     expect(disc?.getAttribute('aria-hidden')).toBe('true');
     expect(disc?.querySelector('svg')).not.toBeNull();
+  });
+
+  test('uses quiet Cinder recovery actions for an unknown route', () => {
+    landAt('/nonsense/route');
+    const { getByRole } = render(Harness, {
+      props: { title: 'This page doesn’t exist' },
+    });
+
+    for (const action of [
+      getByRole('link', { name: 'Back to Home' }),
+      getByRole('button', { name: 'Search everything' }),
+    ]) {
+      expect(action.classList.contains('button-variant-ghost')).toBe(true);
+    }
   });
 
   test('has two secondary buttons, Back to Runs and Search everything, and no primary one', () => {
@@ -54,6 +69,10 @@ describe('the not-found page', () => {
     }
     expect(container.querySelector('.button-variant-primary')).toBeNull();
     expect(getByRole('link', { name: 'Back to Runs' }).getAttribute('href')).toBe('/runs');
+    getByRole('link', { name: 'Back to Runs' }).focus();
+    expect(document.activeElement).toBe(getByRole('link', { name: 'Back to Runs' }));
+    getByRole('button', { name: 'Search everything' }).focus();
+    expect(document.activeElement).toBe(getByRole('button', { name: 'Search everything' }));
   });
 
   test('Back to Runs opens the list in place', async () => {

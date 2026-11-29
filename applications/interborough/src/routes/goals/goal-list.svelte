@@ -338,6 +338,7 @@
       {#if visibleRows.length === 0}
         <EmptyState
           kind="filtered"
+          placement="page"
           title={GOALS_COPY.noMatch.title}
           description={noMatchSentence}
           headingLevel={2}

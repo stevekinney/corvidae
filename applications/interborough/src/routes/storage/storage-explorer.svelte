@@ -412,6 +412,7 @@
     {:else if filtered}
       <EmptyState
         kind="filtered"
+        placement="page"
         headingLevel={2}
         title={noMatches.title}
         description={noMatches.description}

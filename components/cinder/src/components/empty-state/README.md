@@ -19,7 +19,7 @@ Placeholder layout for zero-data views, with optional illustration, heading, and
 </EmptyState>
 ```
 
-An empty state has one layout wherever it sits, a list page, a tab, a section or a panel: the parts stacked and centred across, top-aligned at one offset under whatever is above them (never centred in a tall window), never in a box, with the title, the sentence and the details held to about 60 characters. There is no size, alignment, border or row variant to pick, so every empty state in an application looks the same. A section or a tab that is empty shows the state alone: leave out the section's own heading and description when they would say the same thing.
+An empty state is top-aligned under what comes before it, never centred in a tall window or boxed, with the title, sentence and details held to about 60 characters. Its default `placement="content"` follows the leading edge of a list, table, tab, section or panel. Use `placement="page"` only when it fills a whole route or dialog body; that placement centres the stack and its action group. There is no size, alignment, border or row variant. A section or tab that is empty shows the state alone: leave out the section's own heading and description when they would say the same thing.
 
 Pick the `kind` that says why the view is empty. It sets the tint of the 48px disc, and the glyph it shows when you pass no `icon`:
 
@@ -31,6 +31,19 @@ Pick the `kind` that says why the view is empty. It sets the tint of the 48px di
 - `disabled`: a setting the person chose (a disabled plugin) holds the content back, so it is not a warning. A neutral disc with a plug.
 
 The state sets its own sans face, so one placed inside a monospace region (a JSON or source viewer) still reads as prose rather than inheriting the region's font.
+
+```svelte
+<EmptyState
+  placement="page"
+  kind="not-found"
+  title="This run doesn’t exist"
+  description="It may have been deleted. The address might also be mistyped."
+  actions={[
+    { label: 'Back to runs', href: '/runs', variant: 'secondary' },
+    { label: 'Search everything', variant: 'secondary' },
+  ]}
+/>
+```
 
 A title says what is missing or what happened, never an instruction ("No hooks yet", not "Build your first hook"), and the sentence under it is one sentence, with contractions.
 
@@ -112,6 +125,7 @@ The `icon` snippet replaces the glyph in the disc. The `illustration` snippet dr
 | `description` | `string` | no | — | Secondary descriptive text rendered as a paragraph below the title. |
 | `headingLevel` | `1` \| `2` \| `3` \| `4` \| `5` \| `6` | no | `3` | Heading level for the title element. |
 | `kind` | `"first-use"` \| `"filtered"` \| `"done"` \| `"blocked"` \| `"not-found"` \| `"disabled"` | no | `"first-use"` | Why the view is empty. It sets the disc tint and the default glyph (first use, filtered, done, blocked, not found or disabled). Every kind renders its `actions`; `'filtered'` also adds a secondary "Clear filters" button before them when `onClearFilters` is set. Give `'first-use'` a primary button, `'done'` a secondary one, and `'filtered'` the Clear filters button alone. |
+| `placement` | `"content"` \| `"page"` | no | `"content"` | Where the state sits. Use `'content'` for a list, table, tab, section or panel. Use `'page'` only when the state fills a whole route or a whole dialog body. |
 | `title` | `string` | yes | — | Primary heading text rendered as a heading element at the configured `headingLevel`. |
 | `action` | `(opaque)` | no | — | Call-to-action content rendered after the `actions` buttons and the "Clear filters" button. Prefer `actions`, which are always drawn as buttons; whatever goes here should be a `Button` too, never a text link. Not expressible in JSON Schema; see the component types for the signature. |
 | `actions` | `(opaque)` | no | — | The state's buttons, drawn by the component so they are always buttons, never text links: the first is primary (the page's create action, with the header's verb) and any later one is secondary. They come before the `action` snippet when both are passed. Not expressible in JSON Schema; see the component types for the signature. |

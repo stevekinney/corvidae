@@ -1,7 +1,7 @@
 /**
  * Visual-regression fixtures for EmptyState.
  *
- * `row-action` shows the trailing action in the shared layout, in both wide and narrow columns.
+ * `row-action` compares content-leading and page-centred actions in wide and narrow columns.
  */
 export default [
   {
