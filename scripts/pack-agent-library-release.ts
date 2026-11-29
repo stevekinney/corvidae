@@ -58,7 +58,8 @@ if (library === 'operative') {
   publicWorkspaceVersions.set('@lostgradient/weft', versionSchema.parse(values['weft-version']));
 }
 // The testing helper lives under testing/ and emits its declarations to dist, not .types.
-const workspaceDirectory = library === 'workerd-testing' ? 'testing/workerd' : 'packages/' + library;
+const workspaceDirectory =
+  library === 'workerd-testing' ? 'testing/workerd' : 'packages/' + library;
 const workspace = join(repository, workspaceDirectory);
 const output = resolve(z.string().min(1).parse(values.outdir));
 const privateEntries = new Map([
