@@ -760,6 +760,166 @@ for (const width of WIDTHS) {
   });
 }
 
+// The desktop hook row keeps its line-one facts on one optical centreline even when its sentence
+// grows beneath them. This deliberately failed before `trailingAlign="line"`: the Toggle was
+// centred across both row lines while the title, status and time stayed on line one.
+for (const width of [1280, 1920] as const) {
+  test(`[hook-row-first-line-alignment] /hooks: status, title, timestamp and switch share line one at ${width} pixels`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 720 });
+    const onCall = hookRecord('page-on-call', {
+      name: 'Page on-call when a run fails',
+      declaredBy: null,
+    });
+    await openHooks(page, '/hooks', [onCall]);
+    const row = page.locator('li[data-hook="page-on-call"]');
+    const [status, title, time, toggle, label] = await Promise.all([
+      row.locator('.cinder-stacked-list-item__status').boundingBox(),
+      row.locator('.cinder-stacked-list-item__title').boundingBox(),
+      row.locator('.cinder-stacked-list-item__time').evaluate((element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        return range.getBoundingClientRect().toJSON();
+      }),
+      row.getByRole('switch').boundingBox(),
+      row.locator('.cinder-toggle-field__label').evaluate((element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        return range.getBoundingClientRect().toJSON();
+      }),
+    ]);
+    const centre = (box: { y: number; height: number } | null) =>
+      (box?.y ?? Number.NaN) + (box?.height ?? Number.NaN) / 2;
+    const titleCentre = centre(title);
+    for (const [name, box] of [
+      ['status', status],
+      ['timestamp', time],
+      ['switch', toggle],
+      ['On label', label],
+    ] as const) {
+      expect(Math.abs(centre(box) - titleCentre), `${name} centre at ${width}`).toBeLessThanOrEqual(
+        2,
+      );
+    }
+    const outlet = page.locator('main.weft-shell-outlet');
+    const measure = await outlet.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return element.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    });
+    expect(measure, `Hooks list measure at ${width}`).toBeLessThanOrEqual(960);
+    if (width === 1280) {
+      await captureForDesignReview(page, {
+        route: '/hooks',
+        state: 'owner-row-alignment',
+        source: SOURCE,
+      });
+    }
+  });
+}
+
+// A wide touchscreen keeps the Toggle's 44px hit box, but its painted 32 × 18 track still belongs
+// on the row's first-line optical centre. The line-aligned trailing box is only a text-line tall;
+// its flex centring deliberately lets the larger hit box overhang equally above and below it.
+test.describe('the Hooks list on a wide coarse pointer', () => {
+  test.use({ hasTouch: true, isMobile: false });
+
+  for (const width of [1024, 1280] as const) {
+    test(`[hook-row-wide-touch-alignment] /hooks: line-one facts and the painted On switch share a centre at ${width} pixels`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 720 });
+      const onCall = hookRecord('page-on-call', {
+        name: 'Page on-call when a run fails',
+        declaredBy: null,
+      });
+      const next = hookRecord('next-record', { name: 'Next record', declaredBy: null });
+      await openHooks(page, '/hooks', [onCall, next]);
+      expect(await page.evaluate(() => matchMedia('(any-pointer: coarse)').matches)).toBe(true);
+
+      const row = page.locator('li[data-hook="page-on-call"]');
+      const geometry = await row.evaluate((element) => {
+        const rectOf = (selector: string) => {
+          const target = element.querySelector(selector);
+          if (target === null) throw new Error(`Missing ${selector}`);
+          const { y, height } = target.getBoundingClientRect();
+          return { y, height };
+        };
+        const textRectOf = (selector: string) => {
+          const target = element.querySelector(selector);
+          if (target === null) throw new Error(`Missing ${selector}`);
+          const range = document.createRange();
+          range.selectNodeContents(target);
+          const { y, height } = range.getBoundingClientRect();
+          return { y, height };
+        };
+        const toggle = element.querySelector<HTMLElement>('[role="switch"]');
+        if (toggle === null) throw new Error('Missing switch');
+        const hit = toggle.getBoundingClientRect();
+        const style = getComputedStyle(toggle);
+        const paddingStart = Number.parseFloat(style.paddingTop);
+        const paddingEnd = Number.parseFloat(style.paddingBottom);
+        const nextRow = document.querySelector<HTMLElement>('li[data-hook="next-record"]');
+        if (nextRow === null) throw new Error('Missing adjacent record');
+
+        return {
+          rowWidth: element.getBoundingClientRect().width,
+          status: rectOf('.cinder-stacked-list-item__status'),
+          title: textRectOf('.cinder-stacked-list-item__title'),
+          time: textRectOf('.cinder-stacked-list-item__time'),
+          paintedTrack: { y: hit.y + paddingStart, height: hit.height - paddingStart - paddingEnd },
+          label: textRectOf('.cinder-toggle-field__label'),
+          hit: { y: hit.y, width: hit.width, height: hit.height },
+          nextRowTop: nextRow.getBoundingClientRect().top,
+        };
+      });
+      const centre = ({ y, height }: { y: number; height: number }) => y + height / 2;
+      const titleCentre = centre(geometry.title);
+      for (const [name, box] of [
+        ['status', geometry.status],
+        ['timestamp', geometry.time],
+        ['painted track', geometry.paintedTrack],
+        ['On label', geometry.label],
+      ] as const) {
+        expect(
+          Math.abs(centre(box) - titleCentre),
+          `${name} centre at ${width}`,
+        ).toBeLessThanOrEqual(2);
+      }
+      expect(geometry.rowWidth, `Hooks row width at ${width}`).toBeGreaterThanOrEqual(640);
+      expect(geometry.hit.width, `switch hit width at ${width}`).toBeGreaterThanOrEqual(44);
+      expect(geometry.hit.height, `switch hit height at ${width}`).toBeGreaterThanOrEqual(44);
+      expect(
+        geometry.nextRowTop,
+        `next record after the hit area at ${width}`,
+      ).toBeGreaterThanOrEqual(geometry.hit.y + geometry.hit.height);
+    });
+  }
+});
+
+test.describe('the Hooks list on a coarse-pointer phone', () => {
+  test.use({ hasTouch: true, isMobile: true });
+
+  for (const width of [320, 375] as const) {
+    test(`[hook-row-phone-target] /hooks: the On switch has a 44px target without page overflow at ${width} pixels`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 720 });
+      await openHooks(page, '/hooks', [DEFAULT_ON, DEFAULT_OFF]);
+      expect(await page.evaluate(() => matchMedia('(any-pointer: coarse)').matches)).toBe(true);
+      const box = await page
+        .locator('li[data-hook="default-on"]')
+        .getByRole('switch')
+        .boundingBox();
+      expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+      ).toBe(true);
+    });
+  }
+});
+
 // R10-01 and R10-02 on the narrowest phones, measured: the status word whole, the Plugin badge just
 // after the name it marks, and the time broken only between its day and its clock.
 for (const width of [320, 375] as const) {
