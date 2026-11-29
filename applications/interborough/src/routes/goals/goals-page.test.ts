@@ -682,6 +682,8 @@ describe('a goal’s page', () => {
           status: 'exhausted',
           terminalReason: 'attempt-limit-reached',
           closedAt: '2026-10-19T09:00:00.000Z',
+          attempts: ATTEMPTS,
+          usage: { attempts: 2, steps: 2, tokens: 2, costUsd: null, durationMs: 120_000 },
         }),
       ],
       { path: '/goals/goal-1' },
@@ -690,7 +692,16 @@ describe('a goal’s page', () => {
     const again = await view.findByRole('link', { name: GOALS_COPY.detail.startAgainAction });
     expect(again.getAttribute('href')).toBe('/goals/new?from=goal-1');
     expect(again.getAttribute('aria-disabled')).toBeNull();
-    expect(view.getByTestId('goal-note').textContent).toContain('Gave up');
+    const note = view.getByTestId('goal-note');
+    expect(note.getAttribute('data-cinder-variant')).toBe('neutral');
+    expect(note.textContent).toContain(
+      'Gave up after 2 attempts. The check was never met. Open the last attempt to see what the agent produced, or start again with the same prompt and check.',
+    );
+    expect(within(note).getByTestId('goal-note-info').getAttribute('aria-hidden')).toBe('true');
+    const attempt = within(note).getByRole('link', { name: 'Open attempt 2' });
+    expect(attempt.classList).toContain('cinder-link');
+    expect(attempt.getAttribute('data-variant')).toBe('more');
+    expect(attempt.getAttribute('href')).toBe('/runs/run-b');
     again.click();
     expect(router.pathname).toBe('/goals/new');
   });
@@ -823,7 +834,10 @@ describe('a goal’s page', () => {
         goal('goal-1', {
           agentName: 'tool-runner',
           status: 'evaluating',
-          updatedAt: '2026-11-02T16:40:00.000Z',
+          createdAt: '2026-11-02T16:41:00.000Z',
+          updatedAt: '2026-11-02T16:45:12.000Z',
+          bounds: { ...goal('x').bounds, maximumAttempts: 5 },
+          usage: { attempts: 2, steps: 2, tokens: 2, costUsd: null, durationMs: 197_000 },
           attempts: [
             {
               attemptId: 'goal-1-a0',
@@ -831,10 +845,22 @@ describe('a goal’s page', () => {
               runId: 'run-checked',
               sessionId: 'session-checked',
               status: 'evaluating',
-              startedAt: '2026-10-30T15:07:00.000Z',
+              startedAt: '2026-11-02T16:44:00.000Z',
               completedAt: null,
               finishReason: null,
               usage: { steps: 1, tokens: 1, costUsd: null },
+            },
+            {
+              attemptId: 'goal-1-a1',
+              attemptIndex: 0,
+              runId: 'run-missed',
+              sessionId: 'session-missed',
+              status: 'failed',
+              startedAt: '2026-11-02T16:41:00.000Z',
+              completedAt: '2026-11-02T16:43:05.000Z',
+              finishReason: 'validator-rejected',
+              usage: { steps: 1, tokens: 1, costUsd: null },
+              feedback: 'Summary listed 3 of 4 refunds waiting for approval',
             },
           ],
         }),
@@ -845,17 +871,30 @@ describe('a goal’s page', () => {
       taskFixture({
         id: 'run-checked',
         status: 'completed',
-        createdAt: '2026-10-30T15:07:00.000Z',
-        updatedAt: '2026-10-30T15:08:12.000Z',
+        createdAt: '2026-11-02T16:44:00.000Z',
+        updatedAt: '2026-11-02T16:45:12.000Z',
       }),
     );
 
-    await waitFor(() =>
-      expect(view.container.querySelector('[data-attempt]')?.textContent).toContain(
-        'Agent took 1 min 12 s',
-      ),
-    );
-    expect(view.container.querySelector('[data-attempt]')?.textContent).not.toMatch(/ h /);
+    await waitFor(() => {
+      const attempts = view.container.querySelectorAll<HTMLElement>('[data-attempt]');
+      expect(attempts).toHaveLength(2);
+      expect(attempts[0]?.getAttribute('data-status-word')).toBe('Running, checking the result');
+      expect(attempts[0]?.querySelector('time')?.getAttribute('datetime')).toBe(
+        '2026-11-02T16:44:00.000Z',
+      );
+      expect(attempts[0]?.textContent).toContain('Tool runner, Agent took 1 min 12 s');
+      expect(attempts[1]?.getAttribute('data-status-word')).toBe('Check not met');
+      expect(attempts[1]?.querySelector('time')?.getAttribute('datetime')).toBe(
+        '2026-11-02T16:41:00.000Z',
+      );
+      expect(attempts[1]?.textContent).toContain(
+        'Tool runner, took 2 min 5 s, summary listed 3 of 4 refunds waiting for approval',
+      );
+    });
+    const list = view.container.querySelector<HTMLElement>('.cinder-data-list');
+    expect(list?.style.getPropertyValue('--cinder-stacked-list-item-status-track')).toBe('12rem');
+    expect(view.getByTestId('goal-facts').textContent).toContain('by anonymous:local');
   });
 
   test('says an attempt waits on you in an amber note that opens the review in Reviews', async () => {
