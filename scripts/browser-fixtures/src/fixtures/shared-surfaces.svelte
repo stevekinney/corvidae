@@ -105,11 +105,11 @@
     <Table caption="Rule runs">
       <TableHeader>
         <TableRow>
-          <TableHeaderCell>Rule</TableHeaderCell>
-          <TableHeaderCell>Runs today</TableHeaderCell>
-          <TableHeaderCell>Messages moved</TableHeaderCell>
-          <TableHeaderCell>Spent</TableHeaderCell>
-          <TableHeaderCell>Last run</TableHeaderCell>
+          <TableHeaderCell label="Rule">Rule</TableHeaderCell>
+          <TableHeaderCell label="Runs today">Runs today</TableHeaderCell>
+          <TableHeaderCell label="Messages moved">Messages moved</TableHeaderCell>
+          <TableHeaderCell label="Spent">Spent</TableHeaderCell>
+          <TableHeaderCell label="Last run">Last run</TableHeaderCell>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -131,17 +131,17 @@
     </Table>
   </div>
 
-  <!-- A wide table with a sticky header in a bounded box: the pinned first column stays under the
-       header when the body scrolls up beneath it. -->
+  <!-- A wide table with a sticky header in a bounded box: the header stays over the body when the
+       body scrolls up beneath it. -->
   <div data-testid="table-sticky">
     <Table caption="Rule runs by hour" stickyHeader scrollContainerProps={{ class: 'sticky-box' }}>
       <TableHeader>
         <TableRow>
-          <TableHeaderCell>Rule</TableHeaderCell>
-          <TableHeaderCell>Runs today</TableHeaderCell>
-          <TableHeaderCell>Messages moved</TableHeaderCell>
-          <TableHeaderCell>Spent</TableHeaderCell>
-          <TableHeaderCell>Last run</TableHeaderCell>
+          <TableHeaderCell label="Rule">Rule</TableHeaderCell>
+          <TableHeaderCell label="Runs today">Runs today</TableHeaderCell>
+          <TableHeaderCell label="Messages moved">Messages moved</TableHeaderCell>
+          <TableHeaderCell label="Spent">Spent</TableHeaderCell>
+          <TableHeaderCell label="Last run">Last run</TableHeaderCell>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -176,8 +176,8 @@
     <Table caption="Spend">
       <TableHeader>
         <TableRow>
-          <TableHeaderCell>Rule</TableHeaderCell>
-          <TableHeaderCell>Spent</TableHeaderCell>
+          <TableHeaderCell label="Rule">Rule</TableHeaderCell>
+          <TableHeaderCell label="Spent">Spent</TableHeaderCell>
         </TableRow>
       </TableHeader>
       <TableBody>
