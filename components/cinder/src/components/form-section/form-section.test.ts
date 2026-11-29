@@ -350,6 +350,9 @@ describe('FormSection grouped', () => {
     expect(formSectionStyles).toMatch(
       /@media \(forced-colors: active\) \{[\s\S]*?\[data-grouped='true'\][\s\S]*?border: 1px solid CanvasText;/,
     );
+    expect(formSectionStyles).toMatch(
+      /@media \(forced-colors: active\) \{[\s\S]*?\[data-grouped='true'\]\[data-cinder-border-tone='muted'\][\s\S]*?border: 1px solid CanvasText;/,
+    );
   });
 });
 

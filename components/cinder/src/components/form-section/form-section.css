@@ -150,7 +150,9 @@
   }
 
   @media (forced-colors: active) {
-    .cinder-form-section[data-grouped='true'] .cinder-form-section__grid {
+    .cinder-form-section[data-grouped='true'] .cinder-form-section__grid,
+    .cinder-form-section[data-grouped='true'][data-cinder-border-tone='muted']
+      .cinder-form-section__grid {
       border: 1px solid CanvasText;
     }
   }
