@@ -170,12 +170,35 @@ export function renderSharedFailures(entries: readonly SharedFailure[]): string[
 const sameSet = (left: readonly string[], right: readonly string[]): boolean =>
   left.length === right.length && left.every((value, index) => value === right[index]);
 
-/** The failing tests of a job, or its failed steps when it names no test; sorted. */
-function failureIdentity(job: FailedJob): { names: string[]; problem?: string } {
-  if (job.unknown === true) return { names: [], problem: 'it has a test error with no identity' };
-  const names = job.tests.length > 0 ? job.tests : (job.steps ?? []);
-  if (names.length === 0) return { names: [], problem: 'its log names no failing test or step' };
-  return { names: [...names].toSorted() };
+/**
+ * Every failure of a job: its failing tests and its failed steps together (a later step runs under
+ * `if: !cancelled()` and can fail beside a shared test), sorted. `tests` is the test part alone.
+ */
+function failureIdentity(job: FailedJob): {
+  names: string[];
+  tests: string[];
+  steps: string[];
+  problem?: string;
+} {
+  const none = { names: [], tests: [], steps: [] };
+  if (job.unknown === true) return { ...none, problem: 'it has a test error with no identity' };
+  let tests = job.tests;
+  let steps = job.steps ?? [];
+  if (job.failures !== undefined) {
+    if (job.failures.some((failure) => failure.kind === 'unknown'))
+      return { ...none, problem: 'it has a failure with no identity' };
+    tests = job.failures.flatMap((failure) =>
+      failure.kind === 'test' && failure.identity !== undefined ? [failure.identity] : [],
+    );
+    steps = job.failures.flatMap((failure) =>
+      failure.kind === 'step'
+        ? [`${failure.command ?? failure.step ?? 'step'}: ${failure.diagnostic ?? ''}`]
+        : [],
+    );
+  }
+  const names = [...tests, ...steps.map((step) => `step: ${step}`)].toSorted();
+  if (names.length === 0) return { ...none, problem: 'its log names no failing test or step' };
+  return { names, tests: [...tests].toSorted(), steps: [...steps].toSorted() };
 }
 
 function controlProblem(
@@ -322,7 +345,12 @@ export function acceptSharedFailures(
       recorded = { kind: 'run', runId: Number(evidence) };
     } else {
       const file = resolve(evidence);
-      const controlled = controlProblem(job, boundJob.tests.length > 0 ? identity.names : [], file);
+      // A control records failing test names only: it cannot show the same failed step.
+      if (identity.steps.length > 0)
+        throw new SharedFailureError(
+          `${job}: it also failed ${identity.steps.join('; ')}, which a control cannot show; give a run on another branch that failed the same.`,
+        );
+      const controlled = controlProblem(job, identity.tests, file);
       if (controlled.evidence === undefined)
         throw new SharedFailureError(controlled.problem ?? `${job}: no usable evidence.`);
       recorded = controlled.evidence;

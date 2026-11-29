@@ -281,6 +281,86 @@ describe('refusing evidence that does not show the same failure (AC3)', () => {
     ).toThrow('no recorded shared failure: Unit tests');
   });
 
+  test('a candidate with the shared test plus a new failed step is refused', () => {
+    const withStep = runFailures(100, [
+      { name: BROWSER, tests: [TEST], steps: ['bun run audit#2'] },
+    ]);
+    expect(() =>
+      accept([`${BROWSER}=200`], {
+        '100': withStep,
+        '200': runFailures(200, [{ name: BROWSER, tests: [TEST] }]),
+      }),
+    ).toThrow('not on');
+    // The same step failing in the evidence run covers it.
+    expect(
+      accept([`${BROWSER}=200`], {
+        '100': withStep,
+        '200': runFailures(200, [{ name: BROWSER, tests: [TEST], steps: ['bun run audit#2'] }]),
+      }),
+    ).toHaveLength(1);
+  });
+
+  test('a control for an unrelated test cannot cover a step-only failure', () => {
+    const directory = scratchDirectory();
+    try {
+      const file = controlFile(directory, {
+        candidateFails: true,
+        baseFails: true,
+        output: '(fail) unrelated > case [1ms]',
+      });
+      expect(() =>
+        accept([`${BROWSER}=${file}`], {
+          '100': runFailures(100, [{ name: BROWSER, steps: ['bun run audit#2'] }]),
+        }),
+      ).toThrow('a control cannot show');
+      // Nor can a control cover a test failure beside a failed step.
+      expect(() =>
+        accept(
+          [`${BROWSER}=${controlFile(directory, { candidateFails: true, baseFails: true })}`],
+          {
+            '100': runFailures(100, [{ name: BROWSER, tests: [TEST], steps: ['bun run audit#2'] }]),
+          },
+        ),
+      ).toThrow('a control cannot show');
+    } finally {
+      rmSync(scratch, { recursive: true, force: true });
+    }
+  });
+
+  test('failure records are compared by role: a step record counts, a launcher step does not', () => {
+    const job = (extra: object[]) => ({
+      name: BROWSER,
+      tests: [TEST],
+      steps: ['bun test#1'],
+      unknown: false,
+      failures: [{ kind: 'test', job: BROWSER, identity: TEST }, ...extra],
+    });
+    const runs = (candidate: object[]): Record<string, RunFailures> => ({
+      '100': {
+        id: '100',
+        status: 'completed',
+        conclusion: 'failure',
+        jobs: [job(candidate) as never],
+      },
+      '200': {
+        id: '200',
+        status: 'completed',
+        conclusion: 'failure',
+        jobs: [job([]) as never],
+      },
+    });
+    expect(accept([`${BROWSER}=200`], runs([]))).toHaveLength(1);
+    expect(() =>
+      accept(
+        [`${BROWSER}=200`],
+        runs([{ kind: 'step', job: BROWSER, command: 'bun audit', diagnostic: 'advisory' }]),
+      ),
+    ).toThrow('not on');
+    expect(() => accept([`${BROWSER}=200`], runs([{ kind: 'unknown', job: BROWSER }]))).toThrow(
+      'no identity',
+    );
+  });
+
   test('a job whose failure names no test cannot be matched', () => {
     expect(() =>
       accept([`${BROWSER}=200`], {
