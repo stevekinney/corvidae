@@ -25,7 +25,7 @@ describe('a group header beside a ListDetail handle', () => {
       stylesheet.match(/\.cinder-data-list-group__header \{([^}]*)\}/)?.[1]?.replace(/\s+/g, ' ') ??
       '';
     expect(header).toContain(
-      'padding-inline-end: calc(var(--cinder-space-3-5) + var(--_cinder-list-detail-handle-inset, 0px));',
+      'padding-inline-end: calc( var(--cinder-space-3-5) + var(--_cinder-list-detail-handle-inset, 0px) );',
     );
   });
 });
