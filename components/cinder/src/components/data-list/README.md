@@ -53,7 +53,9 @@ Pass `groupBy` to put consecutive rows under a header band: it returns `{ key, l
 </DataList>
 ```
 
-`statusColumn` keeps the 128px status column for rows that have no status, so titles line up down the whole list.
+`statusColumn` keeps the 128px status column for rows that have no status, so titles line up down the whole list. A status word is never cut: one longer than the column wraps onto a second line inside it, with a 12px gap before the title.
+
+A quiet hairline separates the rows of a list, inset to the row's text. The last row of a list, or of a group, draws none, so rows are separated only between each other. Timeline items and Skeleton rows, which also use StackedListItem, draw none.
 
 `trailingTrack` does the same for the trailing column of two-line rows: a list whose rows carry a figure in `trailing` (a cost, a count) passes the width of its widest figure (`trailingTrack="9rem"`), so the track is one width in every row, with a trailing region or without, and the times before it end at one edge. `trailingAlign="baseline"` holds a figure on the first line's baseline; `trailingAlign="line"` centers a control in the title's first-line box on desktop. Pass them only at the widths where rows keep their trailing column; omitted, each row sizes the column by its own content.
 

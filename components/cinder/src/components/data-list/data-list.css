@@ -4,9 +4,9 @@
  * DATA LIST
  *
  * DataList is the semantic list container (`<ul role="list">`). It owns the
- * list reset and the empty-state treatment; it deliberately does NOT draw row
- * dividers — the row primitive (StackedListItem) owns its own `border-bottom`,
- * so drawing a divider here too would double every separator.
+ * list reset, the empty-state treatment and the hairline between rows (see
+ * "Row separators" below). The row primitive (StackedListItem) draws no
+ * separator of its own, so a Timeline item or a Skeleton row has none.
  * ======================================== */
 
   .cinder-data-list {
@@ -69,6 +69,47 @@
   /* The next group's header draws the divider, so a group's last row draws none. */
   .cinder-data-list-group__items > :last-child {
     border-block-end: 0;
+  }
+
+  /* ----------------------------------------
+ * Row separators
+ *
+ * A quiet hairline between the rows of a list, the one exception to "no rules inside groups"
+ * (the owner delegated it on 2026-11-25), so a reader can tell one row from the next. It is drawn
+ * by a pseudo-element, not a border, so it is inset to the row's text and never touches the
+ * row's edges. Only rows that are direct children of a DataList or a group's list draw one:
+ * Timeline items and Skeleton rows, which also use StackedListItem, are not, and a band row is a
+ * group header that draws its own edge. The last row of a list, grouped or not, draws none, so
+ * rows are separated only between each other.
+ * ---------------------------------------- */
+
+  :where(.cinder-data-list, .cinder-data-list-group__items)
+    > .cinder-stacked-list-item:not(.cinder-stacked-list-item--band)::after {
+    content: '';
+    position: absolute;
+    inset-block-end: 0;
+    inset-inline: var(--cinder-space-4);
+    block-size: var(--cinder-border-width);
+    background: var(--cinder-border-muted);
+    pointer-events: none;
+  }
+
+  /* A status-first row pads its inline edges a half step less than a plain one. */
+  :where(.cinder-data-list, .cinder-data-list-group__items)
+    > .cinder-stacked-list-item--lines:not([data-cinder-density='condensed'])::after {
+    inset-inline: var(--cinder-space-3-5);
+  }
+
+  :where(.cinder-data-list, .cinder-data-list-group__items)
+    > .cinder-stacked-list-item[data-cinder-density='condensed']:not(
+      .cinder-stacked-list-item--band
+    )::after {
+    inset-inline: var(--cinder-space-3);
+  }
+
+  :where(.cinder-data-list, .cinder-data-list-group__items)
+    > .cinder-stacked-list-item:last-child::after {
+    content: none;
   }
 
   /* The live region for inserted rows. Until rows arrive it takes no space and is not drawn. Once
