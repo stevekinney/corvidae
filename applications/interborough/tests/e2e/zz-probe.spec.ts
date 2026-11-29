@@ -4,84 +4,83 @@ import { expect, test } from './fixtures.ts';
 
 test.use({ baseURL: E2E_SHOWCASE_URL });
 
+type Frame = { functionName?: string; url?: string; lineNumber?: number; columnNumber?: number };
 type TraceEvent = {
   name?: string;
   ph?: string;
-  dur?: number;
   id?: string;
   args?: {
-    elementCount?: number;
     data?: {
-      functionName?: string;
-      url?: string;
-      cpuProfile?: {
-        nodes?: { id: number; callFrame: { functionName: string; url: string; lineNumber: number } }[];
-        samples?: number[];
-      };
+      cpuProfile?: { nodes?: { id: number; parent?: number; callFrame?: Frame }[]; samples?: number[] };
       timeDeltas?: number[];
     };
   };
 };
 
-function summarize(buffer: Buffer): unknown {
+type Hot = { micros: number; chain: Frame[] };
+
+function hottest(buffer: Buffer): Hot[] {
   const events = (JSON.parse(buffer.toString('utf8')) as { traceEvents: TraceEvent[] })
     .traceEvents;
-  const byName = new Map<string, { count: number; micros: number; elements: number }>();
-  for (const event of events) {
-    if (event.ph !== 'X' || event.dur === undefined || event.name === undefined) continue;
-    const entry = byName.get(event.name) ?? { count: 0, micros: 0, elements: 0 };
-    entry.count += 1;
-    entry.micros += event.dur;
-    entry.elements += event.args?.elementCount ?? 0;
-    byName.set(event.name, entry);
-  }
-  const events_ = [...byName.entries()]
-    .sort((a, b) => b[1].micros - a[1].micros)
-    .slice(0, 14)
-    .map(
-      ([name, v]) =>
-        `${name}: n=${v.count} ms=${Math.round(v.micros / 1000)} elements=${v.elements}`,
-    );
-  const nodes = new Map<string, string>();
+  const frames = new Map<string, { parent?: number; frame: Frame }>();
   const self = new Map<string, number>();
   for (const event of events) {
     if (event.name !== 'ProfileChunk') continue;
     const profile = event.args?.data?.cpuProfile;
     for (const node of profile?.nodes ?? []) {
-      const frame = node.callFrame;
-      nodes.set(
-        `${event.id}:${node.id}`,
-        `${frame?.functionName || '(anonymous)'} ${(frame?.url ?? '').split('/').slice(-2).join('/')}:${String(frame?.lineNumber)}`,
-      );
+      frames.set(`${event.id}:${node.id}`, {
+        ...(node.parent === undefined ? {} : { parent: node.parent }),
+        frame: node.callFrame ?? {},
+      });
     }
     const deltas = event.args?.data?.timeDeltas ?? [];
     (profile?.samples ?? []).forEach((sample, index) => {
-      const label = nodes.get(`${event.id}:${sample}`) ?? `node ${sample}`;
-      self.set(label, (self.get(label) ?? 0) + (deltas[index] ?? 0));
+      const key = `${event.id}:${sample}`;
+      self.set(key, (self.get(key) ?? 0) + (deltas[index] ?? 0));
     });
   }
-  const functions = [...self.entries()]
+  return [...self.entries()]
     .sort((a, b) => b[1] - a[1])
-    .slice(0, 16)
-    .map(([label, micros]) => `${Math.round(micros / 1000)}ms ${label}`);
-  return { events_, functions };
+    .slice(0, 4)
+    .map(([key, micros]) => {
+      const chain: Frame[] = [];
+      const id = key.split(':')[0];
+      let current = frames.get(key);
+      for (let depth = 0; current && depth < 7; depth += 1) {
+        chain.push(current.frame);
+        current = current.parent === undefined ? undefined : frames.get(`${id}:${current.parent}`);
+      }
+      return { micros, chain };
+    });
 }
 
-for (const width of [375]) {
-  test(`probe storage cold load at ${width}`, async ({ page, browser }) => {
-    await page.setViewportSize({ width, height: 900 });
-    await browser.startTracing(page, {
-      categories: [
-        'devtools.timeline',
-        'disabled-by-default-devtools.timeline',
-        'disabled-by-default-v8.cpu_profiler',
-      ],
-    });
-    const started = Date.now();
-    await page.goto('/health/storage');
-    await expect(page.locator('main tbody tr[data-cinder-row-id]').first()).toBeVisible();
-    const elapsed = Date.now() - started;
-    const trace = await browser.stopTracing();
-    throw new Error(`PROBE ${width} ${elapsed}ms ${JSON.stringify(summarize(trace))}`);
+test('probe storage cold load at 375', async ({ page, browser }) => {
+  await page.setViewportSize({ width: 375, height: 900 });
+  await browser.startTracing(page, {
+    categories: ['devtools.timeline', 'disabled-by-default-v8.cpu_profiler'],
   });
-}
+  await page.goto('/health/storage');
+  await expect(page.locator('main tbody tr[data-cinder-row-id]').first()).toBeVisible();
+  const trace = await browser.stopTracing();
+  const sources = new Map<string, string>();
+  const report: string[] = [];
+  for (const hot of hottest(trace)) {
+    report.push(`SELF ${Math.round(hot.micros / 1000)}ms`);
+    for (const frame of hot.chain) {
+      const url = frame.url ?? '';
+      let slice = '';
+      if (url.startsWith('http')) {
+        if (!sources.has(url)) sources.set(url, await (await page.request.get(url)).text());
+        const text = sources.get(url) ?? '';
+        const lines = text.split('\n');
+        const line = lines[frame.lineNumber ?? 0] ?? '';
+        const column = frame.columnNumber ?? 0;
+        slice = line.slice(Math.max(0, column - 20), column + 260).replace(/\s+/g, ' ');
+      }
+      report.push(
+        `  ${frame.functionName || '(anon)'} ${url.split('/').slice(-1)[0]}:${String(frame.lineNumber)}:${String(frame.columnNumber)} => ${slice}`,
+      );
+    }
+  }
+  throw new Error(`PROBE\n${report.join('\n')}`);
+});
