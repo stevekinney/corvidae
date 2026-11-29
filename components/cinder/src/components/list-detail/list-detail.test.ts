@@ -961,7 +961,7 @@ describe('ListDetail', () => {
         /\.cinder-list-detail\[data-cinder-handle-inset\] \.cinder-list-detail__rows \{([^}]*)\}/,
       );
       expect(inset?.[1]?.replace(/\s+/g, ' ')).toContain(
-        '--cinder-list-detail-handle-inset: calc( var(--cinder-button-height-sm) + var(--cinder-space-1) * 2 - var(--cinder-space-3) );',
+        '--_cinder-list-detail-handle-inset: calc( var(--cinder-button-height-sm) + var(--cinder-space-1) * 2 - var(--cinder-space-3) );',
       );
       expect(inset?.[1]).not.toContain('padding');
       expect(css).not.toMatch(/@media \(hover: none\)[^{]*\{\s*\.cinder-list-detail\[/);

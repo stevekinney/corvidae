@@ -32,9 +32,9 @@
   }
 
   /* Beside a ListDetail's Hide handle, which floats over the rows at the divider, the row keeps its
-     text that far from its end (`--cinder-list-detail-handle-inset`); unset, there is no inset. */
+     text that far from its end (`--_cinder-list-detail-handle-inset`); unset, there is no inset. */
   .cinder-stacked-list-item > .cinder-stacked-list-item__layout {
-    padding-inline-end: var(--cinder-list-detail-handle-inset, 0px);
+    padding-inline-end: var(--_cinder-list-detail-handle-inset, 0px);
   }
 
   .cinder-stacked-list-item--has-leading .cinder-stacked-list-item__layout {

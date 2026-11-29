@@ -18,14 +18,14 @@ const stylesheet = readFileSync(new URL('./data-list.css', import.meta.url), 'ut
 
 describe('a group header beside a ListDetail handle', () => {
   test('keeps its trailing label as far from the end as the rows keep their text, and the band its width', () => {
-    // The rows keep their text `--cinder-list-detail-handle-inset` further from their end; the
+    // The rows keep their text `--_cinder-list-detail-handle-inset` further from their end; the
     // label (`Central time`) takes the same inset, so times and label share one trailing edge.
     // Only the inline-end padding moves, so the band's own surface is as wide as it was.
     const header =
       stylesheet.match(/\.cinder-data-list-group__header \{([^}]*)\}/)?.[1]?.replace(/\s+/g, ' ') ??
       '';
     expect(header).toContain(
-      'padding-inline-end: calc(var(--cinder-space-3-5) + var(--cinder-list-detail-handle-inset, 0px));',
+      'padding-inline-end: calc(var(--cinder-space-3-5) + var(--_cinder-list-detail-handle-inset, 0px));',
     );
   });
 });

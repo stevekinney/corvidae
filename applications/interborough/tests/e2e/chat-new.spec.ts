@@ -187,19 +187,24 @@ test.describe('New chat on the sample world (23a, 23b, 23c, 23e, 23g, 23j)', () 
       // What the person can see of a choice is what the scroll box shows of it: a choice cut off by
       // the box's end is under the box, not under the cue.
       const log = document.querySelector('[role="log"]')!.getBoundingClientRect();
+      // The invariant that holds on every platform: the band is under the scroll box, never in it.
+      // Where a choice straddles the box's end (it depends on the font's metrics), its clipped
+      // lower part lies in the band's space, so a choice counts only by the part the box shows.
+      if (box.top < log.bottom - 0.5) return ['the cue is inside the scroll box'];
       const hits: string[] = [];
       for (const element of document.querySelectorAll(
         '[data-testid="new-chat-choices"] button, [data-testid="new-chat-choices"] span',
       )) {
         const rect = element.getBoundingClientRect();
+        const shownTop = Math.max(rect.top, log.top);
+        const shownBottom = Math.min(rect.bottom, log.bottom);
         if (
           rect.width > 0 &&
-          rect.top < log.bottom &&
-          rect.bottom > log.top &&
+          shownBottom > shownTop &&
           rect.left < box.right &&
           rect.right > box.left &&
-          rect.top < box.bottom &&
-          rect.bottom > box.top
+          shownTop < box.bottom &&
+          shownBottom > box.top
         ) {
           hits.push((element.textContent ?? '').trim());
         }
