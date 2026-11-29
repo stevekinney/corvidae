@@ -1007,6 +1007,8 @@ for (const width of WIDTHS) {
 
     const back = frame.getByRole('link', { name: 'Back to Home' });
     const search = frame.getByRole('button', { name: 'Search everything' });
+    await expect(back).toHaveClass(/button-variant-ghost/);
+    await expect(search).toHaveClass(/button-variant-ghost/);
     await back.focus();
     await expect(back).toBeFocused();
     await search.focus();
