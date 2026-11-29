@@ -38,7 +38,7 @@
   }
 
   .clamped-text-disclosure {
-    max-inline-size: 24rem;
+    max-inline-size: var(--cinder-content-width-prose);
     margin: var(--cinder-space-4);
   }
 </style>

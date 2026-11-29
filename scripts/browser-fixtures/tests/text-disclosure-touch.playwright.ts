@@ -58,7 +58,7 @@ async function coarsePage(browser: Browser): Promise<{ page: Page; close: () => 
 
 test.describe('Text clamped disclosure, fine pointer', () => {
   test('keeps the compact painted Show more control', async ({ page }) => {
-    await page.emulateMedia({ media: 'screen' });
+    await page.setViewportSize({ width: 390, height: 844 });
     await openText(page);
     expect(await page.evaluate(() => matchMedia('(any-pointer: coarse)').matches)).toBe(false);
     const read = await readTargets(page);
