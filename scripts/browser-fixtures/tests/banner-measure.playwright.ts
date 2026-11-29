@@ -115,9 +115,24 @@ for (const theme of ['light', 'dark'] as const) {
           .locator('.cinder-banner__content')
           .evaluate((element) => Number.parseFloat(getComputedStyle(element).lineHeight));
         expect(twoLineContent.bottom - twoLineContent.top).toBeGreaterThan(lineHeight * 1.5);
-        expect(Math.abs(twoLineAction.center - twoLineContent.center)).toBeLessThanOrEqual(
-          TOLERANCE,
+        // The text's own line boxes (a Range over the message), not the content box: the action is
+        // within a pixel of the middle of the ink, and the ink fills the content box from its top,
+        // so no space is added above the first line.
+        const ink = await twoLine.locator('.cinder-banner__content').evaluate((element) => {
+          const range = document.createRange();
+          range.selectNodeContents(element);
+          const rects = [...range.getClientRects()].filter((rect) => rect.height > 0);
+          return {
+            top: Math.min(...rects.map((rect) => rect.top)),
+            bottom: Math.max(...rects.map((rect) => rect.bottom)),
+            lines: new Set(rects.map((rect) => Math.round(rect.top))).size,
+          };
+        });
+        expect(ink.lines).toBeGreaterThan(1);
+        expect(Math.abs(twoLineAction.center - (ink.top + ink.bottom) / 2)).toBeLessThanOrEqual(
+          CENTRE_TOLERANCE,
         );
+        expect(Math.abs(ink.top - twoLineContent.top)).toBeLessThanOrEqual(CENTRE_TOLERANCE);
       } else {
         // A narrow banner puts the action under the message, in both banners.
         const oneLineContent = await boxOf(oneLine.locator('.cinder-banner__content'));

@@ -183,19 +183,26 @@
   }
 
   /* A message that fits on one line sits on the centre of the action beside it. The row is as
-   * tall as a small button face, taller than a line of text, so the glyph and the message take
-   * the difference as space above their first line: half of what the face leaves over the line.
-   * A message of two lines is taller than the face, the row is the message, the actions centre on
-   * it as before, and the glyph still sits beside the first line. A banner whose actions are
-   * under the message (a narrow one, or one that stacks them) has nothing beside the message to
-   * centre on and takes none of it. */
+   * tall as the action (a small button face), taller than a line of text, so the message is
+   * centred in it. A message of two lines is taller than the face: the row is the message, it
+   * fills the row exactly where it did, and the actions centre on it as before. The glyph takes the
+   * space the centred one-line message has above it: half of what the face leaves over a line,
+   * in whole pixels so its stroke stays on the pixel grid. A banner whose actions are under the
+   * message (a narrow one, or one that stacks them) has nothing beside the message to centre on
+   * and takes none of it. */
   @container cinder-banner (min-width: 35rem) {
     .cinder-banner:not([data-cinder-variant='feature']):has(> .cinder-banner__actions):not(
         :has(> .cinder-banner__actions[data-cinder-stacked='true'])
       )
-      > :is(.cinder-banner__icon, .cinder-banner__content) {
+      > .cinder-banner__content {
+      align-self: center;
+    }
+
+    .cinder-banner:not([data-cinder-variant='feature']):has(> .cinder-banner__actions):not(
+        :has(> .cinder-banner__actions[data-cinder-stacked='true'])
+      )
+      > .cinder-banner__icon {
       padding-block-start: max(0px, calc((var(--_cinder-painted-height-sm) - 1lh) / 2));
-      /* Whole pixels, so the first line and the glyph stay on the pixel grid. */
       padding-block-start: max(0px, round(calc((var(--_cinder-painted-height-sm) - 1lh) / 2), 1px));
     }
   }
