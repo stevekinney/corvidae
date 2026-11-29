@@ -366,14 +366,14 @@
     box-shadow: var(--_cinder-focus-ring-shadow);
   }
 
-  /* Few short pairs: one line, labels regular and values bold, joined by commas. It cuts with an
-   * ellipsis only when it cannot fit. */
+  /* Few short pairs: one line, labels regular and values bold, joined by commas. It wraps at the
+   * card's width and never cuts a value, so nothing is lost on a touch screen, where the title
+   * tooltip never shows. */
   .cinder-payload-inspector__inline {
     margin: 0;
     max-inline-size: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
+    white-space: normal;
     user-select: text;
   }
 

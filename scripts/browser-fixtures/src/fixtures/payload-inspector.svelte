@@ -19,6 +19,10 @@
   // with the envelope's keys in JSON only, and the JSON view shows the stored envelope. Drawn only
   // behind a query parameter, so the default fixture's baselines stay as they are.
   const envelope = new URLSearchParams(globalThis.location.search).get('envelope') === '1';
+  // Three cards holding a payload that chooses the inline layout, drawn only behind
+  // `?summaryWrap=1` so the default fixture's baselines stay as they are.
+  const summaryWrap = new URLSearchParams(globalThis.location.search).has('summaryWrap');
+  const summaryPayload = { url: 's3://media-uploads/resized/42.webp', width: 640, height: 480 };
   const stored = {
     kind: 'schedule',
     scheduleId: 'release-notes-digest',
@@ -42,6 +46,20 @@
       jsonOnly={['kind', 'scheduleId', 'workspaceAuthority']}
       label="Input"
     />
+  </div>
+{/if}
+
+{#if summaryWrap}
+  <!-- The same inline-layout payload in three cards; the spec sets each card's column to 180px,
+       343px and 600px, as the other PayloadInspector specs set theirs, so no fixture style names a size. -->
+  <div data-testid="summary-wrap-180">
+    <PayloadInspector value={summaryPayload} label="Result" />
+  </div>
+  <div data-testid="summary-wrap-343">
+    <PayloadInspector value={summaryPayload} label="Result" />
+  </div>
+  <div data-testid="summary-wrap-600">
+    <PayloadInspector value={summaryPayload} label="Result" />
   </div>
 {/if}
 
