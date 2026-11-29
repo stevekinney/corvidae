@@ -67,6 +67,10 @@
     min-inline-size: 11rem;
   }
 
+  .cinder-filter-bar[data-cinder-layout='narrow'] .cinder-filter-bar__menu-button {
+    min-block-size: var(--cinder-control-height-md);
+  }
+
   /* In the narrow form the select shares the row with the Filter button and takes the rest. It is
    * never narrower than its value (or its prefix, when that is wider): when the two do not fit
    * side by side, as at 200% text on a phone, the Filter button moves under the select instead of

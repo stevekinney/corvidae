@@ -927,7 +927,7 @@ describe('FilterBar medium layout (row 10f)', () => {
       container
         .querySelector('.cinder-select[role="combobox"]')
         ?.hasAttribute('data-cinder-compact-touch'),
-    ).toBe(true);
+    ).toBe(false);
     expect(textOf(container.querySelector('.cinder-select__prefix'))).toBe('Status:');
     expect(textOf(container.querySelector('.cinder-select__value'))).toBe('All 19');
     expect(
@@ -1030,6 +1030,11 @@ describe('FilterBar narrow layout (rows 04l 10g)', () => {
     const button = container.querySelector<HTMLButtonElement>('.cinder-filter-bar__menu-button')!;
     expect(textOf(button)).toBe('Filter');
     expect(button.getAttribute('aria-label')).toBe('Filter');
+    expect(
+      container
+        .querySelector('.cinder-select[role="combobox"]')
+        ?.getAttribute('data-cinder-compact-touch'),
+    ).toBe('');
     const controls = [...container.querySelector('.cinder-filter-bar__row')!.children].filter(
       (child) => textOf(child) !== '',
     );
@@ -1106,6 +1111,36 @@ describe('FilterBar narrow layout (rows 04l 10g)', () => {
       textOf(row),
     );
     expect(rows).toEqual(['Started by Chats, Goals', 'Agent Tool runner', 'Search']);
+  });
+
+  test('an applied single choice clears from its folded menu and returns focus to its row', async () => {
+    let applied = [{ key: 'agent', value: 'tool-runner', label: 'Agent' }];
+    const removed: string[] = [];
+    const { container, rerender } = render(FilterBar, {
+      layout: 'narrow',
+      segments: RUN_SEGMENTS,
+      facets: [AGENT],
+      appliedFilters: applied,
+      onFilterRemove: (key: string) => {
+        removed.push(key);
+        applied = [];
+        void rerender({ appliedFilters: applied } as never);
+      },
+    });
+    await fireEvent.click(container.querySelector('.cinder-filter-bar__menu-button')!);
+    await waitFor(() => expect(document.querySelector('.cinder-filter-bar__menu')).not.toBeNull());
+    const agent = [
+      ...document.querySelectorAll<HTMLButtonElement>('.cinder-filter-bar__menu-row'),
+    ].find((row) => textOf(row) === 'Agent Tool runner')!;
+    await fireEvent.click(agent);
+    const clear = document.querySelector<HTMLButtonElement>(
+      'button[aria-label="Clear Agent filter"]',
+    )!;
+    expect(clear).not.toBeNull();
+    await fireEvent.click(clear);
+    await waitFor(() => expect(removed).toEqual(['agent']));
+    await waitFor(() => expect(document.activeElement === agent).toBe(true));
+    expect(document.querySelector('.cinder-filter-bar__options-footer')).toBeNull();
   });
 
   test('a select facet in the menu reports the empty value when its clearing row is chosen', async () => {
