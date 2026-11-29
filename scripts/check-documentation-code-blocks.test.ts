@@ -287,8 +287,12 @@ describe('publishedModuleMap', () => {
     ).json();
     const roots: Record<string, string> = {
       '@lostgradient/cinder': 'components/cinder',
+      '@lostgradient/credentials': 'packages/credentials',
       '@lostgradient/editor': 'components/editor',
       '@lostgradient/markdown': 'packages/markdown',
+      '@lostgradient/storage': 'packages/storage',
+      '@lostgradient/storage-d1': 'packages/storage-d1',
+      '@lostgradient/storage-postgres': 'packages/storage-postgres',
       '@lostgradient/weft': 'packages/weft',
       '@lostgradient/workerd-testing': 'testing/workerd',
     };
@@ -301,7 +305,8 @@ describe('publishedModuleMap', () => {
         expect(modules, name).toBeUndefined();
         continue;
       }
-      expect(modules?.get(name), name).toBeDefined();
+      // Credentials publishes subpaths only, so a package needs an entry, not necessarily a root.
+      expect(modules?.size, name).toBeGreaterThan(0);
       for (const source of modules?.values() ?? []) expect(existsSync(source), source).toBe(true);
     }
   });

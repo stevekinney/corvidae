@@ -93,6 +93,50 @@
         }
       }
     },
+    "@lostgradient/storage": {
+      "exports": {
+        ".": {
+          "types": "./dist/index.d.ts",
+          "default": "./dist/index.js"
+        },
+        "./sql": {
+          "types": "./dist/sql/index.d.ts",
+          "default": "./dist/sql/index.js"
+        }
+      }
+    },
+    "@lostgradient/storage-postgres": {
+      "exports": {
+        ".": {
+          "types": "./dist/index.d.ts",
+          "default": "./dist/index.js"
+        }
+      }
+    },
+    "@lostgradient/storage-d1": {
+      "exports": {
+        ".": {
+          "types": "./dist/index.d.ts",
+          "default": "./dist/index.js"
+        }
+      }
+    },
+    "@lostgradient/credentials": {
+      "exports": {
+        "./api-keys": {
+          "types": "./dist/api-keys.d.ts",
+          "default": "./dist/api-keys.js"
+        },
+        "./api-key-verification": {
+          "types": "./dist/api-key-verification.d.ts",
+          "default": "./dist/api-key-verification.js"
+        },
+        "./browser-sign-in": {
+          "types": "./dist/browser-sign-in.d.ts",
+          "default": "./dist/browser-sign-in.js"
+        }
+      }
+    },
     "@lostgradient/cinder": {
       "exports": {
         "generator": "cinder"

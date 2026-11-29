@@ -48,6 +48,10 @@
       "renderedSourceSha": "3ab69aa74a9c1df0aa3d27138a912fd3093f5f4f",
       "suiteExitCode": 0
     },
+    "dropdown": {
+      "renderedSourceSha": "3612b1fc9e89266a9e452a27e846b84bddb2c399",
+      "suiteExitCode": 0
+    },
     "grouped-list": {
       "renderedSourceSha": "3ab69aa74a9c1df0aa3d27138a912fd3093f5f4f",
       "suiteExitCode": 0
@@ -76,12 +80,20 @@
       "renderedSourceSha": "2a0143ee0a04a6dc0d5a2b1777e3b4db5e2260f1",
       "suiteExitCode": 0
     },
+    "menu-bar": {
+      "renderedSourceSha": "3612b1fc9e89266a9e452a27e846b84bddb2c399",
+      "suiteExitCode": 0
+    },
     "page-header": {
       "renderedSourceSha": "8c7f3c034f3337ff916453bcd12a80bf4fdb9b9b",
       "suiteExitCode": 0
     },
     "payload-inspector": {
       "renderedSourceSha": "e01f5724ce38dd5a0b00deec9846384bdcbfcdf3",
+      "suiteExitCode": 0
+    },
+    "quota-meter": {
+      "renderedSourceSha": "1ad8216c06e73a4ff8a19817d3567951ebd68553",
       "suiteExitCode": 0
     },
     "review-editor": {

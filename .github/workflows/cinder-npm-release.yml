@@ -16,6 +16,10 @@ on:
           - conversationalist
           - bungalow
           - operative
+          - storage
+          - storage-postgres
+          - storage-d1
+          - credentials
           - workerd-testing
         required: true
       version:
@@ -36,6 +40,9 @@ on:
         type: string
       weft-version:
         description: Published Weft dependency version for Operative.
+        type: string
+      storage-version:
+        description: Published Storage dependency version for Storage Postgres, Storage D1, and Credentials.
         type: string
       publish:
         description: Publish the tested tarball from protected main.
@@ -67,6 +74,7 @@ jobs:
       CONVERSATIONALIST_VERSION: ${{ inputs.conversationalist-version }}
       ARMORER_VERSION: ${{ inputs.armorer-version }}
       WEFT_VERSION: ${{ inputs.weft-version }}
+      STORAGE_VERSION: ${{ inputs.storage-version }}
     steps:
       - name: Validate release inputs
         id: inputs
@@ -74,7 +82,7 @@ jobs:
           PUBLISH: ${{ inputs.publish }}
         run: |
           case "$PACKAGE" in
-            markdown|cinder|editor|chat|cinder-mcp|bungalow|operative|workerd-testing)
+            markdown|cinder|editor|chat|cinder-mcp|bungalow|operative|storage|storage-postgres|storage-d1|credentials|workerd-testing)
               npm_name="@lostgradient/$PACKAGE"
               tarball="lostgradient-$PACKAGE-$VERSION.tgz"
               ;;
@@ -106,6 +114,10 @@ jobs:
           fi
           if [[ "$PACKAGE" == operative ]] && [[ -z "$ARMORER_VERSION" || -z "$CONVERSATIONALIST_VERSION" || -z "$WEFT_VERSION" ]]; then
             echo '::error::Set armorer-version, conversationalist-version, and weft-version for Operative.'
+            exit 1
+          fi
+          if [[ "$PACKAGE" == storage-postgres || "$PACKAGE" == storage-d1 || "$PACKAGE" == credentials ]] && [[ -z "$STORAGE_VERSION" ]]; then
+            echo '::error::Set storage-version to the published Storage version.'
             exit 1
           fi
           printf 'npm-name=%s\ntarball=%s\n' "$npm_name" "$tarball" >> "$GITHUB_OUTPUT"
@@ -141,8 +153,8 @@ jobs:
             cinder-mcp)
               bun packages/cinder-mcp/scripts/pack-release.ts --version "$VERSION" --cinder-version "$CINDER_VERSION" --outdir "$output" > "$output/receipt.json"
               ;;
-            armorer|conversationalist|bungalow|operative|workerd-testing)
-              bun scripts/pack-agent-library-release.ts --package "$PACKAGE" --version "$VERSION" --armorer-version "$ARMORER_VERSION" --conversationalist-version "$CONVERSATIONALIST_VERSION" --weft-version "$WEFT_VERSION" --outdir "$output" > "$output/receipt.json"
+            armorer|conversationalist|bungalow|operative|storage|storage-postgres|storage-d1|credentials|workerd-testing)
+              bun scripts/pack-agent-library-release.ts --package "$PACKAGE" --version "$VERSION" --armorer-version "$ARMORER_VERSION" --conversationalist-version "$CONVERSATIONALIST_VERSION" --weft-version "$WEFT_VERSION" --storage-version "$STORAGE_VERSION" --outdir "$output" > "$output/receipt.json"
               ;;
           esac
           tarball="$output/$TARBALL"
@@ -182,11 +194,17 @@ jobs:
           PUBLISH: ${{ inputs.publish }}
           TARBALL: ${{ needs.package.outputs.tarball }}
           ARMORER_VERSION: ${{ inputs.armorer-version }}
+          STORAGE_VERSION: ${{ inputs.storage-version }}
         run: |
           tarball="$RUNNER_TEMP/cinder-npm-package/$TARBALL"
           case "$PACKAGE" in
-            armorer|conversationalist|bungalow|operative|workerd-testing)
+            armorer|conversationalist|bungalow|operative|storage|storage-postgres|storage-d1|credentials|workerd-testing)
               dependencies=()
+              if [[ "$PACKAGE" == storage-postgres || "$PACKAGE" == storage-d1 || "$PACKAGE" == credentials ]] && [[ "$PUBLISH" != true ]]; then
+                staging="$RUNNER_TEMP/storage-dependency"
+                bun scripts/pack-agent-library-release.ts --package storage --version "$STORAGE_VERSION" --outdir "$staging"
+                dependencies+=("$staging/lostgradient-storage-$STORAGE_VERSION.tgz")
+              fi
               if [[ "$PACKAGE" == conversationalist && "$PUBLISH" != true ]]; then
                 staging="$RUNNER_TEMP/armorer-dependency"
                 bun scripts/pack-agent-library-release.ts --package armorer --version "$ARMORER_VERSION" --outdir "$staging"
@@ -234,8 +252,15 @@ jobs:
     needs: [package, publish]
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    permissions: {}
+    permissions:
+      contents: read
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: scripts/registry-smoke-specifier.ts
+          sparse-checkout-cone-mode: false
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v6.0.0
         with:
           node-version: 24
@@ -278,5 +303,7 @@ jobs:
           if [[ "$NPM_NAME" == '@lostgradient/bungalow' ]]; then
             bun -e 'const bungalow = await import(process.env.NPM_NAME); const home = await bungalow.openTemporaryBungalow({ name: "release-smoke" }); home.close();'
           else
-            node --input-type=module -e 'await import(process.env.NPM_NAME);'
+            # Import "." when the package exports it, else its first exported subpath.
+            SMOKE_SPECIFIER="$(node "$GITHUB_WORKSPACE/scripts/registry-smoke-specifier.ts" "$PWD" "$NPM_NAME")" \
+              node --input-type=module -e 'await import(process.env.SMOKE_SPECIFIER);'
           fi

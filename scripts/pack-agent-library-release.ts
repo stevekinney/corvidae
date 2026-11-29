@@ -17,6 +17,7 @@ const { values } = parseArgs({
     'armorer-version': { type: 'string' },
     'conversationalist-version': { type: 'string' },
     'weft-version': { type: 'string' },
+    'storage-version': { type: 'string' },
     outdir: { type: 'string' },
   },
 });
@@ -24,10 +25,28 @@ const versionSchema = z
   .string()
   .refine((version) => !version.includes('+') && Bun.semver.satisfies(version, version));
 const library = z
-  .enum(['armorer', 'bungalow', 'conversationalist', 'operative', 'workerd-testing'])
+  .enum([
+    'armorer',
+    'bungalow',
+    'conversationalist',
+    'credentials',
+    'operative',
+    'storage',
+    'storage-d1',
+    'storage-postgres',
+    'workerd-testing',
+  ])
   .parse(values.package);
 const version = versionSchema.parse(values.version);
 const publicWorkspaceVersions = new Map<string, string>();
+// Storage identity is shared across published packages, so its dependents take the published
+// version exactly and never inline it.
+if (library === 'credentials' || library === 'storage-d1' || library === 'storage-postgres') {
+  publicWorkspaceVersions.set(
+    '@lostgradient/storage',
+    versionSchema.parse(values['storage-version']),
+  );
+}
 if (library === 'conversationalist' || library === 'operative') {
   publicWorkspaceVersions.set('armorer', versionSchema.parse(values['armorer-version']));
 }
@@ -196,6 +215,7 @@ try {
     await Bun.write(base + '.d.ts', rewriteModules(await Bun.file(declaration).text(), source));
   }
   if (externalDependencies.has('js-yaml')) externalDependencies.add('@types/js-yaml');
+  if (externalDependencies.has('pg')) externalDependencies.add('@types/pg');
   const dependencyVersions = [...externalDependencies]
     .toSorted()
     .map((name) => [name, dependencyVersion(name)] as const);
