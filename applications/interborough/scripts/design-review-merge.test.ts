@@ -7,6 +7,7 @@ import {
   duplicatePaths,
   mergeShards,
   missingShards,
+  runMerge,
   schemeGaps,
   type MergedEntry,
 } from './design-review-merge.ts';
@@ -163,12 +164,33 @@ describe('mergeShards', () => {
     expect(result.problems.join('\n')).toContain('claimed by 2 captures');
   });
 
-  test('records a specification that failed as not clean without failing the merge', async () => {
+  const mergeCommand = (shardCount = 1) =>
+    runMerge([
+      '--out',
+      join(root, 'merged'),
+      '--schemes',
+      'light,dark',
+      '--shards',
+      String(shardCount),
+      join(root, 'shards'),
+    ]);
+
+  test('fails when a specification failed and keeps its diagnostic captures', async () => {
     await shard('c-light-1', [entry()], false);
     await shard('c-dark-1', [dark()]);
-    const result = await merge();
-    expect(result.problems).toEqual([]);
+    expect(await mergeCommand()).toBe(1);
+    const result = await Bun.file(join(root, 'merged', 'summary.json')).json();
+    expect(result.problems).toEqual(['c-light-1 did not complete cleanly']);
     expect(result.clean).toBe(false);
+    expect(await Bun.file(join(root, 'merged', entry().viewport)).text()).toBe('png');
+  });
+
+  test('allows a planned empty shard with a clean summary', async () => {
+    await shard('c-light-1', []);
+    await shard('c-dark-1', [dark()]);
+    await shard('c-light-2', [entry()]);
+    await shard('c-dark-2', []);
+    expect(await mergeCommand(2)).toBe(0);
   });
 
   test('fails when nothing was captured', async () => {
