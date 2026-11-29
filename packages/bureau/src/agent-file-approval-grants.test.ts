@@ -15,7 +15,12 @@ import { afterEach, describe, expect, it } from 'bun:test';
 import { z } from 'zod';
 
 import { BureauError } from './bureau-errors';
-import { runAgentInput, startRequest } from './http/ag-ui-fixtures.test-support';
+import {
+  aliceHandlerOver,
+  cancelRequest,
+  runAgentInput,
+  startRequest,
+} from './http/ag-ui-fixtures.test-support';
 import { readAgUiStream } from './http/ag-ui-stream.test-support';
 import { buildBureauHandlerHost, createBureauHandler } from './http/create-bureau-handler';
 import { RESOLVED_REVIEW_KEY_PREFIX } from './resolved-review-record';
@@ -630,5 +635,25 @@ describe('Allow for the rest of this chat, in a tried agent’s chat (COR-1990)'
     } finally {
       subscription.unsubscribe();
     }
+  });
+
+  it('reports a conflict when approval consumes the binding before Stop can cancel it', async () => {
+    const { bureau, tried } = await tryAsking({ 'issue-refund': 'always' });
+    const task = await bureau.tasks.get(tried.taskId);
+    if (task === undefined) throw new Error('The tried task was not recorded.');
+    const handler = aliceHandlerOver({
+      ...bureau,
+      tasks: {
+        ...bureau.tasks,
+        cancel: async () => ({ receipt: 'rejected' as const, reason: 'already-terminal' as const }),
+        get: async () => ({ ...task, status: 'input-required' as const }),
+      },
+    });
+
+    const response = await handler(cancelRequest(tried.taskId));
+
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ code: 'Conflict' });
+    expect(executed).toEqual([]);
   });
 });
