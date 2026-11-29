@@ -4,7 +4,8 @@
  * `.cinder-_required-marker` span, empty and `aria-hidden`, and
  * `_field-label.css` draws the dot. This scans every Svelte source that
  * renders the marker, so a marker that regains a `*` glyph, in markup or
- * through generated content, fails here.
+ * through generated content, fails here. The dot's size and color are checked in
+ * `required-marker.test.ts`, which walks nothing.
  */
 
 import { Glob } from 'bun';
@@ -42,12 +43,5 @@ describe('required marker', () => {
         expect(match[3] ?? '', path).not.toContain('*');
       }
     }
-  });
-
-  test('the marker is a 0.5rem dot in the danger solid color', async () => {
-    const css = await Bun.file(new URL('./components/_field-label.css', import.meta.url)).text();
-    expect(css).toContain('inline-size: 0.5rem;');
-    expect(css).toContain('block-size: 0.5rem;');
-    expect(css).toContain('background: var(--cinder-status-danger-solid);');
   });
 });

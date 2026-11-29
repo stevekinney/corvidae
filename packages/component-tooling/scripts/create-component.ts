@@ -301,7 +301,7 @@ screen-reader/browser combinations reviewed._
  * Render `<name>.test.ts` — a substantive sibling test that mounts the component
  * and asserts it renders, with a second case covering the `class` passthrough.
  *
- * Convention check #9 (`src/convention.test.ts`) requires every public component
+ * Convention check #9 (`src/convention.slow.test.ts`) requires every public component
  * to ship a `<name>.test.ts` with at least one active `test()`/`it()` call (the
  * `hasSubstantiveTest` predicate), so the generated skeleton MUST include real
  * tests — a `.skip`/`.todo` placeholder would fail the check the moment the
