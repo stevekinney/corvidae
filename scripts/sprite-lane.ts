@@ -370,12 +370,12 @@ function waitForRun(context: SpriteLaneContext, label: string): string {
 }
 
 /** Read one chunk of an encoded file: `size` bytes from `offset`, with the command's result. */
-export function chunkCommand(path: string, offset: number, size: number): string {
+function chunkCommand(path: string, offset: number, size: number): string {
   return `tail -c +${offset + 1} ${path} | head -c ${size}`;
 }
 
 /** Encode a file for chunked transfer, and print its encoded length and the original's digest. */
-export function encodeCommand(path: string): string {
+function encodeCommand(path: string): string {
   return `gzip -c ${path} | base64 -w0 > ${path}.b64 && echo "SPRITE_LANE encoded $(wc -c < ${path}.b64) $(sha256sum ${path} | cut -d' ' -f1)"`;
 }
 

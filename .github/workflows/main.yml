@@ -1,4 +1,4 @@
-# Advisory full suite on every push to `main` (COR-2369): every stage of `bun run validate`,
+# Advisory full suite, nightly on `main` and on dispatch (COR-2369): every stage of `bun run validate`,
 # split into jobs so no job's peak memory passes the 16 GB standard runner (Cinder's suite peaked
 # at 7.8 GB under coverage on a laptop, so it still runs alone). Nothing here is a required status
 # check. Coverage (`bun run coverage`) and the publish-surface sweep (`bun run release:check`) are
@@ -26,11 +26,10 @@ on:
         description: Candidate base commit.
         required: false
         type: string
-  push:
-    branches:
-      - main
-  # The nightly full run on `main`'s latest commit (owner decision, 2026-11-23): it runs `tests-slow`
-  # and `browser` whatever `PAUSE_AUTOMATIC_SLOW_TESTS` says, so a pause on pushes never hides them for long.
+  # No push trigger (owner decision, 2026-11-29): pre-1.0, a run per merge cost more Actions time
+  # than its signal was worth. The nightly full run on `main`'s latest commit (owner decision,
+  # 2026-11-23) runs every suite, `tests-slow` and `browser` included, and is `main`'s health run;
+  # dispatch the workflow (`targeted-run.ts`, `gh workflow run main.yml`) for anything sooner.
   schedule:
     - cron: '17 9 * * *'
 

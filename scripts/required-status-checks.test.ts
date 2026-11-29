@@ -19,34 +19,42 @@ function triggersPullRequest(trigger: WorkflowTrigger): boolean {
   return Object.hasOwn(trigger, 'pull_request');
 }
 
+const OPT_IN_LABEL = "github.event.label.name == 'ci'";
+
 describe('required status check workflow contract', () => {
-  test('each required context names exactly one pull request job', () => {
+  // Pull request checks are opt-in (owner decision, 2026-11-29), so no check can be required: a
+  // required context that only an opt-in run reports would block every pull request nobody labels.
+  test('main requires no status check while pull request checks are opt-in', () => {
     expect(requiredStatusChecks.branch).toBe('main');
-    expect(requiredStatusChecks.contexts).toHaveLength(1);
-    for (const context of requiredStatusChecks.contexts) {
-      const matchingJobs = Object.values(pullRequestWorkflow.jobs).filter(
-        (job) => job.name === context,
-      );
-      expect(matchingJobs, `Jobs named "${context}" in pull-request.yml`).toHaveLength(1);
-    }
+    expect(requiredStatusChecks.contexts).toEqual([]);
   });
 
-  test('the required evidence job runs regardless of every other job result', () => {
-    const { evidence, ...prerequisites } = pullRequestWorkflow.jobs;
-    expect([evidence?.name]).toEqual(requiredStatusChecks.contexts);
-    const needs = [evidence?.needs ?? []].flat();
-    expect(needs.toSorted()).toEqual(Object.keys(prerequisites).toSorted());
-    expect(evidence?.if).toMatch(/^(?:always\(\)|\$\{\{\s*always\(\)\s*\}\})$/);
-  });
-
-  test('the pull request trigger has no filters that can suppress the required check', () => {
+  test('the pull request workflow runs only when the ci label is added', () => {
     const trigger = pullRequestWorkflow.on;
     expect(triggersPullRequest(trigger)).toBe(true);
-    if (typeof trigger === 'string' || Array.isArray(trigger)) return;
-    const options = Object.hasOwn(trigger, 'pull_request') ? trigger['pull_request'] : null;
-    for (const filter of ['paths', 'paths-ignore', 'branches', 'branches-ignore']) {
-      expect(Object.hasOwn(options ?? {}, filter), `pull_request filter "${filter}"`).toBe(false);
+    expect(trigger).toEqual({ pull_request: { types: ['labeled'] } });
+  });
+
+  test('every pull request job that is not a called workflow is gated on the ci label', () => {
+    const { evidence, browser, ...gated } = pullRequestWorkflow.jobs;
+    for (const [name, job] of Object.entries(gated)) {
+      expect(job.if, `job ${name}`).toBe(`\${{ ${OPT_IN_LABEL} }}`);
     }
+    // The browser job needs the gated selection job, so it skips with it.
+    expect([browser?.needs ?? []].flat()).toEqual(['browser-selection']);
+    // The aggregate still reports every result of a labeled run, failures included.
+    const needs = [evidence?.needs ?? []].flat();
+    expect(needs.toSorted()).toEqual(
+      Object.keys(pullRequestWorkflow.jobs)
+        .filter((name) => name !== 'evidence')
+        .toSorted(),
+    );
+    expect(evidence?.if).toBe(`\${{ always() && ${OPT_IN_LABEL} }}`);
+  });
+
+  test('main.yml runs nightly and on dispatch, never per push', () => {
+    const trigger = mainWorkflow.on as Record<string, unknown>;
+    expect(Object.keys(trigger).toSorted()).toEqual(['schedule', 'workflow_dispatch']);
   });
 
   test('main.yml cannot report its same-named job on pull_request', () => {
@@ -56,29 +64,24 @@ describe('required status check workflow contract', () => {
 
 describe('classic branch protection verification', () => {
   const match = {
-    required_status_checks: { contexts: ['Evidence aggregate'] },
+    required_status_checks: null,
     enforce_admins: { enabled: true },
   };
 
-  test('accepts the required context with administrator enforcement', () => {
+  test('accepts protection that requires no status check, with administrator enforcement', () => {
     expect(protectionDifferences(match)).toEqual([]);
+    expect(protectionDifferences({ ...match, required_status_checks: { contexts: [] } })).toEqual(
+      [],
+    );
   });
 
-  test('reports a missing context when status checks are disabled', () => {
-    expect(protectionDifferences({ ...match, required_status_checks: null })).toEqual([
-      'required_status_checks.contexts is []. Expected ["Evidence aggregate"].',
-    ]);
-  });
-
-  test('reports an extra context', () => {
+  test('reports a context that is still required, which an unlabeled pull request never reports', () => {
     expect(
       protectionDifferences({
         ...match,
-        required_status_checks: { contexts: ['Evidence aggregate', 'Extra check'] },
+        required_status_checks: { contexts: ['Evidence aggregate'] },
       }),
-    ).toEqual([
-      'required_status_checks.contexts is ["Evidence aggregate","Extra check"]. Expected ["Evidence aggregate"].',
-    ]);
+    ).toEqual(['required_status_checks.contexts is ["Evidence aggregate"]. Expected [].']);
   });
 
   test('reports disabled administrator enforcement', () => {

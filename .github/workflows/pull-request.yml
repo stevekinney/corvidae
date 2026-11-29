@@ -1,10 +1,13 @@
-# .github/required-status-checks.json names the Evidence aggregate job as the required check for main.
+# No status check is required for main (.github/required-status-checks.json): this workflow is opt-in.
 # This is the quick tier, `bun run check`, split into jobs, plus the browser suites
 # (`browser-suites.yml`) when a change reaches them. The full tier runs from `main.yml`.
 name: Pull request
 
+# Opt-in (owner decision, 2026-11-29): a pull request runs these checks only when the `ci` label is
+# added to it, never on open or push. Remove and re-add the label to run them again on a new head.
 on:
   pull_request:
+    types: [labeled]
 
 permissions:
   contents: read
@@ -58,6 +61,7 @@ env:
 jobs:
   static:
     name: Format and root checks
+    if: ${{ github.event.label.name == 'ci' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -113,6 +117,7 @@ jobs:
 
   workspaces:
     name: Affected workspaces lint and type-check
+    if: ${{ github.event.label.name == 'ci' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -163,6 +168,7 @@ jobs:
 
   tests:
     name: Affected fast-lane tests
+    if: ${{ github.event.label.name == 'ci' }}
     outputs:
       junit_artifact: ${{ steps.junit.outputs.artifact-id }}
     runs-on: ubuntu-latest
@@ -248,6 +254,7 @@ jobs:
   # sits in no workspace, so a change to it selects both by name.
   browser-selection:
     name: Browser suites selection
+    if: ${{ github.event.label.name == 'ci' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     outputs:
@@ -307,7 +314,7 @@ jobs:
   evidence:
     name: Evidence aggregate
     needs: [static, workspaces, tests, browser-selection, browser]
-    if: ${{ always() }}
+    if: ${{ always() && github.event.label.name == 'ci' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

@@ -13,8 +13,9 @@ export function protectionDifferences(response: unknown): string[] {
   if (!protection.success) return ['Unexpected classic branch protection response.'];
 
   const differences: string[] = [];
-  const actual = (protection.data.required_status_checks?.contexts ?? []).toSorted();
-  const expected = requiredStatusChecks.contexts.toSorted();
+  const byName = (left: string, right: string): number => left.localeCompare(right);
+  const actual = (protection.data.required_status_checks?.contexts ?? []).toSorted(byName);
+  const expected = (requiredStatusChecks.contexts as string[]).toSorted(byName);
   if (actual.length !== expected.length || expected.some((name, index) => actual[index] !== name)) {
     differences.push(
       `required_status_checks.contexts is ${JSON.stringify(actual)}. Expected ${JSON.stringify(expected)}.`,
