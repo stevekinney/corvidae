@@ -104,7 +104,7 @@ function assignmentFor(identifier: string, criteria: string[]): Assignment {
 function answers(extra: Record<string, RunnerResult> = {}): Record<string, RunnerResult> {
   return {
     'rev-parse HEAD': reply(`${HEAD}\n`),
-    'status --porcelain': reply(),
+    '-c core.fsmonitor=false status --porcelain': reply(),
     [`api repos/${REPOSITORY}/git/ref/heads/${BRANCH}`]: reply(
       JSON.stringify({ object: { sha: HEAD } }),
     ),
@@ -915,7 +915,7 @@ scenarios.describe('prepare', () => {
     const setup = await harness(
       {
         preflight: () => {
-          table['status --porcelain'] = reply(' M changed.ts\n');
+          table['-c core.fsmonitor=false status --porcelain'] = reply(' M changed.ts\n');
         },
       },
       {},

@@ -222,7 +222,10 @@ function operationIdOf(branch: string, head: string): string {
 }
 
 function git(runner: Runner, cwd: string, args: string[]): string {
-  const result = runner(['git', ...args], { cwd });
+  const result = runner(
+    ['git', ...(args[0] === 'status' ? ['-c', 'core.fsmonitor=false'] : []), ...args],
+    { cwd },
+  );
   if (result.code !== 0)
     throw new UsageError(
       `git ${args[0] ?? ''} failed (exit ${result.code}): ${result.stderr.trim().split('\n')[0] ?? ''}`,
