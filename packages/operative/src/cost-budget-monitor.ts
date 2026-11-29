@@ -39,8 +39,9 @@ export function createCostBudgetMonitor(options: CostBudgetOptions): CostBudgetM
 
   const stopCondition: StopCondition = (context) => {
     if (context.usage) {
-      const estimate = estimateCost(context.usage, model, pricing);
-      accumulated += estimate.totalCost;
+      // What the provider reported counts in place of the estimate for that request.
+      accumulated +=
+        context.usage.reportedCost ?? estimateCost(context.usage, model, pricing).totalCost;
     }
 
     for (const threshold of sortedThresholds) {

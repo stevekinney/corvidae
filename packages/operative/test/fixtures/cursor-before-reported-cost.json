@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 2,
+  "step": 3,
+  "totalUsage": { "prompt": 150000, "completion": 4000, "total": 154000 },
+  "cost": {
+    "promptCost": 0.15,
+    "completionCost": 0.008,
+    "cacheWriteCost": 0,
+    "cacheReadCost": 0
+  },
+  "lastContent": "earlier",
+  "lastParts": [],
+  "finalRowIsReplacement": false,
+  "schemaAttempts": 0,
+  "lastAppliedConfigVersion": 0
+}
