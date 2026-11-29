@@ -122,7 +122,8 @@ for (const width of [375, 1280] as const) {
         title: textLeft('.cinder-grouped-list-item__title'),
       };
     });
-    expect(Math.abs(lefts.header - lefts.title)).toBeLessThanOrEqual(1);
+    // Exact, not within 1px: a 1px border that a transparent edge still takes once slipped through.
+    expect(Math.abs(lefts.header - lefts.title)).toBeLessThan(0.5);
   });
 
   // The white light page (COR-2697) edges a GroupedList group with the page hairline, but a modal
@@ -153,5 +154,28 @@ for (const width of [375, 1280] as const) {
     });
     expect(edges.sheet).toBe(0);
     expect(edges.page).toBeGreaterThan(0);
+  });
+}
+
+// The page edge takes no layout in either theme (COR-2697, design review round 1): a group's own box
+// has no border, so a transparent edge in dark or in a modal drawer moves nothing.
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`in ${colorScheme}, a GroupedList group's own box has no border`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme });
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(fixtureRoute('grouped-list-header-edge'), { waitUntil: 'load' });
+    const widths = await page.locator('.cinder-grouped-list__group').evaluateAll((groups) =>
+      groups.map((group) => {
+        const style = getComputedStyle(group);
+        return [
+          style.borderTopWidth,
+          style.borderRightWidth,
+          style.borderBottomWidth,
+          style.borderLeftWidth,
+        ];
+      }),
+    );
+    expect(widths.length).toBeGreaterThan(0);
+    for (const sides of widths) expect(sides).toEqual(['0px', '0px', '0px', '0px']);
   });
 }

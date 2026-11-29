@@ -53,13 +53,23 @@
     padding: 0;
     list-style: none;
     overflow: hidden;
-    /* The page hairline parts the white group from the white light page; transparent in dark. A
-       surface that is not the page (a modal drawer) can turn it off with
-       `--_cinder-grouped-list-group-edge`. */
-    border: var(--cinder-border-width) solid
-      var(--_cinder-grouped-list-group-edge, var(--_cinder-page-edge));
+    position: relative;
     border-radius: var(--cinder-radius-surface);
     background: var(--cinder-surface-raised);
+  }
+
+  /* The page hairline parts the white group from the white light page; transparent in dark. A
+     surface that is not the page (a modal drawer) can turn it off with
+     `--_cinder-grouped-list-group-edge`. It is drawn on an overlay, so it takes no layout in either
+     theme and a transparent edge moves nothing (COR-2697). */
+  .cinder-grouped-list__group::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    border: var(--cinder-border-width) solid
+      var(--_cinder-grouped-list-group-edge, var(--_cinder-page-edge));
   }
 
   @media (forced-colors: active) {

@@ -248,9 +248,16 @@ describe('Steps checklist variant', () => {
     );
     expect(list.get('background')).toBe(group.get('background'));
     expect(list.get('border-radius')).toBe(group.get('border-radius'));
-    // Its only edge is the page hairline (COR-2697): the structural border on the white light page,
-    // transparent in dark.
-    expect(list.get('border')).toBe('var(--cinder-border-width) solid var(--_cinder-page-edge)');
+    // Its only edge is the page hairline (COR-2697), drawn on a `::after` overlay that takes no layout:
+    // the structural border on the white light page, transparent in dark.
+    expect(list.has('border')).toBe(false);
+    const listEdge = declarationsFor(
+      stepsCss,
+      ".cinder-steps[data-cinder-variant='checklist'] .cinder-steps__list::after",
+    );
+    expect(listEdge.get('border')).toBe(
+      'var(--cinder-border-width) solid var(--_cinder-page-edge)',
+    );
 
     // A row draws no fill and no border of its own; its separator starts at the text.
     const row = declarationsFor(

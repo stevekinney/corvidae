@@ -47,44 +47,71 @@ describe('surfaces that met the page by fill draw the hairline on a white page',
     ).toContain('var(--_cinder-page-edge)');
   });
 
-  test('the sidebar draws a hairline at its inline end', () => {
-    expect(
-      declarations(
-        css('../components/sidebar/sidebar.css'),
-        '.cinder-sidebar',
-        'border-inline-end',
-      ),
-    ).toContain(HAIRLINE);
-  });
-
-  test('a GroupedList group draws the page hairline unless a surface it sits on hides it', () => {
-    // A modal drawer is the surface there, not the page, so it can turn the group's edge off
-    // (`--_cinder-grouped-list-group-edge`); everywhere else the group draws the page hairline.
-    expect(
-      declarations(
-        css('../components/grouped-list/grouped-list.css'),
-        '.cinder-grouped-list__group',
-        'border',
-      ),
-    ).toContain(
-      'var(--cinder-border-width) solid var(--_cinder-grouped-list-group-edge, var(--_cinder-page-edge))',
-    );
-  });
-
-  for (const [file, selector] of [
-    ['../components/list-detail/list-detail.css', '.cinder-list-detail__panels'],
+  // The edge must take no layout, in light or dark (design review round 1): a real border is 1px wide
+  // even when it is transparent, so it shifted a modal drawer's rows off their label and moved dark
+  // layout. Each surface draws the edge on a `::after` overlay over its own box instead.
+  const OVERLAY_SURFACES = [
+    [
+      '../components/sidebar/sidebar.css',
+      '.cinder-sidebar',
+      'border-inline-end',
+      'var(--_cinder-page-edge)',
+    ],
+    [
+      '../components/grouped-list/grouped-list.css',
+      '.cinder-grouped-list__group',
+      'border',
+      'var(--_cinder-grouped-list-group-edge, var(--_cinder-page-edge))',
+    ],
+    [
+      '../components/list-detail/list-detail.css',
+      '.cinder-list-detail__panels',
+      'border',
+      'var(--_cinder-page-edge)',
+    ],
     [
       '../components/steps/steps.css',
       ".cinder-steps[data-cinder-variant='checklist'] .cinder-steps__list",
+      'border',
+      'var(--_cinder-page-edge)',
     ],
-    ['../components/inspector/inspector.css', '.cinder-inspector__group'],
     [
-      '../components/description-list/description-list.css',
-      ".cinder-description-list[data-cinder-variant='fields'][data-cinder-framed]::before",
+      '../components/inspector/inspector.css',
+      '.cinder-inspector__group',
+      'border',
+      'var(--_cinder-page-edge)',
     ],
-  ] as const) {
-    test(`${selector} draws the hairline`, () => {
-      expect(declarations(css(file), selector, 'border')).toContain(HAIRLINE);
+  ] as const;
+
+  for (const [file, selector, property, edge] of OVERLAY_SURFACES) {
+    test(`${selector} draws the page edge on a layout-free overlay`, () => {
+      const source = css(file);
+      // The surface itself draws no page-edge border, so it takes no layout.
+      const own = [
+        ...declarations(source, selector, 'border'),
+        ...declarations(source, selector, property),
+      ];
+      expect(own.some((value) => value.includes('_cinder-page-edge'))).toBe(false);
+      expect(declarations(source, selector, 'position')).toContain('relative');
+      const overlay = `${selector}::after`;
+      expect(declarations(source, overlay, 'content')).toContain("''");
+      expect(declarations(source, overlay, 'position')).toContain('absolute');
+      expect(declarations(source, overlay, 'inset')).toContain('0');
+      expect(declarations(source, overlay, 'pointer-events')).toContain('none');
+      expect(declarations(source, overlay, 'border-radius')).toContain('inherit');
+      expect(declarations(source, overlay, property)).toContain(
+        `var(--cinder-border-width) solid ${edge}`,
+      );
     });
   }
+
+  test('a framed DescriptionList already draws its edge on an overlay', () => {
+    expect(
+      declarations(
+        css('../components/description-list/description-list.css'),
+        ".cinder-description-list[data-cinder-variant='fields'][data-cinder-framed]::before",
+        'border',
+      ),
+    ).toContain(HAIRLINE);
+  });
 });

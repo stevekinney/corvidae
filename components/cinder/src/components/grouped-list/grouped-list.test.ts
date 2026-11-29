@@ -57,10 +57,13 @@ describe('GroupedList', () => {
     const css = readFileSync(new URL('./grouped-list.css', import.meta.url), 'utf8');
     expect(css).toMatch(/\.cinder-grouped-list__group \{[^}]*border-radius/);
     // The group's only edge is the page hairline (COR-2697): the structural border on the white
-    // light page, transparent in dark, and off where a surface that is not the page hides it.
-    const groupRule =
-      /\.cinder-grouped-list__group \{([^}]*)\}/.exec(css.split('@media')[0] ?? '')?.[1] ?? '';
-    expect(groupRule.replace(/\s+/g, ' ')).toContain(
+    // light page, transparent in dark, and off where a surface that is not the page hides it. It is
+    // drawn on a `::after` overlay, so the group's own box has no border and the edge takes no layout.
+    const outside = css.split('@media')[0] ?? '';
+    const groupRule = /\.cinder-grouped-list__group \{([^}]*)\}/.exec(outside)?.[1] ?? '';
+    expect(groupRule).not.toMatch(/border:/);
+    const edgeRule = /\.cinder-grouped-list__group::after \{([^}]*)\}/.exec(outside)?.[1] ?? '';
+    expect(edgeRule.replace(/\s+/g, ' ')).toContain(
       'border: var(--cinder-border-width) solid var(--_cinder-grouped-list-group-edge, var(--_cinder-page-edge));',
     );
     expect(css).toMatch(/\.cinder-grouped-list__add-input \{[^}]*border: 0/);

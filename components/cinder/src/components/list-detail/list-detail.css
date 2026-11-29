@@ -20,10 +20,20 @@
   /* The panes are the content surface (white in light mode, the 18.5% surface in dark). On the white
      light page they part from it by the page hairline; in dark by fill (COR-2697). */
   .cinder-list-detail__panels {
+    position: relative;
     flex: 1 1 auto;
     min-block-size: 0;
-    border: var(--cinder-border-width) solid var(--_cinder-page-edge);
     background: var(--cinder-surface);
+  }
+
+  /* The page hairline, on an overlay that takes no layout in either theme. */
+  .cinder-list-detail__panels::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    border: var(--cinder-border-width) solid var(--_cinder-page-edge);
   }
 
   .cinder-list-detail__list,

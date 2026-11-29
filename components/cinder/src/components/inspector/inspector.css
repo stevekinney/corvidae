@@ -28,6 +28,7 @@
   }
 
   .cinder-inspector__group {
+    position: relative;
     margin: 0;
     padding: 0;
     overflow: hidden;
@@ -35,11 +36,20 @@
     background: var(--cinder-surface-inset);
   }
 
-  /* A narrow inspector sits on the raised surface of a grouped list. */
+  /* A narrow inspector sits on the raised surface of a grouped list, parted from the white light page
+     by the page hairline on an overlay that takes no layout (COR-2697). */
   @container cinder-inspector (width < 700px) {
     .cinder-inspector__group {
-      border: var(--cinder-border-width) solid var(--_cinder-page-edge);
       background: var(--cinder-surface-raised);
+    }
+
+    .cinder-inspector__group::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      pointer-events: none;
+      border: var(--cinder-border-width) solid var(--_cinder-page-edge);
     }
   }
 

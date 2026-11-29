@@ -21,9 +21,20 @@
     /* On the white light page (COR-2697) the white sidebar parts from the page by the page hairline at
      * its inline end; in dark the surface still sits a fill step above the canvas, so the edge is
      * transparent there (COR-2315). The selected row takes the soft accent tint (`navigation-item.css`). */
+    position: relative;
     background: var(--cinder-surface);
-    border-inline-end: var(--cinder-border-width) solid var(--_cinder-page-edge);
     overflow: hidden;
+  }
+
+  /* The page hairline at the inline end, on an overlay that takes no layout in either theme, so the
+     rail keeps its full width. `border-inline-end` stays logical through Bun's CSS bundler. */
+  .cinder-sidebar::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    border-inline-end: var(--cinder-border-width) solid var(--_cinder-page-edge);
   }
 
   /* The mobile surface is rendered inside <Drawer>, which already paints its
@@ -32,6 +43,9 @@
     inline-size: 100%;
     block-size: 100%;
     background: transparent;
+  }
+
+  .cinder-sidebar.cinder-sidebar--mobile::after {
     border-inline-end: none;
   }
 
@@ -56,6 +70,9 @@
       inline-size: 100%;
       block-size: 100%;
       background: transparent;
+    }
+
+    .cinder-sidebar--desktop[data-cinder-sidebar-mobile-breakpoint='639.98px']::after {
       border-inline-end: none;
     }
 
