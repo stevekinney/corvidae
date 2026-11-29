@@ -39,9 +39,11 @@ const files = {
 } as const;
 
 describe('table fill', () => {
-  test('a table and a grid take the same fill as a card body', async () => {
-    const card = await declarations('../card/card.css');
-    const cardFill = valueOf(card, '.cinder-card__body', 'background');
+  // The GroupedList's surface (2026-11-28 review): in dark the card body's fill was the page's, so a
+  // table on a page beside a GroupedList read as a different kind of surface.
+  test('a table and a grid take the same fill as a GroupedList', async () => {
+    const list = await declarations('../grouped-list/grouped-list.css');
+    const cardFill = valueOf(list, '.cinder-grouped-list__group', 'background');
 
     const table = await declarations(files.table);
     expect(valueOf(table, '.cinder-table', '--_cinder-table-fill')).toBe(cardFill);

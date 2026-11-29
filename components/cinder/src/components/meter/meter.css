@@ -1,6 +1,17 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
 @layer cinder.components {
   .cinder-meter {
+    /* What a stacked share's lighter tones mix the accent toward. In light that is the raised
+       surface, so the tints read as paler steps of the accent. In dark the raised surface sits
+       next to the track's own fill, so tints mixed toward it sank into the track (2026-11-28
+       review): they mix toward the near-white of the default text instead, and rise away from it. */
+    /* @runtime-state */
+    /* cinder-allow-raw-color: structural-pattern — a theme-arm choice between two tokens, not a colour literal */
+    --_cinder-meter-tint-ground: light-dark(
+      var(--cinder-surface-raised),
+      var(--cinder-text-default)
+    );
+
     display: inline-flex;
     flex-direction: column;
     align-items: center;
@@ -79,17 +90,29 @@
 
   .cinder-meter__share[data-cinder-tier='1'],
   .cinder-meter__swatch[data-cinder-tier='1'] {
-    background: color-mix(in oklch, var(--cinder-accent-solid) 62%, var(--cinder-surface-raised));
+    background: color-mix(
+      in oklch,
+      var(--cinder-accent-solid) 62%,
+      var(--_cinder-meter-tint-ground)
+    );
   }
 
   .cinder-meter__share[data-cinder-tier='2'],
   .cinder-meter__swatch[data-cinder-tier='2'] {
-    background: color-mix(in oklch, var(--cinder-accent-solid) 36%, var(--cinder-surface-raised));
+    background: color-mix(
+      in oklch,
+      var(--cinder-accent-solid) 36%,
+      var(--_cinder-meter-tint-ground)
+    );
   }
 
   .cinder-meter__share[data-cinder-tier='3'],
   .cinder-meter__swatch[data-cinder-tier='3'] {
-    background: color-mix(in oklch, var(--cinder-accent-solid) 20%, var(--cinder-surface-raised));
+    background: color-mix(
+      in oklch,
+      var(--cinder-accent-solid) 20%,
+      var(--_cinder-meter-tint-ground)
+    );
   }
 
   .cinder-meter__legend {

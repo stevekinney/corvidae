@@ -142,6 +142,8 @@
 
   .cinder-grouped-list-item__subtitle {
     min-inline-size: 0;
+    /* A readable measure: a subtitle never runs past about 70 characters, even at 1920. */
+    max-inline-size: 70ch;
     overflow-wrap: anywhere;
     font-size: var(--cinder-text-sm);
     color: var(--cinder-text-muted);
@@ -315,6 +317,27 @@
     align-self: flex-start;
     min-block-size: var(--_cinder-grouped-list-item-title-line);
     color: var(--cinder-text-subtle);
+  }
+
+  /* A trailing value and the chevron sit on the title's first line at every width (COR-2329), so
+     every list on a page places its times alike. The one exception is a row with text actions:
+     its buttons centre on the row, so while they share the row's line (26rem or wider) the value
+     and the chevron centre with them as one cluster, and a status never sits on a different
+     centre line from the button beside it (2026-11-28 review; owner decision the same day, after
+     centring every wide row put Home's times in two places). A suggested row (COR-2441) and a
+     time-led row keep their own layouts. */
+  @container cinder-grouped-list-item (width >= 26rem) {
+    .cinder-grouped-list-item--actions.cinder-grouped-list-item--trailing:not(
+        .cinder-grouped-list-item--timed,
+        [data-cinder-suggested]
+      )
+      :is(
+        .cinder-grouped-list-item__trailing,
+        .cinder-grouped-list-item__stale,
+        .cinder-grouped-list-item__chevron
+      ) {
+      align-self: center;
+    }
   }
 
   /* The action column has a fixed width, the size of a touch target, so a badge or a longer value

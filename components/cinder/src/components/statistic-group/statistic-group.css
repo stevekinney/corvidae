@@ -24,6 +24,32 @@
     gap: var(--cinder-statistic-group-gap, var(--cinder-space-4, 1rem));
   }
 
+  /* The stats in one row share their rows: each stat's label, value, caption and change sit in
+     the group's own row tracks (a subgrid), so a label that wraps makes its whole row of labels
+     taller and every value stays on one line with its neighbours' (2026-11-28 review). The
+     subgrid takes no gap of its own: the space between a stat's parts is a margin on each part
+     after the label, so a stat with no caption or change adds no empty gap under its value. Nor
+     does the grid have a row gap, because it would fall between a stat's own four tracks: the
+     space between rows of stats is a margin under each stat, and the grid hands the last row's
+     back (shared-borders' 1px divider shows through that margin as it did through the gap). */
+  .cinder-statistic-group__grid {
+    row-gap: 0;
+    margin-block-end: calc(var(--cinder-statistic-group-gap, var(--cinder-space-4)) * -1);
+  }
+
+  .cinder-statistic-group__grid > .cinder-statistic {
+    grid-row: span 4;
+    grid-template-rows: subgrid;
+    row-gap: 0;
+    margin-block-end: var(--cinder-statistic-group-gap, var(--cinder-space-4));
+  }
+
+  .cinder-statistic-group__grid
+    > .cinder-statistic
+    > :is(.cinder-statistic__value, .cinder-statistic__caption, .cinder-statistic__change) {
+    margin-block-start: var(--cinder-statistic-row-gap, var(--cinder-space-1));
+  }
+
   .cinder-statistic-group[data-cinder-columns='auto'] > .cinder-statistic-group__grid {
     grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
   }
@@ -63,13 +89,21 @@
     }
   }
 
-  /* variant: default — a quiet shared surface with a resting border and
-     per-cell dividers, matching the treatment cards/shared-borders use. */
+  /* variant: default — the GroupedList's surface (the raised fill, no border, the surface radius,
+     a 16px inset), with per-cell dividers, so a stat set and the lists beside it read as one kind
+     of surface. It was a grey inset fill with a resting border and a smaller radius (2026-11-28
+     review). */
   .cinder-statistic-group[data-cinder-variant='default'] {
     padding: var(--cinder-statistic-group-card-padding, var(--cinder-space-4, 1rem));
-    border: 1px solid var(--cinder-border);
-    border-radius: var(--cinder-radius-md);
-    background: var(--cinder-surface-inset);
+    border: 0;
+    border-radius: var(--cinder-radius-surface);
+    background: var(--cinder-surface-raised);
+  }
+
+  @media (forced-colors: active) {
+    .cinder-statistic-group[data-cinder-variant='default'] {
+      border: 1px solid CanvasText;
+    }
   }
 
   /* ----------------------------------------
