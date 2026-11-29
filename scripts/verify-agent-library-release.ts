@@ -6,11 +6,20 @@ import { z } from 'zod';
 import { libraryManifests, releaseEntries } from './agent-library-release-entries.ts';
 
 const library = z
-  .enum(['armorer', 'bungalow', 'conversationalist', 'operative'])
+  .enum([
+    'armorer',
+    'bungalow',
+    'conversationalist',
+    'credentials',
+    'operative',
+    'storage',
+    'storage-d1',
+    'storage-postgres',
+  ])
   .parse(process.argv[2]);
 const tarballs = process.argv.slice(3).map((file) => resolve(file));
 if (tarballs.length < 1 || tarballs.length > 2) {
-  throw new Error('Pass the package tarball and optionally its Armorer dependency tarball');
+  throw new Error('Pass the package tarball and optionally its unpublished dependency tarball');
 }
 
 const consumer = await mkdtemp(join(tmpdir(), 'corvidae-agent-library-consumer-'));
@@ -172,17 +181,39 @@ try {
         ? `import { createTool as root } from 'armorer';
          import { createTool as lazy } from 'armorer/lazy';
          if (root !== lazy) throw new Error('Armorer entry points created distinct tool factories');`
-        : `import { materializeToolResult as owner } from 'armorer/protocol';
+        : library === 'conversationalist'
+          ? `import { materializeToolResult as owner } from 'armorer/protocol';
          import { materializeToolResult as shared } from 'conversationalist/conversation';
-         if (owner !== shared) throw new Error('Conversationalist duplicated the Armorer protocol');`,
+         if (owner !== shared) throw new Error('Conversationalist duplicated the Armorer protocol');`
+          : // Storage identity is shared: the dependents resolve the one installed Storage.
+            `import { MemoryStorage } from '@lostgradient/storage';
+         if (typeof MemoryStorage !== 'function') throw new Error('Storage did not export MemoryStorage');`,
     ];
+    if (library !== 'armorer' && library !== 'conversationalist') {
+      for (const nested of ['storage', 'storage-d1', 'storage-postgres', 'credentials']) {
+        const copy = join(
+          consumer,
+          'node_modules/@lostgradient',
+          nested,
+          'node_modules/@lostgradient/storage',
+        );
+        if (await Bun.file(join(copy, 'package.json')).exists()) {
+          throw new Error(`${nested} installed its own copy of @lostgradient/storage`);
+        }
+      }
+    }
     const verificationFile = join(consumer, 'verify.mjs');
     await Bun.write(verificationFile, tests.join('\n'));
     await $`node ${verificationFile}`.cwd(consumer);
     await $`bun ${verificationFile}`.cwd(consumer);
     const browserEntry = join(consumer, 'browser.js');
-    await Bun.write(browserEntry, `export * from ${JSON.stringify(library)};`);
-    await Bun.build({ entrypoints: [browserEntry], target: 'browser' });
+    // Credentials has no root entry, so its first subpath stands in for the root.
+    const browserSpecifier = library === 'credentials' ? (specifiers[0] ?? packageName) : packageName;
+    await Bun.write(browserEntry, `export * from ${JSON.stringify(browserSpecifier)};`);
+    // The Postgres adapter loads the Node-only pg driver, so it has no browser build to check.
+    if (library !== 'storage-postgres') {
+      await Bun.build({ entrypoints: [browserEntry], target: 'browser' });
+    }
   }
 } finally {
   await rm(consumer, { recursive: true, force: true });
