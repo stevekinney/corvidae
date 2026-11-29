@@ -143,6 +143,14 @@ describe('FormSection rendering — section (default)', () => {
     expect(container.querySelector('.cinder-form-section')?.getAttribute('data-columns')).toBe('1');
   });
 
+  test('marks a loose field gap on the section', () => {
+    const { container } = render(FormSection, {
+      props: { gap: 'loose', children: emptySnippet },
+    });
+    expect(container.querySelector('.cinder-form-section')?.getAttribute('data-gap')).toBe('loose');
+    expect(formSectionStyles).toContain(".cinder-form-section[data-gap='loose']");
+  });
+
   test('data-columns="3" when columns=3', () => {
     const { container } = render(FormSection, {
       props: { columns: 3, children: emptySnippet },

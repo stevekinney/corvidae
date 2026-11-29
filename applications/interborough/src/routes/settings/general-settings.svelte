@@ -286,7 +286,7 @@
         data-testid="settings-advanced"
       >
         <!-- A flat list has no card to pad its rows, so the list spaces them. -->
-        <FormSection columns={1} class="weft-general__advanced">
+        <FormSection columns={1} gap="loose">
           {#each section.keys as key (key)}
             {@render field(key, false)}
           {/each}
@@ -475,11 +475,5 @@
     font-size: var(--cinder-text-sm);
     line-height: var(--cinder-leading-normal);
     color: var(--cinder-text-muted);
-  }
-
-  /* Advanced has no surrounding grouped card. Use the shared section gap to preserve the visual
-     separation between the end of one setting's explanation and the next setting's heading. */
-  :global(.weft-general__advanced) {
-    --cinder-form-section-gap: var(--cinder-space-6);
   }
 </style>

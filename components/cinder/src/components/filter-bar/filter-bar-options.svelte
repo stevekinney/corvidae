@@ -23,6 +23,8 @@
     onValuesChange: (values: readonly string[]) => void;
     /** Called with the chosen value after a single choice facet changes. */
     onValueChange: (value: string) => void;
+    /** Clears an applied single-choice facet from a folded Filter menu. */
+    onRemove?: ((origin: HTMLElement) => void | Promise<void>) | undefined;
     /** Whether to draw the title. The Filter menu names the section with its own row. */
     titleVisible?: boolean;
   };
@@ -34,6 +36,7 @@
     titleId,
     onValuesChange,
     onValueChange,
+    onRemove,
     titleVisible = true,
   }: Props = $props();
 
@@ -122,5 +125,20 @@
         </div>
       {/each}
     </RadioGroup>
+    {#if onRemove !== undefined}
+      <div class="cinder-filter-bar__options-footer">
+        <span></span>
+        <Button
+          variant="ghost"
+          size="sm"
+          class="cinder-filter-bar__options-clear"
+          aria-label={`Clear ${title} filter`}
+          disabled={disabled || facet.disabled === true}
+          onclick={(event) => onRemove(event.currentTarget)}
+        >
+          Clear
+        </Button>
+      </div>
+    {/if}
   {/if}
 </div>

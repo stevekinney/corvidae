@@ -187,9 +187,38 @@ describe('the key table', () => {
 
     // Text that is no key's start, and a case that is not ignored: nothing here starts with it.
     await fireEvent.input(field, { target: { value: 'NOTES' } });
-    await view.findByText(STORAGE_COPY.noMatches.title);
+    await view.findByRole('heading', { name: STORAGE_COPY.noMatches.title('NOTES', 'All groups') });
     await fireEvent.click(view.getByRole('button', { name: STORAGE_COPY.noMatches.clear }));
     await footerSays(view, '6 keys');
+  });
+
+  test('names the selected group and prefix when they leave the table empty, and clears both', async () => {
+    const view = await open({
+      keys: {
+        'agent-session:summary-index': 'summary',
+        'app:notes': 'plain text note',
+      },
+    });
+    await view.findByRole('table');
+    const groups = (await view.findByLabelText('Group')) as HTMLSelectElement;
+    await waitFor(() =>
+      expect([...groups.options].map((option) => option.value)).toContain('agent-session:'),
+    );
+    await fireEvent.change(groups, { target: { value: 'agent-session:' } });
+    await fireEvent.input(view.getByLabelText(STORAGE_COPY.searchLabel), {
+      target: { value: 'zz-' },
+    });
+
+    const empty = await view.findByRole('group', { name: 'No keys start with “zz-”' });
+    expect(within(empty).getByRole('heading')).toHaveTextContent('No keys start with “zz-”');
+    expect(
+      within(empty).getByText(STORAGE_COPY.noMatches.description('zz-', 'Chat sessions')),
+    ).not.toBeNull();
+    expect(empty.querySelector('.cinder-empty-state-icon svg.lucide-search')).not.toBeNull();
+    await fireEvent.click(
+      within(empty).getByRole('button', { name: STORAGE_COPY.noMatches.clear }),
+    );
+    await footerSays(view, '2 keys');
   });
 
   test('a group and text that part ways match no key, and one that extends the other reads the longer', async () => {
@@ -203,7 +232,9 @@ describe('the key table', () => {
     const field = view.getByLabelText(STORAGE_COPY.searchLabel);
 
     await fireEvent.input(field, { target: { value: 'cache:' } });
-    await view.findByText(STORAGE_COPY.noMatches.title);
+    await view.findByRole('heading', {
+      name: STORAGE_COPY.noMatches.title('cache:', 'App data and memory'),
+    });
 
     await fireEvent.input(field, { target: { value: 'app:c' } });
     await footerSays(view, '1 key');
@@ -1062,7 +1093,7 @@ describe('Delete', () => {
       within(dialog).getByRole('button', { name: STORAGE_COPY.confirmDelete.confirm }),
     );
 
-    await view.findByText(STORAGE_COPY.noMatches.title);
+    await view.findByRole('heading', { name: STORAGE_COPY.noMatches.title('', 'cache:') });
     expect((view.getByLabelText('Group') as HTMLSelectElement).value).toBe('cache:');
     await fireEvent.click(view.getByRole('button', { name: STORAGE_COPY.noMatches.clear }));
     await footerSays(view, '5 keys');

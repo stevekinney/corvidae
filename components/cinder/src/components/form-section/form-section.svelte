@@ -23,6 +23,7 @@
     descriptionContent,
     meta,
     columns = 2,
+    gap = 'default',
     grouped = false,
     borderTone = 'default',
     class: className,
@@ -48,6 +49,7 @@
   <fieldset
     class={classNames('cinder-form-section', className)}
     data-columns={columnCount}
+    data-gap={gap}
     data-grouped={grouped ? 'true' : undefined}
     data-cinder-border-tone={grouped ? borderTone : undefined}
   >
@@ -71,6 +73,7 @@
   <section
     class={classNames('cinder-form-section', className)}
     data-columns={columnCount}
+    data-gap={gap}
     data-grouped={grouped ? 'true' : undefined}
     data-cinder-border-tone={grouped ? borderTone : undefined}
   >

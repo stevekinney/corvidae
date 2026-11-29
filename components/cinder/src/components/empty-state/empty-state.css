@@ -121,6 +121,12 @@
     }
   }
 
+  /* A solitary recovery action belongs under the centred no-match copy. First-use, multiple and
+   * done actions retain their trailing alignment. */
+  .cinder-empty-state-action[data-cinder-clear-only] {
+    justify-content: center;
+  }
+
   /* Supporting content under the action, such as the steps of a manual set-up, at the words'
    * measure. The text inherits the centring, and the block draws no border or background. */
   .cinder-empty-state-details {

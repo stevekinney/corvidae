@@ -55,6 +55,19 @@ async function skeletonDrawn(page: Page): Promise<void> {
   await expect(main.getByTestId('goal-loading-attempts').first()).toBeVisible();
 }
 
+async function matchingNarrowControlGeometry(page: Page): Promise<void> {
+  const geometry = await page
+    .getByRole('search', { name: GOALS_COPY.filtersLabel })
+    .evaluate((bar) => {
+      const status = bar.querySelector<HTMLElement>('.cinder-filter-bar__segments-select button');
+      const filter = bar.querySelector<HTMLElement>('.cinder-filter-bar__menu-button');
+      if (status === null || filter === null)
+        throw new Error('The narrow filter controls are missing.');
+      return [status.getBoundingClientRect().height, filter.getBoundingClientRect().height];
+    });
+  expect(geometry[0]).toBe(geometry[1]);
+}
+
 for (const width of WIDTHS) {
   // The route leads the title, so a design review's route filter (`--grep '/goals'`) runs these.
   test.describe(`/goals at ${String(width)} pixels`, () => {
@@ -85,3 +98,42 @@ for (const width of WIDTHS) {
     });
   });
 }
+
+test('/goals removes the folded Agent filter and retains Gave up (68j)', async ({ page }) => {
+  await page.clock.setFixedTime(SAMPLE_NOW);
+  await page.setViewportSize({ width: 375, height: 900 });
+  await page.goto('/goals?status=gave-up&agent=tool-runner');
+  const filters = page.getByRole('search', { name: GOALS_COPY.filtersLabel });
+  const menuButton = filters.locator('.cinder-filter-bar__menu-button');
+
+  await expect(menuButton).toHaveAttribute('aria-label', 'Filter, 1 applied');
+  await matchingNarrowControlGeometry(page);
+  const clearAll = page.getByRole('button', { name: 'Clear filters' });
+  await expect(clearAll).toBeVisible();
+  await expect(clearAll.locator('xpath=..')).toHaveAttribute('data-cinder-clear-only', '');
+  const clearOffset = await clearAll.evaluate((button) => {
+    const state = button.closest<HTMLElement>('.cinder-empty-state');
+    if (state === null) throw new Error('The filtered empty state is incomplete.');
+    const buttonBox = button.getBoundingClientRect();
+    const stateBox = state.getBoundingClientRect();
+    return Math.abs(buttonBox.left + buttonBox.width / 2 - (stateBox.left + stateBox.width / 2));
+  });
+  expect(clearOffset).toBeLessThanOrEqual(1);
+  await captureForDesignReview(page, {
+    route: '/goals',
+    state: 'owner filtered goals',
+    source: SOURCE,
+  });
+  await menuButton.click();
+  const agent = page
+    .locator('.cinder-filter-bar__menu-row')
+    .filter({ has: page.locator('.cinder-filter-bar__menu-label', { hasText: 'Agent' }) });
+  await expect(agent).toContainText('Tool runner');
+  await agent.click();
+  const clear = page.getByRole('button', { name: 'Clear Agent filter' });
+  await expect(clear).toBeVisible();
+  await clear.click();
+  await expect(page).toHaveURL(/\/goals\?status=gave-up$/);
+  await expect(menuButton).toHaveAttribute('aria-label', 'Filter');
+  await expect(agent).toBeFocused();
+});
