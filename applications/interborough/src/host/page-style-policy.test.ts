@@ -57,6 +57,13 @@ function documentAllowsInlineStyle(source: string): boolean {
   return true;
 }
 
+/** Fail closed if Velveteen starts setting a document response policy header. */
+function documentResponseHasNoPolicy(source: string): boolean {
+  const start = source.indexOf('export function documentResponse(');
+  if (start < 0) return false;
+  return !POLICY.test(source.slice(start));
+}
+
 describe('Interborough page responses and inline styles', () => {
   test('no page the host serves carries a policy that forbids an inline style', async () => {
     const offenders: string[] = [];
@@ -75,10 +82,16 @@ describe('Interborough page responses and inline styles', () => {
     const components = entries
       .filter((entry) => entry.endsWith('.svelte'))
       .map((entry) => join(sourceDirectory, entry));
+    const responsePath = join(applicationRoot, '../../packages/velveteen/src/server/responses.ts');
+    const responseSource = await Bun.file(responsePath).text();
+    expect(
+      documentResponseHasNoPolicy(responseSource),
+      relative(applicationRoot, responsePath),
+    ).toBe(true);
     const documentSources = [
       join(hostDirectory, 'native-document-path.ts'),
       join(applicationRoot, 'scripts/build-native-documents.ts'),
-      join(applicationRoot, '../../packages/velveteen/src/server/responses.ts'),
+      responsePath,
       ...components,
     ];
     for (const path of documentSources) {
@@ -107,5 +120,17 @@ describe('Interborough page responses and inline styles', () => {
       ),
     ).toBe(true);
     expect(documentAllowsInlineStyle('<meta http-equiv="Content-Security-Policy">')).toBe(false);
+  });
+
+  test('the document response source check catches restrictive response headers', () => {
+    expect(
+      documentResponseHasNoPolicy('export function documentResponse() { return new Response(); }'),
+    ).toBe(true);
+    expect(
+      documentResponseHasNoPolicy(
+        'export function documentResponse() { return new Response("", { headers: { "Content-Security-Policy": "default-src self" } }); }',
+      ),
+    ).toBe(false);
+    expect(documentResponseHasNoPolicy('export function dataResponse() {}')).toBe(false);
   });
 });
