@@ -67,6 +67,18 @@ describe('Card CSS contract', () => {
     expect(baseBlock).toMatch(/transition:[^;]*background-color var\(--cinder-duration-fast\)/s);
   });
 
+  test('a default-edge card draws the page hairline, and a plain card still draws none (COR-2697)', async () => {
+    const css = await Bun.file(new URL('./card.css', import.meta.url)).text();
+    const noneBlock = css.match(/\.cinder-card\[data-cinder-edge='none'\]\s*\{[^}]*\}/)?.[0] ?? '';
+    expect(noneBlock).toContain('border-color: var(--_cinder-page-edge)');
+    // The plain variant's transparent border comes later at the same specificity, so it wins.
+    const plainIndex = css.indexOf(".cinder-card[data-cinder-variant='plain'] {");
+    expect(plainIndex).toBeGreaterThan(css.indexOf(".cinder-card[data-cinder-edge='none'] {"));
+    expect(css.slice(plainIndex, css.indexOf('}', plainIndex))).toContain(
+      'border-color: transparent',
+    );
+  });
+
   test('hover strengthens only the edge the card has, under a hover-capable pointer', async () => {
     const css = await Bun.file(new URL('./card.css', import.meta.url)).text();
     const hoverSection = css.match(/@media \(hover: hover\)\s*\{[\s\S]*?\n {2}\}/)?.[0] ?? '';
