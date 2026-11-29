@@ -508,6 +508,9 @@
       "entry": [
         "tests/**/*.playwright.ts",
         "scripts/**/*.slow.test.ts",
+        "scripts/render-fixtures-ci.test.ts",
+        "scripts/suite-results.test.ts",
+        "scripts/visual-render-workflow.test.ts",
         "src/fixtures/tool-call-rail.svelte",
         "src/fixtures/backchannel-svelte.svelte",
         "src/fixtures/grouped-list-more.svelte",

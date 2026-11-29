@@ -25,11 +25,10 @@ import {
   SHARD_COUNT,
   appliedRunFromArtifact,
   mergeShards,
-  mergeSuiteResults,
-  parseShardArgument,
   renderRefusal,
-  type ShardRecord,
+  type BaselineShardRecord,
 } from './refresh-baselines-ci.ts';
+import { mergeSuiteResults, parseShardArgument } from './shard-merge.ts';
 import { applyUpdateRun } from './update-snapshots-docker.ts';
 
 const SHA = 'a'.repeat(40);
@@ -79,7 +78,7 @@ type ShardFixture = {
   total?: number;
   sha?: string;
   exitCode?: number;
-  componentScope?: ShardRecord['componentScope'];
+  componentScope?: BaselineShardRecord['componentScope'];
   baselines?: Record<string, Buffer>;
   provenance?: BaselineProvenance | null;
   report?: string | null;
@@ -115,7 +114,7 @@ function writeShard(root: string, fixture: ShardFixture): void {
     );
   }
   writeFileSync(join(directory, 'manifest.json'), fixture.manifest ?? '{"entries":[]}');
-  const record: ShardRecord = {
+  const record: BaselineShardRecord = {
     shard: fixture.shard,
     total: fixture.total ?? 2,
     sha: fixture.sha ?? SHA,

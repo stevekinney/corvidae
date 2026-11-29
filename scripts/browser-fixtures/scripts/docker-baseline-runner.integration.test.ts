@@ -21,7 +21,6 @@ import {
   readRepositoryPins,
 } from './baseline-provenance.ts';
 import {
-  DOCKERFILE_PATH,
   applyBaselines,
   containerCommand,
   containerNameForRun,
@@ -30,6 +29,7 @@ import {
   dockerArchitectureProblem,
   dockerBuildArguments,
   dockerRunArguments,
+  dockerfilePath,
   extractCommitArchive,
   normalizeDockerArchitecture,
   parseWrapperArguments,
@@ -149,7 +149,7 @@ describe('lockfile pins', () => {
   });
 
   it('builds the Dockerfile from the lockfile version alone, never a typed tag', () => {
-    const dockerfile = readFileSync(DOCKERFILE_PATH, 'utf8');
+    const dockerfile = readFileSync(dockerfilePath(), 'utf8');
     const from = /^FROM (\S+)$/m.exec(dockerfile)?.[1];
     expect(from).toBe('mcr.microsoft.com/playwright:v${PLAYWRIGHT_VERSION}-jammy');
     expect(from?.replace('${PLAYWRIGHT_VERSION}', pins.playwrightVersion)).toBe(
@@ -257,6 +257,19 @@ describe('container command and run arguments', () => {
     expect(containerCommand('visual', [])).toContain(
       "bun run test:browser:visual -- '--reporter=line,json'; status=$?",
     );
+  });
+
+  it('runs the capture suite inside the authoritative renderer without touching baselines', () => {
+    const command = containerCommand('capture', ['--shard=2/6']);
+    expect(command).toContain('checkDockerAuthenticity(collectAuthenticityEvidence())');
+    expect(command).toContain(
+      "&& mkdir -p /out/capture && CINDER_VISUAL_DIFF=capture CINDER_VISUAL_CAPTURE_DIRECTORY=/out/capture bun run test:browser -- '--reporter=line,json' '--shard=2/6'; status=$?",
+    );
+    expect(command).not.toContain('-delete');
+    expect(command).not.toContain('snapshots/chromium/linux');
+    expect(command).not.toContain('test:browser:update');
+    expect(command).toContain('chown -R "$BASELINE_HOST_UID:$BASELINE_HOST_GID" /out');
+    expect(command).toEndWith('exit $status');
   });
 
   it('mounts only the output directory and names the container for cleanup', () => {

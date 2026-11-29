@@ -46,7 +46,6 @@ import {
 } from './baseline-provenance.ts';
 import {
   CONTAINER_CPUS,
-  DOCKERFILE_PATH,
   applyBaselines,
   archiveCommit,
   containerCommand,
@@ -57,6 +56,7 @@ import {
   dockerArchitectureProblem,
   dockerBuildArguments,
   dockerRunArguments,
+  dockerfilePath,
   extractCommitArchive,
   hostOwnershipEnvironment,
   parseWrapperArguments,
@@ -65,6 +65,7 @@ import {
   readHostLoad,
   resolveCommit,
   runContainerWithCleanup,
+  type ContainerMode,
   type HostLoadReading,
 } from './docker-baseline-runner.ts';
 import {
@@ -84,8 +85,9 @@ import { provenanceComponentScope } from './update-snapshots.ts';
  * when that is smaller, the host slots its `package.json` script holds (`scripts/host-slots.ts`).
  */
 export async function startRendererRun(
-  mode: 'update' | 'visual',
+  mode: ContainerMode,
   dockerArguments: readonly string[],
+  sourceDirectory = REPOSITORY_ROOT,
 ): Promise<{
   exitCode: number;
   sha: string;
@@ -104,12 +106,14 @@ export async function startRendererRun(
 
   const loadAtStart = readHostLoad();
 
-  const sha = resolveCommit(options.source);
-  const pins = readRepositoryPins();
+  const sha = resolveCommit(options.source, sourceDirectory);
+  const pins = readRepositoryPins(sourceDirectory);
   const imageTag = dockerImageTagForPlaywrightVersion(pins.playwrightVersion);
   const docker = createDockerRunner();
   process.stdout.write(`Building ${imageTag} (Bun ${pins.bunVersion})...\n`);
-  const buildExit = await docker(dockerBuildArguments(pins, imageTag), { stdin: DOCKERFILE_PATH });
+  const buildExit = await docker(dockerBuildArguments(pins, imageTag), {
+    stdin: dockerfilePath(sourceDirectory),
+  });
   if (buildExit !== 0) throw new Error(`docker build exited ${buildExit}.`);
 
   const runDirectory = await createRunDirectory(`corvidae-baselines-${mode}-`);
@@ -121,7 +125,7 @@ export async function startRendererRun(
     outputDirectory,
   });
   const sourceArchive = join(runDirectory, 'source.tar');
-  archiveCommit(sha, sourceArchive);
+  archiveCommit(sha, sourceArchive, [], sourceDirectory);
 
   const containerName = containerNameForRun();
   process.stdout.write(
@@ -158,7 +162,7 @@ export async function startRendererRun(
     acceptBehaviouralFailures: options.acceptBehaviouralFailures,
     forwarded: options.forwarded,
     componentScope: normalizeProvenanceComponentScope(provenanceComponentScope(rawComponentScope)),
-    results: readSuiteResults(outputDirectory),
+    results: mode === 'capture' ? undefined : readSuiteResults(outputDirectory),
     hostLoad: { start: loadAtStart, end: loadAtEnd },
   };
 }

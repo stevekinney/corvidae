@@ -12,7 +12,7 @@ import { parseComponentScopeValue } from '@lostgradient/testing';
 import { rmSync, writeFileSync } from 'node:fs';
 import { copyFile, mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { constants, cpus, loadavg, tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 
 import { environmentConfiguration } from '../environment-configuration.ts';
 import {
@@ -27,7 +27,15 @@ import {
 } from './baseline-provenance.ts';
 
 export const DOCKER_PLATFORM = `linux/${REQUIRED_BASELINE_ARCHITECTURE}`;
-export const DOCKERFILE_PATH = resolve(BROWSER_FIXTURES_ROOT, 'Dockerfile');
+const DOCKERFILE_RELATIVE_PATH = relative(
+  REPOSITORY_ROOT,
+  resolve(BROWSER_FIXTURES_ROOT, 'Dockerfile'),
+);
+
+/** Locate the renderer Dockerfile in the source checkout. */
+export function dockerfilePath(root = REPOSITORY_ROOT): string {
+  return resolve(root, DOCKERFILE_RELATIVE_PATH);
+}
 
 // ---------------------------------------------------------------------------
 // Host load record
@@ -130,7 +138,9 @@ function shellQuote(value: string): string {
   return `'${value.replaceAll("'", "'\\''")}'`;
 }
 
-export type ContainerMode = 'update' | 'visual';
+export type ContainerMode = 'update' | 'visual' | 'capture';
+
+export const CAPTURE_DIRECTORY_NAME = 'capture';
 
 export const PLAYWRIGHT_REPORTERS = '--reporter=line,json';
 
@@ -225,11 +235,23 @@ export function containerCommand(
     mode === 'update' ? ` && find ${LINUX_BASELINE_DIRECTORY} -name '*.png' -delete` : '';
   const prepareFixtures =
     'bun run --filter @lostgradient/cinder metadata && bun scripts/browser-fixtures/scripts/prepare-manifest.ts';
+  const capture = mode === 'capture';
+  const captureDirectory = `/out/${CAPTURE_DIRECTORY_NAME}`;
+  const checkAuthenticity = shellQuote(
+    "import { checkDockerAuthenticity, collectAuthenticityEvidence, formatFailures } from './scripts/browser-fixtures/scripts/docker-authenticity.ts'; const result = checkDockerAuthenticity(collectAuthenticityEvidence()); if (!result.ok) { console.error(formatFailures(result.failures)); process.exitCode = 1; }",
+  );
+  const runSuite = capture
+    ? `bun -e ${checkAuthenticity} && mkdir -p ${captureDirectory} && CINDER_VISUAL_DIFF=capture CINDER_VISUAL_CAPTURE_DIRECTORY=${captureDirectory} bun run test:browser${forwarded}`
+    : `touch /tmp/baseline-marker && bun run ${script}${forwarded}`;
   return [
-    `mkdir -p /work && cd /work && tar -x && bun install --frozen-lockfile && ${prepareFixtures}${intersection}${wipe} && touch /tmp/baseline-marker && bun run ${script}${forwarded}`,
+    `mkdir -p /work && cd /work && tar -x && bun install --frozen-lockfile && ${prepareFixtures}${intersection}${wipe} && ${runSuite}`,
     'status=$?',
-    `find ${LINUX_BASELINE_DIRECTORY} -name '*.png' -newer /tmp/baseline-marker > /out/regenerated.txt 2>/dev/null`,
-    `mkdir -p /out/linux && cp -R ${LINUX_BASELINE_DIRECTORY}/. /out/linux/ 2>/dev/null`,
+    ...(capture
+      ? []
+      : [
+          `find ${LINUX_BASELINE_DIRECTORY} -name '*.png' -newer /tmp/baseline-marker > /out/regenerated.txt 2>/dev/null`,
+          `mkdir -p /out/linux && cp -R ${LINUX_BASELINE_DIRECTORY}/. /out/linux/ 2>/dev/null`,
+        ]),
     'if [ -d scripts/browser-fixtures/test-results ]; then cp -R scripts/browser-fixtures/test-results /out/test-results; fi',
     'cp scripts/browser-fixtures/.playwright/manifest.json /out/manifest.json 2>/dev/null',
     'chown -R "$BASELINE_HOST_UID:$BASELINE_HOST_GID" /out 2>/dev/null',
@@ -343,9 +365,9 @@ export async function runContainerWithCleanup(
 // Source archive and workspace
 // ---------------------------------------------------------------------------
 
-export function resolveCommit(reference: string): string {
+export function resolveCommit(reference: string, root = REPOSITORY_ROOT): string {
   const result = Bun.spawnSync(['git', 'rev-parse', '--verify', `${reference}^{commit}`], {
-    cwd: REPOSITORY_ROOT,
+    cwd: root,
   });
   if (result.exitCode !== 0) {
     throw new Error(`Cannot resolve ${reference} to a commit: ${result.stderr.toString().trim()}`);
@@ -354,10 +376,15 @@ export function resolveCommit(reference: string): string {
 }
 
 /** Write `git archive <sha>` (optionally limited to paths) to a tar file. */
-export function archiveCommit(sha: string, tarPath: string, paths: readonly string[] = []): void {
+export function archiveCommit(
+  sha: string,
+  tarPath: string,
+  paths: readonly string[] = [],
+  root = REPOSITORY_ROOT,
+): void {
   const result = Bun.spawnSync(
     ['git', 'archive', '--format=tar', `--output=${tarPath}`, sha, ...paths],
-    { cwd: REPOSITORY_ROOT },
+    { cwd: root },
   );
   if (result.exitCode !== 0) {
     throw new Error(`git archive ${sha} failed: ${result.stderr.toString().trim()}`);

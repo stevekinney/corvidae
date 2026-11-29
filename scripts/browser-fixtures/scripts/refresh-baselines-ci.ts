@@ -18,7 +18,7 @@
  *
  * See "Refreshing on CI" in `scripts/browser-fixtures/visual-baselines.md`.
  */
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { environmentConfiguration } from '../environment-configuration.ts';
@@ -33,10 +33,14 @@ import {
 import { checkRunHead } from './baselines-from-run.ts';
 import { createRunDirectory, type HostLoadReading } from './docker-baseline-runner.ts';
 import {
-  RESULTS_FILE_NAME,
-  summarizePlaywrightResults,
-  type SuiteResults,
-} from './suite-results.ts';
+  MERGED_RECORD,
+  SHARD_RECORD,
+  mergeSuiteResults,
+  parseShardArgument,
+  readShardSet,
+  type ShardRecord,
+} from './shard-merge.ts';
+import { RESULTS_FILE_NAME, type SuiteResults } from './suite-results.ts';
 import {
   applyUpdateRun,
   startRendererRun,
@@ -48,15 +52,8 @@ import {
 /** The shards `baseline-refresh.yml` renders. A local six-shard run took 4.5 minutes per shard. */
 export const SHARD_COUNT = 6;
 
-/** What `render` records beside a shard's output, for `merge` to check. */
-export type ShardRecord = {
-  shard: number;
-  total: number;
-  sha: string;
-  exitCode: number;
-  componentScope: BaselineComponentScope;
-  hostLoad: { start: HostLoadReading; end: HostLoadReading };
-};
+/** The baseline-specific metadata that `render` records next to a shard. */
+export type BaselineShardRecord = ShardRecord & { componentScope: BaselineComponentScope };
 
 /** What `merge` records beside the merged output, for `apply` to check. */
 export type MergedRecord = {
@@ -66,23 +63,8 @@ export type MergedRecord = {
   hostLoad: { start: HostLoadReading; end: HostLoadReading };
 };
 
-const SHARD_RECORD = 'shard.json';
-const MERGED_RECORD = 'run.json';
 const MANIFEST = 'manifest.json';
 const REGENERATED = 'regenerated.txt';
-
-/** `--shard=<n>/<total>`, with `1 ≤ n ≤ total`; anything else throws. */
-export function parseShardArgument(argument: string | undefined): { shard: number; total: number } {
-  const match = /^--shard=(\d+)\/(\d+)$/.exec(argument ?? '');
-  const shard = Number(match?.[1]);
-  const total = Number(match?.[2]);
-  if (!match || shard < 1 || total < 1 || shard > total) {
-    throw new Error(
-      `Expected --shard=<n>/<total> with 1 ≤ n ≤ total, got ${argument ?? 'nothing'}.`,
-    );
-  }
-  return { shard, total };
-}
 
 /**
  * Why `render` may not run under the `CINDER_TEST_COMPONENTS` scope it was given, or undefined
@@ -96,87 +78,20 @@ export function renderRefusal(componentScope: string | undefined): string | unde
   return undefined;
 }
 
-/**
- * The shards' Playwright reports as one summary: each read by the local refresh's own parser, so
- * a truncated or malformed report throws, then counts summed and lists concatenated in order.
- */
-export function mergeSuiteResults(reports: readonly string[]): SuiteResults {
-  const merged: SuiteResults = {
-    expected: 0,
-    unexpected: 0,
-    flaky: 0,
-    skipped: 0,
-    failures: [],
-    flakyTests: [],
-    skippedTests: [],
-    globalErrors: [],
-    selected: 0,
-    executed: 0,
-    notRun: [],
-  };
-  for (const report of reports) {
-    const results = summarizePlaywrightResults(report);
-    merged.expected += results.expected;
-    merged.unexpected += results.unexpected;
-    merged.flaky += results.flaky;
-    merged.skipped += results.skipped;
-    merged.selected += results.selected;
-    merged.executed += results.executed;
-    merged.failures.push(...results.failures);
-    merged.flakyTests.push(...results.flakyTests);
-    merged.skippedTests.push(...results.skippedTests);
-    merged.globalErrors.push(...results.globalErrors);
-    merged.notRun.push(...results.notRun);
-  }
-  return merged;
-}
-
-type Shard = { directory: string; record: ShardRecord };
 export type MergeResult = { ok: true; exitCode: number } | { ok: false; reason: string };
 
-function readShards(inDirectory: string): Shard[] {
-  return readdirSync(inDirectory, { withFileTypes: true })
-    .filter(
-      (entry) => entry.isDirectory() && existsSync(join(inDirectory, entry.name, SHARD_RECORD)),
-    )
-    .map((entry) => {
-      const directory = join(inDirectory, entry.name);
-      const record = JSON.parse(readFileSync(join(directory, SHARD_RECORD), 'utf8')) as ShardRecord;
-      return { directory, record };
-    })
-    .toSorted((left, right) => left.record.shard - right.record.shard);
-}
-
-/** Why the shards are not one full render of `sha` on one renderer, or undefined when they are. */
-function shardProblem(shards: readonly Shard[], sha: string): string | undefined {
-  const first = shards[0];
-  if (first === undefined) return 'No shard artifact was found.';
-  const total = first.record.total;
-  if (shards.some((shard) => shard.record.total !== total)) {
-    return `The shards disagree on their total: ${shards.map((shard) => `shard ${shard.record.shard} of ${shard.record.total}`).join(', ')}.`;
-  }
-  for (let expected = 1; expected <= total; expected += 1) {
-    const count = shards.filter((shard) => shard.record.shard === expected).length;
-    if (count === 0)
-      return `shard ${expected} of ${total} is missing; a crashed shard uploads nothing.`;
-    if (count > 1) return `shard ${expected} of ${total} appears ${count} times.`;
-  }
-  if (shards.length !== total) return `Expected ${total} shards, found ${shards.length}.`;
-
+/** Check the metadata and baseline paths specific to a baseline refresh. */
+function baselineProblem(
+  shards: ReturnType<typeof readShardSet>['shards'],
+  sha: string,
+): string | undefined {
   let reference: string | undefined;
   let manifest: string | undefined;
   const owner = new Map<string, number>();
   for (const { directory, record } of shards) {
     const name = `shard ${record.shard}`;
-    if (record.sha !== sha) return `${name} rendered commit ${record.sha}, not ${sha}.`;
-    if (record.componentScope !== 'all') {
-      return `${name} ran with component scope ${JSON.stringify(record.componentScope)}; a CI refresh renders the full set.`;
-    }
-    if (record.exitCode !== 0 && record.exitCode !== 1) {
-      return `${name} exited ${record.exitCode}; only a suite that completed (exit code 0 or 1) is merged.`;
-    }
-    if (!existsSync(join(directory, RESULTS_FILE_NAME))) {
-      return `${name} left no ${RESULTS_FILE_NAME}, so its run never completed.`;
+    if (record['componentScope'] !== 'all') {
+      return `${name} ran with component scope ${JSON.stringify(record['componentScope'])}; a CI refresh renders the full set.`;
     }
     const provenancePath = join(directory, 'linux', PROVENANCE_FILE_NAME);
     if (!existsSync(provenancePath)) {
@@ -206,13 +121,6 @@ function shardProblem(shards: readonly Shard[], sha: string): string | undefined
       owner.set(path, record.shard);
     }
   }
-  try {
-    mergeSuiteResults(
-      shards.map(({ directory }) => readFileSync(join(directory, RESULTS_FILE_NAME), 'utf8')),
-    );
-  } catch (error) {
-    return `A shard's ${RESULTS_FILE_NAME} is not a complete Playwright report (${error instanceof Error ? error.message : String(error)}).`;
-  }
   return undefined;
 }
 
@@ -227,11 +135,16 @@ export async function mergeShards(options: {
 }): Promise<MergeResult> {
   const { inDirectory, outDirectory, sha } = options;
   if (existsSync(outDirectory)) return { ok: false, reason: `${outDirectory} already exists.` };
-  const shards = readShards(inDirectory);
-  const problem = shardProblem(shards, sha);
+  let shardSet;
+  try {
+    shardSet = readShardSet(inDirectory, sha);
+  } catch (error) {
+    return { ok: false, reason: error instanceof Error ? error.message : String(error) };
+  }
+  const { shards, exitCode } = shardSet;
+  const problem = baselineProblem(shards, sha);
   if (problem !== undefined) return { ok: false, reason: problem };
 
-  const exitCode = shards.every(({ record }) => record.exitCode === 0) ? 0 : 1;
   const out = join(outDirectory, 'out');
   const linux = join(out, 'linux');
   mkdirSync(linux, { recursive: true });
@@ -250,8 +163,8 @@ export async function mergeShards(options: {
       join(out, 'shards', String(record.shard), RESULTS_FILE_NAME),
     );
   }
-  const first = shards[0] as Shard;
-  const last = shards.at(-1) as Shard;
+  const first = shards[0];
+  const last = shards.at(-1) ?? first;
   const provenance: BaselineProvenance = {
     ...parseBaselineProvenance(
       readFileSync(join(first.directory, 'linux', PROVENANCE_FILE_NAME), 'utf8'),
@@ -345,7 +258,7 @@ async function render(argv: readonly string[]): Promise<number> {
     if (existsSync(join(source, name)))
       cpSync(join(source, name), join(outDirectory, name), { recursive: true });
   }
-  const record: ShardRecord = {
+  const record: BaselineShardRecord = {
     shard,
     total,
     sha: run.sha,
