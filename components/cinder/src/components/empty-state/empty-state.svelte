@@ -16,6 +16,7 @@
     description,
     class: className,
     headingLevel = 3,
+    placement = 'content',
     kind = 'first-use',
     onClearFilters,
     clearFiltersLabel = 'Clear filters',
@@ -53,6 +54,7 @@
       ? kind
       : 'first-use',
   );
+  const safePlacement = $derived(placement === 'page' ? 'page' : 'content');
   const showClearFilters = $derived(safeKind === 'filtered' && onClearFilters !== undefined);
   const showAction = $derived(action !== undefined || actions.length > 0);
   // First use shows the view's own icon, so it has no default glyph; every other kind is a state
@@ -68,6 +70,7 @@
   class={classNames('cinder-empty-state', className)}
   role="group"
   data-cinder-kind={safeKind}
+  data-cinder-placement={safePlacement}
   aria-labelledby={titleId}
 >
   {#if illustration}
@@ -99,10 +102,7 @@
     <p class="cinder-empty-state-description">{description}</p>
   {/if}
   {#if showClearFilters || showAction}
-    <div
-      class="cinder-empty-state-action"
-      data-cinder-clear-only={showClearFilters && !showAction ? '' : undefined}
-    >
+    <div class="cinder-empty-state-action">
       {#if showClearFilters}
         <Button variant="secondary" label={clearFiltersLabel} onclick={() => onClearFilters?.()} />
       {/if}
