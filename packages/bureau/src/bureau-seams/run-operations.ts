@@ -26,7 +26,8 @@ import {
   serializeRunState,
   serializeUnknownError,
 } from '../serialization';
-import type { SignedPendingToolApproval } from 'armorer';
+import type { SignedPendingToolApproval, ToolExecutionResult } from 'armorer';
+import { getOwn, resolveToolResult } from 'conversationalist';
 import { detachBestEffortPromise } from '../bureau-construction-support';
 import { isPlainAuthorityRecord } from '../session-authority';
 import { isTerminalApprovalBindingError } from '../recovered-run-classification';
@@ -406,6 +407,7 @@ export function createRunOperations<D extends AgentDefinitions>(
         }
       }
       for (const review of canceled) {
+        await writeCanceledToolApprovalOutcome(review);
         resolvedReviewIds.add(review.id);
         if (scheduledFireApprovalRuns.has(runId)) {
           await peers.closeCanceledFireReview(review, 'system:run-abort');
@@ -423,6 +425,44 @@ export function createRunOperations<D extends AgentDefinitions>(
         parkedToolApprovalCancellations.delete(runId);
     });
     return queued;
+  }
+
+  /**
+   * A parked approval's invocation has already completed, so Stop cannot rely
+   * on the invocation to replace its pending tool result. Keep the call in the
+   * conversation as canceled evidence, but remove the stale action that would
+   * otherwise let a newly attached client offer approval after the review is
+   * gone.
+   */
+  async function writeCanceledToolApprovalOutcome(
+    review: Extract<PendingReview, { kind: 'tool-approval' }>,
+  ): Promise<void> {
+    const sessionStore = runtime.sessionStore;
+    if (!sessionStore || review.sessionId === '') return;
+    const callId = review.approval.callId;
+    const content = 'Tool approval was canceled because the run was stopped.';
+    const outcome: ToolExecutionResult = {
+      callId,
+      toolCallId: callId,
+      toolName: review.approval.toolName,
+      outcome: 'error',
+      content,
+      result: content,
+    };
+    await sessionStore.update(review.sessionId, (session) => {
+      if (session === undefined) return undefined;
+      const waiting = session.conversationHistory.ids
+        .map((id) => getOwn(session.conversationHistory.messages, id))
+        .find((row) => row?.toolResult?.callId === callId);
+      // Do not overwrite a decision that reached the conversation before
+      // Stop. Armorer's binding decides that race; this guards a durable
+      // outcome from a preceding process as well.
+      if (waiting?.toolResult?.outcome !== 'action_required') return undefined;
+      return {
+        ...session,
+        conversationHistory: resolveToolResult(session.conversationHistory, callId, outcome),
+      };
+    });
   }
 
   async function deleteRun(id: string): Promise<void> {
