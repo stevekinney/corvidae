@@ -51,7 +51,7 @@ function summarize(buffer: Buffer): unknown {
       const frame = node.callFrame;
       nodes.set(
         `${event.id}:${node.id}`,
-        `${frame.functionName || '(anonymous)'} ${frame.url.split('/').slice(-2).join('/')}:${frame.lineNumber}`,
+        `${frame?.functionName || '(anonymous)'} ${(frame?.url ?? '').split('/').slice(-2).join('/')}:${String(frame?.lineNumber)}`,
       );
     }
     const deltas = event.args?.data?.timeDeltas ?? [];
