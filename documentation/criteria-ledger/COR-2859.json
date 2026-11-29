@@ -1,7 +1,7 @@
 {
   "issue": "COR-2859",
   "branch": "worktree-wf_0d5eaea7-84c-2",
-  "checkedAt": "349ffd98a8a6a30c1dcab38e76bbbcf05be053ad",
+  "checkedAt": "1e113b5b9b800784bd819b0bc3cfb9fc16faca37",
   "briefVersion": "b1bb798a8bbe",
   "status": "READY",
   "criteria": [
@@ -23,12 +23,12 @@
     {
       "id": "AC4",
       "status": "met-on-branch",
-      "evidence": "existing cost and run-step tests pass unmodified (86 pass)"
+      "evidence": "existing cost and run-step tests pass unmodified"
     },
     {
       "id": "AC5",
       "status": "met-on-branch",
-      "evidence": "run-reported-cost.test.ts totals tests"
+      "evidence": "run-reported-cost.test.ts totals tests, plus runReportSchema keeps costEstimate.reportedCost (costEstimateSchema in run-envelope.ts gained the field)"
     },
     {
       "id": "AC6",
@@ -43,17 +43,17 @@
     {
       "id": "AC8",
       "status": "met-on-branch",
-      "evidence": "stored pre-change checkpoint JSON test"
+      "evidence": "run-reported-cost.test.ts restores packages/operative/test/fixtures/cursor-before-reported-cost.json through the checkpoint store and readRunStateFromCheckpoint"
     },
     {
       "id": "AC9",
       "status": "met-on-branch",
-      "evidence": "withEnhancedStreaming scripted provider test; nothing in source emits stream:usage, so usage flows via response.usage into stream:complete state"
+      "evidence": "run-reported-cost.test.ts streamed step: a scripted provider emits a stream:usage event by hand with reportedCost and folds it into its response usage. No code in the repository consumes stream:usage into a run; the provider normalizers emit it for adapters, so the adapter folding is what the test scripts."
     },
     {
       "id": "AC10",
       "status": "met-on-branch",
-      "evidence": "task-run-cost.test.ts priced and unpriced, both dispatch modes"
+      "evidence": "packages/bureau/src/task-run-cost.test.ts priced and unpriced, both dispatch modes"
     }
   ]
 }
