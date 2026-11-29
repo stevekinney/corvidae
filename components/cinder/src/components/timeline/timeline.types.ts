@@ -69,6 +69,8 @@ export type TimelineEntry = {
   duration?: string | undefined;
   /** For an `event`: draws the timestamp struck through, for something that will not happen. @default false */
   struck?: boolean | undefined;
+  /** For an `event`: sets the title in the monospace family, for an identifier. @default false */
+  titleMonospace?: boolean | undefined;
   /**
    * For an `event`: draws no marker, so the row starts at the inline start. In the `list` variant
    * a `warning` tone colours the title instead of the marker ("Missed, Interborough was off").

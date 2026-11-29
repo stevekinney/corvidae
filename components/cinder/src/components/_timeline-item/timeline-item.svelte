@@ -25,6 +25,7 @@
     href,
     duration,
     struck = false,
+    titleMonospace = false,
     plain = false,
     bare = false,
     expandLabel = 'Show',
@@ -160,7 +161,10 @@
               {datetime}
               data-cinder-struck={struck ? '' : undefined}>{timestamp}</time
             >
-            <span class="cinder-timeline-item__title">{title}</span>
+            <span
+              class="cinder-timeline-item__title"
+              data-cinder-monospace={titleMonospace ? '' : undefined}>{title}</span
+            >
           </header>
           {#if children}
             <div class="cinder-timeline-item__body">{@render children()}</div>

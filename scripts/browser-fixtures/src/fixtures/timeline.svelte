@@ -25,6 +25,34 @@
     },
   ];
 
+  // Drawn only behind `?longTitle=1`, so the default fixture's baselines stay as they are: a
+  // 120-character title with no spaces (an identifier, in monospace), one with spaces, and a short
+  // plain one as the control for the title's family.
+  const showLongTitle = new URLSearchParams(globalThis.location.search).has('longTitle');
+  const longTitleEntries = [
+    {
+      id: 'identifier',
+      datetime: '2026-05-23T13:00:00Z',
+      timestamp: '8:00 AM',
+      title: 'workflow-'.repeat(14).slice(0, 120),
+      titleMonospace: true,
+    },
+    {
+      id: 'sentence',
+      datetime: '2026-05-23T13:05:00Z',
+      timestamp: '8:05 AM',
+      title: 'The nightly export waited for the upstream warehouse to finish loading '
+        .repeat(2)
+        .slice(0, 120),
+    },
+    {
+      id: 'short',
+      datetime: '2026-05-23T13:12:00Z',
+      timestamp: '8:12 AM',
+      title: 'Done',
+    },
+  ];
+
   const details: Record<string, string> = {
     green: 'All probes returned healthy responses across the deployment target.',
     yellow: 'Projected load crossed the warning threshold for the current pool.',
@@ -60,6 +88,12 @@
     {/snippet}
   </Timeline>
 </div>
+
+{#if showLongTitle}
+  <div data-testid="long-title-timelines">
+    <Timeline entries={longTitleEntries} label="Long title timeline" />
+  </div>
+{/if}
 
 <style>
   .horizontal-layout {
