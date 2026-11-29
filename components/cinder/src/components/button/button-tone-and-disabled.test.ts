@@ -5,7 +5,7 @@
  * variant, severity, status or state ancestor, with one named exception: PageHeader's hero band on
  * its `accent` and `night` tones (COR-2320 AC10), a dark surface band the header owns rather than
  * a status tone, which provides a white primary and a translucent secondary
- * (`HERO_BAND_EXCEPTION` below).
+ * (`HERO_BAND_EXCEPTION` in `button-retoning-support.ts`).
  *
  * happy-dom does not compute styles from stylesheets, so the visual halves are pinned against the
  * CSS source with `postcss`, as `callout.css.test.ts` does. The render half proves the structure:
@@ -17,10 +17,10 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, test } from 'bun:test';
 import { parse, type AtRule, type Container, type Document, type Rule } from 'postcss';
-import selectorParser from 'postcss-selector-parser';
 
 import { setupHappyDom } from '@lostgradient/testing';
 
+import { retoningSelectors } from './button-retoning.test-support.ts';
 import type { ButtonVariant } from './button.types.ts';
 
 setupHappyDom();
@@ -184,16 +184,6 @@ describe('a primary Button never takes a container tone', () => {
     expect(color).toBe('var(--cinder-accent-contrast)');
   });
 
-  test('no Cinder stylesheet re-tones a Button from a tone, variant or status ancestor', () => {
-    const offenders: string[] = [];
-    const files = new Bun.Glob('**/*.css').scanSync({ cwd: sourceDirectory });
-    for (const file of files) {
-      if (file === 'components/button/button.css') continue;
-      offenders.push(...retoningSelectors(file, loadCss(file)));
-    }
-    expect(offenders).toEqual([]);
-  });
-
   test('the hero band exception covers only the PageHeader accent and night bands', () => {
     const planted = [
       ".cinder-card[data-cinder-tone='danger'] .cinder-button.button-variant-primary { background: red; }",
@@ -211,44 +201,3 @@ describe('a primary Button never takes a container tone', () => {
     expect(retoningSelectors('components/card/card.css', heroBand)).toHaveLength(1);
   });
 });
-
-/**
- * The one ancestor allowed to re-face a Button: PageHeader's hero band on its `accent` and `night`
- * tones (COR-2320 AC10). Those tones are dark surface bands the header owns, not status tones, and
- * a primary Button in the page's indigo would vanish on an indigo band, so the hero provides a
- * white primary and a translucent secondary. The match is exact, whitespace aside, and only in
- * PageHeader's stylesheet; any other tone, variant, severity, status or state ancestor still fails.
- */
-const HERO_BAND_EXCEPTION = {
-  file: 'components/page-header/page-header.css',
-  ancestors: new Set([
-    ":is(.cinder-page-header[data-cinder-tone='accent'],.cinder-page-header[data-cinder-tone='night'])",
-  ]),
-};
-
-/** Every selector in `css` that styles a `.cinder-button` beneath a tone-like ancestor. */
-function retoningSelectors(file: string, css: string): string[] {
-  const offenders: string[] = [];
-  parse(css).walkRules((rule) => {
-    selectorParser((selectors) => {
-      selectors.each((selector) => {
-        const compounds: string[] = [''];
-        selector.each((node) => {
-          if (node.type === 'combinator') compounds.push('');
-          else compounds[compounds.length - 1] += node.toString();
-        });
-        const buttonIndex = compounds.findIndex((compound) =>
-          /\.cinder-button(?![\w-])/.test(compound),
-        );
-        if (buttonIndex <= 0) return;
-        const ancestors = compounds.slice(0, buttonIndex).join(' ');
-        if (!/\[data-cinder-(?:tone|variant|severity|status|state)\b/.test(ancestors)) return;
-        const excepted =
-          file === HERO_BAND_EXCEPTION.file &&
-          HERO_BAND_EXCEPTION.ancestors.has(ancestors.replace(/\s+/g, ''));
-        if (!excepted) offenders.push(`${file}: ${selector.toString().trim()}`);
-      });
-    }).processSync(rule.selector);
-  });
-  return offenders;
-}

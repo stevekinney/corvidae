@@ -23,7 +23,7 @@
  *     POSITIVELY. The two prefixes are disjoint, so deriving the public case
  *     from `!startsWith('--_cinder-')` admitted a third namespace entirely.
  *   - A5: the `cssProperty` grammar must match what
- *     `tokens-doc-drift.test.ts` parses back. CSS permits uppercase and
+ *     `tokens-doc-drift.slow.test.ts` parses back. CSS permits uppercase and
  *     underscores; that parser's row pattern does not, so a token using them
  *     would generate fine and then be reported as MISSING by the drift gate.
  *
@@ -309,7 +309,7 @@ describe('A5: the cssProperty grammar matches what the drift parser can read bac
   }
 
   // CSS permits both of these and the generators would emit them, but
-  // `tokens-doc-drift.test.ts` parses rows with a `[a-z0-9-]+` suffix. Such a
+  // `tokens-doc-drift.slow.test.ts` parses rows with a `[a-z0-9-]+` suffix. Such a
   // token would generate CSS and a documentation row, then be reported by the
   // required drift gate as MISSING -- an error pointing at the documentation
   // rather than at the name that caused it.
