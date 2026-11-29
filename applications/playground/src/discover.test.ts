@@ -270,6 +270,7 @@ const SIDEBAR_BASELINE = [
   'guidance-region',
   'hover-card',
   'image',
+  'image-compare',
   'inline-confirm',
   'inline-loading',
   'input',

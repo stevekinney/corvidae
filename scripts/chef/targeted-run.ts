@@ -21,7 +21,7 @@
 // `parseComponentFilter`.
 //
 // Usage:
-//   bun scripts/chef/targeted-run.ts [--ref <branch>] [--fixture-components a,b]
+//   bun scripts/chef/targeted-run.ts [--worktree <path>] [--ref <branch>] [--fixture-components a,b]
 //       [--fixture-spec <path>]... [--e2e-spec <path>]... [--unit-workspace <dir>]
 //       [--unit-path <path>]... [--unit-config <file>] [--dry-run] [--json]
 //       [--approve <file> --head <sha> --review-ref <reference> | --decision <file> |
@@ -48,13 +48,18 @@
 // (one-way doors and whole-suite plans), computed the same way for explicit inputs. Exit codes: 0 dispatched (or printed), 2 invalid input,
 // with nothing dispatched.
 
+import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { relative, resolve } from 'node:path';
 
+import { candidatePreflight } from './candidate-preflight.ts';
 import { bindCandidateDispatch } from './discretionary-ci-decision.ts';
+import { loadRepositoryConfig } from './repository-config.ts';
 
 import {
   changedFiles,
+  MANIFEST_PATH,
+  manifestSlugs,
   preparedSlugs,
   REPOSITORY_ROOT,
   repositoryContext,
@@ -108,6 +113,7 @@ export interface VerificationBinding {
   plan: string;
   /** The candidate's base commit. */
   base: string;
+  candidate?: string;
 }
 
 /** Why `binding` is not a well-formed one, or `undefined` when it is. */
@@ -116,6 +122,8 @@ function bindingProblem(binding: VerificationBinding): string | undefined {
     return '--verification-request must be a SHA-256 request key.';
   if (!/^[0-9a-f]{64}$/.test(binding.plan)) return '--verification-plan must be a SHA-256 digest.';
   if (!/^[0-9a-f]{40}$/.test(binding.base)) return '--verification-base must be a commit SHA.';
+  if (binding.candidate !== undefined && !/^[0-9a-f]{40}$/.test(binding.candidate))
+    return 'candidate must be a full commit SHA.';
   return undefined;
 }
 
@@ -134,6 +142,7 @@ export function buildFullRunCommand(ref: string, binding?: VerificationBinding):
       '-f',
       `verification_base=${binding.base}`,
     );
+  if (binding?.candidate !== undefined) command.push('-f', `chef_candidate=${binding.candidate}`);
   return command;
 }
 
@@ -154,6 +163,8 @@ export function dispatchVerificationRun(
   if (!/^[\w./-]+$/.test(ref)) throw new UsageError(`'${ref}' is not a branch name.`);
   const command = buildFullRunCommand(ref, binding);
   if (options.dryRun === true) return { command, printed: '' };
+  if (binding.candidate === undefined)
+    throw new UsageError('A bound dispatch needs the exact candidate.');
   const result = runner(command, options.cwd === undefined ? undefined : { cwd: options.cwd });
   if (result.code !== 0)
     throw new UsageError(`gh workflow run failed: ${result.stderr.trim().split('\n')[0] ?? ''}`);
@@ -170,7 +181,11 @@ function emptyInputs(): TargetedInputs {
 }
 
 function git(runner: Runner, args: string[]): string {
-  const result = runner(['git', ...args]);
+  const result = runner([
+    'git',
+    ...(args[0] === 'status' ? ['-c', 'core.fsmonitor=false'] : []),
+    ...args,
+  ]);
   if (result.code !== 0)
     throw new UsageError(
       `git ${args[0] ?? ''} failed: ${result.stderr.trim().split('\n')[0] ?? ''}`,
@@ -178,18 +193,11 @@ function git(runner: Runner, args: string[]): string {
   return result.stdout.trim();
 }
 
-export function run(
-  argv: string[],
-  dependencies: TargetedDependencies = {
-    runner: defaultRunner,
-    exists: (path) => existsSync(resolve(REPOSITORY_ROOT, path)),
-    knownSlugs: () => preparedSlugs(defaultRunner),
-    context: (known) => repositoryContext(REPOSITORY_ROOT, known),
-  },
-): { code: number; output: string; notes: string[] } {
-  const parsed = parseOptions(argv, {
+function targetedOptions(argv: string[]) {
+  return parseOptions(argv, {
     values: [
       'ref',
+      'worktree',
       'approve',
       'decision',
       'head',
@@ -205,8 +213,47 @@ export function run(
     repeated: ['fixture-spec', 'e2e-spec', 'unit-path'],
     flags: ['dry-run', 'json'],
   });
+}
+
+function localDependencies(worktree: string): TargetedDependencies {
+  return {
+    runner: (command, options) =>
+      defaultRunner(command, {
+        ...options,
+        cwd: command[0] === 'git' ? worktree : (options?.cwd ?? REPOSITORY_ROOT),
+      }),
+    exists: (path) => existsSync(resolve(worktree, path)),
+    knownSlugs: () => {
+      if (worktree !== REPOSITORY_ROOT) {
+        const manifest = resolve(worktree, relative(REPOSITORY_ROOT, MANIFEST_PATH));
+        if (!existsSync(manifest))
+          throw new UsageError(
+            'The candidate fixture manifest is missing. Run the worker’s focused checks first.',
+          );
+        return manifestSlugs(manifest);
+      }
+      return preparedSlugs((command, options) =>
+        defaultRunner(command, { ...options, cwd: REPOSITORY_ROOT }),
+      );
+    },
+    context: (known) => repositoryContext(worktree, known),
+  };
+}
+
+export function run(
+  argv: string[],
+  dependencies: TargetedDependencies,
+): { code: number; output: string; notes: string[] } {
+  return runTargeted(targetedOptions(argv), dependencies);
+}
+
+function runTargeted(
+  parsed: ReturnType<typeof targetedOptions>,
+  dependencies: TargetedDependencies,
+): { code: number; output: string; notes: string[] } {
   if (parsed.positionals.length > 0)
     throw new UsageError('targeted-run.ts takes options only; see its header.');
+  const worktree = resolve(parsed.values['worktree'] ?? process.cwd());
   const { runner } = dependencies;
   const dryRun = parsed.flags.has('dry-run');
   const approvalPath = parsed.values['approve'];
@@ -384,6 +431,23 @@ export function run(
   const text = command.map(shellQuote).join(' ') + note + fullRun;
   if (approvalPath !== undefined) notes.push(`recorded coordinator decision: ${approvalPath}`);
   if (!dryRun && approvalPath === undefined) {
+    if (requiredCheck !== undefined) {
+      if (git(runner, ['status', '--porcelain']) !== '')
+        throw new UsageError('candidate worktree must be clean.');
+      (dependencies.preflight ?? candidatePreflight)({
+        root: worktree,
+        base: git(runner, ['rev-parse', 'origin/main']),
+        head: expectedHead ?? '',
+        branch: ref,
+        repository: loadRepositoryConfig().repository,
+        request: createHash('sha256').update(requiredCheck).digest('hex'),
+      });
+      if (
+        git(runner, ['rev-parse', '--verify', 'HEAD']) !== expectedHead ||
+        git(runner, ['status', '--porcelain']) !== ''
+      )
+        throw new UsageError('candidate worktree changed during preflight.');
+    }
     const result = runner(command);
     if (result.code !== 0)
       throw new UsageError(`gh workflow run failed: ${result.stderr.trim().split('\n')[0] ?? ''}`);
@@ -403,9 +467,12 @@ export function run(
 
 if (import.meta.main) {
   try {
-    const { code, output, notes } = run(Bun.argv.slice(2));
+    const argv = Bun.argv.slice(2);
+    const parsed = targetedOptions(argv);
+    const worktree = resolve(parsed.values['worktree'] ?? process.cwd());
+    const { code, output, notes } = runTargeted(parsed, localDependencies(worktree));
     for (const note of notes) process.stderr.write(`targeted-run: ${note}\n`);
-    emitResult(Bun.argv.slice(2), { code, output });
+    emitResult(argv, { code, output });
     process.exitCode = code;
   } catch (error) {
     if (!(error instanceof UsageError)) throw error;

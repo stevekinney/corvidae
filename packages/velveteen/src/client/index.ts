@@ -235,7 +235,7 @@ export async function startClient(
     url: URL,
     settings: NavigationOptions = {},
   ): Promise<void> {
-    if (disposed) return;
+    if (disposed || (settings.onlyIfIdle && pending !== undefined)) return;
     if (settings.keepView && !settings.replace)
       throw new TypeError("keepView navigation requires replace: true");
     if (!["http:", "https:"].includes(url.protocol))

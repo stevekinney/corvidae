@@ -71,6 +71,10 @@
   // Inside a header's actions (COR-2489) the trigger is drawn as a Button at the row's compact
   // size, as every Button there is, so a menu beside 24px buttons is not a 32px pill; without a
   // variant of its own it takes `secondary`, the bordered face it has outside a header.
+  //
+  // A trigger drawn as a Button carries `data-cinder-hit-target="44"`, as every Button does
+  // (COR-2826): on a coarse pointer it keeps the Button's painted face and reaches 44px through
+  // `button.css`'s hit-area pseudo-element, since `dropdown.css`'s own-face rule skips it.
   const buttonGroup = getButtonGroupContext();
   const actionEmphasis = getActionEmphasisContext();
   const compact = $derived(actionEmphasis?.compact === true);
@@ -142,7 +146,7 @@
     customClassName,
   )}
   data-cinder-compact={compact ? '' : undefined}
-  data-cinder-hit-target={compact ? '44' : undefined}
+  data-cinder-hit-target={drawsAsButton ? '44' : undefined}
   data-cinder-icon-only={iconOnly ? '' : undefined}
   style={mergedStyle}
   aria-haspopup="menu"

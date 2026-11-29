@@ -1,0 +1,84 @@
+{
+  "issue": "COR-2826",
+  "branch": "cor-2826-round-3",
+  "checkedAt": "40d9cc4a5af81ac6aa1c2afd18a63ccd0225998b",
+  "briefVersion": "5a174af6802b",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "video-player.test.ts 'draws a marker named by its label, showing its badge, at its share of the track'"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "video-player.test.ts 'clicking a marker seeks to its time'"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "video-player.test.ts 'draws no marker before the length is known, nor one past the end'"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "video-player.test.ts tab order test and 'AudioPlayer keeps play before its seek slider'"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "video-player.test.ts 'VideoPlayer chapters' describe"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "video-player.test.ts back five seconds tests"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "video-player.test.ts 'a Dropdown of rates sets the playback rate and renames its trigger'"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "video-player.test.ts 'VideoPlayer bound currentTime' tests"
+    },
+    {
+      "id": "AC9",
+      "status": "met-on-branch",
+      "evidence": "video-player.test.ts 'the actions snippet is the last of the controls row and receives the position'"
+    },
+    {
+      "id": "AC10",
+      "status": "not-met",
+      "evidence": "Round 3 B1: one playhead in every player once the duration is known, native thumb hidden, focus ring on the track ('draws the playhead without markers once the length is known, and none before', 'hides the native thumb while the playhead shows, and rings the track on focus'); design-review capture is the coordinator's"
+    },
+    {
+      "id": "AC11",
+      "status": "not-met",
+      "evidence": "375px test already scrolls the review player into a 1400px viewport and the playhead takes no pointer, so probes are unaffected; video-player.playwright.ts needs a CI run"
+    },
+    {
+      "id": "AC12",
+      "status": "not-met",
+      "evidence": "Round 3 B2: close-markers probe now scrolls the later marker into view before elementFromPoint; spec needs a CI run"
+    },
+    {
+      "id": "AC13",
+      "status": "not-met",
+      "evidence": "AudioPlayer, ShareCard, MediaControls unit tests pass (200 tests with video-player and _internal); 'AudioPlayer still draws no playhead'; browser suite needs CI"
+    },
+    {
+      "id": "AC14",
+      "status": "met-on-branch",
+      "evidence": "README props, examples.json, video-player.a11y.md (focus-on-track sentence added round 3); cinder lint exit 0"
+    },
+    {
+      "id": "AC15",
+      "status": "not-met",
+      "evidence": "video-player baselines move (thumb hidden, playhead in every player, track focus ring); coordinator regenerates"
+    }
+  ]
+}

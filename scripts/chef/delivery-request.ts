@@ -67,6 +67,7 @@ import { hostname } from 'node:os';
 import { join, resolve } from 'node:path';
 
 import { readBatchBrief, refusalReasons, sourceContext } from './brief.ts';
+import { candidatePreflight } from './candidate-preflight.ts';
 import { createGitHubCiEvidenceProvider } from './ci-evidence-github.ts';
 import {
   CiEvidenceError,
@@ -211,6 +212,7 @@ export interface PrepareDependencies {
   readJobs: (runId: number) => RunJob[];
   wait: (milliseconds: number) => Promise<void>;
   dispatch: (ref: string, binding: VerificationBinding, cwd: string) => string[];
+  preflight: typeof candidatePreflight;
   /** The current time in epoch milliseconds, read when the saved members are written and read. */
   now: () => number;
 }
@@ -220,7 +222,10 @@ function operationIdOf(branch: string, head: string): string {
 }
 
 function git(runner: Runner, cwd: string, args: string[]): string {
-  const result = runner(['git', ...args], { cwd });
+  const result = runner(
+    ['git', ...(args[0] === 'status' ? ['-c', 'core.fsmonitor=false'] : []), ...args],
+    { cwd },
+  );
   if (result.code !== 0)
     throw new UsageError(
       `git ${args[0] ?? ''} failed (exit ${result.code}): ${result.stderr.trim().split('\n')[0] ?? ''}`,
@@ -768,6 +773,26 @@ export async function prepare(
               `${found.length} runs carry request key ${identity.requestKey}: a second dispatch for this head cannot be told from the first; push a new head.`,
             );
           if (found.length > 0 || dispatchAttempted(pendingFile, identity.requestKey)) return;
+          if (
+            git(runner, cwd, ['rev-parse', 'HEAD']) !== options.head ||
+            git(runner, cwd, ['status', '--porcelain']) !== ''
+          )
+            throw new UsageError(
+              'candidate worktree must be clean and remain at the requested head.',
+            );
+          dependencies.preflight({
+            root: cwd,
+            base: options.base,
+            head: options.head,
+            branch: options.branch,
+            repository,
+            request: identity.requestKey,
+          });
+          if (
+            git(runner, cwd, ['rev-parse', 'HEAD']) !== options.head ||
+            git(runner, cwd, ['status', '--porcelain']) !== ''
+          )
+            throw new UsageError('candidate worktree changed during preflight.');
           writeWhole(
             pendingFile,
             JSON.stringify({
@@ -783,6 +808,7 @@ export async function prepare(
               request: identity.requestKey,
               plan: identity.verificationPlanDigest,
               base: options.base,
+              candidate: options.head,
             },
             cwd,
           );
@@ -1111,6 +1137,7 @@ async function productionDependencies(
     now: () => Date.now(),
     dispatch: (ref, binding, cwd) =>
       dispatchVerificationRun(defaultRunner, ref, binding, { cwd }).command,
+    preflight: candidatePreflight,
   };
 }
 

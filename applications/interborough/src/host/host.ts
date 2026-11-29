@@ -104,22 +104,24 @@ import {
  *   `onRestartRequested` (the entries, which run under the supervisor), and answers `202` before
  *   the callback runs. `GET /host/restart` says whether it is registered, and the terminal command
  *   the supervisor recorded when it started this host (`launch-command.ts`), or `null`.
- * - `/assets/*` and the client routes: the built application, with `index.html` for every route
- *   the client router owns.
+ * - `/_assets/*` and application pages: the published Velveteen generation handles assets,
+ *   documents and client navigation data.
  *
  * @module host
  */
 
 import type { Tool } from 'armorer';
 import { randomBytes, randomUUID } from 'node:crypto';
-import { join, resolve as resolvePath, sep } from 'node:path';
+import { join } from 'node:path';
 import {
   combineHostAuthentication,
   createHostAuthority,
+  hostWorkspaceWithA2a,
   type HostAuthority,
   type HostWorkspaceAuthentication,
 } from './host-authority.ts';
-import { localWorkspaceMembership } from './workspace-principal.ts';
+
+import { createScopeVocabulary, unauthenticatedLocalAuthContext } from '@lostgradient/backchannel';
 
 import {
   openBungalow,
@@ -131,6 +133,7 @@ import {
 import {
   ANONYMOUS_LOCAL_OWNER,
   BUREAU_PLUGIN_ENTRY,
+  BUREAU_SCOPES,
   createBureau,
   createBureauHandler,
   createDurableAssetStorage,
@@ -157,6 +160,7 @@ import { DEMO_AGENT_NAMES } from '@lostgradient/plugin-demo';
 import { type Storage } from '@lostgradient/storage';
 import {
   serve,
+  WEFT_SCOPE_VOCABULARY,
   type AlertingOptions,
   type RegistryAgnosticEngine,
   type ServeOptions,
@@ -165,27 +169,29 @@ import {
 import { createEgressPolicy, type A2APeerUpdate, type EgressPolicy } from '@lostgradient/weft/a2a';
 import { bunServerHost } from '@lostgradient/weft/bun';
 
-import { routes as clientRoutes } from '../app/routes.ts';
 import { HOST_PATHS_ROUTE } from '../lib/host-paths.ts';
 import { HOST_STORAGE_ROUTE, HOST_STORAGE_SUMMARY_ROUTE } from '../lib/host-storage.ts';
-import { A2A_API_KEY_SECRET_KEY, A2A_SUBJECT, resolveA2aExposure } from './a2a-authentication.ts';
+import { A2A_API_KEY_SECRET_KEY, resolveA2aExposure } from './a2a-authentication.ts';
 import { createA2APeerTools, readA2APeersConfiguration } from './a2a-peers.ts';
 import { startHostPushDelivery, type HostPushDelivery } from './a2a-push.ts';
 import { ANSWER_ENCRYPTION_KEY, answerEncryptionKeys } from './answer-encryption.ts';
 import { API_DESCRIPTION_ROUTE, apiDescription } from './api-description.ts';
+import {
+  createLocalA2aKeys,
+  desktopSettingsServerHooks,
+  keySettingsAccessHandler,
+  localKeySettingsHandler,
+  settingsAccessResponse,
+} from './api-key-settings.ts';
 import { apiRoutes, localApiPrincipal, type ApiPrincipal } from './api-routes.ts';
+import { publishedBrowserBuildDirectory } from './build-info.ts';
 import {
   COMPOSED_JSON_RPC_PATH,
   composeOperationNames,
   serveComposedJsonRpc,
 } from './composed-json-rpc.ts';
 import { createConfigurationQueue, type ConfigurationQueue } from './configuration-queue.ts';
-import {
-  createDevReload,
-  DEV_RELOAD_ROUTE,
-  injectDevReloadClient,
-  type DevReload,
-} from './dev-reload.ts';
+import { createDevReload, DEV_RELOAD_ROUTE, type DevReload } from './dev-reload.ts';
 import {
   createLocalAuthentication,
   isEngineRequestPath,
@@ -246,6 +252,8 @@ import {
   type LocalDirectoryOptions,
 } from './locations.ts';
 import { createHostMemory } from './memory.ts';
+import { openPublishedNativeDocuments } from './native-document-path.ts';
+import { isDocumentRequest } from './native-document-request.ts';
 import { cleanUpRoutes, startNightlyCleanUp, type NightlyCleanUp } from './nightly-clean-up.ts';
 import {
   hostPanelMountOptions,
@@ -285,7 +293,6 @@ import {
   sharedBrowserServerHooks,
   type SharedBrowserSignInOptions,
 } from './shared-browser-sign-in.ts';
-import { isDocumentCandidateRequest, isShellNavigation } from './shell-request.ts';
 import {
   createSkillManager,
   discoverFirstSkills,
@@ -431,6 +438,7 @@ export type RunAgentLookup = (runId: string) => Promise<string | undefined>;
  */
 type DocumentCandidate = {
   fetch(request: Request): Response | Promise<Response>;
+  refresh?(): Promise<void>;
   dispose(): Promise<void>;
 };
 
@@ -479,7 +487,7 @@ export type HostOptions = {
   readonly buildDirectory?: string;
   /** Development preparation that must succeed before application routes or the listener exist. */
   readonly browserReady?: PromiseLike<void>;
-  /** Open the opt-in document application after the build is ready. The host owns disposal. */
+  /** Open a development or test document application after the build is ready. The host owns disposal. */
   readonly openDocumentCandidate?: () => Promise<DocumentCandidate>;
   /**
    * Replaces the engine behind the Engine console, for a host whose console must start and inspect
@@ -587,7 +595,7 @@ export type HostOptions = {
   readonly settings?: SettingsOptions;
   /**
    * Whether this is the development host (`dev.ts`). It serves the reload stream at
-   * `/__dev/reload` and injects its client into `index.html`, and {@link Host.notifyRebuilt}
+   * `/__dev/reload` and injects its client into the development document template, and {@link Host.notifyRebuilt}
    * sends the reload. A host without it has no such route and serves the page as built. Defaults
    * to `false`.
    */
@@ -756,6 +764,8 @@ export type Host = {
    * Call it after a successful rebuild. It does nothing on a host started without `development`.
    */
   notifyRebuilt(): void;
+  /** Refresh the native document application after a successful child build. */
+  refreshBrowserDocuments(): Promise<void>;
   /** Stop listening, shut the Bureau and the engine down, close the database, and release the lock. */
   close(): Promise<void>;
 };
@@ -892,10 +902,12 @@ async function startPrivateSettingsServer(
   held: Held,
   buildDirectory: string,
 ) {
-  if (!options) return undefined;
-  const hooks = sharedBrowserServerHooks(authority, options.origin, port);
+  const hooks =
+    options === undefined
+      ? desktopSettingsServerHooks(authority, port)
+      : sharedBrowserServerHooks(authority, options.origin, port);
   const privateDirectory = join(buildDirectory, 'private');
-  const server = options.createPrivateServer
+  const server = options?.createPrivateServer
     ? await options.createPrivateServer(hooks)
     : (await Bun.file(join(privateDirectory, 'current.json')).exists())
       ? await (async () => {
@@ -912,13 +924,28 @@ async function startPrivateSettingsServer(
   return server;
 }
 
+const localBureauScopes = createScopeVocabulary([
+  ...WEFT_SCOPE_VOCABULARY.scopes,
+  ...BUREAU_SCOPES,
+]);
+
 function bureauAuthenticationOptions(
   browser: ReturnType<typeof createSharedBrowserSignIn> | undefined,
   configured: HostWorkspaceAuthentication | undefined,
   authentication: Parameters<typeof createHostAuthority>[1],
   authority: HostAuthority,
+  credentialedA2a: boolean,
 ) {
   if (browser) return { authenticateRequest: authority.authenticateCredential };
+  if (!configured && !credentialedA2a) {
+    return {
+      unauthenticatedAccess: 'allow' as const,
+      authenticateRequest: async (request: Request) =>
+        request.headers.has('authorization') || request.headers.has('x-api-key')
+          ? authority.authenticateCredential(request)
+          : unauthenticatedLocalAuthContext(localBureauScopes),
+    };
+  }
   if (configured) return { authentication: authentication! };
   return {
     unauthenticatedAccess: 'allow' as const,
@@ -957,41 +984,6 @@ function missingBuild(): Response {
   );
 }
 
-/** The files under `/assets/`, refusing any path that leaves the build directory. */
-async function assetResponse(buildDirectory: string, pathname: string): Promise<Response> {
-  let decoded: string;
-  try {
-    decoded = decodeURIComponent(pathname);
-  } catch {
-    return new Response('Malformed asset path.', { status: 400 });
-  }
-  // The route is `/assets/*`, so only the build's `assets/` directory is reachable: `..` may not
-  // climb out of it to `index.html` or anything else in the build.
-  const assets = resolvePath(buildDirectory, 'assets');
-  const path = resolvePath(buildDirectory, `.${decoded}`);
-  if (!path.startsWith(`${assets}${sep}`)) return new Response('Not found', { status: 404 });
-  const asset = Bun.file(path);
-  if (!(await asset.exists())) return new Response('Not found', { status: 404 });
-  return new Response(asset, {
-    headers: { 'cache-control': 'public, max-age=31536000, immutable' },
-  });
-}
-
-/**
- * The application's one page, `index.html`, which the client router takes over. A development host
- * injects the reload client into it as it serves it (`dev-reload.ts`); the file in the build never
- * holds it.
- */
-function shellResponder(buildDirectory: string, development: boolean): () => Promise<Response> {
-  return async () => {
-    const page = Bun.file(join(buildDirectory, 'index.html'));
-    if (!(await page.exists())) return missingBuild();
-    return new Response(development ? injectDevReloadClient(await page.text()) : page, {
-      headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' },
-    });
-  };
-}
-
 function reportBoundListener(
   environment: BungalowEnvironment,
   log: (message: string) => void,
@@ -1002,55 +994,30 @@ function reportBoundListener(
   }
 }
 
-type PublicRoutes = Bun.Serve.Routes<HostSocketData, string>;
-
 async function openHostDocuments(
-  openCandidate: HostOptions['openDocumentCandidate'],
+  open: HostOptions['openDocumentCandidate'],
   held: Held,
   buildDirectory: string,
-  development: boolean,
 ) {
-  const candidate = await openCandidate?.();
-  if (candidate !== undefined) held.documentCandidate = candidate;
-  const shell = shellResponder(buildDirectory, development);
+  const published = publishedBrowserBuildDirectory(buildDirectory);
+  const application =
+    open === undefined
+      ? published === undefined
+        ? undefined
+        : await openPublishedNativeDocuments(published)
+      : await open();
+  if (application !== undefined) held.documentCandidate = application;
   return {
-    legacyShell: candidate === undefined ? shell : undefined,
-    ordinaryDocument: (request: Request) =>
-      candidate === undefined ? shell() : candidate.fetch(request),
+    browserBuild: published ?? buildDirectory,
+    ordinaryDocument: (request: Request) => application?.fetch(request) ?? missingBuild(),
     candidateAssets:
-      candidate === undefined ? undefined : (request: Request) => candidate.fetch(request),
+      application === undefined ? undefined : (request: Request) => application.fetch(request),
     unclaimed(request: Request): Response | Promise<Response> {
-      if (candidate !== undefined) {
-        if (isDocumentCandidateRequest(request)) return candidate.fetch(request);
-      } else if (isShellNavigation(request)) {
-        return shell();
-      }
+      if (application !== undefined && isDocumentRequest(request))
+        return application.fetch(request);
       return new Response('Not found', { status: 404 });
     },
   };
-}
-
-/**
- * The route table for the application: `index.html` for every client route, and the build's
- * assets. The routes are the client router's own patterns, so a route added there is served here.
- */
-function applicationRoutes(
-  buildDirectory: string,
-  refuse: Guard,
-  shell?: () => Promise<Response>,
-): PublicRoutes {
-  const table: PublicRoutes = {
-    '/assets/*': {
-      GET: (request) =>
-        refuse(request) ?? assetResponse(buildDirectory, new URL(request.url).pathname),
-    },
-  };
-  if (shell !== undefined) {
-    for (const route of clientRoutes) {
-      table[route.pattern] = { GET: (request) => refuse(request) ?? shell() };
-    }
-  }
-  return table;
 }
 
 /**
@@ -1093,8 +1060,6 @@ function restartHandler(restart: () => void | Promise<void>): () => Response {
 }
 
 /** A request guard: the refusal to send, or `undefined` to let the request through. */
-type Guard = (request: Request) => Response | undefined;
-
 /** Where the engine's private listener is, once it is up. */
 type EngineUpstream = { readonly url: string; readonly key: string };
 
@@ -1245,19 +1210,18 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
     await workspaceSecrets.reconcile();
     const approval = await approvalSecret(bungalow);
     const delegation = await delegationSecret(bungalow);
-    // The A2A key and public origin (COR-1904), read as early, so a public origin without a key
-    // stops the host before anything listens.
-    const a2aExposure = await resolveA2aExposure(
-      bungalow,
-      a2aPublicOrigin,
-      options.warn ?? ((message) => console.warn(message)),
-    );
     // The key secret answers are sealed with (COR-1920), read or created the same way and as early.
     const answerKeys = await answerEncryptionKeys(bungalow);
     const actualStorage =
       claimedRemoteStorage ?? createHostStorage(bungalow.database, clock.now, databaseKinds);
     held.storage = actualStorage;
     const storage = decorateOwnedStorage(actualStorage, decorateStorageForTesting);
+    const managedA2aKeys = createLocalA2aKeys(storage, bungalow.workspaceId, clock.now);
+    const a2aExposure = await resolveA2aExposure(
+      managedA2aKeys,
+      a2aPublicOrigin,
+      options.warn ?? ((message) => console.warn(message)),
+    );
     // Each tool source's and plugin's last tool listing, kept across restarts (COR-2435), so a
     // source that fails or a plugin that is off still shows the tools it offered.
     const toolListings = createToolListingMemory(storage, clock.now);
@@ -1488,37 +1452,16 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
         );
       }
     }
-    const localWorkspace = localWorkspaceMembership(
-      bungalow.workspaceId,
-      a2aExposure.authentication !== undefined,
-    );
+    const sharedWeb = options.sharedBrowserSignIn !== undefined;
     const memorySharingAvailable = memorySharingAvailableOf(options);
-    const configuredWorkspace = options.workspaceAuthentication?.workspace ?? localWorkspace;
-    if (configuredWorkspace.workspaceId !== bungalow.workspaceId)
-      throw new Error('The authentication directory belongs to another workspace.');
-    const baseWorkspace =
-      options.workspaceAuthentication === undefined || a2aExposure.authentication === undefined
-        ? configuredWorkspace
-        : {
-            ...configuredWorkspace,
-            resolveMembership: async (
-              credential: Parameters<typeof configuredWorkspace.resolveMembership>[0],
-            ) =>
-              credential.method === 'api-key' && credential.subject === A2A_SUBJECT
-                ? localWorkspace.resolveMembership(credential)
-                : configuredWorkspace.resolveMembership(credential),
-            resolveOwnerMembership: async (owner: string) =>
-              owner === `api-key:${encodeURIComponent(A2A_SUBJECT)}`
-                ? ((await localWorkspace.resolveOwnerMembership?.(owner)) ?? null)
-                : ((await configuredWorkspace.resolveOwnerMembership?.(owner)) ?? null),
-          };
-    const workspace = sharedConnectorDirectory(
-      baseWorkspace,
-      options.sharedBrowserSignIn !== undefined,
+    const baseWorkspace = hostWorkspaceWithA2a(
+      bungalow.workspaceId,
+      options.workspaceAuthentication?.workspace,
     );
+    const workspace = sharedConnectorDirectory(baseWorkspace, sharedWeb);
     const authentication = await combineHostAuthentication(
       options.workspaceAuthentication?.authentication,
-      a2aExposure.authentication,
+      sharedWeb ? undefined : a2aExposure.authentication,
     );
     const sharedBrowser = sharedBrowserForHost(
       options,
@@ -1531,6 +1474,10 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
       authentication,
       options.workspaceAuthentication === undefined,
       sharedBrowser,
+      sharedWeb ? a2aExposure.authentication : undefined,
+      !sharedWeb && options.workspaceAuthentication === undefined
+        ? async () => !(await managedA2aKeys.hasIssued())
+        : undefined,
     );
     const bureau = await createBureau({
       peerCallsReady: (journal) => {
@@ -1824,12 +1771,7 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
     const buildDirectory = options.buildDirectory ?? DEFAULT_BUILD_DIRECTORY;
     const devReload = options.development === true ? createDevReload() : undefined;
     if (devReload !== undefined) held.devReload = devReload;
-    const documents = await openHostDocuments(
-      options.openDocumentCandidate,
-      held,
-      buildDirectory,
-      devReload !== undefined,
-    );
+    const documents = await openHostDocuments(options.openDocumentCandidate, held, buildDirectory);
     // Handed over by the supervisor when it started (`launch-command.ts`), for the page to show
     // after a restart that does not come back.
     const launchCommand = resolveLaunchCommand(environment);
@@ -1842,17 +1784,45 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
       authority,
       () => listening?.port ?? 0,
       held,
-      buildDirectory,
+      documents.browserBuild,
     );
+    const manageLocalKeys = localKeySettingsHandler({
+      authority,
+      keys: managedA2aKeys,
+      workspaceId: bungalow.workspaceId,
+      now: clock.now,
+    });
     const publicRoutes = {
-      ...applicationRoutes(buildDirectory, refuse, documents.legacyShell),
       ...sharedBrowserRoutes(
         sharedBrowser,
-        authority,
         privateServer,
         documents.ordinaryDocument,
         documents.candidateAssets,
       ),
+      '/host/api-keys/access': {
+        GET: keySettingsAccessHandler(
+          authority,
+          (request) => sharedBrowser?.matches(request) === true,
+        ),
+      },
+      '/host/api-keys/jsonrpc': {
+        POST: (request: Request) =>
+          sharedBrowser?.matches(request)
+            ? sharedBrowser.manageKeys(request, authority.authenticate)
+            : manageLocalKeys(request),
+      },
+      '/host/connected-apps/access': {
+        GET: (request: Request) =>
+          sharedBrowser?.matches(request)
+            ? sharedBrowser.connectionAccess(request, authority.authenticate)
+            : settingsAccessResponse(undefined, undefined),
+      },
+      '/host/connected-apps/jsonrpc': {
+        POST: (request: Request) =>
+          sharedBrowser?.matches(request)
+            ? sharedBrowser.manageConnections(request, authority.authenticate)
+            : new Response('Forbidden', { status: 403 }),
+      },
       '/api/v1/principal': {
         GET: (request: Request) =>
           hostPrincipalResponse(request, authority, memorySharingAvailable),
@@ -1874,6 +1844,8 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
       ) => {
         const refusal = refuseBureau(request);
         if (refusal !== undefined) return refusal;
+        const a2aRefusal = await a2aExposure.authorize(request);
+        if (a2aRefusal !== undefined) return a2aRefusal;
         if (bureauHandler === undefined) {
           return new Response('The Bureau is not serving yet.', { status: 503 });
         }
@@ -2066,8 +2038,13 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
       async fetch(request, listener) {
         const refusal = refuse(request);
         if (refusal !== undefined) return refusal;
-        if (!isEngineRequestPath(new URL(request.url).pathname))
-          return documents.unclaimed(request);
+        if (!isEngineRequestPath(new URL(request.url).pathname)) {
+          // The document bootstrap must use the guarded browser origin when TLS ends at the proxy.
+          const documentRequest = sharedBrowser?.matches(request)
+            ? sharedBrowser.publicRequest(request)
+            : request;
+          return documents.unclaimed(documentRequest);
+        }
         const { url, key } = await upstream;
         // `/jsonrpc` answers a Bureau method or `rpc.discover` itself (COR-2269), each catalog behind
         // its own gate: Weft's operations need the deployment operator, as the relay's do, and
@@ -2164,6 +2141,7 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
         options.workspaceAuthentication,
         authentication,
         authority,
+        a2aExposure.credentialed,
       ),
       // Chat runs over AG-UI: the mount starts, attaches to, and resumes a run, and takes the
       // `RunAgentInput` Chat's transport sends.
@@ -2306,6 +2284,9 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
         pendingSecretOperationCount: workspaceSecrets.pending().length,
       }),
       notifyRebuilt: () => devReload?.notify(),
+      refreshBrowserDocuments: async () => {
+        await held.documentCandidate?.refresh?.();
+      },
       close: () => (held.closing ??= teardown(held)),
     };
   } catch (error) {
