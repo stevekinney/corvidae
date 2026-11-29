@@ -32,6 +32,7 @@ const library = z
     'credentials',
     'operative',
     'storage',
+    'storage-cloudflare',
     'storage-d1',
     'storage-postgres',
     'workerd-testing',
@@ -41,7 +42,12 @@ const version = versionSchema.parse(values.version);
 const publicWorkspaceVersions = new Map<string, string>();
 // Storage identity is shared across published packages, so its dependents take the published
 // version exactly and never inline it.
-if (library === 'credentials' || library === 'storage-d1' || library === 'storage-postgres') {
+if (
+  library === 'credentials' ||
+  library === 'storage-cloudflare' ||
+  library === 'storage-d1' ||
+  library === 'storage-postgres'
+) {
   publicWorkspaceVersions.set(
     '@lostgradient/storage',
     versionSchema.parse(values['storage-version']),

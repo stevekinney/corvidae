@@ -13,6 +13,7 @@ const library = z
     'credentials',
     'operative',
     'storage',
+    'storage-cloudflare',
     'storage-d1',
     'storage-postgres',
     'workerd-testing',
@@ -219,7 +220,7 @@ try {
          if (typeof MemoryStorage !== 'function') throw new Error('Storage did not export MemoryStorage');`,
     ];
     if (library !== 'armorer' && library !== 'conversationalist') {
-      for (const nested of ['storage', 'storage-d1', 'storage-postgres', 'credentials']) {
+      for (const nested of ['storage', 'storage-cloudflare', 'storage-d1', 'storage-postgres', 'credentials']) {
         const copy = join(
           consumer,
           'node_modules/@lostgradient',
