@@ -12,6 +12,10 @@
       "renderedSourceSha": "ec1f5efa5e4f5751a30ee938a6c43e851b456f88",
       "suiteExitCode": 0
     },
+    "data-list": {
+      "renderedSourceSha": "b52f265c81a096b99b5698aef2f719d48cd97820",
+      "suiteExitCode": 0
+    },
     "empty-state": {
       "renderedSourceSha": "ec1f5efa5e4f5751a30ee938a6c43e851b456f88",
       "suiteExitCode": 0
@@ -37,7 +41,19 @@
       "suiteExitCode": 0
     },
     "list-detail": {
-      "renderedSourceSha": "ec1f5efa5e4f5751a30ee938a6c43e851b456f88",
+      "renderedSourceSha": "b52f265c81a096b99b5698aef2f719d48cd97820",
+      "suiteExitCode": 0
+    },
+    "stacked-list-item": {
+      "renderedSourceSha": "b52f265c81a096b99b5698aef2f719d48cd97820",
+      "suiteExitCode": 0
+    },
+    "table": {
+      "renderedSourceSha": "b52f265c81a096b99b5698aef2f719d48cd97820",
+      "suiteExitCode": 0
+    },
+    "tool-call-rail": {
+      "renderedSourceSha": "b52f265c81a096b99b5698aef2f719d48cd97820",
       "suiteExitCode": 0
     }
   }
