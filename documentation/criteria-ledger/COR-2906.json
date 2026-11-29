@@ -1,29 +1,29 @@
 {
   "issue": "COR-2906",
   "branch": "worktree-wf_6acfdab2-426-2",
-  "checkedAt": "95b982cd60993121e7bfe34a1810fd5352d4004e",
+  "checkedAt": "56d2cd5953991dcb5467e204a02047bb40726a97",
   "briefVersion": "84344c8a47b7",
   "status": "BLOCKED",
   "criteria": [
     {
       "id": "AC1",
       "status": "not-met",
-      "evidence": "health-overview:544 and health-storage:457 fixed in 95b982cd60; health-overview:555 and 00-showcase:169 unresolved; no CI run yet"
+      "evidence": "health-overview:544, health-storage:457 and health-overview:555 edited (555 unverified in a browser); showcase:169 cause unknown; no CI run"
     },
     {
       "id": "AC2",
-      "status": "needs-decision",
-      "evidence": "health-storage.spec.ts line 501 heading name changed from 'No keys match' to 'No keys start with audit:v1:' (41a04a9262 replaced the copy). health-overview:555 cannot pass unchanged: 5ec81a7318 fits the 375px table and removes the frame, asserted by its own passing test 'phone Health Storage exposes all row fields'"
+      "status": "met-on-branch",
+      "evidence": "owner revision 2026-11-29 excepts health-storage:457 copy and health-overview:555 flat-phone assertions; 44px, tab and warning assertions unchanged"
     },
     {
       "id": "AC3",
       "status": "not-met",
-      "evidence": "design review capture is the coordinator's; not run"
+      "evidence": "coordinator capture"
     },
     {
       "id": "AC4",
       "status": "not-met",
-      "evidence": "Playwright not run on this host (browser suites rule); command: bunx playwright test tests/e2e/health-overview.spec.ts:544 from applications/interborough"
+      "evidence": "no browser on host"
     }
   ]
 }
