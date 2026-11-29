@@ -170,6 +170,8 @@ export const GOALS_COPY = {
     /** The Stop goal confirmation (row 67y). */
     stop: {
       title: (name: string): string => `Stop ${name}?`,
+      /** Leaves this working goal alone and closes its destructive confirmation. */
+      keepRunning: 'Keep running',
       checking: (attempt: number): string =>
         `Attempt ${String(attempt)} has finished and its result is being checked. Stopping cancels the check, and the work the attempt did stays in its run. No more attempts start. You can start the goal again later.`,
       running: (attempt: number): string =>
