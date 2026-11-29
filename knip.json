@@ -274,7 +274,7 @@
         "!src/fixture-worker.ts!"
       ]
     },
-    "packages/object-store": {
+    "packages/hoard": {
       "entry": [
         "**/*.test.ts",
         "**/*.integration.test.ts",

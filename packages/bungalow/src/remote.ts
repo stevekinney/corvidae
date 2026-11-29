@@ -3,7 +3,7 @@ import {
   ObjectStoreError,
   type ObjectPresigner,
   type S3ObjectStoreOperations,
-} from '@lostgradient/object-store';
+} from '@lostgradient/hoard';
 import type {
   Bungalow,
   DatabaseWorkspaceClaim,
@@ -25,7 +25,7 @@ import { generateUlid, isUlid } from './ulid.ts';
 import { assertBungalowName, assertDirectoryName, assertSecretKey } from './validation.ts';
 
 type RemoteObjectStore = S3ObjectStoreOperations & {
-  readonly presign: import('@lostgradient/object-store').ObjectPresigner;
+  readonly presign: import('@lostgradient/hoard').ObjectPresigner;
 };
 
 /** How long a presigned request stays valid. Each request is signed just before it is sent. */
