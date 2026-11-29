@@ -224,5 +224,39 @@ for (const width of WIDTHS) {
         source: SOURCE,
       });
     });
+
+    test('a gave-up goal explains its next steps and opens its fifth attempt (67k)', async ({
+      page,
+    }) => {
+      const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
+      await openGoal(page, `/goals/${encodeURIComponent(world.goals.draftReleaseNotes)}`, width);
+
+      const note = page.getByTestId('goal-note');
+      await expect(note).toHaveAttribute('data-tone', 'neutral');
+      await expect(note).toContainText('The check was never met.');
+      await expect(note).toContainText(
+        'Open the last attempt to see what the agent produced, or start again with the same prompt and check.',
+      );
+      const attempt = note.getByRole('link', { name: 'Open attempt 5' });
+      await expect(attempt).toBeVisible();
+      await expect(page.locator('[data-attempt]')).toHaveCount(5);
+      const fifthAttempt = page
+        .locator('[data-attempt]')
+        .filter({ has: page.getByText('Attempt 5', { exact: true }) });
+      await expect(fifthAttempt).toHaveCount(1);
+      const runId = await fifthAttempt.getAttribute('data-run');
+      if (runId === null) {
+        throw new Error('Attempt 5 is missing its durable run ID.');
+      }
+      const expectedPath = `/runs/${encodeURIComponent(runId)}`;
+      await expect(attempt).toHaveAttribute('href', expectedPath);
+      await captureForDesignReview(page, {
+        route: '/goals/:goal',
+        state: 'gave up next steps',
+        source: SOURCE,
+      });
+      await attempt.click();
+      await expect(page).toHaveURL((url) => url.pathname === expectedPath);
+    });
   });
 }
