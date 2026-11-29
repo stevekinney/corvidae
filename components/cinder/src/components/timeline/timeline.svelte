@@ -94,6 +94,7 @@
         href={entry.href}
         duration={entry.duration}
         struck={entry.struck}
+        titleMonospace={entry.titleMonospace}
         plain={entry.plain}
         expanded={entry.expanded ?? false}
         onExpandedChange={(open) => onExpandedChange?.(entry, open)}

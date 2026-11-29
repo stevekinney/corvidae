@@ -1,10 +1,52 @@
 {
   "schemaVersion": 2,
   "componentScope": "all",
-  "renderedSourceSha": "47d1421147e4196f3bb360b44d90b1b403afdbd0",
+  "renderedSourceSha": "e8c745fe79e53b247ccf2bde5d493f3e31e7a9f0",
   "playwrightVersion": "1.63.0",
   "osCodename": "jammy",
   "architecture": "arm64",
   "dockerImageTag": "corvidae-browser-fixtures:1.63.0-jammy-arm64",
-  "suiteExitCode": 0
+  "suiteExitCode": 0,
+  "componentRenders": {
+    "card": {
+      "renderedSourceSha": "ec1f5efa5e4f5751a30ee938a6c43e851b456f88",
+      "suiteExitCode": 0
+    },
+    "chat": {
+      "renderedSourceSha": "065fe23fad6ed68e40f4f322f1c98b4727a896d0",
+      "suiteExitCode": 0
+    },
+    "chat-composer-popover": {
+      "renderedSourceSha": "065fe23fad6ed68e40f4f322f1c98b4727a896d0",
+      "suiteExitCode": 0
+    },
+    "empty-state": {
+      "renderedSourceSha": "ec1f5efa5e4f5751a30ee938a6c43e851b456f88",
+      "suiteExitCode": 0
+    },
+    "grouped-list": {
+      "renderedSourceSha": "81ca4193e82f0596005da67b92b1f35148b1ba1c",
+      "suiteExitCode": 0
+    },
+    "grouped-list-header-edge": {
+      "renderedSourceSha": "81ca4193e82f0596005da67b92b1f35148b1ba1c",
+      "suiteExitCode": 0
+    },
+    "grouped-list-more": {
+      "renderedSourceSha": "81ca4193e82f0596005da67b92b1f35148b1ba1c",
+      "suiteExitCode": 0
+    },
+    "json-schema-editor": {
+      "renderedSourceSha": "ec1f5efa5e4f5751a30ee938a6c43e851b456f88",
+      "suiteExitCode": 0
+    },
+    "link": {
+      "renderedSourceSha": "81ca4193e82f0596005da67b92b1f35148b1ba1c",
+      "suiteExitCode": 0
+    },
+    "list-detail": {
+      "renderedSourceSha": "ec1f5efa5e4f5751a30ee938a6c43e851b456f88",
+      "suiteExitCode": 0
+    }
+  }
 }

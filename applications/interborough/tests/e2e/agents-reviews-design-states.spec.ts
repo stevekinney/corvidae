@@ -17,10 +17,14 @@
 import type { APIRequestContext, Locator, Page, Route } from '@playwright/test';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
+import {
+  SAMPLE_NOW,
+  SAMPLE_NOW_MILLISECONDS,
+  SAMPLE_TIME_ZONE,
+} from '../../fixtures/sample-now.ts';
 import { designReviewCaptureDirectory } from '../../scripts/environment-configuration.ts';
 
-import { AGENT_EDITOR_COPY, AGENT_PAGE_COPY } from '../../src/app/copy/agents.ts';
+import { AGENTS_COPY, AGENT_EDITOR_COPY, AGENT_PAGE_COPY } from '../../src/app/copy/agents.ts';
 import { MEMORY_COPY } from '../../src/app/copy/memory.ts';
 import { REVIEWS_COPY } from '../../src/app/copy/reviews.ts';
 import { REVIEW_ALREADY_RESOLVED } from '../../src/lib/bureau-reviews.ts';
@@ -32,7 +36,8 @@ import {
   removeAgent,
 } from './agent-support.ts';
 import { deleteChats, newThreadId, runToEnd } from './chat-support.ts';
-import { captureForDesignReview } from './design-review-capture.ts';
+import { captureForDesignReview, nextFrame } from './design-review-capture.ts';
+import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, loggedFailedResponse, test } from './fixtures.ts';
 import { SINGLE_MODEL_AGENT_NAME } from './model-agents.ts';
 import { readBoxes } from './read-boxes.ts';
@@ -43,6 +48,7 @@ import { createWorkflowFile, removeWorkflow } from './workflow-support.ts';
 
 const WIDTHS = designReviewCaptureDirectory() === undefined ? [375, 1280] : [1280, 768, 375];
 const SOURCE = 'agents-reviews-design-states.spec.ts';
+const AGENTS_LIST_METHOD = 'bureau.agents.list';
 const settingsCopy = AGENT_PAGE_COPY.settings;
 const editorCopy = AGENT_EDITOR_COPY;
 
@@ -92,6 +98,25 @@ async function changedAnswer(route: Route, change: (result: Record<string, unkno
   await route.fulfill({ response, json: body });
 }
 
+/** Turns the ready showcase Tool runner into a file-backed row without changing the host. */
+async function showFileBackedToolRunner(page: Page): Promise<void> {
+  await standIn(page, 'bureau.agents.list', async (route) => {
+    await changedAnswer(route, (result) => {
+      const agents = result['agents'];
+      if (!Array.isArray(agents))
+        throw new Error('The Agent action witness expected a Bureau agents-list result.');
+      const toolRunner = agents.find(
+        (agent): agent is Record<string, unknown> =>
+          typeof agent === 'object' && agent !== null && agent['name'] === 'tool-runner',
+      );
+      if (toolRunner === undefined)
+        throw new Error('The Agent action witness needs the showcase Tool runner.');
+      toolRunner['kind'] = 'file';
+      toolRunner['displayName'] = 'Tool runner';
+    });
+  });
+}
+
 const ORDERS = ['4471', '4472', '4480', '4493', '4501'] as const;
 
 /** Twenty-five approvals decided over the last day, latest first, as `bureau.reviews.list` gives them. */
@@ -124,6 +149,151 @@ function decidedApprovals(now: number): Record<string, unknown>[] {
         decisionSurface: 'reviews',
       },
     };
+  });
+}
+
+test('[agents-row-actions-witness] /agents shows the ready file-agent action slot and provider reason', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await showFileBackedToolRunner(page);
+
+  try {
+    await page.goto(`${E2E_SHOWCASE_URL}/agents`);
+    const available = page.getByTestId('agents-available');
+    await expect(available).toBeVisible();
+    const toolRunner = available.locator('[data-agent="tool-runner"]');
+    const actions = toolRunner.locator('.ib-agent-row__actions');
+    await expect(toolRunner).toBeVisible();
+    const actionIds = await actions
+      .locator('[data-testid]')
+      .evaluateAll((elements) => elements.map((element) => element.getAttribute('data-testid')));
+    expect(actionIds).toEqual(['agent-memory', 'agent-new-chat', 'agent-edit']);
+
+    const memory = toolRunner.getByTestId('agent-memory');
+    const blockedChat = toolRunner.getByTestId('agent-new-chat');
+    const edit = toolRunner.getByTestId('agent-edit');
+    await expect(memory).toHaveAccessibleName('Memory of Tool runner');
+    await expect(blockedChat).toHaveAccessibleName('New chat with Tool runner');
+    await expect(edit).toHaveAccessibleName('Edit Tool runner');
+    await expect(blockedChat).toHaveAttribute('aria-disabled', 'true');
+    await expect(toolRunner.locator('#tool-runner-new-chat-reason')).toHaveText(
+      AGENTS_COPY.row.connectToChat,
+    );
+    await expect(blockedChat).toHaveAttribute(
+      'aria-describedby',
+      expect.stringContaining('tool-runner-new-chat-reason'),
+    );
+    for (const action of [memory, blockedChat, edit]) {
+      await expect(action).not.toHaveAttribute('title');
+      await expect(action.locator('xpath=..')).toHaveClass(/cinder-tooltip-wrapper/);
+    }
+
+    await blockedChat.locator('xpath=..').hover();
+    await expect(page.getByRole('tooltip', { name: AGENTS_COPY.row.connectToChat })).toBeVisible();
+
+    await captureForDesignReview(page, {
+      route: '/agents',
+      state: 'ready file-backed Tool runner actions and provider reason',
+      source: SOURCE,
+    });
+  } finally {
+    if (!page.isClosed()) await page.unrouteAll({ behavior: 'wait' });
+  }
+});
+
+for (const width of [1280, 375] as const) {
+  test.describe(`Agents loading at ${width}px`, () => {
+    test.use({ hasTouch: width < 640, isMobile: width < 640 });
+    test(`[agents-loading-witness] /agents reveals Status controls with its four rows at ${width}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.clock.install({ time: SAMPLE_NOW_MILLISECONDS - 1_000 });
+      await page.clock.pauseAt(SAMPLE_NOW);
+      const pending = Promise.withResolvers<void>();
+      let requests = 0;
+      await page.route('**/jsonrpc', async (route) => {
+        if (route.request().postDataJSON()?.method !== AGENTS_LIST_METHOD) {
+          await route.fallback();
+          return;
+        }
+        requests += 1;
+        await pending.promise;
+        await route.fallback();
+      });
+
+      try {
+        await page.goto(`${E2E_SHOWCASE_URL}/agents`);
+        await expect(page.getByRole('heading', { level: 1, name: 'Agents' })).toBeVisible();
+        await expect(page.getByRole('link', { name: 'New agent', exact: true })).toBeEnabled();
+        await expect.poll(() => requests).toBe(1);
+        await nextFrame(page);
+
+        const loading = page.getByTestId('agents-list-loading');
+        const list = loading.locator('.cinder-skeleton-group[data-cinder-variant="list"]');
+        await page.clock.runFor(299);
+        await expect(loading).toHaveCount(0);
+
+        await page.clock.runFor(1);
+        await expect(list.locator('.cinder-skeleton-row')).toHaveCount(4);
+        await expect(list.locator('.cinder-skeleton-row-status')).toHaveCount(4);
+        await expect(list.locator('.cinder-skeleton-title-bar')).toHaveCount(4);
+        await expect(list.locator('.cinder-skeleton-meta-bar')).toHaveCount(4);
+        await expect(list.locator('.cinder-skeleton-row-time')).toHaveCount(4);
+        if (width >= 640) {
+          await expect(loading.locator('[data-cinder-count-pending]')).toHaveCount(2);
+          for (const name of ['All', 'Available']) {
+            await expect(
+              loading.getByRole('radio', { name: new RegExp(`^${name}\\s*,\\s*loading$`) }),
+            ).toBeVisible();
+          }
+        } else {
+          const status = loading.getByRole('combobox', { name: 'Status', exact: true });
+          await expect(status).toContainText('All –');
+          const geometry = await loading.evaluate((element) => {
+            const control = element.querySelector('[role="combobox"]')!;
+            const controls = control.getBoundingClientRect();
+            const x = controls.left + controls.width / 2;
+            const y = controls.top + controls.height / 2;
+            const listBounds = element
+              .querySelector('.cinder-skeleton-group[data-cinder-variant="list"]')!
+              .getBoundingClientRect();
+            return {
+              reachesTouchArea: [-21.5, 21.5].every((offset) =>
+                control.contains(document.elementFromPoint(x, y + offset)),
+              ),
+              gap: listBounds.top - controls.bottom,
+            };
+          });
+          expect(geometry.reachesTouchArea).toBe(true);
+          expect(geometry.gap).toBeGreaterThanOrEqual(12);
+        }
+        await captureForDesignReview(page, {
+          route: '/agents',
+          state: 'list loading',
+          source: SOURCE,
+        });
+
+        await page.clock.runFor(9_699);
+        const slow = page
+          .locator('.cinder-skeleton-group[data-cinder-variant="custom"]')
+          .filter({ has: loading })
+          .locator(':scope > .cinder-skeleton-status');
+        await expect(slow.getByRole('button', { name: 'Cancel', exact: true })).toHaveCount(0);
+        await page.clock.runFor(1);
+        await expect(slow.getByText(AGENTS_COPY.stillLoading, { exact: true })).toBeVisible();
+        await expect(slow.getByRole('button', { name: 'Cancel', exact: true })).toBeEnabled();
+        await captureForDesignReview(page, {
+          route: '/agents',
+          state: 'list still loading',
+          source: SOURCE,
+        });
+      } finally {
+        pending.resolve();
+        await page.unrouteAll({ behavior: 'wait' });
+      }
+    });
   });
 }
 

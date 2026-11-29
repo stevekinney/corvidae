@@ -4,23 +4,21 @@
  * EMPTY STATE
  * ======================================== */
 
-  /* One layout wherever the state sits, a page, a tab, a section or a panel (owner report,
-   * 2026-11-19): the parts stacked and centred across, but top-aligned at one offset under
-   * whatever is above them rather than centred in the height, so a state never floats in the
-   * middle of a tall window. It is never boxed, and the words hold a reading measure of about 60
-   * characters however wide the region is. */
+  /* Content states follow their list, table, tab, section or panel's leading edge. Page states
+   * opt in below when they occupy a whole route or dialog body. Both stay top-aligned, never
+   * float in a tall window, and hold prose to the same reading measure. */
   .cinder-empty-state {
     /* Prose, in the interface's own face, whatever it is placed inside: a state set in a
      * monospace well (a JSON or source viewer) would otherwise inherit that font. */
     font-family: var(--cinder-font-sans);
     display: flex;
     flex-direction: column;
-    align-items: center;
+    align-items: flex-start;
     justify-content: flex-start;
     inline-size: 100%;
     min-block-size: 0;
     box-sizing: border-box;
-    text-align: center;
+    text-align: start;
     padding-block: var(--cinder-space-12);
     padding-inline: 0;
     gap: var(--cinder-space-1);
@@ -107,7 +105,7 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: flex-end;
+    justify-content: flex-start;
     inline-size: 100%;
     max-inline-size: 60ch;
     gap: var(--cinder-space-2);
@@ -121,9 +119,12 @@
     }
   }
 
-  /* A solitary recovery action belongs under the centred no-match copy. First-use, multiple and
-   * done actions retain their trailing alignment. */
-  .cinder-empty-state-action[data-cinder-clear-only] {
+  .cinder-empty-state[data-cinder-placement='page'] {
+    align-items: center;
+    text-align: center;
+  }
+
+  .cinder-empty-state[data-cinder-placement='page'] .cinder-empty-state-action {
     justify-content: center;
   }
 

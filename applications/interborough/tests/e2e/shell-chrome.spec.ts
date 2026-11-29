@@ -14,6 +14,7 @@
 import type { Locator, Page } from '@playwright/test';
 
 import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
+import { designReviewColorScheme } from '../../scripts/environment-configuration.ts';
 import { createAgentFile, removeAgent } from './agent-support.ts';
 import { rewriteBureauAnswer } from './bureau-answer-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
@@ -68,11 +69,13 @@ for (const scheme of ['light', 'dark'] as const) {
         expect(boxes.track.width - paintInsets[0]! - paintInsets[1]! - 2).toBeCloseTo(108, 0);
         expect(boxes.system.x - boxes.light.x).toBeLessThanOrEqual(2.5 * boxes.light.width);
         expect(boxes.dark.x - boxes.system.x).toBeLessThanOrEqual(2.5 * boxes.system.width);
-        await captureForDesignReview(page, {
-          route: '/reviews',
-          state: 'quick settings touch open',
-          source: SOURCE,
-        });
+        if (scheme === (designReviewColorScheme() ?? 'light')) {
+          await captureForDesignReview(page, {
+            route: '/reviews',
+            state: 'quick settings touch open',
+            source: SOURCE,
+          });
+        }
         const hits = [boxes.lightTarget, boxes.systemTarget, boxes.darkTarget];
         for (const [index, option] of options.entries()) {
           const hit = hits[index]!;

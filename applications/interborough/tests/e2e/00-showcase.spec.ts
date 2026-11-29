@@ -39,8 +39,8 @@ import {
  * 1920, then 768 and 375). A design-review capture adds 1920, the wide desktop the owner reads
  * first; the suite itself keeps its three.
  */
-const WIDTHS: readonly number[] =
-  designReviewCaptureDirectory() === undefined ? [1280, 768, 375] : [1280, 1920, 768, 375];
+const CAPTURING = designReviewCaptureDirectory() !== undefined;
+const WIDTHS: readonly number[] = CAPTURING ? [1280, 1920, 768, 375] : [1280, 768, 375];
 const HEIGHT = 900;
 
 /**
@@ -165,9 +165,16 @@ const NAMES = [
     !SHOWCASE_ROUTES_COVERED_ELSEWHERE.includes(name),
 );
 
-for (const name of NAMES) {
-  test(`${name} holds believable content at ${WIDTHS.join(', ')} pixels`, async ({ page }) => {
-    for (const width of WIDTHS) {
+const SHOWCASE_CASES = NAMES.flatMap((name) => {
+  // Storage's full-page captures need a separate test budget for the 375px and 320px pair.
+  const widthGroups =
+    CAPTURING && name === '/health/storage' ? [[1280, 1920, 768], [375]] : [WIDTHS];
+  return widthGroups.map((widths) => ({ name, widths }));
+});
+
+for (const { name, widths } of SHOWCASE_CASES) {
+  test(`${name} holds believable content at ${widths.join(', ')} pixels`, async ({ page }) => {
+    for (const width of widths) {
       await page.setViewportSize({ width, height: HEIGHT });
       // A pending question docks only when the conversation can continue. The sample showcase
       // otherwise intentionally has no provider configured, which is a different blocked state.

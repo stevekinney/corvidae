@@ -23,9 +23,15 @@
     },
     {
       "id": "page",
-      "title": "A list page's first use",
-      "description": "Under a page header: top-aligned at one offset, never boxed, a 60-character measure, the page's own icon, and its actions drawn as buttons with the header's verb. A tab or a section draws the same state.",
+      "title": "A content area's first use",
+      "description": "Under a page header: leading-aligned at one offset, never boxed, a 60-character measure, the page's own icon, and its actions drawn as buttons with the header's verb. A tab or a section draws the same state.",
       "code": "<script lang=\"ts\">\n  import { EmptyState } from '@lostgradient/cinder';\n  import { Target } from '@lucide/svelte';\n</script>\n\n<EmptyState\n  headingLevel={2}\n  title=\"No goals yet\"\n  description=\"A goal runs an agent on a prompt until a check passes.\"\n  actions={[\n    { label: 'New goal', href: '/goals/new' },\n    { label: 'Ask an agent', href: '/chats/new' },\n  ]}\n>\n  {#snippet icon()}<Target aria-hidden=\"true\" />{/snippet}\n</EmptyState>\n"
+    },
+    {
+      "id": "full-page",
+      "title": "A full-page recovery",
+      "description": "A whole route or dialog body uses page placement to centre its message and quiet recovery actions.",
+      "code": "<EmptyState\n  placement=\"page\"\n  kind=\"not-found\"\n  title=\"This run doesn’t exist\"\n  description=\"It may have been deleted. The address might also be mistyped.\"\n  actions={[\n    { label: 'Back to runs', href: '/runs', variant: 'secondary' },\n    { label: 'Search everything', variant: 'secondary' },\n  ]}\n/>\n"
     },
     {
       "id": "details",

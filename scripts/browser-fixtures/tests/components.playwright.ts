@@ -686,6 +686,14 @@ for (const theme of THEMES) {
       expect(controls).toBeTruthy();
       const listbox = page.locator(`#${controls}`);
       await expect(listbox.locator('.cinder-combobox__option').first()).toBeVisible();
+      const apple = listbox.getByRole('option', { name: /^Apple\b/ });
+      const apricot = listbox.getByRole('option', { name: 'Apricot', exact: true });
+      await expect(apple).toHaveAttribute('aria-selected', 'false');
+      await expect(apple.locator('.cinder-combobox__option-label')).toHaveCSS('font-weight', '600');
+      await expect(apricot.locator('.cinder-combobox__option-label')).toHaveCSS(
+        'font-weight',
+        '400',
+      );
       await input.press('ArrowDown');
       await input.fill('apri');
       await expect(listbox.locator('.cinder-combobox__option:visible')).toHaveCount(1);
