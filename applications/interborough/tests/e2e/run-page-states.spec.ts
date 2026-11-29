@@ -29,6 +29,10 @@ test.use({ baseURL: E2E_SHOWCASE_URL, timezoneId: SAMPLE_TIME_ZONE });
 
 const SOURCE = 'run-page-states.spec.ts';
 const WIDTHS = [1280, 375] as const;
+const RUN_AGAIN_DESKTOP_WIDTHS = [1280, 1920] as const;
+const RUN_AGAIN_PHONE_WIDTHS = [320, 375] as const;
+const SINCE_HELP = 'Only include changes merged after this date. Defaults to the last release.';
+const SAFE_FAILURE_FRAME = 'failed ([path]/workflow-agent-step.ts:56:23)';
 
 /** Opens `path` at `width` and waits until the run's header says its status. */
 async function openRun(page: Page, path: string, width: number): Promise<void> {
@@ -257,6 +261,191 @@ for (const width of WIDTHS) {
         await reveal(page.getByRole('menu'));
       },
     });
+  });
+}
+
+test.describe('Run Again keeps Start run by the final field', () => {
+  for (const width of RUN_AGAIN_DESKTOP_WIDTHS) {
+    test(`at ${String(width)} pixels`, async ({ page }) => {
+      const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
+      await openRun(page, `/runs/${encodeURIComponent(world.runs.failed)}`, width);
+      await page.getByRole('link', { name: 'Run again' }).click();
+      const setup = page.locator('[data-page="run-setup"]');
+      const start = setup.getByRole('button', { name: 'Start run' });
+      await expect(start).toBeEnabled();
+
+      await expect(setup.getByRole('group', { name: 'When to run' })).toBeVisible();
+      const { startBox, fieldsBox } = await readBoxes(page, {
+        startBox: start,
+        fieldsBox: setup.getByTestId('run-setup-fields'),
+      });
+      const space = await setup.evaluate((element) => {
+        const ruler = document.createElement('span');
+        ruler.style.position = 'absolute';
+        ruler.style.inlineSize = 'var(--cinder-space-6)';
+        element.append(ruler);
+        const pixels = ruler.getBoundingClientRect().width;
+        ruler.remove();
+        return pixels;
+      });
+      const gap = startBox.y - (fieldsBox.y + fieldsBox.height);
+      expect(gap).toBeGreaterThanOrEqual(0);
+      expect(gap).toBeLessThanOrEqual(space * 4);
+      expect(startBox.x + startBox.width).toBeCloseTo(fieldsBox.x + fieldsBox.width, 0);
+
+      if (width === 1280) {
+        await captureForDesignReview(page, {
+          route: '/workflows/:workflow/run',
+          state: 'COR-2812 Run Again setup action',
+          source: SOURCE,
+          ready: async () => {
+            await expect(start).toBeEnabled();
+            await reveal(start);
+          },
+        });
+      }
+    });
+  }
+
+  for (const width of RUN_AGAIN_PHONE_WIDTHS) {
+    test(`keeps Since help above a reachable Start run at ${String(width)} pixels`, async ({
+      page,
+    }) => {
+      const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
+      await openRun(page, `/runs/${encodeURIComponent(world.runs.failed)}`, width);
+      await page.getByRole('link', { name: 'Run again' }).click();
+      const setup = page.locator('[data-page="run-setup"]');
+      const since = setup.getByLabel(/^Since/);
+      const help = setup.getByText(SINCE_HELP, { exact: true });
+      const start = setup.getByRole('button', { name: 'Start run' });
+      await expect(since).toHaveValue('');
+      await expect(setup.getByRole('radio', { name: 'Now' })).toBeChecked();
+      await expect(setup.getByRole('radio', { name: 'On a schedule' })).toBeVisible();
+      await since.press('Enter');
+      await expect(page).toHaveURL(/\/workflows\/.*\/run/);
+      await expect(start).toBeEnabled();
+      await expect(help).toBeVisible();
+      await help.scrollIntoViewIfNeeded();
+      await expect(help).toBeInViewport();
+      await start.scrollIntoViewIfNeeded();
+      await expect(start).toBeInViewport();
+      const positions = await setup.evaluate((element, helpText) => {
+        const help = [...element.querySelectorAll<HTMLElement>('*')].find(
+          (candidate) => candidate.textContent?.trim() === helpText,
+        );
+        const start = [...element.querySelectorAll<HTMLButtonElement>('button')].find(
+          (button) => button.textContent?.trim() === 'Start run',
+        );
+        if (help === undefined || start === undefined)
+          throw new Error('The Run Again setup did not render its Since help and Start run.');
+        return {
+          helpBottom: help.getBoundingClientRect().bottom,
+          startTop: start.getBoundingClientRect().top,
+        };
+      }, SINCE_HELP);
+      expect(positions.helpBottom).toBeLessThanOrEqual(positions.startTop);
+    });
+  }
+});
+
+for (const width of [320, 375] as const) {
+  test(`/runs/:run phone failure disclosure keeps frame names and line numbers intact at ${width}px`, async ({
+    page,
+  }) => {
+    type FailureDataRead = {
+      readonly method?: string;
+      readonly params?: { readonly runId?: string; readonly workflowId?: string };
+    };
+    const failureDataReads: string[] = [];
+    page.on('request', (request) => {
+      if (!request.url().endsWith('/jsonrpc')) return;
+      const call = request.postDataJSON() as FailureDataRead | null;
+      const failureId = world.runs.failed;
+      const selectedRun =
+        call?.params?.runId === failureId || call?.params?.workflowId === failureId;
+      if (!selectedRun || call.method === undefined) return;
+      failureDataReads.push(`${call.method}(${call.params?.runId ?? call.params?.workflowId})`);
+    });
+    const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
+    await openRun(page, `/runs/${encodeURIComponent(world.runs.failed)}`, width);
+    const alert = page.getByTestId('run-step-failure');
+    const details = alert.getByRole('button', { name: 'Show the error details' });
+    await expect(alert.locator('[data-explanation="summary"]')).toBeVisible();
+    await expect
+      .poll(() => failureDataReads)
+      .toEqual(
+        expect.arrayContaining([
+          `bureau.tasks.explain(${world.runs.failed})`,
+          `weft.workflows.get(${world.runs.failed})`,
+        ]),
+      );
+    const readsBeforeDisclosure = [...failureDataReads];
+
+    await details.focus();
+    await details.press('Enter');
+    await expect(details).toBeFocused();
+    await expect(details).toHaveAttribute('aria-expanded', 'true');
+
+    const stack = alert.locator('[data-explanation="stack"]');
+    await expect(stack).toBeVisible();
+    const stackText = await stack.textContent();
+    expect(stackText).toContain('GitHub didn’t answer');
+    expect(stackText).toContain(SAFE_FAILURE_FRAME);
+    expect(stackText).not.toContain('/Users/');
+    expect(stackText).not.toContain('file:///');
+    const location = stack.getByTestId('stack-location').filter({
+      hasText: 'workflow-agent-step.ts:56:23',
+    });
+    await expect(location).toHaveText('workflow-agent-step.ts:56:23');
+    const geometry = await location.evaluate((element) => {
+      const stack = element.parentElement;
+      if (stack === null) throw new Error('Missing the stack scroll region.');
+      const locationRect = element.getBoundingClientRect();
+      const stackRect = stack.getBoundingClientRect();
+      return {
+        lineTops: [...new Set([...element.getClientRects()].map((rect) => rect.top))],
+        pageOverflows: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+        stackOverflows: stack.scrollWidth > stack.clientWidth,
+        locationIsInitiallyVisible:
+          locationRect.left >= stackRect.left && locationRect.right <= stackRect.right,
+        overflowWrap: getComputedStyle(stack).overflowWrap,
+      };
+    });
+    expect(geometry.lineTops).toHaveLength(1);
+    expect(geometry.pageOverflows).toBe(false);
+    expect(geometry.stackOverflows).toBe(true);
+    expect(geometry.locationIsInitiallyVisible).toBe(true);
+    expect(geometry.overflowWrap).toBe('normal');
+    expect(
+      failureDataReads,
+      'opening error details must not read the selected failed run again',
+    ).toEqual(readsBeforeDisclosure);
+    await stack.focus();
+    await expect(stack).toBeFocused();
+    const scrollBeforeKeyboard = await stack.evaluate((element) => element.scrollLeft);
+    await stack.press('ArrowRight');
+    await expect
+      .poll(() => stack.evaluate((element) => element.scrollLeft))
+      .toBeGreaterThan(scrollBeforeKeyboard);
+    await stack.evaluate((element) => {
+      element.scrollLeft = 0;
+    });
+    await details.focus();
+    await expect(details).toBeFocused();
+
+    await captureForDesignReview(page, {
+      route: '/runs/:run',
+      state: 'phone failure disclosure keeps frame names and line numbers intact',
+      source: SOURCE,
+      ready: async () => {
+        await expect(details).toHaveAttribute('aria-expanded', 'true');
+        await reveal(stack);
+      },
+    });
+
+    await details.press('Enter');
+    await expect(details).toBeFocused();
+    await expect(details).toHaveAttribute('aria-expanded', 'false');
   });
 }
 

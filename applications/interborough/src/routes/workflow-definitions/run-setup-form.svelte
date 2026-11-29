@@ -701,6 +701,13 @@
     padding-block-end: var(--cinder-space-2);
   }
 
+  /* On desktop, keep a short setup's action with its final field; long forms can still shrink and scroll. */
+  @media (min-width: 64rem) {
+    .ib-run-setup__body {
+      flex-grow: 0;
+    }
+  }
+
   .ib-run-setup__lead {
     margin: 0;
     color: var(--cinder-text-muted);
