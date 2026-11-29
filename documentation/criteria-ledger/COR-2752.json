@@ -1,8 +1,8 @@
 {
   "issue": "COR-2752",
   "branch": "codex/cor-2752-bungalow-bindings",
-  "checkedAt": "c4a46598a392602a0e53daa64e80f6b9f92e2a1f",
-  "briefVersion": "27f0157027e6",
+  "checkedAt": "5c474b4e49733de5be5d74fc2400e07bfa7a0fd6",
+  "briefVersion": "a1124607a7db",
   "status": "READY",
   "criteria": [
     {
