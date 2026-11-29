@@ -51,7 +51,7 @@
 
   /* The default footer's action must own the fine-pointer 24px floor too. On a coarse pointer,
      Button supplies its non-layout 44px hit target without changing this link-like face. */
-  .cinder-source-diff-viewer__show-all--default.cinder-button {
+  .cinder-source-diff-viewer__show-all.cinder-source-diff-viewer__show-all--default.cinder-button.button-variant-link {
     min-block-size: var(--_cinder-painted-height-xs);
   }
 
