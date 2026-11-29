@@ -5,10 +5,9 @@
  * three cards holding `{ url, width, height }` (the inline layout) in a 180px, a 343px and a 600px
  * column, without touching the default fixture's baselines.
  *
- * Pinned values: the issue asks for the 600px card's line and pair rects, and the header's
- * rects, to equal their values at 188c8d52af within 0.5px. Those need a browser at that commit, so
- * they are not recorded here; the 600px test holds the line to the relation that does not depend on
- * them (one line, every value inside it) and the coordinator pins the values from CI.
+ * Pinned values: the 600px card's line, pair and header rects equal their values at 188c8d52af
+ * within 0.5px. Main's CSS stands in for that commit; the values come from a probe on main (CI run
+ * 46296092919) and are compared relative to the card's own origin, plus widths and heights.
  */
 
 import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
@@ -81,18 +80,7 @@ test.describe('at 375px with touch, in a 343px card', () => {
   });
 });
 
-test('a line that fits stays one line in a 600px card', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 800 });
-  const read = await readSummary(page, 600);
-  expect(read.height).toBeLessThanOrEqual(read.lineHeight + 0.5);
-  expect(read.scrollWidth).toBeLessThanOrEqual(read.clientWidth);
-  for (const value of read.values) {
-    expect(value.left).toBeGreaterThanOrEqual(read.line.left - 0.5);
-    expect(value.right).toBeLessThanOrEqual(read.line.right + 0.5);
-  }
-});
-
-test('the header row keeps its count, Copy and switch on one row in the 600px card', async ({
+test('a line that fits is unchanged in a 600px card, and so is the header row', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -100,22 +88,52 @@ test('the header row keeps its count, Copy and switch on one row in the 600px ca
   const card = page.locator('[data-testid="summary-wrap-600"]');
   await card.waitFor({ state: 'visible' });
   const read = await card.evaluate((element) => {
-    const box = (selector: string) => {
-      const found = element.querySelector(selector);
+    const origin = element.getBoundingClientRect();
+    // Every box is read in one pass, relative to the card's own origin, so the page's offsets
+    // (which differ from the probe's) never enter a comparison.
+    const box = (found: Element | null) => {
       if (!found) return null;
-      const { top, bottom, left, right } = found.getBoundingClientRect();
-      return { top, bottom, left, right };
+      const { left, top, width, height } = found.getBoundingClientRect();
+      return { left: left - origin.left, top: top - origin.top, width, height };
     };
+    const line = element.querySelector('.cinder-payload-inspector__inline')!;
     return {
-      count: box('.cinder-payload-inspector__size'),
-      copy: box('.cinder-copy-button'),
-      switcher: box('.cinder-segmented-control'),
+      card: { width: origin.width, height: origin.height },
+      line: box(line),
+      pairs: Array.from(line.querySelectorAll('.cinder-payload-inspector__inline-pair')).map(box),
+      count: box(element.querySelector('.cinder-payload-inspector__size')),
+      copy: box(element.querySelector('.cinder-copy-button')),
+      switcher: box(element.querySelector('.cinder-segmented-control')),
+      scrollWidth: line.scrollWidth,
+      clientWidth: line.clientWidth,
     };
   });
-  expect(read.count).not.toBeNull();
-  expect(read.copy).not.toBeNull();
-  expect(read.switcher).not.toBeNull();
-  // One row: Copy's top falls within the switch's vertical extent, with the count before Copy.
-  expect(read.copy!.top).toBeLessThan(read.switcher!.bottom);
-  expect(read.count!.right).toBeLessThanOrEqual(read.copy!.left + 0.5);
+  expect(read.scrollWidth).toBeLessThanOrEqual(read.clientWidth);
+  // Pinned from CI run 46296092919 of a probe of this fixture on main, whose CSS stands in for
+  // 188c8d52af; each value is within 0.5px.
+  const pinned = {
+    card: { width: 600, height: 90.5 },
+    line: { left: 13, top: 58, width: 574, height: 19.5 },
+    pairs: [
+      { left: 13, top: 59, width: 245.421875, height: 17 },
+      { left: 266.21875, top: 59, width: 59.234375, height: 17 },
+      { left: 333.25, top: 59, width: 63.65625, height: 17 },
+    ],
+    count: { left: 57.09375, top: 13.25, width: 42.59375, height: 19.5 },
+    copy: { left: 574, top: 16.5, width: 13, height: 13 },
+    switcher: { left: 457.28125, top: 9, width: 108.71875, height: 28 },
+  };
+  const close = (actual: Record<string, number> | null, expected: Record<string, number>) => {
+    expect(actual).not.toBeNull();
+    for (const [key, value] of Object.entries(expected)) {
+      expect(Math.abs(actual![key]! - value)).toBeLessThanOrEqual(0.5);
+    }
+  };
+  close(read.card, pinned.card);
+  close(read.line, pinned.line);
+  expect(read.pairs).toHaveLength(pinned.pairs.length);
+  pinned.pairs.forEach((expected, index) => close(read.pairs[index]!, expected));
+  close(read.count, pinned.count);
+  close(read.copy, pinned.copy);
+  close(read.switcher, pinned.switcher);
 });
