@@ -83,7 +83,12 @@ test('stays within the 25 inputs a workflow dispatch accepts', () => {
 
 test('releases Backchannel, its Svelte bindings, its MCP mount and the MCP issuer', () => {
   const inputs = trigger.workflow_dispatch.inputs;
-  for (const version of ['credentials-version', 'backchannel-version', 'mcp-version']) {
+  for (const version of [
+    'credentials-version',
+    'backchannel-version',
+    'mcp-version',
+    'storage-postgres-version',
+  ]) {
     expect(Object.hasOwn(inputs, version), version).toBe(true);
   }
   const packages = ['backchannel', 'backchannel-svelte', 'mcp', 'backchannel-mcp'];

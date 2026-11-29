@@ -18,6 +18,7 @@ const { values } = parseArgs({
     'conversationalist-version': { type: 'string' },
     'weft-version': { type: 'string' },
     'storage-version': { type: 'string' },
+    'storage-postgres-version': { type: 'string' },
     'credentials-version': { type: 'string' },
     'backchannel-version': { type: 'string' },
     'mcp-version': { type: 'string' },
@@ -63,6 +64,14 @@ if (
 }
 // Backchannel, its bindings and its MCP mount form one chain: each takes the published version of
 // the package beneath it exactly, and never inlines it.
+// MCP's optional Storage Postgres peer is exact too: a different Storage Postgres release may pin
+// another Storage, which would install a second copy.
+if (library === 'mcp') {
+  publicWorkspaceVersions.set(
+    '@lostgradient/storage-postgres',
+    versionSchema.parse(values['storage-postgres-version']),
+  );
+}
 if (library === 'backchannel') {
   publicWorkspaceVersions.set(
     '@lostgradient/credentials',
@@ -247,21 +256,11 @@ function rewriteModules(code: string, source: string): string {
   return code;
 }
 
-// The range an optional workspace peer publishes. The workspace declares it `workspace:*`, which
-// npm cannot resolve, and no release input names it. Storage Postgres releases `^0.1.0` against the
-// Storage that MCP pins, so a later minor needs this range and the MCP release reviewed together.
-const workspacePeerRanges = new Map([['@lostgradient/storage-postgres', '^0.1.0']]);
-
 function dependencyVersion(name: string): string {
   const publishedVersion = publicWorkspaceVersions.get(name);
   if (publishedVersion !== undefined) return publishedVersion;
   const declared = declaredDependencies.get(name);
-  const resolved =
-    declared === 'catalog:'
-      ? catalogVersions.get(name)
-      : declared?.startsWith('workspace:') && Object.hasOwn(manifestPeers, name)
-        ? workspacePeerRanges.get(name)
-        : declared;
+  const resolved = declared === 'catalog:' ? catalogVersions.get(name) : declared;
   if (!resolved || resolved.startsWith('workspace:')) {
     throw new Error(`No public dependency version for ${name}`);
   }
@@ -336,7 +335,11 @@ try {
       .filter(([name]) => peerNames.has(name))
       .map(([name, range]) => [
         name,
-        Object.hasOwn(manifestPeers, name) && /^\d/.test(range) ? '^' + range : range,
+        Object.hasOwn(manifestPeers, name) &&
+        !publicWorkspaceVersions.has(name) &&
+        /^\d/.test(range)
+          ? '^' + range
+          : range,
       ]),
   );
   const peerDependenciesMeta = Object.fromEntries(

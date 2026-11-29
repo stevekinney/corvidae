@@ -405,6 +405,18 @@ try {
       peerDependencies: Record<string, string>;
       exports: Record<string, unknown>;
     } = await Bun.file(join(consumer, 'node_modules/@lostgradient/mcp/package.json')).json();
+    // The peer is the exact Storage Postgres release the workflow was given, never a range.
+    const expectedStoragePostgres = process.env['STORAGE_POSTGRES_VERSION'];
+    if (!expectedStoragePostgres) {
+      throw new Error(
+        'Set STORAGE_POSTGRES_VERSION to the storage-postgres-version the tarball was packed with',
+      );
+    }
+    if (installed.peerDependencies['@lostgradient/storage-postgres'] !== expectedStoragePostgres) {
+      throw new Error(
+        `The storage-postgres peer is ${installed.peerDependencies['@lostgradient/storage-postgres']}, not exactly ${expectedStoragePostgres}`,
+      );
+    }
     const peerConsumer = await mkdtemp(join(tmpdir(), 'corvidae-agent-library-peer-consumer-'));
     try {
       await Bun.write(join(peerConsumer, 'package.json'), '{"private":true,"type":"module"}');

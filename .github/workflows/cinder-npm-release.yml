@@ -49,6 +49,9 @@ on:
       storage-version:
         description: Published Storage dependency version for Storage Postgres, Storage D1, Storage Cloudflare, Credentials, and MCP (and for a Backchannel MCP dry run).
         type: string
+      storage-postgres-version:
+        description: Published Storage Postgres version that MCP names as its exact optional peer (and for a Backchannel MCP dry run).
+        type: string
       credentials-version:
         description: Published Credentials dependency version for Backchannel (and for a Backchannel Svelte or Backchannel MCP dry run).
         type: string
@@ -89,6 +92,7 @@ jobs:
       ARMORER_VERSION: ${{ inputs.armorer-version }}
       WEFT_VERSION: ${{ inputs.weft-version }}
       STORAGE_VERSION: ${{ inputs.storage-version }}
+      STORAGE_POSTGRES_VERSION: ${{ inputs.storage-postgres-version }}
       CREDENTIALS_VERSION: ${{ inputs.credentials-version }}
       BACKCHANNEL_VERSION: ${{ inputs.backchannel-version }}
       MCP_VERSION: ${{ inputs.mcp-version }}
@@ -137,6 +141,10 @@ jobs:
             echo '::error::Set storage-version to the published Storage version.'
             exit 1
           fi
+          if [[ "$PACKAGE" == mcp && -z "$STORAGE_POSTGRES_VERSION" ]]; then
+            echo '::error::Set storage-postgres-version to the published Storage Postgres version.'
+            exit 1
+          fi
           if [[ "$PACKAGE" == backchannel && -z "$CREDENTIALS_VERSION" ]]; then
             echo '::error::Set credentials-version to the published Credentials version.'
             exit 1
@@ -156,6 +164,10 @@ jobs:
           fi
           if [[ "$PUBLISH" != true && "$PACKAGE" == backchannel-mcp && -z "$STORAGE_VERSION" ]]; then
             echo '::error::Set storage-version so the dry run can pack MCP.'
+            exit 1
+          fi
+          if [[ "$PUBLISH" != true && "$PACKAGE" == backchannel-mcp && -z "$STORAGE_POSTGRES_VERSION" ]]; then
+            echo '::error::Set storage-postgres-version so the dry run can pack MCP.'
             exit 1
           fi
           printf 'npm-name=%s\ntarball=%s\n' "$npm_name" "$tarball" >> "$GITHUB_OUTPUT"
@@ -192,7 +204,7 @@ jobs:
               bun packages/cinder-mcp/scripts/pack-release.ts --version "$VERSION" --cinder-version "$CINDER_VERSION" --outdir "$output" > "$output/receipt.json"
               ;;
             armorer|conversationalist|bungalow|operative|storage|storage-postgres|storage-d1|storage-cloudflare|credentials|workerd-testing|backchannel|backchannel-svelte|mcp|backchannel-mcp)
-              bun scripts/pack-agent-library-release.ts --package "$PACKAGE" --version "$VERSION" --armorer-version "$ARMORER_VERSION" --conversationalist-version "$CONVERSATIONALIST_VERSION" --weft-version "$WEFT_VERSION" --storage-version "$STORAGE_VERSION" --credentials-version "$CREDENTIALS_VERSION" --backchannel-version "$BACKCHANNEL_VERSION" --mcp-version "$MCP_VERSION" --outdir "$output" > "$output/receipt.json"
+              bun scripts/pack-agent-library-release.ts --package "$PACKAGE" --version "$VERSION" --armorer-version "$ARMORER_VERSION" --conversationalist-version "$CONVERSATIONALIST_VERSION" --weft-version "$WEFT_VERSION" --storage-version "$STORAGE_VERSION" --storage-postgres-version "$STORAGE_POSTGRES_VERSION" --credentials-version "$CREDENTIALS_VERSION" --backchannel-version "$BACKCHANNEL_VERSION" --mcp-version "$MCP_VERSION" --outdir "$output" > "$output/receipt.json"
               ;;
           esac
           tarball="$output/$TARBALL"
@@ -233,6 +245,7 @@ jobs:
           TARBALL: ${{ needs.package.outputs.tarball }}
           ARMORER_VERSION: ${{ inputs.armorer-version }}
           STORAGE_VERSION: ${{ inputs.storage-version }}
+          STORAGE_POSTGRES_VERSION: ${{ inputs.storage-postgres-version }}
           CREDENTIALS_VERSION: ${{ inputs.credentials-version }}
           BACKCHANNEL_VERSION: ${{ inputs.backchannel-version }}
           MCP_VERSION: ${{ inputs.mcp-version }}
@@ -254,7 +267,7 @@ jobs:
               fi
               if [[ "$PACKAGE" == backchannel-mcp && "$PUBLISH" != true ]]; then
                 staging="$RUNNER_TEMP/mcp-dependency"
-                bun scripts/pack-agent-library-release.ts --package mcp --version "$MCP_VERSION" --storage-version "$STORAGE_VERSION" --outdir "$staging"
+                bun scripts/pack-agent-library-release.ts --package mcp --version "$MCP_VERSION" --storage-version "$STORAGE_VERSION" --storage-postgres-version "$STORAGE_POSTGRES_VERSION" --outdir "$staging"
                 dependencies+=("$staging/lostgradient-mcp-$MCP_VERSION.tgz")
               fi
               if [[ "$PACKAGE" == conversationalist && "$PUBLISH" != true ]]; then
