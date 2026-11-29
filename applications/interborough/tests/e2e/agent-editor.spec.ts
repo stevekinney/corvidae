@@ -308,6 +308,27 @@ async function startTrial(page: Page, message: string): Promise<string> {
 }
 
 test.describe('Try it', () => {
+  test('/agents/new shows Stop while a Try it approval is parked (43g)', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(`/agents/new?from=${encodeURIComponent('demo:tool-runner')}`);
+    await expect(page.locator('[data-view="agent-editor"]')).toHaveAttribute('data-state', 'ready');
+
+    await startTrial(page, 'Refund order-1001');
+
+    const panel = drawer(page);
+    await expect(panel.getByRole('button', { name: /^Approve\b/ })).toBeVisible();
+    const stop = panel.getByRole('button', { name: 'Stop generating' });
+    await expect(stop).toBeVisible();
+    await captureForDesignReview(page, {
+      route: '/agents/new',
+      state: 'parked Try it approval',
+      source: 'agent-editor.spec.ts',
+    });
+
+    await stop.click();
+    await expect(stop).toBeHidden();
+  });
+
   test('chats with the unsaved draft, writes no file or memory, and ends the chat on Reset', async ({
     page,
     request,
