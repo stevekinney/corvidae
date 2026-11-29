@@ -33,6 +33,7 @@ import {
 } from './agent-support.ts';
 import { deleteChats, newThreadId, runToEnd } from './chat-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
+import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, loggedFailedResponse, test } from './fixtures.ts';
 import { SINGLE_MODEL_AGENT_NAME } from './model-agents.ts';
 import { readBoxes } from './read-boxes.ts';
@@ -101,11 +102,12 @@ async function showFileBackedToolRunner(page: Page): Promise<void> {
         throw new Error('The Agent action witness expected a Bureau agents-list result.');
       const toolRunner = agents.find(
         (agent): agent is Record<string, unknown> =>
-          typeof agent === 'object' && agent !== null && agent['name'] === 'demo:tool-runner',
+          typeof agent === 'object' && agent !== null && agent['name'] === 'tool-runner',
       );
       if (toolRunner === undefined)
         throw new Error('The Agent action witness needs the showcase Tool runner.');
       toolRunner['kind'] = 'file';
+      toolRunner['displayName'] = 'Tool runner';
     });
   });
 }
@@ -152,10 +154,10 @@ test('[agents-row-actions-witness] /agents shows the ready file-agent action slo
   await showFileBackedToolRunner(page);
 
   try {
-    await page.goto('/agents');
+    await page.goto(`${E2E_SHOWCASE_URL}/agents`);
     const available = page.getByTestId('agents-available');
     await expect(available).toBeVisible();
-    const toolRunner = available.locator('[data-agent="demo:tool-runner"]');
+    const toolRunner = available.locator('[data-agent="tool-runner"]');
     const actions = toolRunner.locator('.ib-agent-row__actions');
     await expect(toolRunner).toBeVisible();
     const actionIds = await actions
@@ -175,7 +177,7 @@ test('[agents-row-actions-witness] /agents shows the ready file-agent action slo
     );
     await expect(blockedChat).toHaveAttribute(
       'aria-describedby',
-      expect.stringContaining('demo:tool-runner-new-chat-reason'),
+      expect.stringContaining('tool-runner-new-chat-reason'),
     );
     for (const action of [memory, blockedChat, edit]) {
       await expect(action).not.toHaveAttribute('title');
