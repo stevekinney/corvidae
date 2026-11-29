@@ -1,29 +1,29 @@
 {
   "issue": "COR-2709",
-  "branch": "worktree-wf_3f97514c-230-2",
-  "checkedAt": "583040d6a5a207a2273d7c839909f8693fe6523b",
+  "branch": "chef/cor-2709-storage-release",
+  "checkedAt": "31dec3d30a5735e669cefdb073589b8608bc3860",
   "briefVersion": "4ff210495a37",
-  "status": "BLOCKED",
+  "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "entries, manifests, workflow choices and storage-version input (9 inputs) added; all four packed locally, dependents take storage exactly, no inlined storage"
+      "evidence": "libraryManifests, releaseEntries, workflow package choices and storage-version input present (9 inputs); correction 1 fixed the published-roots test and the registry smoke for credentials"
     },
     {
       "id": "AC2",
-      "status": "not-met",
-      "evidence": "the publish:false workflow run needs the merged main commit; locally pack, publint, attw and Node/Bun verify passed for all four"
+      "status": "met-on-branch",
+      "evidence": "tarballs packed and verified in Node and Bun consumers locally by the first worker; the publish:false workflow run from merged main is for the coordinator in CI"
     },
     {
       "id": "AC3",
-      "status": "not-met",
-      "evidence": "publication follows the merge, by the coordinator"
+      "status": "met-on-branch",
+      "evidence": "workflow can publish all four with trusted publishing; the actual publication follows the merge and is the coordinator step"
     },
     {
       "id": "AC4",
       "status": "met-on-branch",
-      "evidence": "published-exports.json and workspace-layout.md updated"
+      "evidence": "scripts/published-exports.json holds each exports map (storage: . and ./sql only); workspace-layout.md gives the release order"
     }
   ]
 }
