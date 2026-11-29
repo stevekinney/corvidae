@@ -28,6 +28,12 @@
       "code": "<script lang=\"ts\">\n  import { Segment } from '@lostgradient/cinder';\n  import { SegmentedControl } from '@lostgradient/cinder';\n\n  const tabs = ['Now', 'History', 'Failure', 'Messages', 'Payloads', 'Actions'];\n</script>\n\n<SegmentedControl\n  id=\"run-sections\"\n  label=\"Run sections\"\n  variant=\"navigation\"\n  density=\"toolbar\"\n  spacing=\"compact\"\n>\n  {#each tabs as tab, index (tab)}\n    <Segment href={`#${tab.toLowerCase()}`} current={index === 0}>{tab}</Segment>\n  {/each}\n</SegmentedControl>\n"
     },
     {
+      "id": "disabled-option",
+      "title": "A disabled option",
+      "description": "An option the person cannot choose right now is drawn disabled (a flat fill behind disabled text) instead of being left out, so they can see it exists.",
+      "code": "<script lang=\"ts\">\n  import { Segment } from '@lostgradient/cinder';\n  import { SegmentedControl } from '@lostgradient/cinder';\n\n  let value = $state('queued');\n</script>\n\n<SegmentedControl id=\"job-state\" selectionMode=\"single\" bind:value label=\"Job state\">\n  <Segment value=\"queued\">Queued</Segment>\n  <Segment value=\"paused\" disabled>Paused</Segment>\n  <Segment value=\"done\">Done</Segment>\n</SegmentedControl>\n"
+    },
+    {
       "id": "sizing",
       "title": "Sizing — size vs. toolbar density",
       "description": "Compares the three sizes (sm/md/lg) against `density=\"toolbar\"`. Toolbar density resolves to the same compact visual size as `size=\"sm\"` and ignores any explicit `size` value, so the toolbar-with-md and toolbar-with-lg controls render identically to the toolbar-without-size control and to `size=\"sm\"`.",

@@ -1448,6 +1448,58 @@ describe('SegmentedControl — spacing', () => {
   });
 });
 
+// ── The disabled option's face (COR-2853) ───────────────────────────────────
+
+describe('SegmentedControl — a disabled option reads as disabled at a glance', () => {
+  const css = readFileSync(new URL('./segmented-control.css', import.meta.url), 'utf8');
+  // The selector as the sidecar writes it once whitespace is collapsed (`declarationsFor` does the
+  // same to both sides).
+  const faceSelector =
+    ".cinder-segmented-control:not([aria-disabled='true']):not([data-cinder-variant='tablist']):not( [data-cinder-variant='navigation'] )[data-cinder-orientation='horizontal'] .cinder-segmented-control-option:is(:disabled, [aria-disabled='true']):not( [data-cinder-selected] ):not([data-cinder-current]):not([data-cinder-pressed])";
+
+  test('an idle, disabled option, native or aria-disabled, draws the disabled fill', () => {
+    const face = declarationsFor(css, faceSelector);
+    expect(face.get('background')).toBe('var(--cinder-fill-disabled)');
+    // Both ways to be disabled: a native `disabled` and `aria-disabled="true"`.
+    expect(faceSelector).toContain(":is(:disabled, [aria-disabled='true'])");
+  });
+
+  test('the face is only for horizontal attached and detached radio and toggle options, never a tab, a link, a chosen option or a disabled group', () => {
+    expect(faceSelector).toContain(":not([data-cinder-variant='tablist'])");
+    expect(faceSelector).toContain(":not( [data-cinder-variant='navigation'] )");
+    expect(faceSelector).toContain("[data-cinder-orientation='horizontal']");
+    // A chosen option keeps its pill, and a disabled group keeps its own face (the group rule).
+    for (const exclusion of [
+      ':not( [data-cinder-selected] )',
+      ':not([data-cinder-current])',
+      ':not([data-cinder-pressed])',
+      ":not([aria-disabled='true'])",
+    ]) {
+      expect(faceSelector).toContain(exclusion);
+    }
+    expect(faceSelector).not.toContain('data-cinder-detached');
+  });
+
+  test('the disabled text colour rule is unchanged, and an enabled idle option stays transparent', () => {
+    for (const selector of [
+      '.cinder-segmented-control .cinder-segmented-control-option:disabled',
+      ".cinder-segmented-control .cinder-segmented-control-option[aria-disabled='true']",
+      ".cinder-segmented-control[aria-disabled='true'] .cinder-segmented-control-option",
+    ]) {
+      expect(declarationsFor(css, selector).get('color')).toBe('var(--cinder-text-disabled)');
+    }
+    expect(declarationsFor(css, '.cinder-segmented-control-option').get('background')).toBe(
+      'transparent',
+    );
+  });
+
+  test('the face rule is written after the disabled text rule', () => {
+    expect(css.indexOf('background: var(--cinder-fill-disabled);')).toBeGreaterThan(
+      css.indexOf('color: var(--cinder-text-disabled);'),
+    );
+  });
+});
+
 // ── Messages under the control ──────────────────────────────────────────────
 
 describe('SegmentedControl — description, note and error', () => {

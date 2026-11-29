@@ -706,6 +706,23 @@
     color: var(--cinder-text-disabled);
   }
 
+  /* COR-2853: the text step alone is 10 points of lightness in light and 14 in dark, and a touch
+     screen has no `not-allowed` cursor, so an unavailable option read almost like an idle one. It
+     also wears the library's own disabled fill, a flat chip (the selected pill is a raised surface
+     with a shadow). Only an option that is not chosen: a selected-but-disabled one keeps its pill.
+     Only a control that is not itself disabled, whose face is the group rule below, and only the
+     attached and detached horizontal forms: a tab is conventionally text-only, a navigation link
+     likewise, and a filled tab would fight the indicator. Native `disabled` and
+     `aria-disabled="true"` alike, for a link or a selected-but-disabled option. */
+  .cinder-segmented-control:not([aria-disabled='true']):not([data-cinder-variant='tablist']):not(
+      [data-cinder-variant='navigation']
+    )[data-cinder-orientation='horizontal']
+    .cinder-segmented-control-option:is(:disabled, [aria-disabled='true']):not(
+      [data-cinder-selected]
+    ):not([data-cinder-current]):not([data-cinder-pressed]) {
+    background: var(--cinder-fill-disabled);
+  }
+
   /* A disabled control reads as disabled at a glance (s2#15): the inset track loses its fill for
      the disabled control edge, and the chosen segment drops its raised pill, shadow and contrast
      ring for the disabled fill, as a disabled Input does. Its choice still shows. */

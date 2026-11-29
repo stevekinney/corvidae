@@ -44,6 +44,12 @@ An attached horizontal option pads 12px inline at `sm` and `md`, which keeps a l
 </SegmentedControl>
 ```
 
+## Disabled options
+
+A disabled option draws the disabled text colour on a flat `--cinder-fill-disabled` chip, so it reads as unavailable at a glance and on a touch screen, which has no `not-allowed` cursor. The chip is a flat fill, never the raised pill of a chosen option. It applies to an idle option of an attached or detached horizontal control, whether it is natively `disabled` or `aria-disabled="true"`. A chosen option keeps its pill even when disabled, a disabled control keeps its own face, and the `tablist` and `navigation` variants keep a text-only disabled option, since a filled tab would fight the indicator.
+
+Draw an unavailable option disabled rather than leaving it out when the person needs to know it exists: a control that shows only what is available hides why a kind is missing. Explain why with `aria-describedby` on the control or a note beside it.
+
 ## Overflow to a Select
 
 `overflow="select"` keeps every option on screen when the segments are wider than the room the control has, such as four long choices on a phone. The control then draws the same options as a `Select` with the same accessible name, the same value and the same change callback, and returns to the strip when the room is there again. The strip stays in the document, out of sight and out of reach (`aria-hidden`, `inert`), so the control knows how wide the segments are by themselves and the choice never flips back and forth on its own: it measures the strip against the room its parent gives it, and showing the Select changes neither. It applies to a single-choice `radiogroup`; a tab list, a navigation and a multiple selection ignore it, because each is something a Select does not hold. Without the prop (`scroll`, the default) a control that does not fit scrolls sideways, as before.

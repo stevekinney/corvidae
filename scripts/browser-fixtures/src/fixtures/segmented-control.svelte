@@ -20,6 +20,14 @@
   // baselines stay as they are.
   const query = new URLSearchParams(globalThis.location.search);
   const showCompact = query.has('compact');
+  const showDisabled = query.has('disabled');
+  // The disabled section's controls: each has one option that is disabled and a neighbour that is
+  // idle, so the spec compares the two faces (COR-2853).
+  let disabledAttachedValue = $state('queued');
+  let disabledDetachedValue = $state('queued');
+  let disabledSelectedValue = $state('paused');
+  let disabledTabValue = $state('queued');
+  const disabledNavigationHrefs = ['#queued', '#paused', '#done'] as const;
   // The run page's six tabs (COR-2794).
   const runTabs = [
     { href: '#run-now', label: 'Now' },
@@ -58,7 +66,62 @@
   </div>
 {/if}
 
-{#if !showCompact}
+{#if showDisabled}
+  <!-- A 343px column: a 375px phone with 16px gutters. -->
+  <div class="disabled-column" data-testid="disabled-column">
+    <SegmentedControl
+      id="segmented-disabled-attached-md"
+      selectionMode="single"
+      bind:value={disabledAttachedValue}
+      label="Attached md, a native-disabled option in the middle"
+    >
+      <Segment value="queued">Queued</Segment><Segment value="paused" disabled>Paused</Segment
+      ><Segment value="done">Done</Segment>
+    </SegmentedControl>
+    <SegmentedControl
+      id="segmented-disabled-detached-md"
+      detached
+      selectionMode="single"
+      bind:value={disabledDetachedValue}
+      label="Detached md, a disabled option"
+    >
+      <Segment value="queued">Queued</Segment><Segment value="paused" disabled>Paused</Segment
+      ><Segment value="done">Done</Segment>
+    </SegmentedControl>
+    <SegmentedControl
+      id="segmented-disabled-attached-sm"
+      size="sm"
+      selectionMode="single"
+      bind:value={disabledSelectedValue}
+      label="Attached sm, a disabled option and a disabled selected option"
+    >
+      <Segment value="queued">Queued</Segment><Segment value="paused" disabled>Paused</Segment
+      ><Segment value="done" disabled>Done</Segment><Segment value="failed">Failed</Segment>
+    </SegmentedControl>
+    <SegmentedControl
+      id="segmented-disabled-tablist"
+      variant="tablist"
+      selectionMode="single"
+      bind:value={disabledTabValue}
+      label="Tab list, a disabled tab"
+    >
+      <Segment value="queued">Queued</Segment><Segment value="paused" disabled>Paused</Segment
+      ><Segment value="done">Done</Segment>
+    </SegmentedControl>
+    <SegmentedControl
+      id="segmented-disabled-navigation"
+      variant="navigation"
+      label="Navigation, a disabled option"
+    >
+      <Segment href={disabledNavigationHrefs[0]} current>Queued</Segment><Segment
+        href={disabledNavigationHrefs[1]}
+        disabled>Paused</Segment
+      ><Segment href={disabledNavigationHrefs[2]}>Done</Segment>
+    </SegmentedControl>
+  </div>
+{/if}
+
+{#if !showCompact && !showDisabled}
   <div class="example-grid gap-4">
     <SegmentedControl
       id="segmented-sizing-sm"
@@ -168,6 +231,12 @@
   .example-grid {
     display: grid;
     justify-items: start;
+  }
+
+  .disabled-column {
+    display: grid;
+    gap: 1rem;
+    inline-size: 343px;
   }
 
   .compact-column {
