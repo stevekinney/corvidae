@@ -80,7 +80,7 @@ function moduleSpecifierOf(node: ts.Node): string | null {
     (node.expression.kind === ts.SyntaxKind.ImportKeyword ||
       (ts.isIdentifier(node.expression) && node.expression.text === 'require'))
   ) {
-    return (node.arguments[0] as ts.StringLiteralLike).text;
+    return node.arguments[0].text;
   }
   return null;
 }
@@ -147,7 +147,7 @@ export function findBannedUsages(source: string, fileName: string): BannedUsage[
     }
   });
 
-  return usages.sort((a, b) => a.line - b.line);
+  return usages.toSorted((a, b) => a.line - b.line);
 }
 
 function isFile(path: string): boolean {
@@ -216,9 +216,11 @@ export async function findHotPathViolations(
   }
 
   const violations: HotPathViolation[] = [];
-  for (const [absolutePath, owners] of [...reachedFrom].sort(([a], [b]) => a.localeCompare(b))) {
+  for (const [absolutePath, owners] of [...reachedFrom].toSorted(([a], [b]) =>
+    a.localeCompare(b),
+  )) {
     const filePath = relative(root, absolutePath);
-    const reached = [...owners].map((owner) => relative(root, owner)).sort();
+    const reached = [...owners].map((owner) => relative(root, owner)).toSorted();
     for (const usage of findBannedUsages(sources.get(absolutePath)!, absolutePath)) {
       violations.push({ ...usage, filePath, reachedFrom: reached });
     }
