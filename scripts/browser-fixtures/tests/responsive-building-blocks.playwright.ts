@@ -103,7 +103,9 @@ test.describe('at a 375px phone viewport', () => {
     expect(await ordinaryWrapper.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
   });
 
-  test('a fitted table wraps a long value whole in its card and never widens', async ({ page }) => {
+  test('a fitted table ends a long value with an ellipsis and keeps the whole of it', async ({
+    page,
+  }) => {
     await page.goto(namedFixtureRoute('table', 'assertion'));
     const wrapper = page.getByRole('region', { name: 'Stored values table scroll area' });
     const table = wrapper.getByRole('table', { name: 'Stored values' });
@@ -117,29 +119,25 @@ test.describe('at a 375px phone viewport', () => {
     expect(sizes.scrollWidth).toBeLessThanOrEqual(sizes.clientWidth);
     expect(await widthOf(table)).toBeLessThanOrEqual(PHONE.width);
 
-    // Below 640px the fitted table stacks into cards, and a card value wraps whole inside its own
-    // column instead of ending in an ellipsis (COR-2023, f55d3046be: Audit event rows stay readable
-    // on phones). Nothing is cut, so there is no tooltip to open: the key itself shows every
-    // character.
+    // The key is cut with an ellipsis on one line, and focusing it opens the whole key in its
+    // tooltip (COR-2365: a cut value is reachable by keyboard and touch, not by a mouse-only title).
     const key = table.locator('.cinder-table__cell-text').first();
     const longKey = `storage-key-${'k'.repeat(1988)}`;
     await expect(key).not.toHaveAttribute('title');
-    await expect(key).toHaveText(longKey);
-    const wrapped = await key.evaluate((element) => ({
+    await key.focus();
+    await expect(page.getByRole('tooltip').filter({ hasText: longKey })).toBeVisible();
+    const cut = await key.evaluate((element) => ({
       textOverflow: getComputedStyle(element).textOverflow,
       whiteSpace: getComputedStyle(element).whiteSpace,
       clientWidth: element.clientWidth,
       scrollWidth: element.scrollWidth,
     }));
-    expect(wrapped.textOverflow).toBe('clip');
-    expect(wrapped.whiteSpace).toBe('normal');
-    expect(wrapped.scrollWidth).toBeLessThanOrEqual(wrapped.clientWidth);
+    expect(cut.textOverflow).toBe('ellipsis');
+    expect(cut.whiteSpace).toBe('nowrap');
+    expect(cut.scrollWidth).toBeGreaterThan(cut.clientWidth);
 
-    // The short column keeps its value whole beside the wrapped one.
-    // The wrapped 2,000-character key makes a tall row, so scroll to the size cell first.
-    const sizeCell = table.getByRole('cell', { name: '4 KB' });
-    await sizeCell.scrollIntoViewIfNeeded();
-    await expect(sizeCell).toBeInViewport();
+    // The short column keeps its value whole beside the cut one.
+    await expect(table.getByRole('cell', { name: '4 KB' })).toBeInViewport();
     await expectNoSidewaysScroll(page);
   });
 
