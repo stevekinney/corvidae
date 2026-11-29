@@ -3,9 +3,9 @@ import bungalow from '../packages/bungalow/package.json';
 import conversationalist from '../packages/conversationalist/package.json';
 import credentials from '../packages/credentials/package.json';
 import operative from '../packages/operative/package.json';
-import storage from '../packages/storage/package.json';
 import storageD1 from '../packages/storage-d1/package.json';
 import storagePostgres from '../packages/storage-postgres/package.json';
+import storage from '../packages/storage/package.json';
 
 export const libraryManifests = {
   armorer,

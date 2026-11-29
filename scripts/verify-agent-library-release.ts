@@ -208,7 +208,8 @@ try {
     await $`bun ${verificationFile}`.cwd(consumer);
     const browserEntry = join(consumer, 'browser.js');
     // Credentials has no root entry, so its first subpath stands in for the root.
-    const browserSpecifier = library === 'credentials' ? (specifiers[0] ?? packageName) : packageName;
+    const browserSpecifier =
+      library === 'credentials' ? (specifiers[0] ?? packageName) : packageName;
     await Bun.write(browserEntry, `export * from ${JSON.stringify(browserSpecifier)};`);
     // The Postgres adapter loads the Node-only pg driver, so it has no browser build to check.
     if (library !== 'storage-postgres') {
