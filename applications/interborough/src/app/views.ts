@@ -168,8 +168,13 @@ export const VIEWS: Readonly<Record<ViewName, ViewDefinition>> = {
     canBeEmpty: true,
     // The list keeps its header and its "+" over its first-use state; a type's runs say theirs in the frame.
     pageOwnsEmptyOn: ['/workflows'],
-    // Workflow detail and Run setup draw their headings before their bodies load (rows 63a, 58w).
-    pageOwnsLoadingOn: ['/workflows', '/workflows/:workflow', '/workflows/:workflow/run'],
+    // Workflow detail, its editor and Run setup draw their headings before their bodies load (rows 63a, 65u, 58w).
+    pageOwnsLoadingOn: [
+      '/workflows',
+      '/workflows/:workflow',
+      '/workflows/:workflow/edit',
+      '/workflows/:workflow/run',
+    ],
     // The list keeps its header over its own loading skeleton and its own error panel.
     pageOwnsFailureOn: ['/workflows', '/workflows/:workflow/run'],
   },

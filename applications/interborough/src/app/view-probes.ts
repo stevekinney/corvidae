@@ -206,9 +206,18 @@ async function probeWorkflowType(
   client: HttpClient,
   type: string,
   pattern: string | undefined,
+  queryClient: QueryClient,
 ): Promise<ViewProbeResult> {
   if (pattern === '/workflows/:workflow/edit') {
-    if ((await orNotFound(getWorkflowFile(type))) === undefined) throw notFound('workflow');
+    const file = await orNotFound(
+      queryClient.fetchQuery({
+        queryKey: queryKeys.workflowCatalog.file(type),
+        queryFn: ({ signal }) => getWorkflowFile(type, { signal }),
+        retry: false,
+        gcTime: 0,
+      }),
+    );
+    if (file === undefined) throw notFound('workflow');
     return { empty: false };
   }
   if ((await resolveWorkflow(client, type)) === undefined) throw notFound('workflow');
@@ -402,7 +411,7 @@ export function probeFor(
       const workflow = parameters['workflow'];
       return workflow === undefined
         ? probeWorkflowList
-        : (client) => probeWorkflowType(client, workflow, pattern);
+        : (client, queryClient) => probeWorkflowType(client, workflow, pattern, queryClient);
     }
     case 'runs':
       if (parameters['run'] !== undefined) return undefined;
