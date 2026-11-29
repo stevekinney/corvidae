@@ -57,6 +57,16 @@ type CommonProps<T extends string> = Omit<HTMLAttributes<HTMLElement>, Component
    * height is `--cinder-control-height-sm` and matches sibling toolbar controls.
    */
   density?: 'toolbar' | undefined;
+  /**
+   * Inline padding of each option in an attached horizontal control (COR-2794). `default` keeps
+   * `--cinder-space-3` (12px) at `sm` and `md`, which holds a label off the separator between
+   * options. `compact` pads `--cinder-space-2` (8px) so a few short labels, such as six tabs, fit
+   * one row on a phone. It is an explicit prop, never something the control decides from its
+   * width, so a page can predict where its labels sit. Detached, vertical and `lg` options keep
+   * their own padding; the resolved value is reflected as `data-cinder-spacing` on the root.
+   * @default "default"
+   */
+  spacing?: 'default' | 'compact' | undefined;
   /** Layout orientation. */
   orientation?: 'horizontal' | 'vertical' | undefined;
   /** Render segments as detached individual buttons instead of a unified strip. */

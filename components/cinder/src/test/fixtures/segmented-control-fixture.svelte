@@ -26,6 +26,7 @@
     variant?: 'radiogroup' | 'tablist' | 'navigation';
     size?: 'sm' | 'md' | 'lg';
     density?: 'toolbar';
+    spacing?: 'default' | 'compact';
     orientation?: 'horizontal' | 'vertical';
     detached?: boolean;
     fullWidth?: boolean;
@@ -55,6 +56,7 @@
     variant,
     size,
     density,
+    spacing,
     orientation,
     detached,
     fullWidth,
@@ -128,6 +130,7 @@
     variant={multipleVariant as 'radiogroup' | undefined}
     {size}
     {density}
+    {spacing}
     {orientation}
     {detached}
     {fullWidth}
@@ -149,6 +152,7 @@
     {variant}
     {size}
     {density}
+    {spacing}
     {orientation}
     {detached}
     {fullWidth}

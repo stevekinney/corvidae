@@ -37,6 +37,7 @@
     disabled = false,
     size = 'md',
     density,
+    spacing = 'default',
     orientation = 'horizontal',
     detached = false,
     fullWidth = false,
@@ -318,6 +319,7 @@
         data-cinder-orientation={effectiveOrientation}
         data-cinder-size={effectiveSize}
         data-cinder-density={density === 'toolbar' ? 'toolbar' : undefined}
+        data-cinder-spacing={spacing}
         data-cinder-selection-mode={selectionMode}
         data-cinder-detached={detached ? '' : undefined}
         data-cinder-full-width={fullWidth ? '' : undefined}
@@ -343,6 +345,7 @@
         data-cinder-orientation={effectiveOrientation}
         data-cinder-size={effectiveSize}
         data-cinder-density={density === 'toolbar' ? 'toolbar' : undefined}
+        data-cinder-spacing={spacing}
         data-cinder-selection-mode={selectionMode}
         data-cinder-detached={detached ? '' : undefined}
         data-cinder-full-width={fullWidth ? '' : undefined}

@@ -424,6 +424,20 @@
     padding-inline: var(--cinder-space-3, 0.75rem);
   }
 
+  /* COR-2794: `spacing="compact"` trades that 12px for --cinder-space-2 (8px) on the same attached
+     horizontal sm/md options, so a handful of short labels (six tabs on a phone) fit one row. One
+     more attribute than the rule above, so it wins by specificity, not by order. */
+  .cinder-segmented-control[data-cinder-spacing='compact']:not(
+      [data-cinder-detached]
+    )[data-cinder-orientation='horizontal'][data-cinder-size='sm']
+    .cinder-segmented-control-option,
+  .cinder-segmented-control[data-cinder-spacing='compact']:not(
+      [data-cinder-detached]
+    )[data-cinder-orientation='horizontal'][data-cinder-size='md']
+    .cinder-segmented-control-option {
+    padding-inline: var(--cinder-space-2);
+  }
+
   /* ── Hover ──────────────────────────────────────────────────────────────── */
 
   /* Sticky-hover suppression on touch: wrap hover-only chrome so it doesn't

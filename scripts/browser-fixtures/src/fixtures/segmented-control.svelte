@@ -15,113 +15,164 @@
   ] as const;
   let horizontalValue = $state<(typeof views)[number]['value']>('editor');
   let verticalValue = $state<(typeof views)[number]['value']>('editor');
+
+  // The sections below are opt-in by query, like DataTable's `fit`, so the default fixture and its
+  // baselines stay as they are.
+  const query = new URLSearchParams(globalThis.location.search);
+  const showCompact = query.has('compact');
+  // The run page's six tabs (COR-2794).
+  const runTabs = [
+    { href: '#run-now', label: 'Now' },
+    { href: '#run-history', label: 'History' },
+    { href: '#run-failure', label: 'Failure' },
+    { href: '#run-messages', label: 'Messages' },
+    { href: '#run-payloads', label: 'Payloads' },
+    { href: '#run-actions', label: 'Actions' },
+  ] as const;
 </script>
 
-<div class="example-grid gap-4">
-  <SegmentedControl
-    id="segmented-sizing-sm"
-    size="sm"
-    selectionMode="single"
-    bind:value={smValue}
-    label="size=sm"
-  >
-    <Segment value="source">Source</Segment><Segment value="rendered">Rendered</Segment><Segment
-      value="diff"
-      disabled>Diff</Segment
+{#if showCompact}
+  <!-- A 343px column: a 375px phone with 16px gutters. -->
+  <div class="compact-column" data-testid="compact-column">
+    <SegmentedControl
+      id="segmented-compact"
+      variant="navigation"
+      density="toolbar"
+      spacing="compact"
+      label="Run sections, compact"
     >
-  </SegmentedControl>
-  <SegmentedControl
-    id="segmented-sizing-md"
-    size="md"
-    selectionMode="single"
-    bind:value={mdValue}
-    label="size=md"
-  >
-    <Segment value="source">Source</Segment><Segment value="rendered">Rendered</Segment><Segment
-      value="diff"
-      disabled>Diff</Segment
+      {#each runTabs as tab, index (tab.href)}
+        <Segment href={tab.href} current={index === 0}>{tab.label}</Segment>
+      {/each}
+    </SegmentedControl>
+    <SegmentedControl
+      id="segmented-default-spacing"
+      variant="navigation"
+      density="toolbar"
+      label="Run sections, default"
     >
-  </SegmentedControl>
-  <SegmentedControl
-    id="segmented-sizing-lg"
-    size="lg"
-    selectionMode="single"
-    bind:value={lgValue}
-    label="size=lg"
-  >
-    <Segment value="source">Source</Segment><Segment value="rendered">Rendered</Segment><Segment
-      value="diff"
-      disabled>Diff</Segment
-    >
-  </SegmentedControl>
-  <SegmentedControl
-    id="segmented-sizing-toolbar"
-    density="toolbar"
-    selectionMode="single"
-    bind:value={toolbarValue}
-    label="density=toolbar"
-  >
-    <Segment value="source">Source</Segment><Segment value="rendered">Rendered</Segment><Segment
-      value="diff"
-      disabled>Diff</Segment
-    >
-  </SegmentedControl>
-  <SegmentedControl
-    id="segmented-sizing-toolbar-md"
-    size="md"
-    density="toolbar"
-    selectionMode="single"
-    bind:value={toolbarMdValue}
-    label="density=toolbar + size=md"
-  >
-    <Segment value="source">Source</Segment><Segment value="rendered">Rendered</Segment><Segment
-      value="diff"
-      disabled>Diff</Segment
-    >
-  </SegmentedControl>
-  <SegmentedControl
-    id="segmented-sizing-toolbar-lg"
-    size="lg"
-    density="toolbar"
-    selectionMode="single"
-    bind:value={toolbarLgValue}
-    label="density=toolbar + size=lg"
-  >
-    <Segment value="source">Source</Segment><Segment value="rendered">Rendered</Segment><Segment
-      value="diff"
-      disabled>Diff</Segment
-    >
-  </SegmentedControl>
+      {#each runTabs as tab, index (tab.href)}
+        <Segment href={tab.href} current={index === 0}>{tab.label}</Segment>
+      {/each}
+    </SegmentedControl>
+  </div>
+{/if}
 
-  <SegmentedControl
-    id="segmented-tablist-horizontal"
-    variant="tablist"
-    selectionMode="single"
-    bind:value={horizontalValue}
-    label="Review view"
-  >
-    {#each views as view (view.value)}
-      <Segment id={`segmented-tablist-${view.value}-tab`} value={view.value}>{view.label}</Segment>
-    {/each}
-  </SegmentedControl>
-  <SegmentedControl
-    id="segmented-tablist-vertical"
-    variant="tablist"
-    orientation="vertical"
-    selectionMode="single"
-    bind:value={verticalValue}
-    label="Review view (vertical)"
-  >
-    {#each views as view (view.value)}
-      <Segment id={`segmented-tablist-v-${view.value}-tab`} value={view.value}>{view.label}</Segment
+{#if !showCompact}
+  <div class="example-grid gap-4">
+    <SegmentedControl
+      id="segmented-sizing-sm"
+      size="sm"
+      selectionMode="single"
+      bind:value={smValue}
+      label="size=sm"
+    >
+      <Segment value="source">Source</Segment><Segment value="rendered">Rendered</Segment><Segment
+        value="diff"
+        disabled>Diff</Segment
       >
-    {/each}
-  </SegmentedControl>
-</div>
+    </SegmentedControl>
+    <SegmentedControl
+      id="segmented-sizing-md"
+      size="md"
+      selectionMode="single"
+      bind:value={mdValue}
+      label="size=md"
+    >
+      <Segment value="source">Source</Segment><Segment value="rendered">Rendered</Segment><Segment
+        value="diff"
+        disabled>Diff</Segment
+      >
+    </SegmentedControl>
+    <SegmentedControl
+      id="segmented-sizing-lg"
+      size="lg"
+      selectionMode="single"
+      bind:value={lgValue}
+      label="size=lg"
+    >
+      <Segment value="source">Source</Segment><Segment value="rendered">Rendered</Segment><Segment
+        value="diff"
+        disabled>Diff</Segment
+      >
+    </SegmentedControl>
+    <SegmentedControl
+      id="segmented-sizing-toolbar"
+      density="toolbar"
+      selectionMode="single"
+      bind:value={toolbarValue}
+      label="density=toolbar"
+    >
+      <Segment value="source">Source</Segment><Segment value="rendered">Rendered</Segment><Segment
+        value="diff"
+        disabled>Diff</Segment
+      >
+    </SegmentedControl>
+    <SegmentedControl
+      id="segmented-sizing-toolbar-md"
+      size="md"
+      density="toolbar"
+      selectionMode="single"
+      bind:value={toolbarMdValue}
+      label="density=toolbar + size=md"
+    >
+      <Segment value="source">Source</Segment><Segment value="rendered">Rendered</Segment><Segment
+        value="diff"
+        disabled>Diff</Segment
+      >
+    </SegmentedControl>
+    <SegmentedControl
+      id="segmented-sizing-toolbar-lg"
+      size="lg"
+      density="toolbar"
+      selectionMode="single"
+      bind:value={toolbarLgValue}
+      label="density=toolbar + size=lg"
+    >
+      <Segment value="source">Source</Segment><Segment value="rendered">Rendered</Segment><Segment
+        value="diff"
+        disabled>Diff</Segment
+      >
+    </SegmentedControl>
+
+    <SegmentedControl
+      id="segmented-tablist-horizontal"
+      variant="tablist"
+      selectionMode="single"
+      bind:value={horizontalValue}
+      label="Review view"
+    >
+      {#each views as view (view.value)}
+        <Segment id={`segmented-tablist-${view.value}-tab`} value={view.value}>{view.label}</Segment
+        >
+      {/each}
+    </SegmentedControl>
+    <SegmentedControl
+      id="segmented-tablist-vertical"
+      variant="tablist"
+      orientation="vertical"
+      selectionMode="single"
+      bind:value={verticalValue}
+      label="Review view (vertical)"
+    >
+      {#each views as view (view.value)}
+        <Segment id={`segmented-tablist-v-${view.value}-tab`} value={view.value}
+          >{view.label}</Segment
+        >
+      {/each}
+    </SegmentedControl>
+  </div>
+{/if}
 
 <style>
   .example-grid {
     display: grid;
     justify-items: start;
+  }
+
+  .compact-column {
+    display: grid;
+    gap: 1rem;
+    inline-size: 343px;
   }
 </style>
