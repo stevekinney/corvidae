@@ -15,6 +15,11 @@ type FormSectionSharedProps = {
    * `description`.
    */
   meta?: string;
+  /**
+   * Places a short count or format note at the title row's end edge. The default keeps a note
+   * directly after its heading.
+   */
+  metaAlign?: 'inline' | 'end';
   /** Column ceiling. Container queries pick the actual rendered count. Default 2. */
   columns?: 1 | 2 | 3 | 4;
   /** Space between ungrouped fields. `loose` uses Cinder's `space-6` step. @default "default" */
