@@ -1,0 +1,59 @@
+{
+  "issue": "COR-2859",
+  "branch": "worktree-wf_0d5eaea7-84c-2",
+  "checkedAt": "349ffd98a8a6a30c1dcab38e76bbbcf05be053ad",
+  "briefVersion": "b1bb798a8bbe",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "packages/conversationalist/test/token-usage-reported-cost.test.ts"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "fixture conversation-before-reported-cost.json parses unchanged"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "run-reported-cost.test.ts accumulating tests"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "existing cost and run-step tests pass unmodified (86 pass)"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "run-reported-cost.test.ts totals tests"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "monitor and per-run budget tests"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "run-reported-cost.test.ts AC7 tests"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "stored pre-change checkpoint JSON test"
+    },
+    {
+      "id": "AC9",
+      "status": "met-on-branch",
+      "evidence": "withEnhancedStreaming scripted provider test; nothing in source emits stream:usage, so usage flows via response.usage into stream:complete state"
+    },
+    {
+      "id": "AC10",
+      "status": "met-on-branch",
+      "evidence": "task-run-cost.test.ts priced and unpriced, both dispatch modes"
+    }
+  ]
+}
