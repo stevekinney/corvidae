@@ -25,6 +25,7 @@
   import { flushSync, tick, untrack } from 'svelte';
 
   import { classNames } from '../../utilities/class-names.ts';
+  import Button from '../button/button.svelte';
   import {
     buildLineSelection,
     commentableSidesForLine,
@@ -550,12 +551,18 @@
             Showing {parsedPatch.renderedLineCount} of {parsedPatch.totalLineCount} changed lines
           </span>
         {/if}
-        <button type="button" class="cinder-source-diff-viewer__show-all" onclick={() => showAll()}>
+        <Button
+          type="button"
+          variant="link"
+          size="xs"
+          class="cinder-source-diff-viewer__show-all"
+          onclick={() => showAll()}
+        >
           {#if variant === 'inline'}
             <ChevronDown size={12} strokeWidth={2} aria-hidden="true" />
           {/if}
           {showAllText}
-        </button>
+        </Button>
       </div>
     {:else if revealed}
       <!-- The button is gone once everything shows, so focus lands here, and the live region says
