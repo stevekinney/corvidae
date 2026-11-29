@@ -44,14 +44,14 @@ async function openDisabled(page: Page, width: number, theme?: 'light' | 'dark')
 function optionFace(page: Page, id: string, name: string): Promise<OptionFace> {
   return page.evaluate(
     ([controlId, optionName]) => {
-      const strip = document.getElementById(controlId as string);
+      const strip = document.getElementById(controlId);
       const option = Array.from(
         strip?.querySelectorAll<HTMLElement>('.cinder-segmented-control-option') ?? [],
       ).find((candidate) => candidate.textContent?.trim() === optionName);
       if (!strip || !option) throw new Error(`${controlId} has no option ${optionName}.`);
       const style = getComputedStyle(option);
       return {
-        text: optionName as string,
+        text: optionName,
         background: style.backgroundColor,
         color: style.color,
         track: getComputedStyle(strip).backgroundColor,
@@ -88,8 +88,8 @@ function contrastRatio(page: Page, layers: string[], text: string): Promise<numb
         };
         return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue);
       };
-      const background = luminance(read(paintedLayers as string[]));
-      const foreground = luminance(read([...(paintedLayers as string[]), textColour as string]));
+      const background = luminance(read(paintedLayers));
+      const foreground = luminance(read([...paintedLayers, textColour]));
       const [lighter, darker] = [
         Math.max(background, foreground),
         Math.min(background, foreground),
