@@ -25,6 +25,7 @@ import {
 import { captureForDesignReview } from './design-review-capture.ts';
 import { expect, test } from './fixtures.ts';
 import { readBoxes } from './read-boxes.ts';
+import { taskOfSession } from './task-support.ts';
 
 const copy = AGENT_EDITOR_COPY.model;
 const WIDTHS = [375, 1280] as const;
@@ -493,7 +494,7 @@ test.describe('Try it', () => {
     await page.goto(`/agents/${id}/edit`);
     await expect(page.locator('[data-view="agent-editor"]')).toHaveAttribute('data-state', 'ready');
 
-    await startTrial(page, `${ACCESS_LOOKUP_MARKER} Find order-1001`);
+    const contextId = await startTrial(page, `${ACCESS_LOOKUP_MARKER} Find order-1001`);
 
     const panel = drawer(page);
     await expect(panel.getByRole('button', { name: /^Approve\b/ })).toBeVisible();
@@ -505,7 +506,21 @@ test.describe('Try it', () => {
       source: 'agent-editor.spec.ts',
     });
 
+    const canceled = Promise.withResolvers<{ readonly status: number; readonly runId: string }>();
+    page.on('response', (response) => {
+      const match = /\/runs\/([^/]+)\/cancel$/.exec(new URL(response.url()).pathname);
+      if (match?.[1] !== undefined) {
+        canceled.resolve({ status: response.status(), runId: decodeURIComponent(match[1]) });
+      }
+    });
     await stop.click();
+
+    const cancel = await canceled.promise;
+    expect(cancel.status).toBe(200);
+    const task = await taskOfSession(request, contextId);
+    expect(task.id).toBe(cancel.runId);
+    expect(task.status).toBe('canceled');
+    await expect(panel.getByRole('button', { name: /^Approve\b/ })).toBeHidden();
     await expect(stop).toBeHidden();
   });
 
