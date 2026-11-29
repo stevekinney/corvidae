@@ -120,9 +120,8 @@ for (const theme of ['light', 'dark'] as const) {
         );
       } else {
         // A narrow banner puts the action under the message, in both banners.
-        expect(oneLineAction.top).toBeGreaterThan(
-          (await boxOf(oneLine.locator('.cinder-banner__content'))).bottom - TOLERANCE,
-        );
+        const oneLineContent = await boxOf(oneLine.locator('.cinder-banner__content'));
+        expect(oneLineAction.top).toBeGreaterThan(oneLineContent.bottom - TOLERANCE);
         expect(twoLineAction.top).toBeGreaterThan(twoLineContent.bottom - TOLERANCE);
       }
     });
