@@ -927,7 +927,7 @@ describe('FilterBar medium layout (row 10f)', () => {
       container
         .querySelector('.cinder-select[role="combobox"]')
         ?.hasAttribute('data-cinder-compact-touch'),
-    ).toBe(true);
+    ).toBe(false);
     expect(textOf(container.querySelector('.cinder-select__prefix'))).toBe('Status:');
     expect(textOf(container.querySelector('.cinder-select__value'))).toBe('All 19');
     expect(
@@ -1030,6 +1030,11 @@ describe('FilterBar narrow layout (rows 04l 10g)', () => {
     const button = container.querySelector<HTMLButtonElement>('.cinder-filter-bar__menu-button')!;
     expect(textOf(button)).toBe('Filter');
     expect(button.getAttribute('aria-label')).toBe('Filter');
+    expect(
+      container
+        .querySelector('.cinder-select[role="combobox"]')
+        ?.getAttribute('data-cinder-compact-touch'),
+    ).toBe('');
     const controls = [...container.querySelector('.cinder-filter-bar__row')!.children].filter(
       (child) => textOf(child) !== '',
     );
