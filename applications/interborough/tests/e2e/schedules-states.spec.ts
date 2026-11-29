@@ -203,6 +203,57 @@ for (const width of WIDTHS) {
 }
 
 for (const width of WIDTHS) {
+  test(`a slow first schedule read offers Cancel, then retries without accepting its late answer, at ${width} pixels`, async ({
+    page,
+    checkA11y,
+  }) => {
+    await page.clock.install();
+    await page.setViewportSize({ width, height: 900 });
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const unrouteScheduleRead = await routeScheduleRead(page, async (route) => {
+      await held;
+      await route.fallback();
+    });
+    await page.goto('/schedules?status=paused');
+    const main = page.locator('main');
+    const rows = main.locator('.cinder-skeleton-row');
+
+    await expect(rows).toHaveCount(4);
+    await page.clock.runFor(9_700);
+    const status = main.locator('.cinder-skeleton-status');
+    await expect(status.getByRole('button', { name: 'Cancel', exact: true })).toHaveCount(0);
+    await page.clock.runFor(1);
+    await expect(status).toContainText(
+      'Still loading schedules. This is taking longer than usual.',
+    );
+    await expect(status.getByRole('button', { name: 'Cancel', exact: true })).toContainClass(
+      'button-variant-ghost',
+    );
+    await expect(page.getByRole('region', { name: 'Connection problem' })).toHaveCount(0);
+    await captureForDesignReview(page, {
+      route: '/schedules?status=paused',
+      state: 'loading slow',
+      source: SOURCE,
+    });
+    await checkA11y(`schedules slow loading at ${width}px`);
+
+    await status.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await expect(
+      main.getByRole('heading', { level: 2, name: 'Couldn’t load schedules' }),
+    ).toBeVisible();
+    await expect(page).toHaveURL(/\/schedules\?status=paused$/);
+
+    release();
+    await unrouteScheduleRead();
+    await main.getByRole('button', { name: 'Try again' }).click();
+    await expect(main.locator('li[data-schedule]')).not.toHaveCount(0);
+  });
+}
+
+for (const width of WIDTHS) {
   test(`a first load that failed is the error state under the header, with the header's "+" inert and no banner, at ${width} pixels`, async ({
     page,
     checkA11y,

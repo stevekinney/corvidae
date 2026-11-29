@@ -109,7 +109,10 @@
   // Every schedule is read once and narrowed here, because each segment carries a count of its own.
   const listQuery = createQuery(() => ({
     queryKey: [...queryKeys.schedules.list({}), principalQueryScope(principal.principal)],
-    queryFn: () => fetchScheduleList(client, {}),
+    // The generated client cannot recall an already-sent list request. Racing it with TanStack's
+    // signal still lets Cancel settle this query and prevents a late answer from replacing its retry.
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      abortable(fetchScheduleList(client, {}), signal),
     enabled: !readGate.disabled,
     placeholderData: () => undefined,
   }));
@@ -117,13 +120,45 @@
   // A read that failed with nothing to show replaces the list; one that failed over schedules
   // already read leaves them in place under a banner, which counts down to the next try the way the
   // shell's does for a server that gives no answer.
-  const failedFirstLoad = $derived(listQuery.isError && listQuery.data === undefined);
+  let cancelled = $state(false);
+  const failedFirstLoad = $derived(
+    (listQuery.isError && listQuery.data === undefined) || cancelled,
+  );
   const refetchFailed = $derived(listQuery.isRefetchError && listQuery.data !== undefined);
 
   /** Reads the list again, and the frame's own probe of it, so what the frame says follows. */
   function retry(): void {
+    cancelled = false;
     void listQuery.refetch();
     void queryClient.refetchQueries({ queryKey: queryKeys.view('schedules', null) });
+  }
+
+  /** Leaves the list read without accepting a late answer from the client that cannot recall it. */
+  function cancelLoading(): void {
+    cancelled = true;
+    void queryClient.cancelQueries({ queryKey: queryKeys.schedules.list({}) });
+  }
+
+  /** Rejects when TanStack cancels its read, even if the generated client finishes its request later. */
+  function abortable<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
+    return new Promise<T>((resolve, reject) => {
+      const stop = (): void => reject(new DOMException('Canceled', 'AbortError'));
+      if (signal.aborted) {
+        stop();
+        return;
+      }
+      signal.addEventListener('abort', stop, { once: true });
+      void work.then(
+        (value) => {
+          signal.removeEventListener('abort', stop);
+          resolve(value);
+        },
+        (error: unknown) => {
+          signal.removeEventListener('abort', stop);
+          reject(error);
+        },
+      );
+    });
   }
 
   // The tries after a failed refresh back off and count, as the connection's do (rows 70u, 15k).
@@ -371,6 +406,7 @@
         onSegmentChange={(value) => setFilter('status', value as ScheduleSegment)}
         onFacetChange={changeFacet}
         onFilterRemove={(key) => setFilter(key, undefined)}
+        onCancel={cancelLoading}
       />
     {:else if nothingYet}
       <!-- The one list-page first use (owner report, 2026-11-19): unboxed, the Schedules icon, and
