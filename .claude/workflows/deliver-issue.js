@@ -558,9 +558,10 @@ function dispatchEvidence(issue, worktree, branch, head, reviewReference) {
     [
       `Dispatch the evidence run of ${issue}. Invoke no skills. Change nothing in the repository.`,
       `cd ${worktree}. Run \`git fetch origin main ${branch}\` and confirm \`git rev-parse HEAD\` equals ${head}; if it differs, return dispatched false and an error.`,
-      'First run `bun scripts/chef/targeted-run.ts --dry-run --json` and read ref, inputs, command and requiresFullRun (treat an absent requiresFullRun as false). If requiresFullRun is true, dispatch nothing: return dispatched false with those fields.',
+      `The worktree's local branch is not the pushed branch, so every targeted-run.ts command below names the pushed branch with --ref ${branch}.`,
+      `First run \`bun scripts/chef/targeted-run.ts --dry-run --json --ref ${branch}\` and read ref, inputs, command and requiresFullRun (treat an absent requiresFullRun as false). If requiresFullRun is true, dispatch nothing: return dispatched false with those fields.`,
       `The coordinator accepted the local review. Use git rev-parse --path-format=absolute --git-common-dir to find the main checkout (the parent of the common .git directory). Create tmp/chef/discretionary-ci there and use ${decisionName} in that directory as the absolute decisionFile.`,
-      `Record approval with bun scripts/chef/targeted-run.ts --approve <decisionFile> --head ${head} --review-ref <reference>, passing ${JSON.stringify(reviewReference)} as the literal review reference. Then run bun scripts/chef/targeted-run.ts --decision <decisionFile> --json once. Use the same ref and lane options for the plan, approval and dispatch.`,
+      `Record approval with bun scripts/chef/targeted-run.ts --approve <decisionFile> --head ${head} --review-ref <reference> --ref ${branch}, passing ${JSON.stringify(reviewReference)} as the literal review reference. Then run bun scripts/chef/targeted-run.ts --decision <decisionFile> --json --ref ${branch} once. Use the same ref and lane options for the plan, approval and dispatch.`,
       'Read the run ID from the dispatch receipt. If GitHub returned no ID or URL, list the targeted workflow runs for the exact ref and head, and accept only a single run created since the recorded decisionFile.attempt time. Read the chosen run again with gh run view <id> --json headSha. If its identity is uncertain, return dispatched false with the problem and decisionFile. Return dispatched true, runId, headSha, url, decisionFile, ref, inputs, command and requiresFullRun.',
     ].join('\n'),
     {
@@ -783,7 +784,7 @@ function evidenceRequest(issue, run, built, head, evidence, verdict, override, c
     startingBase: normalizeCommitSha(built.startingBase),
     revision: head,
     branch: built.branch,
-    ref: evidence.dispatch.ref,
+    ref: built.branch,
     ciRun: evidence.dispatch.runId,
     ciUrl: evidence.dispatch.url === undefined ? null : evidence.dispatch.url,
     inputs: evidence.dispatch.inputs === undefined ? null : evidence.dispatch.inputs,

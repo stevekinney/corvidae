@@ -286,9 +286,15 @@ export const VIEW_COPY: Readonly<Record<ViewName, ViewCopy>> = {
       description: 'The server did not answer. Check that the host is running, then try again.',
     },
     forbidden: { title: FORBIDDEN_COPY.title('Goals') },
-    notFound: {
-      title: 'This goal doesn’t exist',
-      description: NOT_FOUND_COPY.description,
+    notFoundByPattern: {
+      '/goals/:goal': {
+        title: 'Goal not found',
+        description:
+          'This goal doesn’t exist, or it was removed. Check the link, or go back to the list.',
+        back: { label: 'Back to goals', href: '/goals' },
+        searchHidden: true,
+        icon: 'goal',
+      },
     },
   },
   hooks: {

@@ -52,6 +52,7 @@
         "@lostgradient/connected-apps": "workspace:*",
         "@lostgradient/credentials": "workspace:*",
         "@lostgradient/cryptography": "workspace:*",
+        "@lostgradient/editor": "workspace:*",
         "@lostgradient/environmentalist": "catalog:",
         "@lostgradient/hoard": "workspace:*",
         "@lostgradient/interborough-plugin": "workspace:*",
