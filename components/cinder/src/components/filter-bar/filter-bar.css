@@ -183,7 +183,8 @@
   }
 
   /* An applied facet is a tinted chip with a solid edge: the accent fill says it filters now. It
-   * is drawn after the chips still waiting for a value (the bar orders them). */
+   * is drawn after the chips still waiting for a value (the bar orders them), unless the bar asks for
+   * `appliedPlacement="leading"`, which draws the applied chips first. */
   .cinder-filter-bar__chip[data-cinder-applied] {
     border-style: solid;
     border-color: var(--cinder-accent-border);

@@ -928,6 +928,152 @@ describe('FilterBar custom facets', () => {
   });
 });
 
+describe('FilterBar appliedPlacement (COR-2815)', () => {
+  const STATUS = {
+    type: 'choice' as const,
+    key: 'status',
+    label: 'Status',
+    multiple: false,
+    options: [{ value: 'failed', label: 'Failed' }],
+  };
+  const TYPE = {
+    type: 'choice' as const,
+    key: 'type',
+    label: 'Type',
+    multiple: false,
+    options: [{ value: 'chat', label: 'Chat' }],
+  };
+  const KIND_CHIP = {
+    type: 'choice' as const,
+    key: 'kindChip',
+    label: 'Kind',
+    options: [{ value: 'fact', label: 'Fact' }],
+  };
+  const STARTED = { type: 'toggle' as const, key: 'started', label: 'Started' };
+  const workflowId = createRawSnippet(() => ({
+    render: () => '<input aria-label="Workflow ID" />',
+    setup: () => {},
+  }));
+  const WORKFLOW_ID = {
+    type: 'custom' as const,
+    key: 'workflowId',
+    label: 'Workflow ID',
+    control: workflowId,
+  };
+  const FACETS = [STATUS, TYPE, KIND_CHIP, STARTED, WORKFLOW_ID];
+  const TYPE_APPLIED = { key: 'type', value: 'chat', label: 'Type' };
+  const STATUS_APPLIED = { key: 'status', value: 'failed', label: 'Status' };
+  const KIND_APPLIED = { key: 'kindChip', value: 'fact', label: 'Kind', values: ['fact'] };
+
+  /** What each control of the row reads, in DOM order. */
+  function rowOrder(container: HTMLElement): string[] {
+    return [
+      ...container.querySelectorAll(
+        '.cinder-filter-bar__row .cinder-filter-bar__chip, .cinder-filter-bar__row .cinder-filter-bar__toggle, .cinder-filter-bar__row .cinder-filter-bar__facet',
+      ),
+    ].map((control) => {
+      const field = control.querySelector('input');
+      return field === null ? textOf(control) : (field.getAttribute('aria-label') ?? '');
+    });
+  }
+
+  test('leads with every applied filter in appliedFilters order, then the add chips, then the controls', async () => {
+    const { container, rerender } = render(FilterBar, {
+      layout: 'wide',
+      searchVisible: false,
+      appliedPlacement: 'leading',
+      facets: FACETS,
+      appliedFilters: [TYPE_APPLIED, STATUS_APPLIED],
+    });
+    expect(
+      container.querySelector('.cinder-filter-bar')?.getAttribute('data-cinder-applied-placement'),
+    ).toBe('leading');
+    expect(rowOrder(container)).toEqual([
+      'Type: Chat',
+      'Status: Failed',
+      'Kind',
+      'Started',
+      'Workflow ID',
+    ]);
+    // A filter that is newly applied lands where appliedFilters puts it.
+    await rerender({ appliedFilters: [TYPE_APPLIED, STATUS_APPLIED, KIND_APPLIED] } as never);
+    flushSync();
+    expect(rowOrder(container)).toEqual([
+      'Type: Chat',
+      'Status: Failed',
+      'Kind: Fact',
+      'Started',
+      'Workflow ID',
+    ]);
+  });
+
+  test('an applied toggle, a filter no facet draws and a menu-only facet lead too, in appliedFilters order', () => {
+    const { container } = render(FilterBar, {
+      layout: 'wide',
+      searchVisible: false,
+      appliedPlacement: 'leading',
+      facets: [KIND_CHIP, STARTED, { ...WORKFLOW_ID, menuOnly: true }, KIND],
+      appliedFilters: [
+        { key: 'workflowId', value: 'wf_1', label: 'Workflow ID' },
+        { key: 'updated', value: 'Last 24 hours', label: 'Updated' },
+        { key: 'started', value: 'true', label: 'Started' },
+      ],
+    });
+    expect(
+      [
+        ...container.querySelectorAll(
+          '.cinder-filter-bar__row .cinder-filter-bar__chip, .cinder-filter-bar__row .cinder-filter-bar__toggle, .cinder-filter-bar__row .cinder-filter-bar__facet',
+        ),
+      ].map((control) => textOf(control)),
+    ).toEqual([
+      'Workflow ID: wf_1',
+      'Updated: Last 24 hours',
+      'Started',
+      'Kind',
+      // The select facet, last: its label is read to assistive technology ahead of its value.
+      'Kind Kind: All',
+    ]);
+  });
+
+  test('draws the default order without the prop, and no marker on the root', () => {
+    const { container } = render(FilterBar, {
+      layout: 'wide',
+      searchVisible: false,
+      facets: FACETS,
+      appliedFilters: [TYPE_APPLIED, STATUS_APPLIED],
+    });
+    expect(
+      container.querySelector('.cinder-filter-bar')?.hasAttribute('data-cinder-applied-placement'),
+    ).toBe(false);
+    expect(rowOrder(container)).toEqual([
+      'Kind',
+      'Started',
+      'Workflow ID',
+      'Status: Failed',
+      'Type: Chat',
+    ]);
+  });
+
+  test('a chip that gains a value keeps its open popover', async () => {
+    const { container, rerender } = render(FilterBar, {
+      layout: 'wide',
+      searchVisible: false,
+      appliedPlacement: 'leading',
+      facets: [KIND_CHIP, STATUS],
+      appliedFilters: [STATUS_APPLIED],
+    });
+    const trigger = chipTrigger(container, 'Kind');
+    await fireEvent.click(trigger);
+    flushSync();
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    await rerender({ appliedFilters: [STATUS_APPLIED, KIND_APPLIED] } as never);
+    flushSync();
+    const after = chipTrigger(container, 'Kind');
+    expect(after).toBe(trigger);
+    expect(after.getAttribute('aria-expanded')).toBe('true');
+  });
+});
+
 describe('FilterBar pressed toggle (COR-2535)', () => {
   test('is a quiet tint with its tone dot as the one mark, and no check', () => {
     const rule =

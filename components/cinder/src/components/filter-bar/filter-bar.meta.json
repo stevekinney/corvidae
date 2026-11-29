@@ -2,11 +2,12 @@
   "$schema": "../../../../../packages/component-tooling/src/schemas/component-meta.schema.json",
   "category": "form",
   "status": "beta",
-  "purpose": "Single-row filtering toolbar for list views: status segments, select and chip facets, a search field, and a collapse to a select and a Filter menu on narrow screens. Server markup is the wide form, wrapped, until the client measures.",
+  "purpose": "Single-row filtering toolbar for list views: segments, select and chip facets, a search field, and a Filter menu on narrow screens. Server markup wraps until measured.",
   "tags": ["form", "filter"],
   "useWhen": [
     "Filtering a list or table by several dimensions at once, such as status, who started it, and which agent ran it.",
-    "Showing applied filters as tinted chips that read \"Agent: Tool runner\" and can be removed in place."
+    "Showing applied filters as tinted chips that read \"Agent: Tool runner\" and can be removed in place.",
+    "Drawing the applied chips first, in the order of the query, then the add chips: set appliedPlacement=\"leading\"."
   ],
   "avoidWhen": [
     {
