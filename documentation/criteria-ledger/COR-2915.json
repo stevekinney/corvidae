@@ -1,0 +1,34 @@
+{
+  "issue": "COR-2915",
+  "branch": "worktree-agent-a6bdd1a6516553e6b",
+  "checkedAt": "cd73880669170634dc68c1bf76e500c74dda8dd2",
+  "briefVersion": "076275841fde",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "delivery-request.ts takes repeatable --shared-failure <job>=<evidence> (a gate-run.ts control --json file or a run id on another branch) and records each entry in the digest-pinned request; shared-failures.test.ts 'accepting a shared failure' and delivery-shared-failures.integration.test.ts 'records each entry in the digest-pinned request' and 'accepts a control result file as evidence and pins its digest'"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "check, directMerge and mergeGate pass a bound run whose every failed job is covered, the Evidence aggregate included, and refuse an uncovered failed job or an unrecorded red run: delivery-shared-failures.integration.test.ts (check, directMerge both outcomes), merge-gate-shared-failures.integration.test.ts (mergeGate dry run, three outcomes), shared-failures.test.ts 'what a recorded entry covers'. deliver() itself only forwards to those two merge routes and is not called by a test"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "prepare refuses a control whose base passed or failed on other tests, a run whose job passed, did not fail, failed on other test names, or sits on the delivery branch or head, and a job the bound run did not fail: shared-failures.test.ts 'refusing evidence that does not show the same failure' and delivery-shared-failures.integration.test.ts 'refuses an entry whose evidence does not show the same failure'"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "renderDeliver and renderMemberCompletion list each accepted entry with its evidence: shared-failures.test.ts 'the report lists each accepted shared failure with its evidence'"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "deliver.test.ts, delivery-request.integration.test.ts and deliver.integration.test.ts pass unmodified (exit 0, 118 pass); no existing test file was edited"
+    }
+  ]
+}
