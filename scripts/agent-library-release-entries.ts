@@ -3,14 +3,22 @@ import bungalow from '../packages/bungalow/package.json';
 import conversationalist from '../packages/conversationalist/package.json';
 
 import operative from '../packages/operative/package.json';
+import workerdTesting from '../testing/workerd/package.json';
 
-export const libraryManifests = { armorer, bungalow, conversationalist, operative };
+export const libraryManifests = {
+  armorer,
+  bungalow,
+  conversationalist,
+  operative,
+  'workerd-testing': workerdTesting,
+};
 
 // Workspace manifests expose the imports used in Corvidae. npm also exposes
 // the documented entry points of the previously published libraries.
 export const releaseEntries = {
   bungalow: bungalow.exports,
   operative: operative.exports,
+  'workerd-testing': workerdTesting.exports,
   armorer: {
     './mcp': './src/integrations/mcp/index.ts',
     './core': './src/core/index.ts',

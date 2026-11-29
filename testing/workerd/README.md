@@ -1,5 +1,9 @@
 # `@lostgradient/workerd-testing`
 
+## Workspace usage
+
+Name it in `devDependencies` as `@lostgradient/workerd-testing`.
+
 `withWorker` bundles a Worker entry with Bun using the `workerd`, `worker`, and `browser` conditions, then runs it in Miniflare's workerd runtime. The helper uses the shared `WORKERD_COMPATIBILITY_DATE` and enables `nodejs_compat` for every Worker.
 
 ```ts

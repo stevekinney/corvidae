@@ -290,6 +290,7 @@ describe('publishedModuleMap', () => {
       '@lostgradient/editor': 'components/editor',
       '@lostgradient/markdown': 'packages/markdown',
       '@lostgradient/weft': 'packages/weft',
+      '@lostgradient/workerd-testing': 'testing/workerd',
     };
     expect(Object.keys(surface.packages).toSorted()).toEqual(Object.keys(roots));
 

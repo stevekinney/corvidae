@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { libraryManifests, releaseEntries } from './agent-library-release-entries.ts';
 
 const library = z
-  .enum(['armorer', 'bungalow', 'conversationalist', 'operative'])
+  .enum(['armorer', 'bungalow', 'conversationalist', 'operative', 'workerd-testing'])
   .parse(process.argv[2]);
 const tarballs = process.argv.slice(3).map((file) => resolve(file));
 if (tarballs.length < 1 || tarballs.length > 2) {
@@ -94,6 +94,34 @@ try {
     `,
     );
     await $`node ${nodeVerificationFile}`.cwd(consumer);
+  } else if (library === 'workerd-testing') {
+    // The installed helper bundles a Worker with Bun and runs it under workerd, so one bun test
+    // starts a Worker and asserts its response.
+    await Bun.write(
+      join(consumer, 'worker.ts'),
+      "export default { fetch: () => new Response('installed worker') };",
+    );
+    const verificationFile = join(consumer, 'verify.test.ts');
+    await Bun.write(
+      verificationFile,
+      `
+      import { expect, test } from 'bun:test';
+      import { WORKERD_COMPATIBILITY_DATE, withWorker } from '@lostgradient/workerd-testing';
+
+      test('the installed package starts a Worker and returns its response', async () => {
+        expect(WORKERD_COMPATIBILITY_DATE).toMatch(/^\\d{4}-\\d{2}-\\d{2}$/);
+        // Miniflare resolves the Worker's module path against the working directory, and the
+        // verifier runs from the repository while this consumer sits outside it.
+        process.chdir(import.meta.dir);
+        const body = await withWorker(
+          { entry: new URL('./worker.ts', import.meta.url).pathname },
+          async ({ dispatchFetch }) => (await dispatchFetch('https://example.test/')).text(),
+        );
+        expect(body).toBe('installed worker');
+      });
+    `,
+    );
+    await $`bun ${join(import.meta.dir, 'bun-test.ts')} ${verificationFile}`;
   } else if (library === 'operative') {
     const bunTestingEntries = new Set([
       '@lostgradient/operative/decision-testing',

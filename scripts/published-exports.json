@@ -377,6 +377,14 @@
           "default": "./dist/templates/types.js"
         }
       }
+    },
+    "@lostgradient/workerd-testing": {
+      "exports": {
+        ".": {
+          "types": "./dist/index.d.ts",
+          "default": "./dist/index.js"
+        }
+      }
     }
   }
 }
