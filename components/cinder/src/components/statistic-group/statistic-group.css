@@ -98,6 +98,18 @@
     border: 0;
     border-radius: var(--cinder-radius-surface);
     background: var(--cinder-surface-raised);
+    position: relative;
+  }
+
+  /* The page hairline parts the white group from the white light page; transparent in dark. It is
+     drawn on an overlay, so it takes no layout in either theme (COR-2697). */
+  .cinder-statistic-group[data-cinder-variant='default']::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    border: var(--cinder-border-width) solid var(--_cinder-page-edge);
   }
 
   @media (forced-colors: active) {

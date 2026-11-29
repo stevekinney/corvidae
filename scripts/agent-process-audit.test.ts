@@ -3,9 +3,9 @@ import { describe, expect, test } from 'bun:test';
 import {
   auditProcesses,
   describeFinding,
-  parseWorkingDirectories,
   parseWorktreeRoots,
   stopOrphans,
+  workingDirectoriesOf,
   type AuditInput,
 } from './agent-process-audit.ts';
 import type { ProcessEntry, ProcessTable } from './bun-test-pool.ts';
@@ -50,8 +50,17 @@ describe('parsing', () => {
     expect(parseWorktreeRoots(porcelain)).toEqual([main, worktree]);
   });
 
-  test('reads each working directory from the lsof listing', () => {
-    expect(parseWorkingDirectories(`p10\nfcwd\nn${main}\np11\nfcwd\nn/tmp\n`)).toEqual(
+  test('reads each working directory from the process listing, skipping a process without one', () => {
+    const listed = (pid: number, workingDirectory: string | undefined) => ({
+      pid,
+      parent: 1,
+      command: 'bun',
+      workingDirectory,
+      heldPaths: [],
+    });
+    expect(
+      workingDirectoriesOf([listed(10, main), listed(11, '/tmp'), listed(12, undefined)]),
+    ).toEqual(
       new Map([
         [10, main],
         [11, '/tmp'],

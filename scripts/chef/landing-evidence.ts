@@ -37,6 +37,7 @@ import { designDigest, exclusionResult } from './design-exclusions.ts';
 import { designVerdictPath, failingVerdictRows } from './design-verdict.ts';
 import { changedPaths, landingPlan, type LandingPlan } from './landing-plan.ts';
 import { defaultRunner, type Runner } from './process-runner.ts';
+import { sharedFailureProblem } from './shared-failures.ts';
 
 export interface LandingDependencies {
   /** Answers `gh` and `git` commands; the merge's own runner, so one fake serves a test. */
@@ -159,6 +160,8 @@ function jobsProblem(
 interface BoundRuns {
   ids: ReadonlySet<number>;
   reusableFullIds: ReadonlySet<number>;
+  /** Bound red runs that the request's recorded shared failures cover completely. */
+  sharedIds: ReadonlySet<number>;
 }
 
 function hasCompleteFullReceipt(
@@ -186,6 +189,7 @@ async function checkDigests(
   const batch = batchVerificationPlanDigest(request.members);
   const ids = new Set<number>();
   const reusableFullIds = new Set<number>();
+  const sharedIds = new Set<number>();
   for (const identity of request.ciEvidence ?? []) {
     if (identity.requestKey !== ciEvidenceRequestKey(identity))
       return 'a CI evidence identity does not match its request key';
@@ -198,6 +202,25 @@ async function checkDigests(
       return `CI evidence for ${identity.workflowPath} could not be read`;
     }
     const run = observed[0];
+    // A red bound run covered by recorded shared failures is bound and covers the head, though it
+    // has no receipt: `validateDeliveryCiEvidence` checked its identity through the same finder.
+    if (
+      observed.length === 1 &&
+      run !== undefined &&
+      'state' in run &&
+      run.state === 'failed' &&
+      identity.workflowPath === FULL_WORKFLOW &&
+      request.sharedFailures !== undefined
+    ) {
+      const problem = sharedFailureProblem(run, request.sharedFailures);
+      if (problem !== undefined)
+        return `run ${run.id} is red and not covered by the recorded shared failures: ${problem}`;
+      if (!listed.some((entry) => entry.id === run.id && entry.path === identity.workflowPath))
+        return `run ${run.id} is not among the workflow runs on the head`;
+      ids.add(run.id);
+      sharedIds.add(run.id);
+      continue;
+    }
     if (observed.length !== 1 || run === undefined || 'state' in run)
       return `CI evidence for ${identity.workflowPath} is not one finished authenticated run`;
     const listedRun = listed.find((entry) => entry.id === run.id);
@@ -243,7 +266,7 @@ async function checkDigests(
     )
       reusableFullIds.add(run.id);
   }
-  return { ids, reusableFullIds };
+  return { ids, reusableFullIds, sharedIds };
 }
 
 function checkRuns(
@@ -279,6 +302,10 @@ function checkRuns(
       continue;
     }
     if (run.conclusion !== 'failure' && run.conclusion !== 'timed_out') continue;
+    if (bound.sharedIds.has(run.id)) {
+      covering.push(run);
+      continue;
+    }
     // A red run may stay beside a green covering run when `main` has all of its failures; it never
     // covers a head itself.
     try {
@@ -319,7 +346,7 @@ export async function validateLandingEvidence(
   if (elsewhere !== undefined)
     return `run ${elsewhere.id} is on ${elsewhere.head}, not the head ${request.revision}`;
 
-  let bound: BoundRuns = { ids: new Set(), reusableFullIds: new Set() };
+  let bound: BoundRuns = { ids: new Set(), reusableFullIds: new Set(), sharedIds: new Set() };
   if ((request.ciEvidence ?? []).length > 0) {
     const result = await checkDigests(
       verification,

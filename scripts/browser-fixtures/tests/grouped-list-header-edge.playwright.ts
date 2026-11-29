@@ -148,6 +148,82 @@ for (const width of [375, 1280] as const) {
         title: textLeft('.cinder-grouped-list-item__title'),
       };
     });
-    expect(Math.abs(lefts.header - lefts.title)).toBeLessThanOrEqual(1);
+    // Exact, not within 1px: a 1px border that a transparent edge still takes once slipped through.
+    expect(Math.abs(lefts.header - lefts.title)).toBeLessThan(0.5);
+  });
+
+  // The white light page (COR-2697) edges a GroupedList group with the page hairline, but a modal
+  // drawer is the surface, not the page: the group draws no hairline there, so the header that lines
+  // up with the row text never sits inside a visible edge (owner decision, 2026-11-28).
+  test(`in light, a group draws the page hairline on the page but none in a modal drawer at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.emulateMedia({ colorScheme: 'light' });
+    await openFixture(page, 'drawer', { fixtureName: 'sheet-header-bar' });
+    await expect(page.locator('.cinder-drawer__body .cinder-grouped-list')).toBeVisible();
+    const edges = await page.evaluate(() => {
+      const alpha = (element: Element | null) => {
+        if (element === null) throw new Error('missing group');
+        // The page edge is drawn on the group's `::after` overlay, which takes no layout.
+        const colour = getComputedStyle(element, '::after').borderTopColor;
+        const parts = colour.match(/[\d.]+/g)?.map(Number) ?? [];
+        return colour.startsWith('rgba') || colour.includes('/') ? (parts.at(-1) ?? 0) : 1;
+      };
+      return {
+        sheet: alpha(document.querySelector('.cinder-drawer__body .cinder-grouped-list__group')),
+        page: alpha(
+          [...document.querySelectorAll('.cinder-grouped-list__group')].find(
+            (group) => group.closest('.cinder-drawer') === null,
+          ) ?? null,
+        ),
+      };
+    });
+    expect(edges.sheet).toBe(0);
+    expect(edges.page).toBeGreaterThan(0);
+  });
+
+  // A non-modal drawer is a region of the page, not a surface over it, so its group keeps the page
+  // hairline (design review round 2: no capture or test showed this case).
+  test(`in light, a group in a non-modal drawer draws the page hairline at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.emulateMedia({ colorScheme: 'light' });
+    await openFixture(page, 'drawer', { fixtureName: 'non-modal-grouped' });
+    const group = page.locator('.cinder-drawer__body .cinder-grouped-list__group');
+    await expect(group).toBeVisible();
+    const edge = await group.evaluate((element) => {
+      const style = getComputedStyle(element, '::after');
+      const colour = style.borderTopColor;
+      const parts = colour.match(/[\d.]+/g)?.map(Number) ?? [];
+      const alpha = colour.startsWith('rgba') || colour.includes('/') ? (parts.at(-1) ?? 0) : 1;
+      return { alpha, width: Number.parseFloat(style.borderTopWidth) };
+    });
+    expect(edge.alpha).toBeGreaterThan(0);
+    expect(edge.width).toBeGreaterThan(0);
+  });
+}
+
+// The page edge takes no layout in either theme (COR-2697, design review round 1): a group's own box
+// has no border, so a transparent edge in dark or in a modal drawer moves nothing.
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`in ${colorScheme}, a GroupedList group's own box has no border`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme });
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(fixtureRoute('grouped-list-header-edge'), { waitUntil: 'load' });
+    const widths = await page.locator('.cinder-grouped-list__group').evaluateAll((groups) =>
+      groups.map((group) => {
+        const style = getComputedStyle(group);
+        return [
+          style.borderTopWidth,
+          style.borderRightWidth,
+          style.borderBottomWidth,
+          style.borderLeftWidth,
+        ];
+      }),
+    );
+    expect(widths.length).toBeGreaterThan(0);
+    for (const sides of widths) expect(sides).toEqual(['0px', '0px', '0px', '0px']);
   });
 }
