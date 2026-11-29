@@ -29,6 +29,27 @@ function dockedBox(height: number): DOMRect {
   return { height, top: window.innerHeight - height, bottom: window.innerHeight } as DOMRect;
 }
 
+/**
+ * Measures every HTMLElement as `box()` until the returned restore runs. The restore puts back the
+ * prototype's own property exactly, deleting it when there was none: assigning the inherited
+ * method back would leave an own `HTMLElement.prototype.getBoundingClientRect` that shadows a
+ * later file's `Element.prototype` stub in the same process.
+ */
+function measureHtmlElements(box: () => DOMRect): () => void {
+  const own = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'getBoundingClientRect');
+  Object.defineProperty(HTMLElement.prototype, 'getBoundingClientRect', {
+    configurable: true,
+    writable: true,
+    value: box,
+  });
+  return () => {
+    if (own) Object.defineProperty(HTMLElement.prototype, 'getBoundingClientRect', own);
+    else Reflect.deleteProperty(HTMLElement.prototype, 'getBoundingClientRect');
+  };
+}
+
+const HAD_OWN_RECT = Object.hasOwn(HTMLElement.prototype, 'getBoundingClientRect');
+
 class TestResizeObserver {
   static instances: TestResizeObserver[] = [];
   private readonly callback: ResizeObserverCallback;
@@ -175,13 +196,12 @@ describe('DockedActionBar off state (row 56e)', () => {
 describe('DockedActionBar and the page (rows 04u, 04w)', () => {
   test('updates its published height when ResizeObserver reports a changed bar', () => {
     const originalResizeObserver = Object.getOwnPropertyDescriptor(globalThis, 'ResizeObserver');
-    const originalRect = HTMLElement.prototype.getBoundingClientRect;
     let height = 71.2;
     Object.defineProperty(globalThis, 'ResizeObserver', {
       configurable: true,
       value: TestResizeObserver,
     });
-    HTMLElement.prototype.getBoundingClientRect = () => dockedBox(height);
+    const restoreRect = measureHtmlElements(() => dockedBox(height));
 
     try {
       const bar = document.createElement('div');
@@ -195,7 +215,7 @@ describe('DockedActionBar and the page (rows 04u, 04w)', () => {
       stop();
       expect(rootProperty(DOCKED_BAR_HEIGHT_PROPERTY)).toBe('');
     } finally {
-      HTMLElement.prototype.getBoundingClientRect = originalRect;
+      restoreRect();
       if (originalResizeObserver) {
         Object.defineProperty(globalThis, 'ResizeObserver', originalResizeObserver);
       } else {
@@ -220,8 +240,7 @@ describe('DockedActionBar and the page (rows 04u, 04w)', () => {
   });
 
   test('publishes its height while mounted and removes it on unmount', async () => {
-    const original = HTMLElement.prototype.getBoundingClientRect;
-    HTMLElement.prototype.getBoundingClientRect = () => dockedBox(71.2);
+    const restoreRect = measureHtmlElements(() => dockedBox(71.2));
     try {
       const { unmount } = render(DockedActionBar, { actions: textSnippet('buttons') });
       await waitUntil(() => rootProperty(DOCKED_BAR_HEIGHT_PROPERTY) !== '');
@@ -229,8 +248,14 @@ describe('DockedActionBar and the page (rows 04u, 04w)', () => {
       unmount();
       expect(rootProperty(DOCKED_BAR_HEIGHT_PROPERTY)).toBe('');
     } finally {
-      HTMLElement.prototype.getBoundingClientRect = original;
+      restoreRect();
     }
+  });
+
+  test('leaves no own getBoundingClientRect on HTMLElement.prototype behind it', () => {
+    // A leftover own property shadowed Table's Element.prototype stub when both files ran in one
+    // process, and Table's container test hung until the hang guard.
+    expect(Object.hasOwn(HTMLElement.prototype, 'getBoundingClientRect')).toBe(HAD_OWN_RECT);
   });
 
   test('publishes the keyboard inset while mounted', async () => {
