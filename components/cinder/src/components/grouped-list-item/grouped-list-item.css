@@ -312,13 +312,18 @@
   /* The disclosure chevron says the whole row opens, so it centres on the row (COR-2688, owner: "Look
      at the alignment of the caret on these rows"), at every width and in every row form: it is
      placed against the row, out of the content's wrapping, and its column is reserved as the
-     content's end padding (below). It takes no pointer, so a press on it reaches the row's link. */
+     content's end padding (below). It takes no pointer, so a press on it reaches the row's link.
+     The box covers the whole row and pushes the glyph to the inline end with `justify-content`,
+     which follows the row's direction at run time; a one-sided `inset-inline-end` is lowered by the
+     CSS bundler to `right:` with a `:lang()` switch, and lands on the text in a `dir="rtl"` row whose
+     language it does not list. */
   .cinder-grouped-list-item__chevron {
     position: absolute;
-    inset-block: 0;
-    inset-inline-end: var(--cinder-space-2);
-    display: inline-flex;
+    inset: 0;
+    display: flex;
     align-items: center;
+    justify-content: flex-end;
+    padding-inline-end: var(--cinder-space-2);
     color: var(--cinder-text-subtle);
     pointer-events: none;
   }

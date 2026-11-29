@@ -295,7 +295,7 @@ test.describe('GroupedList layout', () => {
           '.cinder-grouped-list-item__title',
           '.cinder-grouped-list-item__subtitle',
           '.cinder-grouped-list-item__trailing',
-          '.cinder-grouped-list-item__chevron',
+          '.cinder-grouped-list-item__chevron svg',
           '.cinder-grouped-list-item__content',
         ].map(async (selector) => (await row.locator(selector).boundingBox())!),
       );
@@ -347,7 +347,7 @@ test.describe('GroupedList layout', () => {
         [
           row,
           row.locator('.cinder-grouped-list-item__title'),
-          row.locator('.cinder-grouped-list-item__chevron'),
+          row.locator('.cinder-grouped-list-item__chevron svg'),
         ].map(async (locator) => (await locator.boundingBox())!),
       );
       const titleCentre = titleBox!.y + titleBox!.height / 2;

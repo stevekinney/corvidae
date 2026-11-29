@@ -47,7 +47,7 @@ describe('GroupedListItem', () => {
     // One line, on the title's first line; the chevron centres on the row instead (COR-2688).
     expect(css).toMatch(/\.cinder-grouped-list-item__trailing \{[^}]*white-space: nowrap/);
     expect(css).toMatch(/\.cinder-grouped-list-item__trailing \{[^}]*align-self: flex-start/);
-    expect(css).toMatch(/\.cinder-grouped-list-item__chevron \{[^}]*inset-block: 0/);
+    expect(css).toMatch(/\.cinder-grouped-list-item__chevron \{[^}]*inset: 0/);
     expect(css).toMatch(
       /\.cinder-grouped-list-item--actions, \.cinder-grouped-list-item--trailing, \.cinder-grouped-list-item--timed \{ container: cinder-grouped-list-item \/ inline-size; \}/,
     );

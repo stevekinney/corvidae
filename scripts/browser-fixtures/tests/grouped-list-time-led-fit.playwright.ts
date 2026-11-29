@@ -303,7 +303,7 @@ test.describe('Time-led row fit', () => {
         await expect(row).toBeVisible();
         const [rowBox, chevronBox] = await Promise.all([
           row.boundingBox(),
-          row.locator('.cinder-grouped-list-item__chevron').boundingBox(),
+          row.locator('.cinder-grouped-list-item__chevron svg').boundingBox(),
         ]);
         expect(
           Math.abs(chevronBox!.y + chevronBox!.height / 2 - (rowBox!.y + rowBox!.height / 2)),

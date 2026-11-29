@@ -166,8 +166,12 @@ describe('GroupedListItem chevron column', () => {
     const chevron =
       /\.cinder-grouped-list-item__chevron \{([^}]*)\}/.exec(outsideQueries)?.[1] ?? '';
     expect(chevron).toContain('position: absolute');
-    expect(chevron).toContain('inset-block: 0');
-    expect(chevron).toContain('inset-inline-end: var(--cinder-space-2)');
+    // A symmetric box over the row, the glyph pushed to the inline end by direction-aware flex
+    // alignment: no one-sided inline inset, which the bundler lowers to a physical side.
+    expect(chevron).toContain('inset: 0');
+    expect(chevron).not.toMatch(/inset-inline(-start|-end)?:/);
+    expect(chevron).toContain('justify-content: flex-end');
+    expect(chevron).toContain('padding-inline-end: var(--cinder-space-2)');
     expect(chevron).toContain('align-items: center');
     // Drawn over the link's cover, so it takes no pointer: a press on it opens the row.
     expect(chevron).toContain('pointer-events: none');
