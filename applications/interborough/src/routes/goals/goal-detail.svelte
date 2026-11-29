@@ -456,6 +456,7 @@
       open={confirmingStop}
       title={copy.stop.title(name ?? found.goalRunId)}
       description={stopDescription(found)}
+      cancelLabel={copy.stop.keepRunning}
       confirmLabel={copy.stopAction}
       busyLabel={copy.stop.busy}
       destructive

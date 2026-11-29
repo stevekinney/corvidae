@@ -400,6 +400,7 @@ describe('the hooks list', () => {
     expect(lineTwo(view.container, 'broken')).toBe(
       'When a review is waiting or a schedule misses a run, send a webhook to example.com',
     );
+    expect(broken.queryByText('review.requested', { exact: true })).toBeNull();
     // A hook with no name is titled by its sentence.
     expect(
       within(row(view.container, 'quiet')!).getByRole('link', {

@@ -84,6 +84,16 @@ describe('the list of agents', () => {
 
     const newChat = await findByTestId('agent-new-chat');
     await waitFor(() => expect(newChat.getAttribute('aria-disabled')).toBe('true'));
+    expect(newChat.getAttribute('title')).toBeNull();
+    expect(newChat.closest('.cinder-tooltip-wrapper')).not.toBeNull();
+    expect(newChat.getAttribute('aria-describedby')).toContain('researcher-new-chat-reason');
+
+    newChat.focus();
+    await waitFor(() =>
+      expect(document.querySelector('[role="tooltip"][data-cinder-visible]')?.textContent).toBe(
+        'Connect a provider to start a chat',
+      ),
+    );
   });
 
   test('keeps New chat on for a model agent while the only provider is keyless (COR-2414)', async () => {
@@ -94,6 +104,41 @@ describe('the list of agents', () => {
     await quietFor(100);
     const newChat = await findByTestId('agent-new-chat');
     expect(newChat.getAttribute('aria-disabled')).toBeNull();
+  });
+
+  test('uses Cinder tooltips for the ordered file-agent actions', async () => {
+    const { container, findByTestId, answered } = serveWithProvider({
+      hasKey: false,
+      connected: true,
+    });
+
+    await waitFor(() => expect(answered.providers).toBe(true));
+    const memory = await findByTestId('agent-memory');
+    const chat = await findByTestId('agent-new-chat');
+    const edit = await findByTestId('agent-edit');
+    const actions = container.querySelector('[data-agent="researcher"] .ib-agent-row__actions');
+
+    expect(
+      [...(actions?.querySelectorAll<HTMLElement>('[data-testid]') ?? [])].map(
+        (action) => action.dataset['testid'],
+      ),
+    ).toEqual(['agent-memory', 'agent-new-chat', 'agent-edit']);
+    for (const [action, label] of [
+      [memory, 'Memory of Researcher'],
+      [chat, 'New chat with Researcher'],
+      [edit, 'Edit Researcher'],
+    ] as const) {
+      expect(action.getAttribute('aria-label')).toBe(label);
+      expect(action.getAttribute('title')).toBeNull();
+      expect(action.closest('.cinder-tooltip-wrapper')).not.toBeNull();
+    }
+
+    memory.focus();
+    await waitFor(() =>
+      expect(document.querySelector('[role="tooltip"][data-cinder-visible]')?.textContent).toBe(
+        'Memory of Researcher',
+      ),
+    );
   });
 
   test('shows each agent as a status-first row: its name, identifier and last use, its chats, what waits on the person, and a fixed slot of icon buttons', async () => {

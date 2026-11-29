@@ -59,7 +59,9 @@ describe('SourceDiffViewer: Show all', () => {
     expect(footer.querySelector('[role="status"]')?.textContent?.trim()).toBe(
       'Showing 3 of 7 changed lines',
     );
-    expect(getByRole('button', { name: 'Show all' }).textContent?.trim()).toBe('Show all');
+    const showAll = getByRole('button', { name: 'Show all' });
+    expect(showAll.textContent?.trim()).toBe('Show all');
+    expect(showAll.getAttribute('data-cinder-hit-target')).toBe('44');
     // The old banner above the rows is gone.
     expect(container.querySelector('.cinder-source-diff-viewer__notice')).toBeNull();
   });
