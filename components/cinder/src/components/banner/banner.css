@@ -104,10 +104,11 @@
     grid-row: 1;
     min-width: 0;
     /* A line of words stays readable: the message never runs wider than the owner's ninety-character
-     * measure, and a message that needs two lines splits them evenly, so a wrapped banner reads as
-     * deliberate. The actions stay at the band's trailing edge in their own grid track. */
+     * measure, and it wraps so that its last line is never a lone word (the owner chose `pretty`
+     * over `balance`, 2026-11-29), so a wrapped banner reads as deliberate. The actions stay at the
+     * band's trailing edge in their own grid track. */
     max-inline-size: 90ch;
-    text-wrap: balance;
+    text-wrap: pretty;
   }
 
   /* A glyph at the start, beside the first line of the message, not centred on a two-line message.
@@ -179,6 +180,24 @@
   .cinder-banner__actions button,
   .cinder-banner__actions a {
     white-space: nowrap;
+  }
+
+  /* A message that fits on one line sits on the centre of the action beside it. The row is as
+   * tall as a small button face, taller than a line of text, so the glyph and the message take
+   * the difference as space above their first line: half of what the face leaves over the line.
+   * A message of two lines is taller than the face, the row is the message, the actions centre on
+   * it as before, and the glyph still sits beside the first line. A banner whose actions are
+   * under the message (a narrow one, or one that stacks them) has nothing beside the message to
+   * centre on and takes none of it. */
+  @container cinder-banner (min-width: 35rem) {
+    .cinder-banner:not([data-cinder-variant='feature']):has(> .cinder-banner__actions):not(
+        :has(> .cinder-banner__actions[data-cinder-stacked='true'])
+      )
+      > :is(.cinder-banner__icon, .cinder-banner__content) {
+      padding-block-start: max(0px, calc((var(--_cinder-painted-height-sm) - 1lh) / 2));
+      /* Whole pixels, so the first line and the glyph stay on the pixel grid. */
+      padding-block-start: max(0px, round(calc((var(--_cinder-painted-height-sm) - 1lh) / 2), 1px));
+    }
   }
 
   /* Below 560px of the banner's own width, the actions drop under the message in its column, in a

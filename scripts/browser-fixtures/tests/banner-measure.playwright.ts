@@ -1,14 +1,16 @@
 /// <reference lib="dom" />
 /**
- * A Banner's message keeps the readable measure and wraps evenly, and its action sits at the band's
- * trailing edge: at 1280px the action's right edge is within the band's end padding and it is
- * centred on the message; at 375px the action drops below the message. Measured in a browser on
- * the `alignment` fixture's Unreachable preset, which carries a retry action, in both themes.
+ * A Banner's message keeps the readable measure and its action sits at the band's trailing edge: at
+ * 1280px the action's right edge is within the band's end padding; a message of one line has its
+ * capitals on the centre of the action's face (within a pixel), and a message of two lines is
+ * taller than the face, so the action is centred on the row; at 375px the action drops below the
+ * message. Measured in a browser on the `alignment` fixture's Unreachable preset (which carries a
+ * retry action) and its `one-line` and `two-line` banners, in both themes.
  */
 
 import { loadManifest } from '@lostgradient/testing';
 import { test } from '@lostgradient/testing/playwright/component-page-fixture';
-import { expect } from '@playwright/test';
+import { expect, type Locator } from '@playwright/test';
 import { boxOf } from './first-line-alignment.ts';
 
 const entry = loadManifest().find((candidate) => candidate.slug === 'banner');
@@ -16,6 +18,29 @@ const fixture = entry?.fixtures?.find((candidate) => candidate.name === 'alignme
 
 /** Sub-pixel rounding in layout. */
 const TOLERANCE = 2;
+
+/** The one-line centre line: the message's capitals against the action's face. */
+const CENTRE_TOLERANCE = 1;
+
+/** The vertical centre of the capitals of the message's first line, in page coordinates. */
+async function firstLineCapitalsCentre(banner: Locator): Promise<number> {
+  return banner.evaluate((root) => {
+    const content = root.querySelector('.cinder-banner__content');
+    if (!(content instanceof HTMLElement)) throw new Error('No message.');
+    const first = content.querySelector('.cinder-banner__title') ?? content;
+    // A zero-height inline box sits on the baseline; a 1cap one is the capitals' height.
+    const baseline = document.createElement('span');
+    baseline.style.cssText = 'display:inline-block;inline-size:0;block-size:0';
+    const cap = document.createElement('span');
+    cap.style.cssText = 'display:inline-block;inline-size:0;block-size:1cap';
+    first.prepend(baseline, cap);
+    const baselineY = baseline.getBoundingClientRect().bottom;
+    const capHeight = cap.getBoundingClientRect().height;
+    baseline.remove();
+    cap.remove();
+    return baselineY - capHeight / 2;
+  });
+}
 
 for (const theme of ['light', 'dark'] as const) {
   for (const viewport of [
@@ -56,9 +81,49 @@ for (const theme of ['light', 'dark'] as const) {
         expect(bandBox.right - lastRight).toBeLessThanOrEqual(endInset + TOLERANCE);
         expect(bandBox.right - lastRight).toBeGreaterThanOrEqual(-TOLERANCE);
         expect(action.left).toBeGreaterThanOrEqual(content.right - TOLERANCE);
-        expect(Math.abs(action.center - content.center)).toBeLessThanOrEqual(TOLERANCE);
       } else {
         expect(action.top).toBeGreaterThan(content.bottom - TOLERANCE);
+      }
+    });
+
+    test(`a one-line message sits on the action's centre and a two-line one has the action centred on the row (${theme}, ${viewport.name})`, async ({
+      componentPage,
+    }) => {
+      if (entry === undefined || fixture === undefined)
+        throw new Error('No banner alignment fixture.');
+      const page = await componentPage.open({
+        entry,
+        theme,
+        viewport,
+        fixtureName: 'alignment',
+        fixtureContentHash: fixture.fixtureContentHash,
+      });
+      const oneLine = page.locator('[data-testid="one-line"] .cinder-banner');
+      const twoLine = page.locator('[data-testid="two-line"] .cinder-banner');
+      await oneLine.locator('.cinder-banner__actions button').waitFor({ state: 'visible' });
+      await twoLine.locator('.cinder-banner__actions button').waitFor({ state: 'visible' });
+      const oneLineAction = await boxOf(oneLine.locator('.cinder-banner__actions button'));
+      const twoLineContent = await boxOf(twoLine.locator('.cinder-banner__content'));
+      const twoLineAction = await boxOf(twoLine.locator('.cinder-banner__actions button'));
+
+      if (viewport.width >= 1280) {
+        // The message is on one line, and its capitals are centred on the action's face.
+        const capitals = await firstLineCapitalsCentre(oneLine);
+        expect(Math.abs(oneLineAction.center - capitals)).toBeLessThanOrEqual(CENTRE_TOLERANCE);
+        // The two-line message is taller than the face, so the action is centred on the row.
+        const lineHeight = await twoLine
+          .locator('.cinder-banner__content')
+          .evaluate((element) => Number.parseFloat(getComputedStyle(element).lineHeight));
+        expect(twoLineContent.bottom - twoLineContent.top).toBeGreaterThan(lineHeight * 1.5);
+        expect(Math.abs(twoLineAction.center - twoLineContent.center)).toBeLessThanOrEqual(
+          TOLERANCE,
+        );
+      } else {
+        // A narrow banner puts the action under the message, in both banners.
+        expect(oneLineAction.top).toBeGreaterThan(
+          (await boxOf(oneLine.locator('.cinder-banner__content'))).bottom - TOLERANCE,
+        );
+        expect(twoLineAction.top).toBeGreaterThan(twoLineContent.bottom - TOLERANCE);
       }
     });
   }

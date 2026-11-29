@@ -64,7 +64,10 @@ for (const theme of ['light', 'dark'] as const) {
           cap.remove();
           const top = root.getBoundingClientRect().top;
           const box = glyph.getBoundingClientRect();
-          const lineTop = content.getBoundingClientRect().top;
+          // Beside a wide action the message starts after the space that centres it on the action.
+          const lineTop =
+            content.getBoundingClientRect().top +
+            Number.parseFloat(getComputedStyle(content).paddingTop);
           const lineHeight = Number.parseFloat(getComputedStyle(content).lineHeight);
           return {
             glyphTop: box.top - top,
