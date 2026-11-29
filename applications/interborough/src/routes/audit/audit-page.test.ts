@@ -9,7 +9,7 @@ import { quietFor } from '@lostgradient/testing/wait-until';
 import { HttpClient } from '@lostgradient/weft';
 import type { QueryClient } from '@tanstack/svelte-query';
 import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/svelte';
-import { afterEach, beforeEach, describe, expect, jest, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, jest, setSystemTime, test } from 'bun:test';
 import { flushSync } from 'svelte';
 
 import { AUDIT_COPY } from '../../app/copy/audit.ts';
@@ -33,6 +33,7 @@ let stub: BureauStub | undefined;
 // so every element is given a desktop width.
 const measure = HTMLElement.prototype.getBoundingClientRect;
 beforeEach(() => {
+  setSystemTime(new Date(NOW));
   HTMLElement.prototype.getBoundingClientRect = () =>
     ({
       width: 1280,
@@ -48,6 +49,7 @@ beforeEach(() => {
 afterEach(() => {
   HTMLElement.prototype.getBoundingClientRect = measure;
   jest.useRealTimers();
+  setSystemTime();
   cleanup();
   stub?.restore();
   stub = undefined;
@@ -59,7 +61,9 @@ function filtersInAddress(): string[] {
 }
 
 const MINUTE = 60_000;
-const NOW = Date.now();
+// Midday, so a record a few minutes old is still "Today" in any zone within eleven hours of UTC; on
+// the real clock a run just after midnight put it under "Yesterday".
+const NOW = Date.parse('2026-06-17T12:00:00Z');
 
 async function chooseFilter(trigger: HTMLElement, option: string): Promise<void> {
   await fireEvent.click(trigger);
