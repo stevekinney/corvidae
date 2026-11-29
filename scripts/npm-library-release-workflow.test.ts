@@ -77,6 +77,15 @@ const { on: trigger } = z
     ),
   );
 
+test('waits for the published tarball before installing it', () => {
+  const script = jobs.verify.steps.find((step) => step.run?.includes('npm install'))?.run ?? '';
+  const wait = script.indexOf(`jq -er '.tarball' registry-dist.json`);
+
+  expect(wait).toBeGreaterThan(-1);
+  expect(script.indexOf('%{http_code}')).toBeGreaterThan(wait);
+  expect(script.indexOf('npm install')).toBeGreaterThan(script.indexOf('%{http_code}'));
+});
+
 test('stays within the 25 inputs a workflow dispatch accepts', () => {
   expect(Object.keys(trigger.workflow_dispatch.inputs).length).toBeLessThanOrEqual(25);
 });

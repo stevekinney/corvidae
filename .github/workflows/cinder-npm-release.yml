@@ -360,6 +360,20 @@ jobs:
           done
           test "$local_integrity" = "$(jq -er '.integrity' registry-dist.json)"
           jq -e '.attestations.provenance' registry-dist.json > /dev/null
+          # The metadata can be readable minutes before the tarball itself is served.
+          tarball="$(jq -er '.tarball' registry-dist.json)"
+          while true; do
+            status="$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 30 "$tarball" || true)"
+            if [[ "$status" == '200' ]]; then
+              break
+            fi
+            if [[ "$status" != '404' ]] || (( SECONDS >= deadline )); then
+              echo "Tarball $tarball answered HTTP $status." >&2
+              exit 1
+            fi
+            echo "Waiting for npm to serve $tarball (HTTP $status)."
+            sleep 30
+          done
           mkdir "$RUNNER_TEMP/registry-consumer"
           cd "$RUNNER_TEMP/registry-consumer"
           printf '{"private":true,"type":"module"}\n' > package.json
