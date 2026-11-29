@@ -100,6 +100,7 @@ for (const width of WIDTHS) {
 }
 
 test('/goals removes the folded Agent filter and retains Gave up (68j)', async ({ page }) => {
+  await page.clock.setFixedTime(SAMPLE_NOW);
   await page.setViewportSize({ width: 375, height: 900 });
   await page.goto('/goals?status=gave-up&agent=tool-runner');
   const filters = page.getByRole('search', { name: GOALS_COPY.filtersLabel });
@@ -111,15 +112,18 @@ test('/goals removes the folded Agent filter and retains Gave up (68j)', async (
   await expect(clearAll).toBeVisible();
   await expect(clearAll.locator('xpath=..')).toHaveAttribute('data-cinder-clear-only', '');
   const clearOffset = await clearAll.evaluate((button) => {
-    const action = button.parentElement;
-    const state = action?.closest<HTMLElement>('.cinder-empty-state');
-    if (action === null || state === null)
-      throw new Error('The filtered empty state is incomplete.');
-    const actionBox = action.getBoundingClientRect();
+    const state = button.closest<HTMLElement>('.cinder-empty-state');
+    if (state === null) throw new Error('The filtered empty state is incomplete.');
+    const buttonBox = button.getBoundingClientRect();
     const stateBox = state.getBoundingClientRect();
-    return Math.abs(actionBox.left + actionBox.width / 2 - (stateBox.left + stateBox.width / 2));
+    return Math.abs(buttonBox.left + buttonBox.width / 2 - (stateBox.left + stateBox.width / 2));
   });
   expect(clearOffset).toBeLessThanOrEqual(1);
+  await captureForDesignReview(page, {
+    route: '/goals',
+    state: 'owner filtered goals',
+    source: SOURCE,
+  });
   await menuButton.click();
   const agent = page
     .locator('.cinder-filter-bar__menu-row')
