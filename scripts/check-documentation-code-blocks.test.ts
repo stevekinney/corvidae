@@ -294,6 +294,7 @@ describe('publishedModuleMap', () => {
       '@lostgradient/storage-d1': 'packages/storage-d1',
       '@lostgradient/storage-postgres': 'packages/storage-postgres',
       '@lostgradient/weft': 'packages/weft',
+      '@lostgradient/workerd-testing': 'testing/workerd',
     };
     expect(Object.keys(surface.packages).toSorted()).toEqual(Object.keys(roots));
 

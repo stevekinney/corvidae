@@ -6,6 +6,7 @@ import operative from '../packages/operative/package.json';
 import storageD1 from '../packages/storage-d1/package.json';
 import storagePostgres from '../packages/storage-postgres/package.json';
 import storage from '../packages/storage/package.json';
+import workerdTesting from '../testing/workerd/package.json';
 
 export const libraryManifests = {
   armorer,
@@ -16,6 +17,7 @@ export const libraryManifests = {
   storage,
   'storage-d1': storageD1,
   'storage-postgres': storagePostgres,
+  'workerd-testing': workerdTesting,
 };
 
 // Workspace manifests expose the imports used in Corvidae. npm also exposes
@@ -23,6 +25,7 @@ export const libraryManifests = {
 export const releaseEntries = {
   bungalow: bungalow.exports,
   operative: operative.exports,
+  'workerd-testing': workerdTesting.exports,
   credentials: credentials.exports,
   // The `./testing` subpaths stay in the workspace: they import bun:test and the private
   // testing workspace, which a published package cannot depend on.

@@ -1467,11 +1467,13 @@
     "testing/workerd": {
       "name": "@lostgradient/workerd-testing",
       "version": "0.0.0",
+      "dependencies": {
+        "miniflare": "catalog:",
+      },
       "devDependencies": {
         "@lostgradient/typescript": "workspace:*",
         "@types/bun": "catalog:",
         "@types/node": "catalog:",
-        "miniflare": "catalog:",
         "oxlint": "catalog:",
         "typescript": "catalog:",
       },

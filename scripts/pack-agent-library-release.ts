@@ -34,6 +34,7 @@ const library = z
     'storage',
     'storage-d1',
     'storage-postgres',
+    'workerd-testing',
   ])
   .parse(values.package);
 const version = versionSchema.parse(values.version);
@@ -56,7 +57,10 @@ if (library === 'operative') {
   );
   publicWorkspaceVersions.set('@lostgradient/weft', versionSchema.parse(values['weft-version']));
 }
-const workspace = join(repository, 'packages', library);
+// The testing helper lives under testing/ and emits its declarations to dist, not .types.
+const workspaceDirectory =
+  library === 'workerd-testing' ? 'testing/workerd' : 'packages/' + library;
+const workspace = join(repository, workspaceDirectory);
 const output = resolve(z.string().min(1).parse(values.outdir));
 const privateEntries = new Map([
   ...(library === 'operative'
@@ -101,6 +105,9 @@ const pending = new Set(entries.values());
 const catalogVersions = new Map(Object.entries(catalog));
 
 function releasePath(source: string): string {
+  if (library === 'workerd-testing' && source.startsWith(join(workspace, 'src') + '/')) {
+    return join('dist', relative(join(workspace, 'src'), source)).replace(/\.ts$/, '');
+  }
   const [owner, sourceDirectory, ...parts] = relative(join(repository, 'packages'), source).split(
     '/',
   );
@@ -191,10 +198,11 @@ const stage = await mkdtemp(join(tmpdir(), 'corvidae-agent-library-'));
 try {
   for (const source of pending) {
     const [owner, ...sourcePath] = relative(join(repository, 'packages'), source).split('/');
-    const declaration = join(repository, 'packages', owner ?? '', '.types', ...sourcePath).replace(
-      /\.ts$/,
-      '.d.ts',
-    );
+    const declaration = (
+      library === 'workerd-testing'
+        ? join(workspace, 'dist', relative(join(workspace, 'src'), source))
+        : join(repository, 'packages', owner ?? '', '.types', ...sourcePath)
+    ).replace(/\.ts$/, '.d.ts');
     const base = join(stage, releasePath(source));
     const runtime = ts.transpileModule(await Bun.file(source).text(), {
       fileName: source,
@@ -250,12 +258,15 @@ try {
         repository: {
           type: 'git',
           url: 'git+https://github.com/stevekinney/corvidae.git',
-          directory: 'packages/' + library,
+          directory: workspaceDirectory,
         },
+        // The helper bundles with Bun.build, so only Bun runs a Worker through it.
         engines:
           library === 'bungalow'
             ? { node: '>=22', bun: '>=1.4.4' }
-            : { node: library === 'operative' ? '>=22.3' : '>=22', bun: '>=1.4.0' },
+            : library === 'workerd-testing'
+              ? { bun: '>=1.4.0' }
+              : { node: library === 'operative' ? '>=22.3' : '>=22', bun: '>=1.4.0' },
         ...(library === 'bungalow' ? { os: ['darwin', 'linux'] } : {}),
         exports,
         dependencies,
