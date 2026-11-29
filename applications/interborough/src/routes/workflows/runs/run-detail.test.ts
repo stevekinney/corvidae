@@ -330,6 +330,24 @@ describe('a run parked on an approval (COR-2023 row 06e)', () => {
             id: 'approval:run-refund:call-1',
             runId: task.id,
             sessionId: task.contextId,
+            agentName: 'tool-runner',
+            requestedAt: Date.now() - 4 * 60_000,
+            approval: {
+              callId: 'call-1',
+              toolName: 'issue-refund',
+              arguments: { orderId: '4471', amount: '$42.00' },
+              reason: 'Tool "issue-refund" requires approval.',
+              action: {
+                type: 'approval',
+                message: 'Refund order 4471 for $42.00?',
+                risk: 'high',
+                irreversible: true,
+                consequence: 'Sends $42.00 back to the original card.',
+                operation: { kind: 'other' },
+              },
+              policyPauseTier: 'capability',
+              mayRemember: true,
+            },
           }),
         ],
         catalogModels: [{ provider: 'anthropic', model: 'claude-sonnet-5-5' }],
@@ -337,6 +355,16 @@ describe('a run parked on an approval (COR-2023 row 06e)', () => {
 
       expect(await view.findByRole('button', { name: 'Deny' })).not.toBeNull();
       expect(await view.findByRole('button', { name: 'Approve' })).not.toBeNull();
+      const approval = view.container.querySelector<HTMLElement>(
+        '[data-approval-decision][data-details]',
+      );
+      expect(approval?.dataset['tone']).toBe('warning');
+      expect(approval?.textContent).toContain('Approval from Tool runner');
+      expect(approval?.textContent).toContain('Issue refund');
+      expect(approval?.textContent).toContain('issue-refund');
+      expect(approval?.textContent).toContain('Dangerous');
+      expect(approval?.textContent).toContain("Can't be undone");
+      expect(approval?.textContent).toContain('Sends $42.00 back to the original card.');
 
       const message = await view.findByRole('link', { name: RUN_DETAIL_COPY.sendMessage.field });
       expect(message.getAttribute('href')).toBe('/chats/refund-chat');
