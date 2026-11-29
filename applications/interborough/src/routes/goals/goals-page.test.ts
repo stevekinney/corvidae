@@ -987,9 +987,18 @@ describe('a goal’s page', () => {
     expect(view.queryByRole('button', { name: GOALS_COPY.detail.stopAction })).toBeNull();
   });
 
-  test('is not found for a goal the Bureau does not have', async () => {
+  test('is not found for a goal the Bureau does not have, with the Goal disc and a single way back', async () => {
     const { view } = open([], { path: '/goals/missing' });
     await waitFor(() => expect(frameState(view.container)).toBe('not-found'));
+    expect(await view.findByRole('heading', { level: 1, name: 'Goal not found' })).not.toBeNull();
+    expect(view.container.textContent).toContain(
+      'This goal doesn’t exist, or it was removed. Check the link, or go back to the list.',
+    );
+    expect(view.getByRole('link', { name: 'Back to goals' }).getAttribute('href')).toBe('/goals');
+    expect(view.queryByRole('button', { name: 'Search everything' })).toBeNull();
+    expect(
+      view.container.querySelector('.cinder-empty-state-icon svg.lucide-target'),
+    ).not.toBeNull();
   });
 });
 
