@@ -11,6 +11,7 @@ import { AGENT_EDITOR_COPY, AGENT_PAGE_COPY } from '../../src/app/copy/agents.ts
 import { NAVIGATION_COPY } from '../../src/app/copy/shell.ts';
 import { agentDuplicatePath } from '../../src/lib/agent-paths.ts';
 import { providerDisplayName } from '../../src/routes/settings/models/format-model.ts';
+import { ACCESS_LOOKUP_MARKER } from './access-provider.ts';
 import {
   addTools,
   agentDirectory,
@@ -477,19 +478,29 @@ async function startTrial(page: Page, message: string): Promise<string> {
 }
 
 test.describe('Try it', () => {
-  test('/agents/new shows Stop while a Try it approval is parked (43g)', async ({ page }) => {
+  test('/agents/:agent/edit shows Stop while a Try it approval is parked (43g)', async ({
+    page,
+    request,
+  }) => {
+    const id = 'try-stop-approval';
+    created.add(id);
+    await createAgentFile(request, id, {
+      name: 'Try Stop approval',
+      tools: ['demo:lookup-order'],
+      approvals: { 'demo:lookup-order': 'always' },
+    });
     await page.setViewportSize({ width: 1280, height: 900 });
-    await page.goto(`/agents/new?from=${encodeURIComponent('demo:tool-runner')}`);
+    await page.goto(`/agents/${id}/edit`);
     await expect(page.locator('[data-view="agent-editor"]')).toHaveAttribute('data-state', 'ready');
 
-    await startTrial(page, 'Refund order-1001');
+    await startTrial(page, `${ACCESS_LOOKUP_MARKER} Find order-1001`);
 
     const panel = drawer(page);
     await expect(panel.getByRole('button', { name: /^Approve\b/ })).toBeVisible();
     const stop = panel.getByRole('button', { name: 'Stop generating' });
     await expect(stop).toBeVisible();
     await captureForDesignReview(page, {
-      route: '/agents/new',
+      route: '/agents/:agent/edit',
       state: 'parked Try it approval',
       source: 'agent-editor.spec.ts',
     });
