@@ -47,6 +47,8 @@ export type BindingBungalowDescriptor = {
     | { readonly kind: 'd1'; readonly binding: D1DatabaseBinding }
     | { readonly kind: 'postgres'; readonly url: string };
   readonly bucket: R2Bucket;
+  /** Stable configured account-and-bucket identity, never inferred from a binding handle. */
+  readonly bucketId: string;
   readonly prefix: string;
   readonly secrets: ReadonlyMap<string, string>;
 };
@@ -73,6 +75,7 @@ export function resolveWorkerDescriptor(
   const d1Name = workerBindingVariable(name, 'D1');
   const hyperdriveName = workerBindingVariable(name, 'HYPERDRIVE');
   const bucketName = workerBindingVariable(name, 'BUCKET');
+  const bucketIdName = workerBindingVariable(name, 'BUCKET_ID');
   const prefixName = workerBindingVariable(name, 'BUCKET_PREFIX');
   const d1 = Object.hasOwn(env, d1Name) ? env[d1Name] : undefined;
   const hyperdrive = Object.hasOwn(env, hyperdriveName) ? env[hyperdriveName] : undefined;
@@ -112,6 +115,9 @@ export function resolveWorkerDescriptor(
   const rawPrefix = Object.hasOwn(env, prefixName) ? env[prefixName] : undefined;
   if (rawPrefix !== undefined && typeof rawPrefix !== 'string')
     throw new BungalowInputError(`${prefixName} must be text.`);
+  const bucketId = Object.hasOwn(env, bucketIdName) ? env[bucketIdName] : undefined;
+  if (typeof bucketId !== 'string' || bucketId === '')
+    throw new BungalowInputError(`Worker mode needs ${bucketIdName}.`);
   const secretPrefix = workerBindingVariable(name, 'SECRET_');
   const secrets = new Map<string, string>();
   for (const [key, value] of Object.entries(env)) {
@@ -124,6 +130,7 @@ export function resolveWorkerDescriptor(
     kind: 'binding',
     database,
     bucket: bucket as R2Bucket,
+    bucketId,
     prefix: normalizeBucketPrefix(rawPrefix, prefixName),
     secrets,
   };
@@ -155,6 +162,8 @@ export function validateBindingDescriptor(
     typeof bucket.put !== 'function'
   )
     throw new BungalowInputError('descriptor.bucket must be an R2 binding.');
+  if (typeof descriptor.bucketId !== 'string' || descriptor.bucketId === '')
+    throw new BungalowInputError('descriptor.bucketId must be text.');
   const prefix = normalizeBucketPrefix(
     typeof descriptor.prefix === 'string' ? descriptor.prefix : undefined,
     'descriptor.prefix',
@@ -168,7 +177,7 @@ export function validateBindingDescriptor(
     if (typeof key === 'string' && typeof value === 'string' && value !== '')
       secrets.set(key, value);
   }
-  return { kind: 'binding', database, bucket, prefix, secrets };
+  return { kind: 'binding', database, bucket, bucketId: descriptor.bucketId, prefix, secrets };
 }
 
 /** What a validation failure names for each field: a variable, or a descriptor field. */

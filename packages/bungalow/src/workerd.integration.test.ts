@@ -1,3 +1,4 @@
+import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { withWorker } from '@lostgradient/workerd-testing';
 import { describe, expect, test } from 'bun:test';
 
@@ -31,6 +32,7 @@ describe('Worker bindings', () => {
             get: () => undefined,
             put: () => undefined,
           },
+          BUNGALOW_TEST_BUCKET_ID: 'account/bucket',
           BUNGALOW_TEST_SECRET_API_KEY: 1,
         },
       }),
@@ -87,6 +89,7 @@ describe('Worker bindings', () => {
               },
               put: actual.put.bind(actual),
             },
+            BUNGALOW_TEST_BUCKET_ID: 'account/bucket',
             BUNGALOW_TEST_SECRET_API_KEY: 'original-secret',
           },
         });
@@ -118,6 +121,7 @@ describe('Worker bindings', () => {
           env: {
             BUNGALOW_TEST_D1: await getD1Database('BUNGALOW_TEST_D1'),
             BUNGALOW_TEST_BUCKET: bucket,
+            BUNGALOW_TEST_BUCKET_ID: 'account/bucket',
             BUNGALOW_TEST_SECRET_API_KEY: 'worker-secret',
           },
         });
@@ -157,6 +161,92 @@ describe('Worker bindings', () => {
               database.binding === expectedBinding,
           ),
         ).toBe(true);
+      },
+    );
+  });
+
+  test('claims the encoded physical bucket identity when markers are copied', async () => {
+    await withWorker(
+      {
+        entry,
+        d1Databases: ['BUNGALOW_TEST_D1'],
+        r2Buckets: ['BUNGALOW_TEST_BUCKET_ONE', 'BUNGALOW_TEST_BUCKET_TWO'],
+      },
+      async ({ getD1Database, getR2Bucket }) => {
+        const database = await getD1Database('BUNGALOW_TEST_D1');
+        const firstBucket = (await getR2Bucket('BUNGALOW_TEST_BUCKET_ONE')) as unknown as R2Bucket;
+        const secondBucket = (await getR2Bucket('BUNGALOW_TEST_BUCKET_TWO')) as unknown as R2Bucket;
+        const d1 = database as unknown as {
+          prepare(query: string): {
+            run(): Promise<unknown>;
+            bind(...values: string[]): {
+              run(): Promise<unknown>;
+              first(): Promise<{ resource: string } | null>;
+            };
+          };
+        };
+        await d1
+          .prepare('CREATE TABLE claims (workspace TEXT PRIMARY KEY, resource TEXT NOT NULL)')
+          .run();
+        const claim = async (
+          _database: unknown,
+          resource: string,
+          workspaceId: string | undefined,
+        ) => {
+          if (workspaceId === undefined) return;
+          const existing = await d1
+            .prepare('SELECT resource FROM claims WHERE workspace = ?')
+            .bind(workspaceId)
+            .first();
+          if (existing === null) {
+            await d1
+              .prepare('INSERT INTO claims (workspace, resource) VALUES (?, ?)')
+              .bind(workspaceId, resource)
+              .run();
+            return;
+          }
+          if (existing.resource !== resource)
+            throw new Error('workspace already belongs to another bucket');
+        };
+        const descriptor = (bucket: R2Bucket, bucketId: string) =>
+          resolveWorkerBungalowDescriptor({
+            name: 'bungalow-test',
+            env: {
+              BUNGALOW_TEST_D1: database,
+              BUNGALOW_TEST_BUCKET: bucket,
+              BUNGALOW_TEST_BUCKET_ID: bucketId,
+            },
+          });
+        const firstDescriptor = descriptor(firstBucket, 'account/one');
+        using first = await openBindingBungalow({
+          name: 'bungalow-test',
+          descriptor: firstDescriptor,
+          databaseWorkspaceClaim: claim,
+        });
+        for (const key of ['deployment-id', 'workspace-id']) {
+          const marker = await firstBucket.get(key);
+          if (marker === null) throw new Error('The first bucket has no marker.');
+          await secondBucket.put(key, new Uint8Array(await marker.arrayBuffer()), {
+            onlyIf: new Headers({ 'if-none-match': '*' }),
+          });
+        }
+        const rejected = await rejectionOf(
+          openBindingBungalow({
+            name: 'bungalow-test',
+            descriptor: descriptor(secondBucket, 'account/two'),
+            databaseWorkspaceClaim: claim,
+          }),
+        );
+        expect(rejected).toBeInstanceOf(Error);
+        expect((rejected as Error).message).toContain(
+          'workspace already belongs to another bucket',
+        );
+        using reopened = await openBindingBungalow({
+          name: 'bungalow-test',
+          descriptor: firstDescriptor,
+          databaseWorkspaceClaim: claim,
+        });
+        expect(reopened.workspaceId).toBe(first.workspaceId);
       },
     );
   });

@@ -7,7 +7,11 @@ export default {
     const url = new URL(request.url);
     const descriptor = resolveWorkerBungalowDescriptor({
       name: 'bungalow-test',
-      env: { ...env, BUNGALOW_TEST_SECRET_API_KEY: 'worker-secret' },
+      env: {
+        ...env,
+        BUNGALOW_TEST_BUCKET_ID: 'test-account/test-bucket',
+        BUNGALOW_TEST_SECRET_API_KEY: 'worker-secret',
+      },
     });
     if (url.pathname === '/foreign') {
       await descriptor.bucket.put('foreign/object', new TextEncoder().encode('foreign'), {

@@ -62,6 +62,7 @@ export async function openBindingBungalow(options: OpenBindingBungalowOptions): 
   const deploymentKey = `${descriptor.prefix}deployment-id`;
   const workspaceKey = `${descriptor.prefix}workspace-id`;
   const configurationKey = `${descriptor.prefix}configuration.json`;
+  const resourceLocation = `r2://${encodeURIComponent(descriptor.bucketId)}/${descriptor.prefix}`;
   const existingDeployment = await readObject(client, deploymentKey, 'read deployment ID');
   const existingWorkspace = await readObject(client, workspaceKey, 'read workspace identity');
   if (existingDeployment === undefined && existingWorkspace !== undefined) {
@@ -84,7 +85,7 @@ export async function openBindingBungalow(options: OpenBindingBungalowOptions): 
         );
       }
       try {
-        await claim(database, `r2://${descriptor.prefix}`, undefined);
+        await claim(database, resourceLocation, undefined);
       } catch (error) {
         if ((await readObject(client, deploymentKey, 'read deployment ID')) === undefined)
           throw error;
@@ -99,7 +100,7 @@ export async function openBindingBungalow(options: OpenBindingBungalowOptions): 
   if (existingWorkspace !== undefined && existingWorkspace.trim() !== expectedWorkspaceId) {
     throw new BungalowStateError('The backing store belongs to a different workspace.');
   }
-  await claim(database, `r2://${descriptor.prefix}`, expectedWorkspaceId);
+  await claim(database, resourceLocation, expectedWorkspaceId);
   const workspaceId = await bindWorkspaceId(
     client,
     workspaceKey,
