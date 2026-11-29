@@ -12,6 +12,14 @@
       "renderedSourceSha": "ec1f5efa5e4f5751a30ee938a6c43e851b456f88",
       "suiteExitCode": 0
     },
+    "chat": {
+      "renderedSourceSha": "065fe23fad6ed68e40f4f322f1c98b4727a896d0",
+      "suiteExitCode": 0
+    },
+    "chat-composer-popover": {
+      "renderedSourceSha": "065fe23fad6ed68e40f4f322f1c98b4727a896d0",
+      "suiteExitCode": 0
+    },
     "empty-state": {
       "renderedSourceSha": "ec1f5efa5e4f5751a30ee938a6c43e851b456f88",
       "suiteExitCode": 0

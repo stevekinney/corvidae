@@ -53,6 +53,22 @@ describe('the not-found page', () => {
     }
   });
 
+  test('keeps an explicitly supplied recovery link secondary without a view', () => {
+    landAt('/schedules/missing');
+    const { getByRole, queryByRole } = render(Harness, {
+      props: {
+        title: 'Schedule not found',
+        back: { label: 'Back to schedules', href: '/schedules' },
+        search: false,
+      },
+    });
+
+    const back = getByRole('link', { name: 'Back to schedules' });
+    expect(back.getAttribute('href')).toBe('/schedules');
+    expect(back.classList.contains('button-variant-secondary')).toBe(true);
+    expect(queryByRole('button', { name: 'Search everything' })).toBeNull();
+  });
+
   test('has two secondary buttons, Back to Runs and Search everything, and no primary one', () => {
     landAt('/runs/missing-run');
     const { container, getByRole } = render(Harness, {
