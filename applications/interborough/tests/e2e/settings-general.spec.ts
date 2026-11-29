@@ -467,14 +467,14 @@ test.describe('Settings › General', () => {
         const tokenProbe = document.createElement('div');
         tokenProbe.style.borderTop = 'var(--cinder-border-width) solid var(--cinder-border-muted)';
         document.body.append(tokenProbe);
-        const structuralBorder = getComputedStyle(tokenProbe);
+        const { borderTopColor, borderTopStyle, borderTopWidth } = getComputedStyle(tokenProbe);
         const groupBorder = getComputedStyle(element);
         tokenProbe.remove();
         return (
-          groupBorder.borderTopColor === structuralBorder.borderTopColor &&
-          groupBorder.borderTopWidth === structuralBorder.borderTopWidth &&
+          groupBorder.borderTopColor === borderTopColor &&
+          groupBorder.borderTopWidth === borderTopWidth &&
           groupBorder.borderTopWidth !== '0px' &&
-          groupBorder.borderTopStyle === structuralBorder.borderTopStyle &&
+          groupBorder.borderTopStyle === borderTopStyle &&
           groupBorder.borderTopStyle === 'solid' &&
           root.getPropertyValue('--cinder-border-muted').trim() !== ''
         );
