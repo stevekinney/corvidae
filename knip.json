@@ -258,7 +258,8 @@
         "**/*.integration.test.ts",
         "**/*.slow.test.ts",
         "**/*.bench.ts",
-        "src/r2-fixture.test-support.ts"
+        "src/r2-fixture.test-support.ts",
+        "src/multipart-fixture.test-support.ts"
       ],
       "project": [
         "src/**/*.ts!",
@@ -267,7 +268,8 @@
         "!src/**/*.spec.ts!",
         "!src/**/*.fixture.svelte!",
         "!src/**/*.bench.ts!",
-        "!src/r2-fixture.test-support.ts!"
+        "!src/r2-fixture.test-support.ts!",
+        "!src/multipart-fixture.test-support.ts!"
       ]
     },
     "packages/backchannel-mcp": {
