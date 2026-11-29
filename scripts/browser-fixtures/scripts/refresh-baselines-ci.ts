@@ -21,6 +21,7 @@
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { environmentConfiguration } from '../environment-configuration.ts';
 import { parseRegeneratedList } from './baseline-diff-report.ts';
 import {
   LINUX_BASELINE_DIRECTORY,
@@ -83,11 +84,12 @@ export function parseShardArgument(argument: string | undefined): { shard: numbe
   return { shard, total };
 }
 
-/** Why `render` may not run here, or undefined when it may. */
-export function renderRefusal(
-  environment: Readonly<Record<string, string | undefined>>,
-): string | undefined {
-  const scope = environment['CINDER_TEST_COMPONENTS']?.trim();
+/**
+ * Why `render` may not run under the `CINDER_TEST_COMPONENTS` scope it was given, or undefined
+ * when it may. The caller reads the scope through `environmentConfiguration()`.
+ */
+export function renderRefusal(componentScope: string | undefined): string | undefined {
+  const scope = componentScope?.trim();
   if (scope) {
     return `CINDER_TEST_COMPONENTS is "${scope}", but a CI refresh renders the full set only. Refresh a component locally with \`bun run test:browser:update:docker\`.`;
   }
@@ -327,7 +329,7 @@ function optionValue(argv: readonly string[], name: string): string | undefined 
 }
 
 async function render(argv: readonly string[]): Promise<number> {
-  const refusal = renderRefusal(process.env);
+  const refusal = renderRefusal(environmentConfiguration().cinderTestComponents);
   if (refusal !== undefined) throw new Error(refusal);
   const { shard, total } = parseShardArgument(
     argv.find((argument) => argument.startsWith('--shard=')),

@@ -150,9 +150,9 @@ describe('the render arguments (COR-2856)', () => {
   });
 
   it('refuses a component scope, because the CI refresh renders the full set only', () => {
-    expect(renderRefusal({ CINDER_TEST_COMPONENTS: 'chip' })).toContain('CINDER_TEST_COMPONENTS');
-    expect(renderRefusal({ CINDER_TEST_COMPONENTS: '  ' })).toBeUndefined();
-    expect(renderRefusal({})).toBeUndefined();
+    expect(renderRefusal('chip')).toContain('CINDER_TEST_COMPONENTS');
+    expect(renderRefusal('  ')).toBeUndefined();
+    expect(renderRefusal(undefined)).toBeUndefined();
   });
 
   it('runs six shards', () => {
