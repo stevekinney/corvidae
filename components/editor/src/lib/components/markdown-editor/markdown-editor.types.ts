@@ -126,6 +126,8 @@ export type MarkdownEditorProps = Omit<
   placeholder?: string;
   /** Show formatting toolbar (DEP-37) */
   toolbarEnabled?: boolean;
+  /** Paint Markdown source tokens behind the editable source textarea. @default false */
+  sourceHighlighting?: boolean;
   /** Additional CSS classes */
   class?: string;
   /** Called when content changes */

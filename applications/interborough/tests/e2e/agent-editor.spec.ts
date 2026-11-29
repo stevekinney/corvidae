@@ -75,6 +75,57 @@ test('/agents/:agent/edit keeps the named heading while its definition loads (43
 });
 
 for (const width of WIDTHS) {
+  test(`/agents/:agent/edit writes Markdown Instructions source with visible tokens at ${width} pixels`, async ({
+    page,
+    request,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const agentId = `e2e-markdown-source-${crypto.randomUUID()}`;
+    const initial = '## Role\nUse `lookup-order` before replying.';
+    const updated = '## Role\nUse `issue-refund` only after approval.';
+    let created = false;
+    try {
+      await createAgentFile(request, agentId, { name: 'Markdown source', instructions: initial });
+      created = true;
+      await page.goto(`/agents/${agentId}/edit`);
+      await expect(page.locator('[data-view="agent-editor"]')).toHaveAttribute(
+        'data-state',
+        'ready',
+      );
+
+      const instructions = page.getByRole('textbox', { name: AGENT_EDITOR_COPY.instructionsLabel });
+      await expect(instructions).toHaveValue(initial);
+      const heading = page.locator('[data-markdown-source-token="heading"]');
+      const code = page.locator('[data-markdown-source-token="code"]');
+      await expect(heading).toHaveText('Role');
+      await expect(code).toHaveText('lookup-order');
+      const [headingColor, codeColor] = await Promise.all([
+        heading.evaluate((element) => getComputedStyle(element).color),
+        code.evaluate((element) => getComputedStyle(element).color),
+      ]);
+      expect(headingColor).not.toBe(codeColor);
+      await captureForDesignReview(page, {
+        route: '/agents/:agent/edit',
+        state: 'Markdown Instructions source tokens',
+        source: 'agent-editor.spec.ts',
+      });
+
+      await instructions.fill(updated);
+      await page.getByRole('button', { name: AGENT_EDITOR_COPY.saveAction }).click();
+      await expect
+        .poll(async () => {
+          const saved = await readAgent(request, agentId);
+          return saved.definition?.instructions;
+        })
+        .toBe(updated);
+      await expect(instructions).toHaveValue(updated);
+    } finally {
+      if (created) await removeAgent(request, agentId);
+    }
+  });
+}
+
+for (const width of WIDTHS) {
   test.describe(`the model field at ${width} pixels`, () => {
     test.beforeEach(async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });

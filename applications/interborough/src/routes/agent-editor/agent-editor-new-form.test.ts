@@ -111,15 +111,23 @@ describe('the New agent form', () => {
 
   test('describes a description, and counts the words of the instructions (rows 41f, 41i)', async () => {
     bureau();
-    const { findByRole, getByRole } = mountEditor();
+    const { container, findByRole, getByRole } = mountEditor();
     const description = await findByRole('textbox', { name: /^Description/ });
     expect(description).toHaveAccessibleDescription(
       expect.stringContaining(copy.descriptionDescription),
     );
 
-    await type(getByRole('textbox', { name: /^Instructions/ }), '## Role\nAnswer order questions.');
+    const instructions = getByRole('textbox', { name: /^Instructions/ });
+    expect(instructions).toHaveAccessibleDescription(copy.instructionsDescription);
+    await type(instructions, '## Role\nUse `lookup-order` before replying.');
+    expect(container.querySelector('[data-markdown-source-token="heading"]')?.textContent).toBe(
+      'Role',
+    );
+    expect(container.querySelector('[data-markdown-source-token="code"]')?.textContent).toBe(
+      'lookup-order',
+    );
     expect(document.body.textContent).toContain(
-      `${newCopy.instructionsFormat}, ${newCopy.wordCount(5)}`,
+      `${newCopy.instructionsFormat}, ${newCopy.wordCount(6)}`,
     );
   });
 

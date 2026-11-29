@@ -46,6 +46,7 @@
   } from './markdown-editor-preview.svelte.ts';
   import { buildToolbarContext } from './markdown-editor-toolbar-context.ts';
   import { resolveLinkPopoverAnchor } from './link-popover-anchor.ts';
+  import { highlightMarkdownSource } from './source-highlighting.ts';
   import { createSourceEditingAttachment } from './source-placeholder-completion.ts';
   import { EditorToolbar, LinkPopover } from './editor-toolbar/index.ts';
   import type { LinkPopoverMode } from './editor-toolbar/link-popover.svelte';
@@ -71,6 +72,7 @@
     readonly = false,
     placeholder = 'Start writing...',
     toolbarEnabled = true,
+    sourceHighlighting = false,
     onToolbarContextChange,
     class: className,
     onValueChange,
@@ -133,6 +135,15 @@
     warn: devWarn,
   });
   const currentMode = $derived(modes.mode);
+  const sourceSegments = $derived(sourceHighlighting ? highlightMarkdownSource(value) : []);
+  let sourceBackdrop = $state<HTMLDivElement | null>(null);
+
+  function syncSourceBackdropScroll(event: Event): void {
+    const textarea = event.currentTarget;
+    if (!(textarea instanceof HTMLTextAreaElement) || sourceBackdrop === null) return;
+    sourceBackdrop.scrollTop = textarea.scrollTop;
+    sourceBackdrop.scrollLeft = textarea.scrollLeft;
+  }
 
   $effect(() => {
     if (!snapshotMode) return;
@@ -822,12 +833,24 @@
             {@attach editorAttachment}
           ></div>
         {:else if modes.editingMode === 'source'}
+          {#if sourceHighlighting}
+            <div
+              bind:this={sourceBackdrop}
+              class="markdown-editor-source-highlight"
+              aria-hidden="true"
+            >
+              {#each sourceSegments as segment, index (`${index}:${segment.kind}:${segment.text}`)}
+                <span data-markdown-source-token={segment.kind}>{segment.text}</span>
+              {/each}{#if value === '' || value.endsWith('\n')}&#8203;{/if}
+            </div>
+          {/if}
           <Textarea
             {id}
             bind:value
             variant="code"
             class="markdown-editor surface source-mode"
             oninput={(e) => onValueChange?.(e.currentTarget.value)}
+            onscroll={syncSourceBackdropScroll}
             {placeholder}
             readonly={readonly || undefined}
             aria-label={accessibleEditorLabel}
@@ -1001,6 +1024,10 @@
     display: contents;
   }
 
+  .markdown-editor-surface:has(.markdown-editor-source-highlight) {
+    position: relative;
+  }
+
   /* Behind preview the retained editing surface keeps its state, hidden. */
   .markdown-editor-surface[hidden] {
     display: none;
@@ -1025,6 +1052,58 @@
        supported, which auto-grows the control to fit its value and fights
        the flex-fill sizing this embedded surface relies on. */
     field-sizing: fixed;
+  }
+
+  .markdown-editor-surface:has(.markdown-editor-source-highlight)
+    :global(textarea.markdown-editor.source-mode) {
+    position: relative;
+    color: transparent;
+    caret-color: var(--cinder-text-default);
+  }
+
+  .markdown-editor-surface:has(.markdown-editor-source-highlight)
+    :global(textarea.markdown-editor.source-mode)::selection {
+    color: transparent;
+    background: color-mix(in oklch, var(--cinder-accent-solid) 25%, transparent);
+  }
+
+  .markdown-editor-source-highlight {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    padding: var(--cinder-space-4);
+    color: var(--cinder-text-default);
+    font-family: var(--cinder-font-mono);
+    font-size: var(--cinder-text-sm);
+    line-height: var(--cinder-leading-normal);
+    tab-size: var(--cinder-type-tab-size);
+    white-space: pre-wrap;
+    overflow-wrap: break-word;
+    pointer-events: none;
+  }
+
+  .markdown-editor-source-highlight [data-markdown-source-token='heading-marker'],
+  .markdown-editor-source-highlight [data-markdown-source-token='marker'] {
+    color: var(--cinder-text-subtle);
+  }
+
+  .markdown-editor-source-highlight [data-markdown-source-token='heading'] {
+    color: var(--cinder-accent-text);
+  }
+
+  .markdown-editor-source-highlight [data-markdown-source-token='code'] {
+    color: var(--cinder-status-info-text);
+  }
+
+  @media (forced-colors: active) {
+    .markdown-editor-source-highlight {
+      display: none;
+    }
+
+    .markdown-editor-surface:has(.markdown-editor-source-highlight)
+      :global(textarea.markdown-editor.source-mode) {
+      color: CanvasText;
+    }
   }
 
   @container cinder-markdown-editor (max-width: 42rem) {

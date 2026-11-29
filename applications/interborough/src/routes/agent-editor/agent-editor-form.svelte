@@ -40,9 +40,9 @@
     FormActions,
     FormSection,
     Input,
-    Textarea,
     Toggle,
   } from '@lostgradient/cinder';
+  import { MarkdownEditor } from '@lostgradient/editor';
   import { Check, X } from '@lucide/svelte';
   import { tick } from 'svelte';
 
@@ -233,15 +233,20 @@
     meta={`${newCopy.instructionsFormat}, ${newCopy.wordCount(editor.instructionWords)}`}
     columns={1}
   >
-    <Textarea
+    <MarkdownEditor
       id="agent-instructions"
-      aria-label={copy.instructionsLabel}
-      description={copy.instructionsDescription}
-      variant="code"
-      rows={8}
+      label={copy.instructionsLabel}
+      aria-describedby="agent-instructions-description"
+      mode="source"
+      modeToggleVisible={false}
+      toolbarEnabled={false}
+      sourceHighlighting
       readonly={saving}
       bind:value={editor.instructions}
     />
+    <p id="agent-instructions-description" class="weft-agent-form__note">
+      {copy.instructionsDescription}
+    </p>
   </FormSection>
 
   {#if !creating}
