@@ -99,8 +99,8 @@
     </GroupedList>
   </div>
 
-  <!-- A table too wide for a phone scrolls inside its frame with a cue at the inline end, its
-       first column pinned so each row keeps its name. -->
+  <!-- A table too wide for a phone scrolls inside its frame with a cue at the inline end, and
+       never widens the page. -->
   <div data-testid="table">
     <Table caption="Rule runs">
       <TableHeader>

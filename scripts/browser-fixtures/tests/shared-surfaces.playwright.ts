@@ -322,9 +322,7 @@ function phoneTable(page: Page): Promise<PhoneTable> {
 }
 
 test.describe('Table on a phone', () => {
-  test('at 375px a wide table scrolls in its frame with a cue, its first column pinned', async ({
-    page,
-  }) => {
+  test('at 375px a wide table scrolls in its frame with a cue', async ({ page }) => {
     await openAt(page, 375);
     // Before the fix the scroll box grew to the table in the page's grid: it never overflowed,
     // drew no fade, and the page itself scrolled sideways.
@@ -333,33 +331,17 @@ test.describe('Table on a phone', () => {
     expect(table.pageScrollsSideways).toBe(false);
     expect(table.fadeOpacity).toBeGreaterThan(0.5);
     expect(table.scrollLeft).toBeGreaterThan(0);
-    expect(Math.abs(table.firstCellLeftAfter - table.firstCellLeftBefore)).toBeLessThanOrEqual(1);
+    // The columns scroll together: no column is pinned (a pinned first column broke the row
+    // rules in the Linux renderer, so it was left out).
+    expect(table.firstCellLeftAfter).toBeLessThan(table.firstCellLeftBefore - 100);
   });
 
-  test('at 1280px a table that fits draws no rule after its pinned column', async ({ page }) => {
-    await openAt(page, 1280);
-    const style = await page
-      .locator('[data-testid="table"] tbody tr > :first-child')
-      .first()
-      .evaluate((cell) => {
-        const computed = getComputedStyle(cell);
-        return { shadow: computed.boxShadow, inlineEnd: computed.borderRightStyle };
-      });
-    // The pin's fill is inset shadows with no offset: a fill, never a rule at one edge.
-    const layers = style.shadow.split(/,(?![^(]*\))/u).map((layer) => layer.trim());
-    for (const layer of layers) expect(layer).toMatch(/ 0px 0px 0px \d+(\.\d+)?px inset$/u);
-    expect(style.inlineEnd).toBe('none');
-  });
-
-  test('a sticky header stays over the pinned column when the body scrolls under it', async ({
-    page,
-  }) => {
+  test('a sticky header stays over the body when the body scrolls under it', async ({ page }) => {
     await openAt(page, 375);
     const onTop = await page.getByTestId('table-sticky').evaluate(async (root) => {
       const scroller = root.querySelector<HTMLElement>('.cinder-table-scroll')!;
       scroller.scrollIntoView({ block: 'center' });
       scroller.scrollTop = 60;
-      scroller.scrollLeft = 80;
       await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
       const header = root.querySelector('thead tr > :first-child')!;
       const box = header.getBoundingClientRect();
