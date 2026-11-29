@@ -35,7 +35,7 @@ export type TimelineEntry = {
   id: string;
   /** Machine-readable ISO datetime rendered into `<time datetime>`. */
   datetime: string;
-  /** Visible timestamp label rendered inside `<time>`. */
+  /** Visible timestamp label rendered inside `<time>`. An empty `timestamp` draws no time cell on an `event`. */
   timestamp: string;
   /** Visible event title. */
   title: string;

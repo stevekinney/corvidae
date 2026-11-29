@@ -15,7 +15,7 @@ import type {
 export type TimelineItemProps = Omit<HTMLAttributes<HTMLLIElement>, 'class' | 'children'> & {
   /** Machine-readable ISO datetime rendered into `<time datetime>`. */
   datetime: string;
-  /** Visible timestamp label rendered inside `<time>`. */
+  /** Visible timestamp label rendered inside `<time>`. An empty `timestamp` draws no time cell on an `event`. */
   timestamp: string;
   /** Visible event title. */
   title: string;
@@ -71,7 +71,7 @@ export type TimelineItemProps = Omit<HTMLAttributes<HTMLLIElement>, 'class' | 'c
 export interface TimelineItemSchemaProps {
   /** Machine-readable ISO datetime rendered into `<time datetime>`. */
   datetime: string;
-  /** Visible timestamp label rendered inside `<time>`. */
+  /** Visible timestamp label rendered inside `<time>`. An empty `timestamp` draws no time cell on an `event`. */
   timestamp: string;
   /** Visible event title. */
   title: string;

@@ -66,6 +66,36 @@ An event's header is one line: the time keeps its width and sits beside the titl
 <Timeline {entries} label="Workflow chain" />
 ```
 
+### Entries with no time
+
+An event with no time passes `timestamp: ''` (and `datetime: ''`): no `<time>` cell is drawn, so the title leads the header with no gap before it. Both props stay required strings; an empty or whitespace-only `timestamp` is the explicit "no time". A `timestamp` with an empty `datetime` still draws the time. This covers `event` entries only; `now`, `separator`, `band` and `run` entries draw their own markup.
+
+```svelte
+<script lang="ts">
+  import { Timeline } from '@lostgradient/cinder';
+  import type { TimelineEntry } from '@lostgradient/cinder';
+
+  const entries: TimelineEntry[] = [
+    {
+      id: 'activity',
+      datetime: '',
+      timestamp: '',
+      title: 'Activity charge-card failed',
+      tone: 'error',
+    },
+    {
+      id: 'workflow',
+      datetime: '',
+      timestamp: '',
+      title: 'Workflow checkout failed',
+      tone: 'error',
+    },
+  ];
+</script>
+
+<Timeline {entries} label="Failure layers" />
+```
+
 ### Upcoming and past runs, around Now
 
 `variant="list"` draws the same entries as compact rows: no connector, a hairline between rows, the time first. `variant="rows"` keeps the rail's marker column and connector but draws nothing else of an entry: no timestamp, no title and no body wrapper, only the `marker` and whatever the `children` snippet draws, for a sequence with nothing to date (the tool calls of one chat turn, which `ToolCallRail` draws this way). Its `datetime` and `timestamp` are not read and may be empty. A row is about 1.625rem tall; taller rows move the marker with `--cinder-timeline-row-marker-offset` and the entries with `--cinder-timeline-row-gap`, and the connector follows both. The `pending` tone is a hollow neutral ring for something that has not happened yet. `kind: 'now'` is the marker for the current moment (an accent pill from `title`, a rule, and `timestamp` at the right), and `kind: 'separator'` is a quiet labelled rule, such as the day daylight saving time ended. Neither draws a marker, a connector, a body or actions. `kind: 'band'` is one collapsed group row (the stacked-list-item band: a status dot, a chevron, `title`, muted `detail` and a toggle labelled `expandLabel`, "Show each" for the missed runs); `tone: 'warning'` makes it amber, and the entry's `children` are the details it opens; `expanded` starts it open and the timeline's `onExpandedChange` hears each change. `kind: 'run'` is a past run as Cinder's status-first row: the `status` word and its dot lead, `timestamp` is the bold time, `detail` is the muted second line ("Failed at step 2, GitHub didn't answer"), `duration` sits at the right before a chevron, and `href` makes the whole row the link. `struck` crosses an event's timestamp out, for an occurrence that will not start. The `actions` snippet draws controls at the end of an event's row; unlike `marker`, they are interactive.

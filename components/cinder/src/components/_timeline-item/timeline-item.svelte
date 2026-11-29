@@ -156,11 +156,13 @@
           {#if children}{@render children()}{/if}
         {:else}
           <header class="cinder-timeline-item__header">
-            <time
-              class="cinder-timeline-item__time"
-              {datetime}
-              data-cinder-struck={struck ? '' : undefined}>{timestamp}</time
-            >
+            {#if timestamp.trim() !== ''}
+              <time
+                class="cinder-timeline-item__time"
+                {datetime}
+                data-cinder-struck={struck ? '' : undefined}>{timestamp}</time
+              >
+            {/if}
             <span
               class="cinder-timeline-item__title"
               data-cinder-monospace={titleMonospace ? '' : undefined}>{title}</span

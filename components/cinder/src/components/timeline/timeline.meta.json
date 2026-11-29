@@ -7,6 +7,7 @@
   "useWhen": [
     "Showing dated workflow, audit, or run-history events on a temporal rail.",
     "Showing events with long or identifier titles: the time stays beside a wrapping title; titleMonospace sets an id.",
+    "Drawing events that have no time, such as the layers of a failure: an empty timestamp draws no time cell.",
     "Listing upcoming and past runs as compact rows split by a Now marker, with a labelled break where the clock changed."
   ],
   "avoidWhen": [

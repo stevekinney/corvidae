@@ -375,3 +375,27 @@ describe('Timeline event header', () => {
     ).toBe('var(--cinder-font-mono)');
   });
 });
+
+describe('Timeline event with no timestamp', () => {
+  test.each([
+    ['an empty timestamp', ''],
+    ['a whitespace timestamp', '   '],
+  ])('draws no time cell for %s, so the title leads the header', (_name, timestamp) => {
+    const { container } = render(Wrapper, { items: [{ ...items[0], timestamp }] });
+    expect(container.querySelector('.cinder-timeline-item__time')).toBeNull();
+    const header = container.querySelector('.cinder-timeline-item__header');
+    expect(header?.firstElementChild?.classList.contains('cinder-timeline-item__title')).toBe(true);
+  });
+
+  test('draws the time before the title for a real timestamp', () => {
+    const { container } = render(Wrapper, { items: [{ ...items[0] }] });
+    const header = container.querySelector('.cinder-timeline-item__header');
+    expect(header?.firstElementChild?.classList.contains('cinder-timeline-item__time')).toBe(true);
+    expect(header?.querySelector('time')?.textContent).toBe('10:00');
+  });
+
+  test('draws the time when only the datetime is empty', () => {
+    const { container } = render(Wrapper, { items: [{ ...items[0], datetime: '' }] });
+    expect(container.querySelector('.cinder-timeline-item__time')?.textContent).toBe('10:00');
+  });
+});

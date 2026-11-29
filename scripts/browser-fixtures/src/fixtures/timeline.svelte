@@ -53,6 +53,33 @@
     },
   ];
 
+  // Drawn only behind `?noTimestamp=1`: layers of a failure, none of which has a time. (a) is the
+  // default variant with bodies, (b) the same with a real time as the control, (c) the rail variant
+  // with no bodies.
+  const showNoTimestamp = new URLSearchParams(globalThis.location.search).has('noTimestamp');
+  const noTimeLayers = [
+    { id: 'activity', title: 'Activity charge-card failed' },
+    { id: 'child', title: 'Child workflow settle-invoice failed' },
+    { id: 'parent', title: 'Workflow checkout failed' },
+  ];
+  const noTimeBodies: Record<string, string> = {
+    activity: 'The payment provider returned a 502.',
+    child: 'Its last activity gave up after three tries.',
+    parent: 'The child workflow did not complete.',
+  };
+  const noTimeEntries = noTimeLayers.map((layer) => ({
+    ...layer,
+    datetime: '',
+    timestamp: '',
+    tone: 'error' as const,
+  }));
+  const timedEntries = noTimeLayers.map((layer, index) => ({
+    ...layer,
+    datetime: `2026-05-23T13:0${index}:00Z`,
+    timestamp: `8:0${index} AM`,
+    tone: 'error' as const,
+  }));
+
   const details: Record<string, string> = {
     green: 'All probes returned healthy responses across the deployment target.',
     yellow: 'Projected load crossed the warning threshold for the current pool.',
@@ -92,6 +119,26 @@
 {#if showLongTitle}
   <div data-testid="long-title-timelines">
     <Timeline entries={longTitleEntries} label="Long title timeline" />
+  </div>
+{/if}
+
+{#if showNoTimestamp}
+  <div data-testid="no-timestamp-default">
+    <Timeline entries={noTimeEntries} label="Entries with no time">
+      {#snippet children(entry)}
+        {noTimeBodies[entry.id]}
+      {/snippet}
+    </Timeline>
+  </div>
+  <div data-testid="no-timestamp-control">
+    <Timeline entries={timedEntries} label="Entries with a time">
+      {#snippet children(entry)}
+        {noTimeBodies[entry.id]}
+      {/snippet}
+    </Timeline>
+  </div>
+  <div data-testid="no-timestamp-rail">
+    <Timeline entries={noTimeEntries} variant="rail" label="Rail entries with no time" />
   </div>
 {/if}
 
