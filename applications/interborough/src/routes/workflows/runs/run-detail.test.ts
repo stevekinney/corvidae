@@ -17,8 +17,14 @@ import {
   goalAttemptFixture,
   goalFixture,
   taskFixture,
+  toolApprovalFixture,
 } from '../../../lib/bureau-fixtures.test-support.ts';
 import type { Goal } from '../../../lib/bureau-goals.ts';
+import type { BureauReview } from '../../../lib/bureau-reviews.ts';
+import {
+  catalogModelFixture,
+  type CatalogModelFixture,
+} from '../../../lib/bureau-stub.test-support.ts';
 import { SCHEDULER_ACTOR, type TaskView } from '../../../lib/bureau-tasks.ts';
 import {
   emptyBureauWorld,
@@ -52,13 +58,24 @@ function open(
   path: string,
   options: {
     tasks?: TaskView[];
+    reviews?: BureauReview[];
+    catalogModels?: readonly CatalogModelFixture[];
     goals?: readonly Goal[];
     scopes?: readonly AuthorizationScope[];
     /** Provides the fleet feed the engine's workflow page reads, for a test that opens it. */
     withEngine?: boolean;
   } = {},
 ) {
-  stub = installBureauWorld(emptyBureauWorld({ tasks: options.tasks ?? [] }));
+  stub = installBureauWorld(
+    emptyBureauWorld({ tasks: options.tasks ?? [], reviews: options.reviews ?? [] }),
+  );
+  if (options.catalogModels !== undefined) {
+    stub.on('bureau.agents.catalog', () => ({
+      models: options.catalogModels?.map(catalogModelFixture) ?? [],
+      tools: [],
+      skills: [],
+    }));
+  }
   const goals = options.goals ?? [];
   stub.on('bureau.goals.list', () => ({ goals, nextOffset: null }));
   stub.on('bureau.contexts.list', () => ({ contexts: [], nextOffset: null }));
@@ -283,6 +300,52 @@ describe('where a run came from', () => {
     await waitFor(() =>
       expect(header(view.container)?.textContent).toContain(`took ${durationWords(125_000)}`),
     );
+  });
+});
+
+describe('a run parked on an approval (COR-2023 row 06e)', () => {
+  test('keeps the approval decision and links to the authorized Chat composer without sending', async () => {
+    const originalMatchMedia = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      matches: query === '(width < 640px)',
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+    })) as unknown as typeof window.matchMedia;
+    const task = taskFixture({
+      id: 'run-refund',
+      contextId: 'refund-chat',
+      status: 'input-required',
+      openWaits: [
+        { kind: 'tool-approval', reviewId: 'approval:run-refund:call-1', callId: 'call-1' },
+      ],
+    });
+    try {
+      const view = open('/runs/run-refund', {
+        tasks: [task],
+        reviews: [
+          toolApprovalFixture({
+            id: 'approval:run-refund:call-1',
+            runId: task.id,
+            sessionId: task.contextId,
+          }),
+        ],
+        catalogModels: [{ provider: 'anthropic', model: 'claude-sonnet-5-5' }],
+      });
+
+      expect(await view.findByRole('button', { name: 'Deny' })).not.toBeNull();
+      expect(await view.findByRole('button', { name: 'Approve' })).not.toBeNull();
+
+      const message = await view.findByRole('link', { name: RUN_DETAIL_COPY.sendMessage.field });
+      expect(message.getAttribute('href')).toBe('/chats/refund-chat');
+      expect(message.hasAttribute('data-cinder-full-width')).toBe(true);
+      expect(message.getAttribute('data-cinder-hit-target')).toBe('44');
+      expect(stub?.callsTo('bureau.contexts.input')).toEqual([]);
+    } finally {
+      window.matchMedia = originalMatchMedia;
+    }
   });
 });
 
