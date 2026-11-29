@@ -196,12 +196,14 @@
         // name and its badge need past the name column, or a rail of waiting calls cuts the name.
         const badged = row.querySelector<HTMLElement>('.cinder-tool-call-rail__name');
         if (badged !== null && name !== null) {
-          const words = document.createRange();
-          words.selectNodeContents(name);
+          const nameRange = document.createRange();
+          nameRange.selectNodeContents(name);
           const badge = badged.querySelector<HTMLElement>('.cinder-badge');
           const gap = Number.parseFloat(getComputedStyle(badged).columnGap) || 0;
           const need =
-            words.getBoundingClientRect().width + gap + (badge?.getBoundingClientRect().width ?? 0);
+            nameRange.getBoundingClientRect().width +
+            gap +
+            (badge?.getBoundingClientRect().width ?? 0);
           const columns = getComputedStyle(row);
           const nameColumn =
             Number.parseFloat(columns.gridTemplateColumns.split(' ')[0] ?? '') || 0;

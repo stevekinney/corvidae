@@ -21,6 +21,7 @@ import { expectComposerSelects } from './chat-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
+import { trailingEdgesShared } from './list-edges.ts';
 
 test.use({ baseURL: E2E_SHOWCASE_URL, timezoneId: SAMPLE_TIME_ZONE });
 
@@ -282,31 +283,7 @@ test('New chat skips a hidden Assistant when choosing its default agent', async 
     if (width >= 768) {
       // The row times, the day heading's label and the Archived chats chevron end on one edge
       // beside the Hide chats handle's inset (COR-2725).
-      await expect
-        .poll(() =>
-          page.evaluate(() => {
-            const right = (element: Element | null): number => {
-              if (element === null) return Number.NaN;
-              const range = document.createRange();
-              range.selectNodeContents(element);
-              return Math.max(...[...range.getClientRects()].map((rect) => rect.right));
-            };
-            const pane = document.querySelector('.cinder-list-detail__list')!;
-            const chevron = right(
-              pane.querySelector('.ib-chats__archived-entry .cinder-stacked-list-item__trailing'),
-            );
-            const edges = [
-              ...[...pane.querySelectorAll('[data-chat] time')].map(right),
-              ...[...pane.querySelectorAll('.cinder-data-list-group__detail')].map(right),
-              // The Archived chats row is there only when a chat is archived.
-              ...(Number.isNaN(chevron) ? [] : [chevron]),
-            ];
-            return edges.length > 1 && edges.every((edge) => Math.abs(edge - edges[0]!) <= 1)
-              ? 'shared'
-              : edges.join(',');
-          }),
-        )
-        .toBe('shared');
+      await expect.poll(() => trailingEdgesShared(page)).toBe('shared');
     }
     await captureForDesignReview(page, {
       route: '/chats/new',

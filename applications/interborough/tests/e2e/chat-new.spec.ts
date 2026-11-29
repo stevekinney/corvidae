@@ -13,6 +13,7 @@ import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
+import { scrolledIntoWhole } from './list-edges.ts';
 
 test.use({ baseURL: E2E_SHOWCASE_URL, timezoneId: SAMPLE_TIME_ZONE });
 
@@ -219,29 +220,7 @@ test.describe('New chat on the sample world (23a, 23b, 23c, 23e, 23g, 23j)', () 
     const scrollToEnd = async (target: Page): Promise<void> => {
       const last = others(target).getByRole('button').last();
       // The page may still be laying the list out, so scroll again until the last agent is whole.
-      await expect
-        .poll(() =>
-          last.evaluate((lastButton) => {
-            // Scroll every ancestor that scrolls to its end: the box the list sits in is the one
-            // that holds it, whichever element the page makes it.
-            const box = lastButton.getBoundingClientRect();
-            let whole = box.top >= 0 && box.bottom <= innerHeight;
-            for (
-              let parent = lastButton.parentElement;
-              parent !== null;
-              parent = parent.parentElement
-            ) {
-              const overflow = getComputedStyle(parent).overflowY;
-              if (overflow !== 'auto' && overflow !== 'scroll') continue;
-              if (parent.scrollHeight > parent.clientHeight) parent.scrollTop = parent.scrollHeight;
-              // Whole means inside every box that clips it, not only the window.
-              const clip = parent.getBoundingClientRect();
-              whole = whole && box.top >= clip.top - 0.5 && box.bottom <= clip.bottom + 0.5;
-            }
-            return whole;
-          }),
-        )
-        .toBe(true);
+      await expect.poll(() => scrolledIntoWhole(last)).toBe(true);
       await expect(target.getByRole('button', { name: 'More agents' })).toHaveCount(0);
     };
     for (const width of [320, 375]) {
