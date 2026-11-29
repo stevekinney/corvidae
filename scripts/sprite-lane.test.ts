@@ -1,0 +1,342 @@
+import { describe, expect, it } from 'bun:test';
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { Runner, RunnerOptions, RunnerResult } from './chef/process-runner.ts';
+import {
+  launchCommand,
+  mainLaneCommand,
+  marker,
+  parityProblems,
+  parseCacheSummary,
+  parseDone,
+  parseSpriteLaneOptions,
+  parseVersions,
+  RUNNER_PARITY,
+  runScript,
+  runSpriteLane,
+  separateLaneCommand,
+  setupScript,
+  type SpriteLaneContext,
+  type SpriteLaneOptions,
+  summarizeSpriteLane,
+  waitCommand,
+} from './sprite-lane.ts';
+
+const repositoryRoot = join(import.meta.dir, '..');
+const rootScript = (
+  JSON.parse(readFileSync(join(repositoryRoot, 'package.json'), 'utf8')) as {
+    scripts: Record<string, string>;
+  }
+).scripts['test:slow'] as string;
+
+const matching = { os: RUNNER_PARITY.os, postgres: '18.7', node: '24.22.1', bun: '1.4.4' };
+const versionsLine = `SPRITE_LANE versions os=${matching.os} postgres=${matching.postgres} node=${matching.node} bun=${matching.bun}`;
+
+const defaults: SpriteLaneOptions = {
+  commit: undefined,
+  concurrency: 4,
+  repeat: 1,
+  force: false,
+  keep: false,
+  json: false,
+};
+
+describe('sprite lane options', () => {
+  it('defaults to one run at concurrency 4 that uses the cache and destroys the Sprite', () => {
+    expect(parseSpriteLaneOptions([])).toEqual(defaults);
+  });
+
+  it('reads every option', () => {
+    expect(
+      parseSpriteLaneOptions([
+        '--commit',
+        'abcdef1',
+        '--concurrency',
+        '6',
+        '--repeat',
+        '3',
+        '--force',
+        '--keep',
+        '--json',
+      ]),
+    ).toEqual({
+      commit: 'abcdef1',
+      concurrency: 6,
+      repeat: 3,
+      force: true,
+      keep: true,
+      json: true,
+    });
+  });
+
+  it('refuses a malformed commit, a zero count and a stray argument', () => {
+    expect(() => parseSpriteLaneOptions(['--commit', 'main'])).toThrow('commit SHA');
+    expect(() => parseSpriteLaneOptions(['--repeat', '0'])).toThrow('positive integer');
+    expect(() => parseSpriteLaneOptions(['extra'])).toThrow('Unexpected argument');
+  });
+});
+
+describe('sprite lane commands', () => {
+  it('runs the root test:slow script at the chosen concurrency without Ventriloquist', () => {
+    const command = mainLaneCommand(rootScript, 4, false);
+    expect(command).toContain('--concurrency=4');
+    expect(command).not.toContain('--concurrency=1');
+    expect(command).toEndWith(`--continue '--filter=!@lostgradient/ventriloquist'`);
+  });
+
+  it('adds --force to both commands when asked', () => {
+    expect(mainLaneCommand(rootScript, 2, true)).toEndWith(' --force');
+    expect(separateLaneCommand(true)).toBe(
+      `turbo run test:slow --concurrency=1 '--filter=@lostgradient/ventriloquist' --force`,
+    );
+  });
+
+  it('refuses a root script that no longer names --concurrency=1 exactly once', () => {
+    expect(() => mainLaneCommand('turbo run test:slow', 4, false)).toThrow('exactly once');
+    expect(() =>
+      mainLaneCommand('turbo --concurrency=1 run test:slow --concurrency=1', 4, false),
+    ).toThrow('found 2');
+  });
+
+  it('mirrors the two lane steps of main.yml tests-slow', () => {
+    const workflow = readFileSync(join(repositoryRoot, '.github/workflows/main.yml'), 'utf8');
+    expect(workflow).toContain(
+      'bun run test:slow --continue --filter=!@lostgradient/ventriloquist',
+    );
+    expect(workflow).toContain(
+      'bunx turbo run test:slow --concurrency=1 --filter=@lostgradient/ventriloquist',
+    );
+  });
+
+  it('pins Bun, checks out the commit and reports the versions parity is judged on', () => {
+    const script = setupScript('https://example.test/corvidae.git', 'abc1234', '1.4.4');
+    expect(script).toContain(`git checkout --quiet 'abc1234'`);
+    expect(script).toContain(`bash -s 'bun-v1.4.4'`);
+    expect(script).toContain('apt-get install -y -qq postgresql lsof');
+    expect(script).toContain('export CI=true');
+    expect(script).toContain('SPRITE_LANE versions os=$VERSION_ID');
+  });
+
+  it('writes the done file last, after the log and the JUnit archive', () => {
+    const script = runScript('turbo run test:slow', 'turbo run other');
+    expect(script.indexOf('junit.tgz')).toBeLessThan(script.indexOf('/done"'));
+    expect(script).toContain(`bun scripts/run-exclusively.ts --shared 'turbo run test:slow'`);
+  });
+
+  it('waits a bounded number of rounds for the done file, then reports pending', () => {
+    const command = waitCommand('run-2');
+    expect(command).toContain('[ -f $HOME/lane/runs/run-2/done ]');
+    expect(command).toContain('seq 1 40');
+    expect(command).toEndWith('echo SPRITE_LANE pending');
+  });
+
+  it('launches detached and reads the credentials from standard input, never its arguments', () => {
+    const command = launchCommand('run-1');
+    expect(command).toContain('IFS= read -r TURBO_TOKEN');
+    expect(command).toContain('setsid nohup');
+    expect(command).toEndWith('echo SPRITE_LANE launched');
+  });
+});
+
+describe('sprite lane parsing', () => {
+  it('reads a marker line and the versions on it', () => {
+    expect(parseVersions(marker(`noise\n${versionsLine}\n`, 'versions') ?? '')).toEqual(matching);
+    expect(marker('nothing here', 'versions')).toBeUndefined();
+    expect(() => parseVersions('os=26.04 postgres=18.7')).toThrow('no node version');
+  });
+
+  it('matches the runner, and names each difference', () => {
+    expect(parityProblems(matching, '1.4.4')).toEqual([]);
+    expect(
+      parityProblems({ os: '24.04', postgres: '16.4', node: '22.1.0', bun: '1.4.3' }, '1.4.4'),
+    ).toEqual([
+      `Ubuntu 24.04, but the runner is Ubuntu ${RUNNER_PARITY.os}`,
+      `PostgreSQL 16.4, but the runner has PostgreSQL ${RUNNER_PARITY.postgresMajor}`,
+      `Node.js 22.1.0, but the runner has Node.js ${RUNNER_PARITY.nodeMajor}`,
+      'Bun 1.4.3, but package.json pins 1.4.4',
+    ]);
+  });
+
+  it('reads a run result and refuses a torn one', () => {
+    expect(parseDone('0 1 1679 34')).toEqual([0, 1, 1679, 34]);
+    expect(() => parseDone('0 1')).toThrow('unreadable');
+  });
+
+  it('takes the largest Turborepo summary, colored or not', () => {
+    const log = [
+      '//:test:self:slow: Cached:    0 cached, 8 total',
+      '\u001b[1mCached:    50 cached, 51 total\u001b[0m',
+      'Cached:    1 cached, 1 total',
+    ].join('\n');
+    expect(parseCacheSummary(log)).toEqual({ cached: 50, total: 51 });
+    expect(parseCacheSummary('no summary')).toBeUndefined();
+  });
+});
+
+interface Call {
+  command: string[];
+  options: RunnerOptions | undefined;
+}
+
+/** A fake `sprite` command line: answers each call from `answer`, and records every call. */
+function fakeSprite(
+  answer: (command: string[], options?: RunnerOptions) => Partial<RunnerResult>,
+): {
+  runner: Runner;
+  calls: Call[];
+} {
+  const calls: Call[] = [];
+  const runner: Runner = (command, options) => {
+    calls.push({ command, options });
+    return { code: 0, stdout: '', stderr: '', ...answer(command, options) };
+  };
+  return { runner, calls };
+}
+
+/** The `bash -c` script of a `sprite exec` call, or the empty string for any other call. */
+function script(command: string[]): string {
+  return command[0] === 'sprite' && command[1] === 'exec' ? (command.at(-1) ?? '') : '';
+}
+
+function healthySprite(
+  done = '0 0 120 30',
+): (command: string[], options?: RunnerOptions) => Partial<RunnerResult> {
+  return (command) => {
+    const body = script(command);
+    if (body.includes('/setup.sh')) return { stdout: `${versionsLine}\n` };
+    if (body.includes('setsid nohup')) return { stdout: 'SPRITE_LANE launched\n' };
+    if (body.includes('seq 1')) return { stdout: `SPRITE_LANE done ${done}\n` };
+    if (body.startsWith('cat ')) return { stdout: 'Cached:    50 cached, 51 total\n' };
+    if (body.startsWith('base64')) return { stdout: Buffer.from('archive').toString('base64') };
+    return {};
+  };
+}
+
+function context(runner: Runner, cache?: { token: string; team: string }): SpriteLaneContext {
+  const directory = mkdtempSync(join(tmpdir(), 'sprite-lane-'));
+  return {
+    runner,
+    repository: 'https://example.test/corvidae.git',
+    commit: 'abc1234def',
+    bunVersion: '1.4.4',
+    rootScript,
+    outputDirectory: join(directory, 'output'),
+    cache,
+    spriteName: 'corvidae-lane-test',
+    writeTemporary: (name) => join(directory, name),
+    progress: () => {},
+  };
+}
+
+describe('runSpriteLane', () => {
+  it('prepares, runs, collects and destroys the Sprite', () => {
+    const { runner, calls } = fakeSprite(healthySprite());
+    const result = runSpriteLane(context(runner), defaults);
+    expect(result.code).toBe(0);
+    expect(result.versions).toEqual(matching);
+    expect(result.runs).toHaveLength(1);
+    expect(result.runs[0]).toMatchObject({ label: 'run-1', mainExit: 0, cached: 50, total: 51 });
+    expect(calls[0]?.command).toEqual(['sprite', 'create', 'corvidae-lane-test']);
+    expect(calls.at(-1)?.command).toEqual(['sprite', 'destroy', 'corvidae-lane-test', '--force']);
+    expect(result.destroyed).toBe(true);
+    expect(readFileSync(join(result.runs[0]?.directory ?? '', 'junit.tgz'), 'utf8')).toBe(
+      'archive',
+    );
+  });
+
+  it('sends the cache token on standard input and never in a command', () => {
+    const token = 'turbo-token-sentinel';
+    const { runner, calls } = fakeSprite(healthySprite());
+    runSpriteLane(context(runner, { token, team: 'team' }), defaults);
+    const launch = calls.find((call) => script(call.command).includes('setsid nohup'));
+    expect(launch?.options?.input).toBe(`${token}\nteam\n`);
+    for (const call of calls) expect(call.command.join(' ')).not.toContain(token);
+  });
+
+  it('sends empty credentials without a cache, so the run unsets them', () => {
+    const { runner, calls } = fakeSprite(healthySprite());
+    runSpriteLane(context(runner), defaults);
+    const launch = calls.find((call) => script(call.command).includes('setsid nohup'));
+    expect(launch?.options?.input).toBe('\n\n');
+  });
+
+  it('runs --repeat times on the same Sprite and fails when one run fails', () => {
+    const { runner, calls } = fakeSprite(healthySprite('1 0 120 30'));
+    const result = runSpriteLane(context(runner), { ...defaults, repeat: 3 });
+    expect(result.runs.map((run) => run.label)).toEqual(['run-1', 'run-2', 'run-3']);
+    expect(calls.filter((call) => call.command[1] === 'create')).toHaveLength(1);
+    expect(result.code).toBe(1);
+  });
+
+  it('refuses to run on a Sprite that drifted from the runner, and still destroys it', () => {
+    const { runner, calls } = fakeSprite((command) =>
+      script(command).includes('/setup.sh')
+        ? { stdout: 'SPRITE_LANE versions os=24.04 postgres=18.7 node=24.1.0 bun=1.4.4\n' }
+        : {},
+    );
+    const result = runSpriteLane(context(runner), defaults);
+    expect(result.code).toBe(1);
+    expect(result.problems).toEqual([`Ubuntu 24.04, but the runner is Ubuntu ${RUNNER_PARITY.os}`]);
+    expect(calls.some((call) => script(call.command).includes('setsid nohup'))).toBe(false);
+    expect(result.destroyed).toBe(true);
+  });
+
+  it('reports a failed setup with its output, and destroys the Sprite', () => {
+    const { runner } = fakeSprite((command) =>
+      script(command).includes('/setup.sh')
+        ? { code: 1, stdout: 'E: Unable to locate package\nSPRITE_LANE setup-failed 100\n' }
+        : {},
+    );
+    const result = runSpriteLane(context(runner), defaults);
+    expect(result.code).toBe(1);
+    expect(result.problems[0]).toContain('Unable to locate package');
+    expect(result.destroyed).toBe(true);
+  });
+
+  it('keeps waiting through pending rounds and a dropped connection', () => {
+    let waits = 0;
+    const healthy = healthySprite();
+    const { runner } = fakeSprite((command, options) => {
+      if (!script(command).includes('seq 1')) return healthy(command, options);
+      waits += 1;
+      if (waits === 1) return { stdout: 'SPRITE_LANE pending\n' };
+      if (waits === 2) return { code: 1, stderr: 'websocket closed' };
+      return { stdout: 'SPRITE_LANE done 0 0 10 5\n' };
+    });
+    const result = runSpriteLane(context(runner), defaults);
+    expect(waits).toBe(3);
+    expect(result.code).toBe(0);
+  });
+
+  it('gives up after repeated lost connections instead of waiting for ever', () => {
+    const healthy = healthySprite();
+    const { runner } = fakeSprite((command, options) =>
+      script(command).includes('seq 1')
+        ? { code: 255, stderr: 'connection refused' }
+        : healthy(command, options),
+    );
+    const result = runSpriteLane(context(runner), defaults);
+    expect(result.code).toBe(1);
+    expect(result.problems[0]).toContain('lost the Sprite while waiting for run-1');
+    expect(result.destroyed).toBe(true);
+  });
+
+  it('summarizes the versions, each run, every problem and what happened to the Sprite', () => {
+    const { runner } = fakeSprite(healthySprite());
+    const lines = summarizeSpriteLane(runSpriteLane(context(runner), defaults));
+    expect(lines[0]).toBe('sprite-lane: corvidae-lane-test at abc1234def');
+    expect(lines[1]).toBe('  Ubuntu 26.04, PostgreSQL 18.7, Node.js 24.22.1, Bun 1.4.4');
+    expect(lines[2]).toStartWith(
+      '  run-1: lane exit 0 (120s), @lostgradient/ventriloquist exit 0 (30s), 50/51 cached: ',
+    );
+    expect(lines.at(-1)).toBe('  Sprite destroyed.');
+  });
+
+  it('keeps the Sprite with --keep', () => {
+    const { runner, calls } = fakeSprite(healthySprite());
+    const result = runSpriteLane(context(runner), { ...defaults, keep: true });
+    expect(calls.some((call) => call.command[1] === 'destroy')).toBe(false);
+    expect(result.destroyed).toBe(false);
+  });
+});

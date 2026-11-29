@@ -1,0 +1,569 @@
+#!/usr/bin/env bun
+/**
+ * Sprite lane: run the isolated test lane (`test:slow`, the `*.slow.test.ts` and
+ * `*.integration.test.ts` files) on a disposable Fly.io Sprite instead of this host, so the tests
+ * that start processes stop contending with every other session here.
+ *
+ * Usage (from a checkout; wrap it in `with-turborepo-cache` to share the remote cache):
+ *   bun scripts/sprite-lane.ts [--commit <sha>] [--concurrency <n>] [--repeat <n>] [--force]
+ *       [--keep] [--json]
+ *
+ * It creates one Sprite, clones the repository's `origin` at `--commit` (default: `origin/main`,
+ * so the commit must be pushed), installs what the lane needs, checks that the Sprite matches the
+ * GitHub Actions runner `main.yml` uses (see `RUNNER_PARITY`), and runs the lane `--repeat` times
+ * (default 1). Each run mirrors `main.yml`'s `tests-slow` job: the root `test:slow` script with
+ * `--continue` and Ventriloquist excluded, then Ventriloquist alone at concurrency 1. The one
+ * difference is `--concurrency` (default 4): the root script runs one task at a time because this
+ * host is shared, and a Sprite runs nothing else.
+ *
+ * With `TURBO_TOKEN` and `TURBO_TEAM` set, the run reads and writes the Turborepo remote cache that
+ * CI shares. The token goes to the Sprite on standard input and lives only in the run's
+ * environment: it is never on a command line or written to the Sprite's disk. `--force` executes
+ * every task instead of replaying the cache (use it with `--repeat` to measure stability).
+ *
+ * Each run's log, result and JUnit reports land in `tmp/sprite-lane/<sprite>/<run>/` under the
+ * main checkout. The Sprite is destroyed at the end, whatever happened, unless `--keep` is given.
+ * Requires the `sprite` command line, signed in (`sprite org list`).
+ *
+ * Exit codes: 0 every run passed, 1 a run failed or the Sprite could not be prepared, 2 invalid
+ * usage.
+ */
+
+import { randomBytes } from 'node:crypto';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { stripVTControlCharacters } from 'node:util';
+import {
+  defaultRunner,
+  parseOptions,
+  type Runner,
+  shellQuote,
+  UsageError,
+} from './chef/process-runner.ts';
+import { rootScriptEnvironment } from './environment-configuration.ts';
+
+/**
+ * What the Sprite must match: the GitHub Actions `ubuntu-latest` image `main.yml` runs on (the
+ * runner image's "Ubuntu 26.04" readme: Ubuntu 26.04, PostgreSQL 18.7, Node.js 24.22.3). A
+ * replayed cache entry carries no record of the machine that produced it, so a Sprite that
+ * drifted from the runner could vouch for results CI would not reproduce. Update these together
+ * with the runner image.
+ */
+export const RUNNER_PARITY = { os: '26.04', postgresMajor: '18', nodeMajor: '24' } as const;
+
+/** The workspace `main.yml` runs separately, alone, after the rest of the lane. */
+const SEPARATE_WORKSPACE = '@lostgradient/ventriloquist';
+/** Remote layout: everything the runner writes on the Sprite lives under this directory. */
+const LANE = '$HOME/lane';
+/** The Sprite user's home directory, where `sprite exec --file` uploads go. */
+const SPRITE_HOME = '/home/sprite';
+const UPLOADED_SETUP = 'sprite-lane-setup.sh';
+const UPLOADED_RUN = 'sprite-lane-run.sh';
+/** How long one wait call lasts on the Sprite before it reports `pending` and is reissued. */
+const WAIT_ROUNDS = 40;
+const WAIT_ROUND_SECONDS = 15;
+/** Wait calls in a row that may fail to connect before the run is reported lost. */
+const CONNECTION_FAILURES_ALLOWED = 5;
+/** A run still unfinished after this many wait calls (about four hours) is reported as stalled. */
+const WAIT_CALLS_ALLOWED = 24;
+
+export interface SpriteLaneOptions {
+  commit: string | undefined;
+  concurrency: number;
+  repeat: number;
+  force: boolean;
+  keep: boolean;
+  json: boolean;
+}
+
+export interface Versions {
+  os: string;
+  postgres: string;
+  node: string;
+  bun: string;
+}
+
+interface RunResult {
+  label: string;
+  mainExit: number;
+  separateExit: number;
+  mainSeconds: number;
+  separateSeconds: number;
+  /** Tasks Turborepo replayed and the total, from the lane's summary line. */
+  cached: number | undefined;
+  total: number | undefined;
+  directory: string;
+}
+
+function positiveInteger(name: string, value: string | undefined, fallback: number): number {
+  if (value === undefined) return fallback;
+  if (!/^[1-9][0-9]*$/.test(value)) throw new UsageError(`--${name} must be a positive integer.`);
+  return Number(value);
+}
+
+export function parseSpriteLaneOptions(argv: string[]): SpriteLaneOptions {
+  const parsed = parseOptions(argv, {
+    values: ['commit', 'concurrency', 'repeat'],
+    flags: ['force', 'keep', 'json'],
+  });
+  if (parsed.positionals.length > 0) {
+    throw new UsageError(`Unexpected argument ${parsed.positionals[0]}.`);
+  }
+  const commit = parsed.values['commit'];
+  if (commit !== undefined && !/^[0-9a-f]{7,40}$/.test(commit)) {
+    throw new UsageError('--commit must be a commit SHA.');
+  }
+  return {
+    commit,
+    concurrency: positiveInteger('concurrency', parsed.values['concurrency'], 4),
+    repeat: positiveInteger('repeat', parsed.values['repeat'], 1),
+    force: parsed.flags.has('force'),
+    keep: parsed.flags.has('keep'),
+    json: parsed.flags.has('json'),
+  };
+}
+
+/**
+ * The lane's main command: the root `test:slow` script at `concurrency`, with the separate
+ * workspace excluded. The script is read rather than copied so the two cannot drift; it must name
+ * `--concurrency=1` exactly once, or this refuses.
+ */
+export function mainLaneCommand(rootScript: string, concurrency: number, force: boolean): string {
+  const occurrences = rootScript.split('--concurrency=1').length - 1;
+  if (occurrences !== 1) {
+    throw new Error(
+      `the root test:slow script must contain --concurrency=1 exactly once, found ${occurrences}: ${rootScript}`,
+    );
+  }
+  const command = rootScript.replace('--concurrency=1', `--concurrency=${concurrency}`);
+  return [command, '--continue', shellQuote(`--filter=!${SEPARATE_WORKSPACE}`)]
+    .concat(force ? ['--force'] : [])
+    .join(' ');
+}
+
+/** The command `main.yml` runs after the lane: the separate workspace alone. */
+export function separateLaneCommand(force: boolean): string {
+  return [
+    'turbo run test:slow --concurrency=1',
+    shellQuote(`--filter=${SEPARATE_WORKSPACE}`),
+    ...(force ? ['--force'] : []),
+  ].join(' ');
+}
+
+/**
+ * The Sprite's setup script: clone at the commit, the pinned Bun, PostgreSQL, `lsof` (the
+ * worktree tools' integration tests call it), Chromium, then one `SPRITE_LANE versions` line.
+ * `node` and `bun` on a Sprite are nvm wrapper scripts, so `env.sh` puts the real binaries first.
+ */
+export function setupScript(repository: string, commit: string, bunVersion: string): string {
+  return `#!/bin/bash
+set -euo pipefail
+mkdir -p ${LANE}/runs
+exec 3>&1 >${LANE}/setup.log 2>&1
+trap 'status=$?; [ "$status" -eq 0 ] || { tail -n 40 ${LANE}/setup.log >&3; echo "SPRITE_LANE setup-failed $status" >&3; }' EXIT
+cd "$HOME"
+git clone --quiet --filter=blob:none ${shellQuote(repository)} corvidae
+cd corvidae
+git checkout --quiet ${shellQuote(commit)}
+if [ "$(bun --version 2>/dev/null || true)" != ${shellQuote(bunVersion)} ]; then
+  curl -fsSL https://bun.sh/install | bash -s ${shellQuote(`bun-v${bunVersion}`)}
+fi
+sudo DEBIAN_FRONTEND=noninteractive apt-get update -qq
+sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq postgresql lsof
+# The lane starts its own disposable clusters; the packaged service only holds the port.
+sudo systemctl disable --now postgresql || true
+bun_binary=$( { [ -x "$HOME/.bun/bin/bun" ] && [ "$("$HOME/.bun/bin/bun" --version)" = ${shellQuote(bunVersion)} ] && echo "$HOME/.bun/bin/bun"; } || bun -e 'console.log(process.execPath)')
+node_binary=$(node -p 'process.execPath')
+postgres_bin=$(ls -d /usr/lib/postgresql/*/bin | tail -n 1)
+cat > ${LANE}/env.sh <<ENVIRONMENT
+export PATH="$HOME/corvidae/node_modules/.bin:$(dirname "$bun_binary"):$(dirname "$node_binary"):$postgres_bin:\\$PATH"
+export CORVIDAE_NODE_BINARY="$node_binary"
+export CI=true
+ENVIRONMENT
+. ${LANE}/env.sh
+bun install --frozen-lockfile
+bunx playwright install --with-deps chromium
+. /etc/os-release
+echo "SPRITE_LANE versions os=$VERSION_ID postgres=$("$postgres_bin/postgres" --version | awk '{print $3}') node=$(node --version | tr -d v) bun=$(bun --version)" >&3
+`;
+}
+
+/**
+ * The script one run executes, detached on the Sprite. It writes `<run>/log`, packs every
+ * `test-output/junit` directory into `<run>/junit.tgz`, and writes `<run>/done` last, so `done`
+ * existing means everything else is in place.
+ */
+export function runScript(mainCommand: string, separateCommand: string): string {
+  return `#!/bin/bash
+label=$1
+directory=${LANE}/runs/$label
+mkdir -p "$directory"
+. ${LANE}/env.sh
+cd "$HOME/corvidae"
+# A run starts from no local cache, so only the remote cache (when it is configured) can replay.
+rm -rf .turbo/cache
+{
+  start=$(date +%s)
+  bun install --frozen-lockfile
+  bun scripts/run-exclusively.ts --shared ${shellQuote(mainCommand)}
+  main_exit=$?
+  middle=$(date +%s)
+  ${separateCommand}
+  separate_exit=$?
+  end=$(date +%s)
+} > "$directory/log" 2>&1
+find . -path ./node_modules -prune -o -type d -path '*/test-output/junit' -print0 \\
+  | tar --null -czf "$directory/junit.tgz" --files-from=- 2>/dev/null
+echo "$main_exit $separate_exit $((middle - start)) $((end - middle))" > "$directory/done"
+`;
+}
+
+/**
+ * The launcher: read the cache credentials from standard input, then start the run in its own
+ * session and return at once. Returning at once matters: `run-exclusively.ts` ends a run whose
+ * starting process exits while it watches, and a launcher that is already gone leaves the run
+ * parented to init, which it never treats as orphaned.
+ */
+export function launchCommand(label: string): string {
+  return [
+    'IFS= read -r TURBO_TOKEN || true',
+    'IFS= read -r TURBO_TEAM || true',
+    'if [ -n "$TURBO_TOKEN" ]; then export TURBO_TOKEN TURBO_TEAM; else unset TURBO_TOKEN TURBO_TEAM; fi',
+    `setsid nohup ${LANE}/run.sh ${shellQuote(label)} </dev/null >/dev/null 2>&1 &`,
+    'echo SPRITE_LANE launched',
+  ].join('; ');
+}
+
+/** One bounded wait on the Sprite: `done <fields>` when the run finished, else `pending`. */
+export function waitCommand(label: string): string {
+  const done = `${LANE}/runs/${label}/done`;
+  return `for round in $(seq 1 ${WAIT_ROUNDS}); do if [ -f ${done} ]; then echo "SPRITE_LANE done $(cat ${done})"; exit 0; fi; sleep ${WAIT_ROUND_SECONDS}; done; echo SPRITE_LANE pending`;
+}
+
+/** The `SPRITE_LANE <kind> …` line of a command's standard output. */
+export function marker(stdout: string, kind: string): string | undefined {
+  const prefix = `SPRITE_LANE ${kind}`;
+  const line = stdout.split('\n').find((candidate) => candidate.startsWith(prefix));
+  return line?.slice(prefix.length).trim();
+}
+
+export function parseVersions(fields: string): Versions {
+  const values = new Map(
+    fields.split(' ').map((field) => field.split('=', 2) as [string, string | undefined]),
+  );
+  const read = (name: string): string => {
+    const value = values.get(name);
+    if (value === undefined || value === '')
+      throw new Error(`the Sprite reported no ${name} version: ${fields}`);
+    return value;
+  };
+  return { os: read('os'), postgres: read('postgres'), node: read('node'), bun: read('bun') };
+}
+
+/** Each way the Sprite differs from the runner and the pinned Bun; empty when it matches. */
+export function parityProblems(versions: Versions, bunVersion: string): string[] {
+  const problems: string[] = [];
+  const major = (version: string): string => version.split('.')[0] ?? '';
+  if (versions.os !== RUNNER_PARITY.os) {
+    problems.push(`Ubuntu ${versions.os}, but the runner is Ubuntu ${RUNNER_PARITY.os}`);
+  }
+  if (major(versions.postgres) !== RUNNER_PARITY.postgresMajor) {
+    problems.push(
+      `PostgreSQL ${versions.postgres}, but the runner has PostgreSQL ${RUNNER_PARITY.postgresMajor}`,
+    );
+  }
+  if (major(versions.node) !== RUNNER_PARITY.nodeMajor) {
+    problems.push(
+      `Node.js ${versions.node}, but the runner has Node.js ${RUNNER_PARITY.nodeMajor}`,
+    );
+  }
+  if (versions.bun !== bunVersion) {
+    problems.push(`Bun ${versions.bun}, but package.json pins ${bunVersion}`);
+  }
+  return problems;
+}
+
+/** The fields of a run's `done` file: two exit codes, then two durations in seconds. */
+export function parseDone(fields: string): [number, number, number, number] {
+  const numbers = fields.split(' ').map(Number);
+  if (numbers.length !== 4 || numbers.some((value) => !Number.isInteger(value))) {
+    throw new Error(`unreadable run result: ${fields}`);
+  }
+  return numbers as [number, number, number, number];
+}
+
+/** The lane's `Cached: <n> cached, <total> total` line; the main lane's summary is the largest. */
+export function parseCacheSummary(log: string): { cached: number; total: number } | undefined {
+  const plain = stripVTControlCharacters(log);
+  let best: { cached: number; total: number } | undefined;
+  for (const match of plain.matchAll(/^\s*Cached:\s+(\d+) cached, (\d+) total/gm)) {
+    const summary = { cached: Number(match[1]), total: Number(match[2]) };
+    if (best === undefined || summary.total > best.total) best = summary;
+  }
+  return best;
+}
+
+export interface SpriteLaneContext {
+  runner: Runner;
+  /** The repository's clone URL, the commit, the pinned Bun version and the root script. */
+  repository: string;
+  commit: string;
+  bunVersion: string;
+  rootScript: string;
+  /** Where each run's files go, created as needed. */
+  outputDirectory: string;
+  /** The remote cache credentials, or `undefined` to run without the remote cache. */
+  cache: { token: string; team: string } | undefined;
+  spriteName: string;
+  /** Writes a temporary file and returns its path (the runner uploads scripts from files). */
+  writeTemporary: (name: string, contents: string) => string;
+  progress: (line: string) => void;
+}
+
+export interface SpriteLaneResult {
+  code: number;
+  sprite: string;
+  commit: string;
+  versions: Versions | undefined;
+  runs: RunResult[];
+  problems: string[];
+  destroyed: boolean;
+}
+
+function exec(
+  context: SpriteLaneContext,
+  command: string,
+  options: { files?: [string, string][]; input?: string } = {},
+): { code: number; stdout: string; stderr: string } {
+  const files = (options.files ?? []).flatMap(([source, destination]) => [
+    '--file',
+    `${source}:${destination}`,
+  ]);
+  return context.runner(
+    ['sprite', 'exec', '-s', context.spriteName, ...files, '--', 'bash', '-c', command],
+    options.input === undefined ? {} : { input: options.input },
+  );
+}
+
+function waitForRun(context: SpriteLaneContext, label: string): string {
+  let failures = 0;
+  for (let call = 0; call < WAIT_CALLS_ALLOWED; call += 1) {
+    const result = exec(context, waitCommand(label));
+    const done = marker(result.stdout, 'done');
+    if (done !== undefined) return done;
+    if (marker(result.stdout, 'pending') !== undefined) {
+      failures = 0;
+      continue;
+    }
+    failures += 1;
+    if (failures > CONNECTION_FAILURES_ALLOWED) {
+      throw new Error(`lost the Sprite while waiting for ${label}: ${result.stderr.trim()}`);
+    }
+  }
+  throw new Error(
+    `${label} is still running after ${WAIT_CALLS_ALLOWED} wait calls; it is stalled`,
+  );
+}
+
+function collectRun(context: SpriteLaneContext, label: string, fields: string): RunResult {
+  const [mainExit, separateExit, mainSeconds, separateSeconds] = parseDone(fields);
+  const directory = join(context.outputDirectory, label);
+  mkdirSync(directory, { recursive: true });
+  const log = exec(context, `cat ${LANE}/runs/${label}/log`).stdout;
+  writeFileSync(join(directory, 'log'), log);
+  const archive = exec(context, `base64 -w0 ${LANE}/runs/${label}/junit.tgz`);
+  if (archive.code === 0 && archive.stdout.trim() !== '') {
+    writeFileSync(join(directory, 'junit.tgz'), Buffer.from(archive.stdout.trim(), 'base64'));
+  }
+  const summary = parseCacheSummary(log);
+  const result: RunResult = {
+    label,
+    mainExit,
+    separateExit,
+    mainSeconds,
+    separateSeconds,
+    cached: summary?.cached,
+    total: summary?.total,
+    directory,
+  };
+  writeFileSync(join(directory, 'result.json'), `${JSON.stringify(result, null, 2)}\n`);
+  return result;
+}
+
+function prepare(context: SpriteLaneContext, options: SpriteLaneOptions): Versions {
+  const created = context.runner(['sprite', 'create', context.spriteName]);
+  if (created.code !== 0) {
+    throw new Error(`could not create Sprite ${context.spriteName}: ${created.stderr.trim()}`);
+  }
+  const setupFile = context.writeTemporary(
+    'setup.sh',
+    setupScript(context.repository, context.commit, context.bunVersion),
+  );
+  const runFile = context.writeTemporary(
+    'run.sh',
+    runScript(
+      mainLaneCommand(context.rootScript, options.concurrency, options.force),
+      separateLaneCommand(options.force),
+    ),
+  );
+  context.progress(`sprite-lane: preparing ${context.spriteName} at ${context.commit}`);
+  const setup = exec(
+    context,
+    // Uploads land in the home directory, which exists, and an upload keeps no execute bit.
+    `mkdir -p ${LANE} && mv "$HOME/${UPLOADED_SETUP}" ${LANE}/setup.sh && mv "$HOME/${UPLOADED_RUN}" ${LANE}/run.sh && chmod +x ${LANE}/setup.sh ${LANE}/run.sh && ${LANE}/setup.sh`,
+    {
+      files: [
+        [setupFile, `${SPRITE_HOME}/${UPLOADED_SETUP}`],
+        [runFile, `${SPRITE_HOME}/${UPLOADED_RUN}`],
+      ],
+    },
+  );
+  const fields = marker(setup.stdout, 'versions');
+  if (setup.code !== 0 || fields === undefined) {
+    throw new Error(`the Sprite's setup failed (exit ${setup.code}):\n${setup.stdout.trim()}`);
+  }
+  return parseVersions(fields);
+}
+
+/** Run the lane on a fresh Sprite; the Sprite is destroyed at the end unless `keep` is set. */
+export function runSpriteLane(
+  context: SpriteLaneContext,
+  options: SpriteLaneOptions,
+): SpriteLaneResult {
+  const result: SpriteLaneResult = {
+    code: 1,
+    sprite: context.spriteName,
+    commit: context.commit,
+    versions: undefined,
+    runs: [],
+    problems: [],
+    destroyed: false,
+  };
+  try {
+    result.versions = prepare(context, options);
+    result.problems = parityProblems(result.versions, context.bunVersion);
+    if (result.problems.length > 0) return result;
+    const credentials =
+      context.cache === undefined ? '\n\n' : `${context.cache.token}\n${context.cache.team}\n`;
+    for (let index = 1; index <= options.repeat; index += 1) {
+      const label = `run-${index}`;
+      context.progress(`sprite-lane: ${label} of ${options.repeat} started`);
+      const launched = exec(context, launchCommand(label), { input: credentials });
+      if (marker(launched.stdout, 'launched') === undefined) {
+        throw new Error(`could not start ${label}: ${launched.stderr.trim()}`);
+      }
+      const run = collectRun(context, label, waitForRun(context, label));
+      result.runs.push(run);
+      context.progress(
+        `sprite-lane: ${label} exit ${run.mainExit}/${run.separateExit} in ${run.mainSeconds}s + ${run.separateSeconds}s` +
+          (run.total === undefined ? '' : `, ${run.cached} of ${run.total} tasks from cache`),
+      );
+    }
+    result.code = result.runs.every((run) => run.mainExit === 0 && run.separateExit === 0) ? 0 : 1;
+    return result;
+  } catch (error) {
+    result.problems.push(error instanceof Error ? error.message : String(error));
+    return result;
+  } finally {
+    if (!options.keep) {
+      result.destroyed =
+        context.runner(['sprite', 'destroy', context.spriteName, '--force']).code === 0;
+      if (!result.destroyed) result.problems.push(`could not destroy Sprite ${context.spriteName}`);
+    }
+  }
+}
+
+export function summarizeSpriteLane(result: SpriteLaneResult): string[] {
+  const lines = [`sprite-lane: ${result.sprite} at ${result.commit}`];
+  if (result.versions !== undefined) {
+    const { os, postgres, node, bun } = result.versions;
+    lines.push(`  Ubuntu ${os}, PostgreSQL ${postgres}, Node.js ${node}, Bun ${bun}`);
+  }
+  for (const run of result.runs) {
+    const cache = run.total === undefined ? '' : `, ${run.cached}/${run.total} cached`;
+    lines.push(
+      `  ${run.label}: lane exit ${run.mainExit} (${run.mainSeconds}s), ${SEPARATE_WORKSPACE} exit ${run.separateExit} (${run.separateSeconds}s)${cache}: ${run.directory}`,
+    );
+  }
+  for (const problem of result.problems) lines.push(`  problem: ${problem}`);
+  lines.push(result.destroyed ? '  Sprite destroyed.' : `  Sprite kept: ${result.sprite}`);
+  return lines;
+}
+
+/** The main checkout: the parent of the Git common directory, so a worktree's run survives it. */
+function mainCheckout(runner: Runner): string {
+  const result = runner(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir']);
+  return join(result.stdout.trim(), '..');
+}
+
+function gitValue(runner: Runner, command: string[], description: string): string {
+  const result = runner(['git', ...command]);
+  const value = result.stdout.trim();
+  if (result.code !== 0 || value === '')
+    throw new Error(`could not read ${description}: ${result.stderr.trim()}`);
+  return value;
+}
+
+function main(argv: string[]): number {
+  let options: SpriteLaneOptions;
+  try {
+    options = parseSpriteLaneOptions(argv);
+  } catch (error) {
+    if (!(error instanceof UsageError)) throw error;
+    process.stderr.write(`sprite-lane: ${error.message}\n`);
+    return 2;
+  }
+  const runner = defaultRunner;
+  const commit =
+    options.commit === undefined
+      ? gitValue(runner, ['rev-parse', 'origin/main'], 'origin/main')
+      : gitValue(runner, ['rev-parse', '--verify', `${options.commit}^{commit}`], options.commit);
+  // The pinned Bun and the lane script come from the commit the Sprite runs, not this checkout.
+  const manifest = JSON.parse(
+    gitValue(runner, ['show', `${commit}:package.json`], `package.json at ${commit}`),
+  ) as { packageManager?: string; scripts?: Record<string, string> };
+  const bunVersion = /^bun@(.+)$/.exec(manifest.packageManager ?? '')?.[1];
+  const rootScript = manifest.scripts?.['test:slow'];
+  if (bunVersion === undefined || rootScript === undefined) {
+    process.stderr.write(
+      `sprite-lane: package.json at ${commit} names no pinned Bun or no test:slow script\n`,
+    );
+    return 1;
+  }
+  const environment = rootScriptEnvironment();
+  const token = environment['TURBO_TOKEN'];
+  const team = environment['TURBO_TEAM'];
+  const spriteName = `corvidae-lane-${commit.slice(0, 10)}-${randomBytes(3).toString('hex')}`;
+  const scratch = join(tmpdir(), spriteName);
+  mkdirSync(scratch, { recursive: true });
+  const progress = (line: string): void => void process.stderr.write(`${line}\n`);
+  if (token === undefined || token === '' || team === undefined || team === '') {
+    progress('sprite-lane: TURBO_TOKEN or TURBO_TEAM is unset; running without the remote cache');
+  }
+  const result = runSpriteLane(
+    {
+      runner,
+      repository: gitValue(runner, ['remote', 'get-url', 'origin'], 'the origin URL'),
+      commit,
+      bunVersion,
+      rootScript,
+      outputDirectory: join(mainCheckout(runner), 'tmp', 'sprite-lane', spriteName),
+      cache: token && team ? { token, team } : undefined,
+      spriteName,
+      writeTemporary: (name, contents) => {
+        const path = join(scratch, name);
+        writeFileSync(path, contents, { mode: 0o755 });
+        return path;
+      },
+      progress,
+    },
+    options,
+  );
+  process.stdout.write(
+    options.json ? `${JSON.stringify(result)}\n` : `${summarizeSpriteLane(result).join('\n')}\n`,
+  );
+  return result.code;
+}
+
+if (import.meta.main) process.exitCode = main(process.argv.slice(2));
