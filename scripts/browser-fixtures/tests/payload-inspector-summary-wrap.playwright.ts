@@ -14,8 +14,6 @@
 import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
 import { expect, test } from '@playwright/test';
 
-import { setFixtureWidth } from './layout-fixture.ts';
-
 const configurations = [
   { name: '320px', viewport: { width: 320, height: 800 }, touch: false },
   { name: '375px with touch', viewport: { width: 375, height: 800 }, touch: true },
@@ -26,7 +24,6 @@ async function readSummary(page: import('@playwright/test').Page, width: number)
   await page.goto(`${fixtureRoute('payload-inspector')}&summaryWrap=1`, { waitUntil: 'load' });
   const card = page.locator(`[data-testid="summary-wrap-${width}"]`);
   await card.waitFor({ state: 'visible' });
-  await setFixtureWidth(card, `${width}px`);
   return card.evaluate((element) => {
     const line = element.querySelector('.cinder-payload-inspector__inline')!;
     const lineBox = line.getBoundingClientRect();
@@ -102,7 +99,6 @@ test('the header row keeps its count, Copy and switch on one row in the 600px ca
   await page.goto(`${fixtureRoute('payload-inspector')}&summaryWrap=1`, { waitUntil: 'load' });
   const card = page.locator('[data-testid="summary-wrap-600"]');
   await card.waitFor({ state: 'visible' });
-  await setFixtureWidth(card, '600px');
   const read = await card.evaluate((element) => {
     const box = (selector: string) => {
       const found = element.querySelector(selector);

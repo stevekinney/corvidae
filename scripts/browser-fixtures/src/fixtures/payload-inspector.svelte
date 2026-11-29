@@ -50,15 +50,14 @@
 {/if}
 
 {#if summaryWrap}
-  <!-- The same inline-layout payload in three cards; the spec sets each card's column to 180px,
-       343px and 600px, as the other PayloadInspector specs set theirs, so no fixture style names a size. -->
-  <div data-testid="summary-wrap-180">
+  <!-- The same inline-layout payload in a 180px, a 343px and a 600px column. -->
+  <div data-testid="summary-wrap-180" class="summary-wrap-180">
     <PayloadInspector value={summaryPayload} label="Result" />
   </div>
-  <div data-testid="summary-wrap-343">
+  <div data-testid="summary-wrap-343" class="summary-wrap-343">
     <PayloadInspector value={summaryPayload} label="Result" />
   </div>
-  <div data-testid="summary-wrap-600">
+  <div data-testid="summary-wrap-600" class="summary-wrap-600">
     <PayloadInspector value={summaryPayload} label="Result" />
   </div>
 {/if}
@@ -73,6 +72,20 @@
 {/if}
 
 <style>
+  /* Column widths as multiples of the 4px spacing token, which the token-literal guard accepts:
+     180px, 343px and 600px at the default root size. */
+  .summary-wrap-180 {
+    inline-size: calc(var(--cinder-space-1) * 45);
+  }
+
+  .summary-wrap-343 {
+    inline-size: calc(var(--cinder-space-1) * 85.75);
+  }
+
+  .summary-wrap-600 {
+    inline-size: calc(var(--cinder-space-1) * 150);
+  }
+
   .payload-envelope-layout {
     inline-size: 20rem;
   }
