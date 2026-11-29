@@ -22,6 +22,7 @@ import type { HostPaths } from '../../src/lib/host-paths.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
+import { readBoxes } from './read-boxes.ts';
 import { answerStorageFrom, BOARD_KEYS, BOARD_RANGE_KEYS } from './storage-board-world.ts';
 
 test.use({ baseURL: E2E_SHOWCASE_URL, timezoneId: SAMPLE_TIME_ZONE });
@@ -500,6 +501,47 @@ test.describe('Health › Storage on the sample world', () => {
     await expect(main.getByRole('heading', { name: 'No keys match' })).toBeVisible();
     await main.getByRole('button', { name: 'Clear filters' }).click();
     await expect(main.getByTestId('storage-count')).toBeVisible();
+  });
+
+  test('keeps the filtered empty state centered with one clear action at every supported narrow width', async ({
+    page,
+  }) => {
+    await openStorage(page);
+    const main = page.locator('main');
+    await main.getByLabel('Group', { exact: true }).selectOption({ label: 'Chat sessions' });
+    await main.getByPlaceholder('Keys starting with').fill('zz-');
+
+    const empty = main.getByRole('group', { name: 'No keys start with “zz-”' });
+    await expect(empty.getByRole('heading')).toHaveText('No keys start with “zz-”');
+    await expect(empty).toContainText(
+      'Nothing in Chat sessions matches. Try a shorter prefix or choose another group.',
+    );
+    await expect(empty.locator('.cinder-empty-state-icon svg.lucide-search')).toBeVisible();
+    await expect(empty.getByRole('button', { name: 'Clear filters' })).toHaveCount(1);
+
+    for (const [width, height] of [
+      [1280, 900],
+      [768, 900],
+      [375, 900],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await captureForDesignReview(page, {
+        route: '/health/storage',
+        state: `filtered empty, ${width}px`,
+        source: SOURCE,
+      });
+      const { empty: emptyBox, button: buttonBox } = await readBoxes(page, {
+        empty,
+        button: empty.getByRole('button', { name: 'Clear filters' }),
+      });
+      expect(
+        Math.abs(buttonBox.x + buttonBox.width / 2 - (emptyBox.x + emptyBox.width / 2)),
+      ).toBeLessThan(2);
+    }
+
+    await empty.getByRole('button', { name: 'Clear filters' }).click();
+    await expect(main.getByLabel('Group', { exact: true })).toHaveValue('');
+    await expect(main.getByPlaceholder('Keys starting with')).toHaveValue('');
   });
 
   test('loads the next page when the end of the table scrolls into view', async ({ page }) => {
