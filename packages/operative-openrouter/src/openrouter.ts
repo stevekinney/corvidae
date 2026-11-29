@@ -1,0 +1,399 @@
+import { parseOpenAIToolCalls } from 'armorer';
+import type { ToolCallInput } from 'armorer/protocol';
+import { toOpenAIMessagesGrouped } from 'conversationalist';
+
+import {
+  mapOpenAIMessage,
+  mergeAssembledField,
+  toOpenAIResponseFormat,
+  toOpenAIToolChoice,
+  type OpenAIChatCompletion,
+  type OpenAIClient,
+  type OpenAIStreamingClient,
+} from '@lostgradient/operative-openai';
+import type {
+  BackendDescriptor,
+  Effort,
+  GenerateContext,
+  GenerateFunction,
+  GenerateResponse,
+  StreamingGenerateFunction,
+  StreamingHandle,
+} from '@lostgradient/operative/provider-kit';
+import {
+  concatenateTextParts,
+  ProviderContractError,
+  ProviderError,
+  resolveCommonParameters,
+  ToolCallParseError,
+  withBackendDescriptors,
+  withInputLineage,
+} from '@lostgradient/operative/provider-kit';
+import { bodyErrorToProviderError, toOpenRouterError } from './openrouter-errors.ts';
+import {
+  OPENROUTER_BASE_URL,
+  type OpenRouterChatCompletion,
+  type OpenRouterChatCompletionChunk,
+  type OpenRouterChatCompletionCreateRequest,
+  type OpenRouterProviderOptions,
+} from './openrouter-types.ts';
+import { buildOpenRouterUsage } from './openrouter-usage.ts';
+
+const PROVIDER = 'openrouter';
+
+type FunctionToolCall = Extract<
+  NonNullable<
+    NonNullable<OpenAIChatCompletion['choices'][number]>['message']['tool_calls']
+  >[number],
+  { type: 'function' }
+>;
+
+/** Narrows a response's tool calls to function entries; a `custom` call has nothing armorer can read. */
+function requireFunctionToolCalls(
+  toolCalls: NonNullable<OpenAIChatCompletion['choices'][number]>['message']['tool_calls'],
+): FunctionToolCall[] | undefined {
+  if (!toolCalls) return undefined;
+  const functionCalls: FunctionToolCall[] = [];
+  for (const call of toolCalls) {
+    if (call.type !== 'function') {
+      throw new Error(
+        `OpenRouter returned a custom tool call (id "${call.id}"); only function tool calls are supported`,
+      );
+    }
+    functionCalls.push(call);
+  }
+  return functionCalls;
+}
+
+/**
+ * Fails typed for output the adapter cannot map. `mapOpenAIMessage` raises the same error under
+ * the `openai` name, so the check runs first and raises it under this provider's.
+ */
+function assertMappable(message: Record<string, unknown>, usage: GenerateResponse['usage']): void {
+  for (const field of ['audio', 'function_call'] as const) {
+    const value = message[field];
+    if (value !== undefined && value !== null) {
+      throw new ProviderContractError({
+        provider: PROVIDER,
+        reason: 'unlisted-block',
+        blockType: field,
+        partIndex: 0,
+        usage,
+      });
+    }
+  }
+}
+
+type PendingToolCall = {
+  id?: string | undefined;
+  name: string;
+  arguments: string;
+  blockId: string | undefined;
+};
+
+/** What both factories share: the model, the rows it reads, the client, and the request they build. */
+function prepare<Client extends OpenAIClient | OpenAIStreamingClient>(
+  options: Omit<OpenRouterProviderOptions, 'client'> & { client?: Client | undefined },
+) {
+  const model = options.model;
+  const common = resolveCommonParameters(options);
+  const rows: readonly BackendDescriptor[] = (options.rows ?? []).filter(
+    (row) => row.provider === PROVIDER && row.model === model,
+  );
+  const takesReasoning = rows.some((row) => row.effort.nativeMapping === 'native');
+  const dataCollection = options.dataCollection === 'allow' ? 'allow' : 'deny';
+  let clientPromise: Promise<Client> | undefined;
+
+  function getClient(): Promise<Client> {
+    if (options.client) return Promise.resolve(options.client);
+    const { apiKey } = options;
+    if (apiKey === undefined || apiKey === '') {
+      // Never let the SDK fall back to `OPENAI_API_KEY`: that would send an OpenAI key to OpenRouter.
+      return Promise.reject(
+        new ProviderError({
+          provider: PROVIDER,
+          cause: new Error('no OpenRouter API key was configured'),
+          statusCode: 401,
+        }),
+      );
+    }
+    clientPromise ??= import('openai').then((module) => {
+      const OpenAI = module.default ?? module.OpenAI;
+      // `organization` and `project` are set so the SDK's environment fallbacks never attach an
+      // OpenAI organization or project header to a request bound for OpenRouter.
+      return new OpenAI({
+        apiKey,
+        baseURL: OPENROUTER_BASE_URL,
+        organization: null,
+        project: null,
+        ...(options.fetch === undefined ? {} : { fetch: options.fetch }),
+      }) as unknown as Client;
+    });
+    return clientPromise;
+  }
+
+  /** The tier to send: the step's steered effort, else the configured one, and only for a model whose row takes reasoning. */
+  function effortFor(context: GenerateContext): Effort | undefined {
+    const requested = context.steering?.effort ?? options.effort;
+    return takesReasoning ? requested : undefined;
+  }
+
+  async function buildRequest(context: GenerateContext, stepEffort: Effort | undefined) {
+    const { messages, lineage } = toOpenAIMessagesGrouped(context.conversation.current, {
+      sources: context.resolvedSources,
+    });
+    const tools = await context.toolbox.toOpenAITools();
+    const hasTools = tools.length > 0;
+    const params: OpenRouterChatCompletionCreateRequest = {
+      model,
+      messages,
+      provider: { data_collection: dataCollection },
+    };
+    const maximumTokens = context.maximumTokens ?? common.maximumTokens;
+    if (maximumTokens !== undefined) params['max_tokens'] = maximumTokens;
+    if (stepEffort !== undefined) params.reasoning = { effort: stepEffort };
+    if (hasTools && options.toolChoice !== 'none') params['tools'] = tools;
+    if (hasTools && options.toolChoice && options.toolChoice !== 'none') {
+      params['tool_choice'] = toOpenAIToolChoice(options.toolChoice);
+    }
+    const responseFormat = options.responseFormat ?? context.responseFormat;
+    if (responseFormat) {
+      const adapted = toOpenAIResponseFormat(responseFormat);
+      if (adapted !== undefined) params['response_format'] = adapted;
+    }
+    if (options.requestMetadata) params['metadata'] = options.requestMetadata;
+    if (common.temperature !== undefined) params['temperature'] = common.temperature;
+    if (common.topP !== undefined) params['top_p'] = common.topP;
+    if (common.stopSequences) params['stop'] = common.stopSequences;
+    return { params, lineage };
+  }
+
+  return { model, rows, getClient, effortFor, buildRequest };
+}
+
+/**
+ * Creates a GenerateFunction backed by OpenRouter's Chat Completions endpoint.
+ *
+ * The model ID goes to OpenRouter verbatim (`anthropic/claude-sonnet-4.5`,
+ * `meta-llama/llama-3.3-70b-instruct:free`), with a `provider.data_collection` policy that
+ * defaults to `deny`. The tier of an effort goes as `reasoning: { effort }` when the model's row
+ * in `options.rows` takes reasoning, and `effectiveEffort` reports the tier sent or `'none'`.
+ * With no injected `client`, the OpenAI SDK loads on first call and is aimed at OpenRouter with
+ * `options.apiKey`.
+ */
+export function createOpenRouterProvider(options: OpenRouterProviderOptions): GenerateFunction {
+  const { model, rows, getClient, effortFor, buildRequest } = prepare(options);
+
+  const generate: GenerateFunction = async (
+    context: GenerateContext,
+  ): Promise<GenerateResponse> => {
+    const stepEffort = effortFor(context);
+    try {
+      const client = await getClient();
+      const { params, lineage } = await buildRequest(context, stepEffort);
+      // The signal goes in the SDK's request options, never the body.
+      const requestOptions = context.signal ? { signal: context.signal } : undefined;
+      const response: OpenRouterChatCompletion = await client.chat.completions.create(
+        params,
+        requestOptions,
+      );
+      if (response.error) throw bodyErrorToProviderError(response.error);
+
+      const choice = response.choices?.[0];
+      const usage = response.usage ? buildOpenRouterUsage(response.usage) : undefined;
+      const message: Record<string, unknown> = choice?.message ?? {};
+      assertMappable(message, usage);
+      // Every message field is a part, metadata or a typed error: nothing the model returned vanishes.
+      const mapped = mapOpenAIMessage(message, usage);
+      const toolCalls = parseOpenAIToolCalls(requireFunctionToolCalls(choice?.message.tool_calls));
+      return withInputLineage(
+        {
+          content: concatenateTextParts(mapped.parts),
+          parts: mapped.parts,
+          toolCalls,
+          usage,
+          metadata: {
+            ...mapped.metadata,
+            effectiveModel: model,
+            effectiveEffort: stepEffort ?? 'none',
+          },
+        },
+        lineage,
+      );
+    } catch (error) {
+      throw toOpenRouterError(error);
+    }
+  };
+
+  return withBackendDescriptors(generate, rows);
+}
+
+/**
+ * Creates a StreamingGenerateFunction backed by OpenRouter's Chat Completions endpoint.
+ *
+ * It shares {@link createOpenRouterProvider}'s request. No `stream_options` is sent, because
+ * OpenRouter always reports usage, and usage and cost are read from whichever chunk carries them,
+ * the last text chunk included.
+ */
+export function createOpenRouterProviderStream(
+  options: Omit<OpenRouterProviderOptions, 'client'> & {
+    client?: OpenAIStreamingClient | undefined;
+  },
+): StreamingGenerateFunction {
+  const { model, rows, getClient, effortFor, buildRequest } = prepare(options);
+
+  const generate: StreamingGenerateFunction = async (
+    context: GenerateContext & { streaming: StreamingHandle },
+  ): Promise<GenerateResponse> => {
+    const stepEffort = effortFor(context);
+    const { streaming } = context;
+    try {
+      const client = await getClient();
+      const { params, lineage } = await buildRequest(context, stepEffort);
+      params['stream'] = true;
+      // See createOpenRouterProvider: request options, not the body, so an abort closes the stream.
+      const requestOptions = context.signal ? { signal: context.signal } : undefined;
+      const stream = (await Promise.resolve(
+        client.chat.completions.create(params, requestOptions),
+      )) as AsyncIterable<OpenRouterChatCompletionChunk>;
+
+      let accumulatedText = '';
+      let usage: GenerateResponse['usage'] | undefined;
+      // The assistant message as the deltas assemble it; mapped by the same table as a whole
+      // completion once the stream has drained, so the two modes cannot disagree.
+      const assembled: Record<string, unknown> = {};
+      let textSequence = 0;
+      const pendingToolCalls = new Map<number, PendingToolCall>();
+
+      for await (const chunk of stream) {
+        if (context.signal?.aborted) break;
+        if (chunk.error) throw bodyErrorToProviderError(chunk.error);
+        const choice = chunk.choices?.[0];
+
+        if (choice) {
+          const text = choice.delta.content;
+          if (text != null && text !== '') {
+            if (streaming.reportPart !== undefined) {
+              if (textSequence === 0) {
+                streaming.reportPart({ type: 'start', partIndex: 0, kind: 'text' });
+              }
+              textSequence += 1;
+              streaming.reportPart({
+                type: 'delta',
+                partIndex: 0,
+                sequence: textSequence,
+                delta: { kind: 'text', text },
+              });
+            }
+            accumulatedText += text;
+            if (streaming.reportPart === undefined) streaming.update(accumulatedText);
+          }
+          // Every other delta field except tool calls and `role` joins the assembled message.
+          for (const [field, value] of Object.entries(choice.delta)) {
+            if (field === 'content' || field === 'tool_calls' || field === 'role') continue;
+            if (value === undefined || value === null) continue;
+            mergeAssembledField(assembled, field, value);
+          }
+
+          for (const toolCallDelta of choice.delta.tool_calls ?? []) {
+            let pending = pendingToolCalls.get(toolCallDelta.index);
+            if (!pending) {
+              pending = {
+                id: toolCallDelta.id,
+                name: toolCallDelta.function?.name ?? '',
+                arguments: '',
+                blockId: undefined,
+              };
+              pendingToolCalls.set(toolCallDelta.index, pending);
+            } else {
+              // `id` and `function.name` are optional on every delta: take them from whichever
+              // chunk carries them.
+              if (pending.id === undefined) pending.id = toolCallDelta.id;
+              if (!pending.name && toolCallDelta.function?.name) {
+                pending.name = toolCallDelta.function.name;
+              }
+            }
+            const argumentsFragment = toolCallDelta.function?.arguments;
+            if (argumentsFragment) pending.arguments += argumentsFragment;
+
+            // The live start waits for both the name and the provider's id, which becomes the
+            // block id: it is the only identity the resolved response can correlate with.
+            let justStarted = false;
+            if (pending.blockId === undefined && pending.name && pending.id !== undefined) {
+              pending.blockId = pending.id;
+              justStarted = true;
+              streaming.report?.({
+                type: 'stream:tool-call-start',
+                toolName: pending.name,
+                blockId: pending.blockId,
+              });
+            }
+            if (
+              pending.blockId !== undefined &&
+              (argumentsFragment || justStarted) &&
+              pending.arguments
+            ) {
+              streaming.report?.({
+                type: 'stream:tool-call-delta',
+                toolName: pending.name,
+                blockId: pending.blockId,
+                partialArguments: pending.arguments,
+              });
+            }
+          }
+        }
+
+        // The usage can arrive on a chunk that also carries a choice.
+        if (chunk.usage) usage = buildOpenRouterUsage(chunk.usage);
+      }
+
+      // An aborted stream's arguments are caller-truncated, not model-malformed: never parsed.
+      const toolCalls: ToolCallInput[] = [];
+      if (!context.signal?.aborted) {
+        for (const pending of pendingToolCalls.values()) {
+          let parsedArguments: unknown;
+          if (pending.arguments) {
+            try {
+              parsedArguments = JSON.parse(pending.arguments) as unknown;
+            } catch (parseError) {
+              throw new ToolCallParseError({
+                provider: PROVIDER,
+                toolName: pending.name,
+                toolCallId: pending.id,
+                rawArguments: pending.arguments,
+                cause: parseError,
+              });
+            }
+          }
+          toolCalls.push({ id: pending.id, name: pending.name, arguments: parsedArguments });
+        }
+      }
+
+      const message = { ...assembled, content: accumulatedText };
+      assertMappable(message, usage);
+      const mapped = mapOpenAIMessage(message, usage);
+      const [textPart] = mapped.parts;
+      if (textPart !== undefined) {
+        streaming.reportPart?.({ type: 'complete', partIndex: 0, part: textPart });
+      }
+      return withInputLineage(
+        {
+          content: concatenateTextParts(mapped.parts),
+          parts: mapped.parts,
+          toolCalls,
+          usage,
+          metadata: {
+            ...mapped.metadata,
+            effectiveModel: model,
+            effectiveEffort: stepEffort ?? 'none',
+          },
+        },
+        lineage,
+      );
+    } catch (error) {
+      throw toOpenRouterError(error);
+    }
+  };
+
+  return withBackendDescriptors(generate, rows);
+}

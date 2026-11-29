@@ -1,0 +1,33 @@
+# Operative OpenRouter
+
+This package runs on Cloudflare Workers with `nodejs_compat`. Supply an OpenRouter API key, or an OpenAI-shaped client, through the provider configuration.
+
+`@lostgradient/operative-openrouter` is the OpenRouter model provider for [`@lostgradient/operative`](../operative/README.md). It calls OpenRouter's Chat Completions endpoint (`https://openrouter.ai/api/v1`) with any model OpenRouter lists, sending the model ID verbatim, such as `anthropic/claude-sonnet-4.5` or `meta-llama/llama-3.3-70b-instruct:free`. It builds its generate functions from the exported mappers of [`@lostgradient/operative-openai`](../operative-openai/README.md), so it adds only what is OpenRouter's own: the routing policy, the reasoning parameter, the usage and cost mapping, and the catalog.
+
+## Workspace usage
+
+Declare `"@lostgradient/operative-openrouter": "workspace:*"` in the consuming workspace's dependencies. The private package exports TypeScript source from `@lostgradient/operative-openrouter`; the consumer compiles it. It loads `openai` on the first call, so a host that never reaches this provider never loads the SDK. Its source imports Operative only through `@lostgradient/operative/provider-kit`.
+
+## What It Exports
+
+- `createOpenRouterProvider(options)` returns a `GenerateFunction`; `createOpenRouterProviderStream(options)` returns the streaming counterpart. Both take the shared base options plus `apiKey`, `client`, `fetch`, `dataCollection` and `rows`.
+- `createOpenRouterDefinition({ rows, client })` returns the `ProviderDefinition` named `openrouter`, built over `rows`. `client` is optional and has the type `OpenAIClient & OpenAIStreamingClient`, so a test can inject a stub. `openrouterProvider` is that definition over the seed rows.
+- `openRouterRowsFromModels(response)` turns the body of `GET /api/v1/models` into `{ rows, skipped }`: frozen catalog rows, and the count of records it left out.
+- `fetchOpenRouterRows({ fetch, signal })` fetches that list without a key and returns its rows, or `openRouterSeedRows()` when the request fails, the signal aborts, or the body is not a model list.
+- `openRouterSeedRows()` returns the curated seed's rows, stamped `source: 'static'`.
+- `buildOpenRouterUsage(usage)` maps OpenRouter's `usage` to Operative's `TokenUsage`.
+
+## Behavior
+
+- Every request carries `provider: { data_collection: "deny" }`. The plugin configuration's `dataCollection: 'allow'` is the only way to send `"allow"`.
+- An effort, steered or configured, goes as `reasoning: { effort }` with the same tier name, and only when the row for the model lists native effort. `reasoning_effort` is never sent, and `effectiveEffort` reports the tier sent or `none`.
+- No `stream_options` is sent: OpenRouter always reports usage. `prompt` excludes cached tokens, `cacheReadTokens` comes from `cached_tokens`, `cacheCreationTokens` from `cache_write_tokens`, and `reportedCost` from `usage.cost`. An absent field stays absent.
+- Every error is a `ProviderError` for `openrouter`. OpenRouter's own message is kept, so a refusal such as "No endpoints found matching your data policy" reaches the caller. A 429 is retryable; a 400, 401, 402 or 404 is not.
+- No attribution header is sent, and the provider never falls back to `OPENAI_API_KEY`: without a key it fails as a 401 before any request.
+- A response that stops at `finish_reason: "length"` with no content, as a reasoning model does under a tiny limit, is a response, not an error.
+
+## Rows
+
+A row exists for each model that outputs text, with its context window, maximum output, per-million-token prices (including cache read and write when listed), and whether it takes tools, structured output and native effort. Rows advertise text, image and document input only, which is what the Chat Completions request mapping can send. No row declares native decision kinds, so the plugin identity digest does not change with the fetched list. Router models priced `-1` have no row.
+
+`src/openrouter-seed.ts` holds the raw `/models` records of the seed models. To refresh one, copy its record unedited from a fresh `GET /api/v1/models` response; a test checks each record against the recorded response under `src/test/`.
