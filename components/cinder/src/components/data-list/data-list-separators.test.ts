@@ -41,7 +41,7 @@ describe('DataList row separators', () => {
     ).toBe('0');
   });
 
-  test('a row followed by a tinted group header or a band row draws none', () => {
+  test('a row followed by a tinted group header, a band row or a group row draws none', () => {
     const followed = parse(css)
       .nodes.flatMap((node) => (node.type === 'atrule' ? (node.nodes ?? []) : [node]))
       .filter(
@@ -52,7 +52,7 @@ describe('DataList row separators', () => {
             .replace(/\( /g, '(')
             .replace(/ \)/g, ')')
             .includes(
-              ':has(+ :is(.cinder-data-list-group, .cinder-stacked-list-item--band))::after',
+              ':has(+ :is(.cinder-data-list-group, .cinder-stacked-list-item--band, .cinder-stacked-list-item--group))::after',
             ),
       );
     expect(followed).toHaveLength(1);

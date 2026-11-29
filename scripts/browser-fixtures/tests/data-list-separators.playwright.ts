@@ -36,6 +36,27 @@ test('DataList rows are separated only between each other', async ({ page }) => 
   }
 });
 
+test('the row before a tinted group row draws no hairline', async ({ page }) => {
+  const rows = page.locator('[data-testid="group-row"] .cinder-stacked-list-item');
+  await rows.first().waitFor({ state: 'visible' });
+  expect(await rows.count()).toBe(3);
+  const drawn = await rows.evaluateAll((elements) =>
+    elements.map((element) => {
+      const style = getComputedStyle(element, '::after');
+      return style.content !== 'none' && Number.parseFloat(style.height) > 0;
+    }),
+  );
+  // The first plain row is followed by a plain row: a hairline. The second is followed by the
+  // tinted group row, whose own edge is the boundary: none. The group row is last: none.
+  expect(drawn).toEqual([true, false, false]);
+  const group = rows.nth(2);
+  expect(
+    await group.evaluate((element) =>
+      element.classList.contains('cinder-stacked-list-item--group'),
+    ),
+  ).toBe(true);
+});
+
 test('a long status word wraps inside the status column and never meets the title', async ({
   page,
 }) => {

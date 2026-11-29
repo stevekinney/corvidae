@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Link } from '../link/index.ts';
   import { StackedListItem } from '../stacked-list-item/index.ts';
   import { StatusDot, type StatusDotWordLabel } from '../status-dot/index.ts';
   import { DataList } from './index.ts';
@@ -7,6 +8,12 @@
     { id: 'one', title: 'Attempt 1', status: 'Running, checking the result' },
     { id: 'two', title: 'Attempt 2', status: 'Done' },
     { id: 'three', title: 'Attempt 3', status: 'Failed' },
+  ];
+
+  const groupRows = [
+    { id: 'first', title: 'Attempt 1', group: false },
+    { id: 'second', title: 'Attempt 2', group: false },
+    { id: 'missed', title: 'Missed runs', group: true },
   ];
 </script>
 
@@ -40,6 +47,29 @@
         {#snippet title()}{row.title}{/snippet}
         {#snippet time()}8:21 AM{/snippet}
       </StackedListItem>
+    {/snippet}
+  </DataList>
+</div>
+
+<!-- Two plain rows then a tinted group row (a row with `details`, as the missed runs row on the runs
+     page): the row before the tint draws no hairline, so two edges do not sit side by side. -->
+<div class="stacked-list-item-separators-fixture" data-testid="group-row">
+  <DataList items={groupRows} key={(row) => row.id} statusColumn>
+    {#snippet children(row)}
+      {#if row.group}
+        <StackedListItem tone="warning">
+          {#snippet status()}<StatusDot word="Missed runs" qualifier={4} />{/snippet}
+          {#snippet title()}{row.title}{/snippet}
+          {#snippet time()}Oct 30{/snippet}
+          {#snippet details()}<Link href="#schedule">View schedule</Link>{/snippet}
+        </StackedListItem>
+      {:else}
+        <StackedListItem href="#attempt">
+          {#snippet status()}<StatusDot word="Done" size="sm" />{/snippet}
+          {#snippet title()}{row.title}{/snippet}
+          {#snippet time()}8:21 AM{/snippet}
+        </StackedListItem>
+      {/if}
     {/snippet}
   </DataList>
 </div>
