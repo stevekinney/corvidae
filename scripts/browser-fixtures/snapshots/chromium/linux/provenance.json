@@ -92,6 +92,10 @@
       "renderedSourceSha": "e01f5724ce38dd5a0b00deec9846384bdcbfcdf3",
       "suiteExitCode": 0
     },
+    "quota-meter": {
+      "renderedSourceSha": "1ad8216c06e73a4ff8a19817d3567951ebd68553",
+      "suiteExitCode": 0
+    },
     "review-editor": {
       "renderedSourceSha": "2a0143ee0a04a6dc0d5a2b1777e3b4db5e2260f1",
       "suiteExitCode": 0
