@@ -595,6 +595,15 @@ export function createAgUiMount(
       if (outcome.reason === 'owned-by-goal' || outcome.reason === 'owned-by-workflow') {
         return notFound('run', runId);
       }
+      if ((await bureau.tasks.get(runId))?.status === 'input-required') {
+        return json(
+          {
+            code: 'Conflict',
+            message: 'The pending approval was resolved before this run could stop.',
+          },
+          409,
+        );
+      }
     }
     // The task had already ended.
     const ended = bureau.tasks.detail(runId);

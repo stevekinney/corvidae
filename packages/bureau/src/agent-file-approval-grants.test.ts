@@ -569,4 +569,66 @@ describe('Allow for the rest of this chat, in a tried agent’s chat (COR-1990)'
     expect(pendingOf(bureau, await askAgain(bureau, tried))).toHaveLength(1);
     expect(executed).toEqual(['issue-refund:A1']);
   });
+
+  it('cancels a tried agent while its signed tool approval is still pending', async () => {
+    const { bureau, tried } = await tryAsking({ 'issue-refund': 'always' });
+
+    expect(await bureau.tasks.get(tried.taskId)).toMatchObject({ status: 'input-required' });
+    expect(pendingOf(bureau, tried.taskId)).toHaveLength(1);
+    expect(await bureau.tasks.cancel(tried.taskId)).toMatchObject({ receipt: 'canceled' });
+    expect(await bureau.tasks.get(tried.taskId)).toMatchObject({ status: 'canceled' });
+    expect(pendingOf(bureau, tried.taskId)).toHaveLength(0);
+    expect(executed).toEqual([]);
+  });
+
+  it('cancels a management-started tried agent through its AG-UI run endpoint', async () => {
+    const { bureau } = await start();
+    plan.tool = 'issue-refund';
+    plan.orderId = 'A1';
+    const tried = await bureau.agents.try(
+      {
+        name: 'Sketch',
+        model: KNOWN_MODEL,
+        tools: ['issue-refund'],
+        approvals: { 'issue-refund': 'always' },
+        instructions: 'You are a sketch of an agent.\n',
+      },
+      'Go.',
+      { principal: 'anonymous:local' },
+    );
+    await waitForTaskState(bureau, tried.taskId);
+    expect(await bureau.tasks.get(tried.taskId)).toMatchObject({ status: 'input-required' });
+
+    const handler = createBureauHandler(bureau, { unauthenticatedAccess: 'allow', agUi: {} });
+    const response = await handler(
+      new Request(`http://localhost/ag-ui/runs/${encodeURIComponent(tried.taskId)}/cancel`, {
+        method: 'POST',
+      }),
+    );
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ runId: tried.taskId, status: 'aborting' });
+    expect(await bureau.tasks.get(tried.taskId)).toMatchObject({ status: 'canceled' });
+    expect(pendingOf(bureau, tried.taskId)).toHaveLength(0);
+    expect(executed).toEqual([]);
+  });
+
+  it('publishes one review cancellation when Stop is requested twice for a tried agent', async () => {
+    const { bureau, tried } = await tryAsking({ 'issue-refund': 'always' });
+    const canceled: unknown[] = [];
+    const subscription = bureau.subscribe('review.canceled', (event) => canceled.push(event));
+    try {
+      const outcomes = await Promise.all([
+        bureau.tasks.cancel(tried.taskId),
+        bureau.tasks.cancel(tried.taskId),
+      ]);
+
+      expect(outcomes).toContainEqual({ receipt: 'canceled' });
+      expect(await bureau.tasks.get(tried.taskId)).toMatchObject({ status: 'canceled' });
+      expect(canceled).toHaveLength(1);
+      expect(executed).toEqual([]);
+    } finally {
+      subscription.unsubscribe();
+    }
+  });
 });

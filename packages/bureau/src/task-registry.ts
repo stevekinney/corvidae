@@ -1507,6 +1507,14 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
             )
           : null;
     }
+    // A parked tool approval can outlive the invocation that requested it. When Stop closes that
+    // approval, its task record is canceled even though the invocation itself remains completed.
+    // The task outcome is authoritative for the task view in that narrow state.
+    if (record.settled?.status === 'canceled') {
+      status = 'canceled';
+      finishReason = record.settled.finishReason;
+      statusMessage = record.settled.message;
+    }
     // A pending review holds a task open: it is waiting on its requester, even when
     // the run that raised it has already ended its steps. A task that failed or was
     // canceled is that, whatever is still open.
@@ -2938,9 +2946,15 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
           const recorded = await update(taskId, (current) => {
             // A parked approval deliberately reads as input-required even after its invocation
             // recorded `completed`, so that older settlement is what this cancellation replaces.
-            // A record revision that changed after the cancel began is a newer terminal outcome;
-            // it wins rather than being overwritten by Stop.
-            if ((current.revision ?? 0) !== (record.revision ?? 0)) return undefined;
+            // Revoking the approval can advance its completed invocation's record before this
+            // task write gets its compare-and-swap. That completed record is still the held
+            // invocation this cancellation owns. A different terminal outcome wins instead.
+            if (
+              (current.revision ?? 0) !== (record.revision ?? 0) &&
+              current.settled?.status !== 'completed' &&
+              host.liveTask(taskId)?.phase !== 'completed'
+            )
+              return undefined;
             canceled.newlySettled = current.settled === undefined;
             const { attention: _ended, retrying: _stopped, failure: _replaced, ...kept } = current;
             const next: TaskRecord = {
