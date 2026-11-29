@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { catalog } from '../package.json';
 import { sveltePlugin } from '../testing/testing/src/svelte-plugin.ts';
 import { libraryManifests, releaseEntries } from './agent-library-release-entries.ts';
+import { rootScriptEnvironment } from './environment-configuration.ts';
 
 const library = z
   .enum([
@@ -72,7 +73,7 @@ async function reportRemovedEntryPoints(
     ? `${name}@${previousMcpVersion} export subpaths this release no longer ships: ${removed.join(', ')}`
     : `${name} still ships every export subpath of ${previousMcpVersion}`;
   process.stdout.write(report + '\n');
-  const summary = process.env['GITHUB_STEP_SUMMARY'];
+  const summary = rootScriptEnvironment()['GITHUB_STEP_SUMMARY'];
   if (summary) await appendFile(summary, report + '\n');
   return removed;
 }
@@ -406,7 +407,7 @@ try {
       exports: Record<string, unknown>;
     } = await Bun.file(join(consumer, 'node_modules/@lostgradient/mcp/package.json')).json();
     // The peer is the exact Storage Postgres release the workflow was given, never a range.
-    const expectedStoragePostgres = process.env['STORAGE_POSTGRES_VERSION'];
+    const expectedStoragePostgres = rootScriptEnvironment()['STORAGE_POSTGRES_VERSION'];
     if (!expectedStoragePostgres) {
       throw new Error(
         'Set STORAGE_POSTGRES_VERSION to the storage-postgres-version the tarball was packed with',

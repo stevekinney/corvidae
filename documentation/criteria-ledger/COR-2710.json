@@ -1,7 +1,7 @@
 {
   "issue": "COR-2710",
   "branch": "chef/cor-2710",
-  "checkedAt": "624d7443c7c10159d3280eb4266ae00345785de0",
+  "checkedAt": "70dd2832d6cf8cc720fd04f7e565e2dd97ebbb4a",
   "briefVersion": "43a62a380100",
   "status": "BLOCKED",
   "criteria": [
