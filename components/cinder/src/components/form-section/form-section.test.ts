@@ -345,7 +345,10 @@ describe('FormSection grouped', () => {
       container.querySelector('.cinder-form-section')?.getAttribute('data-cinder-border-tone'),
     ).toBe('muted');
     expect(formSectionStyles).toMatch(
-      /\[data-grouped='true'\]\[data-cinder-border-tone='muted'\][\s\S]*?border-color: var\(--cinder-border-muted\);/,
+      /\[data-grouped='true'\]\[data-cinder-border-tone='muted'\][\s\S]*?border: var\(--cinder-border-width\) solid var\(--cinder-border-muted\);/,
+    );
+    expect(formSectionStyles).toMatch(
+      /@media \(forced-colors: active\) \{[\s\S]*?\[data-grouped='true'\][\s\S]*?border: 1px solid CanvasText;/,
     );
   });
 });
