@@ -33,7 +33,6 @@
     FilterBar,
     PageHeader,
     RelativeTime,
-    Skeleton,
     StackedListItem,
     type FilterSegment,
   } from '@lostgradient/cinder';
@@ -61,6 +60,7 @@
   import { router } from '../../lib/router.svelte.ts';
   import { useHostProviders } from '../home/home-queries.svelte.ts';
   import AgentListEnable from './agent-list-enable.svelte';
+  import AgentListLoading from './agent-list-loading.svelte';
   import {
     activityText,
     availableRow,
@@ -307,14 +307,10 @@
         />
       </div>
     {:else if loading}
-      <Skeleton
-        variant="list"
-        rows={4}
-        statusMarker="dot"
-        delay={300}
-        stillLoadingAfter={10_000}
-        stillLoadingLabel={AGENTS_COPY.stillLoading}
-        label={AGENTS_COPY.loading}
+      <AgentListLoading
+        {segments}
+        segmentValue={segment}
+        onSegmentChange={(value) => (segment = value === 'available' ? 'available' : 'all')}
         onCancel={cancelLoading}
       />
     {:else if nothing}
