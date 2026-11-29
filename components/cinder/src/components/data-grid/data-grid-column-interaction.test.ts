@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, mock, test } from 'bun:test';
 import type { Component } from 'svelte';
 
-import { setupHappyDom } from '@lostgradient/testing';
+import { setupHappyDom, stubPrototypeMethod } from '@lostgradient/testing';
 import type { DataGridColumnDef, DataGridProps } from './data-grid.types.ts';
 
 setupHappyDom();
@@ -53,21 +53,22 @@ function rectWithLeft(left: number, width: number): DOMRect {
 function measureHeaderCells(widths: Record<string, number>): () => void {
   const original = HTMLElement.prototype.getBoundingClientRect;
   const keysInOrder = Object.keys(widths);
-  HTMLElement.prototype.getBoundingClientRect = function getBoundingClientRect() {
-    const key = this.dataset?.['cinderColumnKey'];
-    if (key !== undefined && key in widths) {
-      let left = 0;
-      for (const candidate of keysInOrder) {
-        if (candidate === key) break;
-        left += widths[candidate] ?? 0;
+  return stubPrototypeMethod(
+    HTMLElement.prototype,
+    'getBoundingClientRect',
+    function getBoundingClientRect(this: HTMLElement) {
+      const key = this.dataset?.['cinderColumnKey'];
+      if (key !== undefined && key in widths) {
+        let left = 0;
+        for (const candidate of keysInOrder) {
+          if (candidate === key) break;
+          left += widths[candidate] ?? 0;
+        }
+        return rectWithLeft(left, widths[key] ?? 0);
       }
-      return rectWithLeft(left, widths[key] ?? 0);
-    }
-    return original.call(this);
-  };
-  return () => {
-    HTMLElement.prototype.getBoundingClientRect = original;
-  };
+      return original.call(this);
+    },
+  );
 }
 
 function stubPointerCapture(...elements: Element[]): void {

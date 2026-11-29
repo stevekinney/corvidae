@@ -4,6 +4,7 @@
  * takes focus into the open review without deciding it, the segments carry the counts, and the
  * states keep the header. The Bureau answers from a table (`bureau-world.test-support.ts`).
  */
+import { stubPrototypeMethod } from '@lostgradient/testing';
 import { HttpClient } from '@lostgradient/weft';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterAll, afterEach, beforeEach, describe, expect, setSystemTime, test } from 'bun:test';
@@ -48,12 +49,12 @@ afterEach(() => {
 
 /** ListDetail measures its own width, and happy-dom has no layout, so the page is given one. */
 function measuredAt(width: number): void {
-  const measure = HTMLElement.prototype.getBoundingClientRect;
-  HTMLElement.prototype.getBoundingClientRect = () =>
-    ({ width, height: 800, x: 0, y: 0, top: 0, left: 0, right: width, bottom: 800 }) as DOMRect;
-  restoreMeasure = () => {
-    HTMLElement.prototype.getBoundingClientRect = measure;
-  };
+  restoreMeasure = stubPrototypeMethod(
+    HTMLElement.prototype,
+    'getBoundingClientRect',
+    () =>
+      ({ width, height: 800, x: 0, y: 0, top: 0, left: 0, right: width, bottom: 800 }) as DOMRect,
+  );
 }
 
 function open(world: Partial<BureauWorld> = {}, address = '/reviews') {

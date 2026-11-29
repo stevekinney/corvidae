@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import { setupHappyDom } from '@lostgradient/testing';
+import { setupHappyDom, stubPrototypeMethod } from '@lostgradient/testing';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 
 setupHappyDom();
@@ -29,23 +29,9 @@ function dockedBox(height: number): DOMRect {
   return { height, top: window.innerHeight - height, bottom: window.innerHeight } as DOMRect;
 }
 
-/**
- * Measures every HTMLElement as `box()` until the returned restore runs. The restore puts back the
- * prototype's own property exactly, deleting it when there was none: assigning the inherited
- * method back would leave an own `HTMLElement.prototype.getBoundingClientRect` that shadows a
- * later file's `Element.prototype` stub in the same process.
- */
+/** Measures every HTMLElement as `box()` until the returned restore runs. */
 function measureHtmlElements(box: () => DOMRect): () => void {
-  const own = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'getBoundingClientRect');
-  Object.defineProperty(HTMLElement.prototype, 'getBoundingClientRect', {
-    configurable: true,
-    writable: true,
-    value: box,
-  });
-  return () => {
-    if (own) Object.defineProperty(HTMLElement.prototype, 'getBoundingClientRect', own);
-    else Reflect.deleteProperty(HTMLElement.prototype, 'getBoundingClientRect');
-  };
+  return stubPrototypeMethod(HTMLElement.prototype, 'getBoundingClientRect', box);
 }
 
 const HAD_OWN_RECT = Object.hasOwn(HTMLElement.prototype, 'getBoundingClientRect');

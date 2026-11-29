@@ -2,6 +2,7 @@ import { requireElement } from '../../../../tests/dom.test-support.ts';
 
 import { describe, expect, mock, test } from 'bun:test';
 
+import { stubPrototypeMethod } from '@lostgradient/testing';
 import type { WorkflowEvent, WorkflowTimelineEntry } from '@lostgradient/weft';
 
 import {
@@ -66,8 +67,7 @@ describe('downloadJson', () => {
     URL.revokeObjectURL = revokeObjectURL;
 
     const click = mock(() => undefined);
-    const originalClick = HTMLAnchorElement.prototype.click;
-    HTMLAnchorElement.prototype.click = click;
+    const restoreClick = stubPrototypeMethod(HTMLAnchorElement.prototype, 'click', click);
 
     let createdAnchor: HTMLAnchorElement | undefined;
     const originalCreateElement = document.createElement.bind(document);
@@ -96,7 +96,7 @@ describe('downloadJson', () => {
     } finally {
       URL.createObjectURL = originalCreateObjectURL;
       URL.revokeObjectURL = originalRevokeObjectURL;
-      HTMLAnchorElement.prototype.click = originalClick;
+      restoreClick();
       document.createElement = originalCreateElement;
     }
   });
@@ -108,10 +108,9 @@ describe('downloadJson', () => {
     URL.createObjectURL = mock(() => 'blob:mock-url');
     URL.revokeObjectURL = revokeObjectURL;
 
-    const originalClick = HTMLAnchorElement.prototype.click;
-    HTMLAnchorElement.prototype.click = () => {
+    const restoreClick = stubPrototypeMethod(HTMLAnchorElement.prototype, 'click', () => {
       throw new Error('boom');
-    };
+    });
 
     try {
       expect(() => downloadJson({ hello: 'world' }, 'wf_1-events.json')).toThrow('boom');
@@ -119,7 +118,7 @@ describe('downloadJson', () => {
     } finally {
       URL.createObjectURL = originalCreateObjectURL;
       URL.revokeObjectURL = originalRevokeObjectURL;
-      HTMLAnchorElement.prototype.click = originalClick;
+      restoreClick();
     }
   });
 });

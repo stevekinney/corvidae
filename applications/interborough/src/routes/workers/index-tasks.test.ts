@@ -4,6 +4,7 @@
  * with Retry all and Clear all, the Undo that holds a clear until the toast is gone, and the payload
  * of a failed task. Run with `--conditions browser --conditions svelte`.
  */
+import { stubPrototypeMethod } from '@lostgradient/testing';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { fireEvent, render, waitFor, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
@@ -173,18 +174,21 @@ describe('the list', () => {
   });
 
   test('beside the list, "first" follows the filter: one that hides the open worker opens the new first, and one that hides every worker closes it', async () => {
-    const measure = HTMLElement.prototype.getBoundingClientRect;
-    HTMLElement.prototype.getBoundingClientRect = () =>
-      ({
-        width: 1200,
-        height: 800,
-        x: 0,
-        y: 0,
-        top: 0,
-        left: 0,
-        right: 1200,
-        bottom: 800,
-      }) as DOMRect;
+    const restoreMeasure = stubPrototypeMethod(
+      HTMLElement.prototype,
+      'getBoundingClientRect',
+      () =>
+        ({
+          width: 1200,
+          height: 800,
+          x: 0,
+          y: 0,
+          top: 0,
+          left: 0,
+          right: 1200,
+          bottom: 800,
+        }) as DOMRect,
+    );
     try {
       scripted = new ScriptedFetch();
       routeHappyPaths(scripted, { workers: [PAYMENTS, GONE] });
@@ -206,7 +210,7 @@ describe('the list', () => {
       await waitFor(() => expect(router.search.get('worker')).toBeNull());
       expect(queryByTestId('worker-detail')).toBeNull();
     } finally {
-      HTMLElement.prototype.getBoundingClientRect = measure;
+      restoreMeasure();
     }
   });
 
