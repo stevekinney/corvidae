@@ -111,7 +111,7 @@ async function branchRefIn(configure: boolean): Promise<string> {
   try {
     const git = async (...args: string[]) => {
       const result = await runWithHangGuard(['git', ...args], { cwd: directory });
-      if (result.exitCode !== 0) throw new Error(result.stderr);
+      if (result.exitCode !== 0) throw new Error(result.stderr.toString());
     };
     await git('init', '-q', '-b', 'worktree-local');
     await git('config', 'user.email', 'a@b.c');
