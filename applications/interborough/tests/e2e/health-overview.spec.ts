@@ -453,8 +453,9 @@ test.describe('the sample world', () => {
         const action = row.locator('.ib-advanced__link');
         await expect(action).toHaveAttribute('data-cinder-link');
         await expect(action).toHaveAttribute('data-variant', 'more');
-        // Chromium can round the measured hit area down by one layout unit.
-        expect(await touchHeight(action)).toBeGreaterThanOrEqual(24 - 1 / 64);
+        // Cinder's more link names its hit area as a minimum, so Chromium's layout-unit rounding
+        // cannot leave it short.
+        expect(await touchHeight(action)).toBeGreaterThanOrEqual(24);
         const geometry = await row.evaluate((element) => {
           const text = element.querySelector('.ib-advanced__text');
           const action = element.querySelector('.ib-advanced__link');
@@ -552,7 +553,7 @@ test.describe('the sample world', () => {
       }
     });
 
-    test('the Storage tab stays selected after responsive tab measurement, warns without inventing a capacity, and scrolls its table inside its own box', async ({
+    test('the Storage tab stays selected after responsive tab measurement, warns without inventing a capacity, and fits its rows to the phone as a flat list', async ({
       page,
       checkA11y,
     }) => {
@@ -599,17 +600,20 @@ test.describe('the sample world', () => {
       await expect(main.locator('.cinder-data-table tbody tr td:nth-child(4)').first()).toHaveText(
         /^(Today|Yesterday|[A-Z][a-z]{2} [A-Z][a-z]{2} \d{1,2}), \d{1,2}:\d{2} (AM|PM)$/,
       );
-      // The table's own box is the bordered box of Cinder's list and detail, which the table fills edge to edge.
+      // COR-2810: on a phone the table is fitted, so each row names and holds all four fields
+      // inside the page width and nothing scrolls sideways, and the rows run flat to the content
+      // edge: Cinder's list and detail draws no frame around a single pane here. The same contract
+      // is read per row in health-storage.spec.ts ("phone Health Storage exposes all row fields").
       const scroller = main.locator('.cinder-table-scroll');
       await expect(scroller).toBeVisible();
       const overflowing = await scroller.evaluate(
         (element) => element.scrollWidth > element.clientWidth,
       );
-      expect(overflowing).toBe(true);
-      const box = await main
-        .locator('.cinder-list-detail')
-        .evaluate((element) => getComputedStyle(element).borderTopWidth);
-      expect(box).not.toBe('0px');
+      expect(overflowing).toBe(false);
+      const layout = main.locator('.cinder-list-detail');
+      await expect(layout).toHaveClass(/ib-storage__layout--flat-phone/);
+      const box = await layout.evaluate((element) => getComputedStyle(element).borderTopWidth);
+      expect(box).toBe('0px');
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
         true,
       );
