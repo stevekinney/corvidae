@@ -1,52 +1,64 @@
-/** Temporary probe: how Storage loads pages at three widths. Never merged. */
+/** Temporary probe: what makes the fitted phone Storage table slow. Never merged. */
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
 
 test.use({ baseURL: E2E_SHOWCASE_URL });
 
-for (const width of [375, 768, 1280]) {
-  test(`probe storage loading at ${width}`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 900 });
-    await page.goto('/health/storage');
-    await expect(page.locator('main tbody tr[data-cinder-row-id]').first()).toBeVisible();
-    const report = await page.evaluate(
-      () =>
-        new Promise<unknown>((resolve) => {
-          const samples: unknown[] = [];
-          const started = performance.now();
-          const take = () => {
-            const end = document.querySelector('.cinder-data-table__end');
-            const rect = end?.getBoundingClientRect();
-            samples.push({
-              at: Math.round(performance.now() - started),
-              count: document.querySelector('[data-testid="storage-count"]')?.textContent,
-              rows: document.querySelectorAll('main tbody tr[data-cinder-row-id]').length,
-              endTop: rect ? Math.round(rect.top) : null,
-              endHeight: rect ? rect.height : null,
-              innerHeight,
-              scrollY,
-              documentHeight: document.documentElement.scrollHeight,
-            });
-          };
-          take();
-          const timer = setInterval(take, 1500);
-          setTimeout(() => {
-            clearInterval(timer);
-            const end = document.querySelector('.cinder-data-table__end');
-            const chain: unknown[] = [];
-            for (let node = end; node instanceof HTMLElement; node = node.parentElement) {
-              const style = getComputedStyle(node);
-              const box = node.getBoundingClientRect();
-              chain.push(
-                `${node.tagName.toLowerCase()}.${String(node.className).slice(0, 60)} ` +
-                  `pos=${style.position} disp=${style.display} ovY=${style.overflowY} ` +
-                  `h=${Math.round(box.height)} top=${Math.round(box.top)} ch=${node.clientHeight} sh=${node.scrollHeight}`,
-              );
-            }
-            resolve({ samples, chain, fit: document.querySelector('[data-cinder-fit]') !== null });
-          }, 12000);
-        }),
-    );
-    throw new Error(`PROBE ${width} ${JSON.stringify(report)}`);
+test('probe storage phone cost', async ({ page }) => {
+  await page.addInitScript(() => {
+    const tasks: number[] = [];
+    (window as unknown as { __tasks: number[] }).__tasks = tasks;
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries()) tasks.push(Math.round(entry.duration));
+    }).observe({ type: 'longtask', buffered: true });
   });
-}
+  const timings: Record<string, number> = {};
+  let mark = Date.now();
+  const lap = (label: string) => {
+    const now = Date.now();
+    timings[label] = now - mark;
+    mark = now;
+  };
+  await page.setViewportSize({ width: 375, height: 900 });
+  lap('setViewportSize');
+  await page.goto('/health/storage');
+  lap('goto');
+  await expect(page.locator('main tbody tr[data-cinder-row-id]').first()).toBeVisible();
+  lap('firstRowVisible');
+  await page.setViewportSize({ width: 376, height: 900 });
+  lap('resize 376');
+  await page.setViewportSize({ width: 375, height: 900 });
+  lap('resize 375');
+  const inPage = await page.evaluate(() => {
+    const out: Record<string, number> = {};
+    const time = (label: string, mutate: () => void) => {
+      mutate();
+      const started = performance.now();
+      void document.body.offsetHeight;
+      out[label] = Math.round(performance.now() - started);
+    };
+    const table = document.querySelector<HTMLElement>('main .cinder-table');
+    const rows = [...document.querySelectorAll<HTMLElement>('main tbody tr[data-cinder-row-id]')];
+    if (!table) return { error: 'no table' };
+    let n = 0;
+    time('attribute on a row', () => rows[3]?.setAttribute('data-probe', String(n++)));
+    time('attribute on a row again', () => rows[4]?.setAttribute('data-probe', String(n++)));
+    time('style variable on table', () => table.style.setProperty('--probe', String(n++)));
+    time('fit off', () => table.removeAttribute('data-cinder-fit'));
+    time('fit on', () => table.setAttribute('data-cinder-fit', ''));
+    const container = document.querySelector<HTMLElement>('main .cinder-table-container');
+    time('container fit off', () => container?.removeAttribute('data-cinder-fit'));
+    time('container fit on', () => container?.setAttribute('data-cinder-fit', 'true'));
+    for (const row of rows.slice(20)) row.remove();
+    out['rows left'] = document.querySelectorAll('main tbody tr[data-cinder-row-id]').length;
+    time('attribute on a row, 20 rows', () => rows[3]?.setAttribute('data-probe', String(n++)));
+    time('fit off, 20 rows', () => table.removeAttribute('data-cinder-fit'));
+    time('fit on, 20 rows', () => table.setAttribute('data-cinder-fit', ''));
+    const tasks = (window as unknown as { __tasks: number[] }).__tasks;
+    out['longtasks'] = tasks.length;
+    out['longest'] = Math.max(0, ...tasks);
+    out['total long'] = tasks.reduce((sum, value) => sum + value, 0);
+    return out;
+  });
+  throw new Error(`PROBE ${JSON.stringify({ timings, inPage })}`);
+});
