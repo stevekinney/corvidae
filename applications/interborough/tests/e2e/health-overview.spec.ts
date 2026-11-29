@@ -552,7 +552,7 @@ test.describe('the sample world', () => {
       }
     });
 
-    test('the Storage tab stays selected after responsive tab measurement, warns without inventing a capacity, and scrolls its table inside its own box', async ({
+    test('the Storage tab stays selected after responsive tab measurement, warns without inventing a capacity, and fits its table as a borderless flat list', async ({
       page,
       checkA11y,
     }) => {
