@@ -43,15 +43,16 @@ test('a long status word wraps inside the status column and never meets the titl
   await row.waitFor({ state: 'visible' });
   const read = await row.evaluate((element) => {
     const status = element.querySelector('.cinder-stacked-list-item__status');
-    // The status text is the word and its qualifier, two elements ("Running," then "checking the
-    // result"), so every line box of both is read: the qualifier carries the second line.
-    const words = element.querySelectorAll(
-      '.cinder-status-dot__label, .cinder-status-dot__qualifier',
-    );
+    // The whole phrase is one `.cinder-status-dot__label`, a flex item (so a block box): its own
+    // `getClientRects()` is one rect however many lines it wraps to. A Range over its text gives
+    // one rect per line box.
+    const label = element.querySelector('.cinder-status-dot__label');
     const title = element.querySelector('.cinder-stacked-list-item__title');
-    if (!(status instanceof HTMLElement) || words.length < 2 || title === null)
-      throw new Error('The row has no status word with a qualifier, or no title.');
-    const labelRects = [...words].flatMap((word) => [...word.getClientRects()]);
+    if (!(status instanceof HTMLElement) || label === null || title === null)
+      throw new Error('The row has no status label or title.');
+    const textRange = document.createRange();
+    textRange.selectNodeContents(label);
+    const labelRects = [...textRange.getClientRects()];
     return {
       // The cell's own end padding is the gap `--cinder-space-3` reserves before the title.
       gap: Number.parseFloat(getComputedStyle(status).paddingInlineEnd),
