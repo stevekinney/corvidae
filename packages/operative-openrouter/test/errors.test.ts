@@ -18,7 +18,7 @@ import {
   createMockOpenRouterClient,
   createMockOpenRouterStreamingClient,
   statusError,
-} from '../src/test/openrouter-mock-clients.ts';
+} from './openrouter-mock-clients.ts';
 
 function context(): GenerateContext {
   const conversation = new Conversation();

@@ -19,13 +19,13 @@ import {
   openRouterPlainResponse,
   openRouterStreamLengthChunks,
   openRouterStreamPlainChunks,
-} from '../src/test/openrouter-fixtures.ts';
+} from './openrouter-fixtures.ts';
 import {
   asBothClients,
   createMockOpenRouterClient,
   createMockOpenRouterStreamingClient,
   steeringFor,
-} from '../src/test/openrouter-mock-clients.ts';
+} from './openrouter-mock-clients.ts';
 
 const rows = openRouterSeedRows();
 const reasoningRow = rows.find((row) => row.effort.nativeMapping === 'native')!;

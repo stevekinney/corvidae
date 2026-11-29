@@ -17,7 +17,7 @@ import type { Effort } from '@lostgradient/operative/provider-kit';
 import type {
   OpenRouterChatCompletion,
   OpenRouterChatCompletionChunk,
-} from '../openrouter-types.ts';
+} from '../src/openrouter-types.ts';
 
 /** A mock whose recorded request bodies are read as plain records, since OpenRouter adds fields to OpenAI's. */
 type Recording<Mock> = Omit<Mock, '_calls'> & { _calls: Array<Record<string, unknown>> };

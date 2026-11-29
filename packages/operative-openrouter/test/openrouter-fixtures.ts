@@ -1,7 +1,7 @@
 import type {
   OpenRouterChatCompletion,
   OpenRouterChatCompletionChunk,
-} from '../openrouter-types.ts';
+} from '../src/openrouter-types.ts';
 
 /**
  * A completion shaped as OpenRouter returns it for a prompt-cached request: the usage carries the
