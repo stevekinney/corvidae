@@ -251,8 +251,15 @@ jobs:
     needs: [package, publish]
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    permissions: {}
+    permissions:
+      contents: read
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: scripts/registry-smoke-specifier.ts
+          sparse-checkout-cone-mode: false
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v6.0.0
         with:
           node-version: 24
@@ -295,5 +302,7 @@ jobs:
           if [[ "$NPM_NAME" == '@lostgradient/bungalow' ]]; then
             bun -e 'const bungalow = await import(process.env.NPM_NAME); const home = await bungalow.openTemporaryBungalow({ name: "release-smoke" }); home.close();'
           else
-            node --input-type=module -e 'await import(process.env.NPM_NAME);'
+            # Import "." when the package exports it, else its first exported subpath.
+            SMOKE_SPECIFIER="$(node "$GITHUB_WORKSPACE/scripts/registry-smoke-specifier.ts" "$PWD" "$NPM_NAME")" \
+              node --input-type=module -e 'await import(process.env.SMOKE_SPECIFIER);'
           fi
