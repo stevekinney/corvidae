@@ -5,7 +5,7 @@ import { createR2ObjectOperations, type R2Bucket } from './r2.ts';
 
 function bucketWith(stored: Set<string>, failure?: Error): R2Bucket {
   return {
-    delete: async (keys) => {
+    delete: async (keys: string | string[]) => {
       if (failure !== undefined) throw failure;
       for (const key of typeof keys === 'string' ? [keys] : keys) stored.delete(key);
     },
@@ -16,9 +16,9 @@ describe('R2 unconditional delete', () => {
   test('removes a present key and succeeds for an absent one', async () => {
     const stored = new Set(['present', 'other']);
     const operations = createR2ObjectOperations(bucketWith(stored));
-    await expect(operations.deleteUnconditionally('present')).resolves.toBeUndefined();
+    expect(await operations.deleteUnconditionally('present')).toBeUndefined();
     expect([...stored]).toEqual(['other']);
-    await expect(operations.deleteUnconditionally('absent')).resolves.toBeUndefined();
+    expect(await operations.deleteUnconditionally('absent')).toBeUndefined();
     expect([...stored]).toEqual(['other']);
   });
 

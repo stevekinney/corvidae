@@ -27,7 +27,7 @@ function stubFetch(responses: readonly Response[]) {
   const remaining = [...responses];
   const fetch = (async (input: string | URL | Request, init?: RequestInit) => {
     calls.push({
-      url: new URL(String(input)),
+      url: new URL(input instanceof Request ? input.url : input),
       init,
       body: typeof init?.body === 'string' ? init.body : '',
     });

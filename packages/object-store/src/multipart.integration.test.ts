@@ -34,7 +34,8 @@ test('presigns inside workerd and completes a two-part upload against an outboun
       },
     },
     async ({ dispatchFetch }) => {
-      const presigned = await (await dispatchFetch('https://fixture.test/presign')).text();
+      const presignResponse = await dispatchFetch('https://fixture.test/presign');
+      const presigned = await presignResponse.text();
       expect(presigned).toStartWith(
         'https://account.r2.cloudflarestorage.com/bucket/screens/a%20b.png?',
       );
