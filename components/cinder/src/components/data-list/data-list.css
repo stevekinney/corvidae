@@ -112,6 +112,15 @@
     content: none;
   }
 
+  /* A row followed by a tinted group header or a band row draws none: the tint's own edge is the
+   * boundary, and a hairline a few pixels above it would put two edges side by side. */
+  :where(.cinder-data-list, .cinder-data-list-group__items)
+    > .cinder-stacked-list-item:has(
+      + :is(.cinder-data-list-group, .cinder-stacked-list-item--band)
+    )::after {
+    content: none;
+  }
+
   /* The live region for inserted rows. Until rows arrive it takes no space and is not drawn. Once
    * it holds an announcement it is the accent status strip of the design, "1 new run", above the
    * first group; the text stays in the same polite region, so it is spoken and drawn as one. */

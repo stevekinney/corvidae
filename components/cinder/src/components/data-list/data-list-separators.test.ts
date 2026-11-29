@@ -8,6 +8,8 @@
 
 import { describe, expect, test } from 'bun:test';
 
+import { parse, type Rule } from 'postcss';
+
 import { declarationsFor } from '@lostgradient/component-tooling/test/css.ts';
 
 const css = await Bun.file(new URL('./data-list.css', import.meta.url)).text();
@@ -37,6 +39,27 @@ describe('DataList row separators', () => {
     expect(
       declarationsFor(css, '.cinder-data-list-group__items > :last-child').get('border-block-end'),
     ).toBe('0');
+  });
+
+  test('a row followed by a tinted group header or a band row draws none', () => {
+    const followed = parse(css)
+      .nodes.flatMap((node) => (node.type === 'atrule' ? (node.nodes ?? []) : [node]))
+      .filter(
+        (node): node is Rule =>
+          node.type === 'rule' &&
+          node.selector
+            .replace(/\s+/g, ' ')
+            .replace(/\( /g, '(')
+            .replace(/ \)/g, ')')
+            .includes(
+              ':has(+ :is(.cinder-data-list-group, .cinder-stacked-list-item--band))::after',
+            ),
+      );
+    expect(followed).toHaveLength(1);
+    const content = followed[0]?.nodes.find(
+      (declaration) => declaration.type === 'decl' && declaration.prop === 'content',
+    );
+    expect(content?.type === 'decl' ? content.value : undefined).toBe('none');
   });
 
   test('StackedListItem draws no separator of its own, so a Timeline item or a Skeleton row has none', () => {
