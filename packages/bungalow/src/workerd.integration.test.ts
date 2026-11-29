@@ -309,14 +309,11 @@ describe('Worker bindings', () => {
         });
         expect(home.deploymentId).toBe(workspaceId);
         expect(home.workspaceId).toBe(workspaceId);
-        expect(
-          (
-            await d1
-              .prepare('SELECT resource FROM claims WHERE workspace = ?')
-              .bind(workspaceId)
-              .first()
-          )?.resource,
-        ).toBe('s3://legacy-s3-bucket/');
+        const persisted = await d1
+          .prepare('SELECT resource FROM claims WHERE workspace = ?')
+          .bind(workspaceId)
+          .first();
+        expect(persisted?.resource).toBe('s3://legacy-s3-bucket/');
       },
     );
   });
