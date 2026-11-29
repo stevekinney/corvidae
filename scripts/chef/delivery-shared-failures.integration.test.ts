@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { rejectionOf } from '../../testing/testing/src/helpers/promise-outcome.ts';
 import type { RunFailures } from './ci-compare.ts';
 import type { CiEvidenceObservation } from './ci-evidence.ts';
+import { branchRunner } from './deliver.test-support.ts';
 import { readDeliveryRequest } from './delivery-completion.ts';
 import {
   check,
@@ -18,12 +19,14 @@ import {
   loadDeliveryVerification,
   type DeliveryVerificationDependencies,
 } from './delivery-verification.ts';
+import { directMerge } from './direct-merge.ts';
 import {
   acquireDispatch,
   createExecutionStateStore,
   readExecutionSnapshot,
   type ExecutionStateStore,
 } from './execution-state.ts';
+import { runControl } from './gate-run.ts';
 import {
   greenLandingAnswers,
   LANDING_RUN_ID,
@@ -143,6 +146,33 @@ function readRunFailures(otherTests: string[] = [TEST], otherConclusion = 'failu
           otherConclusion === 'failure' ? [{ name: BROWSER, tests: otherTests }] : [],
           otherConclusion,
         );
+}
+
+/** What `gate-run.ts control --json` writes for a candidate that fails on `TEST` and a base that may. */
+function controlFile(baseFails: boolean): string {
+  const result = runControl(
+    {
+      candidate: 'candidate',
+      base: 'base',
+      command: 'the gate',
+      iterations: 1,
+      log: join(sandbox, 'control.tsv'),
+    },
+    {
+      load: () => 0,
+      runner: (_command, options) => {
+        const fails = options?.cwd === 'base' ? baseFails : true;
+        return {
+          code: fails ? 1 : 0,
+          stdout: fails ? `  1) [chromium] › ${TEST}` : '',
+          stderr: '',
+        };
+      },
+    },
+  );
+  const file = join(sandbox, 'control.json');
+  writeFileSync(file, JSON.stringify(result));
+  return file;
 }
 
 interface Setup {
@@ -372,17 +402,7 @@ scenarios.describe('delivery of a run red only on shared failures', () => {
       ).toContain('did not fail');
 
       // A control whose base passed.
-      const file = join(sandbox, 'control.json');
-      writeFileSync(
-        file,
-        JSON.stringify({
-          rows: [{ iteration: 1, tree: 'base', load: 0, exitCode: 0, failingTests: [] }],
-          candidateFailures: 1,
-          baseFailures: 0,
-          iterations: 1,
-          shared: false,
-        }),
-      );
+      const file = controlFile(false);
       expect(await refuse([`${BROWSER}=${file}`])).toContain('base did not fail');
       // A job the bound run did not fail.
       expect(await refuse([`Lint=${OTHER_RUN}`])).toContain('did not fail in run');
@@ -394,22 +414,76 @@ scenarios.describe('delivery of a run red only on shared failures', () => {
     },
   );
 
+  /** `directMerge` of the accepted request, the head's runs listed red and the provider reporting `observation`. */
+  async function land(observation: CiEvidenceObservation) {
+    const { world, second } = await prepareThenAcceptRed([`${BROWSER}=${OTHER_RUN}`]);
+    const configPath = join(sandbox, 'repository.json');
+    writeFileSync(
+      configPath,
+      JSON.stringify({
+        repository: REPOSITORY,
+        defaultBranch: 'main',
+        worktreeRoots: { claude: '/c', codex: '/x' },
+        manifestName: 'widgets',
+        installCommand: 'install-command',
+        gateCommand: 'true',
+        affectedCheckCommand: 'true',
+        mergeMethod: 'squash',
+      }),
+    );
+    const runner = branchRunner(
+      sandbox,
+      runsAnswer(REPOSITORY, HEAD, [{ head_sha: HEAD, conclusion: 'failure' }]),
+    );
+    writeFileSync(runner.messageFile, 'COR-1: Add widgets\n');
+    return directMerge(
+      {
+        configPath,
+        branch: BRANCH,
+        head: HEAD,
+        messageFile: runner.messageFile,
+        intended: [],
+        worktree: world.options.worktree,
+        verification: {
+          file: second.file,
+          digest: second.digest,
+          stateDirectory: world.state.stateDirectory,
+        },
+      },
+      {
+        runner: runner.runner,
+        guards: () => ({ ok: true, failures: [] }),
+        verification: {
+          state: world.state,
+          transport: redTransport(),
+          ciProvider: { findRuns: async () => [observation] },
+        },
+      },
+    );
+  }
+
+  scenarios.scenario('directMerge lands a covered red run (AC2)', async () => {
+    expect(await land(RED)).toMatchObject({ failedStep: null, merged: true });
+  });
+
+  scenarios.scenario(
+    'directMerge refuses a red run with a failed job no entry covers (AC2)',
+    async () => {
+      const refused = await land({
+        ...RED,
+        failedJobs: [BROWSER, 'Unit tests (lane 3)', 'Evidence aggregate'],
+      });
+      expect(refused.failedStep).toBe('verification');
+      expect(refused.detail).toContain('Unit tests (lane 3)');
+    },
+  );
+
   scenarios.scenario('accepts a control result file as evidence and pins its digest', async () => {
     const world = await setup();
     await prepare(world.options, world.dependencies);
     world.observed.runs = [RED];
-    const file = join(sandbox, 'control.json');
-    const text = JSON.stringify({
-      rows: [
-        { iteration: 1, tree: 'candidate', load: 0, exitCode: 1, failingTests: ['opens the page'] },
-        { iteration: 1, tree: 'base', load: 0, exitCode: 1, failingTests: ['opens the page'] },
-      ],
-      candidateFailures: 1,
-      baseFailures: 1,
-      iterations: 1,
-      shared: true,
-    });
-    writeFileSync(file, text);
+    const file = controlFile(true);
+    const text = readFileSync(file, 'utf8');
     const result = await prepare(
       { ...world.options, sharedFailures: [`${BROWSER}=${file}`] },
       world.dependencies,

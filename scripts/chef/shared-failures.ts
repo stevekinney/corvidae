@@ -22,13 +22,14 @@ import { isAbsolute, resolve } from 'node:path';
 import { readFailures, type FailedJob, type RunFailures } from './ci-compare.ts';
 import type { CiEvidenceObservation } from './ci-evidence.ts';
 import type { ProviderEvidenceTransport } from './evidence-transport.ts';
+import { failedTestLimit } from './gate-run.ts';
 import type { Runner } from './process-runner.ts';
 import { digest } from './verification-plan.ts';
 
 /** The job that fails when any other job of a run fails. */
-export const AGGREGATE_JOB = 'Evidence aggregate';
+const AGGREGATE_JOB = 'Evidence aggregate';
 
-export type SharedFailureEvidence =
+type SharedFailureEvidence =
   { kind: 'control'; file: string; sha256: string } | { kind: 'run'; runId: number };
 
 /** One failed job of the bound run that the coordinator accepted as `main`'s own failure. */
@@ -135,17 +136,19 @@ export function sharedFailureTransport(
   const first = entries?.[0];
   if (entries === undefined || first === undefined) return transport;
   const covered = new Set(entries.map((entry) => entry.job));
+  // The same conclusions `failedJobsOf` (ci-evidence-github.ts) counts as a failed job.
+  const red = (conclusion: string) => conclusion === 'failure' || conclusion === 'timed_out';
   return {
     ...transport,
     run(id) {
       const run = transport.run(id);
-      return id === first.runId && run.attempt === first.attempt && run.conclusion === 'failure'
+      return id === first.runId && run.attempt === first.attempt && red(run.conclusion)
         ? { ...run, conclusion: 'success' }
         : run;
     },
     job(id, job) {
       const found = transport.job(id, job);
-      return id === first.runId && covered.has(job) && found.conclusion === 'failure'
+      return id === first.runId && covered.has(job) && red(found.conclusion)
         ? { ...found, conclusion: 'success' }
         : found;
     },
@@ -210,7 +213,9 @@ function controlProblem(
     (name) => !baseTests.some((test) => name === test || name.endsWith(` › ${test}`)),
   );
   if (missing.length > 0)
-    return { problem: `${job}: the control's base did not fail on ${missing.join('; ')}` };
+    return {
+      problem: `${job}: the control's base did not fail on ${missing.join('; ')} (a control records at most ${failedTestLimit} failing test names per run)`,
+    };
   return { evidence: { kind: 'control', file, sha256: digest(text) } };
 }
 

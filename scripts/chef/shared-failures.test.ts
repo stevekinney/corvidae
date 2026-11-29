@@ -6,6 +6,7 @@ import type { RunFailures } from './ci-compare.ts';
 import type { CiEvidenceObservation } from './ci-evidence.ts';
 import { renderDeliver, type DeliverReport } from './deliver.ts';
 import { renderMemberCompletion, type CompletionRecord } from './delivery-completion.ts';
+import { runControl } from './gate-run.ts';
 import type { Runner } from './process-runner.ts';
 import {
   acceptSharedFailures,
@@ -63,6 +64,36 @@ function scratchDirectory(): string {
   mkdirSync(root, { recursive: true });
   scratch = mkdtempSync(join(root, 'case-'));
   return scratch;
+}
+
+/**
+ * What `gate-run.ts control --json` writes: the result of `runControl` over a fake command whose
+ * output is `output` (a Playwright failure heading for `TEST` unless given) in each failing tree.
+ */
+function controlFile(
+  directory: string,
+  options: { candidateFails: boolean; baseFails: boolean; output?: string },
+): string {
+  const output = options.output ?? `  1) [chromium] › ${TEST}`;
+  const result = runControl(
+    {
+      candidate: 'candidate',
+      base: 'base',
+      command: 'the gate',
+      iterations: 1,
+      log: join(directory, 'control.tsv'),
+    },
+    {
+      load: () => 0,
+      runner: (_command, runnerOptions) => {
+        const fails = runnerOptions?.cwd === 'base' ? options.baseFails : options.candidateFails;
+        return { code: fails ? 1 : 0, stdout: fails ? output : '', stderr: '' };
+      },
+    },
+  );
+  const file = join(directory, 'control.json');
+  writeFileSync(file, JSON.stringify(result));
+  return file;
 }
 
 /** A `gh run view <id> --json headBranch,headSha` answer for the run each id maps to. */
@@ -130,30 +161,22 @@ describe('accepting a shared failure (AC1)', () => {
   test('records a control result in which the base fails on the job tests, pinning its digest', () => {
     const directory = scratchDirectory();
     try {
-      const file = join(directory, 'control.json');
-      const text = JSON.stringify({
-        rows: [
-          {
-            iteration: 1,
-            tree: 'candidate',
-            load: 1,
-            exitCode: 1,
-            failingTests: ['opens the page'],
-          },
-          { iteration: 1, tree: 'base', load: 1, exitCode: 1, failingTests: ['opens the page'] },
-        ],
-        candidateFailures: 1,
-        baseFailures: 1,
-        iterations: 1,
-        shared: true,
-      });
-      writeFileSync(file, text);
+      const file = controlFile(directory, { candidateFails: true, baseFails: true });
       const [accepted] = accept([`${BROWSER}=${file}`], {
         '100': runFailures(100, [{ name: BROWSER, tests: [TEST] }]),
       });
       expect(accepted?.evidence).toMatchObject({ kind: 'control', file });
       expect(accepted?.evidence).toHaveProperty('sha256');
       expect(validateSharedFailures(accepted === undefined ? [] : [accepted])).toHaveLength(1);
+      // A Bun suite: the control's bare `(fail)` name is the tail of the CI identity.
+      const bun = 'cinder:test › scripts/x.test.ts › suite > case';
+      const [bunAccepted] = accept(
+        [
+          `${BROWSER}=${controlFile(directory, { candidateFails: true, baseFails: true, output: '(fail) suite > case [3ms]' })}`,
+        ],
+        { '100': runFailures(100, [{ name: BROWSER, tests: [bun] }]) },
+      );
+      expect(bunAccepted?.tests).toEqual([bun]);
     } finally {
       rmSync(scratch, { recursive: true, force: true });
     }
@@ -166,17 +189,7 @@ describe('refusing evidence that does not show the same failure (AC3)', () => {
   test('a control whose base passed', () => {
     const directory = scratchDirectory();
     try {
-      const file = join(directory, 'control.json');
-      writeFileSync(
-        file,
-        JSON.stringify({
-          rows: [{ iteration: 1, tree: 'base', load: 1, exitCode: 0, failingTests: [] }],
-          candidateFailures: 1,
-          baseFailures: 0,
-          iterations: 1,
-          shared: false,
-        }),
-      );
+      const file = controlFile(directory, { candidateFails: true, baseFails: false });
       expect(() => accept([`${BROWSER}=${file}`], { '100': bound })).toThrow('base did not fail');
     } finally {
       rmSync(scratch, { recursive: true, force: true });
@@ -186,17 +199,11 @@ describe('refusing evidence that does not show the same failure (AC3)', () => {
   test('a control whose base failed on other tests', () => {
     const directory = scratchDirectory();
     try {
-      const file = join(directory, 'control.json');
-      writeFileSync(
-        file,
-        JSON.stringify({
-          rows: [{ iteration: 1, tree: 'base', load: 1, exitCode: 1, failingTests: ['another'] }],
-          candidateFailures: 1,
-          baseFailures: 1,
-          iterations: 1,
-          shared: true,
-        }),
-      );
+      const file = controlFile(directory, {
+        candidateFails: true,
+        baseFails: true,
+        output: '(fail) another [1ms]',
+      });
       expect(() => accept([`${BROWSER}=${file}`], { '100': bound })).toThrow(
         'base did not fail on',
       );
