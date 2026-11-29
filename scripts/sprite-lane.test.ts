@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import type { Runner, RunnerOptions, RunnerResult } from './chef/process-runner.ts';
 import {
   decideRoute,
+  DROP_CAPABILITIES,
   launchCommand,
   leakedSprites,
   mainLaneCommand,
@@ -36,8 +37,14 @@ const rootScripts = (
 ).scripts;
 const rootScript = rootScripts['test:slow:local'] as string;
 
-const matching = { os: RUNNER_PARITY.os, postgres: '18.7', node: '24.22.1', bun: '1.4.4' };
-const versionsLine = `SPRITE_LANE versions os=${matching.os} postgres=${matching.postgres} node=${matching.node} bun=${matching.bun}`;
+const matching = {
+  os: RUNNER_PARITY.os,
+  postgres: '18.7',
+  node: '24.22.1',
+  bun: '1.4.4',
+  capabilities: '0000000000000000',
+};
+const versionsLine = `SPRITE_LANE versions os=${matching.os} postgres=${matching.postgres} node=${matching.node} bun=${matching.bun} capabilities=${matching.capabilities}`;
 
 const defaults: SpriteLaneOptions = {
   stage: 'test:slow',
@@ -202,7 +209,7 @@ describe('sprite lane commands', () => {
   it('writes the done file last, after the log is closed', () => {
     const script = runScript(`'bun' 'run' 'validate'`, 'true');
     expect(script.indexOf('> "$directory/log"')).toBeLessThan(script.indexOf('/done"'));
-    expect(script).toContain(`\n  'bun' 'run' 'validate'\n  main_exit=$?`);
+    expect(script).toContain(`\n'bun' 'run' 'validate'\nmain_exit=$?`);
   });
 
   it('exports no variable a turbo.json task hashes except CI, so cache keys match CI', () => {
@@ -255,13 +262,39 @@ describe('sprite lane parsing', () => {
   it('matches the runner, and names each difference', () => {
     expect(parityProblems(matching, '1.4.4')).toEqual([]);
     expect(
-      parityProblems({ os: '24.04', postgres: '16.4', node: '22.1.0', bun: '1.4.3' }, '1.4.4'),
+      parityProblems(
+        {
+          os: '24.04',
+          postgres: '16.4',
+          node: '22.1.0',
+          bun: '1.4.3',
+          capabilities: '00000000a82435fb',
+        },
+        '1.4.4',
+      ),
     ).toEqual([
       `Ubuntu 24.04, but the runner is Ubuntu ${RUNNER_PARITY.os}`,
       `PostgreSQL 16.4, but the runner has PostgreSQL ${RUNNER_PARITY.postgresMajor}`,
       `Node.js 22.1.0, but the runner has Node.js ${RUNNER_PARITY.nodeMajor}`,
       'Bun 1.4.3, but package.json pins 1.4.4',
+      "a stage would run with Linux capabilities 00000000a82435fb, but the runner's user has none",
     ]);
+  });
+
+  it('runs the stage, and measures the capabilities, with every capability dropped', () => {
+    const run = runScript(`'bun' 'run' 'validate'`, 'true');
+    expect(run).toContain(`${DROP_CAPABILITIES} bash -s > "$directory/log" 2>&1 <<'STAGE'`);
+    expect(run.indexOf("<<'STAGE'")).toBeLessThan(run.indexOf(`'bun' 'run' 'validate'`));
+    expect(run.indexOf(`'bun' 'run' 'validate'`)).toBeLessThan(run.indexOf('\nSTAGE\n'));
+    expect(setupScript('https://example.test/corvidae.git', 'abc1234', '1.4.4')).toContain(
+      `capabilities=$(${DROP_CAPABILITIES} awk '/^CapEff/ {print $2}' /proc/self/status)`,
+    );
+  });
+
+  it('records a stage that died before its result as a failure', () => {
+    const run = runScript('true', 'true');
+    expect(run).toContain('[ -f "$directory/fields" ] || echo "125 125 0 0" > "$directory/fields"');
+    expect(run.trimEnd().split('\n').at(-1)).toBe('mv "$directory/fields" "$directory/done"');
   });
 
   it('reads a run result and refuses a torn one', () => {
@@ -431,7 +464,10 @@ describe('runSpriteLane', () => {
   it('refuses to run on a Sprite that drifted from the runner, and still destroys it', () => {
     const { runner, calls } = fakeSprite((command) =>
       script(command).includes('/setup.sh')
-        ? { stdout: 'SPRITE_LANE versions os=24.04 postgres=18.7 node=24.1.0 bun=1.4.4\n' }
+        ? {
+            stdout:
+              'SPRITE_LANE versions os=24.04 postgres=18.7 node=24.1.0 bun=1.4.4 capabilities=0000000000000000\n',
+          }
         : {},
     );
     const result = runSpriteLane(context(runner), defaults);

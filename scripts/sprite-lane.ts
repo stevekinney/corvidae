@@ -114,6 +114,8 @@ export interface Versions {
   postgres: string;
   node: string;
   bun: string;
+  /** The effective capability set a stage runs with, as `/proc/self/status` prints it. */
+  capabilities: string;
 }
 
 interface RunResult {
@@ -313,9 +315,19 @@ ENVIRONMENT
 bun install --frozen-lockfile
 bunx playwright install --with-deps chromium
 . /etc/os-release
-echo "SPRITE_LANE versions os=$VERSION_ID postgres=$("$postgres_bin/postgres" --version | awk '{print $3}') node=$(node --version | tr -d v) bun=$(bun --version)" >&3
+capabilities=$(${DROP_CAPABILITIES} awk '/^CapEff/ {print $2}' /proc/self/status)
+echo "SPRITE_LANE versions os=$VERSION_ID postgres=$("$postgres_bin/postgres" --version | awk '{print $3}') node=$(node --version | tr -d v) bun=$(bun --version) capabilities=$capabilities" >&3
 `;
 }
+
+/**
+ * Drops every Linux capability for what follows. The Sprite's `sprite` user, though not root,
+ * holds ambient capabilities including `CAP_DAC_OVERRIDE`, so it ignores file permissions: a test
+ * that makes a directory read-only and expects a write to fail passed on CI and failed here. The
+ * GitHub runner's user has none, so the stage runs with none.
+ */
+export const DROP_CAPABILITIES =
+  'setpriv --inh-caps=-all --ambient-caps=-all --bounding-set=-all --';
 
 /**
  * The script one run executes, detached on the Sprite. It writes `<run>/log`, then `<run>/done`
@@ -325,23 +337,27 @@ echo "SPRITE_LANE versions os=$VERSION_ID postgres=$("$postgres_bin/postgres" --
 export function runScript(mainCommand: string, separateCommand: string): string {
   return `#!/bin/bash
 label=$1
-directory=${LANE}/runs/$label
+export directory=${LANE}/runs/$label
 mkdir -p "$directory"
 . ${LANE}/env.sh
 cd "$HOME/corvidae"
 # A run starts from no local cache, so only the remote cache (when it is configured) can replay.
 rm -rf .turbo/cache
-{
-  start=$(date +%s)
-  bun install --frozen-lockfile
-  ${mainCommand}
-  main_exit=$?
-  middle=$(date +%s)
-  ${separateCommand}
-  separate_exit=$?
-  end=$(date +%s)
-} > "$directory/log" 2>&1
-echo "$main_exit $separate_exit $((middle - start)) $((end - middle))" > "$directory/done"
+rm -f "$directory/fields"
+${DROP_CAPABILITIES} bash -s > "$directory/log" 2>&1 <<'STAGE'
+start=$(date +%s)
+bun install --frozen-lockfile
+${mainCommand}
+main_exit=$?
+middle=$(date +%s)
+${separateCommand}
+separate_exit=$?
+end=$(date +%s)
+echo "$main_exit $separate_exit $((middle - start)) $((end - middle))" > "$directory/fields"
+STAGE
+# A stage that died before it recorded its result is a failure, not a missing answer.
+[ -f "$directory/fields" ] || echo "125 125 0 0" > "$directory/fields"
+mv "$directory/fields" "$directory/done"
 `;
 }
 
@@ -385,7 +401,13 @@ export function parseVersions(fields: string): Versions {
       throw new Error(`the Sprite reported no ${name} version: ${fields}`);
     return value;
   };
-  return { os: read('os'), postgres: read('postgres'), node: read('node'), bun: read('bun') };
+  return {
+    os: read('os'),
+    postgres: read('postgres'),
+    node: read('node'),
+    bun: read('bun'),
+    capabilities: read('capabilities'),
+  };
 }
 
 /** Each way the Sprite differs from the runner and the pinned Bun; empty when it matches. */
@@ -407,6 +429,11 @@ export function parityProblems(versions: Versions, bunVersion: string): string[]
   }
   if (versions.bun !== bunVersion) {
     problems.push(`Bun ${versions.bun}, but package.json pins ${bunVersion}`);
+  }
+  if (!/^0+$/.test(versions.capabilities)) {
+    problems.push(
+      `a stage would run with Linux capabilities ${versions.capabilities}, but the runner's user has none`,
+    );
   }
   return problems;
 }
