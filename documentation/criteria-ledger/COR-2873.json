@@ -1,0 +1,29 @@
+{
+  "issue": "COR-2873",
+  "branch": "worktree-wf_4504b5f2-d09-2",
+  "checkedAt": "579684f3f32c9339a26c986adc5b74a4489efb33",
+  "briefVersion": "0bdb779d75a1",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "workflows.test.ts: dispatch prompt carries --ref <pushed> on --dry-run, --approve, --decision"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "evidenceRequest.ref is built.branch; same test"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "targeted-run.integration.test.ts fixture repo tracking pushed/name; fallback to local name"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "existing tests pass unmodified; targeted-run.test.ts has no diff"
+    }
+  ]
+}
