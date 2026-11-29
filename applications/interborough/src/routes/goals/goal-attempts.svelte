@@ -63,7 +63,7 @@
       <span class="ib-goal-attempts__count">{count}</span>
     </h2>
     <div>
-      <DataList items={[...rows]} key={rowKey} aria-label={copy.attemptsLabel}>
+      <DataList items={[...rows]} key={rowKey} statusTrack="12rem" aria-label={copy.attemptsLabel}>
         {#snippet children(row: AttemptRow)}
           <StackedListItem
             href={router.href(workflowDetailPath(row.runId))}
