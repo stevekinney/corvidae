@@ -9,7 +9,7 @@
    * button that starts the thing again and a secondary way back, and no search button.
    */
   import { Button, EmptyState, ErrorState } from '@lostgradient/cinder';
-  import { Inbox, SquarePen } from '@lucide/svelte';
+  import { Inbox, SquarePen, Target } from '@lucide/svelte';
 
   import { router } from '../lib/router.svelte.ts';
   import { usePageLabel } from './breadcrumbs.svelte.ts';
@@ -34,6 +34,8 @@
     back?: ViewLink | undefined;
     /** Whether the "Search everything" button is drawn. Defaults to true. */
     search?: boolean;
+    /** The Goal page's missing-resource glyph. */
+    icon?: 'goal' | undefined;
     /** Render the neutral error presentation for a route whose design uses it. */
     neutralError?: boolean;
   }
@@ -45,6 +47,7 @@
     create,
     back,
     search = true,
+    icon,
     neutralError = false,
   }: NotFoundStateProps = $props();
 
@@ -87,10 +90,14 @@
     {description}
     headingLevel={1}
     action={actions}
-    {...create === undefined ? {} : { icon: disc }}
+    {...icon === 'goal' ? { icon: goalDisc } : create === undefined ? {} : { icon: disc }}
   />
 {/if}
 
 {#snippet disc()}
   <Inbox aria-hidden="true" />
+{/snippet}
+
+{#snippet goalDisc()}
+  <Target aria-hidden="true" />
 {/snippet}
