@@ -776,7 +776,7 @@
         "typescript": "catalog:",
       },
       "peerDependencies": {
-        "@lostgradient/storage-postgres": ">=0.1.0 <1.0.0",
+        "@lostgradient/storage-postgres": "workspace:*",
         "@types/pg": "catalog:",
         "pg": "catalog:",
       },

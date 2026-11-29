@@ -247,11 +247,21 @@ function rewriteModules(code: string, source: string): string {
   return code;
 }
 
+// The range an optional workspace peer publishes. The workspace declares it `workspace:*`, which
+// npm cannot resolve, and no release input names it. Storage Postgres releases `^0.1.0` against the
+// Storage that MCP pins, so a later minor needs this range and the MCP release reviewed together.
+const workspacePeerRanges = new Map([['@lostgradient/storage-postgres', '^0.1.0']]);
+
 function dependencyVersion(name: string): string {
   const publishedVersion = publicWorkspaceVersions.get(name);
   if (publishedVersion !== undefined) return publishedVersion;
   const declared = declaredDependencies.get(name);
-  const resolved = declared === 'catalog:' ? catalogVersions.get(name) : declared;
+  const resolved =
+    declared === 'catalog:'
+      ? catalogVersions.get(name)
+      : declared?.startsWith('workspace:') && Object.hasOwn(manifestPeers, name)
+        ? workspacePeerRanges.get(name)
+        : declared;
   if (!resolved || resolved.startsWith('workspace:')) {
     throw new Error(`No public dependency version for ${name}`);
   }
