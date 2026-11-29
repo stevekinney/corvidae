@@ -258,7 +258,8 @@ Row actions stay visible. A `SelectableRow` never hides its trailing actions unt
 
 <!-- generated:variables:start -->
 
-This component does not declare any local CSS variables.
+- `--cinder-list-detail-handle-inset`
+
 <!-- generated:variables:end -->
 
 ## Subcomponents

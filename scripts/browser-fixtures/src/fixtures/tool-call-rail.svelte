@@ -64,7 +64,7 @@
 
 <style>
   .wide-fixture {
-    inline-size: 44rem;
+    inline-size: calc(9 * var(--cinder-space-20));
     max-inline-size: 100%;
     padding: var(--cinder-space-4);
   }
