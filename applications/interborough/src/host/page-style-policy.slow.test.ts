@@ -2,9 +2,13 @@
  * COR-2771: a Cinder Table with a custom `stackBelow` brings its stacked form in an inline `<style>`
  * element, so the pages Interborough serves must not carry a content security policy that forbids
  * one. The only policy the host sets is on the isolated tool-source documents
- * (`tool-source-routes.ts`), which render no Cinder Table; the application's page (`index.html`,
- * served by `shellResponder` in `host.ts`) carries none. If a page ever gains a policy, it must allow
- * inline styles (`style-src 'unsafe-inline'`, or a nonce the Table's style carries).
+ * (`tool-source-routes.ts`), which render no Cinder Table. The application's page is built from
+ * `documentTemplate()` in `native-document-path.ts`, host code this scan reads, so a policy added to
+ * the page template is caught here. If a page ever gains a policy, it must allow inline styles
+ * (`style-src 'unsafe-inline'`, or a nonce the Table's style carries).
+ *
+ * It walks the host directory, so it runs in the slow lane (COR-2846): a tree walk is load-sensitive
+ * and never belongs in the fast default suite.
  */
 import { describe, expect, test } from 'bun:test';
 import { readdir } from 'node:fs/promises';
@@ -52,13 +56,6 @@ describe('Interborough page responses and inline styles', () => {
       if (!NON_PAGE_POLICIES.has(name)) offenders.push(name);
     }
     expect(offenders).toEqual([]);
-
-    const page = await Bun.file(join(applicationRoot, 'index.html')).text();
-    const meta =
-      /<meta[^>]+http-equiv=["']content-security-policy["'][^>]*content=["']([^"']*)["']/i.exec(
-        page,
-      );
-    expect(meta === null || allowsInlineStyle(meta[1] ?? '')).toBe(true);
   });
 
   test('the policy check reads style-src, falling back to default-src', () => {
