@@ -36,6 +36,10 @@
       "renderedSourceSha": "9abc336dd2bf447ee638b1e5cfba1c03e75c8805",
       "suiteExitCode": 0
     },
+    "data-list": {
+      "renderedSourceSha": "0bd6dc1217b76fd40e6e7bd862e7d4208c6cc02a",
+      "suiteExitCode": 0
+    },
     "data-table": {
       "renderedSourceSha": "988852ec548b6e664c0f5babb556e64495fca8b9",
       "suiteExitCode": 0
@@ -66,6 +70,10 @@
     },
     "json-viewer": {
       "renderedSourceSha": "e01f5724ce38dd5a0b00deec9846384bdcbfcdf3",
+      "suiteExitCode": 0
+    },
+    "list-detail": {
+      "renderedSourceSha": "0bd6dc1217b76fd40e6e7bd862e7d4208c6cc02a",
       "suiteExitCode": 0
     },
     "markdown-editor": {
@@ -112,6 +120,10 @@
       "renderedSourceSha": "2a0143ee0a04a6dc0d5a2b1777e3b4db5e2260f1",
       "suiteExitCode": 0
     },
+    "stacked-list-item": {
+      "renderedSourceSha": "0bd6dc1217b76fd40e6e7bd862e7d4208c6cc02a",
+      "suiteExitCode": 0
+    },
     "stacked-rows-leading-edge": {
       "renderedSourceSha": "6f51e3e39d8d0795dedcff787b9a324129c902b2",
       "suiteExitCode": 0
@@ -125,7 +137,7 @@
       "suiteExitCode": 0
     },
     "tool-call-rail": {
-      "renderedSourceSha": "0f0b4d1f1bc0f0a08562995eb0b019b453758631",
+      "renderedSourceSha": "0bd6dc1217b76fd40e6e7bd862e7d4208c6cc02a",
       "suiteExitCode": 0
     }
   }
