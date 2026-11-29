@@ -53,7 +53,7 @@ describe('object-store operations contract', () => {
     expect(await operations.remove('new', currentForRemove?.etag ?? '')).toBe('removed');
   });
 
-  test('R2 paginates, reads, conditionally writes and exposes no delete operation', async () => {
+  test('R2 paginates, reads, conditionally writes and deletes only unconditionally', async () => {
     await withWorker(
       {
         entry: new URL('./r2-fixture.test-support.ts', import.meta.url).pathname,
@@ -99,6 +99,9 @@ describe('object-store operations contract', () => {
         ).toEqual({ outcome: 'written' });
         const current = await operations.read('key');
         expect(decoder.decode(current?.bytes)).toBe('current');
+        await operations.deleteUnconditionally('key');
+        expect(await operations.read('key')).toBeUndefined();
+        await operations.deleteUnconditionally('key');
       },
     );
   });
