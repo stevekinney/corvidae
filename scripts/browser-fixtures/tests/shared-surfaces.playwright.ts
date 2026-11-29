@@ -345,7 +345,9 @@ test.describe('Table on a phone', () => {
         const computed = getComputedStyle(cell);
         return { shadow: computed.boxShadow, inlineEnd: computed.borderRightStyle };
       });
-    expect(style.shadow).toBe('none');
+    // The pin's fill is inset shadows with no offset: a fill, never a rule at one edge.
+    const layers = style.shadow.split(/,(?![^(]*\))/u).map((layer) => layer.trim());
+    for (const layer of layers) expect(layer).toMatch(/ 0px 0px 0px \d+(\.\d+)?px inset$/u);
     expect(style.inlineEnd).toBe('none');
   });
 

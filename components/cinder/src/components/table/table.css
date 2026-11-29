@@ -111,6 +111,14 @@
     background: var(--cinder-surface-raised);
   }
 
+  /* A table that keeps its frame inside a Card (`framed`) sits on the card's own raised fill, so
+   * the fill alone would draw no frame: it keeps the hairline there. */
+  .cinder-card[data-cinder-variant='card'] .cinder-table-scroll:not([data-cinder-frameless]),
+  .cinder-card[data-cinder-variant='card']
+    .cinder-table:not(.cinder-table-scroll > .cinder-table, [data-cinder-frameless]) {
+    border: var(--cinder-border-width) solid var(--cinder-border-muted);
+  }
+
   .cinder-table-scroll > .cinder-table {
     /* The frame is the scroll box's. */
     border: 0;
@@ -276,22 +284,60 @@
   /* A framed table's outer cells inset their text by a GroupedList row's 16px, so the first and
    * last words of every row sit on the edges a list's rows use; the columns between keep their
    * own padding (2026-11-28 review). A frameless table sits on the page with no surface to inset
-   * from, and a selection column keeps its checkbox's padding. */
+   * from, and a selection column keeps its checkbox's padding. The 16px is a floor: a header's
+   * scoped `--cinder-table-header-padding-inline` alias still wins when it asks for more. */
   .cinder-table:not([data-cinder-stacked], [data-cinder-frameless])
-    > :is(.cinder-table__header, .cinder-table__body)
+    > .cinder-table__body
     > .cinder-table__row
-    > :is(.cinder-table__cell, .cinder-table__header-cell):not(
-      .cinder-table__cell--selection,
-      .cinder-table__header-cell--selection
-    ):first-child {
+    > .cinder-table__cell:not(.cinder-table__cell--selection):first-child {
     padding-inline-start: var(--cinder-space-4);
   }
 
   .cinder-table:not([data-cinder-stacked], [data-cinder-frameless])
-    > :is(.cinder-table__header, .cinder-table__body)
+    > .cinder-table__body
     > .cinder-table__row
-    > :is(.cinder-table__cell, .cinder-table__header-cell):last-child {
+    > .cinder-table__cell:last-child {
     padding-inline-end: var(--cinder-space-4);
+  }
+
+  .cinder-table:not([data-cinder-stacked], [data-cinder-frameless])
+    > .cinder-table__header
+    > .cinder-table__row
+    > .cinder-table__header-cell:not(.cinder-table__header-cell--selection):first-child {
+    padding-inline-start: max(
+      var(--cinder-space-4),
+      var(--cinder-table-header-padding-inline, var(--cinder-space-3))
+    );
+  }
+
+  .cinder-table:not([data-cinder-stacked], [data-cinder-frameless])
+    > .cinder-table__header
+    > .cinder-table__row
+    > .cinder-table__header-cell:last-child {
+    padding-inline-end: max(
+      var(--cinder-space-4),
+      var(--cinder-table-header-padding-inline, var(--cinder-space-3))
+    );
+  }
+
+  .cinder-table[data-cinder-density='spacious']:not([data-cinder-stacked], [data-cinder-frameless])
+    > .cinder-table__header
+    > .cinder-table__row
+    > .cinder-table__header-cell:not(.cinder-table__header-cell--selection):first-child {
+    padding-inline-start: max(
+      var(--cinder-space-4),
+      var(--cinder-table-header-padding-inline-spacious, var(--cinder-space-4))
+    );
+  }
+
+  .cinder-table[data-cinder-density='spacious']:not([data-cinder-stacked], [data-cinder-frameless])
+    > .cinder-table__header
+    > .cinder-table__row
+    > .cinder-table__header-cell:last-child {
+    padding-inline-end: max(
+      var(--cinder-space-4),
+      var(--cinder-table-header-padding-inline-spacious, var(--cinder-space-4))
+    );
   }
 
   /* ----------------------------------------
@@ -1018,23 +1064,21 @@
 
     position: sticky;
     inset-inline-start: 0;
-    background:
-      linear-gradient(var(--_cinder-table-pin-tint), var(--_cinder-table-pin-tint)),
-      var(--_cinder-table-fill);
+    /* The fill is painted as inset shadows, not a background, so the cell's own background
+     * stays whatever its aliases make it (transparent by default, the header's
+     * `--cinder-table-header-background` when a page sets it): the state tint over the fill. */
+    box-shadow:
+      inset 0 0 0 100vmax var(--_cinder-table-pin-tint),
+      inset 0 0 0 100vmax var(--_cinder-table-fill);
   }
 
-  /* The header's pinned cell keeps the header's own background hook over the fill. */
+  /* The header's pinned cell paints the header's background hook over the fill. */
   .cinder-table-scroll:not([data-cinder-frameless])
     > .cinder-table:not([data-cinder-fit], [data-cinder-selectable], [data-cinder-stacked])
     > .cinder-table__header
     > .cinder-table__row
     > :first-child:not([colspan]) {
-    background:
-      linear-gradient(
-        var(--cinder-table-header-background, transparent),
-        var(--cinder-table-header-background, transparent)
-      ),
-      var(--_cinder-table-fill);
+    --_cinder-table-pin-tint: var(--cinder-table-header-background, transparent);
   }
 
   .cinder-table-scroll:not([data-cinder-frameless])
