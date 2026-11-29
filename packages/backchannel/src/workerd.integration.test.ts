@@ -26,7 +26,17 @@ test('serves JSON-RPC over HTTP and a Worker WebSocketPair', async () => {
     expect(socket).toBeDefined();
     socket!.accept();
     const reply = new Promise<string>((resolve, reject) => {
-      socket!.addEventListener('message', (event) => resolve(String(event.data)), { once: true });
+      socket!.addEventListener(
+        'message',
+        (event) => {
+          if (typeof event.data !== 'string') {
+            reject(new Error('Worker WebSocket returned a non-text frame'));
+            return;
+          }
+          resolve(event.data);
+        },
+        { once: true },
+      );
       socket!.addEventListener('error', () => reject(new Error('Worker WebSocket failed')), {
         once: true,
       });

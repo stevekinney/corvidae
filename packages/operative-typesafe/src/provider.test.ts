@@ -1,3 +1,4 @@
+import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { describe, expect, test } from 'bun:test';
 
 import { TYPESAFE_JEV_MODEL, typesafeProvider, typesafeRows } from './provider';
@@ -40,7 +41,9 @@ describe('the typesafe provider (COR-2157)', () => {
     loader.load = async () => {
       throw new Error('replacement load failure');
     };
-    await expect(model.decide({ kind: 'boolean', question: 'Ready?' })).rejects.toThrow();
+    expect(await rejectionOf(model.decide({ kind: 'boolean', question: 'Ready?' }))).toBeInstanceOf(
+      Error,
+    );
     expect(originalLoadCalled).toBe(true);
   });
 

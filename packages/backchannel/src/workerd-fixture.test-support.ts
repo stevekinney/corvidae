@@ -20,9 +20,9 @@ export default {
         };
         server.accept();
         handler.websocket.open(socket);
-        server.addEventListener('message', (event) =>
-          handler.websocket.message(socket, String(event.data)),
-        );
+        server.addEventListener('message', (event) => {
+          if (typeof event.data === 'string') handler.websocket.message(socket, event.data);
+        });
         server.addEventListener('close', () => handler.websocket.close(socket));
         upgraded = true;
         return true;
