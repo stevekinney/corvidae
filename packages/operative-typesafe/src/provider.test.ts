@@ -3,6 +3,47 @@ import { describe, expect, test } from 'bun:test';
 import { TYPESAFE_JEV_MODEL, typesafeProvider, typesafeRows } from './provider';
 
 describe('the typesafe provider (COR-2157)', () => {
+  test('accepts caller-supplied peer resolution', () => {
+    let resolved = false;
+    const model = typesafeProvider.decide({
+      provider: 'typesafe',
+      model: 'jev',
+      apiKey: 'fixture-key',
+      peerLoader: {
+        resolve() {
+          resolved = true;
+        },
+        async load() {
+          throw new Error('Peers load only when a decision runs');
+        },
+      },
+    });
+    expect(resolved).toBe(true);
+    expect(model.kinds.has('boolean')).toBe(true);
+  });
+
+  test('snapshots the supplied peer loader before the caller mutates it', async () => {
+    let originalLoadCalled = false;
+    const loader = {
+      resolve() {},
+      async load(): Promise<never> {
+        originalLoadCalled = true;
+        throw new Error('fixture load failure');
+      },
+    };
+    const model = typesafeProvider.decide({
+      provider: 'typesafe',
+      model: 'jev',
+      apiKey: 'fixture-key',
+      peerLoader: loader,
+    });
+    loader.load = async () => {
+      throw new Error('replacement load failure');
+    };
+    await expect(model.decide({ kind: 'boolean', question: 'Ready?' })).rejects.toThrow();
+    expect(originalLoadCalled).toBe(true);
+  });
+
   test('is decision-only: it names itself, decides, and has no generate or stream', () => {
     expect(typesafeProvider.name).toBe('typesafe');
     expect(typesafeProvider.decide).toBeFunction();

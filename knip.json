@@ -89,6 +89,7 @@
         "**/*.bench.ts",
         "src/runtime-smoke.ts",
         "src/node-runtime.test-support.ts",
+        "src/workerd-fixture.test-support.ts",
         "**/*.fixture.svelte",
         "**/*.playwright.ts",
         "**/*.spec.ts"
@@ -185,6 +186,7 @@
         "**/*.bench.ts",
         "src/runtime-smoke.ts",
         "src/node-runtime.test-support.ts",
+        "src/workerd-fixture.test-support.ts",
         "src/human-input-schema.workerd-fixture.test-support.ts"
       ],
       "project": [
@@ -388,6 +390,7 @@
         "**/*.bench.ts",
         "src/runtime-smoke.ts",
         "src/node-runtime.test-support.ts",
+        "src/workerd-fixture.test-support.ts",
         "src/authentication/credential-stores.test-d.ts",
         "src/client/__fixtures__/remote-client-entry.ts",
         "src/__fixtures__/probe-client/{fetch,portable}-operation-client.generated.ts"

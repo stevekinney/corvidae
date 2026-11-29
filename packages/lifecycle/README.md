@@ -1,5 +1,7 @@
 # Lifecycle
 
+This package runs on Cloudflare Workers with `nodejs_compat`.
+
 `@lostgradient/lifecycle` contains the shared event and hook primitives used across Agent Bureau. It has no agent-domain behavior of its own; it provides the typed infrastructure that other packages use to publish state, expose observables, and compose hooks.
 
 ## Workspace usage
