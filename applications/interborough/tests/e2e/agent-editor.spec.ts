@@ -517,9 +517,13 @@ test.describe('Try it', () => {
 
     const cancel = await canceled.promise;
     expect(cancel.status).toBe(200);
-    const task = await taskOfSession(request, contextId);
-    expect(task.id).toBe(cancel.runId);
-    expect(task.status).toBe('canceled');
+    await expect
+      .poll(async () => {
+        const task = await taskOfSession(request, contextId);
+        expect(task.id).toBe(cancel.runId);
+        return task.status;
+      })
+      .toBe('canceled');
     await expect(panel.getByRole('button', { name: /^Approve\b/ })).toBeHidden();
     await expect(stop).toBeHidden();
   });
