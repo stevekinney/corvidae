@@ -2,7 +2,8 @@
  * COR-1482 — a schedule fire is part of the task and context lifecycle: its event stream follows
  * it to its end, bound or not; a running fire keeps its context live and is cancelled with it; a
  * fire that timed out settles its task; and a task registry that cannot write does not stop a
- * fire. Fires are driven by Weft's poller on real elapsed time, which is why this is a slow lane.
+ * fire. Each fire starts when the test ticks its schedule with `maintain`, not on the scheduler
+ * poller's real elapsed time; the poller itself is covered in `schedule-fire.slow.test.ts`.
  */
 import {
   createAgent,
@@ -31,20 +32,26 @@ import {
   subscribeRequest,
 } from './http/management/management-fixtures.test-support.ts';
 import type { AgentDefinitions } from './agent-catalog';
-import { awakeTurns, waitUntil } from '@lostgradient/testing/wait-until';
+import type { Bureau } from './bureau-types/facade';
+import { pollUntil } from './schedule-fire-fixtures.test-support';
+import { waitUntil } from '@lostgradient/testing/wait-until';
 
 const cleanups: Array<() => Promise<void>> = [];
 afterEach(async () => {
   for (const cleanup of cleanups.splice(0).toReversed()) await cleanup();
 });
 
-async function waitForReal<T>(read: () => Promise<T | undefined>, what: string): Promise<T> {
-  for await (const _turn of awakeTurns()) {
-    const value = await read();
-    if (value !== undefined) return value;
-    await new Promise((resolve) => setTimeout(resolve, 100));
+/** The options every Bureau here shares: its schedules fire only when a test ticks them. */
+const MANUAL = { maintenance: 'manual', durableOwnership: { ownership: 'none' } } as const;
+
+/** Ticks `scheduleId`'s next occurrence, so the schedule fires once. */
+async function tick(bureau: Bureau, scheduleId: string): Promise<void> {
+  const schedule = await bureau.schedules.get(scheduleId);
+  const occurrence = schedule?.nextFireAt;
+  if (occurrence === null || occurrence === undefined) {
+    throw new Error(`Schedule ${scheduleId} has no next occurrence.`);
   }
-  throw new Error(`Timed out waiting for ${what}`);
+  await bureau.maintain(occurrence);
 }
 
 async function serve(generate: GenerateFunction): Promise<OpenedBureau> {
@@ -54,6 +61,7 @@ async function serve(generate: GenerateFunction): Promise<OpenedBureau> {
     a2aAgents: ['writer'],
     generate,
     durableHistory: true,
+    bureauOptions: MANUAL,
   });
   cleanups.push(() => opened.dispose());
   return opened;
@@ -67,11 +75,12 @@ async function firstFire(opened: OpenedBureau): Promise<TaskView> {
   const created = await rpc(
     opened.handler,
     'bureau.schedules.create',
-    { agentName: 'writer', spec: '1s', input: 'tick' },
+    { agentName: 'writer', spec: '1m', input: 'tick' },
     'alice-key',
   );
   const scheduleId = created.result!['id'] as string;
-  const task = await waitForReal(async () => {
+  await tick(opened.bureau, scheduleId);
+  const task = await pollUntil(async () => {
     const listed = await rpc(opened.handler, 'bureau.tasks.list', {}, 'alice-key');
     return tasksOf(listed)[0];
   }, 'the first fire');
@@ -104,7 +113,7 @@ function gatedAfterFirstStep(gate: Promise<void>): GenerateFunction {
 }
 
 async function waitForBound(opened: OpenedBureau, taskId: string): Promise<void> {
-  await waitForReal(async () => {
+  await pollUntil(async () => {
     const record = await opened.bureau.internals.taskRegistry.record(taskId);
     return record !== undefined && record.incarnation !== '' ? true : undefined;
   }, 'the fire to be bound to its session');
@@ -152,7 +161,7 @@ describe('the event stream of a schedule fire', () => {
   it('answers a fire that is already over with its end at once, and an empty stream to a client that has seen it', async () => {
     const opened = await serve(async () => ({ content: 'done at once', toolCalls: [] }));
     const task = await firstFire(opened);
-    await waitForReal(async () => {
+    await pollUntil(async () => {
       const view = await rpc(opened.handler, 'bureau.tasks.get', { taskId: task.id }, 'alice-key');
       return view.result?.['status'] === 'completed' ? true : undefined;
     }, 'the fire to complete');
@@ -212,7 +221,7 @@ describe('a running schedule fire and its context', () => {
     const task = await firstFire(opened);
     await waitForBound(opened, task.id);
     gate.resolve();
-    await waitForReal(async () => {
+    await pollUntil(async () => {
       const view = await rpc(opened.handler, 'bureau.tasks.get', { taskId: task.id }, 'alice-key');
       return view.result?.['status'] === 'completed' ? true : undefined;
     }, 'the fire to complete');
@@ -235,7 +244,7 @@ describe('a schedule fire that timed out', () => {
       .durableEngine()!
       .dispatchEvent(new WorkflowTimedOutEvent(task.id, 'execution', 1));
 
-    const failed = await waitForReal(async () => {
+    const failed = await pollUntil(async () => {
       const view = await rpc(opened.handler, 'bureau.tasks.get', { taskId: task.id }, 'alice-key');
       return view.result?.['status'] === 'failed' ? view : undefined;
     }, 'the timed-out fire’s task to read as failed');
@@ -273,6 +282,7 @@ describe('a task registry that cannot write', () => {
       },
       storage: new StuckTaskRecordStorage(),
       durable: true,
+      ...MANUAL,
       onDiagnostic: (diagnostic) => diagnostics.push(diagnostic.message),
     });
     cleanups.push(() => bureau.dispose());
@@ -280,12 +290,13 @@ describe('a task registry that cannot write', () => {
 
     const schedule = await bureau.schedules.create({
       agentName: 'default',
-      spec: '1s',
+      spec: '1m',
       input: 'tick',
       principal: 'api-key:alice',
       sessionId: 'recurring',
     });
-    await waitForReal(async () => (completed.length > 0 ? true : undefined), 'the fire to end');
+    await tick(bureau, schedule!.id);
+    await pollUntil(async () => (completed.length > 0 ? true : undefined), 'the fire to end');
     await bureau.schedules.cancel(schedule!.id);
 
     expect(completed.length).toBeGreaterThan(0);

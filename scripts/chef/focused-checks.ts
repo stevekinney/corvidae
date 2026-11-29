@@ -4,7 +4,10 @@
 // reassembling the list from prose.
 //
 // Usage:
-//   bun scripts/chef/focused-checks.ts [--base <rev>] [--json] [--dry-run]
+//   bun scripts/chef/focused-checks.ts [--base <rev>] [--json] [--dry-run] [--no-tests]
+//
+// `--no-tests` drops both test tiers and keeps the format, lint and type-check steps: the local
+// half of the `fast-track` skill, matching what the `fast-track` label leaves running in CI.
 //
 // The changed set is every path that differs from the merge base with `--base` (default
 // `origin/main`): committed, staged, unstaged and untracked. The plan, in order:
@@ -658,7 +661,7 @@ export function broaderObligations(browserTests: readonly string[]): string[] {
 /** Plan, and unless `dryRun`, run the focused checks for the change at `root`. */
 export async function runChecks(
   root: string,
-  options: { base: string; json: boolean; dryRun: boolean },
+  options: { base: string; json: boolean; dryRun: boolean; noTests?: boolean },
   dependencies: FocusedDependencies = {},
 ): Promise<FocusedResult> {
   const runner = dependencies.runner ?? defaultRunner;
@@ -725,7 +728,7 @@ export async function runChecks(
     workspaces,
   );
   const direct: DirectSelection | undefined =
-    selected === undefined
+    selected === undefined || options.noTests === true
       ? undefined
       : {
           digest: (dependencies.writeSelection ?? writeManifest)(selected.manifest, root),
@@ -822,15 +825,21 @@ export async function run(
   dependencies: FocusedDependencies = {},
   root?: string,
 ): Promise<FocusedResult> {
-  const parsed = parseOptions(argv, { values: ['base'], flags: ['json', 'dry-run'] });
+  const parsed = parseOptions(argv, {
+    values: ['base'],
+    flags: ['json', 'dry-run', 'no-tests'],
+  });
   if (parsed.positionals.length > 0)
-    throw new UsageError('Usage: focused-checks.ts [--base <rev>] [--json] [--dry-run]');
+    throw new UsageError(
+      'Usage: focused-checks.ts [--base <rev>] [--json] [--dry-run] [--no-tests]',
+    );
   return runChecks(
     root ?? worktreeRoot(dependencies.runner ?? defaultRunner),
     {
       base: parsed.values['base'] ?? 'origin/main',
       json: parsed.flags.has('json'),
       dryRun: parsed.flags.has('dry-run'),
+      noTests: parsed.flags.has('no-tests'),
     },
     dependencies,
   );

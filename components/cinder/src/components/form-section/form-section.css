@@ -49,6 +49,13 @@
     line-height: var(--cinder-leading-snug);
   }
 
+  /* A count or format note is a distinct summary: align it with the title row's trailing edge
+     while letting the row wrap naturally on a narrow section. */
+  .cinder-form-section[data-meta-align='end'] .cinder-form-section__meta {
+    margin-inline-start: auto;
+    text-align: end;
+  }
+
   .cinder-form-section__legend > .cinder-form-section__meta {
     margin-inline-start: var(--cinder-space-2);
   }
