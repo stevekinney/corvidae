@@ -274,6 +274,8 @@
 
   .cinder-page-header__description {
     min-width: 0;
+    /* A readable measure: a description never runs past about 70 characters, even at 1920. */
+    max-inline-size: 70ch;
     margin: 0;
     color: var(--cinder-text-muted);
     font-size: var(--cinder-text-sm);

@@ -1,5 +1,7 @@
 # Backchannel
 
+This package runs on Cloudflare Workers with `nodejs_compat`. Supply a WebSocketPair-backed socket for JSON-RPC WebSocket operations.
+
 `@lostgradient/backchannel` is the transport-neutral operation layer that Weft, Bureau and Interborough share. An operation is defined once, with its input and output schemas, its access policy and the faults it can raise. The layer then serves it over REST, JSON-RPC (HTTP, WebSocket and stdio) and Server-Sent Events, and generates its OpenAPI, OpenRPC and AsyncAPI documents from the catalog. It imports no Bun or Node API, so any host that can hand it a `Request`, a socket or a pair of streams can serve a catalog.
 
 ## Workspace usage

@@ -27,7 +27,7 @@
     "@lostgradient/api-key-settings": "workspace:*",
     "@lostgradient/bureau": "workspace:*",
     "@lostgradient/bureau-sdk": "workspace:*",
-    "@lostgradient/object-store": "workspace:*",
+    "@lostgradient/hoard": "workspace:*",
     "@lostgradient/chat": "workspace:*",
     "@lostgradient/cinder": "workspace:*",
     "@lostgradient/connected-apps": "workspace:*",

@@ -73,13 +73,21 @@
   >
     {#if heading && meta}
       <div class="cinder-form-section__title">
-        <svelte:element this={headingTag} class="cinder-form-section__heading">
+        <svelte:element
+          this={headingTag}
+          class="cinder-form-section__heading"
+          data-level={headingLevel}
+        >
           {heading}
         </svelte:element>
         <span class="cinder-form-section__meta">{meta}</span>
       </div>
     {:else if heading}
-      <svelte:element this={headingTag} class="cinder-form-section__heading">
+      <svelte:element
+        this={headingTag}
+        class="cinder-form-section__heading"
+        data-level={headingLevel}
+      >
         {heading}
       </svelte:element>
     {/if}

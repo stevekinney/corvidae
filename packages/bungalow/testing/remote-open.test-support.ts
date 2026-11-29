@@ -1,4 +1,4 @@
-import { createSigV4Presigner } from '@lostgradient/object-store';
+import { createSigV4Presigner } from '@lostgradient/hoard';
 import { openBungalow, type PresignerFactory } from '../src/bungalow.ts';
 import { TEST_NAME } from '../src/fixtures.test-support.ts';
 

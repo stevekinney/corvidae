@@ -1,5 +1,7 @@
 # @lostgradient/markdown
 
+This package runs on Cloudflare Workers with `nodejs_compat`.
+
 `@lostgradient/markdown` is a headless Markdown pipeline: [CommonMark](https://commonmark.org/) and [GitHub Flavored Markdown](https://github.github.com/gfm/) parsing, deterministic serialization, sanitized HTML rendering with math and syntax highlighting, word-level diffing, and placeholder templating. It has no Svelte dependency—use it from a server, a build script, or any other non-component context.
 
 ## Workspace usage

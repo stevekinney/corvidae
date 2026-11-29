@@ -31,7 +31,7 @@
     "@lostgradient/backchannel-mcp": "workspace:*",
     "@lostgradient/lifecycle": "workspace:*",
     "@lostgradient/memory": "workspace:*",
-    "@lostgradient/object-store": "workspace:*",
+    "@lostgradient/hoard": "workspace:*",
     "@lostgradient/operative": "workspace:*",
     "@lostgradient/storage": "workspace:*",
     "@lostgradient/weft": "workspace:*",

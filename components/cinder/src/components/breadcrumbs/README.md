@@ -14,7 +14,7 @@ A navigation trail that shows the current page's position in a hierarchy.
 
 ## Phone form
 
-Below `collapseBelow` (640px by default) the trail collapses to a back link labelled with the parent, then the current page, which truncates first. The back link is a real link with the accessible name "Back to Runs" (`backLabel` words it), at least 44px tall. A trail with one entry shows just that entry, and `collapseBelow={false}` keeps the whole trail at every width and renders no back link.
+Below `collapseBelow` (640px by default) the trail collapses to a back link labelled with the parent, the trail's separator, then the current page, which truncates first. The back chevron hangs, so its ink starts on the trail's edge, the edge a page title below it shares. The back link is a real link with the accessible name "Back to Runs" (`backLabel` words it), at least 44px tall. A trail with one entry shows just that entry, and `collapseBelow={false}` keeps the whole trail at every width and renders no back link.
 
 The phone form is chosen in CSS, so it is already on the first paint: server HTML holds both forms, the whole trail and the back link, and a viewport query shows one of them before any script runs. The hidden form is `display: none`, so the accessibility tree holds one form at a time, with one navigation landmark and one current page. The rules for the default 640px are in the component's stylesheet. Any other length brings the same rules in a small `<style>` element inside the trail, so a page whose Content Security Policy refuses inline styles keeps the default `collapseBelow`.
 
