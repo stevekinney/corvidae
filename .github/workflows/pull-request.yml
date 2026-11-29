@@ -1,7 +1,6 @@
-# Advisory checks for pull requests (COR-2369). Nothing here is a required status check; the jobs
-# produce evidence for making CI the full tier. This is the quick tier, `bun run check`, split into
-# jobs, plus the browser suites (`browser-suites.yml`) when a change reaches them. The full tier runs
-# from `main.yml`.
+# .github/required-status-checks.json names the Evidence aggregate job as the required check for main.
+# This is the quick tier, `bun run check`, split into jobs, plus the browser suites
+# (`browser-suites.yml`) when a change reaches them. The full tier runs from `main.yml`.
 name: Pull request
 
 on:

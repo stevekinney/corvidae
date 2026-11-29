@@ -31,6 +31,7 @@
   import { faultTreatment } from '../../lib/faults.ts';
   import { getPlugins } from '../../lib/host-plugins.ts';
   import { hookPath } from '../../lib/identifier-paths.ts';
+  import { keyedByOccurrence } from '../../lib/list-keys.ts';
   import { queryKeys } from '../../lib/query.ts';
   import { router } from '../../lib/router.svelte.ts';
   import { HOOKS_COPY } from './hook-copy.ts';
@@ -47,9 +48,11 @@
   interface Props {
     /** The hooks to show, each with its newest delivery. */
     hooks: readonly ListedHook[];
+    /** Agent-scoped rows identify the event each hook observes. */
+    showEventCodes?: boolean;
   }
 
-  let { hooks }: Props = $props();
+  let { hooks, showEventCodes = false }: Props = $props();
 
   const queryClient = useQueryClient();
 
@@ -162,7 +165,17 @@
         {/snippet}
         {#snippet title()}{text.title}{/snippet}
         {#snippet meta()}
-          {#if text.line !== ''}<span class="ib-hooks__line">{text.line}</span>{/if}
+          {#if text.line !== ''}
+            <span class="ib-hooks__line">
+              {#if showEventCodes}
+                {#each keyedByOccurrence(hook.events, (event) => event) as { key, item: event }, index (key)}
+                  {#if index > 0},
+                  {/if}<code class="ib-hooks__event">{event}</code>
+                {/each}
+                {hook.events.length > 0 ? ': ' : ''}
+              {/if}{text.line}
+            </span>
+          {/if}
         {/snippet}
         {#snippet trailing()}
           {#snippet theSwitch()}
@@ -220,5 +233,9 @@
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
     line-clamp: 2;
+  }
+
+  .ib-hooks__event {
+    font-family: var(--cinder-font-mono);
   }
 </style>

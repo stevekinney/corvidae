@@ -52,6 +52,9 @@
     back === undefined ? viewParent(view) : { label: back.label, path: back.href },
   );
   const openSearch = getSearchOpener();
+  const recoveryVariant = $derived(
+    view === 'home' && create === undefined && !neutralError ? 'ghost' : 'secondary',
+  );
 
   usePageLabel(() => ({ path: router.pathname, label: NOT_FOUND_COPY.breadcrumb }));
 </script>
@@ -63,11 +66,12 @@
       {create.label}
     </Button>
   {/if}
-  <Button variant="secondary" href={router.href(parent.path)}>
+  <Button variant={recoveryVariant} href={router.href(parent.path)}>
     {back?.label ?? NOT_FOUND_COPY.back(parent.label)}
   </Button>
   {#if create === undefined && search}
-    <Button variant="secondary" onclick={() => openSearch?.()}>{NOT_FOUND_COPY.search}</Button>
+    <Button variant={recoveryVariant} onclick={() => openSearch?.()}>{NOT_FOUND_COPY.search}</Button
+    >
   {/if}
 {/snippet}
 
@@ -76,6 +80,7 @@
 {:else}
   <EmptyState
     kind={create === undefined ? 'not-found' : 'first-use'}
+    placement="page"
     {title}
     {description}
     headingLevel={1}

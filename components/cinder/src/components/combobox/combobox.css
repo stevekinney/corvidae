@@ -401,6 +401,11 @@
     line-height: var(--cinder-leading-normal);
   }
 
+  .cinder-combobox__option:has(.cinder-combobox__option-description)
+    .cinder-combobox__option-label {
+    font-weight: var(--cinder-font-semibold);
+  }
+
   /* The chosen option: the accent tint and a check, the same current-item look the sidebar uses.
      The keyboard cursor keeps its inset ring on top. */
   .cinder-_option-row.cinder-combobox__option[aria-selected='true'] {

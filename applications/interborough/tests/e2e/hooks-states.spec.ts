@@ -30,6 +30,7 @@ test.describe('/hooks: the hooks list states', () => {
   const WIDTHS = [1280, 375] as const;
   const BUREAU_CALLS = '**/jsonrpc';
   const BUREAU_LOGGED = /\/jsonrpc/;
+  const HOOK_AGENT = 'tool-runner';
 
   /** The header's New hook: a labelled primary button (owner report, 2026-11-19). */
   const headerCreate = (page: Page) => page.locator('main .cinder-page-header__create');
@@ -414,6 +415,48 @@ test.describe('/hooks: the hooks list states', () => {
 
       await captureForDesignReview(page, { route: '/hooks', state: 'gave up', source: SOURCE });
       await checkA11y(`hooks with a hook that gave up at ${width}px`);
+    });
+
+    test(`/agents/:agent/hooks: an active delivered hook names its approved-review event at ${width} pixels (38t)`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await answerList(page, [
+        listedHook({
+          id: 'hook-delivered',
+          name: 'Refund audit',
+          events: ['review.approved'],
+          action: { type: 'webhook', url: 'https://audit.example.com/refunds' },
+          scope: { kind: 'agent', id: HOOK_AGENT },
+          lastDelivery: {
+            id: 'delivery-delivered',
+            kind: 'review.approved',
+            test: false,
+            status: 'delivered',
+            lastAttempt: null,
+            createdAt: Date.UTC(2026, 10, 2, 16, 33),
+            updatedAt: Date.UTC(2026, 10, 2, 16, 33),
+          },
+        }),
+      ]);
+      await page.goto(`/agents/${encodeURIComponent(HOOK_AGENT)}/hooks`);
+      const row = page.locator('li[data-hook="hook-delivered"]');
+
+      await expect(
+        page.getByText('This is the Hooks list filtered to this agent.', { exact: false }),
+      ).toBeVisible();
+      await expect(row.locator('[data-status-word="Delivered"]')).toBeVisible();
+      await expect(row.getByRole('switch')).toHaveAttribute('aria-checked', 'true');
+      await expect(row.locator('.ib-hooks__event')).toHaveText('review.approved');
+      await expect(row).toContainText(
+        'When a review is approved, send a webhook to audit.example.com, only for Tool runner',
+      );
+      await expect(row.locator('.cinder-stacked-list-item__time')).toContainText('10:33 AM');
+      await captureForDesignReview(page, {
+        route: '/agents/:agent/hooks',
+        state: '38t delivered active hook',
+        source: SOURCE,
+      });
     });
 
     test(`a start-workflow target the Bureau cannot load reads Can't load, at ${width} pixels`, async ({

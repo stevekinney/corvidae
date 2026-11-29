@@ -104,6 +104,24 @@ test.describe('Health › Audit log on the sample world', () => {
     await answerAuditAsDesigned(page);
     await openAudit(page);
     const main = page.locator('main');
+    const pane = main.getByTestId('audit-detail');
+
+    // Wait for the board's rows and their lookup-backed labels before capturing the initial view.
+    await expect(rows(page)).toHaveCount(11);
+    for (const target of [
+      'Chat › Refund order 4471',
+      'Issue refund, order 4471',
+      'Daily summary',
+    ]) {
+      await expect(rows(page).getByText(target, { exact: true })).toBeVisible();
+    }
+    await expect(main.getByTestId('audit-count')).toHaveText(/^[\d,]+ events$/);
+    await expect(pane.locator('h3')).toHaveText('You removed the Anthropic key');
+    await captureForDesignReview(page, {
+      route: '/health/audit',
+      state: 'ready',
+      source: SOURCE,
+    });
 
     // 82a to 82c: Health is active with its dot, the heading is Health, the tab is the leaf, and
     // the four tabs read in order with no Diagnostics tab.
@@ -148,7 +166,6 @@ test.describe('Health › Audit log on the sample world', () => {
       'Started',
     ]);
     await page.keyboard.press('Escape');
-    await expect(controls[4]!).toHaveText(/^[\d,]+ events$/);
     const boxes = await Promise.all(controls.map((control) => control.boundingBox()));
     for (const [index, box] of boxes.entries()) {
       expect(box, `control ${index}`).not.toBeNull();
@@ -236,21 +253,25 @@ test.describe('Health › Audit log on the sample world', () => {
       'Asked to refund order 4472',
       'Issue refund, order 4472',
     ]);
-    expect(await cellsOf(page, 7)).toEqual([
-      '9:00 AM',
-      'Interborough',
-      'Noticed 4 missed runs',
-      'Daily summary',
-    ]);
-    // The server names the version it started at.
-    expect(await cellsOf(page, 8)).toEqual([
-      '9:00 AM',
-      'Interborough',
-      'Server started',
-      'Interborough 2.4.1',
-    ]);
-    // 82h: today lists nine rows, and the log nine plus the two days that follow.
-    await expect(rows(page)).toHaveCount(11);
+    // Startup and the scheduler can write in either order within the same displayed minute.
+    expect(await Promise.all([cellsOf(page, 7), cellsOf(page, 8)])).toEqual(
+      expect.arrayContaining([
+        ['9:00 AM', 'Interborough', 'Noticed 4 missed runs', 'Daily summary'],
+        ['9:00 AM', 'Interborough', 'Server started', 'Interborough 2.4.1'],
+      ]),
+    );
+    const [first, second] = await rows(page).evaluateAll((all) =>
+      all.slice(7, 9).map((row) => row.getAttribute('data-cinder-row-id')),
+    );
+    const [firstTimestamp, firstSequence] = first?.split('#') ?? [];
+    const [secondTimestamp, secondSequence] = second?.split('#') ?? [];
+    const firstTime = Date.parse(firstTimestamp ?? '');
+    const secondTime = Date.parse(secondTimestamp ?? '');
+    expect(
+      firstTime === secondTime
+        ? Number(firstSequence) - Number(secondSequence)
+        : firstTime - secondTime,
+    ).toBeGreaterThan(0);
     // 82i: yesterday's one row follows under a heading of its own, then Thu Oct 29's.
     expect(headings[1]).toBe('Yesterday, Sun Nov 1, Central time');
     expect(await cellsOf(page, 9)).toEqual([
@@ -283,8 +304,6 @@ test.describe('Health › Audit log on the sample world', () => {
     await expect(rows(page).first()).toHaveAttribute('aria-current', 'true');
 
     // 82m, 82n: the pane of the key removal, top to bottom, with its footer.
-    const pane = main.getByTestId('audit-detail');
-    await expect(pane.locator('h3')).toHaveText('You removed the Anthropic key');
     await expect(pane).toContainText(
       /^You removed the Anthropic key\s*Today at 10:45:00 AM, from this browser/,
     );
@@ -312,11 +331,6 @@ test.describe('Health › Audit log on the sample world', () => {
       '/settings/data-and-retention',
     );
 
-    await captureForDesignReview(page, {
-      route: '/health/audit',
-      state: 'ready',
-      source: SOURCE,
-    });
     await checkA11y('health audit log at 1280px');
   });
 

@@ -23,7 +23,16 @@ afterEach(() => {
 describe('EmptyState rendering', () => {
   test('renders with required title prop', () => {
     const { container } = render(EmptyState, { props: { title: 'No results' } });
-    expect(container.querySelector('.cinder-empty-state')).not.toBeNull();
+    expect(
+      container.querySelector('.cinder-empty-state')?.getAttribute('data-cinder-placement'),
+    ).toBe('content');
+  });
+
+  test('marks a whole route or dialog state with page placement', () => {
+    const { container } = render(EmptyState, { props: { title: 'No results', placement: 'page' } });
+    expect(
+      container.querySelector('.cinder-empty-state')?.getAttribute('data-cinder-placement'),
+    ).toBe('page');
   });
 
   test('shows title text', () => {
@@ -200,8 +209,8 @@ test('breaks a long unbroken name inside the title and the sentence instead of o
   ).toBe('anywhere');
 });
 
-describe('EmptyState has one layout (owner report, 2026-11-19)', () => {
-  test('the root carries no layout, size, alignment or border variant, whatever a caller passes', () => {
+describe('EmptyState placement (owner decision, 2026-11-25)', () => {
+  test('the root carries no layout, size, alignment or border variant; placement is the one allowed attribute', () => {
     const { container } = render(EmptyState, {
       props: {
         title: 'Empty',
@@ -220,20 +229,26 @@ describe('EmptyState has one layout (owner report, 2026-11-19)', () => {
     }
   });
 
-  test('the stylesheet has no variant rule for a caller to reach', () => {
+  test('the stylesheet has no layout, size, alignment or border variant rule for a caller to reach', () => {
     expect(emptyStateCss).not.toMatch(/data-cinder-(layout|size|align|bordered)/);
   });
 
-  test('is stacked and centred across, top-aligned at one offset, never boxed', () => {
+  test('is stacked at the content leading edge, while page placement centres it, never boxed', () => {
     const base = declarationsFor(emptyStateCss, '.cinder-empty-state');
     expect(base.get('flex-direction')).toBe('column');
-    expect(base.get('align-items')).toBe('center');
-    expect(base.get('text-align')).toBe('center');
+    expect(base.get('align-items')).toBe('flex-start');
+    expect(base.get('text-align')).toBe('start');
     expect(base.get('justify-content')).toBe('flex-start');
     expect(base.get('min-block-size')).toBe('0');
     expect(base.get('padding-block')).toBe('var(--cinder-space-12)');
     expect(base.has('border')).toBe(false);
     expect(base.has('background')).toBe(false);
+    const page = declarationsFor(
+      emptyStateCss,
+      ".cinder-empty-state[data-cinder-placement='page']",
+    );
+    expect(page.get('align-items')).toBe('center');
+    expect(page.get('text-align')).toBe('center');
   });
 
   test('holds the title, the sentence and the details to a measure of about 60 characters', () => {
@@ -273,9 +288,6 @@ describe('EmptyState kind', () => {
       props: { title: 'No matches', kind: 'filtered', onClearFilters },
     });
     expect(rootOf(container)?.getAttribute('data-cinder-kind')).toBe('filtered');
-    expect(
-      container.querySelector('.cinder-empty-state-action')?.getAttribute('data-cinder-clear-only'),
-    ).toBe('');
     await fireEvent.click(getByRole('button', { name: 'Clear filters' }));
     expect(onClearFilters).toHaveBeenCalledTimes(1);
   });
@@ -297,9 +309,6 @@ describe('EmptyState kind', () => {
     });
     const buttons = [...container.querySelectorAll('.cinder-empty-state-action button')];
     expect(buttons.map((button) => button.textContent?.trim())).toEqual(['Reset', 'Add item']);
-    expect(
-      container.querySelector('.cinder-empty-state-action')?.hasAttribute('data-cinder-clear-only'),
-    ).toBe(false);
   });
 
   test('done renders its action, so a quiet link can follow the confirmation', () => {
@@ -543,14 +552,14 @@ describe('EmptyState restyle', () => {
     const action = declarationsFor(emptyStateCss, '.cinder-empty-state-action');
     expect(action.get('gap')).toBe('var(--cinder-space-2)');
     expect(action.get('flex-wrap')).toBe('wrap');
-    expect(action.get('justify-content')).toBe('flex-end');
+    expect(action.get('justify-content')).toBe('flex-start');
     expect(action.get('max-inline-size')).toBe('60ch');
   });
 
-  test('centres only the clear-only recovery action', () => {
+  test('centres page actions', () => {
     const action = declarationsFor(
       emptyStateCss,
-      '.cinder-empty-state-action[data-cinder-clear-only]',
+      ".cinder-empty-state[data-cinder-placement='page'] .cinder-empty-state-action",
     );
     expect(action.get('justify-content')).toBe('center');
   });

@@ -91,6 +91,44 @@ describe('the editor’s routes', () => {
         .every((call) => call.params['id'] === 'researcher'),
     ).toBe(true);
   });
+
+  test('/agents/:agent/edit keeps the frame-probed display name while its own definition read loads', async () => {
+    const base = readyAgent();
+    if (base.definition === null) throw new Error('expected fixture definition');
+    const toolRunner = {
+      ...base,
+      id: 'tool-runner',
+      name: 'Tool runner',
+      definition: { ...base.definition, name: 'Tool runner' },
+    };
+    let releasePageRead: () => void = () => undefined;
+    let pageReadStarted: () => void = () => undefined;
+    const pageReadHeld = new Promise<void>((resolve) => (releasePageRead = resolve));
+    const secondRead = new Promise<void>((resolve) => (pageReadStarted = resolve));
+    let reads = 0;
+    bureau(async () => {
+      reads += 1;
+      if (reads === 2) {
+        pageReadStarted();
+        await pageReadHeld;
+      }
+      return toolRunner;
+    });
+    landAt('/agents/tool-runner/edit');
+    const { container, findByRole, findByTestId, getByRole } = mountOutlet();
+
+    try {
+      await secondRead;
+      expect(getByRole('heading', { level: 1 }).textContent?.trim()).toBe('Edit Tool runner');
+      expect(await findByTestId('agent-loading')).not.toBeNull();
+      expect(frameOf(container).dataset['state']).toBe('ready');
+    } finally {
+      releasePageRead();
+    }
+
+    expect(reads).toBe(2);
+    expect(await findByRole('form', { name: AGENT_EDITOR_COPY.formLabel })).not.toBeNull();
+  });
 });
 
 describe('an agent that cannot be edited', () => {
@@ -192,6 +230,7 @@ describe('a file deleted on disk while the editor is open', () => {
     landAt('/agents/researcher/edit');
     const { container, findByRole, getByRole } = mountOutlet();
     await findByRole('heading', { level: 1, name: 'Edit Researcher' });
+    await findByRole('form', { name: AGENT_EDITOR_COPY.formLabel });
 
     // The file is gone: the write says so, and so does every read after it.
     calls.on('bureau.agents.definitions.update', () => {
@@ -213,6 +252,7 @@ describe('a file deleted on disk while the editor is open', () => {
     landAt('/agents/researcher/edit');
     const { container, findByRole, getByRole } = mountOutlet();
     await findByRole('heading', { level: 1, name: 'Edit Researcher' });
+    await findByRole('form', { name: AGENT_EDITOR_COPY.formLabel });
 
     calls.on('bureau.agents.definitions.delete', () => {
       throw faults.notFound('researcher');

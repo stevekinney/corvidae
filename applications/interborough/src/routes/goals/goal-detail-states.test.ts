@@ -174,3 +174,40 @@ describe('a goal’s page while Interborough does not answer (row 68w)', () => {
     );
   });
 });
+
+describe('a working goal’s stop confirmation (row 67z)', () => {
+  test('labels the destructive dialog dismissal Keep running and leaves the goal untouched', async () => {
+    const working = goalFixture('goal-1', {
+      identity: { name: 'Summarize open refunds', version: '1' },
+      status: 'evaluating',
+      bounds: { ...goalFixture('x').bounds, maximumAttempts: 5 },
+      usage: { attempts: 2, steps: 2, tokens: 2, costUsd: null, durationMs: 1 },
+      attempts: [
+        goalAttemptFixture('run-1', { attemptIndex: 0, status: 'failed' }),
+        goalAttemptFixture('run-2', { attemptIndex: 1, status: 'evaluating' }),
+      ],
+    });
+    stub = installBureauStub({
+      'bureau.goals.get': () => working,
+      'bureau.agents.list': () => ({ agents: [] }),
+    });
+    landAt('/goals/goal-1');
+    const { container, findByRole } = render(QueryPage, {
+      props: { page: GoalDetail, principal: PRINCIPAL },
+    } as never);
+    const view = within(container);
+    await findByRole('heading', { level: 1, name: 'Summarize open refunds' });
+
+    await fireEvent.click(view.getByRole('button', { name: copy.stopAction }));
+    const dialog = await view.findByRole('dialog', {
+      name: copy.stop.title('Summarize open refunds'),
+    });
+    expect(dialog.textContent).toContain(copy.stop.checking(2));
+    expect(within(dialog).getByRole('button', { name: copy.stop.keepRunning })).not.toBeNull();
+    expect(within(dialog).getByRole('button', { name: copy.stopAction })).not.toBeNull();
+
+    await fireEvent.click(within(dialog).getByRole('button', { name: copy.stop.keepRunning }));
+    expect(view.queryByRole('dialog')).toBeNull();
+    expect(stub.callsTo('bureau.goals.cancel')).toEqual([]);
+  });
+});
