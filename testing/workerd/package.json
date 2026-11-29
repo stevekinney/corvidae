@@ -1,6 +1,7 @@
 {
   "name": "@lostgradient/workerd-testing",
   "version": "0.0.0",
+  "description": "Start a Worker under Miniflare's workerd runtime from a Bun test.",
   "private": true,
   "type": "module",
   "exports": {
@@ -14,11 +15,13 @@
     "test:slow": "TZ=UTC LANG=en_US.UTF-8 bun ../../scripts/bun-test-selected.ts .slow.test.ts .integration.test.ts",
     "lint:fix": "oxlint --deny-warnings --fix --type-aware --tsconfig ./tsconfig.json src"
   },
+  "dependencies": {
+    "miniflare": "catalog:"
+  },
   "devDependencies": {
     "@lostgradient/typescript": "workspace:*",
     "@types/bun": "catalog:",
     "@types/node": "catalog:",
-    "miniflare": "catalog:",
     "oxlint": "catalog:",
     "typescript": "catalog:"
   }

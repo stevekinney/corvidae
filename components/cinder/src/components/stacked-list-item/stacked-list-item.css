@@ -337,7 +337,7 @@
     min-inline-size: 0;
     padding-inline-end: var(--cinder-space-3);
     overflow: hidden;
-    white-space: nowrap;
+    white-space: normal;
   }
 
   /* The status word and the time sit on the baseline of the title's first line. Each cell opens
@@ -600,6 +600,18 @@
   .cinder-stacked-list-item--lines .cinder-stacked-list-item__trailing {
     margin-inline-start: var(--cinder-space-3);
     align-self: var(--cinder-stacked-list-item-trailing-align, center);
+  }
+
+  /* A control has no useful text baseline. A list can instead put it in a box exactly as tall as
+     line one, which centers the painted control with the status, title and time without changing
+     the default two-line-centred trailing region. */
+  @container cinder-stacked-list-item (min-width: 640px) {
+    .cinder-data-list[data-cinder-trailing-align='line']
+      .cinder-stacked-list-item--lines
+      .cinder-stacked-list-item__trailing {
+      align-self: start;
+      block-size: var(--_cinder-line-one-height);
+    }
   }
 
   /*

@@ -4,6 +4,7 @@ import { mkdtemp, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { publishedBrowserBuildDirectory } from '../applications/interborough/src/host/build-info.ts';
 import { CINDER_GENERATED_OUTPUTS } from '../components/cinder/scripts/ensure-cinder-generated.ts';
 import { HangGuardProgress, spawnWithHangGuard } from '../testing/testing/src/hang-guard.ts';
 import { outcomeOf, rethrow } from './module-scope-scenario.test-support.ts';
@@ -62,14 +63,19 @@ async function verifyRecovery(): Promise<void> {
     setup = { code: 0, output: '' };
     // Fresh checkout: nothing generated yet.
     freshMissing = missing();
+    const output = join(scratch, 'build');
     const build = await run(
-      ['bun', 'scripts/build.ts', '--outdir', join(scratch, 'build')],
+      ['bun', 'scripts/build.ts', '--outdir', output],
       join(copy, 'applications/interborough'),
     );
+    const published = publishedBrowserBuildDirectory(output);
     buildResult = {
       ...build,
       missing: missing(),
-      built: existsSync(join(scratch, 'build/index.html')),
+      built:
+        published !== undefined &&
+        existsSync(join(published, 'documents/current.json')) &&
+        existsSync(join(published, 'private/current.json')),
     };
     // Remove the files again, so the Cinder test starts from a fresh checkout as well.
     for (const output of CINDER_GENERATED_OUTPUTS) await rm(join(cinder, output), { force: true });

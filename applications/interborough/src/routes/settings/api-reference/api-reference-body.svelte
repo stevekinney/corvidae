@@ -60,7 +60,7 @@
 
   function onTabChange(next: string): void {
     const group = API_REFERENCE_GROUPS.find((candidate) => candidate === next);
-    if (group !== undefined && group !== current) router.navigate(groupPath(group));
+    if (group !== undefined && group !== current) router.navigate(groupPath(group), { keep: true });
   }
 </script>
 

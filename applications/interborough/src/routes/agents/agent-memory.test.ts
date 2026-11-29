@@ -10,6 +10,7 @@
  * and the forget is sent only once the toast closes (COR-2429), because the Bureau has no way to
  * bring a forgotten memory back.
  */
+import { stubPrototypeMethod } from '@lostgradient/testing';
 import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/svelte';
 import { afterEach, describe, expect, mock, test } from 'bun:test';
 import { flushSync, tick } from 'svelte';
@@ -232,18 +233,21 @@ const factOf = (detail: HTMLElement, term: string): HTMLElement | null =>
 
 describe('the list', () => {
   test('beside the list opens the first memory, and opens none over the page the person leaves for', async () => {
-    const measure = HTMLElement.prototype.getBoundingClientRect;
-    HTMLElement.prototype.getBoundingClientRect = () =>
-      ({
-        width: 1200,
-        height: 800,
-        x: 0,
-        y: 0,
-        top: 0,
-        left: 0,
-        right: 1200,
-        bottom: 800,
-      }) as DOMRect;
+    const restoreMeasure = stubPrototypeMethod(
+      HTMLElement.prototype,
+      'getBoundingClientRect',
+      () =>
+        ({
+          width: 1200,
+          height: 800,
+          x: 0,
+          y: 0,
+          top: 0,
+          left: 0,
+          right: 1200,
+          bottom: 800,
+        }) as DOMRect,
+    );
     try {
       bureau();
       open();
@@ -256,7 +260,7 @@ describe('the list', () => {
       expect(router.pathname).toBe('/agents');
       expect(router.search.get('selected')).toBeNull();
     } finally {
-      HTMLElement.prototype.getBoundingClientRect = measure;
+      restoreMeasure();
     }
   });
 
@@ -2585,19 +2589,22 @@ describe('the quarantined memories', () => {
   });
 
   test('names the two Back controls for what they are, and the detail’s Back inside the view', async () => {
-    const measure = HTMLElement.prototype.getBoundingClientRect;
     // ListDetail measures its own width, and happy-dom has no layout, so it is given a phone's.
-    HTMLElement.prototype.getBoundingClientRect = () =>
-      ({
-        width: 500,
-        height: 800,
-        x: 0,
-        y: 0,
-        top: 0,
-        left: 0,
-        right: 500,
-        bottom: 800,
-      }) as DOMRect;
+    const restoreMeasure = stubPrototypeMethod(
+      HTMLElement.prototype,
+      'getBoundingClientRect',
+      () =>
+        ({
+          width: 500,
+          height: 800,
+          x: 0,
+          y: 0,
+          top: 0,
+          left: 0,
+          right: 500,
+          bottom: 800,
+        }) as DOMRect,
+    );
     try {
       quarantinedServer();
       const inView = open(`${QUARANTINED_PATH}&selected=${HELD.id}`);
@@ -2613,7 +2620,7 @@ describe('the quarantined memories', () => {
         ordinary.queryByRole('button', { name: MEMORY_COPY.quarantinedView.detailBackLabel }),
       ).toBeNull();
     } finally {
-      HTMLElement.prototype.getBoundingClientRect = measure;
+      restoreMeasure();
     }
     expect(MEMORY_COPY.quarantinedView.backLabel).toBe('Back to Memory');
     expect(MEMORY_COPY.quarantinedView.backLabel).toContain(MEMORY_COPY.quarantinedView.back);

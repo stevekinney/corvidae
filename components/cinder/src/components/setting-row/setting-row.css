@@ -213,10 +213,13 @@
     }
   }
 
+  /* `stacked` is an owner-selected runtime state, for a page that knows its viewport policy. */
+  /* @runtime-state */
+
   /* Narrow: the label and its description lead, the control stacks under them, and the status, the
      managed line and the error sit directly under the control (row 50i). Order reads the lines
      into that sequence whatever the markup order is. */
-  @container (inline-size < 30rem) {
+  @container (inline-size < 30rem) or style(--cinder-setting-row-stack: stacked) {
     .cinder-form-field.cinder-setting-row__field {
       display: flex;
       flex-direction: column;

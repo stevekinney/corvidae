@@ -191,6 +191,7 @@ export const FOUNDATION_DOC_SECTIONS: readonly DocSection[] = ([] = [
       '--cinder-border',
       '--cinder-border-strong',
       '--cinder-border-control',
+      '--cinder-border-control-quiet',
       '--cinder-border-control-hover',
       '--cinder-border-contrast',
       '--cinder-border-contrast-hover',

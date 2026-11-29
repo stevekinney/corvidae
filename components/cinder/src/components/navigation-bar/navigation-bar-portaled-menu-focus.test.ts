@@ -93,6 +93,31 @@ describe('NavigationBar', () => {
     });
   });
 
+  test('positioned toggle Tab advances to actions when no navigation item is sequentially focusable', async () => {
+    // The pending case above, after the panel has finished positioning. This path once left Tab to
+    // the browser, which cannot reach past a portaled panel; it surfaced when a process-wide
+    // `@floating-ui/dom` mock made positioning finish before the pending test pressed Tab.
+    await withResizeObserver(async () => {
+      const { container } = render(NavigationBar, {
+        items: allExcludedNavigationSnippet(),
+        menuToggle: toggleSnippet(),
+        actions: actionButtonSnippet(),
+      });
+
+      await openCollapsedMobileMenu(container);
+      await waitForMobilePanelPosition(container);
+      const toggle = requiredInstance(container.querySelector('#toggle-btn'), HTMLButtonElement);
+      const accountAction = requiredInstance(
+        container.querySelector('#nav-action'),
+        HTMLButtonElement,
+      );
+
+      toggle.focus();
+      await fireEvent.keyDown(toggle, { key: 'Tab' });
+      expect(document.activeElement).toBe(accountAction);
+    });
+  });
+
   test('toggle Tab skips disabled navigation items', async () => {
     await withResizeObserver(async () => {
       const { container } = render(NavigationBar, {

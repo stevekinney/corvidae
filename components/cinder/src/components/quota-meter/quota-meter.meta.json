@@ -2,7 +2,7 @@
   "$schema": "../../../../../packages/component-tooling/src/schemas/component-meta.schema.json",
   "category": "data-display",
   "status": "beta",
-  "purpose": "Meter composition for quota usage with reset and unlimited states.",
+  "purpose": "Meter composition for quota usage with a visible figure, hard or fair-use limits, and reset and unlimited states.",
   "tags": ["quota-meter"],
   "useWhen": ["Showing usage against a plan or account limit."],
   "avoidWhen": [{ "reason": "Showing task completion." }],

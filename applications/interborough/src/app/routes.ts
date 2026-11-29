@@ -10,13 +10,9 @@ import type { PageKind, ViewName } from './views.ts';
 
 /**
  * The route registry: a path pattern, the view it renders, and a lazy import of the component
- * that renders it. `:id`-style segments are simple named params; the router
- * (`src/lib/router.svelte.ts`) owns matching semantics, and the first matching pattern wins.
- *
- * The host serves `index.html` for exactly these patterns (`src/host/host.ts`), so a route added
- * here is served there with no second list to edit. It also serves it for any other address a
- * browser navigates to (`src/host/shell-request.ts`), and the route outlet renders the not-found
- * view for the ones that match no pattern here.
+ * that renders it. The build turns the `:id`-style patterns into Velveteen routes. Velveteen
+ * owns document and data dispatch, and the route outlet renders the not-found view for the
+ * native fallback route.
  */
 export interface RouteDefinition {
   /** Path pattern, e.g. `/runs/:run`. */
@@ -50,6 +46,18 @@ export interface RouteDefinition {
    * history entry with the path this resolves, so Back does not return to the redirecting address.
    */
   redirect?: (match: { params: Readonly<Record<string, string | undefined>> }) => Promise<string>;
+}
+
+/** Translate an application document pattern to the corresponding Velveteen route ID. */
+export function velveteenRouteId(pattern: string): string {
+  return pattern
+    .split('/')
+    .map((segment) => {
+      if (segment === '*') return '[...path]';
+      if (segment.startsWith(':')) return `[${segment.slice(1)}]`;
+      return segment;
+    })
+    .join('/');
 }
 
 const agentEditor = () => import('../routes/agent-editor/index.svelte');
@@ -314,7 +322,7 @@ export const routes: readonly RouteDefinition[] = [
   // its steps.
   {
     pattern: '/hooks',
-    kind: 'table',
+    kind: 'list',
     crumb: VIEW_COPY.hooks.label,
     view: 'hooks',
     load: () => import('../routes/hooks/index.svelte'),
@@ -437,6 +445,20 @@ export const routes: readonly RouteDefinition[] = [
     crumb: SETTINGS_SECTION_COPY.mcp,
     view: 'settings',
     load: () => import('../routes/settings/mcp/index.svelte'),
+  },
+  {
+    pattern: '/settings/api-keys',
+    kind: 'editor',
+    crumb: SETTINGS_SECTION_COPY.apiKeys,
+    view: 'settings',
+    load: () => import('../routes/settings/api-keys/index.svelte'),
+  },
+  {
+    pattern: '/settings/connected-apps',
+    kind: 'editor',
+    crumb: SETTINGS_SECTION_COPY.connectedApps,
+    view: 'settings',
+    load: () => import('../routes/settings/connected-apps/index.svelte'),
   },
   {
     pattern: '/settings/plugins',

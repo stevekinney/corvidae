@@ -5,11 +5,12 @@
  * the search narrow what was read. Each event is worded from its record and from what the page
  * looks up for it.
  */
+import { stubPrototypeMethod } from '@lostgradient/testing';
 import { quietFor } from '@lostgradient/testing/wait-until';
 import { HttpClient } from '@lostgradient/weft';
 import type { QueryClient } from '@tanstack/svelte-query';
 import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/svelte';
-import { afterEach, beforeEach, describe, expect, jest, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, jest, setSystemTime, test } from 'bun:test';
 import { flushSync } from 'svelte';
 
 import { AUDIT_COPY } from '../../app/copy/audit.ts';
@@ -31,23 +32,30 @@ import { AUDIT_LOOKUPS_IN_FLIGHT } from './audit-lookups.svelte.ts';
 let stub: BureauStub | undefined;
 // ListDetail opens the newest event only once it measures itself wide, and happy-dom has no layout,
 // so every element is given a desktop width.
-const measure = HTMLElement.prototype.getBoundingClientRect;
+let restoreMeasure = () => {};
 beforeEach(() => {
-  HTMLElement.prototype.getBoundingClientRect = () =>
-    ({
-      width: 1280,
-      height: 800,
-      x: 0,
-      y: 0,
-      top: 0,
-      left: 0,
-      right: 1280,
-      bottom: 800,
-    }) as DOMRect;
+  setSystemTime(new Date(NOW));
+  restoreMeasure = stubPrototypeMethod(
+    HTMLElement.prototype,
+    'getBoundingClientRect',
+    () =>
+      ({
+        width: 1280,
+        height: 800,
+        x: 0,
+        y: 0,
+        top: 0,
+        left: 0,
+        right: 1280,
+        bottom: 800,
+      }) as DOMRect,
+  );
 });
 afterEach(() => {
-  HTMLElement.prototype.getBoundingClientRect = measure;
+  restoreMeasure();
+  restoreMeasure = () => {};
   jest.useRealTimers();
+  setSystemTime();
   cleanup();
   stub?.restore();
   stub = undefined;
@@ -59,7 +67,9 @@ function filtersInAddress(): string[] {
 }
 
 const MINUTE = 60_000;
-const NOW = Date.now();
+// Midday, so a record a few minutes old is still "Today" in any zone within eleven hours of UTC; on
+// the real clock a run just after midnight put it under "Yesterday".
+const NOW = Date.parse('2026-06-17T12:00:00Z');
 
 async function chooseFilter(trigger: HTMLElement, option: string): Promise<void> {
   await fireEvent.click(trigger);
@@ -828,28 +838,32 @@ describe('Export', () => {
   let originalRevoke: typeof URL.revokeObjectURL;
   let blobs: Blob[];
   let names: string[];
-  let originalClick: typeof HTMLAnchorElement.prototype.click;
+  let restoreClick = () => {};
 
   beforeEach(() => {
     blobs = [];
     names = [];
     originalCreate = URL.createObjectURL;
     originalRevoke = URL.revokeObjectURL;
-    originalClick = HTMLAnchorElement.prototype.click;
     URL.createObjectURL = (blob) => {
       blobs.push(blob as Blob);
       return 'blob:audit';
     };
     URL.revokeObjectURL = () => {};
-    HTMLAnchorElement.prototype.click = function click(this: HTMLAnchorElement) {
-      names.push(this.download);
-    };
+    restoreClick = stubPrototypeMethod(
+      HTMLAnchorElement.prototype,
+      'click',
+      function click(this: HTMLAnchorElement) {
+        names.push(this.download);
+      },
+    );
   });
 
   afterEach(() => {
     URL.createObjectURL = originalCreate;
     URL.revokeObjectURL = originalRevoke;
-    HTMLAnchorElement.prototype.click = originalClick;
+    restoreClick();
+    restoreClick = () => {};
   });
 
   test('downloads every page the filters match as JSON Lines, events only, newest first', async () => {

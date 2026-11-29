@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, mock, spyOn, test } from 'bun:
 import { parse } from 'postcss';
 import selectorParser from 'postcss-selector-parser';
 
-import { requiredInstance, setupHappyDom } from '@lostgradient/testing';
+import { requiredInstance, setupHappyDom, stubPrototypeMethod } from '@lostgradient/testing';
 
 setupHappyDom();
 
@@ -183,10 +183,13 @@ describe('CommandMenu', () => {
 
   test('arrow keys scroll the active item into view past a disabled item', async () => {
     const scrolled: Array<{ text: string | null | undefined; options: unknown }> = [];
-    const original = HTMLElement.prototype.scrollIntoView;
-    HTMLElement.prototype.scrollIntoView = function (this: HTMLElement, options?: unknown) {
-      scrolled.push({ text: this.textContent?.trim(), options });
-    };
+    const restoreScrollIntoView = stubPrototypeMethod(
+      HTMLElement.prototype,
+      'scrollIntoView',
+      function (this: HTMLElement, options?: unknown) {
+        scrolled.push({ text: this.textContent?.trim(), options });
+      },
+    );
     try {
       render(CommandMenuFixture, {
         items: [
@@ -208,7 +211,7 @@ describe('CommandMenu', () => {
       expect(queryMenu()?.querySelector('[aria-selected="true"]')?.textContent).toContain('Gamma');
       expect(scrolled.at(-1)).toEqual({ text: 'Gamma', options: { block: 'nearest' } });
     } finally {
-      HTMLElement.prototype.scrollIntoView = original;
+      restoreScrollIntoView();
     }
   });
 

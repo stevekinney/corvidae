@@ -318,7 +318,9 @@
       event.preventDefault();
       return;
     }
-    const target = getToggleTabTarget(toggle);
+    // The same fallback the pending path above takes once the panel is positioned: with no
+    // focusable navigation item, Tab moves on to what follows the items (the actions).
+    const target = getToggleTabTarget(toggle) ?? getFocusTargetAfterItems();
     if (!target) return;
     event.preventDefault();
     target.focus();

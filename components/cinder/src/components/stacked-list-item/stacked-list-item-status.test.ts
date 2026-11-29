@@ -98,6 +98,23 @@ describe('StackedListItem status-first row', () => {
     ).toBe(false);
   });
 
+  test('wraps a long status within the aligned status column', () => {
+    const { container } = render(StackedListItem, {
+      props: {
+        status: textSnippet('Running, checking the result'),
+        title: textSnippet('Attempt 2'),
+        time: textSnippet('10:43 AM'),
+        meta: textSnippet('Tool runner, Agent took 1 min 12 s'),
+      },
+    });
+    expect(container.querySelector('.cinder-stacked-list-item__status')?.textContent).toContain(
+      'Running, checking the result',
+    );
+    expect(stylesheet).toMatch(
+      /\.cinder-stacked-list-item--lines \.cinder-stacked-list-item__status\s*\{[^}]*white-space:\s*normal/u,
+    );
+  });
+
   test('a row with nothing to report keeps the column through statusColumn, with no status element', () => {
     const { container } = render(StackedListItem, {
       props: { statusColumn: true, title: textSnippet('Triage inbox') },

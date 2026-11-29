@@ -5,8 +5,9 @@
  * reload, and the top bar's breadcrumb trail follows the route.
  */
 import { VIEW_COPY } from '../../src/app/copy/view-pages.ts';
+import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
-import { chordKeyboard } from './shortcut-support.ts';
+import { chordKeyboard, pressChord } from './shortcut-support.ts';
 
 const DESKTOP = { width: 1280, height: 800 } as const;
 
@@ -59,6 +60,50 @@ test('each g shortcut opens its destination, and the sidebar marks it current', 
     }
   } finally {
     await keyboard.detach();
+  }
+});
+
+test('a late Chat list cannot supersede a shortcut to Reviews', async ({ page }) => {
+  const chatsRequested = Promise.withResolvers<void>();
+  const reviewsRequested = Promise.withResolvers<void>();
+  const releaseChats = Promise.withResolvers<void>();
+  const releaseReviews = Promise.withResolvers<void>();
+  await page.route('**/jsonrpc', async (route) => {
+    const operation = JSON.parse(route.request().postData() ?? '{}') as {
+      method?: string;
+      params?: { archived?: string };
+    };
+    if (operation.method === 'bureau.contexts.list' && operation.params?.archived === 'exclude') {
+      chatsRequested.resolve();
+      await releaseChats.promise;
+    }
+    await route.fallback();
+  });
+  await page.route('**/reviews', async (route) => {
+    if (route.request().headers()['accept']?.includes('application/x-velveteen-data')) {
+      reviewsRequested.resolve();
+      await releaseReviews.promise;
+    }
+    await route.fallback();
+  });
+
+  try {
+    await page.goto(new URL('/chats', E2E_SHOWCASE_URL).href);
+    await chatsRequested.promise;
+    await pressChord(page, 'r');
+    await reviewsRequested.promise;
+    releaseChats.resolve();
+    await expect(page.locator('[data-chat]').first()).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Open chat' })).toBeVisible();
+    expect(new URL(page.url()).pathname).toBe('/chats');
+    releaseReviews.resolve();
+    await expect(page).toHaveURL((url) => url.pathname === '/reviews');
+    await expect(
+      page.getByRole('navigation', { name: 'Views' }).getByRole('link', { name: /^Reviews/ }),
+    ).toHaveAttribute('aria-current', 'page');
+  } finally {
+    releaseChats.resolve();
+    releaseReviews.resolve();
   }
 });
 

@@ -234,8 +234,9 @@
         "src/ambient.d.ts",
         "src/inherited-key-reads.test.ts",
         "src/token-root-exports.test.ts",
-        "src/components/svg-data-uri-color-literals.test.ts",
+        "src/components/svg-data-uri-color-literals.slow.test.ts",
         "src/components/metadata-separators.test.ts",
+        "src/components/metadata-separators.slow.test.ts",
         "src/panel/**",
         "src/exports-surface.test.ts"
       ],

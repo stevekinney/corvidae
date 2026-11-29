@@ -61,7 +61,7 @@ function expectColor(arm: 'light' | 'dark', [property, components, alpha]: Expec
 }
 
 // Raised has chroma 0, so its hue paints nothing. It is 255 rather than 0 because
-// `hue-travel.test.ts` fails any OKLCH mix whose operands are more than 40° apart, and the hover
+// `hue-travel.slow.test.ts` fails any OKLCH mix whose operands are more than 40° apart, and the hover
 // and pressed washes mix it toward the accent at hue 272.
 const LIGHT_VALUES: readonly ExpectedColor[] = [
   ['--cinder-surface-canvas', [0.971, 0.006, 265]],
@@ -116,6 +116,7 @@ const INK_TIERS = [
   ['--cinder-border', { light: 0.16, dark: 0.12 }],
   ['--cinder-border-strong', { light: 0.24, dark: 0.15 }],
   ['--cinder-border-control', { light: 0.5, dark: 0.38 }],
+  ['--cinder-border-control-quiet', { light: 0.48, dark: 0.36 }],
   ['--cinder-border-control-hover', { light: 0.6, dark: 0.44 }],
   ['--cinder-border-contrast', { light: 0.66, dark: 0.48 }],
   ['--cinder-border-contrast-hover', { light: 0.76, dark: 0.58 }],
@@ -139,6 +140,7 @@ const DARK_VALUES: readonly ExpectedColor[] = [
   ['--cinder-surface-canvas', [0.145, 0.022, 265]],
   ['--cinder-border-ink', [1, 0, 0]],
   ['--cinder-border-control', [1, 0, 0], 0.38],
+  ['--cinder-border-control-quiet', [1, 0, 0], 0.36],
   ['--cinder-border-control-hover', [1, 0, 0], 0.44],
   ['--cinder-border-contrast-hover', [1, 0, 0], 0.58],
   ['--cinder-border-faint', [0.33, 0.03, 265]],
@@ -152,7 +154,7 @@ const DARK_VALUES: readonly ExpectedColor[] = [
   ['--cinder-accent-solid-active', [0.57, 0.14, 270]],
   ['--cinder-accent-solid-active-on-fill', [0.61, 0.14, 270]],
   ['--cinder-accent-solid-hover', [0.64, 0.14, 270]],
-  ['--cinder-accent-background', [0.2492, 0.03792, 265.6]],
+  ['--cinder-accent-background', [0.292, 0.028, 270]],
   ['--cinder-accent-border', [0.72, 0.14, 270], 0.4],
   ['--cinder-status-success-contrast', [0.15, 0.03, 145]],
   ['--cinder-status-success-solid', [0.78, 0.14, 145]],
@@ -335,6 +337,7 @@ describe('COR-2441: no dark neutral keeps hue 245', () => {
   const NEUTRALS = [
     '--cinder-border-faint',
     '--cinder-border-control',
+    '--cinder-border-control-quiet',
     '--cinder-border-control-hover',
     '--cinder-border-contrast',
     '--cinder-text-disabled',
@@ -393,6 +396,7 @@ describe('COR-2440 AC15: the retuned dark border ladder and prefers-contrast: mo
     const css = await Bun.file(new URL('../styles/tokens-base.css', import.meta.url)).text();
     const block = css.slice(css.indexOf('@media (prefers-contrast: more)'));
     expect(block).toContain('--cinder-border-control: var(--cinder-border-contrast);');
+    expect(block).toContain('--cinder-border-control-quiet: var(--cinder-border-contrast);');
     expect(block).toContain('--cinder-border-control-hover: var(--cinder-border-contrast-hover);');
     const contrastLightness = contexts.dark.get('--cinder-border-contrast')?.components[0] ?? 0;
     expect(contrastLightness).toBeGreaterThan(0.6);

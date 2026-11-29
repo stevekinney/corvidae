@@ -2,7 +2,12 @@
 import { afterEach, describe, expect, mock, spyOn, test } from 'bun:test';
 import type { Component } from 'svelte';
 
-import { prepareSvelteServerSource, renderThenHydrate, setupHappyDom } from '@lostgradient/testing';
+import {
+  prepareSvelteServerSource,
+  renderThenHydrate,
+  setupHappyDom,
+  stubPrototypeMethod,
+} from '@lostgradient/testing';
 import { makeMetricColumns, makeRows, type LogRow } from './data-grid-hydration-data.ts';
 import type { DataGridColumnDef, DataGridProps } from './data-grid.types.ts';
 
@@ -90,16 +95,16 @@ function rectWithSize(width: number, height: number): DOMRect {
 
 function measureDataGrid(width: number, height = 240): () => void {
   const original = HTMLElement.prototype.getBoundingClientRect;
-  HTMLElement.prototype.getBoundingClientRect = function getBoundingClientRect() {
-    if (this instanceof HTMLElement && this.classList.contains('cinder-data-grid')) {
-      return rectWithSize(width, height);
-    }
-    return original.call(this);
-  };
-
-  return () => {
-    HTMLElement.prototype.getBoundingClientRect = original;
-  };
+  return stubPrototypeMethod(
+    HTMLElement.prototype,
+    'getBoundingClientRect',
+    function getBoundingClientRect(this: HTMLElement) {
+      if (this instanceof HTMLElement && this.classList.contains('cinder-data-grid')) {
+        return rectWithSize(width, height);
+      }
+      return original.call(this);
+    },
+  );
 }
 
 class TestResizeObserver {
@@ -274,15 +279,19 @@ describe('DataGrid row virtualization', () => {
     let measuredGridWidth = 0;
     TestResizeObserver.instances = [];
     globalThis.ResizeObserver = TestResizeObserver as unknown as typeof ResizeObserver;
-    HTMLElement.prototype.getBoundingClientRect = function getBoundingClientRect() {
-      if (this.classList.contains('cinder-data-grid')) {
-        return rectWithSize(measuredGridWidth, 240);
-      }
-      if (this.classList.contains('cinder-data-grid__header-row')) {
-        return rectWithHeight(40);
-      }
-      return originalGetBoundingClientRect.call(this);
-    };
+    const restoreRect = stubPrototypeMethod(
+      HTMLElement.prototype,
+      'getBoundingClientRect',
+      function getBoundingClientRect(this: HTMLElement) {
+        if (this.classList.contains('cinder-data-grid')) {
+          return rectWithSize(measuredGridWidth, 240);
+        }
+        if (this.classList.contains('cinder-data-grid__header-row')) {
+          return rectWithHeight(40);
+        }
+        return originalGetBoundingClientRect.call(this);
+      },
+    );
 
     try {
       const { container } = render(LogDataGrid, {
@@ -308,7 +317,7 @@ describe('DataGrid row virtualization', () => {
       );
       expect(grid.scrollTop).toBe(0);
     } finally {
-      HTMLElement.prototype.getBoundingClientRect = originalGetBoundingClientRect;
+      restoreRect();
       globalThis.ResizeObserver = originalResizeObserver;
     }
   });

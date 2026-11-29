@@ -77,7 +77,8 @@
         "!src/**/*.test.ts!",
         "!src/**/*.spec.ts!",
         "!src/**/*.fixture.svelte!",
-        "!src/**/*.bench.ts!"
+        "!src/**/*.bench.ts!",
+        "!src/**/*.test-support.ts!"
       ]
     },
     "packages/*": {
@@ -88,6 +89,7 @@
         "**/*.bench.ts",
         "src/runtime-smoke.ts",
         "src/node-runtime.test-support.ts",
+        "src/workerd-fixture.test-support.ts",
         "**/*.fixture.svelte",
         "**/*.playwright.ts",
         "**/*.spec.ts"
@@ -109,6 +111,23 @@
         "!src/**/*.test.ts!",
         "!src/**/*.test-support.ts!",
         "!src/host-contract.ts!"
+      ]
+    },
+    "packages/bungalow": {
+      "entry": [
+        "**/*.test.ts",
+        "**/*.integration.test.ts",
+        "**/*.slow.test.ts",
+        "**/*.bench.ts",
+        "src/node-runtime.test-support.ts",
+        "src/workerd-fixture.test-support.ts"
+      ],
+      "project": [
+        "src/**/*.ts!",
+        "scripts/**/*.ts",
+        "!src/**/*.test.ts!",
+        "!src/**/*.test-support.ts!",
+        "!src/**/*.bench.ts!"
       ]
     },
     "packages/process-lease": {
@@ -176,6 +195,28 @@
         "!src/workerd-fixture.ts!"
       ]
     },
+    "packages/operative": {
+      "entry": [
+        "**/*.test.ts",
+        "**/*.integration.test.ts",
+        "**/*.slow.test.ts",
+        "**/*.bench.ts",
+        "src/runtime-smoke.ts",
+        "src/node-runtime.test-support.ts",
+        "src/workerd-fixture.test-support.ts",
+        "src/human-input-schema.workerd-fixture.test-support.ts"
+      ],
+      "project": [
+        "src/**/*.ts!",
+        "scripts/**/*.ts",
+        "!src/**/*.test.ts!",
+        "!src/**/*.test-support.ts!",
+        "!src/human-input-schema.workerd-fixture.test-support.ts!",
+        "!src/**/*.spec.ts!",
+        "!src/**/*.fixture.svelte!",
+        "!src/**/*.bench.ts!"
+      ]
+    },
     "packages/cryptography": {
       "entry": [
         "**/*.test.ts",
@@ -207,6 +248,7 @@
         "**/*.playwright.ts",
         "**/*.spec.ts",
         "src/oauth/workerd-fixture.ts",
+        "src/oauth/workerd-real-fetch-fixture.ts",
         "src/oauth/postgres.workerd-fixture.ts",
         "src/connector-smoke-inspector.ts!",
         "src/deployed-oauth.ts!",
@@ -251,13 +293,14 @@
         "!src/fixture-worker.ts!"
       ]
     },
-    "packages/object-store": {
+    "packages/hoard": {
       "entry": [
         "**/*.test.ts",
         "**/*.integration.test.ts",
         "**/*.slow.test.ts",
         "**/*.bench.ts",
-        "src/r2-fixture.test-support.ts"
+        "src/r2-fixture.test-support.ts",
+        "src/multipart-fixture.test-support.ts"
       ],
       "project": [
         "src/**/*.ts!",
@@ -266,7 +309,8 @@
         "!src/**/*.spec.ts!",
         "!src/**/*.fixture.svelte!",
         "!src/**/*.bench.ts!",
-        "!src/r2-fixture.test-support.ts!"
+        "!src/r2-fixture.test-support.ts!",
+        "!src/multipart-fixture.test-support.ts!"
       ]
     },
     "packages/backchannel-mcp": {
@@ -363,6 +407,7 @@
         "**/*.bench.ts",
         "src/runtime-smoke.ts",
         "src/node-runtime.test-support.ts",
+        "src/workerd-fixture.test-support.ts",
         "src/authentication/credential-stores.test-d.ts",
         "src/client/__fixtures__/remote-client-entry.ts",
         "src/__fixtures__/probe-client/{fetch,portable}-operation-client.generated.ts"
@@ -467,7 +512,9 @@
         "src/fixtures/backchannel-svelte.svelte",
         "src/fixtures/grouped-list-more.svelte",
         "src/fixtures/grouped-list-header-edge.svelte",
+        "src/fixtures/shared-surfaces.svelte",
         "src/fixtures/stacked-rows-leading-edge.svelte",
+        "src/fixtures/table-first-paint.svelte",
         "fixtures/workspace-web-components.ts"
       ],
       "project": ["src/**/*.{ts,svelte}", "scripts/**/*.ts", "tests/**/*.playwright.ts"]
@@ -486,7 +533,11 @@
         "**/*.playwright.ts",
         "**/*.spec.ts",
         "scripts/browser-build.ts!",
+        "scripts/build-native-documents.ts!",
+        "scripts/build.ts!",
         "scripts/startup-process-control.ts",
+        "src/app/native-document.svelte!",
+        "src/private-routes/**/+layout.server.ts!",
         "src/private-routes/**/+layout.svelte!",
         "src/private-routes/**/+page.svelte!",
         "src/private-routes/**/+page.server.ts!",

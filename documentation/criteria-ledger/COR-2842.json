@@ -1,0 +1,39 @@
+{
+  "issue": "COR-2842",
+  "branch": "worktree-agent-ae6c6a185730512f6",
+  "checkedAt": "394b5efa00c5e694d8438edd320ac2ff7ca49334",
+  "briefVersion": "ae8743559dd3",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "git mv packages/object-store packages/hoard; packages/hoard/package.json name is @lostgradient/hoard"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "git grep -n '@lostgradient/object-store' returns nothing; bun.lock names @lostgradient/hoard"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "bureau, bungalow, interborough package.json depend on @lostgradient/hoard workspace:*; imports renamed"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "bun install --frozen-lockfile no changes; focused-checks 8 passed, 0 failed"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "bun run --filter @lostgradient/hoard test: 27 tests in 3 files; test:slow: 4 tests in 2 files; identical to base counts"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "packages/hoard/README.md title names @lostgradient/hoard (README has no separate install line)"
+    }
+  ]
+}

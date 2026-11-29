@@ -16,6 +16,16 @@ on:
           - conversationalist
           - bungalow
           - operative
+          - storage
+          - storage-postgres
+          - storage-d1
+          - storage-cloudflare
+          - credentials
+          - workerd-testing
+          - backchannel
+          - backchannel-svelte
+          - mcp
+          - backchannel-mcp
         required: true
       version:
         description: Version to pack or publish, without build metadata.
@@ -35,6 +45,21 @@ on:
         type: string
       weft-version:
         description: Published Weft dependency version for Operative.
+        type: string
+      storage-version:
+        description: Published Storage dependency version for Storage Postgres, Storage D1, Storage Cloudflare, Credentials, and MCP (and for a Backchannel MCP dry run).
+        type: string
+      storage-postgres-version:
+        description: Published Storage Postgres version that MCP names as its exact optional peer (and for a Backchannel MCP dry run).
+        type: string
+      credentials-version:
+        description: Published Credentials dependency version for Backchannel (and for a Backchannel Svelte or Backchannel MCP dry run).
+        type: string
+      backchannel-version:
+        description: Published Backchannel dependency version for Backchannel Svelte and Backchannel MCP.
+        type: string
+      mcp-version:
+        description: Published MCP dependency version for Backchannel MCP.
         type: string
       publish:
         description: Publish the tested tarball from protected main.
@@ -66,6 +91,11 @@ jobs:
       CONVERSATIONALIST_VERSION: ${{ inputs.conversationalist-version }}
       ARMORER_VERSION: ${{ inputs.armorer-version }}
       WEFT_VERSION: ${{ inputs.weft-version }}
+      STORAGE_VERSION: ${{ inputs.storage-version }}
+      STORAGE_POSTGRES_VERSION: ${{ inputs.storage-postgres-version }}
+      CREDENTIALS_VERSION: ${{ inputs.credentials-version }}
+      BACKCHANNEL_VERSION: ${{ inputs.backchannel-version }}
+      MCP_VERSION: ${{ inputs.mcp-version }}
     steps:
       - name: Validate release inputs
         id: inputs
@@ -73,7 +103,7 @@ jobs:
           PUBLISH: ${{ inputs.publish }}
         run: |
           case "$PACKAGE" in
-            markdown|cinder|editor|chat|cinder-mcp|bungalow|operative)
+            markdown|cinder|editor|chat|cinder-mcp|bungalow|operative|storage|storage-postgres|storage-d1|storage-cloudflare|credentials|workerd-testing|backchannel|backchannel-svelte|mcp|backchannel-mcp)
               npm_name="@lostgradient/$PACKAGE"
               tarball="lostgradient-$PACKAGE-$VERSION.tgz"
               ;;
@@ -105,6 +135,39 @@ jobs:
           fi
           if [[ "$PACKAGE" == operative ]] && [[ -z "$ARMORER_VERSION" || -z "$CONVERSATIONALIST_VERSION" || -z "$WEFT_VERSION" ]]; then
             echo '::error::Set armorer-version, conversationalist-version, and weft-version for Operative.'
+            exit 1
+          fi
+          if [[ "$PACKAGE" == storage-postgres || "$PACKAGE" == storage-d1 || "$PACKAGE" == storage-cloudflare || "$PACKAGE" == credentials || "$PACKAGE" == mcp ]] && [[ -z "$STORAGE_VERSION" ]]; then
+            echo '::error::Set storage-version to the published Storage version.'
+            exit 1
+          fi
+          if [[ "$PACKAGE" == mcp && -z "$STORAGE_POSTGRES_VERSION" ]]; then
+            echo '::error::Set storage-postgres-version to the published Storage Postgres version.'
+            exit 1
+          fi
+          if [[ "$PACKAGE" == backchannel && -z "$CREDENTIALS_VERSION" ]]; then
+            echo '::error::Set credentials-version to the published Credentials version.'
+            exit 1
+          fi
+          if [[ "$PACKAGE" == backchannel-svelte || "$PACKAGE" == backchannel-mcp ]] && [[ -z "$BACKCHANNEL_VERSION" ]]; then
+            echo '::error::Set backchannel-version to the published Backchannel version.'
+            exit 1
+          fi
+          if [[ "$PACKAGE" == backchannel-mcp && -z "$MCP_VERSION" ]]; then
+            echo '::error::Set mcp-version to the published MCP version.'
+            exit 1
+          fi
+          # A dry run packs the unpublished packages beneath the one it tests, so it needs their inputs.
+          if [[ "$PUBLISH" != true ]] && [[ "$PACKAGE" == backchannel-svelte || "$PACKAGE" == backchannel-mcp ]] && [[ -z "$CREDENTIALS_VERSION" ]]; then
+            echo '::error::Set credentials-version so the dry run can pack Backchannel.'
+            exit 1
+          fi
+          if [[ "$PUBLISH" != true && "$PACKAGE" == backchannel-mcp && -z "$STORAGE_VERSION" ]]; then
+            echo '::error::Set storage-version so the dry run can pack MCP.'
+            exit 1
+          fi
+          if [[ "$PUBLISH" != true && "$PACKAGE" == backchannel-mcp && -z "$STORAGE_POSTGRES_VERSION" ]]; then
+            echo '::error::Set storage-postgres-version so the dry run can pack MCP.'
             exit 1
           fi
           printf 'npm-name=%s\ntarball=%s\n' "$npm_name" "$tarball" >> "$GITHUB_OUTPUT"
@@ -140,8 +203,8 @@ jobs:
             cinder-mcp)
               bun packages/cinder-mcp/scripts/pack-release.ts --version "$VERSION" --cinder-version "$CINDER_VERSION" --outdir "$output" > "$output/receipt.json"
               ;;
-            armorer|conversationalist|bungalow|operative)
-              bun scripts/pack-agent-library-release.ts --package "$PACKAGE" --version "$VERSION" --armorer-version "$ARMORER_VERSION" --conversationalist-version "$CONVERSATIONALIST_VERSION" --weft-version "$WEFT_VERSION" --outdir "$output" > "$output/receipt.json"
+            armorer|conversationalist|bungalow|operative|storage|storage-postgres|storage-d1|storage-cloudflare|credentials|workerd-testing|backchannel|backchannel-svelte|mcp|backchannel-mcp)
+              bun scripts/pack-agent-library-release.ts --package "$PACKAGE" --version "$VERSION" --armorer-version "$ARMORER_VERSION" --conversationalist-version "$CONVERSATIONALIST_VERSION" --weft-version "$WEFT_VERSION" --storage-version "$STORAGE_VERSION" --storage-postgres-version "$STORAGE_POSTGRES_VERSION" --credentials-version "$CREDENTIALS_VERSION" --backchannel-version "$BACKCHANNEL_VERSION" --mcp-version "$MCP_VERSION" --outdir "$output" > "$output/receipt.json"
               ;;
           esac
           tarball="$output/$TARBALL"
@@ -181,11 +244,32 @@ jobs:
           PUBLISH: ${{ inputs.publish }}
           TARBALL: ${{ needs.package.outputs.tarball }}
           ARMORER_VERSION: ${{ inputs.armorer-version }}
+          STORAGE_VERSION: ${{ inputs.storage-version }}
+          STORAGE_POSTGRES_VERSION: ${{ inputs.storage-postgres-version }}
+          CREDENTIALS_VERSION: ${{ inputs.credentials-version }}
+          BACKCHANNEL_VERSION: ${{ inputs.backchannel-version }}
+          MCP_VERSION: ${{ inputs.mcp-version }}
         run: |
           tarball="$RUNNER_TEMP/cinder-npm-package/$TARBALL"
           case "$PACKAGE" in
-            armorer|conversationalist|bungalow|operative)
+            armorer|conversationalist|bungalow|operative|storage|storage-postgres|storage-d1|storage-cloudflare|credentials|workerd-testing|backchannel|backchannel-svelte|mcp|backchannel-mcp)
               dependencies=()
+              if [[ "$PACKAGE" == storage-postgres || "$PACKAGE" == storage-d1 || "$PACKAGE" == storage-cloudflare || "$PACKAGE" == credentials || "$PACKAGE" == mcp || "$PACKAGE" == backchannel-mcp ]] && [[ "$PUBLISH" != true ]]; then
+                staging="$RUNNER_TEMP/storage-dependency"
+                bun scripts/pack-agent-library-release.ts --package storage --version "$STORAGE_VERSION" --outdir "$staging"
+                dependencies+=("$staging/lostgradient-storage-$STORAGE_VERSION.tgz")
+              fi
+              # Backchannel's dependents install the Backchannel this commit builds, since npm does not hold it yet.
+              if [[ "$PACKAGE" == backchannel-svelte || "$PACKAGE" == backchannel-mcp ]] && [[ "$PUBLISH" != true ]]; then
+                staging="$RUNNER_TEMP/backchannel-dependency"
+                bun scripts/pack-agent-library-release.ts --package backchannel --version "$BACKCHANNEL_VERSION" --credentials-version "$CREDENTIALS_VERSION" --outdir "$staging"
+                dependencies+=("$staging/lostgradient-backchannel-$BACKCHANNEL_VERSION.tgz")
+              fi
+              if [[ "$PACKAGE" == backchannel-mcp && "$PUBLISH" != true ]]; then
+                staging="$RUNNER_TEMP/mcp-dependency"
+                bun scripts/pack-agent-library-release.ts --package mcp --version "$MCP_VERSION" --storage-version "$STORAGE_VERSION" --storage-postgres-version "$STORAGE_POSTGRES_VERSION" --outdir "$staging"
+                dependencies+=("$staging/lostgradient-mcp-$MCP_VERSION.tgz")
+              fi
               if [[ "$PACKAGE" == conversationalist && "$PUBLISH" != true ]]; then
                 staging="$RUNNER_TEMP/armorer-dependency"
                 bun scripts/pack-agent-library-release.ts --package armorer --version "$ARMORER_VERSION" --outdir "$staging"
@@ -233,14 +317,21 @@ jobs:
     needs: [package, publish]
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    permissions: {}
+    permissions:
+      contents: read
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: scripts/registry-smoke-specifier.ts
+          sparse-checkout-cone-mode: false
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v6.0.0
         with:
           node-version: 24
           package-manager-cache: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        if: inputs.package == 'bungalow'
+        if: inputs.package == 'bungalow' || inputs.package == 'backchannel-svelte'
         with:
           bun-version: 1.4.4
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -276,6 +367,11 @@ jobs:
           npm audit signatures
           if [[ "$NPM_NAME" == '@lostgradient/bungalow' ]]; then
             bun -e 'const bungalow = await import(process.env.NPM_NAME); const home = await bungalow.openTemporaryBungalow({ name: "release-smoke" }); home.close();'
+          elif [[ "$NPM_NAME" == '@lostgradient/backchannel-svelte' ]]; then
+            # Its Svelte dependencies ship components that Node cannot import; Bun loads them.
+            bun -e 'const bindings = await import(process.env.NPM_NAME); if (typeof bindings.createCatalogHost !== "function") throw new Error("No catalog host");'
           else
-            node --input-type=module -e 'await import(process.env.NPM_NAME);'
+            # Import "." when the package exports it, else its first exported subpath.
+            SMOKE_SPECIFIER="$(node "$GITHUB_WORKSPACE/scripts/registry-smoke-specifier.ts" "$PWD" "$NPM_NAME")" \
+              node --input-type=module -e 'await import(process.env.SMOKE_SPECIFIER);'
           fi

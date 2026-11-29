@@ -26,6 +26,7 @@
   } from '@lostgradient/cinder';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { onDestroy, untrack } from 'svelte';
+  import { MediaQuery } from 'svelte/reactivity';
 
   import { SETTINGS_COPY } from '../../app/copy/settings.ts';
   import { getKeyboardPreferences } from '../../app/keyboard-preferences.svelte.ts';
@@ -69,6 +70,8 @@
   const theme = getTheme();
   const layout = getLayoutPreferences();
   const keyboard = getKeyboardPreferences();
+  /** General's rows remain side by side above the desktop settings viewport. */
+  const generalRowsStacked = new MediaQuery('(max-width: 63.99rem)', false);
 
   const hostPaths = createQuery(
     () => ({
@@ -214,6 +217,7 @@
       {...phoneViewport.current ? {} : { identifier: copy.identifier }}
       description={remoteMode ? copy.remoteDescription : copy.description}
       {...remoteMode ? { managed: { message: copy.setByDeployment } } : {}}
+      stacked={generalRowsStacked.current}
     >
       {#snippet control()}
         <span class="weft-general__value" data-testid="storage-backend-value"
@@ -229,7 +233,13 @@
   {@const control = controls.get(key)}
   {#if node !== undefined && control !== undefined && control.kind === 'choice' && control.source === 'embedders'}
     <!-- The embedder is picked from the ones memory can use, and a switch is confirmed before it is written. -->
-    <EmbedderRow name={key} {node} keyState={stateOf(key)} stored={embedderStored(key)} />
+    <EmbedderRow
+      name={key}
+      {node}
+      keyState={stateOf(key)}
+      stored={embedderStored(key)}
+      stacked={generalRowsStacked.current}
+    />
   {:else if node !== undefined && control !== undefined}
     <SettingField
       name={key}
@@ -238,6 +248,9 @@
       {form}
       keyState={stateOf(key)}
       {autosave}
+      controlAppearance="outlined"
+      controlQuietBorder
+      controlStacked={generalRowsStacked.current}
       inForce={snapshot.effective[key]}
       appliedNote={appliedNoteOf(key)}
       reverted={revert.isReverted(key)}
@@ -256,6 +269,13 @@
 />
 
 <div class="weft-general__content" role="group" aria-label={SETTINGS_COPY.formLabel}>
+  {#if phoneViewport.current}
+    <!-- The page header omits its description on a phone, so keep General's save timing beside the
+         settings it describes instead of leaving it implicit above the section selector. -->
+    <p class="weft-general__autosave-guidance" data-testid="settings-autosave-guidance">
+      {SETTINGS_COPY.general.intro}
+    </p>
+  {/if}
   {#each sections as section (section.id)}
     {#if section.id === 'advanced'}
       <Collapsible
@@ -266,7 +286,7 @@
         data-testid="settings-advanced"
       >
         <!-- A flat list has no card to pad its rows, so the list spaces them. -->
-        <FormSection columns={1}>
+        <FormSection columns={1} gap="loose">
           {#each section.keys as key (key)}
             {@render field(key, false)}
           {/each}
@@ -275,6 +295,7 @@
     {:else}
       <FormSection
         grouped
+        borderTone="muted"
         heading={SETTINGS_COPY.general.sections[section.id].title}
         {...section.id === 'runs'
           ? { description: SETTINGS_COPY.general.sections.runs.description }
@@ -294,6 +315,7 @@
 
   <FormSection
     grouped
+    borderTone="muted"
     heading={SETTINGS_COPY.general.sections.preferences.title}
     description={SETTINGS_COPY.general.sections.preferences.description}
   >
@@ -305,6 +327,7 @@
           label={copy.label}
           {...phoneViewport.current ? {} : { identifier: copy.identifier }}
           description={copy.description}
+          stacked={generalRowsStacked.current}
         >
           {#snippet control()}
             <SegmentedControl
@@ -330,12 +353,15 @@
           label={copy.label}
           {...phoneViewport.current ? {} : { identifier: copy.identifier }}
           description={copy.description}
+          stacked={generalRowsStacked.current}
         >
           {#snippet control()}
             <Select
               id="weft-setting-sidebar"
               label={copy.label}
               labelVisible={false}
+              appearance="outlined"
+              quietBorder
               value={layout.sidebarCollapsed ? 'collapsed' : 'expanded'}
               options={[
                 { value: 'expanded', label: copy.options.expanded },
@@ -356,12 +382,15 @@
           label={copy.label}
           {...phoneViewport.current ? {} : { identifier: copy.identifier }}
           description={copy.description}
+          stacked={generalRowsStacked.current}
         >
           {#snippet control()}
             <Select
               id="weft-setting-default-agent"
               label={copy.label}
               labelVisible={false}
+              appearance="outlined"
+              quietBorder
               value={agentChoice}
               options={(agents.data ?? [])
                 .filter((agent) => agent.ready || agent.name === agentChoice)
@@ -383,6 +412,7 @@
           label={copy.label}
           {...phoneViewport.current ? {} : { identifier: copy.identifier }}
           description={copy.description}
+          stacked={generalRowsStacked.current}
         >
           {#snippet control()}
             <Toggle
@@ -401,12 +431,13 @@
        setting. One row, the data folder, for troubleshooting, with its Copy button; secret
        references never render. -->
   {#if dataFolder !== undefined}
-    <FormSection grouped heading={SETTINGS_COPY.about.title}>
+    <FormSection grouped borderTone="muted" heading={SETTINGS_COPY.about.title}>
       <div class="weft-general__row" data-setting="data-folder">
         <SettingRow
           id="weft-settings-data-folder"
           label={SETTINGS_COPY.about.dataFolder}
           description={SETTINGS_COPY.about.dataFolderDescription}
+          stacked={generalRowsStacked.current}
         >
           {#snippet control()}
             <CopyableValue
@@ -435,5 +466,14 @@
   .weft-general__value {
     font-weight: var(--cinder-font-semibold);
     white-space: nowrap;
+  }
+
+  /* General is the one Settings section whose header description is intentionally compacted on a
+     phone. The same sentence stays immediately before its first editable row. */
+  .weft-general__autosave-guidance {
+    margin: 0;
+    font-size: var(--cinder-text-sm);
+    line-height: var(--cinder-leading-normal);
+    color: var(--cinder-text-muted);
   }
 </style>

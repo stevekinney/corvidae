@@ -2,6 +2,7 @@
   "name": "@lostgradient/mcp",
   "private": true,
   "version": "0.0.0",
+  "description": "The MCP OAuth issuer and protected HTTP handler for Fetch applications.",
   "type": "module",
   "exports": {
     "./http": "./src/http.ts",
@@ -24,11 +25,26 @@
   "dependencies": {
     "@lostgradient/cryptography": "workspace:*",
     "@lostgradient/storage": "workspace:*",
-    "@lostgradient/storage-postgres": "workspace:*",
-    "pg": "catalog:",
     "zod": "catalog:"
   },
+  "peerDependencies": {
+    "@lostgradient/storage-postgres": "workspace:*",
+    "@types/pg": "catalog:",
+    "pg": "catalog:"
+  },
+  "peerDependenciesMeta": {
+    "@lostgradient/storage-postgres": {
+      "optional": true
+    },
+    "@types/pg": {
+      "optional": true
+    },
+    "pg": {
+      "optional": true
+    }
+  },
   "devDependencies": {
+    "@lostgradient/storage-postgres": "workspace:*",
     "@lostgradient/testing": "workspace:*",
     "@lostgradient/typescript": "workspace:*",
     "@lostgradient/workerd-testing": "workspace:*",
@@ -36,6 +52,7 @@
     "@types/bun": "catalog:",
     "@types/pg": "catalog:",
     "oxlint": "catalog:",
+    "pg": "catalog:",
     "typescript": "catalog:"
   },
   "sideEffects": false

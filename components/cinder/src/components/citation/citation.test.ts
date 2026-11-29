@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 
-import { requiredInstance, setupHappyDom } from '@lostgradient/testing';
+import { requiredInstance, setupHappyDom, stubPrototypeMethod } from '@lostgradient/testing';
 
 // setupHappyDom() MUST run before any `@testing-library/svelte` import. testing-library
 // reads `globalThis.document` / `window` at module-init (top-level, not inside test bodies),
@@ -187,10 +187,13 @@ describe('Citation', () => {
 
   test('marks the cited row as current and scrolls it into view when the list opens', async () => {
     const scrolled: Element[] = [];
-    const original = Element.prototype.scrollIntoView;
-    Element.prototype.scrollIntoView = function (this: Element) {
-      scrolled.push(this);
-    };
+    const restoreScrollIntoView = stubPrototypeMethod(
+      Element.prototype,
+      'scrollIntoView',
+      function (this: Element) {
+        scrolled.push(this);
+      },
+    );
     try {
       const { container } = render(Citation, {
         sources: numberedSources(6),
@@ -211,7 +214,7 @@ describe('Citation', () => {
       await waitFor(() => expect(scrolled).toHaveLength(1));
       expect(scrolled[0]?.querySelector('.cinder-citation__title')?.textContent).toBe('Source 5');
     } finally {
-      Element.prototype.scrollIntoView = original;
+      restoreScrollIntoView();
     }
   });
 

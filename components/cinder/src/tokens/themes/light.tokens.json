@@ -152,6 +152,18 @@
             "cssRecipe": "color-mix(in oklch, var(--cinder-border-ink), transparent 40%)"
           }
         }
+      },
+      "quiet": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [0.2, 0.02, 255],
+          "alpha": 0.48
+        },
+        "$extensions": {
+          "com.lostgradient.cinder": {
+            "cssRecipe": "color-mix(in oklch, var(--cinder-border-ink), transparent 52%)"
+          }
+        }
       }
     },
     "contrast": {

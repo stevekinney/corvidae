@@ -167,7 +167,9 @@ describe('Settings › API reference', () => {
     expect(tabNamed(view, 'Operations').getAttribute('aria-selected')).toBe('true');
     expect(view.queryByRole('navigation', { name: 'API reference groups' })).toBeNull();
     // The one navigation of the page is the Settings section list.
-    expect(view.container.textContent).not.toContain('API keys');
+    const sections = view.getByRole('navigation', { name: 'Settings sections' });
+    expect(within(sections).getByRole('link', { name: 'API keys' })).not.toBeNull();
+    expect(within(tablist).queryByRole('tab', { name: 'API keys' })).toBeNull();
   });
 
   test('says where the API is under the heading, with a copy button for its address', async () => {

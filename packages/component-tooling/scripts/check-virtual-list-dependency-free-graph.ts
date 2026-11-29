@@ -18,7 +18,7 @@ const packageRoot = resolve(scriptDirectory, '../../../components/cinder');
 const packageJsonPath = join(packageRoot, 'package.json');
 const virtualListRoot = join(packageRoot, 'src', 'components', 'virtual-list');
 const fixedVirtualWindowFile = join(packageRoot, 'src', 'utilities', 'fixed-virtual-window.ts');
-const SELF_TEST_RELATIVE_PATH = join('_internal', 'dependency-free.test.ts');
+const SELF_TEST_RELATIVE_PATH = join('_internal', 'dependency-free.slow.test.ts');
 
 function isRelativeSpecifier(specifier: string): boolean {
   return specifier.startsWith('.') || specifier.startsWith('/');

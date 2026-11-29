@@ -196,6 +196,7 @@ function fake(world: World = {}) {
   let fetchCall = 0;
   let viewCall = 0;
   let mergeTreeCall = 0;
+  let mergeSucceeded = false;
   const nodes = world.threadNodes ?? [{ id: 'T1', isResolved: true }];
   const runner: Runner = greenLanding((command) => {
     calls.push(command);
@@ -234,11 +235,13 @@ function fake(world: World = {}) {
         };
     }
     if (program === 'gh' && rest[0] === 'pr' && rest[1] === 'view') {
+      // After a merge call: merged once one succeeded, still open before (or after a refused one).
       if (!rest.includes('headRefOid,mergeable,mergeStateStatus,state'))
         return {
           code: 0,
           stdout: JSON.stringify({
-            state: world.mergedState ?? 'MERGED',
+            headRefOid: world.pullRequestHead ?? identity.head,
+            state: world.mergedState ?? (mergeSucceeded ? 'MERGED' : 'OPEN'),
             mergeCommit: world.mergeCommit === null ? null : { oid: world.mergeCommit ?? MERGE },
           }),
           stderr: '',
@@ -285,8 +288,10 @@ function fake(world: World = {}) {
       comments.push(readFileSync(rest[rest.indexOf('--body-file') + 1] as string, 'utf8'));
       return { code: world.commentCode ?? 0, stdout: '', stderr: 'comment failed' };
     }
-    if (program === 'gh' && rest[0] === 'pr' && rest[1] === 'merge')
+    if (program === 'gh' && rest[0] === 'pr' && rest[1] === 'merge') {
+      mergeSucceeded ||= (world.mergeCode ?? 0) === 0;
       return { code: world.mergeCode ?? 0, stdout: '', stderr: 'not mergeable' };
+    }
     // main's health: green unless a test overrides it
     if (program === 'gh' && rest[0] === 'run' && rest[1] === 'list')
       return { code: 0, stdout: '[{"conclusion":"success"}]', stderr: '' };
@@ -702,6 +707,73 @@ scenarios.describe('mergeGate', () => {
     expect(report.failedStep).toBe('merge');
     expect(report.merged).toBe(false);
   });
+
+  const operation = () => {
+    const loaded = loadDeliveryVerification(options.verification, verification);
+    return readExecutionSnapshot(loaded.state).operations[loaded.request.operationId];
+  };
+  const mergeCalls = (calls: string[][]) =>
+    calls.filter((call) => call[0] === 'gh' && call[2] === 'merge');
+
+  scenarios.scenario(
+    'a refused merge of a pull request still open at the head is recorded, and a relaunch merges it once',
+    async () => {
+      const refused = fake({ mergeCode: 1 });
+      const first = await mergeGateImplementation(options, {
+        runner: refused.runner,
+        verification,
+      });
+      expect(first).toMatchObject({ failedStep: 'merge', merged: false });
+      expect(first.detail).toContain('relaunch');
+      expect(operation()).toMatchObject({
+        outcome: 'unresolved',
+        observed: { state: 'provider-refused', reviewedHead: HEAD },
+      });
+      const relaunch = fake();
+      const second = await mergeGateImplementation(options, {
+        runner: relaunch.runner,
+        verification,
+      });
+      expect(second).toMatchObject({ failedStep: null, merged: true, mergeCommit: MERGE });
+      expect(mergeCalls(relaunch.calls)).toHaveLength(1);
+      expect(operation()).toMatchObject({
+        outcome: 'observed',
+        observed: { state: 'confirmed-merge', mergeCommit: MERGE },
+      });
+    },
+  );
+
+  scenarios.scenario(
+    'a relaunch after a merge whose outcome went unread finds the pull request open and merges it once',
+    async () => {
+      const lost = fake({ mergeCode: 1 });
+      let mergeCalled = false;
+      const unreadable: Runner = (command, runOptions) => {
+        if (command[0] === 'gh' && command[2] === 'merge') mergeCalled = true;
+        if (mergeCalled && command[0] === 'gh' && command[2] === 'view')
+          return { code: 1, stdout: '', stderr: 'HTTP 502' };
+        return lost.runner(command, runOptions);
+      };
+      const first = await mergeGateImplementation(options, { runner: unreadable, verification });
+      expect(first).toMatchObject({ failedStep: 'merge', merged: false });
+      expect(operation()).toMatchObject({
+        outcome: 'unknown',
+        observed: { state: 'pending-provider-outcome' },
+      });
+      const relaunch = fake();
+      const second = await mergeGateImplementation(options, {
+        runner: relaunch.runner,
+        verification,
+      });
+      expect(second).toMatchObject({ failedStep: null, merged: true, mergeCommit: MERGE });
+      expect(mergeCalls(lost.calls)).toHaveLength(1);
+      expect(mergeCalls(relaunch.calls)).toHaveLength(1);
+      expect(operation()).toMatchObject({
+        outcome: 'observed',
+        observed: { state: 'confirmed-merge', mergeCommit: MERGE },
+      });
+    },
+  );
 
   scenarios.scenario('the posted comment is the comment file, with no base line', async () => {
     const world = fake();

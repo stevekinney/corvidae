@@ -44,7 +44,7 @@
     Skeleton,
   } from '@lostgradient/cinder';
   import type { DataTableColumn } from '@lostgradient/cinder';
-  import { Database } from '@lucide/svelte';
+  import { Database, Search } from '@lucide/svelte';
   import { createInfiniteQuery, createQuery, useQueryClient } from '@tanstack/svelte-query';
 
   import { RETRY_LABEL } from '../../app/copy/views.ts';
@@ -52,6 +52,7 @@
   import { combinePages } from '../../lib/combine-pages.ts';
   import { formatBytes } from '../../lib/format/index.ts';
   import { getHostStorage, getHostStorageSummary } from '../../lib/host-storage.ts';
+  import { phoneViewport } from '../../lib/phone-viewport.svelte.ts';
   import { queryKeys } from '../../lib/query.ts';
   import KeyDetail from './key-detail.svelte';
   import {
@@ -116,6 +117,9 @@
   // "Scroll to load more" failed: the footer is Cinder's load more in its retry state until a read
   // of the next page succeeds, or the filter changes.
   let loadMoreFailed = $state(false);
+  // Cinder's fitted phone rows run flat to the page content edge. The list frame belongs only to
+  // the wide and selected-detail treatments, where it still separates the two panes.
+  const flatPhoneList = $derived(phoneViewport.current && selectedKey === null);
 
   const filter = $derived<KeyFilter>(
     mode === 'prefix' ? { mode, group, text } : { mode, group, start, end },
@@ -190,6 +194,14 @@
     ),
   );
   const filtered = $derived(group !== '' || text !== '' || start !== '' || end !== '');
+  const filteredGroup = $derived(applied.group === '' ? copy.allGroups : groupName(applied.group));
+  const noMatches = $derived({
+    title: copy.noMatches.title(applied.mode === 'prefix' ? applied.text : '', filteredGroup),
+    description: copy.noMatches.description(
+      applied.mode === 'prefix' ? applied.text : '',
+      filteredGroup,
+    ),
+  });
   const zoneLabel = formatTimeZoneLabel(Date.now(), { style: 'long' });
 
   const groupOptions = $derived([
@@ -401,11 +413,13 @@
       <EmptyState
         kind="filtered"
         headingLevel={2}
-        title={copy.noMatches.title}
-        description={copy.noMatches.description}
+        title={noMatches.title}
+        description={noMatches.description}
         clearFiltersLabel={copy.noMatches.clear}
         onClearFilters={clearFilters}
-      />
+      >
+        {#snippet icon()}<Search aria-hidden="true" />{/snippet}
+      </EmptyState>
     {:else}
       <EmptyState
         kind="first-use"
@@ -446,7 +460,7 @@
       key={(entry) => entry.key}
       label={copy.tableLabel}
       detailLabel={copy.detail.paneLabel}
-      class="ib-storage__layout"
+      class={`ib-storage__layout${flatPhoneList ? ' ib-storage__layout--flat-phone' : ''}`}
       openFirst
       selectionParameter={null}
       bind:selectedKey
@@ -461,6 +475,7 @@
           {rows}
           caption={copy.tableLabel}
           density="condensed"
+          fit={phoneViewport.current}
           class="ib-storage__table"
           getRowId={(row) => row.id}
           openRowId={body.selectedKey}
@@ -596,6 +611,15 @@
 
   .ib-storage :global(.ib-storage__layout[data-cinder-layout='split']) {
     block-size: max(28rem, calc(100dvh - 22rem));
+  }
+
+  /* A fitted phone table is already a flat list. Keeping ListDetail's desktop frame here puts a
+     hairline directly against the row labels and clips the row tint at the app gutter. */
+  .ib-storage
+    :global(.ib-storage__layout.ib-storage__layout--flat-phone[data-cinder-layout='stacked']) {
+    border: 0;
+    border-radius: 0;
+    overflow: visible;
   }
 
   .ib-storage__note,

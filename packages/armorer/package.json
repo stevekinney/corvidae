@@ -21,6 +21,7 @@
     "test:slow": "bun ../../scripts/bun-test-selected.ts .integration.test.ts"
   },
   "devDependencies": {
+    "@lostgradient/workerd-testing": "workspace:*",
     "@anthropic-ai/sdk": "catalog:",
     "@google/genai": "catalog:",
     "@lostgradient/testing": "workspace:*",

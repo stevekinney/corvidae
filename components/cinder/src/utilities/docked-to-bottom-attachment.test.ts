@@ -4,7 +4,7 @@
  * composer, counts towards the toast region's offset while it is docked to the bottom, stacked on
  * a tab bar or not, and stops counting when it is removed.
  */
-import { setupHappyDom } from '@lostgradient/testing';
+import { setupHappyDom, stubPrototypeMethod } from '@lostgradient/testing';
 import { afterAll, afterEach, beforeAll, describe, expect, test } from 'bun:test';
 
 setupHappyDom();
@@ -13,14 +13,18 @@ const { DOCKED_BAR_HEIGHT_PROPERTY, trackDockedBar } =
   await import('../_internal/docked-bar-height.ts');
 
 const boxes = new Map<Element, { top: number; bottom: number }>();
-const originalRect = HTMLElement.prototype.getBoundingClientRect;
 const stops: Array<() => void> = [];
+let restoreRect = (): void => {};
 
 beforeAll(() => {
-  HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
-    const box = boxes.get(this) ?? { top: 0, bottom: 0 };
-    return { ...box, height: box.bottom - box.top } as DOMRect;
-  };
+  restoreRect = stubPrototypeMethod(
+    HTMLElement.prototype,
+    'getBoundingClientRect',
+    function (this: HTMLElement) {
+      const box = boxes.get(this) ?? { top: 0, bottom: 0 };
+      return { ...box, height: box.bottom - box.top } as DOMRect;
+    },
+  );
 });
 
 afterEach(() => {
@@ -30,7 +34,7 @@ afterEach(() => {
 });
 
 afterAll(() => {
-  HTMLElement.prototype.getBoundingClientRect = originalRect;
+  restoreRect();
 });
 
 function published(): string {

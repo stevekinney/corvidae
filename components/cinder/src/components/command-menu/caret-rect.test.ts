@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import { afterEach, describe, expect, mock, test } from 'bun:test';
 
-import { setupHappyDom } from '@lostgradient/testing';
+import { setupHappyDom, stubPrototypeMethod } from '@lostgradient/testing';
 import { getCaretRect } from './caret-rect.svelte.ts';
 
 setupHappyDom();
@@ -52,8 +52,11 @@ describe('getCaretRect', () => {
       if (node instanceof HTMLDivElement) mirror = node;
       originalAppend(node);
     });
-    const originalMarkerRect = HTMLSpanElement.prototype.getBoundingClientRect;
-    HTMLSpanElement.prototype.getBoundingClientRect = () => new DOMRect(120, 160, 0, 18);
+    const restoreMarkerRect = stubPrototypeMethod(
+      HTMLSpanElement.prototype,
+      'getBoundingClientRect',
+      () => new DOMRect(120, 160, 0, 18),
+    );
     document.body.append = appendSpy;
 
     try {
@@ -65,7 +68,7 @@ describe('getCaretRect', () => {
       expect(rect?.top).toBe(160);
     } finally {
       document.body.append = originalAppend;
-      HTMLSpanElement.prototype.getBoundingClientRect = originalMarkerRect;
+      restoreMarkerRect();
     }
   });
 

@@ -128,7 +128,7 @@ describe('a goal’s page while Interborough does not answer (row 68w)', () => {
     ],
   });
 
-  test('turns only Edit and Stop goal off, says why beside them, and keeps the goal on screen', async () => {
+  test('turns only Edit and Stop goal off, explains why under them, and keeps the goal on screen', async () => {
     const { container, findByRole } = openWith(working);
     await findByRole('heading', { level: 1, name: 'Summarize open refunds' });
     const view = within(container);
@@ -137,6 +137,9 @@ describe('a goal’s page while Interborough does not answer (row 68w)', () => {
     connection?.reportUnreachable();
 
     const reason = await view.findByTestId('goal-offline-reason');
+    const banner = await view.findByRole('region', { name: 'Connection problem' });
+    expect(banner.textContent).toContain('Can’t reach the Interborough server');
+    expect(within(banner).getByRole('button', { name: RETRY_LABEL })).not.toBeNull();
     expect(reason.textContent?.trim()).toBe(copy.offlineReason);
     const edit = view.getByText(copy.editAction).closest('a');
     const stop = view.getByText(copy.stopAction).closest('button');

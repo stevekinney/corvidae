@@ -19,7 +19,7 @@
  */
 
 import type { RuntimeServices } from '@lostgradient/lifecycle';
-import type { ObjectStoreOperations } from '@lostgradient/object-store';
+import type { ObjectStoreOperations } from '@lostgradient/hoard';
 
 import { type DefinitionEntry, hashDefinitionBytes } from './definition-source';
 

@@ -13,7 +13,7 @@
  * values. The times the host wrote follow the clock of the capture, since the host stamps each key
  * with the sample world's clock.
  */
-import type { APIRequestContext, Page, Route } from '@playwright/test';
+import type { APIRequestContext, Locator, Page, Route } from '@playwright/test';
 import { dirname } from 'node:path';
 
 import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
@@ -22,6 +22,7 @@ import type { HostPaths } from '../../src/lib/host-paths.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
+import { readBoxes } from './read-boxes.ts';
 import { answerStorageFrom, BOARD_KEYS, BOARD_RANGE_KEYS } from './storage-board-world.ts';
 
 test.use({ baseURL: E2E_SHOWCASE_URL, timezoneId: SAMPLE_TIME_ZONE });
@@ -48,6 +49,75 @@ async function firstRows(page: Page, count: number): Promise<string[][]> {
     );
 }
 
+/** A fitted Storage row names and exposes all of its fields instead of scrolling them sideways. */
+async function expectCompletePhoneRow(row: Locator, width: number): Promise<void> {
+  const measured = await row.evaluate((element) => {
+    const bounds = element.getBoundingClientRect();
+    const cells = [...element.querySelectorAll(':scope > th, :scope > td')].map((cell) => {
+      const cellBounds = cell.getBoundingClientRect();
+      return {
+        label: cell.getAttribute('data-cinder-stack-label'),
+        text: cell.textContent?.trim() ?? '',
+        left: cellBounds.left,
+        right: cellBounds.right,
+        width: cellBounds.width,
+        clientHeight: cell.clientHeight,
+        clientWidth: cell.clientWidth,
+        scrollHeight: cell.scrollHeight,
+        scrollWidth: cell.scrollWidth,
+      };
+    });
+    return {
+      cells,
+      left: bounds.left,
+      right: bounds.right,
+      width: bounds.width,
+      scrollWidth: element.scrollWidth,
+    };
+  });
+
+  expect(measured.cells.map((cell) => cell.label)).toEqual([
+    'Key',
+    'Group',
+    'Size',
+    expect.stringMatching(/^Updated/),
+  ]);
+  expect(measured.cells.map((cell) => cell.text)).toEqual([
+    '2026-11-01T22:12:31Z',
+    'Audit log',
+    '210 B',
+    'Sun Nov 1, 4:12 PM',
+  ]);
+  expect(measured.width).toBeGreaterThan(0);
+  expect(measured.left).toBeGreaterThanOrEqual(0);
+  expect(measured.right).toBeLessThanOrEqual(width);
+  expect(measured.scrollWidth).toBeLessThanOrEqual(measured.width);
+  for (const cell of measured.cells) {
+    expect(cell.width).toBeGreaterThan(0);
+    expect(cell.left).toBeGreaterThanOrEqual(0);
+    expect(cell.right).toBeLessThanOrEqual(width);
+    expect(cell.scrollWidth).toBeLessThanOrEqual(cell.clientWidth);
+    expect(cell.scrollHeight).toBeLessThanOrEqual(cell.clientHeight);
+  }
+}
+
+/** The fitted phone rows provide their own flat list treatment, without ListDetail's desktop frame. */
+async function expectFlatPhoneStorageList(layout: Locator): Promise<void> {
+  await expect(layout).toHaveClass(/ib-storage__layout--flat-phone/);
+  await expect
+    .poll(() =>
+      layout.evaluate((element) => {
+        const style = getComputedStyle(element);
+        return {
+          borderTopWidth: style.borderTopWidth,
+          borderTopLeftRadius: style.borderTopLeftRadius,
+          overflow: style.overflow,
+        };
+      }),
+    )
+    .toEqual({ borderTopWidth: '0px', borderTopLeftRadius: '0px', overflow: 'visible' });
+}
+
 /** Opens the Storage tab and waits for its table. */
 async function openStorage(page: Page): Promise<void> {
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -66,12 +136,16 @@ test.describe('Health › Storage on the sample world', () => {
     const main = page.locator('main');
     const layout = main.locator('.cinder-list-detail');
     const rows = layout.locator('tbody tr[data-cinder-row-id]');
+    const table = layout.locator('.ib-storage__table table');
     const selectedRow = rows.nth(1);
     const pane = main.getByTestId('storage-key');
     const keyName = pane.getByTestId('storage-key-name');
     const copyKey = pane.getByRole('button', { name: 'Copy key', exact: true });
 
     await expect(layout).toHaveAttribute('data-cinder-layout', 'split');
+    await expect(layout).not.toHaveClass(/ib-storage__layout--flat-phone/);
+    expect(await table.getAttribute('data-cinder-fit')).toBeNull();
+    await expect(table.locator(':scope > thead th')).toHaveCount(4);
     await expect(selectedRow).not.toHaveAttribute('aria-current', 'true');
     await rows.first().focus();
     await page.keyboard.press('ArrowDown');
@@ -167,6 +241,86 @@ test.describe('Health › Storage on the sample world', () => {
         await expect(pane).toHaveCount(0);
       });
     }
+
+    test('phone Health Storage exposes all row fields', async ({ context, page }) => {
+      await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+      await page.clock.setFixedTime(SAMPLE_NOW);
+      await answerStorageFrom(page, BOARD_RANGE_KEYS);
+
+      for (const width of [320, 375]) {
+        await page.setViewportSize({ width, height: 812 });
+        await page.goto('/health/storage');
+        const main = page.locator('main');
+        const layout = main.locator('.cinder-list-detail');
+        const first = main.locator('tbody tr[data-cinder-row-id]').first();
+
+        await expect(first).toBeVisible();
+        await expectFlatPhoneStorageList(layout);
+        await expectCompletePhoneRow(first, width);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+          width,
+        );
+
+        if (width === 375) {
+          await captureForDesignReview(page, {
+            route: '/health/storage',
+            state: 'phone row starts with',
+            source: SOURCE,
+            ready: async () => {
+              await first.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+              await expect(first).toBeVisible();
+            },
+          });
+        }
+
+        await main.getByRole('radio', { name: 'Range' }).click();
+        const range = main.getByRole('group', { name: 'Range' });
+        await range.getByLabel('Range start').fill('audit:2026-11-01');
+        await range.getByLabel('Range end').fill('audit:2026-11-02');
+        await expect(first).toBeVisible();
+        await expectCompletePhoneRow(first, width);
+
+        if (width === 375) {
+          await captureForDesignReview(page, {
+            route: '/health/storage',
+            state: 'phone row range',
+            source: SOURCE,
+            ready: async () => {
+              await first.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+              await expect(first).toBeVisible();
+            },
+          });
+        }
+
+        const key = (await first.getAttribute('data-cinder-row-id')) ?? '';
+        expect(key).toBe('audit:2026-11-01T22:12:31Z');
+        const clipboardBeforeCopy = `storage-before-copy-${width}`;
+        await page.evaluate((value) => navigator.clipboard.writeText(value), clipboardBeforeCopy);
+        await expect
+          .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+          .toBe(clipboardBeforeCopy);
+        await first.focus();
+        await page.keyboard.press('Enter');
+        const pane = main.getByTestId('storage-key');
+        const back = main.getByRole('button', { name: 'Back', exact: true });
+        await expect(pane.getByTestId('storage-key-name')).toHaveText(key);
+        await expect(layout).not.toHaveClass(/ib-storage__layout--flat-phone/);
+        await expect(back).toBeFocused();
+        const copyKey = pane.getByRole('button', { name: 'Copy key', exact: true });
+        await expect(copyKey).toBeEnabled();
+        await copyKey.focus();
+        await expect(copyKey).toBeFocused();
+        await page.keyboard.press('Enter');
+        await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(key);
+        await expect(pane.getByTestId('storage-key-name')).toHaveText(key);
+        await back.focus();
+        await expect(back).toBeFocused();
+        await page.keyboard.press('Enter');
+        await expect(first).toBeVisible();
+        await expect(first).toBeFocused();
+        await expectFlatPhoneStorageList(layout);
+      }
+    });
   });
 
   test('is the Health frame, the warning, one row of controls, the key table with its footer, and the pane of a locked key', async ({
@@ -347,6 +501,47 @@ test.describe('Health › Storage on the sample world', () => {
     await expect(main.getByRole('heading', { name: 'No keys match' })).toBeVisible();
     await main.getByRole('button', { name: 'Clear filters' }).click();
     await expect(main.getByTestId('storage-count')).toBeVisible();
+  });
+
+  test('keeps the filtered empty state centered with one clear action at every supported narrow width', async ({
+    page,
+  }) => {
+    await openStorage(page);
+    const main = page.locator('main');
+    await main.getByLabel('Group', { exact: true }).selectOption({ label: 'Chat sessions' });
+    await main.getByPlaceholder('Keys starting with').fill('zz-');
+
+    const empty = main.getByRole('group', { name: 'No keys start with “zz-”' });
+    await expect(empty.getByRole('heading')).toHaveText('No keys start with “zz-”');
+    await expect(empty).toContainText(
+      'Nothing in Chat sessions matches. Try a shorter prefix or choose another group.',
+    );
+    await expect(empty.locator('.cinder-empty-state-icon svg.lucide-search')).toBeVisible();
+    await expect(empty.getByRole('button', { name: 'Clear filters' })).toHaveCount(1);
+
+    for (const [width, height] of [
+      [1280, 900],
+      [768, 900],
+      [375, 900],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await captureForDesignReview(page, {
+        route: '/health/storage',
+        state: `filtered empty, ${width}px`,
+        source: SOURCE,
+      });
+      const { empty: emptyBox, button: buttonBox } = await readBoxes(page, {
+        empty,
+        button: empty.getByRole('button', { name: 'Clear filters' }),
+      });
+      expect(
+        Math.abs(buttonBox.x + buttonBox.width / 2 - (emptyBox.x + emptyBox.width / 2)),
+      ).toBeLessThan(2);
+    }
+
+    await empty.getByRole('button', { name: 'Clear filters' }).click();
+    await expect(main.getByLabel('Group', { exact: true })).toHaveValue('');
+    await expect(main.getByPlaceholder('Keys starting with')).toHaveValue('');
   });
 
   test('loads the next page when the end of the table scrolls into view', async ({ page }) => {
