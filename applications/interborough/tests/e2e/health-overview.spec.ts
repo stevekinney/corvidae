@@ -599,17 +599,20 @@ test.describe('the sample world', () => {
       await expect(main.locator('.cinder-data-table tbody tr td:nth-child(4)').first()).toHaveText(
         /^(Today|Yesterday|[A-Z][a-z]{2} [A-Z][a-z]{2} \d{1,2}), \d{1,2}:\d{2} (AM|PM)$/,
       );
-      // The table's own box is the bordered box of Cinder's list and detail, which the table fills edge to edge.
+      // COR-2809 made the phone list a fitted, flat one: every field is in its row (no sideways
+      // scroll in the table's box), and the list keeps none of ListDetail's desktop frame
+      // (`health-storage.spec.ts`, "phone Health Storage exposes all row fields"). The earlier
+      // lines here, a table that scrolls inside a bordered box, described the list before that.
       const scroller = main.locator('.cinder-table-scroll');
       await expect(scroller).toBeVisible();
       const overflowing = await scroller.evaluate(
         (element) => element.scrollWidth > element.clientWidth,
       );
-      expect(overflowing).toBe(true);
+      expect(overflowing).toBe(false);
       const box = await main
         .locator('.cinder-list-detail')
         .evaluate((element) => getComputedStyle(element).borderTopWidth);
-      expect(box).not.toBe('0px');
+      expect(box).toBe('0px');
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
         true,
       );
