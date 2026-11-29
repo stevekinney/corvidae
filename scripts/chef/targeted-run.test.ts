@@ -16,7 +16,7 @@ import {
   WORKSPACE,
   type TargetedDependencies,
 } from './targeted-inputs.ts';
-import { buildCommand, run, UsageError } from './targeted-run.ts';
+import { buildCommand, currentBranchRef, run, UsageError } from './targeted-run.ts';
 import {
   computeEvidencePlan,
   type EvidenceContext,
@@ -815,5 +815,54 @@ describe('the workflow and the manifest', () => {
       rmSync(directory, { recursive: true, force: true });
     }
     expect(MANIFEST_PATH).toBe(join(defaultManifestLayout.outputDirectory, 'manifest.json'));
+  });
+});
+
+describe('currentBranchRef', () => {
+  function repository(): string {
+    const directory = mkdtempSync(join(tmpdir(), 'targeted-run-ref-'));
+    const git = (...args: string[]) => {
+      const result = Bun.spawnSync(['git', ...args], { cwd: directory });
+      if (result.exitCode !== 0) throw new Error(result.stderr.toString());
+    };
+    git('init', '-q', '-b', 'worktree-local');
+    git('config', 'user.email', 'a@b.c');
+    git('config', 'user.name', 'x');
+    git('commit', '-q', '--allow-empty', '-m', 'one');
+    return directory;
+  }
+  const runnerIn =
+    (directory: string): Runner =>
+    (command) => {
+      const result = Bun.spawnSync(command, { cwd: directory });
+      return {
+        code: result.exitCode,
+        stdout: result.stdout.toString(),
+        stderr: result.stderr.toString(),
+      };
+    };
+
+  test('uses the remote branch name the local branch tracks', () => {
+    const directory = repository();
+    try {
+      Bun.spawnSync(['git', 'config', 'branch.worktree-local.remote', 'origin'], {
+        cwd: directory,
+      });
+      Bun.spawnSync(['git', 'config', 'branch.worktree-local.merge', 'refs/heads/pushed/name'], {
+        cwd: directory,
+      });
+      expect(currentBranchRef(runnerIn(directory))).toBe('pushed/name');
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  test('falls back to the local name with no upstream', () => {
+    const directory = repository();
+    try {
+      expect(currentBranchRef(runnerIn(directory))).toBe('worktree-local');
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
   });
 });
