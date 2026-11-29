@@ -761,11 +761,10 @@
       "dependencies": {
         "@lostgradient/cryptography": "workspace:*",
         "@lostgradient/storage": "workspace:*",
-        "@lostgradient/storage-postgres": "workspace:*",
-        "pg": "catalog:",
         "zod": "catalog:",
       },
       "devDependencies": {
+        "@lostgradient/storage-postgres": "workspace:*",
         "@lostgradient/testing": "workspace:*",
         "@lostgradient/typescript": "workspace:*",
         "@lostgradient/workerd-testing": "workspace:*",
@@ -773,8 +772,19 @@
         "@types/bun": "catalog:",
         "@types/pg": "catalog:",
         "oxlint": "catalog:",
+        "pg": "catalog:",
         "typescript": "catalog:",
       },
+      "peerDependencies": {
+        "@lostgradient/storage-postgres": "workspace:*",
+        "@types/pg": "catalog:",
+        "pg": "catalog:",
+      },
+      "optionalPeers": [
+        "@lostgradient/storage-postgres",
+        "@types/pg",
+        "pg",
+      ],
     },
     "packages/memory": {
       "name": "@lostgradient/memory",

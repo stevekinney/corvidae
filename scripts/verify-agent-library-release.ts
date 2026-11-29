@@ -1,16 +1,23 @@
 import { $ } from 'bun';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { appendFile, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { z } from 'zod';
+import { catalog } from '../package.json';
+import { sveltePlugin } from '../testing/testing/src/svelte-plugin.ts';
 import { libraryManifests, releaseEntries } from './agent-library-release-entries.ts';
+import { rootScriptEnvironment } from './environment-configuration.ts';
 
 const library = z
   .enum([
     'armorer',
+    'backchannel',
+    'backchannel-mcp',
+    'backchannel-svelte',
     'bungalow',
     'conversationalist',
     'credentials',
+    'mcp',
     'operative',
     'storage',
     'storage-cloudflare',
@@ -20,8 +27,55 @@ const library = z
   ])
   .parse(process.argv[2]);
 const tarballs = process.argv.slice(3).map((file) => resolve(file));
-if (tarballs.length < 1 || tarballs.length > 2) {
-  throw new Error('Pass the package tarball and optionally its unpublished dependency tarball');
+if (tarballs.length < 1 || tarballs.length > 4) {
+  throw new Error('Pass the package tarball and optionally its unpublished dependency tarballs');
+}
+
+// Protokit published `@lostgradient/mcp` up to 0.2.6 before Corvidae took the package over. The
+// release lists every entry point the new version no longer ships, so the owner sees what dropped.
+const previousMcpVersion = '0.2.6';
+
+/** Fails when a dependent installed its own copy of `@lostgradient/storage`. */
+async function assertSingleStorage(root: string, dependents: string[]): Promise<void> {
+  for (const nested of dependents) {
+    const copy = join(
+      root,
+      'node_modules/@lostgradient',
+      nested,
+      'node_modules/@lostgradient/storage',
+    );
+    if (await Bun.file(join(copy, 'package.json')).exists()) {
+      throw new Error(`${nested} installed its own copy of @lostgradient/storage`);
+    }
+  }
+}
+
+/** Reports the entry points of an earlier release that this release no longer exports. */
+async function reportRemovedEntryPoints(
+  directory: string,
+  name: string,
+  current: Record<string, unknown>,
+): Promise<string[]> {
+  // The directory sits outside the repository: npm reads the repository's overrides otherwise.
+  const registry = await $`npm view ${name}@${previousMcpVersion} exports --json --prefer-online`
+    .cwd(directory)
+    .quiet()
+    .nothrow();
+  if (registry.exitCode !== 0) {
+    throw new Error(
+      `Could not read ${name}@${previousMcpVersion} from the registry: ${registry.stderr.toString()}`,
+    );
+  }
+  const parsed: unknown = JSON.parse(registry.stdout.toString());
+  const published = (Array.isArray(parsed) ? parsed[0] : parsed) as Record<string, unknown>;
+  const removed = Object.keys(published).filter((entry) => !Object.hasOwn(current, entry));
+  const report = removed.length
+    ? `${name}@${previousMcpVersion} export subpaths this release no longer ships: ${removed.join(', ')}`
+    : `${name} still ships every export subpath of ${previousMcpVersion}`;
+  process.stdout.write(report + '\n');
+  const summary = rootScriptEnvironment()['GITHUB_STEP_SUMMARY'];
+  if (summary) await appendFile(summary, report + '\n');
+  return removed;
 }
 
 const consumer = await mkdtemp(join(tmpdir(), 'corvidae-agent-library-consumer-'));
@@ -133,6 +187,264 @@ try {
     `,
     );
     await $`bun ${join(import.meta.dir, 'bun-test.ts')} ${verificationFile}`;
+  } else if (library === 'backchannel') {
+    // The installed layer serves an operation over JSON-RPC, the generator loads, and the browser
+    // entries bundle without a Node or Bun API.
+    const verificationFile = join(consumer, 'verify.mjs');
+    await Bun.write(
+      verificationFile,
+      `
+      import { deepStrictEqual, strictEqual } from 'node:assert';
+      import { createOperationHandler, defineOperation } from '@lostgradient/backchannel';
+      import { createOperationClientSources } from '@lostgradient/backchannel/generator';
+      import { z } from 'zod';
+
+      for (const specifier of ${JSON.stringify(specifiers)}) {
+        await import(specifier);
+      }
+      strictEqual(typeof createOperationClientSources, 'function');
+
+      const echo = defineOperation({
+        name: 'probe.echo',
+        mcpExposable: false,
+        summary: 'Echo a message',
+        destructive: false,
+        inputSchema: z.object({ message: z.string() }),
+        outputSchema: z.object({ message: z.string() }),
+        access: { kind: 'public' },
+        transports: { http: false, jsonRpcHttp: true, jsonRpcWebSocket: false, jsonRpcStdio: false },
+        unknownKeyPolicy: { http: 'reject', jsonRpc: 'reject' },
+        invoke: async ({ input }) => ({ message: input.message }),
+      });
+      const handler = createOperationHandler({ operations: [echo], host: {} });
+      const response = await handler(
+        new Request('http://localhost/jsonrpc', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'probe.echo', params: { message: 'hello' } }),
+        }),
+      );
+      deepStrictEqual(await response.json(), { jsonrpc: '2.0', result: { message: 'hello' }, id: 1 });
+    `,
+    );
+    await $`node ${verificationFile}`.cwd(consumer);
+    await $`bun ${verificationFile}`.cwd(consumer);
+    await assertSingleStorage(consumer, ['credentials']);
+    for (const browserSpecifier of [packageName, packageName + '/client']) {
+      const browserEntry = join(consumer, 'browser.js');
+      await Bun.write(browserEntry, `export * from ${JSON.stringify(browserSpecifier)};`);
+      const browser = await Bun.build({ entrypoints: [browserEntry], target: 'browser' });
+      if (!browser.success || browser.logs.length > 0) {
+        throw new Error(browser.logs.map((log) => log.message).join('\n'));
+      }
+    }
+  } else if (library === 'backchannel-svelte') {
+    // Svelte components load only through a Svelte-aware bundler, so Node cannot import this
+    // package by itself. The consumer bundles it as an application would, renders the provider on
+    // the server, and runs that bundle on Node and Bun.
+    await Bun.write(
+      join(consumer, 'host.svelte'),
+      `<script lang="ts">
+  import Provider from '@lostgradient/backchannel-svelte/provider';
+  let { cache, transport }: { cache: never; transport: never } = $props();
+</script>
+
+<Provider scope="release-smoke" {cache} {transport}>
+  <p>installed provider</p>
+</Provider>
+`,
+    );
+    const serverEntry = join(consumer, 'server-entry.ts');
+    await Bun.write(
+      serverEntry,
+      `
+      import { QueryClient } from '@tanstack/svelte-query';
+      import { render } from 'svelte/server';
+      import { createCatalogHost, createPagination } from '@lostgradient/backchannel-svelte';
+      import Host from './host.svelte';
+
+      const { body } = render(Host, { props: { cache: new QueryClient(), transport: {} } });
+      if (!body.includes('installed provider')) throw new Error('The provider did not render its children');
+      if (typeof createCatalogHost !== 'function' || typeof createPagination !== 'function') {
+        throw new Error('The installed bindings are missing their exports');
+      }
+      console.log('rendered');
+    `,
+    );
+    const server = await Bun.build({
+      entrypoints: [serverEntry],
+      target: 'node',
+      outdir: join(consumer, 'server-output'),
+      plugins: [sveltePlugin({ generate: 'server', development: false })],
+    });
+    if (!server.success || server.logs.length > 0) {
+      throw new Error(server.logs.map((log) => log.message).join('\n'));
+    }
+    const bundle = server.outputs[0]?.path;
+    if (bundle === undefined) throw new Error('The server bundle was not written');
+    await $`node ${bundle}`.cwd(consumer);
+    await $`bun ${bundle}`.cwd(consumer);
+    // Bun loads the Svelte sources itself: the post-publication smoke test imports the root with it.
+    await $`bun --eval ${`const bindings = await import('@lostgradient/backchannel-svelte'); if (typeof bindings.createCatalogHost !== 'function') throw new Error('No bindings');`}`.cwd(
+      consumer,
+    );
+    const browserEntry = join(consumer, 'browser.ts');
+    await Bun.write(
+      browserEntry,
+      `export * from '@lostgradient/backchannel-svelte';
+       export { default as Provider } from '@lostgradient/backchannel-svelte/provider';`,
+    );
+    const browser = await Bun.build({
+      entrypoints: [browserEntry],
+      target: 'browser',
+      plugins: [sveltePlugin({ generate: 'client', development: false })],
+    });
+    if (!browser.success || browser.logs.length > 0) {
+      throw new Error(browser.logs.map((log) => log.message).join('\n'));
+    }
+    await assertSingleStorage(consumer, ['credentials']);
+  } else if (library === 'backchannel-mcp') {
+    // The installed mount serves a catalog's operation as an MCP tool to the official client.
+    const clientVersion = catalog['@modelcontextprotocol/client'];
+    await $`npm install --ignore-scripts --no-audit --no-fund ${'@modelcontextprotocol/client@' + clientVersion}`.cwd(
+      consumer,
+    );
+    const verificationFile = join(consumer, 'verify.mjs');
+    await Bun.write(
+      verificationFile,
+      `
+      import { deepStrictEqual, ok, strictEqual } from 'node:assert';
+      import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
+      import { createOperationHandler, defineOperation } from '@lostgradient/backchannel';
+      import { createOperationMcpMount } from '@lostgradient/backchannel-mcp';
+      import { z } from 'zod';
+
+      for (const specifier of ${JSON.stringify(specifiers)}) {
+        ok(Object.keys(await import(specifier)).length > 0, specifier + ' exports nothing');
+      }
+      const echo = defineOperation({
+        name: 'probe.echo',
+        mcpExposable: true,
+        summary: 'Echo a message',
+        destructive: false,
+        inputSchema: z.object({ message: z.string() }),
+        outputSchema: z.object({ message: z.string() }),
+        access: { kind: 'public' },
+        transports: { http: true, jsonRpcHttp: true, jsonRpcWebSocket: false, jsonRpcStdio: false },
+        unknownKeyPolicy: { http: 'reject', jsonRpc: 'reject' },
+        invoke: async ({ input }) => ({ message: input.message }),
+      });
+      const handler = createOperationHandler({
+        operations: [echo],
+        host: {},
+        mounts: [createOperationMcpMount({ serverInfo: { name: 'release-smoke', version: '1.0.0' } })],
+      });
+      const client = new Client({ name: 'release-smoke-client', version: '1.0.0' });
+      await client.connect(
+        new StreamableHTTPClientTransport(new URL('http://catalog.test/mcp'), {
+          fetch: (url, init) => handler(new Request(url, init)),
+        }),
+      );
+      try {
+        const { tools } = await client.listTools();
+        deepStrictEqual(tools.map((tool) => tool.name), ['probe.echo']);
+        const result = await client.callTool({ name: 'probe.echo', arguments: { message: 'hello' } });
+        deepStrictEqual(result.structuredContent, { message: 'hello' });
+        strictEqual(result.isError ?? false, false);
+      } finally {
+        await client.close();
+      }
+    `,
+    );
+    await $`node ${verificationFile}`.cwd(consumer);
+    await $`bun ${verificationFile}`.cwd(consumer);
+    await assertSingleStorage(consumer, ['credentials', 'mcp']);
+  } else if (library === 'mcp') {
+    // Case one: a consumer that installs only the issuer. Its optional peers stay out, and the
+    // entries a Worker uses import and run without them.
+    for (const absent of ['pg', '@lostgradient/storage-postgres']) {
+      if (await Bun.file(join(consumer, 'node_modules', absent, 'package.json')).exists()) {
+        throw new Error(
+          `${absent} was installed for a consumer that never imports ./oauth/postgres`,
+        );
+      }
+    }
+    const verificationFile = join(consumer, 'verify.mjs');
+    await Bun.write(
+      verificationFile,
+      `
+      import { strictEqual } from 'node:assert';
+      import { MemoryStorage } from '@lostgradient/storage';
+      import { createProtectedHttpHandler } from '@lostgradient/mcp/http';
+      import { OAuthStore, externalOAuth, hostedOAuth } from '@lostgradient/mcp/oauth';
+
+      strictEqual(typeof hostedOAuth, 'function');
+      const store = new OAuthStore(new MemoryStorage());
+      strictEqual(store instanceof OAuthStore, true);
+      const authority = { issuer: 'https://login.example.com', verifyAccessToken: async () => null, resolvePrincipal: async () => null };
+      strictEqual(externalOAuth(authority), authority);
+      const handler = createProtectedHttpHandler({
+        origin: 'https://equipment.example.com',
+        resourcePath: '/api/mcp',
+        issuer: authority.issuer,
+        scopes: [],
+        verifyAccessToken: authority.verifyAccessToken,
+        resolvePrincipal: authority.resolvePrincipal,
+        dispatch: () => new Response(),
+      });
+      const request = (origin) => new Request('https://equipment.example.com/api/mcp', { headers: { origin } });
+      strictEqual((await handler(request('https://equipment.example.com'))).status, 401);
+      strictEqual((await handler(request('https://other.example.com'))).status, 403);
+    `,
+    );
+    await $`node ${verificationFile}`.cwd(consumer);
+    await $`bun ${verificationFile}`.cwd(consumer);
+    await assertSingleStorage(consumer, ['mcp']);
+
+    // Case two: a consumer that installs the optional peers and imports ./oauth/postgres.
+    const installed: {
+      peerDependencies: Record<string, string>;
+      exports: Record<string, unknown>;
+    } = await Bun.file(join(consumer, 'node_modules/@lostgradient/mcp/package.json')).json();
+    // The peer is the exact Storage Postgres release the workflow was given, never a range.
+    const expectedStoragePostgres = rootScriptEnvironment()['STORAGE_POSTGRES_VERSION'];
+    if (!expectedStoragePostgres) {
+      throw new Error(
+        'Set STORAGE_POSTGRES_VERSION to the storage-postgres-version the tarball was packed with',
+      );
+    }
+    if (installed.peerDependencies['@lostgradient/storage-postgres'] !== expectedStoragePostgres) {
+      throw new Error(
+        `The storage-postgres peer is ${installed.peerDependencies['@lostgradient/storage-postgres']}, not exactly ${expectedStoragePostgres}`,
+      );
+    }
+    const peerConsumer = await mkdtemp(join(tmpdir(), 'corvidae-agent-library-peer-consumer-'));
+    try {
+      await Bun.write(join(peerConsumer, 'package.json'), '{"private":true,"type":"module"}');
+      const peers = ['@lostgradient/storage-postgres', 'pg'].map(
+        (name) => name + '@' + (installed.peerDependencies[name] ?? ''),
+      );
+      await $`npm install --ignore-scripts --no-audit --no-fund ${[...tarballs, ...peers]}`.cwd(
+        peerConsumer,
+      );
+      const peerVerification = join(peerConsumer, 'verify.mjs');
+      await Bun.write(
+        peerVerification,
+        `
+        import { strictEqual } from 'node:assert';
+        import { createPostgresGrantRevocationChannel, createPostgresOAuthStores } from '@lostgradient/mcp/oauth/postgres';
+
+        strictEqual(typeof createPostgresOAuthStores, 'function');
+        strictEqual(typeof createPostgresGrantRevocationChannel, 'function');
+      `,
+      );
+      await $`node ${peerVerification}`.cwd(peerConsumer);
+      await $`bun ${peerVerification}`.cwd(peerConsumer);
+      await assertSingleStorage(peerConsumer, ['mcp', 'storage-postgres']);
+    } finally {
+      await rm(peerConsumer, { recursive: true, force: true });
+    }
+    await reportRemovedEntryPoints(consumer, packageName, installed.exports);
   } else if (library === 'operative') {
     const bunTestingEntries = new Set([
       '@lostgradient/operative/decision-testing',
@@ -220,23 +532,13 @@ try {
          if (typeof MemoryStorage !== 'function') throw new Error('Storage did not export MemoryStorage');`,
     ];
     if (library !== 'armorer' && library !== 'conversationalist') {
-      for (const nested of [
+      await assertSingleStorage(consumer, [
         'storage',
         'storage-cloudflare',
         'storage-d1',
         'storage-postgres',
         'credentials',
-      ]) {
-        const copy = join(
-          consumer,
-          'node_modules/@lostgradient',
-          nested,
-          'node_modules/@lostgradient/storage',
-        );
-        if (await Bun.file(join(copy, 'package.json')).exists()) {
-          throw new Error(`${nested} installed its own copy of @lostgradient/storage`);
-        }
-      }
+      ]);
     }
     const verificationFile = join(consumer, 'verify.mjs');
     await Bun.write(verificationFile, tests.join('\n'));
