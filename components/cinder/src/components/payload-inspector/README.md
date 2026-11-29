@@ -10,7 +10,7 @@ What the Fields view draws:
 
 - Nothing to show: one muted line (`emptyLabel`), with no card, no switch and no copy button.
 - A value that is not an object: the value alone, in monospace. The header reads "1 value".
-- A few short pairs: one line, "Order ID 4471, Amount $42.00", labels regular and values bold.
+- A few short pairs: one line, "Order ID 4471, Amount $42.00", labels regular and values bold. The line wraps at the card's width and never cuts a value; its `title` still carries the whole text.
 - Many short pairs: a wrapping key and value grid sized to its content.
 - Anything else: one pair per row. A nested object is a collapsible tree (objects open, arrays closed); an array of scalars is a bulleted list; an array of objects that share keys is a table with real headers, capped at eight rows with "Showing 8 of 2,140" and Load more; an array of objects that do not share keys is one block of fields per item, headed "Item 1 of 3".
 - Long text clamps to two lines with Show all, and a unified patch goes through the diff viewer.

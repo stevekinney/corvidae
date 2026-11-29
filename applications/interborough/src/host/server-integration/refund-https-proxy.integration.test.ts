@@ -253,7 +253,7 @@ for (const row of [
       proxy.setPhase(phase);
       controller.abort();
       expect(await pending).toBe('aborted');
-      release.resolve();
+      await proxy.ingressAborted;
       const failure = await proxy.drain().then(
         () => undefined,
         (error: unknown) => error,
@@ -364,7 +364,7 @@ for (const row of [
       proxy.setPhase('identity-change');
       controller.abort();
       expect(await pending).toBe('aborted');
-      release.resolve();
+      await proxy.ingressAborted;
       const failure = await proxy.drain().then(
         () => undefined,
         (error: unknown) => error,

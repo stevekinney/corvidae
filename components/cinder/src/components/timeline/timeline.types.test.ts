@@ -31,6 +31,16 @@ const componentAcceptsSnapshot: Assignable<
   ComponentProps<typeof Timeline>
 > = true;
 
+// An event with no time passes an empty `timestamp` (and `datetime`); both stay required strings.
+const noTimestampEntry: Assignable<
+  { id: string; datetime: ''; timestamp: ''; title: string },
+  TimelineEntry
+> = true;
+
+test('an entry with an empty timestamp is a TimelineEntry', () => {
+  expect(noTimestampEntry).toBe(true);
+});
+
 test('Timeline public prop surface matches entry-driven API snapshot', () => {
   expect(aliasForward).toBe(true);
   expect(aliasBackward).toBe(true);

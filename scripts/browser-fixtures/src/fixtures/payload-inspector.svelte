@@ -19,6 +19,10 @@
   // with the envelope's keys in JSON only, and the JSON view shows the stored envelope. Drawn only
   // behind a query parameter, so the default fixture's baselines stay as they are.
   const envelope = new URLSearchParams(globalThis.location.search).get('envelope') === '1';
+  // Three cards holding a payload that chooses the inline layout, drawn only behind
+  // `?summaryWrap=1` so the default fixture's baselines stay as they are.
+  const summaryWrap = new URLSearchParams(globalThis.location.search).has('summaryWrap');
+  const summaryPayload = { url: 's3://media-uploads/resized/42.webp', width: 640, height: 480 };
   const stored = {
     kind: 'schedule',
     scheduleId: 'release-notes-digest',
@@ -45,6 +49,19 @@
   </div>
 {/if}
 
+{#if summaryWrap}
+  <!-- The same inline-layout payload in a 180px, a 343px and a 600px column. -->
+  <div data-testid="summary-wrap-180" class="summary-wrap-180">
+    <PayloadInspector value={summaryPayload} label="Result" />
+  </div>
+  <div data-testid="summary-wrap-343" class="summary-wrap-343">
+    <PayloadInspector value={summaryPayload} label="Result" />
+  </div>
+  <div data-testid="summary-wrap-600" class="summary-wrap-600">
+    <PayloadInspector value={summaryPayload} label="Result" />
+  </div>
+{/if}
+
 {#if new URLSearchParams(globalThis.location.search).has('pointer-targets')}
   <PayloadInspector
     label="Long payload"
@@ -55,6 +72,20 @@
 {/if}
 
 <style>
+  /* Column widths as multiples of the 4px spacing token, which the token-literal guard accepts:
+     180px, 343px and 600px at the default root size. */
+  .summary-wrap-180 {
+    inline-size: calc(var(--cinder-space-1) * 45);
+  }
+
+  .summary-wrap-343 {
+    inline-size: calc(var(--cinder-space-1) * 85.75);
+  }
+
+  .summary-wrap-600 {
+    inline-size: calc(var(--cinder-space-1) * 150);
+  }
+
   .payload-envelope-layout {
     inline-size: 20rem;
   }
