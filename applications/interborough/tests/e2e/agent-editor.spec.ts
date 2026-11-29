@@ -27,6 +27,11 @@ import { readBoxes } from './read-boxes.ts';
 
 const copy = AGENT_EDITOR_COPY.model;
 const WIDTHS = [375, 1280] as const;
+const MARKDOWN_INSTRUCTIONS_EXAMPLE = `## Role
+Use \`lookup-order\` to find customer purchases, explain status clearly, and never promise a refund before approval.
+
+## Rules
+Check the order first, state missing information plainly, protect private details, ask before risky actions, and offer a concise next step.`;
 
 test('/agents/:agent/edit keeps the named heading while its definition loads (43h)', async ({
   page,
@@ -194,6 +199,47 @@ for (const width of WIDTHS) {
     } finally {
       if (created) await removeAgent(request, agentId);
     }
+  });
+}
+
+for (const width of WIDTHS) {
+  test(`/agents/new shows the 41-word Markdown Instructions source at ${width} pixels`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/agents/new');
+    const instructions = page.getByRole('textbox', { name: AGENT_EDITOR_COPY.instructionsLabel });
+    await instructions.fill(MARKDOWN_INSTRUCTIONS_EXAMPLE);
+    const section = instructions.locator(
+      'xpath=ancestor::section[contains(@class, "cinder-form-section")]',
+    );
+    const title = section.locator('.cinder-form-section__title');
+    const meta = section.locator('.cinder-form-section__meta');
+    await instructions.scrollIntoViewIfNeeded();
+    await expect(meta).toHaveText('Markdown, 41 words');
+    await expect(page.locator('[data-markdown-source-token="heading"]')).toHaveText([
+      'Role',
+      'Rules',
+    ]);
+    await expect(page.locator('[data-markdown-source-token="code"]')).toHaveText('lookup-order');
+    await expect(meta).toBeInViewport();
+    await expect(instructions).toBeInViewport();
+    const {
+      meta: metaBox,
+      section: sectionBox,
+      title: titleBox,
+    } = await readBoxes(page, {
+      meta,
+      section,
+      title,
+    });
+    expect(metaBox.x + metaBox.width).toBeCloseTo(sectionBox.x + sectionBox.width, 1);
+    expect(metaBox.y + metaBox.height).toBeLessThanOrEqual(titleBox.y + titleBox.height + 1);
+    await captureForDesignReview(page, {
+      route: '/agents/new',
+      state: '41-word Markdown Instructions source',
+      source: 'agent-editor.spec.ts',
+    });
   });
 }
 

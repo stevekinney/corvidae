@@ -231,6 +231,7 @@
   <FormSection
     heading={copy.sections.instructions}
     meta={`${newCopy.instructionsFormat}, ${newCopy.wordCount(editor.instructionWords)}`}
+    metaAlign="end"
     columns={1}
   >
     <MarkdownEditor

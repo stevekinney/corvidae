@@ -129,6 +129,11 @@ describe('the New agent form', () => {
     expect(document.body.textContent).toContain(
       `${newCopy.instructionsFormat}, ${newCopy.wordCount(6)}`,
     );
+    expect(
+      container.querySelector(
+        '.cinder-form-section[data-meta-align="end"] .cinder-form-section__meta',
+      )?.textContent,
+    ).toBe(`${newCopy.instructionsFormat}, ${newCopy.wordCount(6)}`);
   });
 
   test('lists the chosen tools in one table, with risk in words and an Asks select at each tool’s default (rows 41k, 41l, 41m)', async () => {
