@@ -290,3 +290,32 @@ for (const width of WIDTHS) {
     });
   });
 }
+
+for (const width of [1280, 768, 375]) {
+  test(`/goals/:goal Summarize open refunds stop confirmation while checking at ${String(width)}px`, async ({
+    page,
+  }) => {
+    const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
+    await answerAsWorkingGoal(page);
+    await openGoal(page, `/goals/${encodeURIComponent(world.goals.summarizeRefunds)}`, width);
+    await page.getByRole('button', { name: 'Stop goal', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Stop Summarize open refunds?' });
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toContainText(
+      'Attempt 2 has finished and its result is being checked. Stopping cancels the check, and the work the attempt did stays in its run. No more attempts start. You can start the goal again later.',
+    );
+    const cancel = dialog.getByRole('button', { name: 'Keep running', exact: true });
+    await expect(cancel).toBeVisible();
+    const stop = dialog.getByRole('button', { name: 'Stop goal', exact: true });
+    await expect(stop).toBeEnabled();
+    await expect(stop.locator('svg')).toHaveCount(1);
+    await captureForDesignReview(page, {
+      route: '/goals/:goal',
+      state: 'stop goal confirmation while checking',
+      source: SOURCE,
+    });
+    await cancel.click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Stop goal', exact: true })).toBeEnabled();
+  });
+}
