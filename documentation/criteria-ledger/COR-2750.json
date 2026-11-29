@@ -1,7 +1,7 @@
 {
   "issue": "COR-2750",
   "branch": "codex/cor-2750-portable-workerd",
-  "checkedAt": "7a5903fcc1609145a47cfe472e6eaffe59278e5a",
+  "checkedAt": "6557b11855c21e8a1d89bf3f1b64ee682c138c42",
   "briefVersion": "d73788199fd9",
   "status": "READY",
   "criteria": [
@@ -13,7 +13,7 @@
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "Backchannel Workerd test passed HTTP and actual WebSocketPair JSON-RPC exchanges."
+      "evidence": "The same runRuntimeSmoke routine passed HTTP and actual WebSocketPair JSON-RPC exchanges on Workerd and Node."
     },
     {
       "id": "AC3",
