@@ -3,7 +3,7 @@ import * as matchers from '@testing-library/jest-dom/matchers';
 import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test';
 import { flushSync } from 'svelte';
 
-import { setupHappyDom } from '@lostgradient/testing';
+import { setupHappyDom, stubPrototypeMethod } from '@lostgradient/testing';
 
 expect.extend(matchers as Parameters<typeof expect.extend>[0]);
 setupHappyDom();
@@ -552,11 +552,10 @@ describe('MultiSelect', () => {
       })),
     });
 
-    const originalScrollIntoView = Element.prototype.scrollIntoView;
     let called = false;
-    Element.prototype.scrollIntoView = function () {
+    const restoreScrollIntoView = stubPrototypeMethod(Element.prototype, 'scrollIntoView', () => {
       called = true;
-    };
+    });
 
     try {
       const trigger = container.querySelector<HTMLButtonElement>('#fruits');
@@ -568,7 +567,7 @@ describe('MultiSelect', () => {
       await fireEvent.keyDown(listbox, { key: 'ArrowDown' });
       expect(called).toBe(true);
     } finally {
-      Element.prototype.scrollIntoView = originalScrollIntoView;
+      restoreScrollIntoView();
     }
   });
 

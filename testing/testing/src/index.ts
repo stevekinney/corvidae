@@ -26,6 +26,7 @@ export {
 } from './hang-guard.ts';
 export { ScenarioHangError, outcomeOf, rethrow } from './helpers/module-scope-outcome.ts';
 export { rejectionOf, throwingRejectionOf } from './helpers/promise-outcome.ts';
+export { stubPrototypeMethod } from './helpers/prototype-stub.ts';
 export { requiredInstance, requiredValue } from './helpers/required-value.ts';
 export {
   awakeTurns,

@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import { setupHappyDom } from '@lostgradient/testing';
+import { setupHappyDom, stubPrototypeMethod } from '@lostgradient/testing';
 import { flushSync } from 'svelte';
 
 setupHappyDom();
@@ -83,10 +83,14 @@ describe('SelectionPopover', () => {
   test('expanding focuses the composer without scrolling the page', async () => {
     const originalFocus = HTMLTextAreaElement.prototype.focus;
     let focusOptions: FocusOptions | undefined;
-    HTMLTextAreaElement.prototype.focus = function (options?: FocusOptions): void {
-      focusOptions = options;
-      originalFocus.call(this, options);
-    };
+    const restoreFocus = stubPrototypeMethod(
+      HTMLTextAreaElement.prototype,
+      'focus',
+      function (this: HTMLTextAreaElement, options?: FocusOptions): void {
+        focusOptions = options;
+        originalFocus.call(this, options);
+      },
+    );
 
     try {
       render(SelectionPopover, {
@@ -103,7 +107,7 @@ describe('SelectionPopover', () => {
 
       expect(focusOptions).toEqual({ preventScroll: true });
     } finally {
-      HTMLTextAreaElement.prototype.focus = originalFocus;
+      restoreFocus();
     }
   });
 

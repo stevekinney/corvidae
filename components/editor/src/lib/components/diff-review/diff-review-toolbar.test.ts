@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import { describe, expect, test } from 'bun:test';
 
-import { setupHappyDom } from '@lostgradient/testing';
+import { setupHappyDom, stubPrototypeMethod } from '@lostgradient/testing';
 
 setupHappyDom();
 
@@ -122,7 +122,6 @@ describe('DiffReview component toolbar: download', () => {
     });
     const originalCreateObjectURL = URL.createObjectURL;
     const originalRevokeObjectURL = URL.revokeObjectURL;
-    const originalClick = HTMLAnchorElement.prototype.click;
     let capturedBlob: Blob | undefined;
     let downloadedFilename: string | undefined;
     let revokedUrl: string | undefined;
@@ -133,15 +132,19 @@ describe('DiffReview component toolbar: download', () => {
     URL.revokeObjectURL = (url: string) => {
       revokedUrl = url;
     };
-    HTMLAnchorElement.prototype.click = function () {
-      downloadedFilename = this.download;
-    };
+    const restoreClick = stubPrototypeMethod(
+      HTMLAnchorElement.prototype,
+      'click',
+      function (this: HTMLAnchorElement) {
+        downloadedFilename = this.download;
+      },
+    );
     try {
       await fireEvent.click(getByText('Download JSON'));
     } finally {
       URL.createObjectURL = originalCreateObjectURL;
       URL.revokeObjectURL = originalRevokeObjectURL;
-      HTMLAnchorElement.prototype.click = originalClick;
+      restoreClick();
     }
     expect(requests).toEqual([['json', 'all']]);
     expect(downloadedFilename).toBe('review.json');
@@ -166,21 +169,20 @@ describe('DiffReview component toolbar: download', () => {
       onopendrafts: () => {},
     });
     const originalCreateObjectURL = URL.createObjectURL;
-    const originalClick = HTMLAnchorElement.prototype.click;
     let objectUrlsCreated = 0;
     let anchorsClicked = 0;
     URL.createObjectURL = () => {
       objectUrlsCreated += 1;
       return 'blob:unexpected-download';
     };
-    HTMLAnchorElement.prototype.click = function () {
+    const restoreClick = stubPrototypeMethod(HTMLAnchorElement.prototype, 'click', () => {
       anchorsClicked += 1;
-    };
+    });
     try {
       await fireEvent.click(getByText('Download JSON'));
     } finally {
       URL.createObjectURL = originalCreateObjectURL;
-      HTMLAnchorElement.prototype.click = originalClick;
+      restoreClick();
     }
     expect(getByRole('alert').textContent).toBe('Save or discard drafts before export.');
     expect(objectUrlsCreated).toBe(0);

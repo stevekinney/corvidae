@@ -13,7 +13,7 @@
 import { afterAll, afterEach, describe, expect, test } from 'bun:test';
 import { createRawSnippet } from 'svelte';
 
-import { setupHappyDom } from '@lostgradient/testing';
+import { setupHappyDom, stubPrototypeMethod } from '@lostgradient/testing';
 import { appendUserMessage, createConversationHistory } from './builders.ts';
 
 setupHappyDom();
@@ -118,19 +118,26 @@ describe('Chat composer placement and footer', () => {
 describe('Chat composer area and the toast region', () => {
   const DOCKED_PROPERTY = '--_cinder-docked-action-bar-height';
   const originalRect = HTMLElement.prototype.getBoundingClientRect;
+  let restoreRect = (): void => {};
 
   afterEach(() => {
-    HTMLElement.prototype.getBoundingClientRect = originalRect;
+    restoreRect();
+    restoreRect = () => {};
     document.documentElement.style.removeProperty(DOCKED_PROPERTY);
   });
 
   /** happy-dom lays nothing out: the composer area is given a 150px box at the viewport's bottom. */
   function layOutComposerAtTheBottom(): void {
-    HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
-      if (!this.classList.contains('chat-input-area')) return originalRect.call(this);
-      const bottom = window.innerHeight;
-      return { top: bottom - 150, bottom, height: 150 } as DOMRect;
-    };
+    restoreRect();
+    restoreRect = stubPrototypeMethod(
+      HTMLElement.prototype,
+      'getBoundingClientRect',
+      function (this: HTMLElement) {
+        if (!this.classList.contains('chat-input-area')) return originalRect.call(this);
+        const bottom = window.innerHeight;
+        return { top: bottom - 150, bottom, height: 150 } as DOMRect;
+      },
+    );
   }
 
   test('a docked composer area lifts the toasts above its top, and stops when it unmounts', () => {

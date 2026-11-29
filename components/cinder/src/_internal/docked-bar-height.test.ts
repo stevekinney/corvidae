@@ -5,7 +5,7 @@
  * docked action bar or a chat's composer on it) reach the top of the higher one, and a bar that is
  * not docked to the bottom, or not drawn, does not count.
  */
-import { setupHappyDom } from '@lostgradient/testing';
+import { setupHappyDom, stubPrototypeMethod } from '@lostgradient/testing';
 import { afterAll, afterEach, beforeAll, describe, expect, test } from 'bun:test';
 
 setupHappyDom();
@@ -14,14 +14,18 @@ const { DOCKED_BAR_HEIGHT_PROPERTY, trackDockedBar } = await import('./docked-ba
 type Box = { top: number; bottom: number };
 
 const boxes = new Map<Element, Box>();
-const originalRect = HTMLElement.prototype.getBoundingClientRect;
 const stops: Array<() => void> = [];
+let restoreRect = (): void => {};
 
 beforeAll(() => {
-  HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
-    const box = boxes.get(this) ?? { top: 0, bottom: 0 };
-    return { ...box, height: box.bottom - box.top } as DOMRect;
-  };
+  restoreRect = stubPrototypeMethod(
+    HTMLElement.prototype,
+    'getBoundingClientRect',
+    function (this: HTMLElement) {
+      const box = boxes.get(this) ?? { top: 0, bottom: 0 };
+      return { ...box, height: box.bottom - box.top } as DOMRect;
+    },
+  );
 });
 
 afterEach(() => {
@@ -32,7 +36,7 @@ afterEach(() => {
 });
 
 afterAll(() => {
-  HTMLElement.prototype.getBoundingClientRect = originalRect;
+  restoreRect();
 });
 
 /** Tracks a bar whose box runs from `top` to `bottom`, measured from the top of the viewport. */
