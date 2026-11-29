@@ -3,7 +3,9 @@
  * costed run counts that amount in place of the estimate for that request: in the accumulator, the
  * run total, the `costEstimate`, the cost limits and the usage event.
  */
-import { TypedEventTarget } from '@lostgradient/lifecycle';
+import { createManualRuntimeServices, TypedEventTarget } from '@lostgradient/lifecycle';
+import { MemoryStorage, textValueStore } from '@lostgradient/storage';
+import { Engine } from '@lostgradient/weft';
 import { createTool } from 'armorer';
 import { createTestToolbox } from 'armorer/testing';
 import { describe, expect, it } from 'bun:test';
@@ -14,12 +16,15 @@ import { noToolCalls } from './conditions/predicates';
 import { totalAccumulatedCost } from './cost-budget';
 import { createCostBudgetMonitor } from './cost-budget-monitor';
 import { type AccumulatedCost, estimateCost, reportedAccumulatedCost } from './cost-estimation';
+import { readRunStateFromCheckpoint } from './durable/active-run-result-reconstruction';
+import { createCheckpointStore } from './durable/checkpoint-store';
 import { UsageAccumulatedEvent } from './events';
 import { createRunState, executeLoop } from './loop';
+import { RUN_ENVELOPE_SCHEMA_VERSION, runReportSchema } from './run-envelope';
 import { computeCostEstimate } from './run-lifecycle';
 import { accumulateUsage } from './run-step-support';
 import { withEnhancedStreaming } from './streaming/enhanced-streaming';
-import type { StreamCustomEvent, StreamEventMap } from './streaming/types';
+import type { StreamCustomEvent, StreamEvent, StreamEventMap } from './streaming/types';
 import type { GenerateResponse, RunOptions, StreamingGenerateFunction, TokenUsage } from './types';
 
 /** One dollar per million tokens in, two out. */
@@ -201,6 +206,37 @@ describe('totals of a reported cost', () => {
   });
 });
 
+describe('a parsed run report keeps the reported component', () => {
+  it('AC5: costEstimate.reportedCost survives runReportSchema, and the parts still sum to the total', async () => {
+    const result = await executeLoop({
+      generate: scripted([reporting(0.004), reporting(0.006)]),
+      toolbox: createTestToolbox([nextTool]),
+      conversation: new Conversation(),
+      stopWhen: noToolCalls(),
+      costEstimation,
+    });
+    const estimate = result.costEstimate;
+    if (estimate === undefined) throw new Error('expected a cost estimate');
+    const parsed = runReportSchema.parse({
+      schemaVersion: RUN_ENVELOPE_SCHEMA_VERSION,
+      runId: 'report',
+      status: 'succeeded',
+      usage: result.usage,
+      costEstimate: estimate,
+      parts: [],
+    });
+    expect(parsed.costEstimate?.reportedCost).toBeCloseTo(0.01, 12);
+    const parts = parsed.costEstimate;
+    expect(
+      (parts?.promptCost ?? 0) +
+        (parts?.completionCost ?? 0) +
+        (parts?.cacheWriteCost ?? 0) +
+        (parts?.cacheReadCost ?? 0) +
+        (parts?.reportedCost ?? 0),
+    ).toBeCloseTo(parts?.totalCost ?? Number.NaN, 12);
+  });
+});
+
 describe('cost limits count a reported cost', () => {
   it('AC6: the cost budget monitor stops after the second of two $0.01 requests at a $0.015 limit', () => {
     const monitor = createCostBudgetMonitor({ budget: 0.015, model: 'cheap', pricing });
@@ -226,16 +262,34 @@ describe('cost limits count a reported cost', () => {
 });
 
 describe('resuming from a checkpoint written before reported costs', () => {
-  /** A cursor as an earlier build stored it: no `reportedCost` on the usage or the accumulator. */
-  const stored = JSON.parse(
-    '{"totalUsage":{"prompt":150000,"completion":4000,"total":154000},' +
-      '"cost":{"promptCost":0.15,"completionCost":0.008,"cacheWriteCost":0,"cacheReadCost":0}}',
-  ) as { totalUsage: TokenUsage; cost: AccumulatedCost };
-
-  it('AC8: keeps the same accumulated cost and costEstimate', () => {
-    const runState = createRunState();
-    runState.totalUsage = { ...stored.totalUsage };
-    runState.cost = { ...stored.cost };
+  /** A stored cursor as an earlier build wrote it: no `reportedCost` on the usage or the accumulator. */
+  it('AC8: keeps the same accumulated cost and costEstimate', async () => {
+    const storedCursor = await Bun.file(
+      new URL('../test/fixtures/cursor-before-reported-cost.json', import.meta.url),
+    ).text();
+    const runId = 'before-reported-cost';
+    const storage = new MemoryStorage();
+    const values = textValueStore(storage, { disposeUnderlyingStorage: false });
+    const checkpointStore = createCheckpointStore(values);
+    await values.set(`durable-run:${runId}:cursor`, storedCursor);
+    const engine = await Engine.create({ storage, recover: false, workflows: {}, activities: {} });
+    let restored;
+    try {
+      restored = await readRunStateFromCheckpoint(
+        { engine, checkpointStore },
+        runId,
+        createManualRuntimeServices(),
+      );
+    } finally {
+      engine[Symbol.dispose]();
+    }
+    const runState = restored.runState;
+    expect(runState.cost).toEqual({
+      promptCost: 0.15,
+      completionCost: 0.008,
+      cacheWriteCost: 0,
+      cacheReadCost: 0,
+    });
 
     const before = computeCostEstimate(runState.totalUsage, costEstimation, runState.cost);
     expect(before?.totalCost).toBeCloseTo(0.158, 12);
@@ -263,10 +317,24 @@ describe('a streamed step', () => {
         if (usage) streamed.push(usage);
       },
     );
+    // The provider's stream, as an adapter's normalizer yields it: the `stream:usage` event is
+    // emitted by hand, and the adapter folds it into the response's usage.
+    const providerStream: StreamEvent[] = [
+      { type: 'stream:text-delta', content: 'done', accumulated: 'done' },
+      { type: 'stream:usage', usage: reporting(0.007) },
+    ];
     const streaming: StreamingGenerateFunction = async ({ streaming: handle }) => {
-      handle.update('do');
-      handle.update('done');
-      return { content: 'done', toolCalls: [], usage: reporting(0.007) };
+      let content = '';
+      let usage: TokenUsage | undefined;
+      for (const event of providerStream) {
+        if (event.type === 'stream:text-delta') {
+          content = event.accumulated;
+          handle.update(content);
+        } else if (event.type === 'stream:usage') {
+          usage = event.usage;
+        }
+      }
+      return { content, toolCalls: [], ...(usage === undefined ? {} : { usage }) };
     };
 
     const result = await executeLoop({
