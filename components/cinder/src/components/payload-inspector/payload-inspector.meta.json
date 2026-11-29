@@ -7,7 +7,8 @@
   "useWhen": [
     "Inspecting workflow inputs, signal payloads, activity results, or API response bodies in a dashboard.",
     "Displaying a structured payload with a visible label, byte size, and copy affordance.",
-    "Reading a payload as data first, with the raw JSON one switch away."
+    "Reading a payload as data first, with the raw JSON one switch away.",
+    "Reading a few short pairs as one line that wraps at the card's width and never cuts a value."
   ],
   "avoidWhen": [
     { "reason": "Rendering a raw code block only — use code-block directly instead." },
