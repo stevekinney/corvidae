@@ -36,12 +36,13 @@
     ConfirmDialog,
     DescriptionList,
     ErrorState,
+    Link,
     PageHeader,
     Skeleton,
     StaleRegion,
     StatusDot,
   } from '@lostgradient/cinder';
-  import { RotateCcw, Square } from '@lucide/svelte';
+  import { Info, RotateCcw, Square } from '@lucide/svelte';
   import { createQueries, createQuery, useQueryClient } from '@tanstack/svelte-query';
 
   import { usePageLabel } from '../../app/breadcrumbs.svelte.ts';
@@ -348,6 +349,11 @@
         label=""
         aria-hidden="true"
       />{/snippet}
+    {#snippet infoGlyph()}<Info
+        data-testid="goal-note-info"
+        aria-hidden="true"
+        size={16}
+      />{/snippet}
     <!-- Why Start again is held sits beneath it, in the header's caption under the actions
          (row 67p), tied to the button by its own aria-describedby. -->
     {#snippet providerReason()}
@@ -411,13 +417,13 @@
           class="ib-goal__note"
           data-testid="goal-note"
           data-tone={note.tone}
-          {...note.tone === 'warning' ? { icon: amberDot } : {}}
+          icon={note.tone === 'warning' ? amberDot : infoGlyph}
         >
           {note.text}
           {#snippet action()}
             {#if note.link !== undefined}
               {@const path = notePath(note.link.target)}
-              <a href={router.href(path)}>{note.link.label}</a>
+              <Link variant="more" href={router.href(path)}>{note.link.label}</Link>
             {/if}
           {/snippet}
         </Callout>

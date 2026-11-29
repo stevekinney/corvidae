@@ -682,6 +682,8 @@ describe('a goal’s page', () => {
           status: 'exhausted',
           terminalReason: 'attempt-limit-reached',
           closedAt: '2026-10-19T09:00:00.000Z',
+          attempts: ATTEMPTS,
+          usage: { attempts: 2, steps: 2, tokens: 2, costUsd: null, durationMs: 120_000 },
         }),
       ],
       { path: '/goals/goal-1' },
@@ -690,7 +692,16 @@ describe('a goal’s page', () => {
     const again = await view.findByRole('link', { name: GOALS_COPY.detail.startAgainAction });
     expect(again.getAttribute('href')).toBe('/goals/new?from=goal-1');
     expect(again.getAttribute('aria-disabled')).toBeNull();
-    expect(view.getByTestId('goal-note').textContent).toContain('Gave up');
+    const note = view.getByTestId('goal-note');
+    expect(note.getAttribute('data-cinder-variant')).toBe('neutral');
+    expect(note.textContent).toContain(
+      'Gave up after 2 attempts. The check was never met. Open the last attempt to see what the agent produced, or start again with the same prompt and check.',
+    );
+    expect(within(note).getByTestId('goal-note-info').getAttribute('aria-hidden')).toBe('true');
+    const attempt = within(note).getByRole('link', { name: 'Open attempt 2' });
+    expect(attempt.classList).toContain('cinder-link');
+    expect(attempt.getAttribute('data-variant')).toBe('more');
+    expect(attempt.getAttribute('href')).toBe('/runs/run-b');
     again.click();
     expect(router.pathname).toBe('/goals/new');
   });

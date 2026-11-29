@@ -44,7 +44,7 @@
     Skeleton,
   } from '@lostgradient/cinder';
   import type { DataTableColumn } from '@lostgradient/cinder';
-  import { Database } from '@lucide/svelte';
+  import { Database, Search } from '@lucide/svelte';
   import { createInfiniteQuery, createQuery, useQueryClient } from '@tanstack/svelte-query';
 
   import { RETRY_LABEL } from '../../app/copy/views.ts';
@@ -194,6 +194,14 @@
     ),
   );
   const filtered = $derived(group !== '' || text !== '' || start !== '' || end !== '');
+  const filteredGroup = $derived(applied.group === '' ? copy.allGroups : groupName(applied.group));
+  const noMatches = $derived({
+    title: copy.noMatches.title(applied.mode === 'prefix' ? applied.text : '', filteredGroup),
+    description: copy.noMatches.description(
+      applied.mode === 'prefix' ? applied.text : '',
+      filteredGroup,
+    ),
+  });
   const zoneLabel = formatTimeZoneLabel(Date.now(), { style: 'long' });
 
   const groupOptions = $derived([
@@ -405,11 +413,13 @@
       <EmptyState
         kind="filtered"
         headingLevel={2}
-        title={copy.noMatches.title}
-        description={copy.noMatches.description}
+        title={noMatches.title}
+        description={noMatches.description}
         clearFiltersLabel={copy.noMatches.clear}
         onClearFilters={clearFilters}
-      />
+      >
+        {#snippet icon()}<Search aria-hidden="true" />{/snippet}
+      </EmptyState>
     {:else}
       <EmptyState
         kind="first-use"

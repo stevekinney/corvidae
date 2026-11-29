@@ -33,14 +33,6 @@ export function tierOf(tool: CatalogTool): ToolTier {
   return tool.tier ?? 'unclassified';
 }
 
-/** The badge variant that matches how much a tier can do. */
-export function tierVariant(tier: ToolTier): 'success' | 'warning' | 'danger' | 'neutral' {
-  if (tier === 'read-only') return 'success';
-  if (tier === 'mutating') return 'warning';
-  if (tier === 'dangerous') return 'danger';
-  return 'neutral';
-}
-
 /** The words for a tier. */
 export function tierLabel(tier: ToolTier): string {
   return TOOL.tier[tier];
