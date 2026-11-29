@@ -18,6 +18,11 @@
     display: flex;
     flex-direction: column;
     min-inline-size: 0;
+    /* The one height every control in the row is painted at: a medium Button's, in any density
+     * and on any pointer. A coarse pointer raises `--cinder-control-height-*` to 44px, and the
+     * comfortable density lifts a medium Select to 48px; neither reaches the row. The 44px touch
+     * target is each control's hit area, which takes no layout space. */
+    --_cinder-filter-bar-control-height: var(--_cinder-painted-height-md);
   }
 
   /* The root is the last place focus can land when the control that held it was removed. */
@@ -67,8 +72,14 @@
     min-inline-size: 11rem;
   }
 
-  .cinder-filter-bar[data-cinder-layout='narrow'] .cinder-filter-bar__menu-button {
-    min-block-size: var(--cinder-control-height-md);
+  /* Every Select the row draws, the segments' and the facets', is painted at the row's height. The
+   * density rule that lifts a medium Select to the `lg` step has fewer classes than this selector,
+   * so it loses on a fine pointer; a coarse pointer reaches the same height through the Select's
+   * own compact-touch rule, which also draws its 44px hit area. */
+  .cinder-filter-bar
+    .cinder-form-field
+    .cinder-select[data-cinder-presentation='listbox'].select-size-medium {
+    min-height: var(--_cinder-filter-bar-control-height);
   }
 
   /* In the narrow form the select shares the row with the Filter button and takes the rest. It is
@@ -142,7 +153,7 @@
     display: inline-flex;
     align-items: center;
     box-sizing: border-box;
-    min-block-size: var(--cinder-control-height-md);
+    min-block-size: var(--_cinder-filter-bar-control-height);
     border: 1px dashed var(--cinder-border-control);
     border-radius: var(--cinder-radius-full);
     background: transparent;
@@ -210,6 +221,24 @@
     border-end-end-radius: var(--cinder-radius-full);
   }
 
+  /* On a coarse pointer a chip stays its painted height; each of its buttons reaches the 44px touch
+   * target through a positioned pseudo-element that takes no layout space, as a Button draws it.
+   * `min()` leaves a button already 44px or larger alone. */
+  @media (any-pointer: coarse) {
+    button.cinder-filter-bar__chip-trigger,
+    .cinder-filter-bar__chip-remove {
+      position: relative;
+    }
+
+    button.cinder-filter-bar__chip-trigger::before,
+    .cinder-filter-bar__chip-remove::before {
+      content: '';
+      position: absolute;
+      inset-block: min(0px, calc((100% - var(--cinder-touch-target-min)) / 2));
+      inset-inline: min(0px, calc((100% - var(--cinder-touch-target-min)) / 2));
+    }
+  }
+
   @media (hover: hover) {
     .cinder-filter-bar__chip:not([data-cinder-disabled], [data-cinder-applied]):hover {
       background: var(--cinder-surface-hover);
@@ -247,9 +276,10 @@
    * ---------------------------------------- */
 
   /* The chip's own toolbar density is 28px; the bar's controls are one height, so the toggle is
-   * lifted to it. The extra classes outrank the chip's density rule. */
+   * lifted to it. The extra classes outrank the chip's density rule, and the chip draws its own
+   * 44px hit area on a coarse pointer. */
   .cinder-filter-bar .cinder-chip.cinder-filter-bar__toggle {
-    min-block-size: var(--cinder-control-height-md);
+    min-block-size: var(--_cinder-filter-bar-control-height);
     padding-inline: var(--cinder-space-3);
     font-size: var(--cinder-text-sm);
   }

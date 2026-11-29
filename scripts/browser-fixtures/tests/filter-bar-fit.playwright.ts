@@ -229,6 +229,143 @@ test.describe('FilterBar measures its controls, not what they draw past their bo
   });
 });
 
+// COR-2714: every control in the row is painted at a medium Button's height, on a fine pointer and
+// on touch, and on touch each control reaches the 44px target through its hit area alone.
+const SEGMENTS_SELECT = '.cinder-select[data-cinder-presentation="listbox"]';
+const ROW_CONTROLS = {
+  segments: '.cinder-segmented-control',
+  select: SEGMENTS_SELECT,
+  chip: '.cinder-filter-bar__chip',
+  search: '.cinder-search-field',
+  searchButton: '.cinder-filter-bar__search-button',
+  menuButton: '.cinder-filter-bar__menu-button',
+} as const;
+
+const HEIGHT_CASES: readonly {
+  layout: string;
+  width: number;
+  bar: string;
+  controls: readonly (keyof typeof ROW_CONTROLS)[];
+}[] = [
+  {
+    layout: 'narrow',
+    width: 375,
+    bar: 'Workflow filters',
+    controls: ['select', 'menuButton'],
+  },
+  {
+    layout: 'wide',
+    width: 1600,
+    bar: 'Workflow filters',
+    controls: ['segments', 'chip', 'search'],
+  },
+  {
+    layout: 'search-folded',
+    width: 1600,
+    bar: 'Run filters in a narrower column',
+    controls: ['segments', 'chip', 'searchButton'],
+  },
+  {
+    layout: 'medium',
+    width: 1600,
+    bar: 'Run filters with chips folded in order',
+    controls: ['select', 'chip', 'searchButton', 'menuButton'],
+  },
+];
+
+for (const pointer of [
+  { name: 'a fine pointer', touch: false },
+  { name: 'touch', touch: true },
+]) {
+  for (const { layout, width, bar: barName, controls } of HEIGHT_CASES) {
+    test(`the ${layout} bar draws every control at a medium Button's height on ${pointer.name}`, async ({
+      browser,
+    }) => {
+      const context = await browser.newContext({
+        viewport: { width, height: 900 },
+        hasTouch: pointer.touch,
+        isMobile: pointer.touch,
+      });
+      try {
+        const page = await context.newPage();
+        await page.goto(FILTER_BAR_ROUTE, { waitUntil: 'load' });
+        await page.evaluate(async () => {
+          await document.fonts.ready;
+        });
+        expect(await page.evaluate(() => matchMedia('(any-pointer: coarse)').matches)).toBe(
+          pointer.touch,
+        );
+        const bar = page.getByRole('search', { name: barName });
+        await expect(bar).toHaveAttribute('data-cinder-layout', layout);
+        await bar.scrollIntoViewIfNeeded();
+
+        // The token a medium Button paints at, in the page's own density.
+        const buttonHeight = await page.evaluate(() => {
+          const probe = document.createElement('div');
+          probe.style.position = 'absolute';
+          probe.style.inlineSize = '1px';
+          probe.style.blockSize = 'var(--_cinder-painted-height-md)';
+          document.body.append(probe);
+          const height = probe.getBoundingClientRect().height;
+          probe.remove();
+          return height;
+        });
+        expect(buttonHeight).toBeGreaterThan(0);
+
+        const measured = await bar.evaluate((root, selectors) => {
+          return Object.entries(selectors).flatMap(([kind, selector]) =>
+            [...root.querySelectorAll<HTMLElement>(selector)].flatMap((control) => {
+              const box = control.getBoundingClientRect();
+              if (box.width === 0 || box.height === 0) return [];
+              const centerX = box.left + box.width / 2;
+              const centerY = box.top + box.height / 2;
+              const reaches = (x: number, y: number): boolean => {
+                const found = document.elementFromPoint(x, y);
+                return found !== null && control.contains(found);
+              };
+              return [
+                {
+                  kind,
+                  height: box.height,
+                  tallEnough: reaches(centerX, centerY - 21) && reaches(centerX, centerY + 21),
+                  wideEnough:
+                    box.width >= 44 ||
+                    (reaches(centerX - 21, centerY) && reaches(centerX + 21, centerY)),
+                },
+              ];
+            }),
+          );
+        }, ROW_CONTROLS);
+
+        for (const kind of controls) {
+          expect(
+            measured.filter((control) => control.kind === kind).length,
+            `${layout} bar draws a ${kind}`,
+          ).toBeGreaterThan(0);
+        }
+        for (const control of measured) {
+          expect(
+            Math.abs(control.height - buttonHeight),
+            `${control.kind} height`,
+          ).toBeLessThanOrEqual(1);
+          if (pointer.touch) {
+            expect(control.tallEnough, `${control.kind} hit area is 44px tall`).toBe(true);
+            expect(control.wideEnough, `${control.kind} hit area is 44px wide`).toBe(true);
+          }
+        }
+        // The Filter menu button is a real medium Button, so the select beside it matches it.
+        const menuButton = bar.locator(ROW_CONTROLS.menuButton);
+        if ((await menuButton.count()) > 0) {
+          const box = await menuButton.boundingBox();
+          expect(Math.abs((box?.height ?? 0) - buttonHeight)).toBeLessThanOrEqual(1);
+        }
+      } finally {
+        await context.close();
+      }
+    });
+  }
+}
+
 /** Whether the folded Status select shows its prefix and its value, and cuts the value short. */
 async function statusTrigger(bar: Locator): Promise<{
   valueText: string;
