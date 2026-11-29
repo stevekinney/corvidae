@@ -46,7 +46,7 @@
 
 <style>
   .stacked-list-item-separators-fixture {
-    inline-size: min(100%, 60rem);
+    inline-size: 100%;
     margin-block-end: var(--cinder-space-4);
   }
 </style>
