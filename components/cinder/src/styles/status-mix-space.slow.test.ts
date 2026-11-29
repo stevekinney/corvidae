@@ -10,7 +10,7 @@ import { join } from 'node:path';
 
 import { expect, test } from 'bun:test';
 
-import { colorMixCalls } from './status-mix-space-support.ts';
+import { colorMixCalls } from './status-mix-space.test-support.ts';
 
 const repositoryRoot = join(import.meta.dir, '..', '..', '..', '..');
 const SOURCES = new Glob('{components,packages,applications}/*/src/**/*.{css,svelte}');

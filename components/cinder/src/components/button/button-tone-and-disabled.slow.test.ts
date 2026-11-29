@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 
 import { expect, test } from 'bun:test';
 
-import { retoningSelectors } from './button-retoning-support.ts';
+import { retoningSelectors } from './button-retoning.test-support.ts';
 
 const sourceDirectory = fileURLToPath(new URL('../..', import.meta.url));
 

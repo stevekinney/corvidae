@@ -8,7 +8,7 @@
 
 import { expect, test } from 'bun:test';
 
-import { PSEUDO_ON_REPLACED } from './no-pseudo-on-replaced-inputs-support.ts';
+import { PSEUDO_ON_REPLACED } from './no-pseudo-on-replaced-inputs.test-support.ts';
 
 test('the pattern catches the shapes it exists for', () => {
   for (const selector of [

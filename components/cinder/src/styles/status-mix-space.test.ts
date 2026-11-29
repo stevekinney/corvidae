@@ -7,7 +7,7 @@
 
 import { expect, test } from 'bun:test';
 
-import { colorMixCalls } from './status-mix-space-support.ts';
+import { colorMixCalls } from './status-mix-space.test-support.ts';
 
 test('the scan recognizes a multi-line oklch status mix', () => {
   const [mix] = colorMixCalls(

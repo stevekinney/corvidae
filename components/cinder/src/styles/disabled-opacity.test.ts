@@ -16,7 +16,7 @@
 
 import { expect, test } from 'bun:test';
 
-import { disabledFades } from './disabled-opacity-support.ts';
+import { disabledFades } from './disabled-opacity.test-support.ts';
 
 test('the matcher catches the shapes it exists for', () => {
   for (const css of [

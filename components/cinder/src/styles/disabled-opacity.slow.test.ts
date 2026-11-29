@@ -20,7 +20,7 @@ import { join } from 'node:path';
 import { Glob } from 'bun';
 import { expect, test } from 'bun:test';
 
-import { disabledFades } from './disabled-opacity-support.ts';
+import { disabledFades } from './disabled-opacity.test-support.ts';
 
 const sourceDirectory = join(import.meta.dir, '..');
 const STYLESHEETS = new Glob('**/*.css');

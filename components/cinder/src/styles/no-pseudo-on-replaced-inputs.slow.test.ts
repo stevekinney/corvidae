@@ -11,7 +11,7 @@ import { join } from 'node:path';
 
 import { expect, test } from 'bun:test';
 
-import { PSEUDO_ON_REPLACED } from './no-pseudo-on-replaced-inputs-support.ts';
+import { PSEUDO_ON_REPLACED } from './no-pseudo-on-replaced-inputs.test-support.ts';
 
 const repositoryRoot = join(import.meta.dir, '..', '..', '..', '..');
 const SOURCES = new Glob('{components,packages,applications}/*/src/**/*.{css,svelte}');

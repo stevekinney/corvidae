@@ -20,7 +20,7 @@ import { parse, type AtRule, type Container, type Document, type Rule } from 'po
 
 import { setupHappyDom } from '@lostgradient/testing';
 
-import { retoningSelectors } from './button-retoning-support.ts';
+import { retoningSelectors } from './button-retoning.test-support.ts';
 import type { ButtonVariant } from './button.types.ts';
 
 setupHappyDom();
