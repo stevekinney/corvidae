@@ -514,6 +514,8 @@ export const CONTRACT: Record<string, ComponentContract> = {
       optional: { optional: true, type_kind: 'TSBooleanKeyword', default: NO_DEFAULT },
       variant: { optional: true, type_kind: 'TSTypeReference', default: L('default') },
       appearance: { optional: true, type_kind: 'TSUnionType', default: NO_DEFAULT },
+      // COR-2823: a field drawn with the quiet edge on a settings row.
+      quietBorder: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
       inputAttachment: { optional: true, type_kind: 'TSTypeReference', default: NO_DEFAULT },
       size: { optional: true, type_kind: 'TSUnionType', default: L('md') },
       class: { optional: true, type_kind: 'TSStringKeyword', default: L(undefined) },
@@ -797,6 +799,8 @@ export const CONTRACT: Record<string, ComponentContract> = {
       size: { optional: true, type_kind: 'TSUnionType', default: L('md') },
       variant: { optional: true, type_kind: 'TSTypeReference', default: L('default') },
       appearance: { optional: true, type_kind: 'TSUnionType', default: NO_DEFAULT },
+      // COR-2823: a field drawn with the quiet edge on a settings row.
+      quietBorder: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
       tone: { optional: true, type_kind: 'TSTypeReference', default: L('default') },
       flush: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
       presentation: { optional: true, type_kind: 'TSTypeReference', default: L('native') },
