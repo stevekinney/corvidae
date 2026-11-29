@@ -619,6 +619,33 @@ test.describe('Health › Audit log on the sample world', () => {
     expect(widths.scroll).toBeLessThanOrEqual(widths.client);
   });
 
+  test('at 320 wide, an Agents row is whole and opens without horizontal clipping', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await answerAuditAsDesigned(page);
+    await openAudit(page);
+    await chooseAuditFilter(page, 'Who', 'Agents');
+
+    const row = rows(page).first();
+    await expect(row).toContainText('Tool runner');
+    await expect(row).toContainText('Asked to refund order 4471');
+    const cells = row.locator('th, td');
+    await expect(cells).toHaveCount(4);
+    const cellWidths = await cells.evaluateAll((all) =>
+      all.map((cell) => ({ client: cell.clientWidth, scroll: cell.scrollWidth })),
+    );
+    for (const cell of cellWidths) expect(cell.scroll).toBeLessThanOrEqual(cell.client);
+
+    await captureForDesignReview(page, {
+      route: '/health/audit',
+      state: 'Agents filtered at 320px',
+      source: SOURCE,
+    });
+    await row.click();
+    await expect(page.getByTestId('audit-detail')).toBeVisible();
+  });
+
   test('narrows by who, action and text, holds the filters in the address, and opens the first event each filter lists', async ({
     page,
   }) => {
