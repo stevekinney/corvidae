@@ -1,0 +1,29 @@
+{
+  "issue": "COR-2709",
+  "branch": "worktree-wf_3f97514c-230-2",
+  "checkedAt": "583040d6a5a207a2273d7c839909f8693fe6523b",
+  "briefVersion": "4ff210495a37",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "entries, manifests, workflow choices and storage-version input (9 inputs) added; all four packed locally, dependents take storage exactly, no inlined storage"
+    },
+    {
+      "id": "AC2",
+      "status": "not-met",
+      "evidence": "the publish:false workflow run needs the merged main commit; locally pack, publint, attw and Node/Bun verify passed for all four"
+    },
+    {
+      "id": "AC3",
+      "status": "not-met",
+      "evidence": "publication follows the merge, by the coordinator"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "published-exports.json and workspace-layout.md updated"
+    }
+  ]
+}
