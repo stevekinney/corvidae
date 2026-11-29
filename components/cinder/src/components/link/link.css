@@ -65,7 +65,11 @@
   .cinder-link[data-variant='more']::before {
     content: '';
     position: absolute;
-    inset-block: min(0px, calc((100% - var(--_cinder-link-hit)) / 2));
+    /* The height is the whole hit area, never the face less two halved insets: a face of 19.25px
+     * rounds each inset to a layout unit and left the area 43.98px. The face still wins when it is
+     * taller than the hit area. */
+    block-size: max(100%, var(--_cinder-link-hit));
+    inset-block-start: calc(50% - max(100%, var(--_cinder-link-hit)) / 2);
     inset-inline: min(0px, calc((100% - var(--_cinder-link-hit)) / 2));
   }
 
