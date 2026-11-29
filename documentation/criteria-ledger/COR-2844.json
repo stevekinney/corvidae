@@ -1,0 +1,24 @@
+{
+  "issue": "COR-2844",
+  "branch": "codex/cor-2844-native-page-style-guard",
+  "checkedAt": "2db90fac0a8ef3a621b45742c490fc50a77c1a62",
+  "briefVersion": "443cf5495de4",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "The host scan retains the isolated route exception and the native document source check covers the active template, builder, Velveteen response and Svelte components. The selected test exits 0."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "The selected test exits 0 with restrictive, allowed and missing-content native document policy cases."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "Only the existing host test and the required criteria ledger change."
+    }
+  ]
+}
