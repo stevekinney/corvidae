@@ -157,6 +157,20 @@ const PROTOCOL_VERSION = '1.0';
 /** The task states a task ends in. */
 const SETTLED_TASK_STATES: ReadonlySet<TaskState> = new Set(['completed', 'failed', 'canceled']);
 
+/** The cancel endpoint's protocol vocabulary for a durable task's terminal state. */
+function cancelStatusOfTask(task: TaskState): 'completed' | 'error' | 'aborted' {
+  switch (task) {
+    case 'canceled':
+      return 'aborted';
+    case 'failed':
+      return 'error';
+    case 'completed':
+      return 'completed';
+    default:
+      return 'error';
+  }
+}
+
 /** What the mount reads from the Bureau. */
 export type AgUiBureau = Pick<Bureau, 'addEventListener' | 'removeEventListener'> &
   AgUiStreamBureau &
@@ -571,7 +585,7 @@ export function createAgUiMount(
       held.status !== 'aborting' &&
       SETTLED_TASK_STATES.has(task.status)
     ) {
-      return json({ runId, status: held.status }, 200);
+      return json({ runId, status: cancelStatusOfTask(task.status) }, 200);
     }
     if (held !== undefined || !SETTLED_TASK_STATES.has(task.status)) {
       const outcome = await bureau.tasks.cancel(runId);
