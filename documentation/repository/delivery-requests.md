@@ -2,6 +2,14 @@
 
 `deliver.ts` lands only from a coordinator-approved request: a digest-pinned JSON file (`DeliveryRequest` in `scripts/chef/delivery-completion.ts`), an approval recorded against it in the execution state, and a `main.yml` run on the exact head bound to it. `scripts/chef/delivery-request.ts` writes all three and dry-runs the checks. Its header is the full usage; this file holds the reasoning.
 
+## Release ready work independently
+
+Deliver each verified issue or compatible batch as soon as its required checks, review and authorization are in place. Keep the project audit open independently. An unrelated unfinished audit row or blocked batch member does not hold a ready change. If splitting the batch releases independent work sooner, preserve each issue's scope and verify the resulting candidates.
+
+During an owner hold, keep ready candidates visible in the existing [execution record](../../.agents/skills/chef/references/execution-record.md#the-note). For each ready candidate record the issue, branch, exact base and head, check and review receipts, and the hold reason and release condition. On release, reconcile the queue with remote state, then deliver the ready candidates. Report which issues landed and their merge revisions. For anything stalled, name the failing observable or missing decision, who can resolve it, and the next action.
+
+Verify the exact candidate diff against its scoped issue criteria. For an app fix, trace the real route or entry point into any shared code, styles and tokens it relies on. If a prerequisite is absent from current `main` and the candidate, include it in the delivery or land it first. Capture the consumer screen on that candidate. A screenshot from a historical integration is evidence for that integration.
+
 ## Prepare, then check, then deliver
 
 Run coordinator commands from a trusted default-branch checkout with `bun --no-env-file`, using `delivery-request.ts prepare --worktree <candidate>` or `targeted-run.ts --worktree <candidate>` to supply the worker checkout as data. Before a new required dispatch, Chef dispatches or reuses the trusted default branch's credential-free hosted preflight for the exact candidate, merge base, and request. Retry the same command after that preflight finishes; a failed check, mismatched receipt, or changed candidate refuses the expensive dispatch. The workflow has no cache credentials and does not persist checkout credentials. Reading a request or recovering an existing run does not repeat the preflight. Discretionary dispatch still needs its own coordinator decision. A worker can continue to run its own copy without coordinator credentials.
