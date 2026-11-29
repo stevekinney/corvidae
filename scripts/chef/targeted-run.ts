@@ -50,7 +50,7 @@
 
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { relative, resolve } from 'node:path';
 
 import { candidatePreflight } from './candidate-preflight.ts';
 import { bindCandidateDispatch } from './discretionary-ci-decision.ts';
@@ -58,6 +58,8 @@ import { loadRepositoryConfig } from './repository-config.ts';
 
 import {
   changedFiles,
+  MANIFEST_PATH,
+  manifestSlugs,
   preparedSlugs,
   REPOSITORY_ROOT,
   repositoryContext,
@@ -221,10 +223,19 @@ function localDependencies(worktree: string): TargetedDependencies {
         cwd: command[0] === 'git' ? worktree : (options?.cwd ?? REPOSITORY_ROOT),
       }),
     exists: (path) => existsSync(resolve(worktree, path)),
-    knownSlugs: () =>
-      preparedSlugs((command, options) =>
+    knownSlugs: () => {
+      if (worktree !== REPOSITORY_ROOT) {
+        const manifest = resolve(worktree, relative(REPOSITORY_ROOT, MANIFEST_PATH));
+        if (!existsSync(manifest))
+          throw new UsageError(
+            'The candidate fixture manifest is missing. Run the worker’s focused checks first.',
+          );
+        return manifestSlugs(manifest);
+      }
+      return preparedSlugs((command, options) =>
         defaultRunner(command, { ...options, cwd: REPOSITORY_ROOT }),
-      ),
+      );
+    },
     context: (known) => repositoryContext(worktree, known),
   };
 }

@@ -153,11 +153,12 @@ export function validateInputs(
   dependencies: TargetedDependencies,
 ): string[] {
   const problems: string[] = [];
-  const known = dependencies.knownSlugs();
-  try {
-    parseComponentFilter(inputs.fixtureComponents.join(','), known);
-  } catch (error) {
-    problems.push(error instanceof Error ? error.message : String(error));
+  if (inputs.fixtureComponents.length > 0) {
+    try {
+      parseComponentFilter(inputs.fixtureComponents.join(','), dependencies.knownSlugs());
+    } catch (error) {
+      problems.push(error instanceof Error ? error.message : String(error));
+    }
   }
   for (const spec of inputs.fixtureSpecs)
     if (!FIXTURE_SPEC.test(spec) || !dependencies.exists(spec))

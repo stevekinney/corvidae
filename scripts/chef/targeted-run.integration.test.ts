@@ -40,7 +40,7 @@ describe('a plan reaching scripts/groom', () => {
 
 const scenarios = createScenarios();
 scenarios.scenario(
-  'trusted invocation reads the explicit worktree without loading its env file',
+  'trusted invocation reads the candidate fixture manifest without loading its env file',
   async () => {
     const scratch = join(REPOSITORY_ROOT, 'tmp/chef/chef-exact-sha-preflight');
     mkdirSync(scratch, { recursive: true });
@@ -50,9 +50,19 @@ scenarios.scenario(
       const tools = join(directory, 'tools');
       const witness = join(directory, 'witness');
       mkdirSync(join(candidate, 'applications/interborough/tests/e2e'), { recursive: true });
+      mkdirSync(join(candidate, 'scripts/browser-fixtures/.playwright'), { recursive: true });
       mkdirSync(tools);
       writeFileSync(join(candidate, '.env'), 'CHEF_CANDIDATE_ENV_SENTINEL=loaded\n');
       writeFileSync(join(candidate, 'applications/interborough/tests/e2e/example.spec.ts'), '');
+      writeFileSync(
+        join(candidate, 'scripts/browser-fixtures/.playwright/manifest.json'),
+        JSON.stringify({
+          digest: 'candidate-manifest',
+          entries: [
+            { name: 'Candidate only', slug: 'candidate-only', route: '/page/candidate-only' },
+          ],
+        }),
+      );
       writeFileSync(
         join(tools, 'git'),
         '#!/bin/bash\nprintf "%s|%s|%s\\n" "$PWD" "${CHEF_CANDIDATE_ENV_SENTINEL-unset}" "$*" >> "$WITNESS"\n',
@@ -70,6 +80,8 @@ scenarios.scenario(
           'chef/example',
           '--e2e-spec',
           'tests/e2e/example.spec.ts',
+          '--fixture-components',
+          'candidate-only',
           '--dry-run',
           '--json',
         ],
@@ -79,6 +91,9 @@ scenarios.scenario(
         },
       );
       expect(result.exitCode).toBe(0);
+      expect(JSON.parse(result.stdout.toString()).inputs.fixtureComponents).toEqual([
+        'candidate-only',
+      ]);
       const calls = readFileSync(witness, 'utf8');
       expect(calls).toContain(`${candidate}|unset|diff`);
       expect(calls).not.toContain('|loaded|');
