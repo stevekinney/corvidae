@@ -84,6 +84,16 @@ describe('StackedListItem status in a wide row', () => {
   });
 
   test('the status column keeps the documented 8rem (128px) width', () => {
-    expect(rowCss).toContain('calc(var(--_cinder-status-width, 8rem) + var(--cinder-space-3))');
+    const column = declarationsFor(
+      rowCss,
+      '.cinder-stacked-list-item--lines.cinder-stacked-list-item--status-column > .cinder-stacked-list-item__layout',
+    );
+    const track = (column.get('--_cinder-status-track') ?? '').replace(/\s+/g, ' ');
+    // The list may set the track (`statusTrack`); unset, the word's width falls back to 8rem, and
+    // the gap before the title is added to it.
+    expect(track).toBe(
+      'calc( var(--cinder-stacked-list-item-status-track, var(--_cinder-status-width, 8rem)) + var(--cinder-space-3) )',
+    );
+    expect(column.has('--_cinder-status-width')).toBe(false);
   });
 });
