@@ -917,7 +917,6 @@
         "openai": "catalog:",
       },
       "devDependencies": {
-        "@lostgradient/lifecycle": "workspace:*",
         "@lostgradient/testing": "workspace:*",
         "@lostgradient/typescript": "workspace:*",
         "@lostgradient/workerd-testing": "workspace:*",

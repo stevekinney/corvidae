@@ -93,8 +93,10 @@ type PendingToolCall = {
 
 /** What both factories share: the model, the rows it reads, the client, and the request they build. */
 function prepare<Client extends OpenAIClient | OpenAIStreamingClient>(
-  options: Omit<OpenRouterProviderOptions, 'client'> & { client?: Client | undefined },
+  callerOptions: Omit<OpenRouterProviderOptions, 'client'> & { client?: Client | undefined },
 ) {
+  // A snapshot: the options object is the caller's, and the request is built after an `await`.
+  const options = { ...callerOptions };
   const model = options.model;
   const common = resolveCommonParameters(options);
   const rows: readonly BackendDescriptor[] = (options.rows ?? []).filter(
@@ -189,8 +191,9 @@ export function createOpenRouterProvider(options: OpenRouterProviderOptions): Ge
   ): Promise<GenerateResponse> => {
     const stepEffort = effortFor(context);
     try {
-      const client = await getClient();
+      // The request first: it reads the caller's conversation and toolbox, before any other await.
       const { params, lineage } = await buildRequest(context, stepEffort);
+      const client = await getClient();
       // The signal goes in the SDK's request options, never the body.
       const requestOptions = context.signal ? { signal: context.signal } : undefined;
       const response: OpenRouterChatCompletion = await client.chat.completions.create(
@@ -248,8 +251,9 @@ export function createOpenRouterProviderStream(
     const stepEffort = effortFor(context);
     const { streaming } = context;
     try {
-      const client = await getClient();
+      // The request first: it reads the caller's conversation and toolbox, before any other await.
       const { params, lineage } = await buildRequest(context, stepEffort);
+      const client = await getClient();
       params['stream'] = true;
       // See createOpenRouterProvider: request options, not the body, so an abort closes the stream.
       const requestOptions = context.signal ? { signal: context.signal } : undefined;
