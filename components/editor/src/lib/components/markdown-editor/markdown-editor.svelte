@@ -138,11 +138,30 @@
   const sourceSegments = $derived(sourceHighlighting ? highlightMarkdownSource(value) : []);
   let sourceBackdrop = $state<HTMLDivElement | null>(null);
 
-  function syncSourceBackdropScroll(event: Event): void {
-    const textarea = event.currentTarget;
-    if (!(textarea instanceof HTMLTextAreaElement) || sourceBackdrop === null) return;
+  function synchronizeSourceHighlight(textarea: HTMLTextAreaElement): void {
+    if (sourceBackdrop === null) return;
     sourceBackdrop.scrollTop = textarea.scrollTop;
     sourceBackdrop.scrollLeft = textarea.scrollLeft;
+    sourceBackdrop.style.setProperty(
+      '--markdown-editor-source-scrollbar-gutter',
+      `${textarea.offsetWidth - textarea.clientWidth}px`,
+    );
+  }
+
+  function syncSourceBackdropScroll(event: Event): void {
+    const textarea = event.currentTarget;
+    if (!(textarea instanceof HTMLTextAreaElement)) return;
+    synchronizeSourceHighlight(textarea);
+  }
+
+  function sourceHighlightAttachment(element: HTMLElement): (() => void) | undefined {
+    if (!sourceHighlighting || !(element instanceof HTMLTextAreaElement)) return;
+    synchronizeSourceHighlight(element);
+    if (typeof ResizeObserver === 'undefined') return;
+
+    const observer = new ResizeObserver(() => synchronizeSourceHighlight(element));
+    observer.observe(element);
+    return () => observer.disconnect();
   }
 
   $effect(() => {
@@ -857,6 +876,7 @@
             aria-describedby={placeholders.describedBy(ariaDescribedby)}
             aria-multiline="true"
             {@attach sourceEditingAttachment}
+            {@attach sourceHighlightAttachment}
           />
         {/if}
       </div>
@@ -1025,6 +1045,9 @@
   }
 
   .markdown-editor-surface:has(.markdown-editor-source-highlight) {
+    display: flex;
+    flex: 1;
+    min-height: 0;
     position: relative;
   }
 
@@ -1057,6 +1080,8 @@
   .markdown-editor-surface:has(.markdown-editor-source-highlight)
     :global(textarea.markdown-editor.source-mode) {
     position: relative;
+    z-index: 1;
+    background: transparent;
     color: transparent;
     caret-color: var(--cinder-text-default);
   }
@@ -1072,6 +1097,10 @@
     inset: 0;
     overflow: hidden;
     padding: var(--cinder-space-4);
+    padding-inline-end: calc(
+      var(--cinder-space-4) + var(--markdown-editor-source-scrollbar-gutter, 0px)
+    );
+    z-index: 0;
     color: var(--cinder-text-default);
     font-family: var(--cinder-font-mono);
     font-size: var(--cinder-text-sm);

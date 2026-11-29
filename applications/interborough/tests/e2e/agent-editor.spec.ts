@@ -97,6 +97,7 @@ for (const width of WIDTHS) {
       await expect(instructions).toHaveValue(initial);
       const heading = page.locator('[data-markdown-source-token="heading"]');
       const code = page.locator('[data-markdown-source-token="code"]');
+      const backdrop = page.locator('.markdown-editor-source-highlight');
       await expect(heading).toHaveText('Role');
       await expect(code).toHaveText('lookup-order');
       const [headingColor, codeColor] = await Promise.all([
@@ -104,21 +105,92 @@ for (const width of WIDTHS) {
         code.evaluate((element) => getComputedStyle(element).color),
       ]);
       expect(headingColor).not.toBe(codeColor);
+      const { backdrop: backdropBox, instructions: instructionsBox } = await readBoxes(page, {
+        backdrop,
+        instructions,
+      });
+      expect(backdropBox.x).toBeCloseTo(instructionsBox.x, 1);
+      expect(backdropBox.y).toBeCloseTo(instructionsBox.y, 1);
+      expect(backdropBox.width).toBeCloseTo(instructionsBox.width, 1);
+      expect(backdropBox.height).toBeCloseTo(instructionsBox.height, 1);
+      const paint = await instructions.evaluate((textarea) => {
+        const surface = textarea.closest('.markdown-editor-surface');
+        const highlight = surface?.querySelector<HTMLElement>('.markdown-editor-source-highlight');
+        if (surface === null || highlight === null)
+          throw new Error('Source highlight surface is absent.');
+        const textareaStyle = getComputedStyle(textarea);
+        const surfaceStyle = getComputedStyle(surface);
+        const highlightStyle = getComputedStyle(highlight);
+        const number = (value: string): number => Number.parseFloat(value) || 0;
+        return {
+          background: textareaStyle.backgroundColor,
+          surfaceDisplay: surfaceStyle.display,
+          surfacePosition: surfaceStyle.position,
+          textareaZIndex: textareaStyle.zIndex,
+          highlightZIndex: highlightStyle.zIndex,
+          textareaContentWidth:
+            textarea.clientWidth -
+            number(textareaStyle.paddingLeft) -
+            number(textareaStyle.paddingRight),
+          highlightContentWidth:
+            highlight.clientWidth -
+            number(highlightStyle.paddingLeft) -
+            number(highlightStyle.paddingRight),
+        };
+      });
+      expect(paint.background).toBe('rgba(0, 0, 0, 0)');
+      expect(paint.surfaceDisplay).toBe('flex');
+      expect(paint.surfacePosition).toBe('relative');
+      expect(paint.textareaZIndex).toBe('1');
+      expect(paint.highlightZIndex).toBe('0');
+      expect(paint.highlightContentWidth).toBeCloseTo(paint.textareaContentWidth, 1);
       await captureForDesignReview(page, {
         route: '/agents/:agent/edit',
         state: 'Markdown Instructions source tokens',
         source: 'agent-editor.spec.ts',
       });
 
+      await instructions.fill(
+        Array.from(
+          { length: 24 },
+          (_line, index) =>
+            `Use \`lookup-order-${index}-${'detail '.repeat(16)}\` before replying.`,
+        ).join('\n'),
+      );
+      const sourceScroll = await instructions.evaluate((textarea) => {
+        const highlight = textarea
+          .closest('.markdown-editor-surface')
+          ?.querySelector<HTMLElement>('.markdown-editor-source-highlight');
+        if (highlight === null || highlight === undefined)
+          throw new Error('Source highlight surface is absent.');
+        textarea.scrollTop = textarea.scrollHeight;
+        textarea.dispatchEvent(new Event('scroll', { bubbles: true }));
+        const textareaStyle = getComputedStyle(textarea);
+        const highlightStyle = getComputedStyle(highlight);
+        const number = (value: string): number => Number.parseFloat(value) || 0;
+        return {
+          highlightContentWidth:
+            highlight.clientWidth -
+            number(highlightStyle.paddingLeft) -
+            number(highlightStyle.paddingRight),
+          highlightScrollTop: highlight.scrollTop,
+          textareaContentWidth:
+            textarea.clientWidth -
+            number(textareaStyle.paddingLeft) -
+            number(textareaStyle.paddingRight),
+          textareaScrollTop: textarea.scrollTop,
+        };
+      });
+      expect(sourceScroll.textareaScrollTop).toBeGreaterThan(0);
+      expect(sourceScroll.highlightScrollTop).toBe(sourceScroll.textareaScrollTop);
+      expect(sourceScroll.highlightContentWidth).toBeCloseTo(sourceScroll.textareaContentWidth, 1);
+
       await instructions.fill(updated);
+      await expect(code).toHaveText('issue-refund');
       await page.getByRole('button', { name: AGENT_EDITOR_COPY.saveAction }).click();
-      await expect
-        .poll(async () => {
-          const saved = await readAgent(request, agentId);
-          return saved.definition?.instructions;
-        })
-        .toBe(updated);
-      await expect(instructions).toHaveValue(updated);
+      await expect(page).toHaveURL(new RegExp(`/agents/${agentId}$`));
+      const saved = await readAgent(request, agentId);
+      expect(saved.definition?.instructions).toBe(updated);
     } finally {
       if (created) await removeAgent(request, agentId);
     }
