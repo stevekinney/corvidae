@@ -57,3 +57,46 @@ test('publishes the original artifact only after isolated consumer tests pass', 
     expect(download?.with?.['name']).toBeUndefined();
   }
 });
+
+const { on: trigger } = z
+  .object({
+    on: z.object({
+      workflow_dispatch: z.object({
+        inputs: z.record(
+          z.string(),
+          z.object({ options: z.array(z.string()).optional() }).passthrough(),
+        ),
+      }),
+    }),
+  })
+  .parse(
+    Bun.YAML.parse(
+      await Bun.file(
+        new URL('../.github/workflows/cinder-npm-release.yml', import.meta.url),
+      ).text(),
+    ),
+  );
+
+test('stays within the 25 inputs a workflow dispatch accepts', () => {
+  expect(Object.keys(trigger.workflow_dispatch.inputs).length).toBeLessThanOrEqual(25);
+});
+
+test('releases Backchannel, its Svelte bindings, its MCP mount and the MCP issuer', () => {
+  const inputs = trigger.workflow_dispatch.inputs;
+  for (const version of ['credentials-version', 'backchannel-version', 'mcp-version']) {
+    expect(Object.hasOwn(inputs, version), version).toBe(true);
+  }
+  const packages = ['backchannel', 'backchannel-svelte', 'mcp', 'backchannel-mcp'];
+  expect(inputs['package']?.options).toEqual(expect.arrayContaining(packages));
+
+  // Each package is named by the input check, the packer's case and the consumer test's case.
+  for (const step of [
+    jobs.package.steps.find((candidate) => candidate.id === 'inputs'),
+    jobs.package.steps.find((candidate) => candidate.run?.includes('pack-agent-library-release')),
+    jobs['test-package'].steps.find((candidate) =>
+      candidate.run?.includes('verify-agent-library-release'),
+    ),
+  ]) {
+    for (const name of packages) expect(step?.run, name).toContain(name);
+  }
+});

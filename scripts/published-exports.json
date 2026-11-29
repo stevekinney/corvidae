@@ -437,6 +437,67 @@
           "default": "./dist/index.js"
         }
       }
+    },
+    "@lostgradient/backchannel": {
+      "exports": {
+        ".": {
+          "types": "./dist/index.d.ts",
+          "default": "./dist/index.js"
+        },
+        "./client": {
+          "types": "./dist/client/index.d.ts",
+          "default": "./dist/client/index.js"
+        },
+        "./generator": {
+          "types": "./dist/generator.d.ts",
+          "default": "./dist/generator.js"
+        },
+        "./internals": {
+          "types": "./dist/internals.d.ts",
+          "default": "./dist/internals.js"
+        }
+      }
+    },
+    "@lostgradient/backchannel-svelte": {
+      "exports": {
+        ".": {
+          "types": "./dist/index.d.ts",
+          "default": "./dist/index.js"
+        },
+        "./provider": {
+          "types": "./dist/Provider.svelte.d.ts",
+          "svelte": "./dist/Provider.svelte",
+          "default": "./dist/Provider.svelte"
+        }
+      }
+    },
+    "@lostgradient/backchannel-mcp": {
+      "exports": {
+        ".": {
+          "types": "./dist/index.d.ts",
+          "default": "./dist/index.js"
+        },
+        "./velveteen": {
+          "types": "./dist/velveteen.d.ts",
+          "default": "./dist/velveteen.js"
+        }
+      }
+    },
+    "@lostgradient/mcp": {
+      "exports": {
+        "./http": {
+          "types": "./dist/http.d.ts",
+          "default": "./dist/http.js"
+        },
+        "./oauth": {
+          "types": "./dist/oauth/index.d.ts",
+          "default": "./dist/oauth/index.js"
+        },
+        "./oauth/postgres": {
+          "types": "./dist/oauth/postgres.d.ts",
+          "default": "./dist/oauth/postgres.js"
+        }
+      }
     }
   }
 }
