@@ -295,12 +295,59 @@ const conflict = await outcomeOf(async () => {
   expect(refs(w.origin, 'refs/heads/branch')).toBe(w.head);
 });
 
-// `origin/main` moves between the fetch and the push: a non-fast-forward rejection that changes nothing.
+/** Counts the pushes of a commit to `main` (never a branch delete) that pass through it. */
+function countingPushes(inner: Runner = isolated) {
+  const counter = { pushes: 0 };
+  const runner: Runner = (command, options) => {
+    if (command[1] === 'push' && command.at(-1)?.endsWith(':refs/heads/main') === true)
+      counter.pushes += 1;
+    return inner(command, options);
+  };
+  return { counter, runner };
+}
+
+/** The delivery operation as the execution state holds it. */
+function operationOf(w: World) {
+  const verification = loadDeliveryVerification(w.options.verification, w.verification);
+  return readExecutionSnapshot(verification.state).operations[verification.request.operationId];
+}
+
+/** A relaunch lands exactly one squash commit on `racing`, deletes the branch and confirms it. */
+async function expectOneCommitOnto(
+  w: World,
+  racing: string,
+  first: { pushes: number },
+): Promise<void> {
+  const { counter, runner } = countingPushes();
+  const relaunched = await directMerge(w.options, {
+    runner,
+    verification: w.verification,
+    guards: guardsPass,
+  });
+  expect(relaunched).toMatchObject({ merged: true, failedStep: null, base: racing });
+  const landed = refs(w.origin, 'refs/heads/main');
+  expect(relaunched.mergeCommit).toBe(landed);
+  expect(first.pushes + counter.pushes).toBe(2);
+  expect(git(w.origin, 'rev-list', '--count', `${racing}..${landed}`)).toBe('1');
+  expect(git(w.origin, 'rev-list', '--parents', '-n', '1', landed).split(' ')).toEqual([
+    landed,
+    racing,
+  ]);
+  expect(refs(w.origin, 'refs/heads/branch')).toBe('');
+  expect(operationOf(w)).toMatchObject({
+    outcome: 'observed',
+    observed: { state: 'confirmed-merge', mergeCommit: landed },
+  });
+}
+
+// `origin/main` moves between the fetch and the push: the non-fast-forward rejection is recorded
+// as refused on the push's own operation, and a relaunch lands one commit on the new base.
 const race = await outcomeOf(async () => {
   const w = await world();
   let racing = '';
+  const { counter, runner } = countingPushes();
   const report = await directMerge(w.options, {
-    runner: isolated,
+    runner,
     verification: w.verification,
     // The guards run after the fetch and before the push, so this is the window.
     guards: () => {
@@ -310,15 +357,85 @@ const race = await outcomeOf(async () => {
     },
   });
   expect(report).toMatchObject({ merged: false, mergeCommit: null, failedStep: 'merge' });
-  const verification = loadDeliveryVerification(w.options.verification, w.verification);
-  expect(
-    readExecutionSnapshot(verification.state).operations[verification.request.operationId],
-  ).toMatchObject({
-    outcome: 'unknown',
-    observed: { state: 'pending-provider-outcome', reviewedHead: w.head },
+  expect(report.detail).toContain('relaunch');
+  expect(operationOf(w)).toMatchObject({
+    outcome: 'unresolved',
+    observed: { state: 'provider-refused', reviewedHead: w.head },
   });
   expect(refs(w.origin, 'refs/heads/main')).toBe(racing);
   expect(refs(w.origin, 'refs/heads/branch')).toBe(w.head);
+  await expectOneCommitOnto(w, racing, counter);
+});
+
+// The same race, but the read after the rejected push fails too, so the receipt stays pending. The
+// relaunch finds the prepared commit absent from `main`, records it refused, and lands one commit.
+const strandedReceipt = await outcomeOf(async () => {
+  const w = await world();
+  let racing = '';
+  let pushed = false;
+  const { counter, runner } = countingPushes((command, options) => {
+    if (command[1] === 'push' && command.at(-1)?.endsWith(':refs/heads/main') === true) {
+      pushed = true;
+      return isolated(command, options);
+    }
+    if (pushed && command[1] === 'fetch')
+      return { code: 128, stdout: '', stderr: 'fatal: unable to access origin' };
+    return isolated(command, options);
+  });
+  const report = await directMerge(w.options, {
+    runner,
+    verification: w.verification,
+    guards: () => {
+      racing = commit(w.other, 'racing.txt', 'racing\n', 'Race main');
+      git(w.other, 'push', '-q', 'origin', 'main');
+      return guardsPass();
+    },
+  });
+  expect(report).toMatchObject({ merged: false, failedStep: 'merge' });
+  expect(operationOf(w)).toMatchObject({
+    outcome: 'unknown',
+    observed: { state: 'pending-provider-outcome' },
+  });
+  await expectOneCommitOnto(w, racing, counter);
+});
+
+// The push lands but its response is lost (exit 1): the relaunch finds the prepared commit on
+// `main` and confirms it, and never pushes a second commit.
+const lostResponse = await outcomeOf(async () => {
+  const w = await world();
+  const { counter, runner } = countingPushes((command, options) => {
+    const result = isolated(command, options);
+    if (command[1] === 'push' && command.at(-1)?.endsWith(':refs/heads/main') === true) {
+      expect(result.code).toBe(0);
+      return { code: 1, stdout: '', stderr: 'fatal: the remote end hung up unexpectedly' };
+    }
+    return result;
+  });
+  const report = await directMerge(w.options, {
+    runner,
+    verification: w.verification,
+    guards: guardsPass,
+  });
+  expect(report).toMatchObject({ merged: false, failedStep: 'merge' });
+  const landed = refs(w.origin, 'refs/heads/main');
+  expect(operationOf(w)).toMatchObject({
+    outcome: 'unknown',
+    observed: { state: 'pending-provider-outcome', mergeCommit: landed },
+  });
+  const relaunch = countingPushes();
+  const relaunched = await directMerge(w.options, {
+    runner: relaunch.runner,
+    verification: w.verification,
+    guards: guardsPass,
+  });
+  expect(relaunched).toMatchObject({ merged: true, failedStep: null, mergeCommit: landed });
+  expect(counter.pushes + relaunch.counter.pushes).toBe(1);
+  expect(refs(w.origin, 'refs/heads/main')).toBe(landed);
+  expect(refs(w.origin, 'refs/heads/branch')).toBe('');
+  expect(operationOf(w)).toMatchObject({
+    outcome: 'observed',
+    observed: { state: 'confirmed-merge', mergeCommit: landed },
+  });
 });
 
 // Owner decision, 2026-11-21: main moving after the evidence refuses a landing only on a merge
@@ -790,8 +907,16 @@ describe('directMerge against real Git', () => {
     rethrow(conflict);
   });
 
-  test('a push rejected because origin/main moved after the fetch changes nothing and keeps the branch', () => {
+  test('a push rejected because origin/main moved after the fetch is recorded refused, and a relaunch lands one commit on the new base', () => {
     rethrow(race);
+  });
+
+  test('a relaunch after a rejected push whose outcome went unread lands one commit on the new base', () => {
+    rethrow(strandedReceipt);
+  });
+
+  test('a push that landed but lost its response is confirmed on relaunch without a second push', () => {
+    rethrow(lostResponse);
   });
 
   test('a branch delete the remote refuses is step delete with merged true', () => {

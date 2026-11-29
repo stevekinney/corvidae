@@ -965,12 +965,6 @@ describe('filled controls paint a gap before the ring (COR-1498)', () => {
       expected: FILLED_BOX_SHADOW,
     },
     {
-      name: 'Calendar range start',
-      source: css('../components/calendar/calendar.css'),
-      selector: '.cinder-calendar__day[data-range-start]:focus-visible',
-      expected: FILLED_BOX_SHADOW,
-    },
-    {
       name: 'SelectionPopover submit',
       source: selectionPopoverCss,
       selector: '.cinder-selection-popover__submit:focus-visible',
@@ -998,6 +992,30 @@ describe('filled controls paint a gap before the ring (COR-1498)', () => {
       ).toBe(true);
     });
   }
+
+  test('Calendar range endpoints paint the filled ring on the visible face', () => {
+    const root = parse(css('../components/calendar/calendar.css'));
+    for (const endpoint of ['start', 'end']) {
+      const selector = `.cinder-calendar__day[data-range-${endpoint}]:focus-visible`;
+      const shadows = findRulesByNormalizedSelector(root, selector)
+        .filter((rule) => !isUnderForcedColors(rule))
+        .map((rule) => declValue(rule, '--_calendar-face-shadow'));
+      expect(shadows, selector).toContain(FILLED_BOX_SHADOW);
+    }
+
+    const shadow = 'var(--_calendar-face-shadow, none)';
+    const paintRules = findRulesByNormalizedSelector(root, '.cinder-calendar__day');
+    expect(paintRules.some((rule) => declValue(rule, 'box-shadow') === shadow)).toBe(true);
+    const coarseFace = findRulesByNormalizedSelector(root, '.cinder-calendar__day::before');
+    expect(
+      coarseFace.some(
+        (rule) =>
+          rule.parent?.type === 'atrule' &&
+          rule.parent.params.includes('pointer: coarse') &&
+          declValue(rule, 'box-shadow') === shadow,
+      ),
+    ).toBe(true);
+  });
 
   test('the filled formula and its private gap live in foundation.css', () => {
     const foundation = normalizeCssValue(css('../styles/foundation.css'));

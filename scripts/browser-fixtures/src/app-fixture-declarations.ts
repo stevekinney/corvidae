@@ -24,6 +24,7 @@ export const appFixtureDeclarations = {
   'find-bar': ['assertion'],
   form: ['assertion'],
   'guidance-region': ['assertion'],
+  'image-compare': ['assertion'],
   'inline-confirm': ['assertion'],
   'key-value-editor': ['assertion'],
   'modal-region': ['assertion'],
