@@ -91,6 +91,7 @@
   }
 
   const settingsPath = $derived(agentTabPath(id, 'settings'));
+  const referencesEditorPath = $derived(`${editPath}?section=references`);
 </script>
 
 {#snippet addInstructions()}
@@ -107,7 +108,7 @@
 {/snippet}
 
 {#snippet editorLink(label: string)}
-  <a href={router.href(editPath)}>{label}</a>
+  <a href={router.href(referencesEditorPath)}>{label}</a>
 {/snippet}
 
 <div class="ib-agent-instructions" data-testid="agent-instructions">
