@@ -1,7 +1,7 @@
 {
   "issue": "COR-2750",
   "branch": "codex/cor-2750-portable-workerd",
-  "checkedAt": "6557b11855c21e8a1d89bf3f1b64ee682c138c42",
+  "checkedAt": "408ad7b8fff43f71ec6daba06bf9dbb64f3552fa",
   "briefVersion": "d73788199fd9",
   "status": "READY",
   "criteria": [
@@ -13,7 +13,7 @@
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "The same runRuntimeSmoke routine passed HTTP and actual WebSocketPair JSON-RPC exchanges on Workerd and Node."
+      "evidence": "The shared runRuntimeSmoke routine executes inside workerd and on Node, with HTTP and actual WebSocketPair JSON-RPC exchanges. A separate host-driven Worker exchange also passes."
     },
     {
       "id": "AC3",

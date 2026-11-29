@@ -1,34 +1,68 @@
-import { createRuntimeSmokeHandler } from './runtime-smoke.ts';
+import { createRuntimeSmokeHandler, runRuntimeSmoke } from './runtime-smoke.ts';
 
 const handler = createRuntimeSmokeHandler();
 
 type WorkerSocket = WebSocket & { accept(): void };
 declare const WebSocketPair: new () => { 0: WorkerSocket; 1: WorkerSocket };
 
+async function upgradeSocket(request: Request): Promise<WorkerSocket | undefined> {
+  const pair = new WebSocketPair();
+  const server = pair[1];
+  const accepted = await handler.upgrade(request, {
+    upgrade(_request, { data }) {
+      const socket = {
+        data,
+        send: (message: string) => server.send(message),
+        close: (code?: number, reason?: string) => server.close(code, reason),
+      };
+      server.accept();
+      handler.websocket.open(socket);
+      server.addEventListener('message', (event) => {
+        if (typeof event.data === 'string') handler.websocket.message(socket, event.data);
+      });
+      server.addEventListener('close', () => handler.websocket.close(socket));
+      return true;
+    },
+  });
+  return accepted ? pair[0] : undefined;
+}
+
+async function exchangeWebSocket(url: URL, request: string): Promise<string> {
+  const socket = await upgradeSocket(new Request(url, { headers: { upgrade: 'websocket' } }));
+  if (socket === undefined) throw new Error('Worker WebSocket upgrade failed');
+  socket.accept();
+  try {
+    const reply = new Promise<string>((resolve, reject) => {
+      socket.addEventListener(
+        'message',
+        (event) => {
+          if (typeof event.data === 'string') resolve(event.data);
+          else reject(new Error('Worker WebSocket returned a non-text frame'));
+        },
+        { once: true },
+      );
+      socket.addEventListener('error', () => reject(new Error('Worker WebSocket failed')), {
+        once: true,
+      });
+    });
+    socket.send(request);
+    return await reply;
+  } finally {
+    socket.close();
+  }
+}
+
 export default {
   async fetch(request: Request): Promise<Response> {
+    if (new URL(request.url).pathname === '/smoke') {
+      await runRuntimeSmoke(new URL(request.url), exchangeWebSocket, (url, init) =>
+        handler(new Request(url, init)),
+      );
+      return new Response('ok');
+    }
     if (request.headers.get('upgrade') !== 'websocket') return handler(request);
-    const pair = new WebSocketPair();
-    const server = pair[1];
-    let upgraded = false;
-    const accepted = await handler.upgrade(request, {
-      upgrade(_request, { data }) {
-        const socket = {
-          data,
-          send: (message: string) => server.send(message),
-          close: (code?: number, reason?: string) => server.close(code, reason),
-        };
-        server.accept();
-        handler.websocket.open(socket);
-        server.addEventListener('message', (event) => {
-          if (typeof event.data === 'string') handler.websocket.message(socket, event.data);
-        });
-        server.addEventListener('close', () => handler.websocket.close(socket));
-        upgraded = true;
-        return true;
-      },
-    });
-    if (!accepted || !upgraded) return new Response('Upgrade rejected', { status: 400 });
-    return new Response(null, { status: 101, webSocket: pair[0] } as ResponseInit);
+    const socket = await upgradeSocket(request);
+    if (socket === undefined) return new Response('Upgrade rejected', { status: 400 });
+    return new Response(null, { status: 101, webSocket: socket } as ResponseInit);
   },
 };
