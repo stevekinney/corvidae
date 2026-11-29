@@ -1,11 +1,15 @@
-import { typesafeProvider } from './index.ts';
+import { typesafeProvider, type TypesafePeerLoader } from './index.ts';
 
 /** Exercises the Typesafe provider catalog without a network request. */
-export async function runRuntimeSmoke(): Promise<void> {
+export async function runRuntimeSmoke(
+  peerLoader?: TypesafePeerLoader,
+  outbound?: typeof globalThis.fetch,
+): Promise<void> {
   let requests = 0;
   const fetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
     requests += 1;
     if (init?.method !== 'POST') throw new Error('Typesafe request was not a POST.');
+    if (outbound !== undefined) return outbound(_input, init);
     return new Response(
       JSON.stringify({
         model: 'jev-smoke',
@@ -20,6 +24,7 @@ export async function runRuntimeSmoke(): Promise<void> {
     model: 'jev',
     apiKey: 'smoke-key',
     fetch,
+    ...(peerLoader === undefined ? {} : { peerLoader }),
   });
   const decision = await model.decide({ kind: 'boolean', question: 'Is this portable?' });
   if (decision.value !== true || requests !== 1)

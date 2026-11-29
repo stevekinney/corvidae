@@ -220,10 +220,11 @@ export function createTypesafeJev(
   } catch (cause) {
     throw new DecisionProviderUnavailableError(PROVIDER, PEERS_MESSAGE, { cause });
   }
+  const loadPeers = loader.load.bind(loader);
   // The first `decide` starts the import; concurrent calls share it; a failure is not cached.
   let loaded: Promise<{ peers: TypesafePeers; adapter: unknown }> | undefined;
   const ensureLoaded = (): Promise<{ peers: TypesafePeers; adapter: unknown }> => {
-    loaded ??= loader.load().then(
+    loaded ??= loadPeers().then(
       (peers) => ({
         peers,
         adapter: peers.createTypesafeDecider(
@@ -334,6 +335,9 @@ function wireKey(index: number): string {
  * Jev's failures (an HTTP error, a rejected key) reject `decide` with the
  * peer's own error, which carries a numeric `status`; they are not retried.
  */
-export function typesafeJev(options: TypesafeJevOptions): DecisionModel {
-  return createTypesafeJev(options, importTypesafePeers);
+export function typesafeJev(
+  options: TypesafeJevOptions,
+  loader = importTypesafePeers,
+): DecisionModel {
+  return createTypesafeJev(options, loader);
 }

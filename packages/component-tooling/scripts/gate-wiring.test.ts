@@ -59,6 +59,7 @@ describe("Cinder's own gates", () => {
     expect(findGateInvocations(readPackageScripts(), ['lint'])).toEqual([
       `${TOOLING}/check-prop-conventions.ts src/components`,
       `${TOOLING}/check-test-cleanup.ts`,
+      `${TOOLING}/check-hot-path-tests.ts`,
       `${TOOLING}/check-aggregator-completeness.ts`,
       `${TOOLING}/check-component-css-raw-colors.ts --strict`,
       `${TOOLING}/check-component-constraints.ts`,
