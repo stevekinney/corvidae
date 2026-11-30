@@ -503,7 +503,8 @@
         "**/*.test.ts",
         "**/*.integration.test.ts",
         "**/*.slow.test.ts",
-        "src/fixture-worker.ts"
+        "src/fixture-worker.ts",
+        "scripts/test-consumer.ts!"
       ],
       "project": ["src/**/*.ts!", "!src/**/*.test.ts!", "scripts/**/*.ts"]
     },
