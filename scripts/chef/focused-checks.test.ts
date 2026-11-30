@@ -455,6 +455,31 @@ function dependencies(
 describe('runChecks', () => {
   const options = { base: 'origin/main', json: false, dryRun: false };
 
+  test('leaves routine PR root lint to hosted CI and keeps direct tests', async () => {
+    const { runner } = fakeRunner({ changed: ['packages/weft/src/a.ts'] });
+    const deps = dependencies(runner);
+    const result = await runChecks('/repo', { ...options, pullRequest: true }, deps);
+    expect(result.code).toBe(0);
+    expect(deps.executed).toEqual([
+      expect.stringContaining('prettier --check'),
+      expect.stringContaining('turbo run lint typecheck'),
+      expect.stringContaining('turbo run test'),
+    ]);
+    expect(result.output).toContain('pending broader obligation: lint:root on the pull request');
+  });
+
+  test('keeps local root lint for CI and root tooling changes even on the PR route', () => {
+    for (const path of [
+      'scripts/chef/a.ts',
+      '.github/workflows/pull-request.yml',
+      'configuration/typescript/base.json',
+    ]) {
+      expect(
+        planSteps({ ...planInput([path]), pullRequest: true }).map((step) => step.name),
+      ).toContain('lint:root');
+    }
+  });
+
   test('runs every step, keeps going after a failure and names the failed ones', async () => {
     const { runner } = fakeRunner({ changed: ['scripts/chef/a.ts'] });
     const deps = dependencies(runner, { 'lint:root': 1, typecheck: 2 });
