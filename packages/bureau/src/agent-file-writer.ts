@@ -442,13 +442,16 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
             // An interrupted source write can have committed. Never remove a document if the
             // authoritative source already lists it or we cannot read back the outcome.
             const entries = await source.load().catch(() => undefined);
-            const current = entries?.find((entry) => entry.id === id);
-            const currentText = current === undefined ? undefined : decodeAgentFile(current.bytes);
-            const parsed = currentText === undefined ? undefined : parseAgentFile(id, currentText);
+            const persisted = entries?.find((entry) => entry.id === id);
+            const persistedText =
+              persisted === undefined ? undefined : decodeAgentFile(persisted.bytes);
+            const persistedFile =
+              persistedText === undefined ? undefined : parseAgentFile(id, persistedText);
             if (
               entries !== undefined &&
-              (current === undefined ||
-                (parsed?.ok === true && !parsed.file.definition.references?.includes(path)))
+              (persisted === undefined ||
+                (persistedFile?.ok === true &&
+                  !persistedFile.file.definition.references?.includes(path)))
             ) {
               await sibling.rollback();
             }
