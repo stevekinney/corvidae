@@ -70,7 +70,7 @@ import { constants } from 'node:os';
 import { join } from 'node:path';
 import { SELECTION_VARIABLE, writeManifest, type Manifest } from '../affected-tests-manifest.ts';
 import { ISOLATED_SUFFIXES } from '../affected-tests.ts';
-import { computedPathTests } from '../computed-path-tests.ts';
+import { computedPathSpecs, computedPathTests } from '../computed-path-tests.ts';
 import { terminateProcessGroup } from '../process-group.ts';
 import { directoryGlob, workspaceParentDirectories } from '../workspace-directories.ts';
 import {
@@ -735,6 +735,7 @@ export async function runChecks(
           isolated: selected.isolated,
         };
 
+  const directPaths = candidates.filter((path) => !browserTests.includes(path)).toSorted();
   const steps = planSteps({
     changed,
     existing: changed.filter(exists),
@@ -748,6 +749,11 @@ export async function runChecks(
       `${browserTests.join(', ')} launch a browser, which workers never run on the host, so no lane runs them; only the full \`main.yml\` CI run does.`,
     );
   const broader = broaderObligations(browserTests);
+  // A rule's Playwright specifications run in CI alone; name each so the receipt carries it.
+  for (const spec of computedPathSpecs(changed, exists))
+    broader.push(
+      `${spec} is related browser evidence for this change: run it in CI (\`bun scripts/chef/targeted-run.ts --e2e-spec ${spec.replace('applications/interborough/', '')}\`).`,
+    );
   if (options.pullRequest && !steps.some((step) => step.name === 'lint:root'))
     broader.unshift('lint:root on the pull request must pass before merging.');
   const results: StepResult[] = [];
@@ -776,7 +782,13 @@ export async function runChecks(
   if (options.json)
     return {
       code,
-      output: JSON.stringify({ ok, steps: results, warnings, broaderObligations: broader }),
+      output: JSON.stringify({
+        ok,
+        steps: results,
+        warnings,
+        directTests: directPaths,
+        broaderObligations: broader,
+      }),
     };
   const named = (group: StepResult[]) => group.map((step) => step.name).join(', ');
   const summary = options.dryRun
@@ -788,6 +800,9 @@ export async function runChecks(
       }`;
   const lines = [
     ...warnings.map((warning) => `focused-checks: warning: ${warning}`),
+    ...(directPaths.length > 0
+      ? [`focused-checks: ${directPaths.length} direct test(s) selected: ${directPaths.join(', ')}`]
+      : []),
     ...(options.dryRun ? results.map((step) => `  ${step.name}: ${step.command}`) : []),
     ...killed.map((step) => `focused-checks: ${step.name}: killed by ${step.signal}`),
     ...hung.map(

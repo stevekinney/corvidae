@@ -21,14 +21,20 @@
  */
 
 export interface ComputedPathRule {
-  /** A changed path under any of these prefixes arms the rule. */
-  changed: readonly string[];
+  /** A changed path under any of these prefixes, or matching any of these patterns, arms the rule. */
+  changed: readonly (string | RegExp)[];
   /** The workspace directory that holds the tests, `''` for the repository root. */
   workspace: string;
   /** The tests the rule selects: exact repository-relative paths, or patterns over them. */
   tests: readonly (string | RegExp)[];
   /** What the tests read that no import reaches. */
   reads: string;
+  /**
+   * Playwright specifications the change also needs as related evidence. No fast lane can run one,
+   * so the planners name it for CI instead: `computeEvidencePlan` adds it to the end-to-end specs,
+   * and the focused checks list it as a pending obligation.
+   */
+  specs?: readonly string[];
 }
 
 const CINDER = 'components/cinder/';
@@ -36,6 +42,19 @@ const CHAT = 'components/chat/';
 const EDITOR = 'components/editor/';
 const TERMINAL = 'components/terminal/';
 const PLAYGROUND = 'applications/playground/';
+const INTERBOROUGH_ROUTES = 'applications/interborough/src/routes/';
+
+/**
+ * The Bureau sources that make up its operation contract: the files that define an operation, the
+ * shared operation schemas, the handler's registry, and the workspace field inventory. A Bureau
+ * change outside them (a store, a runtime, a test) does not arm the contract rules.
+ */
+const BUREAU_OPERATION_CONTRACT: readonly (string | RegExp)[] = [
+  /^packages\/bureau\/src\/(?:http\/)?(?:management\/)?[^/]+-operations?\.ts$/,
+  'packages/bureau/src/http/management/management-schemas.ts',
+  'packages/bureau/src/http/create-bureau-handler.ts',
+  'packages/bureau/src/http/workspace-projection-fields.json',
+];
 
 export const computedPathRules: readonly ComputedPathRule[] = [
   {
@@ -118,6 +137,28 @@ export const computedPathRules: readonly ComputedPathRule[] = [
     reads: 'Bureau sources by a path it computes',
   },
   {
+    changed: [...BUREAU_OPERATION_CONTRACT],
+    workspace: 'packages/bureau',
+    tests: [
+      'packages/bureau/src/http/wire-golden.test.ts',
+      'packages/bureau/src/http/operation-descriptions.test.ts',
+      'packages/bureau/src/http/bureau-handler-authorization.test.ts',
+      'packages/bureau/src/http/workspace-privacy.test.ts',
+    ],
+    reads:
+      'the served operations, their schemas and descriptions, through the handler: the OpenRPC, OpenAPI and AsyncAPI goldens (regenerate with `(cd packages/bureau && bun scripts/update-wire-golden.ts)`), every operation description, an authorization probe of every operation, and the workspace field inventory (COR-2928)',
+  },
+  {
+    changed: [...BUREAU_OPERATION_CONTRACT],
+    workspace: 'applications/interborough',
+    tests: [
+      'applications/interborough/src/host/scope-gate.test.ts',
+      'applications/interborough/src/host/scope-classification.test.ts',
+    ],
+    reads:
+      "the Bureau operation sources, to classify each operation that may write under an Interborough API scope or an explicit exemption in the host's scope gate (COR-2928)",
+  },
+  {
     changed: ['packages/memory/src/'],
     workspace: 'packages/memory',
     tests: ['packages/memory/test/create-in-memory-evidence-projection-storage.test.ts'],
@@ -165,6 +206,38 @@ export const computedPathRules: readonly ComputedPathRule[] = [
     tests: ['scripts/check-playwright-collection.test.ts'],
     reads: 'the component libraries browser harnesses by a path it computes',
   },
+  {
+    changed: [`${INTERBOROUGH_ROUTES}agents/`],
+    workspace: 'applications/interborough',
+    tests: [
+      `${INTERBOROUGH_ROUTES}agents/agent-pages.test.ts`,
+      `${INTERBOROUGH_ROUTES}agents/agent-tabs.test.ts`,
+    ],
+    reads:
+      'the rendered Agent frame, header and tab error surface that every Agent route source shapes (COR-2926)',
+  },
+  {
+    changed: [
+      `${INTERBOROUGH_ROUTES}agent-editor/agent-editor-form.svelte`,
+      `${INTERBOROUGH_ROUTES}agent-editor/agent-editor-model-field.svelte`,
+      `${INTERBOROUGH_ROUTES}agent-editor/agent-editor-models.ts`,
+      `${INTERBOROUGH_ROUTES}agent-editor/agent-editor-page.svelte`,
+      `${INTERBOROUGH_ROUTES}agent-editor/agent-editor-saved-model.svelte`,
+      `${INTERBOROUGH_ROUTES}agent-editor/agent-editor-state.svelte.ts`,
+    ],
+    workspace: 'applications/interborough',
+    tests: [
+      `${INTERBOROUGH_ROUTES}agent-editor/agent-editor-new-form.test.ts`,
+      `${INTERBOROUGH_ROUTES}agent-editor/agent-editor-page.test.ts`,
+      `${INTERBOROUGH_ROUTES}agent-editor/agent-editor-model-field.test.ts`,
+      `${INTERBOROUGH_ROUTES}agent-editor/agent-editor-models.test.ts`,
+      `${INTERBOROUGH_ROUTES}agent-editor/agent-editor-tool-picker.test.ts`,
+      `${INTERBOROUGH_ROUTES}agent-editor/agent-try-drawer.test.ts`,
+    ],
+    specs: ['applications/interborough/tests/e2e/first-run.spec.ts'],
+    reads:
+      'the model an agent starts with and whether a field is required, as the create form, the model picker and Try before save each render it (COR-2926)',
+  },
 ];
 
 export interface ComputedPathSelection {
@@ -176,6 +249,14 @@ export interface ComputedPathSelection {
   reason: string;
 }
 
+/** Whether a changed path arms a rule: it starts with a prefix, or a pattern matches it. */
+const armsRule = (changed: readonly string[], rule: ComputedPathRule): boolean =>
+  changed.some((path) =>
+    rule.changed.some((entry) =>
+      typeof entry === 'string' ? path.startsWith(entry) : entry.test(path),
+    ),
+  );
+
 const matches = (test: string | RegExp, path: string): boolean =>
   typeof test === 'string' ? test === path : test.test(path);
 
@@ -184,9 +265,7 @@ export function computedPathTests(
   changed: readonly string[],
   paths: Iterable<string>,
 ): ComputedPathSelection[] {
-  const armed = computedPathRules.filter((rule) =>
-    changed.some((path) => rule.changed.some((prefix) => path.startsWith(prefix))),
-  );
+  const armed = computedPathRules.filter((rule) => armsRule(changed, rule));
   if (armed.length === 0) return [];
   const found = new Map<string, ComputedPathSelection>();
   for (const path of paths) {
@@ -196,4 +275,20 @@ export function computedPathTests(
     }
   }
   return [...found.values()].toSorted((a, b) => a.path.localeCompare(b.path));
+}
+
+/**
+ * The Playwright specifications a change selects by rule, that exist. They are
+ * related evidence for CI, never a fast-lane test. Pure.
+ */
+export function computedPathSpecs(
+  changed: readonly string[],
+  exists: (path: string) => boolean,
+): string[] {
+  const specs = new Set<string>();
+  for (const rule of computedPathRules) {
+    if (!armsRule(changed, rule)) continue;
+    for (const spec of rule.specs ?? []) if (exists(spec)) specs.add(spec);
+  }
+  return [...specs].toSorted();
 }

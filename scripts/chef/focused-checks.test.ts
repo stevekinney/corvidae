@@ -12,6 +12,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { rejectionOf } from '../../testing/testing/src/helpers/promise-outcome.ts';
 import type { Manifest } from '../affected-tests-manifest.ts';
+import { computedPathSpecs, computedPathTests } from '../computed-path-tests.ts';
 import {
   broaderObligations,
   diffSize,
@@ -317,11 +318,125 @@ describe('direct test selection', () => {
     ],
     ['package.json', 'scripts/chef/text-guards.test.ts'],
     ['package.json', 'scripts/owner-rules.test.ts'],
+    [
+      'applications/interborough/src/routes/agents/agent-detail.svelte',
+      'applications/interborough/src/routes/agents/agent-pages.test.ts',
+    ],
+    [
+      'applications/interborough/src/routes/agents/agent-hooks.svelte',
+      'applications/interborough/src/routes/agents/agent-tabs.test.ts',
+    ],
+    [
+      'applications/interborough/src/routes/agent-editor/agent-editor-state.svelte.ts',
+      'applications/interborough/src/routes/agent-editor/agent-editor-new-form.test.ts',
+    ],
+    [
+      'applications/interborough/src/routes/agent-editor/agent-editor-models.ts',
+      'applications/interborough/src/routes/agent-editor/agent-editor-model-field.test.ts',
+    ],
+    [
+      'applications/interborough/src/routes/agent-editor/agent-editor-state.svelte.ts',
+      'applications/interborough/src/routes/agent-editor/agent-try-drawer.test.ts',
+    ],
   ])('a change to %s runs %s', (changed, broken) => {
     const root = join(import.meta.dir, '../..');
     const exists = (path: string) => existsSync(join(root, path));
     expect(exists(broken), broken).toBe(true);
     expect(directTests([changed], exists, new Map(), [broken])).toContain(broken);
+  });
+
+  describe('the Bureau operation contract (COR-2928)', () => {
+    const root = join(import.meta.dir, '../..');
+    const exists = (path: string) => existsSync(join(root, path));
+    const bureau = 'packages/bureau/src/http';
+    const host = 'applications/interborough/src/host';
+    const contractTests = [
+      `${bureau}/wire-golden.test.ts`,
+      `${bureau}/operation-descriptions.test.ts`,
+      `${bureau}/bureau-handler-authorization.test.ts`,
+      `${bureau}/workspace-privacy.test.ts`,
+      `${host}/scope-gate.test.ts`,
+      `${host}/scope-classification.test.ts`,
+    ];
+    const select = (changed: string[]) => directTests(changed, exists, new Map(), contractTests);
+
+    test.each([
+      // COR-2428: the new `addreference` operation and the `modelClass` field both live here.
+      `${bureau}/management/agent-definitions-operations.ts`,
+      `${bureau}/management/management-schemas.ts`,
+      `${bureau}/create-bureau-handler.ts`,
+      `${bureau}/workspace-projection-fields.json`,
+      'packages/bureau/src/bureau-events-operation.ts',
+    ])(
+      'a change to %s selects the wire, description, authorization, privacy and host scope tests',
+      (changed) => {
+        for (const path of contractTests) expect(exists(path), path).toBe(true);
+        expect(select([changed])).toEqual(expect.arrayContaining(contractTests));
+      },
+    );
+
+    test('names why each is selected, with the command that regenerates a stale golden', () => {
+      const reasons = computedPathTests(
+        [`${bureau}/management/agent-definitions-operations.ts`],
+        contractTests,
+      ).map((selection) => selection.reason);
+      expect(reasons.length).toBe(contractTests.length);
+      expect(reasons.join('\n')).toContain('bun scripts/update-wire-golden.ts');
+    });
+
+    test('the specification lookup reads a pattern rule, and a Bureau change arms it without throwing', () => {
+      expect(() =>
+        computedPathSpecs([`${bureau}/management/agent-definitions-operations.ts`], () => true),
+      ).not.toThrow();
+    });
+
+    test('a Bureau change outside the operation contract leaves the group out', () => {
+      for (const changed of [
+        'packages/bureau/src/agent-catalog.ts',
+        `${bureau}/management/agent-definitions-operations.test.ts`,
+        `${bureau}/management/agent-definitions-fixtures.test-support.ts`,
+      ])
+        expect(
+          select([changed]).filter((path) => contractTests.includes(path)),
+          changed,
+        ).toEqual([]);
+    });
+  });
+
+  test('a rendered Agent route change selects the neighboring Agent route tests, and an unrelated route none (COR-2926)', () => {
+    const root = join(import.meta.dir, '../..');
+    const exists = (path: string) => existsSync(join(root, path));
+    const routes = 'applications/interborough/src/routes';
+    const testPaths = [
+      `${routes}/agents/agent-pages.test.ts`,
+      `${routes}/agents/agent-tabs.test.ts`,
+      `${routes}/agent-editor/agent-editor-new-form.test.ts`,
+      `${routes}/agent-editor/agent-editor-model-field.test.ts`,
+      `${routes}/agent-editor/agent-editor-tool-picker.test.ts`,
+      `${routes}/agent-editor/agent-try-drawer.test.ts`,
+    ];
+    for (const path of testPaths) expect(exists(path), path).toBe(true);
+    const select = (changed: string[]) => directTests(changed, exists, new Map(), testPaths);
+    // The COR-2427 header and Hooks tab changes, which left both tests unrun and red on main.
+    expect(select([`${routes}/agents/agent-hooks.svelte`])).toEqual([
+      `${routes}/agents/agent-pages.test.ts`,
+      `${routes}/agents/agent-tabs.test.ts`,
+    ]);
+    // Initial model selection reaches the create, picker and Try before save witnesses.
+    expect(select([`${routes}/agent-editor/agent-editor-state.svelte.ts`])).toEqual(
+      expect.arrayContaining([
+        `${routes}/agent-editor/agent-editor-new-form.test.ts`,
+        `${routes}/agent-editor/agent-editor-model-field.test.ts`,
+        `${routes}/agent-editor/agent-editor-tool-picker.test.ts`,
+        `${routes}/agent-editor/agent-try-drawer.test.ts`,
+      ]),
+    );
+    // Siblings aside, an unrelated route selects none of the Agent group.
+    for (const changed of [
+      `${routes}/schedules/schedule-list.svelte`,
+      `${routes}/agent-editor/agent-editor-copy.ts`,
+    ])
+      expect(select([changed]).filter((path) => testPaths.includes(path))).toEqual([]);
   });
 
   test('the repository document tests are picked up when a governed document changes', () => {
@@ -548,6 +663,29 @@ describe('runChecks', () => {
       expect.stringContaining('turbo run test'),
     ]);
     expect(result.output).toContain('pending broader obligation: lint:root on the pull request');
+  });
+
+  test('names the selected direct tests, and the first-run browser spec an editor change needs (COR-2926)', async () => {
+    const editor = 'applications/interborough/src/routes/agent-editor/agent-editor-state.svelte.ts';
+    const { runner } = fakeRunner({ changed: [editor] });
+    const withPaths = {
+      ...dependencies(runner),
+      testPaths: () => [
+        'applications/interborough/src/routes/agent-editor/agent-editor-new-form.test.ts',
+      ],
+    };
+    const result = await runChecks('/repo', options, withPaths);
+    expect(result.output).toMatch(
+      /\d+ direct test\(s\) selected: .*agent-editor-new-form\.test\.ts/u,
+    );
+    expect(result.output).toContain(
+      'pending broader obligation: applications/interborough/tests/e2e/first-run.spec.ts is related browser evidence',
+    );
+    const jsonResult = await runChecks('/repo', { ...options, json: true }, withPaths);
+    const json = JSON.parse(jsonResult.output);
+    expect(json.directTests).toContain(
+      'applications/interborough/src/routes/agent-editor/agent-editor-new-form.test.ts',
+    );
   });
 
   test('keeps root Markdown edits focused on the pull request route', () => {
