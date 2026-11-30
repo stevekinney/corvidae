@@ -118,18 +118,23 @@ async function startWithExitingSupervisor(
   }
 }
 
-test('a supervisor that exits before it listens, with startup still running, names its exit code', async () => {
-  const error = await startWithExitingSupervisor(() => undefined);
-  expect(error).toBeInstanceOf(Error);
-  expect((error as Error).message).toBe(
+const exitedWhileRunning = await startWithExitingSupervisor(() => undefined);
+const exitedAfterTerminate = await startWithExitingSupervisor(() => 'SIGTERM');
+const exitedAfterInterrupt = await startWithExitingSupervisor(() => 'SIGINT');
+
+test('a supervisor that exits before it listens, with startup still running, names its exit code', () => {
+  expect(exitedWhileRunning).toBeInstanceOf(Error);
+  expect((exitedWhileRunning as Error).message).toBe(
     "The connect host's supervisor exited with 0 before it listened.",
   );
 });
 
-test.each(['SIGTERM', 'SIGINT'] as const)(
+test.each([
+  ['SIGTERM', exitedAfterTerminate],
+  ['SIGINT', exitedAfterInterrupt],
+] as const)(
   'a supervisor that exits before it listens after %s names the stopped startup',
-  async (signal) => {
-    const error = await startWithExitingSupervisor(() => signal);
+  (signal, error) => {
     expect(error).toBeInstanceOf(Error);
     expect((error as Error).message).toBe(
       `The connect host's startup was stopped by ${signal}, so its supervisor exited with 0 before it listened.`,
