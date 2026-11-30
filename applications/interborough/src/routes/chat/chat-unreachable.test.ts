@@ -58,11 +58,7 @@ describe('the chat composer while the server does not answer', () => {
 
     monitor.reportReachable();
 
-    // Compare a boolean, never the element: a failing `toBeNull()` formats the happy-dom element in
-    // its message, which blocks the process for tens of seconds and grows it by gigabytes while the
-    // drawer is still leaving (COR-2781), so on a slow runner `waitFor`'s first poll took the shard
-    // down with no output.
-    await waitFor(() => expect(drawer() === null).toBe(true));
+    await waitFor(() => expect(drawer()).toBeNull());
     expect(composer()?.value).toBe('What did I approve yesterday?');
     expect(send()?.disabled).toBe(false);
   });
