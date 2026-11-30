@@ -294,6 +294,7 @@ describe('publishedModuleMap', () => {
       '@lostgradient/connected-apps': 'packages/connected-apps',
       '@lostgradient/credentials': 'packages/credentials',
       '@lostgradient/editor': 'components/editor',
+      '@lostgradient/hoard': 'packages/hoard',
       '@lostgradient/markdown': 'packages/markdown',
       '@lostgradient/mcp': 'packages/mcp',
       '@lostgradient/storage': 'packages/storage',

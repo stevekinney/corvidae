@@ -19,6 +19,7 @@ const library = z
     'connected-apps',
     'conversationalist',
     'credentials',
+    'hoard',
     'mcp',
     'operative',
     'storage',
@@ -89,7 +90,60 @@ try {
   const specifiers = Object.keys(releaseEntries[library]).map(
     (entry) => packageName + entry.slice(1),
   );
-  if (library === 'bungalow') {
+  if (library === 'hoard') {
+    // The installed package presigns an upload without the network, in Node and in Bun. It imports
+    // `node:crypto`, which a Worker reaches through `nodejs_compat`, so it has no browser build.
+    const verificationFile = join(consumer, 'verify.mjs');
+    await Bun.write(
+      verificationFile,
+      `
+      import { ok, strictEqual } from 'node:assert';
+      import { createSigV4Presigner, presignObjectUpload } from '@lostgradient/hoard';
+
+      for (const specifier of ${JSON.stringify(specifiers)}) {
+        await import(specifier);
+      }
+      const presigner = createSigV4Presigner({
+        endpoint: 'https://account.r2.cloudflarestorage.com',
+        region: 'auto',
+        accessKeyId: 'release-smoke',
+        secretAccessKey: 'release-smoke',
+        bucket: 'release-smoke',
+        now: () => new Date('2026-01-01T00:00:00Z'),
+      });
+      const url = new URL(presignObjectUpload(presigner, 'smoke.txt', { contentType: 'text/plain' }));
+      strictEqual(url.pathname, '/release-smoke/smoke.txt');
+      ok(url.searchParams.get('X-Amz-Signature'));
+    `,
+    );
+    await $`node ${verificationFile}`.cwd(consumer);
+    await $`bun ${verificationFile}`.cwd(consumer);
+  } else if (library === 'bungalow') {
+    // Bungalow shares Hoard's types with its callers, so it depends on the one installed Hoard at
+    // its exact version and ships no copy of Hoard's source.
+    const installedRoot = join(consumer, 'node_modules/@lostgradient');
+    const bungalowManifest = (await Bun.file(
+      join(installedRoot, 'bungalow/package.json'),
+    ).json()) as {
+      dependencies?: Record<string, string>;
+    };
+    const hoardManifest = (await Bun.file(join(installedRoot, 'hoard/package.json')).json()) as {
+      version: string;
+    };
+    if (bungalowManifest.dependencies?.['@lostgradient/hoard'] !== hoardManifest.version) {
+      throw new Error('Bungalow does not depend on the installed Hoard at its exact version');
+    }
+    if (
+      await Bun.file(
+        join(installedRoot, 'bungalow/node_modules/@lostgradient/hoard/package.json'),
+      ).exists()
+    ) {
+      throw new Error('Bungalow installed its own copy of @lostgradient/hoard');
+    }
+    const inlinedHoard = await Array.fromAsync(
+      new Bun.Glob('dist/internal/hoard/**').scan({ cwd: join(installedRoot, 'bungalow') }),
+    );
+    if (inlinedHoard.length > 0) throw new Error('Bungalow ships a copy of Hoard');
     const verificationFile = join(consumer, 'verify.test.ts');
     await Bun.write(
       verificationFile,
