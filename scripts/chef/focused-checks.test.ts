@@ -297,11 +297,65 @@ describe('direct test selection', () => {
     ],
     ['package.json', 'scripts/chef/text-guards.test.ts'],
     ['package.json', 'scripts/owner-rules.test.ts'],
+    [
+      'applications/interborough/src/routes/agents/agent-detail.svelte',
+      'applications/interborough/src/routes/agents/agent-pages.test.ts',
+    ],
+    [
+      'applications/interborough/src/routes/agents/agent-hooks.svelte',
+      'applications/interborough/src/routes/agents/agent-tabs.test.ts',
+    ],
+    [
+      'applications/interborough/src/routes/agent-editor/agent-editor-state.svelte.ts',
+      'applications/interborough/src/routes/agent-editor/agent-editor-new-form.test.ts',
+    ],
+    [
+      'applications/interborough/src/routes/agent-editor/agent-editor-models.ts',
+      'applications/interborough/src/routes/agent-editor/agent-editor-model-field.test.ts',
+    ],
+    [
+      'applications/interborough/src/routes/agent-editor/agent-editor-state.svelte.ts',
+      'applications/interborough/src/routes/agent-editor/agent-try-drawer.test.ts',
+    ],
   ])('a change to %s runs %s', (changed, broken) => {
     const root = join(import.meta.dir, '../..');
     const exists = (path: string) => existsSync(join(root, path));
     expect(exists(broken), broken).toBe(true);
     expect(directTests([changed], exists, new Map(), [broken])).toContain(broken);
+  });
+
+  test('a rendered Agent route change selects the neighboring Agent route tests, and an unrelated route none (COR-2926)', () => {
+    const root = join(import.meta.dir, '../..');
+    const exists = (path: string) => existsSync(join(root, path));
+    const routes = 'applications/interborough/src/routes';
+    const testPaths = [
+      `${routes}/agents/agent-pages.test.ts`,
+      `${routes}/agents/agent-tabs.test.ts`,
+      `${routes}/agent-editor/agent-editor-new-form.test.ts`,
+      `${routes}/agent-editor/agent-editor-model-field.test.ts`,
+      `${routes}/agent-editor/agent-try-drawer.test.ts`,
+    ];
+    for (const path of testPaths) expect(exists(path), path).toBe(true);
+    const select = (changed: string[]) => directTests(changed, exists, new Map(), testPaths);
+    // The COR-2427 header and Hooks tab changes, which left both tests unrun and red on main.
+    expect(select([`${routes}/agents/agent-hooks.svelte`])).toEqual([
+      `${routes}/agents/agent-pages.test.ts`,
+      `${routes}/agents/agent-tabs.test.ts`,
+    ]);
+    // Initial model selection reaches the create, picker and Try before save witnesses.
+    expect(select([`${routes}/agent-editor/agent-editor-state.svelte.ts`])).toEqual(
+      expect.arrayContaining([
+        `${routes}/agent-editor/agent-editor-new-form.test.ts`,
+        `${routes}/agent-editor/agent-editor-model-field.test.ts`,
+        `${routes}/agent-editor/agent-try-drawer.test.ts`,
+      ]),
+    );
+    // Siblings aside, an unrelated route selects none of the Agent group.
+    for (const changed of [
+      `${routes}/schedules/schedule-list.svelte`,
+      `${routes}/agent-editor/agent-editor-copy.ts`,
+    ])
+      expect(select([changed]).filter((path) => testPaths.includes(path))).toEqual([]);
   });
 
   test('the repository document tests are picked up when a governed document changes', () => {

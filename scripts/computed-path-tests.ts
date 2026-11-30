@@ -36,6 +36,7 @@ const CHAT = 'components/chat/';
 const EDITOR = 'components/editor/';
 const TERMINAL = 'components/terminal/';
 const PLAYGROUND = 'applications/playground/';
+const INTERBOROUGH_ROUTES = 'applications/interborough/src/routes/';
 
 export const computedPathRules: readonly ComputedPathRule[] = [
   {
@@ -164,6 +165,36 @@ export const computedPathRules: readonly ComputedPathRule[] = [
     workspace: '',
     tests: ['scripts/check-playwright-collection.test.ts'],
     reads: 'the component libraries browser harnesses by a path it computes',
+  },
+  {
+    changed: [`${INTERBOROUGH_ROUTES}agents/`],
+    workspace: 'applications/interborough',
+    tests: [
+      `${INTERBOROUGH_ROUTES}agents/agent-pages.test.ts`,
+      `${INTERBOROUGH_ROUTES}agents/agent-tabs.test.ts`,
+    ],
+    reads:
+      'the rendered Agent frame, header and tab error surface that every Agent route source shapes (COR-2926)',
+  },
+  {
+    changed: [
+      `${INTERBOROUGH_ROUTES}agent-editor/agent-editor-form.svelte`,
+      `${INTERBOROUGH_ROUTES}agent-editor/agent-editor-model-field.svelte`,
+      `${INTERBOROUGH_ROUTES}agent-editor/agent-editor-models.ts`,
+      `${INTERBOROUGH_ROUTES}agent-editor/agent-editor-page.svelte`,
+      `${INTERBOROUGH_ROUTES}agent-editor/agent-editor-saved-model.svelte`,
+      `${INTERBOROUGH_ROUTES}agent-editor/agent-editor-state.svelte.ts`,
+    ],
+    workspace: 'applications/interborough',
+    tests: [
+      `${INTERBOROUGH_ROUTES}agent-editor/agent-editor-new-form.test.ts`,
+      `${INTERBOROUGH_ROUTES}agent-editor/agent-editor-page.test.ts`,
+      `${INTERBOROUGH_ROUTES}agent-editor/agent-editor-model-field.test.ts`,
+      `${INTERBOROUGH_ROUTES}agent-editor/agent-editor-models.test.ts`,
+      `${INTERBOROUGH_ROUTES}agent-editor/agent-try-drawer.test.ts`,
+    ],
+    reads:
+      'the model an agent starts with and whether a field is required, as the create form, the model picker and Try before save each render it (COR-2926)',
   },
 ];
 
