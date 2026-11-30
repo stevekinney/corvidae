@@ -7,10 +7,13 @@
  * added two `DataList` props without recording them in Cinder's frozen API contract, and its
  * pull-request checks passed because `api-contract.test.ts` was never selected.
  *
- * Each rule names the changed paths that arm it and the tests it then selects. Both planners read
- * this list: `selectTests` (`scripts/affected-tests.ts`, the pull-request lane) and
- * `computeEvidencePlan` (`scripts/chef/verification-plan.ts`, targeted runs). A rule only ever adds
- * tests; it never removes one from a lane.
+ * Each rule names the changed paths that arm it and the tests it then selects. Three planners read
+ * this list: `selectTests` (`scripts/affected-tests.ts`, the pull-request lane),
+ * `computeEvidencePlan` (`scripts/chef/verification-plan.ts`, targeted runs) and `directTests`
+ * (`scripts/chef/focused-checks.ts`, the worker's local gate, which takes the fast-lane tests only).
+ * A rule only ever adds tests; it never removes one from a lane. The rules from the Skeleton
+ * footprint through the root `package.json` each name a test that went red on `main` because a
+ * change to what it reads landed with the test unrun (2026-11-28 and 2026-11-29).
  *
  * The list was found by tracing the files every candidate test reads and keeping those whose reads
  * no import edge or path literal reaches and a changed file does not select (COR-2645). A test that
@@ -119,6 +122,42 @@ export const computedPathRules: readonly ComputedPathRule[] = [
     workspace: 'packages/memory',
     tests: ['packages/memory/test/create-in-memory-evidence-projection-storage.test.ts'],
     reads: 'Memory sources by a path it computes',
+  },
+  {
+    changed: [`${CINDER}src/components/`, `${CINDER}src/styles/`],
+    workspace: 'components/cinder',
+    tests: ['components/cinder/src/components/skeleton/skeleton-footprint.test.ts'],
+    reads: 'the stylesheets of the rows its placeholders stand in for, by a relative URL',
+  },
+  {
+    changed: [`${CINDER}src/`, 'applications/interborough/src/'],
+    workspace: 'applications/interborough',
+    tests: ['applications/interborough/tests/source-styles.test.ts'],
+    reads: "Cinder's token stylesheet and every Interborough source file by a path it computes",
+  },
+  {
+    changed: [`${CINDER}src/tokens/`, `${CINDER}src/styles/`],
+    workspace: 'applications/playground',
+    tests: ['applications/playground/src/shell-app/theme-color-editors.test.ts'],
+    reads: "Cinder's theme token values through the runtime theme sources",
+  },
+  {
+    changed: ['applications/interborough/tests/e2e/'],
+    workspace: 'applications/interborough',
+    tests: ['applications/interborough/scripts/design-review-capture.test.ts'],
+    reads: 'the titles and captured routes of every end-to-end specification by a path it computes',
+  },
+  {
+    changed: [`${CINDER}src/`, `${CHAT}src/`, `${EDITOR}src/`],
+    workspace: 'packages/component-tooling',
+    tests: ['packages/component-tooling/scripts/lib/metadata-files.test.ts'],
+    reads: "each component library's examples documents and the schema files they name",
+  },
+  {
+    changed: ['package.json'],
+    workspace: '',
+    tests: ['scripts/chef/text-guards.test.ts', 'scripts/owner-rules.test.ts'],
+    reads: "the root package.json's lint:guards chain",
   },
   {
     changed: [`${CHAT}browser/`, `${EDITOR}browser/`, `${TERMINAL}browser/`],

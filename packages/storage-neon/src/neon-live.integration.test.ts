@@ -1,6 +1,7 @@
 import {
   openPostgresTestDatabase,
   requireOpenedPostgresTestDatabase,
+  trackPostgresPool,
 } from '@lostgradient/testing/postgres-server';
 import { neonConfig } from '@neondatabase/serverless';
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
@@ -77,12 +78,9 @@ describe.skipIf(database === null)('live Neon driver', () => {
    */
   async function dropLiveTable(url: string): Promise<void> {
     const { default: pg } = await import('pg');
-    const pool = new pg.Pool({ connectionString: url });
-    try {
-      await pool.query(`DROP TABLE IF EXISTS "${LIVE_TABLE}"`);
-    } finally {
-      await pool.end();
-    }
+    // Tracked, so the cluster `afterAll` stops next never terminates a socket still closing.
+    await using tracked = trackPostgresPool(new pg.Pool({ connectionString: url }));
+    await tracked.pool.query(`DROP TABLE IF EXISTS "${LIVE_TABLE}"`);
   }
 
   runStorageCapabilityConformance('NeonStorage (live)', {
