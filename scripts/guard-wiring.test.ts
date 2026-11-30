@@ -5,7 +5,7 @@ import { missingRequiredGuards } from './guard-wiring.ts';
 const WIRED_SCRIPTS = {
   'lint:root':
     'bun scripts/check-installed-dependencies.ts && bun run lint:guards && bun run knip && bun scripts/guard-wiring.ts',
-  'lint:guards': 'bun scripts/check-light-shadows.ts',
+  'lint:guards': 'bun scripts/check-light-shadows.ts && bun scripts/check-change-detector-tests.ts',
   knip: 'bun scripts/run-knip.ts',
 };
 

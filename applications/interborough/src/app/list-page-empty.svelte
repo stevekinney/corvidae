@@ -25,7 +25,7 @@
     description: string;
     /** The page's create action, drawn primary with a "+"; it changes something, so it is held while stale. */
     create?: EmptyStateAction | undefined;
-    /** At most a secondary or two after it, such as "Ask an agent". */
+    /** At most a secondary or two after it, such as "Ask an agent". An action can explicitly be quiet. */
     secondary?: readonly EmptyStateAction[];
     /** `done` for a list that is empty because the work is finished (Reviews). */
     kind?: EmptyStateKind;
@@ -53,7 +53,10 @@
     ...(create === undefined
       ? []
       : [{ icon: plus, mutating: true, ...create, variant: 'primary' as const }]),
-    ...secondary.map((action) => ({ ...action, variant: 'secondary' as const })),
+    ...secondary.map((action) => ({
+      ...action,
+      variant: action.variant ?? ('secondary' as const),
+    })),
   ]);
 </script>
 

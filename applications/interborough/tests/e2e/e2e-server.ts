@@ -142,8 +142,10 @@ const cleanupStartup = (): Promise<void> => {
   })();
   return startupCleanupPromise;
 };
+let startupSignal: NodeJS.Signals | undefined;
 const handleStartupSignal = (signal: NodeJS.Signals): void => {
   if (startupComplete) return;
+  startupSignal ??= signal;
   startup.interrupted(signal);
   void cleanupStartup().then(() => process.exit(1));
 };
@@ -651,6 +653,7 @@ const secondaryResults = await Promise.allSettled([
         buildDirectory,
         port: E2E_CONNECT_PORT,
         onStartupResource: (stop) => startupCleanup.push(stop),
+        startupSignal: () => startupSignal,
       }),
     );
     reportStartupPhase('connect-ready');

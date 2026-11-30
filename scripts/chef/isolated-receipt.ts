@@ -23,6 +23,11 @@ type IsolatedStageName = (typeof isolatedStageNames)[number];
 export interface IsolatedTestReceipt {
   readonly path: string;
   readonly stage: IsolatedStageName;
+  /**
+   * `false` when no `test:slow` invocation of the owning workspace admits the file, so the lane
+   * never ran it though it exited 0. Absent when that could not be judged.
+   */
+  readonly admitted?: boolean;
 }
 
 /** How one stage ended: an exit code, or null with the signal or hang that ended it. */
@@ -111,6 +116,12 @@ export function isolatedReceiptProblems(receipt: unknown, delivered: string): st
       continue;
     }
     if (at('passed').length > 0) continue;
+    if (entry['admitted'] === false) {
+      problems.push(
+        `${path}: no test:slow invocation of its workspace admits it, so ${stage} never ran it`,
+      );
+      continue;
+    }
     const local =
       commit !== delivered
         ? `the receipt is for ${commit === '' ? 'no known commit' : commit}, not ${delivered}`

@@ -1,8 +1,11 @@
 import { runWithHangGuard } from '@lostgradient/testing/hang-guard';
+import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { expect, test } from 'bun:test';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+
+import { startConnectHost } from './connect-host.ts';
 
 const directory = await mkdtemp(join(tmpdir(), 'connect-port-'));
 const fixture = join(import.meta.dir, 'connect-host.test-support.ts');
@@ -92,3 +95,49 @@ test('termination during helper startup does not spawn a supervisor', () => {
   expect(earlyAbortEvidence).toBe('aborted');
   expect(earlySignal.stdout.toString()).not.toContain('Started the host');
 });
+
+/** A supervisor that exits 0 at once, as the real one does when a SIGTERM from Playwright stops it. */
+async function startWithExitingSupervisor(
+  startupSignal: () => NodeJS.Signals | undefined,
+): Promise<unknown> {
+  const scratch = await mkdtemp(join(tmpdir(), 'connect-exit-'));
+  try {
+    const supervisor = join(scratch, 'supervisor.ts');
+    await writeFile(supervisor, 'process.exit(0);\n');
+    return await rejectionOf(
+      startConnectHost({
+        home: join(scratch, 'home'),
+        buildDirectory: join(scratch, 'build'),
+        port: 0,
+        supervisor,
+        startupSignal,
+      }),
+    );
+  } finally {
+    await rm(scratch, { recursive: true, force: true });
+  }
+}
+
+const exitedWhileRunning = await startWithExitingSupervisor(() => undefined);
+const exitedAfterTerminate = await startWithExitingSupervisor(() => 'SIGTERM');
+const exitedAfterInterrupt = await startWithExitingSupervisor(() => 'SIGINT');
+
+test('a supervisor that exits before it listens, with startup still running, names its exit code', () => {
+  expect(exitedWhileRunning).toBeInstanceOf(Error);
+  expect((exitedWhileRunning as Error).message).toBe(
+    "The connect host's supervisor exited with 0 before it listened.",
+  );
+});
+
+test.each([
+  ['SIGTERM', exitedAfterTerminate],
+  ['SIGINT', exitedAfterInterrupt],
+] as const)(
+  'a supervisor that exits before it listens after %s names the stopped startup',
+  (signal, error) => {
+    expect(error).toBeInstanceOf(Error);
+    expect((error as Error).message).toBe(
+      `The connect host's startup was stopped by ${signal}, so its supervisor exited with 0 before it listened.`,
+    );
+  },
+);

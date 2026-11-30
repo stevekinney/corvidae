@@ -1,9 +1,18 @@
 import { describe, expect, test } from 'bun:test';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { rejectionOf } from '../../testing/testing/src/helpers/promise-outcome.ts';
 import type { Manifest } from '../affected-tests-manifest.ts';
+import { computedPathSpecs, computedPathTests } from '../computed-path-tests.ts';
 import {
   broaderObligations,
   diffSize,
@@ -11,8 +20,6 @@ import {
   directTests,
   FILE_LIMIT,
   FIXTURE_SPEC_LIMIT,
-  FIXTURE_SPECS_COMMAND,
-  FIXTURE_SUITE_COMMAND,
   fixtureSpecAdvice,
   launchesBrowser,
   LINE_LIMIT,
@@ -30,6 +37,20 @@ import {
 } from './focused-checks.ts';
 import { isolatedReceiptProblems } from './isolated-receipt.ts';
 import type { Runner } from './process-runner.ts';
+
+test('design review documents scoped CI merge evidence, nightly suites and one named local capture', () => {
+  const root = new URL('../../.agents/skills/design-review/', import.meta.url);
+  for (const file of ['SKILL.md', 'references/capture.md']) {
+    const documentation = readFileSync(new URL(file, root), 'utf8');
+    expect(documentation).toContain('hosted scoped comparison');
+    expect(documentation).toContain('scheduled `main.yml`');
+    expect(documentation).toContain("bun scripts/design-review-capture.ts --grep '<named spec>'");
+  }
+  const capture = readFileSync(new URL('references/capture.md', root), 'utf8');
+  expect(capture).toContain(
+    'gh workflow run design-review-compare.yml --ref <branch> -f ref=<sha> -f specification=<name.spec.ts>',
+  );
+});
 
 const workspaces: WorkspaceReference[] = [
   { name: '@lostgradient/weft', directory: 'packages/weft' },
@@ -298,6 +319,26 @@ describe('direct test selection', () => {
     ],
     ['package.json', 'scripts/chef/text-guards.test.ts'],
     ['package.json', 'scripts/owner-rules.test.ts'],
+    [
+      'applications/interborough/src/routes/agents/agent-detail.svelte',
+      'applications/interborough/src/routes/agents/agent-pages.test.ts',
+    ],
+    [
+      'applications/interborough/src/routes/agents/agent-hooks.svelte',
+      'applications/interborough/src/routes/agents/agent-tabs.test.ts',
+    ],
+    [
+      'applications/interborough/src/routes/agent-editor/agent-editor-state.svelte.ts',
+      'applications/interborough/src/routes/agent-editor/agent-editor-new-form.test.ts',
+    ],
+    [
+      'applications/interborough/src/routes/agent-editor/agent-editor-models.ts',
+      'applications/interborough/src/routes/agent-editor/agent-editor-model-field.test.ts',
+    ],
+    [
+      'applications/interborough/src/routes/agent-editor/agent-editor-state.svelte.ts',
+      'applications/interborough/src/routes/agent-editor/agent-try-drawer.test.ts',
+    ],
   ])('a change to %s runs %s', (changed, broken) => {
     const root = join(import.meta.dir, '../..');
     const exists = (path: string) => existsSync(join(root, path));
@@ -305,14 +346,106 @@ describe('direct test selection', () => {
     expect(directTests([changed], exists, new Map(), [broken])).toContain(broken);
   });
 
+  describe('the Bureau operation contract (COR-2928)', () => {
+    const root = join(import.meta.dir, '../..');
+    const exists = (path: string) => existsSync(join(root, path));
+    const bureau = 'packages/bureau/src/http';
+    const host = 'applications/interborough/src/host';
+    const contractTests = [
+      `${bureau}/wire-golden.test.ts`,
+      `${bureau}/operation-descriptions.test.ts`,
+      `${bureau}/bureau-handler-authorization.test.ts`,
+      `${bureau}/workspace-privacy.test.ts`,
+      `${host}/scope-gate.test.ts`,
+      `${host}/scope-classification.test.ts`,
+    ];
+    const select = (changed: string[]) => directTests(changed, exists, new Map(), contractTests);
+
+    test.each([
+      // COR-2428: the new `addreference` operation and the `modelClass` field both live here.
+      `${bureau}/management/agent-definitions-operations.ts`,
+      `${bureau}/management/management-schemas.ts`,
+      `${bureau}/create-bureau-handler.ts`,
+      `${bureau}/workspace-projection-fields.json`,
+      'packages/bureau/src/bureau-events-operation.ts',
+    ])(
+      'a change to %s selects the wire, description, authorization, privacy and host scope tests',
+      (changed) => {
+        for (const path of contractTests) expect(exists(path), path).toBe(true);
+        expect(select([changed])).toEqual(expect.arrayContaining(contractTests));
+      },
+    );
+
+    test('names why each is selected, with the command that regenerates a stale golden', () => {
+      const reasons = computedPathTests(
+        [`${bureau}/management/agent-definitions-operations.ts`],
+        contractTests,
+      ).map((selection) => selection.reason);
+      expect(reasons.length).toBe(contractTests.length);
+      expect(reasons.join('\n')).toContain('bun scripts/update-wire-golden.ts');
+    });
+
+    test('the specification lookup reads a pattern rule, and a Bureau change arms it without throwing', () => {
+      expect(() =>
+        computedPathSpecs([`${bureau}/management/agent-definitions-operations.ts`], () => true),
+      ).not.toThrow();
+    });
+
+    test('a Bureau change outside the operation contract leaves the group out', () => {
+      for (const changed of [
+        'packages/bureau/src/agent-catalog.ts',
+        `${bureau}/management/agent-definitions-operations.test.ts`,
+        `${bureau}/management/agent-definitions-fixtures.test-support.ts`,
+      ])
+        expect(
+          select([changed]).filter((path) => contractTests.includes(path)),
+          changed,
+        ).toEqual([]);
+    });
+  });
+
+  test('a rendered Agent route change selects the neighboring Agent route tests, and an unrelated route none (COR-2926)', () => {
+    const root = join(import.meta.dir, '../..');
+    const exists = (path: string) => existsSync(join(root, path));
+    const routes = 'applications/interborough/src/routes';
+    const testPaths = [
+      `${routes}/agents/agent-pages.test.ts`,
+      `${routes}/agents/agent-tabs.test.ts`,
+      `${routes}/agent-editor/agent-editor-new-form.test.ts`,
+      `${routes}/agent-editor/agent-editor-model-field.test.ts`,
+      `${routes}/agent-editor/agent-editor-tool-picker.test.ts`,
+      `${routes}/agent-editor/agent-try-drawer.test.ts`,
+    ];
+    for (const path of testPaths) expect(exists(path), path).toBe(true);
+    const select = (changed: string[]) => directTests(changed, exists, new Map(), testPaths);
+    // The COR-2427 header and Hooks tab changes, which left both tests unrun and red on main.
+    expect(select([`${routes}/agents/agent-hooks.svelte`])).toEqual([
+      `${routes}/agents/agent-pages.test.ts`,
+      `${routes}/agents/agent-tabs.test.ts`,
+    ]);
+    // Initial model selection reaches the create, picker and Try before save witnesses.
+    expect(select([`${routes}/agent-editor/agent-editor-state.svelte.ts`])).toEqual(
+      expect.arrayContaining([
+        `${routes}/agent-editor/agent-editor-new-form.test.ts`,
+        `${routes}/agent-editor/agent-editor-model-field.test.ts`,
+        `${routes}/agent-editor/agent-editor-tool-picker.test.ts`,
+        `${routes}/agent-editor/agent-try-drawer.test.ts`,
+      ]),
+    );
+    // Siblings aside, an unrelated route selects none of the Agent group.
+    for (const changed of [
+      `${routes}/schedules/schedule-list.svelte`,
+      `${routes}/agent-editor/agent-editor-copy.ts`,
+    ])
+      expect(select([changed]).filter((path) => testPaths.includes(path))).toEqual([]);
+  });
+
   test('the repository document tests are picked up when a governed document changes', () => {
     const tests = readScriptTests(join(import.meta.dir, '../..'));
     const selected = directTests(['AGENTS.md'], () => true, tests);
     for (const name of [
       'scripts/process-docs-budget.test.ts',
-      'scripts/process-docs-moved-rules.test.ts',
       'scripts/process-docs-references.test.ts',
-      'scripts/chef/brief.test.ts',
     ])
       expect(selected, name).toContain(name);
   });
@@ -388,9 +521,9 @@ describe('fixture spec advice', () => {
   test('names the specs whose file or source names a changed Cinder component, without the sweep', () => {
     const advice = fixtureSpecAdvice([cinder('citation')], specs);
     expect(advice).toContain(
-      `${FIXTURE_SPECS_COMMAND} chat-harness.playwright.ts citation.playwright.ts\``,
+      'bun scripts/chef/targeted-run.ts --fixture-spec scripts/browser-fixtures/tests/chat-harness.playwright.ts --fixture-spec scripts/browser-fixtures/tests/citation.playwright.ts',
     );
-    expect(advice).toContain('workers never run a browser on the host');
+    expect(advice).not.toContain('playwright test');
   });
 
   test('matches a file name on whole words, so butt is not button', () => {
@@ -403,43 +536,55 @@ describe('fixture spec advice', () => {
   test('names a Chat change by the specs with chat in their file name', () => {
     const advice = fixtureSpecAdvice(['components/chat/src/lib/components/chat/chat.css'], specs);
     expect(advice).toContain(
-      `${FIXTURE_SPECS_COMMAND} chat-claim-sources.playwright.ts chat-harness.playwright.ts\``,
+      '--fixture-spec scripts/browser-fixtures/tests/chat-claim-sources.playwright.ts --fixture-spec scripts/browser-fixtures/tests/chat-harness.playwright.ts',
     );
   });
 
   test('names an Editor change by its component directory', () => {
     const changed = ['components/editor/src/lib/components/markdown-editor/toolbar.svelte'];
     expect(fixtureSpecAdvice(changed, specs)).toContain(
-      `${FIXTURE_SPECS_COMMAND} markdown-editor-toolbar.playwright.ts\``,
+      '--fixture-spec scripts/browser-fixtures/tests/markdown-editor-toolbar.playwright.ts',
     );
   });
 
-  test('asks for the whole suite when Cinder styles, tokens or shared code change', () => {
+  test('scopes shared Cinder styles, tokens and code to affected fixture slugs in CI', () => {
     for (const path of ['styles/foundation.css', 'tokens/space.ts', '_internal/frame.svelte']) {
       const advice = fixtureSpecAdvice(
         [`components/cinder/src/${path}`, cinder('citation')],
         specs,
       );
-      expect(advice).toContain(`\`${FIXTURE_SUITE_COMMAND}\``);
-      expect(advice).not.toContain(FIXTURE_SPECS_COMMAND);
+      expect(advice).toContain(
+        'bun scripts/chef/targeted-run.ts --fixture-components <affected-slug>[,<affected-slug>...]',
+      );
+      expect(advice).toContain('comma-separated affected fixture slugs');
+      expect(advice).toContain('scheduled `main.yml`');
+      expect(advice).not.toContain('--fixture-spec');
+      expect(advice).not.toContain('playwright test');
     }
   });
 
-  test('asks for the whole suite above the limit, and when no spec names the change', () => {
+  test('names affected Cinder slugs when the selected specs exceed the limit', () => {
     const many = new Map(
       Array.from({ length: FIXTURE_SPEC_LIMIT + 1 }, (_, index) => [
         `card-${index}.playwright.ts`,
         '',
       ]),
     );
-    expect(fixtureSpecAdvice([cinder('card')], many)).toContain(
-      `which ${FIXTURE_SPEC_LIMIT + 1} fixture specs name`,
-    );
+    const advice = fixtureSpecAdvice([cinder('card')], many);
+    expect(advice).toContain(`which ${FIXTURE_SPEC_LIMIT + 1} fixture specs name`);
+    expect(advice).toContain('bun scripts/chef/targeted-run.ts --fixture-components card`');
+    expect(advice).not.toContain('playwright test');
     const atLimit = new Map([...many].slice(0, FIXTURE_SPEC_LIMIT));
-    expect(fixtureSpecAdvice([cinder('card')], atLimit)).toContain(FIXTURE_SPECS_COMMAND);
-    const none = fixtureSpecAdvice(['components/chat/src/lib/a.svelte'], new Map());
-    expect(none).toContain('which no fixture spec names');
-    expect(none).toContain(FIXTURE_SUITE_COMMAND);
+    expect(fixtureSpecAdvice([cinder('card')], atLimit)).toContain(
+      '--fixture-spec scripts/browser-fixtures/tests/card-0.playwright.ts',
+    );
+  });
+
+  test('gives a component scope template when no spec names the change', () => {
+    const advice = fixtureSpecAdvice(['components/chat/src/lib/a.svelte'], new Map());
+    expect(advice).toContain('which no fixture spec names');
+    expect(advice).toContain('--fixture-components <affected-slug>[,<affected-slug>...]');
+    expect(advice).not.toContain('playwright test');
   });
 });
 
@@ -658,6 +803,141 @@ describe('runChecks', () => {
         `focused-checks: 1 isolated test(s) at ${head}: ${slow} (tests:isolated: exit 0)`,
       );
     });
+
+    describe('the commit and tree are read before any step runs', () => {
+      /** A runner whose HEAD and tree state follow `state`, which a step can change mid-run. */
+      const driftingRun = async (drift: (state: { head: string; dirty: boolean }) => void) => {
+        const state = { head: head, dirty: false };
+        const { runner: base } = fakeRunner({ changed: [slow] });
+        const runner: Runner = (command) => {
+          const text = command.join(' ');
+          if (text === 'git rev-parse HEAD')
+            return { code: 0, stdout: `${state.head}\n`, stderr: '' };
+          if (text === 'git status --porcelain')
+            return { code: 0, stdout: state.dirty ? ' M a.ts\n' : '', stderr: '' };
+          return base(command);
+        };
+        let ran = 0;
+        const deps = {
+          ...dependencies(runner),
+          exists: () => true,
+          testPaths: () => [slow],
+          // Every step passes; the first one is where the checkout drifts.
+          execute: () => {
+            ran += 1;
+            if (ran === 1) drift(state);
+            return 0;
+          },
+        };
+        const result = await runChecks('/repo', { ...options, json: true }, deps);
+        return JSON.parse(result.output);
+      };
+
+      test('a HEAD that moves mid-run leaves a receipt that vouches for no commit', async () => {
+        const parsed = await driftingRun((state) => {
+          state.head = 'd'.repeat(40);
+        });
+        expect(parsed.receipt.commit).toBe('');
+        expect(parsed.receipt.clean).toBe(false);
+        expect(isolatedReceiptProblems(parsed.receipt, head)).not.toEqual([]);
+        expect(isolatedReceiptProblems(parsed.receipt, 'd'.repeat(40))).not.toEqual([]);
+      });
+
+      test('a tree that turns dirty mid-run is not reported clean', async () => {
+        const parsed = await driftingRun((state) => {
+          state.dirty = true;
+        });
+        expect(parsed.receipt.clean).toBe(false);
+        expect(isolatedReceiptProblems(parsed.receipt, head)).not.toEqual([]);
+      });
+
+      test('a checkout that holds still keeps the commit it started at', async () => {
+        const parsed = await driftingRun(() => {});
+        expect(parsed.receipt.commit).toBe(head);
+        expect(parsed.receipt.clean).toBe(true);
+        expect(isolatedReceiptProblems(parsed.receipt, head)).toEqual([]);
+      });
+    });
+
+    describe('an isolated test no test:slow invocation admits is not receipted as passed', () => {
+      const interborough = {
+        name: '@lostgradient/interborough',
+        directory: 'applications/interborough',
+      };
+      const unadmitted = 'applications/interborough/tests/e2e/connect-host.integration.test.ts';
+      const admitted = 'applications/interborough/src/host/connect-host.integration.test.ts';
+      const packageText = readFileSync(
+        join(import.meta.dir, '../../applications/interborough/package.json'),
+        'utf8',
+      );
+      const run = async (changed: string[]) => {
+        const { runner } = fakeRunner({ changed });
+        const deps = {
+          ...dependencies(runner),
+          exists: () => true,
+          testPaths: () => changed,
+          workspaces: () => [...workspaces, interborough],
+          readText: (path: string) =>
+            path === 'applications/interborough/package.json' ? packageText : 'a\nb\n',
+        };
+        const result = await runChecks('/repo', { ...options, json: true }, deps);
+        return JSON.parse(result.output);
+      };
+
+      test('Interborough lanes admit neither invocation for a tests/e2e integration test', async () => {
+        const parsed = await run([unadmitted]);
+        expect(parsed.receipt.isolatedTests).toEqual([
+          { path: unadmitted, stage: 'tests:isolated', admitted: false },
+        ]);
+        const problems = isolatedReceiptProblems(parsed.receipt, head);
+        expect(problems).toHaveLength(1);
+        expect(problems[0]).toContain(unadmitted);
+        expect(problems[0]).toContain('no test:slow invocation');
+        expect(parsed.warnings.join('\n')).toContain(unadmitted);
+      });
+
+      test('a test one invocation admits is receipted and passes', async () => {
+        const parsed = await run([admitted]);
+        expect(parsed.receipt.isolatedTests).toEqual([
+          { path: admitted, stage: 'tests:isolated', admitted: true },
+        ]);
+        expect(isolatedReceiptProblems(parsed.receipt, head)).toEqual([]);
+      });
+
+      test('a workspace whose package.json cannot be read is not judged', async () => {
+        const { runner } = fakeRunner({ changed: [slow] });
+        const result = await runChecks(
+          '/repo',
+          { ...options, json: true },
+          { ...dependencies(runner), exists: () => true, testPaths: () => [slow] },
+        );
+        const [entry] = JSON.parse(result.output).receipt.isolatedTests;
+        expect(entry).toEqual({ path: slow, stage: 'tests:isolated' });
+      });
+    });
+  });
+
+  test('names the selected direct tests, and the first-run browser spec an editor change needs (COR-2926)', async () => {
+    const editor = 'applications/interborough/src/routes/agent-editor/agent-editor-state.svelte.ts';
+    const { runner } = fakeRunner({ changed: [editor] });
+    const withPaths = {
+      ...dependencies(runner),
+      testPaths: () => [
+        'applications/interborough/src/routes/agent-editor/agent-editor-new-form.test.ts',
+      ],
+    };
+    const result = await runChecks('/repo', options, withPaths);
+    expect(result.output).toMatch(
+      /\d+ direct test\(s\) selected: .*agent-editor-new-form\.test\.ts/u,
+    );
+    expect(result.output).toContain(
+      'pending broader obligation: applications/interborough/tests/e2e/first-run.spec.ts is related browser evidence',
+    );
+    const jsonResult = await runChecks('/repo', { ...options, json: true }, withPaths);
+    const json = JSON.parse(jsonResult.output);
+    expect(json.directTests).toContain(
+      'applications/interborough/src/routes/agent-editor/agent-editor-new-form.test.ts',
+    );
   });
 
   test('keeps root Markdown edits focused on the pull request route', () => {
@@ -883,7 +1163,12 @@ describe('runChecks', () => {
     };
     const result = await runChecks('/repo', { ...options, json: true }, deps);
     const parsed = JSON.parse(result.output);
-    expect(parsed.warnings).toEqual([expect.stringContaining('citation.playwright.ts')]);
+    expect(parsed.warnings).toEqual([
+      expect.stringContaining(
+        'bun scripts/chef/targeted-run.ts --fixture-spec scripts/browser-fixtures/tests/citation.playwright.ts',
+      ),
+    ]);
+    expect(result.output).not.toContain('playwright test');
     expect(deps.executed.some((command) => command.includes('playwright test'))).toBe(false);
     expect(result.code).toBe(0);
   });

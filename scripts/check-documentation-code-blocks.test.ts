@@ -286,18 +286,22 @@ describe('publishedModuleMap', () => {
       join(repositoryRoot, 'scripts/published-exports.json'),
     ).json();
     const roots: Record<string, string> = {
+      '@lostgradient/api-key-settings': 'packages/api-key-settings',
       '@lostgradient/backchannel': 'packages/backchannel',
       '@lostgradient/backchannel-mcp': 'packages/backchannel-mcp',
       '@lostgradient/backchannel-svelte': 'packages/backchannel-svelte',
       '@lostgradient/cinder': 'components/cinder',
+      '@lostgradient/connected-apps': 'packages/connected-apps',
       '@lostgradient/credentials': 'packages/credentials',
       '@lostgradient/editor': 'components/editor',
+      '@lostgradient/hoard': 'packages/hoard',
       '@lostgradient/markdown': 'packages/markdown',
       '@lostgradient/mcp': 'packages/mcp',
       '@lostgradient/storage': 'packages/storage',
       '@lostgradient/storage-cloudflare': 'packages/storage-cloudflare',
       '@lostgradient/storage-d1': 'packages/storage-d1',
       '@lostgradient/storage-postgres': 'packages/storage-postgres',
+      '@lostgradient/velveteen': 'packages/velveteen',
       '@lostgradient/weft': 'packages/weft',
       '@lostgradient/workerd-testing': 'testing/workerd',
     };
@@ -339,6 +343,16 @@ describe('publishedModuleMap', () => {
     const modules = publishedModuleMap(surface, 'fixture', editorRoot);
 
     expect([...(modules ?? [])]).toEqual([['fixture', join(editorRoot, 'src/lib/index.ts')]]);
+  });
+
+  test('maps an export that names a TypeScript source file to that file', () => {
+    const surface = {
+      packages: { fixture: { exports: { './compiler': './src/compiler/index.ts' } } },
+    };
+
+    expect([...(publishedModuleMap(surface, 'fixture', weftRoot) ?? [])]).toEqual([
+      ['fixture/compiler', join(weftRoot, 'src/compiler/index.ts')],
+    ]);
   });
 
   test('returns undefined when the surface has no exports map for the package', () => {

@@ -82,6 +82,9 @@ describe('missingShards', () => {
 
   test('does not take shard 1 for shard 11', () => {
     expect(missingShards(['capture-1-light-11'], ['light'], 1)).toEqual(['light shard 1']);
+    // A named capture plans one shard per scheme, so only that shard is expected.
+    expect(missingShards(['c-light-6', 'c-dark-6'], ['light', 'dark'], [6])).toEqual([]);
+    expect(missingShards(['c-light-6'], ['light', 'dark'], [6])).toEqual(['dark shard 6']);
   });
 });
 
@@ -198,5 +201,82 @@ describe('mergeShards', () => {
     await shard('c-dark-1', []);
     const result = await merge();
     expect(result.problems).toContain('no capture was written by any shard');
+  });
+
+  const namedCommand = (...extra: string[]) =>
+    runMerge([
+      '--out',
+      join(root, 'merged'),
+      '--schemes',
+      'light,dark',
+      '--shards',
+      '6',
+      '--shard-indexes',
+      '6',
+      '--specification',
+      'a.spec.ts',
+      ...extra,
+      join(root, 'shards'),
+    ]);
+
+  test('a named capture expects exactly its shard in each scheme and records the selection', async () => {
+    await shard('c-light-6', [entry()]);
+    await shard('c-dark-6', [dark()]);
+    expect(await namedCommand('--case', 'one case')).toBe(0);
+    const result = await Bun.file(join(root, 'merged', 'summary.json')).json();
+    expect(result.selection).toEqual({
+      specification: 'a.spec.ts',
+      case: 'one case',
+      shards: [6],
+    });
+    expect(result.shards.map((item: { name: string }) => item.name)).toEqual([
+      'c-dark-6',
+      'c-light-6',
+    ]);
+  });
+
+  test('a named capture fails when either planned scheme is missing or unclean', async () => {
+    await shard('c-light-6', [entry()]);
+    expect(await namedCommand()).toBe(1);
+    const missing = await Bun.file(join(root, 'merged', 'summary.json')).json();
+    expect(missing.problems).toContain(
+      'dark shard 6 is missing: its artifact was never uploaded or the leg never ran',
+    );
+    await rm(join(root, 'merged'), { recursive: true, force: true });
+    await shard('c-dark-6', [dark()], false);
+    expect(await namedCommand()).toBe(1);
+    const unclean = await Bun.file(join(root, 'merged', 'summary.json')).json();
+    expect(unclean.problems).toContain('c-dark-6 did not complete cleanly');
+  });
+
+  test('refuses a flag this revision does not read, and a selection without its specification', async () => {
+    await shard('c-light-1', [entry()]);
+    await shard('c-dark-1', [dark()]);
+    expect(
+      await runMerge([
+        '--out',
+        join(root, 'merged'),
+        '--schemes',
+        'light',
+        '--shards',
+        '1',
+        '--other',
+        'x',
+        join(root, 'shards'),
+      ]),
+    ).toBe(2);
+    expect(
+      await runMerge([
+        '--out',
+        join(root, 'merged'),
+        '--schemes',
+        'light',
+        '--shards',
+        '1',
+        '--shard-indexes',
+        '1',
+        join(root, 'shards'),
+      ]),
+    ).toBe(2);
   });
 });

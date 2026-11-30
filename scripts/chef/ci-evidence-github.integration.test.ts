@@ -58,6 +58,7 @@ function fixture(
     oversized?: boolean;
     expands?: boolean;
     runConclusion?: string;
+    attemptJobs?: { name: string; status?: string; conclusion: string }[];
     runStatus?: string;
   } = {},
 ) {
@@ -238,6 +239,15 @@ function fixture(
           });
         if (path.endsWith('/artifacts/51/zip'))
           return { exitCode: 0, stdout: archive, stderr: new Uint8Array() };
+        if (path.endsWith('/runs/17/attempts/2/jobs?per_page=100&page=1') && options.attemptJobs)
+          return encode({
+            total_count: options.attemptJobs.length,
+            jobs: options.attemptJobs.map((job, index) => ({
+              id: 100 + index,
+              status: 'completed',
+              ...job,
+            })),
+          });
         if (path.endsWith('/runs/17/attempts/2/jobs?per_page=100&page=1'))
           return encode({
             total_count: 1 + (options.pullRequest ? 3 : 0) + (options.skippedRequired ? 1 : 0),
@@ -547,6 +557,54 @@ scenarios.scenario('keeps a canceled run distinct from an unavailable receipt', 
     },
   });
   expect(missing).toEqual(result);
+});
+
+// Hand-written approximation of run 46346106866's jobs (names abbreviated, not a recorded payload): real failures beside two cancelled end-to-end shards (COR-2931).
+const CANCELLED_RUN_JOBS = [
+  { name: 'Slow and integration tests', conclusion: 'failure' },
+  { name: 'Chromium fixtures (3/4)', conclusion: 'failure' },
+  { name: 'Interborough end-to-end (1/7)', conclusion: 'failure' },
+  { name: 'Interborough end-to-end (2/7)', conclusion: 'cancelled' },
+  { name: 'Interborough end-to-end (3/7)', conclusion: 'failure' },
+  { name: 'Interborough end-to-end (4/7)', conclusion: 'cancelled' },
+  { name: 'Unit tests (lane 1)', conclusion: 'success' },
+  { name: 'Evidence aggregate', conclusion: 'skipped' },
+];
+
+scenarios.scenario(
+  'a failed run with cancelled jobs still reports its failed jobs and names the unread ones',
+  async () => {
+    const input = request();
+    const { provider } = fixture(input, {
+      runConclusion: 'failure',
+      attemptJobs: CANCELLED_RUN_JOBS,
+    });
+    const [run] = await provider.findRuns(input);
+    expect(run).toEqual({
+      state: 'failed',
+      id: 17,
+      attempt: 2,
+      failedJobs: [
+        'Chromium fixtures (3/4)',
+        'Interborough end-to-end (1/7)',
+        'Interborough end-to-end (3/7)',
+        'Slow and integration tests',
+      ],
+      unreadJobs: ['Interborough end-to-end (2/7)', 'Interborough end-to-end (4/7)'],
+    });
+  },
+);
+
+scenarios.scenario('a failed run with an unfinished job reports no failed jobs', async () => {
+  const input = request();
+  const { provider } = fixture(input, {
+    runConclusion: 'failure',
+    attemptJobs: [
+      { name: 'Slow and integration tests', conclusion: 'failure' },
+      { name: 'Unit tests (lane 1)', status: 'in_progress', conclusion: '' },
+    ],
+  });
+  expect(await provider.findRuns(input)).toEqual([{ state: 'failed', id: 17, attempt: 2 }]);
 });
 
 scenarios.scenario('request CLI reports the exact authenticated run', async () => {

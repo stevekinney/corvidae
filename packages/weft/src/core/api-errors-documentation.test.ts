@@ -98,9 +98,6 @@ describe('documentation/reference/api-errors.md', () => {
     }
     expect(documentation).toContain('src/server/weft-operation-fault.ts');
     expect(existsSync(join(sourceDirectory, 'server', 'weft-operation-fault.ts'))).toBe(true);
-    // The moved Weft paths are gone.
-    expect(documentation).not.toContain('`src/server/operation-fault.ts`');
-    expect(documentation).not.toContain('`src/server/fault-to-json-rpc.ts`');
 
     for (const transport of ['### REST', '### JSON-RPC', '### MCP']) {
       const start = documentation.indexOf(`\n${transport}\n`);

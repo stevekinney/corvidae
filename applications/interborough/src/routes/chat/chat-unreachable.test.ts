@@ -11,6 +11,15 @@ import { mount, restoreBureau, serve, TURNS } from './chat-more-menu.test-suppor
 
 const monitors: ConnectionMonitor[] = [];
 
+/**
+ * Whether the page has an element for the selector. The tests assert on this boolean, never on the
+ * element itself: when `expect(element).toBeNull()` fails, Bun formats the element for the message,
+ * and walking a mounted Chat's DOM and the component state it reaches takes about 30 seconds and
+ * several gigabytes. `waitFor` fails its first poll while the page still shows the element, so
+ * every wait for something to go away would pay that cost (COR-2822).
+ */
+const present = (root: ParentNode, selector: string) => root.querySelector(selector) !== null;
+
 afterEach(() => {
   cleanup();
   restoreBureau();
@@ -43,22 +52,23 @@ describe('the chat composer while the server does not answer', () => {
     const composer = () => view.container.querySelector<HTMLTextAreaElement>('textarea');
     const drawer = () =>
       view.container.querySelector<HTMLElement>('[data-chat-composer-drawer="offline"]');
+    const drawerShown = () => present(view.container, '[data-chat-composer-drawer="offline"]');
     const send = () => view.container.querySelector<HTMLButtonElement>('[data-chat-send]');
     await fireEvent.input(composer()!, { target: { value: 'What did I approve yesterday?' } });
-    expect(drawer()).toBeNull();
+    expect(drawerShown()).toBe(false);
 
     monitor.reportUnreachable();
 
-    await waitFor(() => expect(drawer()).not.toBeNull());
+    await waitFor(() => expect(drawerShown()).toBe(true));
     expect(drawer()?.textContent).toContain('Your draft is saved here');
-    expect(view.container.querySelector('.chat-input-blocked')).toBeNull();
+    expect(present(view.container, '.chat-input-blocked')).toBe(false);
     expect(composer()?.value).toBe('What did I approve yesterday?');
     expect(send()?.disabled).toBe(true);
     expect(send()?.getAttribute('aria-describedby')?.split(' ')).toContain(drawer()!.id);
 
     monitor.reportReachable();
 
-    await waitFor(() => expect(drawer()).toBeNull());
+    await waitFor(() => expect(drawerShown()).toBe(false));
     expect(composer()?.value).toBe('What did I approve yesterday?');
     expect(send()?.disabled).toBe(false);
   });
@@ -66,7 +76,7 @@ describe('the chat composer while the server does not answer', () => {
   test('shows no offline drawer and no blocked row while the server answers', async () => {
     const view = mountWith(monitorThatIs(false));
     await view.findByText('Second answer');
-    expect(view.container.querySelector('[data-chat-composer-drawer="offline"]')).toBeNull();
-    expect(view.container.querySelector('.chat-input-blocked')).toBeNull();
+    expect(present(view.container, '[data-chat-composer-drawer="offline"]')).toBe(false);
+    expect(present(view.container, '.chat-input-blocked')).toBe(false);
   });
 });

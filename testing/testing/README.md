@@ -112,22 +112,9 @@ Bun also ignores source maps from plugin output, so LCOV lines for `.svelte` fil
 
 ## Browser fixtures
 
-`scripts/browser-fixtures` owns the Cinder, Chat, and Editor interaction fixtures. From the repository root, install Chromium and run the development and production-preview suites:
+`scripts/browser-fixtures` owns the Cinder, Chat, and Editor interaction fixtures. Run a scoped check from a pushed candidate branch with `bun scripts/chef/targeted-run.ts --ref <branch> --fixture-spec scripts/browser-fixtures/tests/<name>.playwright.ts`. Repeat `--fixture-spec` for additional specs or use `--fixture-components <slug>[,<slug>]` to check a set of components. The scheduled `main.yml` runs the full browser and visual suites. Use CI or a Sprite for broad browser runs.
 
-```bash
-bun --bun playwright install chromium
-bun run test:browser
-bun run test:browser:preview
-```
-
-Playwright starts the selected Bun server and uses separate development and preview ports. To run one test, pass its filename or a test-title filter:
-
-```bash
-bun run test:browser scripts/browser-fixtures/tests/components-sweep.playwright.ts
-bun run test:browser --grep 'CodeBlock'
-```
-
-The chat, editor and terminal packages own their browser suites (COR-2080): each `browser/` directory holds its specs, application fixtures and baselines, and the package's `test:browser` runs it in Chromium as a cached Turborepo task (`bunx turbo run test:browser --filter=@lostgradient/editor`; `bun run validate:batch` runs the `test:browser` task of every package `turbo.json` gives one). They share the harness in `src/browser` (`packageSuite` for the fixture host, `packageSuiteConfiguration` for Playwright) and the Playwright helpers in `src/playwright`, which the root suite imports too.
+The chat, editor and terminal packages own their browser suites (COR-2080). Their `browser/` directories hold specs, application fixtures and baselines. Their Chromium suites run as cached Turborepo tasks in the nightly browser workflow. They share the harness in `src/browser` (`packageSuite` for the fixture host, `packageSuiteConfiguration` for Playwright) and the Playwright helpers in `src/playwright`, which the root suite imports too.
 
 The host generates its fixture manifest and lazy-import catalog before starting. Its ignored test results contain failure traces. Accessibility and screenshot helpers write artifacts using the paths defined in `src/helpers/artifact-path.ts`; consuming tests decide which accessibility findings fail a case.
 
@@ -137,4 +124,8 @@ The browser suite owns baselines at `scripts/browser-fixtures/snapshots/{project
 
 Set `CINDER_VISUAL_DIFF=capture` and `CINDER_VISUAL_CAPTURE_DIRECTORY` to save fixture screenshots as `<directory>/<component>/<theme>-<viewport>-<fixture>.png`. Capture mode uses the same relative filenames as the committed baselines and skips baseline lookup and pixel comparison.
 
-The Linux baselines have one authoritative renderer: native `linux/arm64` inside the pinned Playwright jammy image. `bun run test:browser:visual:docker` checks a commit against them and `bun run test:browser:update:docker` regenerates them, each from an exact `git archive` of the commit. `bun run test:browser:update` refuses to run outside that image. [`scripts/browser-fixtures/visual-baselines.md`](../../scripts/browser-fixtures/visual-baselines.md) documents the workflow, the host load record, the review report, and how changed images are classified. `bun run test:browser:visual` on a development host still requires matching baselines, so a different operating system or architecture fails it by design; ordinary test runs never create missing baselines.
+The Linux baselines use the pinned Playwright jammy image on native `linux/arm64`. To regenerate them, dispatch `gh workflow run baseline-refresh.yml --ref <branch>` and run `bun scripts/browser-fixtures/scripts/refresh-baselines-ci.ts apply <run id>` from a checkout at the rendered commit. The [visual baselines guide](../../scripts/browser-fixtures/visual-baselines.md) covers the review report and how to classify changed images.
+
+### Local Docker fallback
+
+Use the fallback when Docker is available and the one-minute load average is under the logical CPU count. `bun run test:browser:visual:docker` checks a commit against the baselines and `bun run test:browser:update:docker` regenerates them. Both archive the exact commit into the pinned renderer. The [fallback guide](../../scripts/browser-fixtures/visual-baselines.md#local-docker-fallback) explains how to scope and review a local run.
