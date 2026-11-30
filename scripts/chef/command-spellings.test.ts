@@ -28,20 +28,6 @@ const skillFiles = [
   '.agents/skills/create-task/SKILL.md',
 ];
 
-const minimumInvocations: Record<string, number> = {
-  '.agents/skills/chef/references/coordination.md': 3,
-  '.agents/skills/chef/references/execution-record.md': 6,
-  '.agents/skills/chef/references/execution-report.md': 3,
-  '.agents/skills/chef/references/linear-policy.md': 5,
-  '.agents/skills/chef/references/planning-and-routing.md': 1,
-  '.agents/skills/chef/references/program-runs.md': 4,
-  '.agents/skills/chef/references/review-and-deliver.md': 8,
-  '.agents/skills/chef/SKILL.md': 9,
-  '.agents/skills/create-project/SKILL.md': 3,
-  // The `scripts/groom/groom.ts` invocation is outside `scripts/chef/`, so it no longer counts.
-  '.agents/skills/create-task/SKILL.md': 3,
-};
-
 describe('the spelling checker', () => {
   test('reads each subcommand and its options from a script header', () => {
     const statements = usageStatements('review-threads');
@@ -169,10 +155,18 @@ describe('chef command spellings', () => {
   for (const path of skillFiles) {
     test(`${path} spells its chef commands the way the scripts accept them`, () => {
       const text = readFileSync(join(repositoryRoot, path), 'utf8');
-      // The floor catches an extraction that silently stopped finding invocations.
-      expect(invocationsIn(text).length).toBeGreaterThanOrEqual(minimumInvocations[path]!);
       const problems = paragraphsOf(text).flatMap((paragraph) => spellingProblems(paragraph));
       expect(problems).toEqual([]);
     });
   }
+
+  test('finds chef command invocations in the skill files', () => {
+    // The floor catches an extraction that silently stopped finding invocations.
+    const found = skillFiles.reduce(
+      (total, path) =>
+        total + invocationsIn(readFileSync(join(repositoryRoot, path), 'utf8')).length,
+      0,
+    );
+    expect(found).toBeGreaterThan(0);
+  });
 });

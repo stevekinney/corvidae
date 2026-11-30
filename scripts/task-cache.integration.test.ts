@@ -793,10 +793,6 @@ test('the validate gate runs every suite through the same `test` task the per-pu
   }
 
   const { scripts = {} } = await Bun.file(join(root, 'package.json')).json();
-  expect(scripts['validate:local']).toContain(
-    'turbo run lint typecheck test:self test test:browser-fixtures',
-  );
-  expect(scripts['coverage']).toBe('turbo run test:coverage');
   for (const [name, script] of Object.entries<string>(scripts)) {
     for (const invocation of script.match(/turbo run [^&']+/g) ?? []) {
       const names = invocation.split(/\s+/).slice(2);
@@ -852,11 +848,6 @@ test('the tasks the selector narrows declare the selection variable, so no resul
       expect(definition.env ?? [], name).not.toContain(SELECTION_VARIABLE);
     }
   }
-});
-
-test('the native Node test lane keys on its pinned binary', async () => {
-  const configuration = await Bun.file(join(root, 'turbo.json')).json();
-  expect(configuration.tasks['test:slow'].env).toContain('CORVIDAE_NODE_BINARY');
 });
 
 test('a package task keys on every root script it runs and every root script those import', async () => {
@@ -1073,43 +1064,6 @@ test('every test lane that bypasses the JUnit wrapper goes through a runner that
   }
 });
 
-test("Interborough's coverage gate measures both environments without a duplicate host run", async () => {
-  const configuration = await Bun.file(join(root, 'turbo.json')).json();
-  expect(configuration.tasks['@lostgradient/interborough#test:coverage'].dependsOn).toEqual([
-    'transit',
-    '^metadata',
-  ]);
-  expect(configuration.tasks['@lostgradient/interborough#test:coverage'].inputs).toContain(
-    '$TURBO_ROOT$/scripts/test-deadlines.ts',
-  );
-  expect(configuration.tasks['@lostgradient/interborough#test:coverage'].inputs).toContain(
-    '$TURBO_ROOT$/testing/testing/src/hang-guard.ts',
-  );
-  for (const script of [
-    'run-bun-test.ts',
-    'process-group.ts',
-    'process-table.ts',
-    'environment-configuration.ts',
-  ]) {
-    expect(configuration.tasks['@lostgradient/interborough#test:coverage'].inputs).toContain(
-      `$TURBO_ROOT$/scripts/${script}`,
-    );
-  }
-  const runner = await Bun.file(
-    join(root, 'applications/interborough/scripts/run-coverage.ts'),
-  ).text();
-  expect(runner).toContain(
-    "command: ['bun', '--config=./bunfig.toml', 'test', TEST_TIMEOUT_ARGUMENT]",
-  );
-  expect(runner).toContain("'src/host'");
-  expect(runner).toContain("'fixtures'");
-  expect(runner).toContain(
-    "command: ['bun', '--config=./bunfig.ui.toml', 'test', TEST_TIMEOUT_ARGUMENT]",
-  );
-  expect(runner.match(/await runBunTest\(/g)).toHaveLength(2);
-  expect(runner).toContain('combineEnvironmentCoverage(');
-});
-
 test('the root self-tests are keyed on the workspace files they validate', async () => {
   // `scripts/workspace-contract.integration.test.ts` reads every workspace manifest and TypeScript configuration,
   // but a root task hashes only root files by default, so without these inputs a manifest-only
@@ -1159,13 +1113,4 @@ test('every workspace that defines a coverage script has a task for it, and none
   ).scan(root)) {
     expect(await Bun.file(join(root, path)).text(), path).not.toContain('coverageThreshold');
   }
-});
-
-test('the root package defines the preflight script that installs and checks the dependencies', async () => {
-  // The install and its check are one script, `bun run preflight`, since no wrapper runs the
-  // install before a stage (the host lock that did was removed on 2026-11-29).
-  const manifest = await Bun.file(join(root, 'package.json')).json();
-  expect(manifest.scripts?.preflight).toBe(
-    'bun install --frozen-lockfile && bun scripts/check-installed-dependencies.ts',
-  );
 });

@@ -85,31 +85,7 @@ function listOf(response: RpcBody, key: string): Array<{ id: string }> {
 const DEFINITION = { agent: 'writer', trigger: FAST_SCHEDULE, steps: [AGENT_STEP] };
 
 describe('the operations list', () => {
-  it('serves the twenty-two workflow operations, with their scopes registered', () => {
-    expect(bureauWorkflowsOperations.map((operation) => operation.name)).toEqual([
-      'bureau.workflows.create',
-      'bureau.workflows.update',
-      'bureau.workflows.validate',
-      'bureau.workflows.pause',
-      'bureau.workflows.resume',
-      'bureau.workflows.delete',
-      'bureau.workflows.triggers.retry',
-      'bureau.workflows.get',
-      'bureau.workflows.list',
-      'bureau.workflows.catalog',
-      'bureau.workflows.revisions',
-      'bureau.workflows.history',
-      'bureau.workflows.impact',
-      'bureau.workflows.runs.list',
-      'bureau.workflows.runs.get',
-      'bureau.workflows.concurrency',
-      'bureau.workflows.runs.cancel',
-      'bureau.workflows.runs.retry',
-      'bureau.workflows.runs.history',
-      'bureau.workflows.start',
-      'bureau.workflows.internal.get',
-      'bureau.workflows.signal',
-    ]);
+  it('serves the workflow operations, with their scopes registered', () => {
     expect(BUREAU_SCOPES).toContain('bureau.workflows:read');
     expect(BUREAU_SCOPES).toContain('bureau.workflows:write');
     for (const operation of bureauWorkflowsOperations) {

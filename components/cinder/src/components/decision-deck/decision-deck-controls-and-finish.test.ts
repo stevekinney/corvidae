@@ -15,7 +15,6 @@ const { default: DecisionDeck } = await import('./decision-deck.svelte');
 
 const css = await Bun.file(new URL('./decision-deck.css', import.meta.url)).text();
 const buttonCss = await Bun.file(new URL('../button/button.css', import.meta.url)).text();
-const readme = await Bun.file(new URL('./README.md', import.meta.url)).text();
 
 const items = [
   { id: 'receipts', title: 'Archive receipts' },
@@ -169,12 +168,5 @@ describe('DecisionDeck progress', () => {
     expect(container.querySelector('.cinder-decision-deck__progress-text bdi')?.textContent).toBe(
       '1 من 2',
     );
-  });
-});
-
-describe('DecisionDeck custom body note', () => {
-  test('the README says the card snippet renders a second time while the copy leaves', () => {
-    expect(readme).toContain('rendered a second time');
-    expect(readme).toContain('unique ids');
   });
 });

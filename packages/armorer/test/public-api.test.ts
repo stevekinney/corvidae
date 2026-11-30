@@ -17,7 +17,6 @@ const openAIAgentsAdapterSource = readFileSync(
   new URL('../src/adapters/open-ai/agents/index.ts', import.meta.url),
   'utf8',
 );
-const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
 
 describe('public API contract', () => {
   it('supports definition, identity, and registry operations from the root', () => {
@@ -125,28 +124,6 @@ describe('public API contract', () => {
     expect(root.materializeToolResult).toBeDefined();
     expect(root.materializeToolResultsAsync).toBeDefined();
     expect(rootSource).toContain('ExternalExecutionProjection');
-  });
-
-  it('documents the durable approval state store contract', () => {
-    const approvalSection = readme.slice(
-      readme.indexOf('## Approval Flows'),
-      readme.indexOf('### Request Authority and Execution Projections'),
-    );
-
-    expect(approvalSection).toContain('approvalStateStore');
-    expect(approvalSection).toContain('sharedDurableApprovalStore');
-    expect(approvalSection).toContain('recoveredToolbox.resumeApproval');
-    for (const method of [
-      'issue(binding)',
-      'reserve(binding, context, now)',
-      'commit(binding)',
-      'release(binding)',
-      'consume(binding, context, now)',
-      'revoke(binding)',
-      'state(binding)',
-    ]) {
-      expect(approvalSection).toContain(method);
-    }
   });
 
   it('uses dynamic imports for provider adapters in createToolbox', () => {

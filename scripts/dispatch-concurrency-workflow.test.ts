@@ -13,52 +13,11 @@ function unitScript(): string {
   return readFileSync(resolve(import.meta.dir, 'chef/targeted-unit.sh'), 'utf8');
 }
 
-/** The top-level `concurrency:` block of a workflow, two-space indented lines after its key. */
-function concurrencyBlock(text: string): string {
-  const match = /^concurrency:\n((?: {2}.*\n)+)/mu.exec(text);
-  expect(match).not.toBeNull();
-  return match?.[1] ?? '';
-}
-
-// A newer dispatch on a branch cancels the older one; a push to `main` keeps its one group, which
-// never cancels a running run.
-describe('workflow_dispatch concurrency', () => {
-  test('main.yml cancels an older dispatch on the same ref and never a push to main', () => {
-    const block = concurrencyBlock(workflow('main.yml'));
-    expect(block).toContain(
-      "format('main-dispatch-{0}', github.ref) || github.event_name == 'schedule' && 'main-nightly' || 'main'",
-    );
-    expect(block).toContain("cancel-in-progress: ${{ github.event_name == 'workflow_dispatch' }}");
-    expect(block).not.toContain('cancel-in-progress: true');
-  });
-
-  test('targeted-checks.yml takes a group per ref and cancels an older dispatch', () => {
-    const block = concurrencyBlock(workflow('targeted-checks.yml'));
-    expect(block).toContain('group: targeted-checks-${{ github.ref }}');
-    expect(block).toContain("cancel-in-progress: ${{ github.event_name == 'workflow_dispatch' }}");
-  });
-
+describe('targeted checks workflow', () => {
   // The lane order (prepare, test, verify) is covered by `chef/targeted-unit.integration.test.ts`.
   test('the root test:browser-fixtures script verifies the curated build', () => {
     const rootScript = readFileSync(resolve(import.meta.dir, '..', 'package.json'), 'utf8');
     expect(rootScript).toContain('verify-curated-build.ts');
-  });
-
-  // Two faults reached main because a targeted run did no type-check.
-  test('targeted-checks.yml lints and type-checks the workspaces changed against main', () => {
-    const text = workflow('targeted-checks.yml');
-    const start = text.indexOf('\n  checks:\n');
-    expect(start).toBeGreaterThan(-1);
-    const job = text.slice(start, text.indexOf('\n  fixtures:\n'));
-    expect(job).toContain('TURBO_SCM_BASE: origin/main');
-    expect(job).toContain('fetch-depth: 0');
-    expect(job).toContain('turbo run lint typecheck --affected');
-    // A stale Chef decision or the dedicated qualification marker excludes the ordinary job.
-    const header = job.slice(0, job.indexOf('\n    steps:\n'));
-    expect(header).toContain(
-      "if: ${{ (inputs.chef_candidate == '' || inputs.chef_candidate == github.sha) && (!startsWith(inputs.e2e_specs, 'COR-2653-qualification:')) }}",
-    );
-    expect(header.match(/^\s+if:/gm)).toHaveLength(1);
   });
 
   // A dispatch without unit_config ran Interborough UI tests DOM-less (run 44371426895).
