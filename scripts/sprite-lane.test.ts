@@ -53,7 +53,7 @@ const defaults: SpriteLaneOptions = {
   stage: 'test:slow',
   stageArguments: [],
   commit: undefined,
-  concurrency: 8,
+  concurrency: undefined,
   repeat: 1,
   force: false,
   keep: false,
@@ -61,7 +61,7 @@ const defaults: SpriteLaneOptions = {
 };
 
 describe('sprite lane options', () => {
-  it('defaults to one run at concurrency 8 that uses the cache and destroys the Sprite', () => {
+  it('defaults to one run sized to the Sprite’s memory that uses the cache and destroys the Sprite', () => {
     expect(parseSpriteLaneOptions([])).toEqual(defaults);
   });
 
@@ -150,7 +150,14 @@ describe('sprite lane routing', () => {
         .main,
     ).toBe(`'bun' 'run' 'test:slow' '--filter=@lostgradient/weft'`);
     expect(stageCommands(defaults, rootScript).main).toStartWith(
-      `bun scripts/run-exclusively.ts --shared 'turbo run test:slow test:self:slow --concurrency=8`,
+      `bun scripts/run-exclusively.ts --shared 'turbo run test:slow test:self:slow --concurrency=$LANE_CONCURRENCY`,
+    );
+    // The run script sets that count from the Sprite's memory: 2 below 15 GiB, 4 at or above it.
+    const run = runScript('true', 'true');
+    expect(run).toContain('export LANE_CONCURRENCY=$(awk');
+    expect(run).toContain('print (gib >= 15 ? 4 : 2)');
+    expect(stageCommands({ ...defaults, concurrency: 6 }, rootScript).main).toContain(
+      '--concurrency=6',
     );
   });
 

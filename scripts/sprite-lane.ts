@@ -21,7 +21,7 @@
  * GitHub Actions runner `main.yml` uses (see `RUNNER_PARITY`), and runs the lane `--repeat` times
  * (default 1). A `test:slow` run mirrors `main.yml`'s `tests-slow` job: the root `test:slow` script with
  * `--continue` and Ventriloquist excluded, then Ventriloquist alone at concurrency 1. The one
- * difference is `--concurrency` (default 8): the root script runs one task at a time because this
+ * difference is `--concurrency` (default: 2 on an 8 GiB Sprite, 4 on 16 GiB): the root script runs one task at a time because this
  * host is shared, and a Sprite runs nothing else.
  *
  * With `TURBO_TOKEN` and `TURBO_TEAM` set, the run reads and writes the Turborepo remote cache that
@@ -94,12 +94,14 @@ type Stage = (typeof ROUTED_STAGES)[number];
 
 const SPRITE_PREFIX = 'corvidae-lane-';
 /**
- * Turborepo tasks run at once on a Sprite's eight vCPUs. Measured on the isolated lane at
- * `1438e749cc`: concurrency 4 took about 25½ minutes and concurrency 8 about 19, against 47½ at
- * concurrency 1. The two failures at 8, a PostgreSQL teardown race and a Ventriloquist PTY
- * ordering flake, are test-mechanism defects with their own fixes, not limits of concurrency.
+ * When `--concurrency` is not given, the lane's task count follows the Sprite's memory, which is
+ * 8 GiB on some Sprites and 16 GiB on others. A Sprite that runs out of memory restarts and kills
+ * the run, so the count is set by memory, not by its eight vCPUs. Measured on the isolated lane at
+ * `3ff56b6f56`, one task at a time: the machine peaked at 4.7 GiB; the largest workspaces were
+ * Interborough 3.1, Playground 2.2, Weft 1.9 and Bureau 1.6. Two tasks fit in 8 GiB and four in
+ * 16. At eight tasks, both an 8 GiB Sprite and the lane's peaks overlapping killed runs.
  */
-const DEFAULT_CONCURRENCY = 8;
+const MEMORY_CONCURRENCY = `$(awk '/^MemTotal:/ { gib = $2 / 1048576; print (gib >= 15 ? 4 : 2) }' /proc/meminfo)`;
 /** Time allowed for creating and setting up a Sprite, on top of its runs. */
 const SETUP_ALLOWANCE_MILLISECONDS = 60 * 60_000;
 
@@ -109,7 +111,8 @@ export interface SpriteLaneOptions {
   /** Arguments passed on to the stage's script, as `bun run <stage> <arguments>` would. */
   stageArguments: string[];
   commit: string | undefined;
-  concurrency: number;
+  /** Turborepo tasks at once; `undefined` sets it from the Sprite's memory (`MEMORY_CONCURRENCY`). */
+  concurrency: number | undefined;
   repeat: number;
   force: boolean;
   keep: boolean;
@@ -172,7 +175,10 @@ export function parseSpriteLaneOptions(argv: string[]): SpriteLaneOptions {
     stage: parseStage(parsed.values['stage']),
     stageArguments: separator === -1 ? [] : argv.slice(separator + 1),
     commit,
-    concurrency: positiveInteger('concurrency', parsed.values['concurrency'], DEFAULT_CONCURRENCY),
+    concurrency:
+      parsed.values['concurrency'] === undefined
+        ? undefined
+        : positiveInteger('concurrency', parsed.values['concurrency'], 1),
     repeat: positiveInteger('repeat', parsed.values['repeat'], 1),
     force: parsed.flags.has('force'),
     keep: parsed.flags.has('keep'),
@@ -185,14 +191,21 @@ export function parseSpriteLaneOptions(argv: string[]): SpriteLaneOptions {
  * workspace excluded. The script is read rather than copied so the two cannot drift; it must name
  * `--concurrency=1` exactly once, or this refuses.
  */
-export function mainLaneCommand(rootScript: string, concurrency: number, force: boolean): string {
+export function mainLaneCommand(
+  rootScript: string,
+  concurrency: number | undefined,
+  force: boolean,
+): string {
   const occurrences = rootScript.split('--concurrency=1').length - 1;
   if (occurrences !== 1) {
     throw new Error(
       `the root test:slow script must contain --concurrency=1 exactly once, found ${occurrences}: ${rootScript}`,
     );
   }
-  const command = rootScript.replace('--concurrency=1', `--concurrency=${concurrency}`);
+  // `$LANE_CONCURRENCY` is set by the run script from the Sprite's memory; a shell expands it both
+  // in a plain command and inside the quoted string `run-exclusively.ts` hands to `sh -c`.
+  const count = concurrency === undefined ? '$LANE_CONCURRENCY' : String(concurrency);
+  const command = rootScript.replace('--concurrency=1', `--concurrency=${count}`);
   return [command, '--continue', shellQuote(`--filter=!${SEPARATE_WORKSPACE}`)]
     .concat(force ? ['--force'] : [])
     .join(' ');
@@ -373,6 +386,7 @@ export function runScript(mainCommand: string, separateCommand: string): string 
 label=$1
 export directory=${LANE}/runs/$label
 mkdir -p "$directory"
+export LANE_CONCURRENCY=${MEMORY_CONCURRENCY}
 # The wait reads this to tell a run that is still going from one a Sprite restart killed.
 echo $$ > "$directory/pid"
 # A Sprite pauses about 30 seconds after its last activity, and a cold pause kills every process;
@@ -900,7 +914,7 @@ function route(argv: string[]): number {
       stage,
       stageArguments,
       commit: decision.commit,
-      concurrency: DEFAULT_CONCURRENCY,
+      concurrency: undefined,
       repeat: 1,
       force: false,
       keep: false,
