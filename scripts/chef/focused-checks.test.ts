@@ -12,6 +12,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { rejectionOf } from '../../testing/testing/src/helpers/promise-outcome.ts';
 import type { Manifest } from '../affected-tests-manifest.ts';
+import { computedPathSpecs, computedPathTests } from '../computed-path-tests.ts';
 import {
   broaderObligations,
   diffSize,
@@ -342,6 +343,64 @@ describe('direct test selection', () => {
     const exists = (path: string) => existsSync(join(root, path));
     expect(exists(broken), broken).toBe(true);
     expect(directTests([changed], exists, new Map(), [broken])).toContain(broken);
+  });
+
+  describe('the Bureau operation contract (COR-2928)', () => {
+    const root = join(import.meta.dir, '../..');
+    const exists = (path: string) => existsSync(join(root, path));
+    const bureau = 'packages/bureau/src/http';
+    const host = 'applications/interborough/src/host';
+    const contractTests = [
+      `${bureau}/wire-golden.test.ts`,
+      `${bureau}/operation-descriptions.test.ts`,
+      `${bureau}/bureau-handler-authorization.test.ts`,
+      `${bureau}/workspace-privacy.test.ts`,
+      `${host}/scope-gate.test.ts`,
+      `${host}/scope-classification.test.ts`,
+    ];
+    const select = (changed: string[]) => directTests(changed, exists, new Map(), contractTests);
+
+    test.each([
+      // COR-2428: the new `addreference` operation and the `modelClass` field both live here.
+      `${bureau}/management/agent-definitions-operations.ts`,
+      `${bureau}/management/management-schemas.ts`,
+      `${bureau}/create-bureau-handler.ts`,
+      `${bureau}/workspace-projection-fields.json`,
+      'packages/bureau/src/bureau-events-operation.ts',
+    ])(
+      'a change to %s selects the wire, description, authorization, privacy and host scope tests',
+      (changed) => {
+        for (const path of contractTests) expect(exists(path), path).toBe(true);
+        expect(select([changed])).toEqual(expect.arrayContaining(contractTests));
+      },
+    );
+
+    test('names why each is selected, with the command that regenerates a stale golden', () => {
+      const reasons = computedPathTests(
+        [`${bureau}/management/agent-definitions-operations.ts`],
+        contractTests,
+      ).map((selection) => selection.reason);
+      expect(reasons.length).toBe(contractTests.length);
+      expect(reasons.join('\n')).toContain('bun scripts/update-wire-golden.ts');
+    });
+
+    test('the specification lookup reads a pattern rule, and a Bureau change arms it without throwing', () => {
+      expect(() =>
+        computedPathSpecs([`${bureau}/management/agent-definitions-operations.ts`], () => true),
+      ).not.toThrow();
+    });
+
+    test('a Bureau change outside the operation contract leaves the group out', () => {
+      for (const changed of [
+        'packages/bureau/src/agent-catalog.ts',
+        `${bureau}/management/agent-definitions-operations.test.ts`,
+        `${bureau}/management/agent-definitions-fixtures.test-support.ts`,
+      ])
+        expect(
+          select([changed]).filter((path) => contractTests.includes(path)),
+          changed,
+        ).toEqual([]);
+    });
   });
 
   test('a rendered Agent route change selects the neighboring Agent route tests, and an unrelated route none (COR-2926)', () => {
