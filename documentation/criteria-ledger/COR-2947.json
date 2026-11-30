@@ -1,24 +1,24 @@
 {
   "issue": "COR-2947",
   "branch": "codex/cor-2947-playwright-failure-identity",
-  "checkedAt": "59151e8253ce5902b3d3730c57e2f64fd0a43622",
+  "checkedAt": "0824e67af5c5653be8f118b1c2a7ca0d5934a255",
   "briefVersion": "c5f36a51891c",
   "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "ci-compare.test.ts retains both exact 320px and 375px provider failure identities while Expected: visible creates no unknown record."
+      "evidence": "The fixture transcribes the provider's headings, blank lines, locator details, and Expected: visible diagnostics; it retains both exact 320px and 375px identities with no unknown record."
     },
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "The new test keeps Expected: visible unknown without a preceding Playwright heading. Existing generic-error and shared-failure tests pass."
+      "evidence": "A named Playwright detail block consumes Expected only after its indented locator line. A later unrelated runner line followed by generic Expected remains an unknown refusal."
     },
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "Direct ci-compare and shared-failures tests pass. The fixture was transcribed from provider run 46425356653. GitHub returned HTTP 502 while reading its live job inventory."
+      "evidence": "Focused checks pass (4 passed, 0 failed), including ci-compare tests. The fixture was transcribed from provider run 46425356653; GitHub returned HTTP 502 while reading its live job inventory."
     }
   ]
 }
