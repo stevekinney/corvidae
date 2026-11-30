@@ -3486,7 +3486,7 @@
     "routes/agents/agent-overrides.ts ../../lib/agent-definitions.ts { updateAgentOverrides, type AgentDefinitionInput, type AgentDetail, type AgentOverridesInput, type AgentOverridesState, type AgentWriteResult, }",
     "routes/agents/agent-overrides.ts @lostgradient/weft/client { HttpClientError }",
     "routes/agents/agent-presentation.ts ../../lib/agent-definitions.ts type { AgentDetail }",
-    "routes/agents/agent-presentation.ts ../../lib/bureau-client.ts type { AgentModels, AgentSummary, ChatContext }",
+    "routes/agents/agent-presentation.ts ../../lib/bureau-client.ts type { AgentSummary, ChatContext }",
     "routes/agents/agent-settings.svelte ../../lib/agent-definitions.ts { agentFaultOf, DEFAULT_STEP_LIMIT, deleteAgent, disableAgent, EFFORTS, enableAgent, getAgentCatalog, listAgentReferences, listAgentVersions, updateAgent, type AgentDefinitionInput, type AgentDetail, type AgentFault, type Effort, }",
     "routes/agents/agent-settings.svelte ../../lib/host-providers.ts { getProviders }",
     "routes/agents/agent-settings.ts ../../lib/agent-definitions.ts { EFFORTS, type AgentDefinitionInput, type AgentDetail, type AgentReferences, type AgentVersion, type Effort, }",
