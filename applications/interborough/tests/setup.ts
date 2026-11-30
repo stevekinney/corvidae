@@ -149,6 +149,35 @@ function setupHappyDom(): void {
 // files race to dynamically import the same module at module-init).
 setupHappyDom();
 
+/** The longest an element's `outerHTML` may be when a failing assertion prints it. */
+const DOM_NODE_FORMAT_LIMIT = 200;
+
+/**
+ * A failing assertion about a DOM node (`expect(element).toBeNull()`, the usual first poll of a
+ * `waitFor`) makes Bun print the node, and printing a happy-dom node walks the whole window it
+ * belongs to: a bare `<div>` produced a 3.9 MB message, and a rendered Svelte view blocked the
+ * process for 39 seconds and grew it by gigabytes before Bun reached the `waitFor` retry. A UI shard
+ * that hit this on a slow runner went silent and took the runner with it (COR-2781). Bun prints an
+ * object through its `nodejs.util.inspect.custom` method when it has one, so every node gets a
+ * short description: the start of its markup, or its type for a node that has none.
+ */
+function describeDomNodesBriefly(): void {
+  const proto = (globalThis as Global & { Node?: { prototype: object } }).Node?.prototype;
+  if (proto === undefined) return;
+  Object.defineProperty(proto, Symbol.for('nodejs.util.inspect.custom'), {
+    configurable: true,
+    value(this: { nodeName?: string; outerHTML?: unknown }): string {
+      const markup =
+        typeof this.outerHTML === 'string' ? this.outerHTML : `<${this.nodeName ?? 'node'}>`;
+      return markup.length > DOM_NODE_FORMAT_LIMIT
+        ? `${markup.slice(0, DOM_NODE_FORMAT_LIMIT)}\u2026 (${markup.length} characters)`
+        : markup;
+    },
+  });
+}
+
+describeDomNodesBriefly();
+
 // KaTeX, which Cinder loads, warns "doesn't work in quirks mode" the first time
 // it loads in a document without a doctype, and a test document has none.
 // Report standards mode so the warning (a console defect) never fires.
