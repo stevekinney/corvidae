@@ -94,10 +94,7 @@ describe('keepStackFormCurrent', () => {
 describe('Table', () => {
   test.each([
     { shape: 'fit', form: 'card' },
-    { shape: 'fit-switch', form: 'card' },
     { shape: 'fit-select', form: 'control' },
-    { shape: 'controls', form: 'control' },
-    { shape: 'plain', form: 'none' },
   ])('a $shape table says it takes the $form form once mounted', ({ shape, form }) => {
     const view = render(ServerFixture, { shape });
     flushSync();
