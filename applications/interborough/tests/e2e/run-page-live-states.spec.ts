@@ -310,7 +310,22 @@ for (const width of WIDTHS) {
         state: 'live chat run',
         source: SOURCE,
       });
+      const hint = bar.getByTestId('run-message-hint');
+      if (width === 375) {
+        await resizeAndSettle(page, { width: 320, height: 900 });
+        await expect(hint).toBeVisible();
+        await expect(hint).toHaveText('Add context the agent will see on its next step');
+        expect(
+          await hint.evaluate((element) => {
+            const range = document.createRange();
+            range.selectNodeContents(element);
+            return range.getClientRects().length;
+          }),
+        ).toBeGreaterThan(1);
+      }
       await field.fill('Please include the customer’s updated address.');
+      await expect(hint).toBeHidden();
+      if (width === 375) await resizeAndSettle(page, { width, height: 900 });
       // These remain distinct native controls after text makes the submission available.
       await expect(submit).toBeEnabled();
       await expect(cancel).toBeEnabled();
