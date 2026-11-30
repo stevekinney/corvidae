@@ -16,6 +16,11 @@ import { resolve } from 'node:path';
 
 import { parseArguments } from './design-review-capture.ts';
 import { planShards, SHARD_COUNT } from './design-review-shards.ts';
+import {
+  captureSelectionRequest,
+  githubOutputPath,
+  inheritedEnvironment,
+} from './environment-configuration.ts';
 
 const applicationDirectory = resolve(import.meta.dirname, '..');
 
@@ -160,7 +165,12 @@ export async function listSelectedTests(
       '--grep',
       captureGrep(specification, caseTitle),
     ],
-    { cwd: directory, env: listingEnvironment(process.env), stdout: 'pipe', stderr: 'pipe' },
+    {
+      cwd: directory,
+      env: listingEnvironment(inheritedEnvironment()),
+      stdout: 'pipe',
+      stderr: 'pipe',
+    },
   );
   const [output, errors, exitCode] = await Promise.all([
     new Response(child.stdout).text(),
@@ -209,8 +219,7 @@ export function planNamedCapture(options: {
 }
 
 async function planFromEnvironment(): Promise<number> {
-  const { CAPTURE_SPECIFICATION: name = '', CAPTURE_CASE: caseTitle = '' } = process.env;
-  const { CAPTURE_SCHEME: scheme = 'both', CAPTURE_DATA: data = 'both' } = process.env;
+  const { specification: name, caseTitle, scheme, data } = captureSelectionRequest();
   const plan = parseArguments(['--scheme', scheme, '--data', data]);
   if (typeof plan === 'string') {
     console.error(plan);
@@ -244,7 +253,7 @@ async function planFromEnvironment(): Promise<number> {
     }
   }
   console.log(JSON.stringify(selection));
-  const output = process.env['GITHUB_OUTPUT'];
+  const output = githubOutputPath();
   if (output !== undefined) {
     appendFileSync(
       output,
