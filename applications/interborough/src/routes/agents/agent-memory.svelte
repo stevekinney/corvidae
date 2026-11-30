@@ -87,6 +87,8 @@
   const QUARANTINED_ENTRY = '__quarantined-memories__';
   const agentId = untrack(() => router.current.params['agent'] ?? '');
   const queryClient = useQueryClient();
+  type Props = { readOnly?: boolean };
+  let { readOnly = false }: Props = $props();
   // Only the trusted host directory knows whether another eligible owner exists; an absent answer
   // is not enough to invite a share that the Bureau may refuse.
   const principal = hasPrincipalStore() ? getPrincipalStore() : undefined;
@@ -600,6 +602,12 @@
     />
     <MemoryAdd bind:this={adding} {agentId} {agentName} onAdded={added} onUndone={closed} />
 
+    {#if readOnly}
+      <p id="ib-memory-read-only-reason" class="ib-memory__read-only-reason">
+        {MEMORY_COPY.unavailable.actionReason}
+      </p>
+    {/if}
+
     <SectionHeading
       level={2}
       title={MEMORY_COPY.heading.title(agentName)}
@@ -626,7 +634,11 @@
               size="sm"
               iconOnly
               aria-label={MEMORY_COPY.add.action}
-              onclick={() => adding?.ask()}
+              aria-disabled={readOnly ? 'true' : undefined}
+              aria-describedby={readOnly ? 'ib-memory-read-only-reason' : undefined}
+              onclick={() => {
+                if (!readOnly) adding?.ask();
+              }}
             >
               <Plus aria-hidden="true" size={16} />
             </Button>
@@ -687,12 +699,14 @@
         >
           {#snippet icon()}<Brain aria-hidden="true" />{/snippet}
           {#snippet action()}
+            {#if !readOnly}
             <Button
               data-changes
               variant="primary"
               onclick={() => adding?.ask()}
               label={MEMORY_COPY.add.action}
             />
+            {/if}
           {/snippet}
         </EmptyState>
       {/if}
@@ -880,6 +894,7 @@
                 onCorrectionFailed={correctionFailed}
                 resume={resume?.id === row.id ? resume.content : undefined}
                 {sharingAvailable}
+                {readOnly}
                 onShare={(memory) => governance?.askToShare(memory)}
                 onHold={(id, change) => governance?.changeHold(id, change)}
                 onQuarantine={(memory) => governance?.askToQuarantine(memory)}
