@@ -170,9 +170,7 @@ describe('summarizePlaywrightResults', () => {
 
   it('recognizes screenshot failures by their comparison messages', () => {
     expect(isScreenshotFailure(['Screenshot comparison failed: 62 pixels'])).toBe(true);
-    expect(
-      isScreenshotFailure(['Screenshot comparison failed']),
-    ).toBe(true);
+    expect(isScreenshotFailure(['Screenshot comparison failed'])).toBe(true);
     expect(isScreenshotFailure(['has 1 blocking axe violation(s)'])).toBe(false);
   });
 });
@@ -350,7 +348,10 @@ describe('decideRendererExit with a component scope (COR-1575)', () => {
   });
 
   it('passes a passing suite through', () => {
-    expect(decideRendererExit(0, withFailures(), 'all')).toEqual({ exitCode: 0, reason: undefined });
+    expect(decideRendererExit(0, withFailures(), 'all')).toEqual({
+      exitCode: 0,
+      reason: undefined,
+    });
   });
 });
 

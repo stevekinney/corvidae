@@ -5,7 +5,11 @@ import { join } from 'node:path';
 import { createTemporaryDirectory, removeTemporaryPath } from '../temporary-path.ts';
 import { screenshotPath, type ArtifactKey } from './artifact-path.ts';
 import { throwingRejectionOf } from './promise-outcome.ts';
-import { captureScreenshot, isScreenshotInComponentScope, resolveVisualDiffMode } from './screenshot.ts';
+import {
+  captureScreenshot,
+  isScreenshotInComponentScope,
+  resolveVisualDiffMode,
+} from './screenshot.ts';
 
 const key = {
   slug: 'button',
@@ -64,18 +68,21 @@ describe('resolveVisualDiffMode', () => {
     expect(resolveVisualDiffMode()).toBe(mode);
   });
 
-  it.each(['block', 'report'] as const)('falls back from retired %s mode with a warning', (mode) => {
-    const warning = spyOn(process, 'emitWarning').mockImplementation(() => undefined);
-    try {
-      setMode(mode);
-      expect(resolveVisualDiffMode()).toBe('off');
-      expect(warning).toHaveBeenCalledWith(
-        expect.stringContaining("(off | capture). Falling back to 'off'."),
-      );
-    } finally {
-      warning.mockRestore();
-    }
-  });
+  it.each(['block', 'report'] as const)(
+    'falls back from retired %s mode with a warning',
+    (mode) => {
+      const warning = spyOn(process, 'emitWarning').mockImplementation(() => undefined);
+      try {
+        setMode(mode);
+        expect(resolveVisualDiffMode()).toBe('off');
+        expect(warning).toHaveBeenCalledWith(
+          expect.stringContaining("(off | capture). Falling back to 'off'."),
+        );
+      } finally {
+        warning.mockRestore();
+      }
+    },
+  );
 });
 
 describe('captureScreenshot', () => {

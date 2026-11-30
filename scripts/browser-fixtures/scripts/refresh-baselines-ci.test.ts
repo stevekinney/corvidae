@@ -290,7 +290,6 @@ describe('applying a CI refresh (COR-2856)', () => {
     expect(result.run.results?.executed).toBe(2);
   });
 
-
   it('applies changed baselines and deletes genuine orphans, as a local full refresh does', async () => {
     const artifact = await mergedArtifact();
     const result = appliedRunFromArtifact(artifact, { head: SHA, accept: false });

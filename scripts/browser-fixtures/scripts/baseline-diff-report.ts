@@ -379,10 +379,7 @@ export function needsClassification(
 /** The baselines a refresh writes: every non-identical render and every added baseline. */
 export function filesToApply(report: BaselineDiffReport): string[] {
   return report.comparisons
-    .filter(
-      (comparison) =>
-        comparison.kind !== 'unchanged' || comparison.pixelsDiffer,
-    )
+    .filter((comparison) => comparison.kind !== 'unchanged' || comparison.pixelsDiffer)
     .map((comparison) => comparison.path);
 }
 

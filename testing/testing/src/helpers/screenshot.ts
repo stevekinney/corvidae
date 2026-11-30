@@ -14,10 +14,7 @@ import { loadManifest } from './manifest.ts';
 /** The operating modes for fixture screenshots. */
 export type VisualDiffMode = 'off' | 'capture';
 
-const VALID_MODES: ReadonlySet<VisualDiffMode> = new Set<VisualDiffMode>([
-  'off',
-  'capture',
-]);
+const VALID_MODES: ReadonlySet<VisualDiffMode> = new Set<VisualDiffMode>(['off', 'capture']);
 
 /** Type guard narrowing an arbitrary string to a {@link VisualDiffMode}. */
 function isVisualDiffMode(value: string): value is VisualDiffMode {

@@ -120,12 +120,6 @@ The host generates its fixture manifest and lazy-import catalog before starting.
 
 ## Visual evidence
 
-Fixture screenshots are retained for manual review. Set `CINDER_VISUAL_DIFF=capture`
-and `CINDER_VISUAL_CAPTURE_DIRECTORY` to save
-`<directory>/<component>/<theme>-<viewport>-<fixture>.png`; with no mode, the
-helper writes disposable images under `testing/testing/screenshots/`.
+Fixture screenshots are retained for manual review. Set `CINDER_VISUAL_DIFF=capture` and `CINDER_VISUAL_CAPTURE_DIRECTORY` to save `<directory>/<component>/<theme>-<viewport>-<fixture>.png`; with no mode, the helper writes disposable images under `testing/testing/screenshots/`.
 
-Focused candidate-versus-`main` comparisons are the visual evidence for a UI
-change. The scheduled browser workflow runs the full fixture matrix. See the
-[fixture screenshot guide](../../scripts/browser-fixtures/visual-baselines.md)
-for the scoped CI plan and review flow.
+Focused candidate-versus-`main` comparisons are the visual evidence for a UI change. The scheduled browser workflow runs the full fixture matrix. See the [fixture screenshot guide](../../scripts/browser-fixtures/visual-baselines.md) for the scoped CI plan and review flow.
