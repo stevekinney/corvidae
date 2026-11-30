@@ -616,6 +616,24 @@ function laidOut(layout: {
 describe('startSideRest', () => {
   afterEach(() => document.body.replaceChildren());
 
+  test('a message’s tray of actions, drawn in the padding the row keeps for it, is part of what it draws', () => {
+    // A row whose text ends at 383.5 and whose tray hangs to 411.5, in the 28 of padding.
+    const transcript = laidOut({
+      clientHeight: 409,
+      scrollHeight: 473,
+      rows: [{ top: 310.5, bottom: 411.5, paddingBottom: 28 }],
+    });
+    const row = transcript.querySelector<HTMLElement>('.chat-message-wrapper')!;
+    const tray = document.createElement('footer');
+    tray.className = 'chat-message-footer';
+    tray.getBoundingClientRect = () =>
+      ({ top: 52 + 383.5, bottom: 52 + 411.5, height: 28 }) as DOMRect;
+    row.append(tray);
+    // Without the tray the row rests 7 from its start (its text on the reading box's end); with it,
+    // the tray's end is on the reading box's end, and the transcript rests 28 further on.
+    expect(startSideRest(transcript)).toBe(35);
+  });
+
   test('the stopped turn on a touch phone rests 7 from its start', () => {
     expect(
       startSideRest(

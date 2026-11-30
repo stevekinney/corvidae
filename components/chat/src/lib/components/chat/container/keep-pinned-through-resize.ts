@@ -67,7 +67,8 @@ const PERSON_INPUTS = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const
  * Where what the transcript's last row draws ends, in viewport pixels; `null` when it draws no row.
  * A row that takes no room draws nothing (the typing line while nobody types, an empty trailing
  * slot, a reconnecting turn's anchor), the sentinel is not a row, and a row's own end padding is
- * room it keeps from the row after it, not something it draws.
+ * room it keeps from the row after it, not something it draws: unless the row draws in it, as a
+ * message does with its tray of actions.
  */
 function lastRowEnd(transcript: HTMLElement): number | null {
   for (let row = transcript.lastElementChild; row !== null; row = row.previousElementSibling) {
@@ -75,7 +76,15 @@ function lastRowEnd(transcript: HTMLElement): number | null {
     const box = row.getBoundingClientRect();
     if (box.height < 0.5) continue;
     const padding = Number.parseFloat(getComputedStyle(row).paddingBottom);
-    return box.bottom - (Number.isFinite(padding) ? padding : 0);
+    let end = box.bottom - (Number.isFinite(padding) ? padding : 0);
+    // What the row draws in that room counts as drawn. A message's tray of actions (Copy, Quote)
+    // hangs under its text on a narrow transcript, inside the padding the row keeps for it: resting
+    // the row's text on the end of the reading box would leave the tray under the composer.
+    for (const tray of row.querySelectorAll('.chat-message-footer')) {
+      const trayBox = tray.getBoundingClientRect();
+      if (trayBox.height >= 0.5 && trayBox.bottom > end) end = trayBox.bottom;
+    }
+    return end;
   }
   return null;
 }
