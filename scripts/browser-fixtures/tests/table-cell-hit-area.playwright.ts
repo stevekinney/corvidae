@@ -115,16 +115,42 @@ test('under a mouse the copy button keeps its 24px floor, and no further', async
   }
 });
 
-/** The heights this section is drawn with, which the fonts of the machine do not change. */
-const PINNED_HEIGHTS = {
-  /** The three body rows' cells. */
-  cells: [36.5, 45, 35.5],
+/**
+ * The block-axis boxes of this section at the commit the work started from (the merge of COR-2771,
+ * c506d7dd2c), and the few inline-axis offsets that no font changes. The widths of the text come
+ * from the system font (`--cinder-font-sans` is `system-ui`), so they differ between macOS and
+ * Linux and are compared with the old clips drawn on the same page instead (below). On macOS at
+ * that commit the cells were 128.69, 83.16, 87.45, 130.25 and 802.45 wide, the value 89.66, the
+ * copy button at x 404.55, and the table's `scrollWidth` 1232.
+ */
+const PINNED = {
+  /** Each body row's top edge and height, relative to the table's corner. */
+  rows: [
+    [35, 36.5],
+    [71.5, 45],
+    [116.5, 35.5],
+  ],
   /** The middle row's spans, left to right: a line, a small button, an extra-small one, then lines. */
-  controlSpans: [19.5, 28, 24, 19.5, 19.5],
-  /** A line of text, the value beside the copy button, and the copy button's own box. */
+  controlSpans: [
+    [83.75, 19.5],
+    [79.5, 28],
+    [81.5, 24],
+    [83.75, 19.5],
+    [83.75, 19.5],
+  ],
+  /** The first and third rows' spans are one line high, at these tops. */
+  lineTops: [43, 124.5],
   line: 19.5,
-  value: 16,
-  copy: [13, 13],
+  /** Each row's value beside the copy button: its top and height. */
+  values: [
+    [44, 16],
+    [84.75, 16],
+    [125.5, 16],
+  ],
+  /** The copy button's top and box, and its distance from the end of its value. */
+  copy: { top: 84.75, size: [13, 13], gapAfterValue: 3.59 },
+  /** The span starts at its cell's inline padding: the first column's, then the others'. */
+  spanInset: [16, 12, 12, 12, 12],
   table: 152,
 };
 
@@ -175,12 +201,53 @@ test.describe('nothing moves under a fine pointer', () => {
     const { page, close } = await openPage(browser, 1280, false);
     try {
       const now = await measure(page);
-      expect(now.cells.map((row) => row[0]![3])).toEqual(PINNED_HEIGHTS.cells);
-      expect(now.spans[1]!.map((span) => span![3])).toEqual(PINNED_HEIGHTS.controlSpans);
-      expect(now.spans[0]!.every((span) => span![3] === PINNED_HEIGHTS.line)).toBe(true);
-      expect(now.values.map((value) => value[3])).toEqual([PINNED_HEIGHTS.value, 16, 16]);
-      expect(now.copy.slice(2)).toEqual(PINNED_HEIGHTS.copy);
-      expect(now.table[3]).toBe(PINNED_HEIGHTS.table);
+      const near = (actual: number, expected: number, label: string) =>
+        expect(
+          Math.abs(actual - expected),
+          `${label}: ${actual} against ${expected}`,
+        ).toBeLessThanOrEqual(1);
+      for (const [index, [top, height]] of PINNED.rows.entries()) {
+        for (const cell of now.cells[index]!) {
+          near(cell[1]!, top, `row ${index} top`);
+          near(cell[3]!, height, `row ${index} height`);
+        }
+      }
+      for (const [index, [top, height]] of PINNED.controlSpans.entries()) {
+        near(now.spans[1]![index]![1]!, top, `middle span ${index} top`);
+        near(now.spans[1]![index]![3]!, height, `middle span ${index} height`);
+      }
+      for (const [rowIndex, top] of [
+        [0, PINNED.lineTops[0]!],
+        [2, PINNED.lineTops[1]!],
+      ] as const) {
+        for (const span of now.spans[rowIndex]!) {
+          near(span![1]!, top, `row ${rowIndex} span top`);
+          near(span![3]!, PINNED.line, `row ${rowIndex} span height`);
+        }
+      }
+      for (const [rowIndex, row] of now.spans.entries()) {
+        for (const [index, span] of row.entries()) {
+          near(
+            span![0]! - now.cells[rowIndex]![index]![0]!,
+            PINNED.spanInset[index]!,
+            'span inset',
+          );
+        }
+      }
+      for (const [index, [top, height]] of PINNED.values.entries()) {
+        near(now.values[index]![1]!, top, `value ${index} top`);
+        near(now.values[index]![3]!, height, `value ${index} height`);
+      }
+      near(now.copy[1]!, PINNED.copy.top, 'copy top');
+      near(now.copy[2]!, PINNED.copy.size[0]!, 'copy width');
+      near(now.copy[3]!, PINNED.copy.size[1]!, 'copy height');
+      near(
+        now.copy[0]! - (now.values[1]![0]! + now.values[1]![2]!),
+        PINNED.copy.gapAfterValue,
+        'copy gap after its value',
+      );
+      near(now.table[3]!, PINNED.table, 'table height');
+      near(now.cells[0]!.at(-1)![0]! + now.cells[0]!.at(-1)![2]!, now.table[2]!, 'last cell end');
       expect(now.scrollWidth).toBeLessThanOrEqual(now.clientWidth);
 
       // The clips as they were before COR-2808 (`overflow: hidden` on the text, none of the
