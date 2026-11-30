@@ -41,6 +41,17 @@ describe('the line a refused command is said in', () => {
     expect(alignments).toEqual(alignments.map(() => 'end'));
   });
 
+  test('takes the wrapper’s direction, as its actions do, and reads its words in their own', () => {
+    // The line itself carries no `dir`: `dir="auto"` on it turned its inline end to the other side
+    // for right-to-left copy, away from the actions, which stay on the wrapper's side. Its words
+    // are an isolate that reads in its own direction.
+    const element = source.match(/<p class="chat-turn-command-failure"[^>]*>([\s\S]*?)<\/p>/);
+    expect(element).not.toBeNull();
+    const opening = element?.[0].match(/^<p[^>]*>/)?.[0] ?? '';
+    expect(opening).not.toContain('dir=');
+    expect(element?.[1]).toMatch(/<bdi dir="auto">[\s\S]*<\/bdi>/);
+  });
+
   test('names no physical side, so a right-to-left page mirrors it', () => {
     const declarations = blocks.join('\n');
     expect(declarations).not.toMatch(/\b(?:margin|padding)-(?:left|right)\b/);

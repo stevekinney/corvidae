@@ -1156,8 +1156,12 @@
 <!-- A command that did not go through says so once, under the turn it was pressed on. -->
 {#snippet commandFailure()}
   {#if failedCommand !== undefined}
-    <p class="chat-turn-command-failure" role="alert" dir="auto">
-      {turnWords.commandFailed(failedCommand, withoutAnswer)}
+    <!-- The line takes the wrapper's direction, as the actions it reports on do, so it ends on their
+         edge. Its words are an isolate that reads in its own direction (`dir="auto"`): setting
+         `dir="auto"` on the line itself turned its inline end to the other side for right-to-left
+         copy, away from the actions. -->
+    <p class="chat-turn-command-failure" role="alert">
+      <bdi dir="auto">{turnWords.commandFailed(failedCommand, withoutAnswer)}</bdi>
     </p>
   {/if}
 {/snippet}

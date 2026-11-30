@@ -104,7 +104,9 @@ function near(actual: number, expected: number, label: string): void {
 /**
  * The refusal line ends on the same inline edge as the actions it reports on: the line's text, each
  * of its lines, against the last of the outcome's buttons (the wrapper's own inline end where the
- * outcome has none at its end). Read from one layout, in the page, in the line's own direction.
+ * outcome has none at its end). Read from one layout, in the page, in the direction of the message
+ * wrapper the actions and the line are laid out in (`dir="ltr"` on it, whatever the page's): that is
+ * the side the actions end on, and the side the line must end on, whatever language its words are.
  */
 async function expectEndsWithItsActions(
   page: Page,
@@ -119,7 +121,7 @@ async function expectEndsWithItsActions(
     );
     const wrapper = anchor.querySelector<HTMLElement>('.chat-message-wrapper[data-turn-anchor]');
     if (line === null || outcome === null || wrapper === null) throw new Error('Nothing is said.');
-    const toLeft = getComputedStyle(line).direction === 'rtl';
+    const toLeft = getComputedStyle(wrapper).direction === 'rtl';
     const endOf = (box: DOMRect): number => (toLeft ? box.left : box.right);
     const range = document.createRange();
     range.selectNodeContents(line);
@@ -422,7 +424,7 @@ for (const width of [1280, 320]) {
   test.describe(`turn outcome anchor, a refused command, right to left, at ${String(width)}px`, () => {
     test.use({ viewport: { width, height: 900 } });
 
-    test('the refusal ends on the actions’ edge, which is the leading one in this direction', async ({
+    test('right-to-left words end on the actions’ edge: the line takes the wrapper’s direction, its words their own', async ({
       page,
     }) => {
       await open(page, 'stopped');
@@ -433,11 +435,14 @@ for (const width of [1280, 320]) {
       await steps.getByRole('button', { name: 'Discard' }).click();
       const line = steps.locator('.chat-turn-command-failure');
       await expect(line).toHaveCount(1);
-      // The line is `dir="auto"`: right-to-left text, as a right-to-left language's copy is.
-      await line.evaluate((element) => {
+      // The words are an isolate that reads in its own direction: right-to-left copy, as a
+      // right-to-left language's is. The line around them has the wrapper's direction.
+      const words = line.locator('bdi');
+      await words.evaluate((element) => {
         element.textContent = 'تعذّر تجاهل الدور المتوقف. حاول مرة أخرى.';
       });
-      await expect(line).toHaveCSS('direction', 'rtl');
+      await expect(words).toHaveCSS('direction', 'rtl');
+      await expect(line).toHaveCSS('direction', 'ltr');
       await expectEndsWithItsActions(page, 'stopped');
     });
   });
@@ -485,7 +490,7 @@ for (const width of [1280, 768, 375, 320]) {
       const line = steps.locator('.chat-turn-command-failure');
       await expect(line).toHaveCount(1);
       // A long refusal wraps at every width: each of its lines ends on the actions' edge.
-      await line.evaluate((element) => {
+      await line.locator('bdi').evaluate((element) => {
         element.textContent = `${element.textContent ?? ''} ${'Nothing was removed, and the turn is as it was. '.repeat(6)}`;
       });
       await expectEndsWithItsActions(page, 'stopped', { everyLine: true });
