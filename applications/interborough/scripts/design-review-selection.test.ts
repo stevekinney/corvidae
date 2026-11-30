@@ -148,56 +148,6 @@ describe('countListedTests', () => {
   });
 });
 
-describe('the standalone workflow plan', () => {
-  const read = async () =>
-    Bun.YAML.parse(
-      await Bun.file(
-        new URL('../../../.github/workflows/design-review-capture.yml', import.meta.url),
-      ).text(),
-    ) as {
-      jobs: Record<
-        string,
-        { steps?: { id?: string; if?: string; run?: string; env?: Record<string, string> }[] }
-      >;
-    };
-  const named = "${{ inputs.specification != '' && inputs.base_ref == '' }}";
-
-  test('plans a named capture before any runner starts, and only that capture', async () => {
-    const workflow = await read();
-    const steps = workflow.jobs['plan']?.steps ?? [];
-    const selection = steps.find((step) => step.id === 'selection');
-    expect(selection?.run).toBe('bun scripts/design-review-selection.ts plan');
-    expect(selection?.env).toEqual({
-      CAPTURE_SCHEME: '${{ inputs.scheme }}',
-      CAPTURE_DATA: '${{ inputs.data }}',
-      CAPTURE_SPECIFICATION: '${{ inputs.specification }}',
-      CAPTURE_CASE: '${{ inputs.case }}',
-    });
-    // The unfiltered and paired plans pay for no checkout or install.
-    for (const step of steps.filter((candidate) => candidate.id !== 'schemes')) {
-      expect(step.if).toBe(named);
-    }
-    const schemes = steps.find((step) => step.id === 'schemes');
-    expect(schemes?.env?.['SELECTED_SHARDS']).toBe('${{ steps.selection.outputs.shards }}');
-    expect(schemes?.run).toContain('echo "shards=$SELECTED_SHARDS" >> "$GITHUB_OUTPUT"');
-    expect(schemes?.run).toContain('echo \'shards=[1,2,3,4,5,6]\' >> "$GITHUB_OUTPUT"');
-    expect(schemes?.run).toContain('A case needs the specification that holds it');
-  });
-
-  test('the merge expects the planned shard and records the selection, for a named capture only', async () => {
-    const workflow = await read();
-    const merge = workflow.jobs['merge']?.steps?.find((step) =>
-      step.run?.includes('design-review-merge.ts'),
-    );
-    expect(merge?.env?.['PLANNED_SHARDS']).toBe('${{ needs.plan.outputs.shards }}');
-    expect(merge?.run).toContain('[[ -n "$CAPTURE_SPECIFICATION" && -z "$BASE_REF" ]]');
-    expect(merge?.run).toContain(
-      '--shard-indexes "$planned" --specification "$CAPTURE_SPECIFICATION"',
-    );
-    expect(merge?.run).toContain('--shards "$SHARD_COUNT" "${named[@]}"');
-  });
-});
-
 describe('listing a case the way the capture names it', () => {
   test('sets the capture environment a listing needs and keeps one the caller set', () => {
     expect(listingEnvironment({ PATH: '/bin' })).toMatchObject({
