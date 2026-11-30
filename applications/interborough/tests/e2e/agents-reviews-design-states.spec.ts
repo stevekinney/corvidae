@@ -40,6 +40,7 @@ import { deleteChats, newThreadId, runToEnd } from './chat-support.ts';
 import { captureForDesignReview, nextFrame } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, loggedFailedResponse, test } from './fixtures.ts';
+import { touchHeight } from './hit-area.ts';
 import { SINGLE_MODEL_AGENT_NAME } from './model-agents.ts';
 import { readBoxes } from './read-boxes.ts';
 import { E2E_SKILLS } from './skills-support.ts';
@@ -735,6 +736,8 @@ for (const width of REVIEW_STATUS_WIDTHS) {
   });
 
   test.describe(`/reviews design states at ${width} pixels`, () => {
+    test.use({ hasTouch: width < 640, isMobile: width < 640 });
+
     test(`/reviews recovers 12 past decisions from an empty Waiting list at ${width} pixels`, async ({
       page,
     }) => {
@@ -776,12 +779,29 @@ for (const width of REVIEW_STATUS_WIDTHS) {
 
         const past = page.getByRole('link', { name: REVIEWS_COPY.pastDecisions, exact: true });
         await expect(past).toHaveAttribute('data-underline', 'hover');
+        await expect(past).toHaveAttribute('data-variant', 'more');
         if (await page.evaluate(() => matchMedia('(hover: hover)').matches)) {
           await past.hover();
           await expect(past).toHaveCSS('text-decoration-line', 'underline');
         }
-        if (width < 640) {
-          await past.click();
+        if (await page.evaluate(() => matchMedia('(any-pointer: coarse)').matches)) {
+          expect(await touchHeight(past)).toBeGreaterThanOrEqual(44);
+          const target = await past.evaluate((element) => {
+            const face = element.getBoundingClientRect();
+            const hit = getComputedStyle(element, '::before');
+            const extension = Number.parseFloat(hit.top);
+            const x = face.left + face.width / 2;
+            const y = face.top + extension + 1;
+            return {
+              extension,
+              x,
+              y,
+              reachesLink: element.contains(document.elementFromPoint(x, y)),
+            };
+          });
+          expect(target.extension).toBeLessThan(-1);
+          expect(target.reachesLink).toBe(true);
+          await page.touchscreen.tap(target.x, target.y);
         } else {
           await past.focus();
           await past.press('Enter');
