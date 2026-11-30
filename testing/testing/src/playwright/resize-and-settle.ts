@@ -31,7 +31,15 @@ async function gutters(
     // The media queries themselves lag the resize too: until they report the new width, the rule
     // they pick is the old width's, and a gutter that agrees with it proves nothing. This holds on
     // a page with no shell outlet as well (a fixture, a component page, a page not yet loaded).
-    if (!matchMedia(`(width: ${String(viewportWidth)}px)`).matches) return { now: 0, expected: -1 };
+    if (!matchMedia(`(width: ${String(viewportWidth)}px)`).matches) {
+      // A mobile context lays a page with no viewport meta out at 980px whatever the viewport is
+      // (about:blank before a `goto`), so its width queries can never report the new width: there
+      // is no layout at that width to wait for.
+      if (document.querySelector('meta[name="viewport"]') === null && outlet === null) {
+        return { now: 0, expected: 0 };
+      }
+      return { now: 0, expected: -1 };
+    }
     if (outlet === null) return { now: 0, expected: 0 };
     const matches = (rule: CSSRule): boolean => {
       for (let parent = rule.parentRule; parent !== null; parent = parent.parentRule) {
@@ -64,9 +72,9 @@ async function gutters(
       const probe = document.createElement('div');
       probe.style.cssText = `position:absolute;visibility:hidden;inline-size:${value}`;
       outlet.append(probe);
-      const width = probe.getBoundingClientRect().width;
+      const pixels = probe.getBoundingClientRect().width;
       probe.remove();
-      return width;
+      return pixels;
     };
     const now = measure(`var(${property})`);
     return { now, expected: declared === undefined ? now : measure(declared) };
