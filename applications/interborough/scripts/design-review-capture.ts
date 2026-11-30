@@ -76,11 +76,13 @@ import {
   missingCaptures,
   missingViewportWitnesses,
   parseCaptureManifest,
+  reviewOrder,
   viewportWitnessProof,
   wideCaptureHint,
   type CapturedLine,
   type CaptureExpectation,
   type CaptureManifest,
+  type ReviewOrderEntry,
 } from './design-review-rows.ts';
 import { parseShard, planShards } from './design-review-shards.ts';
 import { endToEndPort } from './environment-configuration.ts';
@@ -513,36 +515,6 @@ export function portIsFree(port: number): boolean {
   } catch {
     return false;
   }
-}
-
-/**
- * The order a review reads the captures in (owner, 2026-11-19): 1920 and 1280 first, then 768 and
- * 375, then any other width, each width in light then dark, and the routes in the order they were
- * captured within that. A width that is not listed comes last, widest first.
- */
-export const REVIEW_WIDTH_ORDER = [1920, 1280, 768, 375] as const;
-
-/** One capture, as far as the review order reads it. */
-export interface ReviewOrderEntry {
-  readonly width: number;
-  readonly colorScheme: 'light' | 'dark';
-}
-
-/** `entries` in the order a review reads them; the input is left as it is. */
-export function reviewOrder<Entry extends ReviewOrderEntry>(entries: readonly Entry[]): Entry[] {
-  const rank = (width: number): number => {
-    const at = (REVIEW_WIDTH_ORDER as readonly number[]).indexOf(width);
-    return at >= 0 ? at : REVIEW_WIDTH_ORDER.length + 10_000 - width;
-  };
-  return entries
-    .map((entry, index) => ({ entry, index }))
-    .toSorted(
-      (left, right) =>
-        rank(left.entry.width) - rank(right.entry.width) ||
-        Number(left.entry.colorScheme === 'dark') - Number(right.entry.colorScheme === 'dark') ||
-        left.index - right.index,
-    )
-    .map(({ entry }) => entry);
 }
 
 /** Writes `review-order.jsonl` beside the manifest: the manifest's lines in the order a review reads them. */

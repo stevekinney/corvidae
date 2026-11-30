@@ -221,10 +221,13 @@ const CARD_RULES: readonly StackRule[] = [
     selectors: ['& .cinder-table__body .cinder-table__cell > *'],
     declarations: 'min-inline-size: 0; white-space: normal;',
   },
-  // A truncating value fills what its label leaves and wraps as the full card value.
+  // An explicitly truncating value fills what its label leaves, then keeps its one-line ellipsis
+  // and keyboard tooltip. Unmarked values above still wrap as the full card value.
   {
-    selectors: ['& .cinder-table__body .cinder-table__cell > .cinder-table__cell-text'],
-    declarations: 'flex: 1 1 0; overflow: visible; text-overflow: clip; white-space: normal;',
+    selectors: [
+      '& .cinder-table__body .cinder-table__cell[data-cinder-truncate] > .cinder-table__cell-text',
+    ],
+    declarations: 'flex: 1 1 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;',
   },
   // A cell with nothing in it, and its label, are not drawn. The server marks a cell with no content
   // at all; a cell whose content rendered nothing (an `{#if}` that is false) holds only comments, so

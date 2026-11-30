@@ -10,8 +10,7 @@ import {
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
 
-import { environmentConfiguration } from '../environment-configuration.ts';
-import { CAPTURE_DIRECTORY_NAME } from './docker-baseline-runner.ts';
+import { CAPTURE_DIRECTORY_NAME, EXPECTED_CAPTURE_IMAGES } from './docker-baseline-runner.ts';
 import {
   MERGED_RECORD,
   SHARD_RECORD,
@@ -21,6 +20,16 @@ import {
 } from './shard-merge.ts';
 import { RESULTS_FILE_NAME, incompleteRunReasons } from './suite-results.ts';
 import { startRendererRun, terminalOutput, type Output } from './update-snapshots-docker.ts';
+
+function captureScope(value: string | undefined): string {
+  if (value === 'all') return value;
+  if (!value || !/^[a-z0-9]+(?:-[a-z0-9]+)*(?:,[a-z0-9]+(?:-[a-z0-9]+)*)*$/u.test(value)) {
+    throw new Error('--components requires a nonempty comma-separated list of component slugs.');
+  }
+  const slugs = new Set(value.split(','));
+  if (slugs.has('all')) throw new Error('all must be selected on its own.');
+  return [...slugs].toSorted().join(',');
+}
 
 async function render(
   args: string[],
@@ -32,6 +41,7 @@ async function render(
     options: {
       shard: { type: 'string' },
       out: { type: 'string' },
+      components: { type: 'string' },
       'source-directory': { type: 'string' },
     },
     tokens: true,
@@ -46,29 +56,30 @@ async function render(
   const outDirectory = values.out;
   if (!outDirectory) throw new Error('render needs --out <directory>.');
   if (existsSync(outDirectory)) throw new Error(`${outDirectory} already exists.`);
-  if (environmentConfiguration().cinderTestComponents?.trim()) {
-    throw new Error('CINDER_TEST_COMPONENTS must be unset to render the full fixture suite.');
-  }
-
+  const requestedScope = captureScope(values.components);
   const sourceDirectory = values['source-directory'];
-  const forwarded = [`--shard=${shard}/${total}`];
-  const run =
-    sourceDirectory === undefined
-      ? await startRun('capture', forwarded)
-      : await startRun('capture', forwarded, resolve(sourceDirectory));
+  const run = await startRun(
+    'capture',
+    [`--shard=${shard}/${total}`],
+    sourceDirectory === undefined ? undefined : resolve(sourceDirectory),
+    requestedScope === 'all' ? '' : requestedScope,
+  );
+  const componentScope = run.componentScope === 'all' ? 'all' : run.componentScope.join(',');
   const source = join(run.runDirectory, 'out');
   mkdirSync(outDirectory, { recursive: true });
-  for (const name of [CAPTURE_DIRECTORY_NAME, RESULTS_FILE_NAME]) {
+  for (const name of [CAPTURE_DIRECTORY_NAME, RESULTS_FILE_NAME, EXPECTED_CAPTURE_IMAGES]) {
     if (existsSync(join(source, name))) {
       cpSync(join(source, name), join(outDirectory, name), { recursive: true });
     }
   }
-  const record: ShardRecord = {
+  const record: ShardRecord & { requestedScope: string; componentScope: string } = {
     shard,
     total,
     sha: run.sha,
     exitCode: run.exitCode,
     hostLoad: run.hostLoad,
+    requestedScope,
+    componentScope,
   };
   writeFileSync(join(outDirectory, SHARD_RECORD), `${JSON.stringify(record, null, 2)}\n`);
   output.stdout(`Shard ${shard} of ${total} exited ${run.exitCode}; output in ${outDirectory}.\n`);
@@ -86,7 +97,13 @@ function imagePaths(directory: string): string[] {
 function merge(args: string[], output: Output): number {
   const { values } = parseArgs({
     args,
-    options: { in: { type: 'string' }, out: { type: 'string' }, sha: { type: 'string' } },
+    options: {
+      in: { type: 'string' },
+      out: { type: 'string' },
+      sha: { type: 'string' },
+      'shard-total': { type: 'string' },
+      components: { type: 'string' },
+    },
   });
   const { in: inDirectory, out: outDirectory, sha } = values;
   if (!inDirectory || !outDirectory || !sha) {
@@ -94,15 +111,32 @@ function merge(args: string[], output: Output): number {
   }
   if (existsSync(outDirectory)) throw new Error(`${outDirectory} already exists.`);
 
-  const { shards, results, exitCode } = readShardSet(inDirectory, sha);
+  const requestedScope = captureScope(values.components);
+  const totalOption = values['shard-total'];
+  const expectedTotal =
+    totalOption === undefined ? undefined : parseShardArgument(`--shard=1/${totalOption}`).total;
+  const { shards, results, exitCode } = readShardSet(inDirectory, sha, expectedTotal);
   const incomplete = incompleteRunReasons(results);
   if (incomplete.length > 0) throw new Error(incomplete.join(' '));
 
   const images = new Map<string, { directory: string; shard: number }>();
-  for (const { directory, record } of shards) {
+  for (const { directory, record, results: shardResults } of shards) {
+    if (
+      record['requestedScope'] !== requestedScope ||
+      record['componentScope'] !== requestedScope
+    ) {
+      throw new Error(
+        `Shard ${record.shard} scope does not match requested components ${requestedScope}.`,
+      );
+    }
     const capture = join(directory, CAPTURE_DIRECTORY_NAME);
-    if (!existsSync(capture)) continue;
-    for (const path of imagePaths(capture)) {
+    const captured = existsSync(capture) ? imagePaths(capture) : [];
+    if (shardResults.selected === 0 && (record.exitCode !== 0 || captured.length > 0)) {
+      throw new Error(
+        `Shard ${record.shard} selected no tests but exited ${record.exitCode} with ${captured.length} images.`,
+      );
+    }
+    for (const path of captured) {
       const previous = images.get(path);
       if (previous !== undefined) {
         throw new Error(`shards ${previous.shard} and ${record.shard} both rendered ${path}.`);
@@ -112,12 +146,56 @@ function merge(args: string[], output: Output): number {
   }
   if (images.size === 0) throw new Error('No fixture screenshots were captured.');
 
+  const manifests = shards.map(({ directory }) =>
+    readFileSync(join(directory, EXPECTED_CAPTURE_IMAGES), 'utf8')
+      .split('\n')
+      .filter(Boolean)
+      .map((path) => path.replace(/^\.\//u, ''))
+      .toSorted()
+      .join('\n'),
+  );
+  const manifest = manifests[0] ?? '';
+  if (!manifest || manifests.some((other) => other !== manifest)) {
+    throw new Error('Shard expected image manifests are empty or disagree.');
+  }
+  const paths = manifest.split('\n');
+  const scopeSlugs = requestedScope.split(',');
+  const expected = new Set(
+    requestedScope === 'all'
+      ? paths
+      : paths.filter((path) => scopeSlugs.includes(path.split('/')[0] ?? '')),
+  );
+  for (const slug of requestedScope === 'all' ? [] : scopeSlugs) {
+    if (![...expected].some((path) => path.startsWith(`${slug}/`))) {
+      throw new Error(`No expected fixture screenshots for component ${slug} at commit ${sha}.`);
+    }
+  }
+  const actual = new Set(images.keys());
+  const missing = [...expected.difference(actual)].toSorted();
+  const unexpected = [...actual.difference(expected)].toSorted();
+  if (missing.length > 0 || unexpected.length > 0) {
+    throw new Error(
+      `Capture does not match expected images for ${requestedScope}:\n${[
+        ...missing.map((path) => `Missing: ${path}`),
+        ...unexpected.map((path) => `Unexpected: ${path}`),
+      ].join('\n')}`,
+    );
+  }
+
   for (const [path, source] of images) {
     const destination = join(outDirectory, CAPTURE_DIRECTORY_NAME, path);
     mkdirSync(dirname(destination), { recursive: true });
     copyFileSync(join(source.directory, path), destination);
   }
-  const record = { sha, exitCode, shards: shards.length };
+  writeFileSync(join(outDirectory, EXPECTED_CAPTURE_IMAGES), `${manifest}\n`);
+  const record = {
+    sha,
+    exitCode,
+    shards: shards.length,
+    requestedScope,
+    componentScope: requestedScope,
+    imageCount: images.size,
+  };
   writeFileSync(join(outDirectory, MERGED_RECORD), `${JSON.stringify(record, null, 2)}\n`);
   output.stdout(
     `Merged ${images.size} fixture screenshots from ${shards.length} shards of ${sha}.\n`,
@@ -183,6 +261,7 @@ function comparePasses(args: string[], output: Output): number {
         !right.has(path) ||
         !readFileSync(join(a, path)).equals(readFileSync(join(b, path))),
     );
+  if (left.size === 0 && right.size === 0) throw new Error('Neither pass captured any images.');
   if (differences.length > 0) {
     output.stderr(`renders of one commit differ: nondeterminism\n${differences.join('\n')}\n`);
     return 1;

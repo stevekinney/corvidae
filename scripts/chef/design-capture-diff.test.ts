@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
@@ -121,6 +121,228 @@ describe('design-capture-diff CLI', () => {
     expect(await Bun.file(reportPath).exists()).toBe(false);
     return result.stderr;
   }
+
+  async function crop(options: { beforeSha?: string; afterSha?: string; out?: string } = {}) {
+    let stderr = '';
+    const code = await runDesignCaptureDiff(
+      [
+        'crop',
+        '--report',
+        reportPath,
+        '--before',
+        before,
+        '--after',
+        after,
+        '--before-sha',
+        options.beforeSha ?? beforeSha,
+        '--after-sha',
+        options.afterSha ?? afterSha,
+        '--out',
+        options.out ?? dirname(reportPath),
+      ],
+      (message) => {
+        stderr += message;
+      },
+    );
+    return { code, stderr };
+  }
+
+  async function reviewInput(): Promise<unknown> {
+    return JSON.parse(await readFile(join(dirname(reportPath), 'review-input.json'), 'utf8'));
+  }
+
+  async function outputImage(relativePath: string): Promise<PNG> {
+    return PNG.sync.read(await readFile(join(dirname(reportPath), relativePath)));
+  }
+
+  test('crops only changed screens and shows exact RGBA differences inside the padding', async () => {
+    const changed = 'screens/nested/Home.png';
+    const entries = [viewport, changed, 'screens/account.png', 'screens/agents.png'].map(entry);
+    const original = image(210, 200);
+    const modified = image(210, 200);
+    modified.data[(90 * 210 + 12) * 4 + 3] = 0;
+    modified.data[(92 * 210 + 18) * 4] = 0;
+    for (const [directory, png] of [
+      [before, original],
+      [after, modified],
+    ] as const) {
+      await writeManifest(directory, entries);
+      for (const screen of entries) {
+        await writeImage(directory, screen.viewport, screen.viewport === changed ? png : image());
+      }
+    }
+    expect(await run()).toEqual({ code: 0, stderr: '' });
+    const originalReport = await readFile(reportPath);
+    expect(await crop()).toEqual({ code: 0, stderr: '' });
+    expect(await readFile(reportPath)).toEqual(originalReport);
+    const outputFiles = await readdir(dirname(reportPath));
+    expect(outputFiles.toSorted()).toEqual(['changed', 'diff-report.json', 'review-input.json']);
+    expect(await readdir(join(dirname(reportPath), 'changed'))).toEqual(['Home']);
+
+    const paths = {
+      before: 'changed/Home/before.png',
+      after: 'changed/Home/after.png',
+      diff: 'changed/Home/diff.png',
+    };
+    for (const path of Object.values(paths)) {
+      const { width, height } = await outputImage(path);
+      expect([width, height]).toEqual([83, 131]);
+    }
+    const difference = await outputImage(paths.diff);
+    expect(difference.data[(64 * 83 + 12) * 4 + 3]).toBe(255);
+    expect(difference.data[(66 * 83 + 18) * 4 + 3]).toBe(255);
+    expect(difference.data[(64 * 83 + 11) * 4 + 3]).toBe(0);
+    expect(await reviewInput()).toEqual({
+      beforeSha,
+      afterSha,
+      autoPass: false,
+      screens: [
+        {
+          viewport: changed,
+          status: 'changed',
+          ...paths,
+          boundingBox: { x: 12, y: 90, width: 7, height: 3 },
+        },
+      ],
+    });
+  });
+
+  test('writes whole images and nullable paths for added, removed and resized screens', async () => {
+    const added = 'screens/Added.png';
+    const removed = 'screens/Removed.png';
+    await writeManifest(before, [entry(removed), entry()]);
+    await writeManifest(after, [entry(added), entry()]);
+    await writeImage(before, removed, image(31, 21));
+    await writeImage(after, added, image(24, 19));
+    await writeImage(after, viewport, image(23, 17));
+
+    expect(await run()).toEqual({ code: 0, stderr: '' });
+    expect(await crop()).toEqual({ code: 0, stderr: '' });
+    expect(await reviewInput()).toEqual({
+      beforeSha,
+      afterSha,
+      autoPass: false,
+      screens: [
+        {
+          viewport: added,
+          status: 'added',
+          before: null,
+          after: 'changed/Added/after.png',
+          diff: null,
+          boundingBox: null,
+        },
+        {
+          viewport,
+          status: 'resized',
+          before: 'changed/home/before.png',
+          after: 'changed/home/after.png',
+          diff: null,
+          boundingBox: null,
+        },
+        {
+          viewport: removed,
+          status: 'removed',
+          before: 'changed/Removed/before.png',
+          after: null,
+          diff: null,
+          boundingBox: null,
+        },
+      ],
+    });
+    for (const [path, width, height] of [
+      ['changed/Added/after.png', 24, 19],
+      ['changed/Removed/before.png', 31, 21],
+      ['changed/home/before.png', 100, 100],
+      ['changed/home/after.png', 23, 17],
+    ] as const) {
+      const png = await outputImage(path);
+      expect([png.width, png.height]).toEqual([width, height]);
+    }
+    for (const [slug, files] of [
+      ['Added', ['after.png']],
+      ['Removed', ['before.png']],
+      ['home', ['after.png', 'before.png']],
+    ] as const) {
+      const imageFiles = await readdir(join(dirname(reportPath), 'changed', slug));
+      expect(imageFiles.toSorted()).toEqual([...files]);
+    }
+  });
+
+  test('orders screens by manifest width and theme instead of PNG name or dimensions', async () => {
+    const widths = [1920, 1280, 768, 375, 320];
+    const entries = widths.flatMap((width) =>
+      (['light', 'dark'] as const).map((colorScheme) => ({
+        ...entry(`screens/${width}-${colorScheme}.png`),
+        width,
+        colorScheme,
+      })),
+    );
+    await writeManifest(after, [entry(), ...entries.toReversed()]);
+    for (const screen of entries) await writeImage(after, screen.viewport, image(2, 2));
+
+    expect(await run()).toEqual({ code: 0, stderr: '' });
+    expect(await crop()).toEqual({ code: 0, stderr: '' });
+    expect(await reviewInput()).toMatchObject({
+      screens: entries.map(({ viewport }) => ({ viewport })),
+    });
+  });
+
+  test('auto-passes an unchanged report without writing any images', async () => {
+    expect(await run()).toEqual({ code: 0, stderr: '' });
+    expect(await crop()).toEqual({ code: 0, stderr: '' });
+    expect(await reviewInput()).toEqual({ beforeSha, afterSha, screens: [], autoPass: true });
+    const outputFiles = await readdir(dirname(reportPath));
+    expect(outputFiles.toSorted()).toEqual(['diff-report.json', 'review-input.json']);
+  });
+
+  test.each([{ beforeSha: afterSha }, { afterSha: beforeSha }])(
+    'refuses mismatched SHAs without creating output (%j)',
+    async (options) => {
+      expect(await run()).toEqual({ code: 0, stderr: '' });
+      const out = join(root, 'new-output');
+      expect(await crop({ ...options, out })).toMatchObject({
+        code: 1,
+        stderr: expect.stringContaining('SHA'),
+      });
+      expect(await readdir(root)).not.toContain('new-output');
+    },
+  );
+
+  test('refuses a missing image named by the report even when the screen is unchanged', async () => {
+    expect(await run()).toEqual({ code: 0, stderr: '' });
+    await rm(join(after, viewport));
+    expect(await crop()).toMatchObject({ code: 1, stderr: expect.stringContaining(viewport) });
+    expect(await readdir(dirname(reportPath))).toEqual(['diff-report.json']);
+  });
+
+  test('refuses colliding PNG basenames before writing output', async () => {
+    const entries = ['screens/one/Same.png', 'screens/two/Same.png'].map(entry);
+    await writeManifest(after, [entry(), ...entries]);
+    for (const screen of entries) await writeImage(after, screen.viewport, image(2, 2));
+
+    expect(await run()).toEqual({ code: 0, stderr: '' });
+    expect(await crop()).toMatchObject({ code: 1, stderr: expect.stringContaining('Same') });
+    expect(await readdir(dirname(reportPath))).toEqual(['diff-report.json']);
+  });
+
+  test.each(['changed/previous.png', 'review-input.json'])(
+    'preserves prior output at %s when crop refuses',
+    async (relativePath) => {
+      expect(await run()).toEqual({ code: 0, stderr: '' });
+      const path = join(dirname(reportPath), relativePath);
+      await mkdir(dirname(path), { recursive: true });
+      await writeFile(path, 'previous');
+      const originalFiles = await readdir(dirname(reportPath));
+
+      expect(await crop()).toMatchObject({
+        code: 1,
+        stderr: expect.stringContaining('already exists'),
+      });
+      expect(await readFile(path, 'utf8')).toBe('previous');
+      const outputFiles = await readdir(dirname(reportPath));
+      expect(outputFiles.toSorted()).toEqual(originalFiles.toSorted());
+    },
+  );
 
   test('reports a palette shift that the baseline threshold ignores', async () => {
     const grey = image(100, 100, [244, 246, 249, 255]);

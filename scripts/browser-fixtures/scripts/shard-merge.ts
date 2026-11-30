@@ -21,7 +21,7 @@ export type ShardRecord = {
 };
 
 type ShardMetadata = ShardRecord & Record<string, unknown>;
-type Shard = { directory: string; record: ShardMetadata };
+type Shard = { directory: string; record: ShardMetadata; results: SuiteResults };
 
 /** `--shard=<n>/<total>`, with `1 ≤ n ≤ total`; anything else throws. */
 export function parseShardArgument(argument: string | undefined): { shard: number; total: number } {
@@ -43,11 +43,12 @@ export function parseShardArgument(argument: string | undefined): { shard: numbe
   return { shard, total };
 }
 
-/**
- * The shards' Playwright reports as one summary: each read by the local refresh's own parser, so
- * a truncated or malformed report throws, then counts summed and lists concatenated in order.
- */
+/** Read the shards' Playwright reports and combine them in shard order. */
 export function mergeSuiteResults(reports: readonly string[]): SuiteResults {
+  return combineSuiteResults(reports.map(summarizeShardReport));
+}
+
+function combineSuiteResults(reports: readonly SuiteResults[]): SuiteResults {
   const merged: SuiteResults = {
     expected: 0,
     unexpected: 0,
@@ -61,8 +62,7 @@ export function mergeSuiteResults(reports: readonly string[]): SuiteResults {
     executed: 0,
     notRun: [],
   };
-  for (const report of reports) {
-    const results = summarizePlaywrightResults(report);
+  for (const results of reports) {
     merged.expected += results.expected;
     merged.unexpected += results.unexpected;
     merged.flaky += results.flaky;
@@ -120,14 +120,19 @@ function isShardRecord(value: unknown): value is ShardMetadata {
 export function readShardSet(
   inDirectory: string,
   sha: string,
+  expectedTotal?: number,
 ): { shards: [Shard, ...Shard[]]; results: SuiteResults; exitCode: number } {
   const shards = readdirSync(inDirectory, { withFileTypes: true })
     .filter(
-      (entry) => entry.isDirectory() && existsSync(join(inDirectory, entry.name, SHARD_RECORD)),
+      (entry) =>
+        entry.isDirectory() &&
+        (expectedTotal !== undefined || existsSync(join(inDirectory, entry.name, SHARD_RECORD))),
     )
     .map((entry) => {
       const directory = join(inDirectory, entry.name);
       const path = join(directory, SHARD_RECORD);
+      if (!existsSync(path))
+        throw new Error(`Shard artifact ${entry.name} left no ${SHARD_RECORD}.`);
       const record: unknown = JSON.parse(readFileSync(path, 'utf8'));
       if (!isShardRecord(record)) throw new Error(`Invalid shard record in ${path}.`);
       return { directory, record };
@@ -137,6 +142,9 @@ export function readShardSet(
   const first = shards[0];
   if (first === undefined) throw new Error('No shard artifact was found.');
   const { total } = first.record;
+  if (expectedTotal !== undefined && total !== expectedTotal) {
+    throw new Error(`Expected ${expectedTotal} shards, but the receipts declare ${total}.`);
+  }
   if (shards.some(({ record }) => record.total !== total)) {
     throw new Error(
       `The shards disagree on their total: ${shards.map(({ record }) => `shard ${record.shard} of ${record.total}`).join(', ')}.`,
@@ -144,7 +152,7 @@ export function readShardSet(
   }
 
   let expected = 1;
-  const reports = [];
+  const completed: Shard[] = [];
   for (const { directory, record } of shards) {
     if (record.shard < expected)
       throw new Error(`shard ${record.shard} of ${total} appears more than once.`);
@@ -162,22 +170,63 @@ export function readShardSet(
       throw new Error(
         `shard ${record.shard} left no ${RESULTS_FILE_NAME}, so its run never completed.`,
       );
-    reports.push(readFileSync(report, 'utf8'));
+    completed.push({ directory, record, results: readShardReport(report, record.shard) });
   }
   if (expected <= total) throw missingShard(expected, total);
 
+  const [firstCompleted, ...rest] = completed;
+  if (firstCompleted === undefined) throw new Error('No shard artifact was found.');
+  return {
+    shards: [firstCompleted, ...rest],
+    results: combineSuiteResults(completed.map(({ results }) => results)),
+    exitCode: completed.every(({ record }) => record.exitCode === 0) ? 0 : 1,
+  };
+}
+
+function readShardReport(path: string, shard: number): SuiteResults {
   try {
-    return {
-      shards: [first, ...shards.slice(1)],
-      results: mergeSuiteResults(reports),
-      exitCode: shards.every(({ record }) => record.exitCode === 0) ? 0 : 1,
-    };
+    return summarizeShardReport(readFileSync(path, 'utf8'));
   } catch (error) {
     throw new Error(
-      `A shard's ${RESULTS_FILE_NAME} is not a complete Playwright report (${error instanceof Error ? error.message : String(error)}).`,
+      `Shard ${shard}'s ${RESULTS_FILE_NAME} is not a complete Playwright report (${error instanceof Error ? error.message : String(error)}).`,
       { cause: error },
     );
   }
+}
+
+function summarizeShardReport(text: string): SuiteResults {
+  const report: unknown = JSON.parse(text);
+  if (
+    typeof report !== 'object' ||
+    report === null ||
+    !('suites' in report) ||
+    !Array.isArray(report.suites) ||
+    !('errors' in report) ||
+    !Array.isArray(report.errors) ||
+    !('stats' in report) ||
+    typeof report.stats !== 'object' ||
+    report.stats === null
+  ) {
+    throw new Error('Expected suites, errors and stats.');
+  }
+  const counts = new Map<string, unknown>(Object.entries(report.stats));
+  for (const key of ['expected', 'unexpected', 'flaky', 'skipped']) {
+    const count = counts.get(key);
+    if (typeof count !== 'number' || !Number.isSafeInteger(count) || count < 0) {
+      throw new Error(`Invalid ${key} count.`);
+    }
+  }
+  const results = summarizePlaywrightResults(text);
+  if (results.selected === 0 && report.suites.length !== 0) {
+    throw new Error('A report with no selected tests must have no suites.');
+  }
+  if (
+    results.selected !==
+    results.expected + results.unexpected + results.flaky + results.skipped
+  ) {
+    throw new Error('Report counts do not match its selected tests.');
+  }
+  return results;
 }
 
 function missingShard(shard: number, total: number): Error {

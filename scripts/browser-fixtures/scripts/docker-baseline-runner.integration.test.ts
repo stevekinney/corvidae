@@ -38,6 +38,70 @@ import {
   terminateContainer,
   type DockerRunner,
 } from './docker-baseline-runner.ts';
+import { SCREENSHOT_HELPER_PATH, historicalCaptureHelper } from './historical-capture.ts';
+
+// This is the pre-capture helper's dispatch contract. Keep the test runnable on
+// shallow checkouts, where the historical Git object may be absent.
+const historicalHelper = `
+import { mkdir } from 'node:fs/promises';
+import { dirname } from 'node:path';
+function screenshotName(key) { return [key.slug, key.name + '.png']; }
+function screenshotOptions(page, options) {
+  return { mask: options.masks.map((rule) => page.getByTestId(rule.testId)) };
+}
+async function captureScreenshot(page, key, options) {
+  await page.evaluate('document.fonts.ready');
+  const mode = resolveVisualDiffMode();
+  throw new Error('Legacy dispatch reached with ' + mode);
+}
+`;
+
+const historicalCaptureOutcome = await outcomeOf(async () => {
+  const root = mkdtempSync(join(tmpdir(), 'historical-capture-helper-'));
+  try {
+    const script = join(root, 'capture.ts');
+    const patched = historicalCaptureHelper(historicalHelper, 'historical-target');
+    if (patched === undefined) throw new Error('The historical helper requires capture support.');
+    writeFileSync(
+      script,
+      `${patched}
+await captureScreenshot({
+  evaluate: (script) => console.log(script),
+  getByTestId: (id) => ({ id }),
+  screenshot: async (options) => {
+    console.log(JSON.stringify(options));
+    await Bun.write(options.path, 'captured');
+  },
+}, { slug: 'table', name: 'dark-desktop' }, { masks: [{ testId: 'clock' }] });
+`,
+    );
+    const capture = join(root, 'capture');
+    const result = await runWithHangGuard([process.execPath, script], {
+      env: {
+        ...process.env,
+        CINDER_VISUAL_DIFF: 'capture',
+        CINDER_VISUAL_CAPTURE_DIRECTORY: capture,
+      },
+    });
+    expect(result.stderr.toString()).toBe('');
+    expect(result.exitCode).toBe(0);
+    const path = join(capture, 'table', 'dark-desktop.png');
+    expect(result.stdout.toString().trim().split('\n')).toEqual([
+      'document.fonts.ready',
+      JSON.stringify({
+        path,
+        fullPage: false,
+        scale: 'css',
+        animations: 'disabled',
+        caret: 'hide',
+        mask: [{ id: 'clock' }],
+      }),
+    ]);
+    expect(readFileSync(path, 'utf8')).toBe('captured');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
 
 // `git archive` and `tar` are real processes, so these scenarios also run once at module scope.
 const archivedPath = 'scripts/browser-fixtures/visual-baselines.md';
@@ -266,10 +330,38 @@ describe('container command and run arguments', () => {
       "&& mkdir -p /out/capture && CINDER_VISUAL_DIFF=capture CINDER_VISUAL_CAPTURE_DIRECTORY=/out/capture bun run test:browser -- '--reporter=line,json' '--shard=2/6'; status=$?",
     );
     expect(command).not.toContain('-delete');
-    expect(command).not.toContain('snapshots/chromium/linux');
+    expect(command).toContain(
+      "(cd scripts/browser-fixtures/snapshots/chromium/linux && find . -type f -name '*.png' > /out/expected-images.txt)",
+    );
+    expect(command).not.toContain('/out/linux');
     expect(command).not.toContain('test:browser:update');
     expect(command).toContain('chown -R "$BASELINE_HOST_UID:$BASELINE_HOST_GID" /out');
     expect(command).toEndWith('exit $status');
+    expect(command).not.toContain('historical-capture-helper.ts');
+  });
+
+  it('captures from the historical dispatch with baseline options inside the renderer', () => {
+    rethrow(historicalCaptureOutcome);
+    const command = containerCommand('capture', [], {
+      componentScope: undefined,
+      outputDirectory: '/unused',
+      historicalCapture: true,
+    });
+    expect(command).toContain(
+      `&& cp /out/historical-capture-helper.ts ${SCREENSHOT_HELPER_PATH} && rm /out/historical-capture-helper.ts`,
+    );
+    expect(command.indexOf('checkDockerAuthenticity(collectAuthenticityEvidence())')).toBeLessThan(
+      command.indexOf('cp /out/historical-capture-helper.ts'),
+    );
+    expect(command).not.toContain('-delete');
+  });
+
+  it('leaves the native helper intact and rejects an unknown historical dispatch', () => {
+    const source = readFileSync(join(REPOSITORY_ROOT, SCREENSHOT_HELPER_PATH), 'utf8');
+    expect(historicalCaptureHelper(source, 'native-target')).toBeUndefined();
+    expect(() => historicalCaptureHelper('', 'unsupported-target')).toThrow(
+      /Commit unsupported-target uses an unsupported fixture screenshot helper/,
+    );
   });
 
   it('mounts only the output directory and names the container for cleanup', () => {

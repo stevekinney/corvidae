@@ -1,6 +1,7 @@
 /// <reference lib="dom" />
 import { describe, expect, test } from 'bun:test';
 
+import { declarationsFor } from '@lostgradient/component-tooling/test/css.ts';
 import { setupHappyDom } from '@lostgradient/testing';
 import { buildTimelineRenderPlan, parseTimelineDatetime } from './timeline-groups.ts';
 import type { TimelineEntry } from './timeline.types.ts';
@@ -319,5 +320,82 @@ describe('timeline grouping helpers', () => {
       'Undated',
     ]);
     expect(new Set(groups.map((group) => group.key)).size).toBe(groups.length);
+  });
+});
+
+describe('Timeline event header', () => {
+  const css = Bun.file(new URL('./timeline.css', import.meta.url)).text();
+
+  test('keeps the time beside the title and lets the title wrap in its own column', async () => {
+    const source = await css;
+    expect(declarationsFor(source, '.cinder-timeline-item__header').get('flex-wrap')).toBe(
+      'nowrap',
+    );
+    const time = declarationsFor(
+      source,
+      ".cinder-timeline:not([data-cinder-variant='list']) .cinder-timeline-item__header .cinder-timeline-item__time",
+    );
+    expect(time.get('flex')).toBe('none');
+    expect(time.get('white-space')).toBe('nowrap');
+    const title = declarationsFor(
+      source,
+      ".cinder-timeline:not([data-cinder-variant='list']) .cinder-timeline-item__title",
+    );
+    expect(title.get('min-inline-size')).toBe('0');
+    expect(title.get('overflow-wrap')).toBe('anywhere');
+  });
+
+  test('leaves the list variant, the now row and the title size alone', async () => {
+    const source = await css;
+    expect(
+      declarationsFor(
+        source,
+        ".cinder-timeline[data-cinder-variant='list'] .cinder-timeline-item__header",
+      ).get('flex-wrap'),
+    ).toBe('nowrap');
+    expect(
+      declarationsFor(source, '.cinder-timeline-item__now .cinder-timeline-item__time').get('flex'),
+    ).toBe('none');
+    expect(declarationsFor(source, '.cinder-timeline-item__title').get('font-size')).toBe(
+      'var(--cinder-text-sm)',
+    );
+  });
+
+  test('titleMonospace marks the title and sets the monospace family; left out, nothing changes', async () => {
+    const { container } = render(Wrapper, {
+      items: [{ ...items[0], titleMonospace: true }, { ...items[1] }],
+    });
+    const titles = container.querySelectorAll('.cinder-timeline-item__title');
+    expect(titles[0]?.hasAttribute('data-cinder-monospace')).toBe(true);
+    expect(titles[1]?.hasAttribute('data-cinder-monospace')).toBe(false);
+    expect(
+      declarationsFor(await css, '.cinder-timeline-item__title[data-cinder-monospace]').get(
+        'font-family',
+      ),
+    ).toBe('var(--cinder-font-mono)');
+  });
+});
+
+describe('Timeline event with no timestamp', () => {
+  test.each([
+    ['an empty timestamp', ''],
+    ['a whitespace timestamp', '   '],
+  ])('draws no time cell for %s, so the title leads the header', (_name, timestamp) => {
+    const { container } = render(Wrapper, { items: [{ ...items[0], timestamp }] });
+    expect(container.querySelector('.cinder-timeline-item__time')).toBeNull();
+    const header = container.querySelector('.cinder-timeline-item__header');
+    expect(header?.firstElementChild?.classList.contains('cinder-timeline-item__title')).toBe(true);
+  });
+
+  test('draws the time before the title for a real timestamp', () => {
+    const { container } = render(Wrapper, { items: [{ ...items[0] }] });
+    const header = container.querySelector('.cinder-timeline-item__header');
+    expect(header?.firstElementChild?.classList.contains('cinder-timeline-item__time')).toBe(true);
+    expect(header?.querySelector('time')?.textContent).toBe('10:00');
+  });
+
+  test('draws the time when only the datetime is empty', () => {
+    const { container } = render(Wrapper, { items: [{ ...items[0], datetime: '' }] });
+    expect(container.querySelector('.cinder-timeline-item__time')?.textContent).toBe('10:00');
   });
 });

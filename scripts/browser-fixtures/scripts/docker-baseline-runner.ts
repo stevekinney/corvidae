@@ -25,6 +25,7 @@ import {
   type BaselineProvenance,
   type RepositoryPins,
 } from './baseline-provenance.ts';
+import { HISTORICAL_CAPTURE_HELPER, SCREENSHOT_HELPER_PATH } from './historical-capture.ts';
 
 export const DOCKER_PLATFORM = `linux/${REQUIRED_BASELINE_ARCHITECTURE}`;
 const DOCKERFILE_RELATIVE_PATH = relative(
@@ -141,6 +142,7 @@ function shellQuote(value: string): string {
 export type ContainerMode = 'update' | 'visual' | 'capture';
 
 export const CAPTURE_DIRECTORY_NAME = 'capture';
+export const EXPECTED_CAPTURE_IMAGES = 'expected-images.txt';
 
 export const PLAYWRIGHT_REPORTERS = '--reporter=line,json';
 
@@ -218,7 +220,11 @@ function intersectTestLists(extraArguments: readonly string[], screenshotList: s
 export function containerCommand(
   mode: ContainerMode,
   extraArguments: readonly string[],
-  selection?: { componentScope: string | undefined; outputDirectory: string },
+  selection?: {
+    componentScope: string | undefined;
+    outputDirectory: string;
+    historicalCapture?: boolean;
+  },
 ): string {
   const script = mode === 'update' ? 'test:browser:update' : 'test:browser:visual';
   // The JSON reporter writes to PLAYWRIGHT_JSON_OUTPUT_FILE (/out/results.json) so the
@@ -227,7 +233,9 @@ export function containerCommand(
     selection && writeScreenshotTestList(selection.componentScope, selection.outputDirectory);
   const selectionArguments = screenshotList ? ['--test-list', screenshotList] : [];
   const intersection = screenshotList ? intersectTestLists(extraArguments, screenshotList) : '';
-  const forwarded = ` -- ${[PLAYWRIGHT_REPORTERS, ...extraArguments, ...selectionArguments].map(shellQuote).join(' ')}`;
+  // Sharding a named selection can legitimately assign no tests to this container.
+  const emptySelection = mode === 'capture' && screenshotList ? ['--pass-with-no-tests'] : [];
+  const forwarded = ` -- ${[PLAYWRIGHT_REPORTERS, ...extraArguments, ...selectionArguments, ...emptySelection].map(shellQuote).join(' ')}`;
   // `--update-snapshots=all` does not rewrite a baseline that already matches within
   // tolerance, so an update first removes every Linux baseline: each one a test uses is
   // then written fresh, and a committed baseline nothing writes is a true orphan.
@@ -240,8 +248,12 @@ export function containerCommand(
   const checkAuthenticity = shellQuote(
     "import { checkDockerAuthenticity, collectAuthenticityEvidence, formatFailures } from './scripts/browser-fixtures/scripts/docker-authenticity.ts'; const result = checkDockerAuthenticity(collectAuthenticityEvidence()); if (!result.ok) { console.error(formatFailures(result.failures)); process.exitCode = 1; }",
   );
+  const installCaptureHelper = selection?.historicalCapture
+    ? ` && cp /out/${HISTORICAL_CAPTURE_HELPER} ${SCREENSHOT_HELPER_PATH} && rm /out/${HISTORICAL_CAPTURE_HELPER}`
+    : '';
+  const expectedImages = `find . -type f -name '*.png' > /out/${EXPECTED_CAPTURE_IMAGES}`;
   const runSuite = capture
-    ? `bun -e ${checkAuthenticity} && mkdir -p ${captureDirectory} && CINDER_VISUAL_DIFF=capture CINDER_VISUAL_CAPTURE_DIRECTORY=${captureDirectory} bun run test:browser${forwarded}`
+    ? `bun -e ${checkAuthenticity}${installCaptureHelper} && (cd ${LINUX_BASELINE_DIRECTORY} && ${expectedImages}) && mkdir -p ${captureDirectory} && CINDER_VISUAL_DIFF=capture CINDER_VISUAL_CAPTURE_DIRECTORY=${captureDirectory} bun run test:browser${forwarded}`
     : `touch /tmp/baseline-marker && bun run ${script}${forwarded}`;
   return [
     `mkdir -p /work && cd /work && tar -x && bun install --frozen-lockfile && ${prepareFixtures}${intersection}${wipe} && ${runSuite}`,

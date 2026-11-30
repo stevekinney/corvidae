@@ -204,7 +204,7 @@ test('Home’s step 3 waits on step 1 while no agent can answer (02a, 13g, 14c)'
   await expect(homeSteps(page).nth(2).getByRole('button', { name: 'Start a chat' })).toBeDisabled();
 });
 
-for (const width of [1280, 375] as const) {
+for (const width of [1280, 375, 320] as const) {
   test(`a new agent with no provider reads top to bottom: the description, Connect a provider, the line under it, the steps by hand, at ${width} pixels (COR-2415)`, async ({
     page,
     checkA11y,
@@ -232,15 +232,13 @@ for (const width of [1280, 375] as const) {
       const next = order[index + 1];
       if (next !== undefined) expect(next.y).toBeGreaterThanOrEqual(box.y + box.height - 1);
     }
-    // The text reads from the start edge. The action row spans the state and ends at its trailing
-    // edge, as every action row does, so the Connect button is the one piece that stands there.
+    // The content EmptyState places Connect and the setup steps at the same leading edge.
     for (const box of [blocked, byHand, steps]) {
       expect(Math.abs(box.x - description.x)).toBeLessThanOrEqual(24);
     }
     const actionRow = await boxOf(state.locator('.cinder-empty-state-action'));
-    expect(
-      Math.abs(actionRow.x + actionRow.width - (connect.x + connect.width)),
-    ).toBeLessThanOrEqual(2);
+    expect(Math.abs(connect.x - actionRow.x)).toBeLessThanOrEqual(2);
+    expect(Math.abs(connect.x - description.x)).toBeLessThanOrEqual(2);
     // The page never scrolls sideways.
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       width,

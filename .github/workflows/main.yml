@@ -261,6 +261,15 @@ jobs:
       fixtures: true
       interborough: true
 
+  visual-render:
+    name: Nightly full fixture capture
+    if: ${{ github.event_name == 'schedule' && github.ref == 'refs/heads/main' }}
+    uses: ./.github/workflows/visual-render.yml
+    with:
+      ref: ${{ github.sha }}
+      components: all
+      verify_determinism: true
+
   # `check-test-durations` reads every workspace's JUnit report from the working tree, and each
   # shard above runs on its own runner, so the shards upload their reports and this job gathers
   # them. A shard that failed before it wrote a report makes this job fail with the workspace named.

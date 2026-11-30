@@ -4256,6 +4256,7 @@
     "routes/workflows/runs/run-change.svelte ./run-engine.svelte.ts type { RunEngine }",
     "routes/workflows/runs/run-chat-related.svelte ../../../lib/bureau-tasks.ts { listAllTasks, type TaskView }",
     "routes/workflows/runs/run-chat-related.ts ../../../lib/bureau-tasks.ts type { TaskView }",
+    "routes/workflows/runs/run-detail.svelte ../../../lib/agent-definitions.ts { getAgentCatalog, hasAvailableModel }",
     "routes/workflows/runs/run-detail.svelte ../../../lib/bureau-attention.ts { readScheduleAttention }",
     "routes/workflows/runs/run-detail.svelte ../../../lib/bureau-client.ts { getContext, getThreadMessages }",
     "routes/workflows/runs/run-detail.svelte ../../../lib/bureau-goals.ts { listAllGoals }",

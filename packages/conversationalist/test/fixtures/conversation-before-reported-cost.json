@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 8,
+  "id": "conversation-before-reported-cost",
+  "status": "active",
+  "metadata": {},
+  "ids": ["message-1", "message-2"],
+  "messages": {
+    "message-1": {
+      "id": "message-1",
+      "role": "user",
+      "content": "Summarize the order.",
+      "position": 0,
+      "createdAt": "2024-01-01T00:00:00.000Z",
+      "metadata": {},
+      "hidden": false
+    },
+    "message-2": {
+      "id": "message-2",
+      "role": "assistant",
+      "content": "The order shipped.",
+      "position": 1,
+      "createdAt": "2024-01-01T00:00:01.000Z",
+      "metadata": {},
+      "hidden": false,
+      "tokenUsage": {
+        "prompt": 120,
+        "completion": 14,
+        "total": 134,
+        "cacheReadTokens": 80
+      }
+    }
+  },
+  "createdAt": "2024-01-01T00:00:00.000Z",
+  "updatedAt": "2024-01-01T00:00:01.000Z"
+}

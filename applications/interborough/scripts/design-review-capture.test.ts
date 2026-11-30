@@ -29,13 +29,13 @@ import {
   parseArguments,
   portIsFree,
   probeSocketHandlers,
-  REVIEW_WIDTH_ORDER,
   routesMissingFromTitles,
   SHOWCASE_SPECIFICATION_PATHS,
   specificationsThatRanNothing,
   writeReviewOrder,
   type CaptureEnvironment,
 } from './design-review-capture.ts';
+import { REVIEW_WIDTH_ORDER } from './design-review-rows.ts';
 import { endToEndPort } from './environment-configuration.ts';
 
 const NOW = new Date('2026-11-02T08:30:00.000Z');

@@ -18,9 +18,10 @@
  * cinder's wrapper and rewritten for isolation (COR-1512); see
  * `scripts/browser-fixtures/visual-baselines.md`.
  */
-import { existsSync, readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { mkdir, readdir, rm } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { join, relative, resolve } from 'node:path';
 
 import { environmentConfiguration } from '../environment-configuration.ts';
 import {
@@ -40,6 +41,8 @@ import {
   mergeScopedProvenance,
   normalizeProvenanceComponentScope,
   parseBaselineProvenance,
+  readLockedPlaywrightVersion,
+  readPinnedBunVersion,
   readRepositoryPins,
   type BaselineComponentScope,
   type BaselineProvenance,
@@ -69,6 +72,11 @@ import {
   type HostLoadReading,
 } from './docker-baseline-runner.ts';
 import {
+  HISTORICAL_CAPTURE_HELPER,
+  SCREENSHOT_HELPER_PATH,
+  historicalCaptureHelper,
+} from './historical-capture.ts';
+import {
   CONTAINER_RESULTS_PATH,
   RESULTS_FILE_NAME,
   decideApply,
@@ -79,6 +87,16 @@ import {
 } from './suite-results.ts';
 import { provenanceComponentScope } from './update-snapshots.ts';
 
+function readRendererFile(sha: string, path: string, cwd: string): string {
+  const result = Bun.spawnSync(['git', 'show', `${sha}:${path}`], { cwd });
+  if (result.exitCode !== 0) {
+    throw new Error(
+      `Commit ${sha} cannot be rendered: its authoritative fixture renderer requires ${path}.`,
+    );
+  }
+  return result.stdout.toString();
+}
+
 /**
  * Build the renderer image and start an archived container run, recording host load. Shared with
  * the visual run. The container may use {@link CONTAINER_CPUS} processors, or the Docker VM's count
@@ -88,6 +106,7 @@ export async function startRendererRun(
   mode: ContainerMode,
   dockerArguments: readonly string[],
   sourceDirectory = REPOSITORY_ROOT,
+  rawComponentScope = environmentConfiguration().cinderTestComponents,
 ): Promise<{
   exitCode: number;
   sha: string;
@@ -107,22 +126,52 @@ export async function startRendererRun(
   const loadAtStart = readHostLoad();
 
   const sha = resolveCommit(options.source, sourceDirectory);
-  const pins = readRepositoryPins(sourceDirectory);
+  const readSource = (path: string) => readRendererFile(sha, path, sourceDirectory);
+  const capture = mode === 'capture';
+  const dockerfile = capture ? readSource(relative(REPOSITORY_ROOT, dockerfilePath())) : undefined;
+  const pins = capture
+    ? {
+        playwrightVersion: readLockedPlaywrightVersion(readSource('bun.lock')),
+        bunVersion: readPinnedBunVersion(readSource('package.json')),
+      }
+    : readRepositoryPins(sourceDirectory);
+  const screenshotHelper = capture ? readSource(SCREENSHOT_HELPER_PATH) : undefined;
+  if (capture) readSource('scripts/browser-fixtures/scripts/docker-authenticity.ts');
+  const historicalHelper =
+    screenshotHelper === undefined ? undefined : historicalCaptureHelper(screenshotHelper, sha);
   const imageTag = dockerImageTagForPlaywrightVersion(pins.playwrightVersion);
   const docker = createDockerRunner();
+  const runDirectory = await createRunDirectory(`corvidae-baselines-${mode}-`);
+  const archivedDockerfile = join(runDirectory, 'Dockerfile');
+  if (dockerfile !== undefined) {
+    writeFileSync(archivedDockerfile, dockerfile);
+    const digest = (text: string) => createHash('sha256').update(text).digest('hex');
+    process.stdout.write(
+      `Capture renderer provenance: ${JSON.stringify({
+        sha,
+        ...pins,
+        dockerfileSha256: digest(dockerfile),
+        screenshotHelper: historicalHelper === undefined ? 'native' : 'historical capture overlay',
+        archivedHelperSha256: digest(screenshotHelper ?? ''),
+        captureHelperSha256: digest(historicalHelper ?? screenshotHelper ?? ''),
+      })}\n`,
+    );
+  }
   process.stdout.write(`Building ${imageTag} (Bun ${pins.bunVersion})...\n`);
   const buildExit = await docker(dockerBuildArguments(pins, imageTag), {
-    stdin: dockerfilePath(sourceDirectory),
+    stdin: capture ? archivedDockerfile : dockerfilePath(sourceDirectory),
   });
   if (buildExit !== 0) throw new Error(`docker build exited ${buildExit}.`);
 
-  const runDirectory = await createRunDirectory(`corvidae-baselines-${mode}-`);
   const outputDirectory = join(runDirectory, 'out');
   await mkdir(outputDirectory, { recursive: true });
-  const rawComponentScope = environmentConfiguration().cinderTestComponents;
+  if (historicalHelper !== undefined) {
+    writeFileSync(join(outputDirectory, HISTORICAL_CAPTURE_HELPER), historicalHelper);
+  }
   const command = containerCommand(mode, options.forwarded, {
     componentScope: rawComponentScope,
     outputDirectory,
+    historicalCapture: historicalHelper !== undefined,
   });
   const sourceArchive = join(runDirectory, 'source.tar');
   archiveCommit(sha, sourceArchive, [], sourceDirectory);

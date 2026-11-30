@@ -5,10 +5,10 @@ import { runWithHangGuard } from '../../testing/testing/src/hang-guard.ts';
 import { rootScriptEnvironment } from '../environment-configuration.ts';
 
 import { REPOSITORY_ROOT, repositoryContext } from './evidence-plan.ts';
-import type { Runner } from './process-runner.ts';
+import { defaultRunner, type Runner } from './process-runner.ts';
 import { createScenarios } from './scenario.test-support.ts';
 import type { TargetedDependencies } from './targeted-inputs.ts';
-import { run } from './targeted-run.ts';
+import { currentBranchRef, run } from './targeted-run.ts';
 
 // The real repository's file tree and import graph, as the evidence plan reads them (it runs git).
 function dispatchFor(changed: string[]) {
@@ -102,5 +102,42 @@ scenarios.scenario(
     }
   },
 );
+
+// COR-2873: a worker's local branch may track, or be pushed as, a differently named remote branch.
+async function branchRefIn(configure: boolean): Promise<string> {
+  const scratch = join(REPOSITORY_ROOT, 'tmp/chef/chef-exact-sha-preflight');
+  mkdirSync(scratch, { recursive: true });
+  const directory = mkdtempSync(join(scratch, 'branch-ref-'));
+  try {
+    const git = async (...args: string[]) => {
+      const result = await runWithHangGuard(['git', ...args], { cwd: directory });
+      if (result.exitCode !== 0) throw new Error(result.stderr.toString());
+    };
+    await git('init', '-q', '-b', 'worktree-local');
+    await git('config', 'user.email', 'a@b.c');
+    await git('config', 'user.name', 'x');
+    await git('commit', '-q', '--allow-empty', '-m', 'one');
+    if (configure) {
+      await git('config', 'branch.worktree-local.remote', 'origin');
+      await git('config', 'branch.worktree-local.merge', 'refs/heads/pushed/name');
+    }
+    return currentBranchRef((command) => defaultRunner(command, { cwd: directory }));
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+}
+
+const trackedRef = await branchRefIn(true);
+const untrackedRef = await branchRefIn(false);
+
+describe('the ref a run takes from the current branch', () => {
+  test('is the remote branch name the local branch tracks', () => {
+    expect(trackedRef).toBe('pushed/name');
+  });
+
+  test('is the local name when the branch has no upstream', () => {
+    expect(untrackedRef).toBe('worktree-local');
+  });
+});
 
 await scenarios.settled();
