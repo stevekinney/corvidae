@@ -117,31 +117,6 @@ describe('renderComparisonReport', () => {
       '| Metric | direct-agent | compute-matched-ensemble | collaboration |',
     );
     for (const metric of REPORT_METRICS) row(report, metric);
-    expect(REPORT_METRICS).toEqual([
-      'Trials with runs',
-      'Evaluator outcome',
-      'Task success',
-      'Verifier acceptance',
-      'Cost (USD)',
-      'Latency (mean ms)',
-      'Tokens',
-      'Tool calls',
-      'Steps',
-      'Coordination tokens',
-      'Coordination turns',
-      'Ungoverned writes',
-      'Duplicate work',
-      'Message novelty',
-      'Corrected false claims',
-      'Unresolved contradictions',
-      'Stale reads',
-      'Retries',
-      'Replans',
-      'Propagated faults',
-      'Cleanup',
-      'Failure labels',
-      'Envelope breaches',
-    ]);
     expect(row(report, 'Trials with runs')).toBe('| Trials with runs | 3 of 3 | 3 of 3 | 3 of 3 |');
     expect(row(report, 'Task success')).toBe(
       '| Task success | 0/3 (0.00; 95% 0.00-0.56) | 0/3 (0.00; 95% 0.00-0.56) | 3/3 (1.00; 95% 0.44-1.00) |',

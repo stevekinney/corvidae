@@ -1,12 +1,16 @@
 # Capture
 
-Run every command from `applications/interborough` in the checkout or worktree under review, after `bun install --frozen-lockfile`.
+Start with the [hosted scoped comparison](#scoped-comparisons) for merge evidence. The scheduled `main.yml` run covers the full nightly browser suites. Use [GitHub Actions](#on-github-actions) or a Sprite for broad captures.
 
-## The command
+## Local capture
+
+For a quick capture of one named specification, run this from `applications/interborough` in the checkout under review after `bun install --frozen-lockfile`. Choose a pattern that matches one specification filename.
 
 ```sh
-bun scripts/design-review-capture.ts [--out <dir>] [--scheme light|dark|both] [--data showcase|stress|both] [--specs all|responsive|states] [--grep <pattern>] [--shard <index>/<count>]
+bun scripts/design-review-capture.ts --grep '<named spec>'
 ```
+
+The flags below also apply to captures on a Sprite.
 
 - `--shard` captures one shard of the specifications the other flags chose (whole files, planned by weight in `scripts/design-review-shards.ts`), for the workflow's matrix; a local run never needs it. A shard the filter does not reach exits 0 with nothing captured.
 - Every capture at 1280 is repeated at 1920 by 1080 (`tests/e2e/design-review-capture.ts`), as every phone capture is repeated at 320 by 640, so no specification lists 1920 itself.
@@ -18,7 +22,7 @@ bun scripts/design-review-capture.ts [--out <dir>] [--scheme light|dark|both] [-
 - `--specs responsive` captures the stress-seeded pages on every tab and `--specs states` captures the view states. It narrows the stress data, so on its own it means `--data stress`, and it is refused with `--data showcase`.
 - `--expect <expected.json>` holds the run to the states an issue's design rows declare: `bun scripts/design-review-rows.ts --manifest <rows.resolved.json> --out <expected.json>` writes the plan (route, state, theme and width, widest first, 1920 included). Each planned capture that `manifest.jsonl` does not show is named on standard error, `summary.json` records `coverage`, and the run exits 1; `bun scripts/chef/design-rounds.ts dispatch` counts a round only when the coverage is complete. The specifications must capture at the plan's widths, so a plan with 1920 fails until a specification does.
 - The plan (version 2) also carries each declared state's physical viewport witnesses. With `--expect`, the capture first runs each witness's specification alone with its literal title, escaped and anchored, as the `--grep`, in the profile's theme; a title that selects no test or more than one fails. The test asserts each named target (a `data-testid`, or `role:<role>:<exact name>`) is wholly inside the viewport before it screenshots, scrolling the outlet first only when the profile says `outlet`. The witness runs write into the capture's `witnesses/` directory, cleared first, so a broad run's frame of the same slug or an earlier run's frame can never stand in for one. Coverage then requires an actual `witnesses/screens/*.png` viewport frame, not a `.full.png`, from a run that selected exactly one test and passed, recording that witness for the declared source, world, state, width and theme, and `viewport-witnesses.json` lists each row and profile with its frame. With `scrolling: outlet` the test scrolls once, to the first target, and every target must then sit in that one frame. `--narrow` runs only the witnesses and skips the broad schemes; its coverage expects no broad captures, so `design-rounds.ts dispatch` refuses it as a round.
-- `--grep` is Playwright's title filter. Responsive tests are titled by route pattern (`/agents/:agent fits at…`), and view-state tests by view name (`agents is empty at 375 pixels…`), so `--grep 'agents'` takes both for the agent pages. Playwright matches the full title, which begins with the file name, so never anchor a pattern with `^`; a filter that matches nothing exits 1 with no captures.
+- `--grep` is Playwright's title filter. Responsive tests are titled by route pattern (`/agents/:agent fits at…`), and view-state tests by view name (`agents is empty at 375 pixels…`), so a broader hosted filter such as `--grep 'agents'` takes both for the agent pages. Playwright matches the full title, which begins with the file name, so never anchor a pattern with `^`; a filter that matches nothing exits 1 with no captures.
 
 The capture refuses (exit 2) when the end-to-end port, 7399 unless `INTERBOROUGH_E2E_PORT` says another, is already taken, because Playwright would otherwise reuse whatever server holds it, which on a shared host can be another checkout's build. Set `INTERBOROUGH_E2E_PORT` to a free port with six free after it, at least seven away from any other session's.
 
@@ -26,7 +30,7 @@ Exit 0 means at least one capture was written, 1 means none was, and 2 means bad
 
 ## On GitHub Actions
 
-When the host is loaded (the capture times out waiting for its web server), dispatch `.github/workflows/design-review-capture.yml` from the branch under review instead. It runs the same command in the Playwright image the end-to-end job uses, so fonts are Linux's. An unfiltered capture is about a thousand tests per scheme, more than one runner has time for, so each scheme runs as six shards in parallel, each uploads its own artifact for a day, and a last job merges them (`scripts/design-review-merge.ts`) into one directory and uploads it for three days:
+For a hosted capture, dispatch `.github/workflows/design-review-capture.yml` from the branch under review. It runs the same command in the Playwright image the end-to-end job uses, so fonts are Linux's. An unfiltered capture is about a thousand tests per scheme, more than one runner has time for, so each scheme runs as six shards in parallel, each uploads its own artifact for a day, and a last job merges them (`scripts/design-review-merge.ts`) into one directory and uploads it for three days:
 
 ```sh
 gh workflow run design-review-capture.yml --ref <branch> -f grep='/agents' -f scheme=dark -f data=showcase
@@ -39,7 +43,7 @@ The inputs are `grep` (empty by default: no `--grep`), `scheme` and `data` (both
 
 ## Scoped comparisons
 
-Use the hosted comparison for diff-based implementation review. Pass the exact candidate commit and the named capture scope.
+Use the hosted comparison for diff-based implementation review and landing. Pass the exact candidate commit and name one specification for the changed interface paths. Keep the emitted `scope.json` with its own `diff-report.json`.
 
 ```sh
 gh workflow run design-review-compare.yml --ref <branch> -f ref=<sha> -f specification=<name.spec.ts> -f scheme=light -f data=showcase
@@ -131,6 +135,6 @@ Tell the reviewer about these, and do not let a sweep claim coverage it lacks:
 
 ## A one-page look
 
-For a quick check while iterating, start `bun run dev -- --showcase` and use Chrome (load the `claude-in-chrome` skill) to open the page at 375 and 1280 pixels and screenshot it. The showcase host keeps its state in `tmp/interborough-showcase` in the repository (or in `INTERBOROUGH_SHOWCASE_HOME`, when that is set; it ignores `INTERBOROUGH_HOME`), never in the real `~/.interborough`. It turns the demo plugin on, so the scripted agents (`demo:assistant`, `demo:tool-runner`, `demo:request-human-input`) answer chats, and it connects a stub model provider with two models, so the model picker has a choice; no real provider key is used. Once it listens, it fills itself with the showcase content and prints one line saying what it created; a second start against the same home creates nothing. Delete `tmp/interborough-showcase` to start over. It is still not a substitute for the capture before an implementation review, because a host you have clicked around in holds whatever state you left behind.
+For a quick check while iterating, start `bun run dev -- --showcase` and use Chrome to inspect the page at 375 and 1280 pixels. The showcase host keeps its state in `tmp/interborough-showcase` in the repository (or in `INTERBOROUGH_SHOWCASE_HOME`, when that is set; it ignores `INTERBOROUGH_HOME`), never in the real `~/.interborough`. It turns the demo plugin on, so the scripted agents (`demo:assistant`, `demo:tool-runner`, `demo:request-human-input`) answer chats, and it connects a stub model provider with two models, so the model picker has a choice; no real provider key is used. Once it listens, it fills itself with the showcase content and prints one line saying what it created; a second start against the same home creates nothing. Delete `tmp/interborough-showcase` to start over. It is still not a substitute for the capture before an implementation review, because a host you have clicked around in holds whatever state you left behind.
 
 A plain `bun run dev` holds the real home's data, or none.

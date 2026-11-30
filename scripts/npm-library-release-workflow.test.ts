@@ -77,20 +77,21 @@ const { on: trigger } = z
     ),
   );
 
+test('waits for the published tarball before installing it', () => {
+  const script = jobs.verify.steps.find((step) => step.run?.includes('npm install'))?.run ?? '';
+  const wait = script.indexOf(`jq -er '.tarball' registry-dist.json`);
+
+  expect(wait).toBeGreaterThan(-1);
+  expect(script.indexOf('%{http_code}')).toBeGreaterThan(wait);
+  expect(script.indexOf('npm install')).toBeGreaterThan(script.indexOf('%{http_code}'));
+});
+
 test('stays within the 25 inputs a workflow dispatch accepts', () => {
   expect(Object.keys(trigger.workflow_dispatch.inputs).length).toBeLessThanOrEqual(25);
 });
 
 test('releases Backchannel, its Svelte bindings, its MCP mount and the MCP issuer', () => {
   const inputs = trigger.workflow_dispatch.inputs;
-  for (const version of [
-    'credentials-version',
-    'backchannel-version',
-    'mcp-version',
-    'storage-postgres-version',
-  ]) {
-    expect(Object.hasOwn(inputs, version), version).toBe(true);
-  }
   const packages = ['backchannel', 'backchannel-svelte', 'mcp', 'backchannel-mcp'];
   expect(inputs['package']?.options).toEqual(expect.arrayContaining(packages));
 
@@ -103,5 +104,37 @@ test('releases Backchannel, its Svelte bindings, its MCP mount and the MCP issue
     ),
   ]) {
     for (const name of packages) expect(step?.run, name).toContain(name);
+  }
+});
+
+test('releases Velveteen and the API Keys and Connected apps packages', () => {
+  const inputs = trigger.workflow_dispatch.inputs;
+  for (const version of ['backchannel-svelte-version', 'cinder-version', 'credentials-version']) {
+    expect(Object.hasOwn(inputs, version), version).toBe(true);
+  }
+  const packages = ['velveteen', 'api-key-settings', 'connected-apps'];
+  expect(inputs['package']?.options).toEqual(expect.arrayContaining(packages));
+
+  const inputCheck = jobs.package.steps.find((candidate) => candidate.id === 'inputs');
+  const packer = jobs.package.steps.find((candidate) =>
+    candidate.run?.includes('pack-agent-library-release'),
+  );
+  const verifier = jobs['test-package'].steps.find((candidate) =>
+    candidate.run?.includes('verify-agent-library-release'),
+  );
+  for (const step of [inputCheck, packer, verifier]) {
+    for (const name of packages) expect(step?.run, name).toContain(name);
+  }
+  // The packer is told the Svelte bindings and Cinder releases the settings packages name.
+  expect(packer?.run).toContain('--backchannel-svelte-version "$BACKCHANNEL_SVELTE_VERSION"');
+  expect(packer?.run).toContain('--cinder-version "$CINDER_VERSION"');
+  // The input check requires every version a settings tarball names.
+  for (const requirement of [
+    'Set backchannel-svelte-version',
+    'Set cinder-version',
+    'Set credentials-version',
+    'Set backchannel-version',
+  ]) {
+    expect(inputCheck?.run, requirement).toContain(requirement);
   }
 });

@@ -164,11 +164,23 @@ async function readWorkspaceSources(directory: string, sourceDirectory = directo
     .filter((fixture) => fixture.startsWith(`${sourceDirectory}/`))
     .map((fixture) => fixture.slice(sourceDirectory.length + 1));
   const insideStandaloneFixture = standaloneFixtures.includes(sourceDirectory);
+  // A nested directory with its own package.json is a standalone package (for example a project
+  // that installs only from the registry): it declares its own dependencies, not this workspace's.
+  const nestedPackages = Array.from(
+    new Bun.Glob('**/package.json').scanSync({ cwd: join(root, sourceDirectory) }),
+  )
+    .filter((manifest) => manifest !== 'package.json' && !/(^|\/)node_modules\//.test(manifest))
+    .map((manifest) => manifest.slice(0, -'package.json'.length))
+    .filter(
+      (nested) =>
+        !standaloneFixtures.some((fixture) => `${sourceDirectory}/${nested}`.startsWith(fixture)),
+    );
   const files = Array.from(
     new Bun.Glob('**/*.{ts,tsx,svelte}').scanSync({ cwd: join(root, sourceDirectory) }),
   ).filter(
     (file) =>
       !/(^|\/)(node_modules|build|dist|coverage|\.svelte-kit)\//.test(file) &&
+      !nestedPackages.some((nested) => file.startsWith(nested)) &&
       (insideStandaloneFixture
         ? isStandaloneFixtureSource(file)
         : !nestedFixtures.some(
@@ -193,6 +205,12 @@ async function readWorkspaceSources(directory: string, sourceDirectory = directo
 const browserFixturesDirectory = 'scripts/browser-fixtures';
 
 describe('workspace imports', () => {
+  test('a nested directory with its own package.json is not its workspace source', async () => {
+    const sources = await readWorkspaceSources('testing/workerd');
+    const files = sources.map(({ file }) => file);
+    expect(files).toContain('src/index.ts');
+    expect(files.filter((file) => file.startsWith('consumer/'))).toEqual([]);
+  });
   test('import scanning finds former package names without treating text fixtures as imports', () => {
     const source = `
       import { createConversation } from 'conversationalist';

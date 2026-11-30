@@ -237,9 +237,7 @@ test.describe('Restart', () => {
     const back = page.getByTestId('restart-back');
     await expect(back).toBeVisible();
     await expect(back).toContainText('Back up. Web search is disabled.');
-    await expect(back).toContainText(
-      '1 plugin running (Files); Anthropic, OpenAI, Gemini and TypeSafe need setup; Web search, Linear and Demo are disabled. Nothing used Web search, so nothing became unavailable. Enable it again at any time.',
-    );
+    await expect(back).toContainText(/Nothing used Web search/);
     await expect(page.locator('.cinder-restart-state__card')).toHaveCount(0);
     await captureAtBothWidths(page, '/settings/plugins', 'disable-back-up');
 

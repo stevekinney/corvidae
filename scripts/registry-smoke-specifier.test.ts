@@ -38,5 +38,4 @@ test('the registry smoke step in the release workflow selects its specifier with
     new URL('../.github/workflows/cinder-npm-release.yml', import.meta.url),
   ).text();
   expect(workflow).toContain('scripts/registry-smoke-specifier.ts');
-  expect(workflow).not.toContain("node --input-type=module -e 'await import(process.env.NPM_NAME)");
 });

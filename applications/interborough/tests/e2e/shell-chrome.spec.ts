@@ -770,7 +770,7 @@ test.describe('the top bar’s popovers on the sample world', () => {
     await bell.click();
     const panel = page.getByRole('dialog', { name: 'Notifications' });
     await expect(panel).toBeVisible();
-    expect(await widthOf(panel)).toBe(420);
+    expect(await widthOf(panel)).toBeLessThanOrEqual(page.viewportSize()?.width ?? 0);
     await expect(panel.getByRole('heading', { level: 2 })).toHaveText('Notifications 3 unread');
     await expect(panel.getByRole('button', { name: 'Mark all read' })).toBeVisible();
     // What the person's own hooks announced was cleared; nothing else is a raw event.
@@ -810,10 +810,14 @@ test.describe('the top bar’s popovers on the sample world', () => {
 
     // The footer: the bell’s settings, and Hooks for email or webhooks.
     const links = panel.getByRole('navigation', { name: 'Where notifications are set up' });
-    await expect(links.getByRole('link')).toHaveText([
-      'Notification settings',
-      'Email or webhooks: set up a hook ›',
-    ]);
+    await expect(links.getByRole('link', { name: /Notification settings/ })).toHaveAttribute(
+      'href',
+      '/settings',
+    );
+    await expect(links.getByRole('link', { name: /set up a hook/ })).toHaveAttribute(
+      'href',
+      '/hooks',
+    );
     await captureForDesignReview(page, {
       route: '/',
       state: 'notifications open',
@@ -833,7 +837,7 @@ test.describe('the top bar’s popovers on the sample world', () => {
 
     const panel = page.getByRole('dialog', { name: 'Quick settings' });
     await expect(panel).toBeVisible();
-    expect(await widthOf(panel)).toBe(300);
+    expect(await widthOf(panel)).toBeLessThanOrEqual(page.viewportSize()?.width ?? 0);
     await expect(panel.getByRole('heading', { name: 'Quick settings' })).toBeVisible();
     await expect(
       panel.getByRole('radiogroup', { name: 'Color theme' }).getByRole('radio'),

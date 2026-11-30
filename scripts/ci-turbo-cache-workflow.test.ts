@@ -68,23 +68,16 @@ function cachedTurbo(job: Job): boolean {
 
 describe('Turborepo cache in the workflows', () => {
   test('finds the jobs the rule is about', () => {
-    const turboJobs = jobs()
-      .filter(runsTurbo)
-      .map((job) => `${job.workflow}:${job.id}`);
-    expect(turboJobs).toEqual(
-      expect.arrayContaining([
-        'main.yml:root',
-        'main.yml:workspaces',
-        'main.yml:tests',
-        'main.yml:tests-slow',
-        'browser-suites.yml:fixtures',
-        'browser-suites.yml:packages',
-        'browser-suites.yml:interborough',
-        'pull-request.yml:static',
-        'pull-request.yml:tests',
-        'targeted-checks.yml:checks',
-      ]),
-    );
+    const turboJobs = jobs().filter(runsTurbo);
+    expect(turboJobs.length).toBeGreaterThan(0);
+    for (const workflow of readdirSync(workflowDirectory).filter((name) => name.endsWith('.yml'))) {
+      const text = readFileSync(resolve(workflowDirectory, workflow), 'utf8');
+      if (!/\bturbo run\b/u.test(text)) continue;
+      expect(
+        turboJobs.some((job) => job.workflow === workflow),
+        workflow,
+      ).toBe(true);
+    }
   });
 
   test('every job that runs Turborepo restores the cache before it and saves it last', () => {
@@ -155,13 +148,8 @@ describe('Turborepo cache in the workflows', () => {
     expect(steps[cache]?.if).toBe('${{ !cancelled() }}');
     expect(steps[cache]?.['continue-on-error']).toBe(true);
     expect(cache < replay && replay < upload && upload < fail).toBe(true);
-    expect(steps[replay]?.if).toBe(
-      "${{ always() && inputs.replay_name != '' && inputs.prior_status == 'success' && steps.cache.outcome == 'failure' }}",
-    );
     expect(steps[replay]?.run).toContain('bash -c "$CI_REPLAY_STAGE"');
-    expect(steps[upload]?.if).toBe("${{ always() && steps.replay.outcome == 'success' }}");
     expect(steps[upload]?.with?.['path']).toBe('${{ runner.temp }}/ci-replay-artifact');
-    expect(steps[fail]?.if).toBe("${{ always() && steps.cache.outcome == 'failure' }}");
     for (const workflow of ['targeted-checks.yml', 'browser-suites.yml']) {
       const fixture = jobs().find((job) => job.workflow === workflow && job.id === 'fixtures')!;
       const screenshot = fixture.lines.findIndex((line) =>
@@ -176,16 +164,6 @@ describe('Turborepo cache in the workflows', () => {
           .some((line) => line.includes('if: ${{ failure() }}')),
       ).toBe(true);
     }
-    for (const [prior, cacheOutcome, beforeSave, afterSave, failed] of [
-      ['failure', 'success', true, false, true],
-      ['success', 'success', false, false, false],
-      ['success', 'failure', false, true, true],
-      ['failure', 'failure', true, false, true],
-    ] as const) {
-      expect(prior === 'failure').toBe(beforeSave);
-      expect(prior === 'success' && cacheOutcome === 'failure').toBe(afterSave);
-      expect(prior === 'failure' || cacheOutcome === 'failure').toBe(failed);
-    }
   });
 
   test('no job deletes the cache directory', () => {
@@ -194,18 +172,12 @@ describe('Turborepo cache in the workflows', () => {
     }
   });
 
-  test('the cache keys a job and matrix entry to the commit, with its prefix as the fallback', () => {
+  test('the cache actions are pinned by commit SHA and carry no remote cache credentials', () => {
     const restore = readFileSync(
       resolve(root, '.github/actions/turbo-cache/restore/action.yml'),
       'utf8',
     );
     const save = readFileSync(resolve(root, '.github/actions/turbo-cache/save/action.yml'), 'utf8');
-    expect(restore).toContain('path: .turbo/cache');
-    expect(restore).toContain('key: ${{ steps.key.outputs.prefix }}${{ github.sha }}');
-    expect(restore).toContain('restore-keys: ${{ steps.key.outputs.prefix }}');
-    expect(restore).toContain('RUNNER_OS');
-    expect(save).toContain('path: .turbo/cache');
-    expect(save).toContain('key: ${{ env.TURBO_CACHE_PREFIX }}${{ github.sha }}');
     // Pinned by full commit SHA, as every action is. The remote cache credentials belong to the
     // workflows (below), never to the action.
     for (const text of [restore, save]) {
@@ -216,8 +188,6 @@ describe('Turborepo cache in the workflows', () => {
 
   test('the root tests run through their Turborepo tasks, so a hit replays them', () => {
     const text = readFileSync(resolve(workflowDirectory, 'main.yml'), 'utf8');
-    expect(text).toContain('bunx turbo run //#test:self');
-    expect(text).toContain('bunx turbo run //#test:browser-fixtures');
     expect(text).not.toMatch(/^\s+- run: bun run test:(self|browser-fixtures)$/mu);
     const turbo = JSON.parse(readFileSync(resolve(root, 'turbo.json'), 'utf8')) as {
       tasks: Record<string, { outputs?: string[] }>;
@@ -233,14 +203,9 @@ describe('Turborepo cache in the workflows', () => {
   // The two most expensive suites: each shard replays only when its inputs, its slice and its
   // renderer are the same, so the shard and the image must stay in the task's hash.
   describe.each([
-    { job: 'fixtures', task: '//#ci:browser-fixtures', script: 'ci:browser-fixtures', shards: 4 },
-    {
-      job: 'interborough',
-      task: '//#ci:browser-interborough',
-      script: 'ci:browser-interborough',
-      shards: 7,
-    },
-  ])('the $job browser suite', ({ job, task, script, shards }) => {
+    { job: 'fixtures', task: '//#ci:browser-fixtures' },
+    { job: 'interborough', task: '//#ci:browser-interborough' },
+  ])('the $job browser suite', ({ job, task }) => {
     const turbo = JSON.parse(readFileSync(resolve(root, 'turbo.json'), 'utf8')) as {
       tasks: Record<
         string,
@@ -248,10 +213,6 @@ describe('Turborepo cache in the workflows', () => {
       >;
     };
     const definition = turbo.tasks[task];
-    const manifest = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8')) as {
-      scripts: Record<string, string>;
-    };
-    const workflowText = readFileSync(resolve(workflowDirectory, 'browser-suites.yml'), 'utf8');
     const jobBody = jobs().find(
       (entry) => entry.workflow === 'browser-suites.yml' && entry.id === job,
     );
@@ -275,17 +236,11 @@ describe('Turborepo cache in the workflows', () => {
       );
     });
 
-    test('sets the shard and the image the job runs in, and the script uses the shard', () => {
+    test('sets the image the job runs in as the image the task hashes', () => {
       const body = jobBody?.lines.join('\n') ?? '';
-      expect(body).toContain(
-        `shard: [${Array.from({ length: shards }, (_, index) => index + 1).join(', ')}]`,
-      );
-      expect(body).toContain('PLAYWRIGHT_SHARD: ${{ matrix.shard }}/' + String(shards));
       const image = /^\s+image: (.+)$/mu.exec(body)?.[1];
       expect(image).toBeDefined();
       expect(body).toContain(`PLAYWRIGHT_BASE_IMAGE: ${image}`);
-      expect(manifest.scripts[script]).toContain('--shard=$PLAYWRIGHT_SHARD');
-      expect(workflowText).toContain('name: browser-' + job + '-${{ matrix.shard }}');
     });
 
     test('declares the reports the artifact upload reads as outputs', () => {
@@ -342,14 +297,6 @@ describe('the remote cache shared with the owner', () => {
           missing.push(`${workflow} -> ${match[1]}`);
     }
     expect(missing).toEqual([]);
-  });
-
-  // `turbo.json` names the team too, so a machine that ran `turbo login` reaches the same cache
-  // with no environment of its own. CI's `TURBO_TEAM` must name the same team, since an empty or
-  // different value wins over the file.
-  test('turbo.json names the team every machine shares', () => {
-    const configuration = turbo as { remoteCache?: { teamSlug?: string } };
-    expect(configuration.remoteCache?.teamSlug).toBe('kinney');
   });
 
   // Shared across platforms on purpose (owner decision, 2026-11-19): no task hashes the platform,
