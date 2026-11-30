@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 
 import { createHash } from 'node:crypto';
-import { copyFile, mkdir, readFile, readdir, realpath, writeFile } from 'node:fs/promises';
+import { copyFile, lstat, mkdir, readFile, readdir, realpath, writeFile } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 import { parseArgs } from 'node:util';
 
@@ -24,19 +24,33 @@ const runRecord = z.object({
   shards: z.number().int().positive(),
 });
 const scopedFixtureRun = runRecord.extend({
+  absent: z.never().optional(),
   chromiumRasterizationFlag: z.literal(FIXTURE_RASTERIZATION_FLAG),
   requestedScope: z.string(),
   componentScope: z.string(),
   imageCount: z.number().int().positive(),
 });
 
+const absentFixtureRun = z.strictObject({
+  sha: commit,
+  absent: z.literal(true),
+  imageCount: z.literal(0),
+});
+const armReceipt = z.union([absentFixtureRun, scopedFixtureRun]);
+const renderReceipts = z.object({ before: armReceipt, after: armReceipt });
+const arms = ['before', 'after'] as const;
+
 const focusedSelection = z.object({
   changedInterfacePaths: z.array(z.string()),
   selectedSpecifications: z.tuple([]),
   fixtureComponentSlugs: z.array(componentSlug).min(1),
+  armComponentSlugs: z.object({
+    before: z.array(componentSlug),
+    after: z.array(componentSlug),
+  }),
 });
 export const focusedFixtureScope = focusedSelection.extend({
-  renders: z.object({ before: scopedFixtureRun, after: scopedFixtureRun }),
+  renders: renderReceipts,
 });
 
 const sha256 = z.string().regex(/^[0-9a-f]{64}$/);
@@ -61,14 +75,16 @@ export const fixtureRepeatEvidence = z.object({
   affected: z.array(affectedImage),
 });
 
-/** Whether both render receipts prove the named scope and the expected number of images. */
+/** Whether an arm receipt proves the named revision, scope and image count. */
 export function matchesFixtureRender(
-  receipt: z.infer<typeof scopedFixtureRun>,
+  receipt: z.infer<typeof armReceipt>,
   sha: string,
   selection: string,
   imageCount: number,
 ): boolean {
+  if (receipt.absent === true) return receipt.sha === sha && selection === '' && imageCount === 0;
   return (
+    selection !== '' &&
     receipt.sha === sha &&
     receipt.requestedScope === selection &&
     receipt.componentScope === selection &&
@@ -181,6 +197,64 @@ async function compareRepeat(
   };
 }
 
+async function requireAbsentDirectory(directory: string) {
+  try {
+    await lstat(directory);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return;
+    throw error;
+  }
+  throw new Error(`Unexpected artifacts for absent fixture arm: ${directory}`);
+}
+
+async function openFocusedArm(
+  arm: (typeof arms)[number],
+  sha: string,
+  directory: string,
+  repeatDirectory: string,
+  slugs: string[],
+) {
+  if (slugs.length === 0) {
+    await Promise.all([requireAbsentDirectory(directory), requireAbsentDirectory(repeatDirectory)]);
+    const receipt = { sha, absent: true, imageCount: 0 } as const;
+    const missingImage = () => {
+      throw new Error(`The absent ${arm} arm has no images`);
+    };
+    return {
+      capture: { screenKeys: [], path: missingImage, readImage: missingImage },
+      directories: [],
+      shards: undefined,
+      receipt,
+      repeat: { receipt, writeDrift: () => [] },
+    };
+  }
+
+  const capture = await openRun(directory, sha);
+  const selection = slugs.join(',');
+  const [receipt, repeat, directories] = await Promise.all([
+    checkScopedRun(capture, selection),
+    compareRepeat(arm, capture, repeatDirectory, selection),
+    Promise.all([realpath(directory), realpath(repeatDirectory)]),
+  ]);
+  return { capture, directories, shards: receipt.shards, receipt, repeat };
+}
+
+function checkArmSelections(selected: z.infer<typeof focusedSelection>) {
+  const slugs = selected.fixtureComponentSlugs;
+  const union = new Set([
+    ...selected.armComponentSlugs.before,
+    ...selected.armComponentSlugs.after,
+  ]);
+  if (
+    slugs.join(',') !== [...union].toSorted().join(',') ||
+    arms.some((arm) => {
+      const scope = selected.armComponentSlugs[arm];
+      return scope.join(',') !== [...new Set(scope)].toSorted().join(',');
+    })
+  )
+    throw new Error('Fixture arm selections must cover the reviewed selector exactly');
+}
+
 /** Compares merged fixture runs and writes exact image counts and changed-only evidence. */
 export async function runVisualDiff(
   args: string[],
@@ -205,37 +279,49 @@ export async function runVisualDiff(
     if (!before || !after || !out) throw new Error('--before, --after and --out are required');
     const beforeSha = commit.parse(values['before-sha']);
     const afterSha = commit.parse(values['after-sha']);
-    const [left, right] = await Promise.all([openRun(before, beforeSha), openRun(after, afterSha)]);
-    if (left.record.shards !== right.record.shards) throw new Error('Fixture shard counts differ');
-
     const beforeRepeat = values['before-repeat'];
     const afterRepeat = values['after-repeat'];
-    let scope;
-    let repeats;
-    if (selection !== undefined) {
+    let focused;
+    if (selection === undefined) {
+      if (beforeRepeat !== undefined || afterRepeat !== undefined)
+        throw new Error('Repeat comparisons require --selection');
+    } else {
       if (!beforeRepeat || !afterRepeat)
         throw new Error('Focused comparisons require --before-repeat and --after-repeat');
-      const directories = await Promise.all(
-        [before, after, beforeRepeat, afterRepeat].map((path) => realpath(path)),
-      );
-      if (new Set(directories).size !== directories.length)
-        throw new Error('Focused comparisons require four separate render directories');
       const selected = focusedSelection.parse(JSON.parse(await readFile(selection, 'utf8')));
-      const expected = selected.fixtureComponentSlugs.join(',');
-      const [beforeReceipt, afterReceipt] = await Promise.all([
-        checkScopedRun(left, expected),
-        checkScopedRun(right, expected),
+      checkArmSelections(selected);
+      const [left, right] = await Promise.all([
+        openFocusedArm(
+          'before',
+          beforeSha,
+          before,
+          beforeRepeat,
+          selected.armComponentSlugs.before,
+        ),
+        openFocusedArm('after', afterSha, after, afterRepeat, selected.armComponentSlugs.after),
       ]);
-      scope = { ...selected, renders: { before: beforeReceipt, after: afterReceipt } };
-      repeats = await Promise.all([
-        compareRepeat('before', left, beforeRepeat, expected),
-        compareRepeat('after', right, afterRepeat, expected),
-      ]);
-    } else if (beforeRepeat !== undefined || afterRepeat !== undefined) {
-      throw new Error('Repeat comparisons require --selection');
+      const directories = [...left.directories, ...right.directories];
+      if (new Set(directories).size !== directories.length)
+        throw new Error('Focused comparisons require separate render directories');
+      focused = { selected, left, right };
     }
+    const openUnscopedArm = async (directory: string, sha: string) => {
+      const capture = await openRun(directory, sha);
+      return { capture, shards: capture.record.shards };
+    };
+    const [left, right] = focused
+      ? [focused.left, focused.right]
+      : await Promise.all([openUnscopedArm(before, beforeSha), openUnscopedArm(after, afterSha)]);
+    if (left.shards !== undefined && right.shards !== undefined && left.shards !== right.shards)
+      throw new Error('Fixture shard counts differ');
+    const beforeCapture = left.capture;
+    const afterCapture = right.capture;
+    const scope = focused && {
+      ...focused.selected,
+      renders: { before: focused.left.receipt, after: focused.right.receipt },
+    };
 
-    const { counts, screens } = await diffCaptures(left, right);
+    const { counts, screens } = await diffCaptures(beforeCapture, afterCapture);
     const report = {
       beforeSha,
       afterSha,
@@ -255,8 +341,8 @@ export async function runVisualDiff(
       await mkdir(directory, { recursive: true });
       if (status === 'changed') {
         const crops = cropImages(
-          await left.readImage(viewport),
-          await right.readImage(viewport),
+          await beforeCapture.readImage(viewport),
+          await afterCapture.readImage(viewport),
           screen.boundingBox,
         );
         for (const [index, crop] of crops.entries()) {
@@ -264,14 +350,18 @@ export async function runVisualDiff(
           await writeFile(join(directory, name), PNG.sync.write(crop));
         }
       } else {
-        if (status !== 'added') await copyFile(left.path(viewport), join(directory, 'before.png'));
+        if (status !== 'added')
+          await copyFile(beforeCapture.path(viewport), join(directory, 'before.png'));
         if (status !== 'removed')
-          await copyFile(right.path(viewport), join(directory, 'after.png'));
+          await copyFile(afterCapture.path(viewport), join(directory, 'after.png'));
       }
     }
     let repeatEvidence;
-    if (repeats) {
-      const [beforePass, afterPass] = repeats;
+    if (focused) {
+      const {
+        left: { repeat: beforePass },
+        right: { repeat: afterPass },
+      } = focused;
       const affected = [
         ...(await beforePass.writeDrift(out)),
         ...(await afterPass.writeDrift(out)),

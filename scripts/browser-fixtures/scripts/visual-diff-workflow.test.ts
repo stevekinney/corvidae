@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 
 type Step = {
+  if?: string;
   uses?: string;
   run?: string;
   env?: Record<string, string>;
@@ -32,7 +33,7 @@ const diff = workflow('visual-diff');
 const renderer = workflow('visual-render');
 const rendererReference = './.github/workflows/visual-render.yml';
 
-test('binds both planned revisions to the reusable renderer and requires both results', () => {
+test('requires success from applicable render jobs and conditionally downloads their artifacts', () => {
   const inputs = renderer.on['workflow_call']?.inputs ?? {};
   const plan = diff.jobs['plan'];
   const compare = diff.jobs['compare'];
@@ -67,14 +68,23 @@ test('binds both planned revisions to the reusable renderer and requires both re
     expect(job.with?.['ref']).toBe(
       '${{ needs.plan.outputs.' + (name === 'before' ? 'base' : 'head') + ' }}',
     );
-    expect(job.with?.['components']).toBe('${{ needs.plan.outputs.components }}');
+    const scope = 'needs.plan.outputs.' + name + '_components';
+    expect(job.with?.['components']).toBe('${{ ' + scope + ' }}');
+    expect(job.if).toContain(scope + " != ''");
+    expect(download?.if).toBe(job.if);
+    const primaryDownload = compare?.steps?.find(
+      (step) => step.with?.['path'] === '${{ runner.temp }}/visual-' + name,
+    );
+    expect(primaryDownload?.if).toBe(job.if);
     const result = '${{ needs.' + name + '.result }}';
     const variable = Object.entries(gate?.env ?? {}).find(([, value]) => value === result)?.[0];
     expect(variable, name).toBeDefined();
-    expect(gate?.run).toContain('"$' + variable + '" = success');
+    expect(gate?.run).toContain(
+      'require_arm "$' + name.toUpperCase() + '_COMPONENTS" "$' + variable + '"',
+    );
   }
 
-  for (const output of ['base', 'head', 'components', 'selection']) {
+  for (const output of ['base', 'head', 'before_components', 'after_components', 'selection']) {
     expect(plan?.outputs).toHaveProperty(output);
   }
   const actionReferences = Object.values(diff.jobs).flatMap((job) =>

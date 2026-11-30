@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { fixtureSlugsAtRevision } from '../browser-fixtures/scripts/visual-diff-selection.ts';
 import {
   componentSlug,
   fixtureDriftImage,
@@ -10,7 +11,7 @@ import {
 import { sameList } from './comparison-capture-scope.ts';
 import { comparisonDigest, diffReport } from './design-verdict.ts';
 import type { Runner } from './process-runner.ts';
-import { concreteFixtureSlugs, fixtureSlugsInTree } from './verification-plan.ts';
+import { concreteFixtureSlugs } from './verification-plan.ts';
 
 const reportSchema = diffReport.extend({
   scope: focusedFixtureScope,
@@ -41,7 +42,7 @@ type FixtureContext = {
   read: (path: string) => Uint8Array | undefined;
 };
 
-/** Requires exact, symmetric fixture coverage of the concrete plan and independently named witnesses. */
+/** Requires exact Git-proven fixture coverage of the concrete plan and independently named witnesses. */
 export function fixtureComparisonProblem(
   bytes: Uint8Array,
   context: FixtureContext,
@@ -70,11 +71,18 @@ export function fixtureComparisonProblem(
   )
     return 'fixture scope changed interface paths do not match the Git diff';
 
-  const { before, after } = scope.renders;
+  const baselineSlugs = fixtureSlugsAtRevision(runner, mergeBase, worktree);
+  const candidateSlugs = fixtureSlugsAtRevision(runner, head, worktree);
+  const knownSlugs = new Set([...baselineSlugs, ...candidateSlugs]);
   const slugs = scope.fixtureComponentSlugs;
-  const selection = slugs.join(',');
-  if (!sameList(slugs, [...new Set(slugs)].toSorted()) || before.shards !== after.shards)
-    return 'fixture scope has an invalid or asymmetric selection';
+  if (!sameList(slugs, [...new Set(slugs)].toSorted()))
+    return 'fixture scope has an invalid selection';
+  for (const slug of slugs) {
+    if (!knownSlugs.has(slug)) return `fixture selection contains unknown component ${slug}`;
+  }
+  const { before, after } = scope.renders;
+  if ('shards' in before && 'shards' in after && before.shards !== after.shards)
+    return 'fixture renders have asymmetric shard counts';
   if (
     screens.some(({ viewport, component }) => {
       const segments = viewport.split('/');
@@ -91,27 +99,26 @@ export function fixtureComparisonProblem(
     return 'fixture report contains an image outside the fixture selection';
   const left = screens.filter(({ status }) => status !== 'added');
   const right = screens.filter(({ status }) => status !== 'removed');
-  for (const [receipt, sha, captured] of [
-    [before, mergeBase, left],
-    [after, head, right],
-  ] as const) {
-    if (
-      !matchesFixtureRender(receipt, sha, selection, captured.length) ||
-      !sameList([...new Set(captured.map(({ component }) => component))].toSorted(), slugs)
-    )
-      return 'fixture render scope is asymmetric or does not match the fixture selection';
-  }
-
   const repeat = fixtureRepeatEvidence.safeParse(parsed.data.repeatEvidence);
   if (!repeat.success) return 'missing or malformed fixture repeat evidence';
   const { affected, status, renders } = repeat.data;
-  for (const [arm, primary, captured] of [
-    ['before', before, left],
-    ['after', after, right],
+  for (const [arm, sha, declared, captured] of [
+    ['before', mergeBase, baselineSlugs, left],
+    ['after', head, candidateSlugs, right],
   ] as const) {
+    const expected = slugs.filter((slug) => declared.has(slug));
+    const selection = expected.join(',');
+    const primary = scope.renders[arm];
+    const repeated = renders[arm];
     if (
-      renders[arm].shards !== primary.shards ||
-      !matchesFixtureRender(renders[arm], primary.sha, selection, captured.length)
+      !sameList(scope.armComponentSlugs[arm], expected) ||
+      !sameList([...new Set(captured.map(({ component }) => component))].toSorted(), expected) ||
+      !matchesFixtureRender(primary, sha, selection, captured.length)
+    )
+      return `fixture render scope is asymmetric or does not match the ${arm} Git tree`;
+    if (
+      !matchesFixtureRender(repeated, sha, selection, captured.length) ||
+      ('shards' in primary && (!('shards' in repeated) || repeated.shards !== primary.shards))
     )
       return 'fixture repeat receipt does not match its primary render';
   }
@@ -127,13 +134,6 @@ export function fixtureComparisonProblem(
   )
     return 'fixture repeat evidence does not match the rendered images';
 
-  const paths = new Set(
-    git('ls-tree', '-r', '--name-only', '-z', head).split('\0').filter(Boolean),
-  );
-  const knownSlugs = fixtureSlugsInTree(paths);
-  for (const slug of slugs) {
-    if (!knownSlugs.has(slug)) return `fixture selection contains unknown component ${slug}`;
-  }
   const required = new Set(concreteFixtureSlugs(allChanged, knownSlugs));
   const shared = new Set<string>();
   for (const path of allChanged) {

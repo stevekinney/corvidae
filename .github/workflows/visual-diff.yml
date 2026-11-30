@@ -37,7 +37,8 @@ jobs:
     outputs:
       head: ${{ steps.plan.outputs.head }}
       base: ${{ steps.plan.outputs.base }}
-      components: ${{ steps.plan.outputs.components }}
+      before_components: ${{ steps.plan.outputs.before_components }}
+      after_components: ${{ steps.plan.outputs.after_components }}
       selection: ${{ steps.plan.outputs.selection }}
     steps:
       - name: Validate focused inputs
@@ -71,24 +72,26 @@ jobs:
           test "$head" = "$CANDIDATE"
           base="$(git merge-base refs/remotes/origin/main "$head")"
           bun scripts/chef/evidence-plan.ts --base "$base" --json > "$RUNNER_TEMP/evidence-plan.json"
-          bun scripts/browser-fixtures/scripts/visual-diff-selection.ts "$base"
+          bun scripts/browser-fixtures/scripts/visual-diff-selection.ts "$base" "$head"
           printf 'head=%s\nbase=%s\n' "$head" "$base" >> "$GITHUB_OUTPUT"
 
   before:
     needs: plan
+    if: ${{ needs.plan.outputs.before_components != '' }}
     uses: ./.github/workflows/visual-render.yml
     with:
       ref: ${{ needs.plan.outputs.base }}
-      components: ${{ needs.plan.outputs.components }}
+      components: ${{ needs.plan.outputs.before_components }}
       artifact_suffix: diff-before-${{ github.run_attempt }}
       publish_repeat: true
 
   after:
     needs: plan
+    if: ${{ needs.plan.outputs.after_components != '' }}
     uses: ./.github/workflows/visual-render.yml
     with:
       ref: ${{ needs.plan.outputs.head }}
-      components: ${{ needs.plan.outputs.components }}
+      components: ${{ needs.plan.outputs.after_components }}
       artifact_suffix: diff-after-${{ github.run_attempt }}
       publish_repeat: true
 
@@ -101,7 +104,19 @@ jobs:
         env:
           BEFORE_RESULT: ${{ needs.before.result }}
           AFTER_RESULT: ${{ needs.after.result }}
-        run: test "$BEFORE_RESULT" = success && test "$AFTER_RESULT" = success
+          BEFORE_COMPONENTS: ${{ needs.plan.outputs.before_components }}
+          AFTER_COMPONENTS: ${{ needs.plan.outputs.after_components }}
+        run: |
+          require_arm() {
+            local scope="$1" result="$2"
+            if [[ -n "$scope" ]]; then
+              test "$result" = success
+            else
+              test "$result" = skipped
+            fi
+          }
+          require_arm "$BEFORE_COMPONENTS" "$BEFORE_RESULT" &&
+            require_arm "$AFTER_COMPONENTS" "$AFTER_RESULT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
@@ -111,18 +126,22 @@ jobs:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: ${{ needs.plan.outputs.before_components != '' }}
         with:
           name: visual-render-${{ needs.plan.outputs.base }}-diff-before-${{ github.run_attempt }}
           path: ${{ runner.temp }}/visual-before
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: ${{ needs.plan.outputs.after_components != '' }}
         with:
           name: visual-render-${{ needs.plan.outputs.head }}-diff-after-${{ github.run_attempt }}
           path: ${{ runner.temp }}/visual-after
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: ${{ needs.plan.outputs.before_components != '' }}
         with:
           name: visual-render-${{ needs.plan.outputs.base }}-diff-before-${{ github.run_attempt }}-repeat
           path: ${{ runner.temp }}/visual-before-repeat
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: ${{ needs.plan.outputs.after_components != '' }}
         with:
           name: visual-render-${{ needs.plan.outputs.head }}-diff-after-${{ github.run_attempt }}-repeat
           path: ${{ runner.temp }}/visual-after-repeat

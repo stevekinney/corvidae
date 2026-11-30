@@ -15,6 +15,7 @@ import { dirname, join } from 'node:path';
 import { PNG } from 'pngjs';
 
 import { diffReport } from '../../chef/design-verdict.ts';
+import { planFixtureComparison } from './visual-diff-selection.ts';
 import { runVisualDiff } from './visual-diff.ts';
 
 const beforeSha = 'a'.repeat(40);
@@ -121,7 +122,7 @@ test('strict comparison names every differing image', async () => {
   );
 });
 
-function focusedComparison() {
+function focusedComparison(armComponentSlugs = { before: ['button'], after: ['button'] }) {
   const { args, out } = comparison();
   const directory = dirname(out);
   const selection = join(directory, 'selection.json');
@@ -130,7 +131,10 @@ function focusedComparison() {
     JSON.stringify({
       changedInterfacePaths: [],
       selectedSpecifications: [],
-      fixtureComponentSlugs: ['button'],
+      fixtureComponentSlugs: [
+        ...new Set([...armComponentSlugs.before, ...armComponentSlugs.after]),
+      ].toSorted(),
+      armComponentSlugs,
     }),
   );
   for (const [arm, sha] of [
@@ -138,22 +142,32 @@ function focusedComparison() {
     ['after', afterSha],
   ] as const) {
     const run = join(directory, arm);
+    const slugs = armComponentSlugs[arm];
     rmSync(join(run, 'capture', 'button'), { recursive: true });
-    mkdirSync(join(run, 'capture', 'button'));
+    if (slugs.length === 0) {
+      rmSync(run, { recursive: true });
+      continue;
+    }
+    const scope = slugs.join(',');
     const image = new PNG({ width: 2, height: 1 });
     image.data.fill(255);
-    writeFileSync(join(run, 'capture/button/primary.png'), PNG.sync.write(image));
-    writeFileSync(join(run, 'expected-images.txt'), 'button/primary.png\n');
+    const images = slugs.map((slug) => `${slug}/primary.png`);
+    for (const screen of images) {
+      const path = join(run, 'capture', screen);
+      mkdirSync(dirname(path), { recursive: true });
+      writeFileSync(path, PNG.sync.write(image));
+    }
+    writeFileSync(join(run, 'expected-images.txt'), `${images.join('\n')}\n`);
     writeFileSync(
       join(run, 'run.json'),
       JSON.stringify({
         sha,
         exitCode: 0,
         shards: 6,
-        requestedScope: 'button',
-        componentScope: 'button',
+        requestedScope: scope,
+        componentScope: scope,
         chromiumRasterizationFlag: '--disable-skia-runtime-opts',
-        imageCount: 1,
+        imageCount: images.length,
       }),
     );
     cpSync(run, join(directory, `${arm}-repeat`), { recursive: true });
@@ -162,6 +176,7 @@ function focusedComparison() {
   const afterRepeat = join(directory, 'after-repeat');
   return {
     out,
+    selection,
     beforeRepeat,
     afterRepeat,
     args: [
@@ -259,6 +274,154 @@ test.each([
       join(beforeRepeat, 'expected-images.txt'),
       'button/primary.png\nbutton/missing.png\n',
     );
+  expect(await runVisualDiff(args, () => {})).toBe(1);
+  expect(existsSync(out)).toBe(false);
+});
+
+const changing = 'segmented-control';
+const componentPath = (name: string) => `components/cinder/src/components/${name}/${name}.svelte`;
+const declarations = 'scripts/browser-fixtures/src/app-fixture-declarations.ts';
+const packageDeclarations = 'components/chat/browser/fixture-declarations.ts';
+
+function planStructuralChange(added: boolean, mixed: boolean, components: string) {
+  const changed = [componentPath(changing), ...(mixed ? [componentPath('button')] : [])];
+  return planFixtureComparison(
+    beforeSha,
+    afterSha,
+    components,
+    {
+      fixture_slugs: [...(added ? [changing] : []), ...(mixed ? ['button'] : [])],
+      full_run_rules: [],
+    },
+    ([program, subcommand, ...args]) => {
+      expect(program).toBe('git');
+      const revision = args.at(-1);
+      let stdout: string;
+      switch (subcommand) {
+        case 'ls-tree':
+          expect([beforeSha, afterSha]).toContain(revision);
+          stdout = [
+            declarations,
+            packageDeclarations,
+            ...['button', 'accordion', 'unregistered', changing].map(
+              (slug) => `scripts/browser-fixtures/src/fixtures/${slug}.svelte`,
+            ),
+          ].join('\0');
+          break;
+        case 'show':
+          if (args[0]?.endsWith(`:${packageDeclarations}`)) {
+            stdout = "export const packageFixtures = { button: ['assertion'] } as const;";
+          } else {
+            expect(args[0]?.endsWith(`:${declarations}`)).toBe(true);
+            stdout = `
+              import { packageFixtures as chatFixtures } from '../../../${packageDeclarations}';
+              export const appFixtureDeclarations = {
+                ...chatFixtures, accordion: ['assertion'],
+                ${args[0]?.startsWith(added ? afterSha : beforeSha) ? "'segmented-control': ['assertion']," : ''}
+              } as const;
+            `;
+          }
+          break;
+        case 'diff':
+          expect(args.slice(-2)).toEqual([beforeSha, afterSha]);
+          stdout = changed.join('\0');
+          break;
+        default:
+          throw new Error(`Unexpected Git read ${subcommand}`);
+      }
+      return { code: 0, stdout, stderr: '' };
+    },
+  );
+}
+
+test.each([
+  [true, false],
+  [false, false],
+  [true, true],
+  [false, true],
+] as const)(
+  'plans and compares structural fixture evidence (added=%s, mixed=%s)',
+  async (added, mixed) => {
+    const common = mixed ? ['button'] : [];
+    const withFixture = [...common, changing];
+    const planned = planStructuralChange(added, mixed, withFixture.toReversed().join(','));
+    expect(planned.armComponentSlugs).toEqual({
+      before: added ? common : withFixture,
+      after: added ? withFixture : common,
+    });
+    const { args, out, selection } = focusedComparison(planned.armComponentSlugs);
+    writeFileSync(selection, JSON.stringify(planned));
+    expect(await runVisualDiff(args)).toBe(0);
+    const report = JSON.parse(readFileSync(join(out, 'diff-report.json'), 'utf8'));
+    const viewport = `${changing}/primary.png`;
+    const status = added ? 'added' : 'removed';
+    expect(report.screens).toContainEqual({ viewport, status, component: changing });
+    expect(diffReport.parse(report).counts).toEqual({
+      unchanged: common.length,
+      added: Number(added),
+      removed: Number(!added),
+      resized: 0,
+      changed: 0,
+    });
+    expect(existsSync(join(out, 'changed', viewport, 'before.png'))).toBe(!added);
+    expect(existsSync(join(out, 'changed', viewport, 'after.png'))).toBe(added);
+    expect(existsSync(join(out, 'changed', 'button'))).toBe(false);
+    expect(existsSync(join(out, 'drift'))).toBe(false);
+    expect(report.repeatEvidence.status).toBe('stable');
+    if (!mixed) {
+      const arm = added ? 'before' : 'after';
+      const absence = { sha: added ? beforeSha : afterSha, absent: true, imageCount: 0 };
+      expect(report.scope.renders[arm]).toEqual(absence);
+      expect(report.repeatEvidence.renders[arm]).toEqual(absence);
+    }
+  },
+);
+
+test('refuses an unregistered selector and an omitted required component', () => {
+  expect(() => planStructuralChange(true, false, 'unregistered')).toThrow(
+    'Unknown fixture component',
+  );
+  expect(() => planStructuralChange(false, false, 'button')).toThrow(
+    'must include segmented-control',
+  );
+  expect(() => planStructuralChange(true, true, 'accordion,button')).toThrow(
+    'requires the scheduled Main workflow',
+  );
+});
+
+test.each([
+  'forged absence',
+  'wrong scope',
+  'failed',
+  'incomplete',
+  'missing',
+  'both absent',
+] as const)('refuses %s in a structural comparison before writing anything', async (failure) => {
+  const empty = failure === 'both absent';
+  const { args, out, selection, afterRepeat } = focusedComparison({
+    before: [],
+    after: empty ? [] : [changing],
+  });
+  const receipt = join(afterRepeat, 'run.json');
+  if (empty) {
+    const selected = JSON.parse(readFileSync(selection, 'utf8'));
+    writeFileSync(selection, JSON.stringify({ ...selected, fixtureComponentSlugs: [changing] }));
+  } else if (failure === 'forged absence') {
+    mkdirSync(args[1]!);
+  } else if (failure === 'wrong scope' || failure === 'failed') {
+    const record = JSON.parse(readFileSync(receipt, 'utf8'));
+    writeFileSync(
+      receipt,
+      JSON.stringify({
+        ...record,
+        ...(failure === 'failed' ? { exitCode: 1 } : { componentScope: 'button' }),
+      }),
+    );
+  } else if (failure === 'incomplete') {
+    rmSync(join(afterRepeat, 'capture', changing, 'primary.png'));
+  } else {
+    rmSync(afterRepeat, { recursive: true });
+  }
   expect(await runVisualDiff(args, () => {})).toBe(1);
   expect(existsSync(out)).toBe(false);
 });

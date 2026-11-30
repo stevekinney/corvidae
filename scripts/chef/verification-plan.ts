@@ -617,20 +617,6 @@ function unitTestsFor(changed: readonly string[], context: EvidenceContext): Pla
     .toSorted((a, b) => a.workspace.localeCompare(b.workspace));
 }
 
-const fixturePath =
-  /^(?:scripts\/browser-fixtures\/src\/fixtures\/|components\/(?:chat|editor|terminal)\/browser\/fixtures\/)([\w-]+)\.svelte$|^components\/(?:cinder\/src\/components|chat\/src\/lib\/components)\/([\w-]+)\/\2-fixtures\.ts$/;
-
-/** Fixture source slugs present in a committed tree, without executing its fixture declarations. */
-export function fixtureSlugsInTree(paths: Iterable<string>): ReadonlySet<string> {
-  const slugs = new Set<string>();
-  for (const path of paths) {
-    const match = fixturePath.exec(path);
-    const slug = match?.[1] ?? match?.[2];
-    if (slug !== undefined) slugs.add(slug);
-  }
-  return slugs;
-}
-
 function fixtureComponentNames(changed: readonly string[]): Set<string> {
   const names = new Set<string>();
   for (const path of changed)

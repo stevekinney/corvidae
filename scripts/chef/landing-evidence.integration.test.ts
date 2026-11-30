@@ -1051,21 +1051,24 @@ test.each([
           changedInterfacePaths: paths,
           selectedSpecifications: [],
           fixtureComponentSlugs: [slug],
+          armComponentSlugs: { before: [slug], after: [slug] },
           renders: { before: run(baseline), after: run(head) },
         },
       };
+      const tree = {
+        code: 0,
+        stdout: [
+          path,
+          COMPARISON_SPEC,
+          'components/cinder/src/components/button/button-fixtures.ts',
+          'components/cinder/src/components/accordion/accordion-fixtures.ts',
+        ].join('\0'),
+        stderr: '',
+      };
       const overrides = {
         [`merge-base ${baseline} ${head}`]: { code: 0, stdout: baseline, stderr: '' },
-        [`ls-tree -r --name-only -z ${head}`]: {
-          code: 0,
-          stdout: [
-            path,
-            COMPARISON_SPEC,
-            'scripts/browser-fixtures/src/fixtures/button.svelte',
-            'scripts/browser-fixtures/src/fixtures/accordion.svelte',
-          ].join('\0'),
-          stderr: '',
-        },
+        [`ls-tree -r --name-only -z ${head}`]: tree,
+        [`ls-tree -r --name-only -z ${baseline}`]: tree,
       };
       const review = (witnesses: Record<string, string[]>, fields: object = {}) =>
         comparison.writeJson(comparison.output('comparison-review.json'), {
@@ -1112,6 +1115,7 @@ test.each([
           scope: {
             ...report.scope,
             fixtureComponentSlugs: [unrelated],
+            armComponentSlugs: { before: [unrelated], after: [unrelated] },
             renders: unrelatedRenders,
           },
         };
@@ -1241,3 +1245,145 @@ test.each([
     }
   },
 );
+
+// spawn-free: fixture declarations and comparison metadata come from the in-process landing runner.
+test.each([
+  [true, false],
+  [false, false],
+  [true, true],
+  [false, true],
+] as const)('lands reviewed structural evidence (added=%s, mixed=%s)', async (added, mixed) => {
+  const comparison = withComparisonArtifacts();
+  try {
+    const { baseline, head } = comparison;
+    const slug = 'segmented-control';
+    const component = `components/cinder/src/components/${slug}/`;
+    const paths = [
+      `${component}${slug}.svelte`,
+      ...(mixed ? ['components/cinder/src/components/button/button.svelte'] : []),
+    ].toSorted();
+    const status = added ? 'added' : 'removed';
+    const viewport = `${slug}/primary.png`;
+    const selected = captureScope(baseline, head, paths);
+    const common = mixed ? ['button'] : [];
+    const fixtureComponentSlugs = [...common, slug];
+    const run = (sha: string, scope: string[]) =>
+      scope.length === 0
+        ? { sha, absent: true, imageCount: 0 }
+        : {
+            sha,
+            exitCode: 0,
+            shards: 6,
+            requestedScope: scope.join(','),
+            componentScope: scope.join(','),
+            imageCount: scope.length,
+            chromiumRasterizationFlag: '--disable-skia-runtime-opts',
+          };
+    const armComponentSlugs = {
+      before: added ? common : fixtureComponentSlugs,
+      after: added ? fixtureComponentSlugs : common,
+    };
+    const renders = {
+      before: run(baseline, armComponentSlugs.before),
+      after: run(head, armComponentSlugs.after),
+    };
+    const report = {
+      beforeSha: baseline,
+      afterSha: head,
+      counts: {
+        unchanged: common.length,
+        changed: 0,
+        added: Number(added),
+        removed: Number(!added),
+        resized: 0,
+      },
+      screens: [
+        ...common.map((component) => ({
+          component,
+          viewport: `${component}/primary.png`,
+          status: 'unchanged',
+        })),
+        { component: slug, viewport, status },
+      ],
+      scope: {
+        changedInterfacePaths: paths,
+        selectedSpecifications: [],
+        fixtureComponentSlugs,
+        armComponentSlugs,
+        renders,
+      },
+      repeatEvidence: { status: 'stable', renders, affected: [] },
+    };
+    const tree = (hasFixture: boolean) => ({
+      code: 0,
+      stdout: [
+        COMPARISON_SPEC,
+        'components/cinder/src/components/button/button-fixtures.ts',
+        ...(hasFixture ? [`${component}${slug}-fixtures.ts`] : []),
+      ].join('\0'),
+      stderr: '',
+    });
+    const overrides = {
+      [`merge-base ${baseline} ${head}`]: { code: 0, stdout: baseline, stderr: '' },
+      [`ls-tree -r --name-only -z ${head}`]: tree(added),
+      [`ls-tree -r --name-only -z ${baseline}`]: tree(!added),
+    };
+    const options = { selected, fixture: true, fixtureData: report };
+    const withoutVerdict = comparison.tryRecord(options);
+    expect(withoutVerdict.code).toBe(1);
+    expect(withoutVerdict.output).toContain(`missing verdict for ${viewport}`);
+    const record = (fixtureData = report, verdict = 'same') =>
+      comparison.record({
+        ...options,
+        fixtureData,
+        fixtureVerdicts: `${viewport} | ${verdict} | Reviewed the ${status} fixture.\n`,
+      });
+    record(report, 'regressed');
+    expect(await comparison.check(paths, overrides)).toContain(`fixture regressed: ${viewport}`);
+    record();
+    comparison.writeJson(comparison.output('comparison-review.json'), {
+      head,
+      captureScopeDigests: [
+        comparisonDigest(readFileSync(comparison.output('capture-scope.json'))),
+      ],
+      witnesses: Object.fromEntries(paths.map((path) => [path, [COMPARISON_SPEC]])),
+    });
+    expect(await comparison.check(paths, overrides)).toBeUndefined();
+
+    const missingArm = added ? 'before' : 'after';
+    const presentArm = added ? 'after' : 'before';
+    const omittedRevision = added ? baseline : head;
+    expect(
+      await comparison.check(paths, {
+        ...overrides,
+        [`ls-tree -r --name-only -z ${omittedRevision}`]: tree(true),
+      }),
+    ).toContain(`does not match the ${missingArm} Git tree`);
+    record({
+      ...report,
+      scope: { ...report.scope, armComponentSlugs: { ...armComponentSlugs, [presentArm]: common } },
+    });
+    expect(await comparison.check(paths, overrides)).toContain(
+      `does not match the ${presentArm} Git tree`,
+    );
+
+    record({
+      ...report,
+      repeatEvidence: {
+        ...report.repeatEvidence,
+        renders: { ...renders, [presentArm]: run(added ? head : baseline, common) },
+      },
+    });
+    expect(await comparison.check(paths, overrides)).toContain('repeat receipt does not match');
+    record({
+      ...report,
+      scope: {
+        ...report.scope,
+        renders: { ...renders, [presentArm]: { ...renders[presentArm], exitCode: 1 } },
+      },
+    });
+    expect(await comparison.check(paths, overrides)).toContain('missing scope');
+  } finally {
+    comparison.cleanup();
+  }
+});
