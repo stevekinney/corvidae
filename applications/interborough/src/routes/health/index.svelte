@@ -55,6 +55,7 @@
   const connection = getConnection();
   const principalStore = getPrincipalStore();
   const attentionAccess = healthAttentionAccess(useQueryClient());
+  const queryScope = $derived(JSON.stringify(principalQueryScope(principalStore.principal)));
   const canReadRuns = $derived(principalStore.hasScope('workflows:read'));
   const fleetLive = useFleetEventsLive();
 
@@ -69,14 +70,14 @@
   });
 
   const attention = createQuery(() => ({
-    queryKey: queryKeys.bureauAttention.list(),
+    queryKey: [...queryKeys.bureauAttention.list(), queryScope],
     queryFn: ({ signal }) => readAttention({ signal }),
     // poll-reason: timer
     refetchInterval: 30_000,
     retry: false,
   }));
   const attentionForbidden = $derived(attention.isError && isForbidden(attention.error));
-  $effect(() => attentionAccess.observe(attentionForbidden, attention.isSuccess));
+  $effect(() => attentionAccess.observe(queryScope, attentionForbidden, attention.isSuccess));
   // The attention read is the Overview's source of truth for its body. Until it has supplied any
   // data, a failure means Health has no trustworthy content to retain; show the page-level error
   // rather than an inline card that implies the rest of the overview is current. A refusal remains
@@ -98,7 +99,7 @@
   const queryWaitingByRun = $derived(waitingRuns(waiting.data ?? []));
 
   const runningRuns = createQuery(() => ({
-    queryKey: HEALTH_RUNNING_RUNS_KEY,
+    queryKey: [...HEALTH_RUNNING_RUNS_KEY, queryScope],
     queryFn: () =>
       readEveryRun((page) =>
         client.operations['weft.workflows.list']({ status: 'running', ...page }),
@@ -109,7 +110,7 @@
     retry: false,
   }));
   const startedRuns = createQuery(() => ({
-    queryKey: ['health', 'runs', 'started', now],
+    queryKey: ['health', 'runs', 'started', now, queryScope],
     queryFn: () =>
       readEveryRun((page) =>
         client.operations['weft.workflows.list']({
@@ -125,7 +126,7 @@
     retry: false,
   }));
   const previousRuns = createQuery(() => ({
-    queryKey: ['health', 'runs', 'previous', now],
+    queryKey: ['health', 'runs', 'previous', now, queryScope],
     // Only how many started is read, which the engine's total says whatever the page size.
     queryFn: async () =>
       parseRunPage(
@@ -142,7 +143,7 @@
   }));
   const failedFilter = $derived(failedRecentlyFilter(now));
   const failedRuns = createQuery(() => ({
-    queryKey: queryKeys.workflows.aggregate('status', failedFilter),
+    queryKey: [...queryKeys.workflows.aggregate('status', failedFilter), queryScope],
     queryFn: async () =>
       parseWorkflowAggregateResult(
         await client.operations['weft.workflows.aggregate'](aggregateInputFor(failedFilter)),
@@ -164,7 +165,7 @@
         .map(([run, kind]) => `${run}:${kind}`)
         .toSorted()
         .join(','),
-      principalQueryScope(principalStore.principal),
+      queryScope,
     ],
     queryFn: ({ signal }) =>
       loadRecentActivity({
@@ -193,12 +194,30 @@
   let retainedPrevious = $state<typeof previousRuns.data>(undefined);
   let retainedFailed = $state<typeof failedRuns.data>(undefined);
   let retainedActivity = $state<typeof activity.data>(undefined);
+  let retainedScope = $state<string | undefined>(undefined);
   let waitingDenied = $state(false);
   let runningDenied = $state(false);
   let startedDenied = $state(false);
   let previousDenied = $state(false);
   let failedDenied = $state(false);
   let activityDenied = $state(false);
+  $effect(() => {
+    if (retainedScope === queryScope) return;
+    retainedScope = queryScope;
+    retainedAttention = undefined;
+    retainedWaiting = undefined;
+    retainedRunning = undefined;
+    retainedStarted = undefined;
+    retainedPrevious = undefined;
+    retainedFailed = undefined;
+    retainedActivity = undefined;
+    waitingDenied = false;
+    runningDenied = false;
+    startedDenied = false;
+    previousDenied = false;
+    failedDenied = false;
+    activityDenied = false;
+  });
   $effect(() => {
     if (waitingForbidden) waitingDenied = true;
     else if (waitingDenied && waiting.isSuccess) waitingDenied = false;
@@ -234,49 +253,49 @@
   const attentionData = $derived(
     attentionAccess.denied
       ? undefined
-      : connection.unreachable
+      : connection.unreachable && retainedScope === queryScope
         ? (attention.data ?? retainedAttention)
         : attention.data,
   );
   const waitingData = $derived(
     waitingDenied
       ? undefined
-      : connection.unreachable
+      : connection.unreachable && retainedScope === queryScope
         ? (waiting.data ?? retainedWaiting)
         : waiting.data,
   );
   const runningData = $derived(
     !canReadRuns || runningDenied
       ? undefined
-      : connection.unreachable
+      : connection.unreachable && retainedScope === queryScope
         ? (runningRuns.data ?? retainedRunning)
         : runningRuns.data,
   );
   const startedData = $derived(
     !canReadRuns || startedDenied
       ? undefined
-      : connection.unreachable
+      : connection.unreachable && retainedScope === queryScope
         ? (startedRuns.data ?? retainedStarted)
         : startedRuns.data,
   );
   const previousData = $derived(
     !canReadRuns || previousDenied
       ? undefined
-      : connection.unreachable
+      : connection.unreachable && retainedScope === queryScope
         ? (previousRuns.data ?? retainedPrevious)
         : previousRuns.data,
   );
   const failedData = $derived(
     !canReadRuns || failedDenied
       ? undefined
-      : connection.unreachable
+      : connection.unreachable && retainedScope === queryScope
         ? (failedRuns.data ?? retainedFailed)
         : failedRuns.data,
   );
   const activityData = $derived(
     activityDenied
       ? undefined
-      : connection.unreachable
+      : connection.unreachable && retainedScope === queryScope
         ? (activity.data ?? retainedActivity)
         : activity.data,
   );

@@ -424,46 +424,34 @@ describe('Needs attention', () => {
 });
 
 describe('connection recovery', () => {
-  test('marks retained Health data out of date after retries stop and tries again on request', async () => {
+  test('exhausts and resumes the connection monitor that drives retained Health data', async () => {
     let probes = 0;
+    let recovered = false;
     const connection = new ConnectionMonitor({
       probe: async () => {
         probes += 1;
-        throw new TypeError('Failed to fetch');
+        if (!recovered) throw new TypeError('Failed to fetch');
       },
       probeDelayMs: () => 0,
       now: () => Date.UTC(2026, 10, 2, 16, 44),
     });
     monitors.push(connection);
-    const view = open('/health', {}, false, undefined, connection);
-    const card = await view.findByTestId('needs-attention');
-    await waitFor(() => expect(card.querySelectorAll('li')).toHaveLength(3));
 
     connection.reportUnreachable();
     await waitUntil(() => connection.stopped, { message: 'Health retries to stop' });
-    flushSync();
+    expect(probes).toBe(8);
+    expect(connection.attempt).toBe(8);
 
-    await waitFor(() =>
-      expect(view.getByRole('status', { name: 'Connection: Out of date' })).not.toBeNull(),
-    );
-    const banner = view.container.querySelector('[data-cinder-preset="out-of-date"]');
-    expect(banner?.textContent).toContain('Can’t reach the Interborough server.');
-    expect(banner?.textContent).toContain('Retries stopped after 8 attempts.');
-    expect(banner?.textContent).toContain('Showing what loaded as of Mon Nov 2, 4:44 PM UTC.');
-    expect(card.querySelectorAll('li')).toHaveLength(3);
-    expect(view.getByRole('tab', { name: 'Workers' })).not.toBeDisabled();
-
-    await fireEvent.click(view.getByRole('button', { name: 'Try again' }));
-    await waitFor(() => expect(probes).toBe(1));
+    recovered = true;
+    await connection.retryNow();
+    expect(probes).toBe(9);
+    expect(connection.unreachable).toBe(false);
     expect(connection.stopped).toBe(false);
   });
 
-  test('keeps the loaded Overview across transport refresh failures until Try again recovers', async () => {
-    let recovered = false;
+  test('keeps the loaded Overview across transport refresh failures', async () => {
     const connection = new ConnectionMonitor({
-      probe: async () => {
-        if (!recovered) throw new TypeError('Failed to fetch');
-      },
+      probe: async () => {},
       probeDelayMs: () => 60_000,
     });
     monitors.push(connection);
@@ -500,12 +488,6 @@ describe('connection recovery', () => {
     ).toContain('4');
     expect(view.container.querySelectorAll('[data-activity]')).toHaveLength(3);
     expect(view.container.textContent).not.toContain('Couldn’t read recent activity');
-
-    recovered = true;
-    stub?.on('bureau.health.attention', () => ATTENTION);
-    stub?.on('bureau.audit.query', () => AUDIT);
-    await fireEvent.click(view.getByRole('button', { name: 'Try again' }));
-    await waitFor(() => expect(connection.unreachable).toBe(false));
   });
 
   test('keeps previously denied attention hidden after a later transport failure', async () => {

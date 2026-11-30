@@ -26,7 +26,7 @@
   import { readAttention } from '../../lib/bureau-attention.ts';
   import { queryKeys } from '../../lib/query.ts';
   import { router } from '../../lib/router.svelte.ts';
-  import { isForbidden } from '../../lib/scopes.svelte.ts';
+  import { getPrincipalStore, isForbidden, principalQueryScope } from '../../lib/scopes.svelte.ts';
   import StorageBackend from '../storage/storage-backend.svelte';
   import {
     HEALTH_FRAME_COPY,
@@ -50,6 +50,8 @@
   let { active, live = true, showConnectionBanner = false, children }: Props = $props();
 
   const attentionAccess = healthAttentionAccess(useQueryClient());
+  const principalStore = getPrincipalStore();
+  const attentionScope = $derived(JSON.stringify(principalQueryScope(principalStore.principal)));
   const pathsQuery = createQuery(
     () => ({
       queryKey: queryKeys.hostPaths(),
@@ -62,14 +64,14 @@
   // Every Health tab observes this one cache entry, so tab navigation cannot start a competing
   // read. A refusal clears the count for all tabs until an authorized result arrives.
   const attention = createQuery(() => ({
-    queryKey: queryKeys.bureauAttention.list(),
+    queryKey: [...queryKeys.bureauAttention.list(), attentionScope],
     queryFn: ({ signal }) => readAttention({ signal }),
     // poll-reason: timer
     refetchInterval: 30_000,
     retry: false,
   }));
   const attentionForbidden = $derived(attention.isError && isForbidden(attention.error));
-  $effect(() => attentionAccess.observe(attentionForbidden, attention.isSuccess));
+  $effect(() => attentionAccess.observe(attentionScope, attentionForbidden, attention.isSuccess));
   const attentionData = $derived(attentionAccess.denied ? undefined : attention.data);
   const workersAttention = $derived(
     attentionData?.items.filter((item) => item.area === 'workers').length ?? 0,
