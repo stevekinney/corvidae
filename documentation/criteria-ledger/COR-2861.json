@@ -1,54 +1,54 @@
 {
   "issue": "COR-2861",
   "branch": "worktree-agent-a22bb593a77aa3807",
-  "checkedAt": "52f67505e028aea44f279c9cbb55afe4b1f90a76",
+  "checkedAt": "13ca00f3a973702f9ce2a80c2a4256febd35d357",
   "briefVersion": "a08c4965073b",
   "status": "BLOCKED",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "plugins/openrouter/src/plugin.test.ts: name, title, secret, strict configuration with dataCollection defaulting to deny; plugin-identities.json committed, check-plugin-identities exit 0. Per the review fix the plugin contributes the whole catalog and the host applies the models allowlist on every load (host-openrouter.test.ts: only the listed rows are offered, and removing the allowlist offers the full catalog with no restart). A listed ID with no row is skipped by the host's own configuration-invalid rule, asserted in host-openrouter.test.ts and described in the plugin README."
+      "evidence": "plugins/openrouter/src/plugin.test.ts and host-openrouter.test.ts: strict configuration with dataCollection defaulting to deny; the plugin contributes the whole catalog and the host applies the models allowlist on every load (removal offers the full catalog without a restart); plugin-identities.json committed, check-plugin-identities passes in lint:root."
     },
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "plugin.test.ts: no key makes zero fetch calls and gives seed rows; key reads the live list with AbortSignal.timeout(OPENROUTER_CATALOG_TIMEOUT_MILLISECONDS=5000), seed IDs first in seed order; a failing fetch, and a never-settling fetch with an already-aborted signal, give the seed rows; host-openrouter.test.ts shows no problem recorded when the read fails with no allowlist."
+      "evidence": "plugin.test.ts: no key makes zero fetch calls and gives seed rows; the live list is read under the 5,000 ms timeout, seed IDs first; a failing fetch, and a never-settling fetch with an already-aborted signal, give the seed rows."
     },
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "workspacePlugins() lists openrouter; host-openrouter.test.ts: needs-setup without a key with zero network calls, running with the key saved; README row for INTERBOROUGH_SECRET_OPENROUTER_API_KEY; contributedFixtures keeps openrouter opt-in. Not verified by a test: the environment variable itself on a remote host, because a remote host test with the key set would make a network request at startup."
+      "evidence": "host-openrouter.test.ts: needs-setup without a key and zero requests, running with the key saved; README row for INTERBOROUGH_SECRET_OPENROUTER_API_KEY; fixtures keep openrouter opt-in. The environment variable itself is not tested on a remote host, since that would make a network request."
     },
     {
       "id": "AC4",
       "status": "met-on-branch",
-      "evidence": "models-page.test.ts 'OpenRouter (COR-2861)': listed after Gemini as OpenRouter with the tagline Models from many providers, key link https://openrouter.ai/settings/keys, mask sk-or-."
+      "evidence": "models-page.test.ts 'OpenRouter (COR-2861)': after Gemini, named OpenRouter with its tagline, key link and sk-or- mask."
     },
     {
       "id": "AC5",
       "status": "met-on-branch",
-      "evidence": "bureau: agent-file-catalog-nested-model.test.ts (agent file resolves, pin resolves again); cli-chat.test.ts; provider-manager.test.ts (catalog edit saves and reads back); agent-editor-model-field.test.ts (picker among 300 rows saves openrouter/anthropic/claude-sonnet-4.5); host-openrouter.test.ts: after a restart over the same Bungalow the agent is ready, its session continues on the same model, and a parked approval is decided and its tool runs. Caveat: a file-agent run ends at a tool approval, so no host path resumes a model call from a pin; the pin round trip is the bureau test."
+      "evidence": "bureau agent-file-catalog-nested-model.test.ts; cli-chat.test.ts; provider-manager.test.ts catalog edit; agent-editor-model-field.test.ts picker among 300 rows (now a search picker); host-openrouter.test.ts restart and parked approval. Caveat: a file-agent run ends at a tool approval, so no host path resumes a model call from a pin; the pin round trip is the bureau test."
     },
     {
       "id": "AC6",
       "status": "met-on-branch",
-      "evidence": "provider-manager.test.ts (stubbed client: success with the offered count, 401, 402 statuses); models-page.test.ts (401 shows keyTest.rejected, 402 shows keyTest.noCredits)."
+      "evidence": "provider-manager.test.ts (success with count, 401, 402); models-page.test.ts: 401 shows keyTest.rejected, 402 shows keyTest.noCredits as a warning callout with an Add credits link to https://openrouter.ai/settings/credits and a valid key field."
     },
     {
       "id": "AC7",
       "status": "met-on-branch",
-      "evidence": "host-openrouter.test.ts: a run whose stubbed response reports usage.cost 0.0123 reads costUsd 0.0123 from bureau.tasks.get after the task is recorded."
+      "evidence": "host-openrouter.test.ts: usage.cost 0.0123 reads costUsd 0.0123 from bureau.tasks.get."
     },
     {
       "id": "AC8",
       "status": "not-met",
-      "evidence": "capture pending, coordinator. The OpenRouter tests in applications/interborough/tests/e2e/15-view-states.spec.ts and the 300-row fixture tests/e2e/openrouter-catalog.ts are written; no browser suite or capture was run on this host."
+      "evidence": "capture pending, coordinator. Review findings 2 to 6 fixed: combobox group counts and a Showing 200 of 300 note (cinder tests), vendor words and :free in model names, the editor's model field as a search picker, the models table paged at 25 with a filter, and the 402 as a warning callout. The OpenRouter tests in 15-view-states.spec.ts are updated; no browser suite ran here."
     },
     {
       "id": "AC9",
       "status": "met-on-branch",
-      "evidence": "the diff touches nothing under plugins/anthropic, plugins/openai or plugins/gemini; focused checks passed."
+      "evidence": "the diff touches nothing under plugins/anthropic, plugins/openai or plugins/gemini."
     }
   ]
 }
