@@ -10,6 +10,7 @@
  * `onTerminalConflict: 'start-new'`; nothing is mocked. No other spec uses
  * this fixture run, so replacing it again is safe anywhere in the run order.
  */
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test } from './fixtures.ts';
 import { openHowItRan } from './workflow-support.ts';
 
@@ -96,7 +97,7 @@ test('the restart dialog is usable across supported widths and themes', async ({
       { width: 768, height: 1024 },
       { width: 1280, height: 800 },
     ]) {
-      await page.setViewportSize(viewport);
+      await resizeAndSettle(page, viewport);
       await page.addInitScript((selectedTheme) => {
         localStorage.setItem('weft-ui-theme', selectedTheme);
       }, theme);

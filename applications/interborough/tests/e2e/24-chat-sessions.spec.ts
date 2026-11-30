@@ -7,6 +7,7 @@
  */
 import type { APIRequestContext, Page } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { CHAT_COPY } from '../../src/app/copy/chat.ts';
 import { TASK_COPY } from '../../src/app/copy/tasks.ts';
 import { VIEW_COPY } from '../../src/app/copy/view-pages.ts';
@@ -97,7 +98,7 @@ test.describe.serial('a fresh Interborough, and the sessions a goal and a schedu
       expect(every.contexts.find((context) => context.id === SEEDED_GOAL_SESSION)?.origin).toBe(
         'goal',
       );
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
 
       await page.goto('/chats');
 
@@ -187,7 +188,7 @@ test.describe.serial('a fresh Interborough, and the sessions a goal and a schedu
       page,
       checkA11y,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       // Each run's page links its session (the next test); the row is one link, to the run.
       await page.goto('/runs?startedBy=goal');
       const goalRow = page.locator(`li[data-run="${SEEDED_GOAL_RUN}"]`);
@@ -236,7 +237,7 @@ test.describe('the list of sessions, by day', () => {
       const waitingTitle = `A waiting chat ${crypto.randomUUID().slice(0, 8)}`;
       await runToEnd(request, 'demo:request-human-input', waiting, waitingTitle);
       await runToEnd(request, 'demo:assistant', finished, finishedTitle);
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
 
       await page.goto('/chats');
 

@@ -9,13 +9,14 @@
  */
 
 import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test } from '@playwright/test';
 
 for (const width of [320, 375]) {
   test(`at ${width}px a toast sits above the bottom navigation bar without blocking Home or More`, async ({
     page,
   }) => {
-    await page.setViewportSize({ width, height: 812 });
+    await resizeAndSettle(page, { width, height: 812 });
     await page.goto(`${fixtureRoute('toast-region')}&bottom-tab-bar=1`, { waitUntil: 'load' });
     const bar = page.locator('[data-testid="bottom-tab-bar"] nav.cinder-navigation-bar');
     const home = page.locator('[data-testid="bottom-tab-bar"] a[href="#home"]');
@@ -58,7 +59,7 @@ for (const width of [320, 375]) {
 test('at 375px a toast sits above a docked action bar stacked on the bottom navigation bar, and covers neither', async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 375, height: 812 });
+  await resizeAndSettle(page, { width: 375, height: 812 });
   await page.goto(`${fixtureRoute('toast-region')}&docked-stack=1`, { waitUntil: 'load' });
   const navigation = page.locator('[data-testid="bottom-tab-bar"] nav.cinder-navigation-bar');
   await navigation.waitFor({ state: 'visible' });

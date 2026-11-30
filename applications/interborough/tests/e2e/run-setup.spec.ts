@@ -7,6 +7,7 @@
 import type { Page } from '@playwright/test';
 import { rm } from 'node:fs/promises';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { WORKFLOW_COPY } from '../../src/app/copy/workflows.ts';
 import { bureau } from './agent-support.ts';
 import { assertedWidths } from './asserted-widths.ts';
@@ -135,7 +136,7 @@ test.describe('the run setup page at /workflows/:workflow/run and its queued res
       });
     });
     for (const width of [320, ...WIDTHS]) {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await page.goto(`/workflows/${id}/run`);
       await expect(area(page)).toHaveAttribute('data-state', 'ready');
       await expect(
@@ -259,7 +260,7 @@ test.describe('the run setup page at /workflows/:workflow/run and its queued res
         required: ['branch', 'since'],
       },
     });
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto(`/workflows/${id}/run`);
     await expect(setup(page).getByLabel(/^Branch/)).toHaveValue('main');
     await expect(setup(page).getByLabel(/^Since/)).toHaveValue('2026-10-23');
@@ -473,7 +474,7 @@ test.describe('the run setup page at /workflows/:workflow/run and its queued res
         })
         .toEqual({ max: 4, running: 4 });
       await createReleaseSetup(request, id);
-      await page.setViewportSize({ width: 1280, height: 900 });
+      await resizeAndSettle(page, { width: 1280, height: 900 });
       await page.goto(`/workflows/${id}/run`);
       await setup(page)
         .getByLabel(/^Branch/)

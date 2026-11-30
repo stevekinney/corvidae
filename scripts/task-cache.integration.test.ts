@@ -514,7 +514,7 @@ test('the browser-fixtures key follows the files it reads, never the host or the
   rethrow(scenario8));
 
 test('the browser-fixtures task declares every root file its commands read, and no host variable', async () => {
-  // Inputs that are not `$TURBO_DEFAULT$` must name each root script the lane runs or imports,
+  // Inputs that are not `$TURBO_DEFAULT$` must name each root or application script the lane runs or imports,
   // or a change to one replays a cached pass. The lane is the root `test:browser-fixtures`
   // script: it runs `scripts/bun-test-junit.ts` over `scripts/browser-fixtures/scripts`, so every
   // code file the fixtures workspace holds is an entrypoint, and so is every script the command
@@ -534,8 +534,9 @@ test('the browser-fixtures task declares every root file its commands read, and 
   const workspaces = discoverWorkspaces(root);
   const { paths } = listTree(root);
   const fixturesDirectory = 'scripts/browser-fixtures/';
-  const isRootCode = (path: string) =>
-    path.startsWith('scripts/') && !path.startsWith(fixturesDirectory);
+  const isSharedScript = (path: string) =>
+    (path.startsWith('scripts/') && !path.startsWith(fixturesDirectory)) ||
+    /^applications\/[^/]+\/scripts\//.test(path);
 
   const seen = new Set<string>();
   const pending = [
@@ -552,12 +553,12 @@ test('the browser-fixtures task declares every root file its commands read, and 
     const analysis = analyzeSource(current, source);
     for (const specifier of analysis.specifiers) {
       const target = resolveSpecifier(current, specifier, paths, workspaces);
-      if (target !== null && (target.startsWith(fixturesDirectory) || isRootCode(target))) {
+      if (target !== null && (target.startsWith(fixturesDirectory) || isSharedScript(target))) {
         pending.push(target);
       }
     }
   }
-  const reached = [...seen].filter(isRootCode);
+  const reached = [...seen].filter(isSharedScript);
   expect(reached).toContain('scripts/bun-test-junit.ts');
 
   const inputs = task.inputs ?? [];
@@ -586,7 +587,7 @@ test('the browser-fixtures task declares every root file its commands read, and 
   ];
   expect(
     required.filter((path) => !covers(path)).toSorted(),
-    'root files the lane reads that its inputs omit',
+    'shared scripts and root files the lane reads that its inputs omit',
   ).toEqual([]);
   expect(inputs).toContain('scripts/browser-fixtures/**');
 

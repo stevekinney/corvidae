@@ -7,6 +7,7 @@
  */
 
 import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test } from '@playwright/test';
 
 const WIDTHS = [320, 375, 1280] as const;
@@ -14,7 +15,7 @@ const WIDTHS = [320, 375, 1280] as const;
 for (const width of WIDTHS) {
   test.describe(`the slow-load line at ${width}px`, () => {
     test.beforeEach(async ({ page }) => {
-      await page.setViewportSize({ width, height: 1200 });
+      await resizeAndSettle(page, { width, height: 1200 });
       await page.goto(fixtureRoute('skeleton', { fixtureName: 'still-loading' }), {
         waitUntil: 'load',
       });

@@ -8,6 +8,7 @@
 import type { Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { AUDIT_COPY } from '../../src/app/copy/audit.ts';
 import { STORAGE_COPY } from '../../src/app/copy/settings.ts';
 import { assertedWidths } from './asserted-widths.ts';
@@ -50,7 +51,7 @@ test.describe('storage', () => {
       page,
       checkA11y,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await page.goto('/health/storage');
       await expect(page.locator('[data-view="storage"]')).toHaveAttribute('data-state', 'ready');
       await expect(page.getByTestId('storage-count')).toBeVisible();
@@ -68,7 +69,7 @@ test.describe('storage', () => {
   test('names the backend in use, and opens what the storage can do from that line', async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto('/health/storage');
     const backend = page.getByTestId('storage-backend');
     await expect(backend).toContainText('Running on SQLite');
@@ -81,7 +82,7 @@ test.describe('storage', () => {
   test('narrows the table to one group, and to the keys that start with the search', async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto('/health/storage');
     const group = page.getByLabel(STORAGE_COPY.groupLabel, { exact: true });
     await expect(group.locator('option', { hasText: 'e2e-storage:' })).toHaveCount(1);
@@ -101,7 +102,7 @@ test.describe('storage', () => {
   });
 
   test('a key the application manages is locked: no Edit, no Delete', async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto('/health/storage');
     const group = page.getByLabel(STORAGE_COPY.groupLabel, { exact: true });
     await expect(group.locator('option', { hasText: 'webhook-delivery:' })).toHaveCount(1);
@@ -125,7 +126,7 @@ test.describe('storage', () => {
     page,
     request,
   }) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto('/health/storage');
     await searchKeys(page, 'e2e-storage');
     await keyButton(page, APP_KEY).click();
@@ -145,7 +146,7 @@ test.describe('storage', () => {
   });
 
   test('deletes a key after a confirmation', async ({ page, request }) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto('/health/storage');
     await searchKeys(page, 'e2e-storage');
     await keyButton(page, APP_KEY).click();
@@ -169,7 +170,7 @@ test.describe('the audit log', () => {
       page,
       checkA11y,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await page.goto('/health/audit');
       await expect(page.locator('[data-view="audit"]')).toHaveAttribute('data-state', 'ready');
       const first = page.locator('tbody tr[data-cinder-row-id]').first();
@@ -185,7 +186,7 @@ test.describe('the audit log', () => {
   }
 
   test('Export saves the trail as JSON Lines, one record per line', async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto('/health/audit');
     await expect(page.locator('tbody tr[data-cinder-row-id]').first()).toBeVisible();
 
@@ -206,7 +207,7 @@ test.describe('the audit log', () => {
 });
 
 test('G T opens Storage and G D opens the audit log', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   await page.goto('/agents');
   await expect(page.getByRole('navigation', { name: 'Views' })).toBeVisible();
 

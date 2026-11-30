@@ -1,6 +1,7 @@
 /** The Workflows list at the sample clock, including captioned states outside the sample world. */
 import type { Page } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
 import type { WorkflowFileListing, WorkflowRunCounts } from '../../src/lib/workflow-files.ts';
 import { isBureauCall, rewriteBureauAnswer } from './bureau-answer-support.ts';
@@ -23,7 +24,7 @@ const ask = (page: Page) =>
 
 async function openWorkflows(page: Page, width: number): Promise<void> {
   await page.clock.setFixedTime(SAMPLE_NOW);
-  await page.setViewportSize({ width, height: 900 });
+  await resizeAndSettle(page, { width, height: 900 });
   await page.goto('/workflows');
   await expect(page.getByRole('heading', { level: 1, name: 'Workflows' })).toBeVisible();
 }
@@ -156,7 +157,7 @@ test('/workflows replaces an unreadable first list with recovery, not controls (
   // The shell has to establish the caller before the host stops answering. Navigating straight to
   // Workflows after the route is held would prevent that bootstrap and never reach the list read.
   await page.clock.setFixedTime(SAMPLE_NOW);
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   await page.goto('/chats/new');
   await expect(page.locator('[data-view="chat"]')).toBeVisible();
   await page.route(HOST_REQUESTS, (route) => route.abort('connectionrefused'));
@@ -342,7 +343,7 @@ for (const width of [1280, 768, 375]) {
   }) => {
     await page.clock.install({ time: Date.parse(SAMPLE_NOW) - 1_000 });
     await page.clock.pauseAt(Date.parse(SAMPLE_NOW));
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     const answer = Promise.withResolvers<void>();
     await page.route('**/jsonrpc', async (route) => {
       if (route.request().postDataJSON()?.method === LIST_METHOD) await answer.promise;

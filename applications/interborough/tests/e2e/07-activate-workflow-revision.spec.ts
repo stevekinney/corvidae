@@ -7,6 +7,7 @@
  * Activate the candidate, and see the incompatible outcome with every
  * bounded reason rendered as explicit text.
  */
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test } from './fixtures.ts';
 
 /** `order-processing`'s History tab, where its installed revisions are listed. */
@@ -56,7 +57,7 @@ test('the Revisions panel is usable across supported widths and themes', async (
       { width: 768, height: 1024 },
       { width: 1280, height: 800 },
     ]) {
-      await page.setViewportSize(viewport);
+      await resizeAndSettle(page, viewport);
       await page.addInitScript((selectedTheme) => {
         localStorage.setItem('weft-ui-theme', selectedTheme);
       }, theme);

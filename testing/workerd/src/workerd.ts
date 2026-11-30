@@ -14,6 +14,11 @@ export type WorkerOptions = {
   r2Buckets?: readonly string[];
   hyperdrives?: Record<string, string>;
   outboundService?: OutboundService;
+  /**
+   * Plain-text variables for the Worker's `env`, the equivalent of `vars` in a
+   * `wrangler.jsonc`. Values are strings only; secrets and JSON values are not supported.
+   */
+  bindings?: Readonly<Record<string, string>>;
 };
 
 export type WorkerBindings = {
@@ -67,6 +72,7 @@ export async function startWorker(options: WorkerOptions): Promise<RunningWorker
     ...(options.r2Buckets === undefined ? {} : { r2Buckets: [...options.r2Buckets] }),
     ...(options.hyperdrives === undefined ? {} : { hyperdrives: options.hyperdrives }),
     ...(options.outboundService === undefined ? {} : { outboundService: options.outboundService }),
+    ...(options.bindings === undefined ? {} : { bindings: { ...options.bindings } }),
   });
   return {
     dispatchFetch: miniflare.dispatchFetch.bind(miniflare),

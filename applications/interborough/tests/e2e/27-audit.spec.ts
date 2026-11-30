@@ -6,6 +6,7 @@
  */
 import type { Page } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { AUDIT_COPY } from '../../src/app/copy/audit.ts';
 import { assertedWidths } from './asserted-widths.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
@@ -21,7 +22,7 @@ for (const width of WIDTHS) {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await page.goto('/health/audit');
     await expect(page.locator('[data-view="audit"]')).toHaveAttribute('data-state', 'ready');
     await expect(page.getByRole('region', { name: AUDIT_COPY.caption })).toBeVisible();
@@ -72,7 +73,7 @@ test.describe('/health/audit compact controls on touch', () => {
     test(`keeps compact faces with 44px interactive regions at ${String(width)}px`, async ({
       page,
     }) => {
-      await page.setViewportSize({ width, height: width === 320 ? 640 : 667 });
+      await resizeAndSettle(page, { width, height: width === 320 ? 640 : 667 });
       await page.goto('/health/audit');
       await expect(events(page).first()).toBeVisible();
       for (const label of [
@@ -189,7 +190,7 @@ test.describe('/health/audit compact controls on touch', () => {
 });
 
 test('/health/audit keeps a readable desktop measure', async ({ page }) => {
-  await page.setViewportSize({ width: 1920, height: 1080 });
+  await resizeAndSettle(page, { width: 1920, height: 1080 });
   await page.goto('/health/audit');
   await expect(events(page).first()).toBeVisible();
   await events(page).first().click();

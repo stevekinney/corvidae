@@ -14,6 +14,7 @@
  */
 import type { Page } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
 import { assertedWidths } from './asserted-widths.ts';
 import { answerRecentActivityAsDesigned } from './board-activity-world.ts';
@@ -61,7 +62,7 @@ test.describe('the sample world', () => {
 
   for (const width of [320, 375]) {
     test(`COR-2736 phone attention action fits at ${width}px`, async ({ page }) => {
-      await page.setViewportSize({ width, height: 640 });
+      await resizeAndSettle(page, { width, height: 640 });
       await page.goto('/health');
       await settled(page);
       const attention = page.getByTestId('needs-attention');
@@ -91,7 +92,7 @@ test.describe('the sample world', () => {
   }
 
   test('COR-2736 captures storage details and expanded Advanced', async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto('/health');
     await settled(page);
     const details = page.getByRole('button', { name: 'Storage details' });
@@ -138,7 +139,7 @@ test.describe('the sample world', () => {
   });
 
   test('COR-2736 captures phone Health section selector', async ({ page }) => {
-    await page.setViewportSize({ width: 375, height: 900 });
+    await resizeAndSettle(page, { width: 375, height: 900 });
     await page.goto('/health');
     await settled(page);
     const section = page.getByRole('combobox', { name: 'Section' });
@@ -157,7 +158,7 @@ test.describe('the sample world', () => {
   test('desktop content width contains overview actions and activity times without constraining the frame', async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 1920, height: 900 });
+    await resizeAndSettle(page, { width: 1920, height: 900 });
     await page.goto('/health');
     await settled(page);
     const overview = page.locator('.ib-health-overview');
@@ -185,7 +186,7 @@ test.describe('the sample world', () => {
       page,
       checkA11y,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       // Recent activity lists the runs and events the board draws (`board-activity-world.ts`); the
       // rest of the sample world's trail follows them in the Audit log's own specification.
       await answerRecentActivityAsDesigned(page);
@@ -364,7 +365,7 @@ test.describe('the sample world', () => {
     test.describe(`engine run link at ${String(width)}px`, () => {
       test.use({ hasTouch: width === 375, isMobile: width === 375 });
       test(`engine runs in Health at ${width} pixels`, async ({ page, checkA11y }) => {
-        await page.setViewportSize({ width, height: 900 });
+        await resizeAndSettle(page, { width, height: 900 });
         // The showcase host owns Health's board data but has no engine run rows. The seeded engine
         // host carries the real order-processing run this screen must make usable.
         await page.goto(`${E2E_BASE_URL}/workflows/order-processing?tab=runs`);
@@ -438,7 +439,7 @@ test.describe('the sample world', () => {
 
   test('Health Advanced keeps actions beside the corresponding label', async ({ page }) => {
     for (const width of [1280, 1920]) {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await page.goto('/health');
       await settled(page);
       const advanced = page.getByTestId('advanced-diagnostics');
@@ -498,7 +499,7 @@ test.describe('the sample world', () => {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto('/health?advanced=open');
     await settled(page);
     const advanced = page.getByTestId('advanced-diagnostics');
@@ -627,7 +628,7 @@ test.describe('the sample world', () => {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width: 768, height: 900 });
+    await resizeAndSettle(page, { width: 768, height: 900 });
     await page.goto('/health/storage');
     const main = page.locator('main');
 
@@ -694,7 +695,7 @@ test.describe('a fresh installation', () => {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto('/health');
     const main = page.locator('main');
     const attention = main

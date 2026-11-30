@@ -11,6 +11,7 @@
  */
 import type { Page } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { PLUGINS_COPY } from '../../src/app/copy/plugins.ts';
 import { SETTINGS_COPY } from '../../src/app/copy/settings.ts';
 import { assertedWidths } from './asserted-widths.ts';
@@ -18,7 +19,6 @@ import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_BASE_URL, E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, loggedFailedResponse, test } from './fixtures.ts';
 import { readBoxes } from './read-boxes.ts';
-import { resizeAndSettle } from './resize-and-settle.ts';
 import { withSampleCatalog } from './sample-catalog.ts';
 
 const SOURCE = 'settings-plugins.spec.ts';
@@ -40,14 +40,14 @@ async function captureAtEveryWidth(
   ready?: (page: Page) => Promise<void>,
 ) {
   for (const width of widths) {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await captureForDesignReview(page, { route, state, source: SOURCE, ready });
   }
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
 }
 
 async function open(page: Page, plugin: string, width = 1280, origin = E2E_SHOWCASE_URL) {
-  await page.setViewportSize({ width, height: 900 });
+  await resizeAndSettle(page, { width, height: 900 });
   await page.goto(`${origin}${ROUTE}?plugin=${plugin}`);
   await expect(page.locator(`[data-plugin-detail="${plugin}"]`)).toBeVisible();
 }
@@ -226,7 +226,7 @@ test.describe('Settings › Plugins', () => {
         ).toBeLessThanOrEqual(2);
       }
     }
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await captureAtEveryWidth(page, 'list-and-detail', ROUTE, [
       1280,
       768,
@@ -238,7 +238,7 @@ test.describe('Settings › Plugins', () => {
   test('with nothing named in the address the first plugin is open beside the list, and below the push breakpoint the list comes first', async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto(`${E2E_SHOWCASE_URL}${ROUTE}`);
     // Inspectors stands in for the board's Web search, the first plugin of the list.
     const opened = detail(page, 'inspectors');
@@ -252,7 +252,7 @@ test.describe('Settings › Plugins', () => {
     await captureAtEveryWidth(page, 'first-open');
 
     // Stacked, one pane shows at a time and the list is where it starts.
-    await page.setViewportSize({ width: 375, height: 900 });
+    await resizeAndSettle(page, { width: 375, height: 900 });
     await page.goto(`${E2E_SHOWCASE_URL}${ROUTE}`);
     await expect(row(page, 'inspectors')).toBeVisible();
     await expect(page.locator('[data-plugin-detail]')).toHaveCount(0);
@@ -375,7 +375,7 @@ test.describe('Settings › Plugins', () => {
     // At 1264px a 15px scrollbar that never hides takes the room the rows need, so the rows must
     // still sit side by side there.
     for (const wideWidth of [1264, 1280, ...WIDE_DESKTOP_WIDTHS] as const) {
-      await page.setViewportSize({ width: wideWidth, height: 900 });
+      await resizeAndSettle(page, { width: wideWidth, height: 900 });
       // Settled: every control is visible at this width before any box is read.
       await expect(controlOf('includeSnippets', '[role="switch"]')).toBeVisible();
       await expect(controlOf('blockedSites', '.cinder-tag-input__control')).toBeVisible();
@@ -493,7 +493,7 @@ test.describe('Settings › Plugins', () => {
         source: SOURCE,
       });
     }
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
   });
 
   test('a disabled plugin: the switch reads Disabled, what it holds back is named, and enabling it is explained next to the switch', async ({
@@ -574,7 +574,7 @@ test.describe('Settings › Plugins', () => {
       await held;
       return route.fulfill({ status: 500, json: { error: 'failed' } });
     });
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto(`${E2E_SHOWCASE_URL}${ROUTE}`);
 
     // The navigation and the heading are real while the rows are placeholders.
@@ -626,7 +626,7 @@ test.describe('Settings › Plugins', () => {
       await held;
       return route.fallback();
     });
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto(`${E2E_SHOWCASE_URL}${ROUTE}`);
 
     const frame = page.locator('.ib-plugins__frame');
@@ -957,7 +957,7 @@ test.describe('Settings › Plugins', () => {
       }
       return route.fulfill({ response, json: snapshot });
     });
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto(`${E2E_SHOWCASE_URL}${ROUTE}`);
 
     const banner = page.getByTestId('plugins-startup-banner');

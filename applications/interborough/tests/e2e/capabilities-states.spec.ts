@@ -9,6 +9,7 @@
  */
 import type { Page, Route } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { CAPABILITIES_COPY } from '../../src/app/copy/capabilities.ts';
 import { assertedWidths } from './asserted-widths.ts';
 import {
@@ -114,7 +115,7 @@ async function githubIs(
 }
 
 async function open(page: Page, width: number, path: string): Promise<void> {
-  await page.setViewportSize({ width, height: 900 });
+  await resizeAndSettle(page, { width, height: 900 });
   await page.goto(path);
 }
 

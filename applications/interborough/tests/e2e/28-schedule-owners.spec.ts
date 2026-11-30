@@ -13,6 +13,7 @@ import type { APIRequestContext, Locator, Page } from '@playwright/test';
 
 import { RUN_ENGINE_WORKFLOW_TYPES } from '@lostgradient/operative/run-engine-workflow-types';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
 import { SCHEDULE_COPY } from '../../src/app/copy/schedules.ts';
 import { assertedWidths } from './asserted-widths.ts';
@@ -88,7 +89,7 @@ test.describe('what each schedule starts', () => {
       checkA11y,
     }) => {
       const id = await seededScheduleId(request);
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await page.goto('/schedules');
 
       await expect(row(page, id)).toHaveAttribute('data-kind', 'agent-run');
@@ -111,7 +112,7 @@ test.describe('what each schedule starts', () => {
       checkA11y,
     }) => {
       const id = await seededScheduleId(request);
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await page.goto(`/schedules/${id}`);
 
       // The heading is the name and the sentence says what it runs and when.

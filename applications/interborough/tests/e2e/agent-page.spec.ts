@@ -10,6 +10,7 @@
  */
 import type { APIRequestContext, Page } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { AGENT_PAGE_COPY } from '../../src/app/copy/agents.ts';
 import { bureau, createAgentFile, readAgent, removeAgent } from './agent-support.ts';
 import { assertedWidths } from './asserted-widths.ts';
@@ -49,7 +50,7 @@ test('/agents/:agent/access: at 375px the Access tab is one collapsed Tab: Acces
   const id = 'e2e-page-access-collapse';
   agents.add(id);
   await createAgentFile(request, id);
-  await page.setViewportSize({ width: 375, height: 812 });
+  await resizeAndSettle(page, { width: 375, height: 812 });
   await page.goto(`/agents/${id}/access`);
 
   const tabs = page.locator('.cinder-tabs');
@@ -263,7 +264,7 @@ for (const width of WIDTHS) {
   test.describe(`at ${width} pixels`, () => {
     for (const tab of ['chats', 'instructions', 'access', 'memory', 'settings'] as const) {
       test(`the ${tab} tab passes axe`, async ({ page, request, checkA11y }) => {
-        await page.setViewportSize({ width, height: 900 });
+        await resizeAndSettle(page, { width, height: 900 });
         const id = 'e2e-page-axe';
         agents.add(id);
         await createAgentFile(request, id);

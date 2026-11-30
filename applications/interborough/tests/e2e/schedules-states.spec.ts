@@ -10,6 +10,7 @@
  */
 import type { Page, Route } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import {
   SAMPLE_NOW,
   SAMPLE_NOW_MILLISECONDS,
@@ -68,7 +69,7 @@ for (const width of WIDTHS) {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await listNothing(page);
     await page.goto('/schedules');
     const main = page.locator('main');
@@ -106,7 +107,7 @@ for (const width of WIDTHS) {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await page.goto('/schedules?status=paused&agent=tool-runner');
     const main = page.locator('main');
 
@@ -153,7 +154,7 @@ for (const width of WIDTHS) {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     let release!: () => void;
     const held = new Promise<void>((resolve) => {
       release = resolve;
@@ -209,7 +210,7 @@ for (const width of WIDTHS) {
   }) => {
     await page.clock.install({ time: SAMPLE_NOW_MILLISECONDS - 1_000 });
     await page.clock.pauseAt(SAMPLE_NOW);
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     const held = Promise.withResolvers<void>();
     const unrouteScheduleRead = await routeScheduleRead(page, async (route) => {
       await held.promise;
@@ -271,7 +272,7 @@ for (const width of WIDTHS) {
     checkA11y,
     pageErrors,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     // An answer of 500 is asked again with a back-off before the read gives up, and the count of
     // asks follows the clock, so the status is what is declared.
     pageErrors.expectEvery({
@@ -318,7 +319,7 @@ for (const width of WIDTHS) {
     checkA11y,
     pageErrors,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     pageErrors.expectEvery({
       pattern: loggedFailedResponse(500, SCHEDULES_LOGGED),
       reason: 'the test answers the schedules list with a 500 once the page holds it',
@@ -383,7 +384,7 @@ test('a server that stops answering over rows on screen keeps them, holds the he
   page.on('console', (message) => {
     if (message.type() === 'error' && message.text().includes(refused)) consoles += 1;
   });
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   await page.goto('/schedules');
   const main = page.locator('main');
   await expect(main.locator('li[data-schedule]')).toHaveCount(4);

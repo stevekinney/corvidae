@@ -10,6 +10,7 @@
  */
 import type { Page, Route } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { SAMPLE_NOW_MILLISECONDS, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
 import { designReviewCaptureDirectory } from '../../scripts/environment-configuration.ts';
 import { assertedWidths } from './asserted-widths.ts';
@@ -300,7 +301,7 @@ test('a deployment with remote workers: the list, the open worker, its notice, f
   page,
   checkA11y,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   const fleet = newFleet();
   await answerFleet(page, fleet);
   await page.goto('/health/workers');
@@ -393,7 +394,7 @@ test('Drain asks first, saying what happens to the running and waiting work', as
   page,
   checkA11y,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   await answerFleet(page, newFleet());
   await page.goto('/health/workers?worker=payments-worker-1');
 
@@ -425,7 +426,7 @@ test('Forget asks first, saying the waiting and failed tasks stay on the queue',
   page,
   checkA11y,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   await answerFleet(page, newFleet());
   await page.goto('/health/workers?worker=reports-worker');
 
@@ -447,7 +448,7 @@ test('Clear all holds the tasks for an Undo toast, and sends nothing until the p
   page,
   checkA11y,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   const fleet = newFleet();
   await answerFleet(page, fleet);
   await page.goto('/health/workers?worker=reports-worker');
@@ -484,7 +485,7 @@ test('Retry all needs no confirmation: the tasks wait again at once and a toast 
   page,
   checkA11y,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   const fleet = newFleet({ holdRetries: true });
   await answerFleet(page, fleet);
   await page.goto('/health/workers?worker=reports-worker');
@@ -529,7 +530,7 @@ test('a filter that matches nothing keeps the text and closes the worker it hide
   page,
   checkA11y,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   await answerFleet(page, newFleet());
   await page.goto('/health/workers?worker=reports-worker');
 
@@ -569,7 +570,7 @@ test('the Waiting tab lists tasks in arrival order, a page at a time', async ({
   page,
   checkA11y,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   await answerFleet(page, newFleet({ pageSize: 3 }));
   await page.goto('/health/workers?worker=reports-worker');
 
@@ -605,7 +606,7 @@ test('a long worker ID can be copied from the detail and the list cuts it from t
   page,
   checkA11y,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   const id = 'payments-worker-eu-west-1b-7f3a9c2e-4d81-4b06-a9e2-1c5d0f7b3a68';
   await answerFleet(
     page,
@@ -653,7 +654,7 @@ test('a worker name longer than the heading wraps and keeps its Copy button insi
   page,
   checkA11y,
 }) => {
-  await page.setViewportSize({ width: 375, height: 800 });
+  await resizeAndSettle(page, { width: 375, height: 800 });
   const name =
     'Payments worker EU West availability zone 1b canary replica for the nightly settlement';
   await answerFleet(
@@ -730,7 +731,7 @@ test('a worker name longer than the heading wraps and keeps its Copy button insi
   await checkA11y('workers—a long worker name on a phone');
 
   // The same name beside the list at 1280 pixels, which the capture repeats at 1920.
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   await expect(detail(page)).toBeVisible();
   await expect(detail(page).getByRole('heading', { level: 2 })).toHaveText(name);
   await expect(copy).toBeVisible();
@@ -745,7 +746,7 @@ test('a worker whose drain has finished reads Stopped, with Forget as its only a
   page,
   checkA11y,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   const fleet = newFleet({
     workers: [
       {
@@ -798,7 +799,7 @@ test('below the push width one pane shows at a time, with a Back button', async 
   page,
   checkA11y,
 }) => {
-  await page.setViewportSize({ width: 375, height: 800 });
+  await resizeAndSettle(page, { width: 375, height: 800 });
   await answerFleet(page, newFleet());
   await page.goto('/health/workers');
 
@@ -856,7 +857,7 @@ for (const width of STATE_WIDTHS) {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await page.goto('/health/workers');
     const region = stateRegion(page);
 
@@ -909,7 +910,7 @@ for (const width of STATE_WIDTHS) {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await page.clock.install();
     const held = await holdWorkersRead(page);
     await page.goto('/health/workers');
@@ -959,7 +960,7 @@ for (const width of STATE_WIDTHS) {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     // An answer of 500 is asked again with a back-off before the read gives up, and the clock runs
     // the waits in moments.
     await page.clock.install();

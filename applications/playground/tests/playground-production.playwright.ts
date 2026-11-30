@@ -12,6 +12,7 @@ import { join } from 'node:path';
 import { AxeBuilder } from '@axe-core/playwright';
 import { test as base, expect, type Page } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import {
   IN_PLACE_NAVIGATION_CASE_ID,
   type StaticCase,
@@ -121,7 +122,7 @@ async function expectMountedPlayground(page: Page, route: string): Promise<void>
 
 for (const testCase of cases.filter((candidate) => candidate.view !== 'navigation')) {
   test(testCase.id, async ({ page, diagnostics }) => {
-    await page.setViewportSize({ width: testCase.width, height: testCase.height });
+    await resizeAndSettle(page, { width: testCase.width, height: testCase.height });
     const response = await page.goto(testCase.route, { waitUntil: 'load' });
     expect(response?.status(), `${testCase.route} status`).toBe(200);
     await expect(page.locator('h1')).toHaveCount(1);

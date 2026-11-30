@@ -10,6 +10,7 @@
  */
 import type { Page, Route } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
 import { readSampleWorldRecords } from '../../fixtures/sample-world-records.ts';
 import { COST_COPY } from '../../src/app/copy/cost.ts';
@@ -26,7 +27,7 @@ test.use({ baseURL: E2E_SHOWCASE_URL, timezoneId: SAMPLE_TIME_ZONE });
 const SOURCE = 'goals-list-states.spec.ts';
 test('Cinder choice facet control on Goals /goals', async ({ page }) => {
   await page.clock.setFixedTime(SAMPLE_NOW);
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   await page.goto('/goals');
   await expect(page.locator('main [data-goal]').first()).toBeVisible();
   await page.getByRole('button', { name: 'Agent', exact: true }).click();
@@ -129,7 +130,7 @@ for (const width of WIDTHS) {
       page,
     }) => {
       await page.clock.setFixedTime(SAMPLE_NOW);
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       const release = await holdGoalsList(page);
       await page.goto('/goals');
       const main = page.locator('main');
@@ -165,7 +166,7 @@ for (const width of PHONE_GOAL_WIDTHS) {
       ),
     }));
     await page.clock.setFixedTime(SAMPLE_NOW);
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await page.goto('/goals');
 
     const row = page.locator(`main [data-goal="${world.goals.summarizeRefunds}"]`);
@@ -217,7 +218,7 @@ for (const width of [768, 1280] as const) {
       ),
     }));
     await page.clock.setFixedTime(SAMPLE_NOW);
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await page.goto('/goals');
 
     const row = page.locator(`main [data-goal="${world.goals.summarizeRefunds}"]`);
@@ -281,7 +282,7 @@ for (const width of [768, 1280] as const) {
 
 test('/goals removes the folded Agent filter and retains Gave up (68j)', async ({ page }) => {
   await page.clock.setFixedTime(SAMPLE_NOW);
-  await page.setViewportSize({ width: 375, height: 900 });
+  await resizeAndSettle(page, { width: 375, height: 900 });
   await page.goto('/goals?status=gave-up&agent=tool-runner');
   const filters = page.getByRole('search', { name: GOALS_COPY.filtersLabel });
   const menuButton = filters.locator('.cinder-filter-bar__menu-button');
@@ -326,7 +327,7 @@ for (const width of [1280, 1920] as const) {
     page,
   }) => {
     await page.clock.setFixedTime(SAMPLE_NOW);
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await page.goto('/goals?status=gave-up&agent=tool-runner');
 
     const main = page.locator('main');

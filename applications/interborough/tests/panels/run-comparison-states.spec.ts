@@ -22,6 +22,7 @@ import { runComparison } from '@lostgradient/plugin-inspectors';
 import type { McpUiHostContext, McpUiResourceCsp } from '@modelcontextprotocol/ext-apps/app-bridge';
 import { expect, test, type FrameLocator, type Page } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import {
   designReviewCaptureDirectory,
   designReviewColorScheme,
@@ -208,7 +209,7 @@ async function captureState(
 ): Promise<void> {
   if (designReviewCaptureDirectory() === undefined) return;
   for (const size of SIZES) {
-    await page.setViewportSize(size);
+    await resizeAndSettle(page, size);
     await captureForDesignReview(page, {
       route: ROUTE,
       state,

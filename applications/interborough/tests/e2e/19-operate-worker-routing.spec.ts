@@ -12,6 +12,7 @@
  */
 import type { Page } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { assertedViewports } from './asserted-widths.ts';
 import {
   E2E_CURRENT_BUILD_ID,
@@ -183,7 +184,7 @@ for (const theme of ['light', 'dark'] as const) {
       localStorage.setItem('weft-ui-theme', selectedTheme);
     }, theme);
     for (const viewport of VIEWPORTS) {
-      await page.setViewportSize(viewport);
+      await resizeAndSettle(page, viewport);
       await openDeployments(page);
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
       const label = `deployments (${theme}, ${viewport.width}px)`;

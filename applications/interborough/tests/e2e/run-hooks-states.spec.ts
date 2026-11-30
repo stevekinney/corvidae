@@ -22,6 +22,7 @@
  */
 import type { Page, Route } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import {
   SAMPLE_NOW,
   SAMPLE_NOW_MILLISECONDS,
@@ -140,7 +141,7 @@ async function answerHooks(
 
 async function openRun(page: Page, address: string, width: number): Promise<void> {
   await page.clock.setFixedTime(SAMPLE_NOW);
-  await page.setViewportSize({ width, height: 900 });
+  await resizeAndSettle(page, { width, height: 900 });
   await page.goto(address);
   await expect(page.locator('main [data-run-header]')).toBeVisible();
 }
@@ -362,7 +363,7 @@ test.describe('a read in progress (C3-15)', () => {
       await gate;
       return { plan: PLAN, failed: FAILED };
     });
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto(address);
     await expect(page.locator('main [data-run-header]')).toBeVisible();
     return release;

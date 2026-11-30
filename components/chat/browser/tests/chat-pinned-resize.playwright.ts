@@ -2,6 +2,7 @@ import { FIXTURE_ORIGIN } from '@lostgradient/testing/browser/fixture-port';
 import { environmentConfiguration } from '@lostgradient/testing/environment-configuration';
 import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
 import { freezePageTimers } from '@lostgradient/testing/playwright/page-timers';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test, type Page } from '@playwright/test';
 
 /**
@@ -476,7 +477,7 @@ test.describe('a pinned transcript whose window is made smaller', () => {
   }) => {
     await open(page, 'fits');
     await sizeBox(page, 2);
-    await page.setViewportSize({ width: 320, height: 640 });
+    await resizeAndSettle(page, { width: 320, height: 640 });
     await settled(page);
     const now = await painted(page);
     expect(now.overflow).toBeGreaterThan(2);
@@ -489,7 +490,7 @@ test.describe('a pinned transcript whose window is made smaller', () => {
   }) => {
     await open(page, 'long');
     await pinToEnd(page);
-    await page.setViewportSize({ width: 320, height: 640 });
+    await resizeAndSettle(page, { width: 320, height: 640 });
     await settled(page);
     expectStartSideRest(await painted(page));
   });

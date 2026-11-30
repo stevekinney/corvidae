@@ -9,6 +9,7 @@
  */
 import type { Page } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { assertedViewports } from './asserted-widths.ts';
 import {
   E2E_AUTO_UPGRADE_RUN_ID,
@@ -101,7 +102,7 @@ test('the worker binding panel is usable across supported widths and themes', as
   for (const theme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: theme });
     for (const viewport of VIEWPORTS) {
-      await page.setViewportSize(viewport);
+      await resizeAndSettle(page, viewport);
       await page.goto(`/runs/${E2E_AUTO_UPGRADE_RUN_ID}`);
       await openVersioning(page);
       await expect(panel(page)).toBeVisible();

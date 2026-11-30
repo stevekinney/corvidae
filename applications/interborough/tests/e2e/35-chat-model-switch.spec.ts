@@ -8,6 +8,7 @@
 import type { Page } from '@playwright/test';
 
 import { MODEL_SWITCHER_MODELS, modelSwitcherReply } from '@lostgradient/plugin-demo';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { assertedViewports } from './asserted-widths.ts';
 import {
   hideModelPicker,
@@ -44,7 +45,7 @@ for (const viewport of VIEWPORTS) {
     request,
     checkA11y,
   }) => {
-    await page.setViewportSize(viewport);
+    await resizeAndSettle(page, viewport);
     const threadId = newThreadId('model');
     await runToEnd(request, 'demo:model-switcher', threadId, 'Which model answers?');
     await page.goto(`/chats/${threadId}`);

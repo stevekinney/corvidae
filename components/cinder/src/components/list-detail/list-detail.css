@@ -119,23 +119,24 @@
     box-shadow: var(--cinder-shadow-sm);
   }
 
-  /* The handle floats over the list's rows at the divider, with a mouse (it shows on hover and on
-   * focus) and with a finger (always). The pane is never padded for it: its search, segments and
-   * heading bands keep their whole width. The list instead names how far a row's text keeps from the
-   * row's end, the handle's width past a row's end padding, and a row that reads the name (the
-   * stacked list item does) keeps its text clear, so the time at the end of the row under the handle
-   * is never covered. Only the side-by-side layout draws the handle beside the list, and only there
-   * is the name set, on the rows' region (the header's search and segments never read it). The
-   * component marks the root `data-cinder-handle-inset` only while the list is 16rem wide or more:
-   * in a narrower list a row's fixed columns overflow and ignore the inset, which would leave the
-   * heading's trailing label alone on the inset edge, so the heading and the rows take it together
-   * or not at all. */
-  .cinder-list-detail[data-cinder-handle-inset] .cinder-list-detail__rows {
-    /* Private, shared with the rows and heading bands this region holds (`StackedListItem`,
-       `DataList`): they read it, nothing outside Cinder sets or reads it. */
-    --_cinder-list-detail-handle-inset: calc(
-      var(--cinder-button-height-sm) + var(--cinder-space-1) * 2 - var(--cinder-space-3)
-    );
+  /* The handle floats over the list's rows at the divider. The pane is never padded for it: its
+   * search, segments and heading bands keep their whole width. The list instead names how far a row's
+   * text keeps from the row's end, the handle's width past a row's end padding, and a row that reads
+   * the name (`StackedListItem`, `SelectableRow`, `GroupedListItem`, `DataList` headings) keeps its
+   * text clear, so a time, a heading's label or a chevron is never under the handle. The name is set
+   * only while the handle is drawn, at every list width: with a pointer that hovers, while the list,
+   * the divider or the handle is hovered or the handle has focus; with a finger, always. Otherwise
+   * the rows keep their whole width. Only the side-by-side layout draws the handle beside the list,
+   * and the component marks the root `data-cinder-handle-inset` only there (the header's search and
+   * segments never read the name). */
+  @media not (hover: hover) {
+    .cinder-list-detail[data-cinder-handle-inset] .cinder-list-detail__rows {
+      /* Private, shared with the rows and heading bands this region holds: they read it, nothing
+         outside Cinder sets or reads it. */
+      --_cinder-list-detail-handle-inset: calc(
+        var(--cinder-button-height-sm) + var(--cinder-space-1) * 2 - var(--cinder-space-3)
+      );
+    }
   }
 
   /* With a pointer that hovers, the handle shows while the list, the divider or the handle itself
@@ -156,6 +157,20 @@
       )
       > .cinder-list-detail__toggle {
       opacity: 1;
+    }
+
+    /* The same condition that draws the handle reserves its room. */
+    .cinder-list-detail[data-cinder-handle-inset]
+      .cinder-list-detail__split:has(
+        .cinder-list-detail__list:hover,
+        .cinder-resizable-panels__handle:hover,
+        .cinder-list-detail__toggle:hover,
+        .cinder-list-detail__toggle:focus-within
+      )
+      .cinder-list-detail__rows {
+      --_cinder-list-detail-handle-inset: calc(
+        var(--cinder-button-height-sm) + var(--cinder-space-1) * 2 - var(--cinder-space-3)
+      );
     }
   }
 

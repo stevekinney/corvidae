@@ -11,6 +11,7 @@
  */
 import type { Page } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { PLUGINS_COPY } from '../../src/app/copy/plugins.ts';
 import { RESTART_COPY } from '../../src/app/copy/restart.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
@@ -133,10 +134,10 @@ async function untilPhase(page: Page, phase: 'reconnecting' | 'failed') {
 /** Captures the screen at the two widths the design draws it at. */
 async function captureAtBothWidths(page: Page, route: string, state: string) {
   for (const width of [1280, 375] as const) {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await captureForDesignReview(page, { route, state, source: SOURCE });
   }
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
 }
 
 /**
@@ -184,7 +185,7 @@ async function installSettingsHost(page: Page) {
 
 /** Opens Settings, and restarts the host through the summary's button and its confirmation. */
 async function restartFromSettings(page: Page) {
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   await page.goto(`${E2E_SHOWCASE_URL}/settings`);
   const summary = page.getByTestId('settings-restart-summary');
   await summary.getByRole('button', { name: RESTART_COPY.confirm.confirm }).click();
@@ -205,7 +206,7 @@ test.describe('Restart', () => {
     });
     await page.clock.install();
     const host = await installHost(page);
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto(`${E2E_SHOWCASE_URL}/settings/plugins?plugin=web-search`);
 
     await page.getByRole('switch', { name: PLUGINS_COPY.enabled }).click();

@@ -36,7 +36,13 @@ import { batchVerificationPlanDigest } from './delivery-completion.ts';
 import type { LoadedDeliveryVerification } from './delivery-verification.ts';
 import { designStagingPath, designVerdictPath, failingVerdictRows } from './design-verdict.ts';
 import { landingComparisonProblem } from './landing-comparison.ts';
-import { changedPaths, landingPlan, type LandingPlan } from './landing-plan.ts';
+import {
+  changedPaths,
+  interfacePaths,
+  isInterfacePath,
+  landingPlan,
+  type LandingPlan,
+} from './landing-plan.ts';
 import { defaultRunner, type Runner } from './process-runner.ts';
 import { sharedFailureProblem } from './shared-failures.ts';
 
@@ -75,19 +81,6 @@ export const landingWorkflows: ReadonlySet<string> = new Set([
   PULL_REQUEST_WORKFLOW,
   TARGETED_WORKFLOW,
 ]);
-
-const INTERFACE_PATH =
-  /^(?:applications\/interborough\/src\/(?:app|routes|views|styles)\/|components\/[^/]+\/src\/)/;
-const NOT_INTERFACE = /\.(?:test|test-support|spec|playwright|bench)\.[cm]?[jt]sx?$|\.md$/;
-
-function isInterfacePath(path: string): boolean {
-  return INTERFACE_PATH.test(path) && !NOT_INTERFACE.test(path);
-}
-
-/** The interface paths of a change: what needs a design verdict. */
-export function interfacePaths(changed: readonly string[]): string[] {
-  return changed.filter(isInterfacePath);
-}
 
 /** The run name `targeted-checks.yml` takes from its `plan_digest` input. */
 export const targetedRunName = (digest: string): string => `targeted ${digest}`;

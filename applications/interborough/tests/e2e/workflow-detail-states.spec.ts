@@ -1,6 +1,7 @@
 /** Captioned workflow detail, history, and run-list states from PageWorkflow (COR-2431). */
 import type { Page, Route } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
 import { readSampleWorldRecords } from '../../fixtures/sample-world-records.ts';
 import { TASK_COPY } from '../../src/app/copy/tasks.ts';
@@ -78,7 +79,7 @@ async function rewriteWorkflowRuns(
 /** Opens `path` at `width` on the sample clock and waits until the workflow's page is drawn. */
 async function openWorkflow(page: Page, path: string, width: number): Promise<void> {
   await page.clock.setFixedTime(SAMPLE_NOW);
-  await page.setViewportSize({ width, height: 900 });
+  await resizeAndSettle(page, { width, height: 900 });
   await page.goto(path);
   await expect(page.locator('[data-view="workflows"]')).toHaveAttribute('data-state', 'ready');
   await expect(
@@ -363,7 +364,7 @@ for (const width of WIDTHS) {
       const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
       // The Code tab mounts neither the Overview nor the Runs list that `openWorkflow` waits for.
       await page.clock.setFixedTime(SAMPLE_NOW);
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await page.goto(`/workflows/${encodeURIComponent(world.workflows.orderRefund)}?tab=code`);
       await expect(detail(page).getByTestId('workflow-code')).toBeVisible();
       const editAsJson = detail(page).getByRole('button', {
@@ -427,7 +428,7 @@ for (const width of WIDTHS) {
       page,
     }) => {
       await page.clock.setFixedTime(SAMPLE_NOW);
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await page.goto('/workflows/does-not-exist');
       await expect(
         page.getByRole('heading', { level: 1, name: WORKFLOW_COPY.page.notFound.title }),
@@ -489,7 +490,7 @@ test.describe('workflow delete dialog action fitting', () => {
 
     await dialog.getByRole('checkbox').check();
     await expect(actions).toHaveAttribute('data-cinder-stacked', '');
-    await page.setViewportSize({ width: 375, height: 900 });
+    await resizeAndSettle(page, { width: 375, height: 900 });
     await assertRow(DELETE.confirmWithSchedule);
   });
 });

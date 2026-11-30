@@ -1,3 +1,4 @@
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, type Locator, test } from '@playwright/test';
 import { fixtureRoute } from './layout-fixture.ts';
 
@@ -52,7 +53,7 @@ async function rowOverflow(bar: Locator): Promise<number> {
 
 test.describe('FilterBar folds by its measured width', () => {
   test.beforeEach(async ({ page }) => {
-    await page.setViewportSize({ width: 2400, height: 900 });
+    await resizeAndSettle(page, { width: 2400, height: 900 });
     await page.goto(FILTER_BAR_ROUTE, { waitUntil: 'load' });
     await page.evaluate(async () => {
       await document.fonts.ready;
@@ -138,11 +139,11 @@ test.describe('FilterBar folds by its measured width', () => {
 
     // The phone breakpoint, rather than the desktop container width above, is the controlled
     // responsive condition that reaches the narrow form.
-    await page.setViewportSize({ width: 375, height: 900 });
+    await resizeAndSettle(page, { width: 375, height: 900 });
     await expect(bar).toHaveAttribute('data-cinder-layout', 'narrow');
     expect(await rowOverflow(bar)).toBeLessThanOrEqual(0);
 
-    await page.setViewportSize({ width: 2400, height: 900 });
+    await resizeAndSettle(page, { width: 2400, height: 900 });
     await setBarWidth(bar, need + 2);
     await expect(bar).toHaveAttribute('data-cinder-layout', 'wide');
     expect(await rowOverflow(bar)).toBeLessThanOrEqual(0);
@@ -218,7 +219,7 @@ test.describe('FilterBar measures its controls, not what they draw past their bo
   // The clear button's 44px hit area runs past the search field's edge. Read from scrollWidth, a
   // typed query made a bar that fits fold the next time it measured (the agent Chats tab).
   test('a typed query and then a segment change keep a bar that fits wide', async ({ page }) => {
-    await page.setViewportSize({ width: 2400, height: 900 });
+    await resizeAndSettle(page, { width: 2400, height: 900 });
     await page.goto(FILTER_BAR_ROUTE, { waitUntil: 'load' });
     await page.evaluate(async () => {
       await document.fonts.ready;
@@ -276,7 +277,7 @@ async function statusTrigger(bar: Locator): Promise<{
 
 test.describe('FilterBar folded Status select at 200% text (WCAG 1.4.4)', () => {
   test.beforeEach(async ({ page }) => {
-    await page.setViewportSize({ width: 375, height: 812 });
+    await resizeAndSettle(page, { width: 375, height: 812 });
     await page.goto(FILTER_BAR_ROUTE, { waitUntil: 'load' });
     await page.evaluate(async () => {
       await document.fonts.ready;
@@ -294,7 +295,7 @@ test.describe('FilterBar folded Status select at 200% text (WCAG 1.4.4)', () => 
     // At the default size the select, its prefix and its whole value share a line with Filter,
     // at a phone's width and at the narrowest one.
     for (const width of [375, 320]) {
-      await page.setViewportSize({ width, height: 812 });
+      await resizeAndSettle(page, { width, height: 812 });
       await expect.poll(() => statusTrigger(bar).then((state) => state.besideFilter)).toBe(true);
       expect(await statusTrigger(bar)).toMatchObject({
         prefixShown: true,
@@ -304,7 +305,7 @@ test.describe('FilterBar folded Status select at 200% text (WCAG 1.4.4)', () => 
     }
 
     // At 200% text the Filter button moves under the select, and the whole value stays in view.
-    await page.setViewportSize({ width: 375, height: 812 });
+    await resizeAndSettle(page, { width: 375, height: 812 });
     await page.evaluate(() => {
       document.documentElement.style.fontSize = '200%';
     });

@@ -17,6 +17,7 @@
  */
 import type { Locator, Page } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { expect, test } from './fixtures.ts';
 
@@ -71,7 +72,7 @@ test('operator reads a worker’s contract verification status', async ({ page, 
 test('/health/workers: verification command Copy targets fit beside their labels at tablet width', async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 768, height: 900 });
+  await resizeAndSettle(page, { width: 768, height: 900 });
   await page.goto('/health/workers?worker=e2e-fleet-worker-1&tab=queues');
   const panel = page.getByRole('region', { name: 'Verify from the command line' });
   await expect(
@@ -245,7 +246,7 @@ for (const surface of SURFACES) {
         { width: 768, height: 1024 },
         { width: 1280, height: 800 },
       ]) {
-        await page.setViewportSize(viewport);
+        await resizeAndSettle(page, viewport);
         await page.addInitScript((selectedTheme) => {
           localStorage.setItem('weft-ui-theme', selectedTheme);
         }, theme);

@@ -13,6 +13,7 @@
  */
 import type { Locator, Page, Route } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import {
   SAMPLE_NOW,
   SAMPLE_NOW_MILLISECONDS,
@@ -89,7 +90,7 @@ async function expectSegmentCounts(scope: Page | Locator): Promise<void> {
 /** Opens the list at `width` and waits until the runs are listed. */
 async function openRuns(page: Page, width = 1280, path = '/runs'): Promise<void> {
   await page.clock.setFixedTime(SAMPLE_NOW);
-  await page.setViewportSize({ width, height: 900 });
+  await resizeAndSettle(page, { width, height: 900 });
   await page.goto(path);
   await expect(page.locator('main li[data-run]').first()).toBeVisible();
 }
@@ -228,7 +229,7 @@ test.describe('/runs: the list on a phone, a tablet and in the dark', () => {
     // macOS's. Shorter chips fit the 720-pixel row a 768-pixel tablet has since the tablet rail
     // went (COR-2647): Agent: Model switcher with Started by: Goals is 24 pixels short of
     // overflowing on Linux, and then nothing folds.
-    await page.setViewportSize({ width: 768, height: 900 });
+    await resizeAndSettle(page, { width: 768, height: 900 });
     await page.goto('/runs?agent=request-human-input&startedBy=system');
     const bar = filterBar(page);
     await expect(bar).toBeVisible();
@@ -284,7 +285,7 @@ for (const width of WIDTHS) {
         route.fulfill({ json: { jsonrpc: '2.0', id, result: { goals: [], nextOffset: null } } }),
       );
       await page.clock.setFixedTime(SAMPLE_NOW);
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await page.goto('/runs');
       const main = page.locator('main');
 
@@ -314,7 +315,7 @@ for (const width of WIDTHS) {
       checkA11y,
     }) => {
       await page.clock.setFixedTime(SAMPLE_NOW);
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await page.goto('/runs?agent=model-switcher');
       const main = page.locator('main');
 
@@ -372,7 +373,7 @@ for (const width of WIDTHS) {
       page,
     }) => {
       await page.clock.setFixedTime(SAMPLE_NOW);
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await page.goto('/runs?agent=model-switcher&startedBy=goal');
       const main = page.locator('main');
       await expect(main).toContainText(
@@ -400,7 +401,7 @@ for (const width of WIDTHS) {
         route.fulfill({ status: 500, json: { error: 'The server broke.' } }),
       );
       await page.clock.setFixedTime(SAMPLE_NOW);
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await page.goto('/runs');
       const main = page.locator('main');
 
@@ -556,7 +557,7 @@ for (const width of WIDTHS) {
       return { ...listing, tasks: [...tasks, ...extra] };
     });
     await page.clock.setFixedTime(SAMPLE_NOW);
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await page.goto('/runs');
     const main = page.locator('main');
     await expect(main.locator('li[data-run="row-states-running"]')).toBeVisible();
@@ -597,7 +598,7 @@ test.describe('/runs: a read in progress (10k, 10l, 14m, 14n, 14p, 52z)', () => 
       await gate;
       await route.fallback().catch(() => undefined);
     });
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await page.goto('/runs');
     // The placeholders' timers start when the page mounts, so the clock is moved only after it has.
     await expect(
@@ -747,7 +748,7 @@ test('/runs: filtered to nothing on a tablet keeps the bar with the Status selec
   page,
 }) => {
   await page.clock.setFixedTime(SAMPLE_NOW);
-  await page.setViewportSize({ width: 768, height: 900 });
+  await resizeAndSettle(page, { width: 768, height: 900 });
   await page.goto('/runs?agent=model-switcher&startedBy=goal');
   const main = page.locator('main');
   await expect(main).toContainText(
@@ -775,7 +776,7 @@ test('/runs: a server that stops answering over the list keeps it at full contra
     if (message.type() === 'error' && message.text().includes(refused)) consoles += 1;
   });
   // The clock is the browser's own here: the shell's countdown to the next try follows it.
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   await page.goto('/runs');
   const main = page.locator('main');
   await expect(main.locator('li[data-run]').first()).toBeVisible();

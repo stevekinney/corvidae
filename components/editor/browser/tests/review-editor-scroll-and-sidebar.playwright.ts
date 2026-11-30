@@ -32,6 +32,7 @@
 import { expect, test } from '@lostgradient/testing/playwright/review-editor-browser-errors';
 import type { Locator, Page } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { reviewEditorScrollRoute } from './review-editor-accessibility-route.ts';
 
 const ROUTE = reviewEditorScrollRoute;
@@ -77,7 +78,7 @@ async function installPausedClock(page: Page): Promise<void> {
 test.describe('ReviewEditor.scrollToThread (cinder#1316, cinder#1317)', () => {
   test('scrolls the off-screen anchor into view', async ({ page }) => {
     const viewport = page.viewportSize();
-    await page.setViewportSize({ width: viewport?.width ?? 1280, height: 400 });
+    await resizeAndSettle(page, { width: viewport?.width ?? 1280, height: 400 });
     const { mount } = await openExample(page);
     const foxAnchor = anchor(mount, 'thread-fox');
     await expect(foxAnchor).toBeAttached();

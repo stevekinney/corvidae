@@ -7,6 +7,7 @@
  */
 import type { APIRequestContext, Page } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { SETTINGS_COPY } from '../../src/app/copy/settings.ts';
 import { NOTIFICATION_COPY, PALETTE_COPY, SHORTCUT_COPY } from '../../src/app/copy/shell.ts';
 import { createAgentFile, readCatalog, removeAgent } from './agent-support.ts';
@@ -209,7 +210,7 @@ test.describe('⌘K over every kind of record', () => {
       await runToEnd(request, 'demo:echo', thread, 'hello');
       await bureauCall(request, 'bureau.contexts.rename', { contextId: thread, title: LONG_TITLE });
       try {
-        await page.setViewportSize({ width, height: 900 });
+        await resizeAndSettle(page, { width, height: 900 });
         await page.goto('/');
         await openPalette(page);
         await search(page).fill(MARKER);
@@ -281,7 +282,7 @@ test.describe('the ? map', () => {
 
   for (const width of WIDTHS) {
     test(`fits ${String(width)} pixels`, async ({ page }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await page.goto('/');
       await expect(page.getByRole('button', { name: /^Search everything/ })).toBeVisible();
       await page.keyboard.press('?');
@@ -440,7 +441,7 @@ test.describe('the bell keeps what is read in the Bureau', () => {
 
   for (const width of WIDTHS) {
     test(`the panel fits ${String(width)} pixels with a long title`, async ({ page }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await page.goto('/agents');
       await bell(page, /^Notifications/).click();
       await expect(page.locator('.weft-notification-panel__item').first()).toBeVisible();

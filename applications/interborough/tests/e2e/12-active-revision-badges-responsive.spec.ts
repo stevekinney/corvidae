@@ -4,6 +4,7 @@
  * runs (the runs it started and the runs started alongside it). Read-only
  * against the seeded server.
  */
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { assertedViewports } from './asserted-widths.ts';
 import { expect, test } from './fixtures.ts';
 
@@ -18,7 +19,7 @@ const VIEWPORTS = assertedViewports([
 test('list-row active-revision badges fit across widths and themes', async ({ page }) => {
   for (const theme of ['light', 'dark'] as const) {
     for (const viewport of VIEWPORTS) {
-      await page.setViewportSize(viewport);
+      await resizeAndSettle(page, viewport);
       await page.addInitScript((selectedTheme) => {
         localStorage.setItem('weft-ui-theme', selectedTheme);
       }, theme);

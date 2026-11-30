@@ -7,6 +7,7 @@
 import type { APIRequestContext, Page, Route } from '@playwright/test';
 import { existsSync } from 'node:fs';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { AGENT_EDITOR_COPY, AGENT_PAGE_COPY } from '../../src/app/copy/agents.ts';
 import { NAVIGATION_COPY } from '../../src/app/copy/shell.ts';
 import { agentDuplicatePath } from '../../src/lib/agent-paths.ts';
@@ -39,7 +40,7 @@ test('/agents/:agent/edit keeps the named heading while its definition loads (43
   page,
   request,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   const agentId = `e2e-editor-loading-${crypto.randomUUID()}`;
   const release = Promise.withResolvers<void>();
   const waiting = Promise.withResolvers<void>();
@@ -86,7 +87,7 @@ for (const width of WIDTHS) {
     page,
     request,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     const agentId = `e2e-markdown-source-${crypto.randomUUID()}`;
     const initial = '## Role\nUse `lookup-order` before replying.';
     const updated = '## Role\nUse `issue-refund` only after approval.';
@@ -208,7 +209,7 @@ for (const width of WIDTHS) {
   test(`/agents/new shows the 41-word Markdown Instructions source at ${width} pixels`, async ({
     page,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await page.goto('/agents/new');
     const instructions = page.getByRole('textbox', { name: AGENT_EDITOR_COPY.instructionsLabel });
     await instructions.fill(MARKDOWN_INSTRUCTIONS_EXAMPLE);
@@ -248,7 +249,7 @@ for (const width of WIDTHS) {
 for (const width of WIDTHS) {
   test.describe(`the model field at ${width} pixels`, () => {
     test.beforeEach(async ({ page }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
     });
 
     test('groups models by provider and disables a provider that is not connected', async ({
@@ -327,7 +328,7 @@ for (const width of WIDTHS) {
     });
 
     test('keeps the model list inside a short screen', async ({ page }) => {
-      await page.setViewportSize({ width, height: 240 });
+      await resizeAndSettle(page, { width, height: 240 });
       await page.goto('/agents/new');
       await page.getByRole('combobox', { name: 'Model', exact: true }).click();
       const box = await page.getByRole('listbox').boundingBox();
@@ -552,7 +553,7 @@ async function parkTrial(page: Page, request: APIRequestContext, id: string): Pr
     tools: ['demo:lookup-order'],
     approvals: { 'demo:lookup-order': 'always' },
   });
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   await page.goto(`/agents/${id}/edit`);
   await expect(page.locator('[data-view="agent-editor"]')).toHaveAttribute('data-state', 'ready');
   const contextId = await startTrial(page, `${ACCESS_LOOKUP_MARKER} Find order-1001`);
@@ -610,7 +611,7 @@ test.describe('Try it', () => {
       tools: ['demo:lookup-order'],
       approvals: { 'demo:lookup-order': 'always' },
     });
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto(`/agents/${id}/edit`);
     await expect(page.locator('[data-view="agent-editor"]')).toHaveAttribute('data-state', 'ready');
 
@@ -753,7 +754,7 @@ test.describe('Try it', () => {
   });
 
   test('/agents/new: at 800px opens Try it as a small right sheet', async ({ page }) => {
-    await page.setViewportSize({ width: 800, height: 900 });
+    await resizeAndSettle(page, { width: 800, height: 900 });
     await page.goto('/agents/new');
     await closedTryItReady(page);
     await captureForDesignReview(page, {
@@ -777,7 +778,7 @@ test.describe('Try it', () => {
   });
 
   test('/agents/new: at 375px opens Try it as a bottom sheet', async ({ page }) => {
-    await page.setViewportSize({ width: 375, height: 812 });
+    await resizeAndSettle(page, { width: 375, height: 812 });
     await page.goto('/agents/new');
     await closedTryItReady(page);
     await page.getByRole('button', { name: words.try.action }).click();
@@ -893,7 +894,7 @@ test('/agents/:agent/edit adds a reference document without dropping unsaved edi
   const route = `/agents/${id}`;
   await createAgentFile(request, id, { name: 'Shipping helper' });
   try {
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto(`${route}/edit#agent-reference-documents`);
     const references = page.locator('#agent-reference-documents');
     const draft = page.getByRole('textbox', { name: 'Description', exact: true });

@@ -8,6 +8,7 @@
  */
 import { readFile } from 'node:fs/promises';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { designReviewCaptureDirectory } from '../../scripts/environment-configuration.ts';
 import { AGENT_PAGE_COPY } from '../../src/app/copy/agents.ts';
 import {
@@ -68,7 +69,7 @@ for (const copy of [
     }
 
     for (const width of EDITOR_WIDTHS) {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await page.goto(`/agents/new?from=${encodeURIComponent(copy.source)}`);
       await expect(page.getByRole('textbox', { name: /^Name/ })).toBeVisible();
       await expect(page.getByTestId('agent-copied-from')).toBeVisible();
@@ -90,7 +91,7 @@ for (const copy of [
         source: 'agent-duplicate.spec.ts',
       });
       if (copy.longBehavior && width === 375) {
-        await page.setViewportSize({ width: 320, height: 640 });
+        await resizeAndSettle(page, { width: 320, height: 640 });
         expect(
           await behaviors.evaluate((list) => list.scrollWidth - list.clientWidth),
         ).toBeLessThanOrEqual(0);
@@ -111,7 +112,7 @@ for (const width of WIDTHS) {
     request,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await page.goto(`/agents/${encodeURIComponent(SOURCE)}/instructions`);
     const header = page.locator('main .cinder-page-header');
     const duplicate = header.getByRole('button', { name: words.duplicate });
@@ -159,7 +160,7 @@ for (const width of WIDTHS) {
     request,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     const copied = await bureau(request, 'bureau.agents.definitions.duplicate', { id: SOURCE });
     expect(copied.fault, 'duplicating the source').toBeUndefined();
 
@@ -239,7 +240,7 @@ for (const width of WIDTHS) {
     request,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await page.goto(`/agents/${encodeURIComponent(SOURCE)}`);
 
     // (a) Confirming is held pending, so the dialog stays open and busy.
@@ -291,7 +292,7 @@ for (const width of WIDTHS) {
       pattern: /status of 500.*\/jsonrpc/,
       reason: 'the test makes the Bureau fail the read of the source before Duplicate asks',
     });
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await page.goto(`/agents/${encodeURIComponent(SOURCE)}`);
     await expect(page.getByTestId('agent-header')).toBeVisible();
     await page.route('**/jsonrpc', async (route) => {
@@ -319,7 +320,7 @@ for (const width of WIDTHS) {
     page,
     request,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     const copied = await bureau(request, 'bureau.agents.definitions.duplicate', { id: SOURCE });
     expect(copied.fault, 'duplicating the source').toBeUndefined();
     // The demo plugin ships no file agent, so the copy's detail is answered as a copy of one would

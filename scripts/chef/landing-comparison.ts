@@ -16,6 +16,7 @@ import {
   readComparisonSourceBytes,
   sourcesPass,
 } from './design-verdict.ts';
+import { fixtureComparisonProblem } from './landing-fixture-comparison.ts';
 import type { Runner } from './process-runner.ts';
 import { computeEvidencePlan, wholeSuiteMatches } from './verification-plan.ts';
 
@@ -289,6 +290,7 @@ export function landingComparisonProblem(
     }
     const { pass, sources, captureScopeDigest, additionalCaptures } = parsed.data;
     if (parsed.data.head !== head) return 'invalid design comparison for the head';
+    const needsFixture = context.interfacePaths.some((path) => path.startsWith('components/'));
     const baseline = sources.capture.beforeSha;
     const scopes: ReturnType<typeof decodeCaptureScope>[] = [];
     const scopeDigests = new Set<string>();
@@ -372,7 +374,25 @@ export function landingComparisonProblem(
       return 'missing or mismatched capture scope (.capture-scope.json)';
     scopes.push(decodeCaptureScope(primaryScope, baseline, head, sources.capture.reportDigest));
     scopeDigests.add(captureScopeDigest);
-    return checkCaptureScopes(context, baseline, scopes, [...scopeDigests].toSorted());
+    const captureProblem = checkCaptureScopes(
+      context,
+      baseline,
+      scopes,
+      [...scopeDigests].toSorted(),
+    );
+    if (captureProblem !== undefined || !needsFixture) return captureProblem;
+    if (sources.fixture === null) return 'component changes require a focused fixture comparison';
+    const fixtureReport = read(`${pathPrefix}.fixture-diff.json`);
+    const fixtureScreens = read(`${pathPrefix}.fixture-screens.txt`);
+    if (!fixtureReport || !fixtureScreens) return 'missing focused fixture comparison files';
+    const verified = readComparisonSourceBytes(
+      head,
+      Buffer.from(fixtureReport),
+      Buffer.from(fixtureScreens),
+    );
+    if (!verified.evidence || JSON.stringify(verified.evidence) !== JSON.stringify(sources.fixture))
+      return 'fixture screen verdicts do not match the recorded comparison';
+    return fixtureComparisonProblem(fixtureReport, context);
   } catch (error) {
     return `design comparison evidence could not be read: ${error instanceof Error ? error.message : String(error)}`;
   }

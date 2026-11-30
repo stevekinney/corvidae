@@ -11,12 +11,13 @@
  */
 
 import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test } from '@playwright/test';
 
 test('at 320px a docked action bar sits above the bottom tab bar, in view before any scroll', async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 320, height: 640 });
+  await resizeAndSettle(page, { width: 320, height: 640 });
   await page.goto(`${fixtureRoute('toast-region')}&docked-page=1`, { waitUntil: 'load' });
   const approve = page.locator('[data-testid="docked-page"] .cinder-docked-action-bar button', {
     hasText: 'Approve',

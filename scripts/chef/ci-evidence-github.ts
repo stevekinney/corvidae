@@ -530,15 +530,29 @@ export function createGitHubCiEvidenceProvider(
       const jobs = jobRecords.map((job) => text(job.name)).filter(Boolean);
       if (jobs.length === 0 || new Set(jobs).size !== jobs.length)
         throw new CiEvidenceError('authenticated CI run has invalid job inventory');
+      const skipsScheduledVisual =
+        request.event === 'workflow_dispatch' &&
+        request.workflowPath === '.github/workflows/main.yml' &&
+        receipt.jobs['visual-fixture-nightly'] === 'not-applicable';
       if (
-        jobRecords.some(
-          (job) => text(job.status) !== 'completed' || text(job.conclusion) !== 'success',
-        )
+        jobRecords.some((job) => {
+          // Manual Main is delivery evidence. The full visual capture is scheduled evidence.
+          const expected =
+            skipsScheduledVisual && text(job.name) === 'Visual fixture nightly'
+              ? 'skipped'
+              : 'success';
+          return text(job.status) !== 'completed' || text(job.conclusion) !== expected;
+        })
       )
         throw new CiEvidenceError(
           'authenticated CI run contains a required job without a successful conclusion',
         );
-      if (Object.values(receipt.jobs).some((status) => status !== 'success'))
+      if (
+        Object.entries(receipt.jobs).some(
+          ([name, status]) =>
+            status !== 'success' && !(skipsScheduledVisual && name === 'visual-fixture-nightly'),
+        )
+      )
         throw new CiEvidenceError('CI receipt declares a required job not successful');
       const evidenceRun: CiEvidenceRun = {
         id,

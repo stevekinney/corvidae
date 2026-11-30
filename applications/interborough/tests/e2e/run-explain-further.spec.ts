@@ -22,6 +22,7 @@
  */
 import type { Page, Route } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { assertedWidths } from './asserted-widths.ts';
 import { deleteChats, newThreadId, runToEnd } from './chat-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
@@ -117,7 +118,7 @@ for (const width of WIDTHS) {
       await runToEnd(request, FAILING_AGENT_NAME, thread, 'Fail on purpose.');
       const [failed] = await tasksOfSession(request, thread);
       expect(failed?.status).toBe('failed');
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await page.goto(`/runs/${encodeURIComponent(failed!.id)}`);
       await expect(
         page.locator('[data-run-explanation] [data-explanation="summary"]'),

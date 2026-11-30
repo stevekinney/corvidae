@@ -9,6 +9,7 @@
  */
 import type { Page } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
 import { assertedWidths } from './asserted-widths.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
@@ -33,7 +34,7 @@ for (const width of WIDTHS) {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width, height: 1000 });
+    await resizeAndSettle(page, { width, height: 1000 });
     await page.clock.setFixedTime(SAMPLE_NOW);
     const address = `${await addressOf(page, 'Daily summary')}/edit`;
     await page.goto(address);
@@ -82,7 +83,7 @@ test('Edit Weekly cleanup keeps the old workflow name marked, says it was delete
   page,
   checkA11y,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   const address = await addressOf(page, 'Inbox triage');
   const id = decodeURIComponent(address.split('/').at(-1) ?? '');
   // The engine's read of the schedule answers as one whose workflow was deleted.

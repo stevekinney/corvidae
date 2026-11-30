@@ -7,6 +7,7 @@
  */
 
 import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test } from '@playwright/test';
 
 const WIDTHS = [
@@ -20,7 +21,7 @@ for (const { name, width } of WIDTHS) {
       test(`the ${pair}-line placeholder is as tall as the loaded rows, row for row`, async ({
         page,
       }) => {
-        await page.setViewportSize({ width, height: 900 });
+        await resizeAndSettle(page, { width, height: 900 });
         await page.goto(fixtureRoute('skeleton'), { waitUntil: 'load' });
         const host = page.getByTestId(`skeleton-footprint-${pair}`);
         // A placeholder row is a real StackedListItem row, so each side is scoped to its own half.

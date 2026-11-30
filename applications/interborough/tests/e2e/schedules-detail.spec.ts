@@ -17,6 +17,7 @@
  */
 import type { Page, Route } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
 import { readSampleWorldRecords } from '../../fixtures/sample-world-records.ts';
 import { assertedWidths } from './asserted-widths.ts';
@@ -42,7 +43,7 @@ for (const width of WIDTHS) {
     pageErrors,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width, height: 1000 });
+    await resizeAndSettle(page, { width, height: 1000 });
     pageErrors.expectEvery({
       pattern: loggedFailedResponse(404, /\/v1\/schedules\/does-not-exist(?=[):])/),
       reason: 'the schedule does not exist on the engine',
@@ -92,7 +93,7 @@ for (const width of WIDTHS) {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width, height: 1000 });
+    await resizeAndSettle(page, { width, height: 1000 });
     await openSchedule(page, 'Daily summary');
     const main = page.locator('main');
 
@@ -207,7 +208,7 @@ test.describe('the workflow-version explanation on a coarse phone', () => {
     test(`a ${width}px phone reaches the compact info button without taking its linked run`, async ({
       page,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await answerGoingRun(page);
       await openSchedule(page, 'Release notes digest');
       const main = page.locator('main');
@@ -265,7 +266,7 @@ test('the schedule detail uses the content width at 1920 pixels and keeps its 12
   page,
 }) => {
   for (const width of [1920, 1280] as const) {
-    await page.setViewportSize({ width, height: 1000 });
+    await resizeAndSettle(page, { width, height: 1000 });
     await openSchedule(page, 'Daily summary');
     const geometry = await page.locator('[data-page="schedule"]').evaluate((section) => {
       const root = document.documentElement;
@@ -298,7 +299,7 @@ test('Inbox triage is paused and its workflow is paused too, with the link that 
   page,
   checkA11y,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 1000 });
+  await resizeAndSettle(page, { width: 1280, height: 1000 });
   await openSchedule(page, 'Inbox triage');
   const main = page.locator('main');
 
@@ -339,7 +340,7 @@ test('Weekly refund audit holds Run now off with its reason as its description, 
   page,
   checkA11y,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 1000 });
+  await resizeAndSettle(page, { width: 1280, height: 1000 });
   await openSchedule(page, 'Weekly refund audit');
   const main = page.locator('main');
 
@@ -371,7 +372,7 @@ test('the menu holds Delete schedule only, below its button, and deleting asks f
   page,
   checkA11y,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 1000 });
+  await resizeAndSettle(page, { width: 1280, height: 1000 });
   await openSchedule(page, 'Daily summary');
   const main = page.locator('main');
 
@@ -448,7 +449,7 @@ test('Run now on Release notes digest says so in a toast that opens the run, and
   page,
   checkA11y,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 1000 });
+  await resizeAndSettle(page, { width: 1280, height: 1000 });
   await answerStart(page);
   await openSchedule(page, 'Release notes digest');
   const main = page.locator('main');
@@ -550,7 +551,7 @@ for (const width of WIDTHS) {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width, height: 1000 });
+    await resizeAndSettle(page, { width, height: 1000 });
     await openSchedule(page, 'Daily summary');
     const list = runsList(page);
 
@@ -636,7 +637,7 @@ for (const width of WIDTHS) {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width, height: 1000 });
+    await resizeAndSettle(page, { width, height: 1000 });
     await openSchedule(page, 'Daily summary');
     const list = runsList(page);
     const upcoming = list.locator('li[data-cinder-tone="pending"]');
@@ -700,7 +701,7 @@ for (const width of WIDTHS) {
 test('Weekly refund audit, held for its workflow, skips a run and takes the skip back', async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 1000 });
+  await resizeAndSettle(page, { width: 1280, height: 1000 });
   await openSchedule(page, 'Weekly refund audit');
   const upcoming = runsList(page).locator('li[data-cinder-tone="pending"]');
   await expect(upcoming).toHaveCount(2);
@@ -723,7 +724,7 @@ test('Weekly refund audit, held for its workflow, skips a run and takes the skip
 });
 
 test('Run once now starts one run, not one per miss', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 1000 });
+  await resizeAndSettle(page, { width: 1280, height: 1000 });
   // The Bureau's run now is answered by the specification, so no run is made in the world.
   const starts: string[] = [];
   await page.route('**/jsonrpc', async (route: Route) => {
@@ -754,7 +755,7 @@ test('Inbox triage, paused with its workflow, has no upcoming runs and two Done 
   page,
   checkA11y,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 1000 });
+  await resizeAndSettle(page, { width: 1280, height: 1000 });
   await openSchedule(page, 'Inbox triage');
   const list = runsList(page);
 
@@ -785,7 +786,7 @@ test('Release notes digest: a failed run says where it stopped and why, in one l
   page,
   checkA11y,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 1000 });
+  await resizeAndSettle(page, { width: 1280, height: 1000 });
   await openSchedule(page, 'Release notes digest');
   const list = runsList(page);
 
@@ -815,7 +816,7 @@ for (const width of WIDTHS) {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width, height: 1000 });
+    await resizeAndSettle(page, { width, height: 1000 });
     await openSchedule(page, 'Release notes digest');
     const main = page.locator('main');
 
@@ -982,7 +983,7 @@ for (const width of WIDTHS) {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width, height: 1000 });
+    await resizeAndSettle(page, { width, height: 1000 });
     await answerGoingRun(page);
     await openSchedule(page, 'Release notes digest');
     const main = page.locator('main');
@@ -1055,7 +1056,7 @@ for (const width of WIDTHS) {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width, height: 1000 });
+    await resizeAndSettle(page, { width, height: 1000 });
     await openSchedule(page, 'Weekly refund audit');
     const main = page.locator('main');
 
@@ -1120,7 +1121,7 @@ test('Daily summary shown stale: the summary drops "in 16 hours", the runs are a
   ]) {
     pageErrors.expectEvery({ pattern, reason: 'the test took the page’s network away on purpose' });
   }
-  await page.setViewportSize({ width: 1280, height: 1000 });
+  await resizeAndSettle(page, { width: 1280, height: 1000 });
   await openSchedule(page, 'Daily summary');
   const main = page.locator('main');
   const summary = main.getByTestId('schedule-summary');

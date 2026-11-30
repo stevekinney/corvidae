@@ -9,6 +9,7 @@ import type { APIRequestContext, Page } from '@playwright/test';
 import { readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { AGENT_EDITOR_COPY, AGENT_PAGE_COPY } from '../../src/app/copy/agents.ts';
 import { VIEW_COPY } from '../../src/app/copy/view-pages.ts';
 import {
@@ -122,7 +123,7 @@ test.describe('a new agent', () => {
       request,
       checkA11y,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       created.add('e2e-new-agent');
       await page.goto('/agents/new');
       await expect(editor(page)).toHaveAttribute('data-state', 'ready');
@@ -213,7 +214,7 @@ test.describe('a new agent', () => {
   test('shows every field, and a way to save, at 1280 by 812 without scrolling', async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 1280, height: 812 });
+    await resizeAndSettle(page, { width: 1280, height: 812 });
     await page.goto('/agents/new');
     await expect(editor(page)).toHaveAttribute('data-state', 'ready');
     for (const field of [
@@ -245,7 +246,7 @@ test.describe('a new agent', () => {
       request,
       checkA11y,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await page.goto('/agents/new');
       await expect(editor(page)).toHaveAttribute('data-state', 'ready');
       const catalog = await readCatalog(request);
@@ -406,7 +407,7 @@ test.describe('a new agent on a host with no model provider', () => {
       request,
       checkA11y,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       const catalog = await readCatalog(request);
       // No row is one an agent could run on: a provider with no key keeps its rows, `unavailable`.
       expect(catalog.models.filter((row) => row.availability !== 'unavailable')).toEqual([]);
@@ -456,7 +457,7 @@ test.describe('an agent that exists', () => {
       request,
       checkA11y,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await makeAgent(request, 'e2e-edit');
       await page.goto('/agents/e2e-edit/edit');
       await expect(editor(page)).toHaveAttribute('data-state', 'ready');
@@ -638,7 +639,7 @@ test.describe('the delete confirmation', () => {
       request,
       checkA11y,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await makeAgent(request, 'e2e-dialog');
       await page.goto('/agents/e2e-dialog/edit');
       await page.getByRole('button', { name: copy.deleteAction }).click();
@@ -659,7 +660,7 @@ test.describe('a file that changed outside Interborough', () => {
       request,
       checkA11y,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await makeAgent(request, 'e2e-stale');
       await page.goto('/agents/e2e-stale/edit');
       await page.getByRole('textbox', { name: /^Instructions/ }).fill('Typed in the browser.');
@@ -726,7 +727,7 @@ test.describe('a file that changed outside Interborough', () => {
       request,
       checkA11y,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await makeAgent(request, 'e2e-gone');
       await page.goto('/agents/e2e-gone/edit');
       await expect(editor(page)).toHaveAttribute('data-state', 'ready');
@@ -788,7 +789,7 @@ test.describe('a file the Bureau cannot use', () => {
       request,
       checkA11y,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       const path = join(await agentDirectory(request), 'e2e-invalid.md');
       created.add('e2e-invalid');
       await writeAgentFileAtomically(
@@ -830,7 +831,7 @@ test.describe('the list of agents', () => {
       request,
       checkA11y,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       const path = join(await agentDirectory(request), 'e2e-invalid-listed.md');
       created.add('e2e-invalid-listed');
       await writeAgentFileAtomically(
@@ -908,7 +909,7 @@ test.describe('an agent that cannot be edited', () => {
       ['one defined in code', 'demo:assistant'],
     ] as const) {
       test(`is not found for ${label}, at ${width} pixels`, async ({ page, checkA11y }) => {
-        await page.setViewportSize({ width, height: 900 });
+        await resizeAndSettle(page, { width, height: 900 });
         await page.goto(`/agents/${id}/edit`);
         const notFound = VIEW_COPY['agent-editor'].notFound;
         await expect(editor(page)).toHaveAttribute('data-state', 'not-found');

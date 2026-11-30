@@ -14,6 +14,7 @@
  */
 import type { Page, Route } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
 import { assertedWidths } from './asserted-widths.ts';
 import { chooseAuditFilter } from './audit-support.ts';
@@ -86,14 +87,14 @@ const LOGGED = /\/jsonrpc/;
 
 /** Opens the log on a clock that can be moved, which the loading state needs. */
 async function openOnAClock(page: Page, width: number, address = '/health/audit'): Promise<void> {
-  await page.setViewportSize({ width, height: 900 });
+  await resizeAndSettle(page, { width, height: 900 });
   await page.clock.install({ time: SAMPLE_NOW });
   await page.goto(address);
 }
 
 /** Opens the log with the browser's clock pinned to the sample "now". */
 async function open(page: Page, width: number, address = '/health/audit'): Promise<void> {
-  await page.setViewportSize({ width, height: 900 });
+  await resizeAndSettle(page, { width, height: 900 });
   await page.clock.setFixedTime(SAMPLE_NOW);
   await page.goto(address);
 }

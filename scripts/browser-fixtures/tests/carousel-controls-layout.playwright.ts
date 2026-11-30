@@ -6,6 +6,7 @@
  * area (44px on a coarse pointer) that is a pseudo-element, not its painted size.
  */
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { fixtureRoute } from './layout-fixture.ts';
 
@@ -94,7 +95,7 @@ for (const width of [1280, 390]) {
   test(`carousel chevrons sit in gutters beside the slides and the dots are small (${width})`, async ({
     page,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await open(page);
     const result = await geometry(page.locator('#example-mount-basic .cinder-carousel'));
     expect(result.previousName).toBe('Previous');

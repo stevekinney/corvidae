@@ -23,6 +23,7 @@ import {
   SAMPLE_TIME_ZONE,
 } from '../../fixtures/sample-now.ts';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { AGENTS_COPY, AGENT_EDITOR_COPY, AGENT_PAGE_COPY } from '../../src/app/copy/agents.ts';
 import { MEMORY_COPY } from '../../src/app/copy/memory.ts';
 import { REVIEWS_COPY } from '../../src/app/copy/reviews.ts';
@@ -156,7 +157,7 @@ function decidedApprovals(now: number): Record<string, unknown>[] {
 test('[agents-row-actions-witness] /agents shows the ready file-agent action slot and provider reason', async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   await showFileBackedToolRunner(page);
 
   try {
@@ -209,7 +210,7 @@ for (const width of [1280, 375] as const) {
     test(`[agents-loading-witness] /agents reveals Status controls with its four rows at ${width}px`, async ({
       page,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await page.clock.install({ time: SAMPLE_NOW_MILLISECONDS - 1_000 });
       await page.clock.pauseAt(SAMPLE_NOW);
       const pending = Promise.withResolvers<void>();
@@ -308,7 +309,7 @@ for (const width of [375, 1280]) {
       page
         .locator('main.weft-shell-outlet')
         .evaluate((outlet) => outlet.scrollWidth <= outlet.clientWidth);
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     try {
       await createAgentFile(request, id, {
         name: 'Refund helper',
@@ -360,7 +361,7 @@ for (const width of REVIEW_STATUS_WIDTHS) {
       request,
     }) => {
       test.skip(width !== 1280, 'The phone tab select has its own compact interaction witness.');
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       const agentId = uniqueLabel('stale-hooks-agent').replaceAll(' ', '-');
       let hookId: string | undefined;
       try {
@@ -417,7 +418,7 @@ for (const width of REVIEW_STATUS_WIDTHS) {
       page,
       request,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       const id = `e2e-design-shared-delete-${String(width)}`;
       const workflow = `${id}-dependent`;
       const workflowTitle = 'Shared delete dependent';
@@ -540,7 +541,7 @@ for (const width of REVIEW_STATUS_WIDTHS) {
       page,
       request,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       const threadId = newThreadId('design-disabled-agent');
       threads.push(threadId);
       await runToEnd(request, SINGLE_MODEL_AGENT_NAME, threadId, 'Which model is this?');
@@ -586,7 +587,7 @@ for (const width of REVIEW_STATUS_WIDTHS) {
       page,
       request,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       const forgotten = uniqueLabel('Order 4471 arrived damaged');
       const forgotThread = newThreadId('design-forgot');
       threads.push(forgotThread);
@@ -653,7 +654,7 @@ for (const width of REVIEW_STATUS_WIDTHS) {
       page,
       request,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       const id = `e2e-design-restore-${String(width)}`;
       try {
         const created = await createAgentFile(request, id, {
@@ -692,7 +693,7 @@ for (const width of REVIEW_STATUS_WIDTHS) {
       page,
       request,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       const id = `e2e-design-skills-${String(width)}`;
       const directory = await agentDirectory(request);
       const references = join(directory, 'references');
@@ -738,7 +739,7 @@ for (const width of REVIEW_STATUS_WIDTHS) {
       page,
       request,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       // Held until the capture is taken, so the list is still loading.
       let release: () => void = () => {};
       const held = new Promise<void>((resolve) => {
@@ -835,7 +836,7 @@ for (const width of REVIEW_STATUS_WIDTHS) {
         pattern: loggedFailedResponse(500, /\/jsonrpc/),
         reason: 'the test answers the workflow review’s decision with a 500, for its error toast',
       });
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       // The capture fixture fixes the browser's clock to the sample world. Use that clock rather
       // than the Node runner's real time, otherwise this review can land in the browser's future.
       const now = await page.evaluate(() => Date.now());
@@ -968,7 +969,7 @@ for (const width of REVIEW_STATUS_WIDTHS) {
       page,
     }) => {
       await page.clock.setFixedTime(SAMPLE_NOW);
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       const now = await page.evaluate(() => Date.now());
       const today = now - 13 * 60_000;
       const yesterday = now - (23 * 60 + 41) * 60_000;
@@ -1148,7 +1149,7 @@ test.describe('Agent shared FormActions', () => {
       page,
       request,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       const id = `e2e-design-shared-actions-${String(width)}`;
       try {
         await createAgentFile(request, id, {
@@ -1185,7 +1186,7 @@ test.describe('Agent shared FormActions', () => {
         pattern: loggedFailedResponse(409, /\/jsonrpc/),
         reason: 'the Bureau refuses the identifier that the new agent name generated',
       });
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       let attempts = 0;
       await standIn(page, 'bureau.agents.definitions.create', async (route, call) => {
         attempts += 1;
@@ -1241,7 +1242,7 @@ test.describe('Agent shared FormActions', () => {
       page,
       request,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       const id = `e2e-design-shared-actions-held-${String(width)}`;
       let release: () => void = () => undefined;
       const held = new Promise<void>((resolve) => {
@@ -1341,7 +1342,7 @@ test.describe('Agent shared FormActions', () => {
           state: `shared FormActions, ${width} coarse pointer`,
           source: SOURCE,
         });
-        await page.setViewportSize({ width, height: 480 });
+        await resizeAndSettle(page, { width, height: 480 });
         await expect(actions).toHaveCSS('position', 'static');
         await captureForDesignReview(page, {
           route: '/agents/new',
@@ -1356,7 +1357,7 @@ test.describe('Agent shared FormActions', () => {
     page,
     request,
   }) => {
-    await page.setViewportSize({ width: 768, height: 900 });
+    await resizeAndSettle(page, { width: 768, height: 900 });
     const id = 'e2e-design-shared-actions-try';
     try {
       await createAgentFile(request, id, {
