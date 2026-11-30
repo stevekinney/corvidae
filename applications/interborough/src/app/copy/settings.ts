@@ -505,6 +505,11 @@ export const STORAGE_COPY = {
     changedUnderYou:
       'The value changed after it was opened, so nothing was written. Open the key again to see what it holds now.',
     deleteFailed: 'The key was not deleted.',
+    deleteFailedTitle: 'Couldn’t delete the key.',
+    deleteUnconfirmed:
+      'The server did not answer after the delete was sent. The key may have been deleted. Close and refresh before deciding again.',
+    deleteUnconfirmedTitle: 'Couldn’t confirm whether the key was deleted.',
+    closeAndRefresh: 'Close and refresh',
     saved: (key: string): string => `Saved ${key}`,
     deleted: (key: string): string => `Deleted ${key}`,
   },
