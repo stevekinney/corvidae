@@ -34,8 +34,9 @@
     Button,
     Callout,
     ConfirmDialog,
-    DescriptionList,
     ErrorState,
+    Inspector,
+    InspectorRow,
     Link,
     PageHeader,
     Skeleton,
@@ -301,20 +302,22 @@
       zone,
       viewer: principalStore?.principal?.subject,
     })}
-    <!-- While the server gives no answer the shell holds every control that changes something; this
-         region is how Edit and Stop goal join them, with the reason drawn beneath those actions. -->
+    <!-- StaleRegion associates the disabled actions with the reason beneath the header. -->
     {#snippet status()}
       <StatusDot {word} />
     {/snippet}
     {#snippet headerActions()}
       <div class="ib-goal__actions" data-testid="goal-actions">
         <div class="ib-goal__buttons">
-          <Button
-            variant="secondary"
-            href={router.href(goalEditPath(found.goalRunId))}
-            mutating
-            label={copy.editAction}
-          />
+          {#if connection.unreachable}
+            <Button variant="secondary" disabled mutating label={copy.editAction} />
+          {:else}
+            <Button
+              variant="secondary"
+              href={router.href(goalEditPath(found.goalRunId))}
+              label={copy.editAction}
+            />
+          {/if}
           {#if actions.startAgain}
             <span class="ib-goal__start-again">
               <Button
@@ -332,6 +335,7 @@
             <Button
               variant="secondary"
               onclick={() => (confirmingStop = true)}
+              disabled={connection.unreachable}
               mutating
               data-changes
             >
@@ -364,33 +368,29 @@
         href={router.href(copy.connectProviderPath)}>{copy.connectProvider}</a
       >
     {/snippet}
-    {#snippet offlineReason()}
-      <span class="ib-goal__reason" id={offlineReasonId} data-testid="goal-offline-reason">
-        {copy.offlineReason}
-      </span>
-    {/snippet}
-    {#snippet headerActionsNote()}
-      {#if connection.unreachable}
-        {@render offlineReason()}
-      {/if}
-      {#if actions.startAgain && needsProvider}
-        {@render providerReason()}
-      {/if}
-    {/snippet}
     <StaleRegion
       stale={connection.unreachable}
       describedBy={connection.unreachable ? offlineReasonId : undefined}
     >
-      <PageHeader
-        title={name ?? copy.loadingTitle}
-        headingLevel={1}
-        {status}
-        statusPlacement={connection.unreachable ? 'below' : 'inline'}
-        actions={headerActions}
-        {...connection.unreachable || (actions.startAgain && needsProvider)
-          ? { actionsNote: headerActionsNote }
-          : {}}
-      />
+      <div>
+        <PageHeader
+          title={name ?? copy.loadingTitle}
+          headingLevel={1}
+          {status}
+          statusPlacement={connection.unreachable ? 'below' : 'inline'}
+          actions={headerActions}
+          actionsNote={actions.startAgain && needsProvider ? providerReason : undefined}
+        />
+        {#if connection.unreachable}
+          <p
+            class="ib-goal__reason ib-goal__offline-reason"
+            id={offlineReasonId}
+            data-testid="goal-offline-reason"
+          >
+            {copy.offlineReason}
+          </p>
+        {/if}
+      </div>
 
       {#if connection.unreachable && !restartActivity.active}
         <Banner
@@ -439,7 +439,22 @@
         />
         <aside class="ib-goal__details" aria-labelledby={`${uid}-details`}>
           <h2 class="ib-goal__details-heading" id={`${uid}-details`}>{copy.detailsHeading}</h2>
-          <DescriptionList items={facts} variant="facts" data-testid="goal-facts" />
+          <Inspector data-testid="goal-facts">
+            {#each facts as fact (fact.term)}
+              <InspectorRow label={fact.term}>
+                {#snippet value()}
+                  {fact.definition}
+                  {#if fact.validator !== undefined}
+                    <span class="ib-goal__validator"
+                      ><code>{fact.validator.name}</code>, {copy.validatorVersion(
+                        fact.validator.version,
+                      )}</span
+                    >
+                  {/if}
+                {/snippet}
+              </InspectorRow>
+            {/each}
+          </Inspector>
         </aside>
       </div>
     </StaleRegion>
@@ -540,6 +555,16 @@
     margin: 0;
     font-size: var(--cinder-text-sm);
     color: var(--cinder-text-muted);
+  }
+
+  .ib-goal__offline-reason {
+    margin-block-start: var(--cinder-space-1);
+  }
+
+  .ib-goal__validator {
+    display: block;
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-sm);
   }
 
   .ib-goal :global(.ib-goal__note) {
