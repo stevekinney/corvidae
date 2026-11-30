@@ -17,6 +17,7 @@ import {
   type DefinitionEntry,
   type DefinitionSource,
   type SiblingRead,
+  type SiblingWrite,
   SourceReadOnlyError,
   type WorkflowSource,
 } from './definition-source';
@@ -155,10 +156,42 @@ export function layeredAgentSource(sources: readonly AgentSource[]): AgentSource
     return holder.readSibling(path, options);
   }
 
+  async function writableSiblingOwner(
+    definitionId: string | undefined,
+  ): Promise<AgentSource | undefined> {
+    if (definitionId !== undefined && isNamespacedIdentifier(definitionId)) {
+      throw new SourceReadOnlyError(definitionId, namespaceOf(definitionId));
+    }
+    return definitionId === undefined || layers.owners.length === 1
+      ? layers.owners[0]
+      : ((await ownerHolding(layers.owners, definitionId)) ?? layers.owners[0]);
+  }
+  async function writeSibling(
+    path: string,
+    bytes: Uint8Array,
+    options?: { readonly definitionId?: string | undefined },
+  ): Promise<SiblingWrite> {
+    const target = await writableSiblingOwner(options?.definitionId);
+    if (target?.writeSibling === undefined) {
+      throw new SourceReadOnlyError(path, 'owner');
+    }
+    return await target.writeSibling(path, bytes, options);
+  }
+  async function deleteSibling(
+    path: string,
+    write: SiblingWrite,
+    options?: { readonly definitionId?: string | undefined },
+  ): Promise<void> {
+    const target = await writableSiblingOwner(options?.definitionId);
+    if (target?.deleteSibling === undefined) return;
+    await target.deleteSibling(path, write, options);
+  }
+
   return {
     ...layeredDefinitionSource(layers),
     kind: 'agent',
     readSibling,
+    ...(layers.owners.length === 0 ? {} : { writeSibling, deleteSibling }),
     ...(Object.keys(tools).length === 0 ? {} : { tools }),
     ...(polls.length === 0 ? {} : { referencePollMilliseconds: Math.min(...polls) }),
   };

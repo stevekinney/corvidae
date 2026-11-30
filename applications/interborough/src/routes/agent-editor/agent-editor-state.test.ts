@@ -266,6 +266,19 @@ describe('the reference documents of a saved agent (row 41t)', () => {
     expect(form.referencesKept).toEqual(['references/shipping-zones.pdf']);
   });
 
+  test('shows an uploaded document immediately without discarding a pending removal', () => {
+    const form = withDocuments();
+    form.removeReference('references/refund-policy.md');
+    form.addReference('references/researcher/guide.md', 'hash-after-upload');
+
+    expect(form.hash).toBe('hash-after-upload');
+    expect(form.referencesKept).toEqual([
+      'references/shipping-zones.pdf',
+      'references/researcher/guide.md',
+    ]);
+    expect(form.changedParts).toEqual([AGENT_EDITOR_COPY.edit.references.heading]);
+  });
+
   test('are not removed from a copy, which is created with the original’s documents whole', () => {
     const form = withDocuments('copy');
     form.removeReference('references/refund-policy.md');

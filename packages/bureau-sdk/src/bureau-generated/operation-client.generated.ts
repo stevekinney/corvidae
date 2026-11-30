@@ -52,6 +52,7 @@ import {
  */
 export const CATALOG_OPERATION_NAMES = [
   'bureau.agents.catalog',
+  'bureau.agents.definitions.addreference',
   'bureau.agents.definitions.create',
   'bureau.agents.definitions.delete',
   'bureau.agents.definitions.duplicate',
@@ -239,6 +240,7 @@ export type CatalogOperationName = (typeof CATALOG_OPERATION_NAMES)[number];
  */
 export const CLIENT_OPERATION_NAMES = [
   'bureau.agents.catalog',
+  'bureau.agents.definitions.addreference',
   'bureau.agents.definitions.create',
   'bureau.agents.definitions.delete',
   'bureau.agents.definitions.duplicate',

@@ -352,7 +352,7 @@ export class AgentEditorState {
    * lands in the directory they sit in (a plugin's agent is refused by the Bureau); a trial runs
    * without them, because there is no file for them to sit beside.
    */
-  readonly references: readonly string[];
+  references = $state<readonly string[]>([]);
 
   /**
    * The reference documents a person removed from a saved agent's form (row 41t). The documents
@@ -735,6 +735,20 @@ export class AgentEditorState {
     if (this.mode !== 'edit' || !this.references.includes(path)) return;
     if (this.#removedReferences.includes(path)) return;
     this.#removedReferences = [...this.#removedReferences, path];
+  }
+
+  /** Applies a completed document upload without replacing the fields a person is editing. */
+  addReference(path: string, hash: string): void {
+    if (this.mode !== 'edit' || this.references.includes(path)) return;
+    this.references = [...this.references, path];
+    this.hash = hash;
+    if (this.#baseline !== undefined) {
+      this.#baseline = {
+        ...this.#baseline,
+        references:
+          this.#baseline.references === '' ? path : `${this.#baseline.references}\n${path}`,
+      };
+    }
   }
 
   /** The ids of the guardrails the form holds, in the order typed (the Edit form's read-only line, row 41w). */

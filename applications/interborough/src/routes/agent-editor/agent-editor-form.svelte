@@ -37,6 +37,7 @@
   import {
     Button,
     EmptyState,
+    FileUpload,
     FormActions,
     FormSection,
     Input,
@@ -80,6 +81,9 @@
     savedName?: string;
     /** The size in bytes of each reference document, as the Bureau reports them (row 41t). */
     referenceSizes?: readonly { readonly path: string; readonly size: number }[] | null;
+    /** Uploads one document into the saved agent's reserved reference directory. */
+    onAddReference?: ((file: File) => void) | undefined;
+    uploadingReference?: boolean;
   }
 
   let {
@@ -94,6 +98,8 @@
     savedRevision,
     savedName = '',
     referenceSizes = null,
+    onAddReference,
+    uploadingReference = false,
   }: Props = $props();
 
   const copy = AGENT_EDITOR_COPY;
@@ -284,6 +290,24 @@
             {/each}
           </ul>
         {/if}
+        <FileUpload
+          id="agent-reference-upload"
+          variant="compact"
+          accept="text/plain,text/markdown,.txt,.md"
+          maxSize={64 * 1024}
+          maxFiles={1}
+          browseLabel={copy.edit.references.add}
+          description="or drop files here, text or Markdown, up to 64 KB"
+          disabled={saving || uploadingReference}
+          onFilesAccepted={(files) => {
+            const file = files[0];
+            if (file !== undefined) onAddReference?.(file);
+          }}
+          rejectionMessage={({ file, reason }) =>
+            reason === 'too-large'
+              ? `${file.name} is too large; documents can be up to 64 KB. Nothing was added.`
+              : `${file.name} must be text or Markdown. Nothing was added.`}
+        />
       </FormSection>
     </div>
   {/if}

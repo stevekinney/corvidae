@@ -150,6 +150,7 @@ export type BureauAgentDefinitionsOperationHost = BureauOwnershipHost & {
       | 'overrides'
       | 'create'
       | 'update'
+      | 'addReference'
       | 'delete'
       | 'duplicate'
       | 'try'
@@ -774,6 +775,50 @@ const updateInput = z.object({
   id: agentIdentifier,
   expectedHash: hash,
   definition: definitionInputSchema,
+});
+
+const addReferenceInput = z.object({
+  id: agentIdentifier,
+  expectedHash: hash,
+  name: z.string().min(1).max(255),
+  content: z.string(),
+});
+const addReferenceResultSchema = writeResultSchema.extend({ path: z.string() });
+
+/** Adds one new UTF-8 text reference document beside an editable saved agent. */
+export const agentDefinitionsAddReferenceOperation = defineOperation<
+  typeof addReferenceInput,
+  typeof addReferenceResultSchema,
+  BureauAgentDefinitionsOperationHost
+>({
+  name: 'bureau.agents.definitions.addreference',
+  authorize: authorizeWorkspaceOperation('bureau.agents.definitions.addreference'),
+  mcpExposable: false,
+  summary: 'Add an agent reference document',
+  description:
+    'Adds a UTF-8 text document up to 64 KiB beside an editable saved agent and records its reserved path in that agent’s definition. PDF files and a document with a name already used by that agent are refused. The caller sends the hash it read; a changed agent file is answered StaleRevision and is not replaced. Requires bureau.agents:write unless the caller owns the deployment’s agents.',
+  destructive: true,
+  tags: ['Agents'],
+  inputSchema: addReferenceInput,
+  outputSchema: addReferenceResultSchema,
+  producibleFaults: ['InvalidParams', 'NotFound', 'StaleRevision', 'Conflict', 'Unprocessable'],
+  access: { kind: 'authenticated' },
+  discoverable: true,
+  transports,
+  unknownKeyPolicy,
+  invoke: async ({ input, host, principal }) => {
+    const definitions = requireWritableAgent(host, principal, input.id);
+    try {
+      const result = await definitions.agents.addReference(input.id, input.name, input.content, {
+        expectedHash: input.expectedHash,
+        savedBy: ownerOfPrincipal(principal),
+      });
+      await audit(host, principal, 'agent.updated', result, input.expectedHash);
+      return result;
+    } catch (error) {
+      return faultOf(error, input.id, input.expectedHash);
+    }
+  },
 });
 
 export const agentDefinitionsUpdateOperation = defineOperation<
@@ -1431,6 +1476,7 @@ export const agentsTryOperation = defineOperation<
 export const bureauAgentDefinitionsOperations = [
   agentDefinitionsCreateOperation,
   agentDefinitionsUpdateOperation,
+  agentDefinitionsAddReferenceOperation,
   agentDefinitionsDeleteOperation,
   agentDefinitionsDuplicateOperation,
   agentDefinitionsGetOperation,

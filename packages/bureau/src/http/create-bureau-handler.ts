@@ -453,6 +453,7 @@ export type BureauHandlerSource = Pick<
     | 'overrides'
     | 'create'
     | 'update'
+    | 'addReference'
     | 'delete'
     | 'duplicate'
     | 'try'
