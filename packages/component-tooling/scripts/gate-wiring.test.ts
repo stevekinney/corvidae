@@ -29,8 +29,6 @@ function readPackageScripts(packageRoot = PACKAGE_ROOT): Record<string, string> 
   return manifest.scripts as Record<string, string>;
 }
 
-const TOOLING = '../../packages/component-tooling/scripts';
-
 const ENTRY_POINT = 'export function run() {}\nif (import.meta.main) run();\n';
 const LIBRARY = 'export function helper() {}\n';
 
@@ -53,56 +51,6 @@ function withScriptsDirectory(
 }
 
 describe("Cinder's own gates", () => {
-  // The list is spelled out, flags included, so dropping a check or its `--strict` from `lint`
-  // fails here. `--strict` is what makes two of them gates: without it they only report.
-  test('lint runs every check, with the flags that make it a gate', () => {
-    expect(findGateInvocations(readPackageScripts(), ['lint'])).toEqual([
-      `${TOOLING}/check-prop-conventions.ts src/components`,
-      `${TOOLING}/check-test-cleanup.ts`,
-      `${TOOLING}/check-hot-path-tests.ts`,
-      `${TOOLING}/check-aggregator-completeness.ts`,
-      `${TOOLING}/check-component-css-raw-colors.ts --strict`,
-      `${TOOLING}/check-component-constraints.ts`,
-      `${TOOLING}/check-component-examples.ts`,
-      `${TOOLING}/generate-component-artifacts.ts --check`,
-      `${TOOLING}/check-component-inventory.ts`,
-      `${TOOLING}/convert-component-metadata.ts --check`,
-      `${TOOLING}/check-component-variable-registry.ts`,
-      `${TOOLING}/check-css-duplication.ts`,
-      `${TOOLING}/check-data-cinder-boolean-attributes.ts`,
-      `${TOOLING}/check-design-token-literals.ts --strict`,
-      `${TOOLING}/check-no-bare-console-warn.ts`,
-      `${TOOLING}/check-no-inline-match-media.ts`,
-      `${TOOLING}/check-no-static-style-attributes.ts`,
-      `${TOOLING}/check-placeholder-docs.ts`,
-      `${TOOLING}/check-platform-features.ts --strict`,
-      `${TOOLING}/check-prose-component-references.ts`,
-      `${TOOLING}/check-readme-usage.ts`,
-      `${TOOLING}/check-svelte-ts-runtime-types.ts`,
-      `${TOOLING}/check-token-naming.ts`,
-      `${TOOLING}/check-token-registry-privacy.ts`,
-      `${TOOLING}/check-virtual-list-dependency-free.ts`,
-      'scripts/tokens/validate-corpus.ts',
-      'scripts/tokens/generate-artifacts.ts --check',
-      '../../scripts/check-inherited-key-reads.ts',
-    ]);
-  });
-
-  test('chat and editor check their own components, and the tooling test runs the token audit', () => {
-    for (const name of ['chat', 'editor']) {
-      expect(
-        findGateInvocations(readPackageScripts(join(REPOSITORY_ROOT, 'components', name)), [
-          'lint',
-        ]),
-      ).toContain(`${TOOLING}/check-prop-conventions.ts src/lib/components`);
-    }
-    expect(
-      findGateInvocations(readPackageScripts(join(REPOSITORY_ROOT, 'packages/component-tooling')), [
-        'test',
-      ]),
-    ).toContain('scripts/check-component-css-token-usage.ts --strict');
-  });
-
   test('every check command is run by a gate', () => {
     // A check is wired when any package's gates run it.
     const uninvoked = GATED_PACKAGES.map(

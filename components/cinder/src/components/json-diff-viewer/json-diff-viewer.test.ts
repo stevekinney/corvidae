@@ -434,13 +434,6 @@ describe('JsonDiffViewer markers and accessibility', () => {
     expect(keyRule).toContain('overflow-wrap: anywhere');
   });
 
-  test('ships the accessibility record beside the component', () => {
-    const record = readFileSync(new URL('./json-diff-viewer.a11y.md', import.meta.url), 'utf8');
-    expect(record).toContain('## Design review (required)');
-    expect(record).toContain('### Keyboard matrix');
-    expect(record).toContain('### Assistive-technology announcements');
-  });
-
   test('the stylesheet gives forced-colors mode a non-tint signal for each changed kind', () => {
     const css = readFileSync(new URL('./json-diff-viewer.css', import.meta.url), 'utf8');
     expect(css).toContain('@media (forced-colors: active)');

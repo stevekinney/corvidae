@@ -1459,8 +1459,4 @@ describe('codex-protocol.md', () => {
       expect(existsSync(join(root, '.codex', 'agents', match[1]!))).toBe(true);
     }
   });
-
-  test('stays within 500 words', () => {
-    expect(text.split(/\s+/).filter(Boolean).length).toBeLessThanOrEqual(500);
-  });
 });

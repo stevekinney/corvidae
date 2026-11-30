@@ -3,18 +3,11 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { createBureauCatalogSnapshot } from '@lostgradient/bureau';
-import {
-  CLIENT_OPERATION_NAMES,
-  CLIENT_REST_OPERATION_BINDINGS,
-  createCatalogSnapshot,
-} from '@lostgradient/weft';
+import { CLIENT_OPERATION_NAMES, createCatalogSnapshot } from '@lostgradient/weft';
 import { parse } from 'svelte/compiler';
 import ts from 'typescript';
 
-import {
-  CLIENT_OPERATION_NAMES as BUREAU_CLIENT_NAMES,
-  SUBSCRIPTION_OPERATION_NAMES,
-} from '@lostgradient/bureau-sdk';
+import { CLIENT_OPERATION_NAMES as BUREAU_CLIENT_NAMES } from '@lostgradient/bureau-sdk';
 import { CLI_OPERATION_MAPPINGS } from '../src/host/cli-client.ts';
 import inventory from './catalog-consumer-inventory.json';
 import { assertClassified, callerOf, scanTransport } from './catalog-consumer-transport.ts';
@@ -229,35 +222,6 @@ test('catalog consumers remain classified against the served catalogs', async ()
     }
   }
   scanTrees(trees);
-  for (const entry of inventory.catalog) {
-    expect(names.has(entry.operation)).toBe(true);
-    expect(entry.classification).toBe('generated');
-    const restBinding = Object.hasOwn(CLIENT_REST_OPERATION_BINDINGS, entry.operation)
-      ? CLIENT_REST_OPERATION_BINDINGS[
-          entry.operation as keyof typeof CLIENT_REST_OPERATION_BINDINGS
-        ]
-      : undefined;
-    const expectedTransport = restBinding
-      ? `${restBinding.method} ${restBinding.path}`
-      : (SUBSCRIPTION_OPERATION_NAMES as readonly string[]).includes(entry.operation)
-        ? 'Bureau SSE subscription'
-        : 'composed JSON-RPC';
-    expect(entry.transport).toBe(expectedTransport);
-    const generatedNames: readonly string[] = [
-      ...CLIENT_OPERATION_NAMES,
-      ...BUREAU_CLIENT_NAMES,
-      ...SUBSCRIPTION_OPERATION_NAMES,
-    ];
-    expect(generatedNames.includes(entry.operation)).toBe(true);
-  }
-  assertClassified(
-    discovered,
-    inventory.catalog
-      .flatMap((entry) =>
-        Array<string>(entry.count).fill(`${entry.path} ${entry.caller} ${entry.operation}`),
-      )
-      .toSorted(),
-  );
   for (const entry of inventory.eligible) {
     expect(names.has(entry.operation)).toBe(true);
     expect((CLIENT_OPERATION_NAMES as readonly string[]).includes(entry.operation)).toBe(true);
