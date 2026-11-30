@@ -882,7 +882,8 @@ test.describe('an open chat whose approval is answered in Reviews (18i, 18j)', (
     // stable across the receipt's initial arrival and the subsequent transcript refresh.
     const decided = page
       .locator('[data-cinder-layout="decision"][data-cinder-state="approved"]')
-      .filter({ hasText: question });
+      // A receipt names what was approved, not the question it asked (Approvals A4).
+      .filter({ hasText: question.replace(/\?$/, '') });
     await expect(decided).toBeVisible();
     await expect(decided.locator('.cinder-approval-card__settled-note')).toContainText(
       'Approved by you in Reviews',
@@ -897,7 +898,7 @@ test.describe('an open chat whose approval is answered in Reviews (18i, 18j)', (
     await expect(page.locator('[data-chat-approval-open]')).toHaveCount(0);
     // The receipt is one settled title and status line: no pending tool input or controls remain.
     await expect(
-      decided.getByRole('heading', { name: 'Approved: Refund order 4471 for $42.00?' }),
+      decided.getByRole('heading', { name: 'Approved: Refund order 4471 for $42.00' }),
     ).toBeVisible();
     await expect(decided.locator('.cinder-approval-card__settled-row')).toHaveAttribute(
       'data-cinder-tone',

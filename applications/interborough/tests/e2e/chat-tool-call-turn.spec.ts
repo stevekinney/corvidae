@@ -142,7 +142,7 @@ async function openLongTurn(page: Page, request: APIRequestContext, height = 110
   await resizeAndSettle(page, { width: 1280, height });
   await page.goto(`/chats/${TOOL_CALL_TURN_THREAD}`);
   await expect(page.locator('[data-view="chat"]')).toHaveAttribute('data-state', 'ready');
-  await expect(rail(page)).toBeVisible();
+  await expect(rail(page).first()).toBeVisible();
   await expect(page.locator('[data-chat-approval-open]')).toBeVisible();
 }
 
@@ -268,10 +268,12 @@ test.describe('the long turn beside the chat list (21o, 21p, 21q)', () => {
       ),
     ).toBeVisible();
 
-    // One group for the turn (COR-2723): Chat's header counts the steps that worked of all thirty,
-    // and says the failed one; the group opens on its problem.
-    const header = rail(page).locator('.chat-tool-call-summary');
-    await expect(header).toContainText('of 30 steps');
+    // One group for the turn's contiguous steps (COR-2723): Chat's header counts the steps that
+    // worked of the group's 28 and says the failed one; the group opens on its problem. The
+    // approved refund keeps its own group, with its receipt, and the waiting one stands after it.
+    await expect(rail(page)).toHaveCount(3);
+    const header = rail(page).first().locator('.chat-tool-call-summary');
+    await expect(header).toContainText('27 of 28 steps');
     await expect(header).toContainText('1 failed');
     await expect(rail(page).locator('.chat-tool-call-item')).not.toHaveCount(0);
     await expect(rowOf(page, 'search-orders').first()).toBeVisible();
@@ -339,7 +341,8 @@ test.describe('the shipped turn display is Chat’s one timeline (21a, 21b, 21c)
     request,
   }) => {
     await openLongTurn(page, request);
-    await expect(rail(page).locator('.chat-tool-call-toggle[aria-expanded]')).toHaveCount(1);
+    // Each group's header is one disclosure.
+    await expect(rail(page).locator('.chat-tool-call-toggle[aria-expanded]')).toHaveCount(3);
     await expect(openChat(page).getByRole('tree')).toHaveCount(0);
     // Every step is a disclosure of its own, closed until chosen.
     await expect(railRows(page).filter({ has: page.locator('[aria-expanded]') })).toHaveCount(0);

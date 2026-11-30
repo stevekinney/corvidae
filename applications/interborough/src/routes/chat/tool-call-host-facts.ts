@@ -61,6 +61,8 @@ export function toolCallFacts(
       facts.resultLine = interruptedWords(entry);
       break;
     case 'denied':
+      // A refusal the run reported as an error result is a denial, not a failure.
+      facts.status = 'denied';
       facts.resultLine = entry.summary || CHAT_COPY.tools.denied;
       break;
     case 'failed':

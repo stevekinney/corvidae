@@ -146,14 +146,20 @@ test.describe('a tool approval', () => {
     await expect(
       rail.locator('.chat-tool-call-row').filter({ hasText: 'Lookup order' }).last(),
     ).toBeAttached();
+    // The seeded turn's decided refund keeps its own group beside the one that waits (its receipt
+    // stays in the transcript), so only the waiting refund's step says it waits.
     await expect(
-      rail.locator('.chat-tool-call-row').filter({ hasText: 'Issue refund' }),
-    ).toContainText('Waiting for approval');
+      rail
+        .locator('.chat-tool-call-row')
+        .filter({ hasText: 'Issue refund' })
+        .filter({ hasText: 'Waiting for approval' }),
+    ).toHaveCount(1);
     await expect(conversation(page).getByText(/^Used \d+ tools/)).toHaveCount(0);
-    // A step names its tool in muted monospace after its sentence (design row M2).
+    // A step names its tool in muted monospace after its sentence (design row M2): the decided
+    // refund and the waiting one.
     await expect(
       conversation(page).locator('code.chat-tool-call-name').filter({ hasText: 'issue-refund' }),
-    ).toHaveCount(1);
+    ).toHaveCount(2);
     // The seeded turn already submitted one refund, so its pending reply is present on load.
     await expect(conversation(page).getByText(REFUNDED)).toHaveCount(1);
     // Chat's own card for the approval is not in the transcript: there is one place to decide.
@@ -270,7 +276,9 @@ test.describe('a turn’s tool calls', () => {
       await page.goto(`/chats/${threadId}`);
 
       await expect(page.locator('.chat-tool-call-row')).toHaveCount(2);
-      await expect(page.locator('.chat-tool-call-timeline')).toBeVisible();
+      // The decided refund keeps its own group beside the lookup's.
+      await expect(page.locator('.chat-tool-call-timeline')).toHaveCount(2);
+      await expect(page.locator('.chat-tool-call-timeline').first()).toBeVisible();
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
       ).toBe(true);

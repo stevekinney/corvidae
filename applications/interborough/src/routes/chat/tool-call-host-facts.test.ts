@@ -133,6 +133,13 @@ describe('what the page says of a call beyond its messages', () => {
     expect(toolCallFacts(entry(), { decisions })).not.toHaveProperty('retry');
   });
 
+  test('reads a refusal the run reported as an error as denied, never failed', () => {
+    expect(toolCallFacts(entry({ state: 'denied', summary: '' }), { decisions })).toMatchObject({
+      status: 'denied',
+      resultLine: 'Denied',
+    });
+  });
+
   test('pins a finished call whose plugin panel the page draws, so its group opens on it', () => {
     expect(toolCallFacts(entry(), { decisions, opensPanel: true }).pinned).toBe(true);
     expect(toolCallFacts(entry(), { decisions }).pinned).toBeUndefined();

@@ -20,6 +20,7 @@ import { designReviewColorScheme } from '../../scripts/environment-configuration
 import { CHAT_COPY } from '../../src/app/copy/chat.ts';
 import { openStatesChat } from './chat-states-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
+import { expandToolCalls } from './expand-tool-calls.ts';
 import { expect, test } from './fixtures.ts';
 import { trailingEdgesShared } from './list-edges.ts';
 import { readBoxes } from './read-boxes.ts';
@@ -59,6 +60,8 @@ async function openAt(
   expect(page.viewportSize()).toEqual({ width, height: 900 });
   await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
   await expect(card(page)).toBeVisible();
+  // The card's group of steps is closed while the approval waits; a person opens it to read its step.
+  await expandToolCalls(page);
 }
 
 test.describe('the approval on a chat (/chats/:chat)', () => {
