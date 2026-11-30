@@ -2,10 +2,8 @@
 // The design verdict a head carries into landing (`landing-evidence.ts`).
 //
 // Usage:
-//   bun scripts/chef/design-verdict.ts record --head <sha> --file <rows file> --capture <capture directory>
-//     --ledger <coverage ledger> --state-directory <dir>
 //   bun scripts/chef/design-verdict.ts record --head <sha> --file <rows file> --capture-diff <diff-report.json>
-//     [--capture-screens <file>] [--fixture-diff <diff-report.json> --fixture-screens <file>]
+//     [--capture-screens <file>] [--additional-captures <file>] [--fixture-diff <diff-report.json> --fixture-screens <file>]
 //     --state-directory <dir>
 //
 // The comparison form records one verdict per changed, added, removed or resized screen:
@@ -16,7 +14,7 @@
 // `<head>.capture-screens.txt` and, when supplied, `<head>.fixture-diff.json` and
 // `<head>.fixture-screens.txt` under `<state directory>/design-verdicts/`. It writes
 // `<head>.comparison.json` last, with each report's baseline SHA and both input digests.
-// The comparison form cannot be combined with --capture, --ledger, --exclusions or --base.
+// The capture scope is copied from scope.json beside the capture report after verifying its report digest.
 // Exit 0 recorded (including a blocking comparison), 1 refused, 2 invalid usage.
 //
 // The coordinator runs `record` after the design-reviewer's verdict. `--file` is the verdicts file of
@@ -27,24 +25,6 @@
 // when every row is `matches` or `deferred`; `record` accepts every known word, because a failing
 // verdict is a verdict too.
 //
-// The review's coverage ledger (`design-coverage.ts`) comes with it. An incomplete ledger is refused,
-// because a review that never judged a capture has not happened. A complete ledger that blocks
-// approval (a screen judged wrong or unsure, a sweep that found something, a state not captured) is
-// recorded as one more failing row, `coverage-ledger`, so landing refuses the head. The ledger is
-// kept beside the verdicts as `<head>.ledger`. Exit 0 recorded, 1 refused, 2 invalid usage.
-//
-// Optional `--base <sha> --exclusions <json>` accepts a coordinator attestation. Its JSON contains
-// `head`, `base`, `verdictDigest`, `ledgerDigest`, and `exclusions`. Digests are SHA-256 of the
-// exact file bytes. Each entry contains `fingerprint`, `baselineEvidence`, `ownerApproval`, and
-// `issue`. Fingerprint is SHA-256 of `verdict\n<exact row>` or `ledger\n<exact row>`. The owner
-// approval is a Linear comment URL and the issue is a lost-gradient Linear issue URL. The trusted
-// coordinator must verify the owner comment, issue and baseline evidence before attesting. Only
-// individual drifted, wrong or found rows can be excluded; all other blockers still block. Landing
-// rechecks the base and the full evidence bindings, and the original review remains in the state.
-// An exclusion covers its whole row: attest it only when every defect in that row has the same
-// exact approval and linked issue. A mixed row with an unapproved or differently tracked defect
-// must remain unexcluded and blocking.
-
 import { createHash } from 'node:crypto';
 import {
   linkSync,
@@ -60,11 +40,8 @@ import { dirname, join, resolve } from 'node:path';
 
 import { z } from 'zod';
 
-import { checkLedger } from './design-coverage.ts';
-import { designDigest, exclusionResult } from './design-exclusions.ts';
+import { additionalCapturesFile, decodeCaptureScope } from './comparison-capture-scope.ts';
 import { emitResult, parseOptions, UsageError } from './process-runner.ts';
-
-export { UsageError };
 
 /** Every verdict word a row can carry (`.agents/skills/design-review/references/findings.md`). */
 export const verdictWords = [
@@ -118,23 +95,10 @@ export function failingVerdictRows(text: string): string[] {
   });
 }
 
-/** The failing row a blocking coverage ledger adds, kept within the evidence limit. */
-function coverageRow(blocking: readonly string[]): string {
-  const evidence = `approval blocked by the coverage ledger: ${blocking.join('; ')}`.replaceAll(
-    '|',
-    '/',
-  );
-  const short =
-    evidence.length <= MAXIMUM_EVIDENCE_LENGTH
-      ? evidence
-      : `${evidence.slice(0, MAXIMUM_EVIDENCE_LENGTH - 3)}...`;
-  return `coverage-ledger | unverified | ${short}`;
-}
-
 const screenStatus = z.enum(['unchanged', 'changed', 'added', 'removed', 'resized']);
 const commitSha = z.string().regex(/^[0-9a-f]{40}$/);
 const screenCounts = z.record(screenStatus, z.number().int().nonnegative());
-const diffReport = z.object({
+export const diffReport = z.object({
   beforeSha: commitSha,
   afterSha: z.string(),
   counts: screenCounts,
@@ -149,35 +113,24 @@ const comparisonSource = z.object({
   regressed: z.array(z.string().min(1)),
   unsure: z.array(z.string().min(1)),
 });
-const comparisonRecord = z.object({
+export const comparisonRecord = z.object({
   head: commitSha,
   pass: z.boolean(),
+  captureScopeDigest: sha256.optional(),
+  additionalCaptures: z.object({ digest: sha256, scopeDigests: z.array(sha256).min(1) }).optional(),
   sources: z.object({ capture: comparisonSource, fixture: comparisonSource.nullable() }),
 });
 
-function sourcesPass(sources: z.infer<typeof comparisonRecord>['sources']): boolean {
-  return Object.values(sources).every(
+/** Whether every recorded source has zero adverse screen verdicts. */
+export function sourcesPass(
+  sources: readonly (z.infer<typeof comparisonSource> | null)[],
+): boolean {
+  return sources.every(
     (source) => source === null || (source.regressed.length === 0 && source.unsure.length === 0),
   );
 }
 
-/** Check the optional landing veto carried by a recorded comparison. */
-export function comparisonProblem(text: string, head: string): string | undefined {
-  try {
-    const parsed = comparisonRecord.safeParse(JSON.parse(text));
-    if (
-      !parsed.success ||
-      parsed.data.head !== head ||
-      parsed.data.pass !== sourcesPass(parsed.data.sources)
-    )
-      return 'invalid design comparison for the head';
-    return parsed.data.pass ? undefined : 'the design comparison blocks landing';
-  } catch {
-    return 'invalid design comparison for the head';
-  }
-}
-
-/** The same-head publication fence used by both recording modes and the landing gate. */
+/** The same-head publication fence used by the recorder and landing gate. */
 export function designStagingPath(stateDirectory: string, head: string): string {
   return join(dirname(designVerdictPath(stateDirectory, head)), `.${head}.comparison-staging`);
 }
@@ -241,20 +194,14 @@ function publishEvidence(
   }
 }
 
-const legacySupplement = ['rows', 'exclusions.json'];
 const fixtureFiles = ['fixture-diff.json', 'fixture-screens.txt'];
-const comparisonFiles = [
-  'comparison.json',
-  'capture-diff.json',
-  'capture-screens.txt',
-  ...fixtureFiles,
-];
 
-function comparisonDigest(bytes: Uint8Array): string {
+/** SHA-256 of the exact recorded evidence bytes. */
+export function comparisonDigest(bytes: Uint8Array): string {
   return createHash('sha256').update(bytes).digest('hex');
 }
 
-function readScreens(path: string | undefined): Buffer {
+function readOptionalFile(path: string | undefined): Buffer | undefined {
   if (path !== undefined) {
     try {
       return readFileSync(path);
@@ -262,12 +209,23 @@ function readScreens(path: string | undefined): Buffer {
       if (!(error instanceof Error && 'code' in error && error.code === 'ENOENT')) throw error;
     }
   }
-  return Buffer.alloc(0);
+  return undefined;
 }
 
 function readComparisonSource(head: string, reportFile: string, screensFile: string | undefined) {
   try {
-    const report = readFileSync(reportFile);
+    return readComparisonSourceBytes(
+      head,
+      readFileSync(reportFile),
+      readOptionalFile(screensFile) ?? Buffer.alloc(0),
+    );
+  } catch (error) {
+    return { problems: [error instanceof Error ? error.message : String(error)] };
+  }
+}
+
+export function readComparisonSourceBytes(head: string, report: Buffer, screensBytes: Buffer) {
+  try {
     const decoded = diffReport.safeParse(JSON.parse(report.toString('utf8')));
     if (!decoded.success)
       return {
@@ -290,7 +248,6 @@ function readComparisonSource(head: string, reportFile: string, screensFile: str
     if (screenStatus.options.some((status) => observed[status] !== counts[status]))
       return { problems: ['report counts do not match its screens'] };
 
-    const screensBytes = readScreens(screensFile);
     const problems: string[] = [];
     const seen = new Set<string>();
     const regressed: string[] = [];
@@ -338,6 +295,61 @@ function readComparisonSource(head: string, reportFile: string, screensFile: str
   }
 }
 
+const additionalCaptureInputs = z
+  .array(
+    z.strictObject({
+      diff: z.string().min(1),
+      screens: z.string().min(1).optional(),
+    }),
+  )
+  .min(1);
+
+function readAdditionalCaptures(
+  list: string,
+  head: string,
+  beforeSha: string,
+  primaryScopeDigest: string,
+) {
+  const directory = dirname(list);
+  const parsed = additionalCaptureInputs.parse(JSON.parse(readFileSync(list, 'utf8')));
+  const scopeDigests = new Set([primaryScopeDigest]);
+  return parsed.map(({ diff, screens }, index) => {
+    const reportFile = resolve(directory, diff);
+    try {
+      const capture = readComparisonSourceBytes(
+        head,
+        readFileSync(reportFile),
+        screens === undefined ? Buffer.alloc(0) : readFileSync(resolve(directory, screens)),
+      );
+      if (!capture.evidence) throw new Error(capture.problems?.join('; '));
+      if (capture.evidence.beforeSha !== beforeSha)
+        throw new Error('report baseline does not match the primary capture');
+      if (Object.values(capture.evidence.counts).every((count) => count === 0))
+        throw new Error('report records an empty comparison');
+      const scope = readFileSync(join(dirname(reportFile), 'scope.json'));
+      decodeCaptureScope(scope, beforeSha, head, capture.evidence.reportDigest);
+      const scopeDigest = comparisonDigest(scope);
+      if (scopeDigests.has(scopeDigest)) throw new Error('duplicate capture scope');
+      scopeDigests.add(scopeDigest);
+      return {
+        evidence: capture.evidence,
+        scopeDigest,
+        // Encode the original bytes so recording never reserializes reports or receipts.
+        bytes: {
+          report: capture.report.toString('base64'),
+          screens: capture.screensBytes.toString('base64'),
+          scope: scope.toString('base64'),
+        },
+      };
+    } catch (error) {
+      throw new Error(
+        `additional capture ${index + 1} (${diff}): ${error instanceof Error ? error.message : String(error)}`,
+        { cause: error },
+      );
+    }
+  });
+}
+
 function recordComparison(
   head: string,
   file: string,
@@ -346,6 +358,7 @@ function recordComparison(
   captureScreens: string | undefined,
   fixtureDiff: string | undefined,
   fixtureScreens: string | undefined,
+  additionalCapturesFilePath: string | undefined,
 ): { code: number; output: string } {
   const rows = readFileSync(file);
   const problems = verdictFileProblems(rows.toString('utf8'));
@@ -358,7 +371,6 @@ function recordComparison(
     return { code: 1, output: `refused: ${problems.join('; ')}` };
 
   const sources = { capture: capture.evidence, fixture: fixture?.evidence ?? null };
-  const pass = sourcesPass(sources);
   const inputs = new Map<string, Buffer | string>([
     ['verdicts', rows],
     ['capture-diff.json', capture.report],
@@ -368,12 +380,55 @@ function recordComparison(
     inputs.set('fixture-diff.json', fixture.report);
     inputs.set('fixture-screens.txt', fixture.screensBytes);
   }
-  inputs.set('comparison.json', `${JSON.stringify({ head, pass, sources }, null, 2)}\n`);
+  let captureScopeDigest: string | undefined;
+  try {
+    const scope = readOptionalFile(join(dirname(captureDiff), 'scope.json'));
+    if (scope !== undefined) {
+      decodeCaptureScope(scope, capture.evidence.beforeSha, head, capture.evidence.reportDigest);
+      captureScopeDigest = comparisonDigest(scope);
+      inputs.set('capture-scope.json', scope);
+    }
+  } catch (error) {
+    return {
+      code: 1,
+      output: `refused: capture scope: ${error instanceof Error ? error.message : String(error)}`,
+    };
+  }
+  let additionalCaptures;
+  let pass = sourcesPass(Object.values(sources));
+  if (additionalCapturesFilePath !== undefined) {
+    if (captureScopeDigest === undefined)
+      return { code: 1, output: 'refused: --additional-captures requires a primary capture scope' };
+    try {
+      const members = readAdditionalCaptures(
+        additionalCapturesFilePath,
+        head,
+        capture.evidence.beforeSha,
+        captureScopeDigest,
+      );
+      const bundle = Buffer.from(JSON.stringify(members.map((member) => member.bytes)));
+      additionalCaptures = {
+        digest: comparisonDigest(bundle),
+        scopeDigests: members.map((member) => member.scopeDigest).toSorted(),
+      };
+      inputs.set(additionalCapturesFile, bundle);
+      pass = pass && sourcesPass(members.map((member) => member.evidence));
+    } catch (error) {
+      return {
+        code: 1,
+        output: `refused: --additional-captures: ${error instanceof Error ? error.message : String(error)}`,
+      };
+    }
+  }
+  inputs.set(
+    'comparison.json',
+    `${JSON.stringify({ head, pass, sources, captureScopeDigest, additionalCaptures }, null, 2)}\n`,
+  );
   const state = resolve(stateDirectory);
   publishEvidence(state, head, inputs, [
-    'ledger',
-    ...legacySupplement,
+    ...(captureScopeDigest === undefined ? ['capture-scope.json'] : []),
     ...(fixture === null ? fixtureFiles : []),
+    ...(additionalCaptures === undefined ? [additionalCapturesFile] : []),
   ]);
   const comparisonPath = designVerdictPath(state, head).replace(/\.verdicts$/, '.comparison.json');
   return {
@@ -383,14 +438,19 @@ function recordComparison(
 }
 
 export function run(argv: string[]): { code: number; output: string } {
-  const comparisonOptions = ['capture-diff', 'capture-screens', 'fixture-diff', 'fixture-screens'];
-  const ledgerOptions = ['capture', 'ledger', 'exclusions', 'base'];
+  const comparisonOptions = [
+    'capture-diff',
+    'capture-screens',
+    'fixture-diff',
+    'fixture-screens',
+    'additional-captures',
+  ];
   const parsed = parseOptions(argv, {
-    values: ['head', 'file', 'state-directory', ...ledgerOptions, ...comparisonOptions],
+    values: ['head', 'file', 'state-directory', ...comparisonOptions],
   });
   if (parsed.positionals[0] !== 'record' || parsed.positionals.length !== 1)
     throw new UsageError(
-      'Usage: design-verdict.ts record --head <sha> --file <rows file> --state-directory <dir> (--capture-diff <report> [--capture-screens <file>] [--fixture-diff <report> --fixture-screens <file>] | --capture <directory> --ledger <file>)',
+      'Usage: design-verdict.ts record --head <sha> --file <rows file> --state-directory <dir> --capture-diff <report> [--capture-screens <file>] [--additional-captures <file>] [--fixture-diff <report> --fixture-screens <file>]',
     );
   const head = parsed.values['head'];
   if (head === undefined || !/^[0-9a-f]{40}$/.test(head))
@@ -406,79 +466,19 @@ export function run(argv: string[]): { code: number; output: string } {
   const captureScreens = parsed.values['capture-screens'];
   const fixtureDiff = parsed.values['fixture-diff'];
   const fixtureScreens = parsed.values['fixture-screens'];
-  if (captureDiff !== undefined) {
-    const mixed = ledgerOptions.filter((option) => parsed.values[option] !== undefined);
-    if (mixed.length > 0)
-      throw new UsageError(
-        `--capture-diff cannot be combined with ${mixed.map((option) => `--${option}`).join(', ')}.`,
-      );
-    if ((fixtureDiff === undefined) !== (fixtureScreens === undefined))
-      throw new UsageError('--fixture-diff and --fixture-screens must be supplied together.');
-    return recordComparison(
-      head,
-      file,
-      stateDirectory,
-      captureDiff,
-      captureScreens,
-      fixtureDiff,
-      fixtureScreens,
-    );
-  }
-  if (comparisonOptions.some((option) => parsed.values[option] !== undefined))
-    throw new UsageError('Screen comparison options require --capture-diff.');
-  const capture = parsed.values['capture'];
-  const ledgerFile = parsed.values['ledger'];
-  if (capture === undefined || ledgerFile === undefined)
-    throw new UsageError(
-      "--capture and --ledger are required: the review's capture directory and its coverage ledger (design-coverage.ts).",
-    );
-  const rowsText = readFileSync(resolve(file), 'utf8');
-  const problems = verdictFileProblems(rowsText);
-  if (problems.length > 0) return { code: 1, output: `refused: ${problems.join('; ')}` };
-  const ledgerText = readFileSync(resolve(ledgerFile), 'utf8');
-  const ledger = checkLedger(capture, ledgerText);
-  if (ledger.problems.length > 0)
-    return {
-      code: 1,
-      output: `refused, the coverage ledger is incomplete: ${ledger.problems.join('; ')}`,
-    };
-  const exclusionFile = parsed.values['exclusions'];
-  const base = parsed.values['base'];
-  let exclusionText: string | undefined;
-  if (exclusionFile !== undefined) {
-    if (base === undefined) throw new UsageError('--base is required with --exclusions.');
-    exclusionText = readFileSync(resolve(exclusionFile), 'utf8');
-    const result = exclusionResult(exclusionText, head, base, rowsText, ledgerText);
-    if (result.includes('invalid or mismatched design exclusion attestation'))
-      return { code: 1, output: `refused: ${result.join('; ')}` };
-  } else if (base !== undefined) throw new UsageError('--base requires --exclusions.');
-  const text =
-    ledger.blocking.length === 0
-      ? rowsText
-      : `${rowsText.trimEnd()}\n${coverageRow(ledger.blocking)}\n`;
-  const inputs = new Map([['ledger', ledgerText]]);
-  if (exclusionText !== undefined) {
-    inputs.set('rows', rowsText);
-    inputs.set(
-      'exclusions.json',
-      JSON.stringify({ attestation: exclusionText, recordedDigest: designDigest(text) }),
-    );
-  }
-  inputs.set('verdicts', text);
-  const state = resolve(stateDirectory);
-  publishEvidence(state, head, inputs, [
-    ...comparisonFiles,
-    ...(exclusionText === undefined ? legacySupplement : []),
-  ]);
-  const target = designVerdictPath(state, head);
-  const failing =
-    exclusionText === undefined
-      ? failingVerdictRows(text)
-      : exclusionResult(exclusionText, head, base!, rowsText, ledgerText);
-  return {
-    code: 0,
-    output: `recorded ${target}${failing.length === 0 ? '' : ` (landing refuses: ${failing.join('; ')})`}`,
-  };
+  if (captureDiff === undefined) throw new UsageError('--capture-diff is required.');
+  if ((fixtureDiff === undefined) !== (fixtureScreens === undefined))
+    throw new UsageError('--fixture-diff and --fixture-screens must be supplied together.');
+  return recordComparison(
+    head,
+    file,
+    stateDirectory,
+    captureDiff,
+    captureScreens,
+    fixtureDiff,
+    fixtureScreens,
+    parsed.values['additional-captures'],
+  );
 }
 
 if (import.meta.main) {
