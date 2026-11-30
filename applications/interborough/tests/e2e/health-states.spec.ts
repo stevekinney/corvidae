@@ -576,14 +576,32 @@ test('exhausted Health recovery keeps retained rows, names them out of date, and
 }) => {
   const outage = watchOutage(page, REFUSED);
   await page.setViewportSize({ width: 1280, height: 900 });
+  await page.clock.install({ time: today(10, 44) });
   await page.goto('/health');
   const main = page.locator('main');
   const rows = attentionRows(page);
   await expect(rows).toHaveCount(3);
 
-  await page.clock.install();
   await stopHost(page);
   await refocus(page);
+
+  const connectProvider = main.getByRole('link', { name: 'Connect a provider' });
+  const changeRetention = main.getByRole('link', { name: 'Change retention' });
+  await page.clock.runFor(1_000);
+  await expect(main.getByRole('status', { name: 'Connection: Reconnecting' })).toBeVisible();
+  await expect(connectProvider).toHaveAttribute('aria-disabled', 'true');
+  await expect(changeRetention).toHaveAttribute('aria-disabled', 'true');
+  await expect(main.getByRole('link', { name: 'View storage' })).not.toHaveAttribute(
+    'aria-disabled',
+  );
+  await expect(main.getByRole('link', { name: 'View schedule' })).not.toHaveAttribute(
+    'aria-disabled',
+  );
+  await captureForDesignReview(page, {
+    route: '/health',
+    state: 'retry-in-progress',
+    source: SOURCE,
+  });
 
   // The monitor tries after 1, 2, 4, then five 8-second delays. Advance every retry on the
   // installed fake clock instead of racing the real-time assertion deadline.
@@ -594,9 +612,16 @@ test('exhausted Health recovery keeps retained rows, names them out of date, and
   await expect(warning).toHaveCount(1);
   await expect(warning).toContainText('Can’t reach the Interborough server.');
   await expect(warning).toContainText('Retries stopped after 8 attempts.');
-  await expect(warning).toContainText('Showing what loaded as of');
+  await expect(warning).toContainText('Showing what loaded as of Mon Nov 2, 10:44 AM CST.');
   await expect(rows).toHaveCount(3);
   await expect(rows.first()).toContainText('No model provider connected');
+  await expect(connectProvider).toHaveAttribute('aria-disabled', 'true');
+  await expect(connectProvider).toHaveAttribute('title', 'Off until it’s back');
+  await expect(changeRetention).toHaveAttribute('aria-disabled', 'true');
+  await expect(changeRetention).toHaveAttribute('title', 'Off until it’s back');
+  await connectProvider.focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/health$/);
   await expect(main.getByRole('tablist', { name: 'Section' })).toBeVisible();
   expect(
     await warning.evaluate(
@@ -617,6 +642,8 @@ test('exhausted Health recovery keeps retained rows, names them out of date, and
   await expect(warning).toHaveCount(0);
   await expect(main.getByRole('status', { name: 'Connection: Live' })).toBeVisible();
   await expect(rows).toHaveCount(3);
+  await expect(connectProvider).not.toHaveAttribute('aria-disabled');
+  await expect(changeRetention).not.toHaveAttribute('aria-disabled');
 
   declareOutage(pageErrors, outage, REFUSED);
 });
