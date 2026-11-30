@@ -744,3 +744,35 @@ test('scopes a new copy string only when shared consumers read other members', (
     reason: 'shared-interface',
   });
 });
+
+test('finds a copy module’s actual route when its name differs from the route directory', () => {
+  const copy = 'applications/interborough/src/app/copy/memory.ts';
+  const memory = 'applications/interborough/tests/e2e/memory.spec.ts';
+  const sources = new Map([
+    [
+      'applications/interborough/src/app/routes.ts',
+      "pattern: '/agents/:agent/memory', load: () => import('../routes/agents/memory.svelte'),",
+    ],
+    [
+      'applications/interborough/src/routes/agents/memory.svelte',
+      "import '../../app/copy/memory.ts';",
+    ],
+    [copy, 'export const MEMORY_COPY = {};'],
+    [memory, "captureForDesignReview(page, { route: '/agents/:agent/memory' })"],
+    [
+      'applications/interborough/tests/e2e/chat.spec.ts',
+      "captureForDesignReview(page, { route: '/chats/new' })",
+    ],
+  ]);
+  expect(
+    computeVisualEvidencePlan([copy, memory], {
+      paths: new Set(sources.keys()),
+      knownSlugs: new Set(),
+      read: (path) => sources.get(path),
+      selectUnitTests: () => [],
+    }),
+  ).toEqual({
+    comparisons: [{ specification: 'tests/e2e/memory.spec.ts', reason: 'changed-capture' }],
+    review_paths: [copy],
+  });
+});

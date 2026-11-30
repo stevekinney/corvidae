@@ -710,25 +710,33 @@ export function computeVisualEvidencePlan(
     rule.includes('Interborough'),
   );
   const entries = routeEntries(context.read(ROUTES_FILE) ?? '');
+  const copyDirectories = new Map<string, string>();
   const sharedShell = changed.some((path) => {
     if (path === 'applications/interborough/src/styles/app.css') return true;
     if (!path.startsWith('applications/interborough/src/app/') || TEST_FILE.test(path))
       return false;
     const copy = /^applications\/interborough\/src\/app\/copy\/([\w-]+)\.ts$/.exec(path)?.[1];
-    if (copy === undefined || !entries.some((entry) => entry.directory === copy)) return true;
-    // A route-named module can still supply another view or shell surface. Compare its
-    // consumers broadly when a production source outside the owning route imports it.
-    const ownRoute = `${INTERBOROUGH_ROUTES}${copy}/`;
+    if (copy === undefined) return true;
+
     const added = addedCopyString(context.readPrevious?.(path), context.read(path));
-    return [...context.paths].some(
-      (source) =>
-        source !== path &&
-        source.startsWith('applications/interborough/src/') &&
-        !source.startsWith(ownRoute) &&
-        /\.(?:svelte|ts)$/.test(source) &&
-        !TEST_FILE.test(source) &&
-        usesAddedCopyString(context.read(source) ?? '', copy, added),
-    );
+    const consumers = new Set<string>();
+    for (const source of context.paths) {
+      if (
+        source === path ||
+        !source.startsWith('applications/interborough/src/') ||
+        !/\.(?:svelte|ts)$/.test(source) ||
+        TEST_FILE.test(source) ||
+        !usesAddedCopyString(context.read(source) ?? '', copy, added)
+      )
+        continue;
+      if (!source.startsWith(INTERBOROUGH_ROUTES)) return true;
+      consumers.add(source.slice(INTERBOROUGH_ROUTES.length).split('/')[0] ?? '');
+      if (consumers.size > 1) return true;
+    }
+    const directory = [...consumers][0] ?? copy;
+    if (!entries.some((entry) => entry.directory === directory)) return true;
+    copyDirectories.set(path, directory);
+    return false;
   });
   if (whole || sharedShell) {
     for (const path of captureSpecs) selected.set(specification(path), 'shared-interface');
@@ -746,9 +754,8 @@ export function computeVisualEvidencePlan(
     if (!path.startsWith('applications/interborough/src/') || TEST_FILE.test(path)) continue;
     const directory = path.startsWith(INTERBOROUGH_ROUTES)
       ? path.slice(INTERBOROUGH_ROUTES.length).split('/')[0]
-      : /^applications\/interborough\/src\/(?:app\/copy|styles)\/([\w-]+)\.(?:ts|css)$/.exec(
-          path,
-        )?.[1];
+      : (copyDirectories.get(path) ??
+        /^applications\/interborough\/src\/styles\/([\w-]+)\.css$/.exec(path)?.[1]);
     const patterns = entries
       .filter((entry) => entry.directory === directory)
       .map((entry) => entry.pattern);
