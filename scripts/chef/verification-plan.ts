@@ -656,8 +656,9 @@ export function computeVisualEvidencePlan(
   );
   const sharedShell = changed.some(
     (path) =>
-      path.startsWith('applications/interborough/src/app/shell/') ||
-      path === ROUTES_FILE ||
+      (path.startsWith('applications/interborough/src/app/') &&
+        !path.startsWith('applications/interborough/src/app/copy/') &&
+        !TEST_FILE.test(path)) ||
       path === 'applications/interborough/src/styles/app.css',
   );
   if (whole || sharedShell) {

@@ -677,3 +677,23 @@ test('an edited Reviews capture never removes Schedules evidence from a mixed ch
     reason: 'route-consumer',
   });
 });
+
+test('one edited route capture cannot stand in for a shared app component', () => {
+  const hooks = 'applications/interborough/tests/e2e/hooks.spec.ts';
+  const goals = 'applications/interborough/tests/e2e/goals.spec.ts';
+  const sources = new Map([
+    [hooks, "captureForDesignReview(page, { route: '/hooks' })"],
+    [goals, "captureForDesignReview(page, { route: '/goals' })"],
+  ]);
+  expect(
+    computeVisualEvidencePlan(['applications/interborough/src/app/list-page-empty.svelte', goals], {
+      paths: new Set(sources.keys()),
+      knownSlugs: new Set(),
+      read: (path) => sources.get(path),
+      selectUnitTests: () => [],
+    }).comparisons,
+  ).toEqual([
+    { specification: 'tests/e2e/goals.spec.ts', reason: 'shared-interface' },
+    { specification: 'tests/e2e/hooks.spec.ts', reason: 'shared-interface' },
+  ]);
+});
