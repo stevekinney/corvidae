@@ -127,13 +127,15 @@ export interface DurationFindings {
 /**
  * Judge measured tests against the allowlist. `coveredWorkspaces` limits the stale check to the
  * workspaces whose reports were read, so an entry is never called gone for a report that is absent.
- * `existingWorkspaces`, when given, makes an entry for a workspace that is no longer there stale.
+ * `existingWorkspaces`, when given, makes an entry for a workspace that is no longer there stale,
+ * and `testFileExists` likewise one whose test file is gone, whether or not a report was read.
  */
 export function judgeDurations(
   measured: readonly MeasuredTest[],
   allowlist: readonly string[],
   coveredWorkspaces: ReadonlySet<string>,
   existingWorkspaces?: ReadonlySet<string>,
+  testFileExists?: (workspace: string, file: string) => boolean,
 ): DurationFindings {
   const allowed = new Set(allowlist);
   const byKey = new Map(measured.map((test) => [test.key, test.milliseconds]));
@@ -147,6 +149,12 @@ export function judgeDurations(
     // One that exists but produced no report is left alone: its tests were not measured.
     if (existingWorkspaces !== undefined && !existingWorkspaces.has(workspace)) {
       stale.push({ key, reason: 'its workspace no longer exists' });
+      continue;
+    }
+    // Likewise a deleted or renamed test file, which a workspace without a report would hide.
+    const file = key.split(' :: ')[1]!;
+    if (testFileExists !== undefined && !testFileExists(workspace, file)) {
+      stale.push({ key, reason: 'its test file no longer exists' });
       continue;
     }
     if (!coveredWorkspaces.has(workspace)) continue;
@@ -455,6 +463,7 @@ function main(): number {
     allowlist,
     collected.coveredWorkspaces,
     collected.existingWorkspaces,
+    (workspace, file) => existsSync(join(root, workspace, file)),
   );
 
   if (mode === '--shrink') {
