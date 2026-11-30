@@ -37,9 +37,9 @@ import ts from 'typescript';
 
 import { repositoryRoot, selectedFilesFor } from '../../../scripts/affected-tests-manifest.ts';
 import { finishRun } from '../../../scripts/bun-test-junit.ts';
-import { runPooledBunTest } from '../../../scripts/bun-test-pool.ts';
 import { readAllowlist } from '../../../scripts/check-test-durations.ts';
 import { rootScriptEnvironment } from '../../../scripts/environment-configuration.ts';
+import { runBunTest as runBunTestProcess } from '../../../scripts/run-bun-test.ts';
 import { bunCrashReportsSince, workerCrashMessage } from '../../../scripts/worker-crash-report.ts';
 
 const TEST_ENV = {
@@ -243,8 +243,7 @@ async function runBunTest(
 ): Promise<number> {
   const reporter =
     reportPath === null ? [] : ['--reporter=junit', `--reporter-outfile=${reportPath}`];
-  // Holds a slot of the host-wide test slot pool per worker, like every wrapped lane.
-  return runPooledBunTest({
+  return runBunTestProcess({
     bunTestArguments: [...bunTestFlags(lane), ...reporter, ...args],
     cwd: PLAYGROUND_ROOT,
     environment: TEST_ENV,

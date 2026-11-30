@@ -50,6 +50,11 @@ describe('anthropicRows: model set (computed, not hand-copied)', () => {
     }
   });
 
+  it('declares the approved Balanced display class only for Claude Sonnet 5', () => {
+    expect(rows.find((row) => row.model === 'claude-sonnet-5')?.modelClass).toBe('Balanced');
+    expect(rows.find((row) => row.model === 'claude-haiku-4-5')?.modelClass).toBeUndefined();
+  });
+
   it('never repeats a (provider, endpoint, model) triple', () => {
     const keys = rows.map((row) => `${row.provider}::${row.endpoint}::${row.model}`);
     expect(new Set(keys).size).toBe(keys.length);

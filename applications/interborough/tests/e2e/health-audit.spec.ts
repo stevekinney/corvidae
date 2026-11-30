@@ -134,11 +134,12 @@ test.describe('Health › Audit log on the sample world', () => {
     await expect(main.getByTestId('storage-backend')).toContainText('Running on SQLite');
     await expect(main.getByText('Live', { exact: true })).toBeVisible();
     await expect(main.getByRole('tab')).toHaveText([
-      'Overview',
-      'Runs',
-      'Workers',
-      'Storage',
-      'Audit log',
+      // A tab can carry an attention count after its label, so each is matched by how it starts.
+      /^Overview\b/,
+      /^Runs\b/,
+      /^Workers\b/,
+      /^Storage\b/,
+      /^Audit log\b/,
     ]);
     await expect(main.getByRole('tab', { name: 'Audit log' })).toHaveAttribute(
       'aria-selected',

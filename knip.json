@@ -1,6 +1,7 @@
 {
   "$schema": "./node_modules/knip/schema.json",
   "playwright": false,
+  "ignore": [".agents/skills/*/assets/templates/**"],
   "workspaces": {
     ".": {
       "entry": [
@@ -11,6 +12,7 @@
         "scripts/**/*.playwright.ts",
         "scripts/affected-tests.ts",
         "scripts/chef/evaluate-outcomes.ts",
+        "scripts/chef/report.ts",
         "scripts/chef/staged-check.ts",
         "scripts/cinder-release-consumer.ts",
         "scripts/ensure-cinder-owned.test-support.ts"
@@ -249,6 +251,7 @@
         "**/*.spec.ts",
         "src/oauth/workerd-fixture.ts",
         "src/oauth/workerd-real-fetch-fixture.ts",
+        "src/oauth/workerd-default-lookup-fixture.ts",
         "src/oauth/postgres.workerd-fixture.ts",
         "src/connector-smoke-inspector.ts!",
         "src/deployed-oauth.ts!",

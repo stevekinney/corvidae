@@ -1,4 +1,6 @@
 <script lang="ts" module>
+  import type { Snippet } from 'svelte';
+
   import type { EditorState } from './json-schema-editor-state.types.ts';
   import type { EnumDraft } from './enum-editor.svelte';
 
@@ -10,6 +12,7 @@
     onvalidationErrorcount?: ((count: number) => void) | undefined;
     onEnumDraftsChange: (next: Record<string, Record<number, EnumDraft>>) => void;
     onApplyJsonDraft: () => Promise<void>;
+    children?: Snippet | undefined;
     class?: string;
   };
 </script>
@@ -29,6 +32,7 @@
     onvalidationErrorcount,
     onEnumDraftsChange,
     onApplyJsonDraft,
+    children,
     class: className,
   }: FormViewProps = $props();
 
@@ -59,6 +63,8 @@
       description={state.originalLoadError ??
         'The current input could not be parsed. Edit the JSON view to set a valid schema.'}
     />
+  {:else if children}
+    {@render children()}
   {:else}
     <PropertyEditor
       {idPrefix}

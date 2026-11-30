@@ -119,6 +119,28 @@ describe('bureauScopeRefusal', () => {
     ).toBeUndefined();
   });
 
+  test('requires agents:write to upload an agent reference document', async () => {
+    const upload = {
+      ...call('bureau.agents.definitions.addreference', 7),
+      params: {
+        id: 'tool-runner',
+        expectedHash: 'current-hash',
+        name: 'notes.txt',
+        content: 'Reference text',
+      },
+    };
+    const reader: ApiPrincipal = { subject: 'reader', scopes: new Set(['agents:read']) };
+    const refusal = await bureauScopeRefusal(jsonRpc(upload), reader);
+    expect(await refusal?.json()).toMatchObject({
+      id: 7,
+      error: { data: { scope: 'agents:write', weftCode: 'Forbidden', httpStatus: 403 } },
+    });
+    const writer: ApiPrincipal = { subject: 'writer', scopes: new Set(['agents:write']) };
+    const request = jsonRpc(upload);
+    expect(await bureauScopeRefusal(request, writer)).toBeUndefined();
+    expect(request.bodyUsed).toBe(false);
+  });
+
   test('sends a method on, unread, to a session holding its scope', async () => {
     const request = jsonRpc(call('bureau.schedules.create'));
     expect(await bureauScopeRefusal(request, lacking('hooks:write'))).toBeUndefined();

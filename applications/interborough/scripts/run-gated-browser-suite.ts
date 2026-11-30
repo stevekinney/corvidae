@@ -19,11 +19,10 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { withHostSlots, withMemoryAdmission } from '../../../scripts/host-slots.ts';
 import { readSourceInfo, UNKNOWN_COMMIT } from '../src/host/build-info.ts';
 import { serveProblem } from '../src/host/supervisor.ts';
 import { buildApplication } from './build.ts';
-import { portIsFree, underHostSlots } from './design-review-capture.ts';
+import { inProcessGroup, portIsFree } from './design-review-capture.ts';
 import { END_TO_END_PORT_COUNT, endToEndPortOverride } from './environment-configuration.ts';
 
 const applicationDirectory = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -210,16 +209,10 @@ async function runPlaywright(argv: readonly string[], buildDirectory?: string): 
   return code !== 0 && collision ? 73 : code;
 }
 
-// The suite runs one Playwright worker (`playwright.config.ts`), so one browser at a time: one host
-// slot, taken whether this script runs under the host lock (`test:browser:interborough`) or
-// directly, as an agent runs one end-to-end spec, after the host is checked for memory.
+// The suite runs one Playwright worker (`playwright.config.ts`), so one browser at a time.
 if (import.meta.main) {
   process.exitCode =
     process.argv[2] === '--playwright-child'
       ? await runPlaywrightChild(process.argv.slice(3))
-      : await withMemoryAdmission(() =>
-          withHostSlots(1, (slots) =>
-            runGatedBrowserSuite(process.argv.slice(2), underHostSlots(hostEnvironment, slots)),
-          ),
-        );
+      : await runGatedBrowserSuite(process.argv.slice(2), inProcessGroup(hostEnvironment));
 }

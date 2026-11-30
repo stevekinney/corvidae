@@ -148,10 +148,14 @@ test.describe('one agent', () => {
     await page.goto('/agents/demo:tool-runner');
 
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('tool-runner');
-    // Its tools are named, each as code.
-    const tools = page.getByRole('list', { name: 'Tools' });
-    await expect(tools.locator('li')).toHaveText(['lookup-order', 'issue-refund']);
+    // Tools are managed on Access, not repeated on the Chats page.
     const chats = page.getByTestId('agent-chats');
+    await expect(chats.locator('[data-tool]')).toHaveCount(0);
+    await page.getByRole('tab', { name: /^Access/ }).click();
+    const access = page.getByTestId('agent-access-table');
+    await expect(access.locator('[data-tool="demo:lookup-order"] input')).toBeChecked();
+    await expect(access.locator('[data-tool="demo:issue-refund"] input')).toBeChecked();
+    await page.getByRole('tab', { name: /^Chats/ }).click();
     await expect(chats.getByRole('link', { name: new RegExp(label) })).toHaveCount(1);
     await expect(chats).toContainText('refund for the runner');
     await expect(chats).not.toContainText('hello for the assistant');
@@ -327,10 +331,12 @@ for (const width of WIDTHS) {
         await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
         expect(await fits(), `the page of ${name}`).toBe(true);
       }
-      // The same tool listed twice shows twice, without the page failing on a repeated key, and so
-      // do two skills that share a name.
-      await expect(page.getByRole('list', { name: 'Tools' }).getByRole('listitem')).toHaveCount(2);
-      await expect(page.getByRole('list', { name: 'Skills' }).getByRole('listitem')).toHaveCount(2);
+      // Access deduplicates a repeated tool and keeps distinct skills as separate rows without
+      // widening the outlet.
+      await page.goto(`/agents/${withSkills}/access`);
+      await expect(page.locator(`[data-tool="${longTool}"]`)).toHaveCount(1);
+      await expect(page.locator('[data-skill="skill-a"]')).toHaveCount(1);
+      await expect(page.locator('[data-skill="skill-b"]')).toHaveCount(1);
       expect(await fits()).toBe(true);
     });
 

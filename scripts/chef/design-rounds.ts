@@ -2,18 +2,18 @@
 // Chef design-review round counter: bounds design review to one full round plus one narrow look per
 // branch, then returns NEEDS_JUDGMENT. On 2026-11-17 one pull request took three rounds, two spot
 // checks and nine workers, and each correction broke what the previous round had accepted; the cap
-// was prose in three places and no script counted. Coverage comes before counting: a round counts
-// only when its capture met the manifest the design rows declare, so an incomplete capture neither
-// spends a round nor passes for one.
+// was prose in three places and no script counted. Validate the review evidence before counting.
 //
 // Usage:
-//   bun scripts/chef/design-rounds.ts dispatch --branch <name> --capture <directory> --head <sha>
+//   bun scripts/chef/design-rounds.ts dispatch --branch <name> --head <sha>
+//                                     (--diff <directory> | --capture <directory>)
 //                                     [--state-directory <directory>] [--json]
 //   bun scripts/chef/design-rounds.ts status --branch <name> [--state-directory <directory>] [--json]
 //
 // Run `dispatch` before each `design-reviewer` dispatch. `--capture` is the capture directory of the
 // round, whose `summary.json` must hold `coverage.complete: true`, which
-// `bun scripts/design-review-capture.ts --expect <expected-captures.json>` writes. The count lives in
+// `bun scripts/design-review-capture.ts --expect <expected-captures.json>` writes. `--diff` uses the
+// compare artifact's `review-input.json` and spends a round only if screens changed. The count lives in
 // `design-rounds.json` under the main checkout's `tmp/chef/execution-state`, never in a worktree, so
 // a worker's fresh checkout cannot reset it. A round is the branch head (`--head`): dispatching the
 // same head again, or recapturing it elsewhere, is the same round (a malformed verdict sent back to
@@ -22,13 +22,20 @@
 // Exit codes: 0 the round may be dispatched; 1 the round was refused (incomplete coverage or the
 // rounds are spent: NEEDS_JUDGMENT); 2 invalid usage.
 
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { hostname } from 'node:os';
-import { join, resolve } from 'node:path';
+import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 import { wideCaptureHint } from '../../applications/interborough/scripts/design-review-rows.ts';
 import { processStartTime } from '../../packages/process-lease/src/index.ts';
-import { acquireHostLock } from '../run-exclusively.ts';
+import { acquireDirectoryLock } from '../directory-lock.ts';
 import { emitResult, parseOptions, requireOption, UsageError } from './process-runner.ts';
 import { resolveMainCheckout } from './repository-locations.ts';
 
@@ -37,6 +44,15 @@ export const ROUND_LIMIT = 2;
 
 /** What each counted round is called. */
 const ROUND_NAMES = ['full round', 'narrow look'] as const;
+
+const REVIEW_IMAGES = {
+  changed: ['before', 'after', 'diff'],
+  added: ['after'],
+  removed: ['before'],
+  resized: ['before', 'after'],
+} as const;
+
+const FULL_SHA = /^[0-9a-f]{40}$/;
 
 interface BranchRounds {
   rounds: { head: string; capture: string }[];
@@ -50,7 +66,7 @@ interface RoundsFile {
 export interface RoundsDependencies {
   /** The directory that holds `design-rounds.json`; defaults to the main checkout's execution state. */
   stateDirectory?: string;
-  /** Serializes the read-count-write; defaults to the host lock. A test stands in a plain call. */
+  /** Serializes the read-count-write; defaults to the directory lock. A test stands in a plain call. */
   withLock?: <T>(stateDirectory: string, operation: () => T) => Promise<T>;
 }
 
@@ -69,7 +85,8 @@ function readRounds(path: string): RoundsFile {
   let text: string;
   try {
     text = readFileSync(path, 'utf8');
-  } catch {
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
     return { version: 1, branches: Object.create(null) as Record<string, BranchRounds> };
   }
   const parsed = JSON.parse(text) as Partial<RoundsFile> | null;
@@ -106,11 +123,81 @@ function coverageProblem(capture: string): string | undefined {
   return `the capture is missing ${list.length} declared state(s); each is named in its summary.json under coverage.missing${hint === undefined ? '' : `. ${hint}`}`;
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isInside(directory: string, path: string): boolean {
+  const location = relative(directory, path);
+  return (
+    location !== '' &&
+    location !== '..' &&
+    !location.startsWith(`..${sep}`) &&
+    !isAbsolute(location)
+  );
+}
+
+function artifactFile(directory: string, name: string): string {
+  const path = resolve(directory, name);
+  if (isAbsolute(name) || !isInside(directory, path))
+    throw new Error(`${name} resolves outside the compare artifact`);
+  let canonicalPath: string;
+  try {
+    canonicalPath = realpathSync(path);
+  } catch {
+    throw new Error(`${name} is missing from the compare artifact`);
+  }
+  if (!isInside(directory, canonicalPath))
+    throw new Error(`${name} resolves outside the compare artifact`);
+  if (!statSync(canonicalPath).isFile())
+    throw new Error(`${name} is not a regular file in the compare artifact`);
+  return path;
+}
+
+/** The compare workflow orders the screens and names the files to open for each status. */
+function readReviewImages(diff: string, head: string) {
+  const directory = realpathSync(diff);
+  const path = artifactFile(directory, 'review-input.json');
+  const input: unknown = JSON.parse(readFileSync(path, 'utf8'));
+  if (!isRecord(input)) throw new Error('Expected a JSON object');
+  const { beforeSha, afterSha, autoPass, screens } = input;
+  if (typeof beforeSha !== 'string' || !FULL_SHA.test(beforeSha))
+    throw new Error('beforeSha must be a full commit SHA');
+  if (typeof afterSha !== 'string' || !FULL_SHA.test(afterSha) || afterSha !== head)
+    throw new Error('afterSha must be a full commit SHA matching --head');
+  if (!Array.isArray(screens)) throw new Error('screens must be an array');
+  if (autoPass !== (screens.length === 0))
+    throw new Error('autoPass must be true exactly when screens is empty');
+
+  const images = screens.flatMap((screen: unknown, index) => {
+    if (!isRecord(screen) || typeof screen['viewport'] !== 'string' || !screen['viewport'].trim())
+      throw new Error(`screens[${index}] needs a viewport name`);
+    const { viewport, status } = screen;
+    if (!isReviewStatus(status))
+      throw new Error(`${viewport} has an unsupported status: ${JSON.stringify(status)}`);
+    return REVIEW_IMAGES[status].map((kind) => {
+      const name = screen[kind];
+      if (
+        typeof name !== 'string' ||
+        !name.endsWith('.png') ||
+        ['\r', '\n', '\0'].some((character) => name.includes(character))
+      )
+        throw new Error(`${viewport} needs a ${kind} PNG path`);
+      return artifactFile(directory, name);
+    });
+  });
+  return { beforeSha, images };
+}
+
+function isReviewStatus(status: unknown): status is keyof typeof REVIEW_IMAGES {
+  return typeof status === 'string' && Object.hasOwn(REVIEW_IMAGES, status);
+}
+
 async function underLock<T>(stateDirectory: string, operation: () => T): Promise<T> {
   const lockDirectory = join(stateDirectory, 'locks', 'design-rounds');
   mkdirSync(join(stateDirectory, 'locks'), { recursive: true });
   const pidStartedAt = processStartTime(process.pid);
-  const lock = await acquireHostLock({
+  const lock = await acquireDirectoryLock({
     lockDirectory,
     holder: {
       pid: process.pid,
@@ -148,21 +235,21 @@ export async function runRounds(
   dependencies: RoundsDependencies = {},
 ): Promise<{ code: number; output: string }> {
   const parsed = parseOptions(argv, {
-    values: ['branch', 'capture', 'head', 'state-directory'],
+    values: ['branch', 'capture', 'diff', 'head', 'state-directory'],
     flags: ['json'],
   });
   const [command] = parsed.positionals;
   if (parsed.positionals.length !== 1 || (command !== 'dispatch' && command !== 'status'))
     throw new UsageError(
-      'Usage: design-rounds.ts dispatch --branch <name> --capture <directory> --head <sha> | status --branch <name> [--state-directory <directory>] [--json]',
+      'Usage: design-rounds.ts dispatch --branch <name> --head <sha> (--diff <directory> | --capture <directory>) | status --branch <name> [--state-directory <directory>] [--json]',
     );
   const branch = requireOption(parsed, 'branch');
   const json = parsed.flags.has('json');
-  const stateDirectory = stateDirectoryOf(parsed.values['state-directory'], dependencies);
-  const path = join(stateDirectory, 'design-rounds.json');
-  mkdirSync(stateDirectory, { recursive: true });
 
   if (command === 'status') {
+    const stateDirectory = stateDirectoryOf(parsed.values['state-directory'], dependencies);
+    const path = join(stateDirectory, 'design-rounds.json');
+    mkdirSync(stateDirectory, { recursive: true });
     const used = roundsOf(readRounds(path), branch).rounds.length;
     return report(
       json,
@@ -172,14 +259,29 @@ export async function runRounds(
     );
   }
 
-  const capture = resolve(requireOption(parsed, 'capture'));
+  const diff = parsed.values['diff'];
+  if (diff !== undefined && parsed.values['capture'] !== undefined) {
+    const reason = '--diff cannot be combined with --capture';
+    return report(json, 1, { branch, counted: false, reason }, reason);
+  }
+  const capture = resolve(diff ?? requireOption(parsed, 'capture'));
   // A round is a head: recapturing the same commit into another directory is the same round, so the
   // count cannot be reset by capturing again.
   const head = requireOption(parsed, 'head').toLowerCase();
   if (!/^[0-9a-f]{7,40}$/.test(head))
     throw new UsageError('--head must be a commit SHA of 7 to 40 hexadecimal digits.');
-  // Coverage first: a capture that missed a declared state spends nothing and passes for nothing.
-  const problem = coverageProblem(capture);
+  let comparison: ReturnType<typeof readReviewImages> | undefined;
+  let problem: string | undefined;
+  if (diff === undefined) {
+    problem = coverageProblem(capture);
+  } else {
+    try {
+      comparison = readReviewImages(capture, head);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      problem = `${join(capture, 'review-input.json')}: ${message}`;
+    }
+  }
   if (problem !== undefined)
     return report(
       json,
@@ -187,16 +289,38 @@ export async function runRounds(
       { branch, counted: false, reason: problem },
       `Design round not counted and not dispatchable: ${problem}.`,
     );
-  return (dependencies.withLock ?? underLock)(stateDirectory, () => {
+  const images = comparison?.images;
+  const evidence = images === undefined ? {} : { images };
+  const imagePaths = images?.join('\n');
+  const stateDirectory = stateDirectoryOf(parsed.values['state-directory'], dependencies);
+  const path = join(stateDirectory, 'design-rounds.json');
+  function decide() {
     const file = readRounds(path);
     const rounds = roundsOf(file, branch);
     const seen = rounds.rounds.findIndex((round) => round.head === head);
+    const roundIndex = seen < 0 ? rounds.rounds.length : seen;
+    if (
+      comparison &&
+      roundIndex === ROUND_LIMIT - 1 &&
+      comparison.beforeSha !== rounds.rounds[0]?.head
+    ) {
+      const reason = `review-input.json beforeSha must match the first reviewed head ${rounds.rounds[0]?.head} for a narrow look`;
+      return report(json, 1, { branch, counted: false, reason }, reason);
+    }
+    if (images?.length === 0)
+      return report(
+        json,
+        0,
+        { branch, autoPass: true, counted: false },
+        'AUTO_PASS: no screen changed; dispatch no reviewer',
+      );
     if (seen >= 0)
       return report(
         json,
         0,
-        { branch, round: seen + 1, counted: false, repeat: true },
-        `${branch}: ${ROUND_NAMES[seen]} (round ${seen + 1} of ${ROUND_LIMIT}) already counted for head ${head}.`,
+        { branch, round: seen + 1, counted: false, repeat: true, ...evidence },
+        imagePaths ??
+          `${branch}: ${ROUND_NAMES[seen]} (round ${seen + 1} of ${ROUND_LIMIT}) already counted for head ${head}.`,
       );
     if (rounds.rounds.length >= ROUND_LIMIT)
       return report(
@@ -211,10 +335,16 @@ export async function runRounds(
     return report(
       json,
       0,
-      { branch, round, name: ROUND_NAMES[round - 1], counted: true, host: hostname() },
-      `${branch}: ${ROUND_NAMES[round - 1]} (round ${round} of ${ROUND_LIMIT}) counted; dispatch the design-reviewer${round === ROUND_LIMIT ? ', on what changed since the last round only, and no further round follows' : ''}.`,
+      { branch, round, name: ROUND_NAMES[round - 1], counted: true, host: hostname(), ...evidence },
+      imagePaths ??
+        `${branch}: ${ROUND_NAMES[round - 1]} (round ${round} of ${ROUND_LIMIT}) counted; dispatch the design-reviewer${round === ROUND_LIMIT ? ', on what changed since the last round only, and no further round follows' : ''}.`,
     );
-  });
+  }
+
+  // The round file is atomically replaced. A no-change decision only reads it.
+  if (images?.length === 0) return decide();
+  mkdirSync(stateDirectory, { recursive: true });
+  return (dependencies.withLock ?? underLock)(stateDirectory, decide);
 }
 
 if (import.meta.main) {

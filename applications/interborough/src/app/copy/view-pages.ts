@@ -127,8 +127,9 @@ export const VIEW_COPY: Readonly<Record<ViewName, ViewCopy>> = {
       action: { label: WORKFLOW_COPY.newAction, href: '/workflows/new' },
     },
     error: {
-      title: 'Workflows are unavailable',
-      description: 'The server did not answer. Check that the host is running, then try again.',
+      title: "Couldn't load workflows",
+      description:
+        "Interborough didn't answer, so nothing changed. Your workflow files are safe. New workflow is off until it answers.",
     },
     forbidden: { title: FORBIDDEN_COPY.title('Workflows') },
     // A workflow's page is neutral and has one way back, the list (board PageWorkflow, row 63h).

@@ -24,7 +24,7 @@
  * Usage: `bun scripts/run-ui-shards.ts <bun test arguments>`
  */
 
-import { existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { freemem } from 'node:os';
 import { join, relative } from 'node:path';
 
@@ -35,7 +35,6 @@ import {
   splitBunTestArguments,
 } from '../../../scripts/affected-tests-manifest.ts';
 import { rootScriptEnvironment } from '../../../scripts/environment-configuration.ts';
-import { readMemory } from '../../../scripts/run-exclusively.ts';
 
 /** How many `bun test` processes the UI suite is spread over. */
 export const SHARD_COUNT = 4;
@@ -59,11 +58,19 @@ export const MINIMUM_FREE_MEMORY_BYTES = 512 * 1024 * 1024;
 
 /**
  * The memory the kernel can hand out without swapping, in bytes: `MemAvailable` on Linux, through
- * the reader the host lock uses, not `os.freemem()`, which leaves out the page cache the kernel
- * reclaims on demand. Where no reading is possible it falls back to `os.freemem()`.
+ * from `/proc/meminfo`, not `os.freemem()`, which leaves out the page cache the kernel reclaims on
+ * demand. Where no reading is possible it falls back to `os.freemem()`.
  */
 function availableMemory(): number {
-  return readMemory()?.availableBytes ?? freemem();
+  if (process.platform === 'linux') {
+    try {
+      const match = /^MemAvailable:\s+(\d+)\s+kB$/m.exec(readFileSync('/proc/meminfo', 'utf8'));
+      if (match?.[1] !== undefined) return Number(match[1]) * 1024;
+    } catch {
+      // No reading is possible, so the fallback below stands.
+    }
+  }
+  return freemem();
 }
 
 /**

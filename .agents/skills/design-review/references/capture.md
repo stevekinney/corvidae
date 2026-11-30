@@ -37,6 +37,30 @@ gh run download <run id> -n design-review-capture-<run id> -D tmp/design-review/
 
 The inputs are `grep` (empty by default: no `--grep`), `scheme` and `data` (both `both` by default). The artifact is named `design-review-capture-<run id>`, and holds the screenshots, one `manifest.jsonl`, one `summary.json` and the geometry report, which covers every shard. The merge job's conclusion is the run's verdict: it fails when a planned shard is missing, nothing was captured, two captures share a file, or a screen exists in one scheme and not the other. A specification that fails its own assertion keeps its captures and shows as `clean: false` in `summary.json`, which does not fail the merge. Dispatching by name needs the workflow file on `main`.
 
+## Scoped comparisons
+
+Use the hosted comparison for diff-based implementation review. Pass the exact candidate commit and the named capture scope.
+
+```sh
+gh workflow run design-review-compare.yml --ref <branch> -f ref=<sha> -f specification=<name.spec.ts> -f scheme=light -f data=showcase
+gh run download <run id> -n design-review-compare-<run id> -D <comparison directory>
+bun scripts/chef/design-rounds.ts dispatch --branch <branch> --diff <comparison directory> --head <sha>
+```
+
+Wait for a passing run before downloading. Give the reviewer `review-input.json` and only the images printed by the dispatcher. For `changed`, open the three crops. For `added` or `removed`, open the available after or before image. For `resized`, open both whole images. When `autoPass: true` produces `AUTO_PASS: no screen changed; dispatch no reviewer`, skip the dispatch and spend no round. Separate design-row, viewport-witness and independent release checks use their own evidence.
+
+For the narrow second round, run the hosted comparison again at the corrected head with the same specification, scheme, and data. Keep its comparison against `main` for landing. Compare the two runs' head captures for the reviewer. Check each `capture-source.json` for its exact head and matching specification, scheme, data, source mode, and Chromium rasterization flag.
+
+```sh
+gh run download <first run id> -n design-review-capture-<first run id>-head -D <first capture>
+gh run download <corrected run id> -n design-review-capture-<corrected run id>-head -D <corrected capture>
+bun scripts/chef/design-capture-diff.ts --before <first capture> --after <corrected capture> --before-sha <first head> --after-sha <corrected head> --out <narrow comparison>
+bun scripts/chef/design-capture-diff.ts crop --before <first capture> --after <corrected capture> --before-sha <first head> --after-sha <corrected head> --out <narrow comparison> --report <narrow comparison>/diff-report.json
+bun scripts/chef/design-rounds.ts dispatch --branch <branch> --diff <narrow comparison> --head <corrected head>
+```
+
+Run broad capture comparisons off-host. The dispatcher requires the narrow comparison's `beforeSha` to match the first reviewed head. Send the narrow manifest and named images, including any screens the correction brought back to their appearance on `main`.
+
 ## The two data sets
 
 - Showcase (`fixtures/sample-world-seed.ts`) is the boards' sample world (`tmp/design-review/decisions.md`) at Monday, Nov 2, 10:45 AM: six built-in agents, five chats (two waiting on you, one ended by a restart), Tool runner's four versions and memories, three workflow files (Order refund can't load), four schedules, the twenty runs those and three goals left, five hooks, the GitHub tool source, the plugins' states, a firing storage alert, and the audit entries those leave. Judge layout, hierarchy and density from it. No word in its workflow files is longer than 40 characters, by a test.

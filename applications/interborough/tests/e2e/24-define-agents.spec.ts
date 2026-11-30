@@ -156,9 +156,9 @@ test.describe('a new agent', () => {
       }
       await expect(options.first()).toHaveText('Claude Sonnet 5');
       await expect(page.locator('.cinder-_option-group__label').first()).toHaveText('Anthropic');
-      // The chosen model's abilities show under the field.
+      await page.getByRole('option', { name: /^Claude Sonnet 5/ }).click();
+      // The explicitly chosen model's abilities show under the field.
       await expect(page.getByTestId('agent-model-abilities')).toBeVisible();
-      await page.keyboard.press('Escape');
       // A new agent has no tool; the picker offers each tool the catalog lists, once. The count
       // sits beside the Tools title (row 41k).
       const toolsSection = page.getByRole('group', { name: /^Tools/ });
@@ -336,6 +336,8 @@ test.describe('a new agent', () => {
     await expect(toolsSection).toContainText(copy.newAgent.toolCount(1, catalog.tools.length));
     await page.getByRole('textbox', { name: /^Name/ }).fill('E2E Tool Picker');
     await page.getByRole('textbox', { name: /^Instructions/ }).fill('Use the one tool.');
+    await page.getByRole('combobox', { name: 'Model' }).click();
+    await page.getByRole('option', { name: /^Claude Sonnet 5/ }).click();
     await page.getByRole('button', { name: copy.createAction }).click();
     await expect(page).toHaveURL(/\/agents\/e2e-tool-picker$/);
     const saved = await readAgent(request, 'e2e-tool-picker');
@@ -366,6 +368,8 @@ test.describe('a new agent', () => {
     await makeAgent(request, 'e2e-taken');
     await page.goto('/agents/new');
     await page.getByRole('textbox', { name: /^Name/ }).fill('E2E Taken');
+    await page.getByRole('combobox', { name: 'Model' }).click();
+    await page.getByRole('option', { name: /^Claude Sonnet 5/ }).click();
     await page.getByRole('button', { name: copy.createAction, exact: true }).click();
 
     // The name set the identifier, so the name says it is taken (rows 42n, 14u).
@@ -531,10 +535,10 @@ test.describe('an agent that exists', () => {
     const afterOptIn = await readAgent(request, 'e2e-a2a');
     expect(afterOptIn.a2a).toBe(true);
     expect(afterOptIn.definition?.a2a).toBe(true);
-    // Its page offers a chat with it and carries no badge, and shows the file's own model and
-    // tools. Its versions are on the Settings tab, not in the header.
+    // Its page offers a chat with it and keeps its identifier in the header. A2A is an editor
+    // setting, not a badge or a fact on this page; versions stay on Settings.
     await expect(page.getByRole('link', { name: 'New chat' }).first()).toBeVisible();
-    await expect(page.getByTestId('agent-facts')).toContainText('Sonnet, Anthropic');
+    await expect(page.getByTestId('agent-header')).toContainText('e2e-a2a');
     await expect(page.getByTestId('agent-file-version')).toHaveCount(0);
 
     await page.goto('/agents/e2e-a2a/edit');

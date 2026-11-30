@@ -826,6 +826,7 @@ for (const width of WIDTHS) {
     const toggle = main.getByRole('switch', { name: 'Active, Release notes digest schedule' });
     await expect(toggle).toHaveAttribute('aria-checked', 'true');
     await expect(toggle).toHaveAttribute('aria-readonly', 'true');
+    await expect(toggle).toHaveAccessibleDescription('Defined in workflows/release-notes.json');
     // The switch says Active, so the heading row draws no second status word.
     await expect(main.locator('.cinder-page-header [data-status-word]')).toHaveCount(0);
     // The file's trigger says America/Chicago, the viewer's own zone, so no second time follows.

@@ -169,30 +169,9 @@ describe.each([
       // Lock and process inspection are host state, not repository source inputs. A source change
       // must nevertheless reclassify the edge rather than silently retain this waiver.
       [
-        'scripts/bun-test-pool.ts',
-        {
-          fingerprint: 'f0e6863d1cbe8a500723851f082f63c6290751fbe7257c1b8b1fdc001fc07e39',
-          inputs: [],
-        },
-      ],
-      [
         'packages/process-lease/src/reclaim.ts',
         {
-          fingerprint: 'eefe51d37564a021376c0c579f32a78c2e24aaddbe376e454ecb80f7d018e824',
-          inputs: [],
-        },
-      ],
-      [
-        'scripts/run-exclusively.ts',
-        {
-          fingerprint: 'b488e2c1ac6dd5ab2172944fb6c9319d54e4d00fc91405705c3ed5e5fed19ae2',
-          inputs: [],
-        },
-      ],
-      [
-        'scripts/test-watchdog.ts',
-        {
-          fingerprint: 'f2b2a60c6ea53cbaafdb8394f2647cb7d37c81621df997c16f77b2bbaebfb951',
+          fingerprint: '93d20a359ff0433d643932b49bb09178008c362d1c5e90e803c63269d49d4c65',
           inputs: [],
         },
       ],

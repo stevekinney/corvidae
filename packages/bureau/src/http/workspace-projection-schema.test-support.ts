@@ -118,6 +118,7 @@ const CROSS_PRODUCER_NAMES: ReadonlySet<string> = new Set([
   'bureau.agents.models',
   'bureau.agents.references',
   'bureau.agents.try',
+  'bureau.agents.definitions.addreference',
   'bureau.agents.definitions.create',
   'bureau.agents.definitions.update',
   'bureau.agents.definitions.delete',

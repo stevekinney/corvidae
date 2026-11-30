@@ -270,6 +270,9 @@ test.describe('the long turn beside the chat list (21o, 21p, 21q)', () => {
     await expect(rail(page).locator('.cinder-tool-call-rail__summary')).toHaveText(
       /^\s*Used 30 tools\s*1 failed\s*1 waiting on you\s*18s\s*$/,
     );
+    await expect(rail(page).locator('.cinder-tool-call-rail__footnote')).toHaveText(
+      'Failures and calls that need you stay visible wherever they fall. Counts reflect this turn only.',
+    );
     // The rail: the first three calls, one fold of the twenty-four between, then the failed call,
     // the approved one and the one that waits.
     await expect(railRows(page)).toHaveCount(6);
@@ -284,7 +287,7 @@ test.describe('the long turn beside the chat list (21o, 21p, 21q)', () => {
       'none',
     );
     await expect(railRows(page).nth(3)).toContainText('Send email');
-    await expect(railRows(page).nth(3)).toContainText('→ SMTP timeout after 10s');
+    await expect(railRows(page).nth(3)).toContainText('→ No reply from mail.example.com after 10s');
     await expect(railRows(page).nth(4)).toContainText('Approved by you 9:58 AM');
     const waiting = railRows(page).nth(5).getByText('Waiting on you', { exact: true });
     await expect(waiting).toHaveAttribute('data-cinder-variant', 'warning');
@@ -304,7 +307,7 @@ test.describe('the long turn beside the chat list (21o, 21p, 21q)', () => {
 });
 
 test.describe('the shipped turn display is B’s rail with E’s panel (21a, 21b, 21c)', () => {
-  test('docks the failed call’s panel beside the conversation when its row is chosen, and closes it back to the row', async ({
+  test('docks the retryable failed call’s panel beside the conversation when its row is chosen, and closes it back to the row', async ({
     page,
     request,
   }) => {
@@ -317,7 +320,7 @@ test.describe('the shipped turn display is B’s rail with E’s panel (21a, 21b
     await expect(panel).toContainText('Failed');
     await expect(panel).toContainText('call 28 of 30');
     await expect(panel.getByText('maya@example.com')).toBeVisible();
-    await expect(panel).toContainText('SMTP timeout after 10s');
+    await expect(panel).toContainText('No reply from mail.example.com after 10s');
     await expect(panel).toContainText('smtp-timeout');
     // Docked beside the conversation: about 340px wide, to the right of it, and the rail's row tinted.
     const { box, conversation } = await readBoxes(page, {

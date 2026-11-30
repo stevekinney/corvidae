@@ -40,6 +40,7 @@ import {
   getPrincipalStore,
   hasPrincipalStore,
   principalQueryScope,
+  type Principal,
 } from '../../lib/scopes.svelte.ts';
 
 /** How often the list and the count ask what is waiting, while the feed that carries it is not live. */
@@ -47,6 +48,11 @@ export const REVIEW_POLL_MILLISECONDS = 5_000;
 type WeftReviewsClient = {
   readonly operations: Pick<HttpClient['operations'], 'weft.reviews.list'>;
 };
+
+/** The one pending-review cache entry for a caller and its current grants. */
+export function waitingReviewsQueryKey(principal: Principal | null): readonly unknown[] {
+  return [...queryKeys.reviews.inbox('pending'), principalQueryScope(principal)];
+}
 
 /** Refresh lists whose query observers already expose failures to the Reviews fault banner. */
 export async function refreshObservedReviews(...reads: readonly (() => Promise<unknown>)[]) {
@@ -144,8 +150,9 @@ export function waitingReviewsQuery(
 ): CreateQueryResult<readonly ListedReview[]> {
   const bureauLive = useBureauEventsLive();
   const fleetLive = useFleetEventsLive();
+  const principal = hasPrincipalStore() ? getPrincipalStore() : undefined;
   return createQuery(() => ({
-    queryKey: queryKeys.reviews.inbox('pending'),
+    queryKey: waitingReviewsQueryKey(principal?.principal ?? null),
     queryFn: ({ signal }) => listPendingReviews({ signal }),
     enabled: options.enabled?.() ?? true,
     // poll-reason: fallback

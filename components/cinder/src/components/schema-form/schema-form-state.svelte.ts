@@ -28,6 +28,7 @@ function isRecordValue(value: unknown): value is Record<string, unknown> {
 }
 
 type ParsedRawDraft = { ok: true; value: unknown } | { ok: false; message: string };
+const INCOMPLETE_DATE = 'Enter a complete date.';
 
 export type SchemaFormStateOptions = {
   /**
@@ -68,6 +69,7 @@ export class SchemaFormState {
   #rawDrafts = $state<Record<string, string>>({});
   #parsedRawDrafts = $state<Record<string, ParsedRawDraft>>({});
   #numericDrafts = $state<Record<string, string>>({});
+  #unfinishedDates = $state<Record<string, true>>({});
   // Text typed into a tag input but not yet committed as a tag. The tag input keeps it in its own
   // state, which is lost when a filter or a closed group unmounts it, so it is mirrored here.
   #tagDrafts = $state<Record<string, string>>({});
@@ -152,6 +154,7 @@ export class SchemaFormState {
       const { [key]: _removedDraft, ...remainingDrafts } = this.#numericDrafts;
       this.#numericDrafts = remainingDrafts;
     }
+    this.#clearUnfinishedDate(key);
     if (ownEntry(this.#tagDrafts, key) !== undefined) {
       const { [key]: _removedTagDraft, ...remainingTagDrafts } = this.#tagDrafts;
       this.#tagDrafts = remainingTagDrafts;
@@ -171,6 +174,31 @@ export class SchemaFormState {
     this.updateValue(field.path, next ?? this.#clearedValue(field));
   }
 
+  #clearUnfinishedDate(key: string): void {
+    if (ownEntry(this.#unfinishedDates, key) !== true) return;
+    const { [key]: _removedDate, ...remainingDates } = this.#unfinishedDates;
+    this.#unfinishedDates = remainingDates;
+  }
+
+  trackDateInput(field: SchemaFormField, event: Event): void {
+    const input = event.currentTarget;
+    if (
+      this.#options.getSubmitting() ||
+      !(input instanceof HTMLInputElement) ||
+      input.type !== 'date'
+    ) {
+      return;
+    }
+    const key = pathKey(field.path);
+    if (!input.validity.badInput) {
+      this.#clearUnfinishedDate(key);
+      return;
+    }
+    this.#unfinishedDates = { ...this.#unfinishedDates, [key]: true };
+    this.#bumpTouchedValidationSequence(field.path);
+    this.clearSerializedValue();
+  }
+
   async validateTouchedField(field: SchemaFormField): Promise<void> {
     if (this.#options.getSubmitting()) return;
     const fieldKey = pathKey(field.path);
@@ -179,6 +207,10 @@ export class SchemaFormState {
       ...this.#touchedValidationSequences,
       [fieldKey]: sequence,
     };
+    if (ownEntry(this.#unfinishedDates, fieldKey) === true) {
+      this.#errors = { ...this.#errors, [fieldKey]: INCOMPLETE_DATE };
+      return;
+    }
     const raw = this.#rawJsonIssues();
     const rawIssue = raw.issues.find((candidateIssue) => {
       const candidateKey = pathKey(candidateIssue.path);
@@ -329,6 +361,7 @@ export class SchemaFormState {
     this.#rawDrafts = keep(this.#rawDrafts);
     this.#parsedRawDrafts = keep(this.#parsedRawDrafts);
     this.#numericDrafts = keep(this.#numericDrafts);
+    this.#unfinishedDates = keep(this.#unfinishedDates);
     this.#tagDrafts = keep(this.#tagDrafts);
     this.#errors = keep(this.#errors);
     this.#arrayKeys = keep(this.#arrayKeys);
@@ -351,6 +384,7 @@ export class SchemaFormState {
     this.#arrayKeys = this.#seedArrayKeys(this.#model.field, value);
     this.#parsedRawDrafts = {};
     this.#numericDrafts = {};
+    this.#unfinishedDates = {};
     this.#tagDrafts = {};
     this.#errors = {};
     this.#recordEntries = {};
@@ -407,6 +441,7 @@ export class SchemaFormState {
     this.#rawDrafts = this.#reindexArrayPathState(this.#rawDrafts, field.path, index);
     this.#parsedRawDrafts = this.#reindexArrayPathState(this.#parsedRawDrafts, field.path, index);
     this.#numericDrafts = this.#reindexArrayPathState(this.#numericDrafts, field.path, index);
+    this.#unfinishedDates = this.#reindexArrayPathState(this.#unfinishedDates, field.path, index);
     this.#tagDrafts = this.#reindexArrayPathState(this.#tagDrafts, field.path, index);
     this.#errors = this.#reindexArrayPathState(this.#errors, field.path, index);
     this.#recordEntries = this.#reindexArrayPathState(this.#recordEntries, field.path, index);
@@ -593,8 +628,15 @@ export class SchemaFormState {
   buildSubmitCandidate(isRendered: (field: SchemaFormField) => boolean): SchemaFormSubmitCandidate {
     const raw = this.#rawJsonIssues();
     const recordIssues = this.#recordEntryIssues();
-    if (raw.issues.length > 0 || recordIssues.length > 0) {
-      return { ok: false, issues: [...raw.issues, ...recordIssues] };
+    const dateIssues = this.#currentFields(
+      this.#model.field,
+      this.formValue,
+      (field) =>
+        field.kind === 'string' && ownEntry(this.#unfinishedDates, pathKey(field.path)) === true,
+    ).map((field) => ({ path: field.path, message: INCOMPLETE_DATE }));
+    const issues = [...raw.issues, ...recordIssues, ...dateIssues];
+    if (issues.length > 0) {
+      return { ok: false, issues };
     }
 
     let candidate = raw.value;

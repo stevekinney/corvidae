@@ -955,7 +955,7 @@ scenarios.describe('prepare', () => {
         },
         {},
         answers({
-          [`diff --name-only ${BASE}...${HEAD}`]: reply('a.ts\ngone.ts\n'),
+          [`diff --name-only -z --no-renames ${BASE}...${HEAD}`]: reply('a.ts\0gone.ts\0'),
           [`diff --name-only --diff-filter=d ${BASE}...${HEAD}`]: reply('a.ts\n'),
         }),
       );

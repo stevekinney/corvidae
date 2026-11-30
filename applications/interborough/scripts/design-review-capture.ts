@@ -68,8 +68,8 @@ import { fileURLToPath } from 'node:url';
 
 import { ensureCinderGenerated } from '../../../components/cinder/scripts/ensure-cinder-generated.ts';
 import { WITNESS_APPLICATION_DIRECTORY } from '../../../scripts/chef/design-rows-resolved.ts';
-import { withHostSlots, withMemoryAdmission, type HostSlots } from '../../../scripts/host-slots.ts';
-import { runInProcessGroup } from '../../../scripts/run-exclusively.ts';
+import { rootScriptEnvironment } from '../../../scripts/environment-configuration.ts';
+import { runInProcessGroup } from '../../../scripts/process-group.ts';
 import { auditGeometry } from './design-review-geometry.ts';
 import {
   describeMissing,
@@ -775,7 +775,7 @@ function shardHasTests(options: Options): boolean {
 }
 
 /** What a capture covered of the captures a manifest expects. */
-export interface Coverage {
+interface Coverage {
   readonly expected: number;
   readonly missing: readonly CaptureExpectation[];
   readonly missingWitnesses: CaptureManifest['witnesses'];
@@ -783,7 +783,7 @@ export interface Coverage {
 }
 
 /** The subdirectory of a capture the viewport witness runs write their frames and manifest to. */
-export const WITNESS_DIRECTORY = 'witnesses';
+const WITNESS_DIRECTORY = 'witnesses';
 
 /** The lines of a directory's `manifest.jsonl`, none when it has none. */
 async function capturedLines(directory: string): Promise<CapturedLine[]> {
@@ -888,34 +888,24 @@ function readSourceOf(specification: string): string {
 }
 
 /**
- * {@link hostEnvironment}, running its commands under the run's host slots: in a process group of
- * their own, recorded in the slots, with the slots' environment, so a Playwright run and the server
- * it starts hold the slots while they live and end with an orphaned run (`scripts/host-slots.ts`).
+ * {@link hostEnvironment}, running its commands in a process group of their own, so a Playwright
+ * run and the server it starts end together.
  */
-export function underHostSlots<Environment extends { run: CaptureEnvironment['run'] }>(
+export function inProcessGroup<Environment extends { run: CaptureEnvironment['run'] }>(
   environment: Environment,
-  slots: HostSlots,
 ): Environment {
   return {
     ...environment,
     run: (command, variables) =>
       runInProcessGroup(command, {
-        environment: { ...slots.environment, ...variables },
+        environment: { ...rootScriptEnvironment(), ...variables },
         cwd: applicationDirectory,
-        recordProcessGroup: slots.recordProcessGroup,
-        report: (line) => process.stderr.write(`${line}\n`),
       }),
   };
 }
 
-// The specifications run one Playwright worker, so one browser at a time: one host slot. The host
-// is checked for memory before the capture starts (`documentation/repository/host-admission.md`).
 if (import.meta.main) {
   // The capture builds Interborough, which imports Cinder's generated files.
   await ensureCinderGenerated();
-  process.exitCode = await withMemoryAdmission(() =>
-    withHostSlots(1, (slots) =>
-      captureDesignReview(undefined, underHostSlots(hostEnvironment, slots)),
-    ),
-  );
+  process.exitCode = await captureDesignReview(undefined, inProcessGroup(hostEnvironment));
 }

@@ -28,6 +28,7 @@ import {
   type PrincipalStore,
 } from '../../lib/scopes.svelte.ts';
 import { shortcuts } from '../../lib/shortcuts.ts';
+import { waitingReviewsQueryKey } from './reviews-data.ts';
 import Harness from './reviews-shell.test-harness.svelte';
 
 let stub: BureauWorldStub | undefined;
@@ -62,11 +63,12 @@ function open(
   world: Partial<BureauWorld> = {},
   scopes: readonly AuthorizationScope[] = AUTHORIZATION_SCOPES,
   address = '/reviews',
+  onQueryClient?: (client: QueryClient) => void,
 ) {
   stub = installBureauWorld(emptyBureauWorld(world));
   router.navigate(address, { replace: true });
   return render(Harness, {
-    props: { client: new HttpClient({ baseUrl: 'http://localhost/api' }), scopes },
+    props: { client: new HttpClient({ baseUrl: 'http://localhost/api' }), scopes, onQueryClient },
   } as never);
 }
 
@@ -199,12 +201,25 @@ describe('the reviews page', () => {
         sessionId: `session:${index}`,
       }),
     );
-    const { container } = open({ reviews });
+    let queryClient: QueryClient | undefined;
+    const { container } = open({ reviews }, AUTHORIZATION_SCOPES, '/reviews', (client) => {
+      queryClient = client;
+    });
     await waitFor(() => expect(rows(container)).toHaveLength(101));
     expect(container.textContent).toContain('101');
     expect(
       stub?.callsTo('bureau.reviews.list').some((call) => call.params['pageToken'] === '100'),
     ).toBe(true);
+    expect(
+      queryClient?.getQueryData(
+        waitingReviewsQueryKey({
+          workspace: { workspaceId: 'workspace-a', actorId: 'actor-a' },
+          scopes: AUTHORIZATION_SCOPES,
+          subject: 'tester',
+          unauthenticatedAccess: null,
+        }),
+      ),
+    ).toHaveLength(101);
   });
   test('draws its heading, the J and K hint and placeholder rows while its list is read (row 26a)', async () => {
     stub = installBureauWorld(emptyBureauWorld());
@@ -226,16 +241,15 @@ describe('the reviews page', () => {
     expect(rows(container)).toHaveLength(0);
   });
 
-  test('says a high-risk approval cannot be undone after its time, never after a name cut short (rows 07c, 07f)', async () => {
+  test('keeps a high-risk approval consequence after its two core lines, with its comma (rows 07c, 07f)', async () => {
     const { container } = open({ reviews: [APPROVAL] });
     await waitFor(() => expect(rows(container).length).toBe(1));
     const risk = container.querySelector('[data-testid="review-row-risk"]');
 
     expect(risk?.textContent).toBe(`, ${REVIEWS_COPY.cantBeUndone}`);
-    // It follows the time, not the line that names the agent.
-    expect(risk?.closest('.ib-review-row__when')).not.toBeNull();
+    // The separate meta line cannot be cut short with the agent or timestamp.
+    expect(risk?.closest('.cinder-selectable-row__meta')).not.toBeNull();
     expect(risk?.closest('.ib-review-row__kind')).toBeNull();
-    expect(risk?.parentElement?.textContent).toMatch(/ago, can’t be undone$/);
   });
 
   test('lists the Bureau’s reviews and the engine’s in one list, the longest waiting first', async () => {

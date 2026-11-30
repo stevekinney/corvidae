@@ -79,6 +79,7 @@ export const BUREAU_METHOD_SCOPES: ReadonlyMap<string, ApiScope> = new Map<strin
   ['bureau.schedules.cancel', 'schedules:write'],
   ['bureau.agents.definitions.create', 'agents:write'],
   ['bureau.agents.definitions.update', 'agents:write'],
+  ['bureau.agents.definitions.addreference', 'agents:write'],
   ['bureau.agents.definitions.duplicate', 'agents:write'],
   ['bureau.agents.definitions.delete', 'agents:write'],
   ['bureau.agents.versions.restore', 'agents:write'],

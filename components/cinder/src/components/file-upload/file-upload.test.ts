@@ -151,13 +151,16 @@ describe('FileUpload rendering', () => {
     expect(inputClick).toHaveBeenCalledTimes(1);
   });
 
-  test('renders custom picker trigger text', () => {
+  test('uses the visible browse text as the standalone native picker name', () => {
     const { container } = render(FileUpload, {
       props: { id: 'history-import', browseLabel: 'Import history JSON' },
     });
     expect(container.querySelector('.cinder-file-upload__button')?.textContent).toBe(
       'Import history JSON',
     );
+    const input = requiredInstance(container.querySelector('#history-import'), HTMLInputElement);
+    expect(input.getAttribute('aria-label')).toBe('Import history JSON');
+    expect(input.hasAttribute('aria-labelledby')).toBe(false);
   });
 
   test('renders custom dropzone copy and derives a readable description from accept', () => {
@@ -245,13 +248,16 @@ describe('FileUpload rendering', () => {
   });
 
   test('uses the FormField label as the dropzone group name', () => {
-    render(FormFieldFileUploadFixture, {
+    const { container } = render(FormFieldFileUploadFixture, {
       props: { fieldId: 'resume', fieldLabel: 'Resume' },
     });
 
     expect(screen.getByRole('group', { name: 'Resume' }).classList).toContain(
       'cinder-file-upload__dropzone',
     );
+    const input = requiredInstance(container.querySelector('#resume'), HTMLInputElement);
+    expect(input.getAttribute('aria-labelledby')).toBe('resume-label');
+    expect(input.hasAttribute('aria-label')).toBe(false);
   });
 
   test('inherits required and disabled from FormField context', () => {

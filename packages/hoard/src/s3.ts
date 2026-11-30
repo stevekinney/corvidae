@@ -156,7 +156,12 @@ export function createS3ObjectOperations(
           body: new Uint8Array(bytes),
         });
         const status = await drain(response);
-        if (response.ok) return { outcome: 'written' } as const;
+        if (response.ok) {
+          const etag = response.headers.get('etag');
+          return etag === null || etag === ''
+            ? ({ outcome: 'written' } as const)
+            : ({ outcome: 'written', etag } as const);
+        }
         if (status === 412 || (status === 404 && condition.kind === 'etag'))
           return { outcome: 'refused' } as const;
         throw failure(status, undefined, 'PUT', key);

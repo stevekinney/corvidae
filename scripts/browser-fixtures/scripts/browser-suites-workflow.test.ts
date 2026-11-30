@@ -18,12 +18,17 @@ const pullRequestWorkflow = readFileSync(
   'utf8',
 );
 
+const targetedWorkflow = readFileSync(
+  resolve(REPOSITORY_ROOT, '.github/workflows/targeted-checks.yml'),
+  'utf8',
+);
+
 /** The text of one top-level job of the workflow, from its key to the next job's. */
-function jobText(name: string): string {
-  const start = workflow.indexOf(`\n  ${name}:\n`);
+function jobText(name: string, source = workflow): string {
+  const start = source.indexOf(`\n  ${name}:\n`);
   expect(start).toBeGreaterThan(-1);
-  const next = workflow.slice(start + 1).search(/\n {2}[a-z-]+:\n/u);
-  return next === -1 ? workflow.slice(start) : workflow.slice(start, start + 1 + next);
+  const next = source.slice(start + 1).search(/\n {2}[a-z0-9_-]+:\n/u);
+  return next === -1 ? source.slice(start) : source.slice(start, start + 1 + next);
 }
 
 // COR-2411: the committed Linux baselines reproduce only on the renderer that wrote them, so the
@@ -56,6 +61,7 @@ describe('the browser suites workflow', () => {
     for (const [job, launch] of [
       [jobText('interborough'), 'bunx turbo run //#ci:browser-interborough'],
       [capture, 'bun scripts/design-review-capture.ts'],
+      [jobText('interborough', targetedWorkflow), 'run-gated-browser-suite.ts'],
     ] as const) {
       expect(job).toBeDefined();
       const checkout = job?.indexOf('uses: actions/checkout@') ?? -1;
@@ -88,11 +94,7 @@ describe('the browser suites workflow', () => {
 
   test('records the image that actually runs each browser replay', () => {
     const { playwrightVersion } = readRepositoryPins();
-    const targeted = readFileSync(
-      resolve(REPOSITORY_ROOT, '.github/workflows/targeted-checks.yml'),
-      'utf8',
-    );
-    for (const source of [workflow, targeted]) {
+    for (const source of [workflow, targetedWorkflow]) {
       const images = [...source.matchAll(/^\s*CI_REPLAY_IMAGE: (.+)$/gm)].map((match) => match[1]);
       expect(images.length).toBeGreaterThan(0);
       expect(images.every((image) => image === playwrightBaseImage(playwrightVersion))).toBe(true);
@@ -203,7 +205,9 @@ describe('the browser suites workflow', () => {
       const manifest = JSON.parse(readFileSync(resolve(REPOSITORY_ROOT, path), 'utf8'));
       const command =
         manifest.scripts[path === 'package.json' ? 'ci:browser-fixtures' : 'test:browser'];
-      expect(command).toContain('scripts/chef/ci-replay.ts isolated -- bun');
+      expect(command).toMatch(
+        /scripts\/chef\/ci-replay\.ts isolated -- (?:env .+ )?bun --bun playwright test /u,
+      );
     }
   });
 

@@ -414,14 +414,21 @@ export function createGitHubCiEvidenceProvider(
   const transport = createGitHubEvidenceTransport(options.repository, raw, options.cwd);
   const dispatchRef = options.dispatchRef;
   let preparedKey: string | undefined;
-  const findRuns = async (request: CiEvidenceRequest): Promise<CiEvidenceObservation[]> => {
+  const findRuns = async (
+    request: CiEvidenceRequest,
+    discovered?: GitHubObject,
+  ): Promise<CiEvidenceObservation[]> => {
     if (request.repository !== options.repository)
       throw new CiEvidenceError('CI evidence request repository differs from provider');
-    const candidates = pages(
-      raw,
-      request.repository,
-      `actions/workflows/${workflowFile(request.workflowPath)}/runs?event=${encodeURIComponent(request.event)}&head_sha=${request.candidate}`,
-      'workflow_runs',
+    const candidates = (
+      discovered === undefined
+        ? pages(
+            raw,
+            request.repository,
+            `actions/workflows/${workflowFile(request.workflowPath)}/runs?event=${encodeURIComponent(request.event)}&head_sha=${request.candidate}`,
+            'workflow_runs',
+          )
+        : [discovered]
     ).filter(
       (run) =>
         text(run.event) === request.event &&
@@ -430,13 +437,10 @@ export function createGitHubCiEvidenceProvider(
         (request.event === 'workflow_dispatch'
           ? text(run.display_title) === `P07 ${request.requestKey}` &&
             (text(run.name) === request.workflow || text(run.name) === text(run.display_title))
-          : text(run.name) === request.workflow) &&
-        (request.event === 'pull_request'
-          ? pullRequestIdentity(run)?.head === request.candidate &&
-            pullRequestIdentity(run)?.base === request.base
-          : true),
+          : text(run.name) === request.workflow),
     );
-    return candidates.map((run): CiEvidenceObservation => {
+    const observations: CiEvidenceObservation[] = [];
+    for (const run of candidates) {
       const id = integer(run.id);
       const attempt = integer(run.run_attempt);
       if (id === undefined || id < 1 || attempt === undefined || attempt < 1)
@@ -451,10 +455,18 @@ export function createGitHubCiEvidenceProvider(
         runDetail.attempt !== attempt
       )
         throw new CiEvidenceError('authenticated CI run details changed during collection');
-      if (runDetail.status !== 'completed') return { state: 'pending', id, attempt };
-      if (runDetail.conclusion === 'cancelled') return { state: 'canceled', id, attempt };
-      if (runDetail.conclusion !== 'success')
-        return { state: 'failed', id, attempt, ...failedJobsOf(raw, request, id, attempt) };
+      if (runDetail.status !== 'completed' || runDetail.conclusion !== 'success') {
+        // Only a successful PR receipt can establish which base this run actually checked.
+        if (request.event === 'pull_request') continue;
+        observations.push(
+          runDetail.status !== 'completed'
+            ? { state: 'pending', id, attempt }
+            : runDetail.conclusion === 'cancelled'
+              ? { state: 'canceled', id, attempt }
+              : { state: 'failed', id, attempt, ...failedJobsOf(raw, request, id, attempt) },
+        );
+        continue;
+      }
       const metadata = transport.artifact(id, `ci-evidence-receipt-${attempt}`);
       if (!metadata.present || metadata.expired || metadata.id === undefined)
         throw new CiEvidenceError('authenticated CI run has no usable receipt artifact');
@@ -467,6 +479,14 @@ export function createGitHubCiEvidenceProvider(
       const archive = transport.downloadArtifact?.(metadata.id);
       if (archive === undefined) throw new CiEvidenceError('CI receipt download is unavailable');
       const receipt = readReceipt(archive, metadata.digest);
+      if (
+        request.event === 'pull_request' &&
+        (receipt.base !== request.base ||
+          receipt.workflowRevision !== request.workflowRevision ||
+          receipt.planDigest !== request.verificationPlanDigest ||
+          Object.values(receipt.jobs).some((status) => status !== 'success'))
+      )
+        continue;
       if (
         receipt.repository !== request.repository ||
         receipt.event !== request.event ||
@@ -502,41 +522,16 @@ export function createGitHubCiEvidenceProvider(
       const jobs = jobRecords.map((job) => text(job.name)).filter(Boolean);
       if (jobs.length === 0 || new Set(jobs).size !== jobs.length)
         throw new CiEvidenceError('authenticated CI run has invalid job inventory');
-      const maySkipBrowser = request.event === 'pull_request';
       if (
         jobRecords.some(
-          (job) =>
-            text(job.status) !== 'completed' ||
-            (text(job.conclusion) !== 'success' &&
-              !(
-                maySkipBrowser &&
-                text(job.name).startsWith('Browser suites / ') &&
-                text(job.conclusion) === 'skipped'
-              )),
+          (job) => text(job.status) !== 'completed' || text(job.conclusion) !== 'success',
         )
       )
         throw new CiEvidenceError(
           'authenticated CI run contains a required job without a successful conclusion',
         );
-      if (
-        Object.entries(receipt.jobs).some(
-          ([name, status]) => status !== 'success' && !(maySkipBrowser && name === 'browser'),
-        )
-      )
+      if (Object.values(receipt.jobs).some((status) => status !== 'success'))
         throw new CiEvidenceError('CI receipt declares a required job not successful');
-      if (maySkipBrowser) {
-        const browserJobs = jobRecords.filter((job) =>
-          text(job.name).startsWith('Browser suites / '),
-        );
-        const browser = receipt.jobs['browser'];
-        const actualSuccess = browserJobs.some((job) => text(job.conclusion) === 'success');
-        if (
-          browserJobs.length === 0 ||
-          (browser !== 'success' && browser !== 'not-applicable') ||
-          (browser === 'success') !== actualSuccess
-        )
-          throw new CiEvidenceError('CI browser receipt disagrees with authenticated jobs');
-      }
       const evidenceRun: CiEvidenceRun = {
         id,
         repository: request.repository,
@@ -560,8 +555,9 @@ export function createGitHubCiEvidenceProvider(
           .filter((job) => text(job.conclusion) === 'success')
           .map((job) => text(job.name)),
       };
-      return evidenceRun;
-    });
+      observations.push(evidenceRun);
+    }
+    return observations;
   };
   return {
     findRuns,
@@ -580,9 +576,7 @@ export function createGitHubCiEvidenceProvider(
           text(run.event) === 'pull_request' &&
           text(run.head_sha) === request.candidate &&
           text(run.path) === request.workflowPath &&
-          text(run.name) === request.workflow &&
-          pullRequestIdentity(run)?.head === request.candidate &&
-          pullRequestIdentity(run)?.base === request.base,
+          text(run.name) === request.workflow,
       );
       const runs = new Map<number, CiEvidenceObservation>();
       for (const candidate of candidates) {
@@ -596,7 +590,12 @@ export function createGitHubCiEvidenceProvider(
             text(candidate.status),
           )
         ) {
-          runs.set(id, { state: 'pending', id, attempt });
+          const metadata = pullRequestIdentity(candidate);
+          if (
+            metadata === undefined ||
+            (metadata.head === request.candidate && metadata.base === request.base)
+          )
+            runs.set(id, { state: 'pending', id, attempt });
           continue;
         }
         const detail = transport.run(id);
@@ -654,8 +653,13 @@ export function createGitHubCiEvidenceProvider(
           !bindsCheckout(identity, receipt, git, raw)
         )
           continue;
-        for (const observed of await findRuns(identity)) {
-          if (!('state' in observed)) runs.set(observed.id, observed);
+        try {
+          for (const observed of await findRuns(identity, candidate)) {
+            if (!('state' in observed)) runs.set(observed.id, observed);
+          }
+        } catch (error) {
+          if (!(error instanceof CiEvidenceError)) throw error;
+          // An unusable receipt for this head does not invalidate a different run.
         }
       }
       return [...runs.values()];

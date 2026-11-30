@@ -142,6 +142,12 @@
   let editStartedAt = $state(0);
   let confirmSaveOver = $state(false);
   let deleteFence = $state<Uint8Array | undefined>(undefined);
+  let deleteFenceSize = $state<string | undefined>(undefined);
+  let deleteAttempted = $state(false);
+  let deleteConditional = $state<boolean | undefined>(undefined);
+  // A plain DELETE may have committed even when its reply was lost. That confirmation must never
+  // issue another unfenced delete: closing refreshes the key before a person decides again.
+  let deleteUnconfirmed = $state(false);
 
   // While the editor is open the key is read again, to see whether the application wrote it.
   const watchQuery = createQuery(
@@ -215,7 +221,39 @@
   function startDeleting(): void {
     if (stored === undefined) return;
     deleteFence = stored;
+    deleteFenceSize = formatBytes(stored.byteLength);
+    deleteAttempted = false;
+    deleteConditional = undefined;
+    deleteUnconfirmed = false;
+    deleteMutation.reset();
     confirmDelete = true;
+  }
+
+  /** Clears a failed delete before the next confirmation reads a fresh value and fence. */
+  function cancelDeleting(): void {
+    deleteMutation.reset();
+    deleteFence = undefined;
+    deleteFenceSize = undefined;
+    deleteAttempted = false;
+    deleteConditional = undefined;
+    deleteUnconfirmed = false;
+  }
+
+  function closeUnconfirmedDelete(): void {
+    confirmDelete = false;
+    cancelDeleting();
+  }
+
+  /**
+   * A lost reply after an unfenced DELETE makes the old bytes unsafe to show as a fresh fence.
+   * Resetting this exact query immediately leaves every dismissal path and a remounted pane in the
+   * ordinary no-value state until storage reads the key successfully again.
+   */
+  function resetUnconfirmedDeleteValue(key: string): void {
+    void queryClient.resetQueries({
+      queryKey: storageQueryKeys.value(key),
+      exact: true,
+    });
   }
 
   async function refresh(): Promise<void> {
@@ -254,9 +292,10 @@
     key: string,
     expected: Uint8Array,
     operation: { readonly type: 'put'; readonly value: Uint8Array } | { readonly type: 'delete' },
+    conditional = conditionalBatch,
   ): Promise<void> {
-    if (conditionalBatch === undefined) throw new WriteRefusedError(copy.capabilityUnknown);
-    if (conditionalBatch === false) {
+    if (conditional === undefined) throw new WriteRefusedError(copy.capabilityUnknown);
+    if (conditional === false) {
       if (operation.type === 'put') await storagePut(client, key, operation.value);
       else await storageDelete(client, key);
       return;
@@ -302,16 +341,29 @@
     undefined,
   );
 
-  const deleteMutation = createMutation<void, unknown, { key: string; expected: Uint8Array }>(
+  const deleteMutation = createMutation<
+    void,
+    unknown,
+    { key: string; expected: Uint8Array; conditional: boolean | undefined }
+  >(
     () => ({
-      mutationFn: async ({ key, expected }) => {
+      mutationFn: async ({ key, expected, conditional }) => {
         assertWritable(key);
-        await write(key, expected, { type: 'delete' });
+        await write(key, expected, { type: 'delete' }, conditional);
       },
       onSuccess: async (_result, { key }) => {
+        confirmDelete = false;
+        deleteFence = undefined;
         showToast(copy.deleted(key), { variant: 'success' });
         onDeleted(key);
         await refresh();
+      },
+      // The confirmation keeps and explains the failure, so the default toast would repeat it.
+      onError: (error, { key, conditional }) => {
+        if (conditional === false && isNetworkFailure(error)) {
+          deleteUnconfirmed = true;
+          resetUnconfirmedDeleteValue(key);
+        }
       },
     }),
     undefined,
@@ -395,13 +447,6 @@
       <Lock aria-hidden="true" size={14} />
       <span>{copy.unknownManaged}</span>
     </p>
-  {/if}
-
-  {#if deleteMutation.isError}
-    <Alert variant="danger">
-      <p class="ib-storage-key__alert">{copy.deleteFailed}</p>
-      <p>{messageOf(deleteMutation.error)}</p>
-    </Alert>
   {/if}
 
   {#if stored === undefined}
@@ -542,7 +587,7 @@
 
 {#snippet deleteDescription()}
   <span class="ib-storage-key__prefix ib-storage-key__dialog-key">{entry.key}</span
-  >{STORAGE_COPY.confirmDelete.afterKey(size ?? '', conditionalBatch === false)}
+  >{STORAGE_COPY.confirmDelete.afterKey(deleteFenceSize ?? size ?? '', conditionalBatch === false)}
 {/snippet}
 
 <ConfirmDialog
@@ -551,8 +596,38 @@
   description={deleteDescription}
   confirmLabel={STORAGE_COPY.confirmDelete.confirm}
   destructive
+  busy={deleteMutation.isPending}
+  busyLabel="Deleting…"
+  closeOnConfirm={false}
+  errorTitle={deleteMutation.isError
+    ? deleteUnconfirmed
+      ? copy.deleteUnconfirmedTitle
+      : copy.deleteFailedTitle
+    : undefined}
+  error={deleteMutation.isError
+    ? deleteUnconfirmed
+      ? copy.deleteUnconfirmed
+      : isNetworkFailure(deleteMutation.error)
+        ? faultTreatment(deleteMutation.error).message
+        : `${copy.deleteFailed} ${messageOf(deleteMutation.error)}`
+    : undefined}
+  errorAction={deleteUnconfirmed
+    ? { label: copy.closeAndRefresh, onAction: closeUnconfirmedDelete }
+    : undefined}
+  onCancel={cancelDeleting}
   onConfirm={() => {
-    if (deleteFence !== undefined) deleteMutation.mutate({ key: entry.key, expected: deleteFence });
+    if (deleteFence !== undefined) {
+      const conditional = deleteAttempted ? deleteConditional : conditionalBatch;
+      if (conditional !== undefined) {
+        deleteAttempted = true;
+        deleteConditional = conditional;
+      }
+      deleteMutation.mutate({
+        key: entry.key,
+        expected: deleteFence,
+        conditional,
+      });
+    }
   }}
 >
   {#snippet confirmIcon()}<Trash2 aria-hidden="true" size={14} />{/snippet}
@@ -616,11 +691,6 @@
   .ib-storage-key__lock > :global(svg) {
     flex: none;
     margin-block-start: 0.2em;
-  }
-
-  .ib-storage-key__alert {
-    margin: 0;
-    font-weight: 600;
   }
 
   /* One line with a bold lead sentence, then the cause, as every failed-save alert reads. */

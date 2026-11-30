@@ -99,9 +99,7 @@ export function readDockerArchitecture(): string | undefined {
 }
 
 /**
- * The processors a renderer container may use, and the host slots its run holds
- * (`scripts/host-slots.ts`): the pool's smallest size, so a run never takes a whole pool, and the
- * container is limited to them with `--cpus`.
+ * The processors a renderer container may use, limited with `--cpus`.
  */
 export const CONTAINER_CPUS = 4;
 

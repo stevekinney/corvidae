@@ -10,7 +10,8 @@ Invoking this skill is an explicit owner instruction for the current change: it 
 ## Gotchas
 
 - The label exists on GitHub as `fast-track`. `gh pr create` fails if the label is misspelled; never create a variant.
-- A label added after a run starts cancels that run and starts a fast one. Removing the label starts the full run again.
+- Pull request CI is opt-in (owner decision, 2026-11-29): `pull-request.yml` runs only while the pull request also carries the `ci` label, so `fast-track` alone runs no CI at all. Add `ci` too when the change needs pre-merge CI; the run is then the fast one.
+- With `ci` on, any label change cancels the running run and starts one with the current labels: adding `fast-track` makes it fast, removing it starts the full run again.
 - `Evidence aggregate` still runs and must be green: the label marks the tests and browser jobs not applicable, it does not excuse a red format, lint or type-check job.
 - Fast-track never covers a one-way door: a persisted format or schema, a wire protocol, an export the mirrors publish, a published spec, or a release workflow. If the change touches one, say so and run the normal gates for it.
 
@@ -19,10 +20,12 @@ Invoking this skill is an explicit owner instruction for the current change: it 
 Run this instead of the full focused checks:
 
 ```bash
-bun scripts/chef/focused-checks.ts --pull-request --no-tests
+bun scripts/chef/focused-checks.ts --no-tests
 ```
 
-It runs Prettier on changed files and lint and type-check for changed workspaces and their dependents. Root tooling and CI changes keep local root lint. Routine changes get root lint from the pull request's `Format and root checks` job before merging. Fix every failure it reports.
+It runs Prettier on changed files, `bun run lint:root`, and lint and type-check for changed workspaces and their dependents. Root lint runs here because a pull request without the `ci` label gets no hosted CI, so nothing else would run it. Fix every failure it reports.
+
+Only when the pull request carries `ci`, so that its exact head will get the hosted `Format and root checks` job, use `bun scripts/chef/focused-checks.ts --pull-request --no-tests`, which leaves routine root lint to that job.
 
 Skip, for this change:
 
@@ -42,7 +45,7 @@ gh pr create --label fast-track --title "<title>" --body "<body>"
 
 For a pull request that already exists, add it with `gh pr edit <number> --add-label fast-track`. Say in the pull request body that it was fast-tracked, so a reviewer knows the tests did not run on it.
 
-With the label, CI runs `Format and root checks`, `Affected workspaces lint and type-check`, and `Evidence aggregate`; it skips `Affected fast-lane tests`, `Browser suites selection`, and `Browser suites`. The full tier still runs from `main.yml` after the merge, and a failure there is this change's to fix.
+With `fast-track` and `ci`, CI runs `Format and root checks`, `Affected workspaces lint and type-check`, and `Evidence aggregate`; it skips `Affected fast-lane tests`, `Browser suites selection`, and `Browser suites`. Without `ci`, nothing runs. The full tier still runs in the nightly `main.yml` run after the merge, and a failure there is this change's to fix.
 
 ## Report
 

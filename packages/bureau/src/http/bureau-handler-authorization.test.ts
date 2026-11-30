@@ -260,6 +260,9 @@ function definitionParameters(operation: CatalogOperation) {
   if (operation.name.startsWith('bureau.goals.')) return GOAL_PARAMETERS;
   if (operation.name.startsWith('bureau.deployments.')) return DEPLOYMENT_PARAMETERS;
   if (operation.name.startsWith('bureau.hooks.')) return HOOK_PARAMETERS;
+  if (operation.name === 'bureau.agents.definitions.addreference') {
+    return { expectedHash: 'x', name: 'reference.txt', content: 'reference text' };
+  }
   // COR-2424: a retry names the step to run again, so the call reaches its own check.
   if (operation.name === 'bureau.workflows.runs.retry') return { step: 1 };
   return operation.name.startsWith('bureau.agents.')

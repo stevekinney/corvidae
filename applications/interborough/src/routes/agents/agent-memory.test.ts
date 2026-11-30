@@ -292,21 +292,30 @@ describe('the list', () => {
     expect(rows[0]?.querySelector('[data-cinder-status], .cinder-badge')).toBeNull();
   });
 
-  test('is a list with the open memory beside it: search, the two filters, a plus and Export sit in its own header', async () => {
+  test('puts the named Memory explanation and actions above ListDetail filters', async () => {
     bureau();
     const view = open();
     await view.findByText(AISLE.content);
 
     const list = view.getByRole('region', { name: MEMORY_COPY.listLabel });
-    // The tab bar names the tab, so the list repeats no heading of its own (sweep S51).
-    expect(within(list).queryByRole('heading', { level: 1 })).toBeNull();
-    expect(within(list).getByRole('button', { name: MEMORY_COPY.add.action })).not.toBeNull();
+    const heading = view.getByRole('heading', {
+      level: 2,
+      name: MEMORY_COPY.heading.title(AGENT_NAME),
+    });
+    expect(heading.nextElementSibling?.textContent).toContain(MEMORY_COPY.heading.description);
+    const actions = heading
+      .closest('.cinder-section-heading')
+      ?.querySelector<HTMLElement>('.cinder-section-heading__actions');
+    if (actions === undefined || actions === null)
+      throw new Error('Memory heading actions are missing.');
+    expect(within(actions).getByRole('button', { name: MEMORY_COPY.add.action })).not.toBeNull();
     expect(
-      within(list).getByRole('button', { name: MEMORY_COPY.govern.export.action }),
+      within(actions).getByRole('button', { name: MEMORY_COPY.govern.export.action }),
     ).not.toBeNull();
     expect(within(list).getByRole('searchbox', { name: MEMORY_COPY.searchLabel })).not.toBeNull();
     expect(within(list).getByLabelText(MEMORY_COPY.filter.kindLabel)).not.toBeNull();
     expect(within(list).getByLabelText(MEMORY_COPY.filter.writerLabel)).not.toBeNull();
+    expect(actions.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
     // Nothing is open, and a row has no actions of its own.
     expect(view.getByText(MEMORY_COPY.nothingOpen.title)).not.toBeNull();
     expect(within(rowOf(view, AISLE.id).closest('li')!).queryAllByRole('button')).toHaveLength(1);

@@ -68,6 +68,7 @@
     return row.actions.map((action) => ({
       label: action.label,
       href: router.href(action.href),
+      changes: action.changes === true,
     }));
   }
 </script>

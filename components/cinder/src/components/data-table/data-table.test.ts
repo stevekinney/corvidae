@@ -1264,7 +1264,7 @@ describe('DataTable — virtualized rows', () => {
 describe('DataTable — truncating columns', () => {
   const storageKey = `storage/${'segment-'.repeat(250)}`;
 
-  test('a truncate column ellipsizes its text and keeps the full value in a focusable cut text', () => {
+  test('a truncate column ellipsizes its text and keeps the full value in a focusable cut text', async () => {
     const restoreLayout = stubCutLayout(true);
     const { container } = render(DataTable, {
       columns: [
@@ -1279,7 +1279,7 @@ describe('DataTable — truncating columns', () => {
     expect(truncated).toHaveLength(1);
     const text = truncated[0]?.querySelector('.cinder-table__cell-text');
     expect(text?.textContent?.trim()).toBe(storageKey);
-    expect(text?.getAttribute('tabindex')).toBe('0');
+    await waitFor(() => expect(text?.getAttribute('tabindex')).toBe('0'));
     restoreLayout();
 
     // A column without the option is untouched.

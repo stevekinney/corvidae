@@ -27,7 +27,6 @@ import {
 import { join, relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 
-import { withHostSlots, withMemoryAdmission } from '../../../../scripts/host-slots.ts';
 import { readArchetypePreviews, withCardHeight } from './archetypes.ts';
 import {
   captureStaticSnapshots,
@@ -97,9 +96,7 @@ function step(message: string): void {
 }
 
 /**
- * Bundles the previews in parallel shard processes, one per shard, with ids as argv entries. The
- * shards run at once, so the build holds one host slot per shard while they run
- * (`scripts/host-slots.ts`), and runs no more shards than the slots it was granted.
+ * Bundles the previews in parallel shard processes, one per shard, with ids as argv entries.
  */
 async function buildPreviews(plans: PreviewPlan[], shardCount: number): Promise<ShardReport> {
   // The entry modules live in the playground so `svelte` resolves to the same copy the examples
@@ -215,9 +212,7 @@ async function main(): Promise<number> {
     if (plan) plans.set(component.id, plan);
   }
   step(`previews: bundling ${plans.size} in ${SHARD_COUNT} shards`);
-  const built = await withHostSlots(SHARD_COUNT, (slots) =>
-    buildPreviews([...plans.values()], slots.count),
-  );
+  const built = await buildPreviews([...plans.values()], SHARD_COUNT);
   // A preview over the script cap was rebuilt with fewer examples; its card names only those.
   for (const [id, entry] of Object.entries(built.built)) {
     const plan = plans.get(id);
@@ -228,9 +223,10 @@ async function main(): Promise<number> {
     .map(([id]) => id);
 
   step(`static renditions: ${oversized.length}`);
-  // Each browser phase runs one headless Chromium, so it holds one host slot.
-  const snapshots: Map<string, StaticSnapshot> = await withHostSlots(1, () =>
-    captureStaticSnapshots(previewsDirectory, join(componentsDirectory, 'bundle.css'), oversized),
+  const snapshots: Map<string, StaticSnapshot> = await captureStaticSnapshots(
+    previewsDirectory,
+    join(componentsDirectory, 'bundle.css'),
+    oversized,
   );
 
   const live: string[] = [];
@@ -297,9 +293,7 @@ async function main(): Promise<number> {
 
   step(`render check: ${live.length + staticNames.length} cards in light and dark`);
   const cards = [...live, ...staticNames];
-  const check = await withHostSlots(1, () =>
-    checkRenders(projectDirectory, join(workDirectory, 'check'), cards),
-  );
+  const check = await checkRenders(projectDirectory, join(workDirectory, 'check'), cards);
   // The card heights come from the light render, so the live previews' cards are written again
   // with them; only the `@dsCard` line changes.
   live.length = 0;
@@ -308,17 +302,16 @@ async function main(): Promise<number> {
   writeComponents(check.results);
 
   step('render check: bundle.js under React, as a canvas loads it');
-  const bundleCheckProblems = await withHostSlots(1, () =>
-    checkBundle(projectDirectory, join(workDirectory, 'check-bundle')),
+  const bundleCheckProblems = await checkBundle(
+    projectDirectory,
+    join(workDirectory, 'check-bundle'),
   );
 
   step(`render check: ${archetypes.length} archetypes in light and dark, at phone and desktop`);
-  const archetypeCheck = await withHostSlots(1, () =>
-    checkArchetypeRenders(
-      projectDirectory,
-      join(workDirectory, 'check-archetypes'),
-      archetypes.map((archetype) => archetype.exportName),
-    ),
+  const archetypeCheck = await checkArchetypeRenders(
+    projectDirectory,
+    join(workDirectory, 'check-archetypes'),
+    archetypes.map((archetype) => archetype.exportName),
   );
   // The card heights are the measured ones, written over the numbers checked in, as a live
   // preview's card is; only the `@dsCard` marker changes.
@@ -393,4 +386,4 @@ async function main(): Promise<number> {
   return 0;
 }
 
-process.exit(await withMemoryAdmission(() => main()));
+process.exit(await main());

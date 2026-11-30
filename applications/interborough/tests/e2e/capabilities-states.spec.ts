@@ -190,6 +190,31 @@ for (const width of WIDTHS) {
     }
   });
 
+  test(`/capabilities: a tool missing from the catalog names the recovery and returns to Capabilities (30m) at ${width} pixels`, async ({
+    page,
+  }) => {
+    await open(page, width, '/capabilities?tool=no-such-tool');
+
+    const state = page.getByTestId('tool-not-found');
+    await expect(state.getByRole('heading')).toHaveText(copy.tool.page.notFound.title);
+    await expect(state).toContainText(copy.tool.page.notFound.description);
+    await expect(state.getByRole('link', { name: copy.tool.page.notFound.back })).toHaveCount(1);
+    await expect(state.getByRole('button')).toHaveCount(0);
+
+    const topbar = page.locator('header.weft-shell-topbar');
+    await expect(topbar).toContainText('Not found');
+    await expect(topbar).not.toContainText('no-such-tool');
+    await captureForDesignReview(page, {
+      route: '/capabilities',
+      state: 'tool not found',
+      source: SOURCE,
+    });
+
+    await state.getByRole('link', { name: copy.tool.page.notFound.back }).click();
+    await expect(page).toHaveURL(/\/capabilities$/);
+    await expect(page.locator('[data-tool-row]').first()).toBeVisible();
+  });
+
   test.describe(`/capabilities lost tools and skills, at ${width} pixels`, () => {
     test('a failed source keeps its last listing: the tool, its warning, Reconnect and the kept asks level (30n, 30o)', async ({
       page,

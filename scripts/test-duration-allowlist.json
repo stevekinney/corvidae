@@ -3,10 +3,8 @@
   "budgetMilliseconds": 2000,
   "entries": [
     ". :: scripts/environment-configuration-policy.test.ts ::  :: the executable repository has no unregistered environment reads",
-    "applications/playground :: scripts/static-export.test.ts :: static export :: materializes extracted Chat routes, bundles, documentation, and styles",
-    "applications/playground :: scripts/static-export.test.ts :: static export :: writes the root landing shell instead of a redirect",
     "applications/playground :: src/analyze.test.ts :: analyzeAll :: returns at least 21 entries",
     "applications/playground :: src/discover.test.ts :: discoverComponentFilePaths :: matches the component set the analyzer resolves across packages",
-    "applications/playground :: src/manifest-reference.test.ts :: isComponentManifest \u2014 every real manifest survives the round trip :: accepts every analyzed component after JSON serialization"
+    "applications/playground :: src/manifest-reference.test.ts :: isComponentManifest — every real manifest survives the round trip :: accepts every analyzed component after JSON serialization"
   ]
 }

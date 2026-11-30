@@ -1300,16 +1300,45 @@
   }
 
   /**
+   * The ordinary message a failed step asks the agent to handle. It deliberately identifies only
+   * the call a person can see, never its arguments: the agent still decides how to retry under
+   * the chat's current approval rules.
+   */
+  function failedStepRetryMessage(entry: ToolCallEntry, position: number, total: number): string {
+    const details = toolInfo.get(entry.name);
+    const name = toolDisplayName(entry.name, details?.title);
+    return `Retry only failed step ${String(position + 1)} of ${String(total)}: ${name}. Keep completed work and follow the current approval rules.`;
+  }
+
+  /**
+   * The retry message is available only for a failed call in the current final tool turn. Both
+   * the rail and the selected-call panel ask this question before exposing their action; the
+   * action itself fences the same group again after a permission change.
+   */
+  function retryMessageForFailedStep(
+    entries: readonly ToolCallEntry[],
+    callId: string,
+  ): string | undefined {
+    if (readOnly || !session.canRetryTurn || session.streaming) return undefined;
+    const finalGroup = [...activity.groups.values()]
+      .filter((group) => group.messageIds.some((id) => currentTurnMessageIds.has(id)))
+      .at(-1);
+    if (finalGroup?.entries !== entries) return undefined;
+    const position = entries.findIndex((entry) => entry.callId === callId);
+    const entry = entries[position];
+    if (entry === undefined || entry.state !== 'failed') return undefined;
+    return failedStepRetryMessage(entry, position, entries.length);
+  }
+
+  /**
    * Sends a new, ordinary chat request for one failed call in the final tool turn. This is not a
    * resume: the selected call is fenced to the current final turn before its human-readable
    * ordinal and tool name are sent as a normal request under its current permission and approval
    * rules.
    */
   async function retryFailedStep(entries: readonly ToolCallEntry[], callId: string): Promise<void> {
-    const finalGroup = [...activity.groups.values()]
-      .filter((group) => group.messageIds.some((id) => currentTurnMessageIds.has(id)))
-      .at(-1);
-    if (finalGroup?.entries !== entries) return;
+    const retryMessage = retryMessageForFailedStep(entries, callId);
+    if (retryMessage === undefined) return;
     const position = entries.findIndex((entry) => entry.callId === callId);
     const entry = entries[position];
     if (entry === undefined || entry.state !== 'failed') return;
@@ -1359,10 +1388,7 @@
     // draft. Recheck the ordinary-send authority at this final fence: another turn may have begun
     // while a changing tool's permission reset was pending.
     if (!session.canRetryTurn || session.streaming) return;
-    const name = toolDisplayName(entry.name, details?.title);
-    await session.send(
-      `Retry only failed step ${String(position + 1)} of ${String(entries.length)}: ${name}. Keep completed work and follow the current approval rules.`,
-    );
+    await session.send(retryMessage);
   }
 
   let branching = $state(false);
@@ -1875,9 +1901,23 @@
         (entry) => (displayEntry(entry).railId ?? entry.callId) === selectedCallId,
       );
       const entry = group.entries[index];
-      if (entry !== undefined) return { entry, number: index + 1, total: group.entries.length };
+      if (entry !== undefined) {
+        const retryMessage = retryMessageForFailedStep(group.entries, entry.callId);
+        return {
+          entry,
+          number: index + 1,
+          total: group.entries.length,
+          retryMessage,
+          retry: () => void retryFailedStep(group.entries, entry.callId),
+        };
+      }
     }
     return undefined;
+  });
+  const selectedCallRetry = $derived.by(() => {
+    const selected = selectedCall;
+    if (selected?.retryMessage === undefined) return undefined;
+    return { retryMessage: selected.retryMessage, onRetry: selected.retry };
   });
 
   $effect(() => {
@@ -2791,9 +2831,9 @@
                 decided={decisionContext}
                 selectedId={selectedCallId}
                 onSelect={selectCall}
-                {...!readOnly &&
-                session.canRetryTurn &&
-                group.messageIds.some((id) => currentTurnMessageIds.has(id))
+                {...group.entries.some(
+                  (entry) => retryMessageForFailedStep(group.entries, entry.callId) !== undefined,
+                )
                   ? { onRetryStep: (callId: string) => void retryFailedStep(group.entries, callId) }
                   : {}}
                 opensPanel={(entry) =>
@@ -3145,6 +3185,7 @@
       error={call.state !== 'failed'
         ? undefined
         : (call.failure ?? (call.summary === '' ? undefined : { message: call.summary }))}
+      {...selectedCallRetry ?? {}}
       onClose={closeCallPanel}
     />
   {/if}

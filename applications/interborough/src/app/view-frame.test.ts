@@ -30,7 +30,7 @@ import {
   type World,
 } from '../lib/workflow-world.test-support.ts';
 import { VIEW_COPY } from './copy/view-pages.ts';
-import { RETRY_LABEL } from './copy/views.ts';
+import { CONNECTION_COPY, RETRY_LABEL } from './copy/views.ts';
 import Harness from './view-frame.test-harness.svelte';
 import { probeFor, RUNS_RECHECK_MS } from './view-probes.ts';
 import { VIEW_NAMES, VIEWS, type ViewName } from './views.ts';
@@ -541,13 +541,15 @@ describe('a view that owns its states', () => {
 });
 
 describe('a view that owns its states on some routes only', () => {
-  test('is the Agents, Runs and Goals views, on the address of each one’s list and of one goal', () => {
+  test('is the Agents, Runs, Workflows and Goals views, on the address of each one’s list and of one goal', () => {
     expect(VIEW_NAMES.filter((view) => VIEWS[view].ownsStatesOnPatterns !== undefined)).toEqual([
       'agents',
+      'workflows',
       'runs',
       'goals',
     ]);
     expect(VIEWS.agents.ownsStatesOnPatterns).toEqual(['/agents']);
+    expect(VIEWS.workflows.ownsStatesOnPatterns).toEqual(['/workflows']);
     expect(VIEWS.runs.ownsStatesOnPatterns).toEqual(['/runs']);
     expect(VIEWS.goals.ownsStatesOnPatterns).toEqual(['/goals', '/goals/:goal']);
   });
@@ -559,6 +561,18 @@ describe('a view that owns its states on some routes only', () => {
     await waitFor(() => expect(frame(container).dataset['state']).toBe('error'));
     expect(queryByRole('heading', { name: VIEW_COPY.runs.error.title })).toBeNull();
     expect(queryByRole('button', { name: RETRY_LABEL })).toBeNull();
+  });
+
+  test('renders the Workflows list when its first read cannot reach the host', async () => {
+    restore = installFetchImplementation(async () => {
+      throw new TypeError('Failed to fetch');
+    });
+    const { container, findByTestId, queryByRole } = mount('workflows', {
+      pattern: '/workflows',
+    });
+    expect(await findByTestId('content')).not.toBeNull();
+    await waitFor(() => expect(frame(container).dataset['state']).toBe('unreachable'));
+    expect(queryByRole('heading', { name: CONNECTION_COPY.page.title })).toBeNull();
   });
 
   test('renders the Runs list, and says empty in data-state, when its probe finds nothing', async () => {

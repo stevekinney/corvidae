@@ -986,6 +986,7 @@ export { default as SelectableRow } from './components/selectable-row/index.ts';
 export type {
   SelectableRowCurrentValue,
   SelectableRowDensity,
+  SelectableRowLayout,
   SelectableRowProps,
   SelectableRowSchemaProps,
   SelectableRowSelectedState,

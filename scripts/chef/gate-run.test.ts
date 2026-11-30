@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { readGateLog, renderGateSummary, run } from './gate-run.ts';
@@ -149,19 +149,6 @@ describe('read exit code', () => {
     } finally {
       rmSync(sandbox, { recursive: true, force: true });
     }
-  });
-});
-
-describe('repository configuration', () => {
-  test("this repository's lock pattern matches a locked stage and not a shared check", () => {
-    const { lockPattern } = JSON.parse(
-      readFileSync(join(import.meta.dir, 'repository.json'), 'utf8'),
-    ) as { lockPattern: string };
-    const pattern = new RegExp(lockPattern);
-    expect(pattern.test('bun scripts/run-exclusively.ts bun run lint:root && turbo run lint')).toBe(
-      true,
-    );
-    expect(pattern.test('bun scripts/run-exclusively.ts --shared bun run lint:root')).toBe(false);
   });
 });
 

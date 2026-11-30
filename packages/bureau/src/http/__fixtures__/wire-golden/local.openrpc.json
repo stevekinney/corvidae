@@ -13835,6 +13835,142 @@
       }
     },
     {
+      "description": "Adds a UTF-8 text document up to 64 KiB beside an editable saved agent and records its reserved path in that agent’s definition. PDF files and a document with a name already used by that agent are refused. The caller sends the hash it read; a changed agent file is answered StaleRevision and is not replaced. Requires bureau.agents:write unless the caller owns the deployment’s agents.",
+      "errors": [
+        {
+          "$ref": "#/components/errors/Unauthorized"
+        },
+        {
+          "$ref": "#/components/errors/Forbidden"
+        },
+        {
+          "$ref": "#/components/errors/InvalidParams"
+        },
+        {
+          "$ref": "#/components/errors/EngineFailure"
+        },
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/StaleRevision"
+        },
+        {
+          "$ref": "#/components/errors/Conflict"
+        },
+        {
+          "$ref": "#/components/errors/Unprocessable"
+        }
+      ],
+      "name": "bureau.agents.definitions.addreference",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "content",
+          "required": true,
+          "schema": {
+            "description": "The UTF-8 text of the document, up to 64 KiB.",
+            "type": "string"
+          }
+        },
+        {
+          "name": "expectedHash",
+          "required": true,
+          "schema": {
+            "description": "The `hash` of the agent file the caller read; a file that has changed since is a `StaleRevision` fault and nothing is written.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "name": "id",
+          "required": true,
+          "schema": {
+            "description": "The identifier of the agent.",
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "name": "name",
+          "required": true,
+          "schema": {
+            "description": "The file name of the reference document.",
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "required": true,
+        "schema": {
+          "additionalProperties": false,
+          "properties": {
+            "hash": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            },
+            "path": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "hash",
+            "path"
+          ],
+          "type": "object"
+        }
+      },
+      "summary": "Add an agent reference document",
+      "tags": [
+        {
+          "name": "Agents"
+        }
+      ],
+      "x-weft-access": {
+        "kind": "authenticated"
+      },
+      "x-weft-paramsSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "content": {
+            "description": "The UTF-8 text of the document, up to 64 KiB.",
+            "type": "string"
+          },
+          "expectedHash": {
+            "description": "The `hash` of the agent file the caller read; a file that has changed since is a `StaleRevision` fault and nothing is written.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "id": {
+            "description": "The identifier of the agent.",
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          },
+          "name": {
+            "description": "The file name of the reference document.",
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "expectedHash",
+          "name",
+          "content"
+        ],
+        "type": "object"
+      }
+    },
+    {
       "description": "Deletes the agent’s file, if it still hashes to `expectedHash`, which removes the agent. A run keeps the definition it started on: the snapshots of runs that are still retained stay, and `bureau.agents.definitions.revisions` still lists them. A run waiting for an answer can still be resumed after the delete. Deleting a code-defined agent’s key is answered `NotFound` before any file is read, whether or not a same-named file exists. Requires `bureau.agents:write` unless the caller owns the deployment’s agents. With `dryRun: true` nothing is deleted and no audit entry is written: the answer is `{ dryRun: true, target, effects }`, whose `schedules`, `goals` and `open-chats` effects count the schedules, unfinished goals and unarchived chats that name the agent, and an agent that is missing, a code-defined agent’s key or a file at another hash than `expectedHash` answers the fault the real call answers.",
       "errors": [
         {
@@ -15990,6 +16126,9 @@
                     "type": "object"
                   },
                   "model": {
+                    "type": "string"
+                  },
+                  "modelClass": {
                     "type": "string"
                   },
                   "parallelTools": {

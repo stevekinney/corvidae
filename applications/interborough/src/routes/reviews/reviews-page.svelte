@@ -23,7 +23,6 @@
   import { onMount } from 'svelte';
   import { useBureauEventsLive, useFleetEventsLive } from '../../app/live-polling.svelte.ts';
   import { invalidateReviewQueries } from '../../lib/review-queries.ts';
-  import { queryKeys } from '../../lib/query.ts';
 
   import { REVIEWS_COPY } from '../../app/copy/reviews.ts';
   import {
@@ -38,7 +37,7 @@
   import { faultTreatment } from '../../lib/faults.ts';
   import { createPendingCommandKey } from '../../lib/pending-command-key.ts';
   import { reviewsNavigation } from '../../lib/reviews-navigation.ts';
-  import { getPrincipalStore, scopeGate } from '../../lib/scopes.svelte.ts';
+  import { getPrincipalStore, principalQueryScope, scopeGate } from '../../lib/scopes.svelte.ts';
   import QueryFaultBanner from './query-fault-banner.svelte';
   import type { ReviewDecisionSubmission } from './review-decision-form.svelte';
   import { doneItems, inboxKey, waitingItems } from './review-items.ts';
@@ -47,6 +46,7 @@
     answerHumanWaitMutation,
     refreshObservedReviews,
     submitReviewDecisionMutation,
+    waitingReviewsQueryKey,
   } from './reviews-data.ts';
   import ReviewsPanel from './reviews-panel.svelte';
 
@@ -71,6 +71,7 @@
   const client = getClient();
   const queryClient = useQueryClient();
   const principalStore = getPrincipalStore();
+  const pendingScope = $derived(JSON.stringify(principalQueryScope(principalStore.principal)));
   const submitGate = $derived(scopeGate(principalStore, ['reviews:write']));
   /** Who the caller is, so what they decided reads "by you". */
   const viewer = $derived(principalStore.principal?.subject ?? undefined);
@@ -151,8 +152,11 @@
   });
   $effect(() => {
     const reviews = waitingQuery.data;
-    if (reviews !== undefined)
-      queryClient.setQueryData(queryKeys.reviews.inbox('pending'), reviews);
+    // The provider is keyed by this scope. A prior subtree's paged result must never seed the
+    // current caller, while an opening seed for this subtree remains immediately shareable.
+    if (host.scope === pendingScope && reviews !== undefined) {
+      queryClient.setQueryData(waitingReviewsQueryKey(principalStore.principal), reviews);
+    }
   });
   let forwardingApprovalInvalidation = false;
   onMount(() => {

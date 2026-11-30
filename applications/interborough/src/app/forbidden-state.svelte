@@ -5,6 +5,7 @@
   import { Button, EmptyState } from '@lostgradient/cinder';
   import { Lock } from '@lucide/svelte';
 
+  import { usePageLeaf } from './breadcrumbs.svelte.ts';
   import { router } from '../lib/router.svelte.ts';
   import { FORBIDDEN_COPY } from './copy/views.ts';
 
@@ -15,6 +16,13 @@
   }
 
   let { title, headingLevel = 1 }: ForbiddenStateProps = $props();
+
+  // Row 14z: Hooks keeps the denial visible in the shell trail while this full-page state owns it.
+  // Other consumers of the shared state have no named denial leaf.
+  usePageLeaf(() => ({
+    path: router.pathname,
+    label: router.pathname === '/hooks' ? FORBIDDEN_COPY.noAccess : undefined,
+  }));
 </script>
 
 <EmptyState kind="disabled" {headingLevel} {title} description={FORBIDDEN_COPY.description}>

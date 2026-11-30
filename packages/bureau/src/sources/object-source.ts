@@ -24,6 +24,7 @@ import {
   type DefinitionSourceHost,
   hashDefinitionBytes,
   type SiblingRead,
+  type SiblingWrite,
   SourceConflictError,
 } from './definition-source';
 import { type ObjectLocation } from './object-operations';
@@ -114,6 +115,8 @@ export type ObjectSource = DefinitionSource & {
     path: string,
     options: { readonly limit: number; readonly unlessStamp?: string | undefined },
   ): Promise<SiblingRead>;
+  /** Creates an object under the source prefix only when it is absent. */
+  writeBeside(path: string, bytes: Uint8Array): Promise<SiblingWrite | undefined>;
   /** The poll interval, or `undefined` under `watch: false`. */
   readonly pollIntervalMilliseconds: number | undefined;
 };
@@ -181,6 +184,23 @@ export function createObjectSource(
       if (read === undefined) return { kind: 'missing' };
       if (read.bytes.byteLength > limit) return { kind: 'too-large', size: read.bytes.byteLength };
       return { kind: 'found', bytes: read.bytes, stamp: read.etag === '' ? undefined : read.etag };
+    },
+
+    async writeBeside(path, bytes) {
+      const key = `${prefix}${path}`;
+      const owned = bytes.slice();
+      const result = await operations.put(key, owned, { kind: 'absent' });
+      if (result.outcome === 'refused') return undefined;
+      const { etag } = result;
+      return {
+        async rollback() {
+          // A provider without a successful-write ETag cannot prove this is still our object.
+          // Keep it rather than issuing an unconditional delete against a later writer's bytes.
+          if (etag === undefined || etag === '') return;
+          const current = await operations.read(key);
+          if (current?.etag === etag) await operations.remove(key, etag);
+        },
+      };
     },
 
     async load(): Promise<readonly DefinitionEntry[]> {

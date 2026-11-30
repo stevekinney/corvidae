@@ -11,9 +11,13 @@
 
   let { text, triggerRef }: { text: string; triggerRef: HTMLElement | null } = $props();
 
+  // The wrapper only holds the closed panel; the Tooltip's own portal inherits the trigger's
+  // computed direction when it opens. Every cut value mounts one of these, so reading computed
+  // style here forced a style recalculation per table row and froze a long table (COR-2906).
   const moveToBody = createPortalAttachment({
     target: () => document.body,
     inheritAttributes: true,
+    computedDirection: false,
   });
 </script>
 

@@ -40,19 +40,44 @@ const WIDTHS = [1280, 375] as const;
 const PHONE_GOAL_WIDTHS = [320, 375] as const;
 const LONG_CHECK =
   'waiting for approval from the accounting team before the refund can be issued to the customer and the case can be closed in the ledger';
+const LONG_TITLE =
+  'Summarize every outstanding refund awaiting review across the accounting and customer-support queues before the quarterly close, reconcile each disputed amount with its original order, identify the approver holding the decision, and prepare a complete ledger-ready explanation for the support team';
 const PHONE_COST = 7.2;
 
 type Json = Record<string, unknown>;
+
+/** Gives a real list goal the long structured check used by the phone and desktop overflow witnesses. */
+function longCheckGoal(goal: Json): Json {
+  return {
+    ...goal,
+    validator: { name: 'contains-phrase', version: '1' },
+    validatorConfiguration: { phrase: LONG_CHECK },
+  };
+}
 
 /** Makes one real list goal active, long-checked, and partially priced for the phone row witness. */
 function phoneGoal(goal: Json): Json {
   const attempts = (goal['attempts'] as Json[] | undefined) ?? [];
   return {
-    ...goal,
+    ...longCheckGoal(goal),
     status: 'running',
     cancellation: null,
-    validator: { name: 'contains-phrase', version: '1' },
-    validatorConfiguration: { phrase: LONG_CHECK },
+    attempts: attempts.map((attempt, index) => ({
+      ...attempt,
+      usage: {
+        ...(attempt['usage'] as Json | undefined),
+        costUsd: index === 0 ? PHONE_COST : null,
+      },
+    })),
+  };
+}
+
+/** Keeps the stopped sample goal's status and time while making both desktop line-one and line-two long. */
+function longDesktopGoal(goal: Json): Json {
+  const attempts = (goal['attempts'] as Json[] | undefined) ?? [];
+  return {
+    ...longCheckGoal(goal),
+    identity: { ...(goal['identity'] as Json), name: LONG_TITLE },
     attempts: attempts.map((attempt, index) => ({
       ...attempt,
       usage: {
@@ -179,6 +204,80 @@ for (const width of PHONE_GOAL_WIDTHS) {
   });
 }
 
+for (const width of [768, 1280] as const) {
+  test(`/goals keeps long desktop goal metadata on one line and ellipsizes its Check at ${String(width)} pixels (68z)`, async ({
+    page,
+  }) => {
+    const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
+    await rewriteBureauAnswer(page, 'bureau.goals.list', (result) => ({
+      ...result,
+      goals: ((result['goals'] as Json[] | undefined) ?? []).map((goal) =>
+        String(goal['goalRunId']) === world.goals.summarizeRefunds ? longDesktopGoal(goal) : goal,
+      ),
+    }));
+    await page.clock.setFixedTime(SAMPLE_NOW);
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/goals');
+
+    const row = page.locator(`main [data-goal="${world.goals.summarizeRefunds}"]`);
+    const title = row.locator('.cinder-stacked-list-item__title');
+    const time = row.locator('time');
+    const agent = row.locator('.ib-goal-row__agent');
+    const attempts = row.locator('.ib-goal-row__attempts');
+    const check = row.getByTestId('goal-check');
+    const cost = row.getByTestId('goal-cost');
+    await expect(row).toHaveAttribute('data-status-word', 'Stopped');
+    await expect(row).toHaveAttribute('title', expect.stringContaining(LONG_TITLE));
+    await expect(time).toHaveText('10:05 AM');
+    await expect(title).toHaveText(LONG_TITLE);
+    await expect(check).toContainText(LONG_CHECK);
+    await expect(cost).toHaveText(COST_COPY.atLeast('$7.20'));
+
+    const boxes = await readBoxes(page, { agent, attempts, check });
+    expect(Math.abs(boxes.agent.y - boxes.attempts.y)).toBeLessThanOrEqual(1);
+    expect(Math.abs(boxes.agent.y - boxes.check.y)).toBeLessThanOrEqual(1);
+    const fixedDetails = await row.evaluate((element) => {
+      const agent = element.querySelector<HTMLElement>('.ib-goal-row__agent');
+      const cost = element.querySelector<HTMLElement>('[data-testid="goal-cost"]');
+      if (agent === null || cost === null)
+        throw new Error('The desktop goal metadata is incomplete.');
+      return {
+        agentClipped: agent.scrollWidth > agent.clientWidth,
+        costClipped: cost.scrollWidth > cost.clientWidth,
+      };
+    });
+    expect(fixedDetails).toEqual({ agentClipped: false, costClipped: false });
+    const titleClamp = await title.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return {
+        webkitLineClamp: style.getPropertyValue('-webkit-line-clamp'),
+        clipped: element.scrollHeight > element.clientHeight,
+      };
+    });
+    expect(titleClamp).toEqual({ webkitLineClamp: '2', clipped: true });
+    const truncation = await check.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return {
+        overflow: style.overflow,
+        textOverflow: style.textOverflow,
+        whiteSpace: style.whiteSpace,
+        clipped: element.scrollWidth > element.clientWidth,
+      };
+    });
+    expect(truncation).toEqual({
+      overflow: 'hidden',
+      textOverflow: 'ellipsis',
+      whiteSpace: 'nowrap',
+      clipped: true,
+    });
+    await captureForDesignReview(page, {
+      route: '/goals',
+      state: 'long desktop goal check ellipsis',
+      source: SOURCE,
+    });
+  });
+}
+
 test('/goals removes the folded Agent filter and retains Gave up (68j)', async ({ page }) => {
   await page.clock.setFixedTime(SAMPLE_NOW);
   await page.setViewportSize({ width: 375, height: 900 });
@@ -220,3 +319,55 @@ test('/goals removes the folded Agent filter and retains Gave up (68j)', async (
   await expect(menuButton).toHaveAttribute('aria-label', 'Filter');
   await expect(agent).toBeFocused();
 });
+
+for (const width of [1280, 1920] as const) {
+  test(`/goals keeps its applied Agent filter visible while no goals match at ${String(width)} pixels (68j)`, async ({
+    page,
+  }) => {
+    await page.clock.setFixedTime(SAMPLE_NOW);
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/goals?status=gave-up&agent=tool-runner');
+
+    const main = page.locator('main');
+    const filters = page.getByRole('search', { name: GOALS_COPY.filtersLabel });
+    const gaveUp = filters.getByRole('radio', { name: /^Gave up\s*,\s*0$/ });
+    const agent = filters.getByRole('button', { name: 'Agent: Tool runner', exact: true });
+    const removeAgent = filters.getByRole('button', {
+      name: 'Remove filter: Agent: Tool runner',
+      exact: true,
+    });
+    const empty = main.locator('[data-cinder-kind="filtered"]');
+    const clearAll = empty.getByRole('button', { name: GOALS_COPY.clearAction });
+
+    await expect(gaveUp).toBeVisible();
+    await expect(gaveUp).toBeChecked();
+    await expect(agent).toBeVisible();
+    await expect(removeAgent).toBeVisible();
+    await expect(
+      empty.getByRole('heading', { level: 2, name: GOALS_COPY.noMatch.title }),
+    ).toBeVisible();
+    await expect(empty).toContainText(
+      'Tool runner hasn’t given up on any goal. Try another status or agent.',
+    );
+    await expect(clearAll).toContainClass('button-variant-secondary');
+    const clearOffset = await clearAll.evaluate((button) => {
+      const state = button.closest<HTMLElement>('.cinder-empty-state');
+      if (state === null) throw new Error('The filtered empty state is incomplete.');
+      const buttonBox = button.getBoundingClientRect();
+      const stateBox = state.getBoundingClientRect();
+      return Math.abs(buttonBox.left + buttonBox.width / 2 - (stateBox.left + stateBox.width / 2));
+    });
+    expect(clearOffset).toBeLessThanOrEqual(1);
+
+    await captureForDesignReview(page, {
+      route: '/goals',
+      state: `filtered empty desktop ${String(width)} pixels`,
+      source: SOURCE,
+    });
+
+    await removeAgent.click();
+    await expect(page).toHaveURL(/\/goals\?status=gave-up$/);
+    await expect(filters.locator('[data-cinder-segment-value="gave-up"]')).toBeChecked();
+    await expect(agent).toHaveCount(0);
+  });
+}

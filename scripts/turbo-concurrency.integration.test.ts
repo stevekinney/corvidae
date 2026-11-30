@@ -2,11 +2,10 @@
  * Every way this repository starts Turborepo runs at one task-concurrency cap (COR-2368).
  *
  * A fixture workspace of eight independent tasks, each recording when it starts and ends, runs
- * through the four paths a worker or an agent uses: a bare `turbo run`, the environment the
- * `run-exclusively` wrapper builds, `scripts/affected-tests.ts`'s runner, and the command
- * `scripts/chef/focused-checks.ts` plans. The fixture takes its `concurrency` from this
- * repository's real `turbo.json`, so removing the key fails the bare paths. Every inherited
- * `TURBO_*` variable is dropped first: under `bun run validate` the wrapper's `TURBO_CONCURRENCY`
+ * through the paths a worker or an agent uses: a bare `turbo run`, `scripts/affected-tests.ts`'s
+ * runner, and the command `scripts/chef/focused-checks.ts` plans. The fixture takes its
+ * `concurrency` from this repository's real `turbo.json`, so removing the key fails the bare
+ * paths. Every inherited `TURBO_*` variable is dropped first: an inherited `TURBO_CONCURRENCY`
  * would otherwise cap the run and hide a missing configuration.
  *
  * A task holds for a fixed pause so that tasks the cap lets overlap do overlap. A loaded host can
@@ -19,14 +18,13 @@
 import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
-import { cpus, tmpdir, totalmem } from 'node:os';
+import { cpus, tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { spawnWithHangGuard } from '../testing/testing/src/hang-guard.ts';
 import { turbo as runTurbo } from './affected-tests.ts';
 import { planSteps } from './chef/focused-checks.ts';
 import { outcomeOf, rethrow } from './module-scope-scenario.test-support.ts';
-import { withTurborepoDefaults } from './run-exclusively.ts';
 
 const root = join(import.meta.dir, '..');
 const turboBinary = join(root, 'node_modules/.bin/turbo');
@@ -168,21 +166,6 @@ const bare = await outcomeOf(async () => {
   expect(peak).toBeLessThanOrEqual(configuredCap());
 });
 
-const wrapped = await outcomeOf(async () => {
-  rethrow(setup);
-  const host = { totalMemoryBytes: totalmem(), processors: cpus().length };
-  for (const shared of [false, true]) {
-    const concurrency = withTurborepoDefaults({}, host, shared)['TURBO_CONCURRENCY'];
-    const peak = await measure((environment) =>
-      spawnInFixture([turboBinary, 'run', 'work'], {
-        ...environment,
-        TURBO_CONCURRENCY: concurrency,
-      }),
-    );
-    expect(peak).toBeLessThanOrEqual(Number(concurrency));
-  }
-});
-
 const affectedTests = await outcomeOf(async () => {
   rethrow(setup);
   const peak = await measure((environment) => runTurbo(['work'], environment, directory));
@@ -198,10 +181,8 @@ const focusedChecks = await outcomeOf(async () => {
     base: 'origin/main',
   }).find((planned) => planned.name === 'turbo');
   expect(step).toBeDefined();
-  // The planned launcher and `run`, with the fixture's task in place of lint and type-check. The
-  // step takes host pool slots first (`host-slots.ts … --`), so the launcher follows that prefix.
+  // The planned launcher and `run`, with the fixture's task in place of lint and type-check.
   const command = (step as { command: string[] }).command;
-  expect(command).toContain('scripts/host-slots.ts');
   const start = command.indexOf('bunx');
   const launcher = command.slice(start, start + 3);
   expect(launcher).toEqual(['bunx', 'turbo', 'run']);
@@ -210,8 +191,8 @@ const focusedChecks = await outcomeOf(async () => {
 });
 
 // Turborepo refuses to start persistent tasks unless its concurrency exceeds their count, and the
-// percentage above gives one task on a host of five or fewer processors. `dev` runs outside the
-// wrapper, so only its own flag (which beats the variable and `turbo.json`) keeps it startable.
+// percentage above gives one task on a host of five or fewer processors. `dev` is a persistent
+// run, so only its own flag (which beats the variable and `turbo.json`) keeps it startable.
 const developmentScript = await outcomeOf(async () => {
   const { scripts } = JSON.parse(await readFile(join(root, 'package.json'), 'utf8')) as {
     scripts: Record<string, string>;
@@ -254,9 +235,6 @@ test('the repository allows at most one task per three processors', () => {
 });
 
 test('a bare turbo run stays within the configured cap', () => rethrow(bare));
-
-test("a run under the wrapper's environment stays within its host-derived cap, half of it when shared", () =>
-  rethrow(wrapped));
 
 test("affected-tests.ts's runner stays within the configured cap", () => rethrow(affectedTests));
 

@@ -264,11 +264,11 @@ for (const width of WIDTHS) {
       expect(unconnected.length).toBeGreaterThan(0);
 
       await page.goto('/agents/new');
-      const model = page.getByRole('combobox', { name: 'Model' });
+      const model = page.getByRole('combobox', { name: 'Model', exact: true });
       await expect(model).toBeVisible();
-      // Opened as it stands, with the chosen model in the field, the list is not narrowed to it.
+      // A fresh agent requires an explicit choice; opening the blank field lists every option.
       await model.click();
-      await expect(model).toContainText('Claude Sonnet 5');
+      await expect(model).not.toContainText('Claude Sonnet 5');
       // The keys go to the search field of the open list, which a picker has.
       const search = page.getByRole('combobox', { name: copy.searchPlaceholder });
 
@@ -279,8 +279,7 @@ for (const width of WIDTHS) {
         });
         await expect(option).toHaveAttribute('aria-disabled', 'true');
       }
-      // The listbox the field controls is the scroller, and its list is 16rem tall at either width
-      // (the docked sheet does not let it grow to the sheet's height).
+      // The listbox the field controls is the scroller, capped at 20rem at either width.
       const listbox = page.getByRole('listbox');
       const listHeight = await listbox.evaluate((element) => {
         const style = getComputedStyle(element);
@@ -288,7 +287,7 @@ for (const width of WIDTHS) {
           element.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom)
         );
       });
-      expect(listHeight).toBe(256);
+      expect(listHeight).toBe(320);
       // The list is open with disabled rows in it; a scrolling list must be reachable by keyboard.
       await checkA11y('the model list open with providers that are not connected');
 
@@ -314,12 +313,12 @@ for (const width of WIDTHS) {
       // Enter on it chooses nothing and leaves the list open.
       await search.press('Enter');
       await expect(model).toHaveAttribute('aria-expanded', 'true');
-      await expect(model).toContainText('Claude Sonnet 5');
+      await expect(model).not.toContainText('Claude Sonnet 5');
 
       // Pressing a provider that is not connected chooses nothing.
       await disabledOption.click({ force: true });
       await page.keyboard.press('Escape');
-      await expect(model).toContainText('Claude Sonnet 5');
+      await expect(model).not.toContainText('Claude Sonnet 5');
 
       // The line under the field links to the page that connects a provider.
       const hint = page.getByTestId('agent-model-unconnected');
@@ -333,7 +332,7 @@ for (const width of WIDTHS) {
     test('keeps the model list inside a short screen', async ({ page }) => {
       await page.setViewportSize({ width, height: 240 });
       await page.goto('/agents/new');
-      await page.getByRole('combobox', { name: 'Model' }).click();
+      await page.getByRole('combobox', { name: 'Model', exact: true }).click();
       const box = await page.getByRole('listbox').boundingBox();
       expect(box).not.toBeNull();
       // The docked sheet hangs from the bottom edge, so a panel taller than the screen would push
@@ -347,15 +346,14 @@ for (const width of WIDTHS) {
     }) => {
       await page.goto('/agents/new');
       const abilities = page.getByTestId('agent-model-abilities');
-      await expect(abilities).toBeVisible();
-      await expect(abilities).toContainText(copy.abilities.tools);
+      await expect(abilities).toBeHidden();
 
-      const model = page.getByRole('combobox', { name: 'Model' });
+      const model = page.getByRole('combobox', { name: 'Model', exact: true });
       await model.click();
       await page.getByRole('combobox', { name: copy.searchPlaceholder }).fill('claude haiku 4.5');
       const option = page.getByRole('option', { name: /^Claude Haiku 4\.5/ });
       await expect(option).toBeVisible();
-      await expect(page.getByRole('option', { name: /^Claude Sonnet 5/ })).toHaveCount(0);
+      await expect(page.getByRole('option', { name: /^Claude Sonnet 5(?:,|$)/ })).toHaveCount(0);
       if (width === 375) {
         const navigation = page.getByRole('navigation', { name: NAVIGATION_COPY.tabBar });
         const listbox = page.getByRole('listbox');
@@ -368,16 +366,45 @@ for (const width of WIDTHS) {
       }
       await captureForDesignReview(page, {
         route: '/agents/new',
-        state: 'model display names, filtered picker',
+        state: '/agents/new model display names, filtered picker',
         source: 'agent-editor.spec.ts',
       });
       await option.click();
       await expect(model).toContainText('Claude Haiku 4.5');
       await expect(abilities).toBeVisible();
-      await expect(abilities).toContainText(/context window/);
+      await expect(abilities).toContainText('200K context');
       await captureForDesignReview(page, {
         route: '/agents/new',
-        state: 'model display name selected',
+        state: '/agents/new model display name selected',
+        source: 'agent-editor.spec.ts',
+      });
+    });
+
+    test('/agents/new requires a model and shows the catalog-declared class once chosen', async ({
+      page,
+    }) => {
+      await page.goto('/agents/new');
+      const model = page.getByRole('combobox', { name: 'Model', exact: true });
+      await expect(model).not.toContainText('Claude Sonnet 5');
+      await page.getByRole('button', { name: AGENT_EDITOR_COPY.createAction }).click();
+      await expect(page.getByText(AGENT_EDITOR_COPY.newAgent.modelRequired)).toBeVisible();
+      await captureForDesignReview(page, {
+        route: '/agents/new',
+        state: '/agents/new 42m explicit model selection required',
+        source: 'agent-editor.spec.ts',
+      });
+      await model.click();
+      await page.getByRole('option', { name: /^Claude Sonnet 5(?:,|$)/ }).click();
+      const abilities = page.getByTestId('agent-model-abilities');
+      await expect(model).toContainText('Claude Sonnet 5, Anthropic');
+      await expect(abilities).toHaveText('Balanced, tools, images, 1M context');
+      await expect(page.getByTestId('agent-model-not-listed').getByRole('link')).toHaveAttribute(
+        'href',
+        '/settings/models',
+      );
+      await captureForDesignReview(page, {
+        route: '/agents/new',
+        state: '/agents/new 41h model class and compact abilities',
         source: 'agent-editor.spec.ts',
       });
     });
@@ -388,6 +415,9 @@ for (const width of WIDTHS) {
     }) => {
       const effort = page.getByLabel(AGENT_EDITOR_COPY.effort.label);
       await page.goto('/agents/new');
+      const model = page.getByRole('combobox', { name: 'Model', exact: true });
+      await model.click();
+      await page.getByRole('option', { name: /^Claude Sonnet 5(?:,|$)/ }).click();
       await expect(effort.locator('option')).toHaveText([
         'None',
         'Low',
@@ -399,7 +429,6 @@ for (const width of WIDTHS) {
       await effort.selectOption('max');
       await checkA11y('the default effort chosen');
 
-      const model = page.getByRole('combobox', { name: 'Model' });
       await model.click();
       await page.getByRole('option', { name: /^Claude Haiku 4\.5/ }).click();
       await expect(model).toContainText('Claude Haiku 4.5');
@@ -438,6 +467,28 @@ const created = new Set<string>();
 test.afterEach(async ({ request }) => {
   for (const id of created) await removeAgent(request, id);
   created.clear();
+});
+
+/** The trial chats that existed before the running spec, which may outlive it. */
+let trialsBefore = new Set<string>();
+
+test.beforeEach(async ({ request }) => {
+  const rows = await chatRows(request, 'try');
+  trialsBefore = new Set(rows.map((row) => row.id));
+});
+
+// A trial chat ends on Reset and when the page is left. A spec that starts one and leaves it
+// running fails here, and its chat is deleted so the next spec starts clean. The page is still
+// open at this point: the runner's own teardown closes the browser context without letting the
+// `pagehide` delete reach the host, so a spec must end its trial itself.
+test.afterEach(async ({ request }) => {
+  const rows = await chatRows(request, 'try');
+  const left = rows.filter((row) => !trialsBefore.has(row.id));
+  for (const row of left) await bureau(request, 'bureau.contexts.delete', { contextId: row.id });
+  expect(
+    left.map((row) => row.id),
+    'every trial chat a spec starts has ended',
+  ).toEqual([]);
 });
 
 type ChatRow = { id: string; origin: string; agentName: string };
@@ -487,6 +538,69 @@ async function closedTryItReady(page: Page): Promise<void> {
   await expect(page.getByRole('button', { name: words.try.action })).toBeVisible();
 }
 
+/** Selects the normal host's declared Balanced model for a new-agent trial. */
+async function chooseTrialModel(page: Page): Promise<void> {
+  await page.getByRole('combobox', { name: 'Model', exact: true }).click();
+  await page.getByRole('option', { name: /^Claude Sonnet 5(?:,|$)/ }).click();
+}
+
+/**
+ * Opens a saved agent whose tool always asks first, starts a trial that calls it, and waits until
+ * the trial is parked on the approval. Answers the trial's context.
+ */
+async function parkTrial(page: Page, request: APIRequestContext, id: string): Promise<string> {
+  created.add(id);
+  await createAgentFile(request, id, {
+    name: 'Try parked approval',
+    tools: ['demo:lookup-order'],
+    approvals: { 'demo:lookup-order': 'always' },
+  });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(`/agents/${id}/edit`);
+  await expect(page.locator('[data-view="agent-editor"]')).toHaveAttribute('data-state', 'ready');
+  const contextId = await startTrial(page, `${ACCESS_LOOKUP_MARKER} Find order-1001`);
+  await expect(drawer(page).getByRole('button', { name: /^Approve\b/ })).toBeVisible();
+  expect(await chatFault(request, contextId)).toBeUndefined();
+  return contextId;
+}
+
+test.describe('Try it ends a chat parked on an approval', () => {
+  test('when the editor is left in the app', async ({ page, request }) => {
+    const contextId = await parkTrial(page, request, 'try-parked-leave');
+    await page
+      .getByRole('navigation', { name: 'Breadcrumb' })
+      .getByRole('link', { name: 'Agents', exact: true })
+      .click();
+    await expect(page).toHaveURL(/\/agents$/);
+    await expect.poll(() => chatFault(request, contextId)).toBe('NotFound');
+  });
+
+  test('when Stop was clicked and the editor is then left', async ({ page, request }) => {
+    const contextId = await parkTrial(page, request, 'try-parked-stop-leave');
+    const stop = drawer(page).getByRole('button', { name: 'Stop generating' });
+    await stop.click();
+    await expect(stop).toBeHidden();
+    await page
+      .getByRole('navigation', { name: 'Breadcrumb' })
+      .getByRole('link', { name: 'Agents', exact: true })
+      .click();
+    await expect(page).toHaveURL(/\/agents$/);
+    await expect.poll(() => chatFault(request, contextId)).toBe('NotFound');
+  });
+
+  test('when the page is reloaded', async ({ page, request }) => {
+    const contextId = await parkTrial(page, request, 'try-parked-reload');
+    await page.reload();
+    await expect.poll(() => chatFault(request, contextId)).toBe('NotFound');
+  });
+
+  test('when the page is closed', async ({ page, request }) => {
+    const contextId = await parkTrial(page, request, 'try-parked-close');
+    await page.close();
+    await expect.poll(() => chatFault(request, contextId)).toBe('NotFound');
+  });
+});
+
 test.describe('Try it', () => {
   test('/agents/:agent/edit shows Stop while a Try it approval is parked (43g)', async ({
     page,
@@ -535,6 +649,10 @@ test.describe('Try it', () => {
       .toBe('canceled');
     await expect(panel.getByRole('button', { name: /^Approve\b/ })).toBeHidden();
     await expect(stop).toBeHidden();
+
+    // A stopped trial is still a chat until it ends: Reset deletes it.
+    await panel.getByRole('button', { name: words.try.startOver }).click();
+    await expect.poll(() => chatFault(request, contextId)).toBe('NotFound');
   });
 
   test('chats with the unsaved draft, writes no file or memory, and ends the chat on Reset', async ({
@@ -544,11 +662,13 @@ test.describe('Try it', () => {
   }) => {
     const before = await agentIds(request);
     const chatsBefore = await chatRows(request);
+    const triedBefore = await chatRows(request, 'try');
     await page.goto('/agents/new');
     await expect(page.locator('[data-view="agent-editor"]')).toHaveAttribute('data-state', 'ready');
     // Nothing here is saved: a name and instructions typed into a new agent.
     await page.getByRole('textbox', { name: /^Name/ }).fill('Trial agent');
     await page.getByRole('textbox', { name: /^Instructions/ }).fill('Answer in one word.');
+    await chooseTrialModel(page);
 
     const contextId = await startTrial(page, 'Hello draft');
 
@@ -566,7 +686,8 @@ test.describe('Try it', () => {
     const agentName = (context.result as { agentName: string }).agentName;
     expect(agentName.startsWith('try:')).toBe(true);
     const tried = await chatRows(request, 'try');
-    expect(tried.map((row) => row.id)).toEqual([contextId]);
+    const known = new Set(triedBefore.map((row) => row.id));
+    expect(tried.map((row) => row.id).filter((id) => !known.has(id))).toEqual([contextId]);
     // The chat list does not show it, and nothing was saved: no file, no agent, no memory.
     const chatsNow = await chatRows(request);
     expect(chatsNow.map((row) => row.id)).toEqual(chatsBefore.map((row) => row.id));
@@ -585,22 +706,30 @@ test.describe('Try it', () => {
     await drawer(page).getByRole('button', { name: words.try.startOver }).click();
     await expect(drawer(page).getByRole('region', { name: words.try.chatLabel })).toBeHidden();
     await expect.poll(() => chatFault(request, contextId)).toBe('NotFound');
-    expect(await chatRows(request, 'try')).toEqual([]);
+    expect(await chatRows(request, 'try')).toEqual(triedBefore);
     expect(new URL(page.url()).pathname).toBe('/agents/new');
   });
 
   test('ends the chat when the page is left', async ({ page, request }) => {
+    const triedBefore = await chatRows(request, 'try');
     await page.goto('/agents');
     await page.getByRole('link', { name: words.newAction }).first().click();
     await expect(page.locator('[data-view="agent-editor"]')).toHaveAttribute('data-state', 'ready');
+    await chooseTrialModel(page);
     const contextId = await startTrial(page, 'Hello');
     expect(await chatFault(request, contextId)).toBeUndefined();
 
-    // Back to the list, by the history entry the shell made: the editor unmounts with its chat.
-    await page.goBack();
+    // The breadcrumb's Agents link leaves the editor, which unmounts with its chat.
+    await page
+      .getByRole('navigation', { name: 'Breadcrumb' })
+      .getByRole('link', { name: 'Agents', exact: true })
+      .click();
+    const leave = page.getByRole('dialog', { name: words.newAgent.leave.title });
+    await expect(leave).toContainText(words.newAgent.leave.description(['Model']));
+    await leave.getByRole('button', { name: words.newAgent.leave.discard }).click();
     await expect(page).toHaveURL(/\/agents$/);
     await expect.poll(() => chatFault(request, contextId)).toBe('NotFound');
-    expect(await chatRows(request, 'try')).toEqual([]);
+    expect(await chatRows(request, 'try')).toEqual(triedBefore);
   });
 
   test('says why a definition with a tool a trial may not have cannot be tried, and starts no chat', async ({
@@ -614,14 +743,16 @@ test.describe('Try it', () => {
       !catalog.tools.some((tool) => tool.name === refused),
       `this host does not offer ${refused}`,
     );
+    const triedBefore = await chatRows(request, 'try');
     await page.goto('/agents/new');
     await expect(page.locator('[data-view="agent-editor"]')).toHaveAttribute('data-state', 'ready');
+    await chooseTrialModel(page);
     await addTools(page, [refused]);
 
     await drawer(page).getByRole('textbox', { name: 'Message' }).fill('Hello');
     await drawer(page).getByRole('button', { name: /^Send/ }).click();
     await expect(page.getByTestId('agent-try-failure')).toContainText(refused);
-    expect(await chatRows(request, 'try')).toEqual([]);
+    expect(await chatRows(request, 'try')).toEqual(triedBefore);
   });
 
   test('/agents/new: at 800px opens Try it as a small right sheet', async ({ page }) => {
@@ -754,4 +885,58 @@ test.describe('Duplicate', () => {
       },
     });
   });
+});
+
+test('/agents/:agent/edit adds a reference document without dropping unsaved edits (41j, 41t)', async ({
+  page,
+  request,
+}) => {
+  const id = `e2e-reference-${crypto.randomUUID()}`;
+  const filename = 'Shipping zones.txt';
+  const route = `/agents/${id}`;
+  await createAgentFile(request, id, { name: 'Shipping helper' });
+  try {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(`${route}/edit#agent-reference-documents`);
+    const references = page.locator('#agent-reference-documents');
+    const draft = page.getByRole('textbox', { name: 'Description', exact: true });
+    await draft.fill('Keep this unsaved description.');
+    await references.scrollIntoViewIfNeeded();
+    const browse = references.locator('button.cinder-file-upload__browse');
+    await expect(browse).toBeVisible();
+    await expect(browse).toHaveText('Add a document');
+    await expect(references.getByText(/or drop files here/)).toBeVisible();
+    await captureForDesignReview(page, {
+      route: '/agents/:agent/edit',
+      state: '41j add a reference document',
+      source: 'agent-editor.spec.ts',
+    });
+
+    await references.getByLabel('Add a document').setInputFiles({
+      name: filename,
+      mimeType: 'text/plain',
+      buffer: Buffer.from('Shipping zones\nQuébec: two business days.\n'),
+    });
+    const saved = references.getByTestId('agent-references');
+    await expect(saved.getByText(filename, { exact: false })).toBeVisible();
+    await expect(references.getByText(filename, { exact: false })).toHaveCount(1);
+    await captureForDesignReview(page, {
+      route: '/agents/:agent/edit',
+      state: '41t saved text reference document',
+      source: 'agent-editor.spec.ts',
+    });
+    await expect(draft).toHaveValue('Keep this unsaved description.');
+
+    const instructions = await page.context().newPage();
+    try {
+      await instructions.goto(`${route}/instructions`);
+      await expect(
+        instructions.getByTestId('agent-references').getByText(filename, { exact: false }),
+      ).toBeVisible();
+    } finally {
+      await instructions.close();
+    }
+  } finally {
+    await removeAgent(request, id);
+  }
 });

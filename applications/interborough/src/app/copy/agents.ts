@@ -162,6 +162,7 @@ export const AGENT_EDITOR_COPY = {
       heading: 'Reference documents',
       note: 'Read with every chat',
       none: 'No reference documents',
+      add: 'Add a document',
       removeLabel: (path: string): string => `Remove ${path}`,
     },
     /** The demoted block at the foot of the form that holds the delete (row 41x). */

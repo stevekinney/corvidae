@@ -62,6 +62,10 @@ describe('the Dev Container', () => {
     expect(dockerfile).toMatch(/^ENV TURBO_CONCURRENCY=1$/mu);
   });
 
+  test('runs the routed root stages itself instead of sending them to a Sprite', () => {
+    expect(dockerfile).toMatch(/^ENV CORVIDAE_RUN_LOCALLY=1$/mu);
+  });
+
   test('installs Chromium for the Playwright version the lockfile resolves', () => {
     // COR-1379: the browser-fixture suite in `bun run test` failed with no browser installed.
     const locked = /"playwright-core": \["playwright-core@([^"]+)"/u.exec(lockfile)?.[1];
@@ -80,7 +84,7 @@ describe('the Dev Container', () => {
 
   test('runs an init process, so killed process groups are reaped', () => {
     // COR-1379: with the entrypoint as PID 1, nothing reaped the children
-    // `scripts/run-exclusively.integration.test.ts` kills, and their zombies kept each group alive.
+    // the test runs kill, and their zombies kept each group alive.
     expect(configuration.init).toBe(true);
   });
 

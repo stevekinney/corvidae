@@ -272,12 +272,10 @@ describe('failure replay evidence', () => {
         AWS_ACCESS_KEY_ID: 'secret',
         TYPESAFE_API_KEY: 'secret',
         CINDER_TEST_COMPONENTS: 'button',
-        CORVIDAE_TEST_SLOTS_TOKEN: 'holder',
       },
       true,
     );
     expect(environment['CINDER_TEST_COMPONENTS']).toBe('button');
-    expect(environment['CORVIDAE_TEST_SLOTS_TOKEN']).toBe('holder');
     expect(JSON.stringify(environment)).not.toContain('secret');
     expect(environment['TURBO_TEAM']).toBeUndefined();
   });

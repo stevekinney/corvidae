@@ -54,7 +54,7 @@ export const SHOWCASE_RELEASE_NOTES_FILE: ShowcaseWorkflowFile = {
       "branch": { "type": "string",
         "description": "The branch to release from." },
       "since": { "type": "string", "format": "date",
-        "description": "Only include changes merged after this date. Defaults to the last release." }
+        "description": "Only include changes merged after this date. Leave empty to start from the last release." }
     }
   },
   "outputSchema": {

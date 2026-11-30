@@ -64,7 +64,9 @@ export function createR2ObjectOperations(bucket: R2Bucket): R2ObjectStoreOperati
             condition.kind === 'absent' ? { 'if-none-match': '*' } : { 'if-match': condition.etag },
           ),
         });
-        return result === null ? { outcome: 'refused' } : { outcome: 'written' };
+        return result === null
+          ? { outcome: 'refused' }
+          : { outcome: 'written', etag: result.httpEtag };
       }),
   };
 }

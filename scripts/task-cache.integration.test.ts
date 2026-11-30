@@ -632,9 +632,9 @@ test('the root package depends on no workspace but its compiler configuration', 
 
 test('no install task sits in the graph, and global inputs name files, not the whole repository', async () => {
   const configuration = await Bun.file(join(root, 'turbo.json')).json();
-  // The install check runs before turbo, in `scripts/run-exclusively.ts`, not as a task: a task
-  // every other task depends on folds its own `package.json` into every key, so any root manifest
-  // edit would re-run the whole repository.
+  // The install check (`bun run preflight`) runs before turbo, not as a task: a task every other
+  // task depends on folds its own `package.json` into every key, so any root manifest edit would
+  // re-run the whole repository.
   expect(configuration.tasks['//#preflight']).toBeUndefined();
   // A directory glob in `globalDependencies` invalidates every task when anything under it changes.
   for (const dependency of configuration.globalDependencies as string[]) {
@@ -793,12 +793,10 @@ test('the validate gate runs every suite through the same `test` task the per-pu
   }
 
   const { scripts = {} } = await Bun.file(join(root, 'package.json')).json();
-  expect(scripts['validate']).toContain(
+  expect(scripts['validate:local']).toContain(
     'turbo run lint typecheck test:self test test:browser-fixtures',
   );
-  expect(scripts['coverage']).toBe(
-    "bun scripts/run-exclusively.ts --shared 'turbo run test:coverage'",
-  );
+  expect(scripts['coverage']).toBe('turbo run test:coverage');
   for (const [name, script] of Object.entries<string>(scripts)) {
     for (const invocation of script.match(/turbo run [^&']+/g) ?? []) {
       const names = invocation.split(/\s+/).slice(2);
@@ -985,16 +983,11 @@ test('a package task keys on every root script it runs and every root script tho
   // Over-declarations that predate this guard; the list can only shrink, so a fixed entry must be
   // deleted here and a new one cannot be added without review.
   const knownOverDeclarations = [
-    // Interborough's `lint` and `test` overrides keep every input the generic task declares (the
-    // guard above), though its scripts run neither `check-inherited-key-reads.ts` (which every
-    // `#lint` override must still list) nor, themselves, `host-slots.ts`, which its tests import.
+    // Interborough's `lint` override keeps every input the generic task declares (the guard
+    // above), though its scripts do not run `check-inherited-key-reads.ts`, which every `#lint`
+    // override must still list.
     '@lostgradient/interborough#lint declares scripts/check-inherited-key-reads.ts, which no script it runs reaches',
-    '@lostgradient/interborough#test declares scripts/host-slots.ts, which no script it runs reaches',
     '@lostgradient/ventriloquist#typecheck declares scripts/typecheck-contracts.ts, which no script it runs reaches',
-    // Interborough's `test` runs the tests of `run-gated-browser-suite.ts` and the design-review
-    // scripts, which import it (COR-2398); this scan does not follow test files. It shows here only
-    // since the package `test:browser` tasks (COR-2080) reach the script directly.
-    'test declares scripts/host-slots.ts, which no script it runs reaches',
     'test:slow declares scripts/bun-test.ts, which no script it runs reaches',
   ];
   expect(unreachable.toSorted()).toEqual(knownOverDeclarations);
@@ -1024,15 +1017,14 @@ test('a workspace override of a task keeps every input the generic task declares
   // An override that drops one is reported, so the check below cannot pass by finding nothing.
   expect(
     droppedGenericInputs({
-      test: { inputs: ['$TURBO_DEFAULT$', '$TURBO_ROOT$/scripts/host-slots.ts'] },
+      test: { inputs: ['$TURBO_DEFAULT$', '$TURBO_ROOT$/scripts/example.ts'] },
       '@x/y#test': { inputs: ['$TURBO_DEFAULT$'] },
-      '@x/z#test': { inputs: ['$TURBO_DEFAULT$', '$TURBO_ROOT$/scripts/host-slots.ts', 'extra'] },
+      '@x/z#test': { inputs: ['$TURBO_DEFAULT$', '$TURBO_ROOT$/scripts/example.ts', 'extra'] },
       '//#build': { inputs: [] },
     }),
-  ).toEqual({ '@x/y#test': ['$TURBO_ROOT$/scripts/host-slots.ts'] });
+  ).toEqual({ '@x/y#test': ['$TURBO_ROOT$/scripts/example.ts'] });
 
   const configuration = await Bun.file(join(root, 'turbo.json')).json();
-  const hostSlots = '$TURBO_ROOT$/scripts/host-slots.ts';
   const staleSlowInputs = [
     '$TURBO_ROOT$/scripts/bun-test-junit.ts',
     '$TURBO_ROOT$/scripts/bun-test.ts',
@@ -1044,26 +1036,6 @@ test('a workspace override of a task keeps every input the generic task declares
   // and a new drop cannot be added without review.
   const knownDrops: Record<string, string[]> = {
     '@lostgradient/cinder#typecheck': ['$TURBO_ROOT$/scripts/typecheck-contracts.ts'],
-    ...Object.fromEntries(
-      [
-        'bureau',
-        'weft',
-        'storage',
-        'storage-bun-sqlite',
-        'storage-indexeddb',
-        'storage-neon',
-        'storage-node-sqlite',
-        'storage-postgres',
-        'storage-turso',
-        'storage-web-extension',
-        'storage-cloudflare',
-        'storage-lmdb',
-        'ventriloquist',
-        'component-tooling',
-        'cinder',
-        'playground',
-      ].map((name) => [`@lostgradient/${name}#test`, [hostSlots]]),
-    ),
     ...Object.fromEntries(
       [
         'weft',
@@ -1113,7 +1085,12 @@ test("Interborough's coverage gate measures both environments without a duplicat
   expect(configuration.tasks['@lostgradient/interborough#test:coverage'].inputs).toContain(
     '$TURBO_ROOT$/testing/testing/src/hang-guard.ts',
   );
-  for (const script of ['bun-test-pool.ts', 'run-exclusively.ts', 'environment-configuration.ts']) {
+  for (const script of [
+    'run-bun-test.ts',
+    'process-group.ts',
+    'process-table.ts',
+    'environment-configuration.ts',
+  ]) {
     expect(configuration.tasks['@lostgradient/interborough#test:coverage'].inputs).toContain(
       `$TURBO_ROOT$/scripts/${script}`,
     );
@@ -1129,7 +1106,7 @@ test("Interborough's coverage gate measures both environments without a duplicat
   expect(runner).toContain(
     "command: ['bun', '--config=./bunfig.ui.toml', 'test', TEST_TIMEOUT_ARGUMENT]",
   );
-  expect(runner.match(/await runPooledBunTest\(/g)).toHaveLength(2);
+  expect(runner.match(/await runBunTest\(/g)).toHaveLength(2);
   expect(runner).toContain('combineEnvironmentCoverage(');
 });
 
@@ -1184,9 +1161,9 @@ test('every workspace that defines a coverage script has a task for it, and none
   }
 });
 
-test('the root package defines the preflight script the lock wrapper runs', async () => {
-  // `scripts/run-exclusively.ts` runs the same command before every heavy stage; the script keeps
-  // it available on its own as `bun run preflight`.
+test('the root package defines the preflight script that installs and checks the dependencies', async () => {
+  // The install and its check are one script, `bun run preflight`, since no wrapper runs the
+  // install before a stage (the host lock that did was removed on 2026-11-29).
   const manifest = await Bun.file(join(root, 'package.json')).json();
   expect(manifest.scripts?.preflight).toBe(
     'bun install --frozen-lockfile && bun scripts/check-installed-dependencies.ts',

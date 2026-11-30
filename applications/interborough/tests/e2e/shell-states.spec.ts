@@ -95,6 +95,13 @@ for (const width of WIDTHS) {
     await expect(frame.locator('.button-variant-primary')).toHaveCount(0);
     await expect(frame.getByRole('button', { name: /request access/i })).toHaveCount(0);
     await expect(state).toHaveCSS('justify-content', 'flex-start');
+    // Row 14z: the denied Hooks page names that state in the shell trail at both widths.
+    const breadcrumb = page.locator('header.weft-shell-topbar');
+    await expect(breadcrumb).toContainText(FORBIDDEN_COPY.noAccess);
+    const backCrumb = page.locator(
+      width < 768 ? '.cinder-breadcrumbs__back-label' : '.cinder-breadcrumbs__link',
+    );
+    await expect(backCrumb).toHaveText('Hooks');
     await captureAt(page, width, '/hooks', 'forbidden');
   });
 }

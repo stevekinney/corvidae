@@ -5,16 +5,21 @@
     source,
     target,
     initialDirection,
+    computedDirection = true,
   }: {
     source: HTMLElement;
     target: HTMLElement;
     initialDirection?: 'ltr' | 'rtl' | 'auto';
+    computedDirection?: boolean;
   } = $props();
 
   const portalAttachment = createPortalAttachment({
     source: () => source,
     target: () => target,
     inheritAttributes: true,
+    // Read once, as the attachment is created.
+    // svelte-ignore state_referenced_locally
+    computedDirection,
   });
 </script>
 

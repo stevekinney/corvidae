@@ -606,16 +606,14 @@ describe('workflow scripts', () => {
     expect(delivery.result[0]?.reason).toContain('did not return an evidence reference');
   });
 
-  // A worker's report gates landing, not only its stop: the checks step runs `report.ts check`, and
-  // a report that is missing, invalid, for another brief version, recorded through the three-blocks
-  // escape or for another head comes back as reportOk false.
+  // A worker's report gates landing: the checks step runs `report.ts check`, and a report that is
+  // missing, invalid, for another brief version or for another head comes back as reportOk false.
   test('deliver-issue.js asks for the report check at the pushed head and never lands without it', async () => {
     const clean = await runDelivery();
     const checkPrompt = clean.calls.find((call) => call.label.startsWith('checks'))?.prompt ?? '';
     expect(checkPrompt).toContain('bun scripts/chef/report.ts check COR-7 --head abc');
     for (const problem of [
       'there is no readable report',
-      "the worker's stop was let through after the block limit",
       'the report is for head old, not the pushed head abc',
       'the brief was amended after you read it',
     ]) {
@@ -666,7 +664,7 @@ describe('workflow scripts', () => {
   });
 
   // The P-COR-128 trial: COR-2691 and COR-2694 came back from focused checks "0 failed, N pending"
-  // (a pool slot not granted, exit 75). The workflow sent each to a correction that demanded a
+  // (a stage that was not run). The workflow sent each to a correction that demanded a
   // failing-first test for a defect that did not exist (995K workflow tokens, two NEEDS_JUDGMENT).
   // A pending stage with nothing failed is run directly instead, and never corrected.
   const pendingCommand = 'env SELECTION=d bunx turbo run test:self --filter=//';
@@ -716,13 +714,13 @@ describe('workflow scripts', () => {
 
   for (const [name, stubs] of [
     [
-      'a pending stage still not admitted',
+      'a pending stage that hit the hang guard',
       {
         checks: pendingChecks,
-        pending: { head: 'abc', results: [{ command: pendingCommand, exitCode: 75 }] },
+        pending: { head: 'abc', results: [{ command: pendingCommand, exitCode: 70 }] },
       },
     ],
-    // Codex on #1305: a pending stage whose child a signal ends (`run-exclusively.ts` returns
+    // Codex on #1305: a pending stage whose child a signal ends (a wrapper returns
     // 128 + the signal number) gave no verdict, so it is no defect to correct.
     [
       'a pending stage a signal ended (exit 143)',
@@ -1263,12 +1261,11 @@ describe('workflow scripts', () => {
     });
   }
 
-  // Exit 75 (busy pool) and 70 (hang guard) are not test results, and a failure that names no test
-  // in the pinned file is a setup failure: each is "pin did not run", never "pinned".
+  // Exit 70 (hang guard) is not a test result, and a failure that names no test in the pinned file
+  // is a setup failure: each is "pin did not run", never "pinned".
   for (const [name, pin] of [
-    ['a busy pool (75) at the pre-fix head', { ...pinned, priorExitCode: 75 }],
     ['the hang guard (70) at the pre-fix head', { ...pinned, priorExitCode: 70 }],
-    ['a busy pool (75) at the new head', { ...pinned, newExitCode: 75 }],
+    ['the hang guard (70) at the new head', { ...pinned, newExitCode: 70 }],
     ['a setup failure (exit 2) at the pre-fix head', { ...pinned, priorExitCode: 2 }],
     [
       'exit 1 with no (fail) line',
@@ -1400,7 +1397,6 @@ describe('answer-threads.js corrections', () => {
     ['a test that passes on the pre-fix head', { pin: { ...answerPin, priorExitCode: 0 } }],
     ['a test that fails on the new head', { pin: { ...answerPin, newExitCode: 1 } }],
     ['a pin run at another commit', { pin: { ...answerPin, newHead: 'zzz' } }],
-    ['a pin that exited 75 (busy pool)', { pin: { ...answerPin, priorExitCode: 75 } }],
     ['a pin that exited 70 (hang guard)', { pin: { ...answerPin, newExitCode: 70 } }],
     ['a pin whose failure names no test in the file', { pin: { ...answerPin, priorOutput: '' } }],
     [
@@ -1422,8 +1418,8 @@ describe('answer-threads.js corrections', () => {
     });
   }
 
-  test('a pin that exited 75 is reported as not run', async () => {
-    const round = await answerRound({ pin: { ...answerPin, priorExitCode: 75 } });
+  test('a pin that exited 70 is reported as not run', async () => {
+    const round = await answerRound({ pin: { ...answerPin, priorExitCode: 70 } });
     expect(asRecord(round.result)['reason']).toContain('pin did not run');
   });
 
