@@ -508,7 +508,9 @@ test('first attention read failure keeps the Health frame, replaces Overview, an
   await expect(main.getByRole('heading', { level: 1, name: 'Health' })).toBeVisible();
   await expect(main.getByTestId('storage-backend')).toContainText('Running on SQLite');
   await expect(main.getByRole('tab')).toHaveCount(5);
-  await expect(state.getByRole('heading', { level: 2, name: 'Couldn’t load Health' })).toBeVisible();
+  await expect(
+    state.getByRole('heading', { level: 2, name: 'Couldn’t load Health' }),
+  ).toBeVisible();
   await expect(
     state.getByText('Interborough didn’t answer. Nothing you did caused it.'),
   ).toBeVisible();
