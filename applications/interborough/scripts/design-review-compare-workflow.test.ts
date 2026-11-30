@@ -122,6 +122,7 @@ describe('design review workflow contract', () => {
       CAPTURE_REF: requestedRef,
     });
     const trustedGit = 'git -C "$GITHUB_WORKSPACE" -c "safe.directory=$GITHUB_WORKSPACE"';
+    expect(archive?.run).toContain('[[ ! "$CAPTURE_REF" =~ ^[0-9a-f]{40}$ ]]');
     expect(archive?.run?.match(/^.*safe\.directory.*$/gm)).toEqual([
       '  source_sha=$(' + trustedGit + ' rev-parse HEAD)',
       '  ' + trustedGit + ' archive "$source_sha" | tar -xf - -C "$directory"',
@@ -224,9 +225,79 @@ async function importWorkflowStep(source: string | undefined): Promise<unknown> 
 const selection = /export function selectSpecification[\s\S]+?(?=\nJS\n)/.exec(
   captureCommand ?? '',
 )?.[0];
-const { selectSpecification } = (await importWorkflowStep(selection)) as {
+const { selectSpecification, namedCaptureInvocation } = (await importWorkflowStep(selection)) as {
   selectSpecification(specifications: readonly string[], name: string): string;
+  namedCaptureInvocation(
+    command: readonly string[],
+    variables: Record<string, string>,
+    specifications: readonly string[],
+    specification: string,
+    sha: string,
+    preparedBuild: string | undefined,
+  ): { command: string[]; variables: Record<string, string> };
 };
+
+test('only a verified archive uses direct Playwright with the same filters and a fresh server', () => {
+  expect(
+    capture.jobs['capture']?.steps?.find((step) => step.run === captureCommand)?.env,
+  ).toMatchObject({
+    ARCHIVED_SHA: '${{ steps.source.outputs.sha }}',
+  });
+  expect(selection).toContain('slots.environment.INTERBOROUGH_E2E_BUILD_DIRECTORY');
+  expect(selection).toContain('environment.run(invocation.command, invocation.variables)');
+  const sha = 'a'.repeat(40);
+  const specification = 'tests/e2e/schedules-list.spec.ts';
+  const specifications = [specification, 'tests/e2e/agents.spec.ts'];
+  const grep = String.raw`^chromium (?:[^/ ]+/)*schedules-list\.spec\.ts `;
+  const launcher = ['bun', 'scripts/run-gated-browser-suite.ts', '--playwright-child'];
+  const command = [...launcher, '--reporter=list,json', ...specifications, '--grep', grep];
+  const filters = [
+    '--reporter=list,json',
+    '--grep',
+    grep,
+    String.raw`/\x74ests\/e2e\/schedules\x2dlist\.spec\.ts$`,
+  ];
+  const variables = {
+    PLAYWRIGHT_JSON_OUTPUT_NAME: '/captures/playwright-light.json',
+    INTERBOROUGH_DESIGN_REVIEW_CAPTURE: '/captures',
+    INTERBOROUGH_DESIGN_REVIEW_COLOR_SCHEME: 'light',
+  };
+
+  expect(
+    namedCaptureInvocation(command, variables, specifications, specification, sha, undefined),
+  ).toEqual({
+    command: [
+      'bun',
+      '--bun',
+      'playwright',
+      'test',
+      '--config',
+      'playwright.config.ts',
+      '--project=chromium',
+      ...filters,
+    ],
+    variables: { ...variables, INTERBOROUGH_E2E_FRESH_SERVER: '1' },
+  });
+  expect(
+    namedCaptureInvocation(command, variables, specifications, specification, '', '/prepared'),
+  ).toEqual({ command: [...launcher, ...filters], variables });
+  expect(() =>
+    namedCaptureInvocation(command, variables, specifications, specification, sha, '/prepared'),
+  ).toThrow('Archived capture cannot use INTERBOROUGH_E2E_BUILD_DIRECTORY');
+  expect(() =>
+    namedCaptureInvocation(command, variables, specifications, specification, 'main', undefined),
+  ).toThrow('Expected a verified archive SHA');
+  expect(() =>
+    namedCaptureInvocation(
+      ['bun', 'other.ts'],
+      variables,
+      specifications,
+      specification,
+      sha,
+      undefined,
+    ),
+  ).toThrow('Unexpected browser launcher for archived capture');
+});
 
 test('resolves the exact specification against the requested data', () => {
   const showcase = parseArguments(['--data', 'showcase']);
