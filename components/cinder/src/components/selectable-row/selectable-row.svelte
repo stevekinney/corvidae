@@ -86,7 +86,17 @@
 >
   {#snippet primaryContent()}
     {#if layout === 'status'}
-      {#if status}<span class="cinder-selectable-row__status">{@render status()}</span>{/if}
+      {#if status || leading}
+        <span
+          class={classNames(
+            'cinder-selectable-row__status',
+            leading && 'cinder-selectable-row__status--has-leading',
+          )}
+        >
+          {#if leading}<span class="cinder-selectable-row__leading">{@render leading()}</span>{/if}
+          {#if status}{@render status()}{/if}
+        </span>
+      {/if}
       <span class="cinder-selectable-row__title">{@render title()}</span>
       {#if time}<span class="cinder-selectable-row__time">{@render time()}</span>{/if}
       {#if description}

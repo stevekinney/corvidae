@@ -73,6 +73,12 @@
     align-self: start;
   }
 
+  .cinder-selectable-row--status-layout .cinder-selectable-row__status--has-leading {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--cinder-selectable-row-leading-gap, var(--cinder-space-3));
+  }
+
   .cinder-selectable-row--status-layout .cinder-selectable-row__title {
     grid-area: title;
     display: -webkit-box;
