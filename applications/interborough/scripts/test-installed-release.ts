@@ -11,6 +11,7 @@ import { BUREAU_SCOPES } from '@lostgradient/bureau';
 import { enableDemoPlugin } from '../src/host/demo-plugin-home.ts';
 import { startHost } from '../src/host/host.ts';
 import { expectedReleaseSourceSha } from './environment-configuration.ts';
+import { failedPhaseOf, inPhase, type PhaseResult } from './installed-release-phase.ts';
 import { assertInstalledAppsInChromium } from './test-installed-release-browser.ts';
 import {
   linkPluginRuntime,
@@ -114,6 +115,8 @@ type InstalledReleaseReceipt = {
   };
   readonly installedExecutable?: string;
   readonly assertions: readonly Acceptance[];
+  /** Each phase this run reached and how it exited, so a runner can name the one that failed. */
+  readonly phases: readonly PhaseResult[];
   readonly configuration: readonly { readonly path: string; readonly sha256: string }[];
   readonly producer: {
     readonly script: 'applications/interborough/scripts/test-installed-release.ts';
@@ -121,7 +124,12 @@ type InstalledReleaseReceipt = {
     readonly platform: string;
     readonly architecture: string;
   };
-  readonly failure?: { readonly name: string; readonly message: string; readonly stack?: string };
+  readonly failure?: {
+    readonly name: string;
+    readonly message: string;
+    readonly stack?: string;
+    readonly phase?: string;
+  };
   readonly commandTrace?: unknown;
   readonly relocatedCommandTrace?: unknown;
 };
@@ -1345,6 +1353,8 @@ export async function runInstalledRelease(
 ): Promise<string> {
   const options = parseInstalledReleaseArguments(argv);
   const assertions: Acceptance[] = [];
+  const phases: PhaseResult[] = [];
+  let runFailed = false;
   const unpackOperation = operations.unpack ?? unpack;
   const runOperation = operations.runInstalled ?? runInstalled;
   const root = await mkdtemp(join(tmpdir(), 'interborough-installed-release-'));
@@ -1353,9 +1363,16 @@ export async function runInstalledRelease(
   try {
     let executable: string;
     if (options.mode === 'archive') {
-      const archive = await unpackOperation(options.archive, root);
+      const archive = await inPhase(
+        'archive-verification',
+        async () => {
+          const unpacked = await unpackOperation(options.archive, root);
+          receiptArchive = archiveReceipt(options.archive, unpacked);
+          return unpacked;
+        },
+        phases,
+      );
       executable = archive.executable;
-      receiptArchive = archiveReceipt(options.archive, archive);
       installedExecutable = relative(root, executable);
       assertions.push({
         assertion: 'archive SHA-256 and disposable unpack',
@@ -1369,12 +1386,19 @@ export async function runInstalledRelease(
         },
       });
     } else executable = options.command;
-    assertions.push(...(await runOperation(executable, root, false, await freePort())));
+    assertions.push(
+      ...(await inPhase(
+        'installed-journey',
+        async () => runOperation(executable, root, false, await freePort()),
+        phases,
+      )),
+    );
     if (options.mode === 'archive' && options.reviewedFixture !== undefined) {
-      const witness = await runExternalReviewedFixture(
-        options.reviewedFixture,
-        executable,
-        REPOSITORY_ROOT,
+      const reviewedFixture = options.reviewedFixture;
+      const witness = await inPhase(
+        'reviewed-fixture',
+        () => runExternalReviewedFixture(reviewedFixture, executable, REPOSITORY_ROOT),
+        phases,
       );
       assertions.push({
         assertion: 'source-absent Reviews and sandboxed panel refund approvals',
@@ -1385,20 +1409,35 @@ export async function runInstalledRelease(
     }
     if (options.mode === 'archive') {
       const relocated = join(root, 'relocated');
-      await mkdir(relocated, { recursive: true });
-      await rename(join(root, 'interborough'), join(relocated, 'interborough'));
       const moved = join(relocated, 'interborough', 'bin', 'interborough');
-      await rm(join(root, 'home', 'plugins', 'node_modules'), { recursive: true, force: true });
-      const movedRuntime = resolve(
-        dirname(await realpath(moved)),
-        '..',
-        'share',
-        'interborough',
-        'plugin-runtime',
-        'node_modules',
+      await inPhase(
+        'relocation',
+        async () => {
+          await mkdir(relocated, { recursive: true });
+          await rename(join(root, 'interborough'), join(relocated, 'interborough'));
+          await rm(join(root, 'home', 'plugins', 'node_modules'), {
+            recursive: true,
+            force: true,
+          });
+          const movedRuntime = resolve(
+            dirname(await realpath(moved)),
+            '..',
+            'share',
+            'interborough',
+            'plugin-runtime',
+            'node_modules',
+          );
+          await linkPluginRuntime(join(root, 'home'), movedRuntime);
+        },
+        phases,
       );
-      await linkPluginRuntime(join(root, 'home'), movedRuntime);
-      assertions.push(...(await runOperation(moved, relocated, true, 0, join(root, 'home'))));
+      assertions.push(
+        ...(await inPhase(
+          'relocated-journey',
+          () => runOperation(moved, relocated, true, 0, join(root, 'home')),
+          phases,
+        )),
+      );
     }
     const evidenceDirectory = options.evidence ?? DEFAULT_EVIDENCE;
     const evidence = join(evidenceDirectory, `installed-release-${Date.now()}.json`);
@@ -1409,12 +1448,14 @@ export async function runInstalledRelease(
       ...(receiptArchive === undefined ? {} : { archive: receiptArchive }),
       ...(installedExecutable === undefined ? {} : { installedExecutable }),
       assertions,
+      phases,
       configuration: await configurationIdentity(),
       producer: receiptProducer(),
     };
     await writeFile(evidence, `${JSON.stringify(receipt, null, 2)}\n`);
     return evidence;
   } catch (error) {
+    runFailed = true;
     const evidenceDirectory = options.evidence ?? DEFAULT_EVIDENCE;
     await mkdir(evidenceDirectory, { recursive: true });
     const evidence = join(evidenceDirectory, `installed-release-failure-${Date.now()}.json`);
@@ -1426,12 +1467,14 @@ export async function runInstalledRelease(
     const relocatedTrace = (await Bun.file(relocatedTracePath).exists())
       ? await readFile(relocatedTracePath, 'utf8')
       : undefined;
+    const failedPhase = failedPhaseOf(error);
     const failure =
       error instanceof Error
         ? {
             name: error.name,
             message: error.message,
             ...(error.stack === undefined ? {} : { stack: error.stack }),
+            ...(failedPhase === undefined ? {} : { phase: failedPhase }),
           }
         : { name: 'Error', message: String(error) };
     const receipt: InstalledReleaseReceipt = {
@@ -1440,6 +1483,7 @@ export async function runInstalledRelease(
       ...(receiptArchive === undefined ? {} : { archive: receiptArchive }),
       ...(installedExecutable === undefined ? {} : { installedExecutable }),
       assertions,
+      phases,
       configuration: await configurationIdentity(),
       producer: receiptProducer(),
       failure,
@@ -1451,7 +1495,10 @@ export async function runInstalledRelease(
     await writeFile(evidence, `${JSON.stringify(receipt, null, 2)}\n`);
     throw error;
   } finally {
-    await rm(root, { recursive: true, force: true });
+    // A cleanup failure after a passing run fails the run in its own phase; after a failed run it
+    // must not replace the failure that explains what went wrong.
+    if (runFailed) await rm(root, { recursive: true, force: true }).catch(() => {});
+    else await inPhase('cleanup', () => rm(root, { recursive: true, force: true }), phases);
   }
 }
 
