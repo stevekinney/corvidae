@@ -1104,12 +1104,41 @@ describe('Delete', () => {
     expect(
       within(dialog).queryByRole('button', { name: STORAGE_COPY.confirmDelete.confirm }),
     ).toBeNull();
+    if (server) server.control.holdScan = true;
     await fireEvent.click(
       within(dialog).getByRole('button', { name: STORAGE_COPY.detail.closeAndRefresh }),
     );
     await waitFor(() => expect(view.queryByRole('dialog')?.outerHTML ?? null).toBeNull());
+    await fireEvent.click(pane.getByRole('button', { name: STORAGE_COPY.detail.moreActions }));
+    await fireEvent.click(await view.findByRole('menuitem', { name: STORAGE_COPY.detail.delete }));
+    expect(view.queryByRole('dialog')).toBeNull();
     expect(server?.calls.filter((call) => call.method === 'DELETE')).toHaveLength(1);
-    await waitFor(() => expect(rowOf(view, 'cache:rates').textContent).toContain('10 B'));
+    expect(server?.store.has('cache:rates')).toBe(true);
+  });
+
+  test('retries an uncertain fenced delete with its original fence, never as a plain delete', async () => {
+    const view = await open();
+    const pane = within(await select(view, 'cache:rates'));
+    if (server) server.control.loseConditionalBatchReply = true;
+    await chooseDelete(view, pane);
+    const dialog = await view.findByRole('dialog');
+    await fireEvent.click(
+      within(dialog).getByRole('button', { name: STORAGE_COPY.confirmDelete.confirm }),
+    );
+    await waitFor(() => expect(server?.store.has('cache:rates')).toBe(false));
+    server?.store.set('cache:rates', new TextEncoder().encode('{"usd":22}'));
+    if (server) server.control.loseConditionalBatchReply = false;
+
+    await fireEvent.click(
+      within(dialog).getByRole('button', { name: STORAGE_COPY.confirmDelete.confirm }),
+    );
+    await waitFor(() =>
+      expect(within(dialog).getByRole('alert').textContent).toContain(
+        STORAGE_COPY.detail.changedUnderYou,
+      ),
+    );
+    expect(server?.calls.filter((call) => call.method === 'DELETE')).toHaveLength(0);
+    expect(server?.calls.filter((call) => call.url.endsWith('/conditional-batch'))).toHaveLength(2);
     expect(server?.store.has('cache:rates')).toBe(true);
   });
 

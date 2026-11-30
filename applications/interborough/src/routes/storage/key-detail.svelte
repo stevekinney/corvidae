@@ -142,6 +142,9 @@
   let editStartedAt = $state(0);
   let confirmSaveOver = $state(false);
   let deleteFence = $state<Uint8Array | undefined>(undefined);
+  let deleteAttempted = $state(false);
+  let deleteConditional = $state<boolean | undefined>(undefined);
+  let deleteRefreshPending = $state(false);
   // A plain DELETE may have committed even when its reply was lost. That confirmation must never
   // issue another unfenced delete: closing refreshes the key before a person decides again.
   let deleteUnconfirmed = $state(false);
@@ -216,8 +219,10 @@
   }
 
   function startDeleting(): void {
-    if (stored === undefined) return;
+    if (stored === undefined || deleteRefreshPending) return;
     deleteFence = stored;
+    deleteAttempted = false;
+    deleteConditional = undefined;
     deleteUnconfirmed = false;
     deleteMutation.reset();
     confirmDelete = true;
@@ -227,13 +232,20 @@
   function cancelDeleting(): void {
     deleteMutation.reset();
     deleteFence = undefined;
+    deleteAttempted = false;
+    deleteConditional = undefined;
     deleteUnconfirmed = false;
   }
 
-  function closeUnconfirmedDelete(): void {
+  async function closeUnconfirmedDelete(): Promise<void> {
     confirmDelete = false;
     cancelDeleting();
-    void refresh();
+    deleteRefreshPending = true;
+    try {
+      await refresh();
+    } finally {
+      deleteRefreshPending = false;
+    }
   }
 
   async function refresh(): Promise<void> {
@@ -594,10 +606,15 @@
   onCancel={cancelDeleting}
   onConfirm={() => {
     if (deleteFence !== undefined) {
+      const conditional = deleteAttempted ? deleteConditional : conditionalBatch;
+      if (conditional !== undefined) {
+        deleteAttempted = true;
+        deleteConditional = conditional;
+      }
       deleteMutation.mutate({
         key: entry.key,
         expected: deleteFence,
-        conditional: conditionalBatch,
+        conditional,
       });
     }
   }}
