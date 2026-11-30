@@ -773,17 +773,24 @@ export function createReviewRecords<D extends AgentDefinitions>(
     // was. A keyed write rejects on a storage failure where the unkeyed one never does, so that
     // rejection is diagnosed here and the closing goes on, as a failed unkeyed write always did.
     const round = review.kind === 'tool-approval' ? review.round : 0;
+    let committed = true;
     try {
-      if (parts.audit !== false)
-        await core.auditTrailInstance?.record({
+      if (parts.audit !== false) {
+        const entry = {
           runId: review.runId,
           type: `review.${review.kind}.${status}`,
           detail: { review: { ...review, status }, status },
           principal,
-          ...(status === 'canceled'
-            ? { dedupeKey: reviewCanceledDedupeKey(review.id, round) }
-            : {}),
-        });
+        };
+        const auditTrail = core.auditTrailInstance;
+        committed =
+          status === 'canceled' && auditTrail?.recordOnce !== undefined
+            ? await auditTrail.recordOnce({
+                ...entry,
+                dedupeKey: reviewCanceledDedupeKey(review.id, round),
+              })
+            : (await core.auditTrailInstance?.record(entry), true);
+      }
     } catch (error) {
       diagnose({
         level: 'error',
@@ -797,7 +804,7 @@ export function createReviewRecords<D extends AgentDefinitions>(
     // above. `approve`/`deny`/`reject` never reach this function — they
     // dispatch from `recordReviewDecision` instead — so the switch below is
     // exhaustive over exactly `expired | revoked | canceled | superseded`.
-    if (parts.dispatch !== false) {
+    if (committed && parts.dispatch !== false) {
       switch (status) {
         case 'expired':
           emitter.dispatch(new ReviewExpiredEvent(review.id, review.runId, principal, review.kind));

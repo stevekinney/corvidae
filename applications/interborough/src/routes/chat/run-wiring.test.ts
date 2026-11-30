@@ -610,6 +610,28 @@ function waiting(init?: RequestInit): Response {
 }
 
 describe('a stop', () => {
+  test('keeps a parked approval’s native run available for its exact cancellation', async () => {
+    const conversation = appendUserMessage(empty(), 'Refund it');
+    const { wiring, sent } = wiringOver(
+      [
+        stream([started(), finished({ type: 'interrupt', interrupts: [INTERRUPT] })]),
+        new Response('{"runId":"native-1","status":"aborting"}'),
+        stream([{ type: 'RUN_ERROR', message: 'over', code: 'RUN_NOT_FOUND' }]),
+      ],
+      () => conversation,
+    );
+
+    await frames(wiring, conversation);
+
+    const accepted = await wiring.cancelDroppedRun();
+    expect(accepted).toBe(true);
+    expect(sent.map((entry) => `${entry.method} ${entry.url}`)).toEqual([
+      `POST ${AG_UI_PATH}/agents/assistant/run`,
+      `POST ${AG_UI_PATH}/runs/native-1/cancel`,
+      `GET ${AG_UI_PATH}/runs/native-1`,
+    ]);
+  });
+
   test('cancels the Bureau’s run by its own identifier and waits for the run to end', async () => {
     const conversation = appendUserMessage(empty(), 'Hello');
     const controller = new AbortController();
