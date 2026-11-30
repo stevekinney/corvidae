@@ -2952,8 +2952,8 @@
         "attach send(`${AG_UI_PATH}/threads/${encodeURIComponent(threadId)}/run`, { headers: { accept: 'text/event-stream', ...(lastAttachCursor === undefined ? {} : { 'Last-Event-ID': lastAttachCursor }), }, ...(signal === undefined ? {} : { signal }), })",
         "cancelRun send(`${AG_UI_PATH}/runs/${encoded}/cancel`, { method: 'POST' })",
         "cancelRun send(`${AG_UI_PATH}/runs/${encoded}`, { headers: { accept: 'text/event-stream' } })",
-        "createChatRunWiring sha256:36426fef4bd51e0ce42ae7e3fa58f799d30eeeff20c09108f1777eb82b27b920",
-        "createChatRunWiring sha256:36426fef4bd51e0ce42ae7e3fa58f799d30eeeff20c09108f1777eb82b27b920",
+        "createChatRunWiring sha256:5939b7ba572ae290e3ddc7f7d8b0dd610b116c81a945f5e504ac7397e4b89cdc",
+        "createChatRunWiring sha256:5939b7ba572ae290e3ddc7f7d8b0dd610b116c81a945f5e504ac7397e4b89cdc",
         "startEvents send(`${AG_UI_PATH}/agents/${encodeURIComponent(options.agentName())}/run`, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'text/event-stream' }, body: JSON.stringify(input), signal: gate.signal, })"
       ]
     },

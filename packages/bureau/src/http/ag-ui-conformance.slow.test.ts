@@ -554,7 +554,8 @@ describe('cancel', () => {
         const cancel = await fetch(address, { method: 'POST' });
         expect(cancel.status).toBe(200);
         expect(await cancel.json()).toEqual({ runId, status: 'aborting' });
-        expect((await harness.bureau.tasks.get(runId))?.status).toBe('input-required');
+        const parked = await harness.bureau.tasks.get(runId);
+        expect(parked?.status).toBe('input-required');
 
         await agent.runAgent({
           runId: 'client-parked-cancel-resume',
