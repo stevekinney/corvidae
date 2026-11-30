@@ -55,6 +55,8 @@
     governancePending: boolean;
     /** Whether this host has another workspace owner with whom a memory can be shared. */
     sharingAvailable: boolean;
+    /** A disabled plugin leaves memories readable, with mutations held until it is enabled. */
+    readOnly?: boolean;
     /** Opens another memory of the agent, such as the one this corrects. */
     onOpen: (id: string) => void;
     onForget: (memory: Memory) => void;
@@ -81,6 +83,7 @@
     forgetPending,
     governancePending,
     sharingAvailable,
+    readOnly = false,
     onOpen,
     onForget,
     onCorrected,
@@ -240,7 +243,11 @@
           aria-label={MEMORY_COPY.correct.iconLabel}
           aria-pressed={editing}
           disabled={editing}
-          onclick={() => startCorrecting(memory)}
+          aria-disabled={readOnly ? 'true' : undefined}
+          aria-describedby={readOnly ? 'ib-memory-read-only-reason' : undefined}
+          onclick={() => {
+            if (!readOnly) startCorrecting(memory);
+          }}
         >
           <Pencil aria-hidden="true" size={16} />
         </Button>
@@ -252,7 +259,11 @@
           title={MEMORY_COPY.forget.iconLabel}
           aria-label={MEMORY_COPY.forget.iconLabel}
           disabled={forgetPending}
-          onclick={() => onForget(memory)}
+          aria-disabled={readOnly ? 'true' : undefined}
+          aria-describedby={readOnly ? 'ib-memory-read-only-reason' : undefined}
+          onclick={() => {
+            if (!readOnly) onForget(memory);
+          }}
         >
           <Trash2 aria-hidden="true" size={16} />
         </Button>
