@@ -54,6 +54,7 @@ function fixture(
     inheritedJob?: 'success' | 'failure';
     failedJob?: boolean;
     skippedRequired?: boolean;
+    visualNightly?: 'success' | 'skipped' | 'failure';
     pullRequestMetadata?: 'missing' | 'stale';
     oversized?: boolean;
     expands?: boolean;
@@ -92,10 +93,19 @@ function fixture(
             workspaces: { result: 'success' },
             tests: { result: options.fastTrack ? 'skipped' : 'success' },
           })
-        : '{"aggregate":{"result":"success"}}',
+        : JSON.stringify({
+            aggregate: { result: 'success' },
+            ...(options.visualNightly ? { 'visual-fixture-nightly': { result: 'skipped' } } : {}),
+          }),
       CI_EVIDENCE_EXPECTED_JOBS: options.pullRequest
         ? '["static","workspaces","tests"]'
-        : '["aggregate"]',
+        : JSON.stringify([
+            'aggregate',
+            ...(options.visualNightly ? ['visual-fixture-nightly'] : []),
+          ]),
+      ...(options.visualNightly
+        ? { CI_EVIDENCE_NOT_APPLICABLE: '["visual-fixture-nightly"]' }
+        : {}),
       ...(options.fastTrack ? { CI_EVIDENCE_NOT_APPLICABLE: '["tests"]' } : {}),
       ...(reportDirectory === undefined
         ? {}
@@ -240,7 +250,11 @@ function fixture(
           return { exitCode: 0, stdout: archive, stderr: new Uint8Array() };
         if (path.endsWith('/runs/17/attempts/2/jobs?per_page=100&page=1'))
           return encode({
-            total_count: 1 + (options.pullRequest ? 3 : 0) + (options.skippedRequired ? 1 : 0),
+            total_count:
+              1 +
+              (options.pullRequest ? 3 : 0) +
+              (options.skippedRequired ? 1 : 0) +
+              (options.visualNightly ? 1 : 0),
             jobs: [
               {
                 id: 9,
@@ -267,6 +281,16 @@ function fixture(
                       name: 'Root checks, scripts tests, audit',
                       status: 'completed',
                       conclusion: 'skipped',
+                    },
+                  ]
+                : []),
+              ...(options.visualNightly
+                ? [
+                    {
+                      id: 15,
+                      name: 'Visual fixture nightly',
+                      status: 'completed',
+                      conclusion: options.visualNightly,
                     },
                   ]
                 : []),
@@ -593,6 +617,35 @@ scenarios.scenario(
       state: 'unresolved',
       requestKey: input.requestKey,
     });
+  },
+);
+
+scenarios.scenario('accepts the verified nightly-only skip in bound Main evidence', async () => {
+  const input = request();
+  const { provider } = fixture(input, { visualNightly: 'skipped' });
+  const runs = await provider.findRuns(input);
+  expect(runs).toHaveLength(1);
+  expect(runs[0]).toMatchObject({
+    receiptJobs: { aggregate: 'success', 'visual-fixture-nightly': 'not-applicable' },
+    jobs: ['Evidence aggregate'],
+  });
+});
+
+scenarios.scenario(
+  'refuses nightly-only skip claims that contradict the provider or omit required work',
+  async () => {
+    const input = request();
+    for (const options of [
+      { visualNightly: 'failure' },
+      { visualNightly: 'success' },
+      { visualNightly: 'skipped', skippedRequired: true },
+    ] as const) {
+      const { provider } = fixture(input, options);
+      expect(await throwingRejectionOf(provider.findRuns(input))).toThrow('required job');
+    }
+    const other = request({ workflowPath: '.github/workflows/other.yml' });
+    const { provider } = fixture(other, { visualNightly: 'skipped' });
+    expect(await throwingRejectionOf(provider.findRuns(other))).toThrow('required job');
   },
 );
 
