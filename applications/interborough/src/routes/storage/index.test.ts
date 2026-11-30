@@ -1086,6 +1086,7 @@ describe('Delete', () => {
     const view = await open({ conditionalBatch: false });
     const pane = within(await select(view, 'cache:rates'));
     if (server) server.control.loseWriteReply = true;
+    if (server) server.control.valueStatus = 500;
     await chooseDelete(view, pane);
     const dialog = await view.findByRole('dialog');
     await fireEvent.click(
@@ -1104,21 +1105,14 @@ describe('Delete', () => {
     expect(
       within(dialog).queryByRole('button', { name: STORAGE_COPY.confirmDelete.confirm }),
     ).toBeNull();
-    if (server) server.control.valueStatus = 500;
-    await fireEvent.click(
-      within(dialog).getByRole('button', { name: STORAGE_COPY.detail.closeAndRefresh }),
-    );
+    await fireEvent.click(within(dialog).getByRole('button', { name: STORAGE_COPY.detail.cancel }));
     await waitFor(() => expect(view.queryByRole('dialog')?.outerHTML ?? null).toBeNull());
-    await fireEvent.click(pane.getByRole('button', { name: STORAGE_COPY.detail.moreActions }));
-    await fireEvent.click(await view.findByRole('menuitem', { name: STORAGE_COPY.detail.delete }));
-    expect(view.queryByRole('dialog')).toBeNull();
+    await waitFor(() => expect(view.getByText(STORAGE_COPY.detail.valueFailed)).not.toBeNull());
+    expect(view.queryByRole('button', { name: STORAGE_COPY.detail.moreActions })).toBeNull();
     expect(server?.calls.filter((call) => call.method === 'DELETE')).toHaveLength(1);
-    expect(
-      await view.findByRole('button', { name: STORAGE_COPY.detail.refreshKey }),
-    ).not.toBeNull();
 
     if (server) server.control.valueStatus = undefined;
-    await fireEvent.click(view.getByRole('button', { name: STORAGE_COPY.detail.refreshKey }));
+    await fireEvent.click(view.getByRole('button', { name: STORAGE_COPY.detail.valueRetry }));
     await waitFor(() => expect(rowOf(view, 'cache:rates').textContent).toContain('10 B'));
     await chooseDelete(view, pane);
     expect(await view.findByRole('dialog')).not.toBeNull();

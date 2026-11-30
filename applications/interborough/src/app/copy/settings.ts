@@ -510,7 +510,6 @@ export const STORAGE_COPY = {
       'The server did not answer after the delete was sent. The key may have been deleted. Close and refresh before deciding again.',
     deleteUnconfirmedTitle: 'Couldn’t confirm whether the key was deleted.',
     closeAndRefresh: 'Close and refresh',
-    refreshKey: 'Refresh key',
     saved: (key: string): string => `Saved ${key}`,
     deleted: (key: string): string => `Deleted ${key}`,
   },

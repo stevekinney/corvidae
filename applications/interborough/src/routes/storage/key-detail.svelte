@@ -142,9 +142,9 @@
   let editStartedAt = $state(0);
   let confirmSaveOver = $state(false);
   let deleteFence = $state<Uint8Array | undefined>(undefined);
+  let deleteFenceSize = $state<string | undefined>(undefined);
   let deleteAttempted = $state(false);
   let deleteConditional = $state<boolean | undefined>(undefined);
-  let deleteRefreshPending = $state(false);
   // A plain DELETE may have committed even when its reply was lost. That confirmation must never
   // issue another unfenced delete: closing refreshes the key before a person decides again.
   let deleteUnconfirmed = $state(false);
@@ -219,8 +219,9 @@
   }
 
   function startDeleting(): void {
-    if (stored === undefined || deleteRefreshPending) return;
+    if (stored === undefined) return;
     deleteFence = stored;
+    deleteFenceSize = formatBytes(stored.byteLength);
     deleteAttempted = false;
     deleteConditional = undefined;
     deleteUnconfirmed = false;
@@ -232,23 +233,27 @@
   function cancelDeleting(): void {
     deleteMutation.reset();
     deleteFence = undefined;
+    deleteFenceSize = undefined;
     deleteAttempted = false;
     deleteConditional = undefined;
     deleteUnconfirmed = false;
   }
 
-  async function closeUnconfirmedDelete(): Promise<void> {
+  function closeUnconfirmedDelete(): void {
     confirmDelete = false;
     cancelDeleting();
-    await refreshUnconfirmedDelete();
   }
 
-  /** A lost unfenced write stays closed until this key, rather than stale cache data, reads again. */
-  async function refreshUnconfirmedDelete(): Promise<void> {
-    deleteRefreshPending = true;
-    await refresh();
-    const result = await valueQuery.refetch();
-    if (result.isSuccess) deleteRefreshPending = false;
+  /**
+   * A lost reply after an unfenced DELETE makes the old bytes unsafe to show as a fresh fence.
+   * Resetting this exact query immediately leaves every dismissal path and a remounted pane in the
+   * ordinary no-value state until storage reads the key successfully again.
+   */
+  function resetUnconfirmedDeleteValue(key: string): void {
+    void queryClient.resetQueries({
+      queryKey: storageQueryKeys.value(key),
+      exact: true,
+    });
   }
 
   async function refresh(): Promise<void> {
@@ -354,8 +359,11 @@
         await refresh();
       },
       // The confirmation keeps and explains the failure, so the default toast would repeat it.
-      onError: (error, { conditional }) => {
-        if (conditional === false && isNetworkFailure(error)) deleteUnconfirmed = true;
+      onError: (error, { key, conditional }) => {
+        if (conditional === false && isNetworkFailure(error)) {
+          deleteUnconfirmed = true;
+          resetUnconfirmedDeleteValue(key);
+        }
       },
     }),
     undefined,
@@ -401,14 +409,6 @@
         <CopyButton value={text ?? ''} label={copy.copyValue} disabled={text === undefined}>
           {copy.copyValue}
         </CopyButton>
-        {#if deleteRefreshPending}
-          <Button
-            variant="secondary"
-            loading={valueQuery.isFetching}
-            onclick={() => void refreshUnconfirmedDelete()}
-            label={copy.refreshKey}
-          />
-        {/if}
         {#if writable && text !== undefined}
           <Button variant="secondary" onclick={startEditing}>
             {#snippet leadingIcon()}<Pencil aria-hidden="true" size={14} />{/snippet}
@@ -587,7 +587,7 @@
 
 {#snippet deleteDescription()}
   <span class="ib-storage-key__prefix ib-storage-key__dialog-key">{entry.key}</span
-  >{STORAGE_COPY.confirmDelete.afterKey(size ?? '', conditionalBatch === false)}
+  >{STORAGE_COPY.confirmDelete.afterKey(deleteFenceSize ?? size ?? '', conditionalBatch === false)}
 {/snippet}
 
 <ConfirmDialog
