@@ -655,13 +655,14 @@ export function computeVisualEvidencePlan(
   if (cinderPaths.length > 0) return { comparisons: [], review_paths: cinderPaths.toSorted() };
   const sharedShell = changed.some(
     (path) =>
-      path.startsWith('applications/interborough/src/app/') ||
-      path.startsWith('applications/interborough/src/styles/'),
+      path.startsWith('applications/interborough/src/app/shell/') ||
+      path === 'applications/interborough/src/app/routes.ts' ||
+      path === 'applications/interborough/src/styles/app.css',
   );
   if (whole || sharedShell) {
     for (const path of captureSpecs) selected.set(specification(path), 'shared-interface');
     return {
-      comparisons: [...selected].map(([specification, reason]) => ({ specification, reason })),
+      comparisons: [...selected].map(([path, reason]) => ({ specification: path, reason })),
       review_paths: [],
     };
   }
@@ -675,6 +676,12 @@ export function computeVisualEvidencePlan(
       .filter((path) => path.startsWith(INTERBOROUGH_ROUTES))
       .map((path) => path.slice(INTERBOROUGH_ROUTES.length).split('/')[0] ?? ''),
   );
+  for (const path of changed) {
+    const copy = /^applications\/interborough\/src\/app\/copy\/([\w-]+)\.ts$/.exec(path)?.[1];
+    const style = /^applications\/interborough\/src\/styles\/([\w-]+)\.css$/.exec(path)?.[1];
+    if (copy !== undefined) directories.add(copy);
+    if (style !== undefined) directories.add(style);
+  }
   const patterns =
     routesSource === undefined
       ? []
@@ -697,12 +704,16 @@ export function computeVisualEvidencePlan(
   for (const path of changed) {
     if (!path.startsWith('applications/interborough/src/') || TEST_FILE.test(path)) continue;
     const route = path.startsWith(INTERBOROUGH_ROUTES);
-    if (!route && !path.startsWith('applications/interborough/src/routes/')) reviewPaths.add(path);
+    if (
+      !route &&
+      !/^applications\/interborough\/src\/(?:app\/copy|styles)\/[\w-]+\.(?:ts|css)$/.test(path)
+    )
+      reviewPaths.add(path);
     if (route && patterns.length === 0) reviewPaths.add(path);
   }
   return {
     comparisons: [...selected]
-      .map(([specification, reason]) => ({ specification, reason }))
+      .map(([path, reason]) => ({ specification: path, reason }))
       .toSorted((left, right) => left.specification.localeCompare(right.specification)),
     review_paths: [...reviewPaths].toSorted(),
   };
