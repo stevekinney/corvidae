@@ -43,9 +43,11 @@
     onAdded: (memory: Memory) => void;
     /** Called once Undo forgot a memory this added, so the page can close its details. */
     onUndone: (id: string) => void;
+    /** A disabled plugin leaves existing memories readable but cannot add another. */
+    readOnly?: boolean;
   };
 
-  let { agentId, agentName, onAdded, onUndone }: Props = $props();
+  let { agentId, agentName, onAdded, onUndone, readOnly = false }: Props = $props();
 
   const words = MEMORY_COPY.add;
   const queryClient = useQueryClient();
@@ -144,8 +146,15 @@
     }
   });
 
+  // Availability can change while the form is open. Do not leave a formerly writable draft able
+  // to submit after the agent's plugin has been disabled.
+  $effect(() => {
+    if (readOnly) open = false;
+  });
+
   /** Opens the form, with any draft still in it and the last refusal gone. */
   export function ask(): void {
+    if (readOnly) return;
     if (!remember.isPending) failure = undefined;
     heldNotRemoved = false;
     attempted = false;
@@ -160,7 +169,7 @@
 
   function submit(event: SubmitEvent): void {
     event.preventDefault();
-    if (remember.isPending) return;
+    if (readOnly || remember.isPending) return;
     // Nothing written saves nothing: the field says what to write, and takes focus.
     if (draft.trim() === '') {
       attempted = true;

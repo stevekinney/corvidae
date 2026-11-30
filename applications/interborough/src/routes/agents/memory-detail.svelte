@@ -148,9 +148,14 @@
     editing = false;
   }
 
+  // An already open correction becomes read-only as soon as the agent's plugin is disabled.
+  $effect(() => {
+    if (readOnly) editing = false;
+  });
+
   function submitCorrection(event: SubmitEvent): void {
     event.preventDefault();
-    if (draft.trim() === '' || correct.isPending) return;
+    if (readOnly || draft.trim() === '' || correct.isPending) return;
     failure = undefined;
     correct.mutate({ id, content: draft });
   }
