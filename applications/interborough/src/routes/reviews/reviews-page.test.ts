@@ -28,6 +28,7 @@ import {
   type PrincipalStore,
 } from '../../lib/scopes.svelte.ts';
 import { shortcuts } from '../../lib/shortcuts.ts';
+import { waitingReviewsQueryKey } from './reviews-data.ts';
 import Harness from './reviews-shell.test-harness.svelte';
 
 let stub: BureauWorldStub | undefined;
@@ -62,11 +63,12 @@ function open(
   world: Partial<BureauWorld> = {},
   scopes: readonly AuthorizationScope[] = AUTHORIZATION_SCOPES,
   address = '/reviews',
+  onQueryClient?: (client: QueryClient) => void,
 ) {
   stub = installBureauWorld(emptyBureauWorld(world));
   router.navigate(address, { replace: true });
   return render(Harness, {
-    props: { client: new HttpClient({ baseUrl: 'http://localhost/api' }), scopes },
+    props: { client: new HttpClient({ baseUrl: 'http://localhost/api' }), scopes, onQueryClient },
   } as never);
 }
 
@@ -199,12 +201,25 @@ describe('the reviews page', () => {
         sessionId: `session:${index}`,
       }),
     );
-    const { container } = open({ reviews });
+    let queryClient: QueryClient | undefined;
+    const { container } = open({ reviews }, AUTHORIZATION_SCOPES, '/reviews', (client) => {
+      queryClient = client;
+    });
     await waitFor(() => expect(rows(container)).toHaveLength(101));
     expect(container.textContent).toContain('101');
     expect(
       stub?.callsTo('bureau.reviews.list').some((call) => call.params['pageToken'] === '100'),
     ).toBe(true);
+    expect(
+      queryClient?.getQueryData(
+        waitingReviewsQueryKey({
+          workspace: { workspaceId: 'workspace-a', actorId: 'actor-a' },
+          scopes: AUTHORIZATION_SCOPES,
+          subject: 'tester',
+          unauthenticatedAccess: null,
+        }),
+      ),
+    ).toHaveLength(101);
   });
   test('draws its heading, the J and K hint and placeholder rows while its list is read (row 26a)', async () => {
     stub = installBureauWorld(emptyBureauWorld());
