@@ -17,6 +17,7 @@ import {
 import { SAMPLE_WORLD_THREADS } from '../../fixtures/sample-world-records.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
+import { expandToolCalls } from './expand-tool-calls.ts';
 import { expect, loggedFailedResponse, test } from './fixtures.ts';
 import { readBoxes } from './read-boxes.ts';
 
@@ -477,6 +478,7 @@ test.describe('the chat list at other widths', () => {
     // drawn: the frame is the loaded conversation, never the placeholder that stands in for it.
     const open = page.getByRole('region', { name: 'Open chat' });
     await expect(open.locator('[data-chat-availability="loading"]')).toHaveCount(0);
+    await expandToolCalls(page);
     await expect(
       open.locator('.chat-tool-call-row').filter({ hasText: 'Issue refund' }),
     ).toBeVisible();

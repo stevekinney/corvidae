@@ -32,6 +32,7 @@ import {
   captureForDesignReviewWithPhone,
 } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
+import { expandToolCalls } from './expand-tool-calls.ts';
 import { expect, test } from './fixtures.ts';
 import { readBoxes } from './read-boxes.ts';
 
@@ -202,7 +203,7 @@ test.describe('Chat ended by a restart (frame a: 19a, 19b, 19c, 19e)', () => {
     await expect(header(page)).not.toContainText('Waiting on you');
     const waiting = transcript(page)
       .locator('.chat-tool-call-status')
-      .filter({ hasText: 'Waiting for approval', visible: true });
+      .filter({ hasText: 'Waiting for approval' });
     await expect(waiting).toHaveCount(1);
   });
 });
@@ -242,7 +243,7 @@ test.describe('No model provider connected (frame b: 19f, 19h)', () => {
     await expect(trail(page).getByRole('button', { name: /^Refund order 4471/ })).toBeVisible();
     const waitingStatus = transcript(page)
       .locator('.chat-tool-call-status')
-      .filter({ hasText: 'Waiting for approval', visible: true });
+      .filter({ hasText: 'Waiting for approval' });
     await expect(waitingStatus).toHaveCount(1);
     await expect(waitingStatus).toBeVisible();
 
@@ -255,7 +256,7 @@ test.describe('No model provider connected (frame b: 19f, 19h)', () => {
     await expect(lookup).toContainText('4471');
     // Lookup order says what it found in words, as the board draws it, and took 0.4s.
     await expect(lookup).toContainText('$42.00, delivered Monday, flagged damaged');
-    await expect(lookup).toContainText('0.4s');
+    await expect(lookup).toContainText('400ms');
     // The reply is stamped with when it was written and, after Copy and Quote (COR-2281), the
     // model that wrote it.
     await expect(
@@ -323,9 +324,9 @@ test.describe('Agent’s plugin is disabled (frame c: 19k)', () => {
     await expect(user.getByRole('button', { name: /Branch/ })).toBeVisible();
     await expect(user.getByRole('button', { name: /Copy/ })).toBeVisible();
     const row = railRow(page, 'List changes');
-    await expect(row).toContainText('2.4');
+    await expect(row).toContainText('List changes 2.4');
     await expect(row).toContainText('→ 12 changes since 2.3');
-    await expect(row).toContainText('0.8s');
+    await expect(row).toContainText('800ms');
     // No banner: the composer’s blocked row already names the agent and the plugin, once.
     await expect(page.locator('.cinder-banner')).toHaveCount(0);
     await expect(blockedRow(page)).toContainText(
@@ -414,7 +415,7 @@ test.describe('Restarting after Enable and restart (frame i: 20f)', () => {
 
     const conversation = transcript(page);
     const row = railRow(page, 'List changes');
-    await expect(row).toContainText('0.8s');
+    await expect(row).toContainText('800ms');
     const card = conversation.locator('.cinder-approval-card');
     await expect(card).toHaveAttribute('data-cinder-layout', 'decision');
     await expect(card).toHaveAttribute('data-cinder-risk', 'medium');
@@ -469,7 +470,7 @@ test.describe('Reply failed partway (frame f: 19p)', () => {
     await expect(user).toContainText('10:41 AM');
     const lookup = railRow(page, 'Lookup order');
     await expect(lookup).toContainText('4471');
-    await expect(lookup).toContainText('0.4s');
+    await expect(lookup).toContainText('400ms');
 
     // The part that arrived stays until the person acts; the failure is a status line below it,
     // not agent speech, with Retry.
@@ -608,6 +609,7 @@ test.describe('A turn that ends on a tool call (frame j: 20h)', () => {
   }) => {
     await connectProvider(page);
     await openStatesChat(page, request, 'ended-on-tool-call');
+    await expandToolCalls(page);
     await expect(railRow(page, 'Lookup order')).toBeVisible();
 
     await expectTopBar(page);
@@ -620,7 +622,7 @@ test.describe('A turn that ends on a tool call (frame j: 20h)', () => {
     const lookup = railRow(page, 'Lookup order');
     await expect(lookup).toContainText('4471');
     await expect(lookup).toContainText('→ $42.00, delivered Monday, flagged damaged');
-    await expect(lookup).toContainText('0.4s');
+    await expect(lookup).toContainText('400ms');
     // No agent reply. R6 supersedes row 20h's rail footnote (COR-2725): the turn says it wrote no
     // answer once, in a row after its steps, with its time and Try again.
     await expect(transcript(page).locator('[data-role="assistant"]')).toHaveCount(0);

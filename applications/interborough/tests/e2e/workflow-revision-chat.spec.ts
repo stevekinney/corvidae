@@ -1,6 +1,7 @@
 import { bureau } from './agent-support.ts';
 import { deleteChats, newThreadId, runToEnd } from './chat-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
+import { expandToolCalls } from './expand-tool-calls.ts';
 import { expect, loggedFailedResponse, test } from './fixtures.ts';
 import { createWorkflowFile, readWorkflow, removeWorkflow } from './workflow-support.ts';
 
@@ -377,6 +378,7 @@ test.describe('workflow revision review in Chat', () => {
       `invalid proposal for ${WORKFLOW_ID}`,
     );
     await page.goto(`/chats/${invalidThread}`);
+    await expandToolCalls(page);
     const invalidTool = page
       .locator('.chat-tool-call-row')
       .filter({ hasText: /propose/i })
@@ -490,6 +492,7 @@ test.describe('workflow revision review in Chat', () => {
     await page.goto(`/chats/${staleThread}`);
     await expect(page.locator('iframe[title="Review workflow revision"]')).toHaveCount(0);
     // The call is a step of the timeline, and it names the tool beside its sentence.
+    await expandToolCalls(page);
     await page
       .locator('.chat-tool-call-row')
       .filter({ hasText: /propose/i })

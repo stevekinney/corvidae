@@ -222,7 +222,9 @@ describe('Main.dc.html M3: twenty identical calls collapse', () => {
     const rows = timeline.querySelectorAll('.chat-tool-call-item');
     expect(rows).toHaveLength(1);
     expect(rows[0]?.getAttribute('data-cinder-tool-call-repeat')).toBe('20');
-    expect(textOf(rows[0]?.querySelector('.chat-tool-call-label'))).toBe('Compared 20 recent orders');
+    expect(textOf(rows[0]?.querySelector('.chat-tool-call-label'))).toBe(
+      'Compared 20 recent orders',
+    );
     expect(textOf(rows[0]?.querySelector('code.chat-tool-call-name'))).toBe('lookup_order ×20');
     expect(textOf(rows[0]?.querySelector('.chat-tool-call-duration'))).toBe('20s');
 
@@ -243,7 +245,9 @@ describe('Main.dc.html M6: the approval states its action', () => {
     const card = getByRole(container, 'article', { name: QUESTION });
 
     // No icon gutter: the card opens on its action title, never on an icon column.
-    expect(card.querySelector('.cinder-approval-card__icon, .cinder-approval-card__gutter')).toBeNull();
+    expect(
+      card.querySelector('.cinder-approval-card__icon, .cinder-approval-card__gutter'),
+    ).toBeNull();
     expect(textOf(card.querySelector('.cinder-approval-card__decision-title'))).toBe(QUESTION);
     expect(textOf(card.querySelector('.cinder-approval-card__irreversible'))).toBe(
       "Can't be undone",
@@ -261,8 +265,8 @@ describe('Main.dc.html M6: the approval states its action', () => {
     expect(command?.querySelector('code, pre, .cinder-code-block')).not.toBeNull();
     expect(textOf(command)).toContain('refund --order 4471 --amount 42.00');
     // Then Add note, Deny, and the named primary action, in that order.
-    const buttons = [...card.querySelectorAll('button')].map((button) =>
-      button.getAttribute('aria-label') ?? textOf(button),
+    const buttons = [...card.querySelectorAll('button')].map(
+      (button) => button.getAttribute('aria-label') ?? textOf(button),
     );
     const order = ['Add note', 'Deny', 'Refund $42.00'].map((name) => buttons.indexOf(name));
     expect(order.every((index) => index >= 0)).toBe(true);
@@ -370,9 +374,7 @@ describe('Approvals.dc.html A3: several approvals wait as one group', () => {
     expect(cards).toHaveLength(2);
     for (const card of cards) {
       expect(queryByRole(card as HTMLElement, 'button', { name: 'Deny' })).not.toBeNull();
-      expect(
-        queryByRole(card as HTMLElement, 'button', { name: 'Refund $42.00' }),
-      ).not.toBeNull();
+      expect(queryByRole(card as HTMLElement, 'button', { name: 'Refund $42.00' })).not.toBeNull();
       expect(card.querySelector('.cinder-approval-card__irreversible')).not.toBeNull();
     }
   });
@@ -420,7 +422,9 @@ describe('Approvals.dc.html A4: a resolved receipt stays in the transcript', () 
 
     expect(receipt?.getAttribute('data-cinder-state')).toBe('approved');
     expect(textOf(receipt)).toMatch(/Approved by you, \d{1,2}:\d{2} [AP]M/);
-    expect(receipt?.querySelector('[data-cinder-tone="success"] .cinder-approval-card__settled-dot')).not.toBeNull();
+    expect(
+      receipt?.querySelector('[data-cinder-tone="success"] .cinder-approval-card__settled-dot'),
+    ).not.toBeNull();
     const details = getByRole(receipt!, 'button', { name: 'Details' });
     await fireEvent.click(details);
     await tick();
@@ -440,7 +444,9 @@ describe('Approvals.dc.html A4: a resolved receipt stays in the transcript', () 
     await fireEvent.click(getByRole(card, 'button', { name: 'Press again to refund $42.00' }));
     await tick();
 
-    const receipt = container.querySelector<HTMLElement>('.cinder-approval-card[data-cinder-state="approved"]');
+    const receipt = container.querySelector<HTMLElement>(
+      '.cinder-approval-card[data-cinder-state="approved"]',
+    );
     expect(receipt).not.toBeNull();
     await fireEvent.click(getByRole(receipt!, 'button', { name: 'Details' }));
     await tick();
@@ -538,7 +544,9 @@ describe('RunStates.dc.html R1: the running step', () => {
       conversation,
       adapter: { ...quiet, describeToolCall },
       streaming: true,
-      toolCallHost: { facts: (callId) => (callId === 'two' ? { startedAt: NOW - 3_000 } : undefined) },
+      toolCallHost: {
+        facts: (callId) => (callId === 'two' ? { startedAt: NOW - 3_000 } : undefined),
+      },
     });
     await tick();
     const header = timelineOf(container).querySelector('.chat-tool-call-heading');
@@ -584,15 +592,17 @@ describe('RunStates.dc.html R7: a failed step', () => {
     // The row opens on its failure, in view; its status is the header's "1 failed" and the danger
     // summary below, never a word the row's width could clip.
     expect(failedItem?.querySelector('.chat-tool-call-status')).toBeNull();
-    expect(failedItem?.querySelector('button.chat-tool-call-row')?.getAttribute('aria-expanded')).toBe(
-      'true',
-    );
+    expect(
+      failedItem?.querySelector('button.chat-tool-call-row')?.getAttribute('aria-expanded'),
+    ).toBe('true');
     expect(textOf(failedItem?.querySelector('.chat-tool-call-failure-summary'))).toContain(
       'No reply from the source after 10s',
     );
     expect(failedItem?.querySelector('.chat-tool-call-diagnostic')).not.toBeNull();
     expect(queryByRole(failedItem as HTMLElement, 'button', { name: 'Copy error' })).not.toBeNull();
-    await fireEvent.click(getByRole(failedItem as HTMLElement, 'button', { name: 'Retry this step' }));
+    await fireEvent.click(
+      getByRole(failedItem as HTMLElement, 'button', { name: 'Retry this step' }),
+    );
     expect(retried).toEqual(['s3']);
   });
 });
@@ -620,7 +630,10 @@ describe('PhoneRun.dc.html P1: the phone run', () => {
       .map((file) => readFileSync(join(import.meta.dirname, file), 'utf8'))
       .join('\n');
     expect(source).toContain('env(safe-area-inset-bottom');
-    const timeline = readFileSync(join(import.meta.dirname, 'message/tool-call-timeline.svelte'), 'utf8');
+    const timeline = readFileSync(
+      join(import.meta.dirname, 'message/tool-call-timeline.svelte'),
+      'utf8',
+    );
     expect(timeline).toContain('.chat-tool-call-summary-count');
     expect(timeline).toMatch(/\.chat-tool-call-summary-description[^}]*text-overflow: ellipsis/s);
   });
@@ -628,7 +641,10 @@ describe('PhoneRun.dc.html P1: the phone run', () => {
 
 describe('Tokens.dc.html T1: the dark danger ink', () => {
   test('a failed step reads in the danger text token, whose dark value Cinder pins at 76% .14 25 with its contrast tests', () => {
-    const timeline = readFileSync(join(import.meta.dirname, 'message/tool-call-timeline.svelte'), 'utf8');
+    const timeline = readFileSync(
+      join(import.meta.dirname, 'message/tool-call-timeline.svelte'),
+      'utf8',
+    );
     expect(timeline).toContain('var(--cinder-status-danger-text)');
     const tokens = JSON.parse(
       readFileSync(

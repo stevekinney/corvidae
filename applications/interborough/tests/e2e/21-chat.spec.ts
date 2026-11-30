@@ -17,6 +17,7 @@ import {
   runToEnd,
   untilChatLoaded,
 } from './chat-support.ts';
+import { expandToolCalls } from './expand-tool-calls.ts';
 import { expect, loggedFailedResponse, test } from './fixtures.ts';
 import { readBoxes } from './read-boxes.ts';
 
@@ -141,10 +142,12 @@ test.describe('a tool approval', () => {
     // Two calls are two steps of one group: the lookup, and the refund that waits on a decision,
     // whose approval stands under the group.
     const rail = conversation(page).locator('.chat-tool-call-timeline');
-    await expect(rail.locator('.chat-tool-call-row').filter({ hasText: 'Lookup order' }).last()).toBeAttached();
-    await expect(rail.locator('.chat-tool-call-row').filter({ hasText: 'Issue refund' })).toContainText(
-      'Waiting for approval',
-    );
+    await expect(
+      rail.locator('.chat-tool-call-row').filter({ hasText: 'Lookup order' }).last(),
+    ).toBeAttached();
+    await expect(
+      rail.locator('.chat-tool-call-row').filter({ hasText: 'Issue refund' }),
+    ).toContainText('Waiting for approval');
     await expect(conversation(page).getByText(/^Used \d+ tools/)).toHaveCount(0);
     // A step names its tool in muted monospace after its sentence (design row M2).
     await expect(
@@ -236,6 +239,7 @@ test.describe('a tool call', () => {
 
     await page.goto(`/chats/${threadId}`);
 
+    await expandToolCalls(page);
     const lookup = page.locator('.chat-tool-call-row').filter({ hasText: 'Lookup order' });
     await expect(lookup).toContainText('order-1001');
     await expect(lookup).toContainText('Status delivered');

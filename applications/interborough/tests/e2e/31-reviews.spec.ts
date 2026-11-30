@@ -17,6 +17,7 @@ import { REVIEW_REMEMBER_MARKER, REVIEW_REMEMBER_TOOL } from './access-provider.
 import { createAgentFile, removeAgent } from './agent-support.ts';
 import { conversation, newThreadId, runToEnd, untilChatLoaded } from './chat-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
+import { expandToolCalls } from './expand-tool-calls.ts';
 import { expect, holdBureauFeed, loggedFailedResponse, test } from './fixtures.ts';
 import { readBoxes } from './read-boxes.ts';
 import { sampleCatalogModels } from './sample-catalog.ts';
@@ -953,7 +954,10 @@ test.describe('a tool approval', () => {
     await expect(rowOf(page, review)).toBeVisible();
 
     await page.goto(`/chats/${threadId}`);
-    await page.locator('[data-chat-approval-open]').getByRole('button', { name: 'Approve' }).click();
+    await page
+      .locator('[data-chat-approval-open]')
+      .getByRole('button', { name: 'Approve' })
+      .click();
     // The run goes on after the approval and reports what it did.
     await expect(
       conversation(page).getByText(
@@ -982,19 +986,16 @@ test.describe('a tool approval', () => {
     await page.goto(`/chats/${threadId}`);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Refund order-1001');
     await expect(page.locator('[data-chat-approval-open]')).toHaveCount(0);
-    // The refund shows as a tool call that succeeded, with its result in the call's panel.
+    // The refund shows as a tool call that succeeded, with its result in the step when it opens.
+    await expandToolCalls(page);
     const refund = page.locator('.chat-tool-call-row').filter({ hasText: 'Issue refund' });
     await expect(refund).toBeVisible();
     await expect(refund).toContainText('$42.00 refund pending');
     await refund.click();
-    const result = page
-      .getByRole('complementary', { name: /Issue refund/ })
-      .getByRole('region', { name: 'Result' });
-    await expect(result.getByRole('term').filter({ hasText: 'Cents' })).toBeVisible();
-    await expect(result.getByRole('definition').filter({ hasText: '4200' })).toBeVisible();
-    await expect(
-      result.getByRole('definition').filter({ hasText: 'provider-pending' }),
-    ).toBeVisible();
+    const result = page.locator('.chat-tool-call-details:not([hidden])');
+    await expect(result).toContainText('Output');
+    await expect(result).toContainText('4200');
+    await expect(result).toContainText('provider-pending');
   });
 
   test('decided in the inbox updates a chat that is already open, with no reload', async ({

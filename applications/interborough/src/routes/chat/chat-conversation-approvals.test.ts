@@ -366,7 +366,9 @@ describe('an approval raised after the person answered a question', () => {
     await waitFor(() => expect(container.textContent).toContain('Which environment?'));
     await fireEvent.input(box, { target: { value: 'staging' } });
     await fireEvent.keyDown(box, { key: 'Enter' });
-    await waitFor(() => expect(container.querySelector('[data-chat-approval-open]')).not.toBeNull());
+    await waitFor(() =>
+      expect(container.querySelector('[data-chat-approval-open]')).not.toBeNull(),
+    );
 
     const approve = [
       ...(container.querySelector('[data-chat-approval-open]')?.querySelectorAll('button') ?? []),

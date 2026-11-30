@@ -17,6 +17,7 @@ import {
 import { SAMPLE_NOW } from '../../fixtures/sample-now.ts';
 import { SAMPLE_WORLD_THREADS } from '../../fixtures/sample-world-records.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
+import { expandToolCalls } from './expand-tool-calls.ts';
 import { expect } from './fixtures.ts';
 
 /** Answers the host's provider list as it would with a key in place. */
@@ -194,5 +195,7 @@ export async function openStatesChat(
   );
   await open(page, `/chats/${thread}`, now);
   await expect(page.locator('[data-view="chat"]')).toHaveAttribute('data-state', 'ready');
+  // A turn's steps are drawn once their group is open; the board's frames read them open.
+  await expandToolCalls(page);
   return explanationRunId === undefined ? {} : { failedRunId: explanationRunId };
 }

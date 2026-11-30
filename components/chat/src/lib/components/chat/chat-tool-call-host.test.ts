@@ -160,6 +160,35 @@ describe('Chat — what the host says of a call', () => {
     );
   });
 
+  test('a call the host pins, or links to its answer, opens its group, so what is under its row is in view', async () => {
+    const panel = createRawSnippet(() => ({
+      render: () => '<div data-testid="pinned-panel">Plugin result</div>',
+    }));
+    const pinned = render(Chat, {
+      id: 'host-pinned',
+      conversation: answered('host-pinned'),
+      adapter: quiet,
+      toolCallHost: { panel, facts: () => ({ pinned: true }) },
+    });
+    await tick();
+    const shown = pinned.container.querySelector('[data-testid="pinned-panel"]');
+    expect(shown).not.toBeNull();
+    expect(shown?.closest('[hidden]')).toBeNull();
+    pinned.unmount();
+
+    // Without it the group is closed, and what stands under a row is not drawn.
+    const closed = render(Chat, {
+      id: 'host-unpinned',
+      conversation: answered('host-unpinned'),
+      adapter: quiet,
+      toolCallHost: { panel },
+    });
+    await tick();
+    expect(
+      closed.container.querySelector('[data-testid="pinned-panel"]')?.closest('[hidden]'),
+    ).not.toBeNull();
+  });
+
   test('Retry this step shows on a failed call unless the host says it cannot be retried', async () => {
     let conversation = appendUserMessage(createConversationHistory({ id: 'host-retry' }), 'go');
     conversation = appendToolResult(
@@ -241,6 +270,19 @@ describe('Chat — what the host sets on an approval', () => {
     expect(textOf(card)).toContain('can’t be answered now');
     expect(queryByRole(card, 'button', { name: 'Approve' })).toBeNull();
     expect(queryByRole(card, 'button', { name: 'Deny' })).toBeNull();
+  });
+
+  test('an approval the host hides draws no card, waiting or decided', async () => {
+    const { container } = render(Chat, {
+      id: 'host-hidden',
+      conversation: waiting('host-hidden'),
+      adapter: { ...quiet, resolveToolApproval: async () => undefined },
+      toolCallHost: { approval: () => ({ hidden: true }) },
+    });
+    await tick();
+
+    expect(container.querySelector('.cinder-approval-card')).toBeNull();
+    expect(container.querySelector('.chat-tool-call-item')).not.toBeNull();
   });
 
   test('a place the host names a decision was made is the receipt’s, with its link', async () => {

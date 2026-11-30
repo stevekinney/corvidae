@@ -342,7 +342,9 @@ test.describe('the shipped turn display is Chat’s one timeline (21a, 21b, 21c)
     await expect(rail(page).locator('.cinder-chip, [data-cinder-chip]')).toHaveCount(0);
     const names = await rail(page)
       .locator('.chat-tool-call-name')
-      .evaluateAll((codes) => codes.map((code) => code.textContent?.replace(/\s*×\d+$/, '').trim()));
+      .evaluateAll((codes) =>
+        codes.map((code) => code.textContent?.replace(/\s*×\d+$/, '').trim()),
+      );
     // Time order: the search first, and the refunds last, whatever the tool.
     expect(names[0]).toBe('search-orders');
     expect(names.slice(-3)).toEqual(['send-email', 'issue-refund', 'issue-refund']);

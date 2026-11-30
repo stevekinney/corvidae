@@ -214,7 +214,9 @@ describe('Main.dc.html M6: the approval states its action', () => {
     expect(textOf(card.querySelector('.cinder-approval-card__irreversible'))).toBe(
       "Can't be undone",
     );
-    expect(card.querySelector('.cinder-approval-card__facts-line [data-cinder-countdown]')).toBeNull();
+    expect(
+      card.querySelector('.cinder-approval-card__facts-line [data-cinder-countdown]'),
+    ).toBeNull();
     const buttons = [...card.querySelectorAll('button')].map((button) => textOf(button));
     expect(buttons.indexOf('Add note')).toBeGreaterThanOrEqual(0);
     expect(buttons.indexOf('Deny')).toBeGreaterThan(buttons.indexOf('Add note'));
@@ -255,8 +257,12 @@ describe('Approvals.dc.html A1: an irreversible first press arms', () => {
     );
     container
       .querySelector('[data-chat-approval-open]')!
-      .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
-    await waitFor(() => expect(queryByRole('button', { name: /^Press again to/ })).toBeNull());
+      .dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+      );
+    await waitFor(() =>
+      expect(queryByRole('button', { name: /^Press again to/ })?.outerHTML ?? null).toBeNull(),
+    );
     expect(resumes).toEqual([]);
   });
 });
@@ -370,43 +376,40 @@ describe('Approvals.dc.html A7: an expired approval is a dashed neutral row', ()
 
 describe('RunStates.dc.html R1: the running step', () => {
   test('is a spinner, a present-tense title ending in an ellipsis, Step N of M and the time it has run', async () => {
-    restore = bureau(
-      { 'bureau.contexts.get': () => CONTEXT },
-      (url, init) => {
-        if (url.endsWith('/messages')) return Response.json({ threadId: 'session-1', messages: [] });
-        if (url.includes('/threads/')) {
-          return sse([{ type: 'RUN_ERROR', message: 'none', code: 'RUN_NOT_FOUND' }]);
-        }
-        if (!url.includes('/agents/')) return undefined;
-        const input: { runId: string } = JSON.parse(
-          typeof init?.body === 'string' ? init.body : '{}',
-        );
-        const frames = [
-          { type: 'RUN_STARTED', threadId: 'session-1', runId: input.runId },
-          ...callFrames('c1', 'lookup-order', { orderId: '4471' }),
-          answerFrame('c1', { total: '$42.00' }),
-          ...callFrames('c2', 'lookup-order', { orderId: '4472' }),
-        ];
-        return new Response(
-          new ReadableStream({
-            start(controller) {
-              for (const frame of frames) {
-                controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(frame)}\n\n`));
-              }
-            },
-          }),
-          { headers: { 'content-type': 'text/event-stream' } },
-        );
-      },
-    ).restore;
+    restore = bureau({ 'bureau.contexts.get': () => CONTEXT }, (url, init) => {
+      if (url.endsWith('/messages')) return Response.json({ threadId: 'session-1', messages: [] });
+      if (url.includes('/threads/')) {
+        return sse([{ type: 'RUN_ERROR', message: 'none', code: 'RUN_NOT_FOUND' }]);
+      }
+      if (!url.includes('/agents/')) return undefined;
+      const input: { runId: string } = JSON.parse(
+        typeof init?.body === 'string' ? init.body : '{}',
+      );
+      const frames = [
+        { type: 'RUN_STARTED', threadId: 'session-1', runId: input.runId },
+        ...callFrames('c1', 'lookup-order', { orderId: '4471' }),
+        answerFrame('c1', { total: '$42.00' }),
+        ...callFrames('c2', 'lookup-order', { orderId: '4472' }),
+      ];
+      return new Response(
+        new ReadableStream({
+          start(controller) {
+            for (const frame of frames) {
+              controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(frame)}\n\n`));
+            }
+          },
+        }),
+        { headers: { 'content-type': 'text/event-stream' } },
+      );
+    }).restore;
     landAt('/chats/session-1');
     const { container } = mount();
     await send(container, 'Look them up');
 
     await waitFor(() =>
-      expect(textOf(container.querySelector('.chat-tool-call-heading .chat-tool-call-running'))).toBe(
-        'Using Lookup order 4472…',
-      ),
+      expect(
+        textOf(container.querySelector('.chat-tool-call-heading .chat-tool-call-running')),
+      ).toBe('Using Lookup order 4472…'),
     );
     const header = container.querySelector('.chat-tool-call-heading')!;
     expect(header.querySelector('.chat-tool-call-spinner')).not.toBeNull();
@@ -471,10 +474,127 @@ describe('RunStates.dc.html R7: a failed step', () => {
     // What the tool reported beyond its message is the wrapping diagnostic.
     expect(timeline.querySelector('.chat-tool-call-diagnostic')?.textContent).toContain('attempts');
     expect(
-      [...timeline.querySelectorAll('.chat-tool-call-failure button')].map((button) =>
-        button.getAttribute('aria-label') ?? textOf(button),
+      [...timeline.querySelectorAll('.chat-tool-call-failure button')].map(
+        (button) => button.getAttribute('aria-label') ?? textOf(button),
       ),
     ).toContain('Copy error');
+  });
+});
+
+describe('a shared reader of a chat (host-only actions stay gated)', () => {
+  test('sees the steps of the turn and no approval card, decided or waiting, and no Ask again', async () => {
+    restore = bureau(
+      { 'bureau.contexts.get': () => CONTEXT, 'bureau.reviews.list': () => ({ reviews: [] }) },
+      (url) => {
+        if (url.endsWith('/shared-messages')) {
+          return Response.json({
+            threadId: 'session-1',
+            messages: [
+              { id: 'user-1', role: 'user', content: 'Refund it' },
+              {
+                id: 'assistant-1',
+                role: 'assistant',
+                toolCalls: [
+                  {
+                    id: 'call-refund',
+                    type: 'function',
+                    function: { name: 'issue-refund', arguments: '{"cents":4200}' },
+                  },
+                ],
+              },
+              {
+                id: 'tool-1',
+                role: 'tool',
+                toolCallId: 'call-refund',
+                content: 'Refunded.',
+                metadata: {
+                  approvalDecision: {
+                    decision: 'approve',
+                    decidedBy: 'anonymous:local',
+                    decidedAt: '2026-11-02T16:46:00.000Z',
+                  },
+                },
+              },
+              { id: 'assistant-2', role: 'assistant', content: 'Refunded the order.' },
+            ],
+          });
+        }
+        return undefined;
+      },
+    ).restore;
+    landAt('/chats/session-1');
+    const { container, findByText } = render(QueryPage, {
+      props: {
+        page: ChatConversation,
+        pageProps: {
+          sessionId: 'session-1',
+          title: 'Plan the week',
+          agentName: 'assistant',
+          readOnly: true,
+        },
+      },
+    } as never);
+
+    expect(await findByText('Refunded the order.')).not.toBeNull();
+    expect(container.querySelector('.chat-tool-call-item')).not.toBeNull();
+    expect(container.querySelector('.cinder-approval-card')).toBeNull();
+    expect(container.querySelector('button')?.textContent).not.toBe('Ask again');
+  });
+});
+
+describe('a plugin’s result panel under its call', () => {
+  test('keeps the group open on a call that links to its answer, so the link is in view', async () => {
+    restore = bureau({ 'bureau.contexts.get': () => CONTEXT }, (url) => {
+      if (url.endsWith('/messages')) {
+        return Response.json({
+          threadId: 'session-1',
+          messages: [
+            { id: 'user-1', role: 'user', content: 'Write a briefing' },
+            {
+              id: 'assistant-1',
+              role: 'assistant',
+              toolCalls: [
+                {
+                  id: 'c1',
+                  type: 'function',
+                  function: {
+                    name: 'bureau__workflows-create',
+                    arguments: '{"name":"Morning briefing"}',
+                  },
+                },
+              ],
+            },
+            {
+              id: 'tool-c1',
+              role: 'tool',
+              toolCallId: 'c1',
+              content: '{"status":"ok","id":"morning-briefing"}',
+              metadata: {
+                'conversationalist:toolResult': {
+                  outcome: 'success',
+                  content: { status: 'ok', id: 'morning-briefing' },
+                },
+              },
+            },
+            { id: 'assistant-2', role: 'assistant', content: 'Written.' },
+          ],
+        });
+      }
+      if (url.includes('/threads/')) {
+        return sse([{ type: 'RUN_ERROR', message: 'none', code: 'RUN_NOT_FOUND' }]);
+      }
+      return undefined;
+    }).restore;
+    landAt('/chats/session-1');
+    const { container } = mount();
+
+    await waitFor(() =>
+      expect(container.querySelector('a.chat-tool-call-result-link')).not.toBeNull(),
+    );
+    const link = container.querySelector('a.chat-tool-call-result-link')!;
+    // The list the link is in is drawn: no ancestor of the link is hidden.
+    expect(link.closest('[hidden]')).toBeNull();
+    expect(link.getAttribute('href')).toBe('/workflows/morning-briefing');
   });
 });
 

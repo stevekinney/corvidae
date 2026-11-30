@@ -4,6 +4,7 @@ import type { Locator, Page, Route } from '@playwright/test';
 import { newThreadId, runToEnd } from './chat-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_BARRIER_URL, E2E_BASE_URL } from './e2e-constants.ts';
+import { expandToolCalls } from './expand-tool-calls.ts';
 import { expect, test } from './fixtures.ts';
 import {
   EXPIRING_APPROVAL_AGENT,
@@ -68,6 +69,7 @@ async function assertCanonicalCallPair(page: Page, rawCallId: string, reviewId: 
   }
   const callId = await card.getAttribute('data-cinder-tool-approval-call-id');
   if (callId === null) throw new Error(`approval card omitted canonical call ID for ${rawCallId}`);
+  await expandToolCalls(page);
   const row = toolRow(page, rawCallId);
   try {
     await expect(row).toHaveCount(1);
@@ -861,7 +863,7 @@ for (const viewport of VIEWPORTS) {
       await expect(retainedExpiredCall.card).toHaveAttribute('data-cinder-state', 'expired');
       await expect(retainedExpiredCall.row).not.toContainText('Waiting on you');
       await expect(retainedExpiredCall.row).not.toContainText('Needs you');
-      expect(reloadedPendingCall.callId).toContain(':expiring-approval-2:');
+      expect(reloadedPendingCall.callId).toContain('expiring-approval-2');
       expect(reloadedPendingCall.railKey).toContain('expiring-approval-2');
       const settledNewRow = completedToolRow(page, 'expiring-approval-2');
       await expect(settledNewRow).toHaveCount(1);

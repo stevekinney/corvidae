@@ -23,6 +23,7 @@ import { routes } from '../../src/app/routes.ts';
 import { connectProviderWithModels } from './chat-states-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_BASE_URL, E2E_SHOWCASE_URL } from './e2e-constants.ts';
+import { expandToolCalls } from './expand-tool-calls.ts';
 import { expect, goOffline, test } from './fixtures.ts';
 import { readBoxes } from './read-boxes.ts';
 import { listEngineReviews } from './review-support.ts';
@@ -158,6 +159,7 @@ test('gives every shared-showcase route an address', () => {
  * step on Chat's one timeline, whose sentence and tool name wrap rather than cut (COR-2723).
  */
 async function showCutNameTooltip(page: Page): Promise<void> {
+  await expandToolCalls(page);
   const row = page.locator('.chat-tool-call-row').filter({ hasText: 'Request human input' });
   await expect(row).toBeVisible();
   await page.mouse.move(0, 0);

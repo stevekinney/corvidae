@@ -118,7 +118,9 @@ describe('a chat that opens on an approval', () => {
     expect(document.activeElement).toBe(search);
     releaseAttach(sse(PARKED));
 
-    await waitFor(() => expect(container.querySelector('[data-chat-approval-open]')).not.toBeNull());
+    await waitFor(() =>
+      expect(container.querySelector('[data-chat-approval-open]')).not.toBeNull(),
+    );
     expect(document.activeElement).toBe(search);
   });
 

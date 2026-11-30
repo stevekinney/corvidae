@@ -10,6 +10,7 @@ import { routes } from '../../src/app/routes.ts';
 import { pageWidth, VIEW_NAMES } from '../../src/app/views.ts';
 import { approveThroughMount, conversation, newThreadId, runToEnd } from './chat-support.ts';
 import { E2E_BUREAU_URL } from './e2e-constants.ts';
+import { expandToolCalls } from './expand-tool-calls.ts';
 import { expect, test } from './fixtures.ts';
 import { readBoxes } from './read-boxes.ts';
 
@@ -213,7 +214,8 @@ test.describe('a chat', () => {
         'The refund for order order-1001 is pending with the processor.',
       ),
     ).toBeVisible();
-    // The tool calls are rows on the rail, the tallest the transcript gets.
+    // The tool calls are steps of one group, the tallest the transcript gets.
+    await expandToolCalls(page);
     await expect(page.locator('.chat-tool-call-row').first()).toBeVisible();
 
     const timeline = page.locator('.chat-timeline');

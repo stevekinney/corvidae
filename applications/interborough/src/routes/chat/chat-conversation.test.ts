@@ -1435,7 +1435,9 @@ describe('a decision made somewhere else, while the Bureau’s feed is live', ()
       const box = await loadedComposer(container);
       await fireEvent.input(box, { target: { value: 'Refund it' } });
       await fireEvent.keyDown(box, { key: 'Enter' });
-      await until(() => expect(container.querySelector('[data-chat-approval-open]')).not.toBeNull());
+      await until(() =>
+        expect(container.querySelector('[data-chat-approval-open]')).not.toBeNull(),
+      );
       await until(() =>
         expect(
           container.querySelector('[data-chat-approval-open]')?.getAttribute('data-cinder-state'),
@@ -1523,7 +1525,9 @@ describe('a decision made somewhere else, while the Bureau’s feed is live', ()
       const box = await loadedComposer(container);
       await fireEvent.input(box, { target: { value: 'Refund it' } });
       await fireEvent.keyDown(box, { key: 'Enter' });
-      await until(() => expect(container.querySelector('[data-chat-approval-open]')).not.toBeNull());
+      await until(() =>
+        expect(container.querySelector('[data-chat-approval-open]')).not.toBeNull(),
+      );
       await until(() => expect(listReads).toBe(1));
       expect(messageReads).toBe(1);
 
@@ -2085,6 +2089,11 @@ describe('the files on a row', () => {
       const frame = container.querySelector('iframe[title="Review workflow revision"]');
       expect(frame?.getAttribute('srcdoc')).toContain('workflow review');
     });
+    // The panel is drawn, not folded away with its steps in a closed group.
+    expect(
+      container.querySelector('iframe[title="Review workflow revision"]')?.closest('[hidden]') ??
+        null,
+    ).toBeNull();
   });
 
   test('mounts the panel a second fixture agent tool names, not only the workflow proposal (COR-2214)', async () => {
@@ -2254,9 +2263,7 @@ describe('the files on a row', () => {
     ]);
 
     await findByText('Done.');
-    expect(container.querySelector('.chat-tool-call-row')?.textContent).toContain(
-      'Lookup order',
-    );
+    expect(container.querySelector('.chat-tool-call-row')?.textContent).toContain('Lookup order');
   });
 
   test('shows only the files of a message that is only files, with no empty bubble', async () => {
@@ -2304,9 +2311,7 @@ describe('the files on a row', () => {
         container.querySelector('img[src="/bureau/assets/step-image/content"]'),
       ).not.toBeNull(),
     );
-    expect(container.querySelector('.chat-tool-call-row')?.textContent).toContain(
-      'Lookup order',
-    );
+    expect(container.querySelector('.chat-tool-call-row')?.textContent).toContain('Lookup order');
   });
 
   test('shows an asset a step with tool calls and no text returned, live, and keeps the tool call', async () => {
@@ -2368,9 +2373,7 @@ describe('the files on a row', () => {
         container.querySelector('img[src="/bureau/assets/step-image/content"]'),
       ).not.toBeNull(),
     );
-    expect(container.querySelector('.chat-tool-call-row')?.textContent).toContain(
-      'Lookup order',
-    );
+    expect(container.querySelector('.chat-tool-call-row')?.textContent).toContain('Lookup order');
   });
 
   /** A session of `seer` whose run announces an image in a reply, then ends as `ending`. */

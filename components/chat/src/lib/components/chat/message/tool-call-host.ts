@@ -4,8 +4,8 @@
  * host's own renderers. {@link Chat} offers one through Svelte context, so a call drawn in a group
  * and one drawn on a row of its own read the same facts.
  */
-import { getContext, setContext, type Snippet } from 'svelte';
 import type { ApprovalCardProps } from '@lostgradient/cinder';
+import { getContext, setContext, type Snippet } from 'svelte';
 
 import type { ToolCallPair } from '../conversation-model.ts';
 import type { ToolCallRowStatus } from './tool-call-summary.ts';
@@ -24,6 +24,12 @@ export type ToolCallHostFacts = {
   resultHref?: string;
   /** Whether a failed call can be retried now. `false` hides Retry this step on it; Copy error stays. Default: it can, when the host handles `onRetryStep`. */
   retry?: boolean;
+  /**
+   * Whether the call has something under its row that must stay in view, such as the panel the
+   * host draws or a link to its answer: its group opens on it, as it does on a failure. A call
+   * with a `resultHref` is always pinned.
+   */
+  pinned?: boolean;
 };
 
 /** The card props a host sets on one approval, beyond what its action carries. */
@@ -68,6 +74,8 @@ export type ToolApprovalAppearance = Partial<
 > & {
   /** Reads the approval as one nobody can answer now: it keeps its question and `unavailableReason` and offers no decision. */
   unavailable?: boolean;
+  /** Draws no card for the approval, pending or decided, as for a reader who may not see the decision. */
+  hidden?: boolean;
 };
 
 /** The host's hooks into Chat's tool timeline and approvals. */
@@ -95,5 +103,7 @@ export function provideToolCallHost(read: () => ToolCallHost | undefined): void 
 
 /** Reads the host's tool call hooks. Call it in a derivation: it is `undefined` when Chat has none, as for a timeline drawn on its own. */
 export function useToolCallHost(): () => ToolCallHost | undefined {
-  return getContext<(() => ToolCallHost | undefined) | undefined>(TOOL_CALL_HOST) ?? (() => undefined);
+  return (
+    getContext<(() => ToolCallHost | undefined) | undefined>(TOOL_CALL_HOST) ?? (() => undefined)
+  );
 }

@@ -4,8 +4,8 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import { describeToolCall, toolCallFacts } from './tool-call-host-facts.ts';
 import type { ToolCallEntry, ToolInfo } from './tool-activity.ts';
+import { describeToolCall, toolCallFacts } from './tool-call-host-facts.ts';
 
 const entry = (overrides: Partial<ToolCallEntry> = {}): ToolCallEntry => ({
   callId: 'call-1',
@@ -31,9 +31,24 @@ describe('the sentence of a call', () => {
     });
   });
 
+  test('is in the present tense while it waits on a person, and in the past once it ended any other way', () => {
+    const answer = { callId: 'call-1', outcome: 'action_required', content: null } as const;
+    expect(describeToolCall(CALL, answer, entry({ state: 'needs-you' }), NO_TOOLS).tense).toBe(
+      'present',
+    );
+    for (const state of ['done', 'denied', 'expired', 'interrupted'] as const) {
+      expect(describeToolCall(CALL, answer, entry({ state }), NO_TOOLS).tense, state).toBe('past');
+    }
+  });
+
   test('is in the past tense once it has its answer, and a failure is worded to follow “Failed to”', () => {
     expect(
-      describeToolCall(CALL, { callId: 'call-1', outcome: 'success', content: 1 }, entry(), NO_TOOLS),
+      describeToolCall(
+        CALL,
+        { callId: 'call-1', outcome: 'success', content: 1 },
+        entry(),
+        NO_TOOLS,
+      ),
     ).toMatchObject({ verb: 'Used', tense: 'past' });
     expect(
       describeToolCall(
@@ -67,7 +82,9 @@ describe('what the page says of a call beyond its messages', () => {
   });
 
   test('reads an interrupted call with the words of what it may have done, and an expired approval as expired', () => {
-    expect(toolCallFacts(entry({ state: 'interrupted', tier: 'read-only' }), { decisions })).toEqual({
+    expect(
+      toolCallFacts(entry({ state: 'interrupted', tier: 'read-only' }), { decisions }),
+    ).toEqual({
       status: 'interrupted',
       resultLine: 'Interrupted, didn’t finish',
     });
@@ -83,6 +100,14 @@ describe('what the page says of a call beyond its messages', () => {
       true,
     );
     expect(toolCallFacts(entry(), { decisions })).not.toHaveProperty('retry');
+  });
+
+  test('pins a finished call whose plugin panel the page draws, so its group opens on it', () => {
+    expect(toolCallFacts(entry(), { decisions, opensPanel: true }).pinned).toBe(true);
+    expect(toolCallFacts(entry(), { decisions }).pinned).toBeUndefined();
+    expect(
+      toolCallFacts(entry({ state: 'running' }), { decisions, opensPanel: true }).pinned,
+    ).toBeUndefined();
   });
 
   test('links a call whose answer is a page, and keeps what it came to as the line', () => {

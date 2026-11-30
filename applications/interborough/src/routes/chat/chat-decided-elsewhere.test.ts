@@ -180,7 +180,9 @@ describe('an approval decided on another page', () => {
     await until(() => expect(container.querySelector('[data-chat-approval-open]')).toBeNull());
     const receipt = container.querySelector('.cinder-approval-card--decision')!;
     expect(
-      receipt.querySelector('.cinder-approval-card__settled-note')?.textContent?.replace(/\s+/g, ' '),
+      receipt
+        .querySelector('.cinder-approval-card__settled-note')
+        ?.textContent?.replace(/\s+/g, ' '),
     ).toMatch(/Approved by you in Reviews, \d{1,2}:\d{2} [AP]M/);
     const link = receipt.querySelector<HTMLAnchorElement>('a[href]');
     expect(link?.textContent?.trim()).toBe('Reviews');

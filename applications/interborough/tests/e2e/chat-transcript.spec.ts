@@ -122,7 +122,10 @@ test.describe('an approval in the chat', () => {
     const resumes = recordResumes(page);
     await page.goto(`/chats/${threadId}`);
 
-    await page.locator('[data-chat-approval-open]').getByRole('button', { name: 'Approve' }).click();
+    await page
+      .locator('[data-chat-approval-open]')
+      .getByRole('button', { name: 'Approve' })
+      .click();
 
     await expect(page.locator('[data-chat-approval-open]')).toHaveCount(0);
     expect(resumes).toHaveLength(1);

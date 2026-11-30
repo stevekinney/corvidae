@@ -4,11 +4,21 @@
  * Chat draws the rows, the group and the approvals; this says only what Chat cannot know, from the
  * page's own `ToolCallEntry` (`tool-activity.ts`).
  */
-import type { ToolCall, ToolCallHostFacts, ToolCallPresentation, ToolResult } from '@lostgradient/chat';
+import type {
+  ToolCall,
+  ToolCallHostFacts,
+  ToolCallPresentation,
+  ToolResult,
+} from '@lostgradient/chat';
 
 import { CHAT_COPY } from '../../app/copy/chat.ts';
 import { continuesAfterDecision, type DecisionContext } from './approval-decision-words.ts';
-import { interruptedWords, toolDisplayName, type ToolCallEntry, type ToolInfo } from './tool-activity.ts';
+import {
+  interruptedWords,
+  toolDisplayName,
+  type ToolCallEntry,
+  type ToolInfo,
+} from './tool-activity.ts';
 
 /** What the page knows beside the entry itself. */
 export type ToolCallFactsContext = {
@@ -18,6 +28,8 @@ export type ToolCallFactsContext = {
   readonly startedAt?: number | undefined;
   /** Whether Retry this step is offered for the call: it failed in the turn that can still be retried. */
   readonly retryable?: boolean | undefined;
+  /** Whether the page draws a plugin's panel under the call, which keeps its group open on it. */
+  readonly opensPanel?: boolean | undefined;
 };
 
 /** What the page tells Chat of one call. */
@@ -54,6 +66,7 @@ export function toolCallFacts(
       facts.retry = context.retryable === true;
       break;
     case 'done':
+      if (context.opensPanel === true) facts.pinned = true;
       if (entry.summary !== '') facts.resultLine = entry.summary;
       // A call whose answer is a page keeps its answer on the row, as a link.
       if (entry.resultHref !== undefined) facts.resultHref = entry.resultHref;
@@ -84,7 +97,13 @@ export function describeToolCall(
   if (entry?.state === 'failed') {
     return { verb: CHAT_COPY.tools.use, detail: subject, tense: 'failed' };
   }
-  return result === undefined && (entry === undefined || entry.state === 'running')
+  // A call under way, or waiting on a person, is worded in the present tense; one that ended any
+  // other way (done, denied, expired, interrupted) in the past.
+  const underway =
+    entry === undefined
+      ? result === undefined
+      : entry.state === 'running' || entry.state === 'needs-you';
+  return underway
     ? { verb: CHAT_COPY.tools.using, detail: subject, tense: 'present' }
     : { verb: CHAT_COPY.tools.used, detail: subject, tense: 'past' };
 }

@@ -232,7 +232,8 @@ async function expectApprovalTitleInView(page: Page): Promise<void> {
  * start), not under the header.
  */
 async function expectApprovalPlaced(page: Page): Promise<void> {
-  const row = page.locator('.chat-tool-call-row').filter({ hasText: 'Issue refund' });
+  // The card's label is the header of its group of steps, which is closed while an approval waits.
+  const row = page.locator('.chat-tool-call-heading').filter({ hasText: 'Issue refund' });
   const transcript = page.locator('.chat-timeline').first();
   await expect
     .poll(async () => {
@@ -541,7 +542,7 @@ test.describe('Chat on a phone (04y, 06l, 06m)', () => {
     await expect(header).not.toContainText('Waiting on you');
     const waiting = openChat(page)
       .locator('.chat-tool-call-status')
-      .filter({ hasText: 'Waiting for approval', visible: true });
+      .filter({ hasText: 'Waiting for approval' });
     await expect(waiting).toHaveCount(1);
     // Nothing was typed: the page focused the card by script as it opened, and a script focus draws
     // no ring unless the keyboard was the last input (the owner's comment on `grid-card-320`).

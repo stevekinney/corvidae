@@ -57,6 +57,7 @@
     Stack,
     ToolCallPanel,
     VisuallyHidden,
+    type ApprovalOperation,
     type ApprovalResolution,
   } from '@lostgradient/cinder';
   import {
@@ -1913,6 +1914,8 @@
         : undefined;
     return toolCallFacts(entry, {
       decisions: decisionContext,
+      opensPanel:
+        chatToolPanelFor(entry) !== undefined && structuredResultText(entry) !== undefined,
       startedAt: session.callStarts.get(callId),
       retryable:
         group !== undefined && retryMessageForFailedStep(group.entries, callId) !== undefined,
@@ -1932,10 +1935,23 @@
     // A decision made on another page while this one was open is a receipt that names the place.
     const decidedIn = entry === undefined ? undefined : decidedPlace(entry, decisionContext);
     const decidedInHref = reviewHrefOf(callId);
+    // What the call was given is read in the open, whatever else the action says of the operation.
+    const askedOperation = asked?.action?.operation;
+    const operation = (
+      entry === undefined
+        ? undefined
+        : {
+            ...(askedOperation ?? { kind: 'other' }),
+            argsPreview:
+              (askedOperation as { argsPreview?: unknown } | undefined)?.argsPreview ??
+              entry.arguments,
+          }
+    ) as ApprovalOperation | undefined;
     return {
       source: agentShown,
-      // What the call was given is read in the open, whatever the action says of the operation.
-      ...(entry === undefined ? {} : { operation: { kind: 'other', argsPreview: entry.arguments } }),
+      // A reader who may not decide sees no card, whether it waits or was decided.
+      ...(readOnly ? { hidden: true } : {}),
+      ...(operation === undefined ? {} : { operation }),
       ...(decidedIn === undefined
         ? {}
         : { decidedIn, ...(decidedInHref === undefined ? {} : { decidedInHref }) }),
@@ -1947,7 +1963,9 @@
         : { expiresAt: new Date(entry.approvalExpiresAt).toISOString() }),
       ...(unavailableReason === undefined
         ? {
-            ...(asked?.alwaysAsks === true ? {} : { rememberScope: CHAT_COPY.approval.rememberScope }),
+            ...(asked?.alwaysAsks === true
+              ? {}
+              : { rememberScope: CHAT_COPY.approval.rememberScope }),
             ...(connection.unreachable ? { disabledReason: CHAT_COPY.approval.unreachable } : {}),
             ...(noProvider && availability?.kind !== 'unconfigured'
               ? { footnote: CHAT_COPY.approval.continuesOnProvider(agentShown) }
@@ -2784,7 +2802,7 @@
           {toolCallHost}
           currentPrincipal={context.data?.owner}
           approvalReceiptHref={reviewHrefOf}
-          onApprovalRequestAgain={askAgainOf}
+          {...readOnly ? {} : { onApprovalRequestAgain: askAgainOf }}
           {...readOnly ? {} : { onRetryStep: retryStepOf }}
           surfaceMode="transparent"
           scrollFadeVisible

@@ -178,6 +178,8 @@
         keyArgument: toolCallKeyArgument(pair.call.arguments),
         resultLine: facts?.resultLine ?? toolCallResultLine(pair),
         resultHref: facts?.resultHref,
+        // What the host draws under a row, or links from it, stays in view: the group opens on it.
+        pinned: facts?.pinned === true || facts?.resultHref !== undefined,
         startedAt: facts?.startedAt,
         duration,
         icon: presentation ? toolActivityIcon(presentation.kind, active) : undefined,
@@ -316,7 +318,8 @@
 
   // Failures and denials start open; the reader's own toggle wins after that.
   let groupOverride = $state<boolean | undefined>(undefined);
-  const groupOpen = $derived(groupOverride ?? (expanded || hasProblem));
+  const hasPinnedContent = $derived(rows.some((row) => row.pinned));
+  const groupOpen = $derived(groupOverride ?? (expanded || hasProblem || hasPinnedContent));
   let callOverrides = $state(new Map<string, boolean>());
 
   function toggleGroup(): void {

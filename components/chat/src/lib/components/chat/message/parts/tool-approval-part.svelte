@@ -227,20 +227,22 @@
   }
 </script>
 
-<ApprovalCard
-  {...cardProps}
-  bind:reason
-  data-cinder-tool-approval
-  data-cinder-tool-approval-call-id={part.toolCallId}
-  data-chat-approval-open={part.state === 'pending' || part.state === 'expired' ? '' : undefined}
-  tabindex={-1}
-  onkeydown={handleKeydown}
-  {...canResolve ? { onResolve: resolveApproval } : {}}
-/>
+{#if hostAppearance?.hidden !== true}
+  <ApprovalCard
+    {...cardProps}
+    bind:reason
+    data-cinder-tool-approval
+    data-cinder-tool-approval-call-id={part.toolCallId}
+    data-chat-approval-open={part.state === 'pending' || part.state === 'expired' ? '' : undefined}
+    tabindex={-1}
+    onkeydown={handleKeydown}
+    {...canResolve ? { onResolve: resolveApproval } : {}}
+  />
 
-{#if expiredTime !== undefined}
-  <!-- The same element, size and colour as a message's time line, under the card and not in it. -->
-  <div class="chat-approval-time">
-    <time datetime={expiredTime.iso}><bdi>{expiredTime.text}</bdi></time>
-  </div>
+  {#if expiredTime !== undefined}
+    <!-- The same element, size and colour as a message's time line, under the card and not in it. -->
+    <div class="chat-approval-time">
+      <time datetime={expiredTime.iso}><bdi>{expiredTime.text}</bdi></time>
+    </div>
+  {/if}
 {/if}

@@ -329,6 +329,7 @@ function defaultProblemText(count: number, status: ToolCallRowStatus): string {
     'waiting-input': 'waiting for input',
     approved: 'approved, resuming',
     answered: 'answered',
+    interrupted: 'interrupted',
   };
   return `${count} ${phrase[status]}`;
 }
