@@ -147,7 +147,7 @@ test.describe('no model provider, on the sample world (V4)', () => {
       await page.goto(`/chats/${SAMPLE_WORLD_THREADS.refund}`);
 
       // The conversation and its waiting approval are there, and nothing stands in their place.
-      const approval = page.locator('[data-approval-decision]');
+      const approval = page.locator('[data-chat-approval-open]');
       await expect(approval).toBeVisible();
       for (const name of ['Approve', 'Deny']) {
         await expect(approval.getByRole('button', { name })).toBeEnabled();

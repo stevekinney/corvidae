@@ -108,7 +108,7 @@ async function readApprovalPlacement(page: Page) {
       const { x, y, width, height } = node.getBoundingClientRect();
       return { x, y, width, height };
     };
-    const decision = document.querySelector('[data-approval-decision]');
+    const decision = document.querySelector('[data-chat-approval-open]');
     const buttons = [...(decision?.querySelectorAll('button') ?? [])].filter((button) =>
       ['Deny', 'Approve'].includes(button.textContent?.trim() ?? ''),
     );
@@ -198,7 +198,7 @@ async function openRefundFromList(page: Page): Promise<void> {
   await open(page, 375, '/chats');
   await expect(page.locator('[data-chat]')).toHaveCount(6);
   await page.locator('[data-chat]').filter({ hasText: REFUND }).getByRole('link').first().click();
-  await expect(page.locator('[data-approval-decision]')).toBeVisible();
+  await expect(page.locator('[data-chat-approval-open]')).toBeVisible();
 }
 
 /**
@@ -232,7 +232,7 @@ async function expectApprovalTitleInView(page: Page): Promise<void> {
  * start), not under the header.
  */
 async function expectApprovalPlaced(page: Page): Promise<void> {
-  const row = page.locator('[data-cinder-tool-call-row]').filter({ hasText: 'Issue refund' });
+  const row = page.locator('.chat-tool-call-row').filter({ hasText: 'Issue refund' });
   const transcript = page.locator('.chat-timeline').first();
   await expect
     .poll(async () => {
@@ -258,7 +258,7 @@ test.describe('Chat on a phone (04y, 06l, 06m)', () => {
     page,
   }) => {
     await open(page, 320, `/chats/${SAMPLE_WORLD_THREADS.refund}`, 640);
-    const approval = page.locator('[data-approval-decision]');
+    const approval = page.locator('[data-chat-approval-open]');
     await expect(approval.getByRole('button', { name: 'Approve', exact: true })).toBeVisible();
     // The waiting row's label rests on the header's line, not under it.
     await expectApprovalPlaced(page);
@@ -338,7 +338,7 @@ test.describe('Chat on a phone (04y, 06l, 06m)', () => {
     await page.clock.setFixedTime(SAMPLE_NOW);
     await page.setViewportSize({ width: 375, height: 640 });
     await page.goto(`/chats/${SAMPLE_WORLD_THREADS.refund}`);
-    await expect(page.locator('[data-approval-decision]')).toBeVisible();
+    await expect(page.locator('[data-chat-approval-open]')).toBeVisible();
     await page.locator('.chat-timeline').first().hover();
     await page.mouse.wheel(0, -4000);
     const approval = page.locator('[data-chat-approval-drawer]');
@@ -530,7 +530,7 @@ test.describe('Chat on a phone (04y, 06l, 06m)', () => {
     await page.clock.setFixedTime(SAMPLE_NOW);
     await page.setViewportSize({ width: 320, height: 640 });
     await page.goto(`/chats/${SAMPLE_WORLD_THREADS.refund}`);
-    const row = page.locator('[data-approval-decision]');
+    const row = page.locator('[data-chat-approval-open]');
     await expect(row).toBeFocused();
     await expect(trail(page).getByRole('button', { name: REFUND })).toBeVisible();
     const header = page.getByTestId('chat-header');
@@ -539,11 +539,10 @@ test.describe('Chat on a phone (04y, 06l, 06m)', () => {
       'inset(50%)',
     );
     await expect(header).not.toContainText('Waiting on you');
-    const waiting = openChat(page).getByText('Waiting on you', { exact: true }).filter({
-      visible: true,
-    });
+    const waiting = openChat(page)
+      .locator('.chat-tool-call-status')
+      .filter({ hasText: 'Waiting for approval', visible: true });
     await expect(waiting).toHaveCount(1);
-    await expect(waiting).toHaveAttribute('data-cinder-variant', 'warning');
     // Nothing was typed: the page focused the card by script as it opened, and a script focus draws
     // no ring unless the keyboard was the last input (the owner's comment on `grid-card-320`).
     await expect(row).toHaveCSS('outline-style', 'none');
@@ -641,7 +640,7 @@ test.describe('Chat on a phone (04y, 06l, 06m)', () => {
     await page.clock.setFixedTime(SAMPLE_NOW);
     await page.setViewportSize({ width: 375, height: 900 });
     await page.goto(`/chats/${SAMPLE_WORLD_THREADS.refund}`);
-    const approval = page.locator('[data-approval-decision]');
+    const approval = page.locator('[data-chat-approval-open]');
     await expect(approval).toBeFocused();
     const tool = page.getByRole('button', { name: /Issue refund/ }).first();
     await expect(tool).toBeVisible();
@@ -700,7 +699,7 @@ test.describe('Chat on a phone (04y, 06l, 06m)', () => {
     // The live composer, not the blocked row, stands under the transcript.
     await expect(page.getByRole('textbox', { name: 'Message' })).toBeVisible();
     await expect(blockedRow(page)).toHaveCount(0);
-    const row = page.locator('[data-approval-decision]');
+    const row = page.locator('[data-chat-approval-open]');
     await expect(row).toBeFocused();
     // Deny and Approve in the transcript's view, a tap at each centre reaching it past the live
     // composer, the question in view too, and no reminder; each attempt judges one whole-layout read.
@@ -717,7 +716,7 @@ test.describe('Chat on a phone (04y, 06l, 06m)', () => {
     await page.clock.setFixedTime(SAMPLE_NOW);
     await page.setViewportSize({ width: 320, height: 1000 });
     await page.goto(`/chats/${SAMPLE_WORLD_THREADS.refund}`);
-    const row = page.locator('[data-approval-decision]');
+    const row = page.locator('[data-chat-approval-open]');
     await expect(row).toBeFocused();
     await expect(async () => {
       const read = await readApprovalPlacement(page);
@@ -735,7 +734,7 @@ test.describe('Chat on a phone (04y, 06l, 06m)', () => {
     page,
   }) => {
     await openRefundFromList(page);
-    const row = page.locator('[data-approval-decision]');
+    const row = page.locator('[data-chat-approval-open]');
     const denyButton = row.getByRole('button', { name: 'Deny' });
     const approveButton = row.getByRole('button', { name: 'Approve' });
     // The page has brought the person to the approval: it scrolled the row to the middle and
@@ -889,7 +888,7 @@ test.describe('Chat on a phone (04y, 06l, 06m)', () => {
     const composer = connected.getByRole('textbox', { name: 'Message' });
     await expect(composer).toBeVisible();
     // The chat's history is in (COR-2327 B3): its waiting approval is drawn, and Send is Send.
-    await expect(connected.locator('[data-approval-decision]')).toBeVisible();
+    await expect(connected.locator('[data-chat-approval-open]')).toBeVisible();
     const send = await boxOf(connected.getByRole('button', { name: 'Send message' }));
     // The hint line sits under the composer; the composer's own bottom is within it of the tab bar.
     const liveTabBar = await boxOf(
@@ -993,7 +992,7 @@ test.describe('Chat on a tablet (06n)', () => {
     page,
   }) => {
     await open(page, 768, `/chats/${SAMPLE_WORLD_THREADS.refund}`);
-    await expect(page.locator('[data-approval-decision]')).toBeVisible();
+    await expect(page.locator('[data-chat-approval-open]')).toBeVisible();
     await expect(chatList(page)).toBeVisible();
     await expect(openChat(page)).toBeVisible();
     expect(await scrollsSideways(page)).toBe(false);

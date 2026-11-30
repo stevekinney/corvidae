@@ -1,0 +1,323 @@
+/**
+ * What a host tells Chat about its tool calls and approvals (COR-2723): the status and words it
+ * reads a call at, the clock its time ran on, a link to its answer, a panel under a finished call,
+ * the card props it sets on an approval, and the groups a host's `row` leaves to Chat.
+ */
+
+/// <reference lib="dom" />
+import { afterAll, afterEach, describe, expect, test } from 'bun:test';
+import { createRawSnippet, tick } from 'svelte';
+
+import { setupHappyDom, stubPrototypeMethod } from '@lostgradient/testing';
+import type { ChatAdapter } from './adapter/chat-adapter.ts';
+import {
+  appendToolCall,
+  appendToolResult,
+  appendUserMessage,
+  createConversationHistory,
+} from './builders.ts';
+import type { ConversationHistory } from './conversation-model.ts';
+
+setupHappyDom();
+
+class TestResizeObserver {
+  observe(): void {}
+  unobserve(): void {}
+  disconnect(): void {}
+}
+const originalResizeObserver = globalThis.ResizeObserver;
+globalThis.ResizeObserver = TestResizeObserver;
+
+class TestIntersectionObserver {
+  observe(): void {}
+  unobserve(): void {}
+  disconnect(): void {}
+  takeRecords(): IntersectionObserverEntry[] {
+    return [];
+  }
+}
+const originalIntersectionObserver = globalThis.IntersectionObserver;
+globalThis.IntersectionObserver =
+  TestIntersectionObserver as unknown as typeof IntersectionObserver;
+const restoreScrollIntoView = stubPrototypeMethod(
+  HTMLElement.prototype,
+  'scrollIntoView',
+  () => undefined,
+);
+afterAll(() => {
+  globalThis.ResizeObserver = originalResizeObserver;
+  globalThis.IntersectionObserver = originalIntersectionObserver;
+  restoreScrollIntoView();
+});
+
+const { render, fireEvent, cleanup, getByRole, queryByRole } =
+  await import('@testing-library/svelte');
+const { default: Chat } = await import('./chat.svelte');
+
+afterEach(() => {
+  cleanup();
+  document.body.replaceChildren();
+});
+
+const textOf = (element: Element | null | undefined): string =>
+  element?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+
+const quiet: ChatAdapter = { sendMessage: async () => undefined };
+
+function answered(id: string, callId = 'call-1'): ConversationHistory {
+  return appendToolResult(
+    appendToolCall(appendUserMessage(createConversationHistory({ id }), 'go'), {
+      id: callId,
+      name: 'create_workflow',
+      arguments: { name: 'Morning briefing' },
+    }),
+    { callId, outcome: 'success', content: { id: 'morning' } },
+  );
+}
+
+function waiting(id: string): ConversationHistory {
+  return appendToolResult(
+    appendToolCall(appendUserMessage(createConversationHistory({ id }), 'refund it'), {
+      id: 'call-1',
+      name: 'issue-refund',
+      arguments: { orderId: '4471' },
+    }),
+    {
+      callId: 'call-1',
+      outcome: 'action_required',
+      content: null,
+      action: {
+        type: 'approval',
+        message: 'Refund order 4471?',
+        risk: 'high',
+        operation: { kind: 'command', command: 'refund --order 4471' },
+        policyVersion: 'test-policy',
+        idempotencyKey: 'approval-1',
+      },
+    },
+  );
+}
+
+describe('Chat — what the host says of a call', () => {
+  test('a host’s status, words, time and link replace what the messages alone say', async () => {
+    const { container } = render(Chat, {
+      id: 'host-facts',
+      conversation: answered('host-facts'),
+      adapter: quiet,
+      toolCallHost: {
+        facts: (callId) =>
+          callId === 'call-1'
+            ? {
+                status: 'interrupted',
+                resultLine: 'Interrupted, may have run',
+                durationMilliseconds: 2_400,
+                resultHref: '/workflows/morning',
+              }
+            : undefined,
+      },
+    });
+    await tick();
+    const item = container.querySelector('.chat-tool-call-item');
+
+    expect(item?.getAttribute('data-cinder-tool-call-status')).toBe('interrupted');
+    expect(textOf(item?.querySelector('.chat-tool-call-status'))).toBe('Interrupted');
+    expect(textOf(item?.querySelector('.chat-tool-call-duration'))).toMatch(/^2(?:\.4)?s$/);
+    // The call's answer is a page: the line is a link there, beside the row's own button.
+    const link = item?.querySelector<HTMLAnchorElement>('a.chat-tool-call-result-link');
+    expect(link?.getAttribute('href')).toBe('/workflows/morning');
+    expect(textOf(link)).toBe('Interrupted, may have run');
+  });
+
+  test('the group’s time is the host’s when it reads the clock better than the sum', async () => {
+    const { container } = render(Chat, {
+      id: 'host-group-time',
+      conversation: answered('host-group-time'),
+      adapter: quiet,
+      toolCallHost: {
+        facts: () => ({ durationMilliseconds: 3_000 }),
+        groupDuration: () => 1_000,
+      },
+    });
+    await tick();
+
+    expect(textOf(container.querySelector('.chat-tool-call-summary-duration'))).toBe('1s');
+  });
+
+  test('a panel the host draws under a finished call stands under its step', async () => {
+    const panel = createRawSnippet(() => ({
+      render: () => '<div data-testid="host-panel">Plugin result</div>',
+    }));
+    const { container } = render(Chat, {
+      id: 'host-panel',
+      conversation: answered('host-panel'),
+      adapter: quiet,
+      toolCallHost: { panel },
+    });
+    await tick();
+
+    expect(textOf(container.querySelector('.chat-tool-call-item [data-testid="host-panel"]'))).toBe(
+      'Plugin result',
+    );
+  });
+
+  test('Retry this step shows on a failed call unless the host says it cannot be retried', async () => {
+    let conversation = appendUserMessage(createConversationHistory({ id: 'host-retry' }), 'go');
+    conversation = appendToolResult(
+      appendToolCall(conversation, { id: 'call-1', name: 'send_email', arguments: {} }),
+      {
+        callId: 'call-1',
+        outcome: 'error',
+        content: null,
+        error: { message: 'No reply', code: 'timeout', category: 'timeout', retryable: true },
+      },
+    );
+    const retried: string[] = [];
+    const retryable = render(Chat, {
+      id: 'host-retry-yes',
+      conversation,
+      adapter: quiet,
+      onRetryStep: (callId) => retried.push(callId),
+      toolCallHost: { facts: () => ({ retry: true }) },
+    });
+    await tick();
+    await fireEvent.click(getByRole(retryable.container, 'button', { name: 'Retry this step' }));
+    expect(retried).toEqual(['call-1']);
+    retryable.unmount();
+
+    const stale = render(Chat, {
+      id: 'host-retry-no',
+      conversation,
+      adapter: quiet,
+      onRetryStep: (callId) => retried.push(callId),
+      toolCallHost: { facts: () => ({ retry: false }) },
+    });
+    await tick();
+    expect(queryByRole(stale.container, 'button', { name: 'Retry this step' })).toBeNull();
+    expect(queryByRole(stale.container, 'button', { name: 'Copy error' })).not.toBeNull();
+  });
+});
+
+describe('Chat — what the host sets on an approval', () => {
+  test('the grant it offers, the note under the card and a reason decisions are off are the card’s', async () => {
+    const { container } = render(Chat, {
+      id: 'host-approval',
+      conversation: waiting('host-approval'),
+      adapter: { ...quiet, resolveToolApproval: async () => undefined },
+      toolCallHost: {
+        approval: () => ({
+          rememberScope: 'the rest of this chat',
+          footnote: 'Tool runner continues once a provider is connected.',
+          disabledReason: 'Approving is off until Interborough is reachable',
+        }),
+      },
+    });
+    await tick();
+    const card = container.querySelector<HTMLElement>('.cinder-approval-card')!;
+
+    expect(textOf(card)).toContain('Allow issue-refund for the rest of this chat');
+    expect(textOf(card.querySelector('.cinder-approval-card__footnote'))).toBe(
+      'Tool runner continues once a provider is connected.',
+    );
+    expect(textOf(card)).toContain('Approving is off until Interborough is reachable');
+    expect(card.hasAttribute('data-chat-approval-open')).toBe(true);
+  });
+
+  test('an approval the host says nobody can answer reads Unavailable with its reason and no decision', async () => {
+    const { container } = render(Chat, {
+      id: 'host-unavailable',
+      conversation: waiting('host-unavailable'),
+      adapter: { ...quiet, resolveToolApproval: async () => undefined },
+      toolCallHost: {
+        approval: () => ({
+          unavailable: true,
+          unavailableReason: 'Smoke tester is unavailable, so this can’t be answered now.',
+        }),
+      },
+    });
+    await tick();
+    const card = container.querySelector<HTMLElement>('.cinder-approval-card')!;
+
+    expect(card.getAttribute('data-cinder-state')).toBe('unavailable');
+    expect(textOf(card)).toContain('can’t be answered now');
+    expect(queryByRole(card, 'button', { name: 'Approve' })).toBeNull();
+    expect(queryByRole(card, 'button', { name: 'Deny' })).toBeNull();
+  });
+
+  test('a place the host names a decision was made is the receipt’s, with its link', async () => {
+    const decided = appendToolResult(
+      appendToolCall(appendUserMessage(createConversationHistory({ id: 'host-place' }), 'go'), {
+        id: 'call-1',
+        name: 'issue-refund',
+        arguments: {},
+      }),
+      { callId: 'call-1', outcome: 'success', content: 'Refunded.' },
+      {
+        metadata: {
+          approvalDecision: {
+            decision: 'approve',
+            decidedBy: 'owner',
+            decidedAt: '2026-11-17T10:46:00.000Z',
+          },
+        },
+      },
+    );
+    const { container } = render(Chat, {
+      id: 'host-place',
+      conversation: decided,
+      adapter: quiet,
+      currentPrincipal: 'owner',
+      toolCallHost: {
+        approval: () => ({ decidedIn: 'Reviews', decidedInHref: '/reviews?review=1' }),
+      },
+    });
+    await tick();
+    const link = container.querySelector<HTMLAnchorElement>('.cinder-approval-card a[href]');
+
+    expect(link?.getAttribute('href')).toBe('/reviews?review=1');
+    expect(textOf(container.querySelector('.cinder-approval-card'))).toContain(
+      'Approved by you in Reviews',
+    );
+  });
+});
+
+describe('Chat — a host’s row and the groups of tool calls', () => {
+  const row = createRawSnippet(() => ({ render: () => '<div data-testid="host-row"></div>' }));
+
+  test('a row override ungroups the calls unless the host keeps the groups', async () => {
+    const ungrouped = render(Chat, {
+      id: 'row-ungrouped',
+      conversation: answered('row-ungrouped'),
+      adapter: quiet,
+      row: createRawSnippet(() => ({ render: () => '<div data-testid="host-row">row</div>' })),
+    });
+    await tick();
+    expect(ungrouped.container.querySelector('.chat-tool-call-timeline')).toBeNull();
+    ungrouped.unmount();
+
+    const grouped = render(Chat, {
+      id: 'row-grouped',
+      conversation: answered('row-grouped'),
+      adapter: quiet,
+      row,
+      keepToolCallGroups: true,
+    });
+    await tick();
+    expect(grouped.container.querySelector('.chat-tool-call-timeline')).not.toBeNull();
+  });
+
+  test('a call the host names as carrying its own content keeps its own row, which the host’s row sees', async () => {
+    const { container } = render(Chat, {
+      id: 'row-own-content',
+      conversation: answered('row-own-content'),
+      adapter: quiet,
+      row,
+      keepToolCallGroups: true,
+      toolCallOwnContent: (message) => message.toolCall?.id === 'call-1',
+    });
+    await tick();
+
+    // The call is no step of a group: it is a row of its own, which the host's row draws.
+    expect(container.querySelector('.chat-tool-call-timeline')).toBeNull();
+    expect(container.querySelector('[data-testid="host-row"]')).not.toBeNull();
+  });
+});

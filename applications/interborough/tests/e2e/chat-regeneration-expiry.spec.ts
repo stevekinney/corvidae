@@ -33,17 +33,18 @@ function recordRequests(page: Page) {
 }
 
 function approvalCard(page: Page, rawCallId: string) {
+  return page.locator(`.cinder-approval-card[data-cinder-tool-approval-call-id$="${rawCallId}"]`);
+}
+
+/** The step of a call on Chat's timeline, by the id of the call it is for. */
+function toolRow(page: Page, rawCallId: string) {
   return page.locator(
-    `.cinder-approval-card[data-cinder-tool-approval-call-id$=":call:${rawCallId}"]`,
+    `.chat-tool-call-item[data-cinder-tool-call-id$="${rawCallId}"] .chat-tool-call-row`,
   );
 }
 
-function toolRow(page: Page, reviewId: string) {
-  return page.locator(`[data-cinder-tool-call-row^="${reviewId}:"]`);
-}
-
 function completedToolRow(page: Page, callId: string) {
-  return page.locator(`[data-cinder-tool-call-row="${callId}"]`);
+  return toolRow(page, callId);
 }
 
 async function assertCanonicalCallPair(page: Page, rawCallId: string, reviewId: string) {
@@ -67,69 +68,31 @@ async function assertCanonicalCallPair(page: Page, rawCallId: string, reviewId: 
   }
   const callId = await card.getAttribute('data-cinder-tool-approval-call-id');
   if (callId === null) throw new Error(`approval card omitted canonical call ID for ${rawCallId}`);
-  const row = toolRow(page, reviewId);
+  const row = toolRow(page, rawCallId);
   try {
     await expect(row).toHaveCount(1);
   } catch (error) {
     const rowCount = await row.count();
-    const renderedRows = await page.locator('[data-cinder-tool-call-row]').evaluateAll((rows) =>
+    const renderedRows = await page.locator('.chat-tool-call-item').evaluateAll((rows) =>
       rows.map((candidate) => ({
-        rowId: candidate.getAttribute('data-cinder-tool-call-row'),
-        status: candidate.parentElement?.getAttribute('data-cinder-status'),
+        rowId: candidate.getAttribute('data-cinder-tool-call-id'),
+        status: candidate.getAttribute('data-cinder-tool-call-status'),
         text: candidate.textContent?.replace(/\s+/g, ' ').trim(),
       })),
     );
     throw new Error(
       `expected one canonical tool row for review ${reviewId}, found ${rowCount}; ` +
-        `rendered rail identities: ${JSON.stringify(renderedRows)}`,
+        `rendered timeline identities: ${JSON.stringify(renderedRows)}`,
       { cause: error },
     );
   }
-  const railKey = await row.getAttribute('data-cinder-tool-call-row');
-  if (railKey === null) throw new Error(`approval rail omitted review key for ${reviewId}`);
-  expect(railKey).toMatch(new RegExp(`^${reviewId}:`));
+  // The step's identity is the call's: one step per call, the same one across a reload.
+  const railKey = await row
+    .locator('xpath=ancestor::li[1]')
+    .getAttribute('data-cinder-tool-call-id');
+  if (railKey === null) throw new Error(`the timeline omitted the call of review ${reviewId}`);
+  expect(railKey).toContain(rawCallId);
   return { card, callId, railKey, row };
-}
-
-async function assertToolNameTooltip(page: Page, row: Locator, toolName: string): Promise<void> {
-  const describedBy = await row.getAttribute('aria-describedby');
-  expect(describedBy).toBeTruthy();
-  if (describedBy === null) return;
-  const tooltip = page.locator(`[id="${describedBy}"]`);
-  await row.focus();
-  try {
-    await expect(tooltip).toBeVisible();
-  } catch (error) {
-    const diagnostics = await page.evaluate(
-      ({ rowId, tooltipId }) => {
-        const row = document.querySelector<HTMLElement>(`[data-cinder-tool-call-row="${rowId}"]`);
-        const panel = document.getElementById(tooltipId);
-        const rect = (element: HTMLElement | null) => {
-          const box = element?.getBoundingClientRect();
-          return box === undefined
-            ? undefined
-            : { x: box.x, y: box.y, width: box.width, height: box.height };
-        };
-        return {
-          activeElement: document.activeElement?.outerHTML.slice(0, 300),
-          rowConnected: row?.isConnected,
-          rowRect: rect(row ?? null),
-          rowDescribedBy: row?.getAttribute('aria-describedby'),
-          tooltipConnected: panel?.isConnected,
-          tooltipHidden: panel?.getAttribute('aria-hidden'),
-          tooltipVisible: panel?.getAttribute('data-cinder-visible'),
-          tooltipPositionReady: panel?.getAttribute('data-cinder-position-ready'),
-          tooltipRect: rect(panel),
-        };
-      },
-      { rowId: await row.getAttribute('data-cinder-tool-call-row'), tooltipId: describedBy },
-    );
-    throw new Error(
-      `${error instanceof Error ? error.message : String(error)}\n${JSON.stringify(diagnostics)}`,
-      { cause: error },
-    );
-  }
-  await expect(tooltip).toHaveText(toolName);
 }
 
 /** Traverses the live approval card with real Tab events until a decision control is focused. */
@@ -490,7 +453,7 @@ for (const viewport of VIEWPORTS) {
         messageId: expect.any(String),
       });
       expect(requests.starts).toHaveLength(0);
-      await expect(conversationRegion.locator('[data-cinder-tool-call-row]')).toHaveCount(1);
+      await expect(conversationRegion.locator('.chat-tool-call-row')).toHaveCount(1);
       await expect(page.locator('.cinder-approval-card')).toHaveCount(0);
       await page.reload();
       await expect(conversationRegion).toContainText(
@@ -665,9 +628,9 @@ for (const viewport of VIEWPORTS) {
       await expect(expiredApproval).toContainText('Expired');
       await expect(expiredApproval).toContainText('Ask again');
       const expiredToolRow = expiredCall.row;
-      // ToolCallRail intentionally shows the friendly tool title in the row. The canonical row key
-      // above proves which call rendered; the machine identifier is the documented focus tooltip.
-      await assertToolNameTooltip(page, expiredToolRow, 'Expiring approval mutation');
+      // Chat's timeline words the step as a sentence; the canonical call identity above proves
+      // which call rendered, and the row keeps the tool's identifier beside it.
+      await expect(expiredToolRow).toContainText('Expiring approval mutation');
       await expect(expiredToolRow).toContainText('Expired');
       await expect(expiredToolRow).not.toContainText('Waiting on you');
       await expect(expiredToolRow).not.toContainText('Needs you');
@@ -679,23 +642,12 @@ for (const viewport of VIEWPORTS) {
       }
       const expiredReviewsCount =
         viewport.width >= 500 ? await reviewsNavigationCount(page) : undefined;
+      // The step opens its payload in place, and closes back.
       await expiredToolRow.click();
-      const expiredToolPanel =
-        viewport.width < 500
-          ? page.getByRole('dialog', { name: /Expiring approval mutation/ })
-          : page.locator('.cinder-tool-call-panel');
-      await expect(expiredToolPanel).toBeVisible();
-      await expect(expiredToolPanel).toContainText(EXPIRING_APPROVAL_TOOL);
-      await expect(expiredToolPanel).toHaveAttribute('data-cinder-status', 'expired');
-      await expect(expiredToolPanel).toContainText('Approval expired');
-      await expect(expiredToolPanel).not.toContainText('Waiting on you');
-      await expect(expiredToolPanel).not.toContainText('Needs you');
-      if (viewport.width < 500) {
-        await expiredToolPanel.getByRole('button', { name: 'Close', exact: true }).click();
-      } else {
-        await expiredToolRow.click();
-      }
-      await expect(expiredToolPanel).toHaveCount(0);
+      await expect(expiredToolRow).toHaveAttribute('aria-expanded', 'true');
+      await expect(expiredToolRow).toContainText(EXPIRING_APPROVAL_TOOL);
+      await expiredToolRow.click();
+      await expect(expiredToolRow).toHaveAttribute('aria-expanded', 'false');
       await expect(page.locator('[data-chat-composer-status="waiting"]')).toHaveCount(0);
       const expiredChatWaitingCount = await assertChatListStatus(page, threadId, false, chatTitle);
       if (initialChatWaitingCount !== undefined && expiredChatWaitingCount !== undefined) {
@@ -707,7 +659,7 @@ for (const viewport of VIEWPORTS) {
       await expect(page.locator('.cinder-approval-card[data-cinder-state="expired"]')).toHaveCount(
         1,
       );
-      await expect(page.locator('[data-cinder-tool-call-row]')).toHaveCount(1);
+      await expect(page.locator('.chat-tool-call-row')).toHaveCount(1);
       await captureForDesignReview(page, {
         route: '/chats/:chat',
         state: `durable expired approval before Ask again at ${viewport.label}`,
@@ -716,7 +668,7 @@ for (const viewport of VIEWPORTS) {
           await expect(
             capturePage.locator('.cinder-approval-card[data-cinder-state="expired"]'),
           ).toHaveCount(1);
-          await expect(capturePage.locator('[data-cinder-tool-call-row]')).toHaveCount(1);
+          await expect(capturePage.locator('.chat-tool-call-row')).toHaveCount(1);
         },
       });
 
@@ -800,7 +752,7 @@ for (const viewport of VIEWPORTS) {
       await expect(reloadedExpiredToolRow).not.toContainText('Waiting on you');
       await expect(reloadedExpiredToolRow).not.toContainText('Needs you');
       const reloadedPendingToolRow = reloadedPendingCall.row;
-      await expect(reloadedPendingToolRow).toContainText('Waiting on you');
+      await expect(reloadedPendingToolRow).toContainText('Waiting for approval');
       const messages = await threadMessages(request, threadId);
       const serialized = JSON.stringify(messages);
       expect(serialized).toContain(EXPIRING_APPROVAL_TOOL);
@@ -822,9 +774,7 @@ for (const viewport of VIEWPORTS) {
           await expect(captureApproval).toHaveCount(1);
           await expect(captureApproval).toHaveAttribute('data-cinder-state', 'pending');
           await expect(captureApproval).toContainText('Expiring approval mutation');
-          await expect(
-            capturePage.locator(`[data-cinder-tool-call-row^="${retryReviewId}:"]`),
-          ).toHaveCount(1);
+          await expect(toolRow(capturePage, 'expiring-approval-2')).toHaveCount(1);
         },
       });
 
@@ -912,16 +862,13 @@ for (const viewport of VIEWPORTS) {
       await expect(retainedExpiredCall.row).not.toContainText('Waiting on you');
       await expect(retainedExpiredCall.row).not.toContainText('Needs you');
       expect(reloadedPendingCall.callId).toContain(':expiring-approval-2:');
-      expect(reloadedPendingCall.railKey).toMatch(new RegExp(`^${retryReviewId}:`));
+      expect(reloadedPendingCall.railKey).toContain('expiring-approval-2');
       const settledNewRow = completedToolRow(page, 'expiring-approval-2');
       await expect(settledNewRow).toHaveCount(1);
-      const settledNewItem = settledNewRow.locator(
-        'xpath=ancestor::div[contains(concat(" ", normalize-space(@class), " "), " cinder-tool-call-rail__item ")]',
-      );
+      const settledNewItem = settledNewRow.locator('xpath=ancestor::li[1]');
       await expect(settledNewItem).toHaveCount(1);
-      await expect(settledNewItem).toHaveAttribute('data-cinder-status', 'approved');
-      await expect(settledNewRow).toContainText('Approved');
-      await expect(settledNewRow).not.toContainText('Waiting on you');
+      await expect(settledNewItem).toHaveAttribute('data-cinder-tool-call-status', 'succeeded');
+      await expect(settledNewRow).not.toContainText('Waiting for approval');
       await expect(settledNewRow).not.toContainText('Needs you');
     });
   });

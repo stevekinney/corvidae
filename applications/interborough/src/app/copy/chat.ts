@@ -198,6 +198,10 @@ export const CHAT_COPY = {
     position: (number: number, total: number) => `call ${String(number)} of ${String(total)}`,
     /** A call the person refused reads Denied: it did not fail. */
     denied: 'Denied',
+    /** The verb of a call's sentence on the timeline: running, finished, and, after "Failed to", failed. */
+    using: 'Using',
+    used: 'Used',
+    use: 'use',
     /**
      * A call the run ended on. A tool that only reads can say it did not finish; one that changes
      * things, or that nothing classifies, may have run, and a line that says nothing changed would

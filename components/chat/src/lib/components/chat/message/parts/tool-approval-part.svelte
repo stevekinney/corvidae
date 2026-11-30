@@ -61,6 +61,7 @@
 
 <script lang="ts">
   import { ApprovalCard } from '@lostgradient/cinder';
+  import { useToolCallHost } from '../tool-call-host.ts';
 
   let {
     part,
@@ -73,12 +74,18 @@
     youLabel = 'you',
   }: ToolApprovalPartProps = $props();
 
+  // What the host sets on this approval through Chat (COR-2723), over what a detail host passes.
+  const readToolCallHost = useToolCallHost();
+  const hostAppearance = $derived(readToolCallHost()?.approval?.(part.toolCallId));
+  const resolvingState = $derived(hostAppearance?.resolving ?? appearance?.resolving);
   // Ordinary Chat hides actions once it has sent an answer. A detail host that supplies the exact
-  // progress state keeps Cinder's disabled, labelled action mounted instead.
+  // progress state keeps Cinder's disabled, labelled action mounted instead. An approval the host
+  // says nobody can answer offers no decision at all.
   const canResolve = $derived(
     part.state === 'pending' &&
       onApprovalResolve !== undefined &&
-      (!part.resolutionInFlight || appearance?.resolving !== undefined),
+      hostAppearance?.unavailable !== true &&
+      (!part.resolutionInFlight || resolvingState !== undefined),
   );
   // The host's word first, then the tool's own on the approval action: a host that knows better
   // can say so, while an action stored before these fields existed carries neither detail.
@@ -132,6 +139,12 @@
     if (context !== undefined) props.context = context;
 
     Object.assign(props, appearance);
+    if (hostAppearance !== undefined) {
+      const { unavailable, ...card } = hostAppearance;
+      Object.assign(props, card);
+      // Only a call that still waits can be one nobody can answer; a decision stays a receipt.
+      if (unavailable === true && part.state === 'pending') props.state = 'unavailable';
+    }
 
     return props;
   });
@@ -218,6 +231,8 @@
   {...cardProps}
   bind:reason
   data-cinder-tool-approval
+  data-cinder-tool-approval-call-id={part.toolCallId}
+  data-chat-approval-open={part.state === 'pending' || part.state === 'expired' ? '' : undefined}
   tabindex={-1}
   onkeydown={handleKeydown}
   {...canResolve ? { onResolve: resolveApproval } : {}}

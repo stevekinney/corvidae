@@ -30,8 +30,8 @@ test('a Reviews decision and a chat decision each have one durable receipt after
   const viaChat = newThreadId('receipt-reload-chat');
   await runToEnd(request, 'demo:tool-runner', viaChat, 'Refund order-1002');
   await page.goto(`/chats/${viaChat}`);
-  await page.locator('[data-approval-decision]').getByRole('button', { name: 'Approve' }).click();
-  await expect(page.locator('[data-approval-decision]')).toHaveCount(0);
+  await page.locator('[data-chat-approval-open]').getByRole('button', { name: 'Approve' }).click();
+  await expect(page.locator('[data-chat-approval-open]')).toHaveCount(0);
 
   await page.goto(`/chats/${viaReviews}`);
   await page.reload();
@@ -44,7 +44,7 @@ test('a Reviews decision and a chat decision each have one durable receipt after
     'href',
     new RegExp(`/reviews[?]tab=done&review=${encodeURIComponent(`bureau:${review.id}`)}`),
   );
-  await expect(page.locator('[data-approval-decision]')).toHaveCount(0);
+  await expect(page.locator('[data-chat-approval-open]')).toHaveCount(0);
 
   await page.goto(`/chats/${viaChat}`);
   await page.reload();
@@ -57,5 +57,5 @@ test('a Reviews decision and a chat decision each have one durable receipt after
     'in Reviews',
   );
   await expect(chatReceipt.getByRole('link', { name: 'Reviews' })).toHaveCount(0);
-  await expect(page.locator('[data-approval-decision]')).toHaveCount(0);
+  await expect(page.locator('[data-chat-approval-open]')).toHaveCount(0);
 });

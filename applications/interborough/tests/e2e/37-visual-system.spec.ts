@@ -214,7 +214,7 @@ test.describe('a chat', () => {
       ),
     ).toBeVisible();
     // The tool calls are rows on the rail, the tallest the transcript gets.
-    await expect(page.locator('[data-cinder-tool-call-row]').first()).toBeVisible();
+    await expect(page.locator('.chat-tool-call-row').first()).toBeVisible();
 
     const timeline = page.locator('.chat-timeline');
     const messages = timeline.locator('.chat-message-wrapper');

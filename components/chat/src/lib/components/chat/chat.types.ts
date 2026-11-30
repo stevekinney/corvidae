@@ -32,6 +32,7 @@ import type { ChatComposerControlsContext } from './input/composer-controls.ts';
 import type { ChatComposerToolbarContext } from './input/composer-markdown.ts';
 import type { ChatComposerStatus } from './input/composer-status.ts';
 import type { MessagePartOverride } from './message/chat-message-parts.ts';
+import type { ToolCallHost } from './message/tool-call-host.ts';
 import type { TurnCommandAnswer, TurnCommands } from './message/turn-commands.ts';
 import type { ChatTurnLabels } from './message/turn-labels.ts';
 import type { ChatTurnState } from './message/turn-state.ts';
@@ -303,6 +304,27 @@ export type ChatProps = Omit<HTMLAttributes<HTMLElement>, 'class' | 'onsubmit'> 
    * tool calls draw as one group.
    */
   row?: ChatRowOverride;
+  /**
+   * Keeps Chat's group of contiguous tool calls, with its approvals, while {@link ChatProps.row} is
+   * set (COR-2723). `row` then sees every row but the calls Chat draws in a group, so a host that
+   * wraps rows keeps the one shared tool timeline and approval placement. Default `false`: with
+   * `row` set, each tool call keeps its own row.
+   */
+  keepToolCallGroups?: boolean | undefined;
+  /**
+   * Whether a tool call's message carries content the host draws itself in {@link ChatProps.row}
+   * (a file the step returned, say). Such a call keeps its own row, where `row` sees it, even with
+   * {@link ChatProps.keepToolCallGroups}.
+   */
+  toolCallOwnContent?: ((message: Message) => boolean) | undefined;
+  /**
+   * What the host knows of its tool calls and approvals beyond the messages (COR-2723): the status
+   * and words it reads a call at, the clock its durations ran on, where a call's answer lives, a
+   * panel under a finished call, and the card props it sets on an approval (why nobody can answer
+   * it, the grant it offers, the note under it). Chat's one timeline and approval card draw them,
+   * whether a call is in a group or on a row of its own.
+   */
+  toolCallHost?: ToolCallHost | undefined;
   /**
    * Per-message-part override. Replaces the rendering of an individual body part
    * (markdown, tool call, tool result) while delegating the rest to the built-ins

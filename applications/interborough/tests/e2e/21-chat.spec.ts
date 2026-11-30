@@ -131,25 +131,25 @@ test.describe('a tool approval', () => {
 
     await send(page, 'Refund order-1001 again');
 
-    const alert = page.locator('[data-approval-decision]');
+    const alert = page.locator('[data-chat-approval-open]');
     await expect(alert).toBeVisible();
     // One flat row: the question in the call's own words, with Deny and Approve, and none of the
     // policy's string or the run's identifier anywhere in the view's text.
     await expect(alert).toContainText('Refund order order-1001 for 4200 minor units (USD)?');
     const text = (await transcript(page).innerText()) ?? '';
     expect(text).not.toMatch(/requires approval|mutating tier|run-\d/);
-    // Two calls are two plain rows of the rail, with no summary: the lookup, and the refund that
-    // waits on a decision, whose approval is nested under its own row.
-    const rail = conversation(page).getByRole('region', { name: 'Tool calls' });
-    await expect(rail.getByRole('button', { name: /^Lookup order/ }).last()).toBeVisible();
-    await expect(rail.getByRole('button', { name: /^Issue refund/ })).toContainText(
-      'Waiting on you',
+    // Two calls are two steps of one group: the lookup, and the refund that waits on a decision,
+    // whose approval stands under the group.
+    const rail = conversation(page).locator('.chat-tool-call-timeline');
+    await expect(rail.locator('.chat-tool-call-row').filter({ hasText: 'Lookup order' }).last()).toBeAttached();
+    await expect(rail.locator('.chat-tool-call-row').filter({ hasText: 'Issue refund' })).toContainText(
+      'Waiting for approval',
     );
     await expect(conversation(page).getByText(/^Used \d+ tools/)).toHaveCount(0);
-    // A step shows no tool name unless it is a repeated rollup: the row is named in words only.
+    // A step names its tool in muted monospace after its sentence (design row M2).
     await expect(
-      conversation(page).locator('code').filter({ hasText: 'issue-refund' }),
-    ).toHaveCount(0);
+      conversation(page).locator('code.chat-tool-call-name').filter({ hasText: 'issue-refund' }),
+    ).toHaveCount(1);
     // The seeded turn already submitted one refund, so its pending reply is present on load.
     await expect(conversation(page).getByText(REFUNDED)).toHaveCount(1);
     // Chat's own card for the approval is not in the transcript: there is one place to decide.
@@ -157,7 +157,7 @@ test.describe('a tool approval', () => {
     // check is that no card other than the one row exists.
     await expect(page.locator('[data-cinder-tool-approval]')).toHaveCount(1);
     await expect(
-      page.locator('[data-cinder-tool-approval]:not([data-approval-decision])'),
+      page.locator('[data-cinder-tool-approval]:not([data-chat-approval-open])'),
     ).toHaveCount(0);
     await checkA11y('a session waiting on an approval');
     await alert.getByRole('button', { name: 'Approve' }).click();
@@ -176,7 +176,7 @@ test.describe('a tool approval', () => {
 
     await page.goto(`/chats/${threadId}`);
 
-    const alert = page.locator('[data-approval-decision]');
+    const alert = page.locator('[data-chat-approval-open]');
     await expect(alert).toBeVisible();
     await alert.getByRole('button', { name: 'Deny' }).click();
     await expect(conversation(page).getByText(NOT_ISSUED)).toHaveCount(1);
@@ -198,7 +198,7 @@ test.describe('a tool approval', () => {
     });
     await page.goto(`/chats/${threadId}`);
     await send(page, 'Refund the order');
-    const alert = page.locator('[data-approval-decision]');
+    const alert = page.locator('[data-chat-approval-open]');
     await expect(alert).toBeVisible();
 
     // The run has stopped on the approval, so a follow-up typed now waits in Up next for the run
@@ -236,23 +236,19 @@ test.describe('a tool call', () => {
 
     await page.goto(`/chats/${threadId}`);
 
-    const lookup = page.locator('[data-cinder-tool-call-row]').filter({ hasText: 'Lookup order' });
+    const lookup = page.locator('.chat-tool-call-row').filter({ hasText: 'Lookup order' });
     await expect(lookup).toContainText('order-1001');
     await expect(lookup).toContainText('Status delivered');
     const box = await lookup.boundingBox();
     expect(box?.height ?? 999).toBeLessThanOrEqual(48);
-    // Choosing the row opens what the call was given and what it answered in the call's panel,
-    // beside the conversation, and the rail's rows stay one line each.
+    // Choosing the row opens what the call was given and what it answered in the row, in place.
     await lookup.click();
-    const panel = page.locator('.cinder-tool-call-panel');
-    await expect(panel).toContainText('Lookup order');
-    const given = panel.getByRole('region', { name: 'Input' });
-    await expect(given.getByText('Order ID')).toBeVisible();
-    await expect(given.getByText('order-1001')).toBeVisible();
-    const answered = panel.getByRole('region', { name: 'Result' });
-    await expect(answered.getByText('Total cents')).toBeVisible();
-    await expect(answered.getByText('4200')).toBeVisible();
-    await expect(page.locator('.ib-tool__details')).toHaveCount(0);
+    await expect(lookup).toHaveAttribute('aria-expanded', 'true');
+    const details = page.locator('.chat-tool-call-details:not([hidden])');
+    await expect(details).toContainText('Input');
+    await expect(details).toContainText('order-1001');
+    await expect(details).toContainText('Output');
+    await expect(details).toContainText('4200');
   });
 });
 
@@ -268,8 +264,8 @@ test.describe('a turn’s tool calls', () => {
       await page.setViewportSize({ width, height: 812 });
       await page.goto(`/chats/${threadId}`);
 
-      await expect(page.locator('[data-cinder-tool-call-row]')).toHaveCount(2);
-      await expect(page.locator('.cinder-tool-call-rail')).toBeVisible();
+      await expect(page.locator('.chat-tool-call-row')).toHaveCount(2);
+      await expect(page.locator('.chat-tool-call-timeline')).toBeVisible();
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
       ).toBe(true);

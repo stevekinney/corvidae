@@ -953,7 +953,7 @@ test.describe('a tool approval', () => {
     await expect(rowOf(page, review)).toBeVisible();
 
     await page.goto(`/chats/${threadId}`);
-    await page.locator('[data-approval-decision]').getByRole('button', { name: 'Approve' }).click();
+    await page.locator('[data-chat-approval-open]').getByRole('button', { name: 'Approve' }).click();
     // The run goes on after the approval and reports what it did.
     await expect(
       conversation(page).getByText(
@@ -981,9 +981,9 @@ test.describe('a tool approval', () => {
     // A chat opened afterwards reads the conversation the decision wrote into.
     await page.goto(`/chats/${threadId}`);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Refund order-1001');
-    await expect(page.locator('[data-approval-decision]')).toHaveCount(0);
+    await expect(page.locator('[data-chat-approval-open]')).toHaveCount(0);
     // The refund shows as a tool call that succeeded, with its result in the call's panel.
-    const refund = page.locator('[data-cinder-tool-call-row]').filter({ hasText: 'Issue refund' });
+    const refund = page.locator('.chat-tool-call-row').filter({ hasText: 'Issue refund' });
     await expect(refund).toBeVisible();
     await expect(refund).toContainText('$42.00 refund pending');
     await refund.click();
@@ -1006,7 +1006,7 @@ test.describe('a tool approval', () => {
     await runToEnd(request, 'demo:tool-runner', threadId, 'Refund order-1001');
     const review = await waitingReviewOf(request, threadId);
     await page.goto(`/chats/${threadId}`);
-    await expect(page.locator('[data-approval-decision]')).toContainText(
+    await expect(page.locator('[data-chat-approval-open]')).toContainText(
       'Refund order order-1001 for 4200 minor units (USD)?',
     );
 
@@ -1016,7 +1016,7 @@ test.describe('a tool approval', () => {
     await expect(rowOf(inbox, review)).toHaveCount(0);
 
     // The page that was already open reads the decision within five seconds.
-    await expect(page.locator('[data-approval-decision]')).toHaveCount(0);
+    await expect(page.locator('[data-chat-approval-open]')).toHaveCount(0);
     await expect(page.getByText('1 run is waiting on you')).toHaveCount(0);
   });
 
@@ -1329,7 +1329,7 @@ test.describe('a decision made in the inbox', () => {
     // can be the shared, cached one that predates the review, and must not take the call as decided.
     await page.goto('/chats/new?agent=demo:tool-runner');
     await send(page, 'Refund order 1234');
-    await expect(page.locator('[data-approval-decision]')).toBeVisible();
+    await expect(page.locator('[data-chat-approval-open]')).toBeVisible();
     const threadId = await sessionOf(page);
     const review = await waitingReviewOf(request, threadId);
 
@@ -1338,7 +1338,7 @@ test.describe('a decision made in the inbox', () => {
     await approveReview(paneOf(inbox));
     await expect(rowOf(inbox, review)).toHaveCount(0);
 
-    await expect(page.locator('[data-approval-decision]')).toHaveCount(0);
+    await expect(page.locator('[data-chat-approval-open]')).toHaveCount(0);
   });
 
   test('settles a question in a chat that never reloaded: it is gone, the next message is a normal turn, and a second question is settled the same way', async ({

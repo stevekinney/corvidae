@@ -40,6 +40,11 @@ export {
   holdApprovalPlacement,
 } from './container/chat-approval-review.ts';
 export { default as ChatNote } from './message/parts/note-part.svelte';
+export type {
+  ToolApprovalAppearance,
+  ToolCallHost,
+  ToolCallHostFacts,
+} from './message/tool-call-host.ts';
 export { TurnCommands } from './message/turn-commands.ts';
 export type { TurnCommandAnswer, TurnCommandKind } from './message/turn-commands.ts';
 export { DEFAULT_TURN_LABELS } from './message/turn-labels.ts';

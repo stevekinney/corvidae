@@ -65,9 +65,9 @@ const trail = (page: Page) => page.getByRole('navigation', { name: 'Breadcrumb' 
 const header = (page: Page) => page.getByTestId('chat-header');
 const transcript = (page: Page) => page.getByRole('region', { name: 'Chat conversation' });
 const blockedRow = (page: Page) => page.locator('[data-chat-composer-status="blocked"]');
-const rail = (page: Page) => page.locator('.cinder-tool-call-rail');
+const rail = (page: Page) => page.locator('.chat-tool-call-timeline');
 const railRow = (page: Page, tool: string): Locator =>
-  rail(page).locator('[data-cinder-tool-call-row]').filter({ hasText: tool });
+  rail(page).locator('.chat-tool-call-row').filter({ hasText: tool });
 
 /**
  * The status word beside a chat's title, and the tone of the Badge it is drawn as (COR-2438: a
@@ -197,12 +197,12 @@ test.describe('Chat ended by a restart (frame a: 19a, 19b, 19c, 19e)', () => {
     // The refund chat that was only waiting on a review is not ended by the restart: its review
     // stays waiting and answerable (frame i draws it held back by a plugin instead).
     await page.goto(`/chats/${SAMPLE_WORLD_THREADS.refund}`);
-    const approval = page.locator('[data-approval-decision]');
+    const approval = page.locator('[data-chat-approval-open]');
     await expect(approval.getByRole('button', { name: 'Approve', exact: true })).toBeEnabled();
     await expect(header(page)).not.toContainText('Waiting on you');
     const waiting = transcript(page)
-      .getByText('Waiting on you', { exact: true })
-      .filter({ visible: true });
+      .locator('.chat-tool-call-status')
+      .filter({ hasText: 'Waiting for approval', visible: true });
     await expect(waiting).toHaveCount(1);
   });
 });
@@ -214,11 +214,11 @@ test('shows one waiting status in the refund conversation on a phone (COR-2451)'
   await page.clock.setFixedTime(SAMPLE_NOW_MILLISECONDS);
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto(`/chats/${SAMPLE_WORLD_THREADS.refund}`);
-  await expect(page.locator('[data-approval-decision]')).toBeVisible();
+  await expect(page.locator('[data-chat-approval-open]')).toBeVisible();
 
   const status = transcript(page)
-    .getByText('Waiting on you', { exact: true })
-    .filter({ visible: true });
+    .locator('.chat-tool-call-status')
+    .filter({ hasText: 'Waiting for approval', visible: true });
   for (const width of [320, 375]) {
     await page.setViewportSize({ width, height: 640 });
     await expect(status).toHaveCount(1);
@@ -236,13 +236,13 @@ test.describe('No model provider connected (frame b: 19f, 19h)', () => {
     page,
   }) => {
     await open(page, `/chats/${SAMPLE_WORLD_THREADS.refund}`);
-    await expect(page.locator('[data-approval-decision]')).toBeVisible();
+    await expect(page.locator('[data-chat-approval-open]')).toBeVisible();
 
     await expectTopBar(page);
     await expect(trail(page).getByRole('button', { name: /^Refund order 4471/ })).toBeVisible();
     const waitingStatus = transcript(page)
-      .getByText('Waiting on you', { exact: true })
-      .filter({ visible: true });
+      .locator('.chat-tool-call-status')
+      .filter({ hasText: 'Waiting for approval', visible: true });
     await expect(waitingStatus).toHaveCount(1);
     await expect(waitingStatus).toBeVisible();
 
@@ -282,7 +282,7 @@ test.describe('No model provider connected (frame b: 19f, 19h)', () => {
     page,
   }) => {
     await open(page, `/chats/${SAMPLE_WORLD_THREADS.refund}`);
-    const approval = page.locator('[data-approval-decision]');
+    const approval = page.locator('[data-chat-approval-open]');
     await expect(approval).toBeVisible();
     for (const name of ['Approve', 'Deny']) {
       const button = approval.getByRole('button', { name });
@@ -294,7 +294,7 @@ test.describe('No model provider connected (frame b: 19f, 19h)', () => {
     await expect(page.locator('[data-chat-composer-status="blocked"]')).toContainText(
       'Connect a model provider',
     );
-    await expect(page.locator('.weft-chat-approval__provider-note')).toHaveCount(0);
+    await expect(page.locator('.cinder-approval-card__footnote')).toHaveCount(0);
     // Nothing pretends to be pending: no queued message, no "Sending" line.
     await expect(page.getByText(/^Queued/)).toHaveCount(0);
     await expect(page.getByText(/Sending…|Sending resumes/)).toHaveCount(0);

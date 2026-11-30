@@ -263,7 +263,7 @@ test.describe('the chat list hidden beside an open chat (COR-2327 AC1)', () => {
     });
     expect(detailAfter).toBeGreaterThan(detailBefore + 150);
     // The capture is of the chat as it is, with its history in (COR-2327 B3): its waiting approval.
-    await expect(detail.locator('[data-approval-decision]')).toBeVisible();
+    await expect(detail.locator('[data-chat-approval-open]')).toBeVisible();
     await checkA11y('the chat list hidden beside an open chat');
     await captureForDesignReview(page, {
       route: '/chats/:chat',
@@ -478,7 +478,7 @@ test.describe('the chat list at other widths', () => {
     const open = page.getByRole('region', { name: 'Open chat' });
     await expect(open.locator('[data-chat-availability="loading"]')).toHaveCount(0);
     await expect(
-      open.locator('[data-cinder-tool-call-row]').filter({ hasText: 'Issue refund' }),
+      open.locator('.chat-tool-call-row').filter({ hasText: 'Issue refund' }),
     ).toBeVisible();
     await captureForDesignReview(page, {
       route: '/chats',
@@ -599,7 +599,7 @@ test.describe('the chat list at other widths', () => {
     await expect(page.getByRole('region', { name: 'Open chat' })).toBeVisible();
     await expect(list(page)).toBeVisible();
     // The capture is of the chat as it is, with its history in (COR-2327 B3): its waiting approval.
-    await expect(page.locator('[data-approval-decision]')).toBeVisible();
+    await expect(page.locator('[data-chat-approval-open]')).toBeVisible();
     // Branch on the person's message ends on the bubble's edge, the column the bubble and the
     // approval card share, not 7px past it (COR-2725).
     const branch = page.getByRole('button', { name: 'Branch before this message' });
@@ -611,10 +611,10 @@ test.describe('the chat list at other widths', () => {
     expect(placed.branch.x + placed.branch.width).toBeLessThanOrEqual(
       placed.bubble.x + placed.bubble.width + 0.5,
     );
-    // The input column is as wide as its words, so "$42.00, delivered Mon" is not cut to
-    // "$42.00, delive…" beside an input that holds "4471" in a 120px slot (COR-2725).
-    const result = page.locator('.cinder-tool-call-rail__result', { hasText: '$42.00' }).first();
-    await expect(result).toBeVisible();
+    // The step's answer takes the room the title, the tool and the time leave, so "$42.00,
+    // delivered Mon" is cut only by the row's own edge (COR-2723: Chat's one timeline).
+    const result = page.locator('.chat-tool-call-result', { hasText: '$42.00' }).first();
+    await expect(result).toBeAttached();
     // The row times, the day heading's trailing label ("Central time") and the Archived chats
     // chevron end on one edge, with the handle's inset applied to all three (COR-2725).
     const edges = await page.evaluate(() => {
@@ -672,25 +672,6 @@ test.describe('the chat list at other widths', () => {
       return hits;
     });
     expect(covered).toEqual([]);
-    const measured = await result.evaluate((element) => {
-      const row = element.closest('.cinder-tool-call-rail__row')!;
-      const width = (selector: string) =>
-        row.querySelector(selector)?.getBoundingClientRect().width;
-      return {
-        overflow: element.scrollWidth - element.clientWidth,
-        result: element.clientWidth,
-        row: row.getBoundingClientRect().width,
-        name: width('.cinder-tool-call-rail__name'),
-        input: width('.cinder-tool-call-rail__input'),
-        duration: width('.cinder-tool-call-rail__duration'),
-        columns: getComputedStyle(row).gridTemplateColumns,
-      };
-    });
-    // The result is longer than any rail this narrow, so it still ends in an ellipsis; what the
-    // column owes it is the room the input does not use: the input is as wide as "4471", not the
-    // 116px slot it held (which left the result 113px).
-    expect(measured.input, JSON.stringify(measured)).toBeLessThan(60);
-    expect(measured.result, JSON.stringify(measured)).toBeGreaterThan(180);
     await captureForDesignReview(page, {
       route: '/chats/:chat',
       state: 'list beside the chat',

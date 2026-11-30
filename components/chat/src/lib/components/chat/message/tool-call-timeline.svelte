@@ -40,6 +40,7 @@
   import ToolPayloadCode from './tool-payload-code.svelte';
   import { resolveTurnLabels, type ChatTurnLabels } from './turn-labels.ts';
   import { useQuestionStore } from '../question/question-store.svelte.ts';
+  import { useToolCallHost } from './tool-call-host.ts';
   import {
     foldRepeatedSteps,
     formatRepeatedToolCallDuration,
@@ -137,16 +138,32 @@
 
   // The questions answered here, so a call whose question the person answered stops waiting.
   const questionStore = useQuestionStore();
+  // What the host knows of its calls beyond the messages (COR-2723): where it knows more than the
+  // messages say, its word wins.
+  const readToolCallHost = useToolCallHost();
+  const toolCallHost = $derived(readToolCallHost());
   const rows = $derived(
     pairs.map((pair, index) => {
       const presentation = describeToolCall?.(pair);
-      const status = toolCallRowStatus(
-        pair,
-        approvalStates?.get(pair.call.id),
-        currentTime,
-        questionStore?.answers.has(pair.call.id) ?? false,
-      );
-      const duration = durations?.get(pair.call.id);
+      const facts = toolCallHost?.facts?.(pair.call.id);
+      const status =
+        facts?.status ??
+        toolCallRowStatus(
+          pair,
+          approvalStates?.get(pair.call.id),
+          currentTime,
+          questionStore?.answers.has(pair.call.id) ?? false,
+        );
+      // A call nobody has answered, or that waits on a person, ran for no time worth saying: its
+      // duration is the host's word, or the time its answer took once it has one.
+      const answered =
+        status === 'succeeded' ||
+        status === 'failed' ||
+        status === 'denied' ||
+        status === 'approved' ||
+        status === 'answered';
+      const duration =
+        facts?.durationMilliseconds ?? (answered ? durations?.get(pair.call.id) : undefined);
       // A call the host words in the present tense and that has no answer yet is the one running.
       const active = activityActive && presentation?.tense === 'present' && !pair.result;
       return {
@@ -159,7 +176,9 @@
         deniedApproval: status === 'denied' && pair.result?.action?.type === 'approval',
         active,
         keyArgument: toolCallKeyArgument(pair.call.arguments),
-        resultLine: toolCallResultLine(pair),
+        resultLine: facts?.resultLine ?? toolCallResultLine(pair),
+        resultHref: facts?.resultHref,
+        startedAt: facts?.startedAt,
         duration,
         icon: presentation ? toolActivityIcon(presentation.kind, active) : undefined,
       };
@@ -229,7 +248,7 @@
   const runningStart = $derived(
     runningRow === undefined || !activityActive
       ? undefined
-      : startTimes?.get(runningRow.pair.call.id),
+      : (runningRow.startedAt ?? startTimes?.get(runningRow.pair.call.id)),
   );
   let elapsedClock = $state(Date.now());
 
@@ -270,6 +289,15 @@
       rows.map((row) => row.prose),
       rows.map((row) => cardOwnedCallIds?.has(row.pair.call.id) ?? false),
     ),
+  );
+  // The group's time: the host's, where calls ran together and count once, else the steps' sum.
+  const hostGroupDuration = $derived(
+    summary.duration === undefined
+      ? undefined
+      : toolCallHost?.groupDuration?.(pairs.map((pair) => pair.call.id)),
+  );
+  const summaryDuration = $derived(
+    hostGroupDuration === undefined ? summary.duration : formatDuration(hostGroupDuration),
   );
   // Once a step failed, the header counts the steps that worked out of all of them (R7).
   const failedCount = $derived(rows.filter((row) => row.status === 'failed').length);
@@ -457,7 +485,7 @@
             class="chat-tool-call-failure-action"
           />
         </Tooltip>
-        {#if onRetryStep}
+        {#if onRetryStep && toolCallHost?.facts?.(pair.call.id)?.retry !== false}
           <RetryButton
             class="chat-tool-call-failure-action"
             label={words.retryStep}
@@ -555,9 +583,9 @@
           {#if summary.tools && !hasProblem && !hasHumanAction && hasRepeatedSummary}
             <span class="chat-tool-call-summary-tools">{summary.tools}</span>
           {/if}
-          {#if summary.duration}
+          {#if summaryDuration}
             <span class="chat-tool-call-summary-duration"
-              >{whollyRepeatedSummary ? repeatedSummaryDuration : summary.duration}</span
+              >{whollyRepeatedSummary ? repeatedSummaryDuration : summaryDuration}</span
             >
           {/if}
         {/if}
@@ -577,7 +605,11 @@
         {#if step.kind === 'single'}
           {@const row = step.row}
           {@const open = isStepOpen(row.key, isProblemStatus(row.status))}
-          <li class="chat-tool-call-item" data-cinder-tool-call-status={row.status}>
+          <li
+            class="chat-tool-call-item"
+            data-cinder-tool-call-status={row.status}
+            data-cinder-tool-call-id={row.pair.call.id}
+          >
             {#if row.deniedApproval}
               <div class="chat-tool-call-row chat-tool-call-row-summary">
                 {@render statusIcon(row.status, false)}
@@ -601,7 +633,7 @@
                   {#if row.keyArgument}<span>{row.keyArgument}</span>{/if}
                 {/if}
                 <span class="chat-tool-call-result">
-                  {#if row.status !== 'failed' && row.resultLine}→ {row.resultLine}{/if}
+                  {#if row.status !== 'failed' && row.resultLine && row.resultHref === undefined}→ {row.resultLine}{/if}
                 </span>
                 {#if row.status !== 'succeeded' && row.status !== 'failed'}
                   <span class="chat-tool-call-status">{words.toolStatus(row.status)}</span>
@@ -616,6 +648,16 @@
                   {@render output(row.pair, row.status)}
                 {/if}
               </div>
+              {#if row.resultHref !== undefined}
+                <!-- A call whose answer is a page: the row's own line leads there. It sits beside the
+                     row's button, since a link cannot be inside one. -->
+                <a class="chat-tool-call-result-link" href={row.resultHref} dir="auto"
+                  >{row.resultLine ?? row.resultHref}</a
+                >
+              {/if}
+              {#if toolCallHost?.panel !== undefined && row.status === 'succeeded'}
+                {@render toolCallHost.panel(row.pair)}
+              {/if}
             {/if}
           </li>
         {:else}
@@ -985,6 +1027,14 @@
     flex: none;
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
+  }
+
+  /* The answer's page, on its own line under the row and on the row's text edge. */
+  .chat-tool-call-result-link {
+    display: block;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+    color: var(--cinder-accent-text);
   }
 
   .chat-tool-call-item[data-cinder-tool-call-status='failed'] .chat-tool-call-status {

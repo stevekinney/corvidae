@@ -1,0 +1,95 @@
+/**
+ * What the page tells Chat's one timeline about a call (COR-2723): the words of a call in the tense
+ * it is in, and where the page reads a call differently from its messages.
+ */
+import { describe, expect, test } from 'bun:test';
+
+import { describeToolCall, toolCallFacts } from './tool-call-host-facts.ts';
+import type { ToolCallEntry, ToolInfo } from './tool-activity.ts';
+
+const entry = (overrides: Partial<ToolCallEntry> = {}): ToolCallEntry => ({
+  callId: 'call-1',
+  name: 'lookup-order',
+  title: 'Lookup order',
+  input: '4471',
+  arguments: { orderId: '4471' },
+  state: 'done',
+  summary: '$42.00',
+  result: { total: '$42.00' },
+  ...overrides,
+});
+
+const NO_TOOLS: ReadonlyMap<string, ToolInfo> = new Map();
+const CALL = { id: 'call-1', name: 'lookup-order', arguments: { orderId: '4471' } };
+
+describe('the sentence of a call', () => {
+  test('is the tool’s name for a person and its key input, in the present tense while it runs', () => {
+    expect(describeToolCall(CALL, undefined, entry({ state: 'running' }), NO_TOOLS)).toEqual({
+      verb: 'Using',
+      detail: 'Lookup order 4471',
+      tense: 'present',
+    });
+  });
+
+  test('is in the past tense once it has its answer, and a failure is worded to follow “Failed to”', () => {
+    expect(
+      describeToolCall(CALL, { callId: 'call-1', outcome: 'success', content: 1 }, entry(), NO_TOOLS),
+    ).toMatchObject({ verb: 'Used', tense: 'past' });
+    expect(
+      describeToolCall(
+        CALL,
+        { callId: 'call-1', outcome: 'success', content: 1 },
+        entry({ state: 'failed' }),
+        NO_TOOLS,
+      ),
+    ).toMatchObject({ verb: 'use', tense: 'failed' });
+  });
+
+  test('names a tool the page has no entry for by the catalog’s title, or by its identifier', () => {
+    const tools = new Map<string, ToolInfo>([
+      ['lookup-order', { title: 'Order lookup', tier: 'read-only' }],
+    ]);
+    expect(describeToolCall(CALL, undefined, undefined, tools)).toMatchObject({
+      detail: 'Order lookup',
+      tense: 'present',
+    });
+    expect(describeToolCall(CALL, undefined, undefined, NO_TOOLS).detail).toBe('Lookup order');
+  });
+});
+
+describe('what the page says of a call beyond its messages', () => {
+  const decisions = {};
+
+  test('is its recorded time and the clock it started on', () => {
+    expect(
+      toolCallFacts(entry({ durationMilliseconds: 400 }), { decisions, startedAt: 1_000 }),
+    ).toMatchObject({ durationMilliseconds: 400, startedAt: 1_000 });
+  });
+
+  test('reads an interrupted call with the words of what it may have done, and an expired approval as expired', () => {
+    expect(toolCallFacts(entry({ state: 'interrupted', tier: 'read-only' }), { decisions })).toEqual({
+      status: 'interrupted',
+      resultLine: 'Interrupted, didn’t finish',
+    });
+    expect(toolCallFacts(entry({ state: 'expired' }), { decisions })).toMatchObject({
+      status: 'expired',
+      resultLine: 'Expired before a decision was made.',
+    });
+  });
+
+  test('offers Retry this step only for a failed call the page can retry', () => {
+    expect(toolCallFacts(entry({ state: 'failed' }), { decisions }).retry).toBe(false);
+    expect(toolCallFacts(entry({ state: 'failed' }), { decisions, retryable: true }).retry).toBe(
+      true,
+    );
+    expect(toolCallFacts(entry(), { decisions })).not.toHaveProperty('retry');
+  });
+
+  test('links a call whose answer is a page, and keeps what it came to as the line', () => {
+    expect(
+      toolCallFacts(entry({ resultHref: '/workflows/morning', summary: 'Morning briefing' }), {
+        decisions,
+      }),
+    ).toMatchObject({ resultHref: '/workflows/morning', resultLine: 'Morning briefing' });
+  });
+});

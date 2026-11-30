@@ -81,6 +81,8 @@
   import ChatJumpControls from './chat-jump-controls.svelte';
   import { classifyQuestion } from '../question/question-kind.ts';
   import { provideQuestionStore, QuestionStore } from '../question/question-store.svelte.ts';
+  import { provideToolCallHost } from '../message/tool-call-host.ts';
+  import NotePart from '../message/parts/note-part.svelte';
   import ChatConnectionNotice from './chat-connection-notice.svelte';
   import ChatQuestionDock from '../question/chat-question-dock.svelte';
   import ChatHistoryTrigger from './chat-history-trigger.svelte';
@@ -198,6 +200,9 @@
     messageActions,
     messageStatus,
     row,
+    keepToolCallGroups = false,
+    toolCallOwnContent,
+    toolCallHost,
     messagePart,
     markdownNode,
     onRollback,
@@ -508,6 +513,9 @@
           : questionPlacement,
   );
   provideQuestionStore(questions);
+  // The host's facts about its calls and approvals reach every timeline and card beneath, by
+  // context, whether a call is drawn in a group or on a row of its own (COR-2723).
+  provideToolCallHost(() => toolCallHost);
 
   // The first open question that is docked takes the composer's place; Reply in chat puts
   // it back in its row and gives the composer back.
@@ -697,8 +705,12 @@
     // Only a host that draws rows or parts itself sees every tool call as its own row: the group
     // does not pass through `row` or `messagePart`. Actions, status, reasoning, steps and the
     // expansion callback leave grouping on (COR-2289).
+    // A host that wraps rows can keep the group with `keepToolCallGroups` (COR-2723): its `row`
+    // then sees every other row, and the calls it names in `toolCallOwnContent` keep their own.
     getUngroupAllToolCalls: () =>
-      Boolean(row || messagePart || searchState.isOpen || rollbackMessageId),
+      Boolean(
+        (row && !keepToolCallGroups) || messagePart || searchState.isOpen || rollbackMessageId,
+      ),
     // A settled turn's narration folds into its step group on the transcript presentation, and only
     // when the message draws nothing but its text: the group draws the text and nothing else.
     getCanFoldNarration: () =>
@@ -743,7 +755,8 @@
       const reasoning = resolveMessageReasoning(message, messageReasoning);
       return (reasoning !== undefined && reasoning !== '') ||
         resolveMessageSteps(message, messageSteps) !== undefined ||
-        (messageActions !== undefined && artifactForToolCallMessage(message) !== undefined)
+        (messageActions !== undefined && artifactForToolCallMessage(message) !== undefined) ||
+        toolCallOwnContent?.(message) === true
         ? [callId]
         : [];
     });
@@ -3034,6 +3047,19 @@
           </div>
           {#each inputMessages.filter((message) => !approvalIds.has(message.id)) as inputMessage (inputMessage.id)}
             {@render renderMessageRow({ type: 'message', message: inputMessage }, true)}
+          {/each}
+          <!-- A group stands in for its rows, so the lines a run left on them (what it will continue
+               at, a child run, why an earlier attempt stopped) are shown with it. A turn that draws
+               its own stop, the pill or the alert, leaves a stop line out, as a message does. -->
+          {#each renderRow.messages as groupedMessage (groupedMessage.id)}
+            {@const turnDrawsItsStop = ['stopped', 'failed'].includes(
+              resolveMessageTurnState(groupedMessage, messageTurnState)?.kind ?? '',
+            )}
+            {#each resolveMessageNotes(groupedMessage) ?? [] as groupedNote (groupedNote.id)}
+              {#if !(turnDrawsItsStop && groupedNote.kind === 'stopped')}
+                <NotePart note={groupedNote} action={noteAction} />
+              {/if}
+            {/each}
           {/each}
         </div>
         {#if artifacts.length > 0}

@@ -301,7 +301,7 @@ test('defines an agent in the editor with the workflow tool, and chats with it u
   // The tool rail names the workflow action in words.
   await expect(
     conversation(page)
-      .locator('[data-cinder-tool-call-row]')
+      .locator('.chat-tool-call-row')
       .filter({ hasText: /Create workflow|Workflows create/i })
       .first(),
   ).toBeVisible();

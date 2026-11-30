@@ -67,7 +67,7 @@ test.describe('workflow revision review in Chat', () => {
     ).toBe(true);
     await expect(
       page
-        .getByRole('region', { name: 'Tool calls' })
+        .locator('.chat-tool-call-timeline')
         .getByRole('listitem')
         .filter({ has: page.locator('iframe[title="Review workflow revision"]') }),
     ).toHaveCount(1);
@@ -378,13 +378,13 @@ test.describe('workflow revision review in Chat', () => {
     );
     await page.goto(`/chats/${invalidThread}`);
     const invalidTool = page
-      .locator('[data-cinder-tool-call-row]')
+      .locator('.chat-tool-call-row')
       .filter({ hasText: /propose/i })
       .first();
     await expect(invalidTool).toBeVisible();
-    // Choosing the row opens what the call was given and answered in its panel.
+    // Choosing the row opens what the call was given and answered in the row itself.
     await invalidTool.click();
-    await expect(page.getByRole('complementary').filter({ hasText: /propose/i })).toContainText(
+    await expect(page.locator('.chat-tool-call-details:not([hidden])')).toContainText(
       'Expected hash',
     );
     await expect(page.locator('iframe[title="Review workflow revision"]')).toHaveCount(0);
@@ -489,16 +489,14 @@ test.describe('workflow revision review in Chat', () => {
     );
     await page.goto(`/chats/${staleThread}`);
     await expect(page.locator('iframe[title="Review workflow revision"]')).toHaveCount(0);
-    // The call is a row of the rail, and choosing it names the tool in its panel.
+    // The call is a step of the timeline, and it names the tool beside its sentence.
     await page
-      .locator('[data-cinder-tool-call-row]')
+      .locator('.chat-tool-call-row')
       .filter({ hasText: /propose/i })
       .first()
       .click();
     await expect(
-      page
-        .getByRole('complementary')
-        .getByText('bureau__workflows-propose-update', { exact: true }),
+      page.locator('.chat-tool-call-name').filter({ hasText: 'bureau__workflows-propose-update' }),
     ).toBeVisible();
   });
 

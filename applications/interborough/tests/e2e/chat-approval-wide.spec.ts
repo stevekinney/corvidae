@@ -30,17 +30,18 @@ const MESSAGE_MEASURE = 768;
 
 const MIDDLE_DOT = String.fromCodePoint(0xb7);
 
-const card = (page: Page) => page.locator('.cinder-approval-card[data-approval-decision]');
+const card = (page: Page) => page.locator('.cinder-approval-card[data-chat-approval-open]');
 const toolRow = (page: Page) =>
-  page.locator('[data-cinder-tool-call-row]').filter({ hasText: /Discover agents/i });
+  page.locator('.chat-tool-call-row').filter({ hasText: /Discover agents/i });
 
-/** 10: the row's Waiting badge became a neutral "No longer waiting" Badge right after the name. */
-async function expectNoLongerWaitingBadge(page: Page): Promise<void> {
-  const badges = toolRow(page).locator('.cinder-tool-call-rail__name > .cinder-badge');
-  await expect(badges).toHaveCount(1);
-  await expect(badges).toHaveText(CHAT_COPY.tools.noLongerWaiting);
-  await expect(badges).toHaveAttribute('data-cinder-variant', 'neutral');
-  await expect(toolRow(page).locator('.cinder-tool-call-rail__result')).toHaveCount(0);
+/** 10: the step's Waiting word became Expired, with "No longer waiting" as what became of it. */
+async function expectNoLongerWaiting(page: Page): Promise<void> {
+  const row = toolRow(page);
+  await expect(row.locator('.chat-tool-call-status')).toHaveText('Expired');
+  await expect(row.locator('.chat-tool-call-result')).toContainText(
+    CHAT_COPY.tools.noLongerWaiting,
+  );
+  await expect(row).not.toContainText('Waiting');
 }
 
 async function openAt(
@@ -71,10 +72,9 @@ test.describe('the approval on a chat (/chats/:chat)', () => {
         const row = toolRow(page);
         await expect(row).toBeVisible();
 
-        const name = row.locator('.cinder-tool-call-rail__name-text');
-        const badge = row.locator('.cinder-tool-call-rail__name > .cinder-badge');
-        await expect(badge).toHaveText('Waiting on you');
-        await expect(badge).toHaveAttribute('data-cinder-variant', 'warning');
+        const name = row.locator('.chat-tool-call-name');
+        const badge = row.locator('.chat-tool-call-status');
+        await expect(badge).toHaveText('Waiting for approval');
         const {
           card: cardBox,
           surface,
@@ -89,11 +89,7 @@ test.describe('the approval on a chat (/chats/:chat)', () => {
           row,
           name,
           badge,
-          marker: page
-            .locator('li')
-            .filter({ has: row })
-            .locator('.cinder-tool-call-rail__marker')
-            .first(),
+          marker: row.locator('.chat-tool-call-status-icon').first(),
           composer: page.getByRole('form', { name: 'Chat message composer' }),
         });
 
@@ -111,9 +107,8 @@ test.describe('the approval on a chat (/chats/:chat)', () => {
         expect(Math.abs(markerBox.x - cardBox.x)).toBeLessThanOrEqual(1);
         expect(rowBox.x).toBeLessThanOrEqual(cardBox.x);
 
-        // 3. Waiting on you is a warning Badge right after the tool's name.
+        // 3. The step's status word follows the tool's name on the same line.
         expect(badgeBox.x).toBeGreaterThanOrEqual(nameBox.x + nameBox.width - 1);
-        expect(badgeBox.x - (nameBox.x + nameBox.width)).toBeLessThanOrEqual(12);
         expect(
           Math.abs(badgeBox.y + badgeBox.height / 2 - (nameBox.y + nameBox.height / 2)),
         ).toBeLessThanOrEqual(2);
@@ -183,7 +178,7 @@ test.describe('the approval on a chat (/chats/:chat)', () => {
     await expect(card(page)).toContainText(CHAT_COPY.approval.lapsed);
     await expect(card(page).getByRole('button', { name: 'Approve' })).toHaveCount(0);
     await expect(card(page).getByRole('button', { name: 'Deny' })).toHaveCount(0);
-    await expectNoLongerWaitingBadge(page);
+    await expectNoLongerWaiting(page);
 
     // 14. The list's row (which the segment counts read) and the header say what the card says.
     await expect(status).toBeVisible();

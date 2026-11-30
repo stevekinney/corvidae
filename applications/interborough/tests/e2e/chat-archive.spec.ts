@@ -202,7 +202,7 @@ for (const viewport of VIEWPORTS) {
     }) => {
       // The tool runner asks before it refunds, so its chat waits on the person.
       await openChat(page, request, 'archive-busy', 'demo:tool-runner', 'Refund order-1001');
-      await expect(page.locator('[data-approval-decision]')).toBeVisible();
+      await expect(page.locator('[data-chat-approval-open]')).toBeVisible();
 
       await moreButton(page).click();
       const archive = page.getByRole('menuitem', { name: MORE.archive, exact: true });

@@ -204,7 +204,7 @@ describe('the More menu', () => {
     );
     const view = mount();
     await waitFor(() =>
-      expect(view.container.querySelector('[data-approval-decision]')).not.toBeNull(),
+      expect(view.container.querySelector('[data-chat-approval-open]')).not.toBeNull(),
     );
 
     await fireEvent.click(await view.findByRole('button', { name: MORE.label }));
