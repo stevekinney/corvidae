@@ -342,7 +342,7 @@ export interface VisualComparison {
 
 export interface VisualEvidencePlan {
   comparisons: VisualComparison[];
-  /** Interface paths whose visual consumers cannot be derived from committed source. */
+  /** Interface paths requiring a reviewer to confirm the capture witnesses cover the change. */
   review_paths: string[];
 }
 
@@ -645,72 +645,57 @@ export function computeVisualEvidencePlan(
   const captureSpecs = visualCaptureSpecs(context);
   const specification = (path: string) => path.slice('applications/interborough/'.length);
   const selected = new Map<string, VisualComparison['reason']>();
-  const reviewPaths = new Set<string>();
-  const whole = wholeSuiteMatches(changed).some(({ rule }) => rule.includes('Interborough'));
-  const cinderPaths = changed.filter(
-    (path) => path.startsWith(CINDER_SOURCE) && !TEST_FILE.test(path) && !path.endsWith('.md'),
+  const reviewPaths = new Set(
+    changed.filter(
+      (path) => path.startsWith(CINDER_SOURCE) && !TEST_FILE.test(path) && !path.endsWith('.md'),
+    ),
   );
-  // Cinder is accompanied by fixture evidence. It is not safe to guess a subset of its consumers
-  // from text, so require an independent visual review witness instead of silently narrowing it.
-  if (cinderPaths.length > 0) return { comparisons: [], review_paths: cinderPaths.toSorted() };
+  const whole = wholeSuiteMatches(changed).some(({ rule }) => rule.includes('Interborough'));
   const sharedShell = changed.some(
     (path) =>
       path.startsWith('applications/interborough/src/app/shell/') ||
-      path === 'applications/interborough/src/app/routes.ts' ||
+      path === ROUTES_FILE ||
       path === 'applications/interborough/src/styles/app.css',
   );
   if (whole || sharedShell) {
     for (const path of captureSpecs) selected.set(specification(path), 'shared-interface');
     return {
       comparisons: [...selected].map(([path, reason]) => ({ specification: path, reason })),
-      review_paths: [],
+      review_paths: [...reviewPaths].toSorted(),
     };
   }
 
   const changedCaptures = changed.filter((path) => captureSpecs.includes(path));
   for (const path of changedCaptures) selected.set(specification(path), 'changed-capture');
-
-  const routesSource = context.read(ROUTES_FILE);
-  const directories = new Set(
-    changed
-      .filter((path) => path.startsWith(INTERBOROUGH_ROUTES))
-      .map((path) => path.slice(INTERBOROUGH_ROUTES.length).split('/')[0] ?? ''),
-  );
+  const ownedRoutes = changedCaptures.flatMap((path) => capturedRoutes(context.read(path) ?? ''));
+  const entries = routeEntries(context.read(ROUTES_FILE) ?? '');
+  const requiredPatterns = new Set<string>();
   for (const path of changed) {
-    const copy = /^applications\/interborough\/src\/app\/copy\/([\w-]+)\.ts$/.exec(path)?.[1];
-    const style = /^applications\/interborough\/src\/styles\/([\w-]+)\.css$/.exec(path)?.[1];
-    if (copy !== undefined) directories.add(copy);
-    if (style !== undefined) directories.add(style);
+    if (!path.startsWith('applications/interborough/src/') || TEST_FILE.test(path)) continue;
+    const directory = path.startsWith(INTERBOROUGH_ROUTES)
+      ? path.slice(INTERBOROUGH_ROUTES.length).split('/')[0]
+      : /^applications\/interborough\/src\/(?:app\/copy|styles)\/([\w-]+)\.(?:ts|css)$/.exec(path)?.[1];
+    const patterns = entries.filter((entry) => entry.directory === directory).map((entry) => entry.pattern);
+    if (patterns.length === 0) reviewPaths.add(path);
+    for (const pattern of patterns) {
+      // An owner capture narrows only the route it actually renders, and a reviewer must still
+      // confirm that the changed behavior is visible there. Other routes retain their consumers.
+      if (ownedRoutes.some((route) => routeMatches(pattern, route))) reviewPaths.add(path);
+      else requiredPatterns.add(pattern);
+    }
   }
-  const patterns =
-    routesSource === undefined
-      ? []
-      : routeEntries(routesSource)
-          .filter((entry) => entry.directory !== '' && directories.has(entry.directory))
-          .map((entry) => entry.pattern);
+
   const fallbackToNavigation = captureSpecs.length === 0;
   const routeSources = fallbackToNavigation
     ? [...context.paths].filter(
         (path) => path.startsWith(E2E_DIRECTORY) && path.endsWith('.spec.ts'),
       )
     : captureSpecs;
-  if (changedCaptures.length === 0)
-    for (const path of routeSources) {
-      const source = context.read(path) ?? '';
-      const routes = fallbackToNavigation ? navigatedRoutes(source) : capturedRoutes(source);
-      if (routes.some((route) => patterns.some((pattern) => routeMatches(pattern, route))))
-        selected.set(specification(path), selected.get(specification(path)) ?? 'route-consumer');
-    }
-
-  for (const path of changed) {
-    if (!path.startsWith('applications/interborough/src/') || TEST_FILE.test(path)) continue;
-    const route = path.startsWith(INTERBOROUGH_ROUTES);
-    if (
-      !route &&
-      !/^applications\/interborough\/src\/(?:app\/copy|styles)\/[\w-]+\.(?:ts|css)$/.test(path)
-    )
-      reviewPaths.add(path);
-    if (route && patterns.length === 0) reviewPaths.add(path);
+  for (const path of routeSources) {
+    const source = context.read(path) ?? '';
+    const routes = fallbackToNavigation ? navigatedRoutes(source) : capturedRoutes(source);
+    if (routes.some((route) => [...requiredPatterns].some((pattern) => routeMatches(pattern, route))))
+      selected.set(specification(path), selected.get(specification(path)) ?? 'route-consumer');
   }
   return {
     comparisons: [...selected]

@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import {
   assignmentVersion,
   computeEvidencePlan,
+  computeVisualEvidencePlan,
   createVerificationPlan,
   criterionRecords,
   digest,
@@ -626,5 +627,52 @@ describe('evidence plan: one-way doors', () => {
       'lint:root',
       'typecheck:root',
     ]);
+  });
+});
+
+
+test('an edited Reviews capture never removes Schedules evidence from a mixed change', () => {
+  const reviews = 'applications/interborough/src/routes/reviews/reviews-page.svelte';
+  const schedules = 'applications/interborough/src/routes/schedules/schedules-page.svelte';
+  const reviewsCapture = 'applications/interborough/tests/e2e/reviews-owning.spec.ts';
+  const sources = new Map([
+    [
+      'applications/interborough/src/app/routes.ts',
+      `{
+        pattern: '/reviews',
+        load: () => import('../routes/reviews/reviews-page.svelte'),
+      },
+      {
+        pattern: '/schedules',
+        load: () => import('../routes/schedules/schedules-page.svelte'),
+      },`,
+    ],
+    [reviewsCapture, "captureForDesignReview(page, { route: '/reviews' })"],
+    [
+      'applications/interborough/tests/e2e/reviews-other.spec.ts',
+      "captureForDesignReview(page, { route: '/reviews' })",
+    ],
+    [
+      'applications/interborough/tests/e2e/schedules.spec.ts',
+      "captureForDesignReview(page, { route: '/schedules' })",
+    ],
+  ]);
+  const context: EvidenceContext = {
+    paths: new Set(sources.keys()),
+    knownSlugs: new Set(),
+    read: (path) => sources.get(path),
+    selectUnitTests: () => [],
+  };
+  expect(computeVisualEvidencePlan([reviews, schedules, reviewsCapture], context)).toEqual({
+    comparisons: [
+      { specification: 'tests/e2e/reviews-owning.spec.ts', reason: 'changed-capture' },
+      { specification: 'tests/e2e/schedules.spec.ts', reason: 'route-consumer' },
+    ],
+    review_paths: [reviews],
+  });
+  expect(computeVisualEvidencePlan([schedules, reviewsCapture], context).review_paths).toEqual([]);
+  expect(computeVisualEvidencePlan([schedules, reviewsCapture], context).comparisons).toContainEqual({
+    specification: 'tests/e2e/schedules.spec.ts',
+    reason: 'route-consumer',
   });
 });
