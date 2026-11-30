@@ -12,6 +12,7 @@ import { runInstalledRelease } from './test-installed-release.ts';
 const sourceSha = 'b'.repeat(40);
 const state = async () => ({ status: '', sourceSha });
 
+// spawn-free: build, repository state, manifest and unpack are injected stubs, so no process starts.
 test('records the source SHA and SHA-256 of the one archive it builds', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'installed-release-archive-record-'));
   try {
@@ -36,6 +37,7 @@ test('records the source SHA and SHA-256 of the one archive it builds', async ()
   }
 });
 
+// spawn-free: build, repository state, manifest and unpack are injected stubs, so no process starts.
 test('reports a failed build as the build phase', async () => {
   const failure = new Error('compile failed');
   const error = await rejectionOf(
@@ -51,6 +53,7 @@ test('reports a failed build as the build phase', async () => {
   expect(failedPhaseOf(error)).toBe('build');
 });
 
+// spawn-free: build, repository state, manifest and unpack are injected stubs, so no process starts.
 test('reports an archive from another revision as the archive-verification phase', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'installed-release-archive-mismatch-'));
   try {
@@ -88,6 +91,7 @@ test('keeps the innermost phase and the error identity', async () => {
   expect(results).toEqual([{ phase: 'installed-journey', exit: 1 }]);
 });
 
+// spawn-free: build, repository state, manifest and unpack are injected stubs, so no process starts.
 test('names the failing phase in the failure receipt for each journey step', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'installed-release-phase-receipt-'));
   const unpack = async (_archive: string, prefix: string) => {
