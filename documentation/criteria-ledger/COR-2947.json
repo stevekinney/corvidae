@@ -1,14 +1,14 @@
 {
   "issue": "COR-2947",
   "branch": "codex/cor-2947-playwright-failure-identity",
-  "checkedAt": "0824e67af5c5653be8f118b1c2a7ca0d5934a255",
+  "checkedAt": "d1eb2e52c9dafacd7caebda955d3e6d41e784144",
   "briefVersion": "c5f36a51891c",
   "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "The fixture transcribes the provider's headings, blank lines, locator details, and Expected: visible diagnostics; it retains both exact 320px and 375px identities with no unknown record."
+      "evidence": "The fixture transcribes the provider's headings, Turbo-prefixed blank lines, locator details, and Expected: visible diagnostics; it retains both exact 320px and 375px identities with no unknown record."
     },
     {
       "id": "AC2",
