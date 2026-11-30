@@ -1,24 +1,24 @@
 {
   "issue": "COR-2861",
   "branch": "worktree-agent-a22bb593a77aa3807",
-  "checkedAt": "13ca00f3a973702f9ce2a80c2a4256febd35d357",
+  "checkedAt": "5150d96c8222f09bad2f03d3251196df670740bf",
   "briefVersion": "a08c4965073b",
   "status": "BLOCKED",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "plugins/openrouter/src/plugin.test.ts and host-openrouter.test.ts: strict configuration with dataCollection defaulting to deny; the plugin contributes the whole catalog and the host applies the models allowlist on every load (removal offers the full catalog without a restart); plugin-identities.json committed, check-plugin-identities passes in lint:root."
+      "evidence": "plugin.test.ts and host-openrouter.test.ts: strict configuration with dataCollection defaulting to deny; the plugin contributes the whole catalog and the host applies the allowlist on every load; plugin-identities.json committed."
     },
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "plugin.test.ts: no key makes zero fetch calls and gives seed rows; the live list is read under the 5,000 ms timeout, seed IDs first; a failing fetch, and a never-settling fetch with an already-aborted signal, give the seed rows."
+      "evidence": "plugin.test.ts: no key makes zero fetch calls and gives seed rows; the live list is read under the 5,000 ms timeout, seed first; failing and never-settling reads give the seed rows."
     },
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "host-openrouter.test.ts: needs-setup without a key and zero requests, running with the key saved; README row for INTERBOROUGH_SECRET_OPENROUTER_API_KEY; fixtures keep openrouter opt-in. The environment variable itself is not tested on a remote host, since that would make a network request."
+      "evidence": "host-openrouter.test.ts: needs-setup without a key and zero requests, running with the key saved; README row for the environment variable (itself untested on a remote host); fixtures keep openrouter opt-in."
     },
     {
       "id": "AC4",
@@ -28,12 +28,12 @@
     {
       "id": "AC5",
       "status": "met-on-branch",
-      "evidence": "bureau agent-file-catalog-nested-model.test.ts; cli-chat.test.ts; provider-manager.test.ts catalog edit; agent-editor-model-field.test.ts picker among 300 rows (now a search picker); host-openrouter.test.ts restart and parked approval. Caveat: a file-agent run ends at a tool approval, so no host path resumes a model call from a pin; the pin round trip is the bureau test."
+      "evidence": "bureau agent-file-catalog-nested-model.test.ts; cli-chat.test.ts; provider-manager.test.ts catalog edit; agent-editor-model-field.test.ts; host-openrouter.test.ts restart and parked approval. Caveat: no host path resumes a model call from a pin; the pin round trip is the bureau test."
     },
     {
       "id": "AC6",
       "status": "met-on-branch",
-      "evidence": "provider-manager.test.ts (success with count, 401, 402); models-page.test.ts: 401 shows keyTest.rejected, 402 shows keyTest.noCredits as a warning callout with an Add credits link to https://openrouter.ai/settings/credits and a valid key field."
+      "evidence": "provider-manager.test.ts (success with count, 401, 402); models-page.test.ts: 401 shows keyTest.rejected, 402 shows keyTest.noCredits as a warning callout with an Add credits link, in both the connect and the replace-key dialogs."
     },
     {
       "id": "AC7",
@@ -43,7 +43,7 @@
     {
       "id": "AC8",
       "status": "not-met",
-      "evidence": "capture pending, coordinator. Review findings 2 to 6 fixed: combobox group counts and a Showing 200 of 300 note (cinder tests), vendor words and :free in model names, the editor's model field as a search picker, the models table paged at 25 with a filter, and the 402 as a warning callout. The OpenRouter tests in 15-view-states.spec.ts are updated; no browser suite ran here."
+      "evidence": "capture pending, coordinator. The OpenRouter tests in 15-view-states.spec.ts and the 300-row fixture are written; no browser suite ran here."
     },
     {
       "id": "AC9",
