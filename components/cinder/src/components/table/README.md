@@ -91,7 +91,7 @@ The table's attributes follow the container as it resizes, so no consumer has to
 
 ### The form a table may take
 
-A table's own `:has()` selectors would restyle every row each time a cell is added to it, about 350 ms for a 150-row event log, so Table writes the form it may take on itself once script runs: `data-cinder-stack-form` is `card` for a `fit` table with no control that fills its cell, `control` for a `fit` table with one and for any other table with a `controls` cell, and `none` for a table that never stacks. It follows cells as they come and go. The stacking rules read it, and fall back to the same `:has()` conditions on a table that has no such attribute yet: the server's HTML, and a page that never runs script. Do not set it yourself.
+A table's own `:has()` selectors would restyle every row each time a cell is added to it, about 500 ms for a 150-row event log, so Table writes the form it may take on itself once script runs: `data-cinder-stack-form` is `card` for a `fit` table with no control that fills its cell, `control` for a `fit` table with one and for any other table with a `controls` cell, and `none` for a table that never stacks. It follows cells as they come and go. The stacking rules read it, and fall back to the same `:has()` conditions on a table that has no such attribute yet: the server's HTML, and a page that never runs script. Do not set it yourself.
 
 ### Tables that fit
 

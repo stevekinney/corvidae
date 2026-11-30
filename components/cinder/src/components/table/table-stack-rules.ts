@@ -393,7 +393,7 @@ function scopeAttribute(scope: StackScope): string {
 /**
  * Which form a table may take, written on the table by script once it is mounted
  * (`keepStackFormCurrent`, COR-2907). A table's own `:has()` makes the browser re-ask every `:has()` of
- * the table, and restyle everything under it, whenever a cell is added to it (about 350 ms for the
+ * the table, and restyle everything under it, whenever a cell is added to it (about 500 ms for the
  * 150 rows of a Temporal UI event log), so the rules read this attribute instead. The server's
  * HTML has none, so until script runs, and for a page that never runs any, each rule falls back to
  * the `:has()` that says the same thing. The fallback sits in `:where()` so a rule's specificity is
