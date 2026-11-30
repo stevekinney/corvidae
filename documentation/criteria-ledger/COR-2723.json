@@ -1,0 +1,104 @@
+{
+  "issue": "COR-2723",
+  "branch": "chef/cor-2723",
+  "checkedAt": "3e1e6db1a7",
+  "briefVersion": "527504f2c710",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "chat-conversation.svelte no longer renders ToolCalls, ChatApproval, the side panel or messagePart; chat-approval.svelte, its test and the panel test are deleted with .ib-chat-panel and the provider-note and actions CSS; Chat draws the group and cards (keepToolCallGroups, toolCallOwnContent, toolCallHost). tool-calls.svelte, railCall and approval-decision-words stay because the Run page (workflows/runs/run-tool-calls.svelte) still renders its tool calls with them: not a /chats/:chat renderer. approval-placement.ts stays as the route's arrival bridge to Chat's exported placement helpers (COR-2725)."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "One timeline groups steps, folds repeats, shows expiry and elsewhere receipts, opens a step's payload in place; Interborough supplies the facts through toolCallHost (tool-call-host-facts.ts: status, words, Bureau clock, links, retry), the approval card props (unavailable, grant, footnote, unreachable, decided place and Reviews link), resolveToolApproval bookkeeping, askAgain, retryStep and the plugin McpApp panel with loadPluginApp and pluginToolCaller. Tests: chat-tool-call-host.test.ts, tool-call-host-facts.test.ts, chat-design-rows.test.ts (route)."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "Named tests in both consumers: components/chat chat-design-rows.test.ts and applications/interborough src/routes/chat/chat-design-rows.test.ts plus the A5 test in chat-decided-elsewhere.test.ts cover grouped (M2), repeated (M3), expired (A7), denied (A6), irreversible (A1, M6) and decided-elsewhere (A5); host-only actions are gated by the shared-reader test (no card, no Ask again) and the readOnly adapter. Browser suites not run."
+    },
+    {
+      "id": "AC4",
+      "status": "needs-decision",
+      "evidence": "M2 text asks for one bordered group; Chat's step group is deliberately no frame and no fill (COR-2406, tool-call-timeline.svelte header comment), and a border and inline padding would move the rows off the card's leading edge that COR-2725's wide-approval spec pins. Header count, duration and chevron; icon, sentence, monospace tool, duration; present and past tense are met (chat-design-rows.test.ts Main M2, both consumers)."
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "Main M3 tests on Chat and on the route: twenty identical calls are one row with the tool times 20 and the total time, opening to twenty calls. States 19 and 59 are captures, not run here."
+    },
+    {
+      "id": "AC6",
+      "status": "needs-decision",
+      "evidence": "Met: action title, irreversible danger badge forwarded by Chat from the host, Target, Amount and Command facts and the command always in view in monospace (shared test), countdown, Add note, Deny then the primary. Not met as written: Cinder's decision layout deliberately draws no pause sentence (approval-card.types pauseSentence note, COR-2438), and the route supplies no approveLabel, Target or Amount, so its primary reads Approve and it shows the Input rows. Which wins is a design decision."
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "Drawer copy and Review approval focus are Chat's own, covered on main by chat-approval-decision.test.ts and chat-approval-review.test.ts and unchanged; Main M7 tests on Chat and on the route assert a draft's Send reads Queue with the queue icon. The drawer's layout-dependent appearance needs a real browser."
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "Approvals A1 tests on Chat and on the route: first press arms Press again (danger), says Reverts in 3 seconds, Escape puts it away without deciding. The 3-second timer is Cinder InlineConfirm's, tested there."
+    },
+    {
+      "id": "AC9",
+      "status": "met-on-branch",
+      "evidence": "Approvals A2 tests on Chat and the route: the host's why is a Why the agent wants to do this disclosure, closed until chosen."
+    },
+    {
+      "id": "AC10",
+      "status": "met-on-branch",
+      "evidence": "Approvals A3 tests on Chat and the route: two approvals are one 2 approvals waiting group, each card with Deny, the named primary and the irreversible marker."
+    },
+    {
+      "id": "AC11",
+      "status": "met-on-branch",
+      "evidence": "Approvals A4 tests: the receipt says approved by whom and when, stays in the transcript, and opens to the note and result; a decision made here also keeps the command. The settled marker is Cinder's settled-dot (tone success), and a receipt recorded on the thread has no command because the record drops the waiting action: both are as shipped."
+    },
+    {
+      "id": "AC12",
+      "status": "met-on-branch",
+      "evidence": "Approvals A5 tests on Chat (recorded Reviews decision by Priya Raman with a Reviews link to the host's href) and on the route (decided elsewhere, Reviews links to /reviews?tab=done&review=...)."
+    },
+    {
+      "id": "AC13",
+      "status": "met-on-branch",
+      "evidence": "Approvals A6 tests on Chat and the route: a denied receipt quotes the reason (Details and the card text)."
+    },
+    {
+      "id": "AC14",
+      "status": "met-on-branch",
+      "evidence": "Approvals A7 tests on Chat and the route: expired before a decision, Ask again, no Deny or Approve, the step reads expired and the summary stops saying waiting. The timed transition is COR-2280's, unchanged."
+    },
+    {
+      "id": "AC15",
+      "status": "met-on-branch",
+      "evidence": "RunStates R1 tests on Chat (also message/tool-call-timeline-run-states.test.ts) and on the route: spinner, present-tense title ending in an ellipsis, Step N of M and the elapsed time from the Bureau's start."
+    },
+    {
+      "id": "AC16",
+      "status": "met-on-branch",
+      "evidence": "RunStates R7 tests on Chat and the route: header counts the steps that worked and the failed one, the row opens on its failure, danger summary and wrapping diagnostic, Copy error and Retry this step. Read as the failure in view: the failed row draws no status word of its own (pinned by the existing run-states test so the row is never clipped), the header says 1 failed."
+    },
+    {
+      "id": "AC17",
+      "status": "met-on-branch",
+      "evidence": "PhoneRun P1 tests assert Deny, the primary and Send at 44 px hit targets, the facts line shared by expiry and irreversibility, the safe-area bottom padding and the truncating description in the shipped styles. The dark 390 geometry, wrapped command and truncation need the coordinator's capture: not verified here."
+    },
+    {
+      "id": "AC18",
+      "status": "met-on-main",
+      "evidence": "Cinder tokens ship dark danger text oklch(76% .14 25) and border oklch(62% .17 25) with 4.5:1 and 3:1 contrast tests (components/cinder/src/styles/dark-danger-contrast.test.ts, tokens/retuned-theme-values.test.ts, COR-2287); the Chat Tokens T1 test pins the timeline's use of the token and the recipe."
+    },
+    {
+      "id": "AC19",
+      "status": "met-on-branch",
+      "evidence": "COR-2725's resting, outcome and placement rows are untouched in Chat; the route keeps its arrival focus and createApprovalPlacement, with the open-card marker now Chat's data-chat-approval-open; the card's labelling unit is the drawn step or a closed group's header (approvalUnitBox, tested). Cinder tokens, keyboard focus, RTL direction and accessible names come from the shared components. Removed by this change and recorded in the return: the ToolCallPanel side panel and the review deck (the shared step opens its payload in place), the running... decided words (Approved, resuming), and durations' tenths. End-to-end specs were updated by hand and not run."
+    }
+  ]
+}
