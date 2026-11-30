@@ -133,7 +133,7 @@ No local reproduction exists: two Bureau crash-lane runs under synthetic load ab
 
 ## Focused fixture comparisons
 
-Dispatch `visual-diff.yml` with the full candidate SHA and comma-separated fixture slugs. The workflow compares the candidate with its merge base with `main` and publishes `visual-diff-<run id>`. Open `diff-report.json` for the exact counts and both render receipts. Review the images under `changed/` and record a screen verdict for each difference. For a no-change control, set `require_identical` to fail on any differing image.
+Dispatch `visual-diff.yml` with the full candidate SHA and comma-separated fixture slugs. The workflow compares the candidate with its merge base with `main` and publishes `visual-diff-<run id>`. Open `diff-report.json` for the exact counts and receipts for both passes at each revision. Review the images under `changed/` and record a screen verdict for each difference. Set `require_identical` to fail the job on any candidate/base difference or same-revision drift. The job still publishes the report and images.
 
 For a component change, record the fixture report alongside the Interborough comparison. Use an empty fixture verdicts file when every image is unchanged.
 
@@ -145,5 +145,7 @@ bun scripts/chef/design-verdict.ts record --head "$HEAD_SHA" --file rows.txt \
 ```
 
 For each shared component path that needs a named fixture witness, extend the exact-head independent comparison review receipt with `fixtureWitnesses` and `fixtureReportDigest`. Map the path to the selected fixture slugs and use the SHA-256 digest of the fixture report bytes. The coordinator checks this selection against the changed paths and both render receipts at landing.
+
+A `repeatEvidence.status` of `review-required` means a second render of the same revision changed some pixels. For each affected `arm` and `viewport`, verify the SHA-256 digests in the report against `primary.png`, `repeat.png`, and `diff.png` under `drift/<arm>/<viewport>/`. The independent reviewer records the head and `fixtureReportDigest` in `<head>.comparison-review.json` and adds `fixtureDrift` with `verdict: "approved"` and an `affected` array containing every reviewed `{arm, viewport}` pair. The candidate/base screen verdicts are still required. For a no-product-change control, reject any added, removed, or resized screen.
 
 The scheduled `Visual fixture nightly` job records a full render receipt in `visual-fixture-nightly-<head sha>-<run attempt>`. The `Visual nightly release evidence` job checks that receipt on the newest default-branch schedule and verifies that the scheduled commit is an ancestor of the release source. Each publishing job checks again before publishing.

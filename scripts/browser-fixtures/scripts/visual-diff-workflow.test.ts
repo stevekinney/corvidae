@@ -5,6 +5,7 @@ type Step = {
   uses?: string;
   run?: string;
   env?: Record<string, string>;
+  with?: Record<string, unknown>;
   'continue-on-error'?: boolean;
 };
 
@@ -47,7 +48,22 @@ test('binds both planned revisions to the reusable renderer and requires both re
   for (const [name, job] of references) {
     expect(job.needs).toBe('plan');
     for (const input of Object.keys(job.with ?? {})) expect(inputs, input).toHaveProperty(input);
-    expect(job.with?.['verify_determinism']).toBe(true);
+    expect(job.with?.['publish_repeat']).toBe(true);
+    expect(job.with?.['verify_determinism']).toBeUndefined();
+    const download = compare?.steps?.find(
+      (step) =>
+        step.with?.['name'] ===
+        'visual-render-${{ needs.plan.outputs.' +
+          (name === 'before' ? 'base' : 'head') +
+          ' }}-diff-' +
+          name +
+          '-${{ github.run_attempt }}-repeat',
+    );
+    expect(download?.with?.['path']).toBe('${{ runner.temp }}/visual-' + name + '-repeat');
+    const comparison = compare?.steps?.find((step) => step.run?.includes('visual-diff.ts'));
+    expect(comparison?.run).toContain(
+      '--' + name + '-repeat "$RUNNER_TEMP/visual-' + name + '-repeat"',
+    );
     expect(job.with?.['ref']).toBe(
       '${{ needs.plan.outputs.' + (name === 'before' ? 'base' : 'head') + ' }}',
     );

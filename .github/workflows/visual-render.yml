@@ -40,6 +40,9 @@ on:
       verify_determinism:
         type: boolean
         default: false
+      publish_repeat:
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -55,7 +58,7 @@ jobs:
     outputs:
       sha: ${{ steps.plan.outputs.sha }}
       artifact_stem: ${{ steps.plan.outputs.artifact_stem }}
-      verify_determinism: ${{ steps.plan.outputs.verify_determinism }}
+      render_repeat: ${{ steps.plan.outputs.render_repeat }}
       passes: ${{ steps.plan.outputs.passes }}
       components: ${{ steps.plan.outputs.components }}
     steps:
@@ -66,7 +69,7 @@ jobs:
       - id: plan
         env:
           ARTIFACT_SUFFIX: ${{ inputs.artifact_suffix }}
-          VERIFY_DETERMINISM: ${{ inputs.verify_determinism }}
+          RENDER_REPEAT: ${{ inputs.verify_determinism || inputs.publish_repeat }}
           RENDER_COMPONENTS: ${{ inputs.components }}
           SCHEDULED_MAIN: ${{ github.event_name == 'schedule' && github.ref == 'refs/heads/main' && github.workflow_ref == format('{0}/.github/workflows/main.yml@{1}', github.repository, github.ref) }}
           CALLER_SHA: ${{ github.sha }}
@@ -83,13 +86,13 @@ jobs:
             exit 1
           fi
           passes='["a"]'
-          if [[ "$VERIFY_DETERMINISM" == true ]]; then
+          if [[ "$RENDER_REPEAT" == true ]]; then
             passes='["a","b"]'
           fi
           {
             printf 'sha=%s\n' "$sha"
             printf 'artifact_stem=%s\n' "$sha${ARTIFACT_SUFFIX:+-$ARTIFACT_SUFFIX}"
-            printf 'verify_determinism=%s\n' "$VERIFY_DETERMINISM"
+            printf 'render_repeat=%s\n' "$RENDER_REPEAT"
             printf 'passes=%s\n' "$passes"
             printf 'components=%s\n' "$RENDER_COMPONENTS"
           } >> "$GITHUB_OUTPUT"
@@ -157,12 +160,12 @@ jobs:
           RENDER_COMPONENTS: ${{ needs.plan.outputs.components }}
         run: bun scripts/browser-fixtures/scripts/render-fixtures-ci.ts merge --in "$RUNNER_TEMP/visual-render-shards-a" --out "$RUNNER_TEMP/visual-render-a" --sha "$RENDER_SHA" --shard-total 6 --components "$RENDER_COMPONENTS"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        if: needs.plan.outputs.verify_determinism == 'true'
+        if: needs.plan.outputs.render_repeat == 'true'
         with:
           pattern: visual-render-shard-${{ needs.plan.outputs.artifact_stem }}-b-[1-6]
           path: ${{ runner.temp }}/visual-render-shards-b
       - name: Merge pass b
-        if: needs.plan.outputs.verify_determinism == 'true'
+        if: needs.plan.outputs.render_repeat == 'true'
         env:
           RENDER_SHA: ${{ needs.plan.outputs.sha }}
           RENDER_COMPONENTS: ${{ needs.plan.outputs.components }}
@@ -172,18 +175,26 @@ jobs:
           RENDER_SHA: ${{ needs.plan.outputs.sha }}
         run: bun scripts/browser-fixtures/scripts/render-fixtures-ci.ts verify-run --in "$RUNNER_TEMP/visual-render-a" --sha "$RENDER_SHA"
       - name: Verify pass b
-        if: needs.plan.outputs.verify_determinism == 'true'
+        if: needs.plan.outputs.render_repeat == 'true'
         env:
           RENDER_SHA: ${{ needs.plan.outputs.sha }}
         run: bun scripts/browser-fixtures/scripts/render-fixtures-ci.ts verify-run --in "$RUNNER_TEMP/visual-render-b" --sha "$RENDER_SHA"
       - name: Compare passes
-        if: needs.plan.outputs.verify_determinism == 'true'
+        if: ${{ inputs.verify_determinism }}
         run: bun scripts/browser-fixtures/scripts/render-fixtures-ci.ts compare-passes --a "$RUNNER_TEMP/visual-render-a" --b "$RUNNER_TEMP/visual-render-b"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ inputs.publish }}
         with:
           name: visual-render-${{ needs.plan.outputs.artifact_stem }}
           path: ${{ runner.temp }}/visual-render-a/
+          retention-days: 7
+          if-no-files-found: error
+      - name: Publish verified repeat
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ inputs.publish_repeat }}
+        with:
+          name: visual-render-${{ needs.plan.outputs.artifact_stem }}-repeat
+          path: ${{ runner.temp }}/visual-render-b/
           retention-days: 7
           if-no-files-found: error
       - name: Publish exact-head full fixture receipt

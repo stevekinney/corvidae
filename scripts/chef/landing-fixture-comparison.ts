@@ -2,6 +2,8 @@ import { z } from 'zod';
 
 import {
   componentSlug,
+  fixtureDriftImage,
+  fixtureRepeatEvidence,
   focusedFixtureScope,
   matchesFixtureRender,
 } from '../browser-fixtures/scripts/visual-diff.ts';
@@ -12,13 +14,20 @@ import { concreteFixtureSlugs, fixtureSlugsInTree } from './verification-plan.ts
 
 const reportSchema = diffReport.extend({
   scope: focusedFixtureScope,
+  repeatEvidence: z.unknown().optional(),
   screens: z.array(diffReport.shape.screens.element.extend({ component: componentSlug })).min(1),
 });
 
 const fixtureReview = z.object({
   head: z.string(),
   fixtureReportDigest: z.string(),
-  fixtureWitnesses: z.record(z.string(), z.array(componentSlug).min(1)),
+  fixtureWitnesses: z.record(z.string(), z.array(componentSlug).min(1)).optional(),
+  fixtureDrift: z
+    .object({
+      verdict: z.literal('approved'),
+      affected: z.array(fixtureDriftImage).min(1),
+    })
+    .optional(),
 });
 
 type FixtureContext = {
@@ -93,6 +102,31 @@ export function fixtureComparisonProblem(
       return 'fixture render scope is asymmetric or does not match the fixture selection';
   }
 
+  const repeat = fixtureRepeatEvidence.safeParse(parsed.data.repeatEvidence);
+  if (!repeat.success) return 'missing or malformed fixture repeat evidence';
+  const { affected, status, renders } = repeat.data;
+  for (const [arm, primary, captured] of [
+    ['before', before, left],
+    ['after', after, right],
+  ] as const) {
+    if (
+      renders[arm].shards !== primary.shards ||
+      !matchesFixtureRender(renders[arm], primary.sha, selection, captured.length)
+    )
+      return 'fixture repeat receipt does not match its primary render';
+  }
+  const armPaths = {
+    before: new Set(left.map(({ viewport }) => viewport)),
+    after: new Set(right.map(({ viewport }) => viewport)),
+  };
+  const affectedKeys = affected.map(({ arm, viewport }) => `${arm}/${viewport}`).toSorted();
+  if (
+    (status === 'review-required') !== affected.length > 0 ||
+    new Set(affectedKeys).size !== affected.length ||
+    affected.some(({ arm, viewport }) => !armPaths[arm].has(viewport))
+  )
+    return 'fixture repeat evidence does not match the rendered images';
+
   const paths = new Set(
     git('ls-tree', '-r', '--name-only', '-z', head).split('\0').filter(Boolean),
   );
@@ -107,7 +141,7 @@ export function fixtureComparisonProblem(
     if (path.startsWith('components/') && context.isInterfacePath(path) && concrete.length === 0)
       shared.add(path);
   }
-  if (shared.size > 0) {
+  if (shared.size > 0 || affected.length > 0) {
     const receipt = read(`${pathPrefix}.comparison-review.json`);
     if (receipt === undefined) return 'missing independent fixture comparison review';
     const parsedReview = fixtureReview.safeParse(JSON.parse(Buffer.from(receipt).toString('utf8')));
@@ -117,11 +151,23 @@ export function fixtureComparisonProblem(
       parsedReview.data.fixtureReportDigest !== comparisonDigest(bytes)
     )
       return 'independent fixture comparison review does not match the head and report';
-    const { fixtureWitnesses } = parsedReview.data;
-    if (!sameList(Object.keys(fixtureWitnesses).toSorted(), [...shared].toSorted()))
-      return 'independent fixture comparison review must name witnesses for every shared component path';
-    for (const witnesses of Object.values(fixtureWitnesses))
-      for (const slug of witnesses) required.add(slug);
+    const { fixtureWitnesses, fixtureDrift } = parsedReview.data;
+    if (affected.length > 0) {
+      const approvedKeys = fixtureDrift?.affected
+        .map(({ arm, viewport }) => `${arm}/${viewport}`)
+        .toSorted();
+      if (!approvedKeys || !sameList(approvedKeys, affectedKeys))
+        return 'independent fixture comparison review must approve fixture drift for every affected arm and image';
+    }
+    if (shared.size > 0) {
+      if (
+        !fixtureWitnesses ||
+        !sameList(Object.keys(fixtureWitnesses).toSorted(), [...shared].toSorted())
+      )
+        return 'independent fixture comparison review must name witnesses for every shared component path';
+      for (const witnesses of Object.values(fixtureWitnesses))
+        for (const slug of witnesses) required.add(slug);
+    }
   }
   if (!sameList(slugs, [...required].toSorted()))
     return 'fixture selection does not match the evidence plan and reviewed witnesses';

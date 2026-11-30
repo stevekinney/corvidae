@@ -311,6 +311,7 @@ function withComparisonArtifacts() {
     producerReportDigest = undefined as string | undefined,
     fixture = false,
     fixtureBefore = baseline,
+    fixtureVerdicts = '',
     fixtureData = unchangedReport(fixtureBefore, head),
     additionalCaptures = undefined as string | undefined,
   } = {}) {
@@ -321,7 +322,7 @@ function withComparisonArtifacts() {
     });
     writeFileSync(screens, verdicts);
     writeJson(fixtureReport, fixtureData);
-    writeFileSync(fixtureScreens, '');
+    writeFileSync(fixtureScreens, fixtureVerdicts);
     return recordVerdict([
       'record',
       '--head',
@@ -1041,8 +1042,10 @@ test.each([
         imageCount: 1,
         chromiumRasterizationFlag: '--disable-skia-runtime-opts',
       });
+      const renders = { before: run(baseline), after: run(head) };
       const report = {
         ...unchangedReport(baseline, head, 'button/primary.png'),
+        repeatEvidence: { status: 'stable', renders, affected: [] },
         screens: [{ viewport: 'button/primary.png', status: 'unchanged', component: slug }],
         scope: {
           changedInterfacePaths: paths,
@@ -1064,7 +1067,7 @@ test.each([
           stderr: '',
         },
       };
-      const review = (witnesses: Record<string, string[]>) =>
+      const review = (witnesses: Record<string, string[]>, fields: object = {}) =>
         comparison.writeJson(comparison.output('comparison-review.json'), {
           head,
           captureScopeDigests: [
@@ -1075,6 +1078,7 @@ test.each([
           fixtureReportDigest: existsSync(comparison.output('fixture-diff.json'))
             ? comparisonDigest(readFileSync(comparison.output('fixture-diff.json')))
             : undefined,
+          ...fields,
         });
       comparison.record({ selected });
       review({ [path]: [slug] });
@@ -1098,15 +1102,17 @@ test.each([
           requestedScope: unrelated,
           componentScope: unrelated,
         });
+        const unrelatedRenders = { before: unrelatedRun(baseline), after: unrelatedRun(head) };
         const unrelatedReport = {
           ...report,
+          repeatEvidence: { ...report.repeatEvidence, renders: unrelatedRenders },
           screens: [
             { viewport: 'accordion/primary.png', status: 'unchanged', component: unrelated },
           ],
           scope: {
             ...report.scope,
             fixtureComponentSlugs: [unrelated],
-            renders: { before: unrelatedRun(baseline), after: unrelatedRun(head) },
+            renders: unrelatedRenders,
           },
         };
         comparison.record({ selected, fixture: true, fixtureData: unrelatedReport });
@@ -1114,6 +1120,81 @@ test.each([
         expect(await comparison.check(paths, overrides)).toContain(
           'does not match the evidence plan',
         );
+      }
+
+      const viewport = 'button/primary.png';
+      const affected = [
+        { arm: 'before', viewport },
+        { arm: 'after', viewport },
+      ];
+      const drift = {
+        status: 'review-required',
+        renders,
+        affected: affected.map((image) => ({
+          ...image,
+          changedPixels: 1,
+          ratio: 1,
+          boundingBox: { x: 0, y: 0, width: 1, height: 1 },
+          digests: { primary: '1'.repeat(64), repeat: '2'.repeat(64), diff: '3'.repeat(64) },
+        })),
+      };
+      const driftReport = { ...report, repeatEvidence: drift };
+      const witnesses = shared ? { [path]: [slug] } : {};
+      const approve = { fixtureDrift: { verdict: 'approved', affected } };
+      comparison.record({ selected, fixture: true, fixtureData: driftReport });
+      review(witnesses);
+      expect(await comparison.check(paths, overrides)).toContain('fixture drift');
+      for (const fields of [
+        { ...approve, fixtureReportDigest: 'f'.repeat(64) },
+        { ...approve, head: 'f'.repeat(40) },
+        { fixtureDrift: { verdict: 'regressed', affected } },
+        { fixtureDrift: { verdict: 'approved', affected: affected.slice(1) } },
+      ]) {
+        review(witnesses, fields);
+        expect(await comparison.check(paths, overrides)).toContain('comparison review');
+      }
+      review(witnesses, approve);
+      expect(await comparison.check(paths, overrides)).toBeUndefined();
+
+      const changed = {
+        ...driftReport,
+        counts: { ...report.counts, changed: 1, unchanged: 0 },
+        screens: [{ ...report.screens[0]!, status: 'changed' }],
+      };
+      comparison.record({
+        selected,
+        fixture: true,
+        fixtureData: changed,
+        fixtureVerdicts: `${viewport} | regressed | The component shrank.\n`,
+      });
+      review(witnesses, approve);
+      expect(await comparison.check(paths, overrides)).toContain(`fixture regressed: ${viewport}`);
+
+      for (const fixtureData of [
+        { ...report, repeatEvidence: undefined },
+        { ...driftReport, repeatEvidence: { ...drift, status: 'stable' } },
+        {
+          ...driftReport,
+          repeatEvidence: { ...drift, renders: { before: run(head), after: run(head) } },
+        },
+        {
+          ...driftReport,
+          repeatEvidence: {
+            ...drift,
+            affected: [{ ...drift.affected[0]!, viewport: 'button/other.png' }],
+          },
+        },
+        {
+          ...driftReport,
+          repeatEvidence: {
+            ...drift,
+            affected: [{ ...drift.affected[0]!, digests: { primary: 'invalid' } }],
+          },
+        },
+      ]) {
+        comparison.record({ selected, fixture: true, fixtureData });
+        review(witnesses, approve);
+        expect(await comparison.check(paths, overrides)).toContain('fixture repeat');
       }
 
       const refusals: [typeof report, string][] = [
