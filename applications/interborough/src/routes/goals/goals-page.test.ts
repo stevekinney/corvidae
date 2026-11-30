@@ -434,6 +434,8 @@ describe('creating a goal', () => {
     const check = listboxTrigger(element, CHECK_ID);
     await waitFor(() => expect(document.activeElement === check).toBe(true));
     expect(dialog.getByText(GOALS_COPY.form.noChecks)).not.toBeNull();
+    expect(check).toHaveAttribute('aria-invalid', 'true');
+    expect(check).toHaveAccessibleDescription(expect.stringContaining(GOALS_COPY.form.noChecks));
     expect(dialog.getByTestId('goal-form-note').textContent).toBe(GOALS_COPY.form.footer.check);
     expect(create).not.toBeDisabled();
     expect(stub?.callsTo('bureau.goals.create')).toEqual([]);

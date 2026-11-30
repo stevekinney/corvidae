@@ -1359,8 +1359,13 @@ for (const width of WIDTHS) {
     await page.goto('/goals/new');
     // The field says there is nothing to choose once a submit is tried, and the goal is not made.
     await page.getByLabel(GOALS_COPY.form.promptLabel).fill('Write the release notes.');
-    await page.getByRole('button', { name: GOALS_COPY.form.createAction }).click();
+    const create = page.getByRole('button', { name: GOALS_COPY.form.createAction });
+    await expect(create).not.toBeDisabled();
+    await create.click();
     await expect(page.getByText(GOALS_COPY.form.noChecks, { exact: true })).toBeVisible();
+    await expect(checkPicker(page)).toBeFocused();
+    await expect(checkPicker(page)).toHaveAttribute('aria-invalid', 'true');
+    await expect(create).not.toBeDisabled();
     await expect(page).toHaveURL(/\/goals\/new$/);
     await capturePicker(page, checkA11y, '/goals/new', 'catalog-empty');
   });
