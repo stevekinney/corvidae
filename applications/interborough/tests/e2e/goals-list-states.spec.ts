@@ -268,7 +268,7 @@ for (const width of [1280, 1920] as const) {
 
     await removeAgent.click();
     await expect(page).toHaveURL(/\/goals\?status=gave-up$/);
-    await expect(gaveUp).toBeChecked();
+    await expect(filters.locator('[data-cinder-segment-value="gave-up"]')).toBeChecked();
     await expect(agent).toHaveCount(0);
   });
 }
