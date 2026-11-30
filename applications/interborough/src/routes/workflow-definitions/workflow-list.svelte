@@ -307,7 +307,7 @@
         description={VIEW_COPY.workflows.error.description}
         headingLevel={2}
         retryLabel={RETRY_LABEL}
-        {retryStatus}
+        {...retryStatus === undefined ? {} : { retryStatus }}
         {...faultErrorStateAdvice(catalog.error, () => void catalog.refetch())}
       />
     {:else if loadStopped}

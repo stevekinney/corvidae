@@ -153,8 +153,15 @@ test('/workflows replaces an unreadable first list with recovery, not controls (
     pattern: /net::ERR_CONNECTION_REFUSED/,
     reason: 'the test holds the host unavailable while it captures the first-read recovery',
   });
+  // The shell has to establish the caller before the host stops answering. Navigating straight to
+  // Workflows after the route is held would prevent that bootstrap and never reach the list read.
+  await page.clock.setFixedTime(SAMPLE_NOW);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/chats/new');
+  await expect(page.locator('[data-view="chat"]')).toBeVisible();
   await page.route(HOST_REQUESTS, (route) => route.abort('connectionrefused'));
-  await openWorkflows(page, 1280);
+  await page.getByRole('link', { name: 'Workflows' }).first().click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Workflows' })).toBeVisible();
   const main = page.locator('main');
   const recovery = main.getByRole('alert');
   await expect(recovery.getByRole('heading', { level: 2 })).toHaveText("Couldn't load workflows");
