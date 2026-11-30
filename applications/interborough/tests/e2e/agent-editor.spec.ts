@@ -640,6 +640,9 @@ test.describe('Try it', () => {
       .getByRole('navigation', { name: 'Breadcrumb' })
       .getByRole('link', { name: 'Agents', exact: true })
       .click();
+    const leave = page.getByRole('dialog', { name: words.newAgent.leave.title });
+    await expect(leave).toContainText(words.newAgent.leave.description(['Model']));
+    await leave.getByRole('button', { name: words.newAgent.leave.discard }).click();
     await expect(page).toHaveURL(/\/agents$/);
     await expect.poll(() => chatFault(request, contextId)).toBe('NotFound');
     expect(await chatRows(request, 'try')).toEqual(triedBefore);
