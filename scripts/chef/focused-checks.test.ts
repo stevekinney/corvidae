@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { rejectionOf } from '../../testing/testing/src/helpers/promise-outcome.ts';
@@ -253,6 +253,76 @@ describe('direct test selection', () => {
     expect(directTests(['AGENTS.md'], (path) => path !== 'AGENTS.md', scriptTests)).toEqual([]);
   });
 
+  test('a change selects the fast-lane tests that read it by a computed path, never the isolated ones', () => {
+    const testPaths = [
+      'components/cinder/src/api-contract.test.ts',
+      'components/cinder/src/convention.slow.test.ts',
+      'packages/weft/src/a.test.ts',
+    ];
+    const exists = present(
+      'components/cinder/src/components/data-list/data-list.types.ts',
+      ...testPaths,
+    );
+    expect(
+      directTests(
+        ['components/cinder/src/components/data-list/data-list.types.ts'],
+        exists,
+        new Map(),
+        testPaths,
+      ),
+    ).toEqual(['components/cinder/src/api-contract.test.ts']);
+    expect(directTests(['packages/weft/src/b.ts'], exists, new Map(), testPaths)).toEqual([]);
+    // A listed test that is gone selects nothing.
+    expect(
+      directTests(
+        ['components/cinder/src/index.ts'],
+        present('components/cinder/src/index.ts', 'components/cinder/src/convention.slow.test.ts'),
+        new Map(),
+        testPaths,
+      ),
+    ).toEqual([]);
+  });
+
+  // Each change that turned `main` red on 2026-11-28 and 2026-11-29 with the focused checks green,
+  // and the test it broke: the focused checks now run that test.
+  test.each([
+    [
+      'components/cinder/src/components/form-section/form-section.types.ts',
+      'components/cinder/src/api-contract.test.ts',
+    ],
+    [
+      'components/cinder/src/components/empty-state/empty-state.meta.json',
+      'components/cinder/src/manifest.test.ts',
+    ],
+    [
+      'components/cinder/src/components/stacked-list-item/stacked-list-item.css',
+      'components/cinder/src/components/skeleton/skeleton-footprint.test.ts',
+    ],
+    [
+      'components/cinder/src/tokens/sets/semantic.tokens.json',
+      'applications/interborough/tests/source-styles.test.ts',
+    ],
+    [
+      'components/cinder/src/tokens/themes/light.tokens.json',
+      'applications/playground/src/shell-app/theme-color-editors.test.ts',
+    ],
+    [
+      'applications/interborough/tests/e2e/31-reviews.spec.ts',
+      'applications/interborough/scripts/design-review-capture.test.ts',
+    ],
+    [
+      'components/cinder/src/components/quota-meter/quota-meter.examples.json',
+      'packages/component-tooling/scripts/lib/metadata-files.test.ts',
+    ],
+    ['package.json', 'scripts/chef/text-guards.test.ts'],
+    ['package.json', 'scripts/owner-rules.test.ts'],
+  ])('a change to %s runs %s', (changed, broken) => {
+    const root = join(import.meta.dir, '../..');
+    const exists = (path: string) => existsSync(join(root, path));
+    expect(exists(broken), broken).toBe(true);
+    expect(directTests([changed], exists, new Map(), [broken])).toContain(broken);
+  });
+
   test('the repository document tests are picked up when a governed document changes', () => {
     const tests = readScriptTests(join(import.meta.dir, '../..'));
     const selected = directTests(['AGENTS.md'], () => true, tests);
@@ -448,6 +518,7 @@ function dependencies(
     workspaces: () => workspaces,
     fixtureSpecs: () => new Map(),
     scriptTests: () => new Map(),
+    testPaths: () => [],
     log: () => {},
   };
 }
