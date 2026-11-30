@@ -142,6 +142,9 @@
   let editStartedAt = $state(0);
   let confirmSaveOver = $state(false);
   let deleteFence = $state<Uint8Array | undefined>(undefined);
+  // A plain DELETE may have committed even when its reply was lost. That confirmation must never
+  // issue another unfenced delete: closing refreshes the key before a person decides again.
+  let deleteUnconfirmed = $state(false);
 
   // While the editor is open the key is read again, to see whether the application wrote it.
   const watchQuery = createQuery(
@@ -215,6 +218,7 @@
   function startDeleting(): void {
     if (stored === undefined) return;
     deleteFence = stored;
+    deleteUnconfirmed = false;
     deleteMutation.reset();
     confirmDelete = true;
   }
@@ -223,6 +227,13 @@
   function cancelDeleting(): void {
     deleteMutation.reset();
     deleteFence = undefined;
+    deleteUnconfirmed = false;
+  }
+
+  function closeUnconfirmedDelete(): void {
+    confirmDelete = false;
+    cancelDeleting();
+    void refresh();
   }
 
   async function refresh(): Promise<void> {
@@ -261,9 +272,10 @@
     key: string,
     expected: Uint8Array,
     operation: { readonly type: 'put'; readonly value: Uint8Array } | { readonly type: 'delete' },
+    conditional = conditionalBatch,
   ): Promise<void> {
-    if (conditionalBatch === undefined) throw new WriteRefusedError(copy.capabilityUnknown);
-    if (conditionalBatch === false) {
+    if (conditional === undefined) throw new WriteRefusedError(copy.capabilityUnknown);
+    if (conditional === false) {
       if (operation.type === 'put') await storagePut(client, key, operation.value);
       else await storageDelete(client, key);
       return;
@@ -309,11 +321,15 @@
     undefined,
   );
 
-  const deleteMutation = createMutation<void, unknown, { key: string; expected: Uint8Array }>(
+  const deleteMutation = createMutation<
+    void,
+    unknown,
+    { key: string; expected: Uint8Array; conditional: boolean | undefined }
+  >(
     () => ({
-      mutationFn: async ({ key, expected }) => {
+      mutationFn: async ({ key, expected, conditional }) => {
         assertWritable(key);
-        await write(key, expected, { type: 'delete' });
+        await write(key, expected, { type: 'delete' }, conditional);
       },
       onSuccess: async (_result, { key }) => {
         confirmDelete = false;
@@ -323,7 +339,9 @@
         await refresh();
       },
       // The confirmation keeps and explains the failure, so the default toast would repeat it.
-      onError: () => undefined,
+      onError: (error, { conditional }) => {
+        if (conditional === false && isNetworkFailure(error)) deleteUnconfirmed = true;
+      },
     }),
     undefined,
   );
@@ -558,15 +576,30 @@
   busy={deleteMutation.isPending}
   busyLabel="Deleting…"
   closeOnConfirm={false}
-  errorTitle={deleteMutation.isError ? copy.deleteFailedTitle : undefined}
+  errorTitle={deleteMutation.isError
+    ? deleteUnconfirmed
+      ? copy.deleteUnconfirmedTitle
+      : copy.deleteFailedTitle
+    : undefined}
   error={deleteMutation.isError
-    ? isNetworkFailure(deleteMutation.error)
-      ? faultTreatment(deleteMutation.error).message
-      : `${copy.deleteFailed} ${messageOf(deleteMutation.error)}`
+    ? deleteUnconfirmed
+      ? copy.deleteUnconfirmed
+      : isNetworkFailure(deleteMutation.error)
+        ? faultTreatment(deleteMutation.error).message
+        : `${copy.deleteFailed} ${messageOf(deleteMutation.error)}`
+    : undefined}
+  errorAction={deleteUnconfirmed
+    ? { label: copy.closeAndRefresh, onAction: closeUnconfirmedDelete }
     : undefined}
   onCancel={cancelDeleting}
   onConfirm={() => {
-    if (deleteFence !== undefined) deleteMutation.mutate({ key: entry.key, expected: deleteFence });
+    if (deleteFence !== undefined) {
+      deleteMutation.mutate({
+        key: entry.key,
+        expected: deleteFence,
+        conditional: conditionalBatch,
+      });
+    }
   }}
 >
   {#snippet confirmIcon()}<Trash2 aria-hidden="true" size={14} />{/snippet}

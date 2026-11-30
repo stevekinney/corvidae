@@ -33,6 +33,8 @@ export interface StorageServerControl {
   refuseWrites: boolean;
   /** Makes every write fail before a server answers. */
   writeNetworkError: TypeError | undefined;
+  /** Applies a write, then loses its reply, as a committed request whose result is unknown to the caller. */
+  loseWriteReply: boolean;
   /** Fails a scan that carries a cursor (`gt`), so the first page reads and the next does not. */
   pageStatus: number | undefined;
   /** Fails a read of one key's value with this status. */
@@ -110,6 +112,7 @@ export function serveStorage(options: StorageServerOptions): {
     scanStatus: options.scanStatus,
     refuseWrites: false,
     writeNetworkError: undefined,
+    loseWriteReply: false,
     pageStatus: undefined,
     valueStatus: undefined,
     holdValues: false,
@@ -249,10 +252,12 @@ export function serveStorage(options: StorageServerOptions): {
     const key = decodeURIComponent(url.pathname.replace('/v1/storage/', ''));
     if (call.method === 'PUT') {
       store.set(key, new TextEncoder().encode(call.body ?? ''));
+      if (control.loseWriteReply) throw new TypeError('Failed to fetch');
       return new Response(null, { status: 204 });
     }
     if (call.method === 'DELETE') {
       store.delete(key);
+      if (control.loseWriteReply) throw new TypeError('Failed to fetch');
       return new Response(null, { status: 204 });
     }
     return new Response('unexpected', { status: 500 });
