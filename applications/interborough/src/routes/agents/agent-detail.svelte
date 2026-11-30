@@ -37,6 +37,7 @@
   import {
     Alert,
     Button,
+    Callout,
     PageHeader,
     StaleRegion,
     StatusDot,
@@ -54,6 +55,7 @@
   import { usePageLabel } from '../../app/breadcrumbs.svelte.ts';
   import { AGENT_EDITOR_COPY, AGENT_PAGE_COPY } from '../../app/copy/agents.ts';
   import { CHAT_COPY } from '../../app/copy/chat.ts';
+  import { MEMORY_COPY } from '../../app/copy/memory.ts';
   import { chatReadiness, CHAT_READINESS_PATHS } from '../../app/first-run.ts';
   import {
     agentDuplicatePath,
@@ -661,8 +663,17 @@
           <AgentHooks {id} name={name ?? id} />
         </Tabs.Panel>
         <Tabs.Panel value="memory">
-          {@render unavailableBanner()}
-          <AgentMemory />
+          {#if unavailable && plugin !== null}
+            <Callout
+              variant="neutral"
+              semantic="note"
+              title={MEMORY_COPY.unavailable.title(name ?? id)}
+              data-testid="agent-memory-unavailable"
+            >
+              {MEMORY_COPY.unavailable.description(pluginTitle)}
+            </Callout>
+          {/if}
+          <AgentMemory readOnly={unavailable} />
         </Tabs.Panel>
         <Tabs.Panel value="settings">
           {@render unavailableBanner()}

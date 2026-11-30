@@ -8,6 +8,12 @@ export type MemoryDeletionState = 'completed' | 'pending' | 'exempt' | 'failed' 
  * view's (`VIEW_COPY.agents`).
  */
 export const MEMORY_COPY = {
+  unavailable: {
+    title: (agent: string): string => `${agent} isn't available`,
+    description: (plugin: string): string =>
+      `Its plugin, ${plugin}, is disabled. Memories stay readable and exportable; adding, correcting and forgetting wait until ${plugin} is enabled.`,
+    actionReason: 'This agent’s plugin is disabled. Enable it to change its memories.',
+  },
   /** The link on an agent's page that opens its memory. */
   link: 'Memory',
   heading: {
