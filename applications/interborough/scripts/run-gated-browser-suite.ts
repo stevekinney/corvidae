@@ -23,7 +23,11 @@ import { readSourceInfo, UNKNOWN_COMMIT } from '../src/host/build-info.ts';
 import { serveProblem } from '../src/host/supervisor.ts';
 import { buildApplication } from './build.ts';
 import { inProcessGroup, portIsFree } from './design-review-capture.ts';
-import { END_TO_END_PORT_COUNT, endToEndPortOverride } from './environment-configuration.ts';
+import {
+  END_TO_END_PORT_COUNT,
+  endToEndPortOverride,
+  usesOwnedHost,
+} from './environment-configuration.ts';
 
 const applicationDirectory = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -150,6 +154,8 @@ async function runPlaywrightChild(argv: readonly string[]): Promise<number> {
   if (argv.some((argument) => ['--list', '--help', '-h', '--version', '-V'].includes(argument))) {
     return runPlaywright(argv);
   }
+  // The capture that owns the host built this checkout and serves it, so this launch builds nothing.
+  if (usesOwnedHost()) return runPlaywright(argv);
 
   const buildDirectory = await mkdtemp(join(tmpdir(), 'interborough-browser-build-'));
   try {
