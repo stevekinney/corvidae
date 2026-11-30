@@ -39,7 +39,7 @@ describe('the filter of the Models table', () => {
 
     await rerender(props(catalog(20)));
 
-    await waitFor(() => expect(queryByLabelText(MODELS_COPY.models.filterLabel)).toBeNull());
-    expect(container.querySelectorAll('tbody tr')).toHaveLength(20);
+    await waitFor(() => expect(container.querySelectorAll('tbody tr')).toHaveLength(20));
+    expect(queryByLabelText(MODELS_COPY.models.filterLabel)?.outerHTML ?? null).toBeNull();
   });
 });
