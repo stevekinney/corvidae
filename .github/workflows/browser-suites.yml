@@ -89,6 +89,8 @@ jobs:
       matrix:
         shard: [1, 2, 3, 4]
     env:
+      CINDER_VISUAL_DIFF: capture
+      CINDER_VISUAL_CAPTURE_DIRECTORY: scripts/browser-fixtures/test-results/fixture-screenshots
       # The task's hash holds the shard and the image, so a shard replays only a run of the same
       # slice on the same renderer (`//#ci:browser-fixtures` in `turbo.json`).
       PLAYWRIGHT_BASE_IMAGE: mcr.microsoft.com/playwright:v1.63.0-jammy
@@ -128,6 +130,15 @@ jobs:
           TURBO_ENV_MODE: strict
           CI_REPLAY_IMAGE: mcr.microsoft.com/playwright:v1.63.0-jammy
           CI_REPLAY_SELECTION: shard=${{ matrix.shard }}
+      # Keep the fixture captures on successful runs and retain available captures on failure.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        with:
+          name: fixture-captures-${{ matrix.shard }}
+          path: scripts/browser-fixtures/test-results/fixture-screenshots/**/*.png
+          retention-days: 14
+          if-no-files-found: ignore
       # A failed report upload must not fail the suite's job.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ failure() }}
@@ -178,6 +189,9 @@ jobs:
     timeout-minutes: 60
     container:
       image: mcr.microsoft.com/playwright:v1.63.0-jammy
+    env:
+      CINDER_VISUAL_DIFF: capture
+      CINDER_VISUAL_CAPTURE_DIRECTORY: browser/test-results/fixture-screenshots
     steps:
       # The image has neither Git (which `actions/checkout` needs for a repository rather than a
       # tarball) nor `unzip` (which `setup-bun` needs), nor `make`, `g++` and `python3` (which `node-gyp`
@@ -209,6 +223,15 @@ jobs:
       - run: bun scripts/chef/ci-replay.ts run -- bunx turbo run test:browser --filter=@lostgradient/terminal
         env:
           CI_REPLAY_TOKEN: ${{ github.token }}
+      # Keep the Terminal captures on successful runs and retain available captures on failure.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        with:
+          name: terminal-captures
+          path: components/terminal/browser/test-results/fixture-screenshots/**/*.png
+          retention-days: 14
+          if-no-files-found: ignore
       # A failed report upload must not fail the suite's job.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ failure() }}

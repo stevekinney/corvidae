@@ -88,13 +88,34 @@ describe('the browser suites workflow', () => {
   });
 
   test('does not set retired screenshot comparison modes in fixture jobs', () => {
-    for (const [job, source] of [
-      ['fixtures', workflow],
-      ['packages', workflow],
-      ['fixtures', targetedWorkflow],
-    ] as const) {
-      expect(jobText(job, source)).not.toContain('CINDER_VISUAL_DIFF');
+    for (const job of ['fixtures', 'packages']) {
+      expect(jobText(job)).toMatch(/CINDER_VISUAL_DIFF: capture\n/u);
     }
+    expect(jobText('fixtures', targetedWorkflow)).not.toContain('CINDER_VISUAL_DIFF');
+  });
+
+  test.each([
+    ['fixtures', '//#ci:browser-fixtures', '', 'scripts/browser-fixtures/test-results'],
+    [
+      'packages',
+      '@lostgradient/terminal#test:browser',
+      'components/terminal/',
+      'browser/test-results',
+    ],
+  ])('retains the %s captures on success and on a cache hit', (job, taskId, prefix, results) => {
+    const text = jobText(job);
+    const capture = `${results}/fixture-screenshots`;
+    const artifact = text
+      .split('actions/upload-artifact@')
+      .find((step) => step.includes(`${prefix}${capture}/**/*.png`));
+    expect(text).toContain(`CINDER_VISUAL_CAPTURE_DIRECTORY: ${capture}\n`);
+    expect(artifact).toContain('if: ${{ !cancelled() }}');
+    expect(artifact).toContain(`${prefix}${capture}/**/*.png`);
+
+    const configuration = JSON.parse(readFileSync(resolve(REPOSITORY_ROOT, 'turbo.json'), 'utf8'));
+    const task = configuration.tasks[taskId];
+    expect(task.env).toContain('CINDER_VISUAL_CAPTURE_DIRECTORY');
+    expect(task.outputs).toContain(job === 'fixtures' ? `${results}/**` : `${capture}/**`);
   });
 
   // COR-2080: the specs moved into the chat, editor and terminal packages run only through their
