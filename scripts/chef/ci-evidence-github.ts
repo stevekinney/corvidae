@@ -372,15 +372,17 @@ function completedJobs(
 }
 
 /**
- * The failed jobs of a failed attempt, or nothing when the jobs cannot be read, a job was cancelled
- * or unfinished, or no job failed: a run whose failure is unexplained is never covered.
+ * The failed jobs of a failed attempt, or nothing when the jobs cannot be read, a job is unfinished
+ * or ended in an unrecognised way, or no job failed: a run whose failure is unexplained is never
+ * covered. A cancelled job is unread, not discarded evidence: it is named in `unreadJobs` beside
+ * the failed jobs, and `sharedFailureProblem` refuses to cover a run that has any.
  */
 function failedJobsOf(
   raw: RawCommandTransport,
   request: CiEvidenceRequest,
   runId: number,
   attempt: number,
-): { failedJobs?: string[] } {
+): { failedJobs?: string[]; unreadJobs?: string[] } {
   try {
     const current = pages(
       raw,
@@ -390,13 +392,19 @@ function failedJobsOf(
     );
     const records = completedJobs(raw, request, runId, attempt, current);
     const failed = records.filter((job) => ['failure', 'timed_out'].includes(text(job.conclusion)));
+    const unread = records.filter((job) => text(job.conclusion) === 'cancelled');
     const settled = records.every(
       (job) =>
         text(job.status) === 'completed' &&
-        ['failure', 'timed_out', 'success', 'skipped'].includes(text(job.conclusion)),
+        ['failure', 'timed_out', 'success', 'skipped', 'cancelled'].includes(text(job.conclusion)),
     );
     if (!settled || failed.length === 0) return {};
-    return { failedJobs: failed.map((job) => text(job.name)).toSorted() };
+    return {
+      failedJobs: failed.map((job) => text(job.name)).toSorted(),
+      ...(unread.length === 0
+        ? {}
+        : { unreadJobs: unread.map((job) => text(job.name)).toSorted() }),
+    };
   } catch {
     return {};
   }

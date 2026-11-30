@@ -34,7 +34,7 @@ export type EmptyStateAction = {
    * The button's emphasis. The first action is the primary one and every later one is secondary
    * unless this says otherwise.
    */
-  variant?: 'primary' | 'secondary';
+  variant?: 'primary' | 'secondary' | 'ghost';
   /** A leading icon, such as the "+" of a create action. Decorative: the label names the action. */
   icon?: Snippet;
   /**

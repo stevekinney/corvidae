@@ -112,7 +112,9 @@ export function sharedFailureProblem(
   if (observation.id !== first.runId || observation.attempt !== first.attempt)
     return `shared failures were accepted for run ${first.runId} attempt ${first.attempt}, not run ${observation.id} attempt ${observation.attempt}`;
   if (observation.failedJobs === undefined)
-    return `the failed jobs of run ${observation.id} could not be read, or one was cancelled`;
+    return `the failed jobs of run ${observation.id} could not be read`;
+  if (observation.unreadJobs !== undefined && observation.unreadJobs.length > 0)
+    return `run ${observation.id} has cancelled jobs whose outcome is unread, so it cannot be covered: ${observation.unreadJobs.join(', ')}`;
   const failed = observation.failedJobs.filter((job) => job !== AGGREGATE_JOB);
   if (failed.length === 0)
     return `run ${observation.id} failed only at "${AGGREGATE_JOB}": no shared failure explains it`;

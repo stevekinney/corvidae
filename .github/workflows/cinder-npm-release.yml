@@ -14,6 +14,7 @@ on:
           - cinder-mcp
           - armorer
           - conversationalist
+          - hoard
           - bungalow
           - operative
           - storage
@@ -67,6 +68,9 @@ on:
       mcp-version:
         description: Published MCP dependency version for Backchannel MCP.
         type: string
+      hoard-version:
+        description: Published Hoard dependency version for Bungalow (a dry run packs this version of Hoard).
+        type: string
       publish:
         description: Publish the tested tarball from protected main.
         type: boolean
@@ -103,6 +107,7 @@ jobs:
       BACKCHANNEL_VERSION: ${{ inputs.backchannel-version }}
       BACKCHANNEL_SVELTE_VERSION: ${{ inputs.backchannel-svelte-version }}
       MCP_VERSION: ${{ inputs.mcp-version }}
+      HOARD_VERSION: ${{ inputs.hoard-version }}
     steps:
       - name: Validate release inputs
         id: inputs
@@ -110,7 +115,7 @@ jobs:
           PUBLISH: ${{ inputs.publish }}
         run: |
           case "$PACKAGE" in
-            markdown|cinder|editor|chat|cinder-mcp|bungalow|operative|storage|storage-postgres|storage-d1|storage-cloudflare|credentials|workerd-testing|backchannel|backchannel-svelte|mcp|backchannel-mcp|velveteen|api-key-settings|connected-apps)
+            markdown|cinder|editor|chat|cinder-mcp|hoard|bungalow|operative|storage|storage-postgres|storage-d1|storage-cloudflare|credentials|workerd-testing|backchannel|backchannel-svelte|mcp|backchannel-mcp|velveteen|api-key-settings|connected-apps)
               npm_name="@lostgradient/$PACKAGE"
               tarball="lostgradient-$PACKAGE-$VERSION.tgz"
               ;;
@@ -168,6 +173,10 @@ jobs:
             echo '::error::Set mcp-version to the published MCP version.'
             exit 1
           fi
+          if [[ "$PACKAGE" == bungalow && -z "$HOARD_VERSION" ]]; then
+            echo '::error::Set hoard-version to the published Hoard version.'
+            exit 1
+          fi
           # A dry run packs the unpublished packages beneath the one it tests, so it needs their inputs.
           if [[ "$PUBLISH" != true ]] && [[ "$PACKAGE" == backchannel-svelte || "$PACKAGE" == backchannel-mcp ]] && [[ -z "$CREDENTIALS_VERSION" ]]; then
             echo '::error::Set credentials-version so the dry run can pack Backchannel.'
@@ -214,8 +223,8 @@ jobs:
             cinder-mcp)
               bun packages/cinder-mcp/scripts/pack-release.ts --version "$VERSION" --cinder-version "$CINDER_VERSION" --outdir "$output" > "$output/receipt.json"
               ;;
-            armorer|conversationalist|bungalow|operative|storage|storage-postgres|storage-d1|storage-cloudflare|credentials|workerd-testing|backchannel|backchannel-svelte|mcp|backchannel-mcp|velveteen|api-key-settings|connected-apps)
-              bun scripts/pack-agent-library-release.ts --package "$PACKAGE" --version "$VERSION" --armorer-version "$ARMORER_VERSION" --conversationalist-version "$CONVERSATIONALIST_VERSION" --weft-version "$WEFT_VERSION" --storage-version "$STORAGE_VERSION" --storage-postgres-version "$STORAGE_POSTGRES_VERSION" --credentials-version "$CREDENTIALS_VERSION" --backchannel-version "$BACKCHANNEL_VERSION" --backchannel-svelte-version "$BACKCHANNEL_SVELTE_VERSION" --cinder-version "$CINDER_VERSION" --mcp-version "$MCP_VERSION" --outdir "$output" > "$output/receipt.json"
+            armorer|conversationalist|hoard|bungalow|operative|storage|storage-postgres|storage-d1|storage-cloudflare|credentials|workerd-testing|backchannel|backchannel-svelte|mcp|backchannel-mcp|velveteen|api-key-settings|connected-apps)
+              bun scripts/pack-agent-library-release.ts --package "$PACKAGE" --version "$VERSION" --armorer-version "$ARMORER_VERSION" --conversationalist-version "$CONVERSATIONALIST_VERSION" --weft-version "$WEFT_VERSION" --storage-version "$STORAGE_VERSION" --storage-postgres-version "$STORAGE_POSTGRES_VERSION" --credentials-version "$CREDENTIALS_VERSION" --backchannel-version "$BACKCHANNEL_VERSION" --backchannel-svelte-version "$BACKCHANNEL_SVELTE_VERSION" --cinder-version "$CINDER_VERSION" --mcp-version "$MCP_VERSION" --hoard-version "$HOARD_VERSION" --outdir "$output" > "$output/receipt.json"
               ;;
           esac
           tarball="$output/$TARBALL"
@@ -261,10 +270,11 @@ jobs:
           CREDENTIALS_VERSION: ${{ inputs.credentials-version }}
           BACKCHANNEL_VERSION: ${{ inputs.backchannel-version }}
           MCP_VERSION: ${{ inputs.mcp-version }}
+          HOARD_VERSION: ${{ inputs.hoard-version }}
         run: |
           tarball="$RUNNER_TEMP/cinder-npm-package/$TARBALL"
           case "$PACKAGE" in
-            armorer|conversationalist|bungalow|operative|storage|storage-postgres|storage-d1|storage-cloudflare|credentials|workerd-testing|backchannel|backchannel-svelte|mcp|backchannel-mcp|velveteen|api-key-settings|connected-apps)
+            armorer|conversationalist|hoard|bungalow|operative|storage|storage-postgres|storage-d1|storage-cloudflare|credentials|workerd-testing|backchannel|backchannel-svelte|mcp|backchannel-mcp|velveteen|api-key-settings|connected-apps)
               dependencies=()
               if [[ "$PACKAGE" == storage-postgres || "$PACKAGE" == storage-d1 || "$PACKAGE" == storage-cloudflare || "$PACKAGE" == credentials || "$PACKAGE" == mcp || "$PACKAGE" == backchannel-mcp ]] && [[ "$PUBLISH" != true ]]; then
                 staging="$RUNNER_TEMP/storage-dependency"
@@ -281,6 +291,12 @@ jobs:
                 staging="$RUNNER_TEMP/mcp-dependency"
                 bun scripts/pack-agent-library-release.ts --package mcp --version "$MCP_VERSION" --storage-version "$STORAGE_VERSION" --storage-postgres-version "$STORAGE_POSTGRES_VERSION" --outdir "$staging"
                 dependencies+=("$staging/lostgradient-mcp-$MCP_VERSION.tgz")
+              fi
+              # Bungalow installs the Hoard this commit builds, since npm may not hold it yet.
+              if [[ "$PACKAGE" == bungalow && "$PUBLISH" != true ]]; then
+                staging="$RUNNER_TEMP/hoard-dependency"
+                bun scripts/pack-agent-library-release.ts --package hoard --version "$HOARD_VERSION" --outdir "$staging"
+                dependencies+=("$staging/lostgradient-hoard-$HOARD_VERSION.tgz")
               fi
               if [[ "$PACKAGE" == conversationalist && "$PUBLISH" != true ]]; then
                 staging="$RUNNER_TEMP/armorer-dependency"

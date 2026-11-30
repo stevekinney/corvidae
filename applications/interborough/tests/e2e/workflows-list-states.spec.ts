@@ -274,6 +274,11 @@ for (const width of [1280, 768, 375]) {
       const empty = page.getByTestId('workflows-empty');
       await expect(empty.getByTestId('workflows-file-hint')).toHaveText(/Or add a file to .+\./);
       await expect(empty.locator('.cinder-empty-state-action > a')).toHaveCount(2);
+      await captureForDesignReview(page, {
+        route: '/workflows',
+        state: connected ? 'first use with a provider' : 'first use without a provider',
+        source: SOURCE,
+      });
       if (!connected) {
         await expect(internal(page)).toHaveCount(0);
         await expect(ask(page)).toHaveAttribute('aria-disabled', 'true');
@@ -284,12 +289,37 @@ for (const width of [1280, 768, 375]) {
       } else {
         await expect(internal(page)).toBeVisible();
         await expect(ask(page)).toBeEnabled();
+        const askIcon = ask(page).locator('.cinder-button__icon > svg');
+        await expect(askIcon).toBeVisible();
+        const geometry = await askIcon.evaluate((icon) => {
+          const action = icon.closest('a');
+          const slot = icon.parentElement;
+          if (action === null || slot === null) return null;
+          const walker = document.createTreeWalker(action, NodeFilter.SHOW_TEXT);
+          let label: Node | null;
+          while ((label = walker.nextNode()) !== null)
+            if (label.textContent?.trim() === 'Ask an agent to write one') {
+              const range = document.createRange();
+              range.selectNode(label);
+              const labelBox = range.getBoundingClientRect();
+              const iconBox = icon.getBoundingClientRect();
+              return {
+                icon: { left: iconBox.left, right: iconBox.right, width: iconBox.width },
+                label: { left: labelBox.left, right: labelBox.right, width: labelBox.width },
+                leadingSlot: slot.classList.contains('cinder-button__icon'),
+              };
+            }
+          return null;
+        });
+        if (geometry === null) throw new Error('Expected the Ask action icon and visible label.');
+        expect(geometry.leadingSlot).toBe(true);
+        expect(geometry.icon.width).toBeGreaterThan(0);
+        expect(geometry.label.width).toBeGreaterThan(0);
+        if (geometry.icon.right >= geometry.label.left)
+          throw new Error(
+            `Expected the Ask glyph before its label; icon ${JSON.stringify(geometry.icon)}, label ${JSON.stringify(geometry.label)}.`,
+          );
       }
-      await captureForDesignReview(page, {
-        route: '/workflows',
-        state: connected ? 'first use with a provider' : 'first use without a provider',
-        source: SOURCE,
-      });
       if (connected) {
         await ask(page).click();
         await expect(page.getByRole('heading', { level: 1 })).toHaveText(
@@ -361,6 +391,42 @@ for (const width of [1280, 768, 375]) {
     }
   });
 }
+
+test('/workflows truncates the Order refund comma diagnostic on Cinder’s one meta line (61h)', async ({
+  page,
+}) => {
+  await openWorkflows(page, 320);
+  const refund = row(page, 'order-refund');
+  const problem = refund.getByTestId('workflow-problem');
+  await expect(problem).toHaveText('order-refund.json, line 12: expected a comma.');
+  const metrics = await problem.evaluate((element) => {
+    const meta = element.closest('.cinder-stacked-list-item__meta');
+    const line = element.closest('.cinder-stacked-list-item__line-two');
+    if (meta === null || line === null)
+      throw new Error('Expected the diagnostic in Cinder’s meta line.');
+    const metaStyle = getComputedStyle(meta);
+    return {
+      clientWidth: meta.clientWidth,
+      scrollWidth: meta.scrollWidth,
+      overflow: metaStyle.overflow,
+      textOverflow: metaStyle.textOverflow,
+      whiteSpace: metaStyle.whiteSpace,
+      lineHeight: Number.parseFloat(metaStyle.lineHeight),
+      height: meta.getBoundingClientRect().height,
+    };
+  });
+  expect(metrics.clientWidth).toBeGreaterThan(0);
+  expect(metrics.scrollWidth).toBeGreaterThan(metrics.clientWidth);
+  expect(metrics.overflow).toBe('hidden');
+  expect(metrics.textOverflow).toBe('ellipsis');
+  expect(metrics.whiteSpace).toBe('nowrap');
+  expect(metrics.height).toBeLessThanOrEqual(metrics.lineHeight + 1);
+  await captureForDesignReview(page, {
+    route: '/workflows',
+    state: 'long invalid workflow diagnostic',
+    source: SOURCE,
+  });
+});
 
 test('/workflows: independently scheduled workflows enter Starts results (60c)', async ({
   page,

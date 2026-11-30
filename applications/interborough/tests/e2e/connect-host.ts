@@ -53,6 +53,14 @@ export type ConnectHostOptions = {
   readonly port: number;
   readonly onStartupResource?: (stop: () => Promise<void>) => void;
   readonly signal?: AbortSignal;
+  /**
+   * The signal the end-to-end server's startup handler has received, if any. A supervisor that
+   * exits before it listens because that handler stopped it exits with 0, and the error then names
+   * the signal instead of an exit code that looks like the supervisor's own doing (COR-2787).
+   */
+  readonly startupSignal?: () => NodeJS.Signals | undefined;
+  /** The script that runs as the supervisor; the real one unless a test stands in for it. */
+  readonly supervisor?: string;
 };
 
 const SUPERVISOR = join(import.meta.dir, '..', '..', 'src', 'host', 'supervisor.ts');
@@ -109,17 +117,20 @@ export async function startConnectHost(options: ConnectHostOptions): Promise<Con
     oauth = await startOAuthMcpServer();
     pets = await startPetsService();
     signal?.throwIfAborted();
-    const startedSupervisor = Bun.spawn([process.execPath, '--no-install', SUPERVISOR, 'serve'], {
-      env: {
-        ...process.env,
-        INTERBOROUGH_HOME: options.home,
-        INTERBOROUGH_PORT: String(options.port),
-        INTERBOROUGH_BUILD_DIRECTORY: options.buildDirectory,
+    const startedSupervisor = Bun.spawn(
+      [process.execPath, '--no-install', options.supervisor ?? SUPERVISOR, 'serve'],
+      {
+        env: {
+          ...process.env,
+          INTERBOROUGH_HOME: options.home,
+          INTERBOROUGH_PORT: String(options.port),
+          INTERBOROUGH_BUILD_DIRECTORY: options.buildDirectory,
+        },
+        stdin: 'ignore',
+        stdout: 'pipe',
+        stderr: 'pipe',
       },
-      stdin: 'ignore',
-      stdout: 'pipe',
-      stderr: 'pipe',
-    });
+    );
     let stopped = false;
     const stop = async (): Promise<void> => {
       if (stopped) return;
@@ -154,8 +165,11 @@ export async function startConnectHost(options: ConnectHostOptions): Promise<Con
             new Error(`The connect host's port ${String(options.port)} is occupied.`),
             { code: 'EADDRINUSE' },
           );
+        const interrupted = options.startupSignal?.();
         throw new Error(
-          `The connect host's supervisor exited with ${String(code)} before it listened.`,
+          interrupted === undefined
+            ? `The connect host's supervisor exited with ${String(code)} before it listened.`
+            : `The connect host's startup was stopped by ${interrupted}, so its supervisor exited with ${String(code)} before it listened.`,
         );
       }),
     ]);

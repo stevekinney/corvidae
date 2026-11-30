@@ -120,6 +120,14 @@ const RUN_STEP = /^([^\t]+)\t.*?##\[group\]Run (.+)\s*$/;
 const STEP_FAILURE = /^([^\t]+)\t.*?##\[error\]Process completed with exit code \d+\./;
 /** A Playwright failure heading, `  1) [chromium] › tests/e2e/x.spec.ts:69:3 › title`. */
 const PLAYWRIGHT_FAILURE = /^([^\t]+)\t.*?\s\d+\) \[[\w-]+\] › (.+?)\s*$/;
+/** Playwright's locator assertion diagnostic, indented beneath a named failure. */
+const PLAYWRIGHT_ASSERTION = /^([^\t]+)\t.*?\s{5}Error: expect\(locator\)\..+ failed\s*$/;
+/** The locator detail immediately preceding Playwright's generic Expected diagnostic. */
+const PLAYWRIGHT_LOCATOR = /^([^\t]+)\t.*?\s{5}Locator: /;
+/** Playwright's expected detail, which immediately follows the locator at the same indentation. */
+const PLAYWRIGHT_EXPECTED = /^([^\t]+)\t.*?\s{5}Expected: /;
+/** An empty GitHub Actions message, including Turbo's empty provider-prefixed output. */
+const LOG_BLANK = /^[^\t]+\t.*?(?:\t\S+\s*|\/\/[^\s]*:\s*)$/;
 
 interface TestEvidence {
   job: string;
@@ -136,6 +144,8 @@ interface TestContext {
   task?: string | undefined;
   file?: string | undefined;
   assertion?: { message: string; expected?: string | undefined } | undefined;
+  /** The contiguous Playwright detail currently attributable to a named failure. */
+  playwrightDetail?: 'heading' | 'assertion' | 'locator' | undefined;
   unparseable?: boolean | undefined;
 }
 
@@ -211,13 +221,52 @@ function testEvidence(log: string): TestEvidence[] {
       else markUnknown(assertion[1] ?? '', context);
       continue;
     }
-    const expected = BUN_EXPECTED.exec(line);
-    if (expected !== null) {
-      const job = expected[1] ?? '';
+    const playwright = PLAYWRIGHT_FAILURE.exec(line);
+    if (playwright !== null) {
+      const job = playwright[1] ?? '';
       const context = contexts.get(job);
-      if (context?.file !== undefined && context.assertion !== undefined) {
-        context.assertion.expected = expected[2] ?? '';
+      if (context !== undefined) {
+        found.push({
+          job,
+          step: context.step,
+          command: context.command,
+          identity: playwright[2] ?? '',
+        });
+        context.playwrightDetail = 'heading';
       } else markUnknown(job, context);
+      continue;
+    }
+    const expected = BUN_EXPECTED.exec(line);
+    const playwrightAssertion = PLAYWRIGHT_ASSERTION.exec(line);
+    const playwrightLocator = PLAYWRIGHT_LOCATOR.exec(line);
+    const playwrightExpected = PLAYWRIGHT_EXPECTED.exec(line);
+    const lineJob = line.split('\t', 1)[0] ?? '';
+    const detailContext = contexts.get(lineJob);
+    if (detailContext?.playwrightDetail !== undefined) {
+      if (detailContext.playwrightDetail === 'locator') {
+        if (playwrightExpected !== null) {
+          detailContext.playwrightDetail = undefined;
+          continue;
+        }
+        detailContext.playwrightDetail = undefined;
+      }
+      if (LOG_BLANK.test(line)) continue;
+      if (playwrightAssertion !== null && detailContext.playwrightDetail === 'heading') {
+        detailContext.playwrightDetail = 'assertion';
+        continue;
+      }
+      if (playwrightLocator !== null && detailContext.playwrightDetail === 'assertion') {
+        detailContext.playwrightDetail = 'locator';
+        continue;
+      }
+      detailContext.playwrightDetail = undefined;
+    }
+    if (expected !== null) {
+      const expectedJob = expected[1] ?? '';
+      const expectedContext = contexts.get(expectedJob);
+      if (expectedContext?.file !== undefined && expectedContext.assertion !== undefined) {
+        expectedContext.assertion.expected = expected[2] ?? '';
+      } else markUnknown(expectedJob, expectedContext);
       continue;
     }
     const bun = BUN_FAILURE.exec(line);
@@ -235,20 +284,6 @@ function testEvidence(log: string): TestEvidence[] {
         // `toThrow` assertion's Expected substring leaks through `finish` as a second unknown.
         context.assertion = undefined;
       } else markUnknown(job, context);
-      continue;
-    }
-    const playwright = PLAYWRIGHT_FAILURE.exec(line);
-    if (playwright !== null) {
-      const job = playwright[1] ?? '';
-      const context = contexts.get(job);
-      if (context !== undefined)
-        found.push({
-          job,
-          step: context.step,
-          command: context.command,
-          identity: playwright[2] ?? '',
-        });
-      else markUnknown(job, context);
       continue;
     }
     const error = BUN_ERROR.exec(line);
