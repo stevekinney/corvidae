@@ -606,6 +606,11 @@ export function createAgUiMount(
         );
       }
     }
+    // The peer's durable record is authoritative when this process has no held task. A local
+    // task snapshot can be from the completed model turn that parked the approval, even after a
+    // peer has durably canceled that approval's run.
+    if (SETTLED_TASK_STATES.has(task.status))
+      return json({ runId, status: cancelStatusOfTask(task.status) }, 200);
     // The task had already ended.
     const ended = bureau.tasks.detail(runId);
     if (ended !== undefined) return json({ runId, status: ended.status }, 200);

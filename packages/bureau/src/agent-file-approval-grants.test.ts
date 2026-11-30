@@ -645,6 +645,69 @@ describe('Allow for the rest of this chat, in a tried agent’s chat (COR-1990)'
     }
   });
 
+  it('leaves a tried approval with its owner when peer and owner cancel endpoints race', async () => {
+    const storage = new MemoryStorage();
+    const first = await start(undefined, storage);
+    const second = await start(undefined, storage);
+    plan.tool = 'issue-refund';
+    plan.orderId = 'A1';
+    const tried = await first.bureau.agents.try(
+      {
+        name: 'Sketch',
+        model: KNOWN_MODEL,
+        tools: ['issue-refund'],
+        approvals: { 'issue-refund': 'always' },
+        instructions: 'You are a sketch of an agent.\n',
+      },
+      'Go.',
+      { principal: ALICE },
+    );
+    await waitForTaskState(first.bureau, tried.taskId);
+    expect(pendingOf(second.bureau, tried.taskId)).toEqual([]);
+    const ownerCanceled: unknown[] = [];
+    const peerCanceled: unknown[] = [];
+    const firstSubscription = first.bureau.subscribe('review.canceled', (event) =>
+      ownerCanceled.push(event),
+    );
+    const secondSubscription = second.bureau.subscribe('review.canceled', (event) =>
+      peerCanceled.push(event),
+    );
+    try {
+      const ownerHandler = createBureauHandler(first.bureau, {
+        unauthenticatedAccess: 'allow',
+        agUi: {},
+      });
+      const peerHandler = createBureauHandler(second.bureau, {
+        unauthenticatedAccess: 'allow',
+        agUi: {},
+      });
+      const [ownerResponse, peerResponse] = await Promise.all([
+        ownerHandler(cancelRequest(tried.taskId)),
+        peerHandler(cancelRequest(tried.taskId)),
+      ]);
+
+      expect(ownerResponse.status).toBe(200);
+      expect(peerResponse.status).toBe(200);
+      expect(await ownerResponse.json()).toMatchObject({ runId: tried.taskId, status: 'aborting' });
+      // The peer observes the owner's committed terminal task rather than claiming a cancellation.
+      expect(await peerResponse.json()).toMatchObject({ runId: tried.taskId, status: 'completed' });
+      expect(await first.bureau.tasks.get(tried.taskId)).toMatchObject({ status: 'canceled' });
+      expect(await second.bureau.tasks.get(tried.taskId)).toMatchObject({ status: 'canceled' });
+      const repeatedPeerResponse = await peerHandler(cancelRequest(tried.taskId));
+      expect(repeatedPeerResponse.status).toBe(200);
+      expect(await repeatedPeerResponse.json()).toMatchObject({
+        runId: tried.taskId,
+        status: 'aborted',
+      });
+      expect(ownerCanceled).toHaveLength(1);
+      expect(peerCanceled).toEqual([]);
+      expect(executed).toEqual([]);
+    } finally {
+      firstSubscription.unsubscribe();
+      secondSubscription.unsubscribe();
+    }
+  });
+
   it('reports a conflict when approval consumes the binding before Stop can cancel it', async () => {
     const { bureau, tried } = await tryAsking({ 'issue-refund': 'always' });
     const task = await bureau.tasks.get(tried.taskId);
