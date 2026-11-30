@@ -1513,6 +1513,37 @@ describe('captureDesignReview', () => {
           expect(summary.coverage.missingWitnesses).toHaveLength(2);
         });
 
+        test('a failing first case also skips the other cases selected in the same theme', async () => {
+          const run = witnessRun({ manifest: witnessLine('screens/first-run.png') });
+          const host = ownedHost('file');
+          const failing: CaptureEnvironment = {
+            ...passing(run, host),
+            run: async (command, variables) => {
+              await run.environment.run(command, variables);
+              return 1;
+            },
+          };
+          const sameTheme = {
+            ...witness,
+            row: '12b',
+            name: 'tablet-light',
+            width: 768,
+            title: 'chromium e2e/first-run.spec.ts Home (/) on a tablet (12b) is two columns',
+          };
+          const out = join(directory, 'capture');
+          expect(
+            await captureDesignReview(
+              ['--out', out, '--narrow', '--expect', await planOf([witness, sameTheme, dark])],
+              failing,
+            ),
+          ).toBe(1);
+          expect(run.commands).toHaveLength(1);
+          expect(host.life).toMatchObject({ started: 1, stopped: 1 });
+          const summary = JSON.parse(await readFile(join(out, 'summary.json'), 'utf8'));
+          expect(summary.stoppedAt).toMatchObject({ row: '12a', name: 'phone-light' });
+          expect(summary.coverage.missingWitnesses).toHaveLength(3);
+        });
+
         test('a passing first case runs once on the owned host, then the rest of the conditions use that host', async () => {
           const run = witnessRun({
             manifest: [

@@ -33,7 +33,7 @@ const GRACEFUL_SHUTDOWN_MILLISECONDS = 10_000;
  * The child keeps writing to this pipe for as long as it runs, so the reader keeps draining it after
  * the line arrives: a pipe nobody reads is a closed pipe, and the next write ends the server (EPIPE).
  */
-async function waitForReady(
+export async function waitForReady(
   child: Bun.Subprocess<'ignore', 'pipe', 'inherit'>,
   pattern: RegExp,
 ): Promise<void> {
