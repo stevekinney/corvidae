@@ -88,17 +88,17 @@ const RESOLVE_SCHEMA = {
 
 const TEST_FILE = /\.(test|spec)\.[cm]?[jt]sx?$/;
 
-// scripts/bun-test.ts exits 75 when the test pool is busy and 70 when the hang guard fires: neither
-// says anything about the test, so only exit 1 with a (fail) line under the pinned file counts.
+// scripts/bun-test.ts exits 70 when the hang guard fires: that says nothing about the test, so only
+// exit 1 with a (fail) line under the pinned file counts.
 // Kept equal to the same function in deliver-issue.js.
-const NOT_A_RESULT = [70, 75];
+const NOT_A_RESULT = [70];
 
 /** null when the pin ran and proved the test; else the reason it did not. */
 function pinProblem(pin, test) {
   if (pin.priorHead !== test.failsOn || pin.newHead !== test.passesOn)
     return 'regression test was proven at the wrong commits';
   if (NOT_A_RESULT.includes(pin.priorExitCode) || NOT_A_RESULT.includes(pin.newExitCode))
-    return `pin did not run: regression test exited ${pin.priorExitCode} then ${pin.newExitCode} (busy pool or hang guard)`;
+    return `pin did not run: regression test exited ${pin.priorExitCode} then ${pin.newExitCode} (hang guard)`;
   if (pin.priorExitCode === 0)
     return `regression test passes on the pre-fix head ${test.failsOn}, so it pins nothing`;
   const output = typeof pin.priorOutput === 'string' ? pin.priorOutput : '';
@@ -194,7 +194,7 @@ const answered = await agent(
     classFix
       ? `CLASS_FIX: the class ${classified.repeating.join(', ')} already repeated across rounds, so a point fix is refused. For the threads of that class the criterion is a test that enumerates every entry point of the class (every route, exported boundary or hook it can reach), not the one instance; return entryPoints, the entry points it covers.`
       : 'Fix each instance the threads name.',
-    `Whenever you push a fix, write the regression test first, run it on the pre-fix head ${classified.head} (it must fail there), and return regressionTest: path (the test file), failsOn (${classified.head}) and passesOn (the pushed head). Never edit a test to make it pass. Run only the test files you changed and the tests beside each changed source file, through the pooled wrapper with a bounded wait (\`CORVIDAE_TEST_POOL_WAIT_SECONDS=300 bun scripts/bun-test.ts <files>\`), plus \`bun run lint:root\`, because CI on the branch is the full evidence (owner decision, 2026-11-16). Never wait for a CI run. Fix every failure. Each fix gets a regression test that fails without it. Batch all fixes into one commit and push once.`,
+    `Whenever you push a fix, write the regression test first, run it on the pre-fix head ${classified.head} (it must fail there), and return regressionTest: path (the test file), failsOn (${classified.head}) and passesOn (the pushed head). Never edit a test to make it pass. Run only the test files you changed and the tests beside each changed source file, through the wrapper (\`bun scripts/bun-test.ts <files>\`), plus \`bun run lint:root\`, because CI on the branch is the full evidence (owner decision, 2026-11-16). Never wait for a CI run. Fix every failure. Each fix gets a regression test that fails without it. Batch all fixes into one commit and push once.`,
     'Return round, answered thread ids, fixedHead (the pushed head, or the unchanged head when nothing was fixed), open thread ids, and, whenever a thread triaged fix is still open, "reason": one sentence on what stopped you.',
   ].join('\n'),
   {
@@ -244,7 +244,7 @@ if (answered.fixedHead && answered.fixedHead !== classified.head) {
   const pin = await agent(
     [
       `Prove the regression test ${test.path} of pull request ${pr} fails before the fix and passes after it. Invoke no skills. Change nothing in the repository.`,
-      `cd ${worktree}. Do this once for ${test.failsOn} and once for ${test.passesOn}: \`git worktree add --detach <a new path under tmp/> <sha>\`; in it run \`bun install --frozen-lockfile\`; for the pre-fix sha copy the test file from the new sha with \`git show ${test.passesOn}:${test.path}\`; run \`CORVIDAE_TEST_POOL_WAIT_SECONDS=300 bun scripts/bun-test.ts ${test.path}\` there, and record its exit code and \`git rev-parse HEAD\` there; then \`git worktree remove --force\` that path.`,
+      `cd ${worktree}. Do this once for ${test.failsOn} and once for ${test.passesOn}: \`git worktree add --detach <a new path under tmp/> <sha>\`; in it run \`bun install --frozen-lockfile\`; for the pre-fix sha copy the test file from the new sha with \`git show ${test.passesOn}:${test.path}\`; run \`bun scripts/bun-test.ts ${test.path}\` there, and record its exit code and \`git rev-parse HEAD\` there; then \`git worktree remove --force\` that path.`,
       `Return priorExitCode and priorHead (the run at ${test.failsOn}), priorOutput (that run's output, verbatim: the file header line and every (fail) line) and newExitCode and newHead (the run at ${test.passesOn}). Report a setup failure as its real exit code; never turn it into 1.`,
     ].join('\n'),
     {

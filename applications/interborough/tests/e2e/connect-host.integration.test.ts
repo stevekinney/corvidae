@@ -6,12 +6,10 @@ import { join } from 'node:path';
 
 const directory = await mkdtemp(join(tmpdir(), 'connect-port-'));
 const fixture = join(import.meta.dir, 'connect-host.test-support.ts');
-const hostSlots = join(import.meta.dir, '../../../../scripts/host-slots.ts');
+const processGroup = join(import.meta.dir, '../../../../scripts/process-group.ts');
 const command = (mode: string) => [
   process.execPath,
-  hostSlots,
-  '--slots=1',
-  '--',
+  processGroup,
   process.execPath,
   fixture,
   directory,

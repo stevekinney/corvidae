@@ -106,9 +106,8 @@ describe('loadRepositoryConfig', () => {
     expect(config.worktreeRoots.codex).toBe(join(homedir(), '.agent-worktrees/codex/corvidae'));
     expect(config.repository).toBe('stevekinney/corvidae');
     expect(config.mergeMethod).toBe('squash');
-    expect(
-      new RegExp(config.lockPattern ?? '').test('bun /x/scripts/run-exclusively.ts validate'),
-    ).toBe(true);
+    // The host lock is gone (2026-11-29), so this repository names no lock process to find.
+    expect(config.lockPattern).toBeUndefined();
   });
 });
 

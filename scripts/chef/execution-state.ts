@@ -2,13 +2,13 @@
  * Durable, single-host authority for Chef coordinators.
  *
  * This is deliberately local fencing, not a distributed lock. A provider marker is inspected
- * before a grant, while the per-resource host lock serializes only local state replacement.
+ * before a grant, while the per-resource directory lock serializes only local state replacement.
  */
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { processStartTime } from '../../packages/process-lease/src/index.ts';
-import { acquireHostLock } from '../run-exclusively.ts';
+import { acquireDirectoryLock } from '../directory-lock.ts';
 
 // P04 binds persisted operations to provider identities; prior snapshots cannot prove that tuple.
 export const executionStateVersion = 2 as const;
@@ -376,7 +376,7 @@ export async function withProviderTransitionLock<T>(
 ): Promise<T> {
   mkdirSync(store.lockDirectory, { recursive: true });
   const pidStartedAt = processStartTime(process.pid);
-  const lock = await acquireHostLock({
+  const lock = await acquireDirectoryLock({
     lockDirectory: providerTransitionLockPath(store, resource),
     holder: {
       pid: process.pid,
@@ -401,7 +401,7 @@ async function underResourceLock<T>(
 ): Promise<T> {
   mkdirSync(store.lockDirectory, { recursive: true });
   const pidStartedAt = processStartTime(process.pid);
-  const lock = await acquireHostLock({
+  const lock = await acquireDirectoryLock({
     lockDirectory: lockPath(store),
     holder: {
       pid: process.pid,
@@ -478,7 +478,7 @@ export async function acquireDispatchWithinTransition(
   request: Omit<Authority, 'generation'>,
   provider?: ProviderClaimReader,
 ): Promise<{ granted: true; authority: Authority } | { granted: false; reason: string }> {
-  // Provider I/O deliberately occurs before the local lock: a slow provider cannot hold the host lock.
+  // Provider I/O deliberately occurs before the local lock: a slow provider cannot hold the directory lock.
   const remote = await provider?.inspectClaim(request.resource);
   if (remote?.live === true) return { granted: false, reason: `held remotely by ${remote.holder}` };
   return underResourceLock(store, request.resource, () => {

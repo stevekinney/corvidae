@@ -40,7 +40,7 @@ function headOf(directory: string): string {
   return createHash('sha1').update(directory).digest('hex');
 }
 
-/** The host lock stands in as a plain call: the lock only matters between concurrent processes. */
+/** The directory lock stands in as a plain call: the lock only matters between concurrent processes. */
 const dependencies = {
   withLock: <T>(_directory: string, operation: () => T) => Promise.resolve(operation()),
 };
@@ -68,7 +68,7 @@ async function codeOf(branch: string, directory: string): Promise<number> {
 }
 
 describe('design-rounds dispatch', () => {
-  // spawn-free: the host lock is stood in by a plain call, so no process starts
+  // spawn-free: the directory lock is stood in by a plain call, so no process starts
   test('allows one full round and one narrow look, then returns NEEDS_JUDGMENT on the third dispatch', async () => {
     const first = await dispatch('chef/a', capture('one', complete));
     expect(first.code).toBe(0);
@@ -82,14 +82,14 @@ describe('design-rounds dispatch', () => {
     expect(ROUND_LIMIT).toBe(2);
   });
 
-  // spawn-free: the host lock is stood in by a plain call, so no process starts
+  // spawn-free: the directory lock is stood in by a plain call, so no process starts
   test('counts per branch, so another branch still has its rounds', async () => {
     await dispatch('chef/a', capture('one', complete));
     await dispatch('chef/a', capture('two', complete));
     expect(await codeOf('chef/b', capture('three', complete))).toBe(0);
   });
 
-  // spawn-free: the host lock is stood in by a plain call, so no process starts
+  // spawn-free: the directory lock is stood in by a plain call, so no process starts
   test('treats a repeated capture as the same round, not a new one', async () => {
     const directory = capture('one', complete);
     expect(await codeOf('chef/a', directory)).toBe(0);
@@ -100,7 +100,7 @@ describe('design-rounds dispatch', () => {
     expect(await codeOf('chef/a', capture('three', complete))).toBe(1);
   });
 
-  // spawn-free: the host lock is stood in by a plain call, so no process starts
+  // spawn-free: the directory lock is stood in by a plain call, so no process starts
   test('keys a round on the head, so recapturing a commit elsewhere cannot spend or reset rounds', async () => {
     const head = 'abcdef0';
     const first = await dispatch('chef/a', capture('one', complete), head);
@@ -115,7 +115,7 @@ describe('design-rounds dispatch', () => {
     expect(fourth.output).toContain('already counted');
   });
 
-  // spawn-free: the host lock is stood in by a plain call, so no process starts
+  // spawn-free: the directory lock is stood in by a plain call, so no process starts
   test('names chef/capture-1920 when every missing capture is at 1920', async () => {
     const wide = capture('wide', {
       complete: false,
@@ -134,7 +134,7 @@ describe('design-rounds dispatch', () => {
     expect(other.output).not.toContain('capture-1920');
   });
 
-  // spawn-free: the host lock is stood in by a plain call, so no process starts
+  // spawn-free: the directory lock is stood in by a plain call, so no process starts
   test('refuses a capture that expected nothing: an empty plan proves nothing', async () => {
     const empty = capture('empty', { complete: true, expected: 0, missing: [] });
     const refused = await dispatch('chef/a', empty);
@@ -142,7 +142,7 @@ describe('design-rounds dispatch', () => {
     expect(refused.output).toContain('expected no captures');
   });
 
-  // spawn-free: the host lock is stood in by a plain call, so no process starts
+  // spawn-free: the directory lock is stood in by a plain call, so no process starts
   test('counts only a round whose capture manifest was complete: coverage before counting', async () => {
     const incomplete = capture('partial', { complete: false, expected: 5, missing: [{}, {}] });
     for (let attempt = 0; attempt < 3; attempt += 1) {
@@ -161,7 +161,7 @@ describe('design-rounds dispatch', () => {
     expect(await codeOf('chef/a', capture('three', complete))).toBe(1);
   });
 
-  // spawn-free: the host lock is stood in by a plain call, so no process starts
+  // spawn-free: the directory lock is stood in by a plain call, so no process starts
   test('keeps the count in a durable file under the state directory, readable by a later run', async () => {
     await dispatch('chef/a', capture('one', complete));
     const file = JSON.parse(readFileSync(join(stateDirectory, 'design-rounds.json'), 'utf8')) as {
@@ -175,7 +175,7 @@ describe('design-rounds dispatch', () => {
     expect(status.output).toBe('chef/a: 1 of 2 design-review rounds used.');
   });
 
-  // spawn-free: the host lock is stood in by a plain call, so no process starts
+  // spawn-free: the directory lock is stood in by a plain call, so no process starts
   test('counts a branch named like an inherited key as an ordinary branch, and answers JSON', async () => {
     const result = await runRounds(
       [
@@ -196,7 +196,7 @@ describe('design-rounds dispatch', () => {
     expect(JSON.parse(result.output)).toMatchObject({ ok: true, round: 1, counted: true });
   });
 
-  // spawn-free: the host lock is stood in by a plain call, so no process starts
+  // spawn-free: the directory lock is stood in by a plain call, so no process starts
   test('refuses bad usage', async () => {
     const noBranch = await rejectionOf(runRounds(['dispatch'], dependencies));
     expect(noBranch).toBeInstanceOf(UsageError);

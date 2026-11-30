@@ -286,7 +286,7 @@ describe('container command and run arguments', () => {
     expect(containerNameForRun(1, 2)).toBe('corvidae-baselines-1-2');
   });
 
-  it('limits the container to the processors its run holds host slots for', () => {
+  it('limits the container to the processors it is given', () => {
     expect(
       dockerRunArguments({
         containerName: 'corvidae-baselines-1-2',

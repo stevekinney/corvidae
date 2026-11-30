@@ -1,7 +1,6 @@
 // The schema of a chef worker's report file, `reports/<issue>.json` under the coordinator's
 // execution state (`<main checkout>/tmp/chef/execution-state`), never in the worker's worktree. The
-// SubagentStop hook (`scripts/chef/session-fences.ts`) refuses a `chef-worker` stop without a report
-// that passes `validateReport`, so the worker writes it with `scripts/chef/report.ts write`.
+// worker writes it with `scripts/chef/report.ts write`, and `validateReport` checks it.
 //
 // `<issue>` is the brief's file stem: `COR-1` for one issue, `COR-1_COR-2` for a batch.
 //
@@ -118,11 +117,6 @@ export function validateReport(value: unknown): ReportValidation {
 /** The brief version a brief's text carries: its `Brief version:` line, if it has one. */
 export function briefVersionIn(briefText: string): string | undefined {
   return /^Brief version: ([0-9a-f]+)$/m.exec(briefText)?.[1];
-}
-
-/** The brief's file stem named by a dispatch prompt (the first `tmp/chef/briefs/<stem>.md`). */
-export function briefStemIn(prompt: string): string | undefined {
-  return /tmp\/chef\/briefs\/([A-Za-z0-9_-]+)\.md/.exec(prompt)?.[1];
 }
 
 export type CorrectionEntry = {

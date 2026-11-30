@@ -81,7 +81,7 @@ import { provenanceComponentScope } from './update-snapshots.ts';
 /**
  * Build the renderer image and start an archived container run, recording host load. Shared with
  * the visual run. The container may use {@link CONTAINER_CPUS} processors, or the Docker VM's count
- * when that is smaller, the host slots its `package.json` script holds (`scripts/host-slots.ts`).
+ * when that is smaller.
  */
 export async function startRendererRun(
   mode: 'update' | 'visual',

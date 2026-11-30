@@ -3,8 +3,8 @@ import { join } from 'node:path';
 
 import { spawnWithHangGuard } from '../../../testing/testing/src/hang-guard.ts';
 import { waitUntil } from '../../../testing/testing/src/wait-until.ts';
-import { readProcessTable } from '../../bun-test-pool.ts';
 import { outcomeOf, rethrow } from '../../module-scope-scenario.test-support.ts';
+import { readProcessTable } from '../../process-table.ts';
 import { processTreeOf } from '../../test-watchdog.ts';
 
 /**

@@ -24,9 +24,8 @@
 # A shard exits 0 when it wrote at least one capture or when the filter reaches none of its files, 1 when
 # it wrote none, and 2 on bad usage or a taken end-to-end port, and its conclusion follows it. The upload
 # runs either way, because the captures are taken before a specification's assertions, so a failing
-# specification keeps them and the shard's `summary.json` records its exit code. On CI the script's host
-# admission reports memory and never waits (`scripts/run-exclusively.ts`), and Playwright starts its own
-# server rather than reusing one.
+# specification keeps them and the shard's `summary.json` records its exit code. On CI Playwright
+# starts its own server rather than reusing one.
 name: Design review capture
 
 on:

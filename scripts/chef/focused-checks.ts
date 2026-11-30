@@ -15,14 +15,12 @@
 //   lint:root       bun run lint:root. With --pull-request, leave it to hosted CI for routine diffs.
 //   typecheck:root  bun run typecheck:root, when a changed file is at the root or under scripts/
 //   turbo           bunx turbo run lint typecheck, filtered to each changed workspace and its
-//                   dependents (`--filter=...name`) (typecheck:root and turbo run under `scripts/host-slots.ts`, one and two pool
-//                   slots, waiting at most five minutes for them, then `not run locally: pool busy`)
-//   tests           the direct tests only (owner decision, 2026-11-16): each changed
+//                   dependents (`--filter=...name`)//   tests           the direct tests only (owner decision, 2026-11-16): each changed
 //                   `*.test.ts` file, and the test files beside each changed source file (same
 //                   directory, same stem), plus the fast-lane tests `scripts/computed-path-tests.ts`
 //                   lists for the changed paths, which read files by a path no sibling or import
 //                   names. Never `affected-tests.ts`'s dependency graph, which
-//                   hung over 60 minutes per run on the shared pool. The selection is written as a
+//                   hung over 60 minutes per run on a shared host. The selection is written as a
 //                   manifest that narrows each workspace's own `test` lane (`tests`) and the root
 //                   `test:self` lane (`tests:root`).
 //   tests:isolated  the same set through the `test:slow` lanes (`tests:isolated`,
@@ -53,18 +51,14 @@
 // `main.yml` CI run does.
 //
 // Each step runs in a process group of its own. The hang guard, SIGTERM and SIGINT end the whole
-// group (SIGTERM, then SIGKILL after a grace), so no turbo or `bun test` worker outlives its step
-// holding a pool slot; a signal to this command also names the step it interrupted.
+// group (SIGTERM, then SIGKILL after a grace), so no turbo or `bun test` worker outlives its step;
+// a signal to this command also names the step it interrupted.
 //
 // A change to a Cinder, Chat or Editor component also prints a warning naming the Chromium fixture
 // specs (`scripts/browser-fixtures/tests`) that cover it and the command that runs them, for
 // whoever runs the design-review capture to run before dispatching the reviewer. A change to
 // Cinder's styles, tokens or shared code, or one more than `FIXTURE_SPEC_LIMIT` specs name, gets
 // the whole suite's command instead. No step runs them.
-//
-// A step the test pool did not admit within the bound is pending, never passed: the output names
-// it in a `<step>: pending (pool busy); run it directly: <command>` line, the command without the
-// bound, and a pending step with no failure beside it is a stage to run, never a defect to correct.
 //
 // Exit codes: 0 every step passed, 1 a step failed or the changed set could not be read,
 // 2 invalid usage, 3 a step was killed by a signal, 4 a step hung. 3 and 4 outrank 1: a step that
@@ -76,13 +70,8 @@ import { constants } from 'node:os';
 import { join } from 'node:path';
 import { SELECTION_VARIABLE, writeManifest, type Manifest } from '../affected-tests-manifest.ts';
 import { ISOLATED_SUFFIXES } from '../affected-tests.ts';
-import {
-  poolAdmissionErrorExitCode,
-  poolBusyExitCode,
-  poolWaitVariable,
-} from '../bun-test-pool.ts';
 import { computedPathTests } from '../computed-path-tests.ts';
-import { terminateProcessGroup } from '../run-exclusively.ts';
+import { terminateProcessGroup } from '../process-group.ts';
 import { directoryGlob, workspaceParentDirectories } from '../workspace-directories.ts';
 import {
   defaultRunner,
@@ -294,25 +283,8 @@ export function touchesRootTypecheck(path: string): boolean {
   return !path.includes('/') || path.startsWith('scripts/');
 }
 
-/** The slots the turbo lint and type-check step holds: its task concurrency, one slot per task. */
-const TURBO_SLOTS = 2;
-
-/**
- * The prefix that runs a type-check under host slots from the pool `bun test` uses, one slot per
- * task kept busy, with the same bounded wait as the direct tests. Several sessions' `svelte-check`
- * runs filled the host's swap, and one focused-checks run sat for over an hour on a 33-second
- * type-check; past the bound the step reports `not run locally: pool busy`, as the tests do.
- */
-function pooled(slots: number): string[] {
-  return [
-    'env',
-    `${poolWaitVariable}=300`,
-    'bun',
-    'scripts/host-slots.ts',
-    `--slots=${slots}`,
-    '--',
-  ];
-}
+/** The task concurrency of the turbo lint and type-check step. */
+const TURBO_CONCURRENCY = 2;
 
 /** The focused-check steps for a change, in order. Pure. */
 export function planSteps(input: PlanInput): PlannedStep[] {
@@ -335,7 +307,7 @@ export function planSteps(input: PlanInput): PlannedStep[] {
   if (rootTypecheck)
     steps.push({
       name: 'typecheck:root',
-      command: [...pooled(1), 'bun', 'run', 'typecheck:root'],
+      command: ['bun', 'run', 'typecheck:root'],
     });
   const names = [
     ...new Set(
@@ -349,13 +321,12 @@ export function planSteps(input: PlanInput): PlannedStep[] {
     steps.push({
       name: 'turbo',
       command: [
-        ...pooled(TURBO_SLOTS),
         'bunx',
         'turbo',
         'run',
         'lint',
         'typecheck',
-        `--concurrency=${TURBO_SLOTS}`,
+        `--concurrency=${TURBO_CONCURRENCY}`,
         // `...name` adds the workspaces that depend on a changed one: a type error there is this change's.
         ...names.map((n) => `--filter=...${n}`),
       ],
@@ -366,15 +337,7 @@ export function planSteps(input: PlanInput): PlannedStep[] {
   const lanes = (isolated: boolean) => {
     const suffix = isolated ? ':isolated' : '';
     const extra = isolated ? ['--concurrency=1'] : [];
-    // A worker's direct tests wait at most five minutes for a pool slot, then run without one.
-    const select = [
-      'env',
-      `${SELECTION_VARIABLE}=${direct.digest}`,
-      `${poolWaitVariable}=300`,
-      'bunx',
-      'turbo',
-      'run',
-    ];
+    const select = ['env', `${SELECTION_VARIABLE}=${direct.digest}`, 'bunx', 'turbo', 'run'];
     if (filters.length > 0)
       steps.push({
         name: `tests${suffix}`,
@@ -440,7 +403,7 @@ export const FIXTURE_SPEC_LIMIT = 8;
 export const FIXTURE_SUITE_COMMAND = 'bun run test:browser:chromium';
 /** Runs the named Chromium fixture specs, which follow it. */
 export const FIXTURE_SPECS_COMMAND =
-  'bun scripts/browser-fixtures/scripts/prepare-manifest.ts && bun scripts/host-slots.ts --slots=1 -- bun --bun playwright test --config scripts/browser-fixtures/playwright.config.ts --project=chromium';
+  'bun scripts/browser-fixtures/scripts/prepare-manifest.ts && bun --bun playwright test --config scripts/browser-fixtures/playwright.config.ts --project=chromium';
 /**
  * The sweep that mounts every Cinder component from the manifest. It takes about 20 minutes on one
  * slot, so the named specs leave it out; the whole suite runs it.
@@ -524,20 +487,6 @@ export interface StepResult {
   signal?: string;
   /** Set when the step produced no result within the hang guard and was stopped. */
   hung?: true;
-  /** The test pool did not admit this step, so it did not start tests. */
-  pending?: true;
-  /** For a pending step: the command that runs it directly, without the pool-wait bound. */
-  direct?: string;
-}
-
-/**
- * A step's command without the pool-wait bound ({@link poolWaitVariable}), so it waits as long as
- * the slot holders run instead of giving up after five minutes; an `env` left with no assignment is
- * dropped. A pending step is a stage that never ran, not a failure: this is how it is run.
- */
-export function directCommand(command: readonly string[]): string[] {
-  const kept = command.filter((part) => !part.startsWith(`${poolWaitVariable}=`));
-  return kept[0] === 'env' && !/^\w+=/.test(kept[1] ?? '') ? kept.slice(1) : kept;
 }
 
 /** How a step ended without an exit code: by a signal, or by outliving the hang guard. */
@@ -638,7 +587,7 @@ export async function executeStep(
   } finally {
     clearTimeout(timer);
     activeStep.group = undefined;
-    // What the step leaked (a worker still holding a pool slot) ends with it.
+    // What the step leaked (a worker still running) ends with it.
     await terminateProcessGroup(group);
   }
 }
@@ -806,27 +755,16 @@ export async function runChecks(
     activeStep.name = undefined;
     results.push(
       typeof ended === 'number'
-        ? {
-            name: step.name,
-            command,
-            exitCode: ended,
-            ...(ended === poolBusyExitCode || ended === poolAdmissionErrorExitCode
-              ? { pending: true as const, direct: directCommand(step.command).join(' ') }
-              : {}),
-          }
+        ? { name: step.name, command, exitCode: ended }
         : { name: step.name, command, exitCode: null, ...ended },
     );
   }
-  const pending = results.filter((step) => step.pending === true);
-  const failed = results.filter(
-    (step) => step.exitCode !== null && step.exitCode !== 0 && step.pending !== true,
-  );
+  const failed = results.filter((step) => step.exitCode !== null && step.exitCode !== 0);
   const killed = results.filter((step) => step.signal !== undefined);
   const hung = results.filter((step) => step.hung === true);
-  const ok = failed.length + killed.length + hung.length + pending.length === 0;
+  const ok = failed.length + killed.length + hung.length === 0;
   // A signal or a hang means a step gave no verdict, so it outranks a failure that did.
-  const code =
-    killed.length > 0 ? 3 : hung.length > 0 ? 4 : failed.length + pending.length > 0 ? 1 : 0;
+  const code = killed.length > 0 ? 3 : hung.length > 0 ? 4 : failed.length > 0 ? 1 : 0;
   if (options.json)
     return {
       code,
@@ -835,18 +773,14 @@ export async function runChecks(
   const named = (group: StepResult[]) => group.map((step) => step.name).join(', ');
   const summary = options.dryRun
     ? `focused-checks: dry run, ${results.length} steps planned`
-    : `focused-checks: ${results.length - failed.length - killed.length - hung.length - pending.length} passed, ${failed.length} failed${
+    : `focused-checks: ${results.length - failed.length - killed.length - hung.length} passed, ${failed.length} failed${
         failed.length > 0 ? ` (${named(failed)})` : ''
-      }${pending.length > 0 ? `, ${pending.length} pending (${named(pending)})` : ''}${
-        killed.length > 0 ? `, ${killed.length} killed by a signal` : ''
-      }${hung.length > 0 ? `, ${hung.length} hung` : ''}`;
+      }${killed.length > 0 ? `, ${killed.length} killed by a signal` : ''}${
+        hung.length > 0 ? `, ${hung.length} hung` : ''
+      }`;
   const lines = [
     ...warnings.map((warning) => `focused-checks: warning: ${warning}`),
     ...(options.dryRun ? results.map((step) => `  ${step.name}: ${step.command}`) : []),
-    ...pending.map(
-      (step) =>
-        `focused-checks: ${step.name}: pending (pool busy); run it directly: ${step.direct ?? step.command}`,
-    ),
     ...killed.map((step) => `focused-checks: ${step.name}: killed by ${step.signal}`),
     ...hung.map(
       (step) =>

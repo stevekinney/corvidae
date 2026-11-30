@@ -302,16 +302,16 @@ const PIN_SCHEMA = {
 
 const TEST_FILE = /\.(test|spec)\.[cm]?[jt]sx?$/;
 
-// scripts/bun-test.ts exits 75 when the test pool is busy and 70 when the hang guard fires: neither
-// says anything about the test, so only exit 1 with a (fail) line under the pinned file counts.
-const NOT_A_RESULT = [70, 75];
+// scripts/bun-test.ts exits 70 when the hang guard fires: that says nothing about the test, so only
+// exit 1 with a (fail) line under the pinned file counts.
+const NOT_A_RESULT = [70];
 
 /** null when the pin ran and proved the test; else the reason it did not. */
 function pinProblem(pin, test) {
   if (pin.priorHead !== test.failsOn || pin.newHead !== test.passesOn)
     return 'regression test was proven at the wrong commits';
   if (NOT_A_RESULT.includes(pin.priorExitCode) || NOT_A_RESULT.includes(pin.newExitCode))
-    return `pin did not run: regression test exited ${pin.priorExitCode} then ${pin.newExitCode} (busy pool or hang guard)`;
+    return `pin did not run: regression test exited ${pin.priorExitCode} then ${pin.newExitCode} (hang guard)`;
   if (pin.priorExitCode === 0)
     return `regression test passes on the pre-fix head ${test.failsOn}, so it pins nothing`;
   const output = typeof pin.priorOutput === 'string' ? pin.priorOutput : '';
@@ -445,7 +445,7 @@ function runChecks(issue, worktree, branch, head) {
   );
 }
 
-/** Runs the stages the focused checks left pending, each once, without the pool-wait bound. */
+/** Runs the stages the focused checks left pending, each once. */
 function runPending(issue, worktree, branch, head, commands) {
   log(`${issue}: running ${commands.length} pending stage(s) directly at ${head}`);
   return agent(
@@ -465,12 +465,12 @@ function runPending(issue, worktree, branch, head, commands) {
   );
 }
 
-// A pending stage that runs and still is not admitted (or hits the hang guard) gave no verdict.
-const PENDING_NOT_RUN = [70, 75, 76];
+// A pending stage that hits the hang guard gave no verdict.
+const PENDING_NOT_RUN = [70];
 
 /**
- * Whether a pending stage gave no verdict: it was still not admitted, hit the hang guard, or a
- * signal ended it, either reported by name or as `run-exclusively.ts`'s 128 + signal number.
+ * Whether a pending stage gave no verdict: it hit the hang guard, or a signal ended it, either
+ * reported by name or as 128 + the signal number.
  */
 function gaveNoVerdict(result) {
   return (
@@ -699,7 +699,7 @@ function pinRegression(issue, where, regressionTest) {
   return agent(
     [
       `Prove the regression test ${regressionTest.path} of ${issue} fails before the fix and passes after it. Invoke no skills. Change nothing in the repository.`,
-      `cd ${where.worktree} and run \`git fetch origin ${where.branch}\`. Do this once for ${regressionTest.failsOn} and once for ${regressionTest.passesOn}: \`git worktree add --detach <a new path under tmp/> <sha>\`; in it run \`bun install --frozen-lockfile\`; for the pre-fix sha copy the test file from the new sha with \`git show ${regressionTest.passesOn}:${regressionTest.path}\`; run \`CORVIDAE_TEST_POOL_WAIT_SECONDS=300 bun scripts/bun-test.ts ${regressionTest.path}\` there, and record its exit code and \`git rev-parse HEAD\` there; then \`git worktree remove --force\` that path.`,
+      `cd ${where.worktree} and run \`git fetch origin ${where.branch}\`. Do this once for ${regressionTest.failsOn} and once for ${regressionTest.passesOn}: \`git worktree add --detach <a new path under tmp/> <sha>\`; in it run \`bun install --frozen-lockfile\`; for the pre-fix sha copy the test file from the new sha with \`git show ${regressionTest.passesOn}:${regressionTest.path}\`; run \`bun scripts/bun-test.ts ${regressionTest.path}\` there, and record its exit code and \`git rev-parse HEAD\` there; then \`git worktree remove --force\` that path.`,
       `Return priorExitCode and priorHead (the run at ${regressionTest.failsOn}), priorOutput (that run's output, verbatim: the file header line and every (fail) line) and newExitCode and newHead (the run at ${regressionTest.passesOn}). Report a setup failure as its real exit code; never turn it into 1.`,
     ].join('\n'),
     {

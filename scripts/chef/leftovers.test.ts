@@ -55,8 +55,8 @@ const unavailable: ProcessPathsReader = () => {
 
 describe('parsers', () => {
   test('parsePgrep reads pid and command line', () => {
-    expect(parsePgrep('123 bun /x/run-exclusively.ts validate\n456 sh -c y\n')).toEqual([
-      { pid: 123, command: 'bun /x/run-exclusively.ts validate' },
+    expect(parsePgrep('123 bun /x/harden.ts validate\n456 sh -c y\n')).toEqual([
+      { pid: 123, command: 'bun /x/harden.ts validate' },
       { pid: 456, command: 'sh -c y' },
     ]);
     expect(parsePgrep('')).toEqual([]);

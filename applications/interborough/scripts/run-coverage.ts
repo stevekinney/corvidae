@@ -1,8 +1,8 @@
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { runPooledBunTest } from '../../../scripts/bun-test-pool.ts';
 import { rootScriptEnvironment } from '../../../scripts/environment-configuration.ts';
+import { runBunTest } from '../../../scripts/run-bun-test.ts';
 import { TEST_TIMEOUT_ARGUMENT } from '../../../scripts/test-deadlines.ts';
 import {
   combineEnvironmentCoverage,
@@ -23,7 +23,7 @@ if (testFiles.length === 0) {
 // Host tests require the native environment, while browser tests install DOM globals.
 const hostCoverageDirectory = 'coverage/host';
 await rm(join(packageRoot, hostCoverageDirectory), { recursive: true, force: true });
-const hostExitCode = await runPooledBunTest({
+const hostExitCode = await runBunTest({
   command: ['bun', '--config=./bunfig.toml', 'test', TEST_TIMEOUT_ARGUMENT],
   bunTestArguments: [
     '--coverage',
@@ -61,10 +61,9 @@ if (hostExitCode !== 0) process.exit(hostExitCode);
 // `--config=./bunfig.ui.toml` selects the UI's preload and ignores in place of
 // the engine's `bunfig.toml`, exactly as the UI half of `test` does, and the
 // report goes to `coverage/ui/` so it never mixes with the engine gate's
-// `coverage/`. The run holds a slot of the host-wide test slot pool
-// (`scripts/bun-test-pool.ts`), like every lane that starts through a wrapper.
+// `coverage/`.
 console.log(`Running ${testFiles.length} coverage test files in the versioned baseline order.`);
-const exitCode = await runPooledBunTest({
+const exitCode = await runBunTest({
   command: ['bun', '--config=./bunfig.ui.toml', 'test', TEST_TIMEOUT_ARGUMENT],
   bunTestArguments: [
     '--conditions',

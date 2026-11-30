@@ -28,7 +28,7 @@ import { join, resolve } from 'node:path';
 
 import { wideCaptureHint } from '../../applications/interborough/scripts/design-review-rows.ts';
 import { processStartTime } from '../../packages/process-lease/src/index.ts';
-import { acquireHostLock } from '../run-exclusively.ts';
+import { acquireDirectoryLock } from '../directory-lock.ts';
 import { emitResult, parseOptions, requireOption, UsageError } from './process-runner.ts';
 import { resolveMainCheckout } from './repository-locations.ts';
 
@@ -50,7 +50,7 @@ interface RoundsFile {
 export interface RoundsDependencies {
   /** The directory that holds `design-rounds.json`; defaults to the main checkout's execution state. */
   stateDirectory?: string;
-  /** Serializes the read-count-write; defaults to the host lock. A test stands in a plain call. */
+  /** Serializes the read-count-write; defaults to the directory lock. A test stands in a plain call. */
   withLock?: <T>(stateDirectory: string, operation: () => T) => Promise<T>;
 }
 
@@ -110,7 +110,7 @@ async function underLock<T>(stateDirectory: string, operation: () => T): Promise
   const lockDirectory = join(stateDirectory, 'locks', 'design-rounds');
   mkdirSync(join(stateDirectory, 'locks'), { recursive: true });
   const pidStartedAt = processStartTime(process.pid);
-  const lock = await acquireHostLock({
+  const lock = await acquireDirectoryLock({
     lockDirectory,
     holder: {
       pid: process.pid,

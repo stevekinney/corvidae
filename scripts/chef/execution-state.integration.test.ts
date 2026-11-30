@@ -45,7 +45,7 @@ async function runClaim(stateDirectory: string, resource: string, runId: string,
   return { exitCode, output: stdout.trim() };
 }
 
-// This runs at module scope because the host lock consults the process table. The test below only
+// This runs at module scope because the directory lock consults the process table. The test below only
 // asserts the completed coordinator transition, keeping process work out of Bun's per-test clock.
 const barrierState = createExecutionStateStore({ stateDirectory: directory(), hostId: 'host-a' });
 const barrierResult = await (async () => {

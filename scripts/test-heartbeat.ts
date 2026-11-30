@@ -2,7 +2,7 @@
  * The heartbeat every pooled test process records, so the wrapper can tell from outside that it is
  * still starting and finishing tests (`scripts/test-watchdog.ts`).
  *
- * `runPooledBunTest` preloads this file into `bun test` and names a directory in
+ * `runBunTest` preloads this file into `bun test` and names a directory in
  * `CORVIDAE_TEST_HEARTBEATS`. The process keeps one file there, named by its pid, and rewrites its
  * first line when it loads and before and after each test: a counter, `running` or `idle`, and the
  * current test file (`Bun.main`). It is one positioned write to a descriptor opened once, with no

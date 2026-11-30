@@ -8,7 +8,7 @@ import {
   workingDirectoriesOf,
   type AuditInput,
 } from './agent-process-audit.ts';
-import type { ProcessEntry, ProcessTable } from './bun-test-pool.ts';
+import type { ProcessEntry, ProcessTable } from './process-table.ts';
 
 const main = '/work/corvidae';
 const worktree = '/work/corvidae/.claude/worktrees/one';
