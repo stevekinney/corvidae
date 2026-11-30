@@ -9,6 +9,7 @@
   import { untrack } from 'svelte';
 
   import { subscribeBureauInvalidation } from '../bureau-event-queries.ts';
+  import { provideConnection, type ConnectionMonitor } from '../connection.svelte.ts';
   import { provideFleetEventSource } from '../engine-status.svelte.ts';
   import {
     KeyboardPreferences,
@@ -39,6 +40,8 @@
     bureauEvents?: BureauEventSource;
     /** The shell's engine feed, provided to the views and applied to the cache. */
     fleetEvents?: FleetEventSource;
+    /** The shell's connection monitor, provided to views that render retained data. */
+    connection?: ConnectionMonitor;
     /** The keyboard preference Settings changes, which the shell provides; a fresh one when omitted. */
     keyboard?: KeyboardPreferences;
     /** Handed the query client the views share, so a test can invalidate what a view reads. */
@@ -51,6 +54,7 @@
     method,
     bureauEvents,
     fleetEvents,
+    connection,
     keyboard,
     onQueryClient,
   }: RouteOutletHarnessProps = $props();
@@ -83,6 +87,7 @@
     provideFleetEventSource(feeds.fleetEvents);
     connectFleetInvalidation(feeds.fleetEvents, queryClient);
   }
+  if (connection !== undefined) provideConnection(untrack(() => connection));
 </script>
 
 <QueryClientProvider client={queryClient}>
