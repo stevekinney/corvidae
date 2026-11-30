@@ -333,6 +333,7 @@ describe('direct test selection', () => {
       `${routes}/agents/agent-tabs.test.ts`,
       `${routes}/agent-editor/agent-editor-new-form.test.ts`,
       `${routes}/agent-editor/agent-editor-model-field.test.ts`,
+      `${routes}/agent-editor/agent-editor-tool-picker.test.ts`,
       `${routes}/agent-editor/agent-try-drawer.test.ts`,
     ];
     for (const path of testPaths) expect(exists(path), path).toBe(true);
@@ -347,6 +348,7 @@ describe('direct test selection', () => {
       expect.arrayContaining([
         `${routes}/agent-editor/agent-editor-new-form.test.ts`,
         `${routes}/agent-editor/agent-editor-model-field.test.ts`,
+        `${routes}/agent-editor/agent-editor-tool-picker.test.ts`,
         `${routes}/agent-editor/agent-try-drawer.test.ts`,
       ]),
     );

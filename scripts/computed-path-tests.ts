@@ -197,6 +197,7 @@ export const computedPathRules: readonly ComputedPathRule[] = [
       `${INTERBOROUGH_ROUTES}agent-editor/agent-editor-page.test.ts`,
       `${INTERBOROUGH_ROUTES}agent-editor/agent-editor-model-field.test.ts`,
       `${INTERBOROUGH_ROUTES}agent-editor/agent-editor-models.test.ts`,
+      `${INTERBOROUGH_ROUTES}agent-editor/agent-editor-tool-picker.test.ts`,
       `${INTERBOROUGH_ROUTES}agent-editor/agent-try-drawer.test.ts`,
     ],
     specs: ['applications/interborough/tests/e2e/first-run.spec.ts'],
