@@ -469,6 +469,28 @@ test.afterEach(async ({ request }) => {
   created.clear();
 });
 
+/** The trial chats that existed before the running spec, which may outlive it. */
+let trialsBefore = new Set<string>();
+
+test.beforeEach(async ({ request }) => {
+  const rows = await chatRows(request, 'try');
+  trialsBefore = new Set(rows.map((row) => row.id));
+});
+
+// A trial chat ends on Reset and when the page is left. A spec that starts one and leaves it
+// running fails here, and its chat is deleted so the next spec starts clean. The page is still
+// open at this point: the runner's own teardown closes the browser context without letting the
+// `pagehide` delete reach the host, so a spec must end its trial itself.
+test.afterEach(async ({ request }) => {
+  const rows = await chatRows(request, 'try');
+  const left = rows.filter((row) => !trialsBefore.has(row.id));
+  for (const row of left) await bureau(request, 'bureau.contexts.delete', { contextId: row.id });
+  expect(
+    left.map((row) => row.id),
+    'every trial chat a spec starts has ended',
+  ).toEqual([]);
+});
+
 type ChatRow = { id: string; origin: string; agentName: string };
 
 /** The chats the Bureau lists: every one the chat list shows, or only those of an `origin`. */
@@ -522,6 +544,63 @@ async function chooseTrialModel(page: Page): Promise<void> {
   await page.getByRole('option', { name: /^Claude Sonnet 5(?:,|$)/ }).click();
 }
 
+/**
+ * Opens a saved agent whose tool always asks first, starts a trial that calls it, and waits until
+ * the trial is parked on the approval. Answers the trial's context.
+ */
+async function parkTrial(page: Page, request: APIRequestContext, id: string): Promise<string> {
+  created.add(id);
+  await createAgentFile(request, id, {
+    name: 'Try parked approval',
+    tools: ['demo:lookup-order'],
+    approvals: { 'demo:lookup-order': 'always' },
+  });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(`/agents/${id}/edit`);
+  await expect(page.locator('[data-view="agent-editor"]')).toHaveAttribute('data-state', 'ready');
+  const contextId = await startTrial(page, `${ACCESS_LOOKUP_MARKER} Find order-1001`);
+  await expect(drawer(page).getByRole('button', { name: /^Approve\b/ })).toBeVisible();
+  expect(await chatFault(request, contextId)).toBeUndefined();
+  return contextId;
+}
+
+test.describe('Try it ends a chat parked on an approval', () => {
+  test('when the editor is left in the app', async ({ page, request }) => {
+    const contextId = await parkTrial(page, request, 'try-parked-leave');
+    await page
+      .getByRole('navigation', { name: 'Breadcrumb' })
+      .getByRole('link', { name: 'Agents', exact: true })
+      .click();
+    await expect(page).toHaveURL(/\/agents$/);
+    await expect.poll(() => chatFault(request, contextId)).toBe('NotFound');
+  });
+
+  test('when Stop was clicked and the editor is then left', async ({ page, request }) => {
+    const contextId = await parkTrial(page, request, 'try-parked-stop-leave');
+    const stop = drawer(page).getByRole('button', { name: 'Stop generating' });
+    await stop.click();
+    await expect(stop).toBeHidden();
+    await page
+      .getByRole('navigation', { name: 'Breadcrumb' })
+      .getByRole('link', { name: 'Agents', exact: true })
+      .click();
+    await expect(page).toHaveURL(/\/agents$/);
+    await expect.poll(() => chatFault(request, contextId)).toBe('NotFound');
+  });
+
+  test('when the page is reloaded', async ({ page, request }) => {
+    const contextId = await parkTrial(page, request, 'try-parked-reload');
+    await page.reload();
+    await expect.poll(() => chatFault(request, contextId)).toBe('NotFound');
+  });
+
+  test('when the page is closed', async ({ page, request }) => {
+    const contextId = await parkTrial(page, request, 'try-parked-close');
+    await page.close();
+    await expect.poll(() => chatFault(request, contextId)).toBe('NotFound');
+  });
+});
+
 test.describe('Try it', () => {
   test('/agents/:agent/edit shows Stop while a Try it approval is parked (43g)', async ({
     page,
@@ -570,6 +649,10 @@ test.describe('Try it', () => {
       .toBe('canceled');
     await expect(panel.getByRole('button', { name: /^Approve\b/ })).toBeHidden();
     await expect(stop).toBeHidden();
+
+    // A stopped trial is still a chat until it ends: Reset deletes it.
+    await panel.getByRole('button', { name: words.try.startOver }).click();
+    await expect.poll(() => chatFault(request, contextId)).toBe('NotFound');
   });
 
   test('chats with the unsaved draft, writes no file or memory, and ends the chat on Reset', async ({
@@ -603,7 +686,8 @@ test.describe('Try it', () => {
     const agentName = (context.result as { agentName: string }).agentName;
     expect(agentName.startsWith('try:')).toBe(true);
     const tried = await chatRows(request, 'try');
-    expect(tried.some((row) => row.id === contextId)).toBe(true);
+    const known = new Set(triedBefore.map((row) => row.id));
+    expect(tried.map((row) => row.id).filter((id) => !known.has(id))).toEqual([contextId]);
     // The chat list does not show it, and nothing was saved: no file, no agent, no memory.
     const chatsNow = await chatRows(request);
     expect(chatsNow.map((row) => row.id)).toEqual(chatsBefore.map((row) => row.id));
