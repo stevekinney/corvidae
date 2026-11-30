@@ -1105,10 +1105,7 @@ describe('a host-owned docked question (COR-2437 AC6)', () => {
     await settle();
     expect(hostQuestions(view.container)).toEqual(['second:true']);
 
-    await view.rerender({ hostQuestions: [] });
-    await settle();
-    expect(hostQuestions(view.container)).toEqual([]);
-
+    // A removed question is forgotten, so the same id asked again docks again, swapped in directly.
     await view.rerender({ hostQuestions: [{ id: 'first', dockable: true }] });
     await settle();
     expect(hostQuestions(view.container)).toEqual(['first:true']);

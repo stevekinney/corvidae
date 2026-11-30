@@ -446,7 +446,12 @@
   $effect.pre(() => {
     if (conversation.id === questionsConversationId) return;
     questionsConversationId = conversation.id;
-    untrack(() => questions.reset());
+    untrack(() => {
+      questions.reset();
+      // What the box holds, and the files waiting in it, were typed for the conversation just left.
+      // A host that keeps a draft per conversation puts the right one back itself.
+      inputRef?.clear();
+    });
   });
 
   // ==========================================================================
@@ -3310,10 +3315,13 @@
           />
         {:else if dockedHostQuestion !== undefined}
           <div class="chat-host-question-dock" data-chat-question-dock="host">
-            {@render hostQuestion?.(dockedHostQuestion, {
-              docked: true,
-              replyInChat: () => replyInChatToHostQuestion(dockedHostQuestion.id),
-            })}
+            <!-- Each question mounts fresh, as the keyed inline list does. -->
+            {#key dockedHostQuestion.id}
+              {@render hostQuestion?.(dockedHostQuestion, {
+                docked: true,
+                replyInChat: () => replyInChatToHostQuestion(dockedHostQuestion.id),
+              })}
+            {/key}
           </div>
         {/if}
         <ChatInput

@@ -73,19 +73,33 @@ describe('draft isolation between conversations', () => {
     expect(edits.at(-1)).toBe('for the first');
   });
 
-  test('keeps the box through a switch of conversation, which is how a new chat carries what was typed into the chat it starts', async () => {
+  test('an unsent draft stays in the conversation it was typed in', async () => {
     const rendered = render(Chat, {
       id: 'draft-switch',
       conversation: conversationOf('draft-before'),
     });
-    await fireEvent.input(composerOf(rendered.container), { target: { value: 'carried on' } });
+    await fireEvent.input(composerOf(rendered.container), { target: { value: 'for the first' } });
+    expect(composerOf(rendered.container).value).toBe('for the first');
 
     await rendered.rerender({ conversation: conversationOf('draft-after') });
     await settle();
 
-    // Per-conversation drafts are the host's: it stores each under the conversation's own key and
-    // puts one back through `composerStatus` (the draft-restored drawer).
-    expect(composerOf(rendered.container).value).toBe('carried on');
+    expect(composerOf(rendered.container).value).toBe('');
+  });
+
+  test('the same conversation read again keeps its box', async () => {
+    const rendered = render(Chat, {
+      id: 'draft-same',
+      conversation: conversationOf('draft-same'),
+    });
+    await fireEvent.input(composerOf(rendered.container), { target: { value: 'still here' } });
+
+    await rendered.rerender({
+      conversation: appendUserMessage(conversationOf('draft-same'), 'one more'),
+    });
+    await settle();
+
+    expect(composerOf(rendered.container).value).toBe('still here');
   });
 });
 
