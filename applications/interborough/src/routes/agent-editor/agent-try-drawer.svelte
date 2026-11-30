@@ -46,6 +46,7 @@
   import { router } from '../../lib/router.svelte.ts';
   import { approvalQuestion, declaredSummary } from '../../lib/tool-text.ts';
   import { composerStatusOf } from '../chat/composer-state.ts';
+  import type { ChatSessionState } from '../chat/chat-session.svelte.ts';
   import { toolDisplayName } from '../chat/tool-activity.ts';
   import type { AgentEditorState } from './agent-editor-state.svelte.ts';
   import { AgentTrySession, type TryPlacement } from './agent-try-session.svelte.ts';
@@ -125,9 +126,20 @@
   }
 
   /** The chat's adapter with the words of a tool call that is running, or that finished. */
-  function describedBy(adapter: ChatAdapter): ChatAdapter {
+  function describedBy(
+    adapter: ChatAdapter,
+    chat: ChatSessionState,
+    stopParkedRun: () => Promise<void>,
+  ): ChatAdapter {
     return {
       ...adapter,
+      stopGenerating: async (...input: Parameters<NonNullable<ChatAdapter['stopGenerating']>>) => {
+        if (chat.streaming || chat.reconnectAttempt > 0) {
+          await adapter.stopGenerating?.(...input);
+          return;
+        }
+        await stopParkedRun();
+      },
       describeToolCall: (call, result) => {
         const name = toolName(call.name);
         return result === undefined
@@ -243,8 +255,8 @@
         <Chat
           id={`try-${chat.sessionId}`}
           conversation={answered(chat.conversation)}
-          adapter={describedBy(chat.chatAdapter)}
-          streaming={chat.streaming}
+          adapter={describedBy(chat.chatAdapter, chat, () => trial.stopParkedRun(chat))}
+          streaming={chat.streaming || chat.approvals.length > 0}
           surfaceMode="transparent"
           variant="transcript"
           composerCompact

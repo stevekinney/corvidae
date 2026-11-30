@@ -15,7 +15,12 @@ import { afterEach, describe, expect, it } from 'bun:test';
 import { z } from 'zod';
 
 import { BureauError } from './bureau-errors';
-import { runAgentInput, startRequest } from './http/ag-ui-fixtures.test-support';
+import {
+  aliceHandlerOver,
+  cancelRequest,
+  runAgentInput,
+  startRequest,
+} from './http/ag-ui-fixtures.test-support';
 import { readAgUiStream } from './http/ag-ui-stream.test-support';
 import { buildBureauHandlerHost, createBureauHandler } from './http/create-bureau-handler';
 import { RESOLVED_REVIEW_KEY_PREFIX } from './resolved-review-record';
@@ -568,5 +573,158 @@ describe('Allow for the rest of this chat, in a tried agent’s chat (COR-1990)'
     expect(resolved).toMatchObject({ remembered: true, loosened: false });
     expect(pendingOf(bureau, await askAgain(bureau, tried))).toHaveLength(1);
     expect(executed).toEqual(['issue-refund:A1']);
+  });
+
+  it('cancels a tried agent while its signed tool approval is still pending', async () => {
+    const { bureau, tried } = await tryAsking({ 'issue-refund': 'always' });
+
+    expect(await bureau.tasks.get(tried.taskId)).toMatchObject({ status: 'input-required' });
+    expect(pendingOf(bureau, tried.taskId)).toHaveLength(1);
+    expect(await bureau.tasks.cancel(tried.taskId)).toMatchObject({ receipt: 'canceled' });
+    expect(await bureau.tasks.get(tried.taskId)).toMatchObject({ status: 'canceled' });
+    expect(pendingOf(bureau, tried.taskId)).toHaveLength(0);
+    expect(executed).toEqual([]);
+  });
+
+  it('cancels a management-started tried agent through its AG-UI run endpoint', async () => {
+    const { bureau } = await start();
+    plan.tool = 'issue-refund';
+    plan.orderId = 'A1';
+    const tried = await bureau.agents.try(
+      {
+        name: 'Sketch',
+        model: KNOWN_MODEL,
+        tools: ['issue-refund'],
+        approvals: { 'issue-refund': 'always' },
+        instructions: 'You are a sketch of an agent.\n',
+      },
+      'Go.',
+      { principal: 'anonymous:local' },
+    );
+    await waitForTaskState(bureau, tried.taskId);
+    expect(await bureau.tasks.get(tried.taskId)).toMatchObject({ status: 'input-required' });
+
+    const handler = createBureauHandler(bureau, { unauthenticatedAccess: 'allow', agUi: {} });
+    const response = await handler(
+      new Request(`http://localhost/ag-ui/runs/${encodeURIComponent(tried.taskId)}/cancel`, {
+        method: 'POST',
+      }),
+    );
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ runId: tried.taskId, status: 'aborting' });
+    expect(await bureau.tasks.get(tried.taskId)).toMatchObject({ status: 'canceled' });
+    expect(pendingOf(bureau, tried.taskId)).toHaveLength(0);
+    const messages = await handler(
+      new Request(`http://localhost/ag-ui/threads/${encodeURIComponent(tried.contextId)}/messages`),
+    );
+    expect(messages.status).toBe(200);
+    const transcript = JSON.stringify(await messages.json());
+    expect(transcript).not.toContain('action_required');
+    expect(transcript).toContain('"outcome":"error"');
+    expect(transcript).toContain('Tool approval was canceled because the run was stopped.');
+    expect(executed).toEqual([]);
+  });
+
+  it('publishes one review cancellation when Stop is requested twice for a tried agent', async () => {
+    const { bureau, tried } = await tryAsking({ 'issue-refund': 'always' });
+    const canceled: unknown[] = [];
+    const subscription = bureau.subscribe('review.canceled', (event) => canceled.push(event));
+    try {
+      const outcomes = await Promise.all([
+        bureau.tasks.cancel(tried.taskId),
+        bureau.tasks.cancel(tried.taskId),
+      ]);
+
+      expect(outcomes).toContainEqual({ receipt: 'canceled' });
+      expect(await bureau.tasks.get(tried.taskId)).toMatchObject({ status: 'canceled' });
+      expect(canceled).toHaveLength(1);
+      expect(executed).toEqual([]);
+    } finally {
+      subscription.unsubscribe();
+    }
+  });
+
+  it('leaves a tried approval with its owner when peer and owner cancel endpoints race', async () => {
+    const storage = new MemoryStorage();
+    const first = await start(undefined, storage);
+    const second = await start(undefined, storage);
+    plan.tool = 'issue-refund';
+    plan.orderId = 'A1';
+    const tried = await first.bureau.agents.try(
+      {
+        name: 'Sketch',
+        model: KNOWN_MODEL,
+        tools: ['issue-refund'],
+        approvals: { 'issue-refund': 'always' },
+        instructions: 'You are a sketch of an agent.\n',
+      },
+      'Go.',
+      { principal: ALICE },
+    );
+    await waitForTaskState(first.bureau, tried.taskId);
+    expect(pendingOf(second.bureau, tried.taskId)).toEqual([]);
+    const ownerCanceled: unknown[] = [];
+    const peerCanceled: unknown[] = [];
+    const firstSubscription = first.bureau.subscribe('review.canceled', (event) =>
+      ownerCanceled.push(event),
+    );
+    const secondSubscription = second.bureau.subscribe('review.canceled', (event) =>
+      peerCanceled.push(event),
+    );
+    try {
+      const ownerHandler = createBureauHandler(first.bureau, {
+        unauthenticatedAccess: 'allow',
+        agUi: {},
+      });
+      const peerHandler = createBureauHandler(second.bureau, {
+        unauthenticatedAccess: 'allow',
+        agUi: {},
+      });
+      const [ownerResponse, peerResponse] = await Promise.all([
+        ownerHandler(cancelRequest(tried.taskId)),
+        peerHandler(cancelRequest(tried.taskId)),
+      ]);
+
+      expect(ownerResponse.status).toBe(200);
+      expect(peerResponse.status).toBe(200);
+      expect(await ownerResponse.json()).toMatchObject({ runId: tried.taskId, status: 'aborting' });
+      // The peer observes the owner's committed terminal task rather than claiming a cancellation.
+      expect(await peerResponse.json()).toMatchObject({ runId: tried.taskId, status: 'completed' });
+      expect(await first.bureau.tasks.get(tried.taskId)).toMatchObject({ status: 'canceled' });
+      expect(await second.bureau.tasks.get(tried.taskId)).toMatchObject({ status: 'canceled' });
+      const repeatedPeerResponse = await peerHandler(cancelRequest(tried.taskId));
+      expect(repeatedPeerResponse.status).toBe(200);
+      expect(await repeatedPeerResponse.json()).toMatchObject({
+        runId: tried.taskId,
+        status: 'aborted',
+      });
+      expect(ownerCanceled).toHaveLength(1);
+      expect(peerCanceled).toEqual([]);
+      expect(executed).toEqual([]);
+    } finally {
+      firstSubscription.unsubscribe();
+      secondSubscription.unsubscribe();
+    }
+  });
+
+  it('reports a conflict when approval consumes the binding before Stop can cancel it', async () => {
+    const { bureau, tried } = await tryAsking({ 'issue-refund': 'always' });
+    const task = await bureau.tasks.get(tried.taskId);
+    if (task === undefined) throw new Error('The tried task was not recorded.');
+    const handler = aliceHandlerOver({
+      ...bureau,
+      tasks: {
+        ...bureau.tasks,
+        cancel: async () => ({ receipt: 'rejected' as const, reason: 'already-terminal' as const }),
+        get: async () => ({ ...task, status: 'input-required' as const }),
+      },
+    });
+
+    const response = await handler(cancelRequest(tried.taskId));
+
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ code: 'Conflict' });
+    expect(executed).toEqual([]);
   });
 });

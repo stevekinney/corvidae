@@ -556,6 +556,12 @@ export interface TaskRegistryHost {
   /** Cancels a durable run this process holds no live run for. */
   readonly cancelDurable: (taskId: string) => Promise<CancelDurableRunOutcome>;
   /**
+   * Cancels a tool approval whose invocation has already settled. It revokes the approval binding
+   * before resolving `true`, so an approval racing this request cannot execute after the task is
+   * reported canceled. `false` means the approval was resolved before this request reached it.
+   */
+  readonly cancelParkedToolApproval?: (taskId: string) => Promise<boolean>;
+  /**
    * Cancels the child run a task of origin `agent` stands for, through the topology that owns it
    * (`children.cancel`), which is the one cancel a child has (COR-1868). `requested` when the
    * child is being stopped, `already-terminal` when it had ended, `not-found` when the topology
@@ -1500,6 +1506,14 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
               TASK_STATUS_MESSAGE_LIMIT,
             )
           : null;
+    }
+    // A parked tool approval can outlive the invocation that requested it. When Stop closes that
+    // approval, its task record is canceled even though the invocation itself remains completed.
+    // The task outcome is authoritative for the task view in that narrow state.
+    if (record.settled?.status === 'canceled') {
+      status = 'canceled';
+      finishReason = record.settled.finishReason;
+      statusMessage = record.settled.message;
     }
     // A pending review holds a task open: it is waiting on its requester, even when
     // the run that raised it has already ended its steps. A task that failed or was
@@ -2917,6 +2931,51 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
       const isLive =
         live?.phase === 'submitted' || live?.phase === 'running' || live?.phase === 'aborting';
       if (!isLive) {
+        // A tool approval can outlive the invocation that requested it. The invocation is then
+        // terminal, but the approval still keeps this task actionable. Revoke it through the
+        // review lifecycle before committing the task's cancellation; this is deliberately not
+        // used for a human wait, whose live workflow is stopped by `abort` above.
+        if (
+          before.status === 'input-required' &&
+          reviews.some((review) => review.kind === 'tool-approval') &&
+          (await host.cancelParkedToolApproval?.(taskId)) === true
+        ) {
+          const canceled: { record?: TaskRecord; newlySettled: boolean } = {
+            newlySettled: false,
+          };
+          const recorded = await update(taskId, (current) => {
+            // A parked approval deliberately reads as input-required even after its invocation
+            // recorded `completed`, so that older settlement is what this cancellation replaces.
+            // Revoking the approval can advance its completed invocation's record before this
+            // task write gets its compare-and-swap. That completed record is still the held
+            // invocation this cancellation owns. A different terminal outcome wins instead.
+            if (
+              (current.revision ?? 0) !== (record.revision ?? 0) &&
+              current.settled?.status !== 'completed' &&
+              host.liveTask(taskId)?.phase !== 'completed'
+            )
+              return undefined;
+            canceled.newlySettled = current.settled === undefined;
+            const { attention: _ended, retrying: _stopped, failure: _replaced, ...kept } = current;
+            const next: TaskRecord = {
+              ...kept,
+              settled: {
+                at: clock.nowISO(),
+                status: 'canceled',
+                finishReason: 'aborted',
+                message: null,
+              },
+              cleanup: 'canceled',
+            };
+            canceled.record = next;
+            return next;
+          });
+          if (recorded && canceled.record !== undefined) {
+            await announceRecordedSettlement(taskId, canceled.record, canceled.newlySettled);
+            return { receipt: 'canceled' };
+          }
+          return { receipt: 'rejected', reason: 'already-terminal' };
+        }
         if (live === undefined && record.settled === undefined) {
           // A durable run this process holds no live run for.
           const outcome = await host.cancelDurable(taskId);
