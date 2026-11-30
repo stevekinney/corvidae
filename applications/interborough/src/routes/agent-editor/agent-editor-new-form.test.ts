@@ -140,10 +140,10 @@ describe('the New agent form', () => {
   test('uses Cinder’s responsive two-column identity and model compositions before instructions', async () => {
     bureau();
     const { findByRole } = mountEditor();
-    const identity = (await findByRole('heading', { name: copy.sections.identity })).closest(
-      'section',
-    );
-    const model = (await findByRole('heading', { name: copy.sections.model })).closest('section');
+    const identityHeading = await findByRole('heading', { name: copy.sections.identity });
+    const modelHeading = await findByRole('heading', { name: copy.sections.model });
+    const identity = identityHeading.closest('section');
+    const model = modelHeading.closest('section');
 
     expect(identity).not.toBeNull();
     expect(model).not.toBeNull();
