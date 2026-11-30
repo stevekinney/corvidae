@@ -151,18 +151,11 @@
       });
     }
   });
-  let writtenPendingScope = $state<string | undefined>(undefined);
-  let rejectedPendingData = $state<typeof waitingQuery.data>(undefined);
   $effect(() => {
-    if (writtenPendingScope !== pendingScope) {
-      writtenPendingScope = pendingScope;
-      // A paged result can settle after the caller changed. It belongs to the old entry, never
-      // the current caller's shared pending cache.
-      rejectedPendingData = waitingQuery.data;
-      return;
-    }
     const reviews = waitingQuery.data;
-    if (reviews !== undefined && reviews !== rejectedPendingData) {
+    // The provider is keyed by this scope. A prior subtree's paged result must never seed the
+    // current caller, while an opening seed for this subtree remains immediately shareable.
+    if (host.scope === pendingScope && reviews !== undefined) {
       queryClient.setQueryData(waitingReviewsQueryKey(principalStore.principal), reviews);
     }
   });
