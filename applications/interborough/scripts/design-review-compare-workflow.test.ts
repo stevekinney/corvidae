@@ -341,7 +341,7 @@ const { diffAndCrop } = (await importWorkflowStep(
 )) as {
   diffAndCrop(
     run: (args: readonly string[]) => Promise<number>,
-    scope: typeof scope,
+    comparisonScope: typeof scope,
     interfaceChanged: string,
     before: string,
     after: string,
