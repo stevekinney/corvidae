@@ -10,6 +10,7 @@
 
   import { classNames } from '../../utilities/class-names.ts';
   import { ownEntry } from '../../_internal/own-entry.ts';
+  import { normalizeDateValue } from '../../_internal/date-value.ts';
   import Button from '../button/button.svelte';
   import Checkbox from '../checkbox/checkbox.svelte';
   import Collapsible from '../collapsible/collapsible.svelte';
@@ -246,6 +247,17 @@
   function stringValue(field: SchemaFormField): string {
     const current = getValueAtPath(formState.formValue, field.path);
     return current === undefined || current === null ? '' : String(current);
+  }
+
+  function stringInputType(field: SchemaFormField): 'password' | 'date' | 'text' {
+    if (field.schema['writeOnly'] === true) return 'password';
+    if (field.schema['format'] !== 'date') return 'text';
+    const current = stringValue(field);
+    // A native control would hide an existing string it cannot represent.
+    return current === '' ||
+      (!current.startsWith('0000-') && normalizeDateValue(current, 'day') === current)
+      ? 'date'
+      : 'text';
   }
 
   /** The first string example is a hint, never a draft value or a substitute for required input. */
@@ -799,10 +811,11 @@
       {id}
       label={rowLabel(field)}
       variant="code"
-      type={field.schema['writeOnly'] === true ? 'password' : 'text'}
+      type={stringInputType(field)}
       autocomplete={field.schema['writeOnly'] === true ? 'off' : undefined}
       required={mustHaveText(field)}
       disabled={frozen}
+      oninput={(event) => formState.trackDateInput(field, event)}
       onblur={() => formState.validateTouchedField(field)}
       bind:value={
         () => stringValue(field),
@@ -1149,10 +1162,11 @@
           {...labelledProps}
           placeholder={placeholderFor(field)}
           {...hosted ? { size: 'sm' } : {}}
-          type={field.schema['writeOnly'] === true ? 'password' : 'text'}
+          type={stringInputType(field)}
           autocomplete={field.schema['writeOnly'] === true ? 'off' : undefined}
           required={mustHaveText(field)}
           disabled={frozen}
+          oninput={(event) => formState.trackDateInput(field, event)}
           onblur={() => formState.validateTouchedField(field)}
           bind:value={
             () => stringValue(field),

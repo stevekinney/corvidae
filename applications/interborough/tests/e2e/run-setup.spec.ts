@@ -33,7 +33,13 @@ const RELEASE_INPUT_PROPERTIES = {
     description: 'The branch to release from.',
     examples: ['such as main'],
   },
-  since: { type: 'string', title: 'Since', format: 'date' },
+  since: {
+    type: 'string',
+    title: 'Since',
+    format: 'date',
+    description:
+      'Only include changes merged after this date. Leave empty to start from the last release.',
+  },
 } as const;
 
 const area = (page: Page) => page.locator('[data-view="workflows"]');
@@ -149,6 +155,18 @@ test.describe('the run setup page at /workflows/:workflow/run and its queued res
         'Runs once, right away, on main since Oct 23.',
       );
       const options = setup(page).getByRole('region', { name: COPY.optionsRegion });
+      const choices = options.getByRole('group', { name: COPY.whenLabel });
+      await expect(choices.getByRole('radio', { name: 'Now', exact: true })).toBeChecked();
+      await expect(
+        choices.getByRole('radio', { name: 'On a schedule', exact: true }),
+      ).not.toBeChecked();
+      await expect(
+        choices.getByText('Starts as soon as you press Start run.', { exact: true }),
+      ).toBeVisible();
+      const since = setup(page).getByLabel(/^Since/);
+      await expect(since).toHaveAttribute('type', 'date');
+      await expect(since).toHaveValue('2026-10-23');
+      await expect(since).toHaveAccessibleDescription(RELEASE_INPUT_PROPERTIES.since.description);
       const timing = options.getByText(COPY.nowDescription, { exact: true });
       await expect(footer(page)).toBeInViewport({ ratio: 1 });
       await timing.scrollIntoViewIfNeeded();
@@ -305,9 +323,15 @@ test.describe('the run setup page at /workflows/:workflow/run and its queued res
   }) => {
     const id = 'e2e-setup-refused-start';
     await createReleaseSetup(request, id);
+    const startInputs: unknown[] = [];
     await page.route('**/jsonrpc', async (route) => {
-      const body = route.request().postDataJSON() as { id?: unknown; method?: string };
+      const body = route.request().postDataJSON() as {
+        id?: unknown;
+        method?: string;
+        params?: { input?: unknown };
+      };
       if (body.method !== 'bureau.workflows.start') return route.fallback();
+      startInputs.push(body.params?.input);
       await route.fulfill({
         json: {
           jsonrpc: '2.0',
@@ -321,13 +345,20 @@ test.describe('the run setup page at /workflows/:workflow/run and its queued res
     await setup(page)
       .getByLabel(/^Branch/)
       .fill('main');
-    await setup(page)
-      .getByLabel(/^Since/)
-      .fill('2026-10-23');
+    const since = setup(page).getByLabel(/^Since/);
+    await since.fill('2026-10-23');
+    const calendarIcon = setup(page).locator('.cinder-input-group__date-icon svg');
+    const { iconBox } = await readBoxes(page, { iconBox: calendarIcon });
+    await page.mouse.click(iconBox.x + iconBox.width / 2, iconBox.y + iconBox.height / 2);
+    const openPicker = setup(page).locator('input[type="date"]:open');
+    await expect(openPicker).toHaveCount(1);
+    await page.keyboard.press('Escape');
+    await expect(openPicker).toHaveCount(0);
     await footer(page).getByRole('button', { name: COPY.startAction }).click();
     const failure = setup(page).getByTestId('run-setup-failure');
     await expect(failure).toContainText(COPY.startFailed);
     await expect(failure).toContainText(COPY.nothingStarted);
+    expect(startInputs).toEqual([{ branch: 'main', since: '2026-10-23' }]);
     await expect(setup(page).getByLabel(/^Branch/)).toHaveValue('main');
     await expect(setup(page).getByLabel(/^Since/)).toHaveValue('2026-10-23');
     await expect(footer(page).getByTestId('run-setup-summary')).toHaveText(

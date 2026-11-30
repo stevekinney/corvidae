@@ -126,6 +126,12 @@
 
   function handleInput(event: Event): void {
     const target = event.currentTarget as HTMLInputElement;
+    // A date control can hold unfinished segments while its string value is empty.
+    // Writing an empty value back would clear those segments and mask the invalid edit.
+    if (isNativeDateInput && target.validity.badInput) {
+      consumerOninput?.(event as Parameters<NonNullable<InputProps['oninput']>>[0]);
+      return;
+    }
     const committed = commitValue(
       target.value,
       onValueChangeRequest,
@@ -134,7 +140,7 @@
       },
       onValueChange,
     );
-    target.value = committed;
+    if (!isNativeDateInput || target.value !== committed) target.value = committed;
     consumerOninput?.(event as Parameters<NonNullable<InputProps['oninput']>>[0]);
   }
 </script>

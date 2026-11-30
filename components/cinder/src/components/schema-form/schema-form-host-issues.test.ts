@@ -246,7 +246,9 @@ describe('SchemaForm optional moments', () => {
     await flush();
 
     await fireEvent.input(screen.getByLabelText(/Name/), { target: { value: 'ada' } });
-    await fireEvent.input(screen.getByLabelText(/Due/), { target: { value: '2026-02-27' } });
+    const due = screen.getByLabelText(/Due/);
+    expect(due.getAttribute('type')).toBe('date');
+    await fireEvent.input(due, { target: { value: '2026-02-27' } });
     await fireEvent.input(screen.getByLabelText(/Due/), { target: { value: '' } });
     const form = container.querySelector('form')!;
     form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
@@ -255,6 +257,54 @@ describe('SchemaForm optional moments', () => {
     await flush();
 
     expect(submitted).toEqual([{ name: 'ada' }]);
+  });
+
+  test('keeps a date the native picker cannot display editable as text', async () => {
+    render(SchemaForm, {
+      props: {
+        schema: { type: 'string', format: 'date', title: 'Due' },
+        value: '10/23/2026',
+      },
+    });
+    const due = screen.getByLabelText(/Due/) as HTMLInputElement;
+    expect(due.type).toBe('text');
+    expect(due.value).toBe('10/23/2026');
+    await fireEvent.input(due, { target: { value: '2026-10-23' } });
+    expect(due.type).toBe('date');
+    expect(due.value).toBe('2026-10-23');
+  });
+
+  test('refuses an incomplete native date until the user completes or clears it', async () => {
+    const submitted: unknown[] = [];
+    const { container } = render(SchemaForm, {
+      props: {
+        schema: {
+          type: 'object',
+          properties: { due: { type: 'string', format: 'date', title: 'Due' } },
+        },
+        value: { due: '2026-10-23' },
+        onSubmit: (value: unknown) => {
+          submitted.push(value);
+        },
+      },
+    });
+    const due = screen.getByLabelText(/Due/) as HTMLInputElement;
+    let badInput = true;
+    Object.defineProperty(due, 'validity', { get: () => ({ badInput }) });
+    await fireEvent.input(due, { target: { value: '' } });
+    const form = container.querySelector('form')!;
+    await fireEvent.submit(form);
+    await flush();
+    expect(screen.getByText('Enter a complete date.')).not.toBeNull();
+    expect(submitted).toEqual([]);
+
+    badInput = false;
+    await fireEvent.input(due, { target: { value: '2026-10-23' } });
+    await fireEvent.submit(form);
+    await flush();
+    await flush();
+    await flush();
+    expect(submitted).toEqual([{ due: '2026-10-23' }]);
   });
 });
 
