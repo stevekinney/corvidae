@@ -12,6 +12,7 @@
  * replies have stored in the same run.
  */
 import type { Page } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
 
 import { AGENT_PAGE_COPY } from '../../src/app/copy/agents.ts';
 import { MEMORY_COPY } from '../../src/app/copy/memory.ts';
@@ -77,11 +78,38 @@ test.describe('the memory page /agents/:agent/memory', () => {
     const notice = page.getByTestId('agent-memory-unavailable');
     await expect(notice).toContainText("Release helper isn't available");
     await expect(notice).toContainText('Memories stay readable and exportable');
-    await expect(page.getByRole('button', { name: MEMORY_COPY.govern.export.action })).toBeVisible();
-    await expect(page.getByRole('button', { name: MEMORY_COPY.add.action })).toHaveAttribute(
+    const memory = 'Release notes go out on Fridays.';
+    await expect(rowOf(page, memory)).toBeVisible();
+    await openDetails(page, memory);
+
+    const add = page.getByRole('button', { name: MEMORY_COPY.add.action });
+    await expect(add).toHaveAttribute(
       'aria-disabled',
       'true',
     );
+    await expect(add).toHaveAccessibleDescription(/adding.*wait until Demo is enabled/i);
+    await add.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('dialog', { name: MEMORY_COPY.add.dialog.title })).toHaveCount(0);
+
+    const detail = detailOf(page);
+    for (const name of [MEMORY_COPY.correct.iconLabel, MEMORY_COPY.forget.iconLabel]) {
+      const action = detail.getByRole('button', { name });
+      await expect(action).toHaveAttribute('aria-disabled', 'true');
+      await expect(action).toHaveAccessibleDescription(/adding.*wait until Demo is enabled/i);
+      await action.focus();
+      await page.keyboard.press('Enter');
+    }
+    await expect(detail.getByRole('textbox', { name: MEMORY_COPY.correct.edit.label })).toHaveCount(0);
+    await expect(rowOf(page, memory)).toBeVisible();
+
+    const download = page.waitForEvent('download');
+    await page.getByRole('button', { name: MEMORY_COPY.govern.export.action, exact: true }).click();
+    const saved = await download;
+    const exported = JSON.parse(await readFile(await saved.path(), 'utf8')) as Array<{
+      readonly content: string;
+    }>;
+    expect(exported).toContainEqual(expect.objectContaining({ content: memory }));
     await captureForDesignReviewWithPhone(page, {
       route: '/agents/:agent/memory',
       state: 'disabled plugin memory',

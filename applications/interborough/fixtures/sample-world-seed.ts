@@ -277,6 +277,15 @@ async function rememberHowTo(host: Host, content: string): Promise<void> {
   });
 }
 
+/** Seeds the readable record on an unavailable plugin agent's Memory tab. */
+async function rememberFact(host: Host, agentId: string, content: string): Promise<void> {
+  await bureauCall(host, 'bureau.memory.remember', {
+    agentId,
+    content,
+    kind: 'fact',
+  });
+}
+
 /**
  * The memory authority of Tool runner's run `runId`, as the Bureau composes one for a run of the
  * local caller: Tool runner writes and corrects what it remembers under it.
@@ -597,6 +606,7 @@ async function monday(
   await sendChatMessage(host, refundEarlier.agent, refundEarlier.threadId, refundEarlier.message);
   const refund4472 = await pendingReviewOf(host, refundEarlier.threadId);
   const memories = await correctToolRunnerMemory(host, runtime, refund4472.runId);
+  await rememberFact(host, 'demo:release-helper', 'Release notes go out on Fridays.');
 
   // Decided in process, as you: the Bureau writes the refund's outcome into the chat and starts no
   // run, so the 4472 refund is one row on Runs (owner decision, COR-2423, 2026-11-19: All 19, Done
