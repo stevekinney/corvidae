@@ -272,7 +272,7 @@ export function directManifest(
  * workspace runs in `tests:isolated`, any other in `tests:root:isolated`, as `directManifest` and
  * `planSteps` route them. A test under `scripts/browser-fixtures` has no stage here.
  */
-export function isolatedTestReceipts(
+function isolatedTestReceipts(
   tests: readonly string[],
   workspaces: readonly WorkspaceReference[],
 ): IsolatedTestReceipt[] {

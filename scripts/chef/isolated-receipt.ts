@@ -16,8 +16,8 @@
 //
 // This module is pure: no file system, no clock, no process.
 
-export const isolatedStageNames = ['tests:isolated', 'tests:root:isolated'] as const;
-export type IsolatedStageName = (typeof isolatedStageNames)[number];
+const isolatedStageNames = ['tests:isolated', 'tests:root:isolated'] as const;
+type IsolatedStageName = (typeof isolatedStageNames)[number];
 
 /** A directly selected isolated test and the stage that runs it. */
 export interface IsolatedTestReceipt {
@@ -26,7 +26,7 @@ export interface IsolatedTestReceipt {
 }
 
 /** How one stage ended: an exit code, or null with the signal or hang that ended it. */
-export interface StageReceipt {
+interface StageReceipt {
   readonly name: string;
   readonly exitCode: number | null;
   readonly signal?: string;
@@ -34,7 +34,7 @@ export interface StageReceipt {
 }
 
 /** The outcome of one isolated test in a hosted targeted run of one commit. */
-export interface HostedIsolatedResult {
+interface HostedIsolatedResult {
   readonly path: string;
   readonly commit: string;
   readonly result: 'passed' | 'failed';
