@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { rejectionOf } from '@lostgradient/testing';
+import { throwingRejectionOf } from '@lostgradient/testing/promise-outcome';
 import {
   captureForDesignReview,
   DESIGN_REVIEW_PHONE,
@@ -1370,6 +1371,341 @@ describe('captureDesignReview', () => {
             [],
           );
         }
+      });
+
+      describe('the owned host and its live fixtures (COR-2910)', () => {
+        const fixture = {
+          check: 'agent-definition-source',
+          world: 'e2e-host',
+          subject: 'writer',
+          expected: 'file',
+        } as const;
+        const dark = { ...witness, name: 'phone-dark', theme: 'dark' };
+
+        async function planOf(witnesses: readonly Record<string, unknown>[]): Promise<string> {
+          const path = join(directory, 'expected.json');
+          await writeFile(
+            path,
+            JSON.stringify({
+              version: 2,
+              issue: 'COR-9',
+              captures: [expectation(375)],
+              witnesses,
+            }),
+          );
+          return path;
+        }
+
+        /** A host that answers `/api/agents` with one agent of the given source, and counts its life. */
+        function ownedHost(source: 'code' | 'file') {
+          const life = { started: 0, stopped: 0, restarted: 0, reads: [] as string[] };
+          const environment = {
+            async ownHost() {
+              life.started += 1;
+              return {
+                variables: { INTERBOROUGH_E2E_OWNED_HOST: '1', INTERBOROUGH_E2E_PORT: '7777' },
+                async fetchJson(world: string, path: string) {
+                  life.reads.push(`${world} ${path}`);
+                  return { agents: [{ agent: 'writer', kind: source }] };
+                },
+                async restart() {
+                  life.restarted += 1;
+                },
+                async stop() {
+                  life.stopped += 1;
+                },
+              };
+            },
+          };
+          return { life, environment };
+        }
+
+        const passing = (run: ReturnType<typeof witnessRun>, host: ReturnType<typeof ownedHost>) =>
+          ({ ...run.environment, ...host.environment }) as CaptureEnvironment;
+
+        test('a registered case on the wrong fixture fails by name before any case launches', async () => {
+          const run = witnessRun({ manifest: witnessLine('screens/first-run.png') });
+          const host = ownedHost('code');
+          const out = join(directory, 'capture');
+          const plan = await planOf([
+            { ...witness, fixture },
+            { ...dark, fixture },
+          ]);
+          expect(
+            await captureDesignReview(
+              ['--out', out, '--narrow', '--expect', plan],
+              passing(run, host),
+            ),
+          ).toBe(1);
+          expect(run.commands).toEqual([]);
+          expect(run.err()).toContain(
+            'design review: fixture check failed: agent-definition-source for "writer" on the e2e-host host expected file but observed code\n',
+          );
+          // Both witnesses declared one check, so the host is read once.
+          expect(host.life.reads).toEqual(['e2e-host /api/agents']);
+          expect(host.life).toMatchObject({ started: 1, stopped: 1 });
+          const summary = JSON.parse(await readFile(join(out, 'summary.json'), 'utf8'));
+          expect(summary.fixtureFailures).toEqual([
+            'agent-definition-source for "writer" on the e2e-host host expected file but observed code',
+          ]);
+          expect(summary.clean).toBe(false);
+          expect(summary.coverage.missingWitnesses).toHaveLength(2);
+        });
+
+        test('names an absent agent and an unreachable host without exposing a value', async () => {
+          const run = witnessRun({ manifest: witnessLine('screens/first-run.png') });
+          const life = { stopped: 0 };
+          const unreachable = {
+            async ownHost() {
+              return {
+                variables: {},
+                async fetchJson(): Promise<unknown> {
+                  throw new Error('connect ECONNREFUSED sk-secret-key');
+                },
+                async restart() {},
+                async stop() {
+                  life.stopped += 1;
+                },
+              };
+            },
+          };
+          const out = join(directory, 'capture');
+          expect(
+            await captureDesignReview(
+              ['--out', out, '--narrow', '--expect', await planOf([{ ...witness, fixture }])],
+              { ...run.environment, ...unreachable },
+            ),
+          ).toBe(1);
+          expect(run.err()).toContain('expected file but observed unreachable');
+          expect(run.err()).not.toContain('sk-secret-key');
+          expect(run.commands).toEqual([]);
+          expect(life.stopped).toBe(1);
+        });
+
+        test('a failing first case starts no further theme or width, and its receipt keeps the case and error', async () => {
+          const run = witnessRun({ manifest: witnessLine('screens/first-run.png') });
+          const host = ownedHost('file');
+          const failing: CaptureEnvironment = {
+            ...passing(run, host),
+            run: async (command, variables) => {
+              await run.environment.run(command, variables);
+              return 1;
+            },
+          };
+          const out = join(directory, 'capture');
+          expect(
+            await captureDesignReview(
+              ['--out', out, '--narrow', '--expect', await planOf([witness, dark])],
+              failing,
+            ),
+          ).toBe(1);
+          expect(run.commands).toHaveLength(1);
+          expect(run.commands[0]?.variables['INTERBOROUGH_DESIGN_REVIEW_COLOR_SCHEME']).toBe(
+            'light',
+          );
+          expect(host.life).toMatchObject({ started: 1, stopped: 1 });
+          const summary = JSON.parse(await readFile(join(out, 'summary.json'), 'utf8'));
+          expect(summary.stoppedAt).toMatchObject({
+            row: '12a',
+            name: 'phone-light',
+            theme: 'light',
+            title: witness.title,
+            specification: witness.specification,
+          });
+          expect(summary.stoppedAt.error).toContain('failed its test (exit 1)');
+          expect(summary.runs).toHaveLength(1);
+          expect(summary.coverage.missingWitnesses).toHaveLength(2);
+        });
+
+        test('a failing first case also skips the other cases selected in the same theme', async () => {
+          const run = witnessRun({ manifest: witnessLine('screens/first-run.png') });
+          const host = ownedHost('file');
+          const failing: CaptureEnvironment = {
+            ...passing(run, host),
+            run: async (command, variables) => {
+              await run.environment.run(command, variables);
+              return 1;
+            },
+          };
+          const sameTheme = {
+            ...witness,
+            row: '12b',
+            name: 'tablet-light',
+            width: 768,
+            title: 'chromium e2e/first-run.spec.ts Home (/) on a tablet (12b) is two columns',
+          };
+          const out = join(directory, 'capture');
+          expect(
+            await captureDesignReview(
+              ['--out', out, '--narrow', '--expect', await planOf([witness, sameTheme, dark])],
+              failing,
+            ),
+          ).toBe(1);
+          expect(run.commands).toHaveLength(1);
+          expect(host.life).toMatchObject({ started: 1, stopped: 1 });
+          const summary = JSON.parse(await readFile(join(out, 'summary.json'), 'utf8'));
+          expect(summary.stoppedAt).toMatchObject({ row: '12a', name: 'phone-light' });
+          expect(summary.coverage.missingWitnesses).toHaveLength(3);
+        });
+
+        test('a passing first case runs once on the owned host, then the rest of the conditions use that host', async () => {
+          const run = witnessRun({
+            manifest: [
+              witnessLine('screens/first-run.png'),
+              JSON.stringify({
+                ...JSON.parse(witnessLine('screens/first-run-dark.png', ['12a:phone-dark'])),
+                colorScheme: 'dark',
+              }),
+            ].join('\n'),
+            frames: ['screens/first-run.png', 'screens/first-run-dark.png'],
+          });
+          const host = ownedHost('file');
+          const out = join(directory, 'capture');
+          expect(
+            await captureDesignReview(
+              [
+                '--out',
+                out,
+                '--narrow',
+                '--expect',
+                await planOf([
+                  { ...witness, fixture },
+                  { ...dark, fixture },
+                ]),
+              ],
+              passing(run, host),
+            ),
+          ).toBe(0);
+          // One launch per condition: the first case is not repeated, and no condition is skipped.
+          expect(
+            run.commands.map((call) => call.variables['INTERBOROUGH_DESIGN_REVIEW_COLOR_SCHEME']),
+          ).toEqual(['light', 'dark']);
+          for (const call of run.commands) {
+            expect(call.variables['INTERBOROUGH_E2E_OWNED_HOST']).toBe('1');
+            expect(call.variables['INTERBOROUGH_E2E_PORT']).toBe('7777');
+          }
+          // One host for the whole run, read once for the one declared check, then released.
+          expect(host.life).toMatchObject({ started: 1, stopped: 1, restarted: 1 });
+          expect(host.life.reads).toEqual(['e2e-host /api/agents']);
+          const summary = JSON.parse(await readFile(join(out, 'summary.json'), 'utf8'));
+          expect(summary.clean).toBe(true);
+          expect(summary.runs).toHaveLength(2);
+          expect(summary).not.toHaveProperty('stoppedAt');
+          expect(summary).not.toHaveProperty('fixtureFailures');
+        });
+
+        test('restores the host between witness groups, so one case never inherits another case’s state', async () => {
+          // A case that connects a provider and starts a chat (first-run.spec.ts) leaves the host
+          // changed; the next group must start from a host as fresh as a newly started one.
+          const events: string[] = [];
+          const run = witnessRun({
+            manifest: [
+              witnessLine('screens/first-run.png'),
+              JSON.stringify({
+                ...JSON.parse(witnessLine('screens/first-run-dark.png', ['12a:phone-dark'])),
+                colorScheme: 'dark',
+              }),
+            ].join('\n'),
+            frames: ['screens/first-run.png', 'screens/first-run-dark.png'],
+          });
+          const host = ownedHost('file');
+          const ownHost = host.environment.ownHost;
+          const recording: CaptureEnvironment = {
+            ...run.environment,
+            async run(command, variables) {
+              events.push(`run ${variables['INTERBOROUGH_DESIGN_REVIEW_COLOR_SCHEME']}`);
+              return run.environment.run(command, variables);
+            },
+            async ownHost() {
+              const owned = await ownHost();
+              return {
+                ...owned,
+                async restart() {
+                  events.push('restart');
+                },
+              };
+            },
+          };
+          expect(
+            await captureDesignReview(
+              [
+                '--out',
+                join(directory, 'capture'),
+                '--narrow',
+                '--expect',
+                await planOf([
+                  { ...witness, fixture },
+                  { ...dark, fixture },
+                ]),
+              ],
+              recording,
+            ),
+          ).toBe(0);
+          // The first group runs on the host as started; every later group follows a restart.
+          expect(events).toEqual(['run light', 'restart', 'run dark']);
+        });
+
+        test('releases the host when a launch throws, and a broad run never owns one', async () => {
+          const run = witnessRun({ manifest: witnessLine('screens/first-run.png') });
+          const host = ownedHost('file');
+          const throwing: CaptureEnvironment = {
+            ...passing(run, host),
+            run: () => Promise.reject(new Error('the launcher crashed')),
+          };
+          expect(
+            await throwingRejectionOf(
+              captureDesignReview(
+                [
+                  '--out',
+                  join(directory, 'crash'),
+                  '--narrow',
+                  '--expect',
+                  await planOf([witness]),
+                ],
+                throwing,
+              ),
+            ),
+          ).toThrow('the launcher crashed');
+          expect(host.life).toMatchObject({ started: 1, stopped: 1 });
+
+          const broadHost = ownedHost('file');
+          await captureDesignReview(
+            [
+              '--out',
+              join(directory, 'broad'),
+              '--scheme',
+              'light',
+              '--expect',
+              await planOf([witness]),
+            ],
+            passing(witnessRun({ manifest: witnessLine('screens/first-run.png') }), broadHost),
+          );
+          expect(broadHost.life.started).toBe(0);
+        });
+
+        test('a broad run with a failing witness still runs every group and every scheme', async () => {
+          const run = witnessRun({ manifest: witnessLine('screens/first-run.png') });
+          const failing: CaptureEnvironment = {
+            ...run.environment,
+            run: async (command, variables) => {
+              await run.environment.run(command, variables);
+              return variables['INTERBOROUGH_VIEWPORT_WITNESSES'] === undefined ? 0 : 1;
+            },
+          };
+          await captureDesignReview(
+            [
+              '--out',
+              join(directory, 'broad-failing'),
+              '--scheme',
+              'light',
+              '--expect',
+              await planOf([witness, dark]),
+            ],
+            failing,
+          );
+          // Two witness groups, then the light broad capture.
+          expect(run.commands).toHaveLength(3);
+        });
       });
 
       test('refuses --narrow without a plan', async () => {

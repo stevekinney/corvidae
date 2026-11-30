@@ -67,9 +67,13 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { ensureCinderGenerated } from '../../../components/cinder/scripts/ensure-cinder-generated.ts';
-import { WITNESS_APPLICATION_DIRECTORY } from '../../../scripts/chef/design-rows-resolved.ts';
+import {
+  WITNESS_APPLICATION_DIRECTORY,
+  type FixtureWorld,
+} from '../../../scripts/chef/design-rows-resolved.ts';
 import { rootScriptEnvironment } from '../../../scripts/environment-configuration.ts';
 import { runInProcessGroup } from '../../../scripts/process-group.ts';
+import { distinctFixtureChecks, failedFixtureChecks } from './design-review-fixtures.ts';
 import { auditGeometry } from './design-review-geometry.ts';
 import {
   describeMissing,
@@ -547,6 +551,24 @@ export async function captureCount(out: string): Promise<number> {
   }
 }
 
+/**
+ * The one host a narrow capture owns for its whole run: started once, observed before the first case
+ * launches, used by every case, and stopped when the run ends, so no case boots a host of its own.
+ */
+export interface OwnedHost {
+  /** Variables that make a case's launch use this host instead of starting another. */
+  readonly variables: Record<string, string>;
+  /** Reads JSON from a fixture world's host. */
+  readonly fetchJson: (world: FixtureWorld, path: string) => Promise<unknown>;
+  /**
+   * Replaces the host's server with a fresh one that serves the same build, so every fixture holds
+   * the state it was seeded with. A case can change a fixture (connecting a provider, creating an
+   * agent) and the host never undoes it, so each group after the first starts from a restart.
+   */
+  readonly restart: () => Promise<void>;
+  readonly stop: () => Promise<void>;
+}
+
 /** What a capture needs from the host it runs on, so a test can stand in for Playwright. */
 export interface CaptureEnvironment {
   readonly standardOutput: (text: string) => void;
@@ -554,6 +576,11 @@ export interface CaptureEnvironment {
   readonly portIsFree: (port: number) => boolean;
   /** Runs the capture command with the given environment variables added, answering its exit code. */
   readonly run: (command: readonly string[], variables: Record<string, string>) => Promise<number>;
+  /**
+   * Starts the host a narrow capture owns. Without it each case's launch starts its own, as a broad
+   * capture's does.
+   */
+  readonly ownHost?: () => Promise<OwnedHost>;
 }
 
 /** The host the command line runs on: the real port probe and a real child process. */
@@ -568,6 +595,11 @@ export const hostEnvironment: CaptureEnvironment = {
       stdio: ['ignore', 'inherit', 'inherit'],
     });
     return child.exited;
+  },
+  // Loaded only by a narrow run: it builds the application, which a broad run never does here.
+  async ownHost() {
+    const { startOwnedHost } = await import('./design-review-owned-host.ts');
+    return startOwnedHost();
   },
 };
 
@@ -622,55 +654,49 @@ export async function captureDesignReview(
   // frames left in a reused directory would vouch for this one.
   const witnessDirectory = join(options.out, WITNESS_DIRECTORY);
   await rm(witnessDirectory, { recursive: true, force: true });
-  if (expected !== undefined) {
-    await mkdir(witnessDirectory, { recursive: true });
-    const groups = Map.groupBy(
-      expected.witnesses,
-      (witness) => `${witness.specification}\0${witness.title}\0${witness.theme}`,
-    );
-    for (const [groupIndex, witnesses] of [...groups.values()].entries()) {
-      const witness = witnesses[0]!;
-      // One report per run, removed first, so a run that writes none is never judged by another's.
-      const report = join(options.out, `playwright-witness-${groupIndex + 1}.json`);
-      await rm(report, { force: true });
-      const command = [
-        'bun',
-        'scripts/run-gated-browser-suite.ts',
-        '--playwright-child',
-        '--reporter=list,json',
-        // Playwright runs in the application directory; the manifest validated the prefix.
-        witness.specification.slice(WITNESS_APPLICATION_DIRECTORY.length),
-        '--grep',
-        `^${escapeTitleForGrep(witness.title)}$`,
-      ];
-      environment.standardOutput(
-        `design review: witnessing row ${witness.row} ${witness.name}: ${command.join(' ')}\n`,
-      );
-      const exitCode = await environment.run(command, {
-        INTERBOROUGH_DESIGN_REVIEW_CAPTURE: witnessDirectory,
-        INTERBOROUGH_DESIGN_REVIEW_COLOR_SCHEME: witness.theme,
-        INTERBOROUGH_VIEWPORT_WITNESSES: JSON.stringify(witnesses),
-        PLAYWRIGHT_JSON_OUTPUT_NAME: report,
-      });
-      // A witness counts only from a run that selected exactly its one test and passed: a frame
-      // another test wrote, or one taken before a failed assertion, proves nothing about this one.
-      const selected = selectedTestCount(await readReport(report), witness.specification);
-      if (selected !== 1) {
-        environment.standardError(
-          `design review: viewport witness row ${witness.row} ${witness.name} did not resolve exactly one test for ${witness.specification} title "${witness.title}" (it selected ${selected})\n`,
+  let stoppedAt: StoppedCase | undefined;
+  let fixtureFailures: string[] = [];
+  let owned: OwnedHost | undefined;
+  try {
+    if (expected !== undefined) {
+      await mkdir(witnessDirectory, { recursive: true });
+      // A narrow capture owns one host for all its cases and checks the live fixtures it declared
+      // there before any case launches: a registered case on the wrong fixture fails by name now,
+      // not after a hang guard per theme (COR-2910).
+      if (options.narrow && environment.ownHost !== undefined) {
+        owned = await environment.ownHost();
+        fixtureFailures = await failedFixtureChecks(
+          distinctFixtureChecks(expected.witnesses),
+          owned.fetchJson,
         );
-        failedWitnesses.push(...witnesses);
-        runs.push({ scheme: witness.theme, exitCode: 1, ranNothing: [] });
-      } else {
-        if (exitCode !== 0) {
-          environment.standardError(
-            `design review: viewport witness row ${witness.row} ${witness.name} failed its test (exit ${exitCode}) for ${witness.specification} title "${witness.title}"\n`,
-          );
-          failedWitnesses.push(...witnesses);
+        for (const failure of fixtureFailures) {
+          environment.standardError(`design review: fixture check failed: ${failure}\n`);
         }
-        runs.push({ scheme: witness.theme, exitCode, ranNothing: [] });
+        if (fixtureFailures.length > 0) {
+          failedWitnesses.push(...expected.witnesses);
+          runs.push({
+            scheme: expected.witnesses[0]?.theme ?? 'light',
+            exitCode: 1,
+            ranNothing: [],
+          });
+        }
+      }
+      if (fixtureFailures.length === 0) {
+        stoppedAt = await runWitnessGroups(
+          options,
+          expected,
+          environment,
+          witnessDirectory,
+          owned,
+          {
+            failedWitnesses,
+            runs,
+          },
+        );
       }
     }
+  } finally {
+    await owned?.stop();
   }
   for (const scheme of options.narrow ? [] : options.schemes) {
     // The JSON report says how many tests each specification ran, so one that ran none is named.
@@ -736,6 +762,8 @@ export async function captureDesignReview(
     grep: options.grep ?? null,
     runs,
     clean: runs.every((run) => run.exitCode === 0 || run.emptySelection === true) && !ranNothing,
+    ...(fixtureFailures.length === 0 ? {} : { fixtureFailures }),
+    ...(stoppedAt === undefined ? {} : { stoppedAt }),
     geometry,
     ...(coverage === undefined ? {} : { coverage }),
   };
@@ -753,6 +781,98 @@ export async function captureDesignReview(
   // captures from the run as a whole.
   if (runs.length > 0 && runs.every((run) => run.emptySelection === true)) return 0;
   return 1;
+}
+
+/** The first witness case a narrow run stopped at, with the error that stopped it. */
+interface StoppedCase {
+  row: string;
+  name: string;
+  specification: string;
+  title: string;
+  theme: Scheme;
+  error: string;
+}
+
+/**
+ * Runs each witness group (one specification, title and theme, so one Playwright launch) in order.
+ * A narrow run stops at the first group that fails and reports it, so a wrong case costs one launch
+ * and no further theme or width starts (COR-2910); a broad run's groups all run, as before. Every
+ * launch uses the owned host when the run has one.
+ */
+async function runWitnessGroups(
+  options: Options,
+  expected: CaptureManifest,
+  environment: CaptureEnvironment,
+  witnessDirectory: string,
+  owned: OwnedHost | undefined,
+  outcome: {
+    readonly failedWitnesses: CaptureManifest['witnesses'][number][];
+    readonly runs: { scheme: Scheme; exitCode: number; ranNothing: string[] }[];
+  },
+): Promise<StoppedCase | undefined> {
+  const groups = [
+    ...Map.groupBy(
+      expected.witnesses,
+      (witness) => `${witness.specification}\0${witness.title}\0${witness.theme}`,
+    ).values(),
+  ];
+  for (const [groupIndex, witnesses] of groups.entries()) {
+    const witness = witnesses[0]!;
+    // The first group runs on the host as started (its fixtures were just checked); each later one
+    // follows a restart, as it would have had a server of its own before the host was shared.
+    if (groupIndex > 0) await owned?.restart();
+    // One report per run, removed first, so a run that writes none is never judged by another's.
+    const report = join(options.out, `playwright-witness-${groupIndex + 1}.json`);
+    await rm(report, { force: true });
+    const command = [
+      'bun',
+      'scripts/run-gated-browser-suite.ts',
+      '--playwright-child',
+      '--reporter=list,json',
+      // Playwright runs in the application directory; the manifest validated the prefix.
+      witness.specification.slice(WITNESS_APPLICATION_DIRECTORY.length),
+      '--grep',
+      `^${escapeTitleForGrep(witness.title)}$`,
+    ];
+    environment.standardOutput(
+      `design review: witnessing row ${witness.row} ${witness.name}: ${command.join(' ')}\n`,
+    );
+    const exitCode = await environment.run(command, {
+      ...owned?.variables,
+      INTERBOROUGH_DESIGN_REVIEW_CAPTURE: witnessDirectory,
+      INTERBOROUGH_DESIGN_REVIEW_COLOR_SCHEME: witness.theme,
+      INTERBOROUGH_VIEWPORT_WITNESSES: JSON.stringify(witnesses),
+      PLAYWRIGHT_JSON_OUTPUT_NAME: report,
+    });
+    // A witness counts only from a run that selected exactly its one test and passed: a frame
+    // another test wrote, or one taken before a failed assertion, proves nothing about this one.
+    const selected = selectedTestCount(await readReport(report), witness.specification);
+    let error: string | undefined;
+    if (selected !== 1) {
+      error = `viewport witness row ${witness.row} ${witness.name} did not resolve exactly one test for ${witness.specification} title "${witness.title}" (it selected ${selected})`;
+      outcome.failedWitnesses.push(...witnesses);
+      outcome.runs.push({ scheme: witness.theme, exitCode: 1, ranNothing: [] });
+    } else {
+      if (exitCode !== 0) {
+        error = `viewport witness row ${witness.row} ${witness.name} failed its test (exit ${exitCode}) for ${witness.specification} title "${witness.title}"`;
+        outcome.failedWitnesses.push(...witnesses);
+      }
+      outcome.runs.push({ scheme: witness.theme, exitCode, ranNothing: [] });
+    }
+    if (error === undefined) continue;
+    environment.standardError(`design review: ${error}\n`);
+    if (!options.narrow) continue;
+    for (const skipped of groups.slice(groupIndex + 1)) outcome.failedWitnesses.push(...skipped);
+    return {
+      row: witness.row,
+      name: witness.name,
+      specification: witness.specification,
+      title: witness.title,
+      theme: witness.theme,
+      error,
+    };
+  }
+  return undefined;
 }
 
 /** Whether any listed specification has a test whose title path the filter matches (all do without one). */

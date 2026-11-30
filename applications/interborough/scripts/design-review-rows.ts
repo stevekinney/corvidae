@@ -34,10 +34,12 @@ import { readFile, writeFile } from 'node:fs/promises';
 import {
   DEFAULT_THEMES,
   DEFAULT_WIDTHS,
+  isFixtureCheck,
   isWitnessTarget,
   validateResolved,
   WITNESS_SPECIFICATION,
   WITNESS_WORLDS,
+  type FixtureCheck,
   type ResolvedRows,
   type StateKind,
   type ViewportWitnessProfile,
@@ -259,6 +261,8 @@ export interface ViewportWitnessExpectation extends ViewportWitnessProfile {
   readonly specification: string;
   readonly title: string;
   readonly world: string;
+  /** The live host state this case needs, observed on the owning host before any case launches. */
+  readonly fixture?: FixtureCheck;
 }
 
 /** The durable identifier a capture records for a row's physical proof. */
@@ -299,6 +303,7 @@ export function captureManifest(resolved: ResolvedRows, only?: readonly string[]
           specification: witness.specification,
           title: witness.title,
           world: witness.world,
+          ...(witness.fixture === undefined ? {} : { fixture: witness.fixture }),
           ...profile,
         });
   }
@@ -453,6 +458,7 @@ function wellFormedWitness(value: unknown): boolean {
     witness.targets.length > 0 &&
     witness.targets.every(isWitnessTarget) &&
     (WITNESS_WORLDS as readonly unknown[]).includes(witness.world) &&
+    (witness.fixture === undefined || isFixtureCheck(witness.fixture)) &&
     [witness.row, witness.name, witness.route, witness.state, witness.visible].every(
       (field) => typeof field === 'string' && field !== '',
     )

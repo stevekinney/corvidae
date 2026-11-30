@@ -18,6 +18,15 @@ export function requiresFreshServer(): boolean {
   return Boolean(process.env['INTERBOROUGH_E2E_FRESH_SERVER']);
 }
 
+/**
+ * Whether a design-review capture already runs the end-to-end host this launch should use
+ * (`INTERBOROUGH_E2E_OWNED_HOST`, set by `scripts/design-review-owned-host.ts`). Playwright then
+ * starts no server and the gated launcher builds nothing: the owner built this checkout and serves it.
+ */
+export function usesOwnedHost(): boolean {
+  return Boolean(process.env['INTERBOROUGH_E2E_OWNED_HOST']);
+}
+
 /** How many consecutive ports the end-to-end suite holds, starting at `endToEndPort()`. */
 export const END_TO_END_PORT_COUNT = 9;
 
