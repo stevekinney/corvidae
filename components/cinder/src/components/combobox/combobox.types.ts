@@ -45,6 +45,11 @@ export type ComboboxOption<T extends string = string> = {
    * ("Central time" for the row "Central time, Chicago"). The open list always shows `label`.
    */
   triggerLabel?: string;
+  /**
+   * Secondary text for the closed picker. An explicit empty string suppresses the option's open-row
+   * description there; omit it to keep showing `description`.
+   */
+  triggerDescription?: string;
   /** When true, the option is non-selectable. */
   disabled?: boolean;
   /**

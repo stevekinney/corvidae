@@ -70,6 +70,7 @@
       ...(vendor === undefined ? {} : { suffix: vendor }),
       group,
       ...(description === '' ? {} : { description }),
+      ...(choice.unavailable === undefined ? { triggerDescription: '' } : {}),
       ...(choice.unavailable === undefined ? {} : { disabled: true }),
     };
   }
@@ -177,7 +178,12 @@
     </p>
   {/if}
 
-  {#if unconnected.length > 0}
+  {#if chosen?.row !== undefined}
+    <p class="weft-agent-model__hint" data-testid="agent-model-not-listed">
+      {newCopy.notListed}
+      <a href={router.href(SETTINGS_MODELS_PATH)}>{copy.settingsLink}</a>
+    </p>
+  {:else if unconnected.length > 0}
     <p class="weft-agent-model__hint" data-testid="agent-model-unconnected">
       {copy.unconnectedLead(unconnected)}
       <a href={router.href(SETTINGS_MODELS_PATH)}>{copy.settingsLink}</a>.
