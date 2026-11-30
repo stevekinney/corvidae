@@ -71,7 +71,16 @@
   );
   const listed = $derived(value !== undefined && agents.some((agent) => agent.name === value));
   const unavailablePlugins = $derived(
-    [...new Set(unavailableAgents.map((agent) => pluginOfAgent(agent.id)).filter(Boolean))],
+    [
+      ...new Set(
+        unavailableAgents
+          .filter((agent) => agent.state === 'unavailable')
+          .flatMap((agent) => {
+            const plugin = pluginOfAgent(agent.id);
+            return plugin === null ? [] : [plugin];
+          }),
+      ),
+    ],
   );
   // A footer names one concrete action. With several unavailable plugins, keep the unavailable
   // rows useful without guessing which one a person meant to enable.
@@ -92,7 +101,9 @@
     size="sm"
     placeholder={CHAT_COPY.agentPlaceholder}
     {options}
-    groups={[{ name: 'unavailable', heading: CHAT_COPY.agentSelect.unavailable, divided: true }]}
+    groups={unavailablePlugins.length > 0
+      ? [{ name: 'unavailable', heading: CHAT_COPY.agentSelect.unavailable, divided: true }]
+      : undefined}
     {...listed && value !== undefined ? { value } : {}}
     onValueChange={onChange}
   >
