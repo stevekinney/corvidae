@@ -382,16 +382,39 @@ describe('Needs attention', () => {
     expect(view.queryByTestId('needs-attention')).toBeNull();
   });
 
-  test('a list that could not be read says so and never claims all is well', async () => {
+  test('a first attention read failure replaces the Overview with the Health error and retries', async () => {
+    let reads = 0;
     const view = open('/health', {
       'bureau.health.attention': () => {
-        throw new StubFault('Internal', 500, 'The Bureau failed.');
+        reads += 1;
+        if (reads === 1) throw new StubFault('Internal', 500, 'The Bureau failed.');
+        return ALL_CLEAR;
+      },
+    });
+    const error = await view.findByRole('heading', { level: 2, name: 'Couldn’t load Health' });
+    expect(error.closest('.cinder-error-state')?.getAttribute('data-cinder-tone')).toBe('danger');
+    expect(view.getByText('Interborough didn’t answer. Nothing you did caused it.')).not.toBeNull();
+    expect(view.getByRole('heading', { level: 1, name: 'Health' })).not.toBeNull();
+    expect(view.getByTestId('storage-backend')).not.toBeNull();
+    expect(view.getAllByRole('tab')).toHaveLength(5);
+    expect(view.queryByTestId('needs-attention')).toBeNull();
+    expect(view.container.querySelector('.ib-health-overview')).toBeNull();
+    expect(view.container.querySelector('.cinder-banner')).toBeNull();
+
+    await fireEvent.click(view.getByRole('button', { name: 'Try again' }));
+    await view.findByTestId('needs-attention-clear');
+  });
+
+  test('a forbidden first attention read keeps the partial-access state instead of the Health error', async () => {
+    const view = open('/health', {
+      'bureau.health.attention': () => {
+        throw new StubFault('Forbidden', 403, 'The caller may not read Health.');
       },
     });
     const card = await view.findByTestId('needs-attention');
-    await waitFor(() => expect(card.textContent).toContain('Couldn’t read what needs attention'));
-    expect(card.textContent).not.toContain('Nothing needs attention');
-    expect(view.getByRole('button', { name: 'Try again' })).not.toBeNull();
+    await waitFor(() => expect(card.textContent).toContain('Not available to you'));
+    expect(view.queryByRole('heading', { name: 'Couldn’t load Health' })).toBeNull();
+    expect(view.getByRole('heading', { level: 1, name: 'Health' })).not.toBeNull();
   });
 });
 

@@ -474,6 +474,61 @@ for (const width of WIDTHS) {
   });
 }
 
+test('first attention read failure keeps the Health frame, replaces Overview, and retries', async ({
+  page,
+  checkA11y,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  let failing = true;
+  await page.route('**/jsonrpc', async (route) => {
+    const request = JSON.parse(route.request().postData() ?? '{}') as {
+      id?: unknown;
+      method?: string;
+    };
+    if (!failing || request.method !== 'bureau.health.attention') {
+      await route.fallback();
+      return;
+    }
+    await route.fulfill({
+      json: {
+        jsonrpc: '2.0',
+        id: request.id ?? 1,
+        error: {
+          code: -32000,
+          message: 'The Bureau did not answer.',
+          data: { httpStatus: 500, weftCode: 'BureauFailure' },
+        },
+      },
+    });
+  });
+  await page.goto('/health');
+  const main = page.locator('main');
+  const state = main.locator('.cinder-error-state[data-cinder-tone="danger"]');
+
+  await expect(main.getByRole('heading', { level: 1, name: 'Health' })).toBeVisible();
+  await expect(main.getByTestId('storage-backend')).toContainText('Running on SQLite');
+  await expect(main.getByRole('tab')).toHaveCount(5);
+  await expect(
+    state.getByRole('heading', { level: 2, name: 'Couldn’t load Health' }),
+  ).toBeVisible();
+  await expect(
+    state.getByText('Interborough didn’t answer. Nothing you did caused it.'),
+  ).toBeVisible();
+  await expect(main.getByTestId('needs-attention')).toHaveCount(0);
+  await expect(main.locator('.ib-health-overview')).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Connection problem' })).toHaveCount(0);
+  await captureForDesignReview(page, {
+    route: '/health',
+    state: 'first-attention-read-failed',
+    source: SOURCE,
+  });
+  await checkA11y('Health first attention read failure');
+
+  failing = false;
+  await state.getByRole('button', { name: 'Try again' }).click();
+  await expect(main.getByTestId('needs-attention')).toBeVisible();
+});
+
 /** What a button on a row is called, and where it goes. */
 const action = (page: Page, row: number, name: string) =>
   attentionRows(page).nth(row).getByRole('link', { name });

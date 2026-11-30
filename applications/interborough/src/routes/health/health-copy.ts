@@ -94,6 +94,14 @@ export const HEALTH_COUNTS_COPY = {
   },
 } as const;
 
+/** The full-page treatment when Overview cannot make its first attention read. */
+export const HEALTH_OVERVIEW_COPY = {
+  failed: {
+    title: 'Couldn’t load Health',
+    description: 'Interborough didn’t answer. Nothing you did caused it.',
+  },
+} as const;
+
 /** The words of the Needs attention list. */
 export const HEALTH_ATTENTION_COPY = {
   title: 'Needs attention',

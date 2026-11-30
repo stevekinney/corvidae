@@ -4,11 +4,15 @@
    * not zero (none on a healthy page, `lib/worth-showing.ts`), then Needs attention, the system problems that need a person now (the page's status, so no banner
    * sits above it), Recent activity under it, and three metric cards beside them; Advanced at the
    * foot holds the diagnostics (metrics, alerts and checks). The Health frame (`health-frame.svelte`)
-   * carries the heading, the storage line, the Live indicator and the tabs. Each band reads on its
-   * own, so one that fails shows its own state and the rest stay.
+   * carries the heading, the storage line, the Live indicator and the tabs. After the first
+   * attention read, each band reads on its own, so one that fails shows its own state and the rest
+   * stay; before then, that source of truth failing replaces the untrustworthy Overview body.
    */
+  import { ErrorState } from '@lostgradient/cinder';
   import { createQuery } from '@tanstack/svelte-query';
 
+  import { getConnection } from '../../app/connection.svelte.ts';
+  import { RETRY_LABEL } from '../../app/copy/views.ts';
   import { getClient } from '../../lib/client.ts';
   import { useFleetEventsLive } from '../../app/live-polling.svelte.ts';
   import { HEALTH_RUNNING_RUNS_KEY } from '../../lib/live-source/cache-integration.ts';
@@ -23,7 +27,7 @@
   import { attentionRows } from './attention-rows.ts';
   import HealthCountsRow from './health-counts-row.svelte';
   import HealthFrame from './health-frame.svelte';
-  import { HEALTH_COUNTS_COPY as counts } from './health-copy.ts';
+  import { HEALTH_COUNTS_COPY as counts, HEALTH_OVERVIEW_COPY as copy } from './health-copy.ts';
   import {
     medianFinish,
     type HealthCount,
@@ -47,6 +51,7 @@
 
   const client = getClient();
   const bureau = createBureauClient({ baseUrl: '' });
+  const connection = getConnection();
   const principalStore = getPrincipalStore();
   const canReadRuns = $derived(principalStore.hasScope('workflows:read'));
   const fleetLive = useFleetEventsLive();
@@ -69,6 +74,21 @@
     retry: false,
   }));
   const attentionForbidden = $derived(attention.isError && isForbidden(attention.error));
+  // The attention read is the Overview's source of truth for its body. Until it has supplied any
+  // data, a failure means Health has no trustworthy content to retain; show the page-level error
+  // rather than an inline card that implies the rest of the overview is current. A refusal remains
+  // the established partial-access state, and a later failed refresh retains `attention.data`.
+  const failedFirstRead = $derived(
+    attention.isError && attention.data === undefined && !attentionForbidden,
+  );
+
+  // The full first-read state is the only account of an unreachable Health overview. The shell
+  // banner describes stale data, which this branch deliberately has none of. This matches the
+  // first-load ownership used by Home: the state is released as this route leaves.
+  $effect(() => {
+    connection.setShownInPlace(failedFirstRead);
+    return () => connection.setShownInPlace(false);
+  });
 
   const waiting = waitingReviewsQuery();
   const waitingByRun = $derived(waitingRuns(waiting.data ?? []));
@@ -252,8 +272,16 @@
   });
 </script>
 
-<HealthFrame active="overview" live={!loading}>
-  {#if !loading || revealed}
+<HealthFrame active="overview" live={!loading && !failedFirstRead}>
+  {#if failedFirstRead}
+    <ErrorState
+      headingLevel={2}
+      title={copy.failed.title}
+      description={copy.failed.description}
+      retryLabel={RETRY_LABEL}
+      onRetry={() => void attention.refetch()}
+    />
+  {:else if !loading || revealed}
     <div class="ib-health-overview">
       <HealthCountsRow
         running={runningCount}
