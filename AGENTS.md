@@ -54,7 +54,7 @@ Mechanics: [Turborepo stage mechanics](documentation/repository/turborepo-stage-
 - Only applications have `build` tasks. Lint, test, and development tasks consume library source and never depend on library builds; `typecheck` depends only on its dependencies' `types` tasks.
 - Declare an environment variable in `turbo.json` only when it changes the task's result; give tasks that write reusable artifacts outputs, and keep watchers and mutation tasks uncached. `scripts/task-cache.integration.test.ts` enforces the cache rules.
 - Use `--filter` for focused work, or `bun run check` for what a change can reach (`bun scripts/affected-tests.ts --explain` says why). Coverage is a report (`bun run coverage`) that never fails on a floor (owner decision, 2026-11-10).
-- The heavy root stages (`validate`, `lint`, `typecheck`, `build`, `release:check`, Playwright, `harden`) hold the host lock of `scripts/run-exclusively.ts`; every `bun test` takes slots from a host-wide pool (`scripts/bun-test-pool.ts`). The wrapper installs first. Run `bun run preflight` after manifest changes to install and check `node_modules` against `bun.lock`.
+- No host lock, slot pool or memory admission (owner decision "rip it all out", 2026-11-29): heavy work runs on disposable Sprites or in CI. Run `bun run preflight` after manifest changes to install and check `node_modules` against `bun.lock`.
 - `bun run validate` runs every workspace task except application builds; run `bun run build` when a change can affect a deployed application. Nothing is accepted as a rare failure (COR-1736).
 
 ## Worktrees and agents
@@ -68,7 +68,7 @@ Mechanics: [Turborepo stage mechanics](documentation/repository/turborepo-stage-
 
 The coordinator's rules are in [coordination](.agents/skills/chef/references/coordination.md); every brief carries the worker's part.
 
-- No host cap (owner decision, 2026-11-21): `scripts/host-sessions.ts` records each dispatch for `status`, the leases and the session fences, but never makes a dispatch wait or refuses one.
+- No host cap, dispatch record or session fence (owner decision "rip it all out", 2026-11-29).
 - Batch work, one CI run per batch (owner decision, 2026-11-16): one worker takes consecutive issues on one branch, commits once per issue, pushes once, and the batch gets one CI run, review and merge.
 - Every implementation dispatch names the `chef-worker` agent type. A worker has no context ceiling: it works until its change is ready for review (owner decision, 2026-11-13).
 - End a turn only on a state change: merged, blocked, needs a decision, or ready for review. Wait on a completion (a background command or a notification); never poll.

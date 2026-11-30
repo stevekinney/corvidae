@@ -43,4 +43,4 @@ A dispatch checks out the branch head, so the request's integration tree is the 
 
 ## The report ledger
 
-Neither `deliver.ts` nor `landing-evidence.ts` reads the report ledger (`report.ts write`, `documentation/criteria-ledger/`); the worker's stop hook and `deliver-issue.js` do. A brief written before `Brief version:` existed gets one by running `brief.ts` again for the same issues with the same flags: the version hashes each issue's current `updatedAt` and description, so write the report only when those are what the worker read. The ledger is a file in the worktree, so committing it makes a new head: commit it before `prepare`.
+Neither `deliver.ts` nor `landing-evidence.ts` reads the report ledger (`report.ts write`, `documentation/criteria-ledger/`); `deliver-issue.js` does. A brief written before `Brief version:` existed gets one by running `brief.ts` again for the same issues with the same flags: the version hashes each issue's current `updatedAt` and description, so write the report only when those are what the worker read. The ledger is a file in the worktree, so committing it makes a new head: commit it before `prepare`.

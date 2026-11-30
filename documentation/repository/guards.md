@@ -68,7 +68,7 @@ After the guards, `lint:root` runs `scripts/check-playwright-collection.ts`, whi
 
 ## Swallowed catches in the lock code
 
-`lint:guards` runs `scripts/check-swallowed-catches.ts`, which scans the host lock files (`run-exclusively.ts`, `host-sessions.ts`, `bun-test-pool.ts`, `host-slots.ts`). It fails on a `catch` with no binding whose block does not open with a comment saying why every failure is safe to treat alike. Such a catch cannot look at the error's code, and two review rounds on COR-2463 found a permission error read as "released" or "not removed" one instance at a time: a real fault became a lock taken twice or a wait that never ended. Catch `(error)`, handle the codes you expect (`ENOENT`, `ENOTEMPTY`, `ESRCH`) and rethrow the rest, or write the reason as the block's first line.
+`lint:guards` runs `scripts/check-swallowed-catches.ts`, which scans the lock file (`directory-lock.ts`). It fails on a `catch` with no binding whose block does not open with a comment saying why every failure is safe to treat alike. Such a catch cannot look at the error's code, and two review rounds on COR-2463 found a permission error read as "released" or "not removed" one instance at a time: a real fault became a lock taken twice or a wait that never ended. Catch `(error)`, handle the codes you expect (`ENOENT`, `ENOTEMPTY`, `ESRCH`) and rethrow the rest, or write the reason as the block's first line.
 
 ## Waiting on a workflow run
 
