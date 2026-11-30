@@ -88,10 +88,10 @@ export type CiEvidenceObservation =
 
 export interface CiEvidenceProvider {
   findRuns(request: CiEvidenceRequest): Promise<CiEvidenceObservation[]>;
-  /** Finds only authenticated, completed automatic pull-request receipts for this exact merge. */
+  /** Finds active attempts and authenticated receipts for this automatic pull-request merge. */
   findAutomaticPullRequestRuns?(
     request: AutomaticPullRequestEvidenceRequest,
-  ): Promise<CiEvidenceRun[]>;
+  ): Promise<CiEvidenceObservation[]>;
   dispatch(request: CiEvidenceRequest): Promise<void>;
   preflight?(request: CiEvidenceRequest): Promise<void>;
 }

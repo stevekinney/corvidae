@@ -2,7 +2,7 @@
 
 This is a public, pre-1.0 Bun and Turborepo workspace. The full policy is the "Review guidelines" section of `AGENTS.md`.
 
-Before posting a finding or suggesting a change, read the linked COR issues and search Linear's COR backlog for the affected behavior, symbols, and proposed work, including other projects. Verify plausible matches against their scope, status, acceptance criteria, and decisions. Cite an existing ticket's identifier and link instead of duplicating its request or requiring unrelated work in this pull request. A ticket does not excuse a concrete blocker introduced by the diff; explain why that failure must be fixed before merge. If Linear is unavailable, disclose the incomplete lookup without treating it as a merge blocker or claiming no match exists.
+Use the stable candidate named for review. Read existing findings before posting. When another reviewer owns the primary pass, focus on uncovered changed behavior and any independent review the pull request requires. For a concrete finding, check the linked COR issue and search Linear for the affected behavior. Cite matching scope and decisions. If Linear is unavailable, disclose that only for findings where it matters.
 
 Breaking changes are acceptable during pre-release. Do not request compatibility wrappers, deprecation periods, or retention of obsolete APIs to preserve prior behavior. Update affected in-repository callers directly and remove deprecated code in the replaced path. Continue checking persisted data, wire protocols, and published contracts for concrete defects.
 
@@ -25,4 +25,4 @@ Never comment on:
 - Behavior a linked COR issue or decision document specifies; cite it and stop.
 - Style, naming, documentation wording, speculative hardening, compatibility shims, or missing Git hooks (the repository intentionally installs none).
 
-On a re-review, comment only on lines changed since your last review, and only on a regression they introduced or a one-way-door defect. Never re-raise a finding the author answered. One comment per defect class, at most six per review.
+On a re-review, compare the last reviewed head with the current head. Examine changed lines and any contract affected by the correction. Reuse earlier coverage and dispositions while their evidence still applies. Report each new material defect once, with all affected locations in the same thread. Keep the existing limit of six findings per review.

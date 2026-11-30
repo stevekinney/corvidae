@@ -752,25 +752,27 @@ export async function prepare(
   // first run, polls for that run instead of sending a second one that would cancel it.
   let dispatched = false;
   let command: string[] = [];
-  await withProviderTransitionLock(
-    dependencies.state,
-    `delivery-dispatch:${identity.requestKey}`,
-    async () =>
-      withDeliveryAuthorityFences(
-        dependencies.state,
-        [deliveryAuthority, ...frozenMembers.flatMap((member) => member.authority ?? [])],
-        async () => {
-          if (
-            options.route === 'pull-request' &&
-            !plan.requires_full_run &&
-            !dispatchAttempted(pendingFile, manualIdentity.requestKey) &&
-            dependencies.provider.findAutomaticPullRequestRuns !== undefined
-          ) {
-            // A provider error is not proof and cannot block the frozen manual request path.
-            try {
-              const reusable = reusablePullRequestRun(
-                plan,
-                await dependencies.provider.findAutomaticPullRequestRuns({
+  let pendingAutomaticRun: number | undefined;
+  const bindRun = () =>
+    withProviderTransitionLock(
+      dependencies.state,
+      `delivery-dispatch:${identity.requestKey}`,
+      async () =>
+        withDeliveryAuthorityFences(
+          dependencies.state,
+          [deliveryAuthority, ...frozenMembers.flatMap((member) => member.authority ?? [])],
+          async () => {
+            if (
+              options.route === 'pull-request' &&
+              supportsAutomaticPullRequestEvidence(plan) &&
+              inputsFromPlan(plan).undispatchable.length === 0 &&
+              sourceCriteria !== undefined &&
+              !dispatchAttempted(pendingFile, manualIdentity.requestKey) &&
+              dependencies.provider.findAutomaticPullRequestRuns !== undefined
+            ) {
+              // A provider error is not proof and cannot block the frozen manual request path.
+              try {
+                const runs = await dependencies.provider.findAutomaticPullRequestRuns({
                   repository,
                   resource: deliveryAuthority.resource,
                   base: options.base,
@@ -778,83 +780,105 @@ export async function prepare(
                   integrationTree,
                   workflow: PULL_REQUEST_WORKFLOW,
                   workflowPath: PULL_REQUEST_WORKFLOW_PATH,
-                }),
-                sourceCriteria,
-              );
-              if (reusable !== undefined) {
-                const automaticIdentity = {
-                  repository,
-                  resource: deliveryAuthority.resource,
-                  base: options.base,
-                  candidate: options.head,
-                  integrationTree,
-                  verificationPlanDigest: reusable.verificationPlanDigest,
-                  workflow: PULL_REQUEST_WORKFLOW,
-                  workflowPath: PULL_REQUEST_WORKFLOW_PATH,
-                  workflowRevision: reusable.workflowRevision,
-                  event: 'pull_request' as const,
-                  ...(sourceCriteria === undefined ? {} : { sourceCriteria }),
-                };
-                identity = {
-                  ...automaticIdentity,
-                  requestKey: ciEvidenceRequestKey(automaticIdentity),
-                };
-                automaticRun = reusable;
-                return;
+                });
+                const pending = runs.find(
+                  (observation) => 'state' in observation && observation.state === 'pending',
+                );
+                if (pending !== undefined) {
+                  pendingAutomaticRun = pending.id;
+                  return;
+                }
+                const reusable = reusablePullRequestRun(
+                  plan,
+                  runs.filter(
+                    (observation): observation is CiEvidenceRun => !('state' in observation),
+                  ),
+                  sourceCriteria,
+                );
+                if (reusable !== undefined) {
+                  const automaticIdentity = {
+                    repository,
+                    resource: deliveryAuthority.resource,
+                    base: options.base,
+                    candidate: options.head,
+                    integrationTree,
+                    verificationPlanDigest: reusable.verificationPlanDigest,
+                    workflow: PULL_REQUEST_WORKFLOW,
+                    workflowPath: PULL_REQUEST_WORKFLOW_PATH,
+                    workflowRevision: reusable.workflowRevision,
+                    event: 'pull_request' as const,
+                    ...(sourceCriteria === undefined ? {} : { sourceCriteria }),
+                  };
+                  identity = {
+                    ...automaticIdentity,
+                    requestKey: ciEvidenceRequestKey(automaticIdentity),
+                  };
+                  automaticRun = reusable;
+                  return;
+                }
+              } catch {
+                // The manually bound full run remains the only fallback after an unreadable receipt.
               }
-            } catch {
-              // The manually bound full run remains the only fallback after an unreadable receipt.
             }
-          }
-          const found = await dependencies.provider.findRuns(identity);
-          if (found.length > 1)
-            throw new UsageError(
-              `${found.length} runs carry request key ${identity.requestKey}: a second dispatch for this head cannot be told from the first; push a new head.`,
-            );
-          if (found.length > 0 || dispatchAttempted(pendingFile, identity.requestKey)) return;
-          if (
-            git(runner, cwd, ['rev-parse', 'HEAD']) !== options.head ||
-            git(runner, cwd, ['status', '--porcelain']) !== ''
-          )
-            throw new UsageError(
-              'candidate worktree must be clean and remain at the requested head.',
-            );
-          dependencies.preflight({
-            root: cwd,
-            base: options.base,
-            head: options.head,
-            branch: options.branch,
-            repository,
-            request: identity.requestKey,
-          });
-          if (
-            git(runner, cwd, ['rev-parse', 'HEAD']) !== options.head ||
-            git(runner, cwd, ['status', '--porcelain']) !== ''
-          )
-            throw new UsageError('candidate worktree changed during preflight.');
-          writeWhole(
-            pendingFile,
-            JSON.stringify({
-              fingerprint,
-              members,
-              savedAt: dependencies.now(),
-              dispatchedRequestKey: identity.requestKey,
-            }),
-          );
-          command = dependencies.dispatch(
-            options.branch,
-            {
-              request: identity.requestKey,
-              plan: identity.verificationPlanDigest,
+            const found = await dependencies.provider.findRuns(identity);
+            if (found.length > 1)
+              throw new UsageError(
+                `${found.length} runs carry request key ${identity.requestKey}: a second dispatch for this head cannot be told from the first; push a new head.`,
+              );
+            if (found.length > 0 || dispatchAttempted(pendingFile, identity.requestKey)) return;
+            if (
+              git(runner, cwd, ['rev-parse', 'HEAD']) !== options.head ||
+              git(runner, cwd, ['status', '--porcelain']) !== ''
+            )
+              throw new UsageError(
+                'candidate worktree must be clean and remain at the requested head.',
+              );
+            dependencies.preflight({
+              root: cwd,
               base: options.base,
-              candidate: options.head,
-            },
-            cwd,
-          );
-          dispatched = true;
-        },
-      ),
-  );
+              head: options.head,
+              branch: options.branch,
+              repository,
+              request: identity.requestKey,
+            });
+            if (
+              git(runner, cwd, ['rev-parse', 'HEAD']) !== options.head ||
+              git(runner, cwd, ['status', '--porcelain']) !== ''
+            )
+              throw new UsageError('candidate worktree changed during preflight.');
+            writeWhole(
+              pendingFile,
+              JSON.stringify({
+                fingerprint,
+                members,
+                savedAt: dependencies.now(),
+                dispatchedRequestKey: identity.requestKey,
+              }),
+            );
+            command = dependencies.dispatch(
+              options.branch,
+              {
+                request: identity.requestKey,
+                plan: identity.verificationPlanDigest,
+                base: options.base,
+                candidate: options.head,
+              },
+              cwd,
+            );
+            dispatched = true;
+          },
+        ),
+    );
+  // Wait outside the dispatch lock and revalidate authorities on each attempt.
+  const bound = await poll(attempts, dependencies, async () => {
+    pendingAutomaticRun = undefined;
+    await bindRun();
+    return pendingAutomaticRun === undefined ? true : undefined;
+  });
+  if (bound === undefined)
+    throw new UsageError(
+      `automatic pull-request run ${pendingAutomaticRun} is still active; run the same command again after it finishes.`,
+    );
   const observed =
     automaticRun ??
     (await poll(attempts, dependencies, async () => {
