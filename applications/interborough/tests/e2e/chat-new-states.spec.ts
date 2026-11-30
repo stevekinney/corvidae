@@ -392,8 +392,10 @@ test('New chat shows disabled Demo agents without selecting them, and asks befor
   await expect(listbox.getByRole('option', { name: /Internal/ })).toHaveCount(0);
 
   // The cursor may read a disabled reason but neither pointer nor Enter can commit it.
-  await releaseHelper.click();
-  await picker.press('ArrowDown');
+  await releaseHelper.click({ force: true });
+  await expect(picker).toHaveText(selectedText);
+  await picker.press('End');
+  await picker.press('ArrowUp');
   await picker.press('Enter');
   await expect(picker).toHaveText(selectedText);
   await expect(listbox).toBeVisible();
@@ -403,16 +405,18 @@ test('New chat shows disabled Demo agents without selecting them, and asks befor
   await expect(
     listbox.getByRole('link', { name: 'Enable the Demo plugin and restart' }),
   ).toHaveCount(0);
-  await enable.click();
-  const dialog = page.getByRole('dialog', { name: 'Enable Demo and restart?' });
-  await expect(dialog).toBeVisible();
-  await dialog.getByRole('button', { name: 'Cancel' }).click();
-  await expect(dialog).toHaveCount(0);
   await captureForDesignReview(page, {
     route: '/chats/new',
     state: 'disabled Demo agents',
     source: SOURCE,
   });
+  await picker.press('Tab');
+  await expect(enable).toBeFocused();
+  await enable.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Enable Demo and restart?' });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).toHaveCount(0);
 });
 
 test.describe('New chat when the first message cannot be sent (24c, 24r, 24s)', () => {
