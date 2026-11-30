@@ -408,8 +408,10 @@ test('/workflows: Starts stays visible and removable when no workflows match (60
       const removeCenterY = removeBox.y + removeBox.height / 2;
       return {
         coarse: window.matchMedia('(any-pointer: coarse)').matches,
+        // Stay inside Chromium's rounded subpixel boundary while still sampling the old symmetric
+        // remove overlay, which reached seven pixels into the visible trigger.
         triggerTrailingEdge:
-          buttonAt(appliedBox.x + appliedBox.width - 0.5, appliedBox.y + appliedBox.height / 2) ===
+          buttonAt(appliedBox.x + appliedBox.width - 1.5, appliedBox.y + appliedBox.height / 2) ===
           trigger,
         removeNearEdge: buttonAt(removeBox.x + 0.5, removeCenterY) === removeButton,
         removeOuterEdge: buttonAt(removeBox.x + 43.5, removeCenterY) === removeButton,
