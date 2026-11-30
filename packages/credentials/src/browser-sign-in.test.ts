@@ -565,7 +565,7 @@ test('github user lookup sends a bearer token, a User-Agent and the GitHub media
   const lookup = calls.find((call) => call.url === 'https://api.github.com/user')!;
   expect(lookup.method).toBe('GET');
   expect(lookup.headers.authorization).toBe(`Bearer ${accessToken}`);
-  expect(lookup.headers['user-agent']).toBeTruthy();
+  expect(lookup.headers['user-agent']).toBe('lostgradient-credentials');
   expect(lookup.headers.accept).toBe('application/vnd.github+json');
 });
 
