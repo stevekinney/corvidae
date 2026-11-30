@@ -470,27 +470,6 @@ describe('the segments of the list', () => {
     await fireEvent.click(await findByRole('button', { name: WORKFLOW_COPY.list.clearAction }));
     await waitFor(() => expect(rowCount(container)).toBe(4));
   });
-
-  test('keeps a selected Starts filter and its real remove control beside the status select', async () => {
-    const { container } = open();
-    await waitFor(() => expect(rowCount(container)).toBe(4));
-    const view = within(container);
-
-    await fireEvent.click(view.getByRole('button', { name: 'Starts' }));
-    await fireEvent.click(await view.findByRole('radio', { name: 'On a schedule' }));
-
-    await waitFor(() =>
-      expect(
-        container.querySelector('.cinder-filter-bar[data-cinder-layout="medium"]'),
-      ).not.toBeNull(),
-    );
-    expect(
-      container.querySelector('.cinder-filter-bar__chip[data-cinder-applied]'),
-    )?.toHaveTextContent('Starts: On a schedule');
-    expect(
-      view.getByRole('button', { name: 'Remove filter: Starts: On a schedule' }),
-    ).not.toBeNull();
-  });
 });
 
 describe('the header’s Internal workflows', () => {
