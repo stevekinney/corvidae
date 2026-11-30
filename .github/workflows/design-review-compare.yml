@@ -186,6 +186,7 @@ jobs:
                 const receipt = receipts[index];
                 for (const [field, expected] of Object.entries({
                   sha, sourceMode: scope.sourceMode, specification, scheme, data: scope.data,
+                  chromiumRasterizationFlag: '--disable-gpu-rasterization',
                 })) {
                   if (receipt?.[field] !== expected) {
                     throw new Error(`${directory} capture receipt does not match ${field}: expected ${expected}, got ${receipt?.[field]}`);

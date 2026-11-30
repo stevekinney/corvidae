@@ -253,6 +253,38 @@ jobs:
             return matches[0];
           }
 
+          const archiveConfiguration = 'playwright.design-review-archive.config.ts';
+          const chromiumRasterizationFlag = '--disable-gpu-rasterization';
+
+          export async function writeArchiveConfiguration(directory) {
+            const { writeFile } = await import('node:fs/promises');
+            // Keep config-relative paths in the archive and preserve Playwright's project
+            // override of top-level launchOptions. Only Chromium gets the extra argument.
+            await writeFile(`${directory}/${archiveConfiguration}`, `
+              import configuration from './playwright.config.ts';
+
+              export default {
+                ...configuration,
+                projects: configuration.projects.map((project) => {
+                  if (project.name !== 'chromium') return project;
+                  const launchOptions = project.use?.launchOptions ?? configuration.use?.launchOptions;
+                  const args = launchOptions?.args ?? [];
+                  const flag = ${JSON.stringify(chromiumRasterizationFlag)};
+                  return {
+                    ...project,
+                    use: {
+                      ...project.use,
+                      launchOptions: {
+                        ...launchOptions,
+                        args: args.includes(flag) ? args : [...args, flag],
+                      },
+                    },
+                  };
+                }),
+              };
+            `, { flag: 'wx' });
+          }
+
           export function namedCaptureInvocation(command, variables, specifications, specification, sha, preparedBuild) {
             const scoped = command.filter((argument) => !specifications.includes(argument));
             scoped.push('/' + RegExp.escape(specification) + '$');
@@ -269,7 +301,7 @@ jobs:
             // The prepared-build launcher requires a Git checkout. Direct Playwright builds
             // from this archive and waits for the same seeded server.
             return {
-              command: ['bun', '--bun', 'playwright', 'test', '--config', 'playwright.config.ts',
+              command: ['bun', '--bun', 'playwright', 'test', '--config', archiveConfiguration,
                 '--project=chromium', ...scoped.slice(3)],
               variables: { ...variables, INTERBOROUGH_E2E_FRESH_SERVER: '1' },
             };
@@ -312,10 +344,11 @@ jobs:
                       command, variables, plan.specifications, specification, sha,
                       slots.environment.INTERBOROUGH_E2E_BUILD_DIRECTORY,
                     );
+                    if (sha) await writeArchiveConfiguration('.');
                     const exitCode = await environment.run(invocation.command, invocation.variables);
                     if (sha && exitCode === 0) {
                       await Bun.write(`${plan.out}/capture-source.json`, JSON.stringify({
-                        sha, sourceMode: 'archive',
+                        sha, sourceMode: 'archive', chromiumRasterizationFlag,
                         specification: `applications/interborough/${specification}`, scheme, data,
                       }) + '\n');
                     }

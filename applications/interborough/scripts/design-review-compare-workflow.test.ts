@@ -267,22 +267,27 @@ async function importWorkflowStep(source: string | undefined): Promise<unknown> 
 const selection = /export function selectSpecification[\s\S]+?(?=\nJS\n)/.exec(
   captureCommand ?? '',
 )?.[0];
-const { selectSpecification, namedCaptureInvocation } = (await importWorkflowStep(selection)) as {
-  selectSpecification(specifications: readonly string[], name: string): string;
-  namedCaptureInvocation(
-    command: readonly string[],
-    variables: Record<string, string>,
-    specifications: readonly string[],
-    specification: string,
-    sha: string,
-    preparedBuild: string | undefined,
-  ): { command: string[]; variables: Record<string, string> };
-};
+const { selectSpecification, namedCaptureInvocation, writeArchiveConfiguration } =
+  (await importWorkflowStep(selection)) as {
+    selectSpecification(specifications: readonly string[], name: string): string;
+    writeArchiveConfiguration(directory: string): Promise<void>;
+    namedCaptureInvocation(
+      command: readonly string[],
+      variables: Record<string, string>,
+      specifications: readonly string[],
+      specification: string,
+      sha: string,
+      preparedBuild: string | undefined,
+    ): { command: string[]; variables: Record<string, string> };
+  };
 
 test('only a verified archive uses direct Playwright with the same filters and a fresh server', () => {
   expect(captureCommand).toContain('export ARCHIVED_SHA="$2"');
   expect(selection).toContain('slots.environment.INTERBOROUGH_E2E_BUILD_DIRECTORY');
-  expect(selection).toContain('environment.run(invocation.command, invocation.variables)');
+  expect(selection).toMatch(
+    /if \(sha\) await writeArchiveConfiguration\('\.'\);\s+const exitCode = await environment\.run\(invocation\.command, invocation\.variables\);/,
+  );
+  expect(selection).toContain("sha, sourceMode: 'archive', chromiumRasterizationFlag");
   const sha = 'a'.repeat(40);
   const specification = 'tests/e2e/schedules-list.spec.ts';
   const specifications = [specification, 'tests/e2e/agents.spec.ts'];
@@ -310,7 +315,7 @@ test('only a verified archive uses direct Playwright with the same filters and a
       'playwright',
       'test',
       '--config',
-      'playwright.config.ts',
+      'playwright.design-review-archive.config.ts',
       '--project=chromium',
       ...filters,
     ],
@@ -336,6 +341,62 @@ test('only a verified archive uses direct Playwright with the same filters and a
     ),
   ).toThrow('Unexpected browser launcher for archived capture');
 });
+
+test.each([true, false])(
+  'the archive wrapper keeps the original settings with project launch options present = %s',
+  async (hasProjectLaunchOptions) => {
+    const directory = await mkdtemp(join(tmpdir(), 'design-review-archive-config-'));
+    const original = {
+      testDir: './tests',
+      webServer: { command: 'bun tests/e2e/server.ts' },
+      use: { launchOptions: { args: ['--inherited'], slowMo: 5 } },
+      projects: [
+        {
+          name: 'chromium',
+          use: {
+            viewport: { width: 1280, height: 720 },
+            ...(hasProjectLaunchOptions
+              ? { launchOptions: { args: ['--project-option'], chromiumSandbox: true } }
+              : {}),
+          },
+        },
+        { name: 'other', use: { launchOptions: { args: ['--other'] } } },
+      ],
+    };
+    const [, other] = original.projects;
+    const [chromium] = original.projects;
+    const launchOptions = chromium?.use.launchOptions ?? original.use.launchOptions;
+    const wrapper = join(directory, 'playwright.design-review-archive.config.ts');
+    try {
+      await writeFile(
+        join(directory, 'playwright.config.ts'),
+        `export default ${JSON.stringify(original)};`,
+      );
+      await writeArchiveConfiguration(directory);
+      const module = await import(wrapper);
+      const configuration: unknown = module.default;
+      expect(configuration).toEqual({
+        ...original,
+        projects: [
+          {
+            ...chromium,
+            use: {
+              ...chromium?.use,
+              launchOptions: {
+                ...launchOptions,
+                args: [...launchOptions.args, '--disable-gpu-rasterization'],
+              },
+            },
+          },
+          other,
+        ],
+      });
+      expect(await throwingRejectionOf(writeArchiveConfiguration(directory))).toThrow('EEXIST');
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  },
+);
 
 test('resolves the exact specification against the requested data', () => {
   const showcase = parseArguments(['--data', 'showcase']);
@@ -407,6 +468,7 @@ test('the merge forwards only receipts from the shards with images', async () =>
   const receipt = {
     sha: scope.beforeSha,
     sourceMode: scope.sourceMode,
+    chromiumRasterizationFlag: '--disable-gpu-rasterization',
     specification: 'applications/interborough/tests/panels/schedules-list.spec.ts',
     scheme: scope.scheme,
     data: scope.data,
@@ -446,6 +508,7 @@ test.each([
   'bad receipt',
   'wrong scheme',
   'wrong data',
+  'wrong rasterization flag',
   'missing arm',
   'missing manifest',
   'moved specification',
@@ -499,6 +562,10 @@ test.each([
                   scheme:
                     directory === after && scenario === 'wrong scheme' ? 'dark' : scope.scheme,
                   data: directory === after && scenario === 'wrong data' ? 'stress' : scope.data,
+                  chromiumRasterizationFlag:
+                    directory === after && scenario === 'wrong rasterization flag'
+                      ? undefined
+                      : '--disable-gpu-rasterization',
                 },
               ],
         ),
@@ -516,6 +583,7 @@ test.each([
       'bad receipt': 'capture receipt does not match sha',
       'wrong scheme': 'capture receipt does not match scheme',
       'wrong data': 'capture receipt does not match data',
+      'wrong rasterization flag': 'capture receipt does not match chromiumRasterizationFlag',
       'missing arm': 'capture-source.json',
       'moved specification': 'capture receipt does not match specification',
       'missing scheme': 'did not record every planned scheme',
@@ -553,8 +621,20 @@ test.each([
       expect(await Bun.file(join(out, 'scope.json')).json()).toMatchObject({
         ...plannedScope,
         renders: {
-          before: [{ sha: scope.beforeSha, specification: scope.selectedSpecifications[0] }],
-          after: [{ sha: scope.afterSha, specification: scope.selectedSpecifications[0] }],
+          before: [
+            {
+              sha: scope.beforeSha,
+              specification: scope.selectedSpecifications[0],
+              chromiumRasterizationFlag: '--disable-gpu-rasterization',
+            },
+          ],
+          after: [
+            {
+              sha: scope.afterSha,
+              specification: scope.selectedSpecifications[0],
+              chromiumRasterizationFlag: '--disable-gpu-rasterization',
+            },
+          ],
         },
       });
       expect(await report.json()).toMatchObject({
