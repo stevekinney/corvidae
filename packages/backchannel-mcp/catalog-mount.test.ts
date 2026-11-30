@@ -673,3 +673,224 @@ test('serves an external authority through public and internal requests', async 
     await app.dispose();
   }
 });
+
+const rootModePrincipal = principalFromApiKey({
+  subject: 'user',
+  scopes: ['equipment:read'],
+});
+const rootModeLookup = defineOperation({
+  name: 'equipment.lookup',
+  summary: 'Lookup',
+  destructive: false,
+  mcpExposable: true,
+  inputSchema: z.object({}),
+  outputSchema: z.object({ name: z.string() }),
+  access: { kind: 'scoped', scopes: { kind: 'allOf', scopes: ['equipment:read'] } },
+  transports: { http: false, jsonRpcHttp: true, jsonRpcWebSocket: false, jsonRpcStdio: false },
+  unknownKeyPolicy: { http: 'reject', jsonRpc: 'reject' },
+  invoke: async () => ({ name: 'Camera' }),
+});
+const rootModeApplication = async (
+  mcpPath: string | undefined,
+  authorization: Parameters<typeof mountCatalog>[0]['mcp']['authorization'] = externalOAuth({
+    issuer: 'https://login.example',
+    verifyAccessToken: async (token: string) => ({
+      issuer: 'https://login.example',
+      audience:
+        token === 'default'
+          ? 'https://equipment.example/app/api/mcp'
+          : 'https://equipment.example/mcp',
+      expiresAt: Date.now() + 60000,
+      subject: 'user',
+      scopes: ['equipment:read'],
+    }),
+    resolvePrincipal: async () => ({
+      principal: rootModePrincipal,
+      delegableScopes: ['equipment:read'],
+    }),
+  }),
+) => {
+  const routing = { version: 1, nodes: [], routes: [] };
+  return createApplication({
+    generation: {
+      directory: '.',
+      manifest: {
+        version: 1,
+        basePath: '/app',
+        routing,
+        client: { file: '', url: '', stylesheets: [], nodes: {} },
+        server: { file: '', nodes: {} },
+        routes: {},
+        assets: [],
+        outputs: [],
+      },
+    } as never,
+    registry: {
+      manifest: routing,
+      nodes: [],
+      Root: {},
+      render: () => ({ body: '', head: '' }),
+    } as never,
+    mounts: mountCatalog({
+      basePath: '/api',
+      publicOrigin: 'https://equipment.example',
+      operations: [rootModeLookup],
+      host: {},
+      authenticateApi: async () => ({ method: 'api-key', principal: rootModePrincipal }),
+      mcp: {
+        serverInfo: { name: 'equipment', version: '1' },
+        authorization,
+        ...(mcpPath === undefined ? {} : { path: mcpPath }),
+      },
+    }),
+  });
+};
+
+test('connects a Streamable HTTP client to the root MCP path with a matching audience', async () => {
+  const app = await rootModeApplication('/mcp');
+  try {
+    const transport = new StreamableHTTPClientTransport(new URL('https://equipment.example/mcp'), {
+      fetch: (url, init) => {
+        const incoming = new Request(url, init);
+        const headers = new Headers(incoming.headers);
+        headers.set('authorization', 'Bearer root');
+        return app.fetch(
+          new Request(incoming.url, {
+            method: incoming.method,
+            headers,
+            body: incoming.body,
+            signal: incoming.signal,
+            duplex: 'half',
+          } as RequestInit),
+        );
+      },
+    });
+    const client = new Client({ name: 'test', version: '1' });
+    await client.connect(transport);
+    const listing = await client.listTools();
+    expect(listing.tools.map((tool) => tool.name)).toEqual(['equipment.lookup']);
+    expect(
+      await client
+        .callTool({ name: 'equipment.lookup', arguments: {} })
+        .then((result) => result.structuredContent),
+    ).toEqual({ name: 'Camera' });
+    await client.close();
+  } finally {
+    await app.dispose();
+  }
+});
+
+test('challenges an unauthenticated root MCP request with the root metadata', async () => {
+  const app = await rootModeApplication('/mcp');
+  try {
+    const response = await app.fetch(
+      new Request('https://equipment.example/mcp', { method: 'POST' }),
+    );
+    expect(response.status).toBe(401);
+    expect(response.headers.get('www-authenticate')).toContain(
+      'resource_metadata="https://equipment.example/.well-known/oauth-protected-resource/mcp"',
+    );
+  } finally {
+    await app.dispose();
+  }
+});
+
+test('refuses a grant for the default audience at the root MCP path', async () => {
+  const app = await rootModeApplication('/mcp');
+  try {
+    const response = await app.fetch(
+      new Request('https://equipment.example/mcp', {
+        method: 'POST',
+        headers: {
+          authorization: 'Bearer default',
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
+      }),
+    );
+    expect(response.status).toBe(401);
+  } finally {
+    await app.dispose();
+  }
+});
+
+test('keeps the JSON-RPC route working when MCP is served at the root', async () => {
+  const app = await rootModeApplication('/mcp');
+  try {
+    const response = await app.fetch(
+      new Request('https://equipment.example/app/api/jsonrpc', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'equipment.lookup', params: {} }),
+      }),
+    );
+    expect(await response.json().then((result) => result.result)).toEqual({ name: 'Camera' });
+  } finally {
+    await app.dispose();
+  }
+});
+
+test('serves the default MCP resource through createApplication when no path is given', async () => {
+  const app = await rootModeApplication(undefined);
+  try {
+    const metadata = await app
+      .fetch(
+        new Request('https://equipment.example/.well-known/oauth-protected-resource/app/api/mcp'),
+      )
+      .then((result) => result.json());
+    expect(metadata.resource).toBe('https://equipment.example/app/api/mcp');
+    const response = await app.fetch(
+      new Request('https://equipment.example/app/api/mcp', { method: 'POST' }),
+    );
+    expect(response.status).toBe(401);
+    expect(response.headers.get('www-authenticate')).toContain(
+      'resource_metadata="https://equipment.example/.well-known/oauth-protected-resource/app/api/mcp"',
+    );
+  } finally {
+    await app.dispose();
+  }
+});
+
+test('answers 404 at the default MCP path in root mode', async () => {
+  const app = await rootModeApplication('/mcp');
+  try {
+    for (const method of ['POST', 'GET'])
+      expect(
+        await app
+          .fetch(
+            new Request('https://equipment.example/app/api/mcp', {
+              method,
+              headers: { authorization: 'Bearer default' },
+            }),
+          )
+          .then((result) => result.status),
+      ).toBe(404);
+    expect(
+      await app
+        .fetch(
+          new Request('https://equipment.example/.well-known/oauth-protected-resource/app/api/mcp'),
+        )
+        .then((result) => result.status),
+    ).toBe(404);
+  } finally {
+    await app.dispose();
+  }
+});
+
+test.each(['/_remote', '/_assets'])(
+  'refuses the protected MCP path %s at start-up',
+  async (path) => {
+    await expect(rootModeApplication(`/app${path}`)).rejects.toThrow('Protected mount path');
+  },
+);
+
+test('refuses an MCP path that overlaps the hosted issuer at start-up', async () => {
+  await expect(
+    rootModeApplication('/oauth/register', {
+      issuer: 'https://equipment.example',
+      verifyAccessToken: async () => null,
+      resolvePrincipal: async () => null,
+      handle: async () => new Response(),
+    }),
+  ).rejects.toThrow('Overlapping mount');
+});

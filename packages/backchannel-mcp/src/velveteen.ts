@@ -45,6 +45,14 @@ type CatalogOptions<Host> = Pick<OperationHandlerOptions<Host>, 'operations' | '
           }): CatalogAuthority;
         };
     requiredScopes?: readonly string[];
+    /**
+     * The full public path of the MCP resource, such as `/mcp`. It is used verbatim and is not
+     * prefixed with the application's base path. When set, MCP is served only at this path, the
+     * protected-resource metadata and token audience follow it, and the default
+     * `<base><basePath>/mcp` form answers 404. When absent, the resource stays at
+     * `<base><basePath>/mcp`.
+     */
+    path?: string;
   };
 };
 
@@ -81,8 +89,19 @@ function canonicalPath(path: string): string {
     .join('/');
 }
 
+function canonicalResourcePath(path: string): string {
+  try {
+    if (!/^\/(?:[^/?#\\]+)(?:\/[^/?#\\]+)*$/.test(path)) throw new TypeError();
+    return canonicalPath(path);
+  } catch {
+    throw new TypeError('Invalid MCP resource path');
+  }
+}
+
 /** Register one catalog service and its protected discovery routes with Velveteen. */
 export function mountCatalog<Host>(options: CatalogOptions<Host>) {
+  const rootResourcePath =
+    options.mcp.path === undefined ? undefined : canonicalResourcePath(options.mcp.path);
   const suppliedProfile = options.mcp.authorization;
   const capturedProfile =
     'configure' in suppliedProfile
@@ -158,8 +177,9 @@ export function mountCatalog<Host>(options: CatalogOptions<Host>) {
           : [];
       },
       rootPaths(base: string) {
-        const resourcePath = `${canonicalPath(base)}${options.basePath}/mcp`;
+        const resourcePath = rootResourcePath ?? `${canonicalPath(base)}${options.basePath}/mcp`;
         return [
+          ...(rootResourcePath === undefined ? [] : [rootResourcePath]),
           `/.well-known/oauth-protected-resource${resourcePath}`,
           ...('configure' in profile || profile.handle
             ? [
@@ -172,7 +192,7 @@ export function mountCatalog<Host>(options: CatalogOptions<Host>) {
         ];
       },
       start(base: string) {
-        const resourcePath = `${canonicalPath(base)}${options.basePath}/mcp`;
+        const resourcePath = rootResourcePath ?? `${canonicalPath(base)}${options.basePath}/mcp`;
         const authorization =
           'configure' in profile
             ? profile.configure({ origin: options.publicOrigin, resourcePath, scopes })
@@ -298,11 +318,16 @@ export function mountCatalog<Host>(options: CatalogOptions<Host>) {
           },
         });
         let closed = false;
-        const fetch = async (request: Request) => {
+        const fetch = async (request: Request, arrival?: { root: boolean }) => {
           if (closed) return new Response('Catalog disposed', { status: 503 });
           const url = new URL(request.url);
           if (url.pathname === metadataPath) return protectedHttp(request);
-          if (url.pathname === '/mcp') {
+          if (rootResourcePath !== undefined) {
+            if (url.pathname === rootResourcePath && arrival?.root === true)
+              return protectedHttp(request);
+            if (url.pathname === '/mcp' || url.pathname === rootResourcePath)
+              return new Response('Not found', { status: 404 });
+          } else if (url.pathname === '/mcp') {
             url.pathname = resourcePath;
             return protectedHttp(new Request(url, request));
           }
