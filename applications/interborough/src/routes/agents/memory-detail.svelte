@@ -249,7 +249,7 @@
           aria-pressed={editing}
           disabled={editing}
           aria-disabled={readOnly ? 'true' : undefined}
-          aria-describedby={readOnly ? 'agent-memory-unavailable' : undefined}
+          aria-describedby={readOnly ? 'agent-memory-unavailable-reason' : undefined}
           onclick={() => {
             if (!readOnly) startCorrecting(memory);
           }}
@@ -265,7 +265,7 @@
           aria-label={MEMORY_COPY.forget.iconLabel}
           disabled={forgetPending}
           aria-disabled={readOnly ? 'true' : undefined}
-          aria-describedby={readOnly ? 'agent-memory-unavailable' : undefined}
+          aria-describedby={readOnly ? 'agent-memory-unavailable-reason' : undefined}
           onclick={() => {
             if (!readOnly) onForget(memory);
           }}
@@ -329,7 +329,7 @@
               size="sm"
               disabled={governancePending}
               aria-disabled={readOnly ? 'true' : undefined}
-              aria-describedby={readOnly ? 'agent-memory-unavailable' : undefined}
+              aria-describedby={readOnly ? 'agent-memory-unavailable-reason' : undefined}
               onclick={() => {
                 if (!readOnly) onShare(memory);
               }}
@@ -342,7 +342,7 @@
             size="sm"
             disabled={governancePending}
             aria-disabled={readOnly ? 'true' : undefined}
-            aria-describedby={readOnly ? 'agent-memory-unavailable' : undefined}
+            aria-describedby={readOnly ? 'agent-memory-unavailable-reason' : undefined}
             onclick={() => {
               if (!readOnly) onHold(memory.id, hold === 'held' ? 'release' : 'place');
             }}
@@ -356,7 +356,7 @@
             size="sm"
             disabled={governancePending}
             aria-disabled={readOnly ? 'true' : undefined}
-            aria-describedby={readOnly ? 'agent-memory-unavailable' : undefined}
+            aria-describedby={readOnly ? 'agent-memory-unavailable-reason' : undefined}
             onclick={() => {
               if (!readOnly) onQuarantine(memory);
             }}
