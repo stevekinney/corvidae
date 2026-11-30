@@ -161,7 +161,7 @@
   const previousForbidden = $derived(previousRuns.isError && isForbidden(previousRuns.error));
   const failedForbidden = $derived(failedRuns.isError && isForbidden(failedRuns.error));
   const activityAttention = $derived(attentionAccess.denied ? [] : (attention.data?.items ?? []));
-  const activityWaiting = $derived(waitingDenied ? [] : queryWaitingByRun);
+  const activityWaiting = $derived(waitingDenied ? waitingRuns([]) : queryWaitingByRun);
 
   const activity = createQuery(() => ({
     queryKey: [
