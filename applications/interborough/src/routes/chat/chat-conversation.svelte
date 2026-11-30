@@ -621,11 +621,15 @@
   const enablingPluginTitle = $derived(
     plugins.data?.plugins.find((entry) => entry.descriptor.name === enablingPlugin)?.descriptor
       .title ??
-      (enablingPlugin === pluginName
-        ? pluginTitle
-        : agentLabel(enablingPlugin, undefined)),
+      (enablingPlugin === pluginName ? pluginTitle : agentLabel(enablingPlugin, undefined)),
   );
-  function openPluginEnable(plugin: string): void {
+  /** Keeps the existing selected-agent recovery action available while plugin settings load. */
+  function openCurrentPluginEnable(): void {
+    pluginToEnable = pluginName;
+    confirmingEnable = true;
+  }
+  /** The picker footer names a new action, so it appears only once its target can be changed. */
+  function openUnavailablePluginEnable(plugin: string): void {
     if (!mayEnableUnavailablePlugin) return;
     pluginToEnable = plugin;
     confirmingEnable = true;
@@ -721,7 +725,7 @@
         ? {
             agent: unavailableName,
             plugin: pluginTitle,
-            enable: () => openPluginEnable(pluginName),
+            enable: openCurrentPluginEnable,
           }
         : undefined,
       disabledAgent: agentDisabled
@@ -3160,7 +3164,7 @@
             {unavailableAgents}
             value={undefined}
             providerConnected={providers.data?.providers.some((provider) => provider.connected)}
-            onEnablePlugin={mayEnableUnavailablePlugin ? openPluginEnable : undefined}
+            onEnablePlugin={mayEnableUnavailablePlugin ? openUnavailablePluginEnable : undefined}
             onChange={chooseAgent}
           />
         {/if}
@@ -3195,7 +3199,7 @@
         value={agent}
         providerConnected={providers.data?.providers.some((provider) => provider.connected)}
         disabled={startingFirstMessage}
-        onEnablePlugin={mayEnableUnavailablePlugin ? openPluginEnable : undefined}
+        onEnablePlugin={mayEnableUnavailablePlugin ? openUnavailablePluginEnable : undefined}
         onChange={chooseAgent}
       />
     {/snippet}

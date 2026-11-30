@@ -17,6 +17,7 @@ import {
 } from '../../fixtures/sample-now.ts';
 import { designReviewCaptureDirectory } from '../../scripts/environment-configuration.ts';
 import type { AgentSummary } from '../../src/lib/bureau-client.ts';
+import { rewriteBureauAnswer } from './bureau-answer-support.ts';
 import { connectProviderWithModels } from './chat-states-support.ts';
 import { expectComposerSelects } from './chat-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
@@ -292,6 +293,110 @@ test('New chat skips a hidden Assistant when choosing its default agent', async 
       source: SOURCE,
     });
   }
+});
+
+test('New chat shows disabled Demo agents without selecting them, and asks before enabling the plugin (COR-2023 rows 23v–w)', async ({
+  page,
+}) => {
+  await rewriteBureauAnswer(page, 'bureau.agents.definitions.list', (result) => ({
+    ...result,
+    agents: [
+      {
+        id: 'demo:release-helper',
+        source: 'code',
+        state: 'unavailable',
+        unavailable: { code: 'plugin-disabled', message: 'Plugin Demo is disabled' },
+        name: 'release-helper',
+        description: 'Drafts release notes.',
+        a2a: false,
+        hash: null,
+        problem: null,
+      },
+      {
+        id: 'demo:changelog-writer',
+        source: 'code',
+        state: 'unavailable',
+        unavailable: { code: 'plugin-disabled', message: 'Plugin Demo is disabled' },
+        name: 'changelog-writer',
+        description: 'Writes customer changelogs.',
+        a2a: false,
+        hash: null,
+        problem: null,
+      },
+    ],
+    nextOffset: null,
+  }));
+  await page.route('**/host/plugins', async (route) => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    const response = await route.fetch();
+    const snapshot = (await response.json()) as { plugins: unknown[] };
+    await route.fulfill({
+      response,
+      json: {
+        ...snapshot,
+        plugins: [
+          ...snapshot.plugins,
+          {
+            descriptor: {
+              name: 'demo',
+              title: 'Demo',
+              version: '1.0.0',
+              description: 'Demo agents.',
+              required: false,
+              enabledByDefault: false,
+            },
+            source: 'package',
+            location: '@lostgradient/demo',
+            status: 'disabled',
+            problems: [],
+            contributions: [],
+            enabled: false,
+            configuration: {},
+            configurationSchema: null,
+            running: { enabled: false, configuration: {} },
+            secrets: [],
+            restartRequired: false,
+          },
+        ],
+      },
+    });
+  });
+  await page.clock.setFixedTime(SAMPLE_NOW);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/chats/new?agent=tool-runner');
+
+  const picker = page.getByRole('combobox', { name: 'Agent' });
+  await expect(picker).toContainText('Tool runner');
+  await picker.click();
+  const listbox = page.getByRole('listbox');
+  await expect(listbox.getByText('Unavailable', { exact: true })).toBeVisible();
+  const releaseHelper = listbox.getByRole('option', { name: /Release helper/ });
+  const changelogWriter = listbox.getByRole('option', { name: /Changelog writer/ });
+  await expect(releaseHelper).toHaveAttribute('aria-disabled', 'true');
+  await expect(changelogWriter).toHaveAttribute('aria-disabled', 'true');
+  await expect(listbox).toContainText('Plugin Demo is disabled');
+
+  // The cursor may read a disabled reason but cannot commit it.
+  await picker.press('ArrowDown');
+  await picker.press('Enter');
+  await expect(picker).toContainText('Tool runner');
+  await expect(listbox).toBeVisible();
+
+  const enable = page.getByRole('link', { name: 'Enable the Demo plugin and restart' });
+  await expect(enable).toBeVisible();
+  await expect(
+    listbox.getByRole('link', { name: 'Enable the Demo plugin and restart' }),
+  ).toHaveCount(0);
+  await enable.click();
+  const dialog = page.getByRole('dialog', { name: 'Enable Demo and restart?' });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).toHaveCount(0);
+  await captureForDesignReview(page, {
+    route: '/chats/new?agent=tool-runner',
+    state: 'disabled Demo agents',
+    source: SOURCE,
+  });
 });
 
 test.describe('New chat when the first message cannot be sent (24c, 24r, 24s)', () => {
