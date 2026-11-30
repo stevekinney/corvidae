@@ -3573,7 +3573,8 @@
     padding: var(--cinder-space-1) var(--cinder-space-2);
     overflow: hidden;
     color: var(--cinder-accent-text);
-    background: color-mix(in oklch, var(--cinder-accent-solid), transparent 88%);
+    /* The accent tint sits on the surface, never on nothing, so the pill reads over the rows it floats above. */
+    background: color-mix(in oklch, var(--cinder-accent-solid) 12%, var(--cinder-surface));
     border: 1px solid var(--cinder-accent-solid);
     border-radius: var(--cinder-radius-full);
     font-size: var(--cinder-text-xs);
