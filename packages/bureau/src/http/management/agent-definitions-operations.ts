@@ -205,7 +205,7 @@ const agentListingSchema = z.object({
   /** Why an `unavailable` agent cannot run, such as `Plugin Demo is disabled`; `null` in every other state (COR-2009). */
   unavailable: z.object({ code: z.enum(['plugin-disabled']), message: z.string() }).nullable(),
   /** `hidden` keeps a disabled plugin agent out of Chat's agent picker (COR-2233). */
-  visibility: z.enum(['hidden']).nullable(),
+  visibility: z.enum(['hidden']).optional(),
 });
 
 const definitionOutputSchema = z.object({
@@ -464,7 +464,7 @@ function listingView(host: BureauAgentDefinitionsOperationHost, listing: AgentLi
     problem: listing.problem === undefined ? null : problemView(listing.problem),
     plugin: listing.plugin ?? null,
     unavailable: listing.unavailable === undefined ? null : { ...listing.unavailable },
-    visibility: listing.visibility ?? null,
+    ...(listing.visibility === 'hidden' ? { visibility: 'hidden' as const } : {}),
   };
 }
 

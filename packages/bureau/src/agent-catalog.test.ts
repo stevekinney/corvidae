@@ -340,6 +340,7 @@ describe('a disabled plugin’s code agents (COR-2009)', () => {
       visibility: 'hidden',
       a2a: false,
     });
+    expect(catalog.list()[0]).not.toHaveProperty('visibility');
     expect(catalog.find('demo:release-helper')).toBeUndefined();
     expect(catalog.models('demo:release-helper')).toBeUndefined();
   });

@@ -154,7 +154,7 @@ export type AgentsOperationTypes = {
       readonly state: 'ready' | 'invalid' | 'unavailable' | 'disabled';
       readonly text: string | null;
       readonly unavailable: { readonly code: 'plugin-disabled'; readonly message: string } | null;
-      readonly visibility: 'hidden' | null;
+      readonly visibility?: 'hidden';
     };
     readonly faults: 'InvalidParams' | 'NotFound' | 'UnsupportedCapability';
   };
@@ -174,7 +174,7 @@ export type AgentsOperationTypes = {
         readonly source: 'code' | 'file';
         readonly state: 'ready' | 'invalid' | 'unavailable' | 'disabled';
         readonly unavailable: { readonly code: 'plugin-disabled'; readonly message: string } | null;
-        readonly visibility: 'hidden' | null;
+        readonly visibility?: 'hidden';
       }>;
       readonly nextOffset: number | null;
     };

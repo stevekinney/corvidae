@@ -42,6 +42,11 @@
     onChange,
   }: AgentSelectProps = $props();
 
+  const isUnavailableAgentOffered = (agent: AgentListing): boolean =>
+    isOfferedInChat(
+      agent.visibility === 'hidden' ? { name: agent.id, visibility: 'hidden' } : { name: agent.id },
+    );
+
   // A hidden agent (a plugin's `visibility: 'hidden'`) is not offered, unless the chat is already
   // with it, so the select keeps showing the agent it is with.
   const options = $derived([
@@ -60,11 +65,7 @@
     // `agents`, because no chat can start with them. Hidden agents remain governed by the normal
     // catalog predicate above; a definition never makes an available hidden agent visible.
     ...unavailableAgents
-      .filter(
-        (agent) =>
-          agent.state === 'unavailable' &&
-          isOfferedInChat({ name: agent.id, visibility: agent.visibility ?? undefined }),
-      )
+      .filter((agent) => agent.state === 'unavailable' && isUnavailableAgentOffered(agent))
       .map((agent) => ({
         value: agent.id,
         label: agentLabel(agent.name, undefined),
@@ -77,11 +78,7 @@
   const unavailablePlugins = $derived([
     ...new Set(
       unavailableAgents
-        .filter(
-          (agent) =>
-            agent.state === 'unavailable' &&
-            isOfferedInChat({ name: agent.id, visibility: agent.visibility ?? undefined }),
-        )
+        .filter((agent) => agent.state === 'unavailable' && isUnavailableAgentOffered(agent))
         .flatMap((agent) => {
           const plugin = pluginOfAgent(agent.id);
           return plugin === null ? [] : [plugin];
@@ -121,10 +118,14 @@
     size="sm"
     placeholder={CHAT_COPY.agentPlaceholder}
     {options}
-    footer={footerPlugin === undefined ? undefined : enableFooter}
-    groups={unavailablePlugins.length > 0
-      ? [{ name: 'unavailable', heading: CHAT_COPY.agentSelect.unavailable, divided: true }]
-      : undefined}
+    {...footerPlugin === undefined ? {} : { footer: enableFooter }}
+    {...unavailablePlugins.length > 0
+      ? {
+          groups: [
+            { name: 'unavailable', heading: CHAT_COPY.agentSelect.unavailable, divided: true },
+          ],
+        }
+      : {}}
     {...listed && value !== undefined ? { value } : {}}
     onValueChange={onChange}
   >
