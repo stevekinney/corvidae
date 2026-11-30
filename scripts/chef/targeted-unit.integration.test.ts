@@ -1,8 +1,9 @@
-import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { afterAll, describe, expect, test } from 'bun:test';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
+import { runWithHangGuard } from '../../testing/testing/src/hang-guard.ts';
 import { TEST_TIMEOUT_ARGUMENT } from '../test-deadlines.ts';
 
 /**
@@ -29,32 +30,32 @@ printf '%s\\n' "$(bun_json other "$PWD" "$@")" >> "$STUB_LOG"
 
 type Call = { kind: 'test' | 'other'; directory: string; argumentsList: string[] };
 
-let temporaryDirectory: string;
-let stubDirectory: string;
+const temporaryDirectory = mkdtempSync(join(tmpdir(), 'targeted-unit-'));
+const stubDirectory = join(temporaryDirectory, 'bin');
 
-beforeAll(() => {
-  temporaryDirectory = mkdtempSync(join(tmpdir(), 'targeted-unit-'));
-  stubDirectory = join(temporaryDirectory, 'bin');
+function createStub(): void {
   const helper = `bun_json() { "$REAL_BUN" -e 'console.log(JSON.stringify({kind:process.argv[1],directory:process.argv[2],argumentsList:process.argv.slice(3)}))' "$@"; }\n`;
-  Bun.spawnSync(['mkdir', '-p', stubDirectory]);
+  mkdirSync(stubDirectory);
   const stubPath = join(stubDirectory, 'bun');
   writeFileSync(stubPath, stubSource.replace('if [ "$1" = test ]', `${helper}if [ "$1" = test ]`));
   chmodSync(stubPath, 0o755);
-});
+}
+
+createStub();
 
 afterAll(() => rmSync(temporaryDirectory, { recursive: true, force: true }));
 
-function runLane(
+async function runLane(
   lane: { workspace: string; paths: string[]; config?: string },
   testExit = 0,
-): { exitCode: number; calls: Call[] } {
+): Promise<{ exitCode: number; calls: Call[] }> {
   const log = join(temporaryDirectory, `log-${Math.random().toString(36).slice(2)}.jsonl`);
   writeFileSync(log, '');
-  const result = Bun.spawnSync(['bash', scriptPath], {
+  const result = await runWithHangGuard(['bash', scriptPath], {
     cwd: repositoryRoot,
     env: {
-      PATH: `${stubDirectory}:${process.env.PATH ?? ''}`,
-      HOME: process.env.HOME ?? '',
+      PATH: `${stubDirectory}:${process.env['PATH'] ?? ''}`,
+      HOME: process.env['HOME'] ?? '',
       REAL_BUN: process.execPath,
       STUB_LOG: log,
       STUB_TEST_EXIT: String(testExit),
@@ -68,7 +69,7 @@ function runLane(
     .split('\n')
     .filter((line) => line.length > 0)
     .map((line) => JSON.parse(line) as Call);
-  return { exitCode: result.exitCode, calls };
+  return { exitCode: result.exitCode ?? -1, calls };
 }
 
 function testCalls(calls: Call[]): Call[] {
@@ -84,11 +85,28 @@ function expectDeadline(call: Call): void {
 const reporterOutput = (argumentsList: string[]) =>
   argumentsList.some((argument) => argument.startsWith('--reporter-outfile='));
 
+// Each lane runs once, here, so the child processes start at module scope (see
+// `scripts/check-test-process-spawns.ts`) and the tests below only read what they recorded.
+const rootLane = await runLane({ workspace: '.', paths: ['scripts/a.test.ts', 'b'] });
+const workspaceLane = await runLane({
+  workspace: 'applications/playground',
+  paths: ['src/a.test.ts'],
+  config: './bunfig.ui.toml',
+});
+const plainWorkspaceLane = await runLane({ workspace: 'packages/armorer', paths: ['x.test.ts'] });
+const hostLane = await runLane({ workspace: 'applications/interborough', paths: ['src/host'] });
+const uiLane = await runLane({ workspace: 'applications/interborough', paths: ['src/lib'] });
+const fixtureLane = await runLane({ workspace: 'scripts/browser-fixtures', paths: ['scripts'] });
+const failingRootLane = await runLane({ workspace: '.', paths: ['a'] }, 1);
+const failingFixtureLane = await runLane(
+  { workspace: 'scripts/browser-fixtures', paths: ['scripts'] },
+  1,
+);
+
 describe('targeted-unit.sh', () => {
   test('the root lane runs from the root with the deadline, the JUnit reporter and the paths', () => {
-    const { exitCode, calls } = runLane({ workspace: '.', paths: ['scripts/a.test.ts', 'b'] });
-    expect(exitCode).toBe(0);
-    const [call, ...rest] = testCalls(calls);
+    expect(rootLane.exitCode).toBe(0);
+    const [call, ...rest] = testCalls(rootLane.calls);
     expect(rest).toEqual([]);
     expect(call?.directory).toBe(repositoryRoot);
     expectDeadline(call!);
@@ -97,13 +115,8 @@ describe('targeted-unit.sh', () => {
     expect(call?.argumentsList.slice(-2)).toEqual(['scripts/a.test.ts', 'b']);
   });
 
-  test('an ordinary workspace lane runs in its workspace with the deadline, conditions and config', () => {
-    const { calls } = runLane({
-      workspace: 'applications/playground',
-      paths: ['src/a.test.ts'],
-      config: './bunfig.ui.toml',
-    });
-    const [call] = testCalls(calls);
+  test('an isolated workspace lane runs in its workspace with the deadline, conditions and config', () => {
+    const [call] = testCalls(workspaceLane.calls);
     expect(call?.directory).toBe(join(repositoryRoot, 'applications', 'playground'));
     expectDeadline(call!);
     expect(call?.argumentsList).toContain('--isolate');
@@ -114,8 +127,7 @@ describe('targeted-unit.sh', () => {
   });
 
   test('a workspace without isolation or config gets the deadline, conditions and paths only', () => {
-    const { calls } = runLane({ workspace: 'packages/armorer', paths: ['x.test.ts'] });
-    const [call] = testCalls(calls);
+    const [call] = testCalls(plainWorkspaceLane.calls);
     expect(call?.directory).toBe(join(repositoryRoot, 'packages', 'armorer'));
     expectDeadline(call!);
     expect(call?.argumentsList).not.toContain('--isolate');
@@ -125,43 +137,36 @@ describe('targeted-unit.sh', () => {
   });
 
   test('the Interborough host lane runs under the default config and the UI lane under the UI config', () => {
-    const host = testCalls(
-      runLane({ workspace: 'applications/interborough', paths: ['src/host'] }).calls,
-    )[0]!;
+    const [host] = testCalls(hostLane.calls) as [Call];
     expectDeadline(host);
     expect(host.directory).toBe(join(repositoryRoot, 'applications', 'interborough'));
     expect(host.argumentsList.some((argument) => argument.startsWith('--config='))).toBe(false);
     expect(host.argumentsList).not.toContain('--conditions');
 
-    const ui = testCalls(
-      runLane({ workspace: 'applications/interborough', paths: ['src/lib'] }).calls,
-    )[0]!;
+    const [ui] = testCalls(uiLane.calls) as [Call];
     expectDeadline(ui);
     expect(ui.argumentsList).toContain('--config=./bunfig.ui.toml');
     expect(ui.argumentsList.join(' ')).toContain('--conditions browser --conditions svelte');
   });
 
   test('the browser fixture lane prepares the manifest, tests with the deadline, then verifies the build', () => {
-    const { calls } = runLane({ workspace: 'scripts/browser-fixtures', paths: ['scripts'] });
-    const kinds = calls.map((call) =>
+    const kinds = fixtureLane.calls.map((call) =>
       call.kind === 'test' ? 'test' : call.argumentsList[0]?.split('/').at(-1),
     );
     expect(kinds).toEqual(['prepare-manifest.ts', 'test', 'verify-curated-build.ts']);
-    const call = testCalls(calls)[0]!;
+    const [call] = testCalls(fixtureLane.calls) as [Call];
     expect(call.directory).toBe(join(repositoryRoot, 'scripts', 'browser-fixtures'));
     expectDeadline(call);
     expect(call.argumentsList.join(' ')).toContain('--conditions browser --conditions svelte');
   });
 
   test('a failing test run fails the lane and skips the fixture verification', () => {
-    expect(runLane({ workspace: '.', paths: ['a'] }, 1).exitCode).not.toBe(0);
-    const { exitCode, calls } = runLane(
-      { workspace: 'scripts/browser-fixtures', paths: ['scripts'] },
-      1,
-    );
-    expect(exitCode).not.toBe(0);
-    expect(calls.some((call) => call.argumentsList[0]?.endsWith('verify-curated-build.ts'))).toBe(
-      false,
-    );
+    expect(failingRootLane.exitCode).not.toBe(0);
+    expect(failingFixtureLane.exitCode).not.toBe(0);
+    expect(
+      failingFixtureLane.calls.some((call) =>
+        call.argumentsList[0]?.endsWith('verify-curated-build.ts'),
+      ),
+    ).toBe(false);
   });
 });
