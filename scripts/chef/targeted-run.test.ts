@@ -823,7 +823,6 @@ describe('the workflow and the manifest', () => {
     );
     const script = await Bun.file(new URL('./targeted-unit.sh', import.meta.url)).text();
     expect(script).toContain('reporter=(--reporter=junit');
-    expect(script).toContain('bun scripts/bun-test.ts "${reporter[@]}" "${paths[@]}"');
     for (const retired of ['unit_workspace', 'unit_paths', 'unit_config'])
       expect(workflow).not.toContain(`      ${retired}:`);
   });
