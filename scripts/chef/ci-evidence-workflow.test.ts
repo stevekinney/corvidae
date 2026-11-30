@@ -348,6 +348,17 @@ describe('CI evidence workflow producers', () => {
     );
   });
 
+  test('requires affected application builds on regular pull requests', () => {
+    const workspaces = pullRequest.split('\n  workspaces:\n')[1]?.split('\n  tests:\n')[0];
+    expect(workspaces).toContain(
+      "name: Build affected applications\n        if: ${{ !contains(github.event.pull_request.labels.*.name, 'fast-track') }}",
+    );
+    expect(workspaces).toContain(
+      'bun scripts/chef/ci-replay.ts run -- bunx turbo run build --affected',
+    );
+    expect(pullRequest.split('\n  evidence:\n')[1]).toContain('needs: [static, workspaces, tests]');
+  });
+
   test('produces independent pull-request evidence', () => {
     expect(pullRequest).toContain('name: Evidence aggregate');
     expect(pullRequest.split('\n  evidence:')[1]).toContain('bun install --frozen-lockfile');

@@ -1,12 +1,12 @@
 # .github/required-status-checks.json names the Evidence aggregate job as the required check for main.
-# This is the quick tier, `bun run check`, split into jobs: format, lint and type-check, and the
+# This is the quick tier: format, lint, type-check, affected application builds, and
 # affected in-process tests (`affected-tests.ts --fast-only`). The isolated lanes
 # (`*.slow.test.ts`, `*.integration.test.ts`) and the Playwright browser suites (`browser-suites.yml`)
 # run in the nightly `main.yml` run, not here (owner decision, 2026-11-29: every workspace is
 # pre-1.0, and pre-1.0 software runs its heavy and flaky suites nightly). For a focused browser
 # spec while a change is in progress, dispatch `targeted-checks.yml` through `targeted-run.ts`.
 #
-# The `fast-track` label skips the tests and keeps format, the root lint
+# The `fast-track` label skips tests and builds and keeps format, the root lint
 # and type-check, and the affected workspaces' lint and type-check. Evidence aggregate records the
 # skipped jobs as not applicable. Adding or removing the label starts a run that cancels the
 # previous one; any other label change reruns the workflow as it was.
@@ -144,6 +144,11 @@ jobs:
       # runner has 4 vCPUs and 16 GB (public repositories). The root `turbo.json` caps at 34%, one
       # task here, for the shared 12-core development host.
       - run: bun scripts/chef/ci-replay.ts run -- bunx turbo run lint typecheck --affected --continue --concurrency=4
+        env:
+          CI_REPLAY_TOKEN: ${{ github.token }}
+      - name: Build affected applications
+        if: ${{ !contains(github.event.pull_request.labels.*.name, 'fast-track') }}
+        run: bun scripts/chef/ci-replay.ts run -- bunx turbo run build --affected --concurrency=2
         env:
           CI_REPLAY_TOKEN: ${{ github.token }}
       - name: Retain first-failure replay record
