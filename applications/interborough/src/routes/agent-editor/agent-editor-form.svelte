@@ -42,6 +42,7 @@
     FormSection,
     Input,
     Toggle,
+    type FileUploadEntry,
   } from '@lostgradient/cinder';
   import { MarkdownEditor } from '@lostgradient/editor';
   import { Check, X } from '@lucide/svelte';
@@ -110,6 +111,9 @@
   const errors = $derived(editor.shownErrors);
   const accessPath = $derived(agentTabPath(editor.identifier, 'access'));
   let referencesSection = $state<HTMLElement | undefined>(undefined);
+  // The page owns accepted uploads and shows them as saved references. Keep only FileUpload's local
+  // rejection alerts, so it never renders a second, permanently pending row beside the real one.
+  let referenceUploadEntries = $state<FileUploadEntry[]>([]);
 
   // The Instructions tab links here after the editor has mounted. A query survives the app router
   // (which does not own hash fragments) and keeps this navigable on a reload.
@@ -299,9 +303,13 @@
           browseLabel={copy.edit.references.add}
           description="or drop files here, text or Markdown, up to 64 KB"
           disabled={saving || uploadingReference}
+          files={referenceUploadEntries}
           onFilesAccepted={(files) => {
             const file = files[0];
             if (file !== undefined) onAddReference?.(file);
+          }}
+          onFilesChange={(entries) => {
+            referenceUploadEntries = entries.filter((entry) => entry.rejectionReason !== undefined);
           }}
           rejectionMessage={({ file, reason }) =>
             reason === 'too-large'
