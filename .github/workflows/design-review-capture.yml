@@ -145,15 +145,18 @@ jobs:
         run: |
           directory="$GITHUB_WORKSPACE"
           if [[ "$ARCHIVED_SOURCE" == 'true' ]]; then
-            source_sha=$(git rev-parse HEAD)
+            # Checkout's temporary HOME is gone in this container shell.
+            source_sha=$(git -C "$GITHUB_WORKSPACE" -c "safe.directory=$GITHUB_WORKSPACE" rev-parse HEAD)
             test "$source_sha" = "$CAPTURE_REF"
             directory="$RUNNER_TEMP/design-review-source"
             mkdir "$directory"
-            git archive "$source_sha" | tar -xf - -C "$directory"
-            if git -C "$directory" rev-parse --git-dir >/dev/null 2>&1; then
-              echo 'Render source archive must be outside a Git checkout' >&2
+            git -C "$GITHUB_WORKSPACE" -c "safe.directory=$GITHUB_WORKSPACE" archive "$source_sha" | tar -xf - -C "$directory"
+            if discovery=$(LC_ALL=C GIT_DISCOVERY_ACROSS_FILESYSTEM=1 git -C "$directory" rev-parse --git-dir 2>&1) ||
+              [[ "$discovery" != 'fatal: not a git repository (or any of the parent directories): .git' ]]; then
+              echo "Render source archive must be outside a Git checkout: $discovery" >&2
               exit 1
             fi
+            echo "sha=$source_sha" >> "$GITHUB_OUTPUT"
           fi
           echo "directory=$directory" >> "$GITHUB_OUTPUT"
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
@@ -175,6 +178,7 @@ jobs:
           CAPTURE_DATA: ${{ inputs.data }}
           CAPTURE_SHARD: ${{ matrix.shard }}
           CAPTURE_SPECIFICATION: ${{ inputs.specification }}
+          ARCHIVED_SHA: ${{ steps.source.outputs.sha }}
         run: |
           arguments=(--out "$GITHUB_WORKSPACE/design-review-capture" --scheme "$CAPTURE_SCHEME" --data "$CAPTURE_DATA" --shard "$CAPTURE_SHARD/6")
           status=0
@@ -199,7 +203,8 @@ jobs:
             const { captureDesignReview, hostEnvironment, parseArguments, underHostSlots } =
               await import('./scripts/design-review-capture.ts');
             const { CAPTURE_SPECIFICATION: name, CAPTURE_GREP: grep, CAPTURE_SCHEME: scheme,
-              CAPTURE_DATA: data, CAPTURE_SHARD: index, GITHUB_WORKSPACE: workspace } = process.env;
+              CAPTURE_DATA: data, CAPTURE_SHARD: index, GITHUB_WORKSPACE: workspace,
+              ARCHIVED_SHA: sha } = process.env;
             const unsharded = ['--out', `${workspace}/design-review-capture`, '--scheme', scheme, '--data', data];
             const plan = parseArguments(unsharded);
             const shard = parseArguments([...unsharded, '--shard', `${index}/6`]);
@@ -226,10 +231,17 @@ jobs:
                 const environment = underHostSlots(hostEnvironment, slots);
                 return captureDesignReview([...unsharded, '--grep', grep], {
                   ...environment,
-                  run: (command, variables) => {
+                  run: async (command, variables) => {
                     const scoped = command.filter((argument) => !plan.specifications.includes(argument));
-                    scoped.push('/' + specification.replaceAll('.', '\\.') + '$');
-                    return environment.run(scoped, variables);
+                    scoped.push('/' + RegExp.escape(specification) + '$');
+                    const exitCode = await environment.run(scoped, variables);
+                    if (sha && exitCode === 0) {
+                      await Bun.write(`${plan.out}/capture-source.json`, JSON.stringify({
+                        sha, sourceMode: 'archive',
+                        specification: `applications/interborough/${specification}`, scheme, data,
+                      }) + '\n');
+                    }
+                    return exitCode;
                   },
                 });
               }, { poolDirectory: `${process.env.RUNNER_TEMP}/design-review-host-slots` }));
@@ -268,17 +280,23 @@ jobs:
             const [run] = summary.runs;
             if (summary.runs.length !== 1 || run?.scheme !== scheme ||
                 !Array.isArray(run.ranNothing) || run.ranNothing.length !== 0) return undefined;
+            const report = parseEvidence(reportText);
+            const errors = report?.errors;
+            const counts = ['expected', 'skipped', 'unexpected', 'flaky'];
+            if (!Array.isArray(report?.suites) || !Array.isArray(errors) ||
+                !counts.every((count) => Number.isSafeInteger(report.stats?.[count]) &&
+                  report.stats[count] >= 0)) return undefined;
             if (summary.captures > 0) {
-              if (status === 0 && run.exitCode === 0 && summary.clean === true) return summary;
+              if (status === 0 && run.exitCode === 0 && summary.clean === true &&
+                  report.suites.length > 0 && errors.length === 0 &&
+                  report.stats.expected > 0 && report.stats.unexpected === 0 &&
+                  report.stats.flaky === 0) return summary;
               return undefined;
             }
             if (run.exitCode !== 1) return undefined;
 
-            const report = parseEvidence(reportText);
-            const errors = report?.errors;
-            if (Array.isArray(report?.suites) && report.suites.length === 0 &&
-              ['expected', 'skipped', 'unexpected', 'flaky'].every((count) => report.stats?.[count] === 0) &&
-              Array.isArray(errors) && errors.length === 1 &&
+            if (report.suites.length === 0 && counts.every((count) => report.stats[count] === 0) &&
+              errors.length === 1 &&
               typeof errors[0]?.message === 'string' &&
               errors[0].message.split(/\r?\n/, 1)[0] === 'Error: No tests found.') {
               return { ...summary, clean: true };
@@ -344,7 +362,6 @@ jobs:
         env:
           CAPTURE_SCHEME: ${{ inputs.scheme }}
           CAPTURE_DATA: ${{ inputs.data }}
-          CAPTURE_SPECIFICATION: ${{ inputs.specification }}
           CAPTURE_REF: ${{ inputs.ref }}
           ARCHIVED_SOURCE: ${{ inputs.archived_source }}
           ARTIFACT_SUFFIX: ${{ inputs.artifact_suffix }}
@@ -363,13 +380,34 @@ jobs:
           esac
           bun scripts/design-review-merge.ts --out "$GITHUB_WORKSPACE/design-review-merged" --schemes "$schemes" --shards 6 "$GITHUB_WORKSPACE/shards"
           if [[ "$ARCHIVED_SOURCE" == 'true' ]]; then
-            source_sha=$(git rev-parse HEAD)
-            test "$source_sha" = "$CAPTURE_REF"
-            bun - <<'JS'
-          const { CAPTURE_REF: sha, CAPTURE_SPECIFICATION: specification,
-            CAPTURE_SCHEME: scheme, CAPTURE_DATA: data, GITHUB_WORKSPACE: workspace } = process.env;
-          await Bun.write(`${workspace}/design-review-merged/capture-source.json`,
-            JSON.stringify({ sha, sourceMode: 'archive', specification, scheme, data }) + '\n');
+            bun - "$schemes" <<'JS'
+          export async function mergeSourceReceipts(workspace, sha, schemes, data) {
+            const out = `${workspace}/design-review-merged`;
+            const { shards, clean } = await Bun.file(`${out}/summary.json`).json();
+            if (!clean) throw new Error('Archived capture has an unclean shard');
+            const renders = [];
+            for (const scheme of schemes) {
+              const populated = shards.filter(({ name, captures }) =>
+                captures > 0 && name.includes(`-${scheme}-`));
+              if (populated.length !== 1) throw new Error(`Expected one ${scheme} render shard`);
+              const [{ name }] = populated;
+              const file = Bun.file(`${workspace}/shards/${name}/capture-source.json`);
+              if (!(await file.exists())) throw new Error(`Missing archived render receipt from ${name}`);
+              const receipt = await file.json();
+              if (receipt?.sha !== sha || receipt.sourceMode !== 'archive' ||
+                  receipt.scheme !== scheme || receipt.data !== data ||
+                  typeof receipt.specification !== 'string') {
+                throw new Error(`Invalid archived render receipt from ${name}`);
+              }
+              renders.push(receipt);
+            }
+            await Bun.write(`${out}/capture-source.json`, JSON.stringify(renders) + '\n');
+          }
+
+          if (import.meta.main) {
+            const { CAPTURE_REF: sha, CAPTURE_DATA: data, GITHUB_WORKSPACE: workspace } = process.env;
+            await mergeSourceReceipts(workspace, sha, Bun.argv[2].split(','), data);
+          }
           JS
           fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -74,6 +74,10 @@ jobs:
           ref: ${{ inputs.ref }}
           fetch-depth: 0
           persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
       - name: Resolve revisions and comparison scope
         id: revisions
         shell: bash
@@ -90,10 +94,28 @@ jobs:
             jq -Rsc 'split("\u0000") | map(select(length > 0)) | sort')
           interface_changed=false
           if [[ "$paths" != '[]' ]]; then interface_changed=true; fi
-          scope=$(jq -cn --arg beforeSha "$base_sha" --arg afterSha "$HEAD_SHA" \
-            --arg specification "$SPECIFICATION" --arg scheme "$CAPTURE_SCHEME" \
+          specification=$(bun - <<'JS'
+          const { parseArguments } = await import('./applications/interborough/scripts/design-review-capture.ts');
+          const { CAPTURE_SCHEME: scheme, CAPTURE_DATA: data, SPECIFICATION: name } = process.env;
+          const plan = parseArguments(['--scheme', scheme, '--data', data]);
+          if (typeof plan === 'string') throw new Error(plan);
+          const matches = plan.specifications.filter((path) => path.split('/').at(-1) === name);
+          if (matches.length !== 1) throw new Error(`Expected one candidate capture specification named ${name}`);
+          console.log(`applications/interborough/${matches[0]}`);
+          JS
+          )
+          scope=$(bun scripts/chef/evidence-plan.ts --base "$base_sha" --json |
+            jq -c --arg beforeSha "$base_sha" --arg afterSha "$HEAD_SHA" \
+            --arg specification "$specification" --arg scheme "$CAPTURE_SCHEME" \
             --arg data "$CAPTURE_DATA" --argjson changedInterfacePaths "$paths" \
-            '{$beforeSha, $afterSha, $specification, $scheme, $data, $changedInterfacePaths, sourceMode: "archive"}')
+            '. as $witnesses |
+              {$beforeSha, $afterSha, $scheme, $data, $changedInterfacePaths, sourceMode: "archive",
+              selectedSpecifications: [$specification], fixtureComponentSlugs: [],
+              availableWitnesses: {
+                specifications: ($witnesses.e2e_specs | map("applications/interborough/" + .) | sort),
+                fixtureComponentSlugs: ($witnesses.fixture_slugs | sort),
+                wholeSuiteRules: ($witnesses.full_run_rules | map(select(.rule | startswith("whole-suite:"))))
+              }}')
           {
             echo "base_sha=$base_sha"
             echo "head_sha=$HEAD_SHA"
@@ -156,22 +178,35 @@ jobs:
         run: |
           bun - <<'JS'
           export async function diffAndCrop(run, scope, interfaceChanged, before, after, out) {
-            const { beforeSha, afterSha } = scope;
+            const { beforeSha, afterSha, selectedSpecifications } = scope;
             if (interfaceChanged !== String(scope.changedInterfacePaths.length > 0)) {
               throw new Error('Interface change flag does not match the comparison scope');
             }
             await Bun.write(`${out}/scope.json`, JSON.stringify(scope, null, 2) + '\n');
-            for (const [directory, sha] of [[before, beforeSha], [after, afterSha]]) {
-              const receipt = await Bun.file(`${directory}/capture-source.json`).json();
-              for (const [field, expected] of Object.entries({
-                sha, sourceMode: scope.sourceMode, specification: scope.specification,
-                scheme: scope.scheme, data: scope.data,
-              })) {
-                if (receipt?.[field] !== expected) {
-                  throw new Error(`${directory} capture receipt does not match ${field}`);
+            if (selectedSpecifications.length !== 1 || !selectedSpecifications[0]) {
+              throw new Error('Expected one planned repository-relative specification');
+            }
+            const [specification] = selectedSpecifications;
+            const schemes = scope.scheme === 'both' ? ['light', 'dark'] : [scope.scheme];
+            const renders = {};
+            for (const [side, directory, sha] of [['before', before, beforeSha], ['after', after, afterSha]]) {
+              const receipts = await Bun.file(`${directory}/capture-source.json`).json();
+              if (!Array.isArray(receipts) || receipts.length !== schemes.length) {
+                throw new Error(`${directory} did not record every planned scheme`);
+              }
+              for (const [index, scheme] of schemes.entries()) {
+                const receipt = receipts[index];
+                for (const [field, expected] of Object.entries({
+                  sha, sourceMode: scope.sourceMode, specification, scheme, data: scope.data,
+                })) {
+                  if (receipt?.[field] !== expected) {
+                    throw new Error(`${directory} capture receipt does not match ${field}: expected ${expected}, got ${receipt?.[field]}`);
+                  }
                 }
               }
+              renders[side] = receipts;
             }
+            await Bun.write(`${out}/scope.json`, JSON.stringify({ ...scope, renders }, null, 2) + '\n');
             const args = ['--before', before, '--after', after, '--before-sha', beforeSha,
               '--after-sha', afterSha, '--out', out];
             const status = await run([...args, ...(interfaceChanged === 'false' ? ['--require-identical'] : [])]);

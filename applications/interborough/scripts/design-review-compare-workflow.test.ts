@@ -109,6 +109,8 @@ describe('design review workflow contract', () => {
     expect(revisions?.run).toContain('applications/interborough/src/{app,routes,views,styles}');
     expect(revisions?.run).toContain(':(glob)components/*/src/**');
     expect(revisions?.run).toContain('| sort');
+    expect(revisions?.run).toContain('bun scripts/chef/evidence-plan.ts --base "$base_sha" --json');
+    expect(revisions?.run).toContain('selectedSpecifications: [$specification]');
     expect(revisions?.run).toContain('echo "scope=$scope"');
   });
 
@@ -118,8 +120,30 @@ describe('design review workflow contract', () => {
       ARCHIVED_SOURCE: '${{ inputs.archived_source }}',
       CAPTURE_REF: requestedRef,
     });
-    expect(archive?.run).toContain('test "$source_sha" = "$CAPTURE_REF"\n');
-    expect(archive?.run).toContain('git archive "$source_sha" | tar -xf - -C "$directory"');
+    const trustedGit = 'git -C "$GITHUB_WORKSPACE" -c "safe.directory=$GITHUB_WORKSPACE"';
+    expect(archive?.run?.match(/^.*safe\.directory.*$/gm)).toEqual([
+      '  source_sha=$(' + trustedGit + ' rev-parse HEAD)',
+      '  ' + trustedGit + ' archive "$source_sha" | tar -xf - -C "$directory"',
+    ]);
+    expect(archive?.run).toContain(
+      'source_sha=$(' +
+        trustedGit +
+        ' rev-parse HEAD)\n' +
+        '  test "$source_sha" = "$CAPTURE_REF"\n' +
+        '  directory="$RUNNER_TEMP/design-review-source"\n' +
+        '  mkdir "$directory"\n' +
+        '  ' +
+        trustedGit +
+        ' archive "$source_sha" | tar -xf - -C "$directory"',
+    );
+    expect(archive?.run).toContain(
+      'git -C "$directory" rev-parse --git-dir 2>&1) ||\n' +
+        '    [[ "$discovery" != \'fatal: not a git repository (or any of the parent directories): .git\' ]]; then\n' +
+        '    echo "Render source archive must be outside a Git checkout: $discovery" >&2\n' +
+        '    exit 1\n' +
+        '  fi\n' +
+        '  echo "sha=$source_sha" >> "$GITHUB_OUTPUT"',
+    );
     expect(
       stepsOf(capture).find((step) => step.run?.includes('bun scripts/design-review-capture.ts'))?.[
         'working-directory'
@@ -233,7 +257,8 @@ test('resolves the exact specification against the requested data', () => {
 const scope = {
   beforeSha: 'a'.repeat(40),
   afterSha: 'b'.repeat(40),
-  specification: 'schedules-list.spec.ts',
+  selectedSpecifications: ['applications/interborough/tests/e2e/schedules-list.spec.ts'],
+  fixtureComponentSlugs: [],
   scheme: 'light',
   data: 'showcase',
   sourceMode: 'archive',
@@ -252,12 +277,63 @@ const { diffAndCrop } = (await importWorkflowStep(
   ): Promise<number>;
 };
 
+const mergeCommand = capture.jobs['merge']?.steps?.find((step) =>
+  step.run?.includes('export async function mergeSourceReceipts'),
+)?.run;
+const { mergeSourceReceipts } = (await importWorkflowStep(
+  /export async function mergeSourceReceipts[\s\S]+?(?=\nJS\n)/.exec(mergeCommand ?? '')?.[0],
+)) as {
+  mergeSourceReceipts(
+    workspace: string,
+    sha: string,
+    schemes: string[],
+    data: string,
+  ): Promise<void>;
+};
+
+test('the merge forwards only receipts from the shards with images', async () => {
+  const workspace = await mkdtemp(join(tmpdir(), 'design-review-render-'));
+  const out = join(workspace, 'design-review-merged');
+  const receipt = {
+    sha: scope.beforeSha,
+    sourceMode: scope.sourceMode,
+    specification: 'applications/interborough/tests/panels/schedules-list.spec.ts',
+    scheme: scope.scheme,
+    data: scope.data,
+  };
+  try {
+    await Bun.write(
+      join(out, 'summary.json'),
+      JSON.stringify({
+        clean: true,
+        shards: [
+          { name: 'capture-light-1', captures: 0 },
+          { name: 'capture-light-2', captures: 1 },
+        ],
+      }),
+    );
+    const shardReceipt = join(workspace, 'shards', 'capture-light-2', 'capture-source.json');
+    const mergedReceipt = join(out, 'capture-source.json');
+    await expect(
+      mergeSourceReceipts(workspace, receipt.sha, ['light'], receipt.data),
+    ).rejects.toThrow('Missing archived render receipt from capture-light-2');
+    expect(await Bun.file(mergedReceipt).exists()).toBe(false);
+    await Bun.write(shardReceipt, JSON.stringify(receipt));
+    await mergeSourceReceipts(workspace, receipt.sha, ['light'], receipt.data);
+    expect(await Bun.file(mergedReceipt).json()).toEqual([receipt]);
+  } finally {
+    await rm(workspace, { recursive: true, force: true });
+  }
+});
+
 test.each([
   'identical',
   'strict difference',
   'interface change',
   'field mismatch',
   'bad receipt',
+  'moved specification',
+  'missing scheme',
   'bad report',
 ] as const)('comparison preserves the outcome and evidence for %s', async (scenario) => {
   const root = await mkdtemp(join(tmpdir(), 'design-review-compare-'));
@@ -285,19 +361,28 @@ test.each([
           viewport,
           width: 1,
           colorScheme: 'light',
-          source: scope.specification,
+          source: 'schedules-list.spec.ts',
           ...(directory === after && scenario === 'field mismatch' ? { newField: true } : {}),
         }),
       );
       await Bun.write(
         join(directory, 'capture-source.json'),
-        JSON.stringify({
-          sha: directory === after && scenario === 'bad receipt' ? scope.beforeSha : sha,
-          sourceMode: scope.sourceMode,
-          specification: scope.specification,
-          scheme: scope.scheme,
-          data: scope.data,
-        }),
+        JSON.stringify(
+          directory === after && scenario === 'missing scheme'
+            ? []
+            : [
+                {
+                  sha: directory === after && scenario === 'bad receipt' ? scope.beforeSha : sha,
+                  sourceMode: scope.sourceMode,
+                  specification:
+                    directory === before && scenario === 'moved specification'
+                      ? 'applications/interborough/tests/panels/schedules-list.spec.ts'
+                      : scope.selectedSpecifications[0],
+                  scheme: scope.scheme,
+                  data: scope.data,
+                },
+              ],
+        ),
       );
     }
     const diagnostics: string[] = [];
@@ -308,24 +393,50 @@ test.each([
       if (args[0] !== 'crop' && scenario === 'bad report') await Bun.write(report, '{');
       return status;
     };
-    const comparison = diffAndCrop(run, plannedScope, String(interfaceChanged), before, after, out);
-    if (scenario === 'bad receipt') {
-      await expect(comparison).rejects.toThrow('capture receipt does not match sha');
+    const rejection =
+      scenario === 'bad receipt'
+        ? 'capture receipt does not match sha'
+        : scenario === 'moved specification'
+          ? 'capture receipt does not match specification'
+          : scenario === 'missing scheme'
+            ? 'did not record every planned scheme'
+            : undefined;
+    const comparison = diffAndCrop(
+      rejection
+        ? async () => {
+            throw new Error('Pixel diff must not run before receipt validation');
+          }
+        : run,
+      plannedScope,
+      String(interfaceChanged),
+      before,
+      after,
+      out,
+    );
+    if (rejection) {
+      await expect(comparison).rejects.toThrow(rejection);
     } else {
       expect(await comparison).toBe(scenario === 'identical' || interfaceChanged ? 0 : 1);
     }
 
-    if (scenario === 'bad receipt' || scenario === 'field mismatch') {
+    if (rejection || scenario === 'field mismatch') {
       expect(await report.exists()).toBe(false);
       expect(await review.exists()).toBe(false);
       if (scenario === 'field mismatch') {
         expect(diagnostics.join('')).toContain('After only: newField');
       }
-      expect(await Bun.file(join(out, 'scope.json')).json()).toEqual(plannedScope);
+      expect(await Bun.file(join(out, 'scope.json')).json()).toMatchObject(plannedScope);
     } else if (scenario === 'bad report') {
       expect(await review.exists()).toBe(false);
       expect(diagnostics.join('')).toContain('diff-report.json');
     } else {
+      expect(await Bun.file(join(out, 'scope.json')).json()).toMatchObject({
+        ...plannedScope,
+        renders: {
+          before: [{ sha: scope.beforeSha, specification: scope.selectedSpecifications[0] }],
+          after: [{ sha: scope.afterSha, specification: scope.selectedSpecifications[0] }],
+        },
+      });
       expect(await report.json()).toMatchObject({
         beforeSha: scope.beforeSha,
         afterSha: scope.afterSha,
@@ -435,6 +546,24 @@ describe('filtered capture evidence', () => {
   });
 
   test('rejects missing, malformed or inconsistent evidence', () => {
+    const populated = JSON.stringify({
+      ...summary,
+      captures: 1,
+      clean: true,
+      runs: [{ ...run, exitCode: 0 }],
+    });
+    const successful = JSON.stringify({
+      ...report,
+      suites: [{}],
+      errors: [],
+      stats: { ...report.stats, expected: 1 },
+    });
+    expect(checkFilteredShard(0, 'light', grep, populated, successful)).toMatchObject({
+      captures: 1,
+    });
+    for (const text of [undefined, '{', JSON.stringify(report)]) {
+      expect(checkFilteredShard(0, 'light', grep, populated, text)).toBeUndefined();
+    }
     for (const text of [
       undefined,
       '{',
