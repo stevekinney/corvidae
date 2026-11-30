@@ -28,10 +28,19 @@ async function gutters(
   return page.evaluate((viewportWidth) => {
     const outlet = document.querySelector<HTMLElement>('.weft-shell-outlet');
     const property = '--weft-outlet-gutter';
-    if (outlet === null) return { now: 0, expected: 0 };
     // The media queries themselves lag the resize too: until they report the new width, the rule
-    // they pick is the old width's, and a gutter that agrees with it proves nothing.
-    if (!matchMedia(`(width: ${String(viewportWidth)}px)`).matches) return { now: 0, expected: -1 };
+    // they pick is the old width's, and a gutter that agrees with it proves nothing. This holds on
+    // a page with no shell outlet as well (a fixture, a component page, a page not yet loaded).
+    if (!matchMedia(`(width: ${String(viewportWidth)}px)`).matches) {
+      // A mobile context lays a page with no viewport meta out at 980px whatever the viewport is
+      // (about:blank before a `goto`), so its width queries can never report the new width: there
+      // is no layout at that width to wait for.
+      if (document.querySelector('meta[name="viewport"]') === null && outlet === null) {
+        return { now: 0, expected: 0 };
+      }
+      return { now: 0, expected: -1 };
+    }
+    if (outlet === null) return { now: 0, expected: 0 };
     const matches = (rule: CSSRule): boolean => {
       for (let parent = rule.parentRule; parent !== null; parent = parent.parentRule) {
         if (parent instanceof CSSMediaRule && !matchMedia(parent.conditionText).matches) {
@@ -63,9 +72,9 @@ async function gutters(
       const probe = document.createElement('div');
       probe.style.cssText = `position:absolute;visibility:hidden;inline-size:${value}`;
       outlet.append(probe);
-      const width = probe.getBoundingClientRect().width;
+      const pixels = probe.getBoundingClientRect().width;
       probe.remove();
-      return width;
+      return pixels;
     };
     const now = measure(`var(${property})`);
     return { now, expected: declared === undefined ? now : measure(declared) };
@@ -89,11 +98,15 @@ export async function resizeAndSettle(
     .toBe(true);
   // The rules apply in one style pass, but what the page builds from the width in script (a layout a
   // media listener switches, an effect that follows it) lands a frame or two later. Two frames after
-  // the rules apply, the DOM those rules style has caught up as well.
-  await page.evaluate(
-    () =>
-      new Promise<void>((resolve) => {
-        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
-      }),
-  );
+  // the rules apply, the DOM those rules style has caught up as well. The frames are counted on the
+  // document timeline, by an animation of one millisecond that has no target: a test that stopped
+  // the page's clock (`freezePageTimers`) stops its `requestAnimationFrame` too, and a frame wait
+  // built on it would never end.
+  await page.evaluate(async () => {
+    for (let frame = 0; frame < 2; frame += 1) {
+      const animation = new Animation(new KeyframeEffect(null, [], 1), document.timeline);
+      animation.play();
+      await animation.finished;
+    }
+  });
 }

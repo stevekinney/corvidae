@@ -7,6 +7,7 @@
 
 import { expect, test, type Page } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { fixtureRoute } from './layout-fixture.ts';
 
 type CellMeasure = {
@@ -21,7 +22,7 @@ type CellMeasure = {
 };
 
 async function open(page: Page, width: number): Promise<void> {
-  await page.setViewportSize({ width, height: 900 });
+  await resizeAndSettle(page, { width, height: 900 });
   await page.goto(`${fixtureRoute('table')}&fitColumns=1`, { waitUntil: 'load' });
   await expect(page.getByTestId('fit-columns').locator('table')).toBeVisible();
 }

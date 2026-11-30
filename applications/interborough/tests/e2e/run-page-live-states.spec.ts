@@ -12,6 +12,7 @@
  */
 import type { Page, Route } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { SAMPLE_NOW_MILLISECONDS, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
 import { readSampleWorldRecords } from '../../fixtures/sample-world-records.ts';
 import { isBureauCall, rewriteBureauAnswer } from './bureau-answer-support.ts';
@@ -203,7 +204,7 @@ async function openRun(
   now: number = SAMPLE_NOW_MILLISECONDS,
 ): Promise<void> {
   await page.clock.setFixedTime(now);
-  await page.setViewportSize({ width, height: 900 });
+  await resizeAndSettle(page, { width, height: 900 });
   await page.goto(path);
   await expect(page.locator('[data-run-header] [data-status-word]')).toBeVisible();
 }

@@ -1,3 +1,4 @@
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, type Frame, type Page } from '@playwright/test';
 
 export type PreviewContext = {
@@ -29,7 +30,7 @@ export async function previewFrame(page: Page): Promise<Frame> {
 
 /** Open the builder and wait until the preview frame acknowledged the latest revision. */
 export async function openBuilder(page: Page, size?: { width: number; height: number }) {
-  if (size !== undefined) await page.setViewportSize(size);
+  if (size !== undefined) await resizeAndSettle(page, size);
   await page.goto('/theme-builder');
   await expect(page.getByTestId('theme-workbench')).toBeVisible();
   // The first evaluation of the draft runs the whole validation once, which takes seconds.

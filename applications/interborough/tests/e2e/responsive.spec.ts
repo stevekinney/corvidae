@@ -28,6 +28,7 @@ import type { APIRequestContext, Page } from '@playwright/test';
 import { rm } from 'node:fs/promises';
 
 import { SEEDED_GOAL_RUN_IDENTIFIER } from '@lostgradient/plugin-demo';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { RUN_STEPS_RUN_ID } from '../../fixtures/run-steps-ids.ts';
 import { SCHEDULE_COPY } from '../../src/app/copy/schedules.ts';
 import { STORAGE_COPY } from '../../src/app/copy/settings.ts';
@@ -323,7 +324,7 @@ async function untilQuiet(page: Page): Promise<void> {
  * has stopped changing.
  */
 async function settle(page: Page, pattern: string, width: number, height = HEIGHT): Promise<void> {
-  await page.setViewportSize({ width, height });
+  await resizeAndSettle(page, { width, height });
   await page.goto((addresses[pattern] ?? variantAddresses[pattern])!);
   const outlet = page.locator('main.weft-shell-outlet');
   await expect(outlet).toBeVisible();

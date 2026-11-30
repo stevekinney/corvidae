@@ -7,6 +7,7 @@
  */
 import type { Locator, Page } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
 import { SETTINGS_COPY } from '../../src/app/copy/settings.ts';
 import { PALETTE_COPY } from '../../src/app/copy/shell.ts';
@@ -73,7 +74,7 @@ async function listIssueRefundInCatalog(page: Page): Promise<void> {
 /** Opens `path` at desktop width and waits until the shell has the counts the sample world gives it. */
 async function open(page: Page, path: string): Promise<void> {
   await page.clock.setFixedTime(SAMPLE_NOW);
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   await page.goto(path);
   await expect(page.getByRole('link', { name: 'Reviews, 2 need you' })).toBeAttached();
 }
@@ -130,7 +131,7 @@ for (const width of [320, 375, 1280, 1920] as const) {
   test(`global search keeps titles and end actions readable at ${width}px`, async ({ page }) => {
     const phone = width < 640;
     await open(page, '/');
-    await page.setViewportSize({ width, height: phone ? 640 : width === 1280 ? 900 : 1080 });
+    await resizeAndSettle(page, { width, height: phone ? 640 : width === 1280 ? 900 : 1080 });
     if (phone) {
       await page
         .getByRole('banner')
@@ -421,7 +422,7 @@ test.describe('the search palette on the sample world', () => {
       page,
     }) => {
       await page.clock.setFixedTime(SAMPLE_NOW);
-      await page.setViewportSize({ width, height: 640 });
+      await resizeAndSettle(page, { width, height: 640 });
       await page.goto('/');
       await page
         .getByRole('banner')
@@ -478,7 +479,7 @@ test.describe('the search palette on the sample world', () => {
 
   test('a phone gets the same rows as a bottom sheet with no esc hint (05d)', async ({ page }) => {
     await page.clock.setFixedTime(SAMPLE_NOW);
-    await page.setViewportSize({ width: 375, height: 812 });
+    await resizeAndSettle(page, { width: 375, height: 812 });
     await page.goto('/');
     await expect(page.getByRole('banner')).toBeVisible();
     await page

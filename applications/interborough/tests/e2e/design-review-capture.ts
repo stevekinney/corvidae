@@ -24,6 +24,7 @@ import { join } from 'node:path';
 
 import { GEOMETRY_THRESHOLDS } from '@lostgradient/testing/design-review-geometry';
 import { measureGeometry } from '@lostgradient/testing/design-review-geometry-probe';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import {
   designReviewCaptureDirectory,
   designReviewColorScheme,
@@ -322,11 +323,11 @@ export async function captureForDesignReview(
     await capture.ready?.(page);
     await captureViewport(page, capture, directory, viewportSize, 'asked');
     if (viewportSize.width === DESKTOP_WIDTH) {
-      await page.setViewportSize(WIDE_DESKTOP);
+      await resizeAndSettle(page, WIDE_DESKTOP);
       await nextFrame(page);
       await capture.ready?.(page);
       await captureViewport(page, capture, directory, WIDE_DESKTOP, 'repeated');
-      await page.setViewportSize(viewportSize);
+      await resizeAndSettle(page, viewportSize);
       await nextFrame(page);
       await capture.ready?.(page);
     }
@@ -337,11 +338,11 @@ export async function captureForDesignReview(
     await capture.ready?.(page);
     await captureViewport(page, capture, directory, viewportSize, 'asked');
     if (viewportSize.width !== SMALL_PHONE.width) {
-      await page.setViewportSize(SMALL_PHONE);
+      await resizeAndSettle(page, SMALL_PHONE);
       await nextFrame(page);
       await capture.ready?.(page);
       await captureViewport(page, capture, directory, SMALL_PHONE, 'repeated');
-      await page.setViewportSize(viewportSize);
+      await resizeAndSettle(page, viewportSize);
       await nextFrame(page);
       await capture.ready?.(page);
     }
@@ -372,12 +373,12 @@ export async function captureOpenMenuForDesignReview(
   if (original === null) throw new Error('A design-review capture needs a fixed viewport.');
   try {
     for (const viewport of MENU_CAPTURE_VIEWPORTS) {
-      await page.setViewportSize(viewport);
+      await resizeAndSettle(page, viewport);
       await nextFrame(page);
       await captureForDesignReview(page, capture);
     }
   } finally {
-    await page.setViewportSize(original);
+    await resizeAndSettle(page, original);
     await nextFrame(page);
     await capture.ready?.(page);
   }
@@ -398,12 +399,12 @@ export async function captureForDesignReviewWithPhone(
   await captureForDesignReview(page, capture);
   const viewportSize = page.viewportSize();
   if (viewportSize === null || viewportSize.width <= PHONE_WIDTH_MAXIMUM) return;
-  await page.setViewportSize(DESIGN_REVIEW_PHONE);
+  await resizeAndSettle(page, DESIGN_REVIEW_PHONE);
   await nextFrame(page);
   try {
     await captureForDesignReview(page, capture);
   } finally {
-    await page.setViewportSize(viewportSize);
+    await resizeAndSettle(page, viewportSize);
     await nextFrame(page);
     await capture.ready?.(page);
   }
@@ -530,11 +531,11 @@ async function captureViewport(
   if (overflow > 0) {
     full = `screens/${slug}.full.png`;
     const height = Math.min(viewportSize.height + overflow, MAXIMUM_FULL_HEIGHT);
-    await page.setViewportSize({ width: viewportSize.width, height });
+    await resizeAndSettle(page, { width: viewportSize.width, height });
     await capture.ready?.(page);
     await waitForMarkdownPaint(page);
     await page.screenshot({ path: join(directory, full), animations: 'disabled', caret: 'hide' });
-    await page.setViewportSize(viewportSize);
+    await resizeAndSettle(page, viewportSize);
     await nextFrame(page);
     await capture.ready?.(page);
   }

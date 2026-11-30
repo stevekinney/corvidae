@@ -7,6 +7,7 @@
  */
 
 import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test } from '@playwright/test';
 
 test('a narrow row keeps a trailing glyph beside the body and drops a trailing control under it', async ({
@@ -52,7 +53,7 @@ for (const { phoneWidth, viewport } of [
   test(`a narrow ${phoneWidth}-width line row keeps its action below the real text grid at ${String(viewport)}px`, async ({
     page,
   }) => {
-    await page.setViewportSize({ width: viewport, height: 800 });
+    await resizeAndSettle(page, { width: viewport, height: 800 });
     await page.goto(fixtureRoute('stacked-list-item', { fixtureName: 'narrow-trailing' }), {
       waitUntil: 'load',
     });

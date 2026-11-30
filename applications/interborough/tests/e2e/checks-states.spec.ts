@@ -13,6 +13,7 @@
  */
 import type { Page, Route } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import {
   SAMPLE_NOW,
   SAMPLE_NOW_MILLISECONDS,
@@ -41,7 +42,7 @@ const primaries = (page: Page) => page.locator('main .button-variant-primary');
 /** Opens the page at `width` with the sample clock and waits until the results are listed. */
 async function openChecks(page: Page, width = 1280, path = '/checks'): Promise<void> {
   await page.clock.setFixedTime(SAMPLE_NOW);
-  await page.setViewportSize({ width, height: 900 });
+  await resizeAndSettle(page, { width, height: 900 });
   await page.goto(path);
   await expect(rows(page).nth(0)).toBeVisible();
 }
@@ -219,7 +220,7 @@ test.describe('the list (/checks) on a phone, a tablet, with scorers, a menu ope
     const last = dialog.getByRole('radio').last();
     await last.scrollIntoViewIfNeeded();
     for (const width of [1280, 1920]) {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await last.scrollIntoViewIfNeeded();
       expect(
         await last.evaluate((element) => {
@@ -229,7 +230,7 @@ test.describe('the list (/checks) on a phone, a tablet, with scorers, a menu ope
         }),
       ).toBe(true);
     }
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await last.scrollIntoViewIfNeeded();
     await captureForDesignReview(page, {
       route: '/checks',
@@ -488,7 +489,7 @@ for (const width of WIDTHS) {
     }) => {
       await answerWith(page, []);
       await page.clock.setFixedTime(SAMPLE_NOW);
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await page.goto('/checks');
       const main = page.locator('main');
 
@@ -513,7 +514,7 @@ for (const width of WIDTHS) {
       checkA11y,
     }) => {
       await page.clock.setFixedTime(SAMPLE_NOW);
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await page.goto('/checks?kind=tripwire&agent=nobody-at-all');
       const main = page.locator('main');
 
@@ -559,7 +560,7 @@ for (const width of WIDTHS) {
         route.fulfill({ status: 500, json: { error: 'The server broke.' } }),
       );
       await page.clock.setFixedTime(SAMPLE_NOW);
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await page.goto('/checks');
       const main = page.locator('main');
 
@@ -601,7 +602,7 @@ test.describe('a read in progress (/checks) (C2-20)', () => {
       await gate;
       await route.fallback().catch(() => undefined);
     });
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await page.goto('/checks');
     // The placeholders' timers start when the page mounts, so the clock is moved only after it has.
     await expect(
@@ -694,7 +695,7 @@ test('a server that stops answering over the list keeps it at full contrast, and
     if (message.type() === 'error' && message.text().includes(refused)) consoles += 1;
   });
   // The clock is the browser's own here: the shell's countdown to the next try follows it.
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   await page.goto('/checks');
   await expect(rows(page).nth(0)).toBeVisible();
   const loaded = await rows(page).count();

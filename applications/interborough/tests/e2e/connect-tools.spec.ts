@@ -10,6 +10,7 @@
  */
 import type { APIRequestContext, Page } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { CAPABILITIES_COPY } from '../../src/app/copy/capabilities.ts';
 import { expect, test } from './fixtures.ts';
 import {
@@ -53,7 +54,7 @@ test.describe('the Sources tab', () => {
       page,
       checkA11y,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await page.goto('/capabilities?tab=sources');
 
       // The tab counts the sources; the pane shows no bare count until a filter narrows the list.
@@ -74,7 +75,7 @@ test.describe('the Sources tab', () => {
   }
 
   test('says why a source failed, in words that hold no address', async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto(`/capabilities?tab=sources&source=${E2E_TOOL_SOURCES.broken}`);
 
     const failure = page.getByTestId('source-failure');
@@ -86,7 +87,7 @@ test.describe('the Sources tab', () => {
   test('puts the tools of an MCP server and an OpenAPI service in Capabilities beside every other', async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto('/capabilities');
     await expect(page.locator('[data-view="capabilities"]')).toHaveAttribute('data-state', 'ready');
 
@@ -106,7 +107,7 @@ test.describe('the Sources tab', () => {
       page,
       checkA11y,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await page.goto('/capabilities?tab=sources');
       await sourceRow(page, E2E_TOOL_SOURCES.notes).click();
 
@@ -128,7 +129,7 @@ test.describe('the Sources tab', () => {
   test('opens a tool of a source in the Tools tab, where it is granted to agents', async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto(`/capabilities?tab=sources&source=${E2E_TOOL_SOURCES.notes}`);
     await toolOf(page, E2E_TOOL_SOURCES.notes, 'wipe')
       .getByRole('link', { name: copy.source.tools.open(`${E2E_TOOL_SOURCES.notes}__wipe`) })
@@ -143,7 +144,7 @@ test.describe('the Sources tab', () => {
   test('shows a tool with a long name, a flagged tool, and a setting that reaches no tool', async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto(`/capabilities?tab=sources&source=${E2E_TOOL_SOURCES.petstore}`);
 
     await expect(page.locator('[data-source-tool*="list-everything"]')).toHaveCount(1);
@@ -160,7 +161,7 @@ test.describe('the Sources tab', () => {
     page,
     request,
   }) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     const address = `/capabilities?tab=sources&source=${E2E_TOOL_SOURCES.petstore}`;
     await page.goto(address);
     const control = switchOf(page, E2E_TOOL_SOURCES.petstore, 'list-pets');
@@ -199,7 +200,7 @@ test.describe('the Sources tab', () => {
     page,
     request,
   }) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto(`/capabilities?tab=sources&source=${E2E_TOOL_SOURCES.ledger}`);
     await expect(detail(page)).toHaveAttribute('data-state', 'needs-authorization');
 

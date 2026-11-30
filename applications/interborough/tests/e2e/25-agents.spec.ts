@@ -6,6 +6,7 @@
  */
 import type { Page } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { VIEW_COPY } from '../../src/app/copy/view-pages.ts';
 import { newThreadId, runToEnd } from './chat-support.ts';
 import { expect, test } from './fixtures.ts';
@@ -197,7 +198,7 @@ test.describe('one agent', () => {
 for (const width of WIDTHS) {
   test.describe(`at ${width} pixels`, () => {
     test.beforeEach(async ({ page }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
     });
 
     test('the list of agents passes axe, with a chat count and a model', async ({

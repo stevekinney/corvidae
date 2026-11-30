@@ -1,3 +1,4 @@
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test } from '@playwright/test';
 import { reviewEditorRoute } from './review-editor-accessibility-route.ts';
 
@@ -88,7 +89,7 @@ test.describe('ReviewEditor malformed front matter recovery', () => {
     test(`keeps Dismiss on the row of Edit as plain text at ${width} px (COR-2440)`, async ({
       page,
     }) => {
-      await page.setViewportSize({ width, height: 800 });
+      await resizeAndSettle(page, { width, height: 800 });
       const mount = page.locator('#example-mount-malformed-front-matter');
       const edit = mount.getByRole('button', { name: 'Edit as plain text' });
       const dismiss = mount.getByRole('button', { name: 'Dismiss front matter warning' });

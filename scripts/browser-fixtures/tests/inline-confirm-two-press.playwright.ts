@@ -8,6 +8,7 @@
 
 import { THEME_STORAGE_KEY, themeContextOptions } from '@lostgradient/testing';
 import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test } from '@playwright/test';
 
 /** WCAG contrast between two opaque CSS colours. */
@@ -43,7 +44,7 @@ for (const theme of ['light', 'dark'] as const) {
         THEME_STORAGE_KEY,
         theme,
       ] as const);
-      await page.setViewportSize({ width: 1280, height: 800 });
+      await resizeAndSettle(page, { width: 1280, height: 800 });
       await page.goto(`${fixtureRoute('inline-confirm')}&two-press=1`, { waitUntil: 'load' });
       const atRest = page.getByRole('button', { name: 'Delete namespace' });
       await expect(atRest).toHaveClass(/button-variant-danger/);

@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { probeFont } from './terminal-probe-font.ts';
 import {
   captureKeys,
@@ -59,7 +60,7 @@ test.describe('fitting', () => {
     const page = await terminalPage.open({ query: { quiet: true } });
     const first = await geometry(page);
     expect(first).toHaveLength(1);
-    await page.setViewportSize({ width: 600, height: 900 });
+    await resizeAndSettle(page, { width: 600, height: 900 });
     await expect.poll(async () => await geometryCount(page)).toBeGreaterThan(1);
     await frames(page, 4);
     const reports = await geometry(page);
@@ -121,7 +122,7 @@ test.describe('fitting', () => {
     await write(page, 'zoom test line');
     const before = await lastGeometry(page);
     // Zooming to 200 percent halves the layout viewport in CSS pixels.
-    await page.setViewportSize({ width: 640, height: 450 });
+    await resizeAndSettle(page, { width: 640, height: 450 });
     await expect.poll(async () => await lastColumns(page)).toBeLessThan(before.columns);
     expectSaneGeometry(await geometry(page));
     expect(await exportedText(page)).toBe('zoom test line');
@@ -145,7 +146,7 @@ test.describe('fitting', () => {
     await page.evaluate(() => {
       document.querySelector<HTMLElement>('.terminal-host')!.style.display = 'none';
     });
-    await page.setViewportSize({ width: 700, height: 700 });
+    await resizeAndSettle(page, { width: 700, height: 700 });
     await write(page, 'written while hidden');
     await frames(page, 4);
     expect(await geometry(page), 'no resize is invented for a hidden terminal').toHaveLength(

@@ -9,6 +9,7 @@
  */
 
 import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test } from '@playwright/test';
 
 for (const viewport of [
@@ -17,7 +18,7 @@ for (const viewport of [
 ] as const) {
   test.describe(`ListDetail toggle against the header title, ${viewport.name}`, () => {
     test.beforeEach(async ({ page }) => {
-      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      await resizeAndSettle(page, { width: viewport.width, height: viewport.height });
       await page.goto(fixtureRoute('list-detail', { fixtureName: 'list-collapsible' }), {
         waitUntil: 'load',
       });
@@ -79,12 +80,32 @@ for (const pointer of ['touch', 'mouse'] as const) {
       test(`${viewport.name}: ${viewport.inset ? 'the rows get an inset and the list is not padded' : 'no inset, no padding'}`, async ({
         page,
       }) => {
-        await page.setViewportSize({ width: viewport.width, height: viewport.height });
+        await resizeAndSettle(page, { width: viewport.width, height: viewport.height });
         await page.goto(
           fixtureRoute('list-detail', { fixtureName: 'list-collapsible-unselected' }),
           { waitUntil: 'load' },
         );
         await page.locator('.cinder-list-detail__list').waitFor();
+        const readInset = () =>
+          page.locator('.cinder-list-detail').evaluate((root) => {
+            const probe = document.createElement('div');
+            probe.style.cssText =
+              'position:absolute;visibility:hidden;inline-size:var(--_cinder-list-detail-handle-inset, 0px)';
+            (root.querySelector('.cinder-list-detail__rows') ?? root).append(probe);
+            const inset = probe.getBoundingClientRect().width;
+            probe.remove();
+            return inset;
+          });
+        if (pointer === 'mouse') {
+          // The gutter follows the handle: nothing is reserved while the handle is not drawn, so
+          // row titles keep their whole width (the pointer rests outside the list).
+          // Over the detail pane's far corner: the list sits at the start edge, so (0, 0) is on it.
+          await page.mouse.move(viewport.width - 2, viewport.height - 2);
+          await page.locator('.cinder-list-detail__toggle').waitFor({ state: 'attached' });
+          expect(await readInset()).toBe(0);
+          await page.locator('.cinder-list-detail__list').hover();
+          await expect.poll(readInset).toBeGreaterThan(0);
+        }
         const read = await page.locator('.cinder-list-detail').evaluate((root) => {
           const list = root.querySelector('.cinder-list-detail__list');
           if (list === null) throw new Error('Missing list');
@@ -103,6 +124,7 @@ for (const pointer of ['touch', 'mouse'] as const) {
         });
         expect(read.handle).toBe(viewport.inset);
         expect(read.padding).toBe(0);
+        // A finger always sees the handle, and a mouse is hovering the list here.
         if (viewport.inset) expect(read.inset).toBeGreaterThan(0);
         else expect(read.inset).toBe(0);
       });

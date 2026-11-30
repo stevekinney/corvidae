@@ -13,6 +13,7 @@
 import type { Page } from '@playwright/test';
 import { readFile, rm, writeFile } from 'node:fs/promises';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { VIEW_COPY } from '../../src/app/copy/view-pages.ts';
 import { WORKFLOW_COPY } from '../../src/app/copy/workflows.ts';
 import { describeCadence } from '../../src/routes/schedules/cadence.ts';
@@ -84,7 +85,7 @@ test.describe('the list', () => {
       page,
       checkA11y,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await page.goto('/workflows');
       await expect(area(page)).toHaveAttribute('data-state', 'ready');
       await expect(page.getByRole('heading', { level: 1, name: 'Workflows' })).toBeVisible();
@@ -159,7 +160,7 @@ test.describe('the list', () => {
       title: 'Daily search report',
       steps: STEPS,
     });
-    await page.setViewportSize({ width: 375, height: 900 });
+    await resizeAndSettle(page, { width: 375, height: 900 });
     await page.goto('/workflows');
 
     const filter = page.getByRole('button', { name: 'Filter', exact: true });
@@ -260,7 +261,7 @@ test.describe('the list', () => {
         page,
         checkA11y,
       }) => {
-        await page.setViewportSize({ width, height: 900 });
+        await resizeAndSettle(page, { width, height: 900 });
         await page.goto('/workflows');
         await expect(area(page)).toHaveAttribute('data-state', 'ready');
         await expect(row(page, SEEDED_WORKFLOWS.digest)).toBeVisible();
@@ -306,7 +307,7 @@ test.describe('the list', () => {
         request,
         checkA11y,
       }) => {
-        await page.setViewportSize({ width, height: 900 });
+        await resizeAndSettle(page, { width, height: 900 });
         // A fresh host: the Bureau has no file. The engine holds the types the Bureau registers for
         // itself and the code workflows plugins contributed, which the Bureau's list still names
         // (`kind: 'code'`) and the page leaves out of its rows, so only the files are taken away.
@@ -364,7 +365,7 @@ test.describe('a new workflow', () => {
       request,
       checkA11y,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       created.add('e2e-brand-new');
       await page.goto('/workflows');
       await page.getByRole('link', { name: WORKFLOW_COPY.newAction }).click();
@@ -454,7 +455,7 @@ test.describe('a code-defined type', () => {
       page,
       checkA11y,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await page.goto('/workflows/inventory-sync-sweep');
       await expect(area(page)).toHaveAttribute('data-state', 'ready');
       await expect(
@@ -532,7 +533,7 @@ test.describe('an agent-authored type', () => {
       page,
       checkA11y,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await page.goto(`/workflows/${SEEDED_WORKFLOWS.digest}`);
       await expect(area(page)).toHaveAttribute('data-state', 'ready');
       const root = detail(page);
@@ -637,7 +638,7 @@ test.describe('an invalid file', () => {
       page,
       checkA11y,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await page.goto(`/workflows/${SEEDED_WORKFLOWS.broken}`);
       await expect(area(page)).toHaveAttribute('data-state', 'ready');
       const root = detail(page);
@@ -696,7 +697,7 @@ test.describe('pause, resume, and delete', () => {
       request,
       checkA11y,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await makeWorkflow(request, 'e2e-pausable');
       await page.goto('/workflows/e2e-pausable');
       const root = detail(page);
@@ -882,7 +883,7 @@ test.describe('the runs of a type', () => {
       page,
       checkA11y,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await page.goto('/workflows/inventory-sync-sweep?tab=runs');
       await detail(page).getByRole('link', { name: WORKFLOW_COPY.runsAction }).click();
       await expect(page).toHaveURL(/\/health\/runs\?type=inventory-sync-sweep$/);
@@ -927,7 +928,7 @@ test.describe('the editor', () => {
       request,
       checkA11y,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await makeWorkflow(request, 'e2e-editable');
       await page.goto('/workflows/e2e-editable/edit');
       const root = page.locator('[data-page="workflow-editor"]');
@@ -1112,7 +1113,7 @@ test.describe('a type that does not exist', () => {
   ]) {
     for (const width of WIDTHS) {
       test(`${path} is not found, at ${width} pixels`, async ({ page, checkA11y }) => {
-        await page.setViewportSize({ width, height: 900 });
+        await resizeAndSettle(page, { width, height: 900 });
         await page.goto(path);
         await expect(area(page)).toHaveAttribute('data-state', 'not-found');
         await expect(area(page).getByRole('heading', { level: 1 })).toBeVisible();

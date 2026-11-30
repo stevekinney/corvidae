@@ -5,6 +5,7 @@
  */
 import type { Locator, Page, Route } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
 import { readSampleWorldRecords } from '../../fixtures/sample-world-records.ts';
 import { SHOWCASE_ORDER_REFUND_FILE } from '../../fixtures/showcase-content.ts';
@@ -92,7 +93,7 @@ function tabs(root: Locator): Locator {
 
 async function openBuilder(page: Page, path: string): Promise<Locator> {
   await page.clock.setFixedTime(SAMPLE_NOW);
-  await page.setViewportSize({ width: WIDTH, height: 900 });
+  await resizeAndSettle(page, { width: WIDTH, height: 900 });
   await page.goto(path);
   const root = page.locator('[data-page="workflow-creator"], [data-page="workflow-editor"]');
   await expect(root.getByTestId('workflow-builder')).toBeVisible();
@@ -117,12 +118,12 @@ async function capture(
   else await captureForDesignReview(page, captureState);
   const desktop = page.viewportSize();
   if (desktop === null) throw new Error('A Builder capture requires a fixed viewport.');
-  await page.setViewportSize({ width: 768, height: 900 });
+  await resizeAndSettle(page, { width: 768, height: 900 });
   await nextFrame(page);
   try {
     await captureForDesignReview(page, captureState);
   } finally {
-    await page.setViewportSize(desktop);
+    await resizeAndSettle(page, desktop);
     await nextFrame(page);
   }
 }
@@ -179,7 +180,7 @@ test.describe('workflow builder design states for /workflows/new and /workflows/
   }) => {
     const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
     await page.clock.setFixedTime(SAMPLE_NOW);
-    await page.setViewportSize({ width: WIDTH, height: 900 });
+    await resizeAndSettle(page, { width: WIDTH, height: 900 });
     await page.goto(`/workflows/${encodeURIComponent(world.workflows.releaseNotes)}/run`);
     const sections = page.locator('.cinder-form-section');
     await expect(
@@ -441,7 +442,7 @@ test('edit loading keeps the workflow editor available with a delayed file read 
   const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
   const workflow = world.workflows.releaseNotes;
   const waiting = Promise.withResolvers<void>();
-  await page.setViewportSize({ width: WIDTH, height: 900 });
+  await resizeAndSettle(page, { width: WIDTH, height: 900 });
   await page.goto('/workflows');
   await page
     .getByRole('link', { name: /Release notes/ })

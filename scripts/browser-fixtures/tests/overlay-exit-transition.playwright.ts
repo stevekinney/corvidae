@@ -1,4 +1,5 @@
 import { openFixture } from '@lostgradient/testing/playwright/overlay-fixture';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 
 /**
@@ -277,7 +278,7 @@ test('HoverCard renders data-cinder-closing during its exit transition, then unm
 test('NavigationBar mobile panel plays its exit transition instead of snapping via visibility (CIN-376 fix)', async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await resizeAndSettle(page, { width: 390, height: 844 });
   await openFixture(page, 'navigation-bar', { snapshot: false });
   const overview = page.getByRole('region', { name: 'Overview preview' });
   await expect(page.locator('#overview-mount-basic')).toHaveAttribute(

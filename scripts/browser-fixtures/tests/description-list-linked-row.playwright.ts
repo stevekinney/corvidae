@@ -11,6 +11,7 @@
 import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
 import { expect, test, type Page } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { setFixtureWidth } from './layout-fixture.ts';
 
 type Layer = {
@@ -23,7 +24,7 @@ type Layer = {
 };
 
 async function open(page: Page, width: number): Promise<void> {
-  await page.setViewportSize({ width, height: 900 });
+  await resizeAndSettle(page, { width, height: 900 });
   await page.goto(fixtureRoute('description-list'), { waitUntil: 'load' });
   await page.locator('.cinder-description-list__link').first().waitFor({ state: 'visible' });
 }

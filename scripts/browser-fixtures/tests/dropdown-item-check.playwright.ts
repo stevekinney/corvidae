@@ -9,6 +9,7 @@
 
 import { THEME_STORAGE_KEY, themeContextOptions } from '@lostgradient/testing';
 import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test } from '@playwright/test';
 
 type ItemGeometry = {
@@ -39,7 +40,7 @@ for (const theme of ['light', 'dark'] as const) {
           THEME_STORAGE_KEY,
           theme,
         ] as const);
-        await page.setViewportSize({ width, height: 800 });
+        await resizeAndSettle(page, { width, height: 800 });
         await page.goto(`${fixtureRoute('dropdown')}&checkable=1`, { waitUntil: 'load' });
         await page.getByRole('button', { name: 'Namespace' }).click();
         const menu = page.getByRole('menu');

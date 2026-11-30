@@ -9,10 +9,11 @@
 import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
 import { expect, test } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { setFixtureWidth } from './layout-fixture.ts';
 
 test('the count sits beside the label on one line, with Copy at the end', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 800 });
+  await resizeAndSettle(page, { width: 1280, height: 800 });
   await page.goto(`${fixtureRoute('payload-inspector')}&envelope=1`, { waitUntil: 'load' });
   const card = page.locator('[data-testid="payload-envelope"]');
   await setFixtureWidth(card, '36rem');
@@ -44,7 +45,7 @@ test('the count sits beside the label on one line, with Copy at the end', async 
 test('in a 320px viewport the switch and Copy stay on the title’s row, Copy never alone on a line', async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 320, height: 800 });
+  await resizeAndSettle(page, { width: 320, height: 800 });
   await page.goto(`${fixtureRoute('payload-inspector')}&envelope=1`, { waitUntil: 'load' });
   const card = page.locator('[data-testid="payload-envelope"]');
   await card.waitFor({ state: 'visible' });

@@ -8,6 +8,7 @@
 
 import { expect, test, type Page } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { fixtureRoute } from './layout-fixture.ts';
 
 type Tint = {
@@ -32,7 +33,7 @@ async function open(page: Page, width: number, colorScheme: 'light' | 'dark'): P
     colorScheme,
   );
   await page.emulateMedia({ colorScheme });
-  await page.setViewportSize({ width, height: 900 });
+  await resizeAndSettle(page, { width, height: 900 });
   await page.goto(fixtureRoute('stacked-rows-leading-edge'), { waitUntil: 'load' });
   await expect(page.locator('.cinder-table[data-cinder-stack-card]')).toBeVisible();
   expect(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toBe(

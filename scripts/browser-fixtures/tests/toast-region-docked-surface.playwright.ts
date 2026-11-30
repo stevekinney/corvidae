@@ -8,6 +8,7 @@
  */
 
 import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test, type Page } from '@playwright/test';
 
 type Box = { top: number; bottom: number; left: number; right: number };
@@ -47,7 +48,7 @@ async function showToastAndRead(page: Page) {
 test('at 375px a toast sits above a docked surface stacked on the bottom navigation bar', async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 375, height: 812 });
+  await resizeAndSettle(page, { width: 375, height: 812 });
   await page.goto(`${fixtureRoute('toast-region')}&docked-surface=1&bottom-tab-bar=1`, {
     waitUntil: 'load',
   });
@@ -66,7 +67,7 @@ test('at 375px a toast sits above a docked surface stacked on the bottom navigat
 });
 
 test('at 1280px a toast sits above a docked surface with nothing under it', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 800 });
+  await resizeAndSettle(page, { width: 1280, height: 800 });
   await page.goto(`${fixtureRoute('toast-region')}&docked-surface=1`, { waitUntil: 'load' });
   await page.locator('[data-testid="docked-surface"]').waitFor({ state: 'visible' });
 

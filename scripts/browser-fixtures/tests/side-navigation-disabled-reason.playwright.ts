@@ -13,6 +13,7 @@ import { THEME_STORAGE_KEY, themeContextOptions } from '@lostgradient/testing';
 import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
 import { expect, test } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { toneOf } from './reason-tone-support.ts';
 
 type RowGeometry = {
@@ -43,7 +44,7 @@ for (const theme of ['light', 'dark'] as const) {
           THEME_STORAGE_KEY,
           theme,
         ] as const);
-        await page.setViewportSize({ width, height: 800 });
+        await resizeAndSettle(page, { width, height: 800 });
         await page.goto(`${fixtureRoute('side-navigation')}&disabled=1`, { waitUntil: 'load' });
         const navigation = page.getByRole('navigation', { name: 'Temporal pages' });
         await expect(navigation).toBeVisible();

@@ -9,6 +9,7 @@
  */
 import type { Page } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { A2A_COPY } from '../../src/app/copy/a2a.ts';
 import { captureClock } from './capture-clock.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
@@ -23,14 +24,14 @@ const settingRow = (page: Page, key: string) => page.locator(`[data-setting="${k
 /** Captures the screen at the three widths Settings is drawn at: desktop, tablet and phone. */
 async function captureAtEveryWidth(page: Page, state: string) {
   for (const width of [1280, 768, 375] as const) {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await captureForDesignReview(page, { route: ROUTE, state, source: SOURCE });
   }
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
 }
 
 async function open(page: Page) {
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   await page.goto(`${E2E_SHOWCASE_URL}${ROUTE}`);
   await expect(page.locator('[data-view="settings"]')).toHaveAttribute('data-state', 'ready');
   await expect(page.getByRole('heading', { level: 1, name: 'A2A' })).toBeVisible();
@@ -121,10 +122,10 @@ test.describe('Settings › A2A', () => {
     await captureAtEveryWidth(page, 'ready');
 
     // Below 640px the navigation is a select under the heading Settings.
-    await page.setViewportSize({ width: 375, height: 900 });
+    await resizeAndSettle(page, { width: 375, height: 900 });
     await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
     await expect(page.getByRole('combobox', { name: 'Section' })).toHaveValue('/settings/a2a');
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
   });
 
   test('sharing an agent saves it as the switch changes, and the row says Saved just now', async ({

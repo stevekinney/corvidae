@@ -3,6 +3,7 @@ import { loadManifest, VIEWPORTS } from '@lostgradient/testing';
 import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from '@lostgradient/testing/playwright/component-page-fixture';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 
 /**
  * Computed-style coverage for StatisticGroup's container-query column collapse
@@ -45,7 +46,7 @@ async function openFixture(componentPage: ComponentPage, slug: string): Promise<
     fixtureName: fixture!.name,
     fixtureContentHash: fixture!.fixtureContentHash,
   });
-  await page.setViewportSize({ width: 1200, height: 900 });
+  await resizeAndSettle(page, { width: 1200, height: 900 });
   return page;
 }
 

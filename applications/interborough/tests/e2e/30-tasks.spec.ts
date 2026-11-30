@@ -9,6 +9,7 @@
  */
 import type { BrowserContext, Page } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { TASK_COPY } from '../../src/app/copy/tasks.ts';
 import { taskCursorKey } from '../../src/routes/workflows/runs/task-follower.svelte.ts';
 import { expectWaiting, newThreadId, releaseBarrier, runToEnd, startRun } from './chat-support.ts';
@@ -374,7 +375,7 @@ for (const width of WIDTHS) {
     request,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     const threadId = newThreadId('tasks-width');
     await runToEnd(request, 'demo:request-human-input', threadId, 'Release it');
     const task = await taskOfSession(request, threadId);

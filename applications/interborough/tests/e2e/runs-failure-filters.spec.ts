@@ -12,6 +12,7 @@
  */
 import type { Page } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
 import { TASK_COPY } from '../../src/app/copy/tasks.ts';
 import { isBureauCall } from './bureau-answer-support.ts';
@@ -124,7 +125,7 @@ const failedStepChip = (page: Page, step: string) =>
 /** Opens the list at the sample clock and waits until it is listed. */
 async function openRuns(page: Page, path = '/runs', width = 1280): Promise<void> {
   await page.clock.setFixedTime(SAMPLE_NOW);
-  await page.setViewportSize({ width, height: 1080 });
+  await resizeAndSettle(page, { width, height: 1080 });
   await page.goto(path);
   await expect(filterBar(page)).toBeVisible();
 }
@@ -385,7 +386,7 @@ for (const width of [1280, 375] as const) {
   test(`/health/runs: the query builder offers Failed at step and Retrying at ${String(width)} pixels, and an address carrying both sends them to the engine’s list (COR-2535)`, async ({
     page,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     const sent = page.waitForRequest((request) => {
       if (!isBureauCall(new URL(request.url()))) return false;
       const body = request.postDataJSON() as { method?: string; params?: ListRequest };
