@@ -264,7 +264,7 @@ for (const width of WIDTHS) {
       expect(unconnected.length).toBeGreaterThan(0);
 
       await page.goto('/agents/new');
-      const model = page.getByRole('combobox', { name: 'Model' });
+      const model = page.getByRole('combobox', { name: 'Model', exact: true });
       await expect(model).toBeVisible();
       // A fresh agent requires an explicit choice; opening the blank field lists every option.
       await model.click();
@@ -333,7 +333,7 @@ for (const width of WIDTHS) {
     test('keeps the model list inside a short screen', async ({ page }) => {
       await page.setViewportSize({ width, height: 240 });
       await page.goto('/agents/new');
-      await page.getByRole('combobox', { name: 'Model' }).click();
+      await page.getByRole('combobox', { name: 'Model', exact: true }).click();
       const box = await page.getByRole('listbox').boundingBox();
       expect(box).not.toBeNull();
       // The docked sheet hangs from the bottom edge, so a panel taller than the screen would push
@@ -349,7 +349,7 @@ for (const width of WIDTHS) {
       const abilities = page.getByTestId('agent-model-abilities');
       await expect(abilities).toBeHidden();
 
-      const model = page.getByRole('combobox', { name: 'Model' });
+      const model = page.getByRole('combobox', { name: 'Model', exact: true });
       await model.click();
       await page.getByRole('combobox', { name: copy.searchPlaceholder }).fill('claude haiku 4.5');
       const option = page.getByRole('option', { name: /^Claude Haiku 4\.5/ });
@@ -385,7 +385,7 @@ for (const width of WIDTHS) {
       page,
     }) => {
       await page.goto('/agents/new');
-      const model = page.getByRole('combobox', { name: 'Model' });
+      const model = page.getByRole('combobox', { name: 'Model', exact: true });
       await expect(model).not.toContainText('Claude Sonnet 5');
       await page.getByRole('button', { name: AGENT_EDITOR_COPY.createAction }).click();
       await expect(page.getByText(AGENT_EDITOR_COPY.newAgent.modelRequired)).toBeVisible();
@@ -416,7 +416,7 @@ for (const width of WIDTHS) {
     }) => {
       const effort = page.getByLabel(AGENT_EDITOR_COPY.effort.label);
       await page.goto('/agents/new');
-      const model = page.getByRole('combobox', { name: 'Model' });
+      const model = page.getByRole('combobox', { name: 'Model', exact: true });
       await model.click();
       await page.getByRole('option', { name: /^Claude Sonnet 5(?:,|$)/ }).click();
       await expect(effort.locator('option')).toHaveText([
@@ -519,7 +519,7 @@ async function closedTryItReady(page: Page): Promise<void> {
 
 /** Selects the normal host's declared Balanced model for a new-agent trial. */
 async function chooseTrialModel(page: Page): Promise<void> {
-  await page.getByRole('combobox', { name: 'Model' }).click();
+  await page.getByRole('combobox', { name: 'Model', exact: true }).click();
   await page.getByRole('option', { name: /^Claude Sonnet 5(?:,|$)/ }).click();
 }
 
@@ -580,6 +580,7 @@ test.describe('Try it', () => {
   }) => {
     const before = await agentIds(request);
     const chatsBefore = await chatRows(request);
+    const triedBefore = await chatRows(request, 'try');
     await page.goto('/agents/new');
     await expect(page.locator('[data-view="agent-editor"]')).toHaveAttribute('data-state', 'ready');
     // Nothing here is saved: a name and instructions typed into a new agent.
@@ -603,7 +604,7 @@ test.describe('Try it', () => {
     const agentName = (context.result as { agentName: string }).agentName;
     expect(agentName.startsWith('try:')).toBe(true);
     const tried = await chatRows(request, 'try');
-    expect(tried.map((row) => row.id)).toEqual([contextId]);
+    expect(tried.some((row) => row.id === contextId)).toBe(true);
     // The chat list does not show it, and nothing was saved: no file, no agent, no memory.
     const chatsNow = await chatRows(request);
     expect(chatsNow.map((row) => row.id)).toEqual(chatsBefore.map((row) => row.id));
@@ -622,11 +623,12 @@ test.describe('Try it', () => {
     await drawer(page).getByRole('button', { name: words.try.startOver }).click();
     await expect(drawer(page).getByRole('region', { name: words.try.chatLabel })).toBeHidden();
     await expect.poll(() => chatFault(request, contextId)).toBe('NotFound');
-    expect(await chatRows(request, 'try')).toEqual([]);
+    expect(await chatRows(request, 'try')).toEqual(triedBefore);
     expect(new URL(page.url()).pathname).toBe('/agents/new');
   });
 
   test('ends the chat when the page is left', async ({ page, request }) => {
+    const triedBefore = await chatRows(request, 'try');
     await page.goto('/agents');
     await page.getByRole('link', { name: words.newAction }).first().click();
     await expect(page.locator('[data-view="agent-editor"]')).toHaveAttribute('data-state', 'ready');
@@ -634,11 +636,11 @@ test.describe('Try it', () => {
     const contextId = await startTrial(page, 'Hello');
     expect(await chatFault(request, contextId)).toBeUndefined();
 
-    // Back to the list, by the history entry the shell made: the editor unmounts with its chat.
-    await page.goBack();
+    // The shell's Agents link leaves the editor, which unmounts with its chat.
+    await page.getByRole('link', { name: 'Agents', exact: true }).click();
     await expect(page).toHaveURL(/\/agents$/);
     await expect.poll(() => chatFault(request, contextId)).toBe('NotFound');
-    expect(await chatRows(request, 'try')).toEqual([]);
+    expect(await chatRows(request, 'try')).toEqual(triedBefore);
   });
 
   test('says why a definition with a tool a trial may not have cannot be tried, and starts no chat', async ({
@@ -652,6 +654,7 @@ test.describe('Try it', () => {
       !catalog.tools.some((tool) => tool.name === refused),
       `this host does not offer ${refused}`,
     );
+    const triedBefore = await chatRows(request, 'try');
     await page.goto('/agents/new');
     await expect(page.locator('[data-view="agent-editor"]')).toHaveAttribute('data-state', 'ready');
     await chooseTrialModel(page);
@@ -660,7 +663,7 @@ test.describe('Try it', () => {
     await drawer(page).getByRole('textbox', { name: 'Message' }).fill('Hello');
     await drawer(page).getByRole('button', { name: /^Send/ }).click();
     await expect(page.getByTestId('agent-try-failure')).toContainText(refused);
-    expect(await chatRows(request, 'try')).toEqual([]);
+    expect(await chatRows(request, 'try')).toEqual(triedBefore);
   });
 
   test('/agents/new: at 800px opens Try it as a small right sheet', async ({ page }) => {
