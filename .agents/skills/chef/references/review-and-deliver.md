@@ -22,6 +22,8 @@ A `ready-for-review` return is accepted only after `bun scripts/chef/leftovers.t
 
 `delivery-request.ts prepare` writes the request `deliver.ts` lands from, records your approval, and dispatches its one bound run; `check` dry-runs landing's verification. Details, dead ends and the report ledger: [delivery requests](../../../../documentation/repository/delivery-requests.md).
 
+The acceptance freeze compares the accepted source, criteria, dependencies, plan, authority, and candidate identity. A Linear progress comment changes only its general activity timestamp, so retrying the same candidate reuses the original frozen members, immutable preflight, and bound run. Keep the prior request file and exact head. A changed criterion, source digest, blocker, claim, base, head, authority, or verification policy needs a fresh candidate and request.
+
 `check` refuses a run that lost a job, and stays that strict. When a control shows `main` lost the same job in the same window (P-COR-128: a runner VM shut down in `Tests (interborough ui)`), record the job, its annotation and the `main` run in the note and a pull-request body, then deliver that pull request with `gh pr merge --squash` once its other checks pass.
 
 ## Exit codes

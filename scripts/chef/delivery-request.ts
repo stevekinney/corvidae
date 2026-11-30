@@ -437,10 +437,27 @@ function reusablePullRequestRun(
   return candidateRun;
 }
 
+/**
+ * The Linear issue revision is a general activity timestamp. A progress note changes it without
+ * changing the accepted source, criteria, plan, or authority, so it cannot invalidate a frozen
+ * delivery by itself. Its digest is derived from that revision and is normalized with it.
+ */
+function frozenMember(member: DeliveryMember): DeliveryMember {
+  const assignment = structuredClone(member.assignment);
+  assignment.identity.revision = '';
+  assignment.identity.digest = '';
+  const plan = structuredClone(member.plan);
+  plan.invalidatedBy.assignment = '';
+  return { ...member, assignment, plan };
+}
+
 function frozenFingerprint(members: readonly DeliveryMember[]): string {
   return digest(
     JSON.stringify(
-      members.map(({ assignment, authority, plan }) => ({ assignment, authority, plan })),
+      members.map((member) => {
+        const { assignment, authority, plan } = frozenMember(member);
+        return { assignment, authority, plan };
+      }),
     ),
   );
 }
