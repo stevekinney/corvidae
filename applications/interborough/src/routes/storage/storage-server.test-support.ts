@@ -35,6 +35,8 @@ export interface StorageServerControl {
   writeNetworkError: TypeError | undefined;
   /** Applies a write, then loses its reply, as a committed request whose result is unknown to the caller. */
   loseWriteReply: boolean;
+  /** Applies a conditional batch, then loses its reply. */
+  loseConditionalBatchReply: boolean;
   /** Fails a scan that carries a cursor (`gt`), so the first page reads and the next does not. */
   pageStatus: number | undefined;
   /** Fails a read of one key's value with this status. */
@@ -113,6 +115,7 @@ export function serveStorage(options: StorageServerOptions): {
     refuseWrites: false,
     writeNetworkError: undefined,
     loseWriteReply: false,
+    loseConditionalBatchReply: false,
     pageStatus: undefined,
     valueStatus: undefined,
     holdValues: false,
@@ -247,7 +250,9 @@ export function serveStorage(options: StorageServerOptions): {
       );
     }
     if (url.pathname === '/v1/storage/-/conditional-batch' && call.method === 'POST') {
-      return applyConditionalBatch(store, call.body ?? '{}');
+      const response = applyConditionalBatch(store, call.body ?? '{}');
+      if (control.loseConditionalBatchReply) throw new TypeError('Failed to fetch');
+      return response;
     }
     const key = decodeURIComponent(url.pathname.replace('/v1/storage/', ''));
     if (call.method === 'PUT') {
