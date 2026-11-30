@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { resolve } from 'node:path';
 
-import { listSelectedTests } from './design-review-selection.ts';
+import { listSelectedTests } from './design-review-case-check.ts';
 
 // A real Playwright listing is a child process, so this file belongs to the isolated lane.
 // 00-showcase.spec.ts adds 1920 to a route's widths only while a capture directory is set, so its

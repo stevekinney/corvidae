@@ -1,14 +1,15 @@
 import { describe, expect, test } from 'bun:test';
+
 import { parseArguments } from './design-review-capture.ts';
 import {
   captureGrep,
   caseError,
   countListedTests,
   judgeCaseSelection,
+  judgeComparisonCase,
   listingEnvironment,
-  planNamedCapture,
-  resolveSpecification,
-} from './design-review-selection.ts';
+} from './design-review-case-check.ts';
+import { planNamedCapture, resolveSpecification } from './design-review-selection.ts';
 import { planShards, SHARD_COUNT } from './design-review-shards.ts';
 
 const specificationsFor = (data: 'showcase' | 'stress' | 'both'): readonly string[] => {
@@ -131,6 +132,54 @@ describe('judgeCaseSelection', () => {
   });
 });
 
+describe('judgeComparisonCase', () => {
+  const base = { specification: 'a.spec.ts', caseTitle: 'one' };
+
+  test('passes only when both revisions select exactly one test', () => {
+    expect(
+      judgeComparisonCase({
+        ...base,
+        revisions: [
+          { revision: 'the merge base', selected: 1 },
+          { revision: 'the candidate', selected: 1 },
+        ],
+      }),
+    ).toEqual([]);
+  });
+
+  test('names an absent title and an ambiguous title in either revision, and both when both fail', () => {
+    expect(
+      judgeComparisonCase({
+        ...base,
+        revisions: [
+          { revision: 'the merge base', selected: 0 },
+          { revision: 'the candidate', selected: 1 },
+        ],
+      }),
+    ).toEqual(['Capture case "one" is absent from a.spec.ts at the merge base']);
+    expect(
+      judgeComparisonCase({
+        ...base,
+        revisions: [
+          { revision: 'the merge base', selected: 1 },
+          { revision: 'the candidate', selected: 3 },
+        ],
+      }),
+    ).toEqual([
+      'Capture case "one" is ambiguous in a.spec.ts at the candidate: it selects 3 tests',
+    ]);
+    expect(
+      judgeComparisonCase({
+        ...base,
+        revisions: [
+          { revision: 'the merge base', selected: 0 },
+          { revision: 'the candidate', selected: 2 },
+        ],
+      }),
+    ).toHaveLength(2);
+  });
+});
+
 describe('countListedTests', () => {
   test('counts specs through nested suites and nothing from an empty listing', () => {
     expect(
@@ -145,6 +194,18 @@ describe('countListedTests', () => {
       0,
     );
     expect(countListedTests(undefined)).toBe(0);
+  });
+
+  test('counts a case only when a test carries exactly that title, not a longer title that ends in it', () => {
+    const longer = {
+      title: 'payload size cleared: the field is emptied, which the form reads as null',
+    };
+    const exact = { title: 'which the form reads as null' };
+    const suffix = 'which the form reads as null';
+    expect(countListedTests({ suites: [{ suites: [{ specs: [longer] }] }] }, suffix)).toBe(0);
+    expect(countListedTests({ suites: [{ suites: [{ specs: [exact] }] }] }, suffix)).toBe(1);
+    // An exact title and a longer one that ends in it are both selected, so the case is ambiguous.
+    expect(countListedTests({ suites: [{ specs: [exact, longer] }] }, suffix)).toBe(2);
   });
 });
 

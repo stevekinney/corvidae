@@ -11,6 +11,11 @@ on:
         description: Name of one capture specification, including .spec.ts.
         type: string
         required: true
+      case:
+        description: Exact title of one test in the specification, captured at both revisions. Empty compares the whole specification.
+        type: string
+        required: false
+        default: ''
       scheme:
         description: The color scheme to capture.
         type: choice
@@ -31,6 +36,11 @@ on:
         description: Name of one capture specification, including .spec.ts.
         type: string
         required: true
+      case:
+        description: Exact title of one test in the specification, captured at both revisions. Empty compares the whole specification.
+        type: string
+        required: false
+        default: ''
       scheme:
         description: The color scheme to capture (light, dark or both).
         type: string
@@ -60,6 +70,7 @@ jobs:
         env:
           HEAD_SHA: ${{ inputs.ref }}
           SPECIFICATION: ${{ inputs.specification }}
+          CAPTURE_CASE: ${{ inputs.case }}
         run: |
           if [[ ! "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]; then
             echo "ref must be a full lowercase commit SHA" >&2
@@ -67,6 +78,11 @@ jobs:
           fi
           if [[ ! "$SPECIFICATION" =~ ^[a-z0-9-]+\.spec\.ts$ ]]; then
             echo "specification must name one capture file, including .spec.ts" >&2
+            exit 1
+          fi
+          if [[ ${#CAPTURE_CASE} -gt 400 || "$CAPTURE_CASE" =~ [[:cntrl:]] ||
+                "$CAPTURE_CASE" =~ ^[[:space:]] || "$CAPTURE_CASE" =~ [[:space:]]$ ]]; then
+            echo "case must be one line of at most 400 characters with no leading space" >&2
             exit 1
           fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -86,6 +102,7 @@ jobs:
           SPECIFICATION: ${{ inputs.specification }}
           CAPTURE_SCHEME: ${{ inputs.scheme }}
           CAPTURE_DATA: ${{ inputs.data }}
+          CAPTURE_CASE: ${{ inputs.case }}
         run: |
           test "$(git rev-parse HEAD)" = "$HEAD_SHA"
           base_sha=$(git merge-base origin/main "$HEAD_SHA")
@@ -107,9 +124,11 @@ jobs:
           scope=$(bun scripts/chef/evidence-plan.ts --base "$base_sha" --json |
             jq -c --arg beforeSha "$base_sha" --arg afterSha "$HEAD_SHA" \
             --arg specification "$specification" --arg scheme "$CAPTURE_SCHEME" \
-            --arg data "$CAPTURE_DATA" --argjson changedInterfacePaths "$paths" \
+            --arg data "$CAPTURE_DATA" --arg case "$CAPTURE_CASE" \
+            --argjson changedInterfacePaths "$paths" \
             '. as $witnesses |
               {$beforeSha, $afterSha, $scheme, $data, $changedInterfacePaths, sourceMode: "archive",
+              case: (if $case == "" then null else $case end),
               selectedSpecifications: [$specification], fixtureComponentSlugs: [],
               availableWitnesses: {
                 specifications: ($witnesses.e2e_specs | map("applications/interborough/" + .) | sort),
@@ -123,15 +142,61 @@ jobs:
             echo "interface_changed=$interface_changed"
           } >> "$GITHUB_OUTPUT"
 
+  # The named case must select exactly one test at the merge base and at the candidate, by each
+  # revision's own Playwright listing, before any capture job starts. The check runs from a one-file
+  # checkout of the revision that dispatched this workflow, because the candidate may predate it.
+  case:
+    name: Check the case
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: ${{ inputs.case != '' }}
+        with:
+          ref: ${{ needs.plan.outputs.head_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: ${{ inputs.case != '' }}
+        with:
+          path: tooling
+          sparse-checkout: |
+            applications/interborough/scripts/design-review-case-check.ts
+            applications/interborough/scripts/environment-configuration.ts
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        if: ${{ inputs.case != '' }}
+        with:
+          bun-version-file: package.json
+      - name: Select the case at both revisions
+        if: ${{ inputs.case != '' }}
+        shell: bash
+        env:
+          BASE_SHA: ${{ needs.plan.outputs.base_sha }}
+          SPECIFICATION: ${{ inputs.specification }}
+          CAPTURE_CASE: ${{ inputs.case }}
+        run: |
+          base="$RUNNER_TEMP/case-base"
+          mkdir "$base"
+          git archive "$BASE_SHA" | tar -x -C "$base"
+          (cd "$base" && bun install --frozen-lockfile)
+          bun install --frozen-lockfile
+          bun tooling/applications/interborough/scripts/design-review-case-check.ts compare \
+            --specification "$SPECIFICATION" --case "$CAPTURE_CASE" \
+            --base "$base/applications/interborough" --head "$GITHUB_WORKSPACE/applications/interborough"
+
   capture:
     name: Capture merge base and candidate
-    needs: plan
+    needs: [plan, case]
     uses: ./.github/workflows/design-review-capture.yml
     with:
       base_ref: ${{ needs.plan.outputs.base_sha }}
       ref: ${{ needs.plan.outputs.head_sha }}
       archived_source: true
       specification: ${{ inputs.specification }}
+      case: ${{ inputs.case }}
       scheme: ${{ inputs.scheme }}
       data: ${{ inputs.data }}
 
@@ -186,9 +251,10 @@ jobs:
                 const receipt = receipts[index];
                 for (const [field, expected] of Object.entries({
                   sha, sourceMode: scope.sourceMode, specification, scheme, data: scope.data,
+                  case: scope.case ?? null,
                   chromiumRasterizationFlag: '--disable-gpu-rasterization',
                 })) {
-                  if (receipt?.[field] !== expected) {
+                  if ((receipt?.[field] ?? (field === 'case' ? null : undefined)) !== expected) {
                     throw new Error(`${directory} capture receipt does not match ${field}: expected ${expected}, got ${receipt?.[field]}`);
                   }
                 }

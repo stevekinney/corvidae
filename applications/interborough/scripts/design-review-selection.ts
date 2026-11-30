@@ -15,20 +15,16 @@ import { appendFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 import { parseArguments } from './design-review-capture.ts';
-import { planShards, SHARD_COUNT } from './design-review-shards.ts';
 import {
-  captureSelectionRequest,
-  githubOutputPath,
-  inheritedEnvironment,
-} from './environment-configuration.ts';
+  caseError,
+  judgeCaseSelection,
+  listSelectedTests,
+  SPECIFICATION_NAME,
+} from './design-review-case-check.ts';
+import { planShards, SHARD_COUNT } from './design-review-shards.ts';
+import { captureSelectionRequest, githubOutputPath } from './environment-configuration.ts';
 
 const applicationDirectory = resolve(import.meta.dirname, '..');
-
-/** A specification name as the workflow accepts it: one file name, with no directory. */
-export const SPECIFICATION_NAME = /^[a-z0-9-]+\.spec\.ts$/;
-
-/** The longest case title a request may carry. */
-export const CASE_LENGTH_LIMIT = 400;
 
 /** What a named request selected, as the merged receipt retains it. */
 export interface CaptureSelection {
@@ -37,24 +33,6 @@ export interface CaptureSelection {
   readonly shards: readonly number[];
   readonly schemes: readonly string[];
   readonly data: string;
-}
-
-function escapePattern(text: string): string {
-  return text.replaceAll(/[\\^$.*+?()[\]{}|/-]/g, '\\$&');
-}
-
-/**
- * The Playwright title filter for a named specification, and for one case inside it. Playwright
- * matches it against `chromium <path to the file> <describe titles> <test title>`, so the file is
- * anchored at the start and the case at the end, after a word break. This is the same pattern for
- * every revision that captures the selection.
- */
-export function captureGrep(specification: string, caseTitle?: string): string {
-  const name = specification.split('/').at(-1) ?? specification;
-  const file = `^chromium (?:[^/ ]+/)*${escapePattern(name)} `;
-  return caseTitle === undefined || caseTitle === ''
-    ? file
-    : `${file}(?:.* )?${escapePattern(caseTitle)}$`;
 }
 
 /** The repository-relative specification a name registers under for the selected data, or the error to print. */
@@ -71,122 +49,6 @@ export function resolveSpecification(
   }
   if (matches.length > 1) return { error: `Capture specification "${name}" is ambiguous` };
   return matches[0] ?? { error: `Capture specification "${name}" is unavailable` };
-}
-
-function hasControlCharacter(text: string): boolean {
-  for (let index = 0; index < text.length; index += 1) {
-    const code = text.charCodeAt(index);
-    if (code < 0x20 || code === 0x7f) return true;
-  }
-  return false;
-}
-
-/** The error for a case title that cannot be a literal filter, or `undefined`. */
-export function caseError(caseTitle: string): string | undefined {
-  if (caseTitle.length > CASE_LENGTH_LIMIT || hasControlCharacter(caseTitle)) {
-    return `case must be one line of at most ${String(CASE_LENGTH_LIMIT)} characters`;
-  }
-  if (caseTitle !== caseTitle.trim()) return 'case must not start or end with a space';
-  return undefined;
-}
-
-/**
- * The verdict on a listing: how many tests the anchored title selected at one revision. Exactly
- * one is a selection; none and several are named faults, so a hosted run never starts a fixture to
- * discover them.
- */
-export function judgeCaseSelection(options: {
-  readonly specification: string;
-  readonly caseTitle: string;
-  readonly selected: number;
-  readonly revision?: string | undefined;
-}): string | undefined {
-  const where = options.revision === undefined ? '' : ` at ${options.revision}`;
-  if (options.selected === 0) {
-    return `Capture case "${options.caseTitle}" is absent from ${options.specification}${where}`;
-  }
-  if (options.selected > 1) {
-    return `Capture case "${options.caseTitle}" is ambiguous in ${options.specification}${where}: it selects ${String(options.selected)} tests`;
-  }
-  return undefined;
-}
-
-/** The tests of a Playwright JSON listing, counted through every nested suite. */
-export function countListedTests(listing: unknown): number {
-  const walk = (suite: unknown): number => {
-    if (typeof suite !== 'object' || suite === null) return 0;
-    const { specs, suites } = suite as { specs?: unknown; suites?: unknown };
-    return (
-      (Array.isArray(specs) ? specs.length : 0) +
-      (Array.isArray(suites) ? suites.reduce<number>((sum, inner) => sum + walk(inner), 0) : 0)
-    );
-  };
-  const { suites } = (listing ?? {}) as { suites?: unknown };
-  return Array.isArray(suites) ? suites.reduce<number>((sum, suite) => sum + walk(suite), 0) : 0;
-}
-
-/**
- * The environment a listing runs in. Some specifications name their tests from the widths they
- * capture (`00-showcase.spec.ts` adds 1920 while a capture directory is set), so a title is only the
- * one the capture will select when it is listed the way the capture runs: with a capture directory
- * set. The directory is never written, because a listing runs no test.
- */
-export function listingEnvironment(
-  base: Record<string, string | undefined>,
-): Record<string, string | undefined> {
-  return {
-    ...base,
-    INTERBOROUGH_DESIGN_REVIEW_CAPTURE:
-      base['INTERBOROUGH_DESIGN_REVIEW_CAPTURE'] || 'unwritten-listing',
-    INTERBOROUGH_DESIGN_REVIEW_COLOR_SCHEME:
-      base['INTERBOROUGH_DESIGN_REVIEW_COLOR_SCHEME'] || 'light',
-  };
-}
-
-/**
- * Lists the tests one selection reaches in the checkout whose `applications/interborough` is
- * `directory`, with that checkout's own Playwright and configuration. The listing starts no server
- * and no browser.
- */
-export async function listSelectedTests(
-  directory: string,
-  specification: string,
-  caseTitle: string,
-): Promise<number> {
-  const child = Bun.spawn(
-    [
-      'bun',
-      '--bun',
-      'playwright',
-      'test',
-      '--list',
-      '--reporter=json',
-      '--project=chromium',
-      '--grep',
-      captureGrep(specification, caseTitle),
-    ],
-    {
-      cwd: directory,
-      env: listingEnvironment(inheritedEnvironment()),
-      stdout: 'pipe',
-      stderr: 'pipe',
-    },
-  );
-  const [output, errors, exitCode] = await Promise.all([
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-    child.exited,
-  ]);
-  // Playwright exits 1 with "No tests found" in the JSON when the filter reaches nothing.
-  let listing: unknown;
-  try {
-    listing = JSON.parse(output);
-  } catch {
-    throw new Error(
-      `Playwright could not list ${specification} (exit ${String(exitCode)}): ${errors.slice(0, 500)}`,
-    );
-  }
-  return countListedTests(listing);
 }
 
 /**

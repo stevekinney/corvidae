@@ -415,6 +415,7 @@ jobs:
                     await Bun.write(`${plan.out}/capture-source.json`, JSON.stringify({
                       sha, sourceMode: 'archive', chromiumRasterizationFlag,
                       specification: `applications/interborough/${specification}`, scheme, data,
+                      case: process.env.CAPTURE_CASE || null,
                     }) + '\n');
                   }
                   return exitCode;
@@ -624,7 +625,7 @@ jobs:
           bun scripts/design-review-merge.ts --out "$GITHUB_WORKSPACE/design-review-merged" --schemes "$schemes" --shards "$SHARD_COUNT" "${named[@]}" "$GITHUB_WORKSPACE/shards"
           if [[ "$ARCHIVED_SOURCE" == 'true' ]]; then
             bun - "$schemes" <<'JS'
-          export async function mergeSourceReceipts(workspace, sha, schemes, data) {
+          export async function mergeSourceReceipts(workspace, sha, schemes, data, caseTitle = null) {
             const out = `${workspace}/design-review-merged`;
             const { shards, clean } = await Bun.file(`${out}/summary.json`).json();
             if (!clean) throw new Error('Archived capture has an unclean shard');
@@ -639,6 +640,7 @@ jobs:
               const receipt = await file.json();
               if (receipt?.sha !== sha || receipt.sourceMode !== 'archive' ||
                   receipt.scheme !== scheme || receipt.data !== data ||
+                  (receipt.case ?? null) !== caseTitle ||
                   typeof receipt.specification !== 'string') {
                 throw new Error(`Invalid archived render receipt from ${name}`);
               }
@@ -649,7 +651,8 @@ jobs:
 
           if (import.meta.main) {
             const { CAPTURE_REF: sha, CAPTURE_DATA: data, GITHUB_WORKSPACE: workspace } = process.env;
-            await mergeSourceReceipts(workspace, sha, Bun.argv[2].split(','), data);
+            await mergeSourceReceipts(workspace, sha, Bun.argv[2].split(','), data,
+              process.env.CAPTURE_CASE || null);
           }
           JS
           fi

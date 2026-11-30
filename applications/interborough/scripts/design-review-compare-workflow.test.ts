@@ -9,6 +9,7 @@ import { PNG } from 'pngjs';
 
 import { runDesignCaptureDiff } from '../../../scripts/chef/design-capture-diff.ts';
 import { parseArguments } from './design-review-capture.ts';
+import { captureGrep } from './design-review-case-check.ts';
 import { mergeShards } from './design-review-merge.ts';
 
 type Step = {
@@ -46,6 +47,7 @@ const stepsOf = (workflow: typeof capture) =>
   Object.values(workflow.jobs).flatMap((job) => job.steps ?? []);
 const reusable = './.github/workflows/design-review-capture.yml';
 const comparison = compare.jobs['compare'];
+const pairedCapture = capture.jobs['capture'];
 const diff = comparison?.steps?.find((step) => step.id === 'diff');
 
 describe('design review workflow contract', () => {
@@ -234,6 +236,81 @@ test('resolves the exact specification against the requested data', () => {
   }
 });
 
+const caseCheck = compare.jobs['case'];
+
+describe('a named case in a hosted comparison', () => {
+  test('the same anchored title, data, scheme and options reach both pinned capture arms and their receipts', () => {
+    // One call carries one title, and the paired job renders both archives from the same variables.
+    expect(compare.jobs['capture']?.with).toMatchObject({
+      case: '${{ inputs.case }}',
+      scheme: '${{ inputs.scheme }}',
+      data: '${{ inputs.data }}',
+      specification: '${{ inputs.specification }}',
+    });
+    const render = pairedCapture?.steps?.find((step) => step.run?.includes('render()'));
+    expect(render?.env?.['CAPTURE_CASE']).toBe('${{ inputs.case }}');
+    const run = render?.run ?? '';
+    // The pattern is built once per render from the shared inputs, then used for base and head.
+    expect(run.match(/CAPTURE_GREP\+=/g)).toHaveLength(1);
+    expect(run).toContain('RegExp.escape(process.env.CAPTURE_CASE)');
+    expect(run).toContain('case: process.env.CAPTURE_CASE || null,');
+    expect(run).toContain('render "$BASE_SOURCE" "$BASE_SHA" -base');
+    expect(run).toContain('render "$HEAD_SOURCE" "$HEAD_SHA" -head');
+    // That pattern is the one the planner lists with: same file prefix, title anchored last.
+    const title = "a (b) [c] it's $x - /z";
+    const built = new RegExp(
+      String.raw`^chromium (?:[^/ ]+/)*file\.spec\.ts ` + '(?:.* )?' + RegExp.escape(title) + '$',
+    );
+    const listed = new RegExp(captureGrep('file.spec.ts', title));
+    for (const candidate of [
+      `chromium e2e/file.spec.ts ${title}`,
+      `chromium e2e/file.spec.ts Group ${title}`,
+      `chromium e2e/file.spec.ts Group x${title}`,
+      `chromium e2e/file.spec.ts ${title} more`,
+    ]) {
+      expect(built.test(candidate)).toBe(listed.test(candidate));
+    }
+    expect(compare.jobs['plan']?.steps?.find((step) => step.id === 'revisions')?.run).toContain(
+      '--arg case "$CAPTURE_CASE"',
+    );
+  });
+
+  test('an absent or ambiguous title in either revision fails before any capture job can start', async () => {
+    expect(caseCheck?.needs).toBe('plan');
+    expect(compare.jobs['capture']?.needs).toEqual(['plan', 'case']);
+    const steps = caseCheck?.steps ?? [];
+    // Every step is gated on a named case, and the job runs the checker from the dispatching revision.
+    for (const step of steps) expect(step.if).toBe("${{ inputs.case != '' }}");
+    // The checker runs alone from a sparse checkout, so every local module it imports is in it.
+    const checker = 'applications/interborough/scripts/design-review-case-check.ts';
+    const sparse = steps
+      .flatMap((step) => {
+        const listed = step.with?.['sparse-checkout'];
+        return typeof listed === 'string' ? listed.split('\n') : [];
+      })
+      .map((path) => path.trim());
+    expect(sparse).toContain(checker);
+    const source = await Bun.file(new URL(`../../../${checker}`, import.meta.url)).text();
+    for (const [, specifier] of source.matchAll(/from '(\.\.?\/[^']+)'/g)) {
+      expect(sparse).toContain(`applications/interborough/scripts/${specifier?.replace('./', '')}`);
+    }
+    const check = steps.find((step) => step.run?.includes('design-review-case-check.ts'));
+    expect(check?.run).toContain('git archive "$BASE_SHA" | tar -x -C "$base"');
+    expect(check?.run).toContain('(cd "$base" && bun install --frozen-lockfile)');
+    expect(check?.run).toContain('--base "$base/applications/interborough"');
+    expect(check?.run).toContain('--head "$GITHUB_WORKSPACE/applications/interborough"');
+    // The check lists the tests: it starts no fixture and no browser, and never calls the capture.
+    expect(check?.run).not.toContain('design-review-capture');
+    expect(JSON.stringify(caseCheck)).not.toContain('playwright:v');
+  });
+
+  test('a spec-wide comparison keeps working with no case', () => {
+    expect(Object.keys(compare.jobs)).toEqual(['plan', 'case', 'capture', 'compare']);
+    expect(compare.on['workflow_dispatch']?.inputs?.['case']).toMatchObject({ default: '' });
+    expect(compare.jobs['plan']?.steps?.[0]?.run).toContain('case must be one line');
+  });
+});
+
 const scope = {
   beforeSha: 'a'.repeat(40),
   afterSha: 'b'.repeat(40),
@@ -243,6 +320,7 @@ const scope = {
   data: 'showcase',
   sourceMode: 'archive',
   changedInterfacePaths: [] as string[],
+  case: null as string | null,
 };
 const { diffAndCrop } = (await importWorkflowStep(
   /<<'JS'\n([\s\S]+)\nJS\n/.exec(diff?.run ?? '')?.[1],
@@ -268,6 +346,7 @@ const { mergeSourceReceipts } = (await importWorkflowStep(
     sha: string,
     schemes: string[],
     data: string,
+    caseTitle?: string | null,
   ): Promise<void>;
 };
 
@@ -304,6 +383,20 @@ test('the merge forwards only receipts from the shards with images', async () =>
     await Bun.write(shardReceipt, JSON.stringify(receipt));
     await mergeSourceReceipts(workspace, receipt.sha, ['light'], receipt.data);
     expect(await Bun.file(mergedReceipt).json()).toEqual([receipt]);
+    // A named case must be the one the merge was told to expect, and an unnamed run must have none.
+    expect(
+      await throwingRejectionOf(
+        mergeSourceReceipts(workspace, receipt.sha, ['light'], receipt.data, 'one named test'),
+      ),
+    ).toThrow('Invalid archived render receipt from capture-light-2');
+    await Bun.write(shardReceipt, JSON.stringify({ ...receipt, case: 'one named test' }));
+    await mergeSourceReceipts(workspace, receipt.sha, ['light'], receipt.data, 'one named test');
+    expect(await Bun.file(mergedReceipt).json()).toEqual([{ ...receipt, case: 'one named test' }]);
+    expect(
+      await throwingRejectionOf(
+        mergeSourceReceipts(workspace, receipt.sha, ['light'], receipt.data),
+      ),
+    ).toThrow('Invalid archived render receipt from capture-light-2');
   } finally {
     await rm(workspace, { recursive: true, force: true });
   }
@@ -311,6 +404,8 @@ test('the merge forwards only receipts from the shards with images', async () =>
 
 test.each([
   'identical',
+  'named case',
+  'wrong case',
   'strict difference',
   'interface change',
   'field mismatch',
@@ -333,6 +428,7 @@ test.each([
   const pixelsChanged = scenario === 'strict difference' || interfaceChanged;
   const plannedScope = {
     ...scope,
+    case: scenario === 'named case' || scenario === 'wrong case' ? 'one named test' : null,
     changedInterfacePaths: interfaceChanged ? ['components/cinder/src/button.css'] : [],
   };
   try {
@@ -371,6 +467,14 @@ test.each([
                   scheme:
                     directory === after && scenario === 'wrong scheme' ? 'dark' : scope.scheme,
                   data: directory === after && scenario === 'wrong data' ? 'stress' : scope.data,
+                  ...(scenario === 'named case' || scenario === 'wrong case'
+                    ? {
+                        case:
+                          directory === after && scenario === 'wrong case'
+                            ? 'another test'
+                            : 'one named test',
+                      }
+                    : {}),
                   chromiumRasterizationFlag:
                     directory === after && scenario === 'wrong rasterization flag'
                       ? undefined
@@ -392,6 +496,7 @@ test.each([
       'bad receipt': 'capture receipt does not match sha',
       'wrong scheme': 'capture receipt does not match scheme',
       'wrong data': 'capture receipt does not match data',
+      'wrong case': 'capture receipt does not match case',
       'wrong rasterization flag': 'capture receipt does not match chromiumRasterizationFlag',
       'missing arm': 'capture-source.json',
       'moved specification': 'capture receipt does not match specification',
@@ -413,7 +518,9 @@ test.each([
     if (rejection) {
       expect(await throwingRejectionOf(comparison)).toThrow(rejection);
     } else {
-      expect(await comparison).toBe(scenario === 'identical' || interfaceChanged ? 0 : 1);
+      expect(await comparison).toBe(
+        scenario === 'identical' || scenario === 'named case' || interfaceChanged ? 0 : 1,
+      );
     }
 
     if (rejection || scenario === 'field mismatch' || scenario === 'missing manifest') {
