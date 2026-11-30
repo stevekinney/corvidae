@@ -80,25 +80,11 @@ async function answerAuditRecords(
   });
 }
 
-/**
- * The notice of missed runs is what a start finds, so it follows the start it belongs to. The host
- * stamps the two with its real clock a few tens of milliseconds apart (9:00:01.474 and 9:00:01.502
- * in one run), and which of the two is stamped first is a race at boot: the host's `host.started`
- * record or the scheduler's notice. A frame is drawn to the minute, so the minute decides and the
- * notice leads within it.
- */
-function noticeRank(record: AuditAnswerRecord): number {
-  return record.type === 'schedule.missed' ? 1 : 0;
-}
-
-/** The records in the order the trail answers them: newest minute first, a start's notice above it, then the later stamp and sequence first. */
+/** The records in the order the trail answers them: newest first, the later sequence first on a tie. */
 function newestFirst(records: readonly AuditAnswerRecord[]): readonly AuditAnswerRecord[] {
   return records.toSorted(
     (left, right) =>
-      right.timestamp.slice(0, 16).localeCompare(left.timestamp.slice(0, 16)) ||
-      noticeRank(right) - noticeRank(left) ||
-      right.timestamp.localeCompare(left.timestamp) ||
-      right.sequence - left.sequence,
+      right.timestamp.localeCompare(left.timestamp) || right.sequence - left.sequence,
   );
 }
 
