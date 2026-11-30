@@ -47,6 +47,7 @@ const stepsOf = (workflow: typeof capture) =>
   Object.values(workflow.jobs).flatMap((job) => job.steps ?? []);
 const reusable = './.github/workflows/design-review-capture.yml';
 const comparison = compare.jobs['compare'];
+const pairedCapture = capture.jobs['capture'];
 const diff = comparison?.steps?.find((step) => step.id === 'diff');
 
 describe('design review workflow contract', () => {
