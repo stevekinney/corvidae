@@ -235,10 +235,10 @@ describe('sprite lane commands', () => {
   it('mirrors the two lane steps of main.yml tests-slow', () => {
     const workflow = readFileSync(join(repositoryRoot, '.github/workflows/main.yml'), 'utf8');
     const unquoted = (command: string) => command.replaceAll("'", '');
-    const mainArguments = /- run: bun run test:slow (.+)$/mu.exec(workflow)?.[1];
-    const separate = /- run: bunx (turbo run test:slow .+)$/mu.exec(workflow)?.[1];
-    expect(mainArguments).toBeDefined();
-    expect(separate).toBeDefined();
+    const mainArguments = /- run: bun run test:slow (.+)$/mu.exec(workflow)?.[1] ?? '';
+    const separate = /- run: bunx (turbo run test:slow .+)$/mu.exec(workflow)?.[1] ?? '';
+    expect(mainArguments).not.toBe('');
+    expect(separate).not.toBe('');
     expect(unquoted(mainLaneCommand(rootScript, 1, false))).toEndWith(` ${mainArguments}`);
     expect(unquoted(separateLaneCommand(false))).toBe(separate);
   });
