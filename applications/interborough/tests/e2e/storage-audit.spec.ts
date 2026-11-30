@@ -90,7 +90,11 @@ test.describe('storage', () => {
 
     // Inside a small group the prefix read is short, so it can say that none matches.
     await searchKeys(page, 'no-key-has-this-text');
-    await expect(page.getByRole('heading', { name: STORAGE_COPY.noMatches.title })).toBeVisible();
+    await expect(
+      page.getByRole('heading', {
+        name: STORAGE_COPY.noMatches.title('no-key-has-this-text', 'e2e-storage:'),
+      }),
+    ).toBeVisible();
     await page.getByRole('button', { name: STORAGE_COPY.noMatches.clear }).click();
     await expect(page.getByTestId('storage-count')).toBeVisible();
   });

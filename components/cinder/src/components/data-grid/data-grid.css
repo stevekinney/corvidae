@@ -22,7 +22,7 @@
      * header is set apart by muted text and a hairline, never by a darker band, and a hovered row
      * takes a faint accent tint of the same fill. Every fill stays opaque, because sticky and
      * pinned cells paint over the rows that scroll under them. */
-    --_cinder-data-grid-fill: var(--cinder-surface);
+    --_cinder-data-grid-fill: var(--cinder-surface-raised);
     --_cinder-data-grid-row-hover: color-mix(
       in oklch,
       var(--_cinder-data-grid-fill),

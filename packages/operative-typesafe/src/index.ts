@@ -8,5 +8,6 @@
  * @module operative-typesafe
  */
 
+export type { TypesafePeerLoader, TypesafePeers } from './decisions/typesafe-jev';
 export { TYPESAFE_JEV_MODEL, typesafeProvider, typesafeRows } from './provider';
 export type { TypesafeProviderConfiguration } from './provider';

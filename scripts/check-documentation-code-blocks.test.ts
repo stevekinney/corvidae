@@ -286,10 +286,20 @@ describe('publishedModuleMap', () => {
       join(repositoryRoot, 'scripts/published-exports.json'),
     ).json();
     const roots: Record<string, string> = {
+      '@lostgradient/backchannel': 'packages/backchannel',
+      '@lostgradient/backchannel-mcp': 'packages/backchannel-mcp',
+      '@lostgradient/backchannel-svelte': 'packages/backchannel-svelte',
       '@lostgradient/cinder': 'components/cinder',
+      '@lostgradient/credentials': 'packages/credentials',
       '@lostgradient/editor': 'components/editor',
       '@lostgradient/markdown': 'packages/markdown',
+      '@lostgradient/mcp': 'packages/mcp',
+      '@lostgradient/storage': 'packages/storage',
+      '@lostgradient/storage-cloudflare': 'packages/storage-cloudflare',
+      '@lostgradient/storage-d1': 'packages/storage-d1',
+      '@lostgradient/storage-postgres': 'packages/storage-postgres',
       '@lostgradient/weft': 'packages/weft',
+      '@lostgradient/workerd-testing': 'testing/workerd',
     };
     expect(Object.keys(surface.packages).toSorted()).toEqual(Object.keys(roots));
 
@@ -300,12 +310,13 @@ describe('publishedModuleMap', () => {
         expect(modules, name).toBeUndefined();
         continue;
       }
-      expect(modules?.get(name), name).toBeDefined();
+      // Credentials publishes subpaths only, so a package needs an entry, not necessarily a root.
+      expect(modules?.size, name).toBeGreaterThan(0);
       for (const source of modules?.values() ?? []) expect(existsSync(source), source).toBe(true);
     }
   });
 
-  test('prefers a source condition and skips JSON and stylesheet exports', () => {
+  test('prefers a source condition and skips JSON, stylesheet and Svelte component exports', () => {
     const editorRoot = join(repositoryRoot, 'components/editor');
     const surface = {
       packages: {
@@ -315,6 +326,11 @@ describe('publishedModuleMap', () => {
             './package.json': './package.json',
             './examples': './dist/examples.json',
             './styles': { types: './dist/review-editor.css.d.ts' },
+            './provider': {
+              types: './dist/Provider.svelte.d.ts',
+              svelte: './dist/Provider.svelte',
+              default: './dist/Provider.svelte',
+            },
           },
         },
       },

@@ -214,8 +214,8 @@
     {...restWithoutLiveRegion}
     class={classNames(
       'cinder-banner',
-      resolvedVariant !== 'neutral' && !isFeature && 'cinder-_status-surface',
-      resolvedVariant !== 'neutral' && !isFeature && 'cinder-_status-surface-border',
+      !isFeature && 'cinder-_status-surface',
+      !isFeature && 'cinder-_status-surface-border',
       className,
     )}
     data-cinder-variant={resolvedVariant}

@@ -14,6 +14,7 @@
 import type { Locator, Page } from '@playwright/test';
 
 import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
+import { designReviewColorScheme } from '../../scripts/environment-configuration.ts';
 import { createAgentFile, removeAgent } from './agent-support.ts';
 import { rewriteBureauAnswer } from './bureau-answer-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
@@ -68,11 +69,13 @@ for (const scheme of ['light', 'dark'] as const) {
         expect(boxes.track.width - paintInsets[0]! - paintInsets[1]! - 2).toBeCloseTo(108, 0);
         expect(boxes.system.x - boxes.light.x).toBeLessThanOrEqual(2.5 * boxes.light.width);
         expect(boxes.dark.x - boxes.system.x).toBeLessThanOrEqual(2.5 * boxes.system.width);
-        await captureForDesignReview(page, {
-          route: '/reviews',
-          state: 'quick settings touch open',
-          source: SOURCE,
-        });
+        if (scheme === (designReviewColorScheme() ?? 'light')) {
+          await captureForDesignReview(page, {
+            route: '/reviews',
+            state: 'quick settings touch open',
+            source: SOURCE,
+          });
+        }
         const hits = [boxes.lightTarget, boxes.systemTarget, boxes.darkTarget];
         for (const [index, option] of options.entries()) {
           const hit = hits[index]!;
@@ -540,6 +543,29 @@ test.describe('on a phone', () => {
     if (await cut(back.locator('.cinder-breadcrumbs__back-label'))) {
       expect(await cut(trail.locator('[aria-current="page"]'))).toBe(true);
     }
+    // The back chevron's ink starts on the page title's edge, and the link's box (its hit area)
+    // inside the trail, which clips sideways (2026-11-28 design review).
+    const edges = await page.evaluate(() => {
+      const path = document.querySelector<SVGGraphicsElement>(
+        'header .cinder-breadcrumbs__back-icon path',
+      )!;
+      const svg = path.ownerSVGElement!;
+      const scale = svg.getBoundingClientRect().width / svg.viewBox.baseVal.width;
+      const half = Number.parseFloat(getComputedStyle(path).strokeWidth) / 2;
+      const title = document.querySelector('main h1')!;
+      const range = document.createRange();
+      range.selectNodeContents(title);
+      return {
+        ink: svg.getBoundingClientRect().left + (path.getBBox().x - half) * scale,
+        title: range.getBoundingClientRect().left,
+        link: document.querySelector('header .cinder-breadcrumbs__back')!.getBoundingClientRect()
+          .left,
+        trail: document.querySelector('header nav.cinder-breadcrumbs')!.getBoundingClientRect()
+          .left,
+      };
+    });
+    expect(Math.abs(edges.ink - edges.title)).toBeLessThanOrEqual(1);
+    expect(edges.link).toBeGreaterThanOrEqual(edges.trail - 0.5);
     await captureForDesignReview(page, {
       route: '/agents/:agent/memory',
       state: 'back button',

@@ -24,6 +24,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@lostgradient/workerd-testing": "workspace:*",
     "@electric-sql/pglite": "catalog:",
     "@lostgradient/testing": "workspace:*",
     "@lostgradient/typescript": "workspace:*",

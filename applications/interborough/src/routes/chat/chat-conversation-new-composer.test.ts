@@ -4,6 +4,7 @@
  * the one Settings control a narrow composer folds them into, and the formatting row. A chat started
  * from Workflows is `chat-conversation-from-workflows.test.ts`.
  */
+import { stubPrototypeMethod } from '@lostgradient/testing';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 
@@ -26,14 +27,18 @@ const RUNNER = {
 
 let restore: (() => void) | undefined;
 let composerWidth = 900;
-const originalRectangle = HTMLElement.prototype.getBoundingClientRect;
+let restoreRectangle = () => {};
 const originalResizeObserver = globalThis.ResizeObserver;
 
 beforeEach(() => {
   composerWidth = 900;
-  HTMLElement.prototype.getBoundingClientRect = function (): DOMRect {
-    return { width: composerWidth, height: 0 } as DOMRect;
-  };
+  restoreRectangle = stubPrototypeMethod(
+    HTMLElement.prototype,
+    'getBoundingClientRect',
+    function (): DOMRect {
+      return { width: composerWidth, height: 0 } as DOMRect;
+    },
+  );
   globalThis.ResizeObserver = class {
     observe(): void {}
     unobserve(): void {}
@@ -45,7 +50,8 @@ afterEach(() => {
   cleanup();
   restore?.();
   restore = undefined;
-  HTMLElement.prototype.getBoundingClientRect = originalRectangle;
+  restoreRectangle();
+  restoreRectangle = () => {};
   globalThis.ResizeObserver = originalResizeObserver;
 });
 

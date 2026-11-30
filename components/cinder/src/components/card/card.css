@@ -97,8 +97,14 @@
     background: var(--cinder-status-danger-background);
   }
 
-  /* The border edge is the opt-in for a real panel; the default edge is none (COR-2311), so the
-   * surface step separates a card from the page. */
+  /* The default edge is none (COR-2311), but on the white light page a card can no longer part from
+   * the page by fill, so it draws the page hairline: `--cinder-border` in light, transparent in dark
+   * where the surface step still does the work (COR-2697). */
+  .cinder-card[data-cinder-edge='none'] {
+    border-color: var(--_cinder-page-edge);
+  }
+
+  /* The border edge is the opt-in for a real panel in both themes. */
   .cinder-card[data-cinder-edge='border'] {
     border-color: var(--cinder-border);
   }

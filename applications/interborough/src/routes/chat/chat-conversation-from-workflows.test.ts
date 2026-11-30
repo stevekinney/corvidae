@@ -7,6 +7,7 @@
  * another agent. A first message that is on its way leaves the greeting up and the typed text in the
  * box, with Send reading "Starting chat…", until the run has begun.
  */
+import { stubPrototypeMethod } from '@lostgradient/testing';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 
@@ -44,13 +45,17 @@ const SAMPLE_MODEL = {
 };
 
 let restore: (() => void) | undefined;
-const originalRectangle = HTMLElement.prototype.getBoundingClientRect;
+let restoreRectangle = () => {};
 const originalResizeObserver = globalThis.ResizeObserver;
 
 beforeEach(() => {
-  HTMLElement.prototype.getBoundingClientRect = function (): DOMRect {
-    return { width: 900, height: 0 } as DOMRect;
-  };
+  restoreRectangle = stubPrototypeMethod(
+    HTMLElement.prototype,
+    'getBoundingClientRect',
+    function (): DOMRect {
+      return { width: 900, height: 0 } as DOMRect;
+    },
+  );
   globalThis.ResizeObserver = class {
     observe(): void {}
     unobserve(): void {}
@@ -62,7 +67,8 @@ afterEach(() => {
   cleanup();
   restore?.();
   restore = undefined;
-  HTMLElement.prototype.getBoundingClientRect = originalRectangle;
+  restoreRectangle();
+  restoreRectangle = () => {};
   globalThis.ResizeObserver = originalResizeObserver;
 });
 

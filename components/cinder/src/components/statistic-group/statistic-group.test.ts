@@ -95,16 +95,18 @@ describe('StatisticGroup', () => {
     const defaultBlock =
       css.match(/\.cinder-statistic-group\[data-cinder-variant='default'\]\s*\{[^}]*\}/)?.[0] ?? '';
 
-    expect(defaultBlock).toContain('background: var(--cinder-surface-inset)');
+    // The GroupedList's surface (2026-11-28 review): its raised fill, no border, its radius.
+    expect(defaultBlock).toContain('background: var(--cinder-surface-raised)');
+    expect(defaultBlock).toContain('border-radius: var(--cinder-radius-surface)');
     expect(defaultBlock).toContain('padding: var(--cinder-statistic-group-card-padding,');
   });
 
-  test('default variant has a resting border and per-cell dividers', async () => {
+  test('default variant draws no border, and per-cell dividers', async () => {
     const css = await Bun.file(new URL('./statistic-group.css', import.meta.url)).text();
     const defaultBlock =
       css.match(/\.cinder-statistic-group\[data-cinder-variant='default'\]\s*\{[^}]*\}/)?.[0] ?? '';
 
-    expect(defaultBlock).toContain('border: 1px solid var(--cinder-border)');
+    expect(defaultBlock).toContain('border: 0;');
 
     // A divider belongs BETWEEN two adjacent cells, so a divider rule is only correct
     // where the effective column count is knowable. Single-column layouts get horizontal

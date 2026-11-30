@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, jest, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 
-import { setupHappyDom } from '@lostgradient/testing';
+import { setupHappyDom, stubPrototypeMethod } from '@lostgradient/testing';
 
 setupHappyDom();
 
@@ -21,6 +21,14 @@ describe('InlineConfirm', () => {
       ),
     ).toBe(true);
     expect(css).toContain("@import '../button/button.css';");
+  });
+
+  test('the X leaves the actions row its existing alignment and gap (COR-2825)', () => {
+    const css = readFileSync(new URL('./inline-confirm.css', import.meta.url), 'utf8');
+    const actionsRule = /\.cinder-inline-confirm__actions\s*\{([^}]*)\}/.exec(css)?.[1];
+    expect(actionsRule).toBeDefined();
+    expect(actionsRule).not.toContain('align-items');
+    expect(actionsRule).toContain('gap: var(--cinder-space-2);');
   });
 
   test('wraps intrinsically instead of depending on the viewport', () => {
@@ -241,6 +249,41 @@ describe('InlineConfirm', () => {
     expect(queryByRole('group')).toBeNull();
   });
 
+  test('dismisses with a quiet X named by cancelLabel, before the confirm action (COR-2825)', async () => {
+    let cancellations = 0;
+    const { container, getByRole, queryByRole, rerender } = render(InlineConfirm, {
+      prompt: 'Revoke this sign-in?',
+      confirmLabel: 'Revoke',
+      open: true,
+      destructive: true,
+      onCancel: () => cancellations++,
+    });
+
+    const dismiss = getByRole('button', { name: 'Cancel' });
+    const confirm = getByRole('button', { name: 'Revoke' });
+    expect(dismiss.hasAttribute('data-cinder-inline-cancel')).toBe(true);
+    expect(dismiss.hasAttribute('data-cinder-icon-only')).toBe(true);
+    expect(dismiss.hasAttribute('data-cinder-quiet')).toBe(true);
+    expect(dismiss.classList.contains('button-variant-ghost')).toBe(true);
+    // No visible words: the name lives only in the screen-reader text, beside the X glyph.
+    const visible = dismiss.cloneNode(true) as HTMLElement;
+    for (const hidden of visible.querySelectorAll('.cinder-sr-only')) hidden.remove();
+    expect(visible.textContent?.trim()).toBe('');
+    expect(dismiss.querySelector('svg')).not.toBeNull();
+    // Dismiss, then confirm: the confirm action keeps the trailing edge.
+    const actions = [
+      ...container.querySelectorAll<HTMLElement>('.cinder-inline-confirm__actions .cinder-button'),
+    ];
+    expect(actions).toEqual([dismiss, confirm]);
+
+    await rerender({ cancelLabel: 'Keep editing' });
+    expect(getByRole('button', { name: 'Keep editing' })).toBe(dismiss);
+
+    await fireEvent.click(dismiss);
+    expect(cancellations).toBe(1);
+    expect(queryByRole('group')).toBeNull();
+  });
+
   test('uses neutral styling by default and explicit danger styling when destructive', async () => {
     const { container, rerender } = render(InlineConfirm, {
       prompt: 'Archive this item?',
@@ -288,10 +331,14 @@ describe('InlineConfirm', () => {
     async (_name, modality, visible) => {
       const focusOptions: Array<FocusOptions | undefined> = [];
       const original = HTMLElement.prototype.focus;
-      HTMLElement.prototype.focus = function (this: HTMLElement, options?: FocusOptions) {
-        if (this.hasAttribute('data-cinder-inline-cancel')) focusOptions.push(options);
-        original.call(this, options);
-      };
+      const restoreFocus = stubPrototypeMethod(
+        HTMLElement.prototype,
+        'focus',
+        function (this: HTMLElement, options?: FocusOptions) {
+          if (this.hasAttribute('data-cinder-inline-cancel')) focusOptions.push(options);
+          original.call(this, options);
+        },
+      );
       try {
         const view = render(InlineConfirm, {
           prompt: 'Delete this comment?',
@@ -303,7 +350,7 @@ describe('InlineConfirm', () => {
         await waitFor(() => expect(focusOptions).toHaveLength(1));
         expect(focusOptions[0]).toEqual({ preventScroll: true, focusVisible: visible });
       } finally {
-        HTMLElement.prototype.focus = original;
+        restoreFocus();
       }
     },
   );

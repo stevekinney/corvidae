@@ -1,16 +1,60 @@
 import armorer from '../packages/armorer/package.json';
+import backchannelMcp from '../packages/backchannel-mcp/package.json';
+import backchannelSvelte from '../packages/backchannel-svelte/package.json';
+import backchannel from '../packages/backchannel/package.json';
 import bungalow from '../packages/bungalow/package.json';
 import conversationalist from '../packages/conversationalist/package.json';
-
+import credentials from '../packages/credentials/package.json';
+import mcp from '../packages/mcp/package.json';
 import operative from '../packages/operative/package.json';
+import storageCloudflare from '../packages/storage-cloudflare/package.json';
+import storageD1 from '../packages/storage-d1/package.json';
+import storagePostgres from '../packages/storage-postgres/package.json';
+import storage from '../packages/storage/package.json';
+import workerdTesting from '../testing/workerd/package.json';
 
-export const libraryManifests = { armorer, bungalow, conversationalist, operative };
+export const libraryManifests = {
+  armorer,
+  backchannel,
+  'backchannel-mcp': backchannelMcp,
+  'backchannel-svelte': backchannelSvelte,
+  bungalow,
+  conversationalist,
+  credentials,
+  mcp,
+  operative,
+  storage,
+  'storage-cloudflare': storageCloudflare,
+  'storage-d1': storageD1,
+  'storage-postgres': storagePostgres,
+  'workerd-testing': workerdTesting,
+};
 
 // Workspace manifests expose the imports used in Corvidae. npm also exposes
 // the documented entry points of the previously published libraries.
 export const releaseEntries = {
   bungalow: bungalow.exports,
   operative: operative.exports,
+  'workerd-testing': workerdTesting.exports,
+  credentials: credentials.exports,
+  // `./testing` stays in the workspace: it imports bun:test and the private testing workspace.
+  backchannel: {
+    '.': backchannel.exports['.'],
+    './client': backchannel.exports['./client'],
+    './generator': backchannel.exports['./generator'],
+    './internals': backchannel.exports['./internals'],
+  },
+  // `./provider` is a Svelte component with a hand-written declaration, so the manifest's
+  // condition object stays as it is.
+  'backchannel-svelte': backchannelSvelte.exports,
+  'backchannel-mcp': backchannelMcp.exports,
+  mcp: mcp.exports,
+  // The `./testing` subpaths stay in the workspace: they import bun:test and the private
+  // testing workspace, which a published package cannot depend on.
+  storage: { '.': storage.exports['.'], './sql': storage.exports['./sql'] },
+  'storage-cloudflare': storageCloudflare.exports,
+  'storage-d1': storageD1.exports,
+  'storage-postgres': storagePostgres.exports,
   armorer: {
     './mcp': './src/integrations/mcp/index.ts',
     './core': './src/core/index.ts',

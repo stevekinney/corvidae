@@ -342,6 +342,17 @@ describe('the reference documents (row 41t)', () => {
     expect(container.querySelector('[data-cinder-kind="first-use"]')).toBeNull();
   });
 
+  test('focuses the reference documents section when its deep-link requests it', async () => {
+    router.navigate('/agents/researcher/edit?section=references', { replace: true });
+    bureau();
+    const { findByTestId } = mountEditor();
+
+    await findByTestId('agent-no-references');
+    const section = document.querySelector<HTMLElement>('#agent-reference-documents');
+    if (section === null) throw new Error('expected the reference documents section');
+    await waitFor(() => expect(document.activeElement === section).toBe(true));
+  });
+
   test('leaves the documents to the file when none is removed', async () => {
     const calls = bureau({ agent: withDocuments() });
     const { findByRole, getByRole } = mountEditor();

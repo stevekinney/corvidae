@@ -11,7 +11,12 @@ declare global {
   var lifecycle: {
     goto(
       url: string,
-      options?: { replace?: boolean; keepView?: boolean },
+      options?: {
+        replace?: boolean;
+        keepView?: boolean;
+        shallow?: boolean;
+        onlyIfIdle?: boolean;
+      },
     ): Promise<void>;
     invalidateAll(): Promise<void>;
     dispose(): Promise<void>;
@@ -120,6 +125,7 @@ for (const mode of ["development", "production"] as const)
         await page.goto(
           new URL(`${runtime.basePath}/chat/new`, runtime.server.url).href,
         );
+        await page.waitForFunction(() => Boolean(globalThis.lifecycle));
         const reroutedUrl = new URL(
           `${runtime.basePath}/rerouted`,
           runtime.server.url,
@@ -144,6 +150,56 @@ for (const mode of ["development", "production"] as const)
           },
         ]);
       });
+
+    test("a view-only address update cannot interrupt a pending document navigation", async () => {
+      runtime = await startNavigationLifecycleRuntime(mode);
+      browser = await chromium.launch({ headless: true });
+      page = await createPage(browser);
+      await page.goto(
+        new URL(`${runtime.basePath}/chat/new`, runtime.server.url).href,
+      );
+      await page.waitForFunction(() => Boolean(globalThis.lifecycle));
+
+      const requested = Promise.withResolvers<void>();
+      const release = Promise.withResolvers<void>();
+      await page.route("**/other/target", async (route) => {
+        requested.resolve();
+        await release.promise;
+        await route.fallback();
+      });
+      const navigation = page.evaluate(() =>
+        globalThis.lifecycle.goto("/lifecycle-fixture/other/target"),
+      );
+      try {
+        await requested.promise;
+        await page.evaluate(() =>
+          globalThis.lifecycle.goto(
+            "/lifecycle-fixture/chat/new?selected=late",
+            {
+              replace: true,
+              shallow: true,
+              onlyIfIdle: true,
+            },
+          ),
+        );
+        expect(new URL(page.url()).search).toBe("");
+      } finally {
+        release.resolve();
+        await navigation;
+      }
+      await page.waitForURL("**/other/target");
+      await page.evaluate(() =>
+        globalThis.lifecycle.goto(
+          "/lifecycle-fixture/other/target?selected=ready",
+          {
+            replace: true,
+            shallow: true,
+            onlyIfIdle: true,
+          },
+        ),
+      );
+      expect(new URL(page.url()).search).toBe("?selected=ready");
+    });
 
     test("remounts by page identity, retains keepView, and ends retention on ordinary navigation", async () => {
       runtime = await startNavigationLifecycleRuntime(mode);

@@ -1,5 +1,7 @@
 # Armorer
 
+This package runs on Cloudflare Workers with `nodejs_compat`. The root and protocol exports run in Workers. Coding and stdio tool sources require a host.
+
 `armorer` is Corvidae's tool layer. It provides type-safe tool definitions, validated execution, toolbox registries, provider adapters, middleware, [Model Context Protocol](https://modelcontextprotocol.io/) integration, and testing utilities.
 
 ## Workspace usage

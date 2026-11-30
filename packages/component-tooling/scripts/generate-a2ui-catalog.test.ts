@@ -21,6 +21,7 @@ import {
   CINDER_A2UI_CATALOG_ID,
   createA2uiMessageValidator,
   findAccessibleNameSource,
+  isExcludedProperty,
   mapProperty,
   readCatalogAllowlist,
   readCatalogInputs,
@@ -124,6 +125,10 @@ describe('buildA2uiCatalog', () => {
       description: 'n',
     });
     expect(mapProperty({ anyOf: [{ type: 'number' }, { type: 'string' }] })).toBeUndefined();
+  });
+
+  it('keeps host-selected quiet control chrome out of the generated protocol', () => {
+    expect(isExcludedProperty('quietBorder')).toBe(true);
   });
 
   it('keeps a visible label, and names Progress from ariaLabel', () => {

@@ -60,6 +60,12 @@
     descriptionOverride?: string | undefined;
     /** The row's own label in place of the one made from the key, such as "Decision model" for `decisions.model`. */
     labelOverride?: string | undefined;
+    /** The shared control treatment selected by the owning Settings page for its inputs and selects. */
+    controlAppearance?: 'outlined' | 'filled' | undefined;
+    /** The shared quiet resting edge selected by the owning Settings page for filled controls. */
+    controlQuietBorder?: boolean | undefined;
+    /** Whether the owning page currently stacks controls below explanatory copy. */
+    controlStacked?: boolean | undefined;
     /**
      * The value the setting applies by while it holds none (the snapshot's `effective` entry), shown
      * as the placeholder of an empty text or number field, so an empty field says what is in force.
@@ -116,6 +122,9 @@
     reverted = false,
     descriptionOverride,
     labelOverride,
+    controlAppearance,
+    controlQuietBorder = false,
+    controlStacked = false,
     inForce,
     rowChoices,
     emptyLabel,
@@ -303,6 +312,7 @@
         : { onRetry: loadFailure.retry }}
     {...locked ? { managed: { message: SETTINGS_COPY.lockedMessage } } : {}}
     {...controlWidth === undefined ? {} : { controlWidth }}
+    stacked={controlStacked}
     disabled={inert}
   >
     {#snippet control()}
@@ -337,6 +347,8 @@
           {id}
           {label}
           labelVisible={false}
+          {...controlAppearance === undefined ? {} : { appearance: controlAppearance }}
+          {...controlQuietBorder ? { quietBorder: true } : {}}
           options={spec.options.map((option) => ({ value: option, label: optionLabel(option) }))}
           {...typeof draft === 'string' ? { value: draft } : {}}
           disabled={inert}
@@ -351,6 +363,8 @@
           {label}
           // hidden-label-allowed: the SettingRow beside the select draws its label, name and description
           labelVisible={false}
+          {...controlAppearance === undefined ? {} : { appearance: controlAppearance }}
+          {...controlQuietBorder ? { quietBorder: true } : {}}
           presentation="listbox"
           placeholder={emptyOption}
           options={[{ value: '', label: emptyOption }, ...(rowChoices ?? [])]}
@@ -366,6 +380,8 @@
           {id}
           {label}
           labelVisible={false}
+          {...controlAppearance === undefined ? {} : { appearance: controlAppearance }}
+          {...controlQuietBorder ? { quietBorder: true } : {}}
           options={hasValue ? choices : [{ value: '', label: emptyOption }, ...choices]}
           value={typeof draft === 'string' ? draft : ''}
           disabled={inert}
@@ -405,6 +421,8 @@
           <NumberInput
             {id}
             value={typeof draft === 'number' ? draft : null}
+            {...controlAppearance === undefined ? {} : { appearance: controlAppearance }}
+            {...controlQuietBorder ? { quietBorder: true } : {}}
             disabled={inert}
             {...typeof inForce === 'number' ? { placeholder: String(inForce) } : {}}
             {...unit === undefined ? {} : { adornment: unit }}

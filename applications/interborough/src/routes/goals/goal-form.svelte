@@ -109,9 +109,10 @@
   /** The checks the picker offers, each named in words with its version small beside it. */
   const checkOptions = $derived(
     form.choices.map((entry) => {
-      const version = entry.listed
-        ? copy.checkVersion(entry.version)
-        : copy.checkVersionNotInstalled(entry.version);
+      const version =
+        entry.listed || form.validators === undefined
+          ? copy.checkVersion(entry.version)
+          : copy.checkVersionNotInstalled(entry.version);
       return {
         value: entry.key,
         label: entry.label,
@@ -150,13 +151,16 @@
     onSubmit();
   }
 
-  function leave(event: MouseEvent, path: string): void {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
-      return;
-    }
-    event.preventDefault();
-    if (busy) return;
-    router.navigate(path);
+  function preventLeavingWhileSaving(event: MouseEvent): void {
+    if (
+      busy &&
+      event.button === 0 &&
+      !event.metaKey &&
+      !event.ctrlKey &&
+      !event.shiftKey &&
+      !event.altKey
+    )
+      event.preventDefault();
   }
 </script>
 
@@ -180,7 +184,7 @@
             variant="ghost"
             size="sm"
             href={router.href(copy.connectProviderPath)}
-            onclick={(event) => leave(event, copy.connectProviderPath)}
+            onclick={preventLeavingWhileSaving}
             label={copy.connectProvider}
           />
           {#if scripted !== undefined}
@@ -243,7 +247,7 @@
           onChange={(next) => (form.configuration = next)}
         />
       </div>
-    {:else if form.storedSettings !== undefined}
+    {:else if (form.validators !== undefined || checksFailed) && form.storedSettings !== undefined}
       <!-- A check the Bureau no longer lists has no schema to draw a form from, so what the goal
            keeps of it is read, never edited, and never lost. -->
       <div class="ib-goal-form__stored" data-testid="goal-check-stored-settings">
@@ -313,7 +317,7 @@
           href={router.href(cancelPath)}
           variant="ghost"
           aria-disabled={busy ? 'true' : undefined}
-          onclick={(event) => leave(event, cancelPath)}>{cancelLabel}</Button
+          onclick={preventLeavingWhileSaving}>{cancelLabel}</Button
         >
         <Button
           data-changes

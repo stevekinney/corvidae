@@ -1,0 +1,44 @@
+{
+  "issue": "COR-2840",
+  "branch": "worktree-agent-ada4bc6586260ad2f",
+  "checkedAt": "a874de194fac596dacd04932e21f3bc63557452a",
+  "briefVersion": "71a777e9b0f4",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "Packed manifest (pack-agent-library-release.ts --package workerd-testing --version 0.1.0): name @lostgradient/workerd-testing, miniflare ^4.20260730.0 in dependencies, no private. bun install --frozen-lockfile ok; bun test scripts/workspace-contract.integration.test.ts 58 pass."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "Workflow, packer, verifier accept workerd-testing with no new input (9 inputs). bun scripts/verify-agent-library-release.ts workerd-testing <tgz> installs in a clean consumer and one bun test runs withWorker and asserts the response: 1 pass. publint --strict and attw esm-only pass; Node import of the installed package works."
+    },
+    {
+      "id": "AC3",
+      "status": "not-met",
+      "evidence": "Coordinator step after merge: publish:false run from main."
+    },
+    {
+      "id": "AC4",
+      "status": "not-met",
+      "evidence": "Coordinator step: npm stage publish."
+    },
+    {
+      "id": "AC5",
+      "status": "not-met",
+      "evidence": "Owner step: trusted publisher."
+    },
+    {
+      "id": "AC6",
+      "status": "not-met",
+      "evidence": "Post-publication registry check."
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "scripts/published-exports.json holds the package exports map; bun test scripts/check-documentation-code-blocks.test.ts 19 pass with the testing/workerd root added."
+    }
+  ]
+}

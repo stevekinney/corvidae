@@ -425,14 +425,20 @@ function recordOverride(issue, run, override) {
   );
 }
 
-function runChecks(issue, worktree, branch, head) {
+function focusedChecksCommand(route) {
+  return route === 'pull-request'
+    ? 'bun scripts/chef/focused-checks.ts --pull-request'
+    : 'bun scripts/chef/focused-checks.ts';
+}
+
+function runChecks(issue, worktree, branch, head, route) {
   phase('check');
   log(`${issue}: re-running the focused checks at ${head}`);
   return agent(
     [
       `Run the focused checks of ${issue} on the branch head ${head}. Invoke no skills. Change nothing in the repository.`,
       `cd ${worktree}. Run \`git fetch origin ${branch}\`, then confirm \`git rev-parse HEAD\` and \`git rev-parse FETCH_HEAD\` both equal ${head}. If either differs, return exitCode 3, line "head mismatch" and the head you found.`,
-      'Otherwise run `bun scripts/chef/focused-checks.ts` once, with its output redirected to a file under tmp/ in that worktree, in the background if it runs long, and wait for it to exit. Never rerun it. Return exitCode (its exit code), line (the last non-empty line of that file), head, and pending: for every line of the file that starts `focused-checks: <step>: pending` and names a command after `run it directly: `, that command, verbatim (an empty array when there is none).',
+      `Otherwise run \`${focusedChecksCommand(route)}\` once, with its output redirected to a file under tmp/ in that worktree, in the background if it runs long, and wait for it to exit. Never rerun it. Return exitCode (its exit code), line (the last non-empty line of that file), head, and pending: for every line of the file that starts \`focused-checks: <step>: pending\` and names a command after \`run it directly: \`, that command, verbatim (an empty array when there is none).`,
       `Then, from the same worktree, run \`bun scripts/chef/report.ts check ${issue} --head ${head}\` once and read its JSON: return reportOk (its ok, false when it printed nothing) and reportProblems (its problems). It verifies that the worker's report exists, is valid, names the current brief version, lists every correction, was not recorded through the three-blocks escape, and is for this head.`,
     ].join('\n'),
     {
@@ -558,9 +564,10 @@ function dispatchEvidence(issue, worktree, branch, head, reviewReference) {
     [
       `Dispatch the evidence run of ${issue}. Invoke no skills. Change nothing in the repository.`,
       `cd ${worktree}. Run \`git fetch origin main ${branch}\` and confirm \`git rev-parse HEAD\` equals ${head}; if it differs, return dispatched false and an error.`,
-      'First run `bun scripts/chef/targeted-run.ts --dry-run --json` and read ref, inputs, command and requiresFullRun (treat an absent requiresFullRun as false). If requiresFullRun is true, dispatch nothing: return dispatched false with those fields.',
+      `The worktree's local branch is not the pushed branch, so every targeted-run.ts command below names the pushed branch with --ref ${branch}.`,
+      `First run \`bun scripts/chef/targeted-run.ts --dry-run --json --ref ${branch}\` and read ref, inputs, command and requiresFullRun (treat an absent requiresFullRun as false). If requiresFullRun is true, dispatch nothing: return dispatched false with those fields.`,
       `The coordinator accepted the local review. Use git rev-parse --path-format=absolute --git-common-dir to find the main checkout (the parent of the common .git directory). Create tmp/chef/discretionary-ci there and use ${decisionName} in that directory as the absolute decisionFile.`,
-      `Record approval with bun scripts/chef/targeted-run.ts --approve <decisionFile> --head ${head} --review-ref <reference>, passing ${JSON.stringify(reviewReference)} as the literal review reference. Then run bun scripts/chef/targeted-run.ts --decision <decisionFile> --json once. Use the same ref and lane options for the plan, approval and dispatch.`,
+      `Record approval with bun scripts/chef/targeted-run.ts --approve <decisionFile> --head ${head} --review-ref <reference> --ref ${branch}, passing ${JSON.stringify(reviewReference)} as the literal review reference. Then run bun scripts/chef/targeted-run.ts --decision <decisionFile> --json --ref ${branch} once. Use the same ref and lane options for the plan, approval and dispatch.`,
       'Read the run ID from the dispatch receipt. If GitHub returned no ID or URL, list the targeted workflow runs for the exact ref and head, and accept only a single run created since the recorded decisionFile.attempt time. Read the chosen run again with gh run view <id> --json headSha. If its identity is uncertain, return dispatched false with the problem and decisionFile. Return dispatched true, runId, headSha, url, decisionFile, ref, inputs, command and requiresFullRun.',
     ].join('\n'),
     {
@@ -609,10 +616,10 @@ function compareRun(issue, runId) {
 
 /**
  * The acceptance review of every candidate: the read-only contract check. Its contract is the
- * issue's own sections of the brief; its range starts where the worker started (or at the default
- * branch for a coordinator-requested correction, which has no recorded start).
+ * issue's own sections of the brief. After a correction, reuse evidence from a reviewed ancestor
+ * when it covers the current contract. Otherwise review the full candidate from its starting base.
  */
-function review(issue, where, base, briefPath) {
+function review(issue, where, base, briefPath, previous) {
   phase('review');
   log(`${issue}: checking ${where.branch} at ${where.head} against its contract`);
   const contract =
@@ -623,7 +630,9 @@ function review(issue, where, base, briefPath) {
     [
       `Check branch ${where.branch} of ${issue} at head ${where.head} against its contract. cd ${where.worktree} and confirm \`git rev-parse HEAD\` is ${where.head}; change nothing.`,
       `The contract is the issue's own sections of the brief file ${contract}: its brief, criteria, decisions, out of scope, constraints, files, verification and delivery boundary. The charter rules and coordinator sections are not contract.`,
-      `The diff is \`git diff ${base}...${where.head}\`.`,
+      previous === undefined
+        ? `The diff is \`git diff ${base}...${where.head}\`.`
+        : `The last contract review was at ${previous.head}, with evidence at ${previous.evidencePath}. Run \`git merge-base --is-ancestor ${previous.head} ${where.head}\`. If it succeeds and the evidence is available for the same contract, review \`git diff ${previous.head}...${where.head}\` and the criteria the correction can affect. Recheck the earlier departures and carry forward any still-unverifiable criteria. If ancestry or earlier evidence cannot be verified, or the contract changed, review the full diff \`git diff ${base}...${where.head}\`. Earlier departures: ${JSON.stringify(previous.departures ?? [])}. Earlier unverifiable criteria: ${JSON.stringify(previous.unverifiable ?? [])}.`,
       'Return status conforms or departures, each departure as one line (the contract line and the diff location), each unverifiable criterion as one line, and evidencePath: the reference to cite for this check (the diff range and head).',
     ].join('\n'),
     { label: `review ${issue}`, phase: 'review', schema: VERDICT, agentType: 'stickler' },
@@ -667,7 +676,7 @@ function classify(issue, branch, findings, pullRequest) {
 }
 
 /** Every correction, point fix or class fix, from the branch path or a coordinator, is this step. */
-function correct(issue, where, findings, model, kind, classes, briefPath) {
+function correct(issue, where, findings, model, kind, classes, briefPath, route) {
   phase('correct');
   const classFix = kind === 'CLASS_FIX';
   log(`${issue}: ${kind} of ${findings.length} finding(s) at ${where.head}`);
@@ -682,7 +691,7 @@ function correct(issue, where, findings, model, kind, classes, briefPath) {
       classFix
         ? `These findings repeat a defect class already seen on this branch (${classes.join(', ')}), so a point fix is refused. Your criterion is a test that enumerates every entry point of that class (every route, every exported boundary, every hook it can reach), not the one instance, and fails today. Return entryPoints: the entry points that test covers.`
         : 'Fix the instance the findings name.',
-      `Write the regression test first and run it on ${where.head}: it must fail there. Then fix, run \`bun scripts/chef/focused-checks.ts\`, write your report again with \`bun scripts/chef/report.ts write ${issue} --file <json in your scratch directory> --brief-version <the Brief version: line of the brief as you read it>\` (list every correction you read in correctionsRead), commit the ledger, push the branch ${where.branch} once, and return the new head and regressionTest: path (the test file), failsOn (${where.head}) and passesOn (the new head). Never edit a test to make it pass. A hook refuses your stop without a valid report. ${NO_MERGE}`,
+      `Write the regression test first and run it on ${where.head}: it must fail there. Then fix, run \`${focusedChecksCommand(route)}\`, write your report again with \`bun scripts/chef/report.ts write ${issue} --file <json in your scratch directory> --brief-version <the Brief version: line of the brief as you read it>\` (list every correction you read in correctionsRead), commit the ledger, push the branch ${where.branch} once, and return the new head and regressionTest: path (the test file), failsOn (${where.head}) and passesOn (the new head). Never edit a test to make it pass. A hook refuses your stop without a valid report. ${NO_MERGE}`,
     ].join('\n'),
     {
       label: `${classFix ? 'class-fix' : 'correct'} ${issue}`,
@@ -740,6 +749,7 @@ async function runCorrection(context, where, findings, key) {
     kind,
     repeated,
     context.briefPath,
+    context.route,
   );
   if (fixed === null) return stop('correction failed');
   record.fixed = fixed;
@@ -783,7 +793,7 @@ function evidenceRequest(issue, run, built, head, evidence, verdict, override, c
     startingBase: normalizeCommitSha(built.startingBase),
     revision: head,
     branch: built.branch,
-    ref: evidence.dispatch.ref,
+    ref: built.branch,
     ciRun: evidence.dispatch.runId,
     ciUrl: evidence.dispatch.url === undefined ? null : evidence.dispatch.url,
     inputs: evidence.dispatch.inputs === undefined ? null : evidence.dispatch.inputs,
@@ -1054,7 +1064,7 @@ async function verifyRound(context, head, round, key) {
     const evidence = {};
     steps[key] = evidence;
 
-    const checks = await runChecks(issue, built.worktree, built.branch, head);
+    const checks = await runChecks(issue, built.worktree, built.branch, head, context.route);
     if (checks === null) return judgment(issue, 'checks step failed', steps, where);
     evidence.checks = checks;
     if (checks.head !== head)
@@ -1077,11 +1087,17 @@ async function verifyRound(context, head, round, key) {
     let findings = unsettled === null ? verifyBlockers(evidence) : unsettled.findings;
 
     if (findings.length === 0) {
+      const previousRound = steps[`round${round - 1}`];
+      const previous =
+        previousRound?.review?.evidencePath?.trim() && previousRound.checks?.head
+          ? { ...previousRound.review, head: previousRound.checks.head }
+          : undefined;
       const verdict = await review(
         issue,
         where,
         normalizeCommitSha(built.startingBase) ?? 'origin/main',
         context.briefPath,
+        previous,
       );
       if (verdict === null) return judgment(issue, 'local review failed', steps, where);
       evidence.review = verdict;

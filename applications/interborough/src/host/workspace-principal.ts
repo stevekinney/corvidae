@@ -5,6 +5,15 @@ import {
 } from '@lostgradient/bureau';
 import { A2A_SUBJECT } from './a2a-authentication.ts';
 
+const LOCAL_WORKSPACE_ACTOR = { actorId: 'local-owner', actorKind: 'local' } as const;
+
+export function isLocalWorkspaceActor(member: WorkspaceMembership): boolean {
+  return (
+    member.actorId === LOCAL_WORKSPACE_ACTOR.actorId &&
+    member.actorKind === LOCAL_WORKSPACE_ACTOR.actorKind
+  );
+}
+
 /** The shipped host has one local owner and, when enabled, one verified A2A service. */
 export function localWorkspaceMembership(
   workspaceId: string,
@@ -13,8 +22,7 @@ export function localWorkspaceMembership(
   const local: WorkspaceMembership = {
     version: 1,
     workspaceId,
-    actorId: 'local-owner',
-    actorKind: 'local',
+    ...LOCAL_WORKSPACE_ACTOR,
     owner: ANONYMOUS_LOCAL_OWNER,
     membershipRevision: 'local-owner-v1',
     capabilities: ['workspace:use', 'workspace:manage', 'deployment:operate'],

@@ -16,7 +16,11 @@
 
   import { AGENT_EDITOR_COPY } from '../../app/copy/agents.ts';
   import { router } from '../../lib/router.svelte.ts';
-  import { modelDisplayName, providerDisplayName } from '../settings/models/format-model.ts';
+  import {
+    modelDisplayName,
+    modelVendorName,
+    providerDisplayName,
+  } from '../settings/models/format-model.ts';
   import { abilitiesOf, abilitiesSentence, type ModelChoice } from './agent-editor-models.ts';
   import type { AgentEditorState } from './agent-editor-state.svelte.ts';
 
@@ -53,9 +57,11 @@
   function optionOf(choice: ModelChoice, group: string): ComboboxOption {
     const description =
       choice.unavailable === undefined ? abilityLine(choice) : copy.reasons[choice.unavailable];
+    const vendor = modelVendorName(choice.model);
     return {
       value: choice.value,
       label: modelDisplayName(choice.model),
+      ...(vendor === undefined ? {} : { suffix: vendor }),
       group,
       ...(description === '' ? {} : { description }),
       ...(choice.unavailable === undefined ? {} : { disabled: true }),
@@ -72,6 +78,7 @@
     if (text === '' || query === selectedLabel) return true;
     return (
       option.label.toLowerCase().includes(text) ||
+      (option.suffix?.toLowerCase().includes(text) ?? false) ||
       (option.description?.toLowerCase().includes(text) ?? false)
     );
   }
@@ -105,15 +112,6 @@
 
   const chosen = $derived(editor.chosenModel);
   const abilities = $derived(chosen?.row === undefined ? undefined : abilitiesOf(chosen.row));
-
-  /** Follows the link in the app's router, unless the click asks for a new tab. */
-  function openSettings(event: MouseEvent): void {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
-      return;
-    }
-    event.preventDefault();
-    router.navigate(SETTINGS_MODELS_PATH);
-  }
 </script>
 
 <div class="weft-agent-model">
@@ -123,6 +121,9 @@
     description={AGENT_EDITOR_COPY.modelDescription}
     placeholder={loadFailed ? newCopy.modelsFailed.placeholder : AGENT_EDITOR_COPY.modelPlaceholder}
     required
+    presentation="picker"
+    searchPlaceholder={copy.searchPlaceholder}
+    matchCountVisible
     {error}
     {options}
     filter={filterOption}
@@ -168,12 +169,12 @@
   {#if unconnected.length > 0}
     <p class="weft-agent-model__hint" data-testid="agent-model-unconnected">
       {copy.unconnectedLead(unconnected)}
-      <a href={router.href(SETTINGS_MODELS_PATH)} onclick={openSettings}>{copy.settingsLink}</a>.
+      <a href={router.href(SETTINGS_MODELS_PATH)}>{copy.settingsLink}</a>.
     </p>
   {:else}
     <p class="weft-agent-model__hint" data-testid="agent-model-not-listed">
       {newCopy.notListed}
-      <a href={router.href(SETTINGS_MODELS_PATH)} onclick={openSettings}>{copy.settingsLink}</a>
+      <a href={router.href(SETTINGS_MODELS_PATH)}>{copy.settingsLink}</a>
     </p>
   {/if}
 </div>

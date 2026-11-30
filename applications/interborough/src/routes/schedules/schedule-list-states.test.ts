@@ -316,6 +316,66 @@ describe('a read in progress (row 70s)', () => {
     expect(container.textContent).toContain(SCHEDULE_COPY.stillLoading);
   });
 
+  test('Cancel stops only the first read, and Try again ignores its late answer', async () => {
+    jest.useFakeTimers();
+    const late = Promise.withResolvers<Response>();
+    let firstListSignal: AbortSignal | null | undefined;
+    let retries = false;
+    restoreFetch = installFetchImplementation((_input, init) => {
+      const body =
+        typeof init?.body === 'string'
+          ? (JSON.parse(init.body) as { method?: unknown; id?: unknown })
+          : {};
+      if (body.method !== 'weft.schedules.list') return new Promise<Response>(() => {});
+      if (!retries) {
+        firstListSignal = init?.signal;
+        return late.promise;
+      }
+      return Promise.resolve(
+        Response.json({ jsonrpc: '2.0', id: body.id, result: { items: [], total: 0 } }),
+      );
+    });
+    router.navigate('/schedules?status=paused', { replace: true });
+    const { container, findByRole } = render(IndexHarness, {
+      props: {
+        client: new HttpClient({ baseUrl: 'http://localhost/api' }),
+        externalBureau: true,
+      },
+    });
+    flushSync();
+    advance(LIST_STILL_LOADING_MILLISECONDS);
+
+    const cancel = within(container).getByRole('button', { name: 'Cancel' });
+    expect(cancel.classList.contains('button-variant-ghost')).toBe(true);
+    await fireEvent.click(cancel);
+    flushSync();
+    expect(
+      await findByRole('heading', { level: 2, name: SCHEDULE_COPY.loadStopped.title }),
+    ).not.toBeNull();
+    expect(firstListSignal?.aborted).toBe(true);
+    expect(window.location.search).toContain('status=paused');
+
+    retries = true;
+    await fireEvent.click(within(container).getByRole('button', { name: 'Try again' }));
+    expect(
+      await findByRole('heading', { level: 2, name: SCHEDULE_COPY.empty.title }),
+    ).not.toBeNull();
+
+    late.resolve(
+      Response.json({
+        jsonrpc: '2.0',
+        id: 'late-schedules',
+        result: { items: [scheduleFixture('late', 'agentRun')], total: 1 },
+      }),
+    );
+    await waitFor(() => {
+      expect(
+        within(container).getByRole('heading', { level: 2, name: SCHEDULE_COPY.empty.title }),
+      ).not.toBeNull();
+      expect(rows(container)).toHaveLength(0);
+    });
+  });
+
   test('keeps the filters the address already applies as chips', async () => {
     jest.useFakeTimers();
     restoreFetch = installFetchImplementation(() => new Promise<Response>(() => {}));

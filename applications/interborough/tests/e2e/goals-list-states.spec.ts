@@ -11,11 +11,14 @@
 import type { Page, Route } from '@playwright/test';
 
 import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
+import { readSampleWorldRecords } from '../../fixtures/sample-world-records.ts';
+import { COST_COPY } from '../../src/app/copy/cost.ts';
 import { GOALS_COPY } from '../../src/app/copy/goals.ts';
-import { isBureauCall } from './bureau-answer-support.ts';
+import { isBureauCall, rewriteBureauAnswer } from './bureau-answer-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
+import { readBoxes } from './read-boxes.ts';
 
 test.use({ baseURL: E2E_SHOWCASE_URL, timezoneId: SAMPLE_TIME_ZONE });
 
@@ -34,6 +37,31 @@ test('Cinder choice facet control on Goals /goals', async ({ page }) => {
   });
 });
 const WIDTHS = [1280, 375] as const;
+const PHONE_GOAL_WIDTHS = [320, 375] as const;
+const LONG_CHECK =
+  'waiting for approval from the accounting team before the refund can be issued to the customer and the case can be closed in the ledger';
+const PHONE_COST = 7.2;
+
+type Json = Record<string, unknown>;
+
+/** Makes one real list goal active, long-checked, and partially priced for the phone row witness. */
+function phoneGoal(goal: Json): Json {
+  const attempts = (goal['attempts'] as Json[] | undefined) ?? [];
+  return {
+    ...goal,
+    status: 'running',
+    cancellation: null,
+    validator: { name: 'contains-phrase', version: '1' },
+    validatorConfiguration: { phrase: LONG_CHECK },
+    attempts: attempts.map((attempt, index) => ({
+      ...attempt,
+      usage: {
+        ...(attempt['usage'] as Json | undefined),
+        costUsd: index === 0 ? PHONE_COST : null,
+      },
+    })),
+  };
+}
 
 /** Holds every `bureau.goals.list` call until the returned function is called. */
 async function holdGoalsList(page: Page): Promise<() => void> {
@@ -53,6 +81,19 @@ async function skeletonDrawn(page: Page): Promise<void> {
   const main = page.locator('main');
   await expect(main.getByTestId('goal-loading-row')).toHaveCount(3);
   await expect(main.getByTestId('goal-loading-attempts').first()).toBeVisible();
+}
+
+async function matchingNarrowControlGeometry(page: Page): Promise<void> {
+  const geometry = await page
+    .getByRole('search', { name: GOALS_COPY.filtersLabel })
+    .evaluate((bar) => {
+      const status = bar.querySelector<HTMLElement>('.cinder-filter-bar__segments-select button');
+      const filter = bar.querySelector<HTMLElement>('.cinder-filter-bar__menu-button');
+      if (status === null || filter === null)
+        throw new Error('The narrow filter controls are missing.');
+      return [status.getBoundingClientRect().height, filter.getBoundingClientRect().height];
+    });
+  expect(geometry[0]).toBe(geometry[1]);
 }
 
 for (const width of WIDTHS) {
@@ -85,3 +126,97 @@ for (const width of WIDTHS) {
     });
   });
 }
+
+for (const width of PHONE_GOAL_WIDTHS) {
+  test(`/goals keeps an active cost-bearing Check before cost at ${String(width)} pixels (COR-2425 AC1)`, async ({
+    page,
+  }) => {
+    const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
+    await rewriteBureauAnswer(page, 'bureau.goals.list', (result) => ({
+      ...result,
+      goals: ((result['goals'] as Json[] | undefined) ?? []).map((goal) =>
+        String(goal['goalRunId']) === world.goals.summarizeRefunds ? phoneGoal(goal) : goal,
+      ),
+    }));
+    await page.clock.setFixedTime(SAMPLE_NOW);
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/goals');
+
+    const row = page.locator(`main [data-goal="${world.goals.summarizeRefunds}"]`);
+    const meta = row.locator('.cinder-stacked-list-item__meta');
+    const check = row.getByTestId('goal-check');
+    const cost = row.getByTestId('goal-cost');
+    await expect(row).toHaveAttribute('data-status', 'running');
+    await expect(meta).toContainText('Tool runner');
+    await expect(meta).toContainText('2 of 5');
+    await expect(meta).not.toContainText(COST_COPY.atLeast('$7.20'));
+    await expect(cost).toHaveText(COST_COPY.atLeast('$7.20'));
+    await expect(check).toContainText(LONG_CHECK);
+
+    const boxes = await readBoxes(page, { meta, check, cost });
+    expect(boxes.meta.y).toBeLessThan(boxes.check.y);
+    expect(boxes.check.y).toBeLessThan(boxes.cost.y);
+    const truncation = await check.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return {
+        overflow: style.overflow,
+        textOverflow: style.textOverflow,
+        whiteSpace: style.whiteSpace,
+        clipped: element.scrollWidth > element.clientWidth,
+      };
+    });
+    expect(truncation).toEqual({
+      overflow: 'hidden',
+      textOverflow: 'ellipsis',
+      whiteSpace: 'nowrap',
+      clipped: true,
+    });
+    await captureForDesignReview(page, {
+      route: '/goals',
+      state: 'active cost-bearing goal check before cost',
+      source: SOURCE,
+    });
+  });
+}
+
+test('/goals removes the folded Agent filter and retains Gave up (68j)', async ({ page }) => {
+  await page.clock.setFixedTime(SAMPLE_NOW);
+  await page.setViewportSize({ width: 375, height: 900 });
+  await page.goto('/goals?status=gave-up&agent=tool-runner');
+  const filters = page.getByRole('search', { name: GOALS_COPY.filtersLabel });
+  const menuButton = filters.locator('.cinder-filter-bar__menu-button');
+
+  await expect(menuButton).toHaveAttribute('aria-label', 'Filter, 1 applied');
+  await matchingNarrowControlGeometry(page);
+  const clearAll = page.getByRole('button', { name: 'Clear filters' });
+  await expect(clearAll).toBeVisible();
+  await expect(clearAll.locator('xpath=ancestor::*[@data-cinder-placement][1]')).toHaveAttribute(
+    'data-cinder-placement',
+    'page',
+  );
+  const clearOffset = await clearAll.evaluate((button) => {
+    const state = button.closest<HTMLElement>('.cinder-empty-state');
+    if (state === null) throw new Error('The filtered empty state is incomplete.');
+    const buttonBox = button.getBoundingClientRect();
+    const stateBox = state.getBoundingClientRect();
+    return Math.abs(buttonBox.left + buttonBox.width / 2 - (stateBox.left + stateBox.width / 2));
+  });
+  expect(clearOffset).toBeLessThanOrEqual(1);
+  await captureForDesignReview(page, {
+    route: '/goals',
+    state: 'owner filtered goals',
+    source: SOURCE,
+  });
+  await menuButton.click();
+  const agent = page
+    .locator('.cinder-filter-bar__menu-row')
+    .filter({ has: page.locator('.cinder-filter-bar__menu-label', { hasText: 'Agent' }) });
+  await expect(agent).toContainText('Tool runner');
+  await agent.click();
+  const clear = page.getByRole('button', { name: 'Clear Agent filter' });
+  await expect(clear).toBeVisible();
+  await clear.click();
+  await expect(page).toHaveURL(/\/goals\?status=gave-up$/);
+  await expect(menuButton).toHaveAttribute('aria-label', 'Filter');
+  await expect(agent).toBeFocused();
+});

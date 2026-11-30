@@ -1,0 +1,34 @@
+{
+  "issue": "COR-2821",
+  "branch": "worktree-wf_e67c0c7d-4e1-2",
+  "checkedAt": "563c91ff61a7df012bfbd5d532cfa65ba47c4ff9",
+  "briefVersion": "55259b8cb81f",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "matrices unchanged; await proxy.ingressAborted before drain"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "existing cases pass unchanged, 29 pass in focused checks"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "no assertions altered"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "focused checks ran the file, exit 0"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "refund-https-proxy-withheld-abort.integration.test.ts withholds the abort inside refundScenario at the default 120000 ms guard; ScenarioHangError and onHang cleanup asserted; proxy idleTimeout 0 so Bun's 10 s idle close cannot raise a false abort; no private guard remains"
+    }
+  ]
+}

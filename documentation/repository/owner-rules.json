@@ -55,9 +55,9 @@
     },
     {
       "id": "one-empty-state-layout",
-      "rule": "Every empty state is Cinder's EmptyState in its one layout: no hand-rolled empty-state markup and no layout, size or align variant.",
-      "date": "2026-11-19",
-      "source": "Owner review of the live app, 2026-11-19, six different empty-state patterns (chef-sdlc-architecture-review-2026-11-19-corrections.md, sections 1 and 2)",
+      "rule": "Every empty state is Cinder's EmptyState. One inside content sits on the content's leading edge; only placement=\"page\", for a whole route or a dialog, centres. There is no layout, size or align variant.",
+      "date": "2026-11-25",
+      "source": "Owner decision 2026-11-25, Temporal UI empty-state review: start in content, centred on a full page",
       "guard": {
         "script": "applications/interborough/scripts/check-empty-state-layout.ts",
         "test": "applications/interborough/scripts/check-empty-state-layout.test.ts",

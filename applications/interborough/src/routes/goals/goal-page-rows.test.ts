@@ -112,7 +112,7 @@ function sayHello(): Goal {
 }
 
 /** The captioned working goal (Nov 2): attempt 2's result is being checked. */
-function checkingRefunds(finishReason: string | null = null): Goal {
+function checkingRefunds(finishReason: string | null = null, withFeedback = false): Goal {
   return goalFixture('summarize-open-refunds', {
     agentName: 'tool-runner',
     identity: { name: 'Summarize open refunds', version: '1' },
@@ -128,6 +128,7 @@ function checkingRefunds(finishReason: string | null = null): Goal {
         status: 'failed',
         startedAt: '2026-11-02T16:41:00.000Z',
         completedAt: '2026-11-02T16:43:05.000Z',
+        feedback: withFeedback ? 'Summary listed 3 of 4 refunds waiting for approval' : null,
       }),
       goalAttemptFixture('working-2', {
         attemptIndex: 1,
@@ -380,16 +381,31 @@ describe('the attempts of a goal that gave up (rows 67i and 67l)', () => {
     ]);
   });
 
-  test('have a neutral note that says when it gave up, and opens its last attempt', () => {
+  test('have a neutral note with the attempts made, and opens its last attempt', () => {
     const note = goalNote(draftReleaseNotes(), { zone: ZONE, liveWait: undefined });
     expect(note?.tone).toBe('neutral');
     expect(note?.text).toBe(
-      'Gave up on Fri, Oct 30 at 8:21 AM, after 5 of 5 attempts. None of them met the check.',
+      'Gave up after 5 attempts. The check was never met. Open the last attempt to see what the agent produced, or start again with the same prompt and check.',
     );
     expect(note?.link).toEqual({
       label: 'Open attempt 5',
       target: { kind: 'run', runId: 'release-notes-5' },
     });
+  });
+
+  test('does not offer next-step guidance when it has no last attempt to open', () => {
+    const goal = draftReleaseNotes();
+    const note = goalNote(
+      {
+        ...goal,
+        attempts: [],
+        closedAt: null,
+        usage: { ...goal.usage, attempts: 0 },
+      },
+      { zone: ZONE, liveWait: undefined },
+    );
+    expect(note?.text).toBe('Gave up after 0 attempts. The check was never met.');
+    expect(note?.link).toBeUndefined();
   });
 
   test('have Details with the check once, in words with its validator beneath, the agent, the limit, when it stops and when it was made (row 67m)', () => {
@@ -490,7 +506,7 @@ describe('a goal that is done (rows 67t, 67u and 67v)', () => {
 
 describe('a goal whose result is being checked (rows 67w, 67x and 67y)', () => {
   test('lists attempt 2 as Running, checking the result, with what the agent took', () => {
-    const rows = attemptRows(checkingRefunds(), {
+    const rows = attemptRows(checkingRefunds(null, true), {
       agent: 'Tool runner',
       zone: ZONE,
       now: 0,
@@ -498,7 +514,11 @@ describe('a goal whose result is being checked (rows 67w, 67x and 67y)', () => {
     });
     expect(rows.map((row) => [row.title, row.word, row.lineTwo])).toEqual([
       ['Attempt 2', 'Running, checking the result', 'Tool runner, Agent took 1 min 12 s'],
-      ['Attempt 1', 'Check not met', 'Tool runner, took 2 min 5 s'],
+      [
+        'Attempt 1',
+        'Check not met',
+        'Tool runner, took 2 min 5 s, summary listed 3 of 4 refunds waiting for approval',
+      ],
     ]);
   });
 

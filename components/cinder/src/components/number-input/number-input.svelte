@@ -47,6 +47,7 @@
     class: className,
     adornment,
     size,
+    quietBorder,
     commitWhileTyping = false,
     onValueChange,
     onblur: consumerBlur,
@@ -507,6 +508,7 @@
     required={resolvedRequired}
     class="cinder-number-input__input"
     groupClassName="cinder-number-input"
+    {...quietBorder === undefined ? {} : { quietBorder }}
     {...rest}
     type="text"
     role="spinbutton"

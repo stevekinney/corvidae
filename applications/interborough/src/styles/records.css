@@ -7,6 +7,16 @@
   min-width: 0;
 }
 
+/* A stacked records list stays on the readable 60rem measure at the leading gutter. Its right
+ * outlet padding holds the rest of a wide desktop, so the header and every row share that measure. */
+.weft-shell-outlet[data-width='list'] {
+  --weft-outlet-list-width: 60rem;
+  padding-inline-end: max(
+    var(--weft-outlet-gutter),
+    calc(100% - var(--weft-outlet-list-width) - var(--weft-outlet-gutter))
+  );
+}
+
 @media (min-width: 90rem) {
   .ib-records[data-page='checks'] {
     max-inline-size: var(--cinder-content-width);
@@ -15,7 +25,7 @@
 
 /* Keep names and right-aligned row facts within the view’s readable measure. */
 .ib-records__bounded-list {
-  max-inline-size: 60rem;
+  max-inline-size: var(--weft-outlet-list-width, 60rem);
 }
 
 /* Count, filters, primary action: one row that wraps instead of widening the page. */

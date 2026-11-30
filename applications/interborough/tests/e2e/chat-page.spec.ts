@@ -16,6 +16,7 @@ import {
   SAMPLE_TIME_ZONE,
 } from '../../fixtures/sample-now.ts';
 import { SAMPLE_WORLD_THREADS } from '../../fixtures/sample-world-records.ts';
+import { CHAT_COPY } from '../../src/app/copy/chat.ts';
 import { hideModelPicker, revealSettings } from './chat-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
@@ -576,6 +577,11 @@ test.describe('an open chat while the server does not answer (16y, 18e)', () => 
         .filter({ hasText: 'Retries when you’re back online.' })
         .first(),
     ).toBeVisible();
+    await captureForDesignReview(page, {
+      route: '/chats/:chat',
+      state: 'server unreachable, failed message details',
+      source: SOURCE,
+    });
     await page.keyboard.press('Escape');
     const newChat = page.getByRole('link', { name: 'New chat' }).first();
     await expect(newChat).toHaveAttribute('aria-disabled', 'true');
@@ -592,6 +598,79 @@ test.describe('an open chat while the server does not answer (16y, 18e)', () => 
       state: 'server unreachable',
       source: SOURCE,
     });
+  });
+});
+
+test.describe('an open chat whose message send fails while it remains online (17l)', () => {
+  test('keeps the message, explains the online failure, and retries the one unsent request', async ({
+    page,
+    pageErrors,
+  }) => {
+    pageErrors.expectEvery({
+      pattern: loggedFailedResponse(503, /\/jsonrpc/),
+      reason: 'the test answers only the message send with a retryable server failure',
+    });
+    await connectProvider(page);
+    const sentAt = SAMPLE_NOW_MILLISECONDS - 60_000;
+    await page.clock.pauseAt(SAMPLE_NOW);
+    await page.clock.setSystemTime(sentAt);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const inputBodies: unknown[] = [];
+    await page.route('**/jsonrpc', async (route) => {
+      const body = JSON.parse(route.request().postData() ?? '{}') as { method?: string };
+      if (body.method !== 'bureau.contexts.input') {
+        await route.fallback();
+        return;
+      }
+      inputBodies.push(body);
+      if (inputBodies.length === 1) {
+        await route.fulfill({ status: 503, json: { error: 'Temporarily unavailable.' } });
+        return;
+      }
+      await route.fallback();
+    });
+    await page.goto(`/chats/${SAMPLE_WORLD_THREADS.refund}`);
+
+    const approval = page.locator('[data-approval-decision]');
+    await expect(approval).toBeVisible();
+    const followUp = 'Also look up order 4398, the same carrier.';
+    const composerBox = page.getByRole('textbox', { name: /^Message/ });
+    await composerBox.fill(followUp);
+    await composerBox.press('Enter');
+    const upNext = page.locator('[data-chat-follow-up-drawer]');
+    await expect(upNext).toContainText(followUp);
+    await upNext.getByRole('button', { name: 'Send now instead' }).click();
+
+    const conversation = conversationArea(page);
+    const message = conversation.getByText(followUp, { exact: true });
+    await expect(message).toBeVisible();
+    await expect(conversation.getByRole('status').filter({ hasText: 'Not sent' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Connection problem' })).toHaveCount(0);
+    const detailsButton = conversation.getByRole('button', { name: 'Not sent: details' });
+    await detailsButton.focus();
+    await expect(detailsButton).toBeFocused();
+    await detailsButton.click();
+    const details = page
+      .getByRole('dialog')
+      .or(page.getByRole('group'))
+      .filter({ hasText: CHAT_COPY.notSent.online })
+      .first();
+    await expect(details).toContainText(CHAT_COPY.notSent.online);
+    const retry = details.getByRole('button', { name: 'Retry', exact: true });
+    await expect(retry).toBeEnabled();
+    await expect(composerBox).toBeEditable();
+    await expect(conversation.getByRole('button', { name: 'Send message' })).toBeVisible();
+    await captureForDesignReview(page, {
+      route: '/chats/:chat',
+      state: 'online failed message details',
+      source: SOURCE,
+    });
+
+    await retry.click();
+    await expect.poll(() => inputBodies.length).toBe(2);
+    const messages = inputBodies.map((body) => JSON.stringify(body));
+    expect(messages).toHaveLength(2);
+    for (const body of messages) expect(body).toContain(followUp);
   });
 });
 

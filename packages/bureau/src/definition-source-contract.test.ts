@@ -15,7 +15,7 @@ import {
   createS3ObjectOperations,
   createSigV4Presigner,
   type S3ObjectStoreOperations,
-} from '@lostgradient/object-store';
+} from '@lostgradient/hoard';
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { createS3TestServer } from '@lostgradient/testing/s3-server';
 import { afterEach, describe, expect, it } from 'bun:test';

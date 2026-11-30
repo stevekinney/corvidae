@@ -40,10 +40,11 @@
     FormActions,
     FormSection,
     Input,
-    Textarea,
     Toggle,
   } from '@lostgradient/cinder';
+  import { MarkdownEditor } from '@lostgradient/editor';
   import { Check, X } from '@lucide/svelte';
+  import { tick } from 'svelte';
 
   import { AGENT_EDITOR_COPY } from '../../app/copy/agents.ts';
   import { agentTabPath } from '../../lib/agent-paths.ts';
@@ -51,7 +52,6 @@
   import { router } from '../../lib/router.svelte.ts';
   import { referenceSizeText } from '../agents/agent-presentation.ts';
   import { AGENT_EDITOR_FORM_ID } from './agent-editor-form-id.ts';
-  import { followInApp } from './agent-editor-links.ts';
   import type { AgentEditorState } from './agent-editor-state.svelte.ts';
   import AgentEditorEffortField from './agent-editor-effort-field.svelte';
   import AgentEditorModelField from './agent-editor-model-field.svelte';
@@ -103,6 +103,18 @@
   const creating = $derived(editor.mode === 'create');
   const errors = $derived(editor.shownErrors);
   const accessPath = $derived(agentTabPath(editor.identifier, 'access'));
+  let referencesSection = $state<HTMLElement | undefined>(undefined);
+
+  // The Instructions tab links here after the editor has mounted. A query survives the app router
+  // (which does not own hash fragments) and keeps this navigable on a reload.
+  $effect(() => {
+    if (router.search.get('section') !== 'references' || referencesSection === undefined) return;
+    void tick().then(() => {
+      referencesSection?.scrollIntoView({ block: 'start' });
+      referencesSection?.focus();
+      return undefined;
+    });
+  });
 
   /** The size of the reference document at `path` as its row says it, or `undefined` when the Bureau did not say. */
   function sizeOf(path: string): string | undefined {
@@ -219,53 +231,61 @@
   <FormSection
     heading={copy.sections.instructions}
     meta={`${newCopy.instructionsFormat}, ${newCopy.wordCount(editor.instructionWords)}`}
+    metaAlign="end"
     columns={1}
   >
-    <Textarea
+    <MarkdownEditor
       id="agent-instructions"
-      aria-label={copy.instructionsLabel}
-      description={copy.instructionsDescription}
-      variant="code"
-      rows={8}
+      label={copy.instructionsLabel}
+      aria-describedby="agent-instructions-description"
+      mode="source"
+      modeToggleVisible={false}
+      toolbarEnabled={false}
+      sourceHighlighting
       readonly={saving}
       bind:value={editor.instructions}
     />
+    <p id="agent-instructions-description" class="weft-agent-form__note">
+      {copy.instructionsDescription}
+    </p>
   </FormSection>
 
   {#if !creating}
     <!-- Read with every chat. A document is taken off the list with the next save (row 41t). -->
-    <FormSection
-      heading={copy.edit.references.heading}
-      meta={copy.edit.references.note}
-      columns={1}
-    >
-      {#if editor.referencesKept.length === 0}
-        <p class="weft-agent-form__note" data-testid="agent-no-references">
-          {copy.edit.references.none}
-        </p>
-      {:else}
-        <ul class="weft-agent-form__references" data-testid="agent-references">
-          {#each keyedByOccurrence(editor.referencesKept, (path) => path) as { key, item: path } (key)}
-            {@const size = sizeOf(path)}
-            <li class="weft-agent-form__reference">
-              <code>{path}</code>
-              {#if size !== undefined}<span class="weft-agent-form__note">{size}</span>{/if}
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                iconOnly
-                aria-label={copy.edit.references.removeLabel(path)}
-                disabled={saving}
-                onclick={() => editor.removeReference(path)}
-              >
-                <X size={14} aria-hidden="true" />
-              </Button>
-            </li>
-          {/each}
-        </ul>
-      {/if}
-    </FormSection>
+    <div id="agent-reference-documents" tabindex="-1" bind:this={referencesSection}>
+      <FormSection
+        heading={copy.edit.references.heading}
+        meta={copy.edit.references.note}
+        columns={1}
+      >
+        {#if editor.referencesKept.length === 0}
+          <p class="weft-agent-form__note" data-testid="agent-no-references">
+            {copy.edit.references.none}
+          </p>
+        {:else}
+          <ul class="weft-agent-form__references" data-testid="agent-references">
+            {#each keyedByOccurrence(editor.referencesKept, (path) => path) as { key, item: path } (key)}
+              {@const size = sizeOf(path)}
+              <li class="weft-agent-form__reference">
+                <code>{path}</code>
+                {#if size !== undefined}<span class="weft-agent-form__note">{size}</span>{/if}
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  iconOnly
+                  aria-label={copy.edit.references.removeLabel(path)}
+                  disabled={saving}
+                  onclick={() => editor.removeReference(path)}
+                >
+                  <X size={14} aria-hidden="true" />
+                </Button>
+              </li>
+            {/each}
+          </ul>
+        {/if}
+      </FormSection>
+    </div>
   {/if}
 
   {#if creating && !editor.catalogMissing && editor.toolChoices.length === 0}
@@ -294,16 +314,13 @@
     <FormSection heading={copy.sections.tools} columns={1}>
       <p class="weft-agent-form__note" data-testid="agent-tools-summary">
         {copy.edit.tools.count(editor.chosenTools.length)}
-        {copy.edit.tools.changeLead}<a
-          href={router.href(accessPath)}
-          onclick={(event) => followInApp(event, accessPath)}>{copy.edit.tools.accessTab}</a
+        {copy.edit.tools.changeLead}<a href={router.href(accessPath)}>{copy.edit.tools.accessTab}</a
         >{copy.edit.tools.changeTail}
       </p>
       <p class="weft-agent-form__note" data-testid="agent-guardrails-summary">
         {copy.edit.guardrails.summary(editor.guardrailIds, spendLimit)}
-        {copy.edit.guardrails.changeLead}<a
-          href={router.href(accessPath)}
-          onclick={(event) => followInApp(event, accessPath)}>{copy.edit.guardrails.accessTab}</a
+        {copy.edit.guardrails.changeLead}<a href={router.href(accessPath)}
+          >{copy.edit.guardrails.accessTab}</a
         >{copy.edit.guardrails.changeTail}
       </p>
     </FormSection>

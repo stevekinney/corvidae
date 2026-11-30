@@ -5,12 +5,14 @@ import type {
   ProviderDefinition,
 } from '@lostgradient/operative/provider-kit';
 
-import { typesafeJev } from './decisions/typesafe-jev';
+import { typesafeJev, type TypesafePeerLoader } from './decisions/typesafe-jev';
 
 /** The configuration {@link typesafeProvider} accepts: the shared base, whose `apiKey` is required, and a replacement `fetch`. */
 export type TypesafeProviderConfiguration = ProviderConfigurationBase & {
   /** Replaces the global `fetch` for every request, which tests use to replay recorded responses. */
   readonly fetch?: typeof fetch;
+  /** Supplies bundled optional peers on runtimes without module resolution. */
+  readonly peerLoader?: TypesafePeerLoader;
 };
 
 /** The model name of the one catalog row, `typesafe/jev`. */
@@ -28,10 +30,13 @@ export const typesafeProvider = {
     if (apiKey === undefined || apiKey === '') {
       throw new TypeError('The typesafe provider needs an apiKey.');
     }
-    return typesafeJev({
-      apiKey,
-      ...(configuration.fetch === undefined ? {} : { fetch: configuration.fetch }),
-    });
+    return typesafeJev(
+      {
+        apiKey,
+        ...(configuration.fetch === undefined ? {} : { fetch: configuration.fetch }),
+      },
+      configuration.peerLoader,
+    );
   },
 } as const satisfies ProviderDefinition<'typesafe', TypesafeProviderConfiguration>;
 

@@ -194,8 +194,20 @@
    * rows end in text actions, a block the height of a small button where the button goes. */
   .cinder-skeleton-grouped {
     overflow: hidden;
+    position: relative;
     border-radius: var(--cinder-radius-surface);
     background: var(--cinder-surface-raised);
+  }
+
+  /* The placeholder draws the GroupedList's page edge, so nothing changes when the list arrives
+     (COR-2697). On an overlay, so it takes no layout. */
+  .cinder-skeleton-grouped::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    border: var(--cinder-border-width) solid var(--_cinder-page-edge);
   }
 
   @media (forced-colors: active) {

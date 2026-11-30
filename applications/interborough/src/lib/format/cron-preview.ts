@@ -15,7 +15,14 @@
  */
 import { CronExpressionParser } from 'cron-parser';
 
-import type { ScheduleFire, ScheduleIntervalUnit, ScheduleValue } from '@lostgradient/cinder';
+import {
+  formatTimeOfDay,
+  type ScheduleFire,
+  type ScheduleIntervalUnit,
+  type ScheduleValue,
+} from '@lostgradient/cinder';
+
+import { zoneLabel } from './clock.ts';
 
 const MINUTE_MS = 60_000;
 
@@ -65,11 +72,14 @@ function nextIntervalFires(
 }
 
 /**
- * Formats a fire in the schedule's own zone, so "Weekdays at 9:00 AM Pacific Time" previews 9:00 AM:
+ * Formats a fire on the requested clock:
  * "Tue Nov 3, 9:00 AM", the weekday, month and day without a comma between them and the hour
  * without a leading zero (rows 74e and 74q).
  */
-function fireLabelFormatter(timeZone: string, zone: boolean): { format(date: Date): string } {
+function fireLabelFormatter(
+  timeZone: string,
+  zone: boolean,
+): { timeZone: string; format(date: Date): string } {
   const day = new Intl.DateTimeFormat(undefined, {
     weekday: 'short',
     month: 'short',
@@ -84,6 +94,7 @@ function fireLabelFormatter(timeZone: string, zone: boolean): { format(date: Dat
     ...(zone ? { timeZoneName: 'short' as const } : {}),
   });
   return {
+    timeZone: day.resolvedOptions().timeZone,
     format: (date) =>
       `${day
         .formatToParts(date)
@@ -104,22 +115,33 @@ function fireLabelFormatter(timeZone: string, zone: boolean): { format(date: Dat
  * and trusts `count` to be the positive integer `ScheduleValue` documents.
  * Labels are formatted in the value's zone. `options.zone` names that zone after a cron's time
  * ("Fri Nov 6, 11:00 AM CST", the workflow builder's row 65q); an interval counts elapsed time, so
- * its fires name none.
+ * its fires name none. A form can name the viewer's zone in `options.previewTimeZone` to put its
+ * clock first and show the schedule's time and zone in parentheses when they differ (rows 74s, 75f).
  */
 export function computeNextFires(
   value: ScheduleValue,
   count: number,
   from: Date = new Date(),
-  options: { readonly zone?: boolean } = {},
+  options: { readonly zone?: boolean; readonly previewTimeZone?: string | undefined } = {},
 ): ScheduleFire[] {
   const dates =
     'cron' in value
       ? nextCronFires(value.cron, value.timeZone, count, from)
       : nextIntervalFires(value.every.count, value.every.unit, count, from);
 
-  const formatter = fireLabelFormatter(value.timeZone, options.zone === true && 'cron' in value);
-  return dates.map((date) => ({
-    id: date.toISOString(),
-    label: formatter.format(date),
-  }));
+  const timeZone = 'cron' in value ? (options.previewTimeZone ?? value.timeZone) : value.timeZone;
+  const formatter = fireLabelFormatter(timeZone, options.zone === true && 'cron' in value);
+  const scheduleZone = { timeZone: value.timeZone };
+  const showScheduleTime =
+    timeZone !== value.timeZone &&
+    formatter.timeZone !==
+      new Intl.DateTimeFormat(undefined, scheduleZone).resolvedOptions().timeZone;
+
+  return dates.map((date) => {
+    const local = formatter.format(date);
+    const label = showScheduleTime
+      ? `${local} (${formatTimeOfDay(date, scheduleZone)} ${zoneLabel(date.getTime(), value.timeZone).replace(/ time$/, '')})`
+      : local;
+    return { id: date.toISOString(), label };
+  });
 }

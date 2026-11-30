@@ -82,7 +82,7 @@
     type Message,
   } from '@lostgradient/chat';
   import { parseStepRowIdentifier } from '@lostgradient/operative/message-identifiers';
-  import { CircleHelp, GitBranch, Workflow } from '@lucide/svelte';
+  import { ChevronDown, CircleHelp, GitBranch, Workflow } from '@lucide/svelte';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 
   import { useChatReadiness } from '../../app/chat-readiness.svelte.ts';
@@ -603,6 +603,9 @@
 
   // The settings share one revision, so while one is being changed the others wait for it.
   let steering = $state(false);
+  // Whether a new chat's list of other agents is cut off by the end of the scroll box (the phone
+  // says so in a band above the composer; `new-chat-choices.svelte` measures it).
+  let moreAgents = $state(false);
   // When the change the person made takes effect, as the line under the composer says it: which
   // setting, which value, and from when, which depends on whether a run is going.
   let appliesNote = $state<string | undefined>(undefined);
@@ -928,13 +931,6 @@
     return owner !== null && owner !== principal.subject ? SETTINGS.notYours : undefined;
   });
 
-  function openAgent(event: MouseEvent, name: string): void {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0)
-      return;
-    event.preventDefault();
-    router.navigate(agentPath(name));
-  }
-
   let route = $state<HTMLElement | undefined>();
   let head = $state<HTMLElement | undefined>();
   /** The header band's height on the route, for `.weft-chat-alerts` in `chat.css`. */
@@ -1249,18 +1245,6 @@
   const branchPoints = $derived(
     branchPointIds(session.conversation, session.streaming || session.attaching),
   );
-  /** A link in a line under a message (a memory record, a child run) opens its page inside the app. */
-  function openNoteLink(event: MouseEvent): void {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
-      return;
-    }
-    const link =
-      event.target instanceof Element ? event.target.closest('a[data-chat-note-link]') : null;
-    const href = link?.getAttribute('href');
-    if (href === null || href === undefined) return;
-    event.preventDefault();
-    router.navigate(href);
-  }
   const retryCommands = createPendingCommandKey();
 
   /** Replaces the latest completed answer through the host-owned Bureau operation. */
@@ -2427,7 +2411,6 @@
     {agent}
     agentLabel={agentLabel(agent, agents.data)}
     agentHref={router.href(agentPath(agent))}
-    onOpenAgent={(event) => openAgent(event, agent)}
     startedAt={context.data === undefined ? null : epochOf(context.data.createdAt)}
     lastActiveAt={context.data === undefined ? null : epochOf(context.data.updatedAt)}
     now={clock()}
@@ -2623,11 +2606,6 @@
               href={router.href(CHAT_READINESS_PATHS[chatMissing])}
               variant="primary"
               size="sm"
-              onclick={(event: MouseEvent) => {
-                if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-                event.preventDefault();
-                router.navigate(CHAT_READINESS_PATHS[chatMissing]);
-              }}
             >
               {CHAT_COPY.readiness[chatMissing].action}
             </Button>
@@ -2636,7 +2614,7 @@
       </div>
     {:else}
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-      <div class="weft-chat-surface" onclick={openNoteLink}>
+      <div class="weft-chat-surface">
         <Chat
           bind:this={chat}
           bind:hostQuestionDocked
@@ -2688,7 +2666,9 @@
           {...!readOnly && discardableRun !== undefined ? { onContinueTurn: resumeTurn } : {}}
           questionDock={dockedRequest === undefined ? undefined : hostQuestionDock}
           composerHeader={choosing && agent !== '' ? newChatHeader : undefined}
-          composerLead={choosing && (fromWorkflows || agent === '') ? newChatLead : undefined}
+          composerLead={choosing && (fromWorkflows || agent === '' || (phone.current && moreAgents))
+            ? newChatLead
+            : undefined}
           composerFooter={!choosing
             ? undefined
             : startFailure !== undefined
@@ -2774,7 +2754,6 @@
                 {#if note.kind === 'stopped' && note.failed === true}
                   {@const failedRunId = stoppedRunIdOf(note.id)}
                   {#if failedRunId !== undefined}
-                    <!-- `data-chat-note-link` opens it inside the app (`openNoteLink`). -->
                     <Link
                       color="inherit"
                       underline="always"
@@ -3070,6 +3049,7 @@
         blocked={composerStatus?.kind === 'blocked'}
         onChoose={chooseAgent}
         onExample={fillComposer}
+        onMoreChange={(more) => (moreAgents = more)}
       />
     {/snippet}
 
@@ -3103,6 +3083,26 @@
           />
         {/if}
       </div>
+      <!-- The list of agents continues past the end of the scroll box: said in a band of its own
+           above the composer, outside the box, so it covers none of the choices. -->
+      {#if phone.current && moreAgents}
+        <div class="ib-new-chat-more">
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onclick={() =>
+              document
+                .querySelector<HTMLElement>(
+                  '[data-testid="other-agents"] [data-agent]:last-of-type',
+                )
+                ?.scrollIntoView({ block: 'nearest' })}
+          >
+            {#snippet leadingIcon()}<ChevronDown aria-hidden="true" />{/snippet}
+            {CHAT_COPY.newChatWelcome.moreAgents}
+          </Button>
+        </div>
+      {/if}
     {/snippet}
 
     <!-- The agent a new chat is with, at the top of the composer. -->

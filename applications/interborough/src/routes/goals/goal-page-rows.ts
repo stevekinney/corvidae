@@ -367,7 +367,8 @@ export function goalNote(
       text = copy.note.done(last === undefined ? made : last.attemptIndex + 1, allowed, when);
       break;
     case 'exhausted':
-      text = copy.note.gaveUp(made, allowed, when);
+      text = copy.note.gaveUp(made);
+      if (link !== undefined) text = `${text} ${copy.note.gaveUpNextSteps}`;
       break;
     case 'canceled':
       text = copy.note.stopped(made, allowed, when);

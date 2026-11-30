@@ -61,7 +61,7 @@ export function readRootTokenNames(css: string): Set<string> {
  * `:root` block. Both prefixes are in scope — `--_cinder-*` is
  * documentation/tokens.md's own stated internal-token namespace (its intro:
  * "Internal-only custom properties use `--_cinder-*`"), so a completeness
- * check built on this helper (`completeness.test.ts`) must see internal
+ * check built on this helper (`completeness.slow.test.ts`) must see internal
  * declarations too, not just the public `--cinder-*` surface.
  */
 export function readRootTokenValues(css: string): Map<string, string> {

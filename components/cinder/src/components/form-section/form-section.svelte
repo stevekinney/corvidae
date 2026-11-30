@@ -22,8 +22,11 @@
     description,
     descriptionContent,
     meta,
+    metaAlign = 'inline',
     columns = 2,
+    gap = 'default',
     grouped = false,
+    borderTone = 'default',
     class: className,
     children,
   }: FormSectionProps = $props();
@@ -47,7 +50,10 @@
   <fieldset
     class={classNames('cinder-form-section', className)}
     data-columns={columnCount}
+    data-meta-align={metaAlign === 'end' ? metaAlign : undefined}
+    data-gap={gap}
     data-grouped={grouped ? 'true' : undefined}
+    data-cinder-border-tone={grouped ? borderTone : undefined}
   >
     {#if heading}
       <legend class="cinder-form-section__legend"
@@ -69,17 +75,28 @@
   <section
     class={classNames('cinder-form-section', className)}
     data-columns={columnCount}
+    data-meta-align={metaAlign === 'end' ? metaAlign : undefined}
+    data-gap={gap}
     data-grouped={grouped ? 'true' : undefined}
+    data-cinder-border-tone={grouped ? borderTone : undefined}
   >
     {#if heading && meta}
       <div class="cinder-form-section__title">
-        <svelte:element this={headingTag} class="cinder-form-section__heading">
+        <svelte:element
+          this={headingTag}
+          class="cinder-form-section__heading"
+          data-level={headingLevel}
+        >
           {heading}
         </svelte:element>
         <span class="cinder-form-section__meta">{meta}</span>
       </div>
     {:else if heading}
-      <svelte:element this={headingTag} class="cinder-form-section__heading">
+      <svelte:element
+        this={headingTag}
+        class="cinder-form-section__heading"
+        data-level={headingLevel}
+      >
         {heading}
       </svelte:element>
     {/if}

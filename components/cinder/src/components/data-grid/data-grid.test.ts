@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, mock, test } from 'bun:test';
 import type { Component } from 'svelte';
 
-import { setupHappyDom } from '@lostgradient/testing';
+import { setupHappyDom, stubPrototypeMethod } from '@lostgradient/testing';
 import { getDataGridColumnValue } from './_internal/column-model.svelte.ts';
 import type { DataGridColumnDef, DataGridProps } from './data-grid.types.ts';
 
@@ -161,14 +161,15 @@ describe('DataGrid', () => {
   });
 
   test('scrolls the active descendant into view after keyboard navigation', async () => {
-    const originalScrollIntoView = Element.prototype.scrollIntoView;
     const scrollCalls: Array<{ id: string; options: ScrollIntoViewOptions | boolean | undefined }> =
       [];
-    Element.prototype.scrollIntoView = function scrollIntoView(
-      options?: ScrollIntoViewOptions | boolean,
-    ) {
-      scrollCalls.push({ id: (this as HTMLElement).id, options });
-    };
+    const restoreScrollIntoView = stubPrototypeMethod(
+      Element.prototype,
+      'scrollIntoView',
+      function scrollIntoView(this: Element, options?: ScrollIntoViewOptions | boolean) {
+        scrollCalls.push({ id: (this as HTMLElement).id, options });
+      },
+    );
 
     try {
       const { container } = render(OrderDataGrid, {
@@ -192,7 +193,7 @@ describe('DataGrid', () => {
         { id: firstRowCells[1]?.id ?? '', options: { block: 'nearest', inline: 'nearest' } },
       ]);
     } finally {
-      Element.prototype.scrollIntoView = originalScrollIntoView;
+      restoreScrollIntoView();
     }
   });
 

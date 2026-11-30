@@ -130,6 +130,8 @@ export type NavigationProtocol = {
       keepView?: boolean;
       /** Update the URL and history state without replacing the rendered branch. */
       shallow?: boolean;
+      /** Skip this navigation while an earlier document navigation is still pending. */
+      onlyIfIdle?: boolean;
       /** State associated with the history entry. */
       state?: Record<string, unknown>;
     },

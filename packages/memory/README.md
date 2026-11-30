@@ -1,5 +1,7 @@
 # Memory
 
+This package runs on Cloudflare Workers with `nodejs_compat`. The file synchronizer requires a filesystem and is excluded from Worker use.
+
 `@lostgradient/memory` provides persistent recall for [Bureau](../bureau/README.md) agents. It defines the memory API, storage contracts, embedding-backed retrieval, hybrid search, ingestion helpers, runtime hooks, identity primitives, and tool surfaces for storing, recalling, and forgetting memory. Its governed surface adds principal-aware authorization, write and recall admission, retention, legal hold, and receipted deletion for memory that more than one principal shares.
 
 ## Workspace usage

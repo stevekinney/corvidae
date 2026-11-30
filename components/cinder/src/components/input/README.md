@@ -48,6 +48,7 @@ Single-line text input with support for labels, addons, validation states, and h
 | `labelVisible` | `boolean` | no | `true` | Whether the `label` is visibly rendered. Set `false` to visually hide it while keeping it programmatically associated. |
 | `leadingInteractive` | `boolean` | no | — | When true, the leading adornment is interactive and included in the accessibility tree. Default `false`. |
 | `optional` | `boolean` | no | — | Appends "Optional" to the visible label. Do not combine with `required`; required wins. |
+| `quietBorder` | `boolean` | no | `false` | Uses Cinder's opt-in quiet resting boundary for an outlined control in a dense settings surface. It remains at least 3:1 against both adjacent surfaces; hover, focus, invalid, disabled, and high-contrast states keep their standard treatments. |
 | `required` | `boolean` | no | — | Marks the input as required for form validation, matching the native `required` attribute. |
 | `size` | `"sm"` \| `"md"` \| `"lg"` | no | `"md"` | Height step from the shared `--cinder-control-height-*` scale: `sm` 28px, `md` 32px, `lg` 40px, the same heights as a Button of that size. Replaces the native character-width `size` attribute, which Cinder does not forward; set a width with CSS instead. |
 | `trailingInteractive` | `boolean` | no | — | When true, the trailing adornment is interactive and included in the accessibility tree. Default `false`. |

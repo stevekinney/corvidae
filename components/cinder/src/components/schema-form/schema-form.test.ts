@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import { requiredInstance, setupHappyDom } from '@lostgradient/testing';
+import { requiredInstance, setupHappyDom, stubPrototypeMethod } from '@lostgradient/testing';
 
 setupHappyDom();
 
@@ -231,13 +231,14 @@ describe('SchemaForm', () => {
     const onsubmitCalls: unknown[] = [];
     const disabledStatesAtFocus: boolean[] = [];
     const originalFocus = HTMLInputElement.prototype.focus;
-    HTMLInputElement.prototype.focus = function focusWithDisabledStateCapture(
-      this: HTMLInputElement,
-      options?: FocusOptions,
-    ) {
-      disabledStatesAtFocus.push(this.disabled);
-      return originalFocus.call(this, options);
-    };
+    const restoreFocus = stubPrototypeMethod(
+      HTMLInputElement.prototype,
+      'focus',
+      function focusWithDisabledStateCapture(this: HTMLInputElement, options?: FocusOptions) {
+        disabledStatesAtFocus.push(this.disabled);
+        return originalFocus.call(this, options);
+      },
+    );
     const { container } = render(SchemaForm, {
       props: {
         schema: {
@@ -266,7 +267,7 @@ describe('SchemaForm', () => {
       expect(disabledStatesAtFocus).toEqual([false]);
       expect(document.activeElement).toBe(input);
     } finally {
-      HTMLInputElement.prototype.focus = originalFocus;
+      restoreFocus();
     }
   });
 

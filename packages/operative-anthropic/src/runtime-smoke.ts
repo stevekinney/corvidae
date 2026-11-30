@@ -7,11 +7,12 @@ import {
 } from './index.ts';
 
 /** Exercises Anthropic request configuration without reaching the network. */
-export async function runRuntimeSmoke(): Promise<void> {
+export async function runRuntimeSmoke(outbound?: typeof globalThis.fetch): Promise<void> {
   let requests = 0;
   const fetch = async (_input: RequestInfo | URL, init?: RequestInit) => {
     requests += 1;
     if (init?.method !== 'POST') throw new Error('Anthropic request was not a POST.');
+    if (outbound !== undefined) return outbound(_input, init);
     return new Response('{}');
   };
   const client: AnthropicClient = {

@@ -23,6 +23,7 @@
     "conversationalist": "workspace:*"
   },
   "devDependencies": {
+    "@lostgradient/workerd-testing": "workspace:*",
     "@lostgradient/lifecycle": "workspace:*",
     "@lostgradient/testing": "workspace:*",
     "@lostgradient/typescript": "workspace:*",

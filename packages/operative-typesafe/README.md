@@ -1,5 +1,7 @@
 # Operative TypeSafe
 
+This package runs on Cloudflare Workers with `nodejs_compat`. Supply a peerLoader whose load function returns the bundled TanStack AI and TypeSafe peers, and whose resolve function validates their availability.
+
 `@lostgradient/operative-typesafe` is the TypeSafe provider for [`@lostgradient/operative`](../operative/README.md): a decision-only provider definition, `typesafeProvider`, whose `decide` returns a `DecisionModel` that serves `boolean`, `choice`, and `scale` requests through TypeSafe's Jev model and reports Jev's probability for the answer it gives. Operative's `DecisionModel` types, errors, and `llmDecisionModel` stay in Operative; this package is the one place that knows about TypeSafe.
 
 ## Workspace usage

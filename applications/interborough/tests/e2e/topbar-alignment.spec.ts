@@ -1,6 +1,6 @@
 /**
  * The top bar's items share one centre line, and its single-line words are not clipped (COR-2438,
- * owner review 2026-11-19). On a plain title page (/chats, /agents) the title's words and the search
+ * owner review 2026-11-19). On a plain title page (/chats with no chat to open, /agents) the title's words and the search
  * field's words sit on one centre line, measured on the text's own line box; on an open chat the
  * breadcrumb select is as tall as the search field and centres with it and the bell. The search
  * field's words ("Search everything") are not cut: the label's line box holds the descender.
@@ -92,14 +92,43 @@ async function readTopbar(page: Page) {
   });
 }
 
+/**
+ * Leaves no chat for /chats to open. Beside a list the latest chat opens once the list has loaded
+ * (COR-2445, `openFirst`), and the sample world holds chats, so /chats settles on an open chat whose
+ * current crumb is a button with its details popover, not a plain title. The first-use page is the
+ * one /chats whose title stays plain, and nothing opens on it, so the read cannot race the open.
+ */
+async function leaveNoChats(page: Page): Promise<void> {
+  await page.route('**/jsonrpc', async (route) => {
+    const body = JSON.parse(route.request().postData() ?? '{}') as {
+      method?: string;
+      id?: unknown;
+    };
+    if (body.method === 'bureau.contexts.list') {
+      await route.fulfill({
+        json: { jsonrpc: '2.0', id: body.id, result: { contexts: [], nextOffset: null } },
+      });
+    } else if (body.method === 'bureau.reviews.list') {
+      await route.fulfill({ json: { jsonrpc: '2.0', id: body.id, result: { reviews: [] } } });
+    } else {
+      await route.fallback();
+    }
+  });
+}
+
 for (const width of [1280, 1920]) {
   for (const path of ['/chats', '/agents']) {
     test(`centres a plain title's words on the search field's words on ${path}, at ${width} pixels`, async ({
       page,
     }) => {
+      if (path === '/chats') await leaveNoChats(page);
       await page.setViewportSize({ width, height: 900 });
       await page.goto(path);
-      await expect(page.locator('.weft-shell-topbar .cinder-breadcrumbs__current')).toBeVisible();
+      // The page has settled when its own state is on screen and its title is the plain current crumb.
+      if (path === '/chats') await expect(page.getByTestId('chats-first-use')).toBeVisible();
+      await expect(
+        page.locator('.weft-shell-topbar span.cinder-breadcrumbs__current'),
+      ).toBeVisible();
       const read = await readTopbar(page);
       expect(read).toBeDefined();
       expect(read!.titleWords).toBeDefined();

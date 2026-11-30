@@ -38,11 +38,14 @@ interface Manifest {
 const operativeName = '@lostgradient/operative';
 const bureauName = '@lostgradient/bureau';
 const providerPrefix = '@lostgradient/operative-';
+const openAIProvider = `${providerPrefix}openai`;
+const openRouterProvider = `${providerPrefix}openrouter`;
 
 /** The provider packages issues 1 to 7 of the split created. */
 const expectedProviderPackages = [
   `${providerPrefix}anthropic`,
-  `${providerPrefix}openai`,
+  openAIProvider,
+  openRouterProvider,
   `${providerPrefix}gemini`,
   `${providerPrefix}typesafe`,
 ];
@@ -88,6 +91,13 @@ function boundaryViolations(manifests: ReadonlyMap<string, Manifest>): string[] 
     if (!isProvider(name)) continue;
     for (const field of dependencyFields) {
       for (const dependency of namesIn(manifest, field).filter(isProvider)) {
+        // COR-2860 explicitly shares OpenAI Chat Completions mappers with OpenRouter.
+        if (
+          name === openRouterProvider &&
+          dependency === openAIProvider &&
+          field === 'dependencies'
+        )
+          continue;
         violations.push(`${name} names the provider package ${dependency} in ${field}`);
       }
     }
@@ -196,6 +206,21 @@ describe('the boundary guard', () => {
     });
     expect(boundaryViolations(graph)).toEqual([
       `${operativeName} names ${providerPrefix}openai in devDependencies`,
+    ]);
+  });
+
+  test('allows only the production mapper dependency from OpenRouter to OpenAI', () => {
+    const graph = fixture();
+    graph.set(openRouterProvider, {
+      name: openRouterProvider,
+      dependencies: { [openAIProvider]: 'workspace:*' },
+      devDependencies: { [openAIProvider]: 'workspace:*' },
+    });
+    const openAI = graph.get(openAIProvider) as Manifest;
+    openAI.devDependencies = { [openRouterProvider]: 'workspace:*' };
+    expect(boundaryViolations(graph)).toEqual([
+      `${openAIProvider} names the provider package ${openRouterProvider} in devDependencies`,
+      `${openRouterProvider} names the provider package ${openAIProvider} in devDependencies`,
     ]);
   });
 

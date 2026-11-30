@@ -14,6 +14,7 @@
     key,
     density,
     statusColumn,
+    statusTrack,
     trailingTrack,
     trailingAlign,
     groupBy,
@@ -119,8 +120,12 @@
   bind:this={listElement}
   class={classNames('cinder-data-list', className)}
   role="list"
+  data-cinder-trailing-align={trailingAlign}
   style:--cinder-stacked-list-item-trailing-track={trailingTrack}
-  style:--cinder-stacked-list-item-trailing-align={trailingAlign}
+  style:--cinder-stacked-list-item-status-track={statusTrack}
+  style:--cinder-stacked-list-item-trailing-align={trailingAlign === 'line'
+    ? 'center'
+    : trailingAlign}
 >
   {#if insertionAnnouncement !== undefined}
     <li

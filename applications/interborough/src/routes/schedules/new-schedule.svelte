@@ -65,7 +65,7 @@
   import { defaultAgentQuery } from '../../lib/default-agent.ts';
   import { faultErrorStateAdvice, faultTreatment, isNetworkFailure } from '../../lib/faults.ts';
   import { queryKeys } from '../../lib/query.ts';
-  import { router, scheduleDetailPath } from '../../lib/router.svelte.ts';
+  import { LeaveGuard, router, scheduleDetailPath } from '../../lib/router.svelte.ts';
   import { getPrincipalStore, principalQueryScope, scopeGate } from '../../lib/scopes.svelte.ts';
   import {
     CATALOG_STALE_TIME_MS,
@@ -96,7 +96,7 @@
     type NewScheduleDraft,
     type NewScheduleOverlap,
   } from './new-schedule-model.ts';
-  import { cadenceOf, describeCadence, isSubMinuteInterval } from './cadence.ts';
+  import { browserTimeZone, cadenceOf, describeCadence, isSubMinuteInterval } from './cadence.ts';
   import { loadModelAgents } from './schedule-row-context.ts';
   import {
     agentUpdateOf,
@@ -336,11 +336,14 @@
   /** The label of the field the cadence builder shows a problem on, if any. */
   let whenProblem = $state<string | undefined>(undefined);
 
-  // The name follows the workflow (the agent for a chat) until a person edits it.
+  // The starting name follows the workflow and cadence (the agent for a chat) until a person edits it.
   let nameEdited = $state(target !== undefined);
   const agentWords = $derived(agentLabel(draft.agentName, agents.data));
   const startingName = $derived(
-    defaultNameOf({ workflowType: draft.workflowType, agentName: agentWords }, workflowName),
+    defaultNameOf(
+      { workflowType: draft.workflowType, agentName: agentWords, cadence: draft.cadence },
+      workflowName,
+    ),
   );
   $effect(() => {
     if (!nameEdited) draft.name = startingName;
@@ -356,8 +359,6 @@
   /** Whether the create has taken longer than {@link SLOW_CREATE_MS}. */
   let slow = $state(false);
   let controller: AbortController | undefined;
-  /** Leaving was chosen, or a schedule was made: the page no longer asks. */
-  let leaving = false;
 
   $effect(() => {
     if (!creating) {
@@ -449,7 +450,7 @@
       inputField?.clear();
     },
     onSuccess: (id) => {
-      leaving = true;
+      leaveGuard.release();
       invalidateSchedules();
       void queryClient.invalidateQueries({ queryKey: ['workflow-catalog'] });
       router.navigate(scheduleDetailPath(id), { force: true });
@@ -656,25 +657,22 @@
 
   /** Cancel: while a create is in flight it stops the request and keeps the form; otherwise it leaves. */
   function cancel(event: MouseEvent): void {
-    if (creating) {
-      event.preventDefault();
-      controller?.abort();
-      creating = false;
+    if (
+      !creating ||
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey
+    )
       return;
-    }
-    leave(event, LIST_PATH);
+    event.preventDefault();
+    controller?.abort();
+    creating = false;
   }
 
   function chooseCadence(next: ScheduleValue): void {
     draft.cadence = next;
-  }
-
-  function leave(event: MouseEvent, path: string): void {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
-      return;
-    }
-    event.preventDefault();
-    router.navigate(path);
   }
 
   // Leaving after typing asks first. A back or forward the guard refuses puts the address back.
@@ -686,30 +684,13 @@
       draft.agentName.trim() !== opened.agentName.trim(),
   );
   const started = $derived(isDraftStarted(draft, opened));
-  let discarding = $state(false);
-  let destination = LIST_PATH;
+  const leaveGuard = new LeaveGuard(() => started);
+  $effect(() => leaveGuard.attach());
   // A different workflow is a new attempt at the message that said one cannot be moved to.
   $effect(() => {
     void draft.workflowType;
     moved = false;
   });
-  $effect(() =>
-    router.guardLeaving((next) => {
-      if (leaving || !started) return true;
-      destination = next;
-      discarding = true;
-      return false;
-    }),
-  );
-
-  function discardAndLeave(): void {
-    leaving = true;
-    router.navigate(destination, { force: true });
-  }
-
-  function warnBeforeUnload(event: BeforeUnloadEvent): void {
-    if (started && !leaving) event.preventDefault();
-  }
 
   /** The cadence of a schedule that runs more often than the builder counts, as it is read, until the cadence is changed. */
   const exactCadence =
@@ -751,13 +732,7 @@
     draft.continueChat = next;
     if (next) draft.overlap = 'skip';
   }
-
-  function goTo(event: MouseEvent, path: string): void {
-    leave(event, path);
-  }
 </script>
-
-<svelte:window onbeforeunload={warnBeforeUnload} />
 
 <section
   class="ib-schedule-new"
@@ -798,10 +773,7 @@
         {#snippet footer()}
           <span class="ib-schedule-new__picker-footer">
             {copy.noMatchFooter}
-            <a
-              href={router.href(workflowNewPath())}
-              onclick={(event) => goTo(event, workflowNewPath())}>{copy.createOne}</a
-            >
+            <a href={router.href(workflowNewPath())}>{copy.createOne}</a>
           </span>
         {/snippet}
       </Combobox>
@@ -824,7 +796,6 @@
               {
                 label: copy.noAgents.action,
                 href: router.href('/agents/new'),
-                onclick: (event) => goTo(event, '/agents/new'),
               },
             ]}
           />
@@ -958,6 +929,8 @@
         value={draft.cadence}
         onValueChange={chooseCadence}
         label={copy.whenLabel}
+        previewTimeZone={browserTimeZone()}
+        relativeIntervalPreview={target === undefined}
         overlap={draft.overlap}
         onOverlapChange={chooseOverlap}
         {overlapOptions}
@@ -1047,26 +1020,22 @@
 </section>
 
 {#snippet connectProvider()}
-  <a href={router.href(PROVIDERS_PATH)} onclick={(event) => goTo(event, PROVIDERS_PATH)}
-    >{copy.connectProvider}</a
-  >
+  <a href={router.href(PROVIDERS_PATH)}>{copy.connectProvider}</a>
 {/snippet}
 
 {#snippet openTaken()}
   {#if nameTaken !== undefined}
     {@const path = scheduleDetailPath(nameTaken.id)}
-    <a href={router.href(path)} onclick={(event) => goTo(event, path)}
-      >{copy.openSchedule(nameTaken.name)}</a
-    >
+    <a href={router.href(path)}>{copy.openSchedule(nameTaken.name)}</a>
   {/if}
 {/snippet}
 
 <ConfirmDialog
-  bind:open={discarding}
+  bind:open={leaveGuard.asking}
   title={target === undefined ? copy.discard.title : editCopy.discard.title}
   description={target === undefined ? copy.discard.description : editCopy.discard.description}
   confirmLabel={copy.discard.confirm}
   cancelLabel={copy.discard.keep}
   destructive
-  onConfirm={discardAndLeave}
+  onConfirm={() => leaveGuard.leave()}
 />

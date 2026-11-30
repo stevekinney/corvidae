@@ -294,6 +294,9 @@ describe('filters that match nothing', () => {
       '[data-cinder-kind="filtered"] button',
     );
     if (clear === null) throw new Error('The empty state did not offer Clear filters.');
+    expect(clear.closest('.cinder-empty-state')?.getAttribute('data-cinder-placement')).toBe(
+      'page',
+    );
     expect(clear.textContent).toContain(GOALS_COPY.clearAction);
     await fireEvent.click(clear);
 

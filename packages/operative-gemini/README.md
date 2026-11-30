@@ -1,5 +1,7 @@
 # Operative Gemini
 
+This package runs on Cloudflare Workers with `nodejs_compat`. Supply a Gemini client through the provider configuration.
+
 `@lostgradient/operative-gemini` is the Gemini model provider for [`@lostgradient/operative`](../operative/README.md). It holds the `generateContent` generate function and its streaming sibling, the batch client, the server-side token counter, provider-managed cached content, the embedder, the part mapper, and the structural client types a test double or a proxy can satisfy. Operative's loop is provider-neutral; the shared model, effort, and catalog tables this package resolves against stay in Operative and reach it through `@lostgradient/operative/provider-kit`.
 
 ## Workspace usage

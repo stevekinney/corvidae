@@ -38,6 +38,9 @@ describe('QuotaMeter', () => {
     const element = container.querySelector('.cinder-quota-meter');
     expect(element).not.toBeNull();
     expect(element?.textContent).toContain('content');
+    // The supporting text describes the meter it sits under.
+    const describedBy = container.querySelector('[role="meter"]')?.getAttribute('aria-describedby');
+    expect(container.querySelector(`[id="${describedBy}"]`)?.textContent?.trim()).toBe('content');
   });
 
   test('merges a custom class alongside cinder-quota-meter', () => {
@@ -87,10 +90,25 @@ describe('QuotaMeter', () => {
 
   test('announces unlimited quotas without inventing a finite limit', () => {
     const { container } = render(QuotaMeter, { used: 24, unlimited: true });
-    expect(container.querySelector('[role="status"]')?.getAttribute('aria-label')).toContain(
-      '24 used, unlimited',
-    );
+    // A group, not a live region: the amount is rendered, not streamed.
+    expect(container.querySelector('[role="status"]')).toBeNull();
+    const status = container.querySelector('[role="group"]');
+    const name = (status?.getAttribute('aria-labelledby') ?? '')
+      .split(' ')
+      .map((id) => container.querySelector(`[id="${id}"]`)?.textContent)
+      .join(' ');
+    expect(name).toBe('Quota 24 used, unlimited');
+    // The amount sits where a bounded meter's figure sits, on the label's line, with no empty track.
+    expect(
+      container.querySelector('.cinder-quota-meter__head .cinder-quota-meter__figure')?.textContent,
+    ).toBe('24 used, unlimited');
+    expect(container.querySelector('.cinder-meter')).toBeNull();
     expect(container.querySelector('[role="meter"]')).toBeNull();
+
+    const hidden = render(QuotaMeter, { used: 24, unlimited: true, labelVisible: false });
+    expect(hidden.container.querySelector('[role="group"]')?.getAttribute('aria-label')).toBe(
+      'Quota: 24 used, unlimited',
+    );
   });
 
   test.each([0, -10])('uses Meter fallback wording for an invalid limit (%s)', (limit) => {
@@ -137,6 +155,71 @@ describe('QuotaMeter', () => {
     expect(meter?.getAttribute('aria-valuenow')).toBe('0');
     expect(meter?.getAttribute('aria-valuetext')).toBe('0 of 100 used');
     expect(fill?.getAttribute('style')).toContain('--_cinder-meter-progress: 0');
+  });
+
+  test('shows the label and a locale-formatted figure, naming the meter by the visible label', () => {
+    const { container } = render(QuotaMeter, {
+      used: 7940,
+      limit: 10_000,
+      label: 'Emails sorted',
+      locale: 'en-US',
+    });
+    const label = container.querySelector('.cinder-quota-meter__label');
+    const meter = container.querySelector('[role="meter"]');
+    expect(label?.textContent).toBe('Emails sorted');
+    expect(container.querySelector('.cinder-quota-meter__figure')?.textContent).toBe(
+      '7,940 of 10,000',
+    );
+    expect(meter?.getAttribute('aria-labelledby')).toBe(label?.getAttribute('id') ?? 'missing');
+    expect(meter?.getAttribute('aria-valuetext')).toBe('7,940 of 10,000 used');
+  });
+
+  test('keeps the label as the accessible name only when labelVisible is false', () => {
+    const { container } = render(QuotaMeter, { used: 3, label: 'Seats', labelVisible: false });
+    expect(container.querySelector('.cinder-quota-meter__head')).toBeNull();
+    expect(container.querySelector('[role="meter"]')?.getAttribute('aria-label')).toBe('Seats');
+  });
+
+  test('reads a soft limit as a guide and says how far past it usage is, without clamping silently', () => {
+    const { container } = render(QuotaMeter, {
+      used: 12_400,
+      limit: 10_000,
+      limitKind: 'soft',
+      locale: 'en-US',
+    });
+    const root = container.querySelector('.cinder-quota-meter');
+    const meter = container.querySelector('[role="meter"]');
+    expect(root?.getAttribute('data-cinder-quota-state')).toBe('over');
+    expect(root?.getAttribute('data-cinder-limit-kind')).toBe('soft');
+    expect(container.querySelector('.cinder-quota-meter__figure')?.textContent).toBe(
+      '12,400 of about 10,000',
+    );
+    expect(meter?.getAttribute('aria-valuenow')).toBe('10000');
+    expect(meter?.getAttribute('aria-valuetext')).toBe('12,400 of about 10,000 used, 2,400 over');
+  });
+
+  test('marks a reached hard limit as over and a quota under its limit as under', () => {
+    const over = render(QuotaMeter, { used: 100, limit: 100 }).container;
+    expect(over.querySelector('.cinder-quota-meter')?.getAttribute('data-cinder-quota-state')).toBe(
+      'over',
+    );
+    expect(over.querySelector('.cinder-quota-meter')?.getAttribute('data-cinder-limit-kind')).toBe(
+      'hard',
+    );
+    const under = render(QuotaMeter, { used: 40, limit: 100 }).container;
+    expect(
+      under.querySelector('.cinder-quota-meter')?.getAttribute('data-cinder-quota-state'),
+    ).toBe('under');
+  });
+
+  test('colours a passed soft guide as a warning and a reached hard limit as danger', () => {
+    const css = readFileSync(new URL('./quota-meter.css', import.meta.url), 'utf8');
+    expect(css).toMatch(
+      /\[data-cinder-limit-kind='soft'\]\s*\.cinder-meter__fill\s*\{\s*background: var\(--cinder-status-warning-indicator\)/,
+    );
+    expect(css).toMatch(
+      /\[data-cinder-limit-kind='hard'\]\s*\.cinder-meter__fill\s*\{\s*background: var\(--cinder-status-danger-solid\)/,
+    );
   });
 
   test('documents required props in component usage examples', async () => {

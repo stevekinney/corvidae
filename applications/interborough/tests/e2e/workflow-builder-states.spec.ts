@@ -327,3 +327,60 @@ test.describe('workflow builder design states for /workflows/new and /workflows/
     await capture(page, '/workflows/:workflow/edit', 'cancel with unsaved changes');
   });
 });
+
+test('edit loading keeps the workflow editor available with a delayed file read (65u)', async ({
+  page,
+}) => {
+  const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
+  const workflow = world.workflows.releaseNotes;
+  const waiting = Promise.withResolvers<void>();
+  await page.setViewportSize({ width: WIDTH, height: 900 });
+  await page.goto('/workflows');
+  await page
+    .getByRole('link', { name: /Release notes/ })
+    .first()
+    .click();
+  const detail = page.locator('main.weft-shell-outlet');
+  await expect(detail.getByRole('heading', { name: 'Release notes', level: 1 })).toBeVisible();
+  await page.route('**/jsonrpc', async (request) => {
+    const body = JSON.parse(request.request().postData() ?? '{}') as { method?: string };
+    if (body.method === 'bureau.workflows.get') await waiting.promise;
+    await request.fallback();
+  });
+  await page.clock.install({ time: Date.parse(SAMPLE_NOW) - 1_000 });
+  await page.clock.pauseAt(Date.parse(SAMPLE_NOW));
+  try {
+    await detail
+      .getByRole('link', { name: WORKFLOW_COPY.editAction, exact: true })
+      .evaluate((element) => {
+        if (!(element instanceof HTMLAnchorElement)) {
+          throw new Error('The workflow detail Edit action must be a link.');
+        }
+        element.click();
+      });
+    await expect(page).toHaveURL(new RegExp(`/workflows/${workflow}/edit$`));
+    const editor = page.locator('[data-page="workflow-editor"]');
+    await expect(
+      editor.getByRole('heading', { level: 1, name: 'Edit Release notes' }),
+    ).toBeVisible();
+    await expect(tabs(editor).getByRole('tab', { name: BUILDER.builderTab })).toBeVisible();
+    await expect(tabs(editor).getByRole('tab', { name: BUILDER.jsonTab })).toBeVisible();
+    await expect(editor.getByTestId('workflow-file-path')).toHaveCount(0);
+    await expect(
+      editor.getByRole('button', { name: WORKFLOW_COPY.editor.saveAction }),
+    ).toBeDisabled();
+    await expect(editor.locator('.cinder-skeleton-field-control').first()).toHaveCount(0);
+    await page.clock.runFor(300);
+    await expect(editor.locator('.cinder-skeleton-field-control').first()).toBeVisible();
+    await page.clock.runFor(10_000);
+    const status = editor.getByRole('status').filter({ hasText: 'Still loading Release notes…' });
+    await expect(status).toContainText('Still loading Release notes…');
+    await expect(status.getByRole('button', { name: 'Cancel' })).toBeVisible();
+    await page.clock.resume();
+    await capture(page, '/workflows/:workflow/edit', 'still loading', 'builder');
+    await status.getByRole('button', { name: 'Cancel' }).click();
+    await expect(page).toHaveURL(new RegExp(`/workflows/${workflow}$`));
+  } finally {
+    waiting.resolve();
+  }
+});

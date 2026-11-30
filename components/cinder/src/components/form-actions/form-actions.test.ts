@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import { createRawSnippet } from 'svelte';
 
-import { requiredInstance, setupHappyDom } from '@lostgradient/testing';
+import { requiredInstance, setupHappyDom, stubPrototypeMethod } from '@lostgradient/testing';
 
 setupHappyDom();
 
@@ -119,9 +119,11 @@ describe('FormActions', () => {
 
   test('a sticky bar publishes its height for the toast region while it is mounted', () => {
     // happy-dom lays nothing out, so the bar is given a box 64px tall at the bottom of the viewport.
-    const originalRect = HTMLElement.prototype.getBoundingClientRect;
-    HTMLElement.prototype.getBoundingClientRect = () =>
-      ({ height: 64, top: window.innerHeight - 64, bottom: window.innerHeight }) as DOMRect;
+    const restoreRect = stubPrototypeMethod(
+      HTMLElement.prototype,
+      'getBoundingClientRect',
+      () => ({ height: 64, top: window.innerHeight - 64, bottom: window.innerHeight }) as DOMRect,
+    );
     try {
       const { unmount } = render(FormActions, { props: { sticky: true, end: buttons } });
       expect(
@@ -132,7 +134,7 @@ describe('FormActions', () => {
         document.documentElement.style.getPropertyValue('--_cinder-docked-action-bar-height'),
       ).toBe('');
     } finally {
-      HTMLElement.prototype.getBoundingClientRect = originalRect;
+      restoreRect();
     }
   });
 });

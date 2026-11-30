@@ -980,10 +980,11 @@ describe('the Workflows area', () => {
     expect(view.pageOwnsEmptyOn).toEqual(['/workflows']);
   });
 
-  test('a type’s page draws its own loading, so its header and tabs show while the probe is pending (row 63a)', async () => {
+  test('a workflow page draws its own loading, so its header and tabs show while the probe is pending (rows 63a, 65u)', async () => {
     expect(VIEWS.workflows.pageOwnsLoadingOn).toEqual([
       '/workflows',
       '/workflows/:workflow',
+      '/workflows/:workflow/edit',
       '/workflows/:workflow/run',
     ]);
     expect(VIEWS.workflows.pageOwnsFailureOn).toEqual(['/workflows', '/workflows/:workflow/run']);
@@ -993,6 +994,20 @@ describe('the Workflows area', () => {
       pattern: '/workflows/:workflow',
     });
     // The page is on screen and the frame's own words are not, while the frame still says loading.
+    expect(await findByTestId('content')).not.toBeNull();
+    expect(frame(container).dataset['state']).toBe('loading');
+    expect(
+      queryByRole('heading', { level: 1, name: VIEW_COPY.workflows.loading.title }),
+    ).toBeNull();
+  });
+
+  test('the editor mounts its own loading state while its file probe is pending (row 65u)', async () => {
+    restore = installFetchImplementation(() => new Promise<Response>(() => {}));
+    const { container, findByTestId, queryByRole } = mount('workflows', {
+      parameters: { workflow: 'digest' },
+      pattern: '/workflows/:workflow/edit',
+    });
+
     expect(await findByTestId('content')).not.toBeNull();
     expect(frame(container).dataset['state']).toBe('loading');
     expect(

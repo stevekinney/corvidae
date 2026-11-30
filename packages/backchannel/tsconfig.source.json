@@ -17,5 +17,8 @@
     "**/*.bench.ts",
     "src/__fixtures__/**"
   ],
-  "references": [{ "path": "../credentials/tsconfig.source.json" }]
+  "references": [
+    { "path": "../credentials/tsconfig.source.json" },
+    { "path": "../cryptography/tsconfig.source.json" }
+  ]
 }

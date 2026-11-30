@@ -4,17 +4,19 @@
  * and the abilities of the chosen model. The host's home connects one provider (`anthropic`), so
  * the others are not connected. The editor's other fields are in `24-define-agents.spec.ts`; Try it and Duplicate are at the end of this file.
  */
-import type { APIRequestContext, Page } from '@playwright/test';
+import type { APIRequestContext, Page, Route } from '@playwright/test';
 import { existsSync } from 'node:fs';
 
 import { AGENT_EDITOR_COPY, AGENT_PAGE_COPY } from '../../src/app/copy/agents.ts';
 import { NAVIGATION_COPY } from '../../src/app/copy/shell.ts';
 import { agentDuplicatePath } from '../../src/lib/agent-paths.ts';
 import { providerDisplayName } from '../../src/routes/settings/models/format-model.ts';
+import { ACCESS_LOOKUP_MARKER } from './access-provider.ts';
 import {
   addTools,
   agentDirectory,
   bureau,
+  createAgentFile,
   faultCodeOf,
   readAgent,
   readCatalog,
@@ -23,9 +25,225 @@ import {
 import { captureForDesignReview } from './design-review-capture.ts';
 import { expect, test } from './fixtures.ts';
 import { readBoxes } from './read-boxes.ts';
+import { taskOfSession } from './task-support.ts';
 
 const copy = AGENT_EDITOR_COPY.model;
 const WIDTHS = [375, 1280] as const;
+const MARKDOWN_INSTRUCTIONS_EXAMPLE = `## Role
+Use \`lookup-order\` to find customer purchases, explain status clearly, and never promise a refund before approval.
+
+## Rules
+Check the order first, state missing information plainly, protect private details, ask before risky actions, and offer a concise next step.`;
+
+test('/agents/:agent/edit keeps the named heading while its definition loads (43h)', async ({
+  page,
+  request,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const agentId = `e2e-editor-loading-${crypto.randomUUID()}`;
+  const release = Promise.withResolvers<void>();
+  const waiting = Promise.withResolvers<void>();
+  let created = false;
+  await page.route('**/jsonrpc', async (route: Route) => {
+    const call = route.request().postDataJSON() as { method?: string } | null;
+    if (call?.method !== 'bureau.agents.catalog') return route.fallback();
+    // The frame probe seeds only the saved name. Holding the editor's catalog read keeps its
+    // named loading shell visible without racing unrelated definition reads.
+    waiting.resolve();
+    await release.promise;
+    return route.fallback();
+  });
+  try {
+    await createAgentFile(request, agentId, { name: 'Tool runner' });
+    created = true;
+    const navigation = page.goto(`/agents/${agentId}/edit`);
+    void navigation.catch((error: unknown) => waiting.reject(error));
+    await waiting.promise;
+    await expect(
+      page.getByRole('heading', { level: 1, name: AGENT_EDITOR_COPY.editHeading('Tool runner') }),
+    ).toBeVisible();
+    await expect(page.getByTestId('agent-loading')).toBeVisible();
+    await expect(
+      page.locator('[data-testid="agent-loading"] .cinder-skeleton-field-control'),
+    ).toHaveCount(4);
+    await captureForDesignReview(page, {
+      route: '/agents/:agent/edit',
+      state: 'loading agent',
+      source: 'agent-editor.spec.ts',
+    });
+    release.resolve();
+    await navigation;
+    await expect(page.locator('[data-view="agent-editor"]')).toHaveAttribute('data-state', 'ready');
+  } finally {
+    release.resolve();
+    await page.unroute('**/jsonrpc');
+    if (created) await removeAgent(request, agentId);
+  }
+});
+
+for (const width of WIDTHS) {
+  test(`/agents/:agent/edit writes Markdown Instructions source with visible tokens at ${width} pixels`, async ({
+    page,
+    request,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const agentId = `e2e-markdown-source-${crypto.randomUUID()}`;
+    const initial = '## Role\nUse `lookup-order` before replying.';
+    const updated = '## Role\nUse `issue-refund` only after approval.';
+    let created = false;
+    try {
+      await createAgentFile(request, agentId, { name: 'Markdown source', instructions: initial });
+      created = true;
+      await page.goto(`/agents/${agentId}/edit`);
+      await expect(page.locator('[data-view="agent-editor"]')).toHaveAttribute(
+        'data-state',
+        'ready',
+      );
+
+      const instructions = page.getByRole('textbox', { name: AGENT_EDITOR_COPY.instructionsLabel });
+      await expect(instructions).toHaveValue(initial);
+      const heading = page.locator('[data-markdown-source-token="heading"]');
+      const code = page.locator('[data-markdown-source-token="code"]');
+      const backdrop = page.locator('.markdown-editor-source-highlight');
+      await expect(heading).toHaveText('Role');
+      await expect(code).toHaveText('lookup-order');
+      const [headingColor, codeColor] = await Promise.all([
+        heading.evaluate((element) => getComputedStyle(element).color),
+        code.evaluate((element) => getComputedStyle(element).color),
+      ]);
+      expect(headingColor).not.toBe(codeColor);
+      const { backdrop: backdropBox, instructions: instructionsBox } = await readBoxes(page, {
+        backdrop,
+        instructions,
+      });
+      expect(backdropBox.x).toBeCloseTo(instructionsBox.x, 1);
+      expect(backdropBox.y).toBeCloseTo(instructionsBox.y, 1);
+      expect(backdropBox.width).toBeCloseTo(instructionsBox.width, 1);
+      expect(backdropBox.height).toBeCloseTo(instructionsBox.height, 1);
+      const paint = await instructions.evaluate((textarea) => {
+        const surface = textarea.closest('.markdown-editor-surface');
+        if (surface === null) throw new Error('Source highlight surface is absent.');
+        const highlight = surface.querySelector<HTMLElement>('.markdown-editor-source-highlight');
+        if (highlight === null) throw new Error('Source highlight backdrop is absent.');
+        const textareaStyle = getComputedStyle(textarea);
+        const surfaceStyle = getComputedStyle(surface);
+        const highlightStyle = getComputedStyle(highlight);
+        const number = (value: string): number => Number.parseFloat(value) || 0;
+        return {
+          background: textareaStyle.backgroundColor,
+          surfaceDisplay: surfaceStyle.display,
+          surfacePosition: surfaceStyle.position,
+          textareaZIndex: textareaStyle.zIndex,
+          highlightZIndex: highlightStyle.zIndex,
+          textareaContentWidth:
+            textarea.clientWidth -
+            number(textareaStyle.paddingLeft) -
+            number(textareaStyle.paddingRight),
+          highlightContentWidth:
+            highlight.clientWidth -
+            number(highlightStyle.paddingLeft) -
+            number(highlightStyle.paddingRight),
+        };
+      });
+      expect(paint.background).toBe('rgba(0, 0, 0, 0)');
+      expect(paint.surfaceDisplay).toBe('flex');
+      expect(paint.surfacePosition).toBe('relative');
+      expect(paint.textareaZIndex).toBe('1');
+      expect(paint.highlightZIndex).toBe('0');
+      expect(paint.highlightContentWidth).toBeCloseTo(paint.textareaContentWidth, 1);
+      await captureForDesignReview(page, {
+        route: '/agents/:agent/edit',
+        state: 'Markdown Instructions source tokens',
+        source: 'agent-editor.spec.ts',
+      });
+
+      await instructions.fill(
+        Array.from(
+          { length: 24 },
+          (_line, index) =>
+            `Use \`lookup-order-${index}-${'detail '.repeat(16)}\` before replying.`,
+        ).join('\n'),
+      );
+      const sourceScroll = await instructions.evaluate((textarea) => {
+        const highlight = textarea
+          .closest('.markdown-editor-surface')
+          ?.querySelector<HTMLElement>('.markdown-editor-source-highlight');
+        if (highlight === null || highlight === undefined)
+          throw new Error('Source highlight surface is absent.');
+        textarea.scrollTop = textarea.scrollHeight;
+        textarea.dispatchEvent(new Event('scroll', { bubbles: true }));
+        const textareaStyle = getComputedStyle(textarea);
+        const highlightStyle = getComputedStyle(highlight);
+        const number = (value: string): number => Number.parseFloat(value) || 0;
+        return {
+          highlightContentWidth:
+            highlight.clientWidth -
+            number(highlightStyle.paddingLeft) -
+            number(highlightStyle.paddingRight),
+          highlightScrollTop: highlight.scrollTop,
+          textareaContentWidth:
+            textarea.clientWidth -
+            number(textareaStyle.paddingLeft) -
+            number(textareaStyle.paddingRight),
+          textareaScrollTop: textarea.scrollTop,
+        };
+      });
+      expect(sourceScroll.textareaScrollTop).toBeGreaterThan(0);
+      expect(sourceScroll.highlightScrollTop).toBe(sourceScroll.textareaScrollTop);
+      expect(sourceScroll.highlightContentWidth).toBeCloseTo(sourceScroll.textareaContentWidth, 1);
+
+      await instructions.fill(updated);
+      await expect(code).toHaveText('issue-refund');
+      await page.getByRole('button', { name: AGENT_EDITOR_COPY.saveAction }).click();
+      await expect(page).toHaveURL(new RegExp(`/agents/${agentId}$`));
+      const saved = await readAgent(request, agentId);
+      expect(saved.definition?.instructions).toBe(updated);
+    } finally {
+      if (created) await removeAgent(request, agentId);
+    }
+  });
+}
+
+for (const width of WIDTHS) {
+  test(`/agents/new shows the 41-word Markdown Instructions source at ${width} pixels`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/agents/new');
+    const instructions = page.getByRole('textbox', { name: AGENT_EDITOR_COPY.instructionsLabel });
+    await instructions.fill(MARKDOWN_INSTRUCTIONS_EXAMPLE);
+    const section = instructions.locator(
+      'xpath=ancestor::section[contains(@class, "cinder-form-section")]',
+    );
+    const title = section.locator('.cinder-form-section__title');
+    const meta = section.locator('.cinder-form-section__meta');
+    await instructions.scrollIntoViewIfNeeded();
+    await expect(meta).toHaveText('Markdown, 41 words');
+    await expect(page.locator('[data-markdown-source-token="heading"]')).toHaveText([
+      'Role',
+      'Rules',
+    ]);
+    await expect(page.locator('[data-markdown-source-token="code"]')).toHaveText('lookup-order');
+    await expect(meta).toBeInViewport();
+    await expect(instructions).toBeInViewport();
+    const {
+      meta: metaBox,
+      section: sectionBox,
+      title: titleBox,
+    } = await readBoxes(page, {
+      meta,
+      section,
+      title,
+    });
+    expect(metaBox.x + metaBox.width).toBeCloseTo(sectionBox.x + sectionBox.width, 1);
+    expect(metaBox.y + metaBox.height).toBeLessThanOrEqual(titleBox.y + titleBox.height + 1);
+    await captureForDesignReview(page, {
+      route: '/agents/new',
+      state: '41-word Markdown Instructions source',
+      source: 'agent-editor.spec.ts',
+    });
+  });
+}
 
 for (const width of WIDTHS) {
   test.describe(`the model field at ${width} pixels`, () => {
@@ -50,7 +268,9 @@ for (const width of WIDTHS) {
       await expect(model).toBeVisible();
       // Opened as it stands, with the chosen model in the field, the list is not narrowed to it.
       await model.click();
-      await expect(model).toHaveValue('Claude Sonnet 5');
+      await expect(model).toContainText('Claude Sonnet 5');
+      // The keys go to the search field of the open list, which a picker has.
+      const search = page.getByRole('combobox', { name: copy.searchPlaceholder });
 
       await expect(page.locator('.cinder-_option-group__label').first()).toHaveText('Anthropic');
       for (const provider of unconnected) {
@@ -87,19 +307,19 @@ for (const width of WIDTHS) {
         .evaluateAll((rows) => rows.map((row) => row.id));
       const steps = optionIds.indexOf(disabledId ?? '');
       expect(steps).toBeGreaterThan(0);
-      await model.press('Home');
-      for (let step = 0; step < steps; step += 1) await model.press('ArrowDown');
-      await expect(model).toHaveAttribute('aria-activedescendant', disabledId ?? '');
+      await search.press('Home');
+      for (let step = 0; step < steps; step += 1) await search.press('ArrowDown');
+      await expect(search).toHaveAttribute('aria-activedescendant', disabledId ?? '');
       await expect(disabledOption).toBeInViewport();
       // Enter on it chooses nothing and leaves the list open.
-      await model.press('Enter');
+      await search.press('Enter');
       await expect(model).toHaveAttribute('aria-expanded', 'true');
-      await expect(model).toHaveValue('Claude Sonnet 5');
+      await expect(model).toContainText('Claude Sonnet 5');
 
       // Pressing a provider that is not connected chooses nothing.
       await disabledOption.click({ force: true });
       await page.keyboard.press('Escape');
-      await expect(model).toHaveValue('Claude Sonnet 5');
+      await expect(model).toContainText('Claude Sonnet 5');
 
       // The line under the field links to the page that connects a provider.
       const hint = page.getByTestId('agent-model-unconnected');
@@ -131,7 +351,8 @@ for (const width of WIDTHS) {
       await expect(abilities).toContainText(copy.abilities.tools);
 
       const model = page.getByRole('combobox', { name: 'Model' });
-      await model.fill('claude haiku 4.5');
+      await model.click();
+      await page.getByRole('combobox', { name: copy.searchPlaceholder }).fill('claude haiku 4.5');
       const option = page.getByRole('option', { name: /^Claude Haiku 4\.5/ });
       await expect(option).toBeVisible();
       await expect(page.getByRole('option', { name: /^Claude Sonnet 5/ })).toHaveCount(0);
@@ -151,7 +372,7 @@ for (const width of WIDTHS) {
         source: 'agent-editor.spec.ts',
       });
       await option.click();
-      await expect(model).toHaveValue('Claude Haiku 4.5');
+      await expect(model).toContainText('Claude Haiku 4.5');
       await expect(abilities).toBeVisible();
       await expect(abilities).toContainText(/context window/);
       await captureForDesignReview(page, {
@@ -179,9 +400,9 @@ for (const width of WIDTHS) {
       await checkA11y('the default effort chosen');
 
       const model = page.getByRole('combobox', { name: 'Model' });
-      await model.fill('');
+      await model.click();
       await page.getByRole('option', { name: /^Claude Haiku 4\.5/ }).click();
-      await expect(model).toHaveValue('Claude Haiku 4.5');
+      await expect(model).toContainText('Claude Haiku 4.5');
       await expect(effort).toHaveValue('');
       await expect(effort).toBeDisabled();
       await expect(page.getByText(AGENT_EDITOR_COPY.effort.notSupportedByModel)).toBeVisible();
@@ -260,7 +481,62 @@ async function startTrial(page: Page, message: string): Promise<string> {
   return contextId ?? '';
 }
 
+/** The closed tablet capture starts only after the editor header is ready to use. */
+async function closedTryItReady(page: Page): Promise<void> {
+  await expect(page.getByRole('heading', { name: 'New agent', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: words.try.action })).toBeVisible();
+}
+
 test.describe('Try it', () => {
+  test('/agents/:agent/edit shows Stop while a Try it approval is parked (43g)', async ({
+    page,
+    request,
+  }) => {
+    const id = 'try-stop-approval';
+    created.add(id);
+    await createAgentFile(request, id, {
+      name: 'Try Stop approval',
+      tools: ['demo:lookup-order'],
+      approvals: { 'demo:lookup-order': 'always' },
+    });
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(`/agents/${id}/edit`);
+    await expect(page.locator('[data-view="agent-editor"]')).toHaveAttribute('data-state', 'ready');
+
+    const contextId = await startTrial(page, `${ACCESS_LOOKUP_MARKER} Find order-1001`);
+
+    const panel = drawer(page);
+    await expect(panel.getByRole('button', { name: /^Approve\b/ })).toBeVisible();
+    const stop = panel.getByRole('button', { name: 'Stop generating' });
+    await expect(stop).toBeVisible();
+    await captureForDesignReview(page, {
+      route: '/agents/:agent/edit',
+      state: 'parked Try it approval',
+      source: 'agent-editor.spec.ts',
+    });
+
+    const canceled = Promise.withResolvers<{ readonly status: number; readonly runId: string }>();
+    page.on('response', (response) => {
+      const match = /\/runs\/([^/]+)\/cancel$/.exec(new URL(response.url()).pathname);
+      if (match?.[1] !== undefined) {
+        canceled.resolve({ status: response.status(), runId: decodeURIComponent(match[1]) });
+      }
+    });
+    await stop.click();
+
+    const cancel = await canceled.promise;
+    expect(cancel.status).toBe(200);
+    await expect
+      .poll(async () => {
+        const task = await taskOfSession(request, contextId);
+        expect(task.id).toBe(cancel.runId);
+        return task.status;
+      })
+      .toBe('canceled');
+    await expect(panel.getByRole('button', { name: /^Approve\b/ })).toBeHidden();
+    await expect(stop).toBeHidden();
+  });
+
   test('chats with the unsaved draft, writes no file or memory, and ends the chat on Reset', async ({
     page,
     request,
@@ -346,6 +622,46 @@ test.describe('Try it', () => {
     await drawer(page).getByRole('button', { name: /^Send/ }).click();
     await expect(page.getByTestId('agent-try-failure')).toContainText(refused);
     expect(await chatRows(request, 'try')).toEqual([]);
+  });
+
+  test('/agents/new: at 800px opens Try it as a small right sheet', async ({ page }) => {
+    await page.setViewportSize({ width: 800, height: 900 });
+    await page.goto('/agents/new');
+    await closedTryItReady(page);
+    await captureForDesignReview(page, {
+      route: '/agents/new',
+      state: '800px Try it trigger, connected closed',
+      source: 'agent-editor.spec.ts',
+      ready: closedTryItReady,
+    });
+    await page.getByRole('button', { name: words.try.action }).click();
+
+    const sheet = page.getByRole('dialog', { name: words.try.title });
+    const panel = sheet.locator('.cinder-drawer__panel');
+    await expect(panel).toHaveAttribute('data-cinder-placement', 'right');
+    await expect(panel).toHaveAttribute('data-cinder-size', 'sm');
+    await expect(panel).toHaveCSS('width', '360px');
+    await captureForDesignReview(page, {
+      route: '/agents/new',
+      state: '800px Try it right sheet',
+      source: 'agent-editor.spec.ts',
+    });
+  });
+
+  test('/agents/new: at 375px opens Try it as a bottom sheet', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto('/agents/new');
+    await closedTryItReady(page);
+    await page.getByRole('button', { name: words.try.action }).click();
+
+    await expect(
+      page.getByRole('dialog', { name: words.try.title }).locator('.cinder-drawer__panel'),
+    ).toHaveAttribute('data-cinder-placement', 'bottom');
+    await captureForDesignReview(page, {
+      route: '/agents/new',
+      state: '375px Try it bottom sheet',
+      source: 'agent-editor.spec.ts',
+    });
   });
 });
 

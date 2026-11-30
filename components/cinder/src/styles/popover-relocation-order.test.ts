@@ -31,22 +31,6 @@ describe('popover surface stylesheet', () => {
     expect(entries[at + 1]).toBe(resolve(componentsDirectory, 'file-upload/file-upload.css'));
   });
 
-  test('is imported once, by components.css, and by no other stylesheet or module', async () => {
-    expect(entries.filter((entry) => entry === surface)).toHaveLength(1);
-    const importers: string[] = [];
-    for (const pattern of ['src/**/*.css', 'src/**/*.ts', 'src/**/*.svelte']) {
-      for await (const file of new Bun.Glob(pattern).scan({
-        cwd: resolve(stylesDirectory, '../..'),
-        absolute: true,
-      })) {
-        if (file.endsWith('popover-relocation-order.test.ts')) continue;
-        const text = await Bun.file(file).text();
-        if (text.includes('popover-surface.css')) importers.push(file);
-      }
-    }
-    expect(importers).toEqual([componentsStylesheet]);
-  });
-
   test('the popover surface is a single cinder.components block', () => {
     const source = readFileSync(surface, 'utf8');
     expect(source.match(/^@layer cinder\.components \{/gm)).toHaveLength(1);

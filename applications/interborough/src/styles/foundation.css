@@ -379,6 +379,14 @@
     display: none;
   }
 
+  /* With no menu button before it, the trail starts on the page's 16px gutter rather than the
+   * bar's 8px padding, so the back chevron's ink lines up with the page title below. Padding,
+   * not a margin: the trail clips sideways at its padding box, so the chevron's hanging side
+   * bearing stays inside the clip. */
+  .weft-shell-topbar[data-nested] .weft-shell-topbar__trail {
+    padding-inline-start: var(--cinder-space-2);
+  }
+
   /* Icon-only at this width, but the label stays in the accessibility tree
    * so the button keeps its name for screen readers. */
   .weft-shell-search-trigger__label {

@@ -10,6 +10,7 @@
 import type { APIRequestContext, Locator, Page } from '@playwright/test';
 
 import { HUMAN_INPUT_PROMPT } from '@lostgradient/plugin-demo';
+import { SAMPLE_NOW_MILLISECONDS } from '../../fixtures/sample-now.ts';
 import { designReviewColorScheme } from '../../scripts/environment-configuration.ts';
 import { REVIEWS_COPY } from '../../src/app/copy/reviews.ts';
 import { REVIEW_REMEMBER_MARKER, REVIEW_REMEMBER_TOOL } from './access-provider.ts';
@@ -18,6 +19,7 @@ import { conversation, newThreadId, runToEnd, untilChatLoaded } from './chat-sup
 import { captureForDesignReview } from './design-review-capture.ts';
 import { expect, holdBureauFeed, loggedFailedResponse, test } from './fixtures.ts';
 import { readBoxes } from './read-boxes.ts';
+import { sampleCatalogModels } from './sample-catalog.ts';
 import {
   approveReview,
   bureauCall,
@@ -34,6 +36,7 @@ const REFUND_APPROVAL = {
   arguments: { orderId: '4471', amount: '$42.00', reason: 'Arrived damaged' },
   risk: 'high',
   consequence: 'Sends $42.00 back to the original card.',
+  irreversible: true,
 } as const;
 const TRIAGE_APPROVAL = {
   toolName: 'triage-refunds',
@@ -47,6 +50,7 @@ type ApprovalCaptureFixture = {
   readonly arguments: Readonly<Record<string, string>>;
   readonly risk: 'high' | 'medium';
   readonly consequence?: string;
+  readonly irreversible?: boolean;
 };
 
 // Wide enough that the list and the open review show side by side (ListDetail shows one pane at a
@@ -113,50 +117,54 @@ async function useApprovalCaptureFixture(
 ): Promise<void> {
   await page.route('**/jsonrpc', async (route) => {
     const call = route.request().postDataJSON() as { method?: string };
-    if (call.method !== 'bureau.reviews.list') return route.fallback();
+    if (call.method !== 'bureau.reviews.list' && call.method !== 'bureau.reviews.get') {
+      return route.fallback();
+    }
     const response = await route.fetch();
     const body = (await response.json()) as {
-      result?: {
-        reviews?: Array<{
-          id: string;
-          approval?: { action: Record<string, unknown> };
-        }>;
+      result?: Record<string, unknown> & { reviews?: Array<Record<string, unknown>> };
+    };
+    const amend = (candidate: Record<string, unknown>) => {
+      const approval = candidate['approval'];
+      if (candidate['id'] !== review.id || approval === null || typeof approval !== 'object') {
+        return candidate;
+      }
+      const action = (approval as Record<string, unknown>)['action'];
+      return {
+        ...candidate,
+        agentName: 'tool-runner',
+        requestedAt: SAMPLE_NOW_MILLISECONDS - 4 * 60_000,
+        approval: {
+          ...(approval as Record<string, unknown>),
+          ...(fixture === TRIAGE_APPROVAL
+            ? {
+                reason:
+                  'Tool "triage-refunds" (mutating tier) requires approval (mode: on-changes).',
+              }
+            : {}),
+          toolName: fixture.toolName,
+          arguments: fixture.arguments,
+          action: {
+            ...(action as Record<string, unknown>),
+            message: fixture.question,
+            risk: fixture.risk,
+            ...(fixture.consequence === undefined ? {} : { consequence: fixture.consequence }),
+            ...(fixture.irreversible === undefined ? {} : { irreversible: fixture.irreversible }),
+          },
+        },
       };
     };
-    if (body.result?.reviews === undefined) return route.fulfill({ response });
+    if (body.result === undefined) return route.fulfill({ response });
+    const result =
+      call.method === 'bureau.reviews.list'
+        ? {
+            ...body.result,
+            reviews: (body.result.reviews ?? []).map(amend),
+          }
+        : amend(body.result);
     await route.fulfill({
       response,
-      json: {
-        ...body,
-        result: {
-          ...body.result,
-          reviews: body.result.reviews.map((candidate) => {
-            if (candidate.id !== review.id || candidate.approval === undefined) return candidate;
-            return {
-              ...candidate,
-              approval: {
-                ...candidate.approval,
-                ...(fixture === TRIAGE_APPROVAL
-                  ? {
-                      reason:
-                        'Tool "triage-refunds" (mutating tier) requires approval (mode: on-changes).',
-                    }
-                  : {}),
-                toolName: fixture.toolName,
-                arguments: fixture.arguments,
-                action: {
-                  ...candidate.approval.action,
-                  message: fixture.question,
-                  risk: fixture.risk,
-                  ...(fixture.consequence === undefined
-                    ? {}
-                    : { consequence: fixture.consequence }),
-                },
-              },
-            };
-          }),
-        },
-      },
+      json: { ...body, result },
     });
   });
 }
@@ -190,6 +198,56 @@ async function withAlwaysRefundMode(
       overrides,
     });
   }
+}
+
+/**
+ * Gives this page the same connected provider and available catalog row that its linked Chat
+ * composer needs. The real pending run and Chat transition still use the showcase host.
+ */
+async function showAvailableChatModel(page: Page): Promise<void> {
+  await page.route('**/host/providers', async (route) => {
+    const response = await route.fetch();
+    const body = (await response.json()) as { providers: { hasKey: boolean }[] };
+    await route.fulfill({
+      response,
+      json: {
+        ...body,
+        providers: body.providers.map((provider) => ({
+          ...provider,
+          hasKey: true,
+          connected: true,
+        })),
+      },
+    });
+  });
+  await page.route('**/jsonrpc', async (route) => {
+    const request = route.request().postDataJSON() as { method?: string };
+    if (request.method !== 'bureau.agents.catalog') return route.fallback();
+    const response = await route.fetch();
+    const body = (await response.json()) as {
+      result?: { models?: Array<Record<string, unknown>> };
+    };
+    const models = body.result?.models ?? [];
+    await route.fulfill({
+      response,
+      json: {
+        ...body,
+        result: {
+          ...body.result,
+          models:
+            models.length === 0
+              ? sampleCatalogModels().map((model) => ({
+                  ...model,
+                  lifecycle: 'stable',
+                  availability: 'available',
+                  modalities: { text: { input: true } },
+                  effort: { portable: [] },
+                }))
+              : models.map((model) => ({ ...model, availability: 'available' })),
+        },
+      },
+    });
+  });
 }
 
 /** Starts a refund run that waits on its approval, and opens the inbox on it. */
@@ -988,6 +1046,56 @@ test.describe('a tool approval', () => {
 
 test.describe('a phone tool approval', () => {
   test.use({ viewport: { width: 375, height: 640 }, hasTouch: true, isMobile: true });
+
+  test('/runs/:run a healthy pending run opens its linked Chat composer without sending a follow-up (COR-2023 row 06e)', async ({
+    page,
+    request,
+  }) => {
+    await withAlwaysRefundMode(request, async () => {
+      await showAvailableChatModel(page);
+      const { review, threadId } = await waitingRefund(
+        page,
+        request,
+        'run-phone-message-approval',
+        REFUND_APPROVAL,
+      );
+      const task = await taskOfSession(request, threadId);
+      const messagesBefore = await threadMessages(request, threadId);
+
+      for (const width of [320, 375]) {
+        await page.setViewportSize({ width, height: 640 });
+        await page.goto(`/runs/${encodeURIComponent(review.runId)}`);
+
+        await expect(page.getByRole('button', { name: 'Deny', exact: true })).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Approve', exact: true })).toBeVisible();
+
+        const message = page.getByTestId('run-message-chat');
+        await expect(message).toHaveAttribute('href', `/chats/${encodeURIComponent(threadId)}`);
+        await expect(message).toHaveAttribute('data-cinder-full-width', '');
+        await expect(message).toHaveAttribute('data-cinder-hit-target', '44');
+        await message.scrollIntoViewIfNeeded();
+        await expect(message).toBeInViewport({ ratio: 1 });
+        const targetHeight = await message.evaluate((element) => {
+          const box = element.getBoundingClientRect();
+          const style = getComputedStyle(element, '::before');
+          return box.height - parseFloat(style.top) - parseFloat(style.bottom);
+        });
+        expect(targetHeight).toBeGreaterThanOrEqual(44);
+        await captureForDesignReview(page, {
+          route: '/runs/:run',
+          state: 'healthy run approval message',
+          source: '31-reviews.spec.ts',
+        });
+
+        await message.click();
+        await expect(page).toHaveURL(`/chats/${encodeURIComponent(threadId)}`);
+        await expect(composer(page)).toBeVisible();
+        expect(await threadMessages(request, threadId)).toEqual(messagesBefore);
+        const taskAfterOpeningChat = await taskOfSession(request, threadId);
+        expect(taskAfterOpeningChat.id).toBe(task.id);
+      }
+    });
+  });
 
   test('/reviews compact Status remains touchable and opens the pending detail', async ({
     page,

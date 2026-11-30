@@ -409,14 +409,16 @@
         <Table caption={copy.tools.caption(heading)} density="comfortable" fit frameless>
           <Table.Header>
             <Table.Row>
-              <Table.HeaderCell class="ib-source__column-on"
+              <Table.HeaderCell label={copy.tools.columns.on} class="ib-source__column-on"
                 >{copy.tools.columns.on}</Table.HeaderCell
               >
-              <Table.HeaderCell>{copy.tools.columns.tool}</Table.HeaderCell>
-              <Table.HeaderCell class="ib-source__column-risk"
+              <Table.HeaderCell label={copy.tools.columns.tool}
+                >{copy.tools.columns.tool}</Table.HeaderCell
+              >
+              <Table.HeaderCell label={copy.tools.columns.risk} class="ib-source__column-risk"
                 >{copy.tools.columns.risk}</Table.HeaderCell
               >
-              <Table.HeaderCell class="ib-source__column-asks"
+              <Table.HeaderCell label={copy.tools.columns.asks} class="ib-source__column-asks"
                 >{copy.tools.columns.asks}</Table.HeaderCell
               >
             </Table.Row>
@@ -446,18 +448,7 @@
                     <span class="ib-capability__name-line">
                       <a
                         href={router.href(`/capabilities?tool=${encodeURIComponent(tool.name)}`)}
-                        aria-label={copy.tools.open(tool.name)}
-                        onclick={(event) => {
-                          if (
-                            event.metaKey ||
-                            event.ctrlKey ||
-                            event.shiftKey ||
-                            event.button !== 0
-                          )
-                            return;
-                          event.preventDefault();
-                          router.navigate(`/capabilities?tool=${encodeURIComponent(tool.name)}`);
-                        }}>{sourceToolHeading(tool)}</a
+                        aria-label={copy.tools.open(tool.name)}>{sourceToolHeading(tool)}</a
                       >
                       <code class="ib-capability__code ib-capability__identifier">{tool.tool}</code>
                     </span>

@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { createRawSnippet, flushSync, tick } from 'svelte';
 
-import { requiredInstance, setupHappyDom } from '@lostgradient/testing';
+import { requiredInstance, setupHappyDom, stubPrototypeMethod } from '@lostgradient/testing';
 import { resetEscapeStack, resetScrollLock } from '../../_internal/overlay.ts';
 
 setupHappyDom();
@@ -512,11 +512,14 @@ describe('CommandPalette — keyboard routing with registered items', () => {
   });
 
   test('active registered item is scrolled into view for keyboard navigation', async () => {
-    const originalScrollIntoView = Element.prototype.scrollIntoView;
     const calls: unknown[] = [];
-    Element.prototype.scrollIntoView = function (options?: ScrollIntoViewOptions | boolean) {
-      calls.push({ element: this, options });
-    };
+    const restoreScrollIntoView = stubPrototypeMethod(
+      Element.prototype,
+      'scrollIntoView',
+      function (this: Element, options?: ScrollIntoViewOptions | boolean) {
+        calls.push({ element: this, options });
+      },
+    );
 
     try {
       const { container } = render(CommandPaletteFixture);
@@ -533,7 +536,7 @@ describe('CommandPalette — keyboard routing with registered items', () => {
         'true',
       );
     } finally {
-      Element.prototype.scrollIntoView = originalScrollIntoView;
+      restoreScrollIntoView();
     }
   });
 });

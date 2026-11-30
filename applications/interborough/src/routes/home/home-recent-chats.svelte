@@ -1,7 +1,7 @@
 <script lang="ts">
   /**
    * Home's Recent chats section: the chats you were last in, newest first, as one Cinder
-   * `GroupedList`. Each row is the chat's title, then a subtitle that leads with its status badge and
+   * `GroupedList`. Each row is the chat's title, then a subtitle that leads with its shared status dot and
    * goes on with the latest message, and the time it last changed at the end
    * ("10:42 AM" today, "Yesterday, 4:12 PM" before). The whole row is a link that opens the chat.
    *
@@ -13,42 +13,21 @@
    * once a chat exists. A list that cannot be read says so in place, with a Try again and no link;
    * while it has not answered the section holds Cinder's grouped placeholder rows.
    */
-  import {
-    Badge,
-    GroupedList,
-    GroupedListItem,
-    Skeleton,
-    type BadgeVariant,
-  } from '@lostgradient/cinder';
+  import { GroupedList, GroupedListItem, Skeleton, StatusDot } from '@lostgradient/cinder';
   import { createQuery } from '@tanstack/svelte-query';
 
   import { HOME_COPY } from '../../app/copy/home.ts';
-  import { followLinks } from '../../lib/follow-links.ts';
   import { chatSessionPath } from '../../lib/identifier-paths.ts';
   import { chatsWithFailedRun, recentTasksQuery } from '../../lib/recent-tasks.ts';
   import { router } from '../../lib/router.svelte.ts';
   import { listIsClear } from '../../lib/worth-showing.ts';
-  import {
-    chatsWithStoppedRun,
-    pendingQuestions,
-    waitingChatIds,
-    type ChatStatusWord,
-  } from '../chat/session-groups.ts';
+  import { chatsWithStoppedRun, pendingQuestions, waitingChatIds } from '../chat/session-groups.ts';
   import { bureauReviewsQuery } from '../reviews/reviews-data.ts';
   import { useMinuteClock } from './home-clock.svelte.ts';
   import HomeCard from './home-card.svelte';
   import HomeCardError from './home-card-error.svelte';
   import { useRecentChats } from './home-queries.svelte.ts';
   import { recentChatRows } from './home-rows.ts';
-
-  const statusVariants: Record<ChatStatusWord, BadgeVariant> = {
-    'Waiting on you': 'warning',
-    Running: 'info',
-    Failed: 'danger',
-    Stopped: 'neutral',
-    Ended: 'neutral',
-    Done: 'success',
-  };
 
   const copy = HOME_COPY.recent;
   const clock = useMinuteClock();
@@ -85,7 +64,7 @@
     {:else if chats.data === undefined}
       <Skeleton variant="grouped" rows={3} />
     {:else}
-      <div class="ib-home-column-fill" {@attach followLinks}>
+      <div class="ib-home-column-fill">
         <GroupedList
           class="ib-home-column-list ib-home-column-fill"
           data-home-column-list
@@ -94,9 +73,7 @@
           {#each rows as row (row.id)}
             <GroupedListItem data-chat={row.id} href={router.href(chatSessionPath(row.id))}>
               {#snippet title()}{row.title}{/snippet}
-              {#snippet subtitle()}<Badge variant={statusVariants[row.status]} size="xs"
-                  >{row.status}</Badge
-                >{#if row.latest !== undefined}, {row.latest}{/if}{/snippet}
+              {#snippet subtitle()}<StatusDot word={row.status} />{#if row.latest !== undefined}, {row.latest}{/if}{/snippet}
               {#snippet trailing()}{row.time}{/snippet}
             </GroupedListItem>
           {/each}

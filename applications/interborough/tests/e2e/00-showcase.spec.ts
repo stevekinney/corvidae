@@ -24,6 +24,7 @@ import { connectProviderWithModels } from './chat-states-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_BASE_URL, E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, goOffline, test } from './fixtures.ts';
+import { tooltipIsOverRow } from './list-edges.ts';
 import { readBoxes } from './read-boxes.ts';
 import { listEngineReviews } from './review-support.ts';
 import {
@@ -39,8 +40,8 @@ import {
  * 1920, then 768 and 375). A design-review capture adds 1920, the wide desktop the owner reads
  * first; the suite itself keeps its three.
  */
-const WIDTHS: readonly number[] =
-  designReviewCaptureDirectory() === undefined ? [1280, 768, 375] : [1280, 1920, 768, 375];
+const CAPTURING = designReviewCaptureDirectory() !== undefined;
+const WIDTHS: readonly number[] = CAPTURING ? [1280, 1920, 768, 375] : [1280, 768, 375];
 const HEIGHT = 900;
 
 /**
@@ -156,6 +157,52 @@ test('gives every shared-showcase route an address', () => {
   for (const pattern of patterns) expect(addresses, pattern).toHaveProperty([pattern]);
 });
 
+/**
+ * Focuses the question-waiting tool row and, when the row cuts its name off ("Request human in…"),
+ * waits for the tooltip that gives the whole name: the state the design review reads (COR-2725).
+ */
+async function showCutNameTooltip(page: Page): Promise<void> {
+  const row = page
+    .locator('[data-cinder-tool-call-row]')
+    .filter({ hasText: 'Request human input' });
+  await expect(row).toBeVisible();
+  await page.mouse.move(0, 0);
+  // Open it again at this size: the capture helper resizes the page between its views, and a
+  // tooltip opened at the earlier size is not guaranteed to have moved by the time it is shot.
+  await row.blur();
+  await row.focus();
+  const cut = await row
+    .locator('.cinder-tool-call-rail__name-text')
+    .evaluate((name) => name.scrollWidth - name.clientWidth > 1);
+  if (cut) {
+    await expect(
+      page
+        .locator('[role="tooltip"][data-cinder-visible]')
+        .filter({ hasText: 'Request human input' }),
+    ).toBeVisible();
+    // And beside its own row, not where the row was at another width.
+    await expect.poll(() => tooltipIsOverRow(page, row, 'Request human input')).toBe(true);
+  }
+}
+
+test('/chats/:chat (question waiting): the tool row that cuts its name off shows the whole name in a tooltip', async ({
+  page,
+}) => {
+  for (const width of [1280, 1920]) {
+    await page.setViewportSize({ width, height: HEIGHT });
+    await connectProviderWithModels(page);
+    await page.goto(`${E2E_SHOWCASE_URL}${addresses['/chats/:chat (question waiting)']}`);
+    await expect(page.locator('[data-chat-question-dock="host"]')).toBeVisible();
+    await showCutNameTooltip(page);
+    await captureForDesignReview(page, {
+      route: '/chats/:chat (question waiting)',
+      state: 'cut tool name tooltip',
+      source: '00-showcase.spec.ts',
+      ready: showCutNameTooltip,
+    });
+  }
+});
+
 const NAMES = [
   ...routes.filter((route) => route.redirect === undefined).map((route) => route.pattern),
   ...showcaseVariantNames(),
@@ -165,9 +212,16 @@ const NAMES = [
     !SHOWCASE_ROUTES_COVERED_ELSEWHERE.includes(name),
 );
 
-for (const name of NAMES) {
-  test(`${name} holds believable content at ${WIDTHS.join(', ')} pixels`, async ({ page }) => {
-    for (const width of WIDTHS) {
+const SHOWCASE_CASES = NAMES.flatMap((name) => {
+  // Storage's full-page captures need a separate test budget for the 375px and 320px pair.
+  const widthGroups =
+    CAPTURING && name === '/health/storage' ? [[1280, 1920, 768], [375]] : [WIDTHS];
+  return widthGroups.map((widths) => ({ name, widths }));
+});
+
+for (const { name, widths } of SHOWCASE_CASES) {
+  test(`${name} holds believable content at ${widths.join(', ')} pixels`, async ({ page }) => {
+    for (const width of widths) {
       await page.setViewportSize({ width, height: HEIGHT });
       // A pending question docks only when the conversation can continue. The sample showcase
       // otherwise intentionally has no provider configured, which is a different blocked state.

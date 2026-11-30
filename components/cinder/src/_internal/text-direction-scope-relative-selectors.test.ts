@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
+import { stubPrototypeMethod } from '@lostgradient/testing';
+
 import {
   createCssRule,
   createStyleRule,
@@ -80,16 +82,24 @@ describe('resolveTextDirection', () => {
 
     const originalQuerySelector = Element.prototype.querySelector;
     const originalQuerySelectorAll = Element.prototype.querySelectorAll;
-    Element.prototype.querySelector = function (this: Element, selector: string) {
-      if (selector === ':scope') return this;
-      return originalQuerySelector.call(this, selector);
-    };
-    Element.prototype.querySelectorAll = function (this: Element, selector: string) {
-      // Approximate native `:scope`-relative matching for this test's one
-      // selector shape by resolving it against the scope root directly.
-      if (selector === ':scope .shell') return originalQuerySelectorAll.call(this, '.shell');
-      return originalQuerySelectorAll.call(this, selector);
-    };
+    const restoreQuerySelector = stubPrototypeMethod(
+      Element.prototype,
+      'querySelector',
+      function (this: Element, selector: string) {
+        if (selector === ':scope') return this;
+        return originalQuerySelector.call(this, selector);
+      },
+    );
+    const restoreQuerySelectorAll = stubPrototypeMethod(
+      Element.prototype,
+      'querySelectorAll',
+      function (this: Element, selector: string) {
+        // Approximate native `:scope`-relative matching for this test's one
+        // selector shape by resolving it against the scope root directly.
+        if (selector === ':scope .shell') return originalQuerySelectorAll.call(this, '.shell');
+        return originalQuerySelectorAll.call(this, selector);
+      },
+    );
 
     try {
       const scopeRule = createCssRule({
@@ -103,8 +113,8 @@ describe('resolveTextDirection', () => {
         ),
       ).toBe('ltr');
     } finally {
-      Element.prototype.querySelector = originalQuerySelector;
-      Element.prototype.querySelectorAll = originalQuerySelectorAll;
+      restoreQuerySelectorAll();
+      restoreQuerySelector();
       theme.remove();
     }
   });

@@ -7,13 +7,14 @@ import { expect, test } from '@lostgradient/testing/playwright/component-page-fi
 /**
  * Computed-style coverage for StatisticGroup's container-query column collapse
  * (COR-602). A size query measures the container's CONTENT box, and the
- * `default` variant pads its root by 1rem and borders it by 1px on each side,
- * so the applied inline-size is the target content width plus 34px. The
- * thresholds are 30rem (480px) and 18rem (288px), both inclusive.
+ * `default` variant pads its root by 1rem on each side and draws no border
+ * (the GroupedList's surface, 2026-11-28 review), so the applied inline-size is
+ * the target content width plus 32px. The thresholds are 30rem (480px) and
+ * 18rem (288px), both inclusive.
  *
  * Content-box widths: 500 -> 3 tracks, 400 -> 2 tracks, 260 -> 1 track.
  */
-const CHROME = 34;
+const CHROME = 32;
 const CASES = [
   { content: 500, tracks: 3 },
   { content: 400, tracks: 2 },

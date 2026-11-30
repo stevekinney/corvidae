@@ -19,6 +19,7 @@ import { CHAT_COPY } from '../../src/app/copy/chat.ts';
 import { deleteChats, newThreadId, runToEnd } from './chat-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { expect, test } from './fixtures.ts';
+import { trailingEdgesShared } from './list-edges.ts';
 import { bureauCall } from './task-support.ts';
 
 const SOURCE = 'chat-archive.spec.ts';
@@ -139,6 +140,12 @@ for (const viewport of VIEWPORTS) {
       await expect(archivedEntry(page)).toBeVisible();
       await expect(archivedEntry(page)).toHaveText(LIST.archivedTitle);
       await expect(chatRow(page, threadId)).toHaveCount(0);
+      if (viewport.width >= 768) {
+        // Beside the Hide chats handle the Archived chats chevron ends on the row times' edge, not
+        // out at the list's own edge (COR-2725).
+        // A glyph's box ends a pixel or two before a time's last letter.
+        await expect.poll(() => trailingEdgesShared(page, 3)).toBe('shared');
+      }
       await checkA11y(`the chat list with archived chats at ${viewport.width}px`);
       await captureForDesignReview(page, {
         route: '/chats',

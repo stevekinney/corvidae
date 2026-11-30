@@ -16,7 +16,7 @@
    * main action, while it works, behind a confirmation; and Start again on a goal that ended without meeting its
    * check, which opens New goal prefilled from it. Start again is off for a model agent while no
    * provider holds a key, with "Connect a provider" under it. While the server gives no answer, Edit
-   * and Stop goal are inert and say why beside them; Start again only opens a page, so it stays.
+   * and Stop goal are inert and say why beneath them; Start again only opens a page, so it stays.
    *
    * The attempt that is running is a run, and its run is read too, so an attempt parked on a review
    * says "Waiting on you" and the note links to the review in Reviews, where it is answered. The page
@@ -30,24 +30,32 @@
    * says so before this page opens (`app/view-probes.ts`).
    */
   import {
+    Banner,
     Button,
     Callout,
     ConfirmDialog,
     DescriptionList,
     ErrorState,
+    Link,
     PageHeader,
     Skeleton,
     StaleRegion,
     StatusDot,
   } from '@lostgradient/cinder';
-  import { RotateCcw, Square } from '@lucide/svelte';
+  import { Info, RotateCcw, Square } from '@lucide/svelte';
   import { createQueries, createQuery, useQueryClient } from '@tanstack/svelte-query';
 
   import { usePageLabel } from '../../app/breadcrumbs.svelte.ts';
-  import { getConnection } from '../../app/connection.svelte.ts';
+  import {
+    CONNECTION_MAX_ATTEMPTS,
+    CONNECTION_RETRY_LABEL,
+    connectionBannerPreset,
+    getConnection,
+  } from '../../app/connection.svelte.ts';
   import { GOALS_COPY } from '../../app/copy/goals.ts';
   import { RETRY_LABEL } from '../../app/copy/views.ts';
   import { useBureauEventsLive } from '../../app/live-polling.svelte.ts';
+  import { restartActivity } from '../../app/restart/host-restart-flow.svelte.ts';
   import { useAgentDisplayName } from '../../lib/agent-display-name.svelte.ts';
   import { listAgents, wireCodeOf } from '../../lib/bureau-client.ts';
   import { faultErrorStateAdvice } from '../../lib/faults.ts';
@@ -216,6 +224,13 @@
   });
   usePageLabel(() => ({ path: router.pathname, label: name }));
 
+  // Once the retained goal is loaded, this page owns the one connection account directly beneath
+  // its header. Before then, the shell owns the loading page's connection state.
+  $effect(() => {
+    if (goal.data === undefined) return;
+    return connection.claimBanner();
+  });
+
   // "Cancel" in the "Still loading" line stops the first read, and "Try again" reads again.
   // TanStack puts a first read that is cancelled back to pending, so the page keeps what it was
   // told here.
@@ -229,14 +244,6 @@
   function readAgain(): void {
     loadStopped = false;
     void goal.refetch();
-  }
-
-  function go(event: MouseEvent, path: string): void {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
-      return;
-    }
-    event.preventDefault();
-    router.navigate(path);
   }
 
   /** Where a note's link goes: the attempt's run, or the review in Reviews. */
@@ -295,16 +302,9 @@
       viewer: principalStore?.principal?.subject,
     })}
     <!-- While the server gives no answer the shell holds every control that changes something; this
-         region is how Edit and Stop goal join them, with the reason drawn beside them. -->
-    <!-- Why an action is off, and the run's notes, sit on the status line beside the title, so the
-         action column holds buttons alone and a phone gives the title its width. -->
+         region is how Edit and Stop goal join them, with the reason drawn beneath those actions. -->
     {#snippet status()}
       <StatusDot {word} />
-      {#if connection.unreachable}
-        <span class="ib-goal__reason" id={offlineReasonId} data-testid="goal-offline-reason">
-          {copy.offlineReason}
-        </span>
-      {/if}
     {/snippet}
     {#snippet headerActions()}
       <div class="ib-goal__actions" data-testid="goal-actions">
@@ -312,7 +312,6 @@
           <Button
             variant="secondary"
             href={router.href(goalEditPath(found.goalRunId))}
-            onclick={(event) => go(event, goalEditPath(found.goalRunId))}
             mutating
             label={copy.editAction}
           />
@@ -323,7 +322,6 @@
                 href={router.href(startAgainPath(found.goalRunId))}
                 aria-disabled={needsProvider ? 'true' : undefined}
                 aria-describedby={needsProvider ? providerReasonId : undefined}
-                onclick={(event) => go(event, startAgainPath(found.goalRunId))}
               >
                 {#snippet leadingIcon()}<RotateCcw size={16} />{/snippet}
                 {copy.startAgainAction}
@@ -351,6 +349,11 @@
         label=""
         aria-hidden="true"
       />{/snippet}
+    {#snippet infoGlyph()}<Info
+        data-testid="goal-note-info"
+        aria-hidden="true"
+        size={16}
+      />{/snippet}
     <!-- Why Start again is held sits beneath it, in the header's caption under the actions
          (row 67p), tied to the button by its own aria-describedby. -->
     {#snippet providerReason()}
@@ -358,9 +361,21 @@
         class="ib-goal__reason"
         id={providerReasonId}
         data-testid="goal-provider-reason"
-        href={router.href(copy.connectProviderPath)}
-        onclick={(event) => go(event, copy.connectProviderPath)}>{copy.connectProvider}</a
+        href={router.href(copy.connectProviderPath)}>{copy.connectProvider}</a
       >
+    {/snippet}
+    {#snippet offlineReason()}
+      <span class="ib-goal__reason" id={offlineReasonId} data-testid="goal-offline-reason">
+        {copy.offlineReason}
+      </span>
+    {/snippet}
+    {#snippet headerActionsNote()}
+      {#if connection.unreachable}
+        {@render offlineReason()}
+      {/if}
+      {#if actions.startAgain && needsProvider}
+        {@render providerReason()}
+      {/if}
     {/snippet}
     <StaleRegion
       stale={connection.unreachable}
@@ -370,10 +385,26 @@
         title={name ?? copy.loadingTitle}
         headingLevel={1}
         {status}
-        statusPlacement="inline"
+        statusPlacement={connection.unreachable ? 'below' : 'inline'}
         actions={headerActions}
-        {...actions.startAgain && needsProvider ? { actionsNote: providerReason } : {}}
+        {...connection.unreachable || (actions.startAgain && needsProvider)
+          ? { actionsNote: headerActionsNote }
+          : {}}
       />
+
+      {#if connection.unreachable && !restartActivity.active}
+        <Banner
+          preset={connectionBannerPreset(connection)}
+          retryLabel={CONNECTION_RETRY_LABEL}
+          dataUpdatedAt={connection.lastHealthyAt}
+          retryInSeconds={connection.retryInSeconds}
+          attempt={connection.browserOffline || connection.attempt === 0
+            ? undefined
+            : connection.attempt}
+          maxAttempts={CONNECTION_MAX_ATTEMPTS}
+          onRetry={() => void connection.retryNow()}
+        />
+      {/if}
 
       {#if found.prompt !== undefined && found.prompt.trim() !== ''}
         <GoalAsked prompt={found.prompt} />
@@ -386,13 +417,13 @@
           class="ib-goal__note"
           data-testid="goal-note"
           data-tone={note.tone}
-          {...note.tone === 'warning' ? { icon: amberDot } : {}}
+          icon={note.tone === 'warning' ? amberDot : infoGlyph}
         >
           {note.text}
           {#snippet action()}
             {#if note.link !== undefined}
               {@const path = notePath(note.link.target)}
-              <a href={router.href(path)} onclick={(event) => go(event, path)}>{note.link.label}</a>
+              <Link variant="more" href={router.href(path)}>{note.link.label}</Link>
             {/if}
           {/snippet}
         </Callout>
@@ -425,6 +456,7 @@
       open={confirmingStop}
       title={copy.stop.title(name ?? found.goalRunId)}
       description={stopDescription(found)}
+      cancelLabel={copy.stop.keepRunning}
       confirmLabel={copy.stopAction}
       busyLabel={copy.stop.busy}
       destructive

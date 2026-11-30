@@ -26,6 +26,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@lostgradient/workerd-testing": "workspace:*",
     "@lostgradient/storage": "workspace:*",
     "@lostgradient/node-host": "workspace:*",
     "@lostgradient/testing": "workspace:*",

@@ -1,0 +1,79 @@
+# A full visual-baseline refresh in ephemeral arm64 runners instead of on the development host
+# (COR-2856), where load and memory pressure fail or refuse a full local refresh.
+#
+# The committed Linux baselines reproduce only on the renderer that wrote them: native linux/arm64
+# in the image `scripts/browser-fixtures/Dockerfile` builds (`scripts/browser-fixtures/visual-baselines.md`).
+# So each shard runs on `ubuntu-24.04-arm` with no `container:`, where the local refresh's own
+# Docker wrapper builds and runs that Dockerfile natively, and its authenticity check holds.
+# The merge job checks that the shards are every shard of one full render of this commit on one
+# renderer and combines them into one full-run output. Applying stays local and reviewed:
+#
+#   gh workflow run baseline-refresh.yml --ref <branch>
+#   bun scripts/browser-fixtures/scripts/refresh-baselines-ci.ts apply <run id>
+#
+# `scripts/browser-fixtures/scripts/baseline-refresh-workflow.test.ts` keeps this file's shape.
+name: Baseline refresh
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  TURBO_TELEMETRY_DISABLED: '1'
+  DO_NOT_TRACK: '1'
+
+jobs:
+  render:
+    name: Render (${{ matrix.shard }}/6)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - run: bun scripts/browser-fixtures/scripts/refresh-baselines-ci.ts render --shard=${{ matrix.shard }}/6 --out "$RUNNER_TEMP/baseline-refresh-shard"
+      # A crashed shard uploads nothing, and the merge names it as missing.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ always() }}
+        with:
+          name: baseline-refresh-shard-${{ matrix.shard }}
+          path: ${{ runner.temp }}/baseline-refresh-shard/
+          retention-days: 7
+          if-no-files-found: ignore
+
+  merge:
+    name: Merge
+    needs: render
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: baseline-refresh-shard-*
+          path: ${{ runner.temp }}/baseline-refresh-shards
+      - run: bun scripts/browser-fixtures/scripts/refresh-baselines-ci.ts merge --in "$RUNNER_TEMP/baseline-refresh-shards" --out "$RUNNER_TEMP/baseline-refresh" --sha ${{ github.sha }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: baseline-refresh-${{ github.run_id }}
+          path: ${{ runner.temp }}/baseline-refresh/
+          retention-days: 7
+          if-no-files-found: error

@@ -15,6 +15,20 @@ The package runs on Cloudflare Workers with `nodejs_compat`. A Worker must suppl
 ```ts
 import { createBrowserSignIn, oidc } from '@lostgradient/credentials/browser-sign-in';
 
+declare const publicOrigin: string;
+declare const storage: Parameters<typeof createBrowserSignIn>[0]['storage'];
+declare const workspaceId: string;
+declare const accounts: {
+  forExternalIdentity(identity: { issuer: string; subject: string }): Promise<string | null>;
+  currentMembership(identity: {
+    subjectId: string;
+    workspaceId: string;
+  }): Promise<{ workspaceId: string } | null>;
+};
+declare const issuer: string;
+declare const clientId: string;
+declare const clientSecret: string;
+
 const browser = createBrowserSignIn({
   publicOrigin,
   storage,
@@ -25,6 +39,38 @@ const browser = createBrowserSignIn({
   resolveMembership: accounts.currentMembership,
 });
 ```
+
+To sign in with GitHub, pass `github` as the provider. A GitHub OAuth app issues no ID token, so `github` skips OpenID Connect discovery and identifies the account from the numeric user ID that `GET https://api.github.com/user` returns. It requests no scope and never reads or stores an email address, login, or token. It uses S256 PKCE and fixed `github.com` endpoints; GitHub Enterprise Server is not supported. Register the OAuth app's authorization callback URL as `<publicOrigin>/auth/callback`; the service keeps that path even when it is mounted under a prefix. Pass the optional `fetch` to route GitHub requests through an injected Fetch implementation.
+
+```ts
+import { createBrowserSignIn, github } from '@lostgradient/credentials/browser-sign-in';
+
+declare const publicOrigin: string;
+declare const storage: Parameters<typeof createBrowserSignIn>[0]['storage'];
+declare const workspaceId: string;
+declare const accounts: {
+  forExternalIdentity(identity: { issuer: string; subject: string }): Promise<string | null>;
+  currentMembership(identity: {
+    subjectId: string;
+    workspaceId: string;
+  }): Promise<{ workspaceId: string } | null>;
+};
+declare const clientId: string;
+declare const clientSecret: string;
+
+const browser = createBrowserSignIn({
+  publicOrigin,
+  storage,
+  cookieName: 'my_app_session',
+  workspaceId,
+  provider: github({ clientId, clientSecret }),
+  // The identity is { issuer: 'https://github.com', subject: '<numeric user ID>' }.
+  resolveAccount: ({ issuer, subject }) => accounts.forExternalIdentity({ issuer, subject }),
+  resolveMembership: accounts.currentMembership,
+});
+```
+
+The GitHub identity is the numeric user ID with the issuer `https://github.com`, because a login can be renamed and reused. Check organization or team membership in `resolveMembership`. Every GitHub failure ends in the same generic 400 response.
 
 Route `/auth/*` requests to `browser.fetch`. A protected page can call `browser.currentSession(request)` and redirect a signed-out navigation with `browser.startSignIn(request)`. Resolve membership on every request and return only safe display data to the page. The application owns the identity mapping and must use both issuer and subject; equal email addresses do not establish account ownership.
 

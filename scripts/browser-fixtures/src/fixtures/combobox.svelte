@@ -11,7 +11,11 @@
     'peach',
     'pineapple',
     'raspberry',
-  ].map((value) => ({ value, label: value.charAt(0).toUpperCase() + value.slice(1) }));
+  ].map((value) => ({
+    value,
+    label: value.charAt(0).toUpperCase() + value.slice(1),
+    ...(value === 'apple' ? { description: 'Crisp and lightly sweet' } : {}),
+  }));
   let selected = $state('');
 </script>
 

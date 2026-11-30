@@ -13,6 +13,14 @@ import {
   type BureauStub,
 } from '../lib/bureau-stub.test-support.ts';
 import { installFetchImplementation } from '../lib/live-source/fetch.test-support.ts';
+import { queryKeys } from '../lib/query.ts';
+import { getWorkflowFile } from '../lib/workflow-files.ts';
+import {
+  emptyWorld,
+  installWorkflowWorld,
+  readyFile,
+  sourceDefinition,
+} from '../lib/workflow-world.test-support.ts';
 import { probeFor, RUNS_RECHECK_MS, type ViewProbeFault } from './view-probes.ts';
 
 let stub: BureauStub | undefined;
@@ -54,6 +62,28 @@ describe('the workflows probe', () => {
     expect(probeFor('workflows', { type: 'digest' }, '/workflows/:workflow')).toBeDefined();
     // The first workflow is written here, so there is nothing to find before the page is shown.
     expect(probeFor('workflows', {}, '/workflows/new')).toBeUndefined();
+  });
+
+  test('shares the edit file read with the editor query while the route is loading', async () => {
+    const world = installWorkflowWorld(
+      emptyWorld({ definitions: [sourceDefinition('digest')], files: [readyFile('digest')] }),
+    );
+    const queryClient = new QueryClient();
+    const editor = queryClient.fetchQuery({
+      queryKey: queryKeys.workflowCatalog.file('digest'),
+      queryFn: ({ signal }) => getWorkflowFile('digest', { signal }),
+      retry: false,
+      gcTime: 0,
+    });
+    const probe = probeFor('workflows', { workflow: 'digest' }, '/workflows/:workflow/edit');
+    if (probe === undefined) throw new Error('Expected an edit workflow probe.');
+
+    try {
+      await Promise.all([editor, probe(world.client, queryClient)]);
+      expect(world.callsTo('bureau.workflows.get')).toHaveLength(1);
+    } finally {
+      world.restore();
+    }
   });
 });
 

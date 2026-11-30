@@ -1,0 +1,74 @@
+{
+  "issue": "COR-2827",
+  "branch": "chef/cor-2827",
+  "checkedAt": "1a585f511d79a8b910f1191ba5792af4fea88725",
+  "briefVersion": "b35cbd682d16",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "ImageCompare exported from components/cinder/src/index.ts; image-compare.test.ts 'renders both images in %s mode' passes (13/13, components/cinder bun-test); cinder typecheck now passes on 94dfd548ea"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "image-compare.test.ts 'side by side, each image is a figure captioned by its label and caption' passes"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "implemented in scripts/browser-fixtures/tests/image-compare.playwright.ts (first test); not run on host (browser suites off host), coordinator runs it in CI"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "image-compare.test.ts 'the wipe clips before to the position and puts the divider there' passes"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "image-compare.test.ts 'the wipe slider is named, flanked by the labels, and reads the share of each' passes"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "image-compare.test.ts 'changing the slider writes the bound position; the handle is pointer-only' passes"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "implemented in image-compare.playwright.ts (second test); not run on host, coordinator runs it in CI"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "image-compare.test.ts 'offset shifts only the before image, and only in the wipe' passes"
+    },
+    {
+      "id": "AC9",
+      "status": "met-on-branch",
+      "evidence": "fixture scripts/browser-fixtures/src/fixtures/image-compare.svelte has both cases; image-compare.test.ts 'the wipe at the middle' passes; board Compare states 1 and 2; correction: fixture now leads with the wipe case (side-by-side second) so the wipe is in the first viewport at 375 and tablet; wipe root sized to its frame (fit-content, max-inline-size 100%, margin auto); tests \"the wipe root is as wide as its frame\" and \"the edge labels stick to the viewport\" pass (15/15)"
+    },
+    {
+      "id": "AC9a",
+      "status": "met-on-branch",
+      "evidence": "design review capture is the coordinator's (never run on host); rows: Compare state 1 and state 2, fixture image-compare; correction: edge labels sticky in an overflow:clip frame so Round 3 stays in view at 375 (unrendered on host, the 375 capture is its check); edge label has a border-muted hairline"
+    },
+    {
+      "id": "AC10",
+      "status": "met-on-branch",
+      "evidence": "docs files exist; families.json regenerated (derive-families --check exit 0); cinder lint exit 0. family-rules.json left unnamed by decision: derive-families.test.ts requires it equal family-rules.fixture.json and every named family to be multi-component, so a single-component image-compare row cannot be added; cinder lint exit 0 at the correction head; family-rules.json unchanged per the amended AC10"
+    },
+    {
+      "id": "AC11",
+      "status": "met-on-branch",
+      "evidence": "spec holds AC3 and AC7; bun run test:browser:chromium -- image-compare not run on host, coordinator runs it in CI"
+    },
+    {
+      "id": "AC12",
+      "status": "met-on-branch",
+      "evidence": "visual baselines need CINDER_TEST_COMPONENTS=image-compare bun run test:browser:update:docker -- --source <head>, a browser suite the coordinator runs; not run on host"
+    }
+  ]
+}

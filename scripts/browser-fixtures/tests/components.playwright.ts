@@ -603,15 +603,28 @@ for (const theme of THEMES) {
 
 for (const theme of THEMES) {
   for (const width of [320, 512, 848]) {
-    test(`dropdown dividers appear only between visible items ${theme}-${width}`, async ({
-      componentPage,
-    }) => {
+    // COR-2681: a Dropdown draws no hairline between its items; only a Dropdown.Separator divides.
+    test(`dropdown items draw no dividers ${theme}-${width}`, async ({ componentPage }) => {
       const page = await openAssertionFixture(componentPage, 'dropdown', theme, width);
       const trigger = page.getByRole('button', { name: 'Row regression' });
       await trigger.focus();
       await trigger.press('Enter');
-      await expect(page.getByRole('menu').last()).toBeVisible();
-      await assertRows(page, '.cinder-dropdown-item');
+      const menu = page.getByRole('menu').last();
+      await expect(menu).toBeVisible();
+      const dividers = await menu
+        .locator('.cinder-dropdown-item')
+        .evaluateAll((rows) =>
+          rows.map((row) => [
+            row.hasAttribute('data-cinder-row-divider'),
+            getComputedStyle(row, '::after').content,
+          ]),
+        );
+      expect(dividers.length).toBeGreaterThan(0);
+      for (const [marked, content] of dividers) {
+        expect(marked).toBe(false);
+        expect(content).toBe('none');
+      }
+      await expect(menu.locator('.cinder-dropdown-separator')).toHaveCount(2);
     });
 
     test(`dropdown dividers appear only between visible items: command-menu ${theme}-${width}`, async ({
@@ -673,6 +686,14 @@ for (const theme of THEMES) {
       expect(controls).toBeTruthy();
       const listbox = page.locator(`#${controls}`);
       await expect(listbox.locator('.cinder-combobox__option').first()).toBeVisible();
+      const apple = listbox.getByRole('option', { name: /^Apple\b/ });
+      const apricot = listbox.getByRole('option', { name: 'Apricot', exact: true });
+      await expect(apple).toHaveAttribute('aria-selected', 'false');
+      await expect(apple.locator('.cinder-combobox__option-label')).toHaveCSS('font-weight', '600');
+      await expect(apricot.locator('.cinder-combobox__option-label')).toHaveCSS(
+        'font-weight',
+        '400',
+      );
       await input.press('ArrowDown');
       await input.fill('apri');
       await expect(listbox.locator('.cinder-combobox__option:visible')).toHaveCount(1);

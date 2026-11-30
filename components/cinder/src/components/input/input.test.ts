@@ -75,6 +75,22 @@ describe('Input description action', () => {
 });
 
 describe('Input rendering', () => {
+  test('keeps the quiet outlined boundary opt-in on each painted control surface', async () => {
+    const { container } = render(Input, {
+      props: { id: 'quiet-input', value: '', appearance: 'outlined', quietBorder: true },
+    });
+    expect(container.querySelector('#quiet-input')?.hasAttribute('data-cinder-quiet-border')).toBe(
+      true,
+    );
+    const css = await Bun.file(new URL('./input.css', import.meta.url)).text();
+    expect(css).toMatch(
+      /\.cinder-input\[data-cinder-quiet-border\]\s*\{[^}]*border-color: var\(--cinder-border-control-quiet\);/,
+    );
+    expect(css).toMatch(
+      /\.cinder-input-group--quiet-border\s*\{[^}]*border-color: var\(--cinder-border-control-quiet\);/,
+    );
+  });
+
   test('keeps leading addons close to the input value', async () => {
     const css = await Bun.file(new URL('./input.css', import.meta.url)).text();
     expect(css).toMatch(

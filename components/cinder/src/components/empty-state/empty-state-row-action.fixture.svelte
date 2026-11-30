@@ -1,28 +1,35 @@
 <script lang="ts">
-  /**
-   * EmptyState with the same actions in a wide surface and a narrow column.
-   */
-  import { Button } from '../button/index.ts';
+  /** EmptyState placements with one and two actions in wide and narrow columns. */
   import { EmptyState } from './index.ts';
-</script>
 
-{#snippet openHealth()}
-  <Button variant="secondary" size="sm" label="Open Health" href="#health" />
-{/snippet}
+  const placements = ['content', 'page'] as const;
+</script>
 
 <div class="empty-state-row-action">
   {#each [{ name: 'wide' }, { name: 'narrow' }] as column (column.name)}
-    <div class="column" data-column={column.name} data-testid={`column-${column.name}`}>
-      <div data-testid="empty-row">
-        <EmptyState
-          kind="done"
-          headingLevel={3}
-          title="Nothing needs attention"
-          description="Storage, schedules, providers and hooks are fine."
-          action={openHealth}
-        />
-      </div>
-    </div>
+    {#each placements as placement (placement)}
+      {#each [{ name: 'one' }, { name: 'two' }] as actionCount (actionCount.name)}
+        <div
+          class="column"
+          data-column={column.name}
+          data-testid={`column-${placement}-${column.name}-${actionCount.name}`}
+        >
+          <EmptyState
+            kind="done"
+            {placement}
+            headingLevel={3}
+            title="Nothing needs attention"
+            description="Storage, schedules, providers and hooks are fine."
+            actions={actionCount.name === 'one'
+              ? [{ label: 'Open Health', href: '#health', variant: 'secondary' }]
+              : [
+                  { label: 'Open Health', href: '#health', variant: 'secondary' },
+                  { label: 'Open settings', href: '#settings', variant: 'secondary' },
+                ]}
+          />
+        </div>
+      {/each}
+    {/each}
   {/each}
 </div>
 

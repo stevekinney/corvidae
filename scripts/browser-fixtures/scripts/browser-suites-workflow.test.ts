@@ -46,6 +46,29 @@ describe('the browser suites workflow', () => {
     expect(jobText('interborough')).toContain(`image: ${playwrightBaseImage(playwrightVersion)}\n`);
   });
 
+  test('verifies checkout identity from the container shell before launching Interborough browsers', () => {
+    const capture = readFileSync(
+      resolve(REPOSITORY_ROOT, '.github/workflows/design-review-capture.yml'),
+      'utf8',
+    )
+      .split('\n  capture:\n')[1]
+      ?.split('\n  merge:\n')[0];
+    for (const [job, launch] of [
+      [jobText('interborough'), 'bunx turbo run //#ci:browser-interborough'],
+      [capture, 'bun scripts/design-review-capture.ts'],
+    ] as const) {
+      expect(job).toBeDefined();
+      const checkout = job?.indexOf('uses: actions/checkout@') ?? -1;
+      const trust =
+        job?.indexOf('git config --global --add safe.directory "$GITHUB_WORKSPACE"') ?? -1;
+      const verify = job?.indexOf('git -C "$GITHUB_WORKSPACE" rev-parse --verify HEAD') ?? -1;
+      expect(checkout).toBeGreaterThan(-1);
+      expect(trust).toBeGreaterThan(checkout);
+      expect(verify).toBeGreaterThan(trust);
+      expect(job?.indexOf(launch)).toBeGreaterThan(verify);
+    }
+  });
+
   test('supplies a PostgreSQL service to Interborough browser fixtures through Turbo', () => {
     const interborough = jobText('interborough');
     expect(interborough).toContain('services:\n      postgres:\n');
@@ -187,6 +210,29 @@ describe('the browser suites workflow', () => {
   // Both suites gate (COR-2412). Job level only: a report upload step may fail without failing the job.
   test.each(['fixtures', 'packages', 'interborough'])('gates on the %s job', (job) => {
     expect(jobText(job)).not.toMatch(/\n {4}continue-on-error:/u);
+  });
+
+  // A shard count changed in one place but not the others runs some cases twice or never.
+  test.each(['fixtures', 'interborough'])(
+    'gives the %s job one shard count in its matrix, its name and PLAYWRIGHT_SHARD',
+    (job) => {
+      const text = jobText(job);
+      const matrix = /\n {8}shard: \[([\d, ]+)\]\n/u.exec(text)?.[1];
+      expect(matrix).toBeDefined();
+      const shards = matrix!.split(',').map((value) => Number(value.trim()));
+      expect(shards).toEqual(shards.map((_, index) => index + 1));
+      expect(text).toContain(`PLAYWRIGHT_SHARD: \${{ matrix.shard }}/${String(shards.length)}\n`);
+      expect(text).toMatch(
+        new RegExp(
+          `name: .*\\(\\$\\{\\{ matrix\\.shard \\}\\}/${String(shards.length)}\\)\\n`,
+          'u',
+        ),
+      );
+    },
+  );
+
+  test('runs Interborough end-to-end on seven shards', () => {
+    expect(jobText('interborough')).toContain('shard: [1, 2, 3, 4, 5, 6, 7]\n');
   });
 
   test('keeps a real Interborough Turborepo invocation and failed-run artifact for every consumer', () => {

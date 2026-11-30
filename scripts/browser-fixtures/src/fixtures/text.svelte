@@ -1,5 +1,10 @@
 <script lang="ts">
-  import { Text } from '@lostgradient/cinder';
+  import { Link, Text } from '@lostgradient/cinder';
+
+  const disclosureCase =
+    new URLSearchParams(globalThis.location.search).get('case') === 'text-disclosure';
+  const reply =
+    'Here is where the refund queue stands. Four refunds are waiting for approval: 4455, 4456, 4457 and 4458. Three look routine; 4458 needs a look first because the carrier shows it as delivered. I have not issued anything while you decide.';
 </script>
 
 <div
@@ -20,8 +25,25 @@
   <Text variant="caption">Themed caption</Text>
 </div>
 
+{#if disclosureCase}
+  <!-- Opt-in case for measuring the disclosure and adjacent action on coarse pointers. -->
+  <div data-testid="clamped-text-disclosure" class="clamped-text-disclosure">
+    <Text clamp={3}>
+      {reply}
+      {#snippet actions()}
+        <Link data-testid="clamped-text-action" href="#raw" variant="more">Show raw payloads</Link>
+      {/snippet}
+    </Text>
+  </div>
+{/if}
+
 <style>
   .text-container-layout {
     color: var(--cinder-accent-text);
+  }
+
+  .clamped-text-disclosure {
+    max-inline-size: var(--cinder-content-width-prose);
+    margin: var(--cinder-space-4);
   }
 </style>

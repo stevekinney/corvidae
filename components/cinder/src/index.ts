@@ -536,6 +536,14 @@ export type { GridListItemProps } from './components/grid-list-item/index.ts';
 export { default as HoverCard } from './components/hover-card/index.ts';
 export type { HoverCardPlacement, HoverCardProps } from './components/hover-card/index.ts';
 
+export { default as ImageCompare } from './components/image-compare/index.ts';
+export type {
+  ImageCompareImage,
+  ImageCompareMode,
+  ImageCompareOffset,
+  ImageCompareProps,
+} from './components/image-compare/index.ts';
+
 export { default as Image } from './components/image/index.ts';
 export type { ImageFit, ImageProps, ImageSize } from './components/image/index.ts';
 
@@ -1357,7 +1365,12 @@ export type {
 } from './components/virtual-list/index.ts';
 
 export { default as VideoPlayer } from './components/video-player/index.ts';
-export type { VideoPlayerProps } from './components/video-player/index.ts';
+export type {
+  VideoPlayerActionsContext,
+  VideoPlayerChapter,
+  VideoPlayerMarker,
+  VideoPlayerProps,
+} from './components/video-player/index.ts';
 
 export { default as VisuallyHidden } from './components/visually-hidden/index.ts';
 export type {

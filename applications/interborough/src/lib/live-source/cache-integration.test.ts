@@ -464,24 +464,29 @@ describe('a schedule’s derived queries', () => {
     },
   );
 
-  test.each(['workflow:completed', 'workflow:failed', 'workflow:cancelled', 'workflow:timed-out'])(
-    'a run that settles (%s) refetches only the histories that list it',
-    (kind) => {
-      const queryClient = seeded();
-      applyFleetEventFrame(queryClient, fleetFrame({ kind, workflowId: 'run-1' }));
-      expect(stale(queryClient, HISTORY_KEY)).toBe(true);
-      expect(stale(queryClient, OTHER_HISTORY_KEY)).toBe(false);
-      // Its status is not the schedule’s own fields.
-      expect(stale(queryClient, SCHEDULES_LIST_KEY_PREFIX)).toBe(false);
-      expect(stale(queryClient, DETAIL_KEY)).toBe(false);
-    },
-  );
+  test.each([
+    'workflow:started',
+    'workflow:suspended',
+    'workflow:resumed',
+    'workflow:completed',
+    'workflow:failed',
+    'workflow:cancelled',
+    'workflow:timed-out',
+  ])('a run lifecycle event (%s) refetches only the histories that list it', (kind) => {
+    const queryClient = seeded();
+    applyFleetEventFrame(queryClient, fleetFrame({ kind, workflowId: 'run-1' }));
+    expect(stale(queryClient, HISTORY_KEY)).toBe(true);
+    expect(stale(queryClient, OTHER_HISTORY_KEY)).toBe(false);
+    // Its status is not the schedule’s own fields.
+    expect(stale(queryClient, SCHEDULES_LIST_KEY_PREFIX)).toBe(false);
+    expect(stale(queryClient, DETAIL_KEY)).toBe(false);
+  });
 
-  test('a run that has not settled, or no run at all, refetches nothing', () => {
+  test('an unrelated event or one without a run identifier refetches nothing', () => {
     const queryClient = seeded();
     applyScheduleFleetFrame(
       queryClient,
-      fleetFrame({ kind: 'workflow:started', workflowId: 'run-1' }),
+      fleetFrame({ kind: 'workflow:updated', workflowId: 'run-1' }),
     );
     applyScheduleFleetFrame(queryClient, fleetFrame({ kind: 'workflow:completed' }));
     applyScheduleFleetFrame(queryClient, fleetFrame({ kind: 'alert:fired' }));

@@ -15,6 +15,7 @@ import {
   DESIGN_REVIEW_PHONE,
   designReviewSlug,
   designReviewWorld,
+  drawnColorScheme,
   nextFrame,
   proveWitnessFrame,
   withPointerCleanup,
@@ -29,13 +30,13 @@ import {
   parseArguments,
   portIsFree,
   probeSocketHandlers,
-  REVIEW_WIDTH_ORDER,
   routesMissingFromTitles,
   SHOWCASE_SPECIFICATION_PATHS,
   specificationsThatRanNothing,
   writeReviewOrder,
   type CaptureEnvironment,
 } from './design-review-capture.ts';
+import { REVIEW_WIDTH_ORDER } from './design-review-rows.ts';
 import { endToEndPort } from './environment-configuration.ts';
 
 const NOW = new Date('2026-11-02T08:30:00.000Z');
@@ -105,6 +106,7 @@ describe('parseArguments', () => {
       'tests/e2e/settings-models.spec.ts',
       'tests/e2e/settings-a2a.spec.ts',
       'tests/e2e/settings-mcp.spec.ts',
+      'tests/e2e/settings.spec.ts',
       'tests/e2e/settings-plugins.spec.ts',
       'tests/e2e/settings-data-and-retention.spec.ts',
       'tests/e2e/api-reference.spec.ts',
@@ -213,6 +215,7 @@ describe('parseArguments', () => {
       'tests/e2e/settings-models.spec.ts',
       'tests/e2e/settings-a2a.spec.ts',
       'tests/e2e/settings-mcp.spec.ts',
+      'tests/e2e/settings.spec.ts',
       'tests/e2e/settings-plugins.spec.ts',
       'tests/e2e/settings-data-and-retention.spec.ts',
       'tests/e2e/api-reference.spec.ts',
@@ -305,6 +308,7 @@ describe('parseArguments', () => {
       'tests/e2e/settings-models.spec.ts',
       'tests/e2e/settings-a2a.spec.ts',
       'tests/e2e/settings-mcp.spec.ts',
+      'tests/e2e/settings.spec.ts',
       'tests/e2e/settings-plugins.spec.ts',
       'tests/e2e/settings-data-and-retention.spec.ts',
       'tests/e2e/api-reference.spec.ts',
@@ -705,6 +709,18 @@ describe('capture file names', () => {
     expect(new Set(names).size).toBe(names.length);
   });
 
+  test('name the scheme the page draws, not the one the run was started with', () => {
+    // A specification that sets its own scheme (`test.use({ colorScheme: 'dark' })`) under a light
+    // run drew a dark page and named it light, so its light and dark cases wrote one name.
+    expect(drawnColorScheme({ dataTheme: null, prefersDark: true }, 'light')).toBe('dark');
+    expect(drawnColorScheme({ dataTheme: null, prefersDark: false }, 'dark')).toBe('light');
+    // An application theme chosen in the page wins over the system's.
+    expect(drawnColorScheme({ dataTheme: 'dark', prefersDark: false }, 'light')).toBe('dark');
+    expect(drawnColorScheme({ dataTheme: 'light', prefersDark: true }, 'dark')).toBe('light');
+    // Nothing read: the run's own scheme.
+    expect(drawnColorScheme(undefined, 'dark')).toBe('dark');
+  });
+
   test('read the world from the host that served the page', () => {
     expect(designReviewWorld(`http://127.0.0.1:${E2E_SHOWCASE_PORT}/runs`, 'x.spec.ts')).toBe(
       'sample-world',
@@ -1045,27 +1061,56 @@ describe('captureDesignReview', () => {
     expect(calls.commands).toHaveLength(1);
   });
 
-  test('exits 0 for a shard of a filtered run that captured nothing, and records it', async () => {
-    const { environment } = standIn({ exitCodes: [1] });
-    expect(
-      await captureDesignReview(
+  test.each([
+    [
+      {
+        suites: [],
+        errors: [{ message: 'Error: No tests found.\nMake sure the filter matches.' }],
+      },
+      0,
+    ],
+    [undefined, 1],
+    [{ suites: [], errors: [{ message: 'Error: Browser startup failed.' }] }, 1],
+  ] as const)(
+    'classifies a filtered shard with no screenshots from its Playwright report',
+    async (report, exitCode) => {
+      const { calls, environment } = standIn({ exitCodes: [1] });
+      // A startup failure may leave no new report. Never classify it from a previous run.
+      if (report === undefined) {
+        await writeFile(
+          join(directory, 'playwright-light.json'),
+          JSON.stringify({ suites: [], errors: [{ message: 'Error: No tests found.' }] }),
+        );
+      }
+      const result = await captureDesignReview(
         [
           '--out',
           directory,
           '--scheme',
           'light',
           '--shard',
-          '1/6',
+          '5/6',
           '--grep',
-          'nothing-has-this-title',
+          "the sample world's four schedules",
         ],
-        environment,
-      ),
-    ).toBe(0);
-    const summary = JSON.parse(await readFile(join(directory, 'summary.json'), 'utf8'));
-    expect(summary.captures).toBe(0);
-    expect(summary.shard).toEqual({ index: 1, count: 6 });
-  });
+        {
+          ...environment,
+          async run(command, variables) {
+            const path = variables['PLAYWRIGHT_JSON_OUTPUT_NAME'];
+            if (report !== undefined && path !== undefined)
+              await writeFile(path, JSON.stringify(report));
+            return environment.run(command, variables);
+          },
+        },
+      );
+      expect(calls.commands).toHaveLength(1);
+      expect(result).toBe(exitCode);
+      const summary = JSON.parse(await readFile(join(directory, 'summary.json'), 'utf8'));
+      expect(summary.captures).toBe(0);
+      expect(summary.shard).toEqual({ index: 5, count: 6 });
+      expect(summary.clean).toBe(exitCode === 0);
+    },
+  );
 
   test('still exits 1 for a whole run, or an unfiltered shard, that captured nothing', async () => {
     const { environment } = standIn({ exitCodes: [1, 1] });
@@ -1105,17 +1150,16 @@ describe('captureDesignReview', () => {
     ]);
     expect(calls.commands[0]?.command).toEqual([
       'bun',
-      '--bun',
-      'playwright',
-      'test',
-      '--config',
-      'playwright.config.ts',
+      'scripts/run-gated-browser-suite.ts',
+      '--playwright-child',
       '--reporter=list,json',
       'tests/e2e/15-view-states.spec.ts',
       '--grep',
       'agents',
     ]);
-    expect(calls.out).toContain('design review: capturing in light: bun --bun playwright test');
+    expect(calls.out).toContain(
+      'design review: capturing in light: bun scripts/run-gated-browser-suite.ts --playwright-child',
+    );
     expect(calls.out).toContain(`design review: 3 captures in ${out}\n`);
     const summary = JSON.parse(await readFile(join(out, 'summary.json'), 'utf8'));
     expect(summary).toEqual({

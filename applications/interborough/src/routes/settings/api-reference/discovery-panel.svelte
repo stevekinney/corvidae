@@ -8,6 +8,7 @@
    */
   import { CopyableValue, FormSection, SettingRow } from '@lostgradient/cinder';
   import { createQuery } from '@tanstack/svelte-query';
+  import { MediaQuery } from 'svelte/reactivity';
 
   import { API_REFERENCE_COPY } from '../../../app/copy/api-reference.ts';
   import { getClient } from '../../../lib/client.ts';
@@ -28,6 +29,7 @@
   );
 
   const origin = discoveryOrigin(client);
+  const rowsStacked = new MediaQuery('(max-width: 63.99rem)', false);
 
   /** The documents, in the order the board lists them. The agent card's address is the host's to say. */
   const documents = $derived([
@@ -51,6 +53,7 @@
           label={document.title}
           description={document.description}
           controlWidth="24rem"
+          stacked={rowsStacked.current}
         >
           {#snippet control()}
             <div class="ib-discovery__address">

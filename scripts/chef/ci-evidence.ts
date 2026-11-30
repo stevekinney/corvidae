@@ -73,15 +73,27 @@ export interface AutomaticPullRequestEvidenceRequest {
 }
 
 export type CiEvidenceObservation =
-  CiEvidenceRun | { state: 'pending' | 'failed' | 'canceled'; id: number; attempt: number };
+  | CiEvidenceRun
+  | {
+      state: 'pending' | 'failed' | 'canceled';
+      id: number;
+      attempt: number;
+      /**
+       * A failed run's failed jobs (conclusion failure or timed out), when every other job of the
+       * attempt succeeded or was skipped; absent when the jobs could not be read or one was
+       * cancelled. `shared-failures.ts` judges whether recorded entries cover them.
+       */
+      failedJobs?: string[];
+    };
 
 export interface CiEvidenceProvider {
   findRuns(request: CiEvidenceRequest): Promise<CiEvidenceObservation[]>;
-  /** Finds only authenticated, completed automatic pull-request receipts for this exact merge. */
+  /** Finds active attempts and authenticated receipts for this automatic pull-request merge. */
   findAutomaticPullRequestRuns?(
     request: AutomaticPullRequestEvidenceRequest,
-  ): Promise<CiEvidenceRun[]>;
+  ): Promise<CiEvidenceObservation[]>;
   dispatch(request: CiEvidenceRequest): Promise<void>;
+  preflight?(request: CiEvidenceRequest): Promise<void>;
 }
 
 interface StoredRequest {
@@ -308,6 +320,7 @@ export async function reconcileCiEvidenceRequest(
       return { state: 'unresolved', requestKey: request.requestKey, runs: observed };
     }
     if (!record.dispatchAttempted && request.event === 'workflow_dispatch') {
+      await provider.preflight?.(request);
       record.dispatchAttempted = true;
       record.state = 'intent';
       writeRecord(store, request.requestKey, record);

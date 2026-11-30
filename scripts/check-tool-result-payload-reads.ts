@@ -53,6 +53,13 @@ export async function findToolResultPayloadReaders(repositoryRoot: string): Prom
   return [...readers].toSorted();
 }
 
+/** Allowlist entries whose reason is too short to say how the reader handles parts. */
+export function filesWithoutReason(allowlist: Readonly<Record<string, string>>): string[] {
+  return Object.entries(allowlist)
+    .filter(([, reason]) => reason.length <= 20)
+    .map(([file]) => file);
+}
+
 /** Readers with no allowlist entry, and entries for files that no longer read `content`. */
 export function compareWithAllowlist(
   readers: readonly string[],
@@ -71,7 +78,15 @@ async function main(): Promise<void> {
     await findToolResultPayloadReaders(root),
     allowlist,
   );
+  const unexplained = filesWithoutReason(allowlist);
+  for (const file of unexplained) {
+    process.stderr.write(
+      `check-tool-result-payload-reads — ${file} needs a reason longer than 20 characters in scripts/tool-result-payload-reads.json saying how it handles parts.\n`,
+    );
+  }
+  if (unexplained.length > 0) process.exitCode = 1;
   if (unlisted.length === 0 && stale.length === 0) {
+    if (unexplained.length > 0) return;
     process.stdout.write(
       `check-tool-result-payload-reads — OK (${Object.keys(allowlist).length} readers, each handling parts).\n`,
     );

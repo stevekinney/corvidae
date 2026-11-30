@@ -60,6 +60,7 @@
   import { queryAudit } from '../../lib/bureau-audit.ts';
   import { combinePages } from '../../lib/combine-pages.ts';
   import { faultErrorStateAdvice } from '../../lib/faults.ts';
+  import { phoneViewport } from '../../lib/phone-viewport.svelte.ts';
   import { createBureauClient } from '../../lib/bureau-api.ts';
   import { queryKeys } from '../../lib/query.ts';
   import { router } from '../../lib/router.svelte.ts';
@@ -143,7 +144,7 @@
   function go(next: Partial<AuditDraft>): void {
     // Different filters list different events, so the open one gives way to the first they list.
     selectedKey = null;
-    router.navigate(pathOf({ ...applied, ...next }), { replace: true });
+    router.navigate(pathOf({ ...applied, ...next }), { replace: true, keep: true });
   }
 
   $effect(() => {
@@ -309,7 +310,10 @@
   function clear(): void {
     selectedKey = null;
     text = '';
-    router.navigate(pathOf({ actor: '', period: '7d', action: '', text: '' }), { replace: true });
+    router.navigate(pathOf({ actor: '', period: '7d', action: '', text: '' }), {
+      replace: true,
+      keep: true,
+    });
   }
 
   type EventRow = {
@@ -331,13 +335,20 @@
       target: event.target,
     })),
   );
-  const columns: DataTableColumn<EventRow>[] = [
+  const columns = $derived<DataTableColumn<EventRow>[]>([
     { key: 'when', label: copy.columns.when },
     { key: 'who', label: copy.columns.who },
     // What is the row's header and the only semibold cell (row 82f); When is a plain time.
     { key: 'what', label: copy.columns.what, rowHeader: true },
-    { key: 'target', label: copy.columns.target, truncate: true, maxWidth: TARGET_COLUMN_WIDTH },
-  ];
+    // The phone's fitted list preserves the target as a wrapped card value; desktop keeps its
+    // compact one-line target, which retains Cinder's full-text tooltip.
+    {
+      key: 'target',
+      label: copy.columns.target,
+      truncate: !phoneViewport.current,
+      maxWidth: TARGET_COLUMN_WIDTH,
+    },
+  ]);
 
   const selectionLocation = routerSelectionLocationFor('/health/audit');
 
@@ -601,6 +612,7 @@
                 {rows}
                 caption={copy.caption}
                 density="condensed"
+                fit={phoneViewport.current}
                 class="ib-audit__table"
                 getRowId={(row) => row.id}
                 groupBy={(row) => dayGroupOf(row.at, now)}

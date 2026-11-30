@@ -15,8 +15,9 @@ const PHONE_BELOW_ATTRIBUTE = 'data-cinder-phone-below';
  * accessibility tree holds one form at a time.
  */
 const PHONE_FORM_RULES: readonly (readonly [selector: string, declarations: string])[] = [
-  ['', 'display: flex; align-items: center; min-inline-size: 0;'],
+  ['', 'display: flex; align-items: center; gap: var(--cinder-space-2); min-inline-size: 0;'],
   [' .cinder-breadcrumbs__back', 'display: inline-flex;'],
+  [' .cinder-breadcrumbs__back-separator', 'display: inline;'],
   [' .cinder-breadcrumbs__item:not(:last-child)', 'display: none;'],
   [
     ' .cinder-breadcrumbs__list',

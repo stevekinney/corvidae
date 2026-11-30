@@ -18,6 +18,7 @@ import {
 } from '../../lib/bureau-stub.test-support.ts';
 import { until } from '../../lib/fake-timers.test-support.ts';
 import { router } from '../../lib/router.svelte.ts';
+import { shownModel } from './agent-editor-model-support.test-support.ts';
 import { SAVE_TIMEOUT_MS } from './agent-editor-save.ts';
 import Harness from './agent-editor-test-harness.test-harness.svelte';
 
@@ -111,16 +112,29 @@ describe('the New agent form', () => {
 
   test('describes a description, and counts the words of the instructions (rows 41f, 41i)', async () => {
     bureau();
-    const { findByRole, getByRole } = mountEditor();
+    const { container, findByRole, getByRole } = mountEditor();
     const description = await findByRole('textbox', { name: /^Description/ });
     expect(description).toHaveAccessibleDescription(
       expect.stringContaining(copy.descriptionDescription),
     );
 
-    await type(getByRole('textbox', { name: /^Instructions/ }), '## Role\nAnswer order questions.');
-    expect(document.body.textContent).toContain(
-      `${newCopy.instructionsFormat}, ${newCopy.wordCount(5)}`,
+    const instructions = getByRole('textbox', { name: /^Instructions/ });
+    expect(instructions).toHaveAccessibleDescription(copy.instructionsDescription);
+    await type(instructions, '## Role\nUse `lookup-order` before replying.');
+    expect(container.querySelector('[data-markdown-source-token="heading"]')?.textContent).toBe(
+      'Role',
     );
+    expect(container.querySelector('[data-markdown-source-token="code"]')?.textContent).toBe(
+      'lookup-order',
+    );
+    expect(document.body.textContent).toContain(
+      `${newCopy.instructionsFormat}, ${newCopy.wordCount(6)}`,
+    );
+    expect(
+      container.querySelector(
+        '.cinder-form-section[data-meta-align="end"] .cinder-form-section__meta',
+      )?.textContent,
+    ).toBe(`${newCopy.instructionsFormat}, ${newCopy.wordCount(6)}`);
   });
 
   test('lists the chosen tools in one table, with risk in words and an Asks select at each tool’s default (rows 41k, 41l, 41m)', async () => {
@@ -268,8 +282,7 @@ describe('a catalog that does not load (row 42v)', () => {
     const failed = await findByTestId('agent-models-failed');
     expect(failed.textContent).toContain(newCopy.modelsFailed.title);
     expect(failed.textContent).toContain(newCopy.modelsFailed.description);
-    expect(getByRole('combobox', { name: 'Model' })).toHaveAttribute(
-      'placeholder',
+    expect(getByRole('combobox', { name: 'Model' }).textContent).toContain(
       newCopy.modelsFailed.placeholder,
     );
 
@@ -279,7 +292,7 @@ describe('a catalog that does not load (row 42v)', () => {
 
     await waitFor(() => expect(queryByTestId('agent-models-failed')?.outerHTML ?? null).toBeNull());
     expect(getByRole('textbox', { name: /^Name/ })).toHaveValue('Order helper');
-    expect(getByRole('combobox', { name: 'Model' })).toHaveValue('Claude Sonnet 5');
+    expect(shownModel(getByRole('combobox', { name: 'Model' }))).toBe('Claude Sonnet 5');
   });
 });
 

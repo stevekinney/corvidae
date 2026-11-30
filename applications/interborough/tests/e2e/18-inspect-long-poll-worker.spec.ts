@@ -20,7 +20,7 @@ async function openLongPollWorker(page: Page): Promise<void> {
   // A row names the worker's queue; the transport is among its technical details, behind Advanced.
   const row = page.locator('[data-worker-row]').filter({ hasText: E2E_LONG_POLL_QUEUE });
   await row.getByRole('link').click();
-  await expect(page.getByRole('heading', { name: 'Session' })).toBeVisible();
+  await expect(session(page).getByRole('heading', { name: 'Session', exact: true })).toBeVisible();
 }
 
 function session(page: Page) {

@@ -3,6 +3,7 @@
  * nothing the browser words itself: the server's sentence, the cause with its badge, the step, the
  * tries, the guardrails and the remediation, with the stack behind a disclosure.
  */
+import { stubPrototypeMethod } from '@lostgradient/testing';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 
@@ -94,10 +95,13 @@ describe('a failed run’s explanation', () => {
 
   test('scrolls itself into view after a client-side navigation to its fragment, once it has mounted and again when its answer arrives', async () => {
     const scrolled: Element[] = [];
-    const original = window.HTMLElement.prototype.scrollIntoView;
-    window.HTMLElement.prototype.scrollIntoView = function (this: Element) {
-      scrolled.push(this);
-    };
+    const restoreScroll = stubPrototypeMethod(
+      window.HTMLElement.prototype,
+      'scrollIntoView',
+      function (this: Element) {
+        scrolled.push(this);
+      },
+    );
     try {
       restore = bureau(explainAnswers()).restore;
       // The link Chat draws navigates through the router, which never scrolls as a page load does.
@@ -112,16 +116,19 @@ describe('a failed run’s explanation', () => {
       await waitFor(() => expect(scrolled.length).toBeGreaterThan(before));
       expect(new Set(scrolled)).toEqual(new Set([region as Element]));
     } finally {
-      window.HTMLElement.prototype.scrollIntoView = original;
+      restoreScroll();
     }
   });
 
   test('does not scroll when the address names no fragment', async () => {
     const scrolled: Element[] = [];
-    const original = window.HTMLElement.prototype.scrollIntoView;
-    window.HTMLElement.prototype.scrollIntoView = function (this: Element) {
-      scrolled.push(this);
-    };
+    const restoreScroll = stubPrototypeMethod(
+      window.HTMLElement.prototype,
+      'scrollIntoView',
+      function (this: Element) {
+        scrolled.push(this);
+      },
+    );
     try {
       restore = bureau(explainAnswers()).restore;
       landAt('/runs/run-1');
@@ -130,7 +137,7 @@ describe('a failed run’s explanation', () => {
       await findByText(FAILED_RUN_EXPLANATION.summary);
       expect(scrolled).toEqual([]);
     } finally {
-      window.HTMLElement.prototype.scrollIntoView = original;
+      restoreScroll();
     }
   });
 

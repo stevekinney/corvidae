@@ -62,7 +62,7 @@ describe('readRootTokenNames', () => {
   // B3 (CIN-30 review): documentation/tokens.md's own intro states the scope is
   // "--cinder-*" (public) AND "--_cinder-*" (internal) -- so a helper this
   // scoped to only the public prefix silently fails a supported internal
-  // token declared in :root. This is what made completeness.test.ts's
+  // token declared in :root. This is what made completeness.slow.test.ts's
   // `readRootTokenNames`-based check narrower than the corpus's own
   // `cssProperty` scope, which includes both prefixes.
   test('collects --_cinder-* internal declaration names alongside --cinder-*', () => {

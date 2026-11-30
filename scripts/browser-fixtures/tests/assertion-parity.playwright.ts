@@ -93,7 +93,8 @@ for (const [density, blockToken, inlineToken, bodyBlockToken, bodyInlineToken] o
           return getComputedStyle(probe).getPropertyValue(property);
         };
         const values = {
-          backdrop: resolve('background-color', 'surface'),
+          // The GroupedList's raised surface (2026-11-28 review).
+          backdrop: resolve('background-color', 'surface-raised'),
           defaultFontSize: resolve('font-size', 'text-xs'),
           background: resolve('background-color', overrides.background),
           foreground: resolve('color', overrides.foreground),
@@ -104,6 +105,12 @@ for (const [density, blockToken, inlineToken, bodyBlockToken, bodyInlineToken] o
           bodyFontSize: resolve('font-size', 'text-sm'),
           bodyBlock: resolve('padding-block-start', bodyBlockToken),
           bodyInline: resolve('padding-inline-start', bodyInlineToken),
+          // A framed table's first column starts on a GroupedList row's 16px text inset, or
+          // further in when its density pads more (2026-11-28 review).
+          edgeInline: `${Math.max(
+            Number.parseFloat(resolve('padding-inline-start', 'space-4')),
+            Number.parseFloat(resolve('padding-inline-start', bodyInlineToken)),
+          )}px`,
         };
         probe.remove();
         return values;
@@ -113,7 +120,7 @@ for (const [density, blockToken, inlineToken, bodyBlockToken, bodyInlineToken] o
 
     expect(defaults.backgroundColor).toBe('rgba(0, 0, 0, 0)');
     expect(defaults.fontSize).toBe(expected.defaultFontSize);
-    expect(defaults.paddingInlineStart).toBe(expected.bodyInline);
+    expect(defaults.paddingInlineStart).toBe(expected.edgeInline);
     await expect(cell).toHaveCSS('background-color', expected.background);
     await expect(cell).toHaveCSS('color', expected.foreground);
     await expect(cell).toHaveCSS('font-size', expected.fontSize);
@@ -123,7 +130,7 @@ for (const [density, blockToken, inlineToken, bodyBlockToken, bodyInlineToken] o
     await expect(indicator).toHaveCSS('color', expected.foreground);
     await expect(body).toHaveCSS('font-size', expected.bodyFontSize);
     await expect(body).toHaveCSS('padding-block-start', expected.bodyBlock);
-    await expect(body).toHaveCSS('padding-inline-start', expected.bodyInline);
+    await expect(body).toHaveCSS('padding-inline-start', expected.edgeInline);
     await expect(header).toHaveCSS('background-color', expected.backdrop);
 
     await sort.hover();
@@ -183,6 +190,47 @@ test.describe('number input resting geometry', () => {
 });
 
 test.describe('date picker surface ownership', () => {
+  test.describe('date range field on touch', () => {
+    test.use({ hasTouch: true, isMobile: true, reducedMotion: 'reduce' });
+
+    for (const width of [320, 375]) {
+      test(`keeps the range calendar within a ${width}px viewport`, async ({ componentPage }) => {
+        const entry = entries.find((candidate) => candidate.slug === 'date-range-field');
+        if (entry === undefined) throw new Error('Date range fixture is missing.');
+        const page = await componentPage.open({
+          entry,
+          theme: 'light',
+          viewport: { name: 'mobile', width, height: width === 320 ? 640 : 812 },
+          fixtureName: 'assertion',
+          fixtureContentHash: assertionHash(entry),
+        });
+
+        await page.getByRole('button', { name: 'Open date range calendar' }).tap();
+        const dialog = page.getByRole('dialog', { name: 'Date range calendar' });
+        await expect(dialog).toBeVisible();
+        const days = dialog.locator('.cinder-calendar__day');
+        expect(await days.count()).toBeGreaterThanOrEqual(28);
+        const fits = await days.evaluateAll((buttons) =>
+          buttons.every((button) => {
+            const bounds = button.getBoundingClientRect();
+            const x = bounds.left + bounds.width / 2;
+            const y = bounds.top + bounds.height / 2;
+            return (
+              bounds.width >= 44 &&
+              bounds.height >= 44 &&
+              button.contains(document.elementFromPoint(x - 21, y)) &&
+              button.contains(document.elementFromPoint(x + 21, y))
+            );
+          }),
+        );
+        expect(fits).toBe(true);
+        await days.nth(9).tap();
+        await days.nth(16).tap();
+        await expect(dialog).not.toBeVisible();
+      });
+    }
+  });
+
   test('uses one custom calendar surface without native date controls', async ({
     componentPage,
   }) => {

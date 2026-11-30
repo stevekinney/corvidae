@@ -2,6 +2,7 @@
  * The Capabilities page: the tools of the catalog and the executable skills as a list with the open
  * item beside it, their empty states, and the tab in the address.
  */
+import { stubPrototypeMethod } from '@lostgradient/testing';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, jest, test } from 'bun:test';
 import { flushSync, tick } from 'svelte';
@@ -550,12 +551,16 @@ describe('a tool’s page', () => {
     restore = serve().restore;
     const measure = Element.prototype.getBoundingClientRect;
     // A phone's width: ListDetail shows one pane at a time and its empty pane is never reached.
-    Element.prototype.getBoundingClientRect = function (this: Element): DOMRect {
-      const rect = measure.call(this);
-      return this.classList.contains('ib-capabilities__frame')
-        ? new DOMRect(rect.x, rect.y, 400, rect.height)
-        : rect;
-    };
+    const restoreMeasure = stubPrototypeMethod(
+      Element.prototype,
+      'getBoundingClientRect',
+      function (this: Element): DOMRect {
+        const rect = measure.call(this);
+        return this.classList.contains('ib-capabilities__frame')
+          ? new DOMRect(rect.x, rect.y, 400, rect.height)
+          : rect;
+      },
+    );
     try {
       landAt('/capabilities?tool=no-such-tool');
       const { container, findByRole, findByText } = mount();
@@ -568,7 +573,7 @@ describe('a tool’s page', () => {
       // With nothing missing the list is back.
       await waitFor(() => expect(container.querySelector('[data-tool-row]')).not.toBeNull());
     } finally {
-      Element.prototype.getBoundingClientRect = measure;
+      restoreMeasure();
     }
   });
 

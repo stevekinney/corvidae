@@ -4,6 +4,7 @@ import { tick } from 'svelte';
 
 import { stripCinderComponentsLayer } from '@lostgradient/component-tooling/test/css.ts';
 import { requiredInstance, setupHappyDom } from '@lostgradient/testing';
+import { stackDeclarations } from './table-stack.test-support.ts';
 import { lengthToPixels } from './table.length.ts';
 import type { TableScrollContainerProps } from './table.types.ts';
 
@@ -1030,7 +1031,9 @@ describe('CSS rule assertions — sort indicator and focus ring', () => {
     // its intrinsic width and draws no border of its own.
     const tableRule = injectTableCssAndFind('.cinder-table-scroll > .cinder-table');
     expect(wrapperRule?.style.overflowX).toBe('auto');
-    expect(wrapperRule?.style.borderRadius).toBe('var(--cinder-radius-lg)');
+    expect(wrapperRule?.style.borderRadius).toBe('var(--cinder-radius-surface)');
+    // Its width is its container's, never its table's (2026-11-28 review).
+    expect(wrapperRule?.style.contain).toBe('inline-size');
     // max-content (COR-2311): a table that does not fit scrolls sideways instead of crushing columns.
     expect(tableRule?.style.minInlineSize).toBe('max-content');
     const headerRule = injectTableCssAndFind('.cinder-table__header-cell');
@@ -1232,18 +1235,22 @@ describe('Table data display', () => {
   });
 
   test('a stacked card sets its controls to 44px so a select is as tall as its row (row 40a)', () => {
-    const stacked = tableCss.slice(tableCss.indexOf('[data-cinder-stacked]'));
-    expect(stacked).toMatch(
-      /:is\(\.cinder-select, \.cinder-input, \.cinder-button\) \{\s*min-block-size: 2\.75rem;/,
-    );
+    // COR-2771: the stacked forms are a container query, not a script-set attribute.
+    expect(
+      stackDeclarations(
+        tableCss,
+        'control',
+        ' .cinder-table__body .cinder-table__cell[data-cinder-controls] :is(.cinder-select, .cinder-input, .cinder-button)',
+      ).get('min-block-size'),
+    ).toBe('2.75rem');
   });
 
   test('the table is framed with a quiet header and a caption kept for screen readers', () => {
     const frame = ruleBody('.cinder-table');
-    expect(frame).toMatch(
-      /border:\s*var\(--cinder-border-width\) solid var\(--cinder-border-muted\)/,
-    );
-    expect(frame).toMatch(/border-radius:\s*var\(--cinder-radius-lg\)/);
+    // The GroupedList's surface (2026-11-28 review): the raised fill, no border, its radius.
+    expect(frame).toMatch(/border:\s*0;/);
+    expect(frame).toMatch(/border-radius:\s*var\(--cinder-radius-surface\)/);
+    expect(frame).toMatch(/--_cinder-table-fill:\s*var\(--cinder-surface-raised\)/);
     expect(frame).toMatch(/border-collapse:\s*separate/);
     // The header sits on the table's own fill instead of a filled bar (table-fill.test.ts).
     expect(ruleBody('.cinder-table__header')).toMatch(/background:\s*var\(--_cinder-table-fill\)/);

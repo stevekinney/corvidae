@@ -1,6 +1,6 @@
 import { MemoryStorage } from '@lostgradient/storage';
 import { createApiKeys } from './api-keys.ts';
-import { createBrowserSignIn, oidc } from './browser-sign-in.ts';
+import { createBrowserSignIn, github, oidc } from './browser-sign-in.ts';
 
 const storage = new MemoryStorage();
 const authority = { workspaceId: 'workspace', subject: 'person', scopes: ['assets:read'] };
@@ -26,6 +26,18 @@ const browser = createBrowserSignIn({
     workspaceId === authority.workspaceId ? { workspaceId } : null,
 });
 
+const githubBrowser = createBrowserSignIn({
+  publicOrigin: 'https://credentials.test',
+  storage,
+  workspaceId: authority.workspaceId,
+  cookieName: 'credentials_github_session',
+  provider: github({ clientId: 'github-credentials', clientSecret: 'github-secret' }),
+  resolveAccount: async ({ issuer, subject }) =>
+    issuer === 'https://github.com' && subject === '4242' ? authority.subject : null,
+  resolveMembership: async ({ workspaceId }) =>
+    workspaceId === authority.workspaceId ? { workspaceId } : null,
+});
+
 const json = (value: unknown, status = 200) => Response.json(value, { status });
 
 export default {
@@ -36,7 +48,9 @@ export default {
         `https://credentials.test${url.pathname}${url.search}`,
         request,
       );
-      return browser.fetch(publicRequest);
+      return (request.headers.get('x-provider') === 'github' ? githubBrowser : browser).fetch(
+        publicRequest,
+      );
     }
     if (url.pathname === '/keys/issue' && request.method === 'POST') {
       const issued = await apiKeys.issue('manager', {
@@ -56,7 +70,9 @@ export default {
     if (url.pathname === '/protected') {
       const verified = await apiKeys.verify(request.headers.get('x-api-key') ?? '');
       if (verified) return json(verified);
-      const session = await browser.currentSession(request);
+      const session = await (
+        request.headers.get('x-provider') === 'github' ? githubBrowser : browser
+      ).currentSession(request);
       return session ? json(session) : new Response('Unauthorized', { status: 401 });
     }
     return new Response('Not Found', { status: 404 });

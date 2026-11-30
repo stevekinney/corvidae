@@ -24,6 +24,10 @@ const schema = z.object({
     .optional()
     .transform((value) => value === '1')
     .meta({ env: 'CINDER_UPDATE_SEAM_AUDIT' }),
+  cinderVisualCaptureDirectory: z
+    .string()
+    .optional()
+    .meta({ env: 'CINDER_VISUAL_CAPTURE_DIRECTORY' }),
   curatedHighlighterOutputDirectory: z
     .string()
     .optional()
@@ -46,6 +50,7 @@ function selectedEnvironment(): Record<string, string> {
     'CHAT_STRESS_SUPPLEMENTAL',
     'CINDER_TEST_COMPONENTS',
     'CINDER_UPDATE_SEAM_AUDIT',
+    'CINDER_VISUAL_CAPTURE_DIRECTORY',
     'CURATED_HIGHLIGHTER_OUTPUT_DIRECTORY',
     'FIXTURE_HOST_MODE',
     'PLAYWRIGHT_JSON_OUTPUT_FILE',

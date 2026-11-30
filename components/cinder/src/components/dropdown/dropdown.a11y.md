@@ -48,6 +48,10 @@ Unchanged from the prior revision: when the browser supports the Popover API (`s
 
 Under a coarse pointer `Dropdown.Trigger` paints at a Button's painted height (32px at the default density) and reaches 44px through a positioned pseudo-element that takes no layout space, as Button does, so a row of triggers and buttons keeps one height. A fine pointer draws it at `--cinder-button-height-md` as before. `scripts/browser-fixtures/tests/dropdown-trigger-hit-area.playwright.ts` measures both in a browser.
 
+## Rows, hover and dividers
+
+A menu row is 32px on a fine pointer and reaches the 44px list-row minimum (`--cinder-list-row-min-height`) on a coarse one, so a touch target never shrinks (COR-2681). Hover and keyboard focus are a neutral ink overlay at 8% (press at 12%) that measures at least 1.15:1 against the menu in both themes, and keyboard focus keeps its inset ring, so focus never relies on the fill alone. Items draw no divider; a `Dropdown.Separator` (`role="separator"`) is the only division. `dropdown-menu-modern.playwright.ts` asserts the row height, the absence of dividers, the hover contrast and the shared text edge, anchored and docked, in both themes.
+
 ## Outside-click dismissal
 
 Unchanged from the prior revision: in the non-popover fallback, a `click` listener is attached to `document` while the menu is open and removed when it closes (`createClickOutside` in `dropdown.svelte`).

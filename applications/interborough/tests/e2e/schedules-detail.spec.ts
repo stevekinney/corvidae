@@ -21,7 +21,7 @@ import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
 import { readSampleWorldRecords } from '../../fixtures/sample-world-records.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
-import { expect, test } from './fixtures.ts';
+import { expect, loggedFailedResponse, test } from './fixtures.ts';
 
 test.use({ baseURL: E2E_SHOWCASE_URL, timezoneId: SAMPLE_TIME_ZONE });
 
@@ -34,6 +34,50 @@ test.beforeEach(async ({ context }) => {
 
 const SOURCE = 'schedules-detail.spec.ts';
 const WIDTHS = [1280, 768, 375] as const;
+
+for (const width of WIDTHS) {
+  test(`/schedules/:schedule a missing schedule has one way back at ${width} pixels`, async ({
+    page,
+    pageErrors,
+    checkA11y,
+  }) => {
+    await page.setViewportSize({ width, height: 1000 });
+    pageErrors.expectEvery({
+      pattern: loggedFailedResponse(404, /\/v1\/schedules\/does-not-exist(?=[):])/),
+      reason: 'the schedule does not exist on the engine',
+    });
+    await page.goto('/schedules/does-not-exist');
+
+    const main = page.locator('main');
+    const state = main.getByRole('group', { name: 'Schedule not found' });
+    await expect(state).toHaveAttribute('data-cinder-kind', 'not-found');
+    await expect(state.getByRole('heading', { level: 1 })).toHaveText('Schedule not found');
+    await expect(state).toContainText(
+      'This schedule doesn’t exist, or it was deleted. Check the link, or go back to the list.',
+    );
+    const back = state.getByRole('link', { name: 'Back to schedules', exact: true });
+    await expect(back).toHaveAttribute('href', '/schedules');
+    await expect(back).toHaveClass(/\bbutton-variant-secondary\b/);
+    await expect(state.getByRole('link')).toHaveCount(1);
+    await expect(state.getByRole('button')).toHaveCount(0);
+    await expect(main.getByRole('alert')).toHaveCount(0);
+    const breadcrumb = page.getByRole('navigation', { name: /breadcrumb/i });
+    await expect(breadcrumb.getByRole('link', { name: /^(Back to )?Schedules$/ })).toHaveAttribute(
+      'href',
+      '/schedules',
+    );
+    await expect(breadcrumb).not.toContainText('does-not-exist');
+
+    await captureForDesignReview(page, {
+      route: '/schedules/:schedule',
+      state: 'not found',
+      source: SOURCE,
+    });
+    await checkA11y(`schedule not found at ${width}px`);
+    await back.click();
+    await expect(page).toHaveURL(/\/schedules$/);
+  });
+}
 
 /** The address of a schedule's page, read from its link in the list. */
 async function openSchedule(page: Page, name: string): Promise<void> {

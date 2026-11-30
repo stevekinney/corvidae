@@ -30,7 +30,8 @@ const ANCESTORS = [
   { label: 'Cinder', href: '/projects/cinder' },
 ];
 const WIDE_WORDS = ['Home', '/', 'Projects', '/', 'Cinder', '/', 'Settings'];
-const PHONE_WORDS = ['Cinder', 'Settings'];
+// The back link and the current page keep the trail's separator between them (2026-11-28 review).
+const PHONE_WORDS = ['Cinder', '/', 'Settings'];
 
 let rendered: ServerRenderedPage;
 let custom: ServerRenderedPage;

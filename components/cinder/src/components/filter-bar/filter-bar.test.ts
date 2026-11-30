@@ -927,7 +927,7 @@ describe('FilterBar medium layout (row 10f)', () => {
       container
         .querySelector('.cinder-select[role="combobox"]')
         ?.hasAttribute('data-cinder-compact-touch'),
-    ).toBe(true);
+    ).toBe(false);
     expect(textOf(container.querySelector('.cinder-select__prefix'))).toBe('Status:');
     expect(textOf(container.querySelector('.cinder-select__value'))).toBe('All 19');
     expect(
@@ -1030,6 +1030,11 @@ describe('FilterBar narrow layout (rows 04l 10g)', () => {
     const button = container.querySelector<HTMLButtonElement>('.cinder-filter-bar__menu-button')!;
     expect(textOf(button)).toBe('Filter');
     expect(button.getAttribute('aria-label')).toBe('Filter');
+    expect(
+      container
+        .querySelector('.cinder-select[role="combobox"]')
+        ?.getAttribute('data-cinder-compact-touch'),
+    ).toBe('');
     const controls = [...container.querySelector('.cinder-filter-bar__row')!.children].filter(
       (child) => textOf(child) !== '',
     );
@@ -1106,6 +1111,36 @@ describe('FilterBar narrow layout (rows 04l 10g)', () => {
       textOf(row),
     );
     expect(rows).toEqual(['Started by Chats, Goals', 'Agent Tool runner', 'Search']);
+  });
+
+  test('an applied single choice clears from its folded menu and returns focus to its row', async () => {
+    let applied = [{ key: 'agent', value: 'tool-runner', label: 'Agent' }];
+    const removed: string[] = [];
+    const { container, rerender } = render(FilterBar, {
+      layout: 'narrow',
+      segments: RUN_SEGMENTS,
+      facets: [AGENT],
+      appliedFilters: applied,
+      onFilterRemove: (key: string) => {
+        removed.push(key);
+        applied = [];
+        void rerender({ appliedFilters: applied } as never);
+      },
+    });
+    await fireEvent.click(container.querySelector('.cinder-filter-bar__menu-button')!);
+    await waitFor(() => expect(document.querySelector('.cinder-filter-bar__menu')).not.toBeNull());
+    const agent = [
+      ...document.querySelectorAll<HTMLButtonElement>('.cinder-filter-bar__menu-row'),
+    ].find((row) => textOf(row) === 'Agent Tool runner')!;
+    await fireEvent.click(agent);
+    const clear = document.querySelector<HTMLButtonElement>(
+      'button[aria-label="Clear Agent filter"]',
+    )!;
+    expect(clear).not.toBeNull();
+    await fireEvent.click(clear);
+    await waitFor(() => expect(removed).toEqual(['agent']));
+    await waitFor(() => expect(document.activeElement === agent).toBe(true));
+    expect(document.querySelector('.cinder-filter-bar__options-footer')).toBeNull();
   });
 
   test('a select facet in the menu reports the empty value when its clearing row is chosen', async () => {
@@ -1196,14 +1231,14 @@ describe('FilterBar search', () => {
 });
 
 describe('FilterBar styles', () => {
-  test('only the narrow row wraps, and the search is the one control that gives way', () => {
+  test('the narrow row wraps, and medium wraps only to keep an applied chip reachable on a phone', () => {
     expect(filterBarCss).toMatch(/\.cinder-filter-bar__row \{[^}]*flex-wrap: nowrap;/);
-    const wrapping = [...filterBarCss.matchAll(/([^{}]+)\{[^}]*flex-wrap: wrap;/g)].map((rule) =>
-      (rule[1] ?? '').replace(/\/\*[\s\S]*?\*\//g, '').trim(),
+    expect(filterBarCss).toMatch(
+      /@container cinder-filter-bar \(max-inline-size: 24rem\) \{\s*\.cinder-filter-bar\[data-cinder-layout='medium'\] \.cinder-filter-bar__row \{\s*flex-wrap: wrap;/,
     );
-    expect(wrapping).toEqual([
-      ".cinder-filter-bar[data-cinder-layout='narrow'] .cinder-filter-bar__row",
-    ]);
+    expect(filterBarCss).toMatch(
+      /\.cinder-filter-bar\[data-cinder-layout='narrow'\] \.cinder-filter-bar__row \{\s*flex-wrap: wrap;/,
+    );
     expect(filterBarCss).toContain('.cinder-filter-bar__row > .cinder-filter-bar__search');
   });
 
@@ -1218,5 +1253,23 @@ describe('FilterBar styles', () => {
       /\.cinder-select__text:has\(> \.cinder-select__prefix\) \{[^}]*flex-flow: row-reverse wrap;[^}]*max-block-size: 1lh;[^}]*overflow: hidden;/,
     );
     expect(filterBarCss).toMatch(/> \.cinder-select__prefix \{\s*order: 1;/);
+  });
+
+  test('choice-chip trigger and remove actions keep separate 44px touch contacts without growing the face', () => {
+    expect(filterBarCss).toMatch(
+      /@media \(any-pointer: coarse\) \{[\s\S]*?\.cinder-filter-bar__chip-trigger,[\s\S]*?\.cinder-filter-bar__chip-remove \{\s*position: relative;/,
+    );
+    expect(filterBarCss).toContain('button.cinder-filter-bar__chip-trigger::before {');
+    expect(filterBarCss).toContain('button.cinder-filter-bar__chip-remove::before {');
+    expect(filterBarCss).toContain(
+      'inset-block: min(0px, calc((100% - var(--cinder-touch-target-min)) / 2));',
+    );
+    expect(filterBarCss).toContain(
+      'inset-inline-start: min(0px, calc(100% - var(--cinder-touch-target-min)));',
+    );
+    expect(filterBarCss).toContain(
+      'inset-inline-end: min(0px, calc(100% - var(--cinder-touch-target-min)));',
+    );
+    expect(filterBarCss).not.toContain('min-block-size: var(--cinder-touch-target-min)');
   });
 });

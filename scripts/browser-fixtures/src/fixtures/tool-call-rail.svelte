@@ -31,6 +31,47 @@
     },
   ];
 
+  // A wide rail of two rows: inputs of different widths and a name the name column cuts off.
+  const columnCalls: ToolCallRailCall[] = [
+    {
+      id: 'columns-cut',
+      name: 'Request human input for approval',
+      input: 'Q1',
+      result: 'Question asked and waiting for a person to answer it',
+      duration: '0.1s',
+      status: 'done',
+    },
+    {
+      id: 'columns-whole',
+      name: 'Lookup order',
+      input: 'ORDER-4471',
+      result: 'Delivered Monday',
+      duration: '0.2s',
+      status: 'done',
+    },
+  ];
+
+  // A rail whose only call waits: its badged name spans the name and input columns.
+  const waitingOnly: ToolCallRailCall[] = [
+    {
+      id: 'waiting-only',
+      name: 'Issue refund',
+      identifier: 'issue-refund',
+      input: '4471',
+      status: 'waiting',
+    },
+  ];
+
+  // A rail whose only call is no longer waiting: its name carries the "No longer waiting" badge.
+  const expiredOnly: ToolCallRailCall[] = [
+    {
+      id: 'expired-only',
+      name: 'Discover agents',
+      input: '12',
+      status: 'expired',
+    },
+  ];
+
   let selectedId = $state<string>();
 </script>
 
@@ -38,7 +79,25 @@
   <ToolCallRail {calls} {selectedId} onSelect={(id) => (selectedId = id)} />
 </div>
 
+<div class="wide-fixture" data-testid="tool-call-rail-columns">
+  <ToolCallRail calls={columnCalls} />
+</div>
+
+<div class="wide-fixture" data-testid="tool-call-rail-waiting-only">
+  <ToolCallRail calls={waitingOnly} />
+</div>
+
+<div class="wide-fixture" data-testid="tool-call-rail-expired-only">
+  <ToolCallRail calls={expiredOnly} />
+</div>
+
 <style>
+  .wide-fixture {
+    inline-size: calc(9 * var(--cinder-space-20));
+    max-inline-size: 100%;
+    padding: var(--cinder-space-4);
+  }
+
   .fixture {
     inline-size: calc(4 * var(--cinder-space-20));
     max-inline-size: 100%;

@@ -49,6 +49,12 @@ export type DataListProps<T> = Omit<
    */
   statusColumn?: boolean;
   /**
+   * The width of the leading status column in every two-line StackedListItem row in the list (a
+   * CSS length, such as `12rem`). Use this only when a list's status words carry a qualifier that
+   * needs more room than Cinder's normal status column; titles remain aligned across the list.
+   */
+  statusTrack?: string;
+  /**
    * The width of the trailing column of every two-line StackedListItem row in the list (a CSS
    * length, such as `9rem`): the width of the widest figure a row carries in `trailing` (a cost, a
    * count). The track is then one width in every row, with a trailing region or without, so the
@@ -58,9 +64,10 @@ export type DataListProps<T> = Omit<
   trailingTrack?: string;
   /**
    * Where a two-line row's trailing region sits against the row's lines: `center` (the default)
-   * centers it on both lines, `baseline` holds it on the first line's baseline.
+   * centers it on both lines, `baseline` holds a figure on the first baseline, and `line` centers
+   * a control within the title's first line.
    */
-  trailingAlign?: 'center' | 'baseline';
+  trailingAlign?: 'center' | 'baseline' | 'line';
   /**
    * Group consecutive items under a header band, newest group first as the items arrive. Each
    * group is a nested list named by its header, so a screen reader announces the day. Items are

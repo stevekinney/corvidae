@@ -27,7 +27,7 @@
     /** Called when a single choice facet changes. */
     onValueChange: (value: string) => void;
     /** Called when the x removes the filter. */
-    onRemove: () => void;
+    onRemove: (origin: HTMLElement) => void | Promise<void>;
   };
 
   let { facet, applied, triggerId, disabled, onValuesChange, onValueChange, onRemove }: Props =
@@ -73,7 +73,7 @@
       class="cinder-filter-bar__chip-remove"
       disabled={unavailable}
       aria-label={`Remove filter: ${facet.label}: ${summary}`}
-      onclick={onRemove}
+      onclick={(event) => onRemove(event.currentTarget)}
     >
       <X class="cinder-icon-xs" aria-hidden="true" />
     </button>

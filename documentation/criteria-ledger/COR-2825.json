@@ -1,0 +1,49 @@
+{
+  "issue": "COR-2825",
+  "branch": "cor-2825-round-2",
+  "checkedAt": "753d5c5fe8",
+  "briefVersion": "8e23d8fede16",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "inline-confirm.svelte renders Button variant=ghost iconOnly quiet label={cancelLabel} with X; unit test 'dismisses with a quiet X named by cancelLabel' passes (19/19 in inline-confirm.test.ts at 753d5c5fe8)"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "existing focus, Escape and focus-restore tests pass unchanged in inline-confirm.test.ts (19/19 at 753d5c5fe8)"
+    },
+    {
+      "id": "AC3",
+      "status": "not-met",
+      "evidence": "inline-confirm-strip.playwright.ts written; not run (browser suites barred on this host), pending coordinator CI. align-items: center removed from .cinder-inline-confirm__actions so the row keeps main's alignment and gap; regression test 'the X leaves the actions row its existing alignment and gap' fails on 757f927857 and passes on 753d5c5fe8"
+    },
+    {
+      "id": "AC4",
+      "status": "not-met",
+      "evidence": "two-press unit tests pass; inline-confirm-two-press.playwright.ts not run on this host, pending coordinator CI"
+    },
+    {
+      "id": "AC5",
+      "status": "not-met",
+      "evidence": "default inline-confirm fixture draws prompt, quiet X, danger confirm; design review capture not run on this host, the coordinator owns it"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "README, a11y.md, meta.json, examples.json describe the X and cancelLabel as its accessible name; cinder lint passed inside focused-checks exit 0"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "editor review-editor tests 218/218 passed in round 1; round 2 changes only inline-confirm.css and its test, which the editor tests do not read"
+    },
+    {
+      "id": "AC8",
+      "status": "not-met",
+      "evidence": "baselines under scripts/browser-fixtures/snapshots/chromium/linux/inline-confirm/ not regenerated: Docker Playwright runs are barred on this host and no CI run exists on the branch. Coordinator route: gh workflow run targeted-checks.yml --ref worktree-wf_c89916f9-3e7-3 -f fixture_components=inline-confirm, then bun scripts/browser-fixtures/scripts/baselines-from-run.ts <run id> --write at that head"
+    }
+  ]
+}

@@ -250,7 +250,7 @@ describe('the Instructions tab', () => {
       'Documents are added and removed in the editor, so each change becomes a version.',
     );
     expect(within(note).getByRole('link', { name: 'Edit agent' }).getAttribute('href')).toBe(
-      '/agents/researcher/edit',
+      '/agents/researcher/edit?section=references',
     );
     // The header holds the one Edit; the tab does not repeat it (sweep S51).
     const edits = await findAllByRole('link', { name: 'Edit' });
@@ -271,7 +271,7 @@ describe('the Instructions tab', () => {
     );
     expect(within(line).getAllByRole('link')).toHaveLength(1);
     expect(within(line).getByRole('link', { name: 'the editor' }).getAttribute('href')).toBe(
-      '/agents/researcher/edit',
+      '/agents/researcher/edit?section=references',
     );
     expect(container.querySelector('[data-cinder-kind="first-use"]')).toBeNull();
     expect(container.textContent).not.toContain('No reference documents');
@@ -404,6 +404,30 @@ describe('the Hooks tab', () => {
     expect(view.getByRole('switch').getAttribute('aria-checked')).toBe('true');
   });
 
+  test('shows the raw event code beside an agent hook’s accurate event sentence', async () => {
+    serve({
+      'bureau.hooks.list': () => ({
+        hooks: [
+          {
+            ...HOOK,
+            name: 'Refund audit',
+            events: ['review.approved'],
+            action: { type: 'webhook', url: 'https://audit.example.com/refunds' },
+          },
+        ],
+      }),
+    });
+    landAt('/agents/researcher/hooks');
+    const view = mount();
+
+    await view.findByRole('link', { name: 'Refund audit' });
+    const row = view.container.querySelector<HTMLElement>('li[data-hook="hook-1"]');
+    expect(row?.querySelector('.ib-hooks__event')?.textContent).toBe('review.approved');
+    expect(row?.textContent).toContain(
+      'When a review is approved, send a webhook to audit.example.com',
+    );
+  });
+
   test('says a home with hooks off has none, and offers to read again when a read fails', async () => {
     serve({
       'bureau.hooks.list': () => {
@@ -427,7 +451,7 @@ describe('the Hooks tab', () => {
     });
     landAt('/agents/researcher/hooks');
     const view = mount();
-    await view.findByText(HOOKS_COPY.agentTab.loadFailed);
+    await view.findByTestId('agent-tab-failed');
     failing = false;
     await fireEvent.click(view.getByRole('button', { name: RETRY_LABEL }));
     await view.findByRole('link', {

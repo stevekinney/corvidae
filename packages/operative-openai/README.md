@@ -1,5 +1,7 @@
 # Operative OpenAI
 
+This package runs on Cloudflare Workers with `nodejs_compat`. Supply an OpenAI client through the provider configuration.
+
 `@lostgradient/operative-openai` is the OpenAI model provider for [`@lostgradient/operative`](../operative/README.md). It holds the Chat Completions generate function and its streaming sibling, the batch client, the embedder, the stream normalizer, and the structural client types a test double or a proxy can satisfy. Because the factories speak the Chat Completions shape, they also work against any OpenAI-compatible endpoint (LM Studio, Ollama, Groq, and the like) through `baseURL`. Operative's loop is provider-neutral; the shared model, effort, and catalog tables this package resolves against stay in Operative and reach it through `@lostgradient/operative/provider-kit`.
 
 ## Workspace usage

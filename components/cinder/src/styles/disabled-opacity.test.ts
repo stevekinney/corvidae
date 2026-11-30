@@ -14,69 +14,9 @@
  * restore), and a selector that mentions disabled only inside `:not()` is an enabled-state rule.
  */
 
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
-import { Glob } from 'bun';
 import { expect, test } from 'bun:test';
-import { parse, type AtRule, type Container, type Document, type Rule } from 'postcss';
 
-const sourceDirectory = join(import.meta.dir, '..');
-const STYLESHEETS = new Glob('**/*.css');
-const NOT_PSEUDO = /:not\((?:[^()]|\([^()]*\))*\)/g;
-const DISABLED_SELECTOR = /disabled/i;
-const FADE_TOKEN = '--cinder-opacity-disabled';
-
-function isFraction(value: string): boolean {
-  const number = Number.parseFloat(value);
-  return Number.isFinite(number) && number > 0 && number < 1;
-}
-
-function insideKeyframes(rule: Rule): boolean {
-  let ancestor: Container | Document | undefined = rule.parent;
-  while (ancestor !== undefined) {
-    if (ancestor.type === 'atrule' && /keyframes$/i.test((ancestor as AtRule).name)) return true;
-    ancestor = ancestor.parent;
-  }
-  return false;
-}
-
-/** Every disabled-state fade in a stylesheet, as `selector { declaration }`. */
-function disabledFades(source: string): string[] {
-  const offenders: string[] = [];
-  parse(source).walkRules((rule) => {
-    if (insideKeyframes(rule)) return;
-    const selector = rule.selector.replaceAll(NOT_PSEUDO, '');
-    const disabled = DISABLED_SELECTOR.test(selector);
-    rule.walkDecls((declaration) => {
-      const fade =
-        declaration.prop === 'opacity' &&
-        disabled &&
-        (isFraction(declaration.value) || declaration.value.includes(FADE_TOKEN));
-      const token = declaration.prop !== FADE_TOKEN && declaration.value.includes(FADE_TOKEN);
-      if (fade || token) {
-        offenders.push(
-          `${rule.selector.replaceAll(/\s+/g, ' ')} { ${declaration.prop}: ${declaration.value} }`,
-        );
-      }
-    });
-  });
-  return offenders;
-}
-
-test('no Cinder stylesheet fades a disabled state with opacity', () => {
-  const offenders: string[] = [];
-  for (const path of STYLESHEETS.scanSync({ cwd: sourceDirectory })) {
-    for (const offender of disabledFades(readFileSync(join(sourceDirectory, path), 'utf8'))) {
-      offenders.push(`${path}  ${offender}`);
-    }
-  }
-  expect(
-    offenders,
-    'A disabled state takes colour tokens (--cinder-text-disabled, --cinder-surface-inset, ' +
-      '--cinder-fill-disabled) or a filter, never an opacity fade.',
-  ).toEqual([]);
-});
+import { disabledFades } from './disabled-opacity.test-support.ts';
 
 test('the matcher catches the shapes it exists for', () => {
   for (const css of [

@@ -1,4 +1,4 @@
-import { NOT_FOUND_COPY, STALE_COPY } from './views.ts';
+import { STALE_COPY } from './views.ts';
 
 /** The words the schedules area (`/schedules` and under it) uses outside its view states. */
 export const SCHEDULE_COPY = {
@@ -51,6 +51,11 @@ export const SCHEDULE_COPY = {
     title: 'No schedules yet',
     description:
       'A schedule starts a chat or a workflow on a timetable, such as every weekday at 9:00 AM. Create one and its next runs show here.',
+  },
+  /** The person stopped the first read. */
+  loadStopped: {
+    title: 'Stopped loading schedules',
+    description: 'You stopped the read, so the schedules are not shown. Nothing was changed.',
   },
   /** The schedules could not be read, and there are none from before to show. */
   loadFailed: {
@@ -113,8 +118,10 @@ export const SCHEDULE_COPY = {
     loadFailed: 'The schedule could not be loaded',
     locked: { title: 'Schedule is locked' },
     notFound: {
-      title: 'This schedule doesn’t exist',
-      description: NOT_FOUND_COPY.description,
+      title: 'Schedule not found',
+      description:
+        'This schedule doesn’t exist, or it was deleted. Check the link, or go back to the list.',
+      back: { label: 'Back to schedules', href: '/schedules' },
     },
     /** The switch's visible label; its accessible name adds the schedule after it ("Active, Daily summary schedule"). */
     onSwitch: 'Active',
@@ -390,6 +397,9 @@ export const SCHEDULE_COPY = {
     connectProvider: 'Connect a provider',
     whenHeading: 'When',
     whenLabel: 'Schedule',
+    intervalPreview: (amount: string, first: boolean): string =>
+      first ? `${amount} after you create it` : `${amount} after`,
+    intervalName: (workflow: string, amount: string): string => `${workflow} every ${amount}`,
     catchUpLabel: 'If Interborough was off',
     nameLabel: 'Name',
     namePlaceholder: 'For example, Daily summary',

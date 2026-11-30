@@ -76,11 +76,13 @@ import {
   missingCaptures,
   missingViewportWitnesses,
   parseCaptureManifest,
+  reviewOrder,
   viewportWitnessProof,
   wideCaptureHint,
   type CapturedLine,
   type CaptureExpectation,
   type CaptureManifest,
+  type ReviewOrderEntry,
 } from './design-review-rows.ts';
 import { parseShard, planShards } from './design-review-shards.ts';
 import { endToEndPort } from './environment-configuration.ts';
@@ -159,6 +161,7 @@ const SHOWCASE_SPECIFICATIONS = [
   'tests/e2e/settings-models.spec.ts',
   'tests/e2e/settings-a2a.spec.ts',
   'tests/e2e/settings-mcp.spec.ts',
+  'tests/e2e/settings.spec.ts',
   'tests/e2e/settings-plugins.spec.ts',
   'tests/e2e/settings-data-and-retention.spec.ts',
   'tests/e2e/api-reference.spec.ts',
@@ -514,36 +517,6 @@ export function portIsFree(port: number): boolean {
   }
 }
 
-/**
- * The order a review reads the captures in (owner, 2026-11-19): 1920 and 1280 first, then 768 and
- * 375, then any other width, each width in light then dark, and the routes in the order they were
- * captured within that. A width that is not listed comes last, widest first.
- */
-export const REVIEW_WIDTH_ORDER = [1920, 1280, 768, 375] as const;
-
-/** One capture, as far as the review order reads it. */
-export interface ReviewOrderEntry {
-  readonly width: number;
-  readonly colorScheme: 'light' | 'dark';
-}
-
-/** `entries` in the order a review reads them; the input is left as it is. */
-export function reviewOrder<Entry extends ReviewOrderEntry>(entries: readonly Entry[]): Entry[] {
-  const rank = (width: number): number => {
-    const at = (REVIEW_WIDTH_ORDER as readonly number[]).indexOf(width);
-    return at >= 0 ? at : REVIEW_WIDTH_ORDER.length + 10_000 - width;
-  };
-  return entries
-    .map((entry, index) => ({ entry, index }))
-    .toSorted(
-      (left, right) =>
-        rank(left.entry.width) - rank(right.entry.width) ||
-        Number(left.entry.colorScheme === 'dark') - Number(right.entry.colorScheme === 'dark') ||
-        left.index - right.index,
-    )
-    .map(({ entry }) => entry);
-}
-
 /** Writes `review-order.jsonl` beside the manifest: the manifest's lines in the order a review reads them. */
 export async function writeReviewOrder(out: string): Promise<number> {
   let text: string;
@@ -637,7 +610,12 @@ export async function captureDesignReview(
     );
     return 0;
   }
-  const runs: { scheme: Scheme; exitCode: number; ranNothing: string[] }[] = [];
+  const runs: {
+    scheme: Scheme;
+    exitCode: number;
+    ranNothing: string[];
+    emptySelection?: true;
+  }[] = [];
   const failedWitnesses: CaptureManifest['witnesses'][number][] = [];
   // The witnesses capture into their own directory, run by run: a broad run's frame of the same
   // slug would otherwise overwrite the one the targets were checked against, and an earlier run's
@@ -657,11 +635,8 @@ export async function captureDesignReview(
       await rm(report, { force: true });
       const command = [
         'bun',
-        '--bun',
-        'playwright',
-        'test',
-        '--config',
-        'playwright.config.ts',
+        'scripts/run-gated-browser-suite.ts',
+        '--playwright-child',
         '--reporter=list,json',
         // Playwright runs in the application directory; the manifest validated the prefix.
         witness.specification.slice(WITNESS_APPLICATION_DIRECTORY.length),
@@ -700,13 +675,11 @@ export async function captureDesignReview(
   for (const scheme of options.narrow ? [] : options.schemes) {
     // The JSON report says how many tests each specification ran, so one that ran none is named.
     const report = join(options.out, `playwright-${scheme}.json`);
+    await rm(report, { force: true });
     const command = [
       'bun',
-      '--bun',
-      'playwright',
-      'test',
-      '--config',
-      'playwright.config.ts',
+      'scripts/run-gated-browser-suite.ts',
+      '--playwright-child',
       '--reporter=list,json',
       ...options.specifications,
       ...(options.grep === undefined ? [] : ['--grep', options.grep]),
@@ -730,7 +703,19 @@ export async function captureDesignReview(
         `design review: ${specification} ran no test in ${scheme}; its titles may not name the route the filter asks for\n`,
       );
     }
-    runs.push({ scheme, exitCode, ranNothing });
+    const reportError = written?.errors?.[0]?.message;
+    const emptySelection =
+      options.shard !== undefined &&
+      options.grep !== undefined &&
+      exitCode === 1 &&
+      ranNothing.length === 0 &&
+      Array.isArray(written?.suites) &&
+      written.suites.length === 0 &&
+      Array.isArray(written.errors) &&
+      written.errors.length === 1 &&
+      typeof reportError === 'string' &&
+      reportError.split(/\r?\n/, 1)[0] === 'Error: No tests found.';
+    runs.push({ scheme, exitCode, ranNothing, ...(emptySelection ? { emptySelection } : {}) });
   }
   // A narrow run's captures are its witness frames; a broad run's are the plan's.
   const captures = await captureCount(options.narrow ? witnessDirectory : options.out);
@@ -750,7 +735,7 @@ export async function captureDesignReview(
     specifications: options.specifications,
     grep: options.grep ?? null,
     runs,
-    clean: runs.every((run) => run.exitCode === 0) && !ranNothing,
+    clean: runs.every((run) => run.exitCode === 0 || run.emptySelection === true) && !ranNothing,
     geometry,
     ...(coverage === undefined ? {} : { coverage }),
   };
@@ -764,10 +749,9 @@ export async function captureDesignReview(
     `design review: ${captures} captures in ${options.out}${summary.clean ? '' : ' (a specification failed; see summary.json)'}\n`,
   );
   if (captures > 0 && !ranNothing) return (coverage?.complete ?? true) ? 0 : 1;
-  // A shard of a filtered run may hold none of the tests the filter matches (Playwright says "No
-  // tests found" and exits 1). Its exit codes are in `summary.json`; whether the run captured
-  // anything at all is the merge's verdict.
-  if (options.shard !== undefined && options.grep !== undefined && captures === 0) return 0;
+  // An empty selection is expected only when Playwright reported it. The merge still requires
+  // captures from the run as a whole.
+  if (runs.length > 0 && runs.every((run) => run.emptySelection === true)) return 0;
   return 1;
 }
 
@@ -880,10 +864,15 @@ async function coverageOf(
   };
 }
 
+interface CaptureReport {
+  readonly suites?: ReportSuite[];
+  readonly errors?: { readonly message?: unknown }[];
+}
+
 /** Playwright's JSON report, or `undefined` when the run wrote none. */
-async function readReport(path: string): Promise<{ suites?: ReportSuite[] } | undefined> {
+async function readReport(path: string): Promise<CaptureReport | undefined> {
   try {
-    return JSON.parse(await readFile(path, 'utf8')) as { suites?: ReportSuite[] };
+    return JSON.parse(await readFile(path, 'utf8')) as CaptureReport;
   } catch {
     return undefined;
   }

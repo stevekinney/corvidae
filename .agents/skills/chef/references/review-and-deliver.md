@@ -1,6 +1,6 @@
 # Review and deliver
 
-Read this when dispatching a review, accepting a submission, reading a failed delivery, or triaging a failed gate.
+Use for review, [independent delivery](../../../../documentation/repository/delivery-requests.md#release-ready-work-independently), and failed gates.
 
 ## Review
 
@@ -36,7 +36,7 @@ A red `main` is a warning (`mainHealthWarning`), never a refusal. A moved base n
 
 ## Triaging a failed gate
 
-Run `bun scripts/chef/gate-run.ts triage <log> --base <sha>` first, where `<sha>` is the `main` revision before the merges under test. It maps each failed task to the changes that touched its workspace, or reports it as pre-existing; route a mapped failure to that change's owner as a fix forward.
+[Isolate browser failures](../../../../documentation/repository/test-lanes-and-checks.md#scoping-and-reusing-evidence) first. Run `bun scripts/chef/gate-run.ts triage <log> --base <sha>` first, where `<sha>` is the `main` revision before the merges under test. It maps each failed task to the changes that touched its workspace, or reports it as pre-existing; route a mapped failure to that change's owner as a fix forward.
 
 For anything ambiguous (a task several changes touched, a failure in a file none of them changed, a load-sensitive test), run `bun scripts/chef/gate-run.ts control --candidate <dir> --base <dir> --command <shell>` under the same load. Candidate fails and base passes: the candidate caused it. Both fail the same way: it is pre-existing and gets its own issue. Inconclusive: widen the control. Never rerun a gate until it passes in place of a control.
 

@@ -66,11 +66,20 @@ describe('ScheduleDetail', () => {
     const client = new HttpClient({ baseUrl: server.baseUrl, token: server.token });
 
     try {
-      const { getByText } = render(ScheduleDetailHarness, {
+      const { findByRole, getByRole, getByText, queryByRole } = render(ScheduleDetailHarness, {
         props: { client, id: 'does-not-exist' },
       });
 
-      await waitFor(() => expect(getByText('This schedule doesn’t exist')).not.toBeNull());
+      expect(await findByRole('heading', { name: 'Schedule not found', level: 1 })).not.toBeNull();
+      expect(
+        getByText(
+          'This schedule doesn’t exist, or it was deleted. Check the link, or go back to the list.',
+        ),
+      ).not.toBeNull();
+      expect(getByRole('link', { name: 'Back to schedules' }).getAttribute('href')).toBe(
+        '/schedules',
+      );
+      expect(queryByRole('button', { name: 'Search everything' })).toBeNull();
     } finally {
       await server.stop();
     }

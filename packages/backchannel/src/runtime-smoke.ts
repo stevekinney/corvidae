@@ -23,6 +23,10 @@ export function createRuntimeSmokeHandler() {
 export async function runRuntimeSmoke(
   baseUrl: URL,
   exchangeWebSocket: (url: URL, request: string) => Promise<string>,
+  fetchRequest: (
+    input: URL,
+    init: { method: 'POST'; headers: Record<string, string>; body: string },
+  ) => Promise<Pick<Response, 'status' | 'json'>> = fetch,
 ): Promise<void> {
   const request = JSON.stringify({
     jsonrpc: '2.0',
@@ -30,7 +34,7 @@ export async function runRuntimeSmoke(
     params: { message: 'portable' },
     id: 1,
   });
-  const response = await fetch(new URL('/jsonrpc', baseUrl), {
+  const response = await fetchRequest(new URL('/jsonrpc', baseUrl), {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: request,

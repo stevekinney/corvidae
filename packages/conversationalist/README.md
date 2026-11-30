@@ -1,5 +1,7 @@
 # Conversationalist
 
+This package runs on Cloudflare Workers with `nodejs_compat`.
+
 `conversationalist` manages immutable conversation state for large language model applications. It gives you a JSON-safe `ConversationHistory` data type, a mutable `Conversation` runtime for undo and redo, provider adapters for [OpenAI](https://platform.openai.com/docs/), [Anthropic](https://docs.anthropic.com/), and [Gemini](https://ai.google.dev/gemini-api/docs), and serialization utilities for storage and testing.
 
 ## What It Does

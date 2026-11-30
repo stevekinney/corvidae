@@ -142,4 +142,4 @@ Reading the token files, the resolver, and the vendored schemas; Prettier; writi
 
 ## Tests
 
-`theme-runtime.test.ts` is the parity suite. It checks that runtime evaluation, the CLI's generated stylesheet and resolved-context JSON, and the committed catalogue agree for all six contexts, on the bundled base and on the theme-builder fixtures (cross-context recipes, reset, and context precedence included). `applications/playground/src/theme-runtime-bundle.test.ts` bundles this subpath for the browser and checks that nothing from Node, Bun, or Prettier reaches it.
+`theme-runtime.slow.test.ts` is the parity suite. It checks that runtime evaluation, the CLI's generated stylesheet and resolved-context JSON, and the committed catalogue agree for all six contexts, on the bundled base and on the theme-builder fixtures (cross-context recipes, reset, and context precedence included). `applications/playground/src/theme-runtime-bundle.test.ts` bundles this subpath for the browser and checks that nothing from Node, Bun, or Prettier reaches it.

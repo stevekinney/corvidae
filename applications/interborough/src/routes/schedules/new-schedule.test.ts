@@ -1014,6 +1014,25 @@ describe('creating', () => {
 });
 
 describe('leaving', () => {
+  test('keeps a dirty new schedule after Keep editing, then discards only on confirmation', async () => {
+    open();
+    await fillChat('Keep me');
+    await fireEvent.click(view().getByRole('link', { name: COPY.cancel }));
+
+    const dialog = await view().findByRole('dialog');
+    await fireEvent.click(within(dialog).getByRole('button', { name: COPY.discard.keep }));
+    expect(router.pathname).toBe('/schedules/new');
+    expect((field(/^Message/) as HTMLTextAreaElement).value).toBe('Keep me');
+
+    const beforeUnload = new window.Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(beforeUnload);
+    expect(beforeUnload.defaultPrevented).toBe(true);
+
+    await fireEvent.click(view().getByRole('link', { name: COPY.cancel }));
+    await discardAndLeave();
+    await waitFor(() => expect(router.pathname).toBe('/schedules'));
+  });
+
   test('after typing asks first, with Keep editing as the default, and leaves only when told to', async () => {
     open();
     await fillChat('Something');

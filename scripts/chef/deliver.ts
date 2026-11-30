@@ -35,6 +35,7 @@ import { mergeGate, type MergeGateOptions, type MergeGateReport } from './merge-
 import { emitResult, parseOptions, requireOption, UsageError } from './process-runner.ts';
 import { DEFAULT_CONFIGURATION_PATH, loadRepositoryConfig } from './repository-config.ts';
 import { resolveMainCheckout } from './repository-locations.ts';
+import { renderSharedFailures, type SharedFailure } from './shared-failures.ts';
 import { removeWorktree, type RemoveOptions, type RemoveResult } from './worktree.ts';
 
 export { UsageError };
@@ -108,6 +109,8 @@ export interface DeliverReport {
   swept: { removed: number; kept: number } | { failure: string } | null;
   /** Set when the delivered head could not be written to the ledger: a warning, never a failure. */
   ledgerWarning: string | null;
+  /** The failed jobs of the bound run accepted as shared with `main`, with their evidence. */
+  sharedFailures?: SharedFailure[];
 }
 
 export interface DeliverDependencies {
@@ -225,6 +228,9 @@ export async function deliver(
     worktree: null,
     swept: null,
     ledgerWarning: null,
+    ...(verification.request.sharedFailures === undefined
+      ? {}
+      : { sharedFailures: verification.request.sharedFailures }),
   };
   const fail = (step: string, detail: string): DeliverReport => {
     report.failedStep = step;
@@ -355,6 +361,8 @@ export function renderDeliver(report: DeliverReport): string {
     lines.push(`WARNING main health: ${report.mainHealthWarning}`);
   if (report.acceptedReverts.length > 0)
     lines.push(`revert accepted as intended: ${report.acceptedReverts.join('; ')}`);
+  if (report.sharedFailures !== undefined)
+    lines.push(...renderSharedFailures(report.sharedFailures));
   if (report.mergedMainCommits !== undefined)
     lines.push(
       `base moved, landed without a new run: merged onto main commits ${report.mergedMainCommits.map((sha) => sha.slice(0, 12)).join(', ')}`,

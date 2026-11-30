@@ -31,7 +31,7 @@ export type {
   ObjectStoreOperations,
   S3ObjectStoreOperations,
   ObjectWriteCondition,
-} from '@lostgradient/object-store';
+} from '@lostgradient/hoard';
 export type { ObjectLocation } from './object-operations';
 export type { ObjectSourceOptions } from './object-source';
 export {

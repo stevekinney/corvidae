@@ -1,3 +1,10 @@
+/**
+ * The list pane's width, in pixels (16rem), from which its rows keep their text clear of the Hide
+ * handle. A narrower list's rows overflow their fixed columns and cannot take the inset, so the
+ * list names none and the heading bands match the rows.
+ */
+export const HANDLE_INSET_MINIMUM_LIST_WIDTH = 256;
+
 /** One key ListDetail handles itself, described for a shortcut map. */
 export type ListDetailShortcut = {
   /** The key, as a person presses it. */

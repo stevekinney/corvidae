@@ -59,6 +59,13 @@ function runsTurbo(job: Job): boolean {
   return job.lines.some(lineRunsTurbo);
 }
 
+/** The untrusted candidate preflight must not read or write the shared cache. */
+function cachedTurbo(job: Job): boolean {
+  return (
+    runsTurbo(job) && !(job.workflow === 'chef-candidate-preflight.yml' && job.id === 'checks')
+  );
+}
+
 describe('Turborepo cache in the workflows', () => {
   test('finds the jobs the rule is about', () => {
     const turboJobs = jobs()
@@ -81,7 +88,7 @@ describe('Turborepo cache in the workflows', () => {
   });
 
   test('every job that runs Turborepo restores the cache before it and saves it last', () => {
-    for (const job of jobs().filter(runsTurbo)) {
+    for (const job of jobs().filter(cachedTurbo)) {
       const label = `${job.workflow}:${job.id}`;
       const restore = job.lines.findIndex((line) => line.includes(`uses: ${restoreStep}`));
       expect({ label, restored: restore !== -1 }).toEqual({ label, restored: true });
@@ -101,13 +108,27 @@ describe('Turborepo cache in the workflows', () => {
 
   test('every job names its cache apart from every other job', () => {
     const names = jobs()
-      .filter(runsTurbo)
+      .filter(cachedTurbo)
       .map((job) => {
         const restore = job.lines.findIndex((line) => line.includes(`uses: ${restoreStep}`));
         return /^\s+name: (.+)$/u.exec(job.lines[restore + 2] ?? '')?.[1];
       });
     expect(names.every((name) => name !== undefined)).toBe(true);
     expect(new Set(names).size).toBe(names.length);
+  });
+
+  test('the isolated candidate preflight has no cache or persisted checkout credential', () => {
+    const job = jobs().find(
+      (item) => item.workflow === 'chef-candidate-preflight.yml' && item.id === 'checks',
+    );
+    expect(job).toBeDefined();
+    if (job === undefined) throw new Error('candidate preflight job is missing');
+    const text = job.lines.join('\n');
+    expect(text).not.toContain('actions/cache');
+    expect(text).not.toContain('turbo-cache');
+    expect(text).not.toContain('secrets.');
+    expect(text).not.toContain('github.token');
+    expect(text).toContain('persist-credentials: false');
   });
 
   test('the final cache action retains replay after an earlier failure or a save failure', () => {
@@ -217,7 +238,7 @@ describe('Turborepo cache in the workflows', () => {
       job: 'interborough',
       task: '//#ci:browser-interborough',
       script: 'ci:browser-interborough',
-      shards: 6,
+      shards: 7,
     },
   ])('the $job browser suite', ({ job, task, script, shards }) => {
     const turbo = JSON.parse(readFileSync(resolve(root, 'turbo.json'), 'utf8')) as {
@@ -294,7 +315,7 @@ describe('the remote cache shared with the owner', () => {
   const workflowsRunningTurbo = [
     ...new Set(
       jobs()
-        .filter(runsTurbo)
+        .filter(cachedTurbo)
         .map((job) => job.workflow),
     ),
   ];

@@ -13,7 +13,7 @@
 import { afterAll, afterEach, describe, expect, test } from 'bun:test';
 import { tick } from 'svelte';
 
-import { setupHappyDom } from '@lostgradient/testing';
+import { setupHappyDom, stubPrototypeMethod } from '@lostgradient/testing';
 import {
   appendToolCall,
   appendToolResult,
@@ -43,12 +43,15 @@ class TestIntersectionObserver {
 const originalIntersectionObserver = globalThis.IntersectionObserver;
 globalThis.IntersectionObserver =
   TestIntersectionObserver as unknown as typeof IntersectionObserver;
-const originalScrollIntoView = HTMLElement.prototype.scrollIntoView;
-HTMLElement.prototype.scrollIntoView = () => undefined;
+const restoreScrollIntoView = stubPrototypeMethod(
+  HTMLElement.prototype,
+  'scrollIntoView',
+  () => undefined,
+);
 afterAll(() => {
   globalThis.ResizeObserver = originalResizeObserver;
   globalThis.IntersectionObserver = originalIntersectionObserver;
-  HTMLElement.prototype.scrollIntoView = originalScrollIntoView;
+  restoreScrollIntoView();
 });
 
 const { render, cleanup, getByRole } = await import('@testing-library/svelte');

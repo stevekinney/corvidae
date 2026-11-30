@@ -1,4 +1,6 @@
 /// <reference lib="dom" />
+import { readFileSync } from 'node:fs';
+
 import { afterEach, describe, expect, test } from 'bun:test';
 
 import { requiredInstance, setupHappyDom } from '@lostgradient/testing';
@@ -43,5 +45,17 @@ describe('DropdownLabel', () => {
     const { container } = await openMenu();
     const label = container.querySelector('#actions-menu-document-label');
     expect(label?.getAttribute('role')).not.toBe('menuitem');
+  });
+});
+
+describe('DropdownLabel lines its text up with its items (COR-2681)', () => {
+  const source = readFileSync(new URL('./dropdown-label.svelte', import.meta.url), 'utf8');
+
+  test('it measures its group’s first checkable item, past a leading icon, and sets the label indent', () => {
+    expect(source).toContain('{@attach alignWithItems}');
+    expect(source).toContain(
+      ":scope > .cinder-dropdown-item:is([role='menuitemradio'], [role='menuitemcheckbox'])",
+    );
+    expect(source).toContain("'--_cinder-dropdown-label-indent'");
   });
 });

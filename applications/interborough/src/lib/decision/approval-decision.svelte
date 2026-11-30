@@ -10,7 +10,8 @@
    * question and leaves every choice to the person.
    */
   import { Button } from '@lostgradient/cinder';
-  import { ShieldQuestion, SquareTerminal } from '@lucide/svelte';
+  import { ShieldAlert, ShieldQuestion, SquareTerminal } from '@lucide/svelte';
+  import type { Snippet } from 'svelte';
 
   import { CHAT_COPY } from '../../app/copy/chat.ts';
   import { REVIEWS_COPY } from '../../app/copy/reviews.ts';
@@ -31,6 +32,12 @@
     onAllowForChat?: (() => void) | undefined;
     /** What the call was given, as name and value pairs. With none, there is no Show input button. */
     input?: readonly (readonly [string, string])[] | undefined;
+    /** Optional provenance, kept inside this one decision surface for a detailed phone presentation. */
+    context?: Snippet | undefined;
+    /** Optional declared tool and risk detail, placed after the question before the controls. */
+    details?: Snippet | undefined;
+    /** A declared high-risk request gives the existing glyph the warning tone. */
+    tone?: 'warning' | undefined;
     id: string;
   }
 
@@ -41,6 +48,9 @@
     onDecide,
     onAllowForChat,
     input = [],
+    context,
+    details,
+    tone,
     id,
   }: ApprovalDecisionProps = $props();
 
@@ -53,15 +63,23 @@
   class="ib-decision"
   data-kind="approval"
   data-approval-decision
+  data-tone={tone}
+  data-details={details === undefined ? undefined : ''}
   role="group"
   aria-labelledby={`${id}-question`}
   tabindex="-1"
 >
+  {#if context !== undefined}<div class="ib-decision__context">{@render context()}</div>{/if}
   <div class="ib-decision__row">
-    <span class="ib-decision__mark" aria-hidden="true"><ShieldQuestion size={16} /></span>
+    <span class="ib-decision__mark" aria-hidden="true"
+      >{#if tone === 'warning'}<ShieldAlert size={16} />{:else}<ShieldQuestion
+          size={16}
+        />{/if}</span
+    >
     <p class="ib-decision__question" id={`${id}-question`}>
       <IdentifierText text={question} {identifiers} />
     </p>
+    {#if details !== undefined}<div class="ib-decision__details">{@render details()}</div>{/if}
     <div class="ib-decision__actions">
       {#if input.length > 0}
         <Button

@@ -945,6 +945,26 @@ describe('ListDetail', () => {
       expect(handle.get('inset-inline-start')?.replace(/\s+/g, ' ')).toBe(
         'calc( var(--_cinder-list-detail-list-width, 0px) - var(--cinder-button-height-sm) - var(--cinder-space-1) )',
       );
+      // The handle floats over the list's rows at the divider, with a mouse or a finger alike. The
+      // pane itself is never padded (its search, segments and heading bands keep their width); the
+      // list names how far a row's text keeps from its end, and only a row reads it. The name is set
+      // only where the handle is drawn beside the list: the side-by-side layout with a toggle.
+      // It is set only while the list is wide enough for its rows to take it (a row's fixed columns
+      // overflow in a narrower list and ignore the inset, which left the heading's label alone on
+      // the inset edge): the heading and the rows take it together or not at all.
+      const svelte = await Bun.file(new URL('./list-detail.svelte', import.meta.url)).text();
+      expect(svelte).toContain("data-cinder-handle-inset={handleInset ? '' : undefined}");
+      expect(svelte).toMatch(
+        /const handleInset = \$derived\(\s*toggleShown && !below && !collapsed && listPaneWidth >= HANDLE_INSET_MINIMUM_LIST_WIDTH/,
+      );
+      const inset = css.match(
+        /\.cinder-list-detail\[data-cinder-handle-inset\] \.cinder-list-detail__rows \{([^}]*)\}/,
+      );
+      expect(inset?.[1]?.replace(/\s+/g, ' ')).toContain(
+        '--_cinder-list-detail-handle-inset: calc( var(--cinder-button-height-sm) + var(--cinder-space-1) * 2 - var(--cinder-space-3) );',
+      );
+      expect(inset?.[1]).not.toContain('padding');
+      expect(css).not.toMatch(/@media \(hover: none\)[^{]*\{\s*\.cinder-list-detail\[/);
       // Shown on hover and focus where the pointer hovers; a touch screen always shows it.
       expect(css).toMatch(
         /@media \(hover: hover\)[\s\S]*\.cinder-list-detail__toggle:focus-within/,

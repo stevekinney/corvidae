@@ -40,7 +40,6 @@ import {
   sourceToolWaitsForRestart,
   tierLabel,
   tierOf,
-  tierVariant,
   toolGroup,
   toolHeading,
   toolRowSource,
@@ -86,19 +85,13 @@ describe('a tool’s tier', () => {
   test('reads a tool that declares none as unclassified, never as read-only', () => {
     expect(tierOf({ ...TOOL, tier: null })).toBe('unclassified');
     expect(tierLabel('unclassified')).toBe('Not classified');
-    expect(tierVariant('unclassified')).toBe('neutral');
   });
 
-  test('has words and a badge variant for each tier', () => {
-    expect(
-      (['read-only', 'mutating', 'dangerous'] as const).map((tier) => [
-        tierLabel(tier),
-        tierVariant(tier),
-      ]),
-    ).toEqual([
-      ['Reads only', 'success'],
-      ['Changes things', 'warning'],
-      ['Dangerous', 'danger'],
+  test('has words for each tier', () => {
+    expect((['read-only', 'mutating', 'dangerous'] as const).map(tierLabel)).toEqual([
+      'Reads only',
+      'Changes things',
+      'Dangerous',
     ]);
   });
 

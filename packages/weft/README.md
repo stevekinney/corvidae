@@ -1,5 +1,7 @@
 # Weft
 
+This package runs on Cloudflare Workers with `nodejs_compat`. The worker, worker/authoring, worker/generated-authoring and a2a exports are request-scoped. The engine, server and realms require a host.
+
 A Bun-native durable execution engine. The current release is whatever `npm view @lostgradient/weft version` reports; the package's exported `VERSION` and its manifest always agree.
 
 Install the library from npm as `@lostgradient/weft`:

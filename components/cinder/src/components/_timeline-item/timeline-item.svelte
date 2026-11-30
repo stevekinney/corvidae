@@ -25,6 +25,7 @@
     href,
     duration,
     struck = false,
+    titleMonospace = false,
     plain = false,
     bare = false,
     expandLabel = 'Show',
@@ -155,12 +156,17 @@
           {#if children}{@render children()}{/if}
         {:else}
           <header class="cinder-timeline-item__header">
-            <time
-              class="cinder-timeline-item__time"
-              {datetime}
-              data-cinder-struck={struck ? '' : undefined}>{timestamp}</time
+            {#if timestamp.trim() !== ''}
+              <time
+                class="cinder-timeline-item__time"
+                {datetime}
+                data-cinder-struck={struck ? '' : undefined}>{timestamp}</time
+              >
+            {/if}
+            <span
+              class="cinder-timeline-item__title"
+              data-cinder-monospace={titleMonospace ? '' : undefined}>{title}</span
             >
-            <span class="cinder-timeline-item__title">{title}</span>
           </header>
           {#if children}
             <div class="cinder-timeline-item__body">{@render children()}</div>

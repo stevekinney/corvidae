@@ -93,6 +93,12 @@ export interface TokenUsage {
   cacheCreationTokens?: number | undefined;
   /** Tokens served from the prompt cache on this request. */
   cacheReadTokens?: number | undefined;
+  /**
+   * What the provider reports this request cost, in US dollars (OpenRouter's `usage.cost`). A
+   * finite, non-negative amount. Absent means the provider reported none, never `0`: a cost
+   * estimated from catalog prices is not a reported one.
+   */
+  reportedCost?: number | undefined;
 }
 
 /**

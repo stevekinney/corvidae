@@ -16,6 +16,7 @@
     "test:slow": "bun ../../scripts/bun-test-selected.ts .integration.test.ts"
   },
   "devDependencies": {
+    "@lostgradient/workerd-testing": "workspace:*",
     "@types/bun": "catalog:",
     "@lostgradient/testing": "workspace:*",
     "@lostgradient/typescript": "workspace:*",

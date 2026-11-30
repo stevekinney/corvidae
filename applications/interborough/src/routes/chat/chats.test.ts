@@ -1,3 +1,4 @@
+import { stubPrototypeMethod } from '@lostgradient/testing';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, spyOn, test } from 'bun:test';
 import { flushSync, tick } from 'svelte';
@@ -360,18 +361,21 @@ describe('the list of sessions', () => {
   });
 
   test('beside the list the latest chat opens on arrival, replacing the address, and a row still opens its chat', async () => {
-    const measure = HTMLElement.prototype.getBoundingClientRect;
-    HTMLElement.prototype.getBoundingClientRect = () =>
-      ({
-        width: 1200,
-        height: 800,
-        x: 0,
-        y: 0,
-        top: 0,
-        left: 0,
-        right: 1200,
-        bottom: 800,
-      }) as DOMRect;
+    const restoreMeasure = stubPrototypeMethod(
+      HTMLElement.prototype,
+      'getBoundingClientRect',
+      () =>
+        ({
+          width: 1200,
+          height: 800,
+          x: 0,
+          y: 0,
+          top: 0,
+          left: 0,
+          right: 1200,
+          bottom: 800,
+        }) as DOMRect,
+    );
     try {
       const served = bureau({
         'bureau.contexts.list': () => page(0, 2, false),
@@ -393,23 +397,26 @@ describe('the list of sessions', () => {
       second.click();
       expect(router.pathname).toBe('/chats/session-1');
     } finally {
-      HTMLElement.prototype.getBoundingClientRect = measure;
+      restoreMeasure();
     }
   });
 
   test('leaving for another page while the list is still mounted opens no chat on the way out', async () => {
-    const measure = HTMLElement.prototype.getBoundingClientRect;
-    HTMLElement.prototype.getBoundingClientRect = () =>
-      ({
-        width: 1200,
-        height: 800,
-        x: 0,
-        y: 0,
-        top: 0,
-        left: 0,
-        right: 1200,
-        bottom: 800,
-      }) as DOMRect;
+    const restoreMeasure = stubPrototypeMethod(
+      HTMLElement.prototype,
+      'getBoundingClientRect',
+      () =>
+        ({
+          width: 1200,
+          height: 800,
+          x: 0,
+          y: 0,
+          top: 0,
+          left: 0,
+          right: 1200,
+          bottom: 800,
+        }) as DOMRect,
+    );
     try {
       const served = bureau({
         'bureau.contexts.list': () => page(0, 2, false),
@@ -428,7 +435,7 @@ describe('the list of sessions', () => {
       await tick();
       expect(router.pathname).toBe('/agents');
     } finally {
-      HTMLElement.prototype.getBoundingClientRect = measure;
+      restoreMeasure();
     }
   });
 
@@ -515,11 +522,14 @@ describe('the list of sessions', () => {
     // The list narrows to the pane alone, which mounts the pane again. ListDetail measures its own
     // width, and happy-dom has no layout, so the component is given one it can be resized across.
     let width = 1200;
-    const measure = HTMLElement.prototype.getBoundingClientRect;
     const observer = globalThis.ResizeObserver;
     const observers: Array<() => void> = [];
-    HTMLElement.prototype.getBoundingClientRect = () =>
-      ({ width, height: 800, x: 0, y: 0, top: 0, left: 0, right: width, bottom: 800 }) as DOMRect;
+    const restoreMeasure = stubPrototypeMethod(
+      HTMLElement.prototype,
+      'getBoundingClientRect',
+      () =>
+        ({ width, height: 800, x: 0, y: 0, top: 0, left: 0, right: width, bottom: 800 }) as DOMRect,
+    );
     // The new chat names itself once, so the test knows the name the address takes later.
     const draftName = spyOn(crypto, 'randomUUID').mockReturnValue(
       'draft-chat-0000-0000-0000-000000000000',
@@ -562,7 +572,7 @@ describe('the list of sessions', () => {
       expect(title.textContent).toContain('A chat that started');
       expect(served.calls.some((call) => call.params['contextId'] === draftId)).toBe(true);
     } finally {
-      HTMLElement.prototype.getBoundingClientRect = measure;
+      restoreMeasure();
       globalThis.ResizeObserver = observer;
       draftName.mockRestore();
     }
@@ -584,18 +594,21 @@ describe('the list of sessions', () => {
 
   test('shows one pane at a time on a narrow screen, and Back returns to the list', async () => {
     // ListDetail measures its own width, and happy-dom has no layout, so the component is given one.
-    const measure = HTMLElement.prototype.getBoundingClientRect;
-    HTMLElement.prototype.getBoundingClientRect = () =>
-      ({
-        width: 500,
-        height: 800,
-        x: 0,
-        y: 0,
-        top: 0,
-        left: 0,
-        right: 500,
-        bottom: 800,
-      }) as DOMRect;
+    const restoreMeasure = stubPrototypeMethod(
+      HTMLElement.prototype,
+      'getBoundingClientRect',
+      () =>
+        ({
+          width: 500,
+          height: 800,
+          x: 0,
+          y: 0,
+          top: 0,
+          left: 0,
+          right: 500,
+          bottom: 800,
+        }) as DOMRect,
+    );
     try {
       const served = bureau({
         'bureau.contexts.list': () => page(0, 2, false),
@@ -620,7 +633,7 @@ describe('the list of sessions', () => {
       await findByRole('region', { name: 'Chats' });
       expect(router.pathname).toBe('/chats');
     } finally {
-      HTMLElement.prototype.getBoundingClientRect = measure;
+      restoreMeasure();
     }
   });
 

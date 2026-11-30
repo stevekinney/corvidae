@@ -263,3 +263,16 @@ describe('DropdownItem check mark', () => {
     expect(radios[0]!.textContent?.trim()).toBe('Compact');
   });
 });
+
+describe('DropdownItem dividers (COR-2681)', () => {
+  test('no item carries a row divider; only a Dropdown.Separator divides a menu', async () => {
+    const result = render(CheckFixture);
+    await fireEvent.click(
+      requiredInstance(result.container.querySelector('.trigger'), HTMLElement),
+    );
+    await waitFor(() => expect(document.body.querySelector('[role="menu"]')).not.toBeNull());
+    const items = Array.from(document.body.querySelectorAll('.cinder-dropdown-item'));
+    expect(items.length).toBeGreaterThan(2);
+    for (const item of items) expect(item.hasAttribute('data-cinder-row-divider')).toBe(false);
+  });
+});

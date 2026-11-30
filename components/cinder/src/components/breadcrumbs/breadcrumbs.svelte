@@ -127,6 +127,18 @@
       <ChevronLeft class="cinder-breadcrumbs__back-icon" aria-hidden="true" />
       <span class="cinder-breadcrumbs__back-label">{parent.label}</span>
     </a>
+    <!-- The trail's own separator between the back link and the current page, so the two never
+         read as one phrase. It shows only in the phone form. -->
+    <span
+      class="cinder-breadcrumbs__separator cinder-breadcrumbs__back-separator"
+      aria-hidden="true"
+    >
+      {#if typeof separator === 'string'}
+        {separator}
+      {:else}
+        {@render separator()}
+      {/if}
+    </span>
   {/if}
   <ol class="cinder-breadcrumbs__list">
     <!--

@@ -43,4 +43,28 @@ describe('Dropdown trigger hit area', () => {
     // A Button-faced trigger keeps the Button's own rules.
     expect(coarse).not.toMatch(/\.cinder-dropdown-trigger(::before)? \{/u);
   });
+
+  // COR-2826: a trigger drawn as a Button (a variant or size, as VideoPlayer's speed trigger is)
+  // under a coarse pointer reaches 44px only through button.css's hit-target rule, which keys on
+  // `data-cinder-hit-target="44"`; `dropdown-trigger-split-button.test.ts` asserts the trigger
+  // renders that attribute.
+  test('a Button-faced trigger under a coarse pointer takes button.css’s no-space 44px hit area', async () => {
+    const buttonCss = await Bun.file(new URL('../button/button.css', import.meta.url)).text();
+    const buttonCoarse = buttonCss.slice(buttonCss.indexOf('@media (any-pointer: coarse) {'));
+    const rule =
+      /\.cinder-button\[data-cinder-hit-target='44'\]::before \{([^}]*)\}/u.exec(
+        buttonCoarse,
+      )?.[1] ?? '';
+    expect(rule).toContain('position: absolute;');
+    expect(rule).toContain(
+      'inset-inline: min(0px, calc((100% - var(--cinder-touch-target-min)) / 2));',
+    );
+    expect(buttonCoarse).toMatch(
+      /\.cinder-button\[data-cinder-hit-target='44'\]\.button-size-small \{\s*min-height: var\(--_cinder-painted-height-sm\);/u,
+    );
+    const trigger = await Bun.file(
+      new URL('../dropdown-trigger/dropdown-trigger.svelte', import.meta.url),
+    ).text();
+    expect(trigger).toContain("data-cinder-hit-target={drawsAsButton ? '44' : undefined}");
+  });
 });

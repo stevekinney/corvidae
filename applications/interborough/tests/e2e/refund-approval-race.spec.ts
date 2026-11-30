@@ -123,19 +123,19 @@ test('hydrates private Reviews without repeating its opening reads', async ({ br
         candidate.request().isNavigationRequest() &&
         new URL(candidate.url()).pathname === '/settings',
     );
-    const plugins = page.waitForResponse(
+    const settingsData = page.waitForResponse(
       (candidate) =>
-        candidate.request().method() === 'GET' &&
-        new URL(candidate.url()).pathname === '/host/plugins',
+        new URL(candidate.url()).pathname === '/settings' &&
+        candidate.request().headers()['accept']?.includes('application/x-velveteen-data') === true,
     );
-    const [settingsResponse, pluginsResponse] = await Promise.all([
+    const [settingsResponse, dataResponse] = await Promise.all([
       navigation,
-      plugins,
+      settingsData,
       page.getByRole('link', { name: 'All settings' }).click(),
     ]);
-    expect(settingsResponse.status(), 'Settings document response').toBe(200);
-    expect(pluginsResponse.status(), 'Settings shell plugins response').toBe(200);
-    expect(await pluginsResponse.finished(), 'Settings shell plugins response body').toBeNull();
+    expect(settingsResponse.status(), 'Settings navigation response').toBe(200);
+    expect(dataResponse.status(), 'Settings initial data response').toBe(200);
+    expect(new URL(dataResponse.url()).origin).toBe(fixture.origin);
     await expect(
       page.getByRole('heading', { level: 1, name: 'Your sign-in can’t open Settings' }),
     ).toBeVisible();

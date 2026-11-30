@@ -9,7 +9,7 @@
    * button that starts the thing again and a secondary way back, and no search button.
    */
   import { Button, EmptyState, ErrorState } from '@lostgradient/cinder';
-  import { Inbox, SquarePen } from '@lucide/svelte';
+  import { Inbox, SquarePen, Target } from '@lucide/svelte';
 
   import { router } from '../lib/router.svelte.ts';
   import { usePageLabel } from './breadcrumbs.svelte.ts';
@@ -34,6 +34,8 @@
     back?: ViewLink | undefined;
     /** Whether the "Search everything" button is drawn. Defaults to true. */
     search?: boolean;
+    /** The Goal page's missing-resource glyph. */
+    icon?: 'goal' | undefined;
     /** Render the neutral error presentation for a route whose design uses it. */
     neutralError?: boolean;
   }
@@ -45,6 +47,7 @@
     create,
     back,
     search = true,
+    icon,
     neutralError = false,
   }: NotFoundStateProps = $props();
 
@@ -52,39 +55,28 @@
     back === undefined ? viewParent(view) : { label: back.label, path: back.href },
   );
   const openSearch = getSearchOpener();
+  const recoveryVariant = $derived(
+    view === 'home' && back === undefined && create === undefined && !neutralError
+      ? 'ghost'
+      : 'secondary',
+  );
 
   usePageLabel(() => ({ path: router.pathname, label: NOT_FOUND_COPY.breadcrumb }));
-
-  /** Opens `path` in place, unless the person asked for a new tab or window. */
-  function follow(event: MouseEvent, path: string): void {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
-      return;
-    }
-    event.preventDefault();
-    router.navigate(path);
-  }
 </script>
 
 {#snippet actions()}
   {#if create !== undefined}
-    <Button
-      variant="primary"
-      href={router.href(create.href)}
-      onclick={(event) => follow(event, create.href)}
-    >
+    <Button variant="primary" href={router.href(create.href)}>
       {#snippet leadingIcon()}<SquarePen class="cinder-icon-sm" aria-hidden="true" />{/snippet}
       {create.label}
     </Button>
   {/if}
-  <Button
-    variant="secondary"
-    href={router.href(parent.path)}
-    onclick={(event) => follow(event, parent.path)}
-  >
+  <Button variant={recoveryVariant} href={router.href(parent.path)}>
     {back?.label ?? NOT_FOUND_COPY.back(parent.label)}
   </Button>
   {#if create === undefined && search}
-    <Button variant="secondary" onclick={() => openSearch?.()}>{NOT_FOUND_COPY.search}</Button>
+    <Button variant={recoveryVariant} onclick={() => openSearch?.()}>{NOT_FOUND_COPY.search}</Button
+    >
   {/if}
 {/snippet}
 
@@ -93,14 +85,19 @@
 {:else}
   <EmptyState
     kind={create === undefined ? 'not-found' : 'first-use'}
+    placement="page"
     {title}
     {description}
     headingLevel={1}
     action={actions}
-    {...create === undefined ? {} : { icon: disc }}
+    {...icon === 'goal' ? { icon: goalDisc } : create === undefined ? {} : { icon: disc }}
   />
 {/if}
 
 {#snippet disc()}
   <Inbox aria-hidden="true" />
+{/snippet}
+
+{#snippet goalDisc()}
+  <Target aria-hidden="true" />
 {/snippet}

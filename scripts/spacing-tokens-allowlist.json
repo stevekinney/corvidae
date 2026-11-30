@@ -1,6 +1,5 @@
 {
   "applications/interborough/src/routes/agent-editor/agent-editor-page.svelte": 3,
-  "applications/interborough/src/routes/agents/agent-hooks.svelte": 1,
   "applications/interborough/src/routes/hooks/hook-editor.svelte": 1,
   "applications/interborough/src/routes/hooks/hook-rows.svelte": 1,
   "applications/interborough/src/routes/schedules/fault-banner.svelte": 1,

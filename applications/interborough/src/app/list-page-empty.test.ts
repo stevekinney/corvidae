@@ -287,7 +287,12 @@ const WALKED_AGENT = {
  * state, alone, with no section heading above it saying the same thing.
  */
 /** The settings as the Bureau serves them, which every Settings section reads first. */
+const SETTINGS_ACCESS = { allowed: true, scope: 'a'.repeat(64) };
 const SETTINGS_ANSWERS = {
+  '/host/api-keys/access': SETTINGS_ACCESS,
+  '/host/connected-apps/access': SETTINGS_ACCESS,
+  'api.keys.list': { keys: [], targets: [{ subject: 'local', scopes: ['runs:read'] }] },
+  'connected.apps.list': { canList: true, canRevoke: true, grants: [] },
   'bureau.settings.get': settingsSnapshot(servedSettings()),
   'bureau.settings.schema': { schema: PUBLISHED_SCHEMA },
   // No provider connected, so no model; no plugin installed; no remote call made.
@@ -341,6 +346,7 @@ const HEALTH_ANSWERS: Readonly<Record<string, Readonly<Record<string, unknown>>>
  */
 const NOT_LISTS_UNDER_A_PAGE: Readonly<Record<string, string>> = {
   '/agents/assistant/settings': 'the agent’s settings form',
+  '/settings/api-keys': 'the key issuance form is available before any keys exist',
   '/settings/data-and-retention': 'the retention windows form',
   '/settings/mcp': 'the endpoint and client instructions are always available',
 };
@@ -381,6 +387,24 @@ describe('every tab’s and section’s empty state', () => {
       AGENT_TABS.length - 1,
     );
     expect(walked.filter((path) => path.startsWith('/settings/')).length).toBeGreaterThan(4);
+  });
+
+  test('/settings/api-keys: an empty key inventory still exposes the issuance form', async () => {
+    stubEmptyHost(SETTINGS_ANSWERS);
+    landAt('/settings/api-keys');
+    const { container, findByRole, queryByRole } = render(Harness, {
+      props: {
+        client: new HttpClient({ baseUrl: 'http://localhost/api' }),
+        scopes: AUTHORIZATION_SCOPES,
+      },
+    });
+
+    expect(await findByRole('button', { name: 'Issue key' })).toBeTruthy();
+    const list = container.querySelector('.key-list');
+    expect(list).not.toBeNull();
+    expect(list?.children).toHaveLength(0);
+    expect(queryByRole('button', { name: 'Rotate' })).toBeNull();
+    expect(queryByRole('button', { name: 'Revoke' })).toBeNull();
   });
 
   for (const route of SUB_ROUTES) {

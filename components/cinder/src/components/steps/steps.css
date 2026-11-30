@@ -398,9 +398,20 @@
   .cinder-steps[data-cinder-variant='checklist'] .cinder-steps__list {
     flex-direction: column;
     align-items: stretch;
+    position: relative;
     overflow: hidden;
     border-radius: var(--cinder-radius-surface);
     background: var(--cinder-surface-raised);
+  }
+
+  /* The page hairline, on an overlay that takes no layout in either theme. */
+  .cinder-steps[data-cinder-variant='checklist'] .cinder-steps__list::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    border: var(--cinder-border-width) solid var(--_cinder-page-edge);
   }
 
   /* A row is not filled; its separator is a line under the text that starts where the label does,

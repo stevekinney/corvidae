@@ -9,7 +9,7 @@ import { rejectionOf, throwingRejectionOf } from '@lostgradient/testing/promise-
 import { createS3TestServer, type S3TestServer } from '@lostgradient/testing/s3-server';
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import { createSigV4Presigner } from '@lostgradient/object-store';
+import { createSigV4Presigner } from '@lostgradient/hoard';
 import { openBungalow, openTemporaryBungalow, type OpenRemoteBungalowOptions } from './bungalow.ts';
 import type { DeploymentSecretsContext } from './deployment-secrets.ts';
 import { resolveBungalowDescriptor } from './descriptor.ts';
@@ -986,7 +986,7 @@ describe('remote mode: the handle', () => {
     ).toEqual(['dependencies', 'devDependencies']);
     expect(Object(manifest)['dependencies']).toEqual({
       '@lostgradient/cryptography': 'workspace:*',
-      '@lostgradient/object-store': 'workspace:*',
+      '@lostgradient/hoard': 'workspace:*',
     });
   });
 

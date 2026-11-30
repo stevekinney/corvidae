@@ -5,7 +5,7 @@ import {
   OverflowFadeResizeObserver,
   setScrollMeasurements,
 } from '@lostgradient/component-tooling/test/overflow-fade-test-helpers.ts';
-import { requiredInstance, setupHappyDom } from '@lostgradient/testing';
+import { requiredInstance, setupHappyDom, stubPrototypeMethod } from '@lostgradient/testing';
 import { afterEach, describe, expect, test } from 'bun:test';
 import { createRawSnippet } from 'svelte';
 import { resetScrollLock } from '../../_internal/overlay.ts';
@@ -178,10 +178,14 @@ describe('Modal', () => {
   test('autofocus DOM property on arbitrary child prevents body fallback focus', () => {
     const originalFocus = HTMLElement.prototype.focus;
     const focusTargets: HTMLElement[] = [];
-    HTMLElement.prototype.focus = function focus() {
-      focusTargets.push(this);
-      return originalFocus.call(this);
-    };
+    const restoreFocus = stubPrototypeMethod(
+      HTMLElement.prototype,
+      'focus',
+      function focus(this: HTMLElement) {
+        focusTargets.push(this);
+        return originalFocus.call(this);
+      },
+    );
 
     try {
       const children = createRawSnippet(() => ({
@@ -202,7 +206,7 @@ describe('Modal', () => {
       const body = requiredInstance(container.querySelector('.cinder-modal__body'), HTMLElement);
       expect(focusTargets).not.toContain(body);
     } finally {
-      HTMLElement.prototype.focus = originalFocus;
+      restoreFocus();
     }
   });
   test('an autofocused child takes focus from the dialog element itself, which is where a browser puts it when it sees no autofocus attribute', async () => {

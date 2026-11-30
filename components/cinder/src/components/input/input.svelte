@@ -28,6 +28,7 @@
     type = 'text',
     variant = 'default',
     appearance,
+    quietBorder = false,
     size = 'md',
     inputAttachment,
     groupClassName,
@@ -85,6 +86,7 @@
       isInvalid && 'cinder-input-group--invalid',
       appearance === 'filled' && 'cinder-input-group--filled',
       appearance === 'outlined' && 'cinder-input-group--outlined',
+      quietBorder && 'cinder-input-group--quiet-border',
     ),
   );
   // One class string for the control wrapper in both of its states. The
@@ -173,6 +175,7 @@
     data-cinder-variant={variant}
     data-cinder-size={size}
     data-cinder-appearance={appearance}
+    data-cinder-quiet-border={quietBorder || undefined}
     data-cinder-native-date={rendersNativeDateIcon ? '' : undefined}
     aria-invalid={resolvedAriaInvalid}
     aria-describedby={describedBy}

@@ -22,7 +22,8 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { BUILD_INFO_FILE, readSourceInfo } from './build-info.ts';
+import { buildTestDocuments } from './build-info.test-support.ts';
+import { readSourceInfo } from './build-info.ts';
 import { enableDemoPlugin } from './demo-plugin-home.ts';
 import { DEVELOPMENT_PLUGIN_FLAG } from './development-plugin-flag.ts';
 import { HOST_RESTART_ROUTE } from './restart.ts';
@@ -174,15 +175,9 @@ async function withSupervised<T>(
   }
 }
 
-async function stubBuild(): Promise<string> {
+async function testBrowserBuild(): Promise<string> {
   const directory = join(await scratch(), 'build');
-  await mkdir(directory, { recursive: true });
-  await writeFile(join(directory, 'index.html'), '<!doctype html><title>Interborough</title>');
-  // `serve` refuses a build that does not record the checkout's current source (`build-info.ts`).
-  await writeFile(
-    join(directory, BUILD_INFO_FILE),
-    JSON.stringify(readSourceInfo(join(import.meta.dir, '..', '..'))),
-  );
+  await buildTestDocuments(directory, readSourceInfo(join(import.meta.dir, '..', '..')));
   return directory;
 }
 
@@ -314,7 +309,7 @@ const interruptOf = (stream: string): string =>
 
 // Under `start`: the production entry on a stub build.
 const startRestart = await withSupervised(
-  await supervise('serve', { buildDirectory: await stubBuild() }),
+  await supervise('serve', { buildDirectory: await testBrowserBuild() }),
   async (supervised) => {
     await waitForHost(supervised);
     const first = supervised.pids().at(0);
@@ -325,7 +320,7 @@ const startRestart = await withSupervised(
 );
 
 const startParkedRun = await withSupervised(
-  await supervise('serve', { buildDirectory: await stubBuild() }),
+  await supervise('serve', { buildDirectory: await testBrowserBuild() }),
   async (supervised) => {
     await waitForHost(supervised);
     const first = await agUiStream(supervised, runBody('thread-parked'));

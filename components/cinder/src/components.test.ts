@@ -178,5 +178,5 @@ describe('svelte plugin', () => {
 });
 
 // The per-component ast.css === null assertion and structural convention checks
-// moved to src/convention.test.ts in Phase 2 (Wave 2). This file retains only
+// moved to src/convention.slow.test.ts in Phase 2 (Wave 2). This file retains only
 // the svelte plugin unit tests.

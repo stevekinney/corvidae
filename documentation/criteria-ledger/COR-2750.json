@@ -1,0 +1,34 @@
+{
+  "issue": "COR-2750",
+  "branch": "codex/cor-2750-portable-workerd",
+  "checkedAt": "aa8245e671f4c3405cf81973e5a5b3d5a7b1628c",
+  "briefVersion": "d73788199fd9",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "14 Workerd smoke modules passed; provider requests are served by outboundService and Anthropic uses an injected client. Storage permits the harness solely as a development dependency."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "The shared runRuntimeSmoke routine executes inside workerd and on Node, with HTTP and actual WebSocketPair JSON-RPC exchanges. A separate host-driven Worker exchange also passes."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "Weft Workerd test passed request-scoped authoring and serialized an A2A AgentCard."
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "TypeSafe accepts bundled caller-supplied peers; Node default and targeted provider regressions passed. Full CI owns remaining test scripts."
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "All fourteen package READMEs document Workers compatibility and host requirements."
+    }
+  ]
+}

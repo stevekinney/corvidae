@@ -31,6 +31,12 @@
     grid-template-areas: 'body';
   }
 
+  /* Beside a ListDetail's Hide handle, which floats over the rows at the divider, the row keeps its
+     text that far from its end (`--_cinder-list-detail-handle-inset`); unset, there is no inset. */
+  .cinder-stacked-list-item > .cinder-stacked-list-item__layout {
+    padding-inline-end: var(--_cinder-list-detail-handle-inset, 0px);
+  }
+
   .cinder-stacked-list-item--has-leading .cinder-stacked-list-item__layout {
     grid-template-columns: auto 1fr;
     grid-template-areas: 'leading body';
@@ -291,7 +297,10 @@
   /* Reserved when the row has a status or the list keeps the column for rows with none. */
   .cinder-stacked-list-item--lines.cinder-stacked-list-item--status-column
     > .cinder-stacked-list-item__layout {
-    --_cinder-status-track: calc(var(--_cinder-status-width, 8rem) + var(--cinder-space-3));
+    --_cinder-status-track: calc(
+      var(--cinder-stacked-list-item-status-track, var(--_cinder-status-width, 8rem)) +
+        var(--cinder-space-3)
+    );
   }
 
   /* Keep an opted-in status on the first line while metadata wraps from the leading edge. */
@@ -331,7 +340,7 @@
     min-inline-size: 0;
     padding-inline-end: var(--cinder-space-3);
     overflow: hidden;
-    white-space: nowrap;
+    white-space: normal;
   }
 
   /* The status word and the time sit on the baseline of the title's first line. Each cell opens
@@ -594,6 +603,18 @@
   .cinder-stacked-list-item--lines .cinder-stacked-list-item__trailing {
     margin-inline-start: var(--cinder-space-3);
     align-self: var(--cinder-stacked-list-item-trailing-align, center);
+  }
+
+  /* A control has no useful text baseline. A list can instead put it in a box exactly as tall as
+     line one, which centers the painted control with the status, title and time without changing
+     the default two-line-centred trailing region. */
+  @container cinder-stacked-list-item (min-width: 640px) {
+    .cinder-data-list[data-cinder-trailing-align='line']
+      .cinder-stacked-list-item--lines
+      .cinder-stacked-list-item__trailing {
+      align-self: start;
+      block-size: var(--_cinder-line-one-height);
+    }
   }
 
   /*

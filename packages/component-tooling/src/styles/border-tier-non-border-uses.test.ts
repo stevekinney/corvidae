@@ -181,6 +181,9 @@ const BORDER_PROPERTY = /^(?:border|outline)(?:-[a-z-]+)?$/;
  * unlisted site is an unlisted site, whatever it is spelled like.
  */
 export const CLASSIFIED: Record<string, readonly Classification[]> = {
+  'components/cinder/src/components/calendar/calendar.css': [
+    { declaration: '--_calendar-face-border: var(--cinder-border);', category: 'alias' },
+  ],
   'components/chat/src/lib/components/chat/message/chat-date-separator.svelte': [
     { declaration: 'background: var(--cinder-border-muted);', category: 'hairline' },
   ],
@@ -406,6 +409,15 @@ export const CLASSIFIED: Record<string, readonly Classification[]> = {
   ],
   'components/cinder/src/styles/components/_row-item.css': [
     { declaration: 'background: var(--cinder-border-muted);', category: 'hairline' },
+  ],
+  // The page hairline (COR-2697): the structural border on the white light page, transparent in
+  // dark. Every reader paints it as a border colour, on the GroupedList group, Inspector group,
+  // ListDetail panel, Sidebar and Steps edges, so it inherits the border case.
+  'components/cinder/src/styles/foundation.css': [
+    {
+      declaration: '--_cinder-page-edge: light-dark(var(--cinder-border), transparent);',
+      category: 'alias',
+    },
   ],
   'components/editor/src/lib/components/markdown-editor/editor-toolbar/toolbar-separator.svelte': [
     { declaration: 'background: var(--cinder-border);', category: 'hairline' },

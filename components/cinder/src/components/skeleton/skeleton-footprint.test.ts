@@ -118,7 +118,9 @@ describe('the list placeholder is as tall as a two-line StackedListItem', () => 
         '.cinder-stacked-list-item--lines.cinder-stacked-list-item--status-column > .cinder-stacked-list-item__layout',
         '--_cinder-status-track',
       ),
-    ).toBe('calc(var(--_cinder-status-width, 8rem) + var(--cinder-space-3))');
+    ).toBe(
+      'calc(var(--cinder-stacked-list-item-status-track, var(--_cinder-status-width, 8rem)) + var(--cinder-space-3))',
+    );
   });
 
   test('the margin the page gives a loaded row is given to the placeholder row too', () => {

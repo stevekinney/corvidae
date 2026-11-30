@@ -26,7 +26,8 @@ test('at 1280px a crumb link is 20px tall and shares a centre line with its sepa
     const trails = [...document.querySelectorAll('nav.cinder-breadcrumbs')];
     return trails.map((trail) => ({
       links: boxes(trail, '.cinder-breadcrumbs__link'),
-      separators: boxes(trail, '.cinder-breadcrumbs__separator'),
+      // The wide trail's separators: the back link's own shows only in the phone form.
+      separators: boxes(trail, '.cinder-breadcrumbs__list .cinder-breadcrumbs__separator'),
       current: boxes(trail, '.cinder-breadcrumbs__current'),
     }));
   });

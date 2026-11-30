@@ -42,7 +42,7 @@ Every script path is relative to the repository root and runs with `bun` from th
    - `threads`: run one review round with the Workflow `.claude/workflows/answer-threads.js` and `{ pr, worktree, round, brief }`, then relaunch pinned to its `fixedHead`; after round three, collect what is open into one follow-up issue.
    - `conflict`, `revert`, or `guards`: the worker fixes it and returns a new head, which you accept again.
    - `head`: the change moved after acceptance; accept the new head before relaunching.
-   - `merge`: `main` moved under the push; launch it again. Other steps are in [review and deliver](references/review-and-deliver.md#exit-codes).
+   - `merge`: `main` moved under the push; relaunching lands once. Other steps are in [review and deliver](references/review-and-deliver.md#exit-codes).
 6. **Record.** After a pull-request delivery, run `bun scripts/chef/linear.ts read <ID>`, and if the issue moved to Done while work remains, run `bun scripts/chef/linear.ts state <ID> "In Progress"`. Keep the note current with `bun scripts/chef/note.ts state <note> --section "<heading>" --file <content>` and append events with `bun scripts/chef/note.ts log <note> --file <entry>`.
 
 Checks follow AGENTS.md "Gate on local checks": the worker runs the focused checks once (direct tests only) and never waits on CI, a branch delivery runs the text guards and the revert check, and GitHub Actions runs the per-change checks on pull requests and the full suite on `main`. Fix a red `main` forward ([triaging a failed gate](references/review-and-deliver.md#triaging-a-failed-gate)).

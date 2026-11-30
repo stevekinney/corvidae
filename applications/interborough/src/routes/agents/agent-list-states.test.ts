@@ -53,7 +53,7 @@ describe('the Agents list while it loads', () => {
     return rendered;
   }
 
-  test('draws the header at once and nothing for the read until 300 ms, then four placeholder rows', () => {
+  test('draws the header at once and nothing for the read until 300 ms, then Status controls and four placeholder rows', () => {
     jest.useFakeTimers();
     const { container } = openHanging();
 
@@ -65,6 +65,11 @@ describe('the Agents list while it loads', () => {
 
     advance(1);
     expect(container.querySelectorAll('.cinder-skeleton-row')).toHaveLength(4);
+    expect(container.querySelectorAll('[data-cinder-count-pending]')).toHaveLength(2);
+    expect(within(container).getByRole('radio', { name: /^All\s*,\s*loading/ })).not.toBeNull();
+    expect(
+      within(container).getByRole('radio', { name: /^Available\s*,\s*loading/ }),
+    ).not.toBeNull();
     expectHeader(container);
     // No segments, no cards and no empty state are drawn before the agents are known.
     expect(container.querySelector('[data-testid="agents-available"]')).toBeNull();
@@ -157,6 +162,23 @@ describe('the Agents list when a refresh fails over a list already read', () => 
 });
 
 describe('the Agents list, in the states of its board', () => {
+  test('marks Assistant and Echo as Built in when the sample list names the host agents without a plugin namespace', async () => {
+    const builtIns = [AGENT, { ...AGENT, name: 'echo', displayName: 'Echo' }];
+    restore = bureau({
+      'bureau.agents.list': () => ({ agents: builtIns }),
+      'bureau.contexts.list': () => ({ contexts: [], nextOffset: null }),
+    }).restore;
+    landAt('/agents');
+    const { container, findByRole } = mount();
+
+    for (const agent of builtIns) {
+      await findByRole('link', { name: new RegExp(`^${agent.displayName}`) });
+      const row = container.querySelector(`[data-agent="${agent.name}"]`);
+      expect(row?.querySelector('[data-testid="agent-built-in"]')?.textContent).toBe('Built in');
+    }
+    expect(container.querySelector('[data-agent^="demo:"]')).toBeNull();
+  });
+
   test('has no filter row when no agent exists, and New agent leads the state’s buttons', async () => {
     restore = bureau({
       'bureau.agents.list': () => ({ agents: [] }),

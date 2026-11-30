@@ -1,0 +1,54 @@
+{
+  "issue": "COR-2834_COR-2835",
+  "branch": "chef/cor-2834-2835",
+  "checkedAt": "7805cbb2ba6544e54fdaa0835e2786970e8dd601",
+  "briefVersion": "ef10c488e0d4",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "COR-2834 AC-1",
+      "status": "met-on-branch",
+      "evidence": "workerd-real-fetch.integration.test.ts real fetch; fails with redirect error when reverted to 'error'"
+    },
+    {
+      "id": "COR-2834 AC-2",
+      "status": "met-on-branch",
+      "evidence": "workerd-real-fetch.integration.test.ts 302 -> redirect_refused"
+    },
+    {
+      "id": "COR-2834 AC-3",
+      "status": "met-on-branch",
+      "evidence": "client-metadata-documents.test.ts asserts manual"
+    },
+    {
+      "id": "COR-2834 AC-4",
+      "status": "met-on-branch",
+      "evidence": "client-metadata-documents.test.ts 302 returns null"
+    },
+    {
+      "id": "COR-2834 AC-5",
+      "status": "met-on-branch",
+      "evidence": "mcp test and test:slow exit 0"
+    },
+    {
+      "id": "COR-2835 AC-1",
+      "status": "met-on-branch",
+      "evidence": "workerd-real-fetch.integration.test.ts ephemeral loopback; fails on main issuer.ts"
+    },
+    {
+      "id": "COR-2835 AC-2",
+      "status": "met-on-branch",
+      "evidence": "loopback-redirect.test.ts three hosts"
+    },
+    {
+      "id": "COR-2835 AC-3",
+      "status": "met-on-branch",
+      "evidence": "loopback-redirect.test.ts refusal cases"
+    },
+    {
+      "id": "COR-2835 AC-4",
+      "status": "met-on-branch",
+      "evidence": "loopback-redirect.test.ts different port exchange 400"
+    }
+  ]
+}

@@ -602,6 +602,97 @@ test.describe('the chat list at other widths', () => {
     await expect(list(page)).toBeVisible();
     // The capture is of the chat as it is, with its history in (COR-2327 B3): its waiting approval.
     await expect(page.locator('[data-approval-decision]')).toBeVisible();
+    // Branch on the person's message ends on the bubble's edge, the column the bubble and the
+    // approval card share, not 7px past it (COR-2725).
+    const branch = page.getByRole('button', { name: 'Branch before this message' });
+    await expect(branch).toBeVisible();
+    const placed = await readBoxes(page, {
+      branch,
+      bubble: page.locator('.chat-message-wrapper[data-role="user"] .chat-message').first(),
+    });
+    expect(placed.branch.x + placed.branch.width).toBeLessThanOrEqual(
+      placed.bubble.x + placed.bubble.width + 0.5,
+    );
+    // The input column is as wide as its words, so "$42.00, delivered Mon" is not cut to
+    // "$42.00, delive…" beside an input that holds "4471" in a 120px slot (COR-2725).
+    const result = page.locator('.cinder-tool-call-rail__result', { hasText: '$42.00' }).first();
+    await expect(result).toBeVisible();
+    // The row times, the day heading's trailing label ("Central time") and the Archived chats
+    // chevron end on one edge, with the handle's inset applied to all three (COR-2725).
+    const edges = await page.evaluate(() => {
+      const right = (element: Element | null): number => {
+        if (element === null) return Number.NaN;
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        return Math.max(...[...range.getClientRects()].map((rect) => rect.right));
+      };
+      const pane = document.querySelector('.cinder-list-detail__list')!;
+      return {
+        times: [...pane.querySelectorAll('[data-chat] time')].map(right),
+        labels: [...pane.querySelectorAll('.cinder-data-list-group__detail')].map(right),
+        chevron: right(
+          pane.querySelector('.ib-chats__archived-entry .cinder-stacked-list-item__trailing'),
+        ),
+      };
+    });
+    const shared = edges.times[0] ?? Number.NaN;
+    expect(edges.times.length).toBeGreaterThan(0);
+    // The Archived chats entry is there only when the world holds an archived chat.
+    const chevrons = Number.isNaN(edges.chevron) ? [] : [edges.chevron];
+    for (const edge of [...edges.times, ...edges.labels, ...chevrons]) {
+      expect(Math.abs(edge - shared), JSON.stringify(edges)).toBeLessThanOrEqual(1);
+    }
+    // No row's text sits under the Hide chats handle (a mouse here), so the Say hello time reads
+    // "4:12 PM" whole: every run of text in the list pane is clear of the handle's box.
+    const covered = await page.evaluate(() => {
+      const pane = document.querySelector('.cinder-list-detail__list');
+      const toggle = document.querySelector('.cinder-list-detail__toggle');
+      if (pane === null || toggle === null) return ['no list or handle'];
+      const handle = toggle.getBoundingClientRect();
+      const hits: string[] = [];
+      const walker = document.createTreeWalker(pane, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+        if ((node.textContent ?? '').trim() === '') continue;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        // Text a box clips (a preview ending in an ellipsis) is seen only inside that box.
+        const box = node.parentElement!.getBoundingClientRect();
+        for (const rect of range.getClientRects()) {
+          const left = Math.max(rect.left, box.left);
+          const right = Math.min(rect.right, box.right);
+          if (
+            right > left &&
+            left < handle.right &&
+            right > handle.left &&
+            rect.top < handle.bottom &&
+            rect.bottom > handle.top
+          ) {
+            hits.push((node.textContent ?? '').trim());
+          }
+        }
+      }
+      return hits;
+    });
+    expect(covered).toEqual([]);
+    const measured = await result.evaluate((element) => {
+      const row = element.closest('.cinder-tool-call-rail__row')!;
+      const width = (selector: string) =>
+        row.querySelector(selector)?.getBoundingClientRect().width;
+      return {
+        overflow: element.scrollWidth - element.clientWidth,
+        result: element.clientWidth,
+        row: row.getBoundingClientRect().width,
+        name: width('.cinder-tool-call-rail__name'),
+        input: width('.cinder-tool-call-rail__input'),
+        duration: width('.cinder-tool-call-rail__duration'),
+        columns: getComputedStyle(row).gridTemplateColumns,
+      };
+    });
+    // The result is longer than any rail this narrow, so it still ends in an ellipsis; what the
+    // column owes it is the room the input does not use: the input is as wide as "4471", not the
+    // 116px slot it held (which left the result 113px).
+    expect(measured.input, JSON.stringify(measured)).toBeLessThan(60);
+    expect(measured.result, JSON.stringify(measured)).toBeGreaterThan(180);
     await captureForDesignReview(page, {
       route: '/chats/:chat',
       state: 'list beside the chat',

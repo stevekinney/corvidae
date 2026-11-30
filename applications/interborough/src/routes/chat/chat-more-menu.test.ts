@@ -4,6 +4,7 @@
  * says what happens to a run, Branch branches from the last reply, Export saves Markdown, and an
  * edited message branches the chat before it and is sent on the branch.
  */
+import { stubPrototypeMethod } from '@lostgradient/testing';
 import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 
@@ -349,15 +350,18 @@ describe('Export', () => {
     const saved: Array<{ blob: Blob; name: string }> = [];
     const originalCreate = URL.createObjectURL;
     const originalRevoke = URL.revokeObjectURL;
-    const originalClick = HTMLAnchorElement.prototype.click;
     URL.createObjectURL = (blob) => {
       saved.push({ blob: blob as Blob, name: '' });
       return 'blob:chat';
     };
     URL.revokeObjectURL = () => {};
-    HTMLAnchorElement.prototype.click = function click(this: HTMLAnchorElement) {
-      saved[0]!.name = this.download;
-    };
+    const restoreClick = stubPrototypeMethod(
+      HTMLAnchorElement.prototype,
+      'click',
+      function click(this: HTMLAnchorElement) {
+        saved[0]!.name = this.download;
+      },
+    );
     try {
       const view = mount();
       await openMenu(view);
@@ -366,7 +370,7 @@ describe('Export', () => {
     } finally {
       URL.createObjectURL = originalCreate;
       URL.revokeObjectURL = originalRevoke;
-      HTMLAnchorElement.prototype.click = originalClick;
+      restoreClick();
     }
 
     expect(saved).toHaveLength(1);

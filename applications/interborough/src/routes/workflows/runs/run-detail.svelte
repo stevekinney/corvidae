@@ -27,10 +27,11 @@
    */
   import { onMount, untrack } from 'svelte';
 
-  import { ErrorState, Section, Skeleton } from '@lostgradient/cinder';
+  import { Button, ErrorState, Section, Skeleton } from '@lostgradient/cinder';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 
   import { usePageLabel } from '../../../app/breadcrumbs.svelte.ts';
+  import { getConnection } from '../../../app/connection.svelte.ts';
   import { RETRY_LABEL } from '../../../app/copy/views.ts';
   import { RUN_DETAIL_COPY } from '../../../app/copy/runs.ts';
   import { TASK_COPY } from '../../../app/copy/tasks.ts';
@@ -39,8 +40,10 @@
   import NotFoundState from '../../../app/not-found-state.svelte';
   import { readScheduleAttention } from '../../../lib/bureau-attention.ts';
   import { getContext, getThreadMessages } from '../../../lib/bureau-client.ts';
+  import { getAgentCatalog, hasAvailableModel } from '../../../lib/agent-definitions.ts';
   import { listAllGoals } from '../../../lib/bureau-goals.ts';
   import { listBureauSchedules } from '../../../lib/bureau-schedules.ts';
+  import { phoneViewport } from '../../../lib/phone-viewport.svelte.ts';
   import {
     getTask,
     isTerminalState,
@@ -78,7 +81,7 @@
   import { RunAgain } from './run-again.svelte.ts';
   import { messageInOfRun } from './run-message-in.ts';
   import RunSendMessage from './run-send-message.svelte';
-  import { canSendMessage } from './run-send-message.ts';
+  import { canOpenLinkedChatComposerForApproval, canSendMessage } from './run-send-message.ts';
   import RunChange from './run-change.svelte';
   import RunDetails from './run-details.svelte';
   import RunEnginePanels from './run-engine-panels.svelte';
@@ -133,6 +136,7 @@
   let { runId }: RunDetailProps = $props();
 
   const queryClient = useQueryClient();
+  const connection = getConnection();
   const principal = getPrincipalStore();
   // The workflow's own sections are the engine's, and the engine answers only a caller who may read it.
   const engineAllowed = $derived(principal.hasScope('workflows:read'));
@@ -225,6 +229,21 @@
       queryKey: queryKeys.contexts.detail(task.data?.contextId ?? ''),
       queryFn: ({ signal }) => getContext(task.data?.contextId ?? '', { signal }),
       enabled: task.data !== undefined && !goalTask,
+      retry: false,
+    }),
+    undefined,
+  );
+  // A waiting approval has no Run-page message operation. The linked Chat composer owns its
+  // queued follow-up behavior, so read its normal availability gate before offering that bridge.
+  const approvalMessageCatalog = createQuery(
+    () => ({
+      queryKey: queryKeys.agents.catalog(),
+      queryFn: ({ signal }) => getAgentCatalog({ signal }),
+      enabled:
+        task.data !== undefined &&
+        task.data.kind === 'chat' &&
+        task.data.status === 'input-required' &&
+        task.data.openWaits.some((wait) => wait.kind === 'tool-approval'),
       retry: false,
     }),
     undefined,
@@ -464,6 +483,21 @@
         }
       : undefined;
   });
+  const approvalMessageChat = $derived(
+    phoneViewport.current &&
+      !connection.unreachable &&
+      !connection.browserOffline &&
+      !connection.stopped &&
+      task.data !== undefined &&
+      chat.isSuccess &&
+      canOpenLinkedChatComposerForApproval(
+        task.data,
+        chat.data.origin,
+        approvalMessageCatalog.data !== undefined && hasAvailableModel(approvalMessageCatalog.data),
+      )
+      ? chatSessionPath(task.data.contextId)
+      : undefined,
+  );
   // The session a goal's attempt or a schedule's fire ran in, which its header does not link (rows
   // 55f, 55j): the Details rail opens it, as the only place a goal's session is reached from, and
   // only while the Bureau still has it.
@@ -949,6 +983,15 @@
         {#if task.data}
           <RunAttentionNote task={task.data} />
           <RunWaiting task={task.data} onAnswerHold={(held) => (answerHeld = held)} />
+          {#if approvalMessageChat !== undefined}
+            <Button
+              href={router.href(approvalMessageChat)}
+              variant="secondary"
+              fullWidth
+              label={RUN_DETAIL_COPY.sendMessage.field}
+              data-testid="run-message-chat"
+            />
+          {/if}
           <RunMessageBlocked task={task.data} />
         {/if}
         {#if summary !== undefined}

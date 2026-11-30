@@ -180,7 +180,31 @@ describe('Combobox grouped options', () => {
     await openList('workflow');
 
     expect(optionLabels()).toEqual(['Chat with an agent', 'Review a pull request']);
-    expect(headings()).toEqual([{ name: 'Recent', count: '1' }]);
+    // The heading counts what matches, not the one member the cap left visible.
+    expect(headings()).toEqual([{ name: 'Recent', count: '2' }]);
+  });
+
+  test('counts every match in a group heading past the cap, and says how many are shown', async () => {
+    const many = Array.from({ length: 300 }, (_, index) => ({
+      value: `model-${String(index)}`,
+      label: `Model ${String(index)}`,
+      group: 'OpenRouter',
+    }));
+    render(Combobox, { id: 'many', options: many });
+    await openList('many');
+
+    expect(optionLabels()).toHaveLength(200);
+    expect(headings()).toEqual([{ name: 'OpenRouter', count: '300' }]);
+    expect(
+      document.body.querySelector('[data-testid="combobox-cap-note"]')?.textContent?.trim(),
+    ).toBe('Showing 200 of 300. Type to narrow.');
+  });
+
+  test('draws no cap note while every match is shown', async () => {
+    render(Combobox, { id: 'few', options: workflows });
+    await openList('few');
+
+    expect(document.body.querySelector('[data-testid="combobox-cap-note"]')).toBeNull();
   });
 
   test('treats blank group names as ungrouped and renders no group markup without groups', async () => {

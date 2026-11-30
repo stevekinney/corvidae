@@ -18,10 +18,11 @@
   },
   "dependencies": {
     "@lostgradient/cryptography": "workspace:*",
-    "@lostgradient/object-store": "workspace:*"
+    "@lostgradient/hoard": "workspace:*"
   },
   "devDependencies": {
     "@lostgradient/testing": "workspace:*",
+    "@lostgradient/workerd-testing": "workspace:*",
     "@lostgradient/typescript": "workspace:*",
     "@types/bun": "catalog:",
     "oxlint": "catalog:",

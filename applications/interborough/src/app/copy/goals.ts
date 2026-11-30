@@ -132,8 +132,10 @@ export const GOALS_COPY = {
         when === undefined
           ? `Done on attempt ${String(attempt)} of ${String(most)}: the check was met.`
           : `Done on attempt ${String(attempt)} of ${String(most)}: the check was met on ${when}.`,
-      gaveUp: (made: number, most: number, when: string | undefined): string =>
-        `Gave up${when === undefined ? '' : ` on ${when}`}, after ${String(made)} of ${String(most)} attempts. None of them met the check.`,
+      gaveUp: (made: number): string =>
+        `Gave up after ${String(made)} attempts. The check was never met.`,
+      gaveUpNextSteps:
+        'Open the last attempt to see what the agent produced, or start again with the same prompt and check.',
       stopped: (made: number, most: number, when: string | undefined): string =>
         `Stopped${when === undefined ? '' : ` on ${when}`}, after ${String(made)} of ${String(most)} attempts.`,
       attemptCanceled: (attempt: number): string =>
@@ -168,6 +170,8 @@ export const GOALS_COPY = {
     /** The Stop goal confirmation (row 67y). */
     stop: {
       title: (name: string): string => `Stop ${name}?`,
+      /** Leaves this working goal alone and closes its destructive confirmation. */
+      keepRunning: 'Keep running',
       checking: (attempt: number): string =>
         `Attempt ${String(attempt)} has finished and its result is being checked. Stopping cancels the check, and the work the attempt did stays in its run. No more attempts start. You can start the goal again later.`,
       running: (attempt: number): string =>

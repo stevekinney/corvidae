@@ -26,9 +26,12 @@
     blocked: boolean;
     onChoose: (agentName: string) => void;
     onExample: (prompt: string) => void;
+    /** Called with whether the last agent is cut off by the end of the scroll box. */
+    onMoreChange?: ((more: boolean) => void) | undefined;
   }
 
-  let { agents, selected, blocked, onChoose, onExample }: NewChatChoicesProps = $props();
+  let { agents, selected, blocked, onChoose, onExample, onMoreChange }: NewChatChoicesProps =
+    $props();
 
   const current = $derived(agents.find((agent) => agent.name === selected));
   // A hidden agent is not offered here either; the selected agent is left out because it is shown.
@@ -41,9 +44,53 @@
       (prompt) => prompt,
     ),
   );
+
+  // The agents sit in the chat's scroll box above a docked composer, so on a short or busy phone
+  // (offline adds a banner and a drawer) the last of them is under the box's end with nothing to say
+  // so: the edge fade is polish over blank space between rows, and an overlay scroll bar is hidden.
+  // While the last agent is not whole in view the page is told, and draws the cue in a band of its
+  // own above the composer: outside the scroll box, so it covers none of the choices at rest.
+  const setMore = (value: boolean): void => onMoreChange?.(value);
+
+  const lastAgentIn = (container: Element): HTMLElement | undefined =>
+    Array.from(container.querySelectorAll<HTMLElement>('[data-agent]')).at(-1);
+
+  /** The nearest ancestor that scrolls, which the last agent is measured against. */
+  function scrollBoxOf(node: HTMLElement): HTMLElement | null {
+    for (let parent = node.parentElement; parent !== null; parent = parent.parentElement) {
+      const overflow = getComputedStyle(parent).overflowY;
+      if (overflow === 'auto' || overflow === 'scroll') return parent;
+    }
+    return null;
+  }
+
+  function watchEnd(container: HTMLElement) {
+    if (typeof IntersectionObserver === 'undefined') return;
+    $effect(() => {
+      // Watch the last agent again when the agents change.
+      void others.length;
+      const last = lastAgentIn(container);
+      if (last === undefined) {
+        setMore(false);
+        return;
+      }
+      const observer = new IntersectionObserver(
+        (entries) => {
+          const entry = entries.at(-1);
+          if (entry !== undefined) setMore(entry.intersectionRatio < 0.99);
+        },
+        { root: scrollBoxOf(container), threshold: [0, 0.25, 0.5, 0.75, 1] },
+      );
+      observer.observe(last);
+      return () => {
+        observer.disconnect();
+        setMore(false);
+      };
+    });
+  }
 </script>
 
-<div class="ib-new-chat-choices" data-testid="new-chat-choices">
+<div class="ib-new-chat-choices" data-testid="new-chat-choices" {@attach watchEnd}>
   {#if prompts.length > 0}
     <div
       class="ib-new-chat-choices__row ib-new-chat-choices__row--prompts"
