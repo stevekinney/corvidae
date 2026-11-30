@@ -47,6 +47,8 @@ function environment(
 const git = (command: readonly string[]) => {
   if (command.join(' ') === 'git rev-parse HEAD') return { code: 0, stdout: `${sha('c')}\n` };
   if (command.join(' ') === 'git rev-parse HEAD^') return { code: 0, stdout: `${sha('b')}\n` };
+  if (command.join(' ') === 'git rev-parse HEAD^1') return { code: 0, stdout: `${sha('b')}\n` };
+  if (command.join(' ') === 'git rev-parse HEAD^2') return { code: 0, stdout: `${sha('d')}\n` };
   if (command.join(' ') === 'git rev-parse HEAD^{tree}')
     return { code: 0, stdout: `${sha('f')}\n` };
   throw new Error(`unexpected command: ${command.join(' ')}`);
@@ -77,7 +79,7 @@ describe('createCiEvidenceWorkflowReceipt', () => {
     });
   });
 
-  test('uses the pull request payload for base and candidate while retaining the merge checkout', () => {
+  test('records the tested merge parent when the pull request event base is stale', () => {
     const reports = artifactFixture();
     mkdirSync(join(reports, 'test-output', 'junit'), { recursive: true });
     writeFileSync(
@@ -94,7 +96,7 @@ describe('createCiEvidenceWorkflowReceipt', () => {
         VERIFICATION_BASE: undefined,
         CI_EVIDENCE_TEST_REPORT_DIRECTORY: reports,
       }),
-      eventPayload: { pull_request: { base: { sha: sha('b') }, head: { sha: sha('d') } } },
+      eventPayload: { pull_request: { base: { sha: sha('9') }, head: { sha: sha('d') } } },
       git,
     });
     expect(receipt).toMatchObject({
@@ -109,6 +111,16 @@ describe('createCiEvidenceWorkflowReceipt', () => {
     expect(receipt.planDigest).toMatch(/^[0-9a-f]{64}$/);
     expect(receipt.requestKey).toBe('');
     expect(receipt.testFiles).toEqual(['scripts/chef/ci-evidence-workflow.test.ts']);
+  });
+
+  test('refuses a merge checkout whose second parent differs from the pull request head', () => {
+    expect(() =>
+      createCiEvidenceWorkflowReceipt({
+        environment: environment({ GITHUB_EVENT_NAME: 'pull_request' }),
+        eventPayload: { pull_request: { head: { sha: sha('e') } } },
+        git,
+      }),
+    ).toThrow('pull_request head differs from the checked merge parent');
   });
 
   test('keeps a passing skipped-only pull-request report non-adoptable', () => {
@@ -346,6 +358,22 @@ describe('CI evidence workflow producers', () => {
     expect(main).toContain(
       'CI_EVIDENCE_EXPECTED_JOBS: \'["root","workspaces","tests","tests-slow","browser","test-durations"]\'',
     );
+  });
+
+  test('selects affected work using the first parent of the tested merge checkout', () => {
+    for (const [job, next, command] of [
+      ['workspaces', 'tests', 'turbo run lint typecheck --affected'],
+      ['tests', 'evidence', 'affected-tests.ts run --fast-only --base "$TURBO_SCM_BASE"'],
+    ]) {
+      const steps = pullRequest.split(`\n  ${job}:\n`)[1]?.split(`\n  ${next}:\n`)[0] ?? '';
+      const checkout = steps.indexOf('uses: actions/checkout@');
+      const pin = steps.indexOf('git rev-parse --verify HEAD^1');
+      expect(checkout).toBeGreaterThanOrEqual(0);
+      expect(pin).toBeGreaterThan(checkout);
+      expect(steps.indexOf(command)).toBeGreaterThan(pin);
+      expect(steps).toContain('TURBO_SCM_BASE=%s');
+    }
+    expect(pullRequest).not.toContain('TURBO_SCM_BASE: origin/');
   });
 
   test('requires affected application builds on regular pull requests', () => {
