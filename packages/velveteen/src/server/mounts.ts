@@ -1,5 +1,6 @@
 import type {
   ApplicationOptions,
+  FetchArrival,
   FetchService,
   ServerRegistry,
 } from "./types.ts";
@@ -8,7 +9,10 @@ type Mounted = {
   path: string;
   root: boolean;
   machineFormPaths: readonly string[];
-  fetch: (request: Request) => Response | Promise<Response>;
+  fetch: (
+    request: Request,
+    arrival?: FetchArrival,
+  ) => Response | Promise<Response>;
   close?: () => void | Promise<void>;
 };
 const contains = (parent: string, child: string) =>
@@ -237,5 +241,6 @@ export function dispatchMount(
       credentials: request.credentials,
       duplex: "half",
     } as RequestInit),
+    { root: mount.root },
   );
 }

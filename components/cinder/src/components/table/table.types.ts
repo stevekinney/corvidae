@@ -182,8 +182,10 @@ export type TableProps = Omit<HTMLTableAttributes, 'class'> & {
    * `sizing="content"` column (a status word, a badge, an identifier, a count) is as wide as its
    * widest value, at most half the table, and does not wrap, and a `sizing="fill"` column (prose)
    * takes the width the content columns leave. A `truncate` cell ends its text with an ellipsis at
-   * its column's width with the full text in a tooltip, and any other cell wraps its text. Leave it
-   * off for a table whose columns should keep their natural widths and scroll when they do not fit.
+   * its column's width with the full text in a tooltip, and any other cell wraps its text. A cut
+   * cell's text and the cell clip with a margin (16px on the text, 10px on the cell), so a link or a
+   * button inside keeps its touch reach on every side while the text still ends in an ellipsis at
+   * its box. Leave it off for a table whose columns should keep their natural widths and scroll when they do not fit.
    *
    * A `fit` table also stacks below `stackBelow`, as a list of flat rows: the `as="th"` cell (or the
    * first cell with text) is the title, a cell with `stack="end"` sits at its inline end, a cell

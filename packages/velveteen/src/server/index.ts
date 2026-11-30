@@ -41,6 +41,7 @@ export type {
   RequestEvent,
   ServerHooks,
   ServerLoadEvent,
+  FetchArrival,
   FetchHandler,
   FetchService,
   FetchServiceGroup,

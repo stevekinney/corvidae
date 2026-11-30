@@ -24,6 +24,10 @@
       "renderedSourceSha": "8493ee30b6cc24cc2e791bd5fec7e250d23942cf",
       "suiteExitCode": 0
     },
+    "data-table": {
+      "renderedSourceSha": "5caddecaa4ee9627c4fff48b39ca7a36c79d4179",
+      "suiteExitCode": 0
+    },
     "empty-state": {
       "renderedSourceSha": "ec1f5efa5e4f5751a30ee938a6c43e851b456f88",
       "suiteExitCode": 0
@@ -57,7 +61,7 @@
       "suiteExitCode": 0
     },
     "table": {
-      "renderedSourceSha": "8493ee30b6cc24cc2e791bd5fec7e250d23942cf",
+      "renderedSourceSha": "5caddecaa4ee9627c4fff48b39ca7a36c79d4179",
       "suiteExitCode": 0
     },
     "tool-call-rail": {
