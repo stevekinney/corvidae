@@ -242,14 +242,15 @@ test.describe('the memory page /agents/:agent/memory', () => {
       name: MEMORY_COPY.heading.title('Release helper'),
     });
     await expect(memoryHeading).toBeVisible();
-    const [noticeBox, headingBox, addBox] = await Promise.all([
-      notice.boundingBox(),
-      memoryHeading.boundingBox(),
-      add.boundingBox(),
-    ]);
-    if (noticeBox === null || headingBox === null || addBox === null) {
-      throw new Error('The disabled memory notice or its heading actions are not laid out.');
-    }
+    const {
+      notice: noticeBox,
+      heading: headingBox,
+      add: addBox,
+    } = await readBoxes(page, {
+      notice,
+      heading: memoryHeading,
+      add,
+    });
     expect(
       Math.min(headingBox.y, addBox.y) - (noticeBox.y + noticeBox.height),
     ).toBeGreaterThanOrEqual(16);
