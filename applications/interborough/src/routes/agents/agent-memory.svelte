@@ -672,7 +672,7 @@
           kind="first-use"
           headingLevel={2}
           title={MEMORY_COPY.nothing.title}
-          description={MEMORY_COPY.nothing.description}
+          description={readOnly ? MEMORY_COPY.nothing.readOnlyDescription : MEMORY_COPY.nothing.description}
         >
           {#snippet icon()}<Brain aria-hidden="true" />{/snippet}
           {#snippet action()}

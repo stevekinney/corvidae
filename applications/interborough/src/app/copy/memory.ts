@@ -83,6 +83,7 @@ export const MEMORY_COPY = {
     title: 'This agent remembers nothing',
     description:
       'A memory is saved when the agent answers in a chat, and you can add one in your own words.',
+    readOnlyDescription: 'A memory is saved when the agent answers in a chat.',
   },
   /** The list is empty because a search matched nothing. */
   noMatch: {
