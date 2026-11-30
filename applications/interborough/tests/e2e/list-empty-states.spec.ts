@@ -13,11 +13,14 @@
  * host whose console is the Bureau's own engine, keeping only the code types the Bureau lists, so
  * what remains is the types Interborough runs itself (as `26-workflows.spec.ts` does).
  */
-import type { Page, Route } from '@playwright/test';
+import type { Locator, Page, Route } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
-import { designReviewColorScheme } from '../../scripts/environment-configuration.ts';
+import {
+  designReviewCaptureDirectory,
+  designReviewColorScheme,
+} from '../../scripts/environment-configuration.ts';
 import { CHAT_COPY } from '../../src/app/copy/chat.ts';
 import { isBureauCall } from './bureau-answer-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
@@ -28,6 +31,17 @@ import { readBoxes } from './read-boxes.ts';
 const SOURCE = 'list-empty-states.spec.ts';
 const WIDTHS = [1920, 1280, 768, 375] as const;
 const THEMES = ['light', 'dark'] as const;
+/**
+ * The per-page cases feed the design review's captures, and run only while it captures: what
+ * they assert of each page's words and structure is walked in-process (`list-page-empty.test.ts`).
+ * Every night, one case per width measures what only a browser lays out, at 1280 and 375 in the
+ * light theme; a capture keeps every width and theme.
+ */
+const CAPTURING = designReviewCaptureDirectory() !== undefined;
+const MEASURED_WIDTHS: readonly (typeof WIDTHS)[number][] = CAPTURING ? WIDTHS : [1280, 375];
+const MEASURED_THEMES: readonly (typeof THEMES)[number][] = CAPTURING ? THEMES : ['light'];
+/** The width at which each empty page also gets its axe pass every night. */
+const AXE_WIDTH = 1280;
 /** The narrowest width at which the sidebar, and so its icons, is on screen. */
 const SIDEBAR_WIDTH = 1024;
 
@@ -151,9 +165,31 @@ async function iconName(page: Page, selector: string): Promise<string | undefine
   return classes.split(/\s+/).find((name) => name.startsWith('lucide-') && name !== 'lucide-icon');
 }
 
+/** How many zeros of the state's own font its sentence is wide: its reading measure. */
+async function sentenceCharacters(state: Locator): Promise<number> {
+  return state.locator('.cinder-empty-state-description').evaluate((element) => {
+    const probe = document.createElement('span');
+    probe.style.font = getComputedStyle(element).font;
+    probe.textContent = '0';
+    document.body.append(probe);
+    const zero = probe.getBoundingClientRect().width;
+    probe.remove();
+    return element.getBoundingClientRect().width / zero;
+  });
+}
+
+/** Chat's one action, in its state, keeps at least 12 pixels from the outlet's edge. */
+async function expectChatActionInset(page: Page, state: Locator): Promise<void> {
+  const { outlet, action } = await readBoxes(page, {
+    outlet: page.locator('main'),
+    action: state.getByRole('link', { name: CHAT_COPY.newChat }),
+  });
+  expect(outlet.x + outlet.width - (action.x + action.width)).toBeGreaterThanOrEqual(12);
+}
+
 test.use({ timezoneId: SAMPLE_TIME_ZONE });
 
-for (const list of LIST_PAGES) {
+for (const list of CAPTURING ? LIST_PAGES : []) {
   for (const width of WIDTHS) {
     for (const theme of THEMES) {
       test(`${list.path} with nothing in it is the one list-page empty state, at ${String(width)} pixels, ${theme}`, async ({
@@ -184,11 +220,7 @@ for (const list of LIST_PAGES) {
           await expect(header).toContainText(CHAT_COPY.list.description);
           await expect(header.getByRole('link', { name: CHAT_COPY.newChat })).toHaveCount(0);
           await expect(main.getByRole('region', { name: 'Open chat' })).toHaveCount(0);
-          const { outlet, action } = await readBoxes(page, {
-            outlet: main,
-            action: state.getByRole('link', { name: CHAT_COPY.newChat }),
-          });
-          expect(outlet.x + outlet.width - (action.x + action.width)).toBeGreaterThanOrEqual(12);
+          await expectChatActionInset(page, state);
         }
         if (list.view === 'capabilities') {
           await expect(main.getByTestId('tab-count-tools')).toHaveCount(0);
@@ -221,18 +253,10 @@ for (const list of LIST_PAGES) {
         }
 
         // The sentence holds a reading measure, and the words say nothing of paths or tool ids.
-        const characters = await state
-          .locator('.cinder-empty-state-description')
-          .evaluate((element) => {
-            const probe = document.createElement('span');
-            probe.style.font = getComputedStyle(element).font;
-            probe.textContent = '0';
-            document.body.append(probe);
-            const zero = probe.getBoundingClientRect().width;
-            probe.remove();
-            return element.getBoundingClientRect().width / zero;
-          });
-        expect(characters, 'the sentence holds about 60 characters').toBeLessThanOrEqual(61);
+        expect(
+          await sentenceCharacters(state),
+          'the sentence holds about 60 characters',
+        ).toBeLessThanOrEqual(61);
         const words = (await state.textContent()) ?? '';
         expect(words).not.toMatch(/(^|\s)[~.]?\/\w/);
         expect(words).not.toContain('bureau:');
@@ -254,10 +278,11 @@ for (const list of LIST_PAGES) {
   }
 }
 
-for (const width of WIDTHS) {
-  for (const theme of THEMES) {
+for (const width of MEASURED_WIDTHS) {
+  for (const theme of MEASURED_THEMES) {
     test(`every list's empty state starts the same distance under its header, at ${String(width)} pixels, ${theme}`, async ({
       page,
+      checkA11y,
     }) => {
       for (const list of LIST_PAGES) {
         await openEmpty(page, list, width, theme);
@@ -277,7 +302,40 @@ for (const width of WIDTHS) {
             { message: `${list.path} shares the list header spacing` },
           )
           .toBe(16);
+        if (!CAPTURING) await expectLaidOutAlone(page, list, state, width, checkA11y);
       }
     });
   }
+}
+
+/**
+ * What only a browser lays out about one empty page, checked every night while the offset case has
+ * it open (the per-page cases check the same while a design review captures): nothing around the
+ * state draws a border, its sentence holds about 60 characters, Chat's action keeps clear of the
+ * outlet's edge, and, at {@link AXE_WIDTH}, axe passes.
+ */
+async function expectLaidOutAlone(
+  page: Page,
+  list: ListPage,
+  state: Locator,
+  width: number,
+  checkA11y: (label: string) => Promise<void>,
+): Promise<void> {
+  const bordered = await state.evaluate((element) => {
+    for (let node: Element | null = element; node !== null; node = node.parentElement) {
+      if (node.tagName === 'MAIN') return null;
+      const style = getComputedStyle(node);
+      if (style.borderTopStyle !== 'none' && Number.parseFloat(style.borderTopWidth) > 0) {
+        return node.className;
+      }
+    }
+    return null;
+  });
+  expect(bordered, `nothing around ${list.path}'s state draws a border`).toBeNull();
+  expect(
+    await sentenceCharacters(state),
+    `${list.path}'s sentence holds about 60 characters`,
+  ).toBeLessThanOrEqual(61);
+  if (list.view === 'chat') await expectChatActionInset(page, state);
+  if (width === AXE_WIDTH) await checkA11y(`${list.path} empty at ${String(width)}px`);
 }

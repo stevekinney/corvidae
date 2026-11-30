@@ -386,8 +386,8 @@ export function goalNote(
 export type GoalFact = {
   readonly term: string;
   readonly definition: string;
-  /** A muted line under the definition. */
-  readonly note?: string;
+  /** The exact validator behind the check, shown beneath its description. */
+  readonly validator?: Goal['validator'];
 };
 
 /**
@@ -410,8 +410,7 @@ export function goalFacts(
     {
       term: copy.checkFact,
       definition: checkText(goal.validator.name, goal.validatorConfiguration),
-      // The validator by the exact name and version it holds now, which the check's words stand for.
-      note: copy.validatorValue(goal.validator),
+      validator: goal.validator,
     },
     { term: copy.agentFact, definition: context.agent },
     { term: copy.limitFact, definition: copy.attemptLimit(goal.bounds.maximumAttempts) },

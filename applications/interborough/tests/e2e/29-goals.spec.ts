@@ -17,7 +17,9 @@ import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-set
 import { competitionDirectory } from '../../scripts/environment-configuration.ts';
 import { GOALS_COPY } from '../../src/app/copy/goals.ts';
 import { assertedWidths } from './asserted-widths.ts';
-import { expect, test } from './fixtures.ts';
+import { rewriteBureauAnswer } from './bureau-answer-support.ts';
+import { expect, goOffline, test } from './fixtures.ts';
+import { readBoxes } from './read-boxes.ts';
 import { pressChord } from './shortcut-support.ts';
 import { bureauCall } from './task-support.ts';
 
@@ -94,6 +96,7 @@ test('lists the attempts of the seeded goal on its page, each linking to its run
   page,
   checkA11y,
 }) => {
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   await page.goto('/goals/seeded-goal');
 
   await expect(page.locator('[data-view="goals"]')).toHaveAttribute('data-state', 'ready');
@@ -103,7 +106,83 @@ test('lists the attempts of the seeded goal on its page, each linking to its run
   await expect(attempts.first()).toBeVisible();
   const run = await attempts.first().getAttribute('data-run');
   await expect(attempts.first().locator('a').first()).toHaveAttribute('href', `/runs/${run ?? ''}`);
+
+  const details = page.getByRole('complementary', { name: GOALS_COPY.detail.detailsHeading });
+  const group = details.locator('.cinder-inspector__group');
+  await expect(group.locator('dd')).toHaveCount(5);
+  const layout = await group.evaluate((panel) => {
+    const surface = document.createElement('span');
+    surface.style.backgroundColor = 'var(--cinder-surface-raised)';
+    panel.append(surface);
+    const raisedBackground = getComputedStyle(surface).backgroundColor;
+    surface.remove();
+
+    const panelLeft = panel.getBoundingClientRect().left;
+    const rows = [...panel.querySelectorAll('.cinder-inspector-row')];
+    const contentLeft = panelLeft + Number.parseFloat(getComputedStyle(rows[0]!).paddingLeft);
+    return {
+      background: getComputedStyle(panel).backgroundColor,
+      raisedBackground,
+      contentLeft,
+      valueLefts: rows.map((row) => row.querySelector('dd')?.getBoundingClientRect().left),
+      labelsAboveValues: rows.every((row) => {
+        const label = row.querySelector('dt')?.getBoundingClientRect();
+        const value = row.querySelector('dd')?.getBoundingClientRect();
+        return label !== undefined && value !== undefined && label.bottom <= value.top;
+      }),
+    };
+  });
+  expect(layout.background).toBe(layout.raisedBackground);
+  expect(layout.labelsAboveValues).toBe(true);
+  expect(layout.valueLefts).toEqual(Array(5).fill(layout.contentLeft));
   await checkA11y('goals — one goal and its attempts');
+});
+
+test('shows the offline reason below the goal header and disables its actions at 1280 pixels', async ({
+  page,
+  context,
+  pageErrors,
+}) => {
+  await rewriteBureauAnswer(page, 'bureau.goals.get', (goal) => ({
+    ...goal,
+    status: 'running',
+    closedAt: null,
+    terminalReason: null,
+    cancellation: null,
+  }));
+  await resizeAndSettle(page, { width: 1280, height: 900 });
+  await page.goto('/goals/seeded-goal');
+
+  const goal = page.locator('[data-page="goal"]');
+  const actions = goal.getByTestId('goal-actions');
+  const edit = { name: GOALS_COPY.detail.editAction, exact: true };
+  const editLink = actions.getByRole('link', edit);
+  const stop = actions.getByRole('button', { name: GOALS_COPY.detail.stopAction, exact: true });
+  const reason = goal.getByTestId('goal-offline-reason');
+  await expect(editLink).toBeEnabled();
+  await expect(stop).toBeEnabled();
+  await expect(reason).toHaveCount(0);
+
+  await goOffline(context, pageErrors);
+  try {
+    await page.evaluate(() => window.dispatchEvent(new Event('offline')));
+    await expect(reason).toHaveText(GOALS_COPY.detail.offlineReason);
+    const { title, explanation } = await readBoxes(page, {
+      title: goal.getByRole('heading', { level: 1 }),
+      explanation: reason,
+    });
+    expect(explanation.y).toBeGreaterThan(title.y + title.height);
+    await expect(editLink).toHaveCount(0);
+    for (const action of [actions.getByRole('button', edit), stop]) {
+      await expect(action).toHaveAttribute('disabled', '');
+      await expect(action).toHaveCSS('outline-style', 'none');
+      await expect(action).toHaveCSS('box-shadow', 'none');
+    }
+  } finally {
+    await context.setOffline(false);
+  }
+  await expect(editLink).toBeEnabled();
+  await expect(stop).toBeEnabled();
 });
 
 test('creates a goal that names the check that never passes, lands on its page, and sees its row end Stopped once it is cancelled', async ({

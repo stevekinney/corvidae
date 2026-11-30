@@ -772,7 +772,7 @@ describe('run', () => {
   });
 
   const batchFetchWith =
-    (secondBlockers: string[]): FetchLike =>
+    (secondBlockers: string[], secondDescription = description): FetchLike =>
     async (_url, init) => {
       const { query, variables } = JSON.parse(init.body as string) as {
         query: string;
@@ -805,7 +805,7 @@ describe('run', () => {
             }
           : {
               issue: {
-                ...issue(description),
+                ...issue(second ? secondDescription : description),
                 identifier: variables.id,
                 title: second ? 'Second thing' : 'Add the thing',
               },
@@ -823,6 +823,133 @@ describe('run', () => {
     '--base',
     pinnedBase,
   ];
+
+  describe("owner's standing rules", () => {
+    const heading = "## Owner's standing rules";
+    const uiDescription = description.replace(
+      'scripts/chef/thing.ts:12',
+      'components/cinder/src/button.tsx:12',
+    );
+    const nonUiOverride = ['--path', 'scripts/chef/thing.ts'];
+    const guardedSource = 'documentation/repository/owner-rules.json';
+    const reviewSource = '.agents/skills/design-review/SKILL.md';
+    const guardedFixture = JSON.stringify({
+      rules: [{ rule: 'Shared instruction.' }, { rule: 'Second guarded instruction.' }],
+    });
+    const reviewFixture = [
+      "## The owner's standing rules",
+      '',
+      'Context for reviewers.',
+      '',
+      '- First review instruction.',
+      '- Shared instruction.',
+      '',
+      '## Next section',
+      '',
+      '- An unrelated bullet.',
+    ].join('\n');
+    const expected = [
+      `Starting base: \`${pinnedBase}\``,
+      '',
+      heading,
+      '',
+      '### Guarded rules',
+      '',
+      '- Shared instruction.',
+      '- Second guarded instruction.',
+      '',
+      '### Review rules',
+      '',
+      '- First review instruction.',
+      '- Shared instruction.',
+      '',
+      '## Files',
+    ].join('\n');
+
+    function writeSources(guarded = guardedFixture, review = reviewFixture): void {
+      mkdirSync(join(sandbox, 'documentation/repository'), { recursive: true });
+      mkdirSync(join(sandbox, '.agents/skills/design-review'), { recursive: true });
+      writeFileSync(join(sandbox, guardedSource), guarded);
+      writeFileSync(join(sandbox, reviewSource), review);
+    }
+
+    function runWithRules(identifiers: string[], fetch: FetchLike, paths = nonUiOverride) {
+      const pinned = pinnedRunner();
+      const runner: Runner = (command, options) =>
+        command.join(' ') === 'git rev-parse --path-format=absolute --git-common-dir'
+          ? { code: 0, stdout: join(sandbox, '.git'), stderr: '' }
+          : pinned(command, options);
+      return run(
+        [...identifiers, '--repository', 'stevekinney/corvidae', '--base', pinnedBase, ...paths],
+        { ...dependencies, fetch },
+        runner,
+      );
+    }
+
+    function writtenBrief(stem: string): string {
+      return readFileSync(join(sandbox, 'tmp', 'chef', 'briefs', `${stem}.md`), 'utf8');
+    }
+
+    const uiIssue = batchFetchWith([], uiDescription);
+
+    test('carries both current sources in order when Files names UI and the override does not', async () => {
+      writeSources();
+      const result = await runWithRules(['COR-8'], uiIssue);
+      expect(result.code, result.output).toBe(0);
+      const text = writtenBrief('COR-8');
+      expect(text).toContain(`${expected}\n\n- \`components/cinder/src/button.tsx:12\``);
+      expect(text.split(heading)).toHaveLength(2);
+      expect(text.split('- Shared instruction.')).toHaveLength(3);
+      expect(text).not.toContain('An unrelated bullet.');
+
+      writeSources(guardedFixture.replace('Second guarded instruction.', 'Updated instruction.'));
+      const updated = await runWithRules(['COR-8'], uiIssue);
+      expect(updated.code, updated.output).toBe(0);
+      expect(writtenBrief('COR-8')).toContain('- Updated instruction.');
+    });
+
+    test('carries the section once before Files when only one issue in a batch names UI', async () => {
+      writeSources();
+      const result = await runWithRules(['COR-7', 'COR-8'], uiIssue);
+      expect(result.code, result.output).toBe(0);
+      const text = writtenBrief('COR-7_COR-8');
+      expect(text).toContain(expected);
+      expect(text.split(heading)).toHaveLength(2);
+    });
+
+    test('does not read the sources when neither path list names UI', async () => {
+      const result = await runWithRules(['COR-7'], uiIssue, [
+        '--path',
+        'components/cinder/src-other/button.tsx',
+      ]);
+      expect(result.code, result.output).toBe(0);
+      expect(writtenBrief('COR-7')).not.toContain(heading);
+    });
+
+    test('carries the rules when only the override names UI', async () => {
+      writeSources();
+      const result = await runWithRules(['COR-7'], uiIssue, [
+        '--path',
+        'scripts/browser-fixtures/src/example.ts',
+      ]);
+      expect(result.code, result.output).toBe(0);
+      expect(writtenBrief('COR-7')).toContain(expected);
+    });
+
+    test.each([
+      ['missing rules array', guardedSource, '{}', reviewFixture],
+      ['missing heading', reviewSource, guardedFixture, '## Other rules\n\n- Another rule.'],
+    ])(
+      'refuses a UI brief with a %s and names the source',
+      async (_label, source, guarded, review) => {
+        writeSources(guarded, review);
+        const result = await runWithRules(['COR-8'], uiIssue);
+        expect(result.code).toBe(1);
+        expect(result.output).toContain(source);
+        expect(existsSync(join(sandbox, 'tmp', 'chef', 'briefs', 'COR-8.md'))).toBe(false);
+      },
+    );
+  });
 
   test('a batch issue blocked only by an earlier issue of the same batch is dispatchable', async () => {
     const result = await run(

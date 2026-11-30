@@ -1,0 +1,7 @@
+{
+  "applications/interborough/src/routes/settings/plugins/plugin-detail.svelte": 1,
+  "applications/interborough/src/routes/system/activation-outcome-banner.svelte": 1,
+  "applications/interborough/src/routes/workers/queue-detail-view.svelte": 1,
+  "applications/interborough/src/routes/workflows/detail/async-activity/async-activity-drawer.svelte": 1,
+  "applications/interborough/src/routes/workflows/detail/events-tab.svelte": 1
+}

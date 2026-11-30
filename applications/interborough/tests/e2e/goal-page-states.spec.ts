@@ -119,7 +119,7 @@ for (const width of [1280, 375] as const) {
     await openGoal(page, `/goals/${encodeURIComponent(world.goals.summarizeRefunds)}`, width);
     const goal = page.locator('[data-page="goal"]');
     const heading = goal.getByRole('heading', { name: 'Summarize open refunds', exact: true });
-    const edit = goal.getByRole('link', { name: 'Edit', exact: true });
+    const edit = { name: 'Edit', exact: true };
     const stop = goal.getByRole('button', { name: 'Stop goal', exact: true });
     await expect(goal.locator('[data-attempt]')).toHaveCount(2);
     await goOffline(context, pageErrors);
@@ -131,8 +131,8 @@ for (const width of [1280, 375] as const) {
       await expect(banner.getByRole('button', { name: 'Try again', exact: true })).toBeVisible();
       await expect(reason).toHaveText('Edit and Stop goal are off until Interborough answers.');
       await expect(goal.locator('[data-attempt]')).toHaveCount(2);
-      for (const action of [edit, stop]) {
-        await expect(action).toHaveAttribute('aria-disabled', 'true');
+      for (const action of [goal.getByRole('button', edit), stop]) {
+        await expect(action).toHaveAttribute('disabled', '');
         await expect(action).toHaveAttribute(
           'aria-describedby',
           (await reason.getAttribute('id')) ?? '',
@@ -153,7 +153,7 @@ for (const width of [1280, 375] as const) {
     } finally {
       await context.setOffline(false);
     }
-    await expect(edit).toBeEnabled();
+    await expect(goal.getByRole('link', edit)).toBeEnabled();
     await expect(stop).toBeEnabled();
   });
 }
