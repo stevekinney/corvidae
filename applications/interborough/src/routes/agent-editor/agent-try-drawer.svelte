@@ -126,20 +126,9 @@
   }
 
   /** The chat's adapter with the words of a tool call that is running, or that finished. */
-  function describedBy(
-    adapter: ChatAdapter,
-    chat: ChatSessionState,
-    stopParkedRun: () => Promise<void>,
-  ): ChatAdapter {
+  function describedBy(adapter: ChatAdapter): ChatAdapter {
     return {
       ...adapter,
-      stopGenerating: async (...input: Parameters<NonNullable<ChatAdapter['stopGenerating']>>) => {
-        if (chat.streaming || chat.reconnectAttempt > 0) {
-          await adapter.stopGenerating?.(...input);
-          return;
-        }
-        await stopParkedRun();
-      },
       describeToolCall: (call, result) => {
         const name = toolName(call.name);
         return result === undefined
@@ -255,8 +244,9 @@
         <Chat
           id={`try-${chat.sessionId}`}
           conversation={answered(chat.conversation)}
-          adapter={describedBy(chat.chatAdapter, chat, () => trial.stopParkedRun(chat))}
-          streaming={chat.streaming || chat.approvals.length > 0}
+          adapter={describedBy(chat.chatAdapter)}
+          streaming={chat.streaming}
+          onStopParkedApproval={() => trial.stopParkedRun(chat)}
           surfaceMode="transparent"
           variant="transcript"
           composerCompact
