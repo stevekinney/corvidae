@@ -633,11 +633,12 @@ test.describe('the sample world', () => {
 
     // 06q: the tab bar, without a Diagnostics tab.
     await expect(main.getByRole('tab')).toHaveText([
-      'Overview',
-      'Runs',
-      'Workers',
-      'Storage',
-      'Audit log',
+      // A tab can carry an attention count after its label, so each is matched by how it starts.
+      /^Overview\b/,
+      /^Runs\b/,
+      /^Workers\b/,
+      /^Storage\b/,
+      /^Audit log\b/,
     ]);
     await expect(main.getByRole('tab', { name: 'Storage' })).toHaveAttribute(
       'aria-selected',

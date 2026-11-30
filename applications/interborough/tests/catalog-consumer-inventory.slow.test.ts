@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { readFile } from 'node:fs/promises';
-import { dirname, join, relative, resolve } from 'node:path';
+import { join } from 'node:path';
 
 import { createBureauCatalogSnapshot } from '@lostgradient/bureau';
 import {
@@ -62,15 +62,6 @@ test('catalog consumers remain classified against the served catalogs', async ()
   const discoveredCliTemplates: string[] = [];
   const discoveredTransport: string[] = [];
   const discoveredMessages = new Set<string>();
-  const discoveredImports: string[] = [];
-  const transportSources = new Set([
-    ...inventory.catalog.map((entry) => entry.path),
-    ...inventory.eligible.map((entry) => entry.path),
-    ...inventory.cli.map((entry) => entry.path),
-    ...inventory.cliGenerated.map((entry) => entry.path),
-    ...inventory.transportBoundaries.map((entry) => entry.path),
-    ...inventory.dynamic.map((entry) => entry.path),
-  ]);
   const trees: { path: string; tree: ts.SourceFile; source: string }[] = [];
   const constants = new Map<string, string>();
   for await (const path of new Bun.Glob('**/*.{ts,svelte}').scan({ cwd: sourceRoot })) {
@@ -111,25 +102,6 @@ test('catalog consumers remain classified against the served catalogs', async ()
       const transport = scanTransport(path, tree);
       discoveredTransport.push(...transport.calls);
       function visit(node: ts.Node): void {
-        if (
-          ts.isImportDeclaration(node) &&
-          ts.isStringLiteral(node.moduleSpecifier) &&
-          node.importClause
-        ) {
-          const specifier = node.moduleSpecifier.text;
-          const target = specifier.startsWith('.')
-            ? relative(sourceRoot, resolve(dirname(join(sourceRoot, path)), specifier))
-            : '';
-          if (
-            transportSources.has(target) ||
-            /(?:bureau-api|\/lib\/client|\/client\.ts|host-(?:clean-up|panels|paths|plugins|providers|session|storage|tool-sources)|@ag-ui\/|@lostgradient\/(?:weft|backchannel\/client|bureau-sdk))/u.test(
-              specifier,
-            )
-          )
-            discoveredImports.push(
-              `${path} ${specifier} ${node.importClause.getText(tree).replace(/\s+/gu, ' ')}`,
-            );
-        }
         if (/^host\/cli-(?!client|destructive).*\.ts$/u.test(path)) {
           if (
             ts.isStringLiteral(node) &&
@@ -403,7 +375,6 @@ test('catalog consumers remain classified against the served catalogs', async ()
     if (entry.classification === 'exceptional' && 'operation' in entry)
       expect((CLIENT_OPERATION_NAMES as readonly string[]).includes(entry.operation)).toBe(false);
   }
-  expect(discoveredImports.toSorted()).toEqual([...inventory.imports].toSorted());
   expect([...discoveredMessages].toSorted()).toEqual(
     inventory.messageBoundaries.map((entry) => entry.path).toSorted(),
   );

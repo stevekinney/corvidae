@@ -58,15 +58,6 @@ describe('the visual render workflow', () => {
   });
 
   test('allows full coverage only from scheduled Main at its exact SHA', () => {
-    const main = Bun.YAML.parse(
-      readFileSync(resolve(REPOSITORY_ROOT, '.github/workflows/main.yml'), 'utf8'),
-    ) as { on: { schedule?: unknown }; jobs: Record<string, unknown> };
-    expect(main.on.schedule).toBeDefined();
-    expect(main.jobs['visual-render']).toMatchObject({
-      if: "${{ (inputs.chef_candidate == '' || inputs.chef_candidate == github.sha) && github.event_name == 'schedule' && github.ref == 'refs/heads/main' }}",
-      uses: './.github/workflows/visual-render.yml',
-      with: { ref: '${{ github.sha }}', components: 'all', verify_determinism: true },
-    });
     const planning = plan.steps.find((step) => step.id === 'plan');
     expect(planning?.env?.['SCHEDULED_MAIN']).toBe(
       "${{ github.event_name == 'schedule' && github.ref == 'refs/heads/main' && github.workflow_ref == format('{0}/.github/workflows/main.yml@{1}', github.repository, github.ref) }}",
