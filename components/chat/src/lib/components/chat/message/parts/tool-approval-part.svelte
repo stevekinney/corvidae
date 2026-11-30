@@ -139,6 +139,8 @@
     if (context !== undefined) props.context = context;
 
     Object.assign(props, appearance);
+    // The host's own review control at the inline end of the decision controls (COR-2723).
+    if (readToolCallHost()?.decisionReview !== undefined) props.decisionReview = hostReview;
     if (hostAppearance !== undefined) {
       const { unavailable, ...card } = hostAppearance;
       Object.assign(props, card);
@@ -226,6 +228,10 @@
     resolveApproval({ decision: 'cancel', remember: false });
   }
 </script>
+
+{#snippet hostReview(commit: (decision: 'approve' | 'deny') => void, disabled: boolean)}
+  {@render readToolCallHost()?.decisionReview?.(part.toolCallId, commit, disabled)}
+{/snippet}
 
 {#if hostAppearance?.hidden !== true}
   <ApprovalCard

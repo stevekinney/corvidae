@@ -5,7 +5,7 @@
 import { describe, expect, test } from 'bun:test';
 
 import type { ToolCallEntry, ToolInfo } from './tool-activity.ts';
-import { describeToolCall, toolCallFacts } from './tool-call-host-facts.ts';
+import { approvalNaming, describeToolCall, toolCallFacts } from './tool-call-host-facts.ts';
 
 const entry = (overrides: Partial<ToolCallEntry> = {}): ToolCallEntry => ({
   callId: 'call-1',
@@ -72,7 +72,38 @@ describe('the sentence of a call', () => {
   });
 });
 
+describe('the action an approval asks for', () => {
+  const refund = entry({
+    name: 'issue-refund',
+    title: 'Issue refund',
+    input: '4471',
+    arguments: { orderId: '4471', cents: 4200 },
+  });
+
+  test('is named on the primary, with the tool, its target and the amount as facts', () => {
+    expect(approvalNaming(refund)).toEqual({
+      approveLabel: 'Refund $42.00',
+      facts: [
+        { label: 'Tool', value: 'Issue refund' },
+        { label: 'Target', value: '4471' },
+        { label: 'Amount', value: '$42.00' },
+      ],
+    });
+  });
+
+  test('is not named when its arguments name no amount: plain Approve stays the fallback', () => {
+    expect(approvalNaming(entry())).toEqual({ facts: [] });
+    expect(approvalNaming(undefined)).toEqual({ facts: [] });
+  });
+});
+
 describe('what the page says of a call beyond its messages', () => {
+  test('opens a failed call, and a finished call with a plugin panel, in the page’s panel', () => {
+    expect(toolCallFacts(entry({ state: 'failed' }), { decisions: {} }).inspect).toBe(true);
+    expect(toolCallFacts(entry(), { decisions: {}, opensPanel: true }).inspect).toBe(true);
+    expect(toolCallFacts(entry(), { decisions: {} }).inspect).toBeUndefined();
+  });
+
   const decisions = {};
 
   test('is its recorded time and the clock it started on', () => {

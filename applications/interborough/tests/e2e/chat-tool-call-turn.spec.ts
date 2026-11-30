@@ -299,25 +299,39 @@ test.describe('the long turn beside the chat list (21o, 21p, 21q)', () => {
 });
 
 test.describe('the shipped turn display is Chat’s one timeline (21a, 21b, 21c)', () => {
-  test('opens the failed step’s payload in its row when it is chosen, and closes it back', async ({
+  test('docks the retryable failed call’s panel beside the conversation when its row is chosen, and closes it back to the row', async ({
     page,
     request,
   }) => {
     await openLongTurn(page, request);
     await rowOf(page, 'send-email').click();
-    // A step opens its payload in place (COR-2723): what it was given and what went wrong.
-    const details = rail(page).locator('.chat-tool-call-details:not([hidden])');
-    await expect(details.getByText('maya@example.com')).toBeVisible();
-    await expect(details).toContainText('Input');
-    await expect(rowOf(page, 'send-email')).toHaveAttribute('aria-expanded', 'true');
+    const panel = page.locator('.cinder-tool-call-panel');
+    await expect(panel).toBeVisible();
+    await expect(panel).toContainText('Send email');
+    await expect(panel).toContainText('send-email');
+    await expect(panel).toContainText('Failed');
+    await expect(panel).toContainText('call 28 of 30');
+    await expect(panel.getByText('maya@example.com')).toBeVisible();
+    await expect(panel).toContainText('No reply from mail.example.com after 10s');
+    await expect(panel).toContainText('smtp-timeout');
+    // Docked beside the conversation: about 340px wide, to the right of it, and the step's row pressed.
+    const { box, conversation } = await readBoxes(page, {
+      box: panel,
+      conversation: openChat(page),
+    });
+    expect(Math.round(box.width)).toBeGreaterThanOrEqual(300);
+    expect(Math.round(box.width)).toBeLessThanOrEqual(400);
+    expect(box.x).toBeGreaterThanOrEqual(conversation.x + conversation.width - 400);
+    await expect(rowOf(page, 'send-email')).toHaveAttribute('aria-pressed', 'true');
     await page.mouse.move(0, 0);
     await captureForDesignReview(page, {
       route: '/chats/:chat',
-      state: 'thirty tool calls, failed step open',
+      state: 'thirty tool calls, failed call panel',
       source: SOURCE,
     });
-    await rowOf(page, 'send-email').click();
-    await expect(rowOf(page, 'send-email')).toHaveAttribute('aria-expanded', 'false');
+    await panel.getByRole('button', { name: 'Close panel' }).click();
+    await expect(panel).toHaveCount(0);
+    await expect(rowOf(page, 'send-email')).toBeFocused();
   });
 
   test('is not a tree on edge: the group header and each step are the only disclosures, and a step opens in place (21a)', async ({

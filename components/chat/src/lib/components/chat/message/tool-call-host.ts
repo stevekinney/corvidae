@@ -30,6 +30,8 @@ export type ToolCallHostFacts = {
    * with a `resultHref` is always pinned.
    */
   pinned?: boolean;
+  /** Whether choosing the call's row opens it through {@link ToolCallHost.onInspect}, in the host's own panel, in place of its row. */
+  inspect?: boolean;
 };
 
 /** The card props a host sets on one approval, beyond what its action carries. */
@@ -88,6 +90,22 @@ export type ToolCallHost = {
    * `undefined` leaves the sum.
    */
   groupDuration?: ((toolCallIds: readonly string[]) => number | undefined) | undefined;
+  /** Called with a call's id when its row is chosen and its facts say `inspect`: the host opens the call in a panel of its own. */
+  onInspect?: ((toolCallId: string) => void) | undefined;
+  /** The call whose panel the host has open: its row reads as pressed. */
+  inspectedId?: string | undefined;
+  /** How the host words a time in milliseconds on the rows and the group's header. Default Cinder's: "1s", "400ms". */
+  formatDuration?: ((milliseconds: number) => string) | undefined;
+  /**
+   * The review control the host puts at the inline end of an approval card's decision controls
+   * (a labelled "Review in deck", say): the id of the call, the commit that sends the chosen
+   * decision, and whether the controls are off.
+   */
+  decisionReview?:
+    | Snippet<
+        [toolCallId: string, commit: (decision: 'approve' | 'deny') => void, disabled: boolean]
+      >
+    | undefined;
   /** Content under a finished call's row, such as a plugin's result panel. */
   panel?: Snippet<[ToolCallPair]> | undefined;
   /** The card props the host sets on the approval of a call, by its id. */

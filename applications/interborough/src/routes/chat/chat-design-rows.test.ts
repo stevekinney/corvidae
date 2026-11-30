@@ -220,7 +220,53 @@ describe('Main.dc.html M6: the approval states its action', () => {
     const buttons = [...card.querySelectorAll('button')].map((button) => textOf(button));
     expect(buttons.indexOf('Add note')).toBeGreaterThanOrEqual(0);
     expect(buttons.indexOf('Deny')).toBeGreaterThan(buttons.indexOf('Add note'));
-    expect(buttons.indexOf('Approve')).toBeGreaterThan(buttons.indexOf('Deny'));
+    // The host knows the action, so the primary is named for it.
+    expect(buttons.indexOf('Refund $42.00')).toBeGreaterThan(buttons.indexOf('Deny'));
+    expect(buttons).not.toContain('Approve');
+    // The facts a person weighs it by: the tool, its target and the amount.
+    const labels = [...card.querySelectorAll('.cinder-approval-card__fact dt')].map(textOf);
+    expect(labels).toEqual(expect.arrayContaining(['Tool', 'Target', 'Amount']));
+    expect(textOf(card.querySelector('.cinder-approval-card__facts'))).toContain('$42.00');
+  });
+
+  test('an action the host cannot name keeps plain Approve as its primary', async () => {
+    servedApproval({ irreversible: false });
+    landAt('/chats/session-1');
+    const { container } = mount();
+    await send(container, 'Refund it');
+
+    await waitFor(() =>
+      expect(container.querySelector('[data-chat-approval-open]')).not.toBeNull(),
+    );
+    const buttons = [...container.querySelectorAll('[data-chat-approval-open] button')].map(
+      (button) => textOf(button),
+    );
+    expect(buttons).toContain('Approve');
+    expect(buttons.some((label) => label.startsWith('Refund'))).toBe(false);
+  });
+});
+
+describe('Main.dc.html M6: Review in deck', () => {
+  test('a labelled action at the inline end of the card opens the deck, and its confirmation decides through the card', async () => {
+    const resumes = servedApproval({ irreversible: false });
+    landAt('/chats/session-1');
+    const { container, findByRole } = mount();
+    await send(container, 'Refund it');
+
+    const deck = await findByRole('button', { name: 'Review in deck' });
+    expect(deck.textContent?.trim()).toBe('Review in deck');
+    expect(deck.hasAttribute('data-cinder-icon-only')).toBe(false);
+    await fireEvent.click(deck);
+    await waitFor(() =>
+      expect(document.querySelector('[data-decision-action="accept"]')).not.toBeNull(),
+    );
+    await fireEvent.click(
+      document.querySelector<HTMLButtonElement>('[data-decision-action="accept"]')!,
+    );
+    await fireEvent.click(await findByRole('button', { name: 'Confirm approval' }));
+
+    await waitFor(() => expect(resumes).toHaveLength(1));
+    expect(resumes[0]).toMatchObject([{ payload: { decision: 'approve' } }]);
   });
 });
 
@@ -249,7 +295,7 @@ describe('Approvals.dc.html A1: an irreversible first press arms', () => {
     const { container, findByRole, queryByRole } = mount();
     await send(container, 'Refund it');
 
-    await fireEvent.click(await findByRole('button', { name: 'Approve' }));
+    await fireEvent.click(await findByRole('button', { name: 'Refund $42.00' }));
     const armed = await findByRole('button', { name: /^Press again to/ });
     expect(armed.className).toMatch(/danger/);
     expect(textOf(container.querySelector('[data-chat-approval-open]'))).toContain(
@@ -299,7 +345,7 @@ describe('Approvals.dc.html A3: several approvals wait as one group', () => {
     for (const card of cards) {
       const labels = [...card.querySelectorAll('button')].map((button) => textOf(button));
       expect(labels).toContain('Deny');
-      expect(labels).toContain('Approve');
+      expect(labels).toContain('Refund $42.00');
       expect(card.querySelector('.cinder-approval-card__irreversible')).not.toBeNull();
     }
   });
@@ -613,7 +659,7 @@ describe('PhoneRun.dc.html P1: the phone run', () => {
       expect(button.getAttribute('data-cinder-hit-target')).toBe('44');
     }
     const targets = [...card.querySelectorAll('button')]
-      .filter((button) => ['Deny', 'Approve'].includes(textOf(button)))
+      .filter((button) => ['Deny', 'Refund $42.00'].includes(textOf(button)))
       .map((button) => button.getAttribute('data-cinder-hit-target'));
     expect(targets).toEqual(['44', '44']);
     expect(

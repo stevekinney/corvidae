@@ -148,7 +148,7 @@ describe('a chat read from the Bureau', () => {
     ]);
     expect(times).toContainEqual([USER_AT, shortTime(USER_AT)]);
     expect(times).toContainEqual([REPLY_AT, shortTime(REPLY_AT)]);
-    expect(container.querySelector('.chat-tool-call-duration')?.textContent).toBe('400ms');
+    expect(container.querySelector('.chat-tool-call-duration')?.textContent).toBe('0.4s');
   });
 
   test('names no model for a reply whose row records none, rather than the chat’s', async () => {
@@ -198,7 +198,7 @@ describe('a chat read from the Bureau', () => {
         container.querySelector(
           '.chat-tool-call-item[data-cinder-tool-call-status="interrupted"] .chat-tool-call-duration',
         )?.textContent,
-      ).toBe('1s'),
+      ).toBe('1.2s'),
     );
   });
 });

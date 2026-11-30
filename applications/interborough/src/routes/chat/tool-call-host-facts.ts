@@ -10,6 +10,7 @@ import type {
   ToolCallPresentation,
   ToolResult,
 } from '@lostgradient/chat';
+import type { ApprovalFact } from '@lostgradient/cinder';
 
 import { CHAT_COPY } from '../../app/copy/chat.ts';
 import { continuesAfterDecision, type DecisionContext } from './approval-decision-words.ts';
@@ -64,9 +65,14 @@ export function toolCallFacts(
       break;
     case 'failed':
       facts.retry = context.retryable === true;
+      // A failed call opens in the page's panel, with its retry guidance and its guarded action.
+      facts.inspect = true;
       break;
     case 'done':
-      if (context.opensPanel === true) facts.pinned = true;
+      if (context.opensPanel === true) {
+        facts.pinned = true;
+        facts.inspect = true;
+      }
       if (entry.summary !== '') facts.resultLine = entry.summary;
       // A call whose answer is a page keeps its answer on the row, as a link.
       if (entry.resultHref !== undefined) facts.resultHref = entry.resultHref;
@@ -79,6 +85,45 @@ export function toolCallFacts(
       break;
   }
   return facts;
+}
+
+const dollars = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+
+/**
+ * What the page knows of the action an approval asks for, from the tool's own metadata (its name
+ * for a person, its key input and the amounts its arguments declare): the facts the card lists
+ * (Tool, Target, Amount) and, when the action has a name, the primary's words ("Refund $42.00").
+ * Plain "Approve" stays the fallback for an action the page cannot name.
+ */
+export function approvalNaming(entry: ToolCallEntry | undefined): {
+  readonly approveLabel?: string;
+  readonly facts: ApprovalFact[];
+} {
+  if (entry === undefined) return { facts: [] };
+  const args =
+    typeof entry.arguments === 'object' && entry.arguments !== null
+      ? (entry.arguments as Record<string, unknown>)
+      : {};
+  const cents = args['cents'];
+  const amount =
+    typeof cents === 'number' && Number.isSafeInteger(cents) && cents > 0
+      ? dollars.format(cents / 100)
+      : undefined;
+  // An action the page cannot name lists no facts: its input rows say what it was given.
+  if (amount === undefined) return { facts: [] };
+  const facts: ApprovalFact[] = [
+    { label: 'Tool', value: entry.title ?? entry.name },
+    ...(entry.input === undefined || entry.input === ''
+      ? []
+      : [{ label: 'Target', value: entry.input }]),
+    ...(amount === undefined ? [] : [{ label: 'Amount', value: amount }]),
+  ];
+  return {
+    facts,
+    ...(amount !== undefined && /refund/i.test(entry.name)
+      ? { approveLabel: `Refund ${amount}` }
+      : {}),
+  };
 }
 
 /**

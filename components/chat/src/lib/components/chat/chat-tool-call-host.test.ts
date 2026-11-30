@@ -143,6 +143,79 @@ describe('Chat — what the host says of a call', () => {
     expect(textOf(container.querySelector('.chat-tool-call-summary-duration'))).toBe('1s');
   });
 
+  test('a call the host opens in its own panel hands the host its id, reads as pressed while open, and opens nothing in its row', async () => {
+    const inspected: string[] = [];
+    const { container, rerender } = render(Chat, {
+      id: 'host-inspect',
+      conversation: answered('host-inspect'),
+      adapter: quiet,
+      toolCallHost: {
+        facts: () => ({ inspect: true, pinned: true }),
+        onInspect: (callId) => inspected.push(callId),
+      },
+    });
+    await tick();
+    const row = container.querySelector<HTMLElement>('[data-cinder-tool-call-row="call-1"]')!;
+
+    expect(row.hasAttribute('aria-expanded')).toBe(false);
+    expect(row.getAttribute('aria-pressed')).toBe('false');
+    await fireEvent.click(row);
+    expect(inspected).toEqual(['call-1']);
+    await rerender({
+      toolCallHost: {
+        facts: () => ({ inspect: true, pinned: true }),
+        onInspect: (callId: string) => inspected.push(callId),
+        inspectedId: 'call-1',
+      },
+    });
+    await tick();
+    expect(row.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  test('the host words every time its own way, on the rows and the group’s header', async () => {
+    const { container } = render(Chat, {
+      id: 'host-durations',
+      conversation: answered('host-durations'),
+      adapter: quiet,
+      toolCallHost: {
+        facts: () => ({ durationMilliseconds: 1_200 }),
+        formatDuration: (milliseconds) => `${(milliseconds / 1000).toFixed(1)}s`,
+      },
+    });
+    await tick();
+
+    expect(textOf(container.querySelector('.chat-tool-call-duration'))).toBe('1.2s');
+    expect(textOf(container.querySelector('.chat-tool-call-summary-duration'))).toBe('1.2s');
+  });
+
+  test('the host’s review control stands at the inline end of the card’s decision controls, with the call, a commit and whether controls are off', async () => {
+    const seen: string[] = [];
+    const review = createRawSnippet(
+      (
+        callId: () => string,
+        commit: () => (decision: 'approve' | 'deny') => void,
+        disabled: () => boolean,
+      ) => ({
+        render: () => {
+          seen.push(`${callId()}:${String(disabled())}:${typeof commit()}`);
+          return '<button type="button" data-testid="host-review">Review in deck</button>';
+        },
+      }),
+    );
+    const { container } = render(Chat, {
+      id: 'host-review',
+      conversation: waiting('host-review'),
+      adapter: { ...quiet, resolveToolApproval: async () => undefined },
+      toolCallHost: { decisionReview: review as never },
+    });
+    await tick();
+
+    expect(
+      container.querySelector('.cinder-approval-card [data-testid="host-review"]'),
+    ).not.toBeNull();
+    expect(seen[0]).toBe('call-1:false:function');
+  });
+
   test('a panel the host draws under a finished call stands under its step', async () => {
     const panel = createRawSnippet(() => ({
       render: () => '<div data-testid="host-panel">Plugin result</div>',

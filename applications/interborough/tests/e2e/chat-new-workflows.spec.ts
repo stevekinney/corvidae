@@ -405,7 +405,7 @@ test.describe('After the agent created it (24k, 24m)', () => {
       .filter({ has: page.getByRole('link', { name: CREATED_WORKFLOW.name }) });
     await expect(item).toBeVisible();
     await expect(item).toContainText(CREATED_WORKFLOW.name);
-    await expect(item).toContainText('800ms');
+    await expect(item).toContainText('0.8s');
     const link = item.getByRole('link', { name: CREATED_WORKFLOW.name });
     await expect(link).toHaveAttribute('href', `/workflows/${CREATED_WORKFLOW.id}`);
     await expect(page.getByRole('region', { name: 'Chat conversation' })).toContainText(

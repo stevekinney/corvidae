@@ -180,6 +180,8 @@
         resultHref: facts?.resultHref,
         // What the host draws under a row, or links from it, stays in view: the group opens on it.
         pinned: facts?.pinned === true || facts?.resultHref !== undefined,
+        // A call the host opens in a panel of its own, beside the conversation, in place of in its row.
+        inspects: facts?.inspect === true && toolCallHost?.onInspect !== undefined,
         startedAt: facts?.startedAt,
         duration,
         icon: presentation ? toolActivityIcon(presentation.kind, active) : undefined,
@@ -298,9 +300,14 @@
       ? undefined
       : toolCallHost?.groupDuration?.(pairs.map((pair) => pair.call.id)),
   );
-  const summaryDuration = $derived(
-    hostGroupDuration === undefined ? summary.duration : formatDuration(hostGroupDuration),
-  );
+  // The host may word every time its own way (the page keeps its tenths of a second).
+  const writeDuration = $derived(toolCallHost?.formatDuration ?? formatDuration);
+  const summaryDuration = $derived.by(() => {
+    if (hostGroupDuration !== undefined) return writeDuration(hostGroupDuration);
+    if (toolCallHost?.formatDuration === undefined) return summary.duration;
+    const total = totalToolCallDuration(rows.map((row) => row.duration));
+    return total === undefined ? undefined : writeDuration(total);
+  });
   // Once a step failed, the header counts the steps that worked out of all of them (R7).
   const failedCount = $derived(rows.filter((row) => row.status === 'failed').length);
   const countText = $derived(
@@ -623,9 +630,16 @@
               <button
                 type="button"
                 class="chat-tool-call-row"
-                aria-expanded={open}
-                aria-controls={row.detailsId}
-                onclick={() => toggleStep(row.key, isProblemStatus(row.status))}
+                aria-expanded={row.inspects ? undefined : open}
+                aria-controls={row.inspects ? undefined : row.detailsId}
+                aria-pressed={row.inspects
+                  ? toolCallHost?.inspectedId === row.pair.call.id
+                  : undefined}
+                data-cinder-tool-call-row={row.pair.call.id}
+                onclick={() =>
+                  row.inspects
+                    ? toolCallHost?.onInspect?.(row.pair.call.id)
+                    : toggleStep(row.key, isProblemStatus(row.status))}
               >
                 {@render statusIcon(row.status, row.active)}
                 {#if row.presentation}
@@ -642,7 +656,7 @@
                   <span class="chat-tool-call-status">{words.toolStatus(row.status)}</span>
                 {/if}
                 {#if row.duration !== undefined}
-                  <span class="chat-tool-call-duration">{formatDuration(row.duration)}</span>
+                  <span class="chat-tool-call-duration">{writeDuration(row.duration)}</span>
                 {/if}
               </button>
               <div id={row.detailsId} class="chat-tool-call-details" hidden={!open}>

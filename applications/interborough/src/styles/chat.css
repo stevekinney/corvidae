@@ -12,13 +12,18 @@
   min-width: 0;
 }
 
-/* The conversation, which fills the frame. A call's payload opens in its row on Chat's own
- * timeline, not in a panel beside it (COR-2723). */
+/* The conversation and, when a failed call or a call with a plugin panel is opened, its panel docked
+ * beside it (from 1280px; below that Cinder opens the panel over the page). An ordinary step opens
+ * its payload in its row on Chat's own timeline (COR-2723). */
 .ib-chat-frame {
   display: flex;
   gap: var(--cinder-space-3);
   height: 100%;
   min-height: 0;
+}
+
+.ib-chat-panel {
+  align-self: flex-start;
 }
 
 /* The details popover of an open chat (the last breadcrumb): a compact list as wide as its content

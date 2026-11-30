@@ -55,6 +55,7 @@
     Link,
     PageHeader,
     Stack,
+    ToolCallPanel,
     VisuallyHidden,
     type ApprovalOperation,
     type ApprovalResolution,
@@ -196,7 +197,10 @@
   import ReplyDetails from './reply-details.svelte';
   import { replyModelLabel, replyModelOf } from './reply-model.ts';
   import { replyStepOf } from './reply-details.ts';
+  import ChatApprovalDeck from './chat-approval-deck.svelte';
   import {
+    formatCallDuration,
+    railCall,
     lastTurnStart,
     toolGroups,
     approvalLapsed,
@@ -204,7 +208,7 @@
     toolInfoByName,
     type ToolCallEntry,
   } from './tool-activity.ts';
-  import { describeToolCall, toolCallFacts } from './tool-call-host-facts.ts';
+  import { approvalNaming, describeToolCall, toolCallFacts } from './tool-call-host-facts.ts';
   import { stoppedRunIdOf } from './event-notes.ts';
   import { failedStopNoteId, withEndedLine, withStopLine } from './stop-line.ts';
   import { settledStatusWord } from './session-groups.ts';
@@ -1889,10 +1893,18 @@
   /** What the page knows of an approval that its action does not carry: whether it can be undone, and why the agent asks. */
   function describeAsked(callId: string): ChatApprovalDetails | undefined {
     const disclosure = approvalsByCall.get(callId)?.action as ApprovalDisclosure | undefined;
-    if (disclosure === undefined) return undefined;
+    // An action the Bureau marks irreversible and whose arguments name its amount is named on the
+    // primary and its facts listed; any other keeps plain Approve and the input rows.
+    const named =
+      disclosure?.irreversible === true
+        ? approvalNaming(entriesByCall.get(callId))
+        : { approveLabel: undefined, facts: [] };
     return {
-      ...(disclosure.irreversible === undefined ? {} : { irreversible: disclosure.irreversible }),
-      ...(disclosure.why === undefined ? {} : { why: disclosure.why }),
+      ...(disclosure?.irreversible === undefined ? {} : { irreversible: disclosure.irreversible }),
+      ...(disclosure?.why === undefined ? {} : { why: disclosure.why }),
+      // The action's own name on the primary and the facts a person weighs it by.
+      ...(named.approveLabel === undefined ? {} : { approveLabel: named.approveLabel }),
+      ...(named.facts.length === 0 ? {} : { facts: named.facts }),
     };
   }
   /** What the page knows of one call beyond its messages: where the page reads it differently, the clock its time ran on, and where its answer lives. */
@@ -1969,8 +1981,58 @@
     };
   }
   /** The page's facts for Chat's timeline and approval cards, and the plugin panel under a finished call. */
+  // The call whose panel is open beside the conversation, with where it falls in its turn. A call
+  // that is gone (the page moved to another chat, or the turn was read again without it) has none.
+  let selectedCallId = $state<string | undefined>();
+  const selectedCall = $derived.by(() => {
+    if (selectedCallId === undefined) return undefined;
+    for (const group of activity.groups.values()) {
+      const index = group.entries.findIndex((entry) => entry.callId === selectedCallId);
+      const entry = group.entries[index];
+      if (entry !== undefined) {
+        const retryMessage = retryMessageForFailedStep(group.entries, entry.callId);
+        return {
+          entry: displayEntry(entry),
+          number: index + 1,
+          total: group.entries.length,
+          retryMessage,
+          retry: () => void retryFailedStep(group.entries, entry.callId),
+        };
+      }
+    }
+    return undefined;
+  });
+  const selectedCallRetry = $derived.by(() => {
+    const selected = selectedCall;
+    if (selected?.retryMessage === undefined) return undefined;
+    return { retryMessage: selected.retryMessage, onRetry: selected.retry };
+  });
+  function inspectCall(callId: string): void {
+    selectedCallId = selectedCallId === callId ? undefined : callId;
+  }
+  // Closing the panel hands focus back to the row that opened it.
+  async function focusCallRow(callId: string): Promise<void> {
+    await tick();
+    for (const row of route?.querySelectorAll<HTMLElement>('[data-cinder-tool-call-row]') ?? []) {
+      if (row.dataset['cinderToolCallRow'] === callId) {
+        row.focus();
+        return;
+      }
+    }
+  }
+  function closeCallPanel(): void {
+    const callId = selectedCallId;
+    selectedCallId = undefined;
+    if (callId !== undefined) void focusCallRow(callId);
+  }
   const toolCallHost = $derived<ToolCallHost>({
     facts: factsOf,
+    // A failed call, and a call with a plugin panel, open in the call's panel beside the
+    // conversation; the page keeps the times to the tenth of a second.
+    onInspect: inspectCall,
+    inspectedId: selectedCallId,
+    formatDuration: formatCallDuration,
+    decisionReview: reviewInDeck,
     // The time a turn's calls were under way: calls that ran together count once (row 21q).
     groupDuration: (callIds) =>
       [...activity.groups.values()].find((group) => group.entries[0]?.callId === callIds[0])
@@ -2530,6 +2592,27 @@
     };
   });
 </script>
+
+{#snippet reviewInDeck(
+  callId: string,
+  commit: (decision: 'approve' | 'deny') => void,
+  disabled: boolean,
+)}
+  <!-- "Review in deck" at the inline end of Chat's approval card, which sends what it confirms. -->
+  {@const entry = entriesByCall.get(callId)}
+  {@const asked = approvalsByCall.get(callId)}
+  {#if entry !== undefined}
+    <ChatApprovalDeck
+      {entry}
+      question={asked?.question ?? ''}
+      source={agentShown}
+      irreversible={(asked?.action as ApprovalDisclosure | undefined)?.irreversible ??
+        entry.tier === 'dangerous'}
+      {commit}
+      {disabled}
+    />
+  {/if}
+{/snippet}
 
 {#snippet resultPanel(pair: ToolCallPair)}
   <!-- A plugin's panel under the finished call it is placed on, with the page's own callbacks to
@@ -3181,4 +3264,26 @@
     />
     <RestartDialog flow={restart} failedOnly />
   </section>
+  {#if selectedCall !== undefined}
+    {@const call = selectedCall.entry}
+    <ToolCallPanel
+      class="ib-chat-panel"
+      name={call.title ?? call.name}
+      identifier={call.name}
+      status={railCall(call, false, decisionContext).status}
+      duration={call.durationMilliseconds === undefined
+        ? undefined
+        : formatCallDuration(call.durationMilliseconds)}
+      position={selectedCall.total > 1
+        ? CHAT_COPY.tools.position(selectedCall.number, selectedCall.total)
+        : undefined}
+      input={call.arguments}
+      result={call.state === 'done' || call.state === 'denied' ? call.result : undefined}
+      error={call.state !== 'failed'
+        ? undefined
+        : (call.failure ?? (call.summary === '' ? undefined : { message: call.summary }))}
+      {...selectedCallRetry ?? {}}
+      onClose={closeCallPanel}
+    />
+  {/if}
 </div>
