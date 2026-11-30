@@ -24,6 +24,8 @@ export type {
   ChatAnnounceLevel,
   ChatCapabilities,
   ChatCitationClaim,
+  ChatHostQuestion,
+  ChatHostQuestionPlacement,
   ChatProps,
   ChatRowContext,
   ChatRowOverride,

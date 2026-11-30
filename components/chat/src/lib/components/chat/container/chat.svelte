@@ -15,7 +15,6 @@
     onatbottombindingchange?: (value: boolean) => void;
     onunreadcountbindingchange?: (value: number) => void;
     onNewMessageIndicatorVisibleBindingChange?: (value: boolean) => void;
-    onHostQuestionDockedBindingChange?: (value: boolean) => void;
   };
 
   export type { ChatAnnounceLevel, ChatProps };
@@ -142,11 +141,9 @@
     atBottom = $bindable(true),
     unreadCount = $bindable(0),
     newMessageIndicatorVisible = $bindable(false),
-    hostQuestionDocked = $bindable(false),
     onatbottombindingchange,
     onunreadcountbindingchange,
     onNewMessageIndicatorVisibleBindingChange,
-    onHostQuestionDockedBindingChange,
     class: className,
     surfaceMode = 'default',
     scrollFadeVisible = false,
@@ -185,7 +182,8 @@
     composerMarkdownStyling = true,
     composerStatus,
     availability,
-    questionDock,
+    hostQuestions,
+    hostQuestion,
     questionPlacement = 'inline',
     questionLabels,
     empty,
@@ -528,19 +526,38 @@
   const dockedTotal = $derived(dockRound.length);
   // A host-owned question docks behind any Chat-owned question and only while the composer stays
   // present. Tell the host before DOM work so it retains the inline row whenever the dock is absent.
-  const hostDocksQuestion = $derived(
-    questionDock !== undefined &&
-      dockedQuestion === undefined &&
+  // Each host question is placed once: the first dockable one the person has not sent back to the
+  // transcript takes the dock, and every other one, or all of them while the composer is replaced,
+  // is drawn at the end of the transcript.
+  let hostRepliedInChat = $state<readonly string[]>([]);
+  const hostQuestionList = $derived(hostQuestion === undefined ? [] : (hostQuestions ?? []));
+  const hostDockAvailable = $derived(
+    dockedQuestion === undefined &&
       composerStatus?.kind !== 'blocked' &&
       !isComposerNoticeStatus(composerStatus) &&
       !availabilityReplacesComposer(availability),
   );
+  const dockedHostQuestion = $derived(
+    hostDockAvailable
+      ? hostQuestionList.find(
+          (question) => question.dockable === true && !hostRepliedInChat.includes(question.id),
+        )
+      : undefined,
+  );
+  const hostDocksQuestion = $derived(dockedHostQuestion !== undefined);
+  const inlineHostQuestions = $derived(
+    hostQuestionList.filter((question) => question.id !== dockedHostQuestion?.id),
+  );
+  // A question that is no longer asked is forgotten, so one asked again under the same id docks.
   $effect.pre(() => {
-    const docked = hostDocksQuestion;
-    if (untrack(() => hostQuestionDocked) === docked) return;
-    hostQuestionDocked = docked;
-    onHostQuestionDockedBindingChange?.(docked);
+    const asked = new Set(hostQuestionList.map((question) => question.id));
+    const kept = untrack(() => hostRepliedInChat).filter((id) => asked.has(id));
+    if (kept.length !== untrack(() => hostRepliedInChat).length) hostRepliedInChat = kept;
   });
+  function replyInChatToHostQuestion(id: string): void {
+    hostRepliedInChat = [...hostRepliedInChat, id];
+    void tick().then(() => inputRef?.focus());
+  }
 
   // Once every question of the round is answered the dock has nothing to ask: the round ends, so a
   // question asked later starts a new one.
@@ -3189,9 +3206,17 @@
           participantCount={participantTypingCount}
         />
 
-        {#if trailing}
+        {#if trailing || inlineHostQuestions.length > 0}
           <div class="chat-trailing">
-            {@render trailing()}
+            {#if trailing}
+              {@render trailing()}
+            {/if}
+            {#each inlineHostQuestions as question (question.id)}
+              {@render hostQuestion?.(question, {
+                docked: false,
+                replyInChat: () => replyInChatToHostQuestion(question.id),
+              })}
+            {/each}
           </div>
         {/if}
 
@@ -3283,9 +3308,12 @@
             onNavigate={moveDock}
             labels={questionDockLabels}
           />
-        {:else if hostDocksQuestion && questionDock !== undefined}
+        {:else if dockedHostQuestion !== undefined}
           <div class="chat-host-question-dock" data-chat-question-dock="host">
-            {@render questionDock()}
+            {@render hostQuestion?.(dockedHostQuestion, {
+              docked: true,
+              replyInChat: () => replyInChatToHostQuestion(dockedHostQuestion.id),
+            })}
           </div>
         {/if}
         <ChatInput

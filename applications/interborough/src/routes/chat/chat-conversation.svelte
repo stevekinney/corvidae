@@ -1545,25 +1545,23 @@
   });
 
   // Choice questions can occupy Chat's composer dock. A text question remains in its transcript
-  // row because its answer belongs in the composer. Chat confirms the dock before this host hides
-  // the inline row, preventing both a duplicate and a missing question.
+  // row because its answer belongs in the composer. Chat places each question exactly once, in the
+  // dock or in the transcript (`hostQuestions`); this page says which may dock and draws them.
   const DOCKED_QUESTION_KINDS: ReadonlySet<QuestionKind> = new Set([
     'choice',
     'choice-other',
     'boolean',
     'multiple',
   ]);
-  let repliedInChat = $state<string | undefined>();
-  let hostQuestionDocked = $state(false);
-  const dockedRequest = $derived(
-    session.streaming || sentRequest !== undefined
-      ? undefined
-      : shownRequests.find(
-          (request) =>
-            request.interruptId !== repliedInChat &&
-            request.schema !== undefined &&
-            DOCKED_QUESTION_KINDS.has(classifyQuestion(request.schema as never)),
-        ),
+  const hostQuestions = $derived(
+    shownRequests.map((request) => ({
+      id: request.interruptId,
+      dockable:
+        !session.streaming &&
+        sentRequest === undefined &&
+        request.schema !== undefined &&
+        DOCKED_QUESTION_KINDS.has(classifyQuestion(request.schema as never)),
+    })),
   );
 
   async function uploadQuestionFile(file: File, signal: AbortSignal): Promise<string> {
@@ -2657,7 +2655,6 @@
       <div class="weft-chat-surface">
         <Chat
           bind:this={chat}
-          bind:hostQuestionDocked
           id={`chat-${sessionId}`}
           conversation={choosing ? unstartedConversation : shown}
           adapter={chatAdapter}
@@ -2704,7 +2701,7 @@
           {...!readOnly && session.canRetryTurn ? { onRetryTurn: retryTurn } : {}}
           {...!readOnly && discardableRun !== undefined ? { onDiscardTurn: discardTurn } : {}}
           {...!readOnly && discardableRun !== undefined ? { onContinueTurn: resumeTurn } : {}}
-          questionDock={dockedRequest === undefined ? undefined : hostQuestionDock}
+          {hostQuestions}
           composerHeader={choosing && agent !== '' ? newChatHeader : undefined}
           composerLead={choosing && (fromWorkflows || agent === '' || (phone.current && moreAgents))
             ? newChatLead
@@ -2734,12 +2731,23 @@
           maxFileSize={settings?.maxFileSize}
           formatAttachmentError={chatAttachmentErrorMessage}
         >
-          {#snippet trailing()}
-            {#each shownRequests as request (request.interruptId)}
-              {#if request.interruptId !== dockedRequest?.interruptId || !hostQuestionDocked}
-                {@render questionBlock(request, false)}
+          {#snippet hostQuestion(placed, placement)}
+            {@const request = shownRequests.find((entry) => entry.interruptId === placed.id)}
+            {#if request !== undefined}
+              {@render questionBlock(request, placement.docked)}
+              {#if placement.docked}
+                <div class="weft-chat-question__dock-actions">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={answerHeld}
+                    title={answerHeld ? 'Reply in chat is available after Undo expires.' : undefined}
+                    onclick={placement.replyInChat}>{CHAT_COPY.replyInChat}</Button
+                  >
+                </div>
               {/if}
-            {/each}
+            {/if}
           {/snippet}
           {#snippet composerControls({ folded })}
             <ChatComposerSettings {folded}>{@render settingControls()}</ChatComposerSettings>
@@ -2942,22 +2950,6 @@
           {/snippet}
         </Chat>
       </div>
-      {#snippet hostQuestionDock()}
-        {#if dockedRequest !== undefined}
-          {@render questionBlock(dockedRequest, true)}
-          <div class="weft-chat-question__dock-actions">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              disabled={answerHeld}
-              title={answerHeld ? 'Reply in chat is available after Undo expires.' : undefined}
-              onclick={() => (repliedInChat = dockedRequest?.interruptId)}
-              >{CHAT_COPY.replyInChat}</Button
-            >
-          </div>
-        {/if}
-      {/snippet}
       {#snippet questionBlock(request: HumanRequest, docked: boolean)}
         <div
           class="weft-chat-question"
