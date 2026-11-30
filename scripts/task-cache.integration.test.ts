@@ -793,7 +793,7 @@ test('the validate gate runs every suite through the same `test` task the per-pu
   }
 
   const { scripts = {} } = await Bun.file(join(root, 'package.json')).json();
-  expect(scripts['validate']).toContain(
+  expect(scripts['validate:local']).toContain(
     'turbo run lint typecheck test:self test test:browser-fixtures',
   );
   expect(scripts['coverage']).toBe(

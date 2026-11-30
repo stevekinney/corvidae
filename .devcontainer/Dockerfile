@@ -57,6 +57,11 @@ ENV TURBO_CACHE_DIR=/home/bun/.cache/turbo
 # wins over this.
 ENV TURBO_CONCURRENCY=1
 
+# The routed root stages (`validate`, `test:slow`, `harden`, Interborough's browser suite) run on a
+# Fly.io Sprite by default (`scripts/sprite-lane.ts --route`); this container has no `sprite`
+# command line and exists to run them itself.
+ENV CORVIDAE_RUN_LOCALLY=1
+
 # `initdb` refuses to run as root, so the container works as the image's `bun` user.
 # A bind-mounted checkout is owned by the host's uid, which Git would otherwise reject
 # as dubious ownership.

@@ -1,4 +1,4 @@
-# Advisory suite on every push to `main` (COR-2369), and the nightly full run: every stage of
+# Advisory full suite, nightly on `main` and on dispatch (COR-2369): every stage of
 # `bun run validate`, split into jobs so no job's peak memory passes the 16 GB standard runner
 # (Cinder's suite peaked at 7.8 GB under coverage on a laptop, so it still runs alone). Nothing here
 # is a required status check. Coverage (`bun run coverage`) and the publish-surface sweep
@@ -8,7 +8,8 @@
 # isolated lanes in `tests-slow`, and the Playwright browser suites, the Chromium fixture suite with
 # screenshot comparison and Interborough's end-to-end suite, in `browser` (`browser-suites.yml`,
 # COR-2411). A nightly run is the schedule below or a manual dispatch on `main`; both are named
-# `Nightly`. A push runs the fast jobs only. A Chef candidate dispatch on a branch (an exception
+# `Nightly`. No push triggers this workflow (owner decision, 2026-11-29: a run per merge cost more
+# Actions time than its signal was worth). A Chef candidate dispatch on a branch (an exception
 # validate) still runs every job. The `evidence` job summarizes a red nightly for the coordinator,
 # who files or updates a COR Backlog issue the same day, and the release workflows refuse to publish
 # while the newest nightly is red (`scripts/chef/nightly.ts gate`).
@@ -33,11 +34,11 @@ on:
         description: Candidate base commit.
         required: false
         type: string
-  push:
-    branches:
-      - main
-  # The nightly full run on `main`'s latest commit (owner decisions, 2026-11-23 and 2026-11-29): the
-  # only automatic run of `tests-slow` and `browser`.
+  # No push trigger (owner decision, 2026-11-29): pre-1.0, a run per merge cost more Actions time
+  # than its signal was worth. The nightly full run on `main`'s latest commit (owner decisions,
+  # 2026-11-23 and 2026-11-29) is the only automatic run, of every suite, `tests-slow` and `browser`
+  # included, and is `main`'s health run; dispatch the workflow (`targeted-run.ts`,
+  # `gh workflow run main.yml`) for anything sooner.
   schedule:
     - cron: '17 9 * * *'
 

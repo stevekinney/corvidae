@@ -1,4 +1,4 @@
-# .github/required-status-checks.json names the Evidence aggregate job as the required check for main.
+# No status check is required for main (.github/required-status-checks.json): this workflow is opt-in.
 # This is the quick tier: format, lint, type-check, affected application builds, and
 # affected in-process tests (`affected-tests.ts --fast-only`). The isolated lanes
 # (`*.slow.test.ts`, `*.integration.test.ts`) and the Playwright browser suites (`browser-suites.yml`)
@@ -6,15 +6,19 @@
 # pre-1.0, and pre-1.0 software runs its heavy and flaky suites nightly). For a focused browser
 # spec while a change is in progress, dispatch `targeted-checks.yml` through `targeted-run.ts`.
 #
-# The `fast-track` label skips tests and builds and keeps format, the root lint
-# and type-check, and the affected workspaces' lint and type-check. Evidence aggregate records the
-# skipped jobs as not applicable. Adding or removing the label starts a run that cancels the
-# previous one; any other label change reruns the workflow as it was.
+# Opt-in (owner decision, 2026-11-29): the jobs run only while the pull request carries the `ci`
+# label, and never on open or push, because only label changes trigger the workflow. Add `ci` to
+# run them; remove and re-add it to run them again on a new head.
+#
+# The `fast-track` label, with `ci`, skips tests and builds and keeps format, the root lint and
+# type-check, and the affected workspaces' lint and type-check. Evidence aggregate records the
+# skipped jobs as not applicable. Any label change starts a run, with the labels the pull request
+# then has, that cancels the previous one.
 name: Pull request
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, labeled, unlabeled]
+    types: [labeled, unlabeled]
 
 permissions:
   contents: read
@@ -68,6 +72,7 @@ env:
 jobs:
   static:
     name: Format and root checks
+    if: ${{ contains(github.event.pull_request.labels.*.name, 'ci') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -123,6 +128,7 @@ jobs:
 
   workspaces:
     name: Affected workspaces lint and type-check
+    if: ${{ contains(github.event.pull_request.labels.*.name, 'ci') }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -178,7 +184,7 @@ jobs:
 
   tests:
     name: Affected fast-lane tests
-    if: ${{ !contains(github.event.pull_request.labels.*.name, 'fast-track') }}
+    if: ${{ contains(github.event.pull_request.labels.*.name, 'ci') && !contains(github.event.pull_request.labels.*.name, 'fast-track') }}
     outputs:
       junit_artifact: ${{ steps.junit.outputs.artifact-id }}
     runs-on: ubuntu-latest
@@ -264,7 +270,7 @@ jobs:
   evidence:
     name: Evidence aggregate
     needs: [static, workspaces, tests]
-    if: ${{ always() }}
+    if: ${{ always() && contains(github.event.pull_request.labels.*.name, 'ci') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
