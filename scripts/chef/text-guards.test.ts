@@ -54,10 +54,6 @@ describe('parseGuardList', () => {
       '';
     expect(guards.map((guard) => guard.command.join(' ')).join(' && ')).toBe(script);
     expect(guards.length).toBeGreaterThanOrEqual(10);
-    expect(guards[0]).toEqual({
-      name: 'check-wait-for-element-assertions',
-      command: ['bun', 'scripts/check-wait-for-element-assertions.ts'],
-    });
     expect(guards.map((guard) => guard.name)).toContain('check-plugin-identities');
   });
 

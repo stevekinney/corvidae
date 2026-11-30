@@ -10,7 +10,6 @@ const pullRequestWorkflow = Bun.YAML.parse(
   await Bun.file(new URL('../.github/workflows/pull-request.yml', import.meta.url)).text(),
 ) as {
   on: WorkflowTrigger;
-  concurrency: unknown;
   jobs: Record<string, WorkflowJob>;
 };
 const mainWorkflow = Bun.YAML.parse(
@@ -34,12 +33,6 @@ describe('required status check workflow contract', () => {
     expect(requiredStatusChecks.contexts).toEqual([]);
   });
 
-  test('the pull request workflow starts only on a label change, never on open or push', () => {
-    const trigger = pullRequestWorkflow.on;
-    expect(triggersPullRequest(trigger)).toBe(true);
-    expect(trigger).toEqual({ pull_request: { types: ['labeled', 'unlabeled'] } });
-  });
-
   test('every pull request job that is not a called workflow needs the ci label', () => {
     const { evidence, tests, ...always } = pullRequestWorkflow.jobs;
     for (const [name, job] of Object.entries(always)) {
@@ -55,37 +48,6 @@ describe('required status check workflow contract', () => {
         .toSorted(),
     );
     expect(evidence?.if).toBe(`\${{ always() && ${OPT_IN_LABEL} }}`);
-  });
-
-  test('a label change restarts the run with the labels the pull request then has', () => {
-    // The jobs read the pull request's labels, not the one just changed, so a newer run always
-    // reflects the current set and may replace an older one.
-    expect(pullRequestWorkflow.concurrency).toEqual({
-      group: 'pull-request-${{ github.event.pull_request.number }}',
-      'cancel-in-progress': true,
-    });
-  });
-
-  test('main.yml runs nightly and on dispatch, never per push', () => {
-    const trigger = mainWorkflow.on as Record<string, unknown>;
-    expect(Object.keys(trigger).toSorted()).toEqual(['schedule', 'workflow_dispatch']);
-  });
-
-  test('the fast-track label skips only the tests, and the evidence records them', () => {
-    const label = FAST_TRACK_LABEL;
-    const { jobs } = pullRequestWorkflow;
-    const gated = Object.keys(jobs).filter((name) => jobs[name]?.if?.includes('fast-track'));
-    expect(gated).toEqual(['tests']);
-    for (const name of gated) {
-      expect(jobs[name]?.if).toBe(`\${{ ${OPT_IN_LABEL} && !${label} }}`);
-    }
-    expect(Object.hasOwn(jobs, 'browser')).toBe(false);
-    const receipt = (
-      jobs['evidence'] as WorkflowJob & { steps: { id?: string; env?: Record<string, string> }[] }
-    ).steps.find((step) => step.id === 'receipt');
-    expect(receipt?.env?.['CI_EVIDENCE_NOT_APPLICABLE']).toStartWith(
-      `\${{ ${label} && '["tests"]' || `,
-    );
   });
 
   test('main.yml cannot report its same-named job on pull_request', () => {

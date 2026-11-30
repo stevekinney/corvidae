@@ -889,7 +889,15 @@ describe('the repository itself', () => {
     const directories = new Set(workspaces.map((entry) => entry.directory));
     for (const rule of computedPathRules) {
       expect(directories.has(rule.workspace), rule.workspace).toBe(true);
-      for (const prefix of rule.changed) expect(existsSync(join(root, prefix)), prefix).toBe(true);
+      for (const entry of rule.changed)
+        expect(
+          typeof entry === 'string'
+            ? existsSync(join(root, entry))
+            : [...new Bun.Glob('packages/*/src/**/*').scanSync({ cwd: root })].some((path) =>
+                entry.test(path),
+              ),
+          String(entry),
+        ).toBe(true);
       for (const test of rule.tests) {
         // A pattern is read against the top-level test files of the rule's workspace source.
         const matched =
@@ -901,6 +909,7 @@ describe('the repository itself', () => {
                 (path) => test.test(path),
               );
         expect(matched.length, `${test}`).toBeGreaterThan(0);
+        for (const spec of rule.specs ?? []) expect(existsSync(join(root, spec)), spec).toBe(true);
         for (const path of matched) {
           expect(path.endsWith('.test.ts'), path).toBe(true);
           expect(owningWorkspace(path, workspaces).directory, path).toBe(rule.workspace);

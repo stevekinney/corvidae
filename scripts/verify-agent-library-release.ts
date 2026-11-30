@@ -10,19 +10,23 @@ import { rootScriptEnvironment } from './environment-configuration.ts';
 
 const library = z
   .enum([
+    'api-key-settings',
     'armorer',
     'backchannel',
     'backchannel-mcp',
     'backchannel-svelte',
     'bungalow',
+    'connected-apps',
     'conversationalist',
     'credentials',
+    'hoard',
     'mcp',
     'operative',
     'storage',
     'storage-cloudflare',
     'storage-d1',
     'storage-postgres',
+    'velveteen',
     'workerd-testing',
   ])
   .parse(process.argv[2]);
@@ -86,7 +90,60 @@ try {
   const specifiers = Object.keys(releaseEntries[library]).map(
     (entry) => packageName + entry.slice(1),
   );
-  if (library === 'bungalow') {
+  if (library === 'hoard') {
+    // The installed package presigns an upload without the network, in Node and in Bun. It imports
+    // `node:crypto`, which a Worker reaches through `nodejs_compat`, so it has no browser build.
+    const verificationFile = join(consumer, 'verify.mjs');
+    await Bun.write(
+      verificationFile,
+      `
+      import { ok, strictEqual } from 'node:assert';
+      import { createSigV4Presigner, presignObjectUpload } from '@lostgradient/hoard';
+
+      for (const specifier of ${JSON.stringify(specifiers)}) {
+        await import(specifier);
+      }
+      const presigner = createSigV4Presigner({
+        endpoint: 'https://account.r2.cloudflarestorage.com',
+        region: 'auto',
+        accessKeyId: 'release-smoke',
+        secretAccessKey: 'release-smoke',
+        bucket: 'release-smoke',
+        now: () => new Date('2026-01-01T00:00:00Z'),
+      });
+      const url = new URL(presignObjectUpload(presigner, 'smoke.txt', { contentType: 'text/plain' }));
+      strictEqual(url.pathname, '/release-smoke/smoke.txt');
+      ok(url.searchParams.get('X-Amz-Signature'));
+    `,
+    );
+    await $`node ${verificationFile}`.cwd(consumer);
+    await $`bun ${verificationFile}`.cwd(consumer);
+  } else if (library === 'bungalow') {
+    // Bungalow shares Hoard's types with its callers, so it depends on the one installed Hoard at
+    // its exact version and ships no copy of Hoard's source.
+    const installedRoot = join(consumer, 'node_modules/@lostgradient');
+    const bungalowManifest = (await Bun.file(
+      join(installedRoot, 'bungalow/package.json'),
+    ).json()) as {
+      dependencies?: Record<string, string>;
+    };
+    const hoardManifest = (await Bun.file(join(installedRoot, 'hoard/package.json')).json()) as {
+      version: string;
+    };
+    if (bungalowManifest.dependencies?.['@lostgradient/hoard'] !== hoardManifest.version) {
+      throw new Error('Bungalow does not depend on the installed Hoard at its exact version');
+    }
+    if (
+      await Bun.file(
+        join(installedRoot, 'bungalow/node_modules/@lostgradient/hoard/package.json'),
+      ).exists()
+    ) {
+      throw new Error('Bungalow installed its own copy of @lostgradient/hoard');
+    }
+    const inlinedHoard = await Array.fromAsync(
+      new Bun.Glob('dist/internal/hoard/**').scan({ cwd: join(installedRoot, 'bungalow') }),
+    );
+    if (inlinedHoard.length > 0) throw new Error('Bungalow ships a copy of Hoard');
     const verificationFile = join(consumer, 'verify.test.ts');
     await Bun.write(
       verificationFile,
@@ -359,6 +416,162 @@ try {
     await $`node ${verificationFile}`.cwd(consumer);
     await $`bun ${verificationFile}`.cwd(consumer);
     await assertSingleStorage(consumer, ['credentials', 'mcp']);
+  } else if (library === 'velveteen') {
+    // A project that installs only the tarball compiles one Svelte page through the compiler entry,
+    // then builds a one-route production application: the build reads Velveteen's own client
+    // sources by path, which only an installed copy proves present.
+    await Bun.write(
+      join(consumer, 'src/Page.svelte'),
+      `<script lang="ts">
+  import { counter } from './counter.svelte.ts';
+  const state = counter();
+</script>
+
+<button onclick={() => state.increment()}>Count: {state.value}</button>
+<style>
+  button { color: rgb(1, 2, 3); }
+</style>
+`,
+    );
+    await Bun.write(
+      join(consumer, 'src/counter.svelte.ts'),
+      'export function counter() { let value = $state(3); return { get value() { return value; }, increment() { value += 1; } }; }',
+    );
+    await Bun.write(
+      join(consumer, 'src/server.ts'),
+      "import { render } from 'svelte/server'; import Page from './Page.svelte'; export const rendered = render(Page);",
+    );
+    await Bun.write(
+      join(consumer, 'src/client.ts'),
+      "import { mount } from 'svelte'; import Page from './Page.svelte'; mount(Page, { target: document.body });",
+    );
+    await Bun.write(
+      join(consumer, 'routes/+page.svelte'),
+      '<h1>Installed Velveteen</h1>\n<p>It builds from the tarball.</p>\n',
+    );
+    await Bun.write(join(consumer, 'static/robots.txt'), 'User-agent: *\n');
+    const verificationFile = join(consumer, 'verify.ts');
+    await Bun.write(
+      verificationFile,
+      `
+      import { strictEqual } from 'node:assert';
+      import { join } from 'node:path';
+      import { buildProduction } from '@lostgradient/velveteen/build';
+      import { createSveltePlugin } from '@lostgradient/velveteen/compiler';
+      import { createApplication } from '@lostgradient/velveteen/server';
+
+      for (const specifier of ${JSON.stringify(specifiers)}) {
+        if (specifier.endsWith('/create')) continue;
+        await import(specifier);
+      }
+      const root = import.meta.dir;
+      const client = await Bun.build({
+        entrypoints: [join(root, 'src/client.ts')],
+        outdir: join(root, 'client'),
+        target: 'browser',
+        plugins: [createSveltePlugin({ css: 'external', hmr: false })],
+      });
+      if (!client.success) throw new Error(JSON.stringify(client.logs));
+      if (!client.outputs.some((output) => output.path.endsWith('.css'))) {
+        throw new Error('The compiled page emitted no stylesheet');
+      }
+      const server = await Bun.build({
+        entrypoints: [join(root, 'src/server.ts')],
+        outdir: join(root, 'server'),
+        target: 'bun',
+        plugins: [createSveltePlugin({ target: 'server', css: 'external', hmr: false })],
+      });
+      if (!server.success) throw new Error(JSON.stringify(server.logs));
+      const entry = server.outputs.find((output) => output.kind === 'entry-point');
+      if (!entry) throw new Error('The server entry was not emitted');
+      const { rendered } = await import(entry.path);
+      strictEqual(rendered.body.includes('Count: 3'), true);
+
+      const generation = await buildProduction({
+        projectDirectory: root,
+        routesDirectory: join(root, 'routes'),
+        staticDirectory: join(root, 'static'),
+        outputDirectory: join(root, 'output'),
+      });
+      for (const file of ['velveteen-manifest.js', 'velveteen-registry.js']) {
+        if (!(await Bun.file(join(generation.directory, file)).exists())) {
+          throw new Error(file + ' was not written');
+        }
+      }
+      const { manifest } = await import(join(generation.directory, 'velveteen-manifest.js'));
+      const { registry } = await import(join(generation.directory, 'velveteen-registry.js'));
+      const application = await createApplication({ generation: { directory: generation.directory, manifest }, registry });
+      const response = await application.fetch(new Request('https://example.test/'));
+      strictEqual(response.status, 200);
+      strictEqual((await response.text()).includes('Installed Velveteen'), true);
+    `,
+    );
+    await $`bun ${verificationFile}`.cwd(consumer);
+  } else if (library === 'api-key-settings' || library === 'connected-apps') {
+    // The tarball names the published Cinder release as the floor of its optional peer, so the
+    // consumer installs that release, as a host that mounts the page does.
+    const cinderVersion = rootScriptEnvironment()['CINDER_VERSION'];
+    if (!cinderVersion) {
+      throw new Error('Set CINDER_VERSION to the cinder-version the tarball was packed with');
+    }
+    const installed: { peerDependencies: Record<string, string> } = await Bun.file(
+      join(consumer, 'node_modules', packageName, 'package.json'),
+    ).json();
+    if (installed.peerDependencies['@lostgradient/cinder'] !== '^' + cinderVersion) {
+      throw new Error(
+        `The Cinder peer is ${installed.peerDependencies['@lostgradient/cinder']}, not ^${cinderVersion}`,
+      );
+    }
+    await $`npm install --ignore-scripts --no-audit --no-fund ${'@lostgradient/cinder@' + cinderVersion}`.cwd(
+      consumer,
+    );
+    // The operations entry imports on Node and Bun; the Svelte entries load only through a
+    // Svelte-aware bundler, so the consumer bundles them as an application would.
+    const nodeVerification = join(consumer, 'verify.mjs');
+    await Bun.write(
+      nodeVerification,
+      `
+      import { strictEqual } from 'node:assert';
+      const operations = await import(${JSON.stringify(packageName + '/backchannel')});
+      strictEqual(Object.keys(operations).length > 0, true);
+    `,
+    );
+    await $`node ${nodeVerification}`.cwd(consumer);
+    await $`bun ${nodeVerification}`.cwd(consumer);
+    const hookPrefix = library === 'api-key-settings' ? 'ApiKeySettings' : 'ConnectedApps';
+    const serverEntry = join(consumer, 'server-entry.ts');
+    await Bun.write(
+      serverEntry,
+      `
+      import Page from ${JSON.stringify(packageName + '/ui')};
+      import * as bindings from ${JSON.stringify(packageName + '/svelte')};
+
+      if (typeof Page !== 'function') throw new Error('The page is not a component');
+      if (typeof bindings.${hookPrefix}Provider !== 'function') throw new Error('No provider');
+      if (typeof bindings.get${hookPrefix}Host !== 'function') throw new Error('No host lookup');
+      console.log('imported');
+    `,
+    );
+    for (const [generate, target] of [
+      ['server', 'node'],
+      ['client', 'browser'],
+    ] as const) {
+      const bundle = await Bun.build({
+        entrypoints: [serverEntry],
+        target,
+        outdir: join(consumer, generate + '-output'),
+        plugins: [sveltePlugin({ generate, development: false })],
+      });
+      if (!bundle.success || bundle.logs.length > 0) {
+        throw new Error(bundle.logs.map((log) => log.message).join('\n'));
+      }
+      if (generate === 'server') {
+        const path = bundle.outputs[0]?.path;
+        if (path === undefined) throw new Error('The server bundle was not written');
+        await $`bun ${path}`.cwd(consumer);
+      }
+    }
+    await assertSingleStorage(consumer, ['credentials']);
   } else if (library === 'mcp') {
     // Case one: a consumer that installs only the issuer. Its optional peers stay out, and the
     // entries a Worker uses import and run without them.

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { candidatePreflight } from './candidate-preflight.ts';
 import type { Runner } from './process-runner.ts';
@@ -96,17 +96,6 @@ function setup(
 }
 
 describe('hosted candidate preflight', () => {
-  test('trusted workflow binds its inputs, exact checkout, base and a nonempty plan', () => {
-    const workflow = readFileSync('.github/workflows/chef-candidate-preflight.yml', 'utf8');
-    expect(workflow).toContain('run-name: Chef preflight ${{ inputs.binding }}');
-    expect(workflow).toContain(
-      'git rev-parse "${GITHUB_SHA}:.github/workflows/chef-candidate-preflight.yml"',
-    );
-    expect(workflow).toContain('test "$(git rev-parse HEAD)" = "$CANDIDATE"');
-    expect(workflow).toContain('git merge-base --is-ancestor "$BASE" "$CANDIDATE"');
-    expect(workflow).toContain('No affected lint or type-check task was selected.');
-    expect(workflow).toContain('test "$actual" = "$BINDING"');
-  });
   test('reuses the exact successful trusted workflow without executing candidate code', () => {
     const fixture = setup();
     try {

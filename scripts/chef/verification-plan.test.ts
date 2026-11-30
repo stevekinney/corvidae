@@ -245,6 +245,27 @@ describe('evidence plan: the tokens landing that left 61 dark baselines stale (d
   });
 });
 
+describe('evidence plan: an agent editor model change (COR-2926)', () => {
+  const spec = 'applications/interborough/tests/e2e/first-run.spec.ts';
+  const files = { [spec]: '', 'applications/interborough/tests/e2e/other.spec.ts': '' };
+
+  test('selects the first-run create flow as end-to-end evidence', () => {
+    const plan = computeEvidencePlan(
+      ['applications/interborough/src/routes/agent-editor/agent-editor-state.svelte.ts'],
+      standIn({ files }),
+    );
+    expect(plan.e2e_specs).toEqual(['tests/e2e/first-run.spec.ts']);
+  });
+
+  test('an unrelated route change leaves it out', () => {
+    const plan = computeEvidencePlan(
+      ['applications/interborough/src/routes/schedules/schedule-list.svelte'],
+      standIn({ files }),
+    );
+    expect(plan.e2e_specs).not.toContain('tests/e2e/first-run.spec.ts');
+  });
+});
+
 describe('evidence plan: a Cinder prop diff', () => {
   const apiContract = 'components/cinder/src/api-contract.test.ts';
   const files = Object.fromEntries(

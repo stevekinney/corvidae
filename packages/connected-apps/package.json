@@ -3,6 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "description": "Optional connected application management operations and settings for applications.",
   "exports": {
     "./backchannel": "./src/backchannel.ts",
     "./svelte": "./src/svelte.ts",
@@ -15,6 +16,7 @@
   "scripts": {
     "lint": "oxlint --deny-warnings --type-aware --tsconfig ./tsconfig.json src scripts && bun ../../scripts/check-inherited-key-reads.ts",
     "lint:fix": "oxlint --deny-warnings --fix --type-aware --tsconfig ./tsconfig.json src scripts",
+    "types": "tsc -b tsconfig.source.json",
     "typecheck": "svelte-check --workspace . --tsconfig ./tsconfig.json --fail-on-warnings",
     "test": "bun ../../scripts/bun-test-junit.ts --path-ignore-patterns='**/*.integration.test.ts' --path-ignore-patterns='**/*.slow.test.ts'",
     "test:slow": "bun ../../scripts/bun-test-selected.ts .slow.test.ts && bun ../../scripts/bun-test-selected.ts .integration.test.ts",

@@ -127,6 +127,10 @@ function publishedSource(packageRoot: string, target: ExportTarget): string | fa
       }
     }
   }
+  // A package that publishes its TypeScript source exports the `./src/**.ts` file itself.
+  if (typeof target === 'string' && SOURCE_TARGET_PATTERN.test(target)) {
+    return join(packageRoot, target);
+  }
   const types = typeof target === 'string' ? target : target?.['types'];
   if (typeof types !== 'string') return false;
   if (!types.endsWith('.d.ts')) return types.endsWith('.json') ? undefined : false;

@@ -220,6 +220,41 @@ async function loadSvelteCompiler(path: string): Promise<SvelteCompiler> {
 const typeScript = new Bun.Transpiler({ loader: 'ts' });
 
 /**
+ * What each Svelte compiler has compiled in this process, by file: the source it was given and the
+ * code it made. A host builds every panel of its plugins in one process, and every panel's import
+ * graph holds the same Cinder kit, so without this each panel recompiles the same few hundred
+ * files on the one thread the compiler runs on (COR-2787: about four seconds per panel, serial, so
+ * the first host of a cold start waited thirty). A compile is a pure function of the compiler, the
+ * path (it names the component's CSS scope) and the source, so a hit is exact: an edited file has
+ * a different source and is compiled again.
+ */
+const compiledSources = new WeakMap<
+  SvelteCompiler,
+  Map<string, { readonly source: string; readonly code: string }>
+>();
+
+/** `compile` for `path` and `source`, or what this compiler made of the same file before. */
+function compileOnce(
+  compiler: SvelteCompiler,
+  kind: 'component' | 'module',
+  source: string,
+  path: string,
+  compile: () => string,
+): string {
+  let compiled = compiledSources.get(compiler);
+  if (compiled === undefined) {
+    compiled = new Map();
+    compiledSources.set(compiler, compiled);
+  }
+  const key = `${kind}\0${path}`;
+  const remembered = compiled.get(key);
+  if (remembered !== undefined && remembered.source === source) return remembered.code;
+  const code = compile();
+  compiled.set(key, { source, code });
+  return code;
+}
+
+/**
  * Compile one Svelte component as the application build does: client code, styles injected into the
  * script, production mode (`compileSvelteComponentForBun` of `@lostgradient/testing`, whose output
  * `panel-build.test.ts` holds this equal to).
@@ -229,12 +264,19 @@ export function compileSveltePanelComponent(
   source: string,
   path: string,
 ): string {
-  return compiler.compile(source, {
-    filename: path,
-    generate: 'client',
-    css: 'injected',
-    dev: false,
-  }).js.code;
+  return compileOnce(
+    compiler,
+    'component',
+    source,
+    path,
+    () =>
+      compiler.compile(source, {
+        filename: path,
+        generate: 'client',
+        css: 'injected',
+        dev: false,
+      }).js.code,
+  );
 }
 
 /** Compile a Svelte rune module (`.svelte.ts` or `.svelte.js`) the same way. */
@@ -243,9 +285,18 @@ export function compileSveltePanelModule(
   source: string,
   path: string,
 ): string {
-  const moduleSource = path.endsWith('.ts') ? typeScript.transformSync(source) : source;
-  return compiler.compileModule(moduleSource, { filename: path, generate: 'client', dev: false }).js
-    .code;
+  return compileOnce(
+    compiler,
+    'module',
+    source,
+    path,
+    () =>
+      compiler.compileModule(path.endsWith('.ts') ? typeScript.transformSync(source) : source, {
+        filename: path,
+        generate: 'client',
+        dev: false,
+      }).js.code,
+  );
 }
 
 /** The bundler plugin that compiles `.svelte` files and rune modules with the host's compiler. */
@@ -473,6 +524,7 @@ export function panelBuildCodeDigest(): string {
     exportEntry,
     resolveHostPanelPackage,
     hostPanelPackages,
+    compileOnce,
     compileSveltePanelComponent,
     compileSveltePanelModule,
     sveltePanelPlugin,

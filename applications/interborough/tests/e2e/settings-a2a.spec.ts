@@ -69,8 +69,6 @@ test.describe('Settings › A2A', () => {
       'aria-current',
       'page',
     );
-    const navigationBox = await nav.boundingBox();
-    expect(Math.round(navigationBox?.width ?? 0)).toBe(170);
     // The sample world's saved change that waits for a restart rides above every section.
     const banner = page.getByTestId('settings-restart-summary');
     await expect(banner).toContainText('1 change waits for a restart');

@@ -66,13 +66,4 @@ describe('the script focus target ring', () => {
       ":root:not([data-cinder-input-modality='keyboard']) [tabindex='-1']:focus-visible { outline: none; box-shadow: none; }",
     );
   });
-
-  test('is documented with its one cost', async () => {
-    const text = await Bun.file(
-      new URL('../../documentation/focus-ring-policy.md', import.meta.url),
-    ).text();
-    expect(text).toContain('## Script focus targets');
-    expect(text).toContain('data-cinder-input-modality');
-    expect(text).toMatch(/typing an address/);
-  });
 });

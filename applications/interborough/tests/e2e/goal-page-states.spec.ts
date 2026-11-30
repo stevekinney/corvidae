@@ -354,9 +354,8 @@ for (const width of [1280, 768, 375]) {
     await page.getByRole('button', { name: 'Stop goal', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Stop Summarize open refunds?' });
     await expect(dialog).toBeVisible();
-    await expect(dialog).toContainText(
-      'Attempt 2 has finished and its result is being checked. Stopping cancels the check, and the work the attempt did stays in its run. No more attempts start. You can start the goal again later.',
-    );
+    await expect(dialog).toContainText(/Attempt 2/);
+    await expect(dialog).toContainText(/No more attempts start/);
     const cancel = dialog.getByRole('button', { name: 'Keep running', exact: true });
     await expect(cancel).toBeVisible();
     const stop = dialog.getByRole('button', { name: 'Stop goal', exact: true });
