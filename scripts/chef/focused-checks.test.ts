@@ -35,6 +35,7 @@ import {
   type FocusedDependencies,
   type WorkspaceReference,
 } from './focused-checks.ts';
+import { isolatedReceiptProblems } from './isolated-receipt.ts';
 import type { Runner } from './process-runner.ts';
 
 test('design review documents scoped CI merge evidence, nightly suites and one named local capture', () => {
@@ -601,7 +602,15 @@ describe('size warnings', () => {
 });
 
 /** A runner answering git and the selection from a table; nothing starts a process. */
-function fakeRunner(options: { changed?: string[]; untracked?: string[]; numstat?: string } = {}): {
+function fakeRunner(
+  options: {
+    changed?: string[];
+    untracked?: string[];
+    numstat?: string;
+    head?: string;
+    dirty?: boolean;
+  } = {},
+): {
   runner: Runner;
   calls: string[][];
 } {
@@ -618,6 +627,8 @@ function fakeRunner(options: { changed?: string[]; untracked?: string[]; numstat
         options.numstat ?? (options.changed ?? []).map((path) => `1\t0\t${path}`).join('\n'),
       );
     if (text === 'git rev-parse --show-toplevel') return ok('/repo\n');
+    if (text === 'git rev-parse HEAD') return ok(`${options.head ?? 'c'.repeat(40)}\n`);
+    if (text === 'git status --porcelain') return ok(options.dirty === true ? ' M a.ts\n' : '');
     return { code: 1, stdout: '', stderr: `unexpected ${text}` };
   };
   return { runner, calls };
@@ -663,6 +674,247 @@ describe('runChecks', () => {
       expect.stringContaining('turbo run test'),
     ]);
     expect(result.output).toContain('pending broader obligation: lint:root on the pull request');
+  });
+
+  describe('the delivery receipt for a directly edited isolated test (COR-2918)', () => {
+    const head = 'c'.repeat(40);
+    const slow = 'packages/weft/src/a.slow.test.ts';
+    const integration = 'scripts/chef/a.integration.test.ts';
+    const receiptOf = async (
+      changed: string[],
+      exitCodes: Record<string, number> = {},
+      extra: Parameters<typeof fakeRunner>[0] = {},
+      flags: Partial<{ dryRun: boolean; noTests: boolean }> = {},
+    ) => {
+      const { runner } = fakeRunner({ changed, ...extra });
+      const deps = {
+        ...dependencies(runner, exitCodes),
+        exists: () => true,
+        testPaths: () => changed,
+      };
+      const result = await runChecks('/repo', { ...options, json: true, ...flags }, deps);
+      return { result, parsed: JSON.parse(result.output), deps };
+    };
+
+    test('an edited slow test and an edited integration test are named with their stages and exits', async () => {
+      const { parsed, result } = await receiptOf([slow, integration]);
+      expect(result.code).toBe(0);
+      expect(parsed.receipt).toMatchObject({
+        commit: head,
+        clean: true,
+        isolatedTests: [
+          { path: slow, stage: 'tests:isolated' },
+          { path: integration, stage: 'tests:root:isolated' },
+        ],
+        stages: [
+          { name: 'tests:isolated', exitCode: 0 },
+          { name: 'tests:root:isolated', exitCode: 0 },
+        ],
+      });
+      expect(isolatedReceiptProblems(parsed.receipt, head)).toEqual([]);
+    });
+
+    test('a failing isolated stage cannot read as a passing receipt', async () => {
+      const { parsed, result } = await receiptOf([slow], { 'test:slow': 1 });
+      expect(result.code).toBe(1);
+      expect(isolatedReceiptProblems(parsed.receipt, head)).toEqual([
+        `${slow}: tests:isolated exited 1`,
+      ]);
+    });
+
+    test('a dry run, --no-tests, a dirty tree and another commit all fail the receipt, each for its own reason', async () => {
+      const dry = await receiptOf([slow], {}, {}, { dryRun: true });
+      expect(dry.parsed.receipt.stages).toEqual([{ name: 'tests:isolated', exitCode: null }]);
+      expect(isolatedReceiptProblems(dry.parsed.receipt, head)).toEqual([
+        `${slow}: tests:isolated has no exit code (planned, not run)`,
+      ]);
+      const skipped = await receiptOf([slow], {}, {}, { noTests: true });
+      expect(skipped.parsed.receipt.isolatedTests).toEqual([
+        { path: slow, stage: 'tests:isolated' },
+      ]);
+      expect(skipped.parsed.receipt.stages).toEqual([]);
+      expect(isolatedReceiptProblems(skipped.parsed.receipt, head)).toEqual([
+        `${slow}: no tests:isolated result in the receipt`,
+      ]);
+      const dirty = await receiptOf([slow], {}, { dirty: true });
+      expect(dirty.parsed.receipt.clean).toBe(false);
+      expect(isolatedReceiptProblems(dirty.parsed.receipt, head)).toEqual([
+        `${slow}: the working tree was not clean at ${head}`,
+      ]);
+      const { parsed } = await receiptOf([slow]);
+      expect(isolatedReceiptProblems(parsed.receipt, 'd'.repeat(40))).toEqual([
+        `${slow}: the receipt is for ${head}, not ${'d'.repeat(40)}`,
+      ]);
+    });
+
+    test('the COR-2427 conformance test routes through the planner to the isolated stage', async () => {
+      const conformance = 'packages/bureau/src/http/ag-ui-conformance.slow.test.ts';
+      const { runner } = fakeRunner({ changed: [conformance] });
+      const result = await runChecks(
+        '/repo',
+        { ...options, json: true },
+        {
+          ...dependencies(runner),
+          exists: () => true,
+          testPaths: () => [conformance],
+          workspaces: () => [
+            ...workspaces,
+            { name: '@lostgradient/bureau', directory: 'packages/bureau' },
+          ],
+        },
+      );
+      const { receipt } = JSON.parse(result.output);
+      expect(receipt.isolatedTests).toEqual([{ path: conformance, stage: 'tests:isolated' }]);
+      expect(isolatedReceiptProblems(receipt, head)).toEqual([]);
+    });
+
+    test('an unreadable commit gives a receipt that vouches for nothing', async () => {
+      const { runner } = fakeRunner({ changed: [slow] });
+      const unreadable: Runner = (command, runOptions) =>
+        command.join(' ') === 'git rev-parse HEAD'
+          ? { code: 128, stdout: '', stderr: 'fatal' }
+          : runner(command, runOptions);
+      const result = await runChecks(
+        '/repo',
+        { ...options, json: true },
+        { ...dependencies(unreadable), exists: () => true, testPaths: () => [slow] },
+      );
+      const { receipt } = JSON.parse(result.output);
+      expect(receipt.commit).toBe('');
+      expect(isolatedReceiptProblems(receipt, head)).not.toEqual([]);
+    });
+
+    test('an ordinary change lists no isolated test and plans the same steps as before', async () => {
+      const { parsed, deps } = await receiptOf(['packages/weft/src/b.test.ts']);
+      expect(parsed.receipt.isolatedTests).toEqual([]);
+      expect(parsed.receipt.stages).toEqual([]);
+      expect(deps.executed.some((command) => command.includes('test:slow'))).toBe(false);
+      expect(isolatedReceiptProblems(parsed.receipt, head)).toEqual([]);
+    });
+
+    test('the text result names each isolated test at the commit with its stage outcome', async () => {
+      const { runner } = fakeRunner({ changed: [slow] });
+      const result = await runChecks('/repo', options, {
+        ...dependencies(runner),
+        exists: () => true,
+        testPaths: () => [slow],
+      });
+      expect(result.output).toContain(
+        `focused-checks: 1 isolated test(s) at ${head}: ${slow} (tests:isolated: exit 0)`,
+      );
+    });
+
+    describe('the commit and tree are read before any step runs', () => {
+      /** A runner whose HEAD and tree state follow `state`, which a step can change mid-run. */
+      const driftingRun = async (drift: (state: { head: string; dirty: boolean }) => void) => {
+        const state = { head: head, dirty: false };
+        const { runner: base } = fakeRunner({ changed: [slow] });
+        const runner: Runner = (command) => {
+          const text = command.join(' ');
+          if (text === 'git rev-parse HEAD')
+            return { code: 0, stdout: `${state.head}\n`, stderr: '' };
+          if (text === 'git status --porcelain')
+            return { code: 0, stdout: state.dirty ? ' M a.ts\n' : '', stderr: '' };
+          return base(command);
+        };
+        let ran = 0;
+        const deps = {
+          ...dependencies(runner),
+          exists: () => true,
+          testPaths: () => [slow],
+          // Every step passes; the first one is where the checkout drifts.
+          execute: () => {
+            ran += 1;
+            if (ran === 1) drift(state);
+            return 0;
+          },
+        };
+        const result = await runChecks('/repo', { ...options, json: true }, deps);
+        return JSON.parse(result.output);
+      };
+
+      test('a HEAD that moves mid-run leaves a receipt that vouches for no commit', async () => {
+        const parsed = await driftingRun((state) => {
+          state.head = 'd'.repeat(40);
+        });
+        expect(parsed.receipt.commit).toBe('');
+        expect(parsed.receipt.clean).toBe(false);
+        expect(isolatedReceiptProblems(parsed.receipt, head)).not.toEqual([]);
+        expect(isolatedReceiptProblems(parsed.receipt, 'd'.repeat(40))).not.toEqual([]);
+      });
+
+      test('a tree that turns dirty mid-run is not reported clean', async () => {
+        const parsed = await driftingRun((state) => {
+          state.dirty = true;
+        });
+        expect(parsed.receipt.clean).toBe(false);
+        expect(isolatedReceiptProblems(parsed.receipt, head)).not.toEqual([]);
+      });
+
+      test('a checkout that holds still keeps the commit it started at', async () => {
+        const parsed = await driftingRun(() => {});
+        expect(parsed.receipt.commit).toBe(head);
+        expect(parsed.receipt.clean).toBe(true);
+        expect(isolatedReceiptProblems(parsed.receipt, head)).toEqual([]);
+      });
+    });
+
+    describe('an isolated test no test:slow invocation admits is not receipted as passed', () => {
+      const interborough = {
+        name: '@lostgradient/interborough',
+        directory: 'applications/interborough',
+      };
+      const unadmitted = 'applications/interborough/tests/e2e/connect-host.integration.test.ts';
+      const admitted = 'applications/interborough/src/host/connect-host.integration.test.ts';
+      const packageText = readFileSync(
+        join(import.meta.dir, '../../applications/interborough/package.json'),
+        'utf8',
+      );
+      const run = async (changed: string[]) => {
+        const { runner } = fakeRunner({ changed });
+        const deps = {
+          ...dependencies(runner),
+          exists: () => true,
+          testPaths: () => changed,
+          workspaces: () => [...workspaces, interborough],
+          readText: (path: string) =>
+            path === 'applications/interborough/package.json' ? packageText : 'a\nb\n',
+        };
+        const result = await runChecks('/repo', { ...options, json: true }, deps);
+        return JSON.parse(result.output);
+      };
+
+      test('Interborough lanes admit neither invocation for a tests/e2e integration test', async () => {
+        const parsed = await run([unadmitted]);
+        expect(parsed.receipt.isolatedTests).toEqual([
+          { path: unadmitted, stage: 'tests:isolated', admitted: false },
+        ]);
+        const problems = isolatedReceiptProblems(parsed.receipt, head);
+        expect(problems).toHaveLength(1);
+        expect(problems[0]).toContain(unadmitted);
+        expect(problems[0]).toContain('no test:slow invocation');
+        expect(parsed.warnings.join('\n')).toContain(unadmitted);
+      });
+
+      test('a test one invocation admits is receipted and passes', async () => {
+        const parsed = await run([admitted]);
+        expect(parsed.receipt.isolatedTests).toEqual([
+          { path: admitted, stage: 'tests:isolated', admitted: true },
+        ]);
+        expect(isolatedReceiptProblems(parsed.receipt, head)).toEqual([]);
+      });
+
+      test('a workspace whose package.json cannot be read is not judged', async () => {
+        const { runner } = fakeRunner({ changed: [slow] });
+        const result = await runChecks(
+          '/repo',
+          { ...options, json: true },
+          { ...dependencies(runner), exists: () => true, testPaths: () => [slow] },
+        );
+        const [entry] = JSON.parse(result.output).receipt.isolatedTests;
+        expect(entry).toEqual({ path: slow, stage: 'tests:isolated' });
+      });
+    });
   });
 
   test('names the selected direct tests, and the first-run browser spec an editor change needs (COR-2926)', async () => {
@@ -935,6 +1187,50 @@ describe('run', () => {
     expect(await rejectionOf(run(['--nope'], { runner }, '/repo'))).toBeInstanceOf(UsageError);
     expect(await rejectionOf(run(['extra'], { runner }, '/repo'))).toBeInstanceOf(UsageError);
     expect(await rejectionOf(run(['--base'], { runner }, '/repo'))).toBeInstanceOf(UsageError);
+  });
+
+  test('--check-receipt reads a saved result against the delivered commit and fails a missing stage (COR-2918)', async () => {
+    const head = 'c'.repeat(40);
+    const directory = mkdtempSync(join(tmpdir(), 'focused-receipt-'));
+    try {
+      const saved = (stages: object[]) => {
+        const file = join(directory, `${stages.length}.json`);
+        writeFileSync(
+          file,
+          JSON.stringify({
+            receipt: {
+              commit: head,
+              clean: true,
+              isolatedTests: [
+                { path: 'packages/weft/src/a.slow.test.ts', stage: 'tests:isolated' },
+              ],
+              stages,
+            },
+          }),
+        );
+        return file;
+      };
+      const passing = await run(
+        ['--check-receipt', saved([{ name: 'tests:isolated', exitCode: 0 }]), '--head', head],
+        {},
+        '/repo',
+      );
+      expect(passing.code).toBe(0);
+      const missing = await run(['--check-receipt', saved([]), '--head', head], {}, '/repo');
+      expect(missing.code).toBe(1);
+      expect(missing.output).toContain('no tests:isolated result');
+      const unreadable = await run(
+        ['--check-receipt', join(directory, 'absent.json'), '--head', head],
+        {},
+        '/repo',
+      );
+      expect(unreadable.code).toBe(1);
+      expect(await rejectionOf(run(['--check-receipt', saved([])], {}, '/repo'))).toBeInstanceOf(
+        UsageError,
+      );
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
   });
 
   test('passes --base through and resolves the checkout from Git when no root is given', async () => {

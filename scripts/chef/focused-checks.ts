@@ -5,6 +5,7 @@
 //
 // Usage:
 //   bun scripts/chef/focused-checks.ts [--base <rev>] [--json] [--dry-run] [--no-tests] [--pull-request]
+//   bun scripts/chef/focused-checks.ts --check-receipt <saved --json result> --head <full SHA>
 //
 // `--no-tests` drops both test tiers and keeps the format, lint and type-check steps: the local
 // half of the `fast-track` skill, matching what the `fast-track` label leaves running in CI.
@@ -26,6 +27,11 @@
 //   tests:isolated  the same set through the `test:slow` lanes (`tests:isolated`,
 //                   `tests:root:isolated`), when it holds a *.integration.test.ts or
 //                   *.slow.test.ts file
+// A directly added or edited isolated test is accounted for in the result's `receipt` (COR-2918,
+// `isolated-receipt.ts`): the commit the checks ran at, whether the tree was clean, each isolated
+// test with its owning stage, and every isolated stage's exit. `--check-receipt` reads a saved
+// `--json` result against the commit being delivered and fails for a test whose stage is missing,
+// has no exit code, failed, ran at another commit or on a dirty tree.
 // The full test evidence is CI on the pushed branch, run once per batch and never waited on.
 // A change to a governed process document (AGENTS.md, .agents/skills, .claude/agents,
 // .codex/agents) also selects every `*.test.ts` under `scripts/` whose source names that
@@ -68,11 +74,21 @@ import { spawn } from 'node:child_process';
 import { existsSync, lstatSync, readFileSync } from 'node:fs';
 import { constants } from 'node:os';
 import { join } from 'node:path';
-import { SELECTION_VARIABLE, writeManifest, type Manifest } from '../affected-tests-manifest.ts';
+import {
+  narrowBunTestArguments,
+  SELECTION_VARIABLE,
+  writeManifest,
+  type Manifest,
+} from '../affected-tests-manifest.ts';
 import { ISOLATED_SUFFIXES } from '../affected-tests.ts';
 import { computedPathSpecs, computedPathTests } from '../computed-path-tests.ts';
 import { terminateProcessGroup } from '../process-group.ts';
 import { directoryGlob, workspaceParentDirectories } from '../workspace-directories.ts';
+import {
+  isolatedReceiptProblems,
+  type DeliveryReceipt,
+  type IsolatedTestReceipt,
+} from './isolated-receipt.ts';
 import {
   defaultRunner,
   describeError,
@@ -254,6 +270,79 @@ export function directManifest(
   if (Object.keys(manifest.workspaces).length === 0) return undefined;
   for (const entry of Object.values(manifest.workspaces)) entry.files.sort();
   return { manifest, filters: filters.toSorted(), root, isolated };
+}
+
+/**
+ * The isolated tests among `tests`, each with the stage that runs it: a test inside a package
+ * workspace runs in `tests:isolated`, any other in `tests:root:isolated`, as `directManifest` and
+ * `planSteps` route them. A test under `scripts/browser-fixtures` has no stage here.
+ */
+function isolatedTestReceipts(
+  tests: readonly string[],
+  workspaces: readonly WorkspaceReference[],
+  readText: (path: string) => string | undefined = () => undefined,
+): IsolatedTestReceipt[] {
+  return tests
+    .filter(
+      (test) =>
+        !test.startsWith(browserFixtures) &&
+        ISOLATED_SUFFIXES.some((suffix) => test.endsWith(suffix)),
+    )
+    .map((path) => {
+      const owner = workspaceOf(path, workspaces);
+      const packaged = owner !== undefined && !owner.directory.startsWith('scripts/');
+      if (!packaged) return { path, stage: 'tests:root:isolated' } as const;
+      const admitted = laneAdmits(
+        readText(`${owner.directory}/package.json`),
+        path.slice(owner.directory.length + 1),
+        owner.directory,
+      );
+      return {
+        path,
+        stage: 'tests:isolated',
+        ...(admitted === undefined ? {} : { admitted }),
+      } as const;
+    })
+    .toSorted((a, b) => a.path.localeCompare(b.path));
+}
+
+/**
+ * Whether a workspace's `test:slow` script runs `file` (relative to the workspace directory): some
+ * `bun-test-selected.ts` invocation in it must admit the file, because that wrapper treats a
+ * selection it narrows to nothing as a successful no-op. `undefined` when the package or script
+ * cannot be read, which is no verdict.
+ */
+function laneAdmits(
+  packageText: string | undefined,
+  file: string,
+  directory: string,
+): boolean | undefined {
+  let script: unknown;
+  try {
+    script = (JSON.parse(packageText ?? '') as { scripts?: Record<string, unknown> }).scripts?.[
+      'test:slow'
+    ];
+  } catch {
+    return undefined;
+  }
+  if (typeof script !== 'string') return undefined;
+  const invocations = script
+    .split('&&')
+    .map((part) =>
+      part
+        .trim()
+        .split(/\s+/)
+        .map((token) => token.replaceAll(/['"]/gu, '')),
+    )
+    .map((tokens) => ({
+      tokens,
+      at: tokens.findIndex((token) => token.endsWith('bun-test-selected.ts')),
+    }))
+    .filter(({ at }) => at !== -1);
+  if (invocations.length === 0) return undefined;
+  return invocations.some(
+    ({ tokens, at }) => narrowBunTestArguments(tokens.slice(at + 1), [file], directory) !== null,
+  );
 }
 
 /** Whether a test's source launches a browser itself, with no environment gate in front of it. */
@@ -643,6 +732,64 @@ export function broaderObligations(browserTests: readonly string[]): string[] {
   return obligations;
 }
 
+/** What one isolated stage did, in a few words for the result line. */
+function stageOutcome(receipt: DeliveryReceipt, stage: string): string {
+  const step = receipt.stages.find((entry) => entry.name === stage);
+  if (step === undefined) return 'not planned';
+  if (step.hung === true) return 'hung';
+  if (step.signal !== undefined) return `killed by ${step.signal}`;
+  return step.exitCode === null ? 'not run' : `exit ${step.exitCode}`;
+}
+
+/** The commit and tree state of a checkout at one moment; `''` and `false` when unreadable. */
+interface CheckoutState {
+  commit: string;
+  clean: boolean;
+}
+
+function readCheckout(runner: Runner, root: string): CheckoutState {
+  try {
+    return {
+      commit: gitLines(runner, root, ['rev-parse', 'HEAD'])[0] ?? '',
+      clean: gitLines(runner, root, ['status', '--porcelain']).length === 0,
+    };
+  } catch {
+    return { commit: '', clean: false };
+  }
+}
+
+/**
+ * The receipt the delivery gate reads (`isolated-receipt.ts`): the commit the checks ran at, whether
+ * the tree matched it (both read before the first step and again after the last; a checkout that
+ * changed in between vouches for nothing), the directly selected isolated tests and every isolated stage's outcome. A
+ * commit or tree the runner cannot read gives `''` and `false`, which never vouch for a test.
+ */
+function buildReceipt(
+  started: CheckoutState,
+  ended: CheckoutState,
+  isolatedTests: readonly IsolatedTestReceipt[],
+  results: readonly StepResult[],
+): DeliveryReceipt {
+  // The results belong to the checkout the steps started in; one that moved or turned dirty by the
+  // end tested nothing a single commit can vouch for.
+  const held = started.commit !== '' && started.commit === ended.commit;
+  const commit = held ? started.commit : '';
+  const clean = held && started.clean && ended.clean;
+  return {
+    commit,
+    clean,
+    isolatedTests,
+    stages: results
+      .filter((step) => step.name.endsWith(':isolated'))
+      .map(({ name, exitCode, signal, hung }) => ({
+        name,
+        exitCode,
+        ...(signal === undefined ? {} : { signal }),
+        ...(hung === undefined ? {} : { hung }),
+      })),
+  };
+}
+
 /** Plan, and unless `dryRun`, run the focused checks for the change at `root`. */
 export async function runChecks(
   root: string,
@@ -725,6 +872,9 @@ export async function runChecks(
     candidates.filter((path) => !browserTests.includes(path)),
     workspaces,
   );
+  // `--no-tests` still names the isolated tests the change selects, so the receipt shows their stage
+  // missing instead of listing none.
+  const selectedTests = candidates.filter((path) => !browserTests.includes(path));
   const direct: DirectSelection | undefined =
     selected === undefined || options.noTests === true
       ? undefined
@@ -757,6 +907,7 @@ export async function runChecks(
   if (options.pullRequest && !steps.some((step) => step.name === 'lint:root'))
     broader.unshift('lint:root on the pull request must pass before merging.');
   const results: StepResult[] = [];
+  const started = readCheckout(runner, root);
   for (const step of steps) {
     const command = step.command.join(' ');
     if (options.dryRun) {
@@ -773,6 +924,13 @@ export async function runChecks(
         : { name: step.name, command, exitCode: null, ...ended },
     );
   }
+  const isolatedTests = isolatedTestReceipts(selectedTests, workspaces, readText);
+  for (const test of isolatedTests)
+    if (test.admitted === false)
+      warnings.push(
+        `${test.path} is admitted by no test:slow invocation of its workspace, so the lane never runs it (bun-test-selected.ts reports that as success); it is not receipted as passed.`,
+      );
+  const receipt = buildReceipt(started, readCheckout(runner, root), isolatedTests, results);
   const failed = results.filter((step) => step.exitCode !== null && step.exitCode !== 0);
   const killed = results.filter((step) => step.signal !== undefined);
   const hung = results.filter((step) => step.hung === true);
@@ -786,6 +944,7 @@ export async function runChecks(
         ok,
         steps: results,
         warnings,
+        receipt,
         directTests: directPaths,
         broaderObligations: broader,
       }),
@@ -800,6 +959,13 @@ export async function runChecks(
       }`;
   const lines = [
     ...warnings.map((warning) => `focused-checks: warning: ${warning}`),
+    ...(receipt.isolatedTests.length > 0
+      ? [
+          `focused-checks: ${receipt.isolatedTests.length} isolated test(s) at ${receipt.commit === '' ? 'an unknown commit' : receipt.commit}${receipt.clean ? '' : ' (working tree not clean)'}: ${receipt.isolatedTests
+            .map(({ path, stage }) => `${path} (${stage}: ${stageOutcome(receipt, stage)})`)
+            .join(', ')}`,
+        ]
+      : []),
     ...(directPaths.length > 0
       ? [`focused-checks: ${directPaths.length} direct test(s) selected: ${directPaths.join(', ')}`]
       : []),
@@ -821,19 +987,52 @@ function worktreeRoot(runner: Runner): string {
   return result.stdout.trim();
 }
 
+/**
+ * `--check-receipt`: read the `--json` result a worker saved and say whether its isolated tests
+ * passed at `head`. Exit 0 when each did or none was directly edited, 1 otherwise.
+ */
+function checkReceiptFile(file: string, head: string): FocusedResult {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(readFileSync(file, 'utf8'));
+  } catch (error) {
+    return {
+      code: 1,
+      output: `focused-checks: could not read the receipt ${file} (${describeError(error)}).`,
+    };
+  }
+  const receipt =
+    typeof parsed === 'object' && parsed !== null
+      ? (parsed as { receipt?: unknown }).receipt
+      : undefined;
+  const problems = isolatedReceiptProblems(receipt, head);
+  return problems.length === 0
+    ? { code: 0, output: `focused-checks: the receipt vouches for every isolated test at ${head}.` }
+    : {
+        code: 1,
+        output: problems.map((problem) => `focused-checks: receipt: ${problem}`).join('\n'),
+      };
+}
+
 export async function run(
   argv: string[],
   dependencies: FocusedDependencies = {},
   root?: string,
 ): Promise<FocusedResult> {
   const parsed = parseOptions(argv, {
-    values: ['base'],
+    values: ['base', 'check-receipt', 'head'],
     flags: ['json', 'dry-run', 'no-tests', 'pull-request'],
   });
   if (parsed.positionals.length > 0)
     throw new UsageError(
-      'Usage: focused-checks.ts [--base <rev>] [--json] [--dry-run] [--no-tests] [--pull-request]',
+      'Usage: focused-checks.ts [--base <rev>] [--json] [--dry-run] [--no-tests] [--pull-request]\n       focused-checks.ts --check-receipt <result.json> --head <full SHA>',
     );
+  const receiptFile = parsed.values['check-receipt'];
+  if (receiptFile !== undefined) {
+    const head = parsed.values['head'];
+    if (head === undefined) throw new UsageError('--check-receipt needs --head <full SHA>.');
+    return checkReceiptFile(receiptFile, head);
+  }
   return runChecks(
     root ?? worktreeRoot(dependencies.runner ?? defaultRunner),
     {
