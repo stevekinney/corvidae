@@ -270,6 +270,9 @@ test.describe('the long turn beside the chat list (21o, 21p, 21q)', () => {
     await expect(rail(page).locator('.cinder-tool-call-rail__summary')).toHaveText(
       /^\s*Used 30 tools\s*1 failed\s*1 waiting on you\s*18s\s*$/,
     );
+    await expect(rail(page).locator('.cinder-tool-call-rail__footnote')).toHaveText(
+      'Failures and calls that need you stay visible wherever they fall. Counts reflect this turn only.',
+    );
     // The rail: the first three calls, one fold of the twenty-four between, then the failed call,
     // the approved one and the one that waits.
     await expect(railRows(page)).toHaveCount(6);

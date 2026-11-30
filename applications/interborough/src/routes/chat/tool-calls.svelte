@@ -97,6 +97,10 @@
     })),
   );
   const running = $derived(entries.some((entry) => entry.state === 'running'));
+  // A group is one contiguous run of this turn's tool rows. Cinder keeps failed and waiting rows
+  // outside its fold, so the explanation belongs only on the rail (three or more calls), not on
+  // one or two plain rows.
+  const footnote = $derived(calls.length >= 3 ? CHAT_COPY.tools.railFootnote : undefined);
 
   function toggleDetails(callId: string): void {
     const next = new Set(openDetails);
@@ -119,6 +123,7 @@
     {running}
     {duration}
     {endLabel}
+    {footnote}
     label={CHAT_COPY.tools.railLabel}
     labels={{ retry: 'Retry this step' }}
     {selectedId}
