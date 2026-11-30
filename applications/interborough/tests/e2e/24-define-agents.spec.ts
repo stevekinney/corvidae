@@ -236,6 +236,18 @@ test.describe('a new agent', () => {
     await expect(
       page.getByTestId('agent-try-panel').getByRole('heading', { level: 2, name: copy.try.title }),
     ).toBeVisible();
+    await captureForDesignReview(page, {
+      route: '/agents/new',
+      state: 'COR-2428-new-agent-first-viewport',
+      source: '24-define-agents.spec.ts',
+    });
+    await page.setViewportSize({ width: 375, height: 812 });
+    await expect(page.getByRole('textbox', { name: /^Instructions/ })).toBeVisible();
+    await captureForDesignReview(page, {
+      route: '/agents/new',
+      state: 'COR-2428-new-agent-first-viewport-phone',
+      source: '24-define-agents.spec.ts',
+    });
   });
 
   for (const width of WIDTHS) {
