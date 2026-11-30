@@ -20,10 +20,12 @@ Invoking this skill is an explicit owner instruction for the current change: it 
 Run this instead of the full focused checks:
 
 ```bash
-bun scripts/chef/focused-checks.ts --pull-request --no-tests
+bun scripts/chef/focused-checks.ts --no-tests
 ```
 
-It runs Prettier on changed files and lint and type-check for changed workspaces and their dependents. Root tooling and CI changes keep local root lint. Routine changes get root lint from the pull request's `Format and root checks` job before merging. Fix every failure it reports.
+It runs Prettier on changed files, `bun run lint:root`, and lint and type-check for changed workspaces and their dependents. Root lint runs here because a pull request without the `ci` label gets no hosted CI, so nothing else would run it. Fix every failure it reports.
+
+Only when the pull request carries `ci`, so that its exact head will get the hosted `Format and root checks` job, use `bun scripts/chef/focused-checks.ts --pull-request --no-tests`, which leaves routine root lint to that job.
 
 Skip, for this change:
 
