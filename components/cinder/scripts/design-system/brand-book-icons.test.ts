@@ -25,11 +25,8 @@ function vocabulary(): [string, string][] {
 }
 
 describe('brand book icons', () => {
-  test('reads a non-empty vocabulary from the icon module', () => {
-    expect(vocabulary().length).toBeGreaterThan(0);
-  });
-
   test('names every noun of the curated vocabulary with its glyph', () => {
+    expect(vocabulary()).not.toHaveLength(0);
     for (const [noun, glyph] of vocabulary()) {
       expect(section, `${noun} (${glyph})`).toContain(`\`${noun}\` (\`${glyph}\`)`);
     }

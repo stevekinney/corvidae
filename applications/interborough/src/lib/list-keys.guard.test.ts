@@ -1,8 +1,8 @@
 /**
  * A keyed `{#each}` over server records without a unique id must key through `keyedByOccurrence`
  * (`list-keys.ts`): a key built from record fields collides when the server reports two records
- * alike, and Svelte then throws and takes the view down. This fails on any keyed list whose key is built from several fields unless its uniqueness is
- * argued in `UNIQUE_COMPOSITE_KEYS`.
+ * alike, and Svelte then throws and takes the view down. This fails on any keyed list whose key is
+ * built from several fields unless its uniqueness is argued in `UNIQUE_COMPOSITE_KEYS`.
  */
 import { describe, expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';

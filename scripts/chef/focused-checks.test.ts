@@ -1,5 +1,13 @@
 import { describe, expect, test } from 'bun:test';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { rejectionOf } from '../../testing/testing/src/helpers/promise-outcome.ts';
@@ -11,8 +19,6 @@ import {
   directTests,
   FILE_LIMIT,
   FIXTURE_SPEC_LIMIT,
-  FIXTURE_SPECS_COMMAND,
-  FIXTURE_SUITE_COMMAND,
   fixtureSpecAdvice,
   launchesBrowser,
   LINE_LIMIT,
@@ -29,6 +35,20 @@ import {
   type WorkspaceReference,
 } from './focused-checks.ts';
 import type { Runner } from './process-runner.ts';
+
+test('design review documents scoped CI merge evidence, nightly suites and one named local capture', () => {
+  const root = new URL('../../.agents/skills/design-review/', import.meta.url);
+  for (const file of ['SKILL.md', 'references/capture.md']) {
+    const documentation = readFileSync(new URL(file, root), 'utf8');
+    expect(documentation).toContain('hosted scoped comparison');
+    expect(documentation).toContain('scheduled `main.yml`');
+    expect(documentation).toContain("bun scripts/design-review-capture.ts --grep '<named spec>'");
+  }
+  const capture = readFileSync(new URL('references/capture.md', root), 'utf8');
+  expect(capture).toContain(
+    'gh workflow run design-review-compare.yml --ref <branch> -f ref=<sha> -f specification=<name.spec.ts>',
+  );
+});
 
 const workspaces: WorkspaceReference[] = [
   { name: '@lostgradient/weft', directory: 'packages/weft' },
@@ -310,7 +330,6 @@ describe('direct test selection', () => {
     for (const name of [
       'scripts/process-docs-budget.test.ts',
       'scripts/process-docs-references.test.ts',
-      'scripts/chef/brief.test.ts',
     ])
       expect(selected, name).toContain(name);
   });
@@ -386,9 +405,9 @@ describe('fixture spec advice', () => {
   test('names the specs whose file or source names a changed Cinder component, without the sweep', () => {
     const advice = fixtureSpecAdvice([cinder('citation')], specs);
     expect(advice).toContain(
-      `${FIXTURE_SPECS_COMMAND} chat-harness.playwright.ts citation.playwright.ts\``,
+      'bun scripts/chef/targeted-run.ts --fixture-spec scripts/browser-fixtures/tests/chat-harness.playwright.ts --fixture-spec scripts/browser-fixtures/tests/citation.playwright.ts',
     );
-    expect(advice).toContain('workers never run a browser on the host');
+    expect(advice).not.toContain('playwright test');
   });
 
   test('matches a file name on whole words, so butt is not button', () => {
@@ -401,43 +420,55 @@ describe('fixture spec advice', () => {
   test('names a Chat change by the specs with chat in their file name', () => {
     const advice = fixtureSpecAdvice(['components/chat/src/lib/components/chat/chat.css'], specs);
     expect(advice).toContain(
-      `${FIXTURE_SPECS_COMMAND} chat-claim-sources.playwright.ts chat-harness.playwright.ts\``,
+      '--fixture-spec scripts/browser-fixtures/tests/chat-claim-sources.playwright.ts --fixture-spec scripts/browser-fixtures/tests/chat-harness.playwright.ts',
     );
   });
 
   test('names an Editor change by its component directory', () => {
     const changed = ['components/editor/src/lib/components/markdown-editor/toolbar.svelte'];
     expect(fixtureSpecAdvice(changed, specs)).toContain(
-      `${FIXTURE_SPECS_COMMAND} markdown-editor-toolbar.playwright.ts\``,
+      '--fixture-spec scripts/browser-fixtures/tests/markdown-editor-toolbar.playwright.ts',
     );
   });
 
-  test('asks for the whole suite when Cinder styles, tokens or shared code change', () => {
+  test('scopes shared Cinder styles, tokens and code to affected fixture slugs in CI', () => {
     for (const path of ['styles/foundation.css', 'tokens/space.ts', '_internal/frame.svelte']) {
       const advice = fixtureSpecAdvice(
         [`components/cinder/src/${path}`, cinder('citation')],
         specs,
       );
-      expect(advice).toContain(`\`${FIXTURE_SUITE_COMMAND}\``);
-      expect(advice).not.toContain(FIXTURE_SPECS_COMMAND);
+      expect(advice).toContain(
+        'bun scripts/chef/targeted-run.ts --fixture-components <affected-slug>[,<affected-slug>...]',
+      );
+      expect(advice).toContain('comma-separated affected fixture slugs');
+      expect(advice).toContain('scheduled `main.yml`');
+      expect(advice).not.toContain('--fixture-spec');
+      expect(advice).not.toContain('playwright test');
     }
   });
 
-  test('asks for the whole suite above the limit, and when no spec names the change', () => {
+  test('names affected Cinder slugs when the selected specs exceed the limit', () => {
     const many = new Map(
       Array.from({ length: FIXTURE_SPEC_LIMIT + 1 }, (_, index) => [
         `card-${index}.playwright.ts`,
         '',
       ]),
     );
-    expect(fixtureSpecAdvice([cinder('card')], many)).toContain(
-      `which ${FIXTURE_SPEC_LIMIT + 1} fixture specs name`,
-    );
+    const advice = fixtureSpecAdvice([cinder('card')], many);
+    expect(advice).toContain(`which ${FIXTURE_SPEC_LIMIT + 1} fixture specs name`);
+    expect(advice).toContain('bun scripts/chef/targeted-run.ts --fixture-components card`');
+    expect(advice).not.toContain('playwright test');
     const atLimit = new Map([...many].slice(0, FIXTURE_SPEC_LIMIT));
-    expect(fixtureSpecAdvice([cinder('card')], atLimit)).toContain(FIXTURE_SPECS_COMMAND);
-    const none = fixtureSpecAdvice(['components/chat/src/lib/a.svelte'], new Map());
-    expect(none).toContain('which no fixture spec names');
-    expect(none).toContain(FIXTURE_SUITE_COMMAND);
+    expect(fixtureSpecAdvice([cinder('card')], atLimit)).toContain(
+      '--fixture-spec scripts/browser-fixtures/tests/card-0.playwright.ts',
+    );
+  });
+
+  test('gives a component scope template when no spec names the change', () => {
+    const advice = fixtureSpecAdvice(['components/chat/src/lib/a.svelte'], new Map());
+    expect(advice).toContain('which no fixture spec names');
+    expect(advice).toContain('--fixture-components <affected-slug>[,<affected-slug>...]');
+    expect(advice).not.toContain('playwright test');
   });
 });
 
@@ -742,7 +773,12 @@ describe('runChecks', () => {
     };
     const result = await runChecks('/repo', { ...options, json: true }, deps);
     const parsed = JSON.parse(result.output);
-    expect(parsed.warnings).toEqual([expect.stringContaining('citation.playwright.ts')]);
+    expect(parsed.warnings).toEqual([
+      expect.stringContaining(
+        'bun scripts/chef/targeted-run.ts --fixture-spec scripts/browser-fixtures/tests/citation.playwright.ts',
+      ),
+    ]);
+    expect(result.output).not.toContain('playwright test');
     expect(deps.executed.some((command) => command.includes('playwright test'))).toBe(false);
     expect(result.code).toBe(0);
   });

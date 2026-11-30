@@ -166,6 +166,8 @@ test('fully composed host captures its routes and its engine discovery catalog',
     expect(keys).toContain('* /bureau/*');
     const bureauRoute = host.routeInventory.find((entry) => entry.key === '* /bureau/*');
     expect(bureauRoute?.resourceClass).toBeNull();
+    // One child per operation the Bureau handler serves, including `bureau.workflows.concurrency`
+    // (COR-2433) and `bureau.runs.compare` (COR-2544).
     const operations = bureauRoute?.children?.filter((entry) => entry.kind === 'operation') ?? [];
     expect(operations.some((entry) => entry.key === 'bureau.agents.definitions.addreference')).toBe(
       true,
