@@ -31,7 +31,8 @@ const SOURCE = 'run-page-states.spec.ts';
 const WIDTHS = [1280, 375] as const;
 const RUN_AGAIN_DESKTOP_WIDTHS = [1280, 1920] as const;
 const RUN_AGAIN_PHONE_WIDTHS = [320, 375] as const;
-const SINCE_HELP = 'Only include changes merged after this date. Defaults to the last release.';
+const SINCE_HELP =
+  'Only include changes merged after this date. Leave empty to start from the last release.';
 const SAFE_FAILURE_FRAME = 'failed ([path]/workflow-agent-step.ts:56:23)';
 
 /** Opens `path` at `width` and waits until the run's header says its status. */
