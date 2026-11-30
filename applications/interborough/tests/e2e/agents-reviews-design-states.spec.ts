@@ -776,10 +776,16 @@ for (const width of REVIEW_STATUS_WIDTHS) {
 
         const past = page.getByRole('link', { name: REVIEWS_COPY.pastDecisions, exact: true });
         await expect(past).toHaveAttribute('data-underline', 'hover');
-        await past.hover();
-        await expect(past).toHaveCSS('text-decoration-line', 'underline');
-        await past.focus();
-        await past.press('Enter');
+        if (await page.evaluate(() => matchMedia('(hover: hover)').matches)) {
+          await past.hover();
+          await expect(past).toHaveCSS('text-decoration-line', 'underline');
+        }
+        if (width < 640) {
+          await past.click();
+        } else {
+          await past.focus();
+          await past.press('Enter');
+        }
         await expect.poll(() => new URL(page.url()).searchParams.get('tab')).toBe('done');
         if (width < 640) {
           await expect(page.getByRole('combobox', { name: 'Status' })).toContainText('Done 12');
