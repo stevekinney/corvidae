@@ -16,9 +16,9 @@ import {
   applyScheduleFleetFrame,
 } from '../../lib/live-source/cache-integration.ts';
 import type { FleetEventFrame } from '../../lib/live-source/fleet-event-source.svelte.ts';
+import { AUTHORIZATION_SCOPES, principalQueryScope } from '../../lib/scopes.svelte.ts';
 import ScheduleLastFireHarness from './schedule-last-fire-test-harness.test-harness.svelte';
 import { scheduleRunHistoryQueryKey } from './schedule-queries.ts';
-import { AUTHORIZATION_SCOPES, principalQueryScope } from '../../lib/scopes.svelte.ts';
 
 const harnessPrincipal = { scopes: AUTHORIZATION_SCOPES, unauthenticatedAccess: null };
 
@@ -239,9 +239,7 @@ describe('ScheduleLastFire as the schedule fires again', () => {
       },
     });
     await waitFor(() =>
-      expect(queryClient?.getQueryState(scopedHistoryKey('nightly'))?.status).toBe(
-        'success',
-      ),
+      expect(queryClient?.getQueryState(scopedHistoryKey('nightly'))?.status).toBe('success'),
     );
     expect(textOf(container)).toMatch(/^Last run [A-Z][a-z]{2} \d{1,2}$/);
     history.runs = [run('run-1', 'running', 1_000)];
