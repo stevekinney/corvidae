@@ -41,12 +41,10 @@ import { seedWorkflowRevisions } from '../../fixtures/workflow-revisions.ts';
 import { seed, workflows } from '../../fixtures/workflows.ts';
 import { browserStartupDiagnostics } from '../../scripts/browser-startup-diagnostics.ts';
 import { buildApplication, PACKAGE_DIRECTORY } from '../../scripts/build.ts';
-import {
-  browserQualification,
-  endToEndBuildDirectory,
-} from '../../scripts/environment-configuration.ts';
+import { browserQualification } from '../../scripts/environment-configuration.ts';
 import { assertPreparedBrowserBuild, readSourceInfo } from '../../src/host/build-info.ts';
 import { bindHome, enableDemoPlugin } from '../../src/host/demo-plugin-home.ts';
+import { processEnvironment } from '../../src/host/environment-configuration.ts';
 import { startHost, type Host } from '../../src/host/host.ts';
 import { workspacePlugins } from '../../src/host/plugins.ts';
 import { fakeProvider, writeProviderHome } from '../../src/host/stub-provider.ts';
@@ -156,7 +154,7 @@ process.on('SIGTERM', handleStartupSignal);
 exitWhenOrphaned();
 
 const scratch = await mkdtemp(join(tmpdir(), 'interborough-e2e-'));
-const preparedBuild = endToEndBuildDirectory();
+const preparedBuild = processEnvironment()['INTERBOROUGH_E2E_BUILD_DIRECTORY'] || undefined;
 const buildDirectory = preparedBuild ?? join(scratch, 'build');
 if (preparedBuild === undefined) {
   // Direct Playwright invocations still build their own application.
