@@ -16,7 +16,7 @@
  * After every row the published invariant of COR-2166 is read again: a listener's `retryAt` is
  * non-null exactly while a retry timer is armed.
  */
-import { mkdtemp, readFile, rm, unlink, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm, unlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
