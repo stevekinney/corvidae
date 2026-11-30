@@ -749,7 +749,7 @@ export function computeVisualEvidencePlan(
   const changedCaptures = changed.filter((path) => captureSpecs.includes(path));
   for (const path of changedCaptures) selected.set(specification(path), 'changed-capture');
   const ownedRoutes = changedCaptures.flatMap((path) => capturedRoutes(context.read(path) ?? ''));
-  const requiredPatterns = new Set<string>();
+  const requiredPatterns = new Map<string, Set<string>>();
   for (const path of changed) {
     if (!path.startsWith('applications/interborough/src/') || TEST_FILE.test(path)) continue;
     const directory = path.startsWith(INTERBOROUGH_ROUTES)
@@ -763,8 +763,13 @@ export function computeVisualEvidencePlan(
     for (const pattern of patterns) {
       // An owner capture narrows only the route it actually renders, and a reviewer must still
       // confirm that the changed behavior is visible there. Other routes retain their consumers.
-      if (ownedRoutes.some((route) => routeMatches(pattern, route))) reviewPaths.add(path);
-      else requiredPatterns.add(pattern);
+      if (ownedRoutes.some((route) => routeMatches(pattern, route))) {
+        reviewPaths.add(path);
+        continue;
+      }
+      const files = requiredPatterns.get(pattern) ?? new Set<string>();
+      files.add(path);
+      requiredPatterns.set(pattern, files);
     }
   }
 
@@ -774,13 +779,19 @@ export function computeVisualEvidencePlan(
         (path) => path.startsWith(E2E_DIRECTORY) && path.endsWith('.spec.ts'),
       )
     : captureSpecs;
+  const matchedPatterns = new Set<string>();
   for (const path of routeSources) {
     const source = context.read(path) ?? '';
     const routes = fallbackToNavigation ? navigatedRoutes(source) : capturedRoutes(source);
-    if (
-      routes.some((route) => [...requiredPatterns].some((pattern) => routeMatches(pattern, route)))
-    )
+    for (const pattern of requiredPatterns.keys()) {
+      if (!routes.some((route) => routeMatches(pattern, route))) continue;
+      matchedPatterns.add(pattern);
       selected.set(specification(path), selected.get(specification(path)) ?? 'route-consumer');
+    }
+  }
+  for (const [pattern, files] of requiredPatterns) {
+    if (matchedPatterns.has(pattern)) continue;
+    for (const path of files) reviewPaths.add(path);
   }
   return {
     comparisons: [...selected]

@@ -678,6 +678,41 @@ test('an edited Reviews capture never removes Schedules evidence from a mixed ch
   });
 });
 
+test('requires a review witness for a registered route with an unresolved capture', () => {
+  const plugin = 'applications/interborough/src/routes/plugin-page/index.svelte';
+  const sources = new Map([
+    [
+      'applications/interborough/src/app/routes.ts',
+      `{
+        pattern: '/plugins/:plugin/*',
+        load: () => import('../routes/plugin-page/index.svelte'),
+      },
+      {
+        pattern: '/reviews',
+        load: () => import('../routes/reviews/index.svelte'),
+      },`,
+    ],
+    [
+      'applications/interborough/tests/e2e/plugin-page.spec.ts',
+      'captureForDesignReview(page, { route: PAGE_ROUTE })',
+    ],
+    [
+      'applications/interborough/tests/e2e/reviews.spec.ts',
+      "captureForDesignReview(page, { route: '/reviews' })",
+    ],
+  ]);
+  const context: EvidenceContext = {
+    paths: new Set(sources.keys()),
+    knownSlugs: new Set(),
+    read: (path) => sources.get(path),
+    selectUnitTests: () => [],
+  };
+  expect(computeVisualEvidencePlan([plugin], context)).toEqual({
+    comparisons: [],
+    review_paths: [plugin],
+  });
+});
+
 test.each([
   'applications/interborough/src/app/list-page-empty.svelte',
   'applications/interborough/src/app/copy/view-pages.ts',
