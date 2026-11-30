@@ -680,6 +680,9 @@ test('a deployment with a remote worker that stopped answering lists it second, 
   );
   await page.goto('/health');
   await expect(attentionRows(page)).toHaveCount(4);
+  await expect(
+    page.locator('main [data-activity]').filter({ hasText: 'Run finished, Refund order 4472' }),
+  ).toHaveCount(1);
   await captureForDesignReview(page, {
     route: '/health',
     state: 'worker-disconnected',
