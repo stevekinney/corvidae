@@ -1161,7 +1161,7 @@ describe('Table data display', () => {
     const text = requiredInstance(cells[0]?.querySelector('.cinder-table__cell-text'), HTMLElement);
     // The full text is in the DOM and in a tooltip a focus opens, so nothing is lost when it is clipped.
     expect(text.hasAttribute('title')).toBe(false);
-    expect(text.getAttribute('tabindex')).toBe('0');
+    await waitFor(() => expect(text.getAttribute('tabindex')).toBe('0'));
     expect(text.textContent?.trim()).toBe(longValue);
     await fireEvent.focus(text);
     await waitFor(() =>

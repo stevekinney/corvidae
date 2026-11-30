@@ -99,8 +99,22 @@ jobs:
         if: ${{ !cancelled() }}
       - run: bunx turbo run //#test:browser-fixtures
         if: ${{ !cancelled() }}
+      # Prettier's content cache keys each file on its contents, the Prettier and Node.js versions
+      # and the resolved options, but not on plugin or TypeScript versions, so the lockfile's hash
+      # scopes it: a dependency change starts cold. Without it, every run re-formats every file.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: ${{ !cancelled() }}
+        with:
+          path: node_modules/.cache/prettier
+          key: prettier/${{ runner.os }}/${{ hashFiles('bun.lock') }}/${{ github.sha }}
+          restore-keys: prettier/${{ runner.os }}/${{ hashFiles('bun.lock') }}/
       - run: bun run format:check
         if: ${{ !cancelled() }}
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: ${{ !cancelled() }}
+        with:
+          path: node_modules/.cache/prettier
+          key: prettier/${{ runner.os }}/${{ hashFiles('bun.lock') }}/${{ github.sha }}
       - run: bun run audit
         if: ${{ !cancelled() }}
       # JUnit is required aggregate evidence, not a best-effort diagnostic upload.

@@ -35,7 +35,10 @@ type Options = {
   notifyGrantRevoked?: (grantId: string) => Promise<void>;
   /**
    * Dependencies for resolving and fetching a URL-form client ID metadata document.
-   * Workers should supply their DNS resolver here because they do not expose a local resolver.
+   * Under workerd the default is `createDnsOverHttpsLookup()`, which resolves the complete A and
+   * AAAA set over DNS over HTTPS (the hostname goes to the DNS endpoint's operator); elsewhere it
+   * is the system resolver. A supplied `lookupImpl` is always used as given and must return the
+   * complete address set.
    */
   clientMetadataDocumentFetch?: ClientMetadataDocumentFetchDependencies;
 };

@@ -516,6 +516,16 @@ test('a deployment with a remote worker that stopped answering lists it second, 
   await expect(action(page, 1, 'View worker')).toContainClass('button-variant-secondary');
   await expect(attentionRows(page).nth(2)).toContainText('Storage is over its warning level');
   await expect(attentionRows(page).nth(3)).toContainText('Daily summary missed 4 runs');
+  await expect(page.getByRole('tab', { name: 'Workers 1 needs attention' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Storage 1 needs attention' })).toBeVisible();
+  await page.setViewportSize({ width: 375, height: 812 });
+  const section = page.getByRole('combobox', { name: 'Section' });
+  await expect(section).toBeVisible();
+  await section.click();
+  await expect(page.getByRole('option', { name: 'Workers 1 needs attention' })).toBeVisible();
+  await expect(page.getByRole('option', { name: 'Storage 1 needs attention' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.setViewportSize({ width: 1280, height: 900 });
   // The checks say the same four problems.
   await page.goto('/health?advanced=open');
   await expect(page.getByTestId('advanced-diagnostics')).toContainText(

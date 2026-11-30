@@ -47,6 +47,7 @@ import { TEXT_ECHO_AGENT_NAME } from './text-echo-agent.ts';
 import { createWorkflowFile, removeWorkflow } from './workflow-support.ts';
 
 const WIDTHS = designReviewCaptureDirectory() === undefined ? [375, 1280] : [1280, 768, 375];
+const REVIEW_STATUS_WIDTHS = [1920, 1280, 768, 375, 320] as const;
 const SOURCE = 'agents-reviews-design-states.spec.ts';
 const AGENTS_LIST_METHOD = 'bureau.agents.list';
 const settingsCopy = AGENT_PAGE_COPY.settings;
@@ -352,7 +353,7 @@ for (const width of [375, 1280]) {
   });
 }
 
-for (const width of WIDTHS) {
+for (const width of REVIEW_STATUS_WIDTHS) {
   test.describe(`/agents design states at ${width} pixels`, () => {
     test(`/agents/:agent/hooks keeps its loaded result and holds Edit after a refresh fails at ${width} pixels`, async ({
       page,
@@ -1046,10 +1047,67 @@ for (const width of WIDTHS) {
       await expect(yesterdayRow).toContainText('Denied by you');
       await expect(yesterdayRow).toContainText(/11:05\s*AM/);
       await expect(yesterdayRow).toContainText('Tool runner');
+      const viewportFits = await page
+        .locator('main.weft-shell-outlet')
+        .evaluate((outlet) => outlet.scrollWidth <= outlet.clientWidth);
+      expect(viewportFits).toBe(true);
+      const todayLayout = await todayRow.evaluate((row) => {
+        const status = row.querySelector<HTMLElement>('.cinder-selectable-row__status');
+        const title = row.querySelector<HTMLElement>('.cinder-selectable-row__title');
+        const time = row.querySelector<HTMLElement>('.cinder-selectable-row__time');
+        const description = row.querySelector<HTMLElement>('.cinder-selectable-row__description');
+        if (!status || !title || !time || !description) {
+          throw new Error('The review status row is incomplete.');
+        }
+        const box = (element: HTMLElement) => element.getBoundingClientRect();
+        const statusBox = box(status);
+        const titleBox = box(title);
+        return {
+          rowFits: row.scrollWidth <= row.clientWidth,
+          status: statusBox,
+          title: titleBox,
+          titleText: title.textContent,
+          titleFits: title.scrollWidth <= title.clientWidth,
+          time: box(time),
+          description: box(description),
+          compact: Math.abs(statusBox.left - titleBox.left) < 1,
+        };
+      });
+      expect(todayLayout.rowFits).toBe(true);
+      expect(todayLayout.titleText?.trim()).toBe('Refund order 4472 for $18.50?');
+      expect(todayLayout.titleFits).toBe(true);
+      if (!todayLayout.compact) {
+        expect(todayLayout.status.left).toBeLessThan(todayLayout.title.left);
+        expect(todayLayout.time.right).toBeGreaterThan(todayLayout.title.right);
+        expect(todayLayout.description.top).toBeGreaterThanOrEqual(todayLayout.title.bottom);
+      } else {
+        expect(todayLayout.title.top).toBeLessThanOrEqual(todayLayout.status.top);
+        expect(todayLayout.status.left).toBeLessThan(todayLayout.description.left);
+        expect(todayLayout.status.top).toBeCloseTo(todayLayout.description.top, 0);
+        expect(todayLayout.description.left - todayLayout.status.right).toBeLessThanOrEqual(16);
+      }
+      if (todayLayout.compact) {
+        const agentPaintsWithinRow = await todayRow.evaluate((row) => {
+          const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
+          let node: Text | null = walker.nextNode() as Text | null;
+          while (node !== null && !node.textContent?.includes('Tool runner')) {
+            node = walker.nextNode() as Text | null;
+          }
+          if (node === null) throw new Error('Tool runner is missing from the review row.');
+          const start = node.textContent.indexOf('Tool runner');
+          const range = document.createRange();
+          range.setStart(node, start);
+          range.setEnd(node, start + 'Tool runner'.length);
+          const rect = range.getBoundingClientRect();
+          const rowRect = row.getBoundingClientRect();
+          return rect.width > 0 && rect.left >= rowRect.left && rect.right <= rowRect.right;
+        });
+        expect(agentPaintsWithinRow).toBe(true);
+      }
       await captureForDesignReview(page, {
         route: '/reviews',
         tab: 'done',
-        state: 'named approvals by day',
+        state: 'status hierarchy, named approvals by day',
         source: SOURCE,
       });
     });
@@ -1154,6 +1212,8 @@ test.describe('Agent shared FormActions', () => {
       await page
         .getByRole('textbox', { name: editorCopy.instructionsLabel })
         .fill('Keep the refused draft visible.');
+      await page.getByRole('combobox', { name: 'Model', exact: true }).click();
+      await page.getByRole('option', { name: /^Claude Sonnet 5(?:,|$)/ }).click();
       const create = page.getByRole('button', { name: editorCopy.createAction });
       await create.click();
       await expect(name).toHaveAttribute('aria-invalid', 'true');

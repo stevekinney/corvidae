@@ -74,6 +74,17 @@ describe('judgeDurations', () => {
       { key: 'renamed :: f.test.ts :: c :: t', reason: 'its workspace no longer exists' },
     ]);
   });
+
+  test('calls an entry stale when its test file no longer exists, even without a report', () => {
+    const existing = new Set(['w']);
+    const fileExists = (workspace: string, file: string) =>
+      workspace === 'w' && file === 'f.test.ts';
+    expect(judgeDurations([], [slow.key], new Set(), existing, fileExists).stale).toEqual([]);
+    const moved = 'w :: moved.test.ts :: c :: t';
+    expect(judgeDurations([], [moved], new Set(), existing, fileExists).stale).toEqual([
+      { key: moved, reason: 'its test file no longer exists' },
+    ]);
+  });
 });
 
 describe('laneProblems', () => {

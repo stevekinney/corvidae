@@ -51,6 +51,7 @@
   import { agentPath } from '../../lib/agent-paths.ts';
   import { getClient } from '../../lib/client.ts';
   import { faultErrorStateAdvice, faultTreatment } from '../../lib/faults.ts';
+  import { workflowRelativePath } from '../../lib/host-paths.ts';
   import IdentifierText from '../../lib/identifier-text.svelte';
   import {
     router,
@@ -285,6 +286,18 @@
     {@const going = row.statusKey === 'active' ? goingRun : undefined}
     {@const statusWord = going === undefined ? row.statusWord : 'Running'}
     {@const workflowPaused = row.status === 'paused' && file?.paused === true}
+    {@const fileDefinition =
+      fileDefined && kind.kind === 'workflow-file'
+        ? `${copy.definedIn} ${workflowRelativePath(kind.file.id)}`
+        : undefined}
+    {@const switchDescription =
+      fileDefinition === undefined
+        ? workflowPaused
+          ? copy.pausedWorkflowSwitch(row.workflowLabel)
+          : undefined
+        : workflowPaused
+          ? `${fileDefinition} ${copy.pausedWorkflowSwitch(row.workflowLabel)}`
+          : fileDefinition}
     {@const writable = !writeGate.disabled && !actions.busy}
     {@const agentNames = fileDefined ? [] : row.agentIds}
     {@const problems = new Map(
@@ -318,14 +331,14 @@
             label={copy.onSwitch}
             nameDetail={copy.onSwitchName(name)}
             checked={row.status === 'active'}
-            disabled={writeGate.disabled || actions.busy}
+            disabled={!fileDefined && (writeGate.disabled || actions.busy)}
             readonly={!switchWritable}
-            {...workflowPaused
-              ? {
-                  description: copy.pausedWorkflowSwitch(row.workflowLabel),
+            {...switchDescription === undefined
+              ? {}
+              : {
+                  description: switchDescription,
                   descriptionVisible: false,
-                }
-              : {}}
+                }}
             onValueChangeRequest={() => {
               if (schedule.status === 'paused') actions.resume.mutate(target);
               else actions.pause.mutate(target);

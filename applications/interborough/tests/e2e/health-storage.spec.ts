@@ -1486,3 +1486,35 @@ test.describe('Health › Storage with the design’s own keys', () => {
     await checkA11y('health storage range with the design’s keys');
   });
 });
+
+test('storage-first-read-http-500 names the database failure and retries without a connection notice', async ({
+  page,
+  pageErrors,
+}) => {
+  pageErrors.expectEvery({
+    pattern: /status of 500.*\/v1\/storage(?:\?|\s|$)/,
+    reason: 'the first Storage read receives an HTTP 500 while the host remains reachable',
+  });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  let unavailable = true;
+  await page.route(
+    (url) => url.pathname === '/v1/storage',
+    async (route) => {
+      if (route.request().method() !== 'GET' || !unavailable) return route.fallback();
+      await route.fulfill({ status: 500, json: { error: 'The store is unavailable.' } });
+    },
+  );
+  await page.goto('/health/storage');
+  const main = page.locator('main');
+  await expect(main.getByRole('heading', { name: 'Couldn’t load storage' })).toBeVisible();
+  await expect(main.getByText('Interborough couldn’t read the database (500).')).toBeVisible();
+  await expect(main.getByText('Check that the local storage directory is readable.')).toBeVisible();
+  await expect(main.getByLabel('Group', { exact: true })).toBeVisible();
+  await expect(main.getByPlaceholder('Keys starting with')).toBeVisible();
+  await expect(main.getByRole('link', { name: 'Open Health', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Connection problem' })).toHaveCount(0);
+
+  unavailable = false;
+  await main.getByRole('button', { name: 'Try again' }).click();
+  await expect(main.locator('tbody tr[data-cinder-row-id]').first()).toBeVisible();
+});

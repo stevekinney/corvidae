@@ -26,6 +26,7 @@ export function createPortalAttachment(
   options: PortalAttachmentOptions = {},
 ): Attachment<HTMLElement> {
   let lastWarnedUnresolvedKey: string | null = null;
+  const computedDirection = options.computedDirection ?? true;
   return (element) => {
     // Capture the *original* parentElement once, before any mounting moves the wrapper. After
     // `appendChild`, `element.parentElement` becomes the portal target — which would defeat the
@@ -97,6 +98,7 @@ export function createPortalAttachment(
         source,
         inheritAttributes,
         currentFallbackAttributes(),
+        computedDirection,
       );
       managedAttributes.dir = nextManagedAttributes.dir;
       managedAttributes.lang = nextManagedAttributes.lang;
@@ -135,8 +137,11 @@ export function createPortalAttachment(
       activeAttributeSource = source;
       activeInheritAttributes = inherit;
       untrack(() => syncInheritedAttributes(source, inherit));
-      stopObservingInheritedAttributes = observeInheritedPortalAttributes(source, inherit, () =>
-        syncInheritedAttributes(source, inherit),
+      stopObservingInheritedAttributes = observeInheritedPortalAttributes(
+        source,
+        inherit,
+        () => syncInheritedAttributes(source, inherit),
+        computedDirection,
       );
       if (element.parentElement !== target) target.appendChild(element);
       lastWarnedUnresolvedKey = null;

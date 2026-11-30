@@ -226,16 +226,15 @@ describe('the reviews page', () => {
     expect(rows(container)).toHaveLength(0);
   });
 
-  test('says a high-risk approval cannot be undone after its time, never after a name cut short (rows 07c, 07f)', async () => {
+  test('keeps a high-risk approval consequence after its two core lines, with its comma (rows 07c, 07f)', async () => {
     const { container } = open({ reviews: [APPROVAL] });
     await waitFor(() => expect(rows(container).length).toBe(1));
     const risk = container.querySelector('[data-testid="review-row-risk"]');
 
     expect(risk?.textContent).toBe(`, ${REVIEWS_COPY.cantBeUndone}`);
-    // It follows the time, not the line that names the agent.
-    expect(risk?.closest('.ib-review-row__when')).not.toBeNull();
+    // The separate meta line cannot be cut short with the agent or timestamp.
+    expect(risk?.closest('.cinder-selectable-row__meta')).not.toBeNull();
     expect(risk?.closest('.ib-review-row__kind')).toBeNull();
-    expect(risk?.parentElement?.textContent).toMatch(/ago, can’t be undone$/);
   });
 
   test('lists the Bureau’s reviews and the engine’s in one list, the longest waiting first', async () => {

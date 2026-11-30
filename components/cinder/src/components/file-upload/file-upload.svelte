@@ -67,6 +67,8 @@
     onFileRetry,
     onFileCancel,
     oncancel,
+    'aria-label': consumerLabel,
+    'aria-labelledby': consumerLabelledBy,
     'aria-describedby': consumerDescribedBy,
     'aria-invalid': consumerInvalid,
     ...rest
@@ -93,6 +95,12 @@
   const resolvedId = $derived(field.id);
   const dropzoneLabelledBy = $derived(context?.labelId);
   const dropzoneLabel = $derived(dropzoneLabelledBy === undefined ? 'File upload' : undefined);
+  // The native picker is visually hidden but remains keyboard reachable. Name it from the same
+  // visible browse text as its trigger unless a FormField or consumer already supplies a label.
+  const inputLabelledBy = $derived(consumerLabelledBy ?? context?.labelId);
+  const inputLabel = $derived(
+    inputLabelledBy === undefined ? (consumerLabel ?? browseLabel) : undefined,
+  );
 
   let inputElement = $state<HTMLInputElement | null>(null);
   let dropzoneElement = $state<HTMLDivElement | null>(null);
@@ -507,6 +515,8 @@
       disabled={field.disabled}
       required={field.required}
       {...rest}
+      aria-label={inputLabel}
+      aria-labelledby={inputLabelledBy}
       aria-describedby={field.describedBy}
       aria-invalid={field.ariaInvalid}
       onclick={handleInputClick}
