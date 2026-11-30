@@ -976,6 +976,7 @@
         "resolvesTo": "claude-sonnet-5"
       }
     ],
+    "modelClass": "Balanced",
     "lifecycle": "stable",
     "modalities": {
       "text": {

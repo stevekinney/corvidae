@@ -12,7 +12,8 @@ import type { Tool } from 'armorer';
 import { AGENT_FILE_EXTENSION, AGENT_FILE_SIZE_LIMIT } from '../agent-file';
 import { nodeAgentFileOperations } from './agent-file-operations';
 import { DIRECTORY_POLL_INTERVAL_MILLISECONDS } from './watched-directory';
-import type { AgentSource, SiblingRead } from './definition-source';
+import type { AgentSource, SiblingRead, SiblingWrite } from './definition-source';
+import { SourceConflictError } from './definition-source';
 import { createDirectorySource, type DirectorySourceOptions } from './directory-source';
 import { pluginLayer } from './plugin-layer';
 import { assertReferencePath } from './reference-path';
@@ -73,9 +74,47 @@ export function agentFileDirectory(
     if (bytes.byteLength > readOptions.limit) return { kind: 'too-large', size: bytes.byteLength };
     return { kind: 'found', bytes, stamp };
   }
+  async function writeSibling(sibling: string, bytes: Uint8Array): Promise<SiblingWrite> {
+    assertReferencePath(sibling);
+    const owned = bytes.slice();
+    const target = resolve(root, ...sibling.split('/'));
+    const inside = relative(root, target);
+    if (inside === '' || inside.startsWith('..') || isAbsolute(inside)) {
+      throw new TypeError(
+        `The reference path ${JSON.stringify(sibling)} is outside the directory.`,
+      );
+    }
+    const parent = resolve(target, '..');
+    await operations.makeDirectory(parent);
+    try {
+      // `writeTemporary` is an exclusive create. A reference upload must never overwrite a
+      // document another editor already added.
+      await operations.writeTemporary(target, owned);
+    } catch (error) {
+      if ((error as { code?: unknown }).code === 'EEXIST') {
+        throw new SourceConflictError(sibling, null, 'exists');
+      }
+      throw error;
+    }
+    const created = await operations.stat(target);
+    return {
+      async rollback() {
+        if (created === undefined) return;
+        const current = await operations.stat(target);
+        if (
+          current?.inode === created.inode &&
+          current.size === created.size &&
+          current.modifiedMilliseconds === created.modifiedMilliseconds
+        ) {
+          await operations.remove(target);
+        }
+      },
+    };
+  }
   const agentSource: AgentSource = Object.assign(source, {
     kind: 'agent' as const,
     readSibling,
+    ...(options.plugin === undefined ? { writeSibling } : {}),
     ...(options.watch === false
       ? {}
       : { referencePollMilliseconds: DIRECTORY_POLL_INTERVAL_MILLISECONDS }),

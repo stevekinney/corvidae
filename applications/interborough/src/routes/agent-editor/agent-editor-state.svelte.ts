@@ -352,7 +352,7 @@ export class AgentEditorState {
    * lands in the directory they sit in (a plugin's agent is refused by the Bureau); a trial runs
    * without them, because there is no file for them to sit beside.
    */
-  readonly references: readonly string[];
+  references = $state<readonly string[]>([]);
 
   /**
    * The reference documents a person removed from a saved agent's form (row 41t). The documents
@@ -415,7 +415,9 @@ export class AgentEditorState {
       keptModel(this.#writtenModel, catalog, context.hostProviders),
     );
     if (definition === null) {
-      this.#model = firstAvailableModel(this.modelGroups);
+      // A fresh agent must make an explicit model choice. A copied scripted agent keeps the
+      // established fallback below, because its source already supplies the rest of a definition.
+      this.#model = '';
       return;
     }
     this.name = definition.name;
@@ -443,7 +445,7 @@ export class AgentEditorState {
       definition.limits.tools?.seconds === undefined ? '' : String(definition.limits.tools.seconds);
   }
 
-  /** A form for a new agent, with the first model that can be chosen. */
+  /** A form for a new agent, awaiting an explicit model choice. */
   static create(catalog: AgentCatalog, context: ModelContext = {}): AgentEditorState {
     return new AgentEditorState('create', catalog, undefined, context).#settled();
   }
@@ -459,8 +461,8 @@ export class AgentEditorState {
   /**
    * This new agent's form again, built from a catalog that has now been read, with what was typed
    * carried over: the name, the identifier if it was typed, the description, the instructions and
-   * the A2A switch. The model is the first one offered, and what counts as changed is still
-   * measured from the form as it was first built.
+   * the A2A switch. The model remains unselected until the person chooses it, and what counts as
+   * changed is still measured from the form as it was first built.
    */
   withCatalog(catalog: AgentCatalog, context: ModelContext = {}): AgentEditorState {
     const next = new AgentEditorState('create', catalog, undefined, context);
@@ -470,7 +472,7 @@ export class AgentEditorState {
     next.instructions = this.instructions;
     next.a2a = this.a2a;
     next.#attempted = this.#attempted;
-    // The model the catalog starts the form on was not chosen by the person, so it is no change.
+    // The blank model was not chosen by the person, so it is no change.
     const chosen = next.#parts();
     next.#baseline =
       this.#baseline === undefined ? undefined : { ...this.#baseline, model: chosen.model };
@@ -735,6 +737,20 @@ export class AgentEditorState {
     if (this.mode !== 'edit' || !this.references.includes(path)) return;
     if (this.#removedReferences.includes(path)) return;
     this.#removedReferences = [...this.#removedReferences, path];
+  }
+
+  /** Applies a completed document upload without replacing the fields a person is editing. */
+  addReference(path: string, hash: string): void {
+    if (this.mode !== 'edit' || this.references.includes(path)) return;
+    this.references = [...this.references, path];
+    this.hash = hash;
+    if (this.#baseline !== undefined) {
+      this.#baseline = {
+        ...this.#baseline,
+        references:
+          this.#baseline.references === '' ? path : `${this.#baseline.references}\n${path}`,
+      };
+    }
   }
 
   /** The ids of the guardrails the form holds, in the order typed (the Edit form's read-only line, row 41w). */

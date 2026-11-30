@@ -123,6 +123,7 @@
     "$.models[].modalities.*.output",
     "$.models[].modalities.*.sourceForms",
     "$.models[].model",
+    "$.models[].modelClass",
     "$.models[].parallelTools",
     "$.models[].parameterCompatibility",
     "$.models[].provider",
@@ -151,6 +152,7 @@
     "$.tools[].userApprovals.*",
     "$.tools[].users"
   ],
+  "output:bureau.agents.definitions.addreference": ["$.hash", "$.id", "$.path"],
   "output:bureau.agents.definitions.create": ["$.hash", "$.id"],
   "output:bureau.agents.definitions.delete": [
     "$|anyOf[0].dryRun",

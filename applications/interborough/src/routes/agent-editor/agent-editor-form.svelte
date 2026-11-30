@@ -37,10 +37,12 @@
   import {
     Button,
     EmptyState,
+    FileUpload,
     FormActions,
     FormSection,
     Input,
     Toggle,
+    type FileUploadEntry,
   } from '@lostgradient/cinder';
   import { MarkdownEditor } from '@lostgradient/editor';
   import { Check, X } from '@lucide/svelte';
@@ -80,6 +82,9 @@
     savedName?: string;
     /** The size in bytes of each reference document, as the Bureau reports them (row 41t). */
     referenceSizes?: readonly { readonly path: string; readonly size: number }[] | null;
+    /** Uploads one document into the saved agent's reserved reference directory. */
+    onAddReference?: ((file: File) => void) | undefined;
+    uploadingReference?: boolean;
   }
 
   let {
@@ -94,6 +99,8 @@
     savedRevision,
     savedName = '',
     referenceSizes = null,
+    onAddReference,
+    uploadingReference = false,
   }: Props = $props();
 
   const copy = AGENT_EDITOR_COPY;
@@ -104,6 +111,9 @@
   const errors = $derived(editor.shownErrors);
   const accessPath = $derived(agentTabPath(editor.identifier, 'access'));
   let referencesSection = $state<HTMLElement | undefined>(undefined);
+  // The page owns accepted uploads and shows them as saved references. Keep only FileUpload's local
+  // rejection alerts, so it never renders a second, permanently pending row beside the real one.
+  let referenceUploadEntries = $state<FileUploadEntry[]>([]);
 
   // The Instructions tab links here after the editor has mounted. A query survives the app router
   // (which does not own hash fragments) and keeps this navigable on a reload.
@@ -284,6 +294,28 @@
             {/each}
           </ul>
         {/if}
+        <FileUpload
+          id="agent-reference-upload"
+          variant="compact"
+          accept="text/plain,text/markdown,.txt,.md"
+          maxSize={64 * 1024}
+          maxFiles={1}
+          browseLabel={copy.edit.references.add}
+          description="or drop files here, text or Markdown, up to 64 KB"
+          disabled={saving || uploadingReference}
+          files={referenceUploadEntries}
+          onFilesAccepted={(files) => {
+            const file = files[0];
+            if (file !== undefined) onAddReference?.(file);
+          }}
+          onFilesChange={(entries) => {
+            referenceUploadEntries = entries.filter((entry) => entry.rejectionReason !== undefined);
+          }}
+          rejectionMessage={({ file, reason }) =>
+            reason === 'too-large'
+              ? `${file.name} is too large; documents can be up to 64 KB. Nothing was added.`
+              : `${file.name} must be text or Markdown. Nothing was added.`}
+        />
       </FormSection>
     </div>
   {/if}

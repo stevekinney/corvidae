@@ -174,6 +174,11 @@ export type SiblingRead =
   | { readonly kind: 'missing' }
   | { readonly kind: 'too-large'; readonly size: number };
 
+/** The writer's receipt binds rollback to the original source and version. */
+export interface SiblingWrite {
+  rollback(): Promise<void>;
+}
+
 /**
  * The source of agent definitions. Beyond the definitions themselves it reads the documents an
  * agent file's `references` name, which sit beside the definitions: see
@@ -212,6 +217,16 @@ export type AgentSource = DefinitionSource & {
       readonly definitionId?: string | undefined;
     },
   ): Promise<SiblingRead>;
+  /**
+   * Create a reference document beside an agent file. The path follows the same constraints as
+   * {@link readSibling}; an existing document is never replaced. Sources that only expose plugin
+   * content leave this absent, which keeps that layer read-only.
+   */
+  writeSibling?(
+    path: string,
+    bytes: Uint8Array,
+    options?: { readonly definitionId?: string | undefined },
+  ): Promise<SiblingWrite>;
   /**
    * How often, in milliseconds, the source looks for changes on its own: its poll interval. The
    * catalog reads an agent's reference documents again at this period, because nothing else
