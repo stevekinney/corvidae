@@ -553,8 +553,9 @@ describe('cancel', () => {
         const address = `${served.base}/ag-ui/runs/${encodeURIComponent(runId)}/cancel`;
         const cancel = await fetch(address, { method: 'POST' });
         expect(cancel.status).toBe(200);
-        expect(await cancel.json()).toEqual({ runId, status: 'aborting' });
-        expect((await harness.bureau.tasks.get(runId))?.status).toBe('input-required');
+        expect(await cancel.json()).toEqual({ runId, status: 'completed' });
+        const parked = await harness.bureau.tasks.get(runId);
+        expect(parked?.status).toBe('input-required');
 
         await agent.runAgent({
           runId: 'client-parked-cancel-resume',

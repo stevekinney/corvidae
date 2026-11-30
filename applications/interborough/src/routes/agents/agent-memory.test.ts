@@ -3157,9 +3157,9 @@ describe('a fault the list or search met', () => {
 
     await fireEvent.click(view.getByRole('button', { name: MEMORY_COPY.loadMore }));
 
-    await view.findByText(MEMORY_COPY.listFailed);
+    const banner = await view.findByTestId('agent-tab-stale');
     expect(view.queryByText(AISLE.content)).not.toBeNull();
-    expect(view.queryByRole('button', { name: RETRY_LABEL })).not.toBeNull();
+    expect(within(banner).getByRole('button', { name: RETRY_LABEL })).toBeVisible();
   });
 
   test('says a refetch that failed after a change, while the memories read before stay listed', async () => {
@@ -3183,13 +3183,13 @@ describe('a fault the list or search met', () => {
       within(detail).getByRole('button', { name: MEMORY_COPY.govern.hold.place }),
     );
     await view.findByText(MEMORY_COPY.govern.hold.outcome.placed.title);
-    expect(view.queryByText(MEMORY_COPY.listFailed)).toBeNull();
+    expect(view.queryByTestId('agent-tab-stale')).toBeNull();
 
     await fireEvent.click(
       within(detail).getByRole('button', { name: MEMORY_COPY.govern.hold.release }),
     );
 
-    await view.findByText(MEMORY_COPY.listFailed);
+    await view.findByTestId('agent-tab-stale');
     expect(view.queryByText(WINDOW.content)).not.toBeNull();
   });
 
@@ -3206,7 +3206,7 @@ describe('a fault the list or search met', () => {
       target: { value: 'seats' },
     });
 
-    await view.findByText(MEMORY_COPY.listFailed);
+    await view.findByTestId('agent-tab-stale');
     // The open memory still leads the list, and says it is not one of its results.
     expect(rowOf(view, AISLE.id).textContent).toContain(MEMORY_COPY.pinnedNote);
     expect(view.queryByText(MEMORY_COPY.noMatch.title('seats'))).toBeNull();
