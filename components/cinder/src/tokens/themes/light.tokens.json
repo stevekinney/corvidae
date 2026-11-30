@@ -76,14 +76,14 @@
       "$type": "color",
       "$value": {
         "colorSpace": "oklch",
-        "components": [0.971, 0.006, 265]
+        "components": [1, 0, 255]
       }
     },
     "translucent": {
       "$type": "color",
       "$value": {
         "colorSpace": "oklch",
-        "components": [0.971, 0.006, 265],
+        "components": [1, 0, 255],
         "alpha": 0.9
       },
       "$extensions": {

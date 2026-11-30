@@ -91,8 +91,9 @@ function scheduleSummaryOf(
 export async function fetchScheduleList(
   client: { readonly operations: Pick<HttpClient['operations'], 'weft.schedules.list'> },
   filter: ScheduleFilter,
+  options?: { readonly signal: AbortSignal },
 ): Promise<PaginatedResult<ScheduleSummary>> {
-  const page = await client.operations['weft.schedules.list'](filter);
+  const page = await client.operations['weft.schedules.list'](filter, options);
   return { ...page, items: page.items.map(scheduleSummaryOf) };
 }
 
