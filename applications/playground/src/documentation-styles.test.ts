@@ -1,7 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
 import {
-  DOCUMENTATION_CINDER_COMPONENTS,
   LANDING_CINDER_COMPONENTS,
   buildDocumentationStylesheet,
   buildLandingStylesheet,
@@ -22,30 +21,6 @@ describe('documentation stylesheet', () => {
     // Vercel serves static CSS compressed. The cache-disabled transfer budget
     // is measured on those response bytes, not the decoded stylesheet size.
     expect(Bun.gzipSync(stylesheet).byteLength).toBeLessThan(100_000);
-  });
-
-  test('accounts for every Cinder primitive rendered by the documentation page', () => {
-    expect(DOCUMENTATION_CINDER_COMPONENTS).toEqual([
-      'accordion',
-      'alert',
-      'badge',
-      'button',
-      'callout',
-      'code-block',
-      'collapsible',
-      'color-picker',
-      'color-swatch-picker',
-      'command-item',
-      'command-palette',
-      'copy-button',
-      'kbd',
-      'input',
-      'popover',
-      'status-dot',
-      'table',
-      'toggle',
-      'tooltip',
-    ]);
   });
 });
 

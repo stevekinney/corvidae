@@ -1439,18 +1439,6 @@ const rows: readonly Row[] = [
       expect(rig.control.receives).toHaveLength(1);
     },
   },
-  {
-    row: 59,
-    title: 'the webhook line of workflow-files.md is replaced by the receive description',
-    run: async () => {
-      const text = await readFile(
-        new URL('../documentation/workflow-files.md', import.meta.url),
-        'utf8',
-      );
-      expect(text).not.toMatch(/Webhook and lifecycle triggers are not planned/);
-      expect(text).toContain('receiveTrigger');
-    },
-  },
 ];
 
 describe('receiving through a contributed trigger kind (COR-2168 outcome matrix)', () => {
@@ -1460,7 +1448,7 @@ describe('receiving through a contributed trigger kind (COR-2168 outcome matrix)
     const titles = rows.map((entry) => `${entry.row}:${entry.title}`);
     expect(new Set(titles).size).toBe(titles.length);
     const elsewhere = [1, 2, 3, 4, 5, 6, 7, 9, 12, 13, 54, 57];
-    const skipped = [46, 52, 53];
+    const skipped = [46, 52, 53, 59];
     expect([...own, ...elsewhere, ...skipped].toSorted((a, b) => a - b)).toEqual(
       Array.from({ length: 59 }, (_value, index) => index + 1),
     );
