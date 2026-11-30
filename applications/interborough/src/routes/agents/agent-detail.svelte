@@ -678,10 +678,7 @@
               </Callout>
             </div>
           {/if}
-          <AgentMemory
-            {...(unavailable ? { agentName: name } : {})}
-            readOnly={unavailable}
-          />
+          <AgentMemory {...unavailable ? { agentName: name } : {}} readOnly={unavailable} />
         </Tabs.Panel>
         <Tabs.Panel value="settings">
           {@render unavailableBanner()}
