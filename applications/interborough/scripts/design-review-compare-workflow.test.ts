@@ -284,7 +284,10 @@ describe('a named case in a hosted comparison', () => {
     // The checker runs alone from a sparse checkout, so every local module it imports is in it.
     const checker = 'applications/interborough/scripts/design-review-case-check.ts';
     const sparse = steps
-      .flatMap((step) => String(step.with?.['sparse-checkout'] ?? '').split('\n'))
+      .flatMap((step) => {
+        const listed = step.with?.['sparse-checkout'];
+        return typeof listed === 'string' ? listed.split('\n') : [];
+      })
       .map((path) => path.trim());
     expect(sparse).toContain(checker);
     const source = await Bun.file(new URL(`../../../${checker}`, import.meta.url)).text();
