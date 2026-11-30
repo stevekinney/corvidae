@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import ts from 'typescript';
 import {
   dependencyClosure,
   reachesPlaygroundDeployment,
@@ -300,6 +301,8 @@ export interface EvidenceContext {
   paths: ReadonlySet<string>;
   /** The text of a repository file, or undefined when it cannot be read. */
   read: (path: string) => string | undefined;
+  /** The same path as it existed at the comparison base, if available. */
+  readPrevious?: (path: string) => string | undefined;
   /** The unit-test selection for the changed paths, with consumers included. */
   selectUnitTests: (changed: readonly string[]) => readonly UnitSelection[];
 }
@@ -632,6 +635,58 @@ function visualCaptureSpecs(context: EvidenceContext): string[] {
     .toSorted();
 }
 
+/** Only a pure, additive top-level string can be narrowed through its named consumers. */
+function addedCopyString(
+  before: string | undefined,
+  after: string | undefined,
+): { binding: string; property: string } | undefined {
+  if (before === undefined || after === undefined) return undefined;
+  const source = ts.createSourceFile('copy.ts', after, ts.ScriptTarget.Latest, true);
+  for (const statement of source.statements) {
+    if (!ts.isVariableStatement(statement)) continue;
+    for (const declaration of statement.declarationList.declarations) {
+      if (!ts.isIdentifier(declaration.name) || declaration.initializer === undefined) continue;
+      const initializer = ts.isAsExpression(declaration.initializer)
+        ? declaration.initializer.expression
+        : declaration.initializer;
+      if (!ts.isObjectLiteralExpression(initializer)) continue;
+      for (const property of initializer.properties) {
+        if (
+          !ts.isPropertyAssignment(property) ||
+          !ts.isIdentifier(property.name) ||
+          !ts.isStringLiteral(property.initializer) ||
+          after[property.end] !== ','
+        )
+          continue;
+        if (after.slice(0, property.getFullStart()) + after.slice(property.end + 1) === before)
+          return { binding: declaration.name.text, property: property.name.text };
+      }
+    }
+  }
+  return undefined;
+}
+
+function usesAddedCopyString(
+  source: string,
+  copy: string,
+  added: ReturnType<typeof addedCopyString>,
+): boolean {
+  if (!source.includes(`/copy/${copy}.ts`)) return false;
+  if (added === undefined) return true;
+  // An alias, namespace import, destructure, computed access, or use of the whole object remains
+  // shared. Only statically named reads of other properties rule this consumer out.
+  const exactImport = new RegExp(
+    `\\bimport\\s*\\{\\s*${escapedText(added.binding)}\\s*\\}\\s*from\\s*['"][^'"]+/copy/${escapedText(copy)}\\.ts['"]`,
+  );
+  if (!exactImport.test(source)) return true;
+  const uses = source.replace(exactImport, '');
+  if (uses.includes(`/copy/${copy}.ts`)) return true;
+  const references = new RegExp(`\\b${escapedText(added.binding)}\\b(?:\\.([\\w$]+))?`, 'g');
+  return [...uses.matchAll(references)].some(
+    (match) => match[1] === undefined || match[1] === added.property,
+  );
+}
+
 /**
  * The visual subset of a behavioral plan. Behavioral tests deliberately over-approximate a route's
  * users (navigation, recovery and shell assertions); a before-and-after comparison instead follows
@@ -657,12 +712,14 @@ export function computeVisualEvidencePlan(
   const entries = routeEntries(context.read(ROUTES_FILE) ?? '');
   const sharedShell = changed.some((path) => {
     if (path === 'applications/interborough/src/styles/app.css') return true;
-    if (!path.startsWith('applications/interborough/src/app/') || TEST_FILE.test(path)) return false;
+    if (!path.startsWith('applications/interborough/src/app/') || TEST_FILE.test(path))
+      return false;
     const copy = /^applications\/interborough\/src\/app\/copy\/([\w-]+)\.ts$/.exec(path)?.[1];
     if (copy === undefined || !entries.some((entry) => entry.directory === copy)) return true;
     // A route-named module can still supply another view or shell surface. Compare its
     // consumers broadly when a production source outside the owning route imports it.
     const ownRoute = `${INTERBOROUGH_ROUTES}${copy}/`;
+    const added = addedCopyString(context.readPrevious?.(path), context.read(path));
     return [...context.paths].some(
       (source) =>
         source !== path &&
@@ -670,7 +727,7 @@ export function computeVisualEvidencePlan(
         !source.startsWith(ownRoute) &&
         /\.(?:svelte|ts)$/.test(source) &&
         !TEST_FILE.test(source) &&
-        context.read(source)?.includes(`/copy/${copy}.ts`) === true,
+        usesAddedCopyString(context.read(source) ?? '', copy, added),
     );
   });
   if (whole || sharedShell) {

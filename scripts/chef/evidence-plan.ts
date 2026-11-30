@@ -68,7 +68,16 @@ export function preparedSlugs(runner: Runner): ReadonlySet<string> {
 export function repositoryContext(root: string, knownSlugs: ReadonlySet<string>): EvidenceContext {
   const workspaces = discoverWorkspaces(root);
   const tree = listTree(root);
+  let base: string | undefined;
   return {
+    readPrevious(path) {
+      base ??= defaultRunner(['git', 'merge-base', 'origin/main', 'HEAD'], {
+        cwd: root,
+      }).stdout.trim();
+      if (base === '') return undefined;
+      const source = defaultRunner(['git', 'show', `${base}:${path}`], { cwd: root });
+      return source.code === 0 ? source.stdout : undefined;
+    },
     knownSlugs,
     paths: tree.paths,
     read: (path) => tree.read(path),

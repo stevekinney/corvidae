@@ -706,3 +706,41 @@ test.each([
     { specification: 'tests/e2e/hooks.spec.ts', reason: 'shared-interface' },
   ]);
 });
+
+test('scopes a new copy string only when shared consumers read other members', () => {
+  const copy = 'applications/interborough/src/app/copy/goals.ts';
+  const goals = 'applications/interborough/tests/e2e/goals.spec.ts';
+  const hooks = 'applications/interborough/tests/e2e/hooks.spec.ts';
+  const shared = 'applications/interborough/src/app/shell/sidebar.svelte';
+  const before = "export const GOALS_COPY = {\n  title: 'Goals',\n};\n";
+  const after = before.replace(
+    "  title: 'Goals',",
+    "  title: 'Goals',\n  recovery: 'See past decisions',",
+  );
+  const sources = new Map([
+    [
+      'applications/interborough/src/app/routes.ts',
+      "pattern: '/goals', load: () => import('../routes/goals/list.svelte'),",
+    ],
+    [copy, after],
+    [shared, "import { GOALS_COPY } from '../copy/goals.ts'; GOALS_COPY.title"],
+    [hooks, "captureForDesignReview(page, { route: '/hooks' })"],
+    [goals, "captureForDesignReview(page, { route: '/goals' })"],
+  ]);
+  const context: EvidenceContext = {
+    paths: new Set(sources.keys()),
+    knownSlugs: new Set(),
+    read: (path) => sources.get(path),
+    readPrevious: (path) => (path === copy ? before : undefined),
+    selectUnitTests: () => [],
+  };
+  expect(computeVisualEvidencePlan([copy, goals], context)).toEqual({
+    comparisons: [{ specification: 'tests/e2e/goals.spec.ts', reason: 'changed-capture' }],
+    review_paths: [copy],
+  });
+  sources.set(shared, "import { GOALS_COPY } from '../copy/goals.ts'; Object.keys(GOALS_COPY)");
+  expect(computeVisualEvidencePlan([copy, goals], context).comparisons).toContainEqual({
+    specification: 'tests/e2e/hooks.spec.ts',
+    reason: 'shared-interface',
+  });
+});

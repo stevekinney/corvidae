@@ -198,6 +198,11 @@ function checkCaptureScopes(
     paths,
     knownSlugs: new Set<string>(),
     selectUnitTests: () => [],
+    readPrevious(path: string) {
+      if (!baselinePaths.has(path)) return undefined;
+      const file = git('show', `${beforeSha}:${path}`);
+      return file.code === 0 ? file.stdout : undefined;
+    },
     read(path: string) {
       if (!paths.has(path)) return undefined;
       const cached = sources.get(path);
