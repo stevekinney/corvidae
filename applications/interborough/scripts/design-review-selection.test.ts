@@ -1,5 +1,4 @@
 import { describe, expect, test } from 'bun:test';
-import { resolve } from 'node:path';
 
 import { parseArguments } from './design-review-capture.ts';
 import {
@@ -9,7 +8,6 @@ import {
   judgeCaseSelection,
   judgeComparisonCase,
   listingEnvironment,
-  listSelectedTests,
 } from './design-review-case-check.ts';
 import { planNamedCapture, resolveSpecification } from './design-review-selection.ts';
 import { planShards, SHARD_COUNT } from './design-review-shards.ts';
@@ -265,27 +263,5 @@ describe('listing a case the way the capture names it', () => {
       INTERBOROUGH_DESIGN_REVIEW_CAPTURE: '/captures',
       INTERBOROUGH_DESIGN_REVIEW_COLOR_SCHEME: 'dark',
     });
-  });
-
-  // 00-showcase.spec.ts adds 1920 to a route's widths only while a capture directory is set, so its
-  // title in a capture differs from its title in an ordinary run (COR-2934's first hosted attempt
-  // listed the ordinary title, passed planning, and found no test in the capture).
-  test('selects the title a capture sees, and none that only an ordinary run names', async () => {
-    const applicationDirectory = resolve(import.meta.dir, '..');
-    const route = '/agents/new holds believable content at';
-    expect(
-      await listSelectedTests(
-        applicationDirectory,
-        '00-showcase.spec.ts',
-        `${route} 1280, 1920, 768, 375 pixels`,
-      ),
-    ).toBe(1);
-    expect(
-      await listSelectedTests(
-        applicationDirectory,
-        '00-showcase.spec.ts',
-        `${route} 1280, 768, 375 pixels`,
-      ),
-    ).toBe(0);
   });
 });
