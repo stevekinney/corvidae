@@ -64,8 +64,10 @@ describe('the Workflow list first read', () => {
     expect(container.querySelectorAll('.cinder-skeleton-title-bar')).toHaveLength(3);
     expect(container.querySelectorAll('.cinder-skeleton-meta-bar')).toHaveLength(3);
     expect(container.querySelectorAll('.cinder-skeleton-time-bar')).toHaveLength(3);
-    expect(view.getByRole('radio', { name: 'All' })).not.toBeNull();
+    expect(view.getByRole('combobox', { name: 'Status' })).not.toBeNull();
     expect(view.getByRole('button', { name: /Starts/ })).not.toBeNull();
+    expect(container.querySelector('[data-cinder-layout="medium"]')).not.toBeNull();
+    expect(view.queryByRole('button', { name: 'Search workflows' })).toBeNull();
   });
 
   test('uses Cinder’s own slow status and ghost Cancel after ten seconds', async () => {

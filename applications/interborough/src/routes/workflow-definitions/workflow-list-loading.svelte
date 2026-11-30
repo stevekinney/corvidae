@@ -66,6 +66,8 @@
   <Stack gap="var(--cinder-space-3)" data-testid="workflows-list-loading">
     <FilterBar
       aria-label={WORKFLOW_COPY.list.segmentsLabel}
+      layout="medium"
+      searchVisible={false}
       {searchQuery}
       searchPlaceholder={WORKFLOW_COPY.list.searchPlaceholder}
       searchAriaLabel={WORKFLOW_COPY.list.searchLabel}

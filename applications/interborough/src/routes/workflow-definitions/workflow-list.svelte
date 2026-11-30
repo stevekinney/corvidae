@@ -191,6 +191,10 @@
   const appliedFilters = $derived<AppliedFilter[]>(
     starts === 'schedule' ? [{ key: 'starts', value: starts, label: copy.startsLabel }] : [],
   );
+  // A filtered empty result is a compact, recoverable state: its status select and the applied
+  // Starts chip stay together, including on phones, so the chip's remove control is not hidden in
+  // the Filter menu. Unfiltered lists retain Cinder's responsive automatic layout.
+  const filterLayout = $derived(appliedFilters.length > 0 ? 'medium' : 'auto');
   const visible = $derived.by(() => {
     const query = search.trim().toLocaleLowerCase();
     return started
@@ -289,6 +293,7 @@
       <div bind:this={filterBar}>
         <FilterBar
           aria-label={copy.segmentsLabel}
+          layout={filterLayout}
           searchQuery={search}
           searchPlaceholder={copy.searchPlaceholder}
           searchAriaLabel={copy.searchLabel}
@@ -359,6 +364,7 @@
       <div bind:this={filterBar}>
         <FilterBar
           aria-label={copy.segmentsLabel}
+          layout={filterLayout}
           searchQuery={search}
           searchPlaceholder={copy.searchPlaceholder}
           searchAriaLabel={copy.searchLabel}
