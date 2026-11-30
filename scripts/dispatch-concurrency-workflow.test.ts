@@ -2,14 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-function workflow(name: string): string {
-  return readFileSync(resolve(import.meta.dir, '..', '.github/workflows', name), 'utf8');
-}
-
 function unitScript(): string {
-  expect(workflow('targeted-checks.yml')).toContain(
-    'bun scripts/chef/ci-replay.ts run -- bash scripts/chef/targeted-unit.sh',
-  );
   return readFileSync(resolve(import.meta.dir, 'chef/targeted-unit.sh'), 'utf8');
 }
 

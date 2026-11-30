@@ -14,6 +14,8 @@
  */
 import { resolve } from 'node:path';
 
+import { inheritedEnvironment } from './environment-configuration.ts';
+
 /** A specification name as the workflow accepts it: one file name, with no directory. */
 export const SPECIFICATION_NAME = /^[a-z0-9-]+\.spec\.ts$/;
 
@@ -130,7 +132,12 @@ export async function listSelectedTests(
       '--grep',
       captureGrep(specification, caseTitle),
     ],
-    { cwd: directory, env: listingEnvironment(process.env), stdout: 'pipe', stderr: 'pipe' },
+    {
+      cwd: directory,
+      env: listingEnvironment(inheritedEnvironment()),
+      stdout: 'pipe',
+      stderr: 'pipe',
+    },
   );
   const [output, errors, exitCode] = await Promise.all([
     new Response(child.stdout).text(),

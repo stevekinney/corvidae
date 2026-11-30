@@ -7,6 +7,7 @@ import bungalow from '../packages/bungalow/package.json';
 import connectedApps from '../packages/connected-apps/package.json';
 import conversationalist from '../packages/conversationalist/package.json';
 import credentials from '../packages/credentials/package.json';
+import hoard from '../packages/hoard/package.json';
 import mcp from '../packages/mcp/package.json';
 import operative from '../packages/operative/package.json';
 import storageCloudflare from '../packages/storage-cloudflare/package.json';
@@ -26,6 +27,7 @@ export const libraryManifests = {
   'connected-apps': connectedApps,
   conversationalist,
   credentials,
+  hoard,
   mcp,
   operative,
   storage,
@@ -39,6 +41,7 @@ export const libraryManifests = {
 // Workspace manifests expose the imports used in Corvidae. npm also exposes
 // the documented entry points of the previously published libraries.
 export const releaseEntries = {
+  hoard: hoard.exports,
   bungalow: bungalow.exports,
   operative: operative.exports,
   'workerd-testing': workerdTesting.exports,

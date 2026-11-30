@@ -22,6 +22,7 @@ import {
   SPECIFICATION_NAME,
 } from './design-review-case-check.ts';
 import { planShards, SHARD_COUNT } from './design-review-shards.ts';
+import { captureSelectionRequest, githubOutputPath } from './environment-configuration.ts';
 
 const applicationDirectory = resolve(import.meta.dirname, '..');
 
@@ -80,8 +81,7 @@ export function planNamedCapture(options: {
 }
 
 async function planFromEnvironment(): Promise<number> {
-  const { CAPTURE_SPECIFICATION: name = '', CAPTURE_CASE: caseTitle = '' } = process.env;
-  const { CAPTURE_SCHEME: scheme = 'both', CAPTURE_DATA: data = 'both' } = process.env;
+  const { specification: name, caseTitle, scheme, data } = captureSelectionRequest();
   const plan = parseArguments(['--scheme', scheme, '--data', data]);
   if (typeof plan === 'string') {
     console.error(plan);
@@ -115,7 +115,7 @@ async function planFromEnvironment(): Promise<number> {
     }
   }
   console.log(JSON.stringify(selection));
-  const output = process.env['GITHUB_OUTPUT'];
+  const output = githubOutputPath();
   if (output !== undefined) {
     appendFileSync(
       output,
