@@ -481,8 +481,6 @@ scenarios.describe('prepare', () => {
           static: 'success',
           workspaces: 'success',
           tests: 'success',
-          'browser-selection': 'success',
-          browser: 'not-applicable',
         },
         receiptTestFiles: [observed],
         jobs: ['Evidence aggregate'],

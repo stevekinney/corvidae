@@ -328,7 +328,9 @@ const aggregatedWorkflows = new Set([
   '.github/workflows/main.yml',
   '.github/workflows/pull-request.yml',
 ]);
-const pullRequestReceiptJobs = ['static', 'workspaces', 'tests', 'browser-selection', 'browser'];
+// The pull request workflow runs no browser suite (they run nightly), and automatic pull request
+// evidence serves only a plan with no browser case (`supportsAutomaticPullRequestEvidence`).
+const pullRequestReceiptJobs = ['static', 'workspaces', 'tests'];
 
 function hasCompletePullRequestCoverage(
   member: DeliveryRequest['members'][number],
@@ -338,11 +340,7 @@ function hasCompletePullRequestCoverage(
   if (run === undefined || 'state' in run || !run.jobs.includes('Evidence aggregate')) return false;
   if (
     Object.keys(run.receiptJobs).length !== pullRequestReceiptJobs.length ||
-    pullRequestReceiptJobs.some((job) =>
-      job === 'browser'
-        ? !['success', 'not-applicable'].includes(run.receiptJobs[job] ?? '')
-        : run.receiptJobs[job] !== 'success',
-    )
+    pullRequestReceiptJobs.some((job) => run.receiptJobs[job] !== 'success')
   )
     return false;
   if (sourceCriteria === undefined || run.receiptTestFiles === undefined) return false;
