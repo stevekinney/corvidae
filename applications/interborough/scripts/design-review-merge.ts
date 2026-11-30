@@ -4,6 +4,11 @@
  * uploads its own artifact, and this runs once over all of them).
  *
  *   bun scripts/design-review-merge.ts --out <dir> --schemes light,dark --shards 6 <directory of shard directories>
+ *       [--shard-indexes 6 --specification <name> [--case <title>]]
+ *
+ * A named standalone capture runs only the shard that holds its specification
+ * (`design-review-selection.ts`), so `--shard-indexes` lists the shards that must be present for
+ * each scheme in place of every shard up to `--shards`, and the selection is kept in `summary.json`.
  *
  * Each subdirectory of the last argument is one shard's output, named `…-<scheme>-<index>`, with its
  * own `manifest.jsonl` and `summary.json` (the names repeat in every shard, which is why they are
@@ -89,11 +94,15 @@ export function schemeGaps(
 export function missingShards(
   directories: readonly string[],
   schemes: readonly string[],
-  count: number,
+  count: number | readonly number[],
 ): string[] {
+  const indexes =
+    typeof count === 'number'
+      ? Array.from({ length: count }, (_, position) => position + 1)
+      : count;
   const missing: string[] = [];
   for (const scheme of schemes) {
-    for (let index = 1; index <= count; index += 1) {
+    for (const index of indexes) {
       const suffix = `-${scheme}-${String(index)}`;
       if (!directories.some((directory) => directory.endsWith(suffix))) {
         missing.push(`${scheme} shard ${String(index)}`);
@@ -143,15 +152,21 @@ export async function mergeShards(options: {
   readonly out: string;
   readonly schemes: readonly string[];
   readonly shardCount: number;
+  /** The shards a named capture planned, which replace every shard up to `shardCount`. */
+  readonly shardIndexes?: readonly number[];
+  /** The named specification and case the run selected, kept in the summary. */
+  readonly selection?: { readonly specification: string; readonly case: string | null };
 }): Promise<MergeResult> {
   const listed = await readdir(options.shardsDirectory, { withFileTypes: true });
   const directories = listed
     .filter((entry) => entry.isDirectory())
     .map((entry) => entry.name)
     .toSorted();
-  const problems = missingShards(directories, options.schemes, options.shardCount).map(
-    (name) => `${name} is missing: its artifact was never uploaded or the leg never ran`,
-  );
+  const problems = missingShards(
+    directories,
+    options.schemes,
+    options.shardIndexes ?? options.shardCount,
+  ).map((name) => `${name} is missing: its artifact was never uploaded or the leg never ran`);
   await mkdir(options.out, { recursive: true });
   const entries: MergedEntry[] = [];
   const lines: string[] = [];
@@ -197,7 +212,17 @@ export async function mergeShards(options: {
   };
   await writeFile(
     join(options.out, 'summary.json'),
-    `${JSON.stringify({ ...result, geometry }, null, 2)}\n`,
+    `${JSON.stringify(
+      {
+        ...result,
+        ...(options.selection === undefined
+          ? {}
+          : { selection: { ...options.selection, shards: options.shardIndexes ?? null } }),
+        geometry,
+      },
+      null,
+      2,
+    )}\n`,
   );
   return result;
 }
@@ -206,9 +231,22 @@ export async function mergeShards(options: {
 export async function runMerge(argv: readonly string[]): Promise<number> {
   const values = new Map<string, string>();
   const positional: string[] = [];
+  const known = new Set([
+    '--out',
+    '--schemes',
+    '--shards',
+    '--shard-indexes',
+    '--specification',
+    '--case',
+  ]);
   for (let index = 0; index < argv.length; index += 1) {
     const argument = argv[index] ?? '';
     if (argument.startsWith('--')) {
+      // A flag this revision does not read must not pass as if it had been honored.
+      if (!known.has(argument)) {
+        process.stderr.write(`design review merge: unknown flag ${argument}\n`);
+        return 2;
+      }
       values.set(argument, argv[index + 1] ?? '');
       index += 1;
     } else positional.push(argument);
@@ -217,6 +255,18 @@ export async function runMerge(argv: readonly string[]): Promise<number> {
   const schemes = values.get('--schemes')?.split(',').filter(Boolean);
   const shardCount = Number(values.get('--shards'));
   const [shardsDirectory] = positional;
+  const indexText = values.get('--shard-indexes');
+  const shardIndexes = indexText?.split(',').map(Number);
+  const specification = values.get('--specification');
+  if (
+    (indexText !== undefined &&
+      (specification === undefined ||
+        !shardIndexes?.every((index) => Number.isInteger(index) && index >= 1))) ||
+    (values.has('--case') && specification === undefined)
+  ) {
+    process.stderr.write('design review merge: --shard-indexes and --case need --specification\n');
+    return 2;
+  }
   if (
     out === undefined ||
     schemes === undefined ||
@@ -235,6 +285,10 @@ export async function runMerge(argv: readonly string[]): Promise<number> {
     out: resolve(out),
     schemes,
     shardCount,
+    ...(shardIndexes === undefined ? {} : { shardIndexes }),
+    ...(specification === undefined
+      ? {}
+      : { selection: { specification, case: values.get('--case') || null } }),
   });
   for (const problem of result.problems.slice(0, 50)) {
     process.stderr.write(`design review merge: ${problem}\n`);

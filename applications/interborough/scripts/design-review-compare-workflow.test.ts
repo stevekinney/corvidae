@@ -63,16 +63,19 @@ describe('design review workflow contract', () => {
       base_ref: { type: 'string', default: '' },
       archived_source: { type: 'boolean', default: false },
       specification: { type: 'string', default: '' },
+      case: { type: 'string', default: '' },
     });
     expect(Object.keys(capture.on['workflow_dispatch']?.inputs ?? {})).toEqual([
       'grep',
+      'specification',
+      'case',
       'scheme',
       'data',
     ]);
     const steps = stepsOf(capture);
     expect(
       steps.filter((step) => step.uses === checkout).map((step) => step.with?.['ref']),
-    ).toEqual([requestedRef, requestedRef]);
+    ).toEqual([requestedRef, requestedRef, requestedRef]);
     const names = steps
       .filter((step) => step.uses === upload || step.uses === download)
       .map((step) => step.with?.['name'] ?? step.with?.['pattern']);
@@ -82,12 +85,17 @@ describe('design review workflow contract', () => {
       'design-review-capture-${{ github.run_id }}${{ matrix.arm }}-dark-1${{ inputs.artifact_suffix }}';
     const standalonePattern =
       'design-review-capture-${{ github.run_id }}${{ matrix.arm }}-{light,dark}-[1-6]${{ inputs.artifact_suffix }}';
+    const plannedShard = '${{ fromJSON(needs.plan.outputs.shards)[0] }}';
+    const namedLight = `design-review-capture-\${{ github.run_id }}-light-${plannedShard}\${{ inputs.artifact_suffix }}`;
+    const namedDark = `design-review-capture-\${{ github.run_id }}-dark-${plannedShard}\${{ inputs.artifact_suffix }}`;
     expect(names).toEqual([
       'design-review-capture-${{ github.run_id }}-${{ matrix.scheme }}-${{ matrix.shard }}${{ inputs.artifact_suffix }}',
       'design-review-capture-${{ github.run_id }}-base-${{ matrix.scheme }}-1${{ inputs.artifact_suffix }}',
       'design-review-capture-${{ github.run_id }}-head-${{ matrix.scheme }}-1${{ inputs.artifact_suffix }}',
       lightShard,
       darkShard,
+      namedLight,
+      namedDark,
       standalonePattern,
       'design-review-capture-${{ github.run_id }}${{ matrix.arm }}${{ inputs.artifact_suffix }}',
     ]);
@@ -103,7 +111,15 @@ describe('design review workflow contract', () => {
         with: { name: darkShard, path: `shards/${darkShard}` },
       },
       {
-        if: "${{ inputs.base_ref == '' }}",
+        if: "${{ inputs.base_ref == '' && inputs.specification != '' && (inputs.scheme == 'light' || inputs.scheme == 'both') }}",
+        with: { name: namedLight, path: `shards/${namedLight}` },
+      },
+      {
+        if: "${{ inputs.base_ref == '' && inputs.specification != '' && (inputs.scheme == 'dark' || inputs.scheme == 'both') }}",
+        with: { name: namedDark, path: `shards/${namedDark}` },
+      },
+      {
+        if: "${{ inputs.base_ref == '' && inputs.specification == '' }}",
         with: { pattern: standalonePattern, path: 'shards' },
       },
     ]);
@@ -163,7 +179,9 @@ describe('design review workflow contract', () => {
       scheme: '${{ fromJSON(needs.plan.outputs.schemes) }}',
       shard: '${{ fromJSON(needs.plan.outputs.shards) }}',
     });
-    expect(capture.jobs['plan']?.steps?.[0]?.run).toContain("echo 'shards=[1]'");
+    expect(capture.jobs['plan']?.steps?.find((step) => step.id === 'schemes')?.run).toContain(
+      "echo 'shards=[1]'",
+    );
     expect(pairedCapture?.steps?.find((step) => step.uses === checkout)?.with).toMatchObject({
       ref: requestedRef,
       'fetch-depth': "${{ inputs.base_ref != '' && '0' || '1' }}",
