@@ -673,7 +673,9 @@
               id="agent-memory-unavailable"
               data-testid="agent-memory-unavailable"
             >
-              {MEMORY_COPY.unavailable.description(pluginTitle)}
+              <span id="agent-memory-unavailable-reason"
+                >{MEMORY_COPY.unavailable.description(pluginTitle)}</span
+              >
             </Callout>
           {/if}
           <AgentMemory readOnly={unavailable} />

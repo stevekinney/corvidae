@@ -377,6 +377,21 @@ describe('the list', () => {
     }
   });
 
+  test('cancels a pending Forget when its plugin becomes unavailable', async () => {
+    const served = bureau();
+    const view = open();
+    const detail = await openDetails(view, AISLE.content);
+    await fireEvent.click(
+      within(detail).getByRole('button', { name: MEMORY_COPY.forget.iconLabel }),
+    );
+    await forgetToastOf(view);
+
+    await view.rerender({ page: AgentMemory, pageProps: { readOnly: true } } as never);
+
+    await waitFor(() => expect(rowOf(view, AISLE.id)).not.toBeNull());
+    expect(served.callsTo('bureau.memory.forget')).toEqual([]);
+  });
+
   test('loads the next page of a long list from its last row', async () => {
     const served = bureau({
       'bureau.memory.list': (params) =>
@@ -1698,6 +1713,18 @@ describe('adding a memory', () => {
     await waitFor(() => expect(router.search.get('selected') ?? 'none').toBe('none'));
   });
 
+  test('keeps a memory added before its plugin is disabled when Undo is pressed', async () => {
+    const { served, view, submit } = await formWith(() => ({ outcome: 'added', memory: ADDED }));
+    await fireEvent.click(submit);
+    await view.findByText(ADDED_TOAST);
+
+    await view.rerender({ page: AgentMemory, pageProps: { readOnly: true } } as never);
+    await fireEvent.click(view.getByRole('button', { name: 'Undo' }));
+
+    await tick();
+    expect(served.callsTo('bureau.memory.forget')).toEqual([]);
+  });
+
   test('says Undo did not go through, and keeps the memory, when the server will not forget it', async () => {
     const { view, submit } = await formWith(() => ({ outcome: 'added', memory: ADDED }), TEXT, {
       'bureau.memory.forget': () => {
@@ -1870,6 +1897,19 @@ describe('adding a memory', () => {
         id: HELD_ID,
       });
       await waitFor(() => expect(view.queryByRole('dialog')?.outerHTML ?? null).toBeNull());
+    });
+
+    test('keeps a held record when its plugin becomes unavailable', async () => {
+      const { served, view, submit } = await formWith(held, TEXT, {
+        'bureau.memory.forget': () => forgotten(),
+      });
+      await fireEvent.click(submit);
+      await view.findByText(MEMORY_COPY.add.held.title);
+
+      await view.rerender({ page: AgentMemory, pageProps: { readOnly: true } } as never);
+
+      await waitFor(() => expect(view.queryByRole('dialog')?.outerHTML ?? null).toBeNull());
+      expect(served.callsTo('bureau.memory.forget')).toEqual([]);
     });
 
     test('removes the held copy before saving a reworded text, so a retry leaves one', async () => {

@@ -586,6 +586,7 @@
       {holds}
       {hidden}
       bind:forgetPending
+      {readOnly}
       onForgotten={forgotten}
     />
     <MemoryGovernance
@@ -637,7 +638,7 @@
               iconOnly
               aria-label={MEMORY_COPY.add.action}
               aria-disabled={readOnly ? 'true' : undefined}
-              aria-describedby={readOnly ? 'agent-memory-unavailable' : undefined}
+              aria-describedby={readOnly ? 'agent-memory-unavailable-reason' : undefined}
               onclick={() => {
                 if (!readOnly) adding?.ask();
               }}
