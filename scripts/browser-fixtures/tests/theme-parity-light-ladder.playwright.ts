@@ -28,7 +28,7 @@ async function paintedL(page: Page, selector: string, property: string): Promise
   return result.L;
 }
 test.describe('theme-parity — light surface ladder + button vividness floor', () => {
-  test('light surface ladder separates background, raised, surface, and inset', async ({
+  test('light surface ladder: a white page and raised surface, with the inset still a step below the surface', async ({
     browser,
   }) => {
     const context = await browser.newContext({ colorScheme: 'light', reducedMotion: 'reduce' });
@@ -53,14 +53,13 @@ test.describe('theme-parity — light surface ladder + button vividness floor', 
         '.cinder-button.button-variant-secondary',
         'backgroundColor',
       );
+      // COR-2697: the light page is white, the same white as the raised surface; panels part from
+      // it by the page hairline, not by fill.
       expect(
-        raisedL - bgL,
-        'surface-raised must sit above the page background in light mode',
-      ).toBeGreaterThan(0);
-      expect(
-        bgL,
-        'the light-mode page background must stay a light page, not a slate plate',
-      ).toBeGreaterThanOrEqual(0.97);
+        Math.abs(raisedL - bgL),
+        'surface-raised is the same white as the light page background',
+      ).toBeLessThanOrEqual(0.005);
+      expect(bgL, 'the light-mode page background is white').toBeGreaterThanOrEqual(0.995);
       await page.goto(themeFixtureRoute, { waitUntil: 'load' });
       const surfaceL = await paintedL(page, '.cinder-table', 'backgroundColor');
       const insetL = await paintedL(page, "[data-testid='surface-inset']", 'backgroundColor');

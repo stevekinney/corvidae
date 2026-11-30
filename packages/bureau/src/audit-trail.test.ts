@@ -632,6 +632,26 @@ describe('createAuditTrail', () => {
       trail.dispose();
     });
 
+    it('tells two trails sharing a store which one committed a deduplicated close', async () => {
+      const kv = textValueStore(new MemoryStorage());
+      const first = createAuditTrail(createStubBureau().bureau, kv);
+      const second = createAuditTrail(createStubBureau().bureau, kv);
+      const entry = {
+        runId: 'run-dedupe-receipt',
+        type: 'review.tool-approval.canceled',
+        detail: { status: 'canceled' },
+        principal: 'system:run-abort',
+        dedupeKey: 'review.canceled:approval:run-dedupe-receipt:call:0',
+      };
+
+      const receipts = await Promise.all([first.recordOnce!(entry), second.recordOnce!(entry)]);
+
+      expect(receipts.filter(Boolean)).toHaveLength(1);
+      expect(await first.query({ runId: entry.runId })).toHaveLength(1);
+      first.dispose();
+      second.dispose();
+    });
+
     it('retries with a fresh key when the derived audit key collides with an UNRELATED existing record, rather than overwriting it (Codex P1 review finding, PR #601, "Guard the audit record key against cross-instance collisions")', async () => {
       // `key` is derived from `sequence` (a LOCAL per-instance counter) and
       // `timestampMs`/`runId` — two `AuditTrail` instances booting from the

@@ -11,6 +11,7 @@ import { AGENT_EDITOR_COPY, AGENT_PAGE_COPY } from '../../src/app/copy/agents.ts
 import { NAVIGATION_COPY } from '../../src/app/copy/shell.ts';
 import { agentDuplicatePath } from '../../src/lib/agent-paths.ts';
 import { providerDisplayName } from '../../src/routes/settings/models/format-model.ts';
+import { ACCESS_LOOKUP_MARKER } from './access-provider.ts';
 import {
   addTools,
   agentDirectory,
@@ -24,6 +25,7 @@ import {
 import { captureForDesignReview } from './design-review-capture.ts';
 import { expect, test } from './fixtures.ts';
 import { readBoxes } from './read-boxes.ts';
+import { taskOfSession } from './task-support.ts';
 
 const copy = AGENT_EDITOR_COPY.model;
 const WIDTHS = [375, 1280] as const;
@@ -120,9 +122,9 @@ for (const width of WIDTHS) {
       expect(backdropBox.height).toBeCloseTo(instructionsBox.height, 1);
       const paint = await instructions.evaluate((textarea) => {
         const surface = textarea.closest('.markdown-editor-surface');
-        const highlight = surface?.querySelector<HTMLElement>('.markdown-editor-source-highlight');
-        if (surface === null || highlight === null)
-          throw new Error('Source highlight surface is absent.');
+        if (surface === null) throw new Error('Source highlight surface is absent.');
+        const highlight = surface.querySelector<HTMLElement>('.markdown-editor-source-highlight');
+        if (highlight === null) throw new Error('Source highlight backdrop is absent.');
         const textareaStyle = getComputedStyle(textarea);
         const surfaceStyle = getComputedStyle(surface);
         const highlightStyle = getComputedStyle(highlight);
@@ -477,6 +479,55 @@ async function startTrial(page: Page, message: string): Promise<string> {
 }
 
 test.describe('Try it', () => {
+  test('/agents/:agent/edit shows Stop while a Try it approval is parked (43g)', async ({
+    page,
+    request,
+  }) => {
+    const id = 'try-stop-approval';
+    created.add(id);
+    await createAgentFile(request, id, {
+      name: 'Try Stop approval',
+      tools: ['demo:lookup-order'],
+      approvals: { 'demo:lookup-order': 'always' },
+    });
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(`/agents/${id}/edit`);
+    await expect(page.locator('[data-view="agent-editor"]')).toHaveAttribute('data-state', 'ready');
+
+    const contextId = await startTrial(page, `${ACCESS_LOOKUP_MARKER} Find order-1001`);
+
+    const panel = drawer(page);
+    await expect(panel.getByRole('button', { name: /^Approve\b/ })).toBeVisible();
+    const stop = panel.getByRole('button', { name: 'Stop generating' });
+    await expect(stop).toBeVisible();
+    await captureForDesignReview(page, {
+      route: '/agents/:agent/edit',
+      state: 'parked Try it approval',
+      source: 'agent-editor.spec.ts',
+    });
+
+    const canceled = Promise.withResolvers<{ readonly status: number; readonly runId: string }>();
+    page.on('response', (response) => {
+      const match = /\/runs\/([^/]+)\/cancel$/.exec(new URL(response.url()).pathname);
+      if (match?.[1] !== undefined) {
+        canceled.resolve({ status: response.status(), runId: decodeURIComponent(match[1]) });
+      }
+    });
+    await stop.click();
+
+    const cancel = await canceled.promise;
+    expect(cancel.status).toBe(200);
+    await expect
+      .poll(async () => {
+        const task = await taskOfSession(request, contextId);
+        expect(task.id).toBe(cancel.runId);
+        return task.status;
+      })
+      .toBe('canceled');
+    await expect(panel.getByRole('button', { name: /^Approve\b/ })).toBeHidden();
+    await expect(stop).toBeHidden();
+  });
+
   test('chats with the unsaved draft, writes no file or memory, and ends the chat on Reset', async ({
     page,
     request,

@@ -45,6 +45,11 @@
  * page by fill, and a well recedes inside it. The comfortable density keeps its deeper steps
  * (canvas 0.955, well 0.925).
  *
+ * COR-2697 (owner, 2026-11-25: "I am tired of the drab Cinder background") made the page white in
+ * both densities. The order is now inset < canvas = surface = raised: a white panel parts from the
+ * white page by the quiet structural hairline (`--_cinder-page-edge`, `--cinder-border` in light),
+ * not by fill, and the well is the only tier that still recedes by fill.
+ *
  * The previous version of this file measured separation as ΔL only. That metric
  * cannot see the current design at all: light-mode hover/pressed now wash toward
  * the ACCENT, so a state and a tier can share a lightness and still be obviously
@@ -255,9 +260,8 @@ describe('light mode anchors at white', () => {
   test('the page canvas stays a light page, not a slate plate', () => {
     // The regression this file exists to prevent. `--cinder-surface-canvas` is the single
     // largest painted area in any light-mode screen; at 0.921 it read as a pale
-    // slate plate. Since 2026-11-15 it is a light grey page under white panels (0.971);
-    // anything below ~0.97 stops reading as a light page.
-    expect(tiers.bg.L).toBeGreaterThanOrEqual(0.97);
+    // slate plate. Since COR-2697 it is white, like the panels on it.
+    expect(tiers.bg.L).toBeGreaterThanOrEqual(0.995);
   });
 
   test('surface-inset is a gentle well, not a grey plate', () => {
@@ -282,21 +286,16 @@ describe('light mode anchors at white', () => {
     expect(tiers.raised.C).toBe(0);
   });
 
-  test('the ladder is ordered inset < bg < surface, with surface as white as raised', () => {
-    // 2026-11-15: the panel is a white sheet on a grey page, and the well is the step below both.
+  test('the ladder is ordered inset < bg = surface = raised', () => {
+    // COR-2697: the page, the panel and the popover are one white; the well is the step below.
     expect(tiers.inset.L).toBeLessThan(tiers.bg.L);
-    expect(tiers.bg.L).toBeLessThan(tiers.surface.L);
+    expect(tiers.bg.L).toBe(tiers.surface.L);
     expect(tiers.surface.L).toBe(tiers.raised.L);
-  });
-
-  test('the surface separates from the canvas by fill', () => {
-    // 1.000 - 0.971 = 0.029, so a white panel reads off the page without a hairline.
-    expect(tiers.surface.L - tiers.bg.L).toBeGreaterThanOrEqual(0.015);
   });
 
   test('the well separates from the surface and the canvas by fill alone', () => {
     // A sunken region has no shadow to fall back on, so its fill has to do the work unaided:
-    // 1.000 - 0.955 = 0.045 below the surface, 0.971 - 0.955 = 0.016 below the canvas.
+    // 1.000 - 0.955 = 0.045 below the white surface and the white canvas.
     expect(tiers.surface.L - tiers.inset.L).toBeGreaterThanOrEqual(0.015);
     expect(tiers.bg.L - tiers.inset.L).toBeGreaterThanOrEqual(0.015);
   });
