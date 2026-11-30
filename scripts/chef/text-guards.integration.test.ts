@@ -22,21 +22,28 @@ import {
  * The contract under test is the runner's plumbing (worktree, linked installs, one process per
  * guard, attribution by exit code), not what each guard checks, so every scenario runs a sample of
  * `lint:guards` through the runner's own `only` filter. All 28 guards three times over took 393
- * seconds on a Sprite; the sample takes about a third of one pass. The sample differs in what each
- * guard reads:
+ * seconds on a Sprite. The comparison runs three cheap guards that differ in what they read:
  *
- * - `check-test-process-spawns`, the guard the seeded failure trips, a root `scripts/` guard.
  * - `check-plugin-identities`, one of the two guards that need Git: it fails without `origin/main`,
  *   which is why the runner uses a worktree and not an archive.
  * - `check-sidebar-no-headings`, a guard under `applications/interborough/scripts/`, the other path
  *   shape `parseGuardList` accepts.
+ * - `check-swallowed-catches`, a root `scripts/` guard.
  *
- * Each scenario runs the sample once, at module scope, where no per-test clock applies.
+ * The seeded scenario adds `check-test-process-spawns`, the guard its seed trips. It is the costliest
+ * guard in the sample (about 25 seconds), so it runs only there.
+ *
+ * Each scenario runs once, at module scope, where no per-test clock applies.
  */
 const repositoryRoot = join(import.meta.dir, '..', '..');
 const SEEDED_FILE = 'scripts/chef/seeded-guard-failure.test.ts';
 const SEEDED_GUARD = 'check-test-process-spawns';
-const SAMPLE = [SEEDED_GUARD, 'check-plugin-identities', 'check-sidebar-no-headings'] as const;
+const COMPARED = [
+  'check-plugin-identities',
+  'check-sidebar-no-headings',
+  'check-swallowed-catches',
+] as const;
+const SEEDED_SAMPLE = [SEEDED_GUARD, ...COMPARED] as const;
 
 const scratchDirectories: string[] = [];
 const worktrees: string[] = [];
@@ -91,7 +98,7 @@ function normalCheckout(commit: string): string {
   return tree;
 }
 
-/** What each sampled guard does in a normal checkout: a plain `bun scripts/check-<name>.ts`, one at a time. */
+/** What each compared guard does in a normal checkout: a plain `bun scripts/check-<name>.ts`, one at a time. */
 function controlRun(tree: string): GuardsResult {
   const guards = parseGuardList(
     // The list a normal `bun run lint:guards` in that checkout would read.
@@ -100,7 +107,7 @@ function controlRun(tree: string): GuardsResult {
   if (typeof guards === 'string') throw new Error(guards);
   const failures: GuardsResult['failures'] = [];
   for (const guard of guards) {
-    if (!(SAMPLE as readonly string[]).includes(guard.name)) continue;
+    if (!(COMPARED as readonly string[]).includes(guard.name)) continue;
     const result = defaultRunner(guard.command, { cwd: tree });
     if (result.code === 0) continue;
     const findings = findingsOf(result, tree);
@@ -123,15 +130,15 @@ const squash = commitOfHeadTree();
 let runnerResult: GuardsResult | undefined;
 const sameAsNormalCheckout = await outcomeOf(() => {
   // A sampled guard that left `lint:guards` would be filtered out silently, so name each one.
-  expect(guardNames()).toEqual(expect.arrayContaining([...SAMPLE]));
-  runnerResult = runTextGuards(defaultRunner, repositoryRoot, squash, SAMPLE);
+  expect(guardNames()).toEqual(expect.arrayContaining([...SEEDED_SAMPLE]));
+  runnerResult = runTextGuards(defaultRunner, repositoryRoot, squash, COMPARED);
   const control = controlRun(normalCheckout(squash));
   expect(names(runnerResult)).toEqual(names(control));
   expect(runnerResult.failures.map((failure) => failure.findings)).toEqual(
     control.failures.map((failure) => failure.findings),
   );
   expect(runnerResult.ok).toBe(control.ok);
-  // The two guards that need Git ran with a baseline: neither failed for want of `origin/main`.
+  // `check-plugin-identities` ran with a Git baseline: it did not fail for want of `origin/main`.
   for (const failure of runnerResult.failures)
     expect(failure.findings.join('\n')).not.toContain('does not resolve');
 });
@@ -143,7 +150,7 @@ const seededName = await outcomeOf(() => {
     content:
       "import { test } from 'bun:test';\n\ntest('starts a process', () => {\n  Bun.spawnSync(['true']);\n});\n",
   });
-  const result = runTextGuards(defaultRunner, repositoryRoot, seeded, SAMPLE);
+  const result = runTextGuards(defaultRunner, repositoryRoot, seeded, SEEDED_SAMPLE);
   expect(result.ok).toBe(false);
   const failure = result.failures.find((candidate) => candidate.guard === SEEDED_GUARD);
   expect(failure?.findings.join('\n')).toContain(SEEDED_FILE);
