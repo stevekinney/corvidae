@@ -601,9 +601,11 @@ test('exhausted Health recovery keeps retained rows, names them out of date, and
   await expect(rows.first()).toContainText('No model provider connected');
   await expect(main.getByRole('tablist', { name: 'Section' })).toBeVisible();
   expect(
-    await warning.evaluate((element) =>
-      element.compareDocumentPosition(element.closest('[data-page="health"]')!.querySelector('[role="tablist"]')!) &
-        Node.DOCUMENT_POSITION_PRECEDING,
+    await warning.evaluate(
+      (element) =>
+        element.compareDocumentPosition(
+          element.closest('[data-page="health"]')!.querySelector('[role="tablist"]')!,
+        ) & Node.DOCUMENT_POSITION_PRECEDING,
     ),
   ).not.toBe(0);
   await captureForDesignReview(page, {
