@@ -413,6 +413,23 @@
     }
   }
 
+  /* On a phone the drawn trigger keeps the painted `md` height (32px), the height of a
+     SegmentedControl beside it, so controls that share a row share one height; its 44px touch
+     target is the pseudo-element above, which takes no layout space. */
+  @media (pointer: coarse) and (max-width: 480px) {
+    .cinder-select[data-cinder-presentation='listbox'].select-size-medium {
+      position: relative;
+      min-height: var(--_cinder-painted-height-md);
+    }
+
+    button.cinder-select[data-cinder-presentation='listbox'].select-size-medium::before {
+      content: '';
+      position: absolute;
+      inset-block: min(0px, calc((100% - var(--cinder-touch-target-min)) / 2));
+      inset-inline: 0;
+    }
+  }
+
   .cinder-select__text {
     display: flex;
     flex: 1 1 auto;
