@@ -21,6 +21,7 @@ import { expectComposerSelects } from './chat-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
+import { trailingEdgesShared } from './list-edges.ts';
 
 test.use({ baseURL: E2E_SHOWCASE_URL, timezoneId: SAMPLE_TIME_ZONE });
 
@@ -279,6 +280,11 @@ test('New chat skips a hidden Assistant when choosing its default agent', async 
     await page.goto('/chats/new');
     await expect(page.getByRole('combobox', { name: 'Agent' })).toContainText(/tool runner/i);
     await expect(page.getByText('Hidden Assistant', { exact: true })).toHaveCount(0);
+    if (width >= 768) {
+      // The row times, the day heading's label and the Archived chats chevron end on one edge
+      // beside the Hide chats handle's inset (COR-2725).
+      await expect.poll(() => trailingEdgesShared(page)).toBe('shared');
+    }
     await captureForDesignReview(page, {
       route: '/chats/new',
       state: 'hidden Assistant omitted',

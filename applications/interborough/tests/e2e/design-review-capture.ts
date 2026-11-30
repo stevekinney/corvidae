@@ -410,6 +410,19 @@ export async function captureForDesignReviewWithPhone(
 }
 
 /**
+ * The scheme a page draws: the application's own choice on `<html data-theme>` when it has made
+ * one, else the system's. `fallback` (the run's scheme) answers when nothing could be read.
+ */
+export function drawnColorScheme(
+  read: { readonly dataTheme: string | null; readonly prefersDark: boolean } | undefined,
+  fallback: 'light' | 'dark',
+): 'light' | 'dark' {
+  if (read === undefined) return fallback;
+  if (read.dataTheme === 'light' || read.dataTheme === 'dark') return read.dataTheme;
+  return read.prefersDark ? 'dark' : 'light';
+}
+
+/**
  * The files this process has written, by directory and slug, and whether the specification asked
  * for the size or the helper repeated it (320 and 1920). A repeat of a screen the specification
  * took itself, or the specification taking a screen the helper repeated, is the same screen and
@@ -426,7 +439,16 @@ async function captureViewport(
   viewportSize: { readonly width: number; readonly height: number },
   origin: 'asked' | 'repeated',
 ): Promise<void> {
-  const colorScheme = designReviewColorScheme() ?? 'light';
+  // What the page draws, so a specification that sets its own scheme names its screens by it.
+  const colorScheme = drawnColorScheme(
+    await page
+      .evaluate(() => ({
+        dataTheme: document.documentElement.getAttribute('data-theme'),
+        prefersDark: matchMedia('(prefers-color-scheme: dark)').matches,
+      }))
+      .catch(() => undefined),
+    designReviewColorScheme() ?? 'light',
+  );
   const world = designReviewWorld(page.url(), capture.source);
   const slug = designReviewSlug(capture, viewportSize.width, colorScheme, world);
   const key = `${directory}\0${slug}`;

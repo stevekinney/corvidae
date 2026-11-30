@@ -20,6 +20,7 @@ import { CHAT_COPY } from '../../src/app/copy/chat.ts';
 import { openStatesChat } from './chat-states-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { expect, test } from './fixtures.ts';
+import { trailingEdgesShared } from './list-edges.ts';
 import { readBoxes } from './read-boxes.ts';
 
 const SOURCE = 'tests/e2e/chat-approval-wide.spec.ts';
@@ -136,6 +137,10 @@ test.describe('the approval on a chat (/chats/:chat)', () => {
         // 8. The display name only, never the raw identifier.
         await expect(approval).not.toContainText('bureau__discover-agents');
         await expect(approval.locator('code')).toHaveCount(0);
+
+        // 9. Beside the list, narrow as it is at 768, the day heading's label and the row times
+        // end on one edge (COR-2725).
+        if (width >= 768) await expect.poll(() => trailingEdgesShared(page)).toBe('shared');
         await captureForDesignReview(page, {
           route: '/chats/:chat',
           state: `Always approval with no arguments (${theme})`,
