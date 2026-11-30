@@ -46,7 +46,10 @@ export class RunInstance {
   readonly #file;
   readonly #labels;
 
-  constructor(source: () => RunInstanceSource) {
+  constructor(
+    source: () => RunInstanceSource,
+    options: { readonly loadCurrentFile?: boolean } = {},
+  ) {
     this.#source = source;
     const asked = (): boolean => {
       const read = source();
@@ -86,7 +89,7 @@ export class RunInstance {
         queryKey: ['run-instance', 'file', read.type ?? ''] as const,
         queryFn: ({ signal }: { signal: AbortSignal }) =>
           getWorkflowFile(read.type ?? '', { signal }),
-        enabled: asked(),
+        enabled: options.loadCurrentFile !== false && asked(),
         retry: false,
       };
     });
