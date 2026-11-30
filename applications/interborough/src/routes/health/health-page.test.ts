@@ -520,6 +520,23 @@ describe('connection recovery', () => {
     expect(missed?.textContent).not.toContain('4');
   });
 
+  test('keeps permitted activity readable when waiting reviews are denied', async () => {
+    let queryClient: QueryClient | undefined;
+    const view = open('/health', {}, false, (client) => {
+      queryClient = client;
+    });
+    await view.findByTestId('needs-attention');
+    await waitFor(() => expect(view.container.querySelectorAll('[data-activity]')).toHaveLength(3));
+
+    stub?.on('bureau.reviews.list', () => {
+      throw new StubFault('Forbidden', 403, 'The caller may not read reviews.');
+    });
+    await queryClient?.invalidateQueries({ queryKey: queryKeys.reviews.inbox('pending') });
+
+    await waitFor(() => expect(stub?.callsTo('bureau.reviews.list')).toHaveLength(2));
+    expect(view.container.textContent).not.toContain('Couldn’t read recent activity');
+  });
+
   test('leaves an offline browser to the shell before Health has retained data', async () => {
     const connection = new ConnectionMonitor({
       probe: async () => {
