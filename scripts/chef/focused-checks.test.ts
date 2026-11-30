@@ -590,9 +590,8 @@ describe('runChecks', () => {
     expect(result.output).toContain(
       'pending broader obligation: applications/interborough/tests/e2e/first-run.spec.ts is related browser evidence',
     );
-    const json = JSON.parse(
-      (await runChecks('/repo', { ...options, json: true }, withPaths)).output,
-    );
+    const jsonResult = await runChecks('/repo', { ...options, json: true }, withPaths);
+    const json = JSON.parse(jsonResult.output);
     expect(json.directTests).toContain(
       'applications/interborough/src/routes/agent-editor/agent-editor-new-form.test.ts',
     );
