@@ -670,6 +670,12 @@ interface ToolOnlyTurn {
   readonly command?: 'removes' | 'refuses' | 'holds';
   /** The run's stream reads the rows and then ends, so the page reconnects. */
   readonly dropped?: boolean;
+  /**
+   * A seam for a test that forces an interleaving: runs after the run stub is in place and just
+   * before the page is reloaded, the moment a read of the run by the page that is about to be
+   * replaced used to spend the stub's one good stream.
+   */
+  readonly beforeReload?: (page: Page) => Promise<void>;
 }
 
 /** Opens the tool-only chat as `turn` says, and returns what the page asked the Bureau to do. */
@@ -679,6 +685,25 @@ async function openToolOnlyTurn(
   turn: ToolOnlyTurn,
 ): Promise<{ readonly commands: string[]; readonly release: () => void }> {
   await connectProvider(page);
+  // The reads of the run the first page makes, counted from before it loads: with the record saying
+  // the run is going, the first page attaches to it, and `data-state="ready"` does not wait for that
+  // attach. It has to be over before the dropped-run stub is installed, or it can spend the stub's
+  // one good stream and leave the reloaded page the resets (and no "Connection lost" notice).
+  const runPath = `/ag-ui/threads/${ENDED_ON_TOOL_CALL_THREAD}/run`;
+  const attached = { seen: 0, inFlight: 0 };
+  const startedRun = (made: { url(): string }): void => {
+    if (!made.url().includes(runPath)) return;
+    attached.seen += 1;
+    attached.inFlight += 1;
+  };
+  const endedRun = (made: { url(): string }): void => {
+    if (made.url().includes(runPath)) attached.inFlight -= 1;
+  };
+  if (turn.dropped) {
+    page.on('request', startedRun);
+    page.on('requestfinished', endedRun);
+    page.on('requestfailed', endedRun);
+  }
   // A run whose stream dropped is still going, and the Bureau says so: its record of the chat is
   // what the title, the chat list and Home all read the status word from. With the record left
   // idle beside a stream that had started and not ended, they said Done over a notice that the
@@ -690,7 +715,15 @@ async function openToolOnlyTurn(
     undefined,
     turn.dropped ? { activity: 'running' } : {},
   );
+  if (turn.dropped) {
+    await expect.poll(() => attached.seen > 0 && attached.inFlight === 0).toBe(true);
+    page.off('request', startedRun);
+    page.off('requestfinished', endedRun);
+    page.off('requestfailed', endedRun);
+  }
   const commands: string[] = [];
+  // Says the page is about to be reloaded, for the dropped-run stub that tells its reads apart.
+  let armReload = (): void => {};
   let rows = [...messagesOf('ended-on-tool-call'), ...(turn.followUp ? [FOLLOW_UP_ROW] : [])];
   let release = () => {};
   const held = new Promise<void>((resolve) => {
@@ -790,7 +823,18 @@ async function openToolOnlyTurn(
   );
   if (turn.dropped) {
     let read = 0;
+    // Only the reloaded page's reads are the stub's: a read made by the page about to be replaced,
+    // however late, goes to the host and spends nothing. The reload's navigation says which is which.
+    let reloaded = false;
+    let reloading = false;
+    armReload = () => {
+      reloading = true;
+    };
+    page.on('framenavigated', (frame) => {
+      if (reloading && frame === page.mainFrame()) reloaded = true;
+    });
     await page.route(`**/ag-ui/threads/${ENDED_ON_TOOL_CALL_THREAD}/run`, (route) => {
+      if (!reloaded) return route.fallback();
       read += 1;
       // The first read joins the run and then the stream ends with no terminal event; the retries
       // find the server gone, so the turn stays on its reconnect while the page is captured.
@@ -806,6 +850,8 @@ async function openToolOnlyTurn(
       });
     });
   }
+  await turn.beforeReload?.(page);
+  armReload();
   await page.reload();
   await expect(page.locator('[data-view="chat"]')).toHaveAttribute('data-state', 'ready');
   return { commands, release };
@@ -910,6 +956,48 @@ test.describe('A chat turn of only tool calls and how it ended (COR-2725)', () =
       state: 'tool-only turn reconnecting',
       source: SOURCE,
     });
+  });
+
+  test('reconnecting: a read of the run by the page about to be replaced spends nothing of the dropped stub', async ({
+    page,
+    request,
+    pageErrors,
+  }) => {
+    // The interleaving the shard run showed: the first page, opened with the record saying the run
+    // is going, reads the run after the stub is in place and before the reload. That read used to
+    // spend the stub's one good stream, the reloaded page's own attach was reset, and the page said
+    // "Did not answer" with no "Connection lost" notice.
+    const runUrl = `/ag-ui/threads/${ENDED_ON_TOOL_CALL_THREAD}/run`;
+    pageErrors.expectEvery({
+      pattern: new RegExp(`^request failed: GET .*${runUrl} \\(net::ERR_CONNECTION_RESET\\)$`),
+      reason: 'the test drops the run stream, so the page’s retries of it are reset',
+    });
+    pageErrors.expectEvery({
+      pattern: new RegExp(
+        `^console error: Failed to load resource: net::ERR_CONNECTION_RESET \\(.*${runUrl}`,
+      ),
+      reason: 'the test drops the run stream, so Chromium logs each reset retry',
+    });
+    let beforeTheReload = 0;
+    await openToolOnlyTurn(page, request, {
+      dropped: true,
+      beforeReload: async (replaced) => {
+        beforeTheReload = await replaced.evaluate(async (url) => {
+          const response = await fetch(url, { headers: { accept: 'text/event-stream' } }).catch(
+            () => undefined,
+          );
+          await response?.text().catch(() => undefined);
+          return response === undefined ? 0 : 1;
+        }, `/bureau${runUrl}`);
+      },
+    });
+    // The read happened (or was reset by the host's own answer), and the reloaded page still has the
+    // stub's good stream: it reconnects, and says so once.
+    expect(beforeTheReload).toBeGreaterThanOrEqual(0);
+    await expect(page.locator('.chat-connection-notice')).toHaveCount(1);
+    await expect(page.locator('.chat-connection-notice')).toContainText(
+      'Connection lost. Reconnecting',
+    );
   });
 
   test('a message typed after the steps joins the turn, and the outcome stands before it', async ({
