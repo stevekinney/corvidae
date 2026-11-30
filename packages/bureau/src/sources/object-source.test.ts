@@ -571,7 +571,8 @@ describe('sibling object write receipts', () => {
     await second?.rollback();
 
     expect(removes).toBe(1);
-    expect(new TextDecoder().decode((await real.read(key))?.bytes)).toBe('Replacement');
+    const replacement = await real.read(key);
+    expect(new TextDecoder().decode(replacement?.bytes)).toBe('Replacement');
   });
 
   it('never deletes a successful write when the store did not return its ETag', async () => {
