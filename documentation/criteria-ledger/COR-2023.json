@@ -14,6 +14,11 @@
       "id": "26n",
       "status": "met-on-branch",
       "evidence": "The ListDetail stacked layout moves status before kind and agent on line two while title and time remain on line one; the J/K hint retains its existing touch suppression. Direct selection test and focused checks passed. Browser visual evidence is coordinator-owned."
+    },
+    {
+      "id": "71a",
+      "status": "met-on-main",
+      "evidence": "Landed 63e38ceb76f9d1a94abf20747f5edf1032dcb274. Checked 2281d60924777812f4aca38438d22b3744bf601a with four focused stages, twelve live browser cases, and independent design and correctness approval."
     }
   ]
 }
