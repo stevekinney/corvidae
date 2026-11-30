@@ -601,7 +601,7 @@
       onReleased={(id) => void released(id)}
       onSeeQuarantined={() => void switchView(undefined, true)}
     />
-    <MemoryAdd bind:this={adding} {agentId} {agentName} onAdded={added} onUndone={closed} />
+    <MemoryAdd bind:this={adding} {agentId} {agentName} {readOnly} onAdded={added} onUndone={closed} />
 
     <SectionHeading
       level={2}
