@@ -73,13 +73,15 @@
   .chat-composer-settings-fields {
     display: flex;
     flex-direction: column;
+    align-items: stretch;
     gap: var(--cinder-space-1);
-    min-inline-size: 16rem;
+    min-inline-size: min(16rem, 100%);
   }
 
   /* The word gives way before the glyphs do, so a narrow row clips nothing it needs. */
   :global(.chat-composer-settings) {
     min-inline-size: 0;
     max-inline-size: 100%;
+    font-weight: var(--cinder-font-semibold);
   }
 </style>

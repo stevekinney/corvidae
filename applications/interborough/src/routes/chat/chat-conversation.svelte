@@ -64,6 +64,7 @@
     Chat,
     CHAT_OVERLAY_INSET_START_PROPERTY,
     ChatNote,
+    ChatComposerSettings,
     ChatQuestion,
     classifyQuestion,
     createConversationHistory,
@@ -167,7 +168,6 @@
   import { examplePrompts } from './new-chat.ts';
   import { takeFirstMessage } from './new-chat-handoff.ts';
   import AgentSelect from './agent-select.svelte';
-  import ComposerSettings from './composer-settings.svelte';
   import ContextMeter from './context-meter.svelte';
   import SettingSelect from './setting-select.svelte';
   import RestartDialog from '../../app/restart/restart-dialog.svelte';
@@ -2742,11 +2742,7 @@
             {/each}
           {/snippet}
           {#snippet composerControls({ folded })}
-            {#if folded}
-              <ComposerSettings>{@render settingControls()}</ComposerSettings>
-            {:else}
-              {@render settingControls()}
-            {/if}
+            <ChatComposerSettings {folded}>{@render settingControls()}</ChatComposerSettings>
           {/snippet}
           {#snippet composerActions()}
             {#if !choosing && usesModel}

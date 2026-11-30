@@ -449,7 +449,7 @@ test.describe('New chat at 375 pixels (24v)', () => {
     // The agent pill, the attach button, one folded Settings select and a 44 pixel Send make the
     // composer's controls.
     await expect(page.getByRole('combobox', { name: 'Agent' })).toContainText('Tool runner');
-    await expect(page.getByTestId('composer-settings')).toBeVisible();
+    await expect(page.locator('.chat-composer-settings')).toBeVisible();
     // Send is painted compact with an invisible hit area: ask the browser how tall the column of
     // points that reach it is, rather than reading the painted box.
     const reachedHeight = await send(page).evaluate((element) => {
