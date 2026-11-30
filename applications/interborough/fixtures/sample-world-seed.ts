@@ -293,6 +293,19 @@ function runMemoryAuthority(host: Host, runId: string): MemoryAuthority {
   });
 }
 
+/** The same local-owner authority `bureau.memory.remember` gives a person's Fact. */
+function operatorMemoryAuthority(host: Host): MemoryAuthority {
+  return createMemoryAuthority({
+    principal: { kind: 'user', id: ANONYMOUS_LOCAL_OWNER },
+    tenantId: host.bureau.id,
+    ownerId: ANONYMOUS_LOCAL_OWNER,
+    purpose: 'bureau.memory',
+    capabilities: ['memory:get', 'memory:write'],
+    policyRevision: 'bureau.memory:1',
+    projection: 'bureau',
+  });
+}
+
 /**
  * Writes Tool runner's "by phone" memory from the 4472 refund run at 10:30:30 AM, then corrects it
  * from the same run at 10:31 AM, and answers both records' identifiers.
@@ -340,18 +353,16 @@ async function correctToolRunnerMemory(
 }
 
 /** Writes the readable record that remains when Release helper's plugin is unavailable. */
-async function writeReleaseHelperMemory(host: Host, runId: string): Promise<void> {
+async function writeReleaseHelperMemory(host: Host): Promise<void> {
   const memory = host.bureau.memory;
   if (memory === undefined) throw new Error('The host has no governed memory.');
   const written = await memory.write(
-    runMemoryAuthority(host, runId),
+    operatorMemoryAuthority(host),
     'Release notes go out on Fridays.',
     {
       collection: 'demo:release-helper',
-      source: 'model-tool',
+      source: 'operator',
       memoryClass: 'semantic',
-      metadata: { sessionId: SAMPLE_WORLD_CHATS.refund4472.threadId },
-      correlation: { runId, sessionId: SAMPLE_WORLD_CHATS.refund4472.threadId },
     },
   );
   if (written.recordId === undefined) {
@@ -617,7 +628,7 @@ async function monday(
   await sendChatMessage(host, refundEarlier.agent, refundEarlier.threadId, refundEarlier.message);
   const refund4472 = await pendingReviewOf(host, refundEarlier.threadId);
   const memories = await correctToolRunnerMemory(host, runtime, refund4472.runId);
-  await writeReleaseHelperMemory(host, refund4472.runId);
+  await writeReleaseHelperMemory(host);
 
   // Decided in process, as you: the Bureau writes the refund's outcome into the chat and starts no
   // run, so the 4472 refund is one row on Runs (owner decision, COR-2423, 2026-11-19: All 19, Done

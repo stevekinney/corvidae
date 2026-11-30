@@ -82,6 +82,16 @@ test.describe('the memory page /agents/:agent/memory', () => {
     const memory = 'Release notes go out on Fridays.';
     await expect(rowOf(page, memory)).toBeVisible();
     await openDetails(page, memory);
+    await expect(
+      detailOf(page)
+        .locator('dt', { hasText: MEMORY_COPY.detail.fields.writtenBy })
+        .locator('xpath=following-sibling::dd[1]'),
+    ).toHaveText(MEMORY_COPY.writer.person.detail);
+    await expect(
+      detailOf(page)
+        .locator('dt', { hasText: MEMORY_COPY.detail.fields.history })
+        .locator('xpath=following-sibling::dd[1]'),
+    ).toHaveText(MEMORY_COPY.detail.history.none);
 
     const add = page.getByRole('button', { name: MEMORY_COPY.add.action });
     await expect(add).toHaveAttribute('aria-disabled', 'true');
