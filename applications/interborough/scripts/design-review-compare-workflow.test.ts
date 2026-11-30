@@ -3,11 +3,16 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { SHOWCASE_SPECIFICATION_PATHS } from './design-review-capture.ts';
+import { PNG } from 'pngjs';
+
+import { runDesignCaptureDiff } from '../../../scripts/chef/design-capture-diff.ts';
+import { parseArguments } from './design-review-capture.ts';
 import { mergeShards } from './design-review-merge.ts';
 
 type Step = {
   id?: string;
+  if?: string;
+  'working-directory'?: string;
   uses?: string;
   with?: Record<string, unknown>;
   env?: Record<string, string>;
@@ -41,18 +46,28 @@ const setupBun = 'oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6';
 const upload = 'actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9';
 const download = 'actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333';
 const reusable = './.github/workflows/design-review-capture.yml';
-const head = '${{ github.event.pull_request.head.sha || github.sha }}';
+const requestedRef = '${{ inputs.ref }}';
+const plannedHead = '${{ needs.plan.outputs.head_sha }}';
+const comparison = compare.jobs['compare'];
+const diff = comparison?.steps?.find((step) => step.id === 'diff');
 
 describe('design review workflow contract', () => {
   test('every reusable checkout and artifact uses the optional input', () => {
     expect(capture.on['workflow_call']?.inputs).toMatchObject({
       ref: { type: 'string', default: '' },
       artifact_suffix: { type: 'string', default: '' },
+      archived_source: { type: 'boolean', default: false },
+      specification: { type: 'string', default: '' },
     });
+    expect(Object.keys(capture.on['workflow_dispatch']?.inputs ?? {})).toEqual([
+      'grep',
+      'scheme',
+      'data',
+    ]);
     const steps = stepsOf(capture);
     expect(
       steps.filter((step) => step.uses === checkout).map((step) => step.with?.['ref']),
-    ).toEqual(['${{ inputs.ref }}', '${{ inputs.ref }}']);
+    ).toEqual([requestedRef, requestedRef]);
     const names = steps
       .filter((step) => step.uses === upload || step.uses === download)
       .map((step) => step.with?.['name'] ?? step.with?.['pattern']);
@@ -63,48 +78,57 @@ describe('design review workflow contract', () => {
     ]);
   });
 
-  test('dispatch matches capture inputs and pull requests use one showcase specification', () => {
-    const dispatch = capture.on['workflow_dispatch'];
-    if (!dispatch) throw new Error('Missing capture dispatch trigger');
-    expect(compare.on).toEqual({
-      workflow_dispatch: dispatch,
-      pull_request: {
-        paths: [
-          '.github/workflows/design-review-compare.yml',
-          '.github/workflows/design-review-capture.yml',
-          'scripts/chef/design-capture-diff.ts',
-          'applications/interborough/scripts/design-review-compare-workflow.test.ts',
-        ],
-      },
-    });
-    const selection = compare.jobs['plan']?.steps?.find((step) => step.id === 'selection');
-    expect(selection?.env).toEqual({
-      CAPTURE_GREP:
-        "${{ github.event_name == 'pull_request' && 'schedules-list.spec.ts' || inputs.grep }}",
-      CAPTURE_SCHEME: "${{ github.event_name == 'pull_request' && 'light' || inputs.scheme }}",
-      CAPTURE_DATA: "${{ github.event_name == 'pull_request' && 'showcase' || inputs.data }}",
-    });
-    expect(SHOWCASE_SPECIFICATION_PATHS).toContain('tests/e2e/schedules-list.spec.ts');
+  test('only explicit calls and dispatches can name one specification and exact candidate SHA', () => {
+    expect(Object.keys(compare.on)).toEqual(['workflow_dispatch', 'workflow_call']);
+    for (const trigger of Object.values(compare.on)) {
+      expect(Object.keys(trigger.inputs ?? {})).toEqual(['ref', 'specification', 'scheme', 'data']);
+      expect(trigger.inputs).toMatchObject({
+        ref: { type: 'string', required: true },
+        specification: { type: 'string', required: true },
+        scheme: { default: 'both' },
+        data: { default: 'showcase' },
+      });
+    }
+    const validation = compare.jobs['plan']?.steps?.[0]?.run;
+    expect(validation).toContain('^[0-9a-f]{40}$');
+    expect(validation).toContain(String.raw`^[a-z0-9-]+\.spec\.ts$`);
   });
 
-  test('plans on the exact head and passes distinct revision artifacts into comparison', () => {
+  test('plans from the exact head and records sorted changed interface paths', () => {
     const plan = compare.jobs['plan'];
     expect(plan?.steps?.find((step) => step.uses === checkout)?.with).toMatchObject({
-      ref: head,
+      ref: requestedRef,
       'fetch-depth': 0,
     });
-    for (const step of stepsOf(compare).filter((step) => step.uses === checkout)) {
-      expect(step.with?.['ref']).toBe(head);
-    }
     const revisions = plan?.steps?.find((step) => step.id === 'revisions');
-    expect(revisions?.env?.['HEAD_SHA']).toBe(head);
+    expect(revisions?.env?.['HEAD_SHA']).toBe(requestedRef);
     expect(revisions?.run).toContain('git merge-base origin/main "$HEAD_SHA"');
+    expect(revisions?.run).toContain(
+      'git diff --name-only -z --no-renames "$base_sha" "$HEAD_SHA"',
+    );
     expect(revisions?.run).toContain('applications/interborough/src/{app,routes,views,styles}');
     expect(revisions?.run).toContain(':(glob)components/*/src/**');
+    expect(revisions?.run).toContain('| sort');
+    expect(revisions?.run).toContain('echo "scope=$scope"');
+  });
+
+  test('both captures archive their verified checkout and apply the same selection', () => {
+    const archive = stepsOf(capture).find((step) => step.id === 'source');
+    expect(archive?.env).toEqual({
+      ARCHIVED_SOURCE: '${{ inputs.archived_source }}',
+      CAPTURE_REF: requestedRef,
+    });
+    expect(archive?.run).toContain('test "$source_sha" = "$CAPTURE_REF"\n');
+    expect(archive?.run).toContain('git archive "$source_sha" | tar -xf - -C "$directory"');
+    expect(
+      stepsOf(capture).find((step) => step.run?.includes('bun scripts/design-review-capture.ts'))?.[
+        'working-directory'
+      ],
+    ).toBe("${{ format('{0}/applications/interborough', steps.source.outputs.directory) }}");
 
     for (const [job, ref] of [
       ['base', '${{ needs.plan.outputs.base_sha }}'],
-      ['head', head],
+      ['head', plannedHead],
     ] as const) {
       expect(compare.jobs[job]).toMatchObject({
         uses: reusable,
@@ -112,35 +136,40 @@ describe('design review workflow contract', () => {
         with: {
           ref,
           artifact_suffix: `-${job}`,
-          grep: '${{ needs.plan.outputs.grep }}',
-          scheme: '${{ needs.plan.outputs.scheme }}',
-          data: '${{ needs.plan.outputs.data }}',
+          archived_source: true,
+          specification: '${{ inputs.specification }}',
+          scheme: '${{ inputs.scheme }}',
+          data: '${{ inputs.data }}',
         },
       });
     }
-    const comparison = compare.jobs['compare'];
+  });
+
+  test('compares the two artifacts and uploads the report directory on success or failure', () => {
     expect(comparison?.needs).toEqual(['plan', 'base', 'head']);
+    expect(comparison?.steps?.find((step) => step.uses === checkout)?.with?.['ref']).toBe(
+      plannedHead,
+    );
     expect(
       comparison?.steps?.filter((step) => step.uses === download).map((step) => step.with),
     ).toEqual([
       { name: 'design-review-capture-${{ github.run_id }}-base', path: 'captures/base' },
       { name: 'design-review-capture-${{ github.run_id }}-head', path: 'captures/head' },
     ]);
-    const diff = comparison?.steps?.find((step) => step.run?.includes('design-capture-diff.ts'));
     expect(diff?.env).toEqual({
-      BASE_SHA: '${{ needs.plan.outputs.base_sha }}',
-      HEAD_SHA: '${{ needs.plan.outputs.head_sha }}',
+      SCOPE: '${{ needs.plan.outputs.scope }}',
       INTERFACE_CHANGED: '${{ needs.plan.outputs.interface_changed }}',
     });
-    expect(diff?.run).toContain('false) identical=(--require-identical)');
-    expect(diff?.run).toContain(
-      'bun scripts/chef/design-capture-diff.ts "${arguments[@]}" "${identical[@]}"\nbun scripts/chef/design-capture-diff.ts crop',
-    );
+    expect(diff?.run).toContain("['bun', 'scripts/chef/design-capture-diff.ts', ...args]");
     expect(comparison).not.toHaveProperty('continue-on-error');
     expect(diff).not.toHaveProperty('continue-on-error');
-    expect(comparison?.steps?.find((step) => step.uses === upload)?.with).toMatchObject({
-      name: 'design-review-compare-${{ github.run_id }}',
-      path: 'design-review-compare/diff-report.json\ndesign-review-compare/review-input.json\ndesign-review-compare/changed/\n',
+    expect(comparison?.steps?.find((step) => step.uses === upload)).toMatchObject({
+      if: "${{ !cancelled() && (steps.diff.outcome == 'success' || steps.diff.outcome == 'failure') }}",
+      with: {
+        name: 'design-review-compare-${{ github.run_id }}',
+        path: 'design-review-compare/',
+        'if-no-files-found': 'error',
+      },
     });
   });
 
@@ -162,11 +191,168 @@ describe('design review workflow contract', () => {
 const captureCommand = capture.jobs['capture']?.steps?.find((step) =>
   step.run?.includes('bun scripts/design-review-capture.ts'),
 )?.run;
-const evidenceCheck = /bun - "\$status" <<'JS'\n([\s\S]+)\nJS\n/.exec(captureCommand ?? '')?.[1];
-if (!evidenceCheck) throw new Error('Missing filtered shard evidence check');
-const { checkFilteredShard } = (await import(
-  `data:text/javascript;base64,${Buffer.from(evidenceCheck).toString('base64')}`
+async function importWorkflowStep(source: string | undefined): Promise<unknown> {
+  if (!source) throw new Error('Missing executable workflow step');
+  return import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
+}
+
+const selection = /export function selectSpecification[\s\S]+?(?=\nJS\n)/.exec(
+  captureCommand ?? '',
+)?.[0];
+const { selectSpecification } = (await importWorkflowStep(selection)) as {
+  selectSpecification(specifications: readonly string[], name: string): string;
+};
+
+test('resolves the exact specification against the requested data', () => {
+  const showcase = parseArguments(['--data', 'showcase']);
+  const stress = parseArguments(['--data', 'stress']);
+  if (typeof showcase === 'string' || typeof stress === 'string') throw new Error('Invalid plan');
+  expect(selectSpecification(showcase.specifications, 'schedules-list.spec.ts')).toBe(
+    'tests/e2e/schedules-list.spec.ts',
+  );
+  expect(selectSpecification(showcase.specifications, 'pending-review.spec.ts')).toBe(
+    'tests/panels/pending-review.spec.ts',
+  );
+  expect(selectSpecification(stress.specifications, 'responsive.spec.ts')).toBe(
+    'tests/e2e/responsive.spec.ts',
+  );
+  expect(() => selectSpecification(stress.specifications, 'schedules-list.spec.ts')).toThrow(
+    'unavailable',
+  );
+  expect(() =>
+    selectSpecification(
+      ['tests/e2e/shared.spec.ts', 'tests/panels/shared.spec.ts'],
+      'shared.spec.ts',
+    ),
+  ).toThrow('ambiguous');
+  for (const name of ['', '.*', 'schedules-list.spec.ts|responsive.spec.ts', 'unknown.spec.ts']) {
+    expect(() => selectSpecification(showcase.specifications, name)).toThrow('unavailable');
+  }
+});
+
+const scope = {
+  beforeSha: 'a'.repeat(40),
+  afterSha: 'b'.repeat(40),
+  specification: 'schedules-list.spec.ts',
+  scheme: 'light',
+  data: 'showcase',
+  sourceMode: 'archive',
+  changedInterfacePaths: [] as string[],
+};
+const { diffAndCrop } = (await importWorkflowStep(
+  /<<'JS'\n([\s\S]+)\nJS\n/.exec(diff?.run ?? '')?.[1],
 )) as {
+  diffAndCrop(
+    run: (args: readonly string[]) => Promise<number>,
+    scope: typeof scope,
+    interfaceChanged: string,
+    before: string,
+    after: string,
+    out: string,
+  ): Promise<number>;
+};
+
+test.each([
+  'identical',
+  'strict difference',
+  'interface change',
+  'field mismatch',
+  'bad receipt',
+  'bad report',
+] as const)('comparison preserves the outcome and evidence for %s', async (scenario) => {
+  const root = await mkdtemp(join(tmpdir(), 'design-review-compare-'));
+  const before = join(root, 'base');
+  const after = join(root, 'head');
+  const out = join(root, 'report');
+  const viewport = 'screens/schedules.png';
+  const interfaceChanged = scenario === 'interface change';
+  const pixelsChanged = scenario === 'strict difference' || interfaceChanged;
+  const plannedScope = {
+    ...scope,
+    changedInterfacePaths: interfaceChanged ? ['components/cinder/src/button.css'] : [],
+  };
+  try {
+    for (const [directory, sha] of [
+      [before, scope.beforeSha],
+      [after, scope.afterSha],
+    ] as const) {
+      const png = new PNG({ width: 1, height: 1 });
+      png.data.fill(directory === after && pixelsChanged ? 255 : 0);
+      await Bun.write(join(directory, viewport), PNG.sync.write(png));
+      await Bun.write(
+        join(directory, 'manifest.jsonl'),
+        JSON.stringify({
+          viewport,
+          width: 1,
+          colorScheme: 'light',
+          source: scope.specification,
+          ...(directory === after && scenario === 'field mismatch' ? { newField: true } : {}),
+        }),
+      );
+      await Bun.write(
+        join(directory, 'capture-source.json'),
+        JSON.stringify({
+          sha: directory === after && scenario === 'bad receipt' ? scope.beforeSha : sha,
+          sourceMode: scope.sourceMode,
+          specification: scope.specification,
+          scheme: scope.scheme,
+          data: scope.data,
+        }),
+      );
+    }
+    const diagnostics: string[] = [];
+    const report = Bun.file(join(out, 'diff-report.json'));
+    const review = Bun.file(join(out, 'review-input.json'));
+    const run = async (args: readonly string[]) => {
+      const status = await runDesignCaptureDiff(args, (message) => diagnostics.push(message));
+      if (args[0] !== 'crop' && scenario === 'bad report') await Bun.write(report, '{');
+      return status;
+    };
+    const comparison = diffAndCrop(run, plannedScope, String(interfaceChanged), before, after, out);
+    if (scenario === 'bad receipt') {
+      await expect(comparison).rejects.toThrow('capture receipt does not match sha');
+    } else {
+      expect(await comparison).toBe(scenario === 'identical' || interfaceChanged ? 0 : 1);
+    }
+
+    if (scenario === 'bad receipt' || scenario === 'field mismatch') {
+      expect(await report.exists()).toBe(false);
+      expect(await review.exists()).toBe(false);
+      if (scenario === 'field mismatch') {
+        expect(diagnostics.join('')).toContain('After only: newField');
+      }
+      expect(await Bun.file(join(out, 'scope.json')).json()).toEqual(plannedScope);
+    } else if (scenario === 'bad report') {
+      expect(await review.exists()).toBe(false);
+      expect(diagnostics.join('')).toContain('diff-report.json');
+    } else {
+      expect(await report.json()).toMatchObject({
+        beforeSha: scope.beforeSha,
+        afterSha: scope.afterSha,
+        counts: {
+          changed: Number(pixelsChanged),
+          unchanged: Number(!pixelsChanged),
+          added: 0,
+          removed: 0,
+          resized: 0,
+        },
+      });
+      expect(await review.json()).toMatchObject({
+        autoPass: !pixelsChanged,
+        screens: pixelsChanged ? [{ status: 'changed', viewport }] : [],
+      });
+      if (pixelsChanged) {
+        expect(await Bun.file(join(out, 'changed/schedules/diff.png')).exists()).toBe(true);
+      }
+      if (scenario === 'strict difference') expect(diagnostics.join('')).toContain(viewport);
+    }
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+const evidenceCheck = /bun - "\$status" <<'JS'\n([\s\S]+)\nJS\n/.exec(captureCommand ?? '')?.[1];
+const { checkFilteredShard } = (await importWorkflowStep(evidenceCheck)) as {
   checkFilteredShard(
     status: number,
     scheme: string,

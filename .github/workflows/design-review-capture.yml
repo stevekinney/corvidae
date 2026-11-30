@@ -56,6 +56,14 @@ on:
         description: Suffix to append to the capture artifact names.
         type: string
         default: ''
+      archived_source:
+        description: Build and render from a Git archive of the exact ref.
+        type: boolean
+        default: false
+      specification:
+        description: Capture just this named specification. Empty uses normal capture selection.
+        type: string
+        default: ''
       grep:
         description: Playwright title filter, for example /agents. Empty captures every page.
         type: string
@@ -128,16 +136,37 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
           persist-credentials: false
+      - name: Prepare render source
+        id: source
+        shell: bash
+        env:
+          ARCHIVED_SOURCE: ${{ inputs.archived_source }}
+          CAPTURE_REF: ${{ inputs.ref }}
+        run: |
+          directory="$GITHUB_WORKSPACE"
+          if [[ "$ARCHIVED_SOURCE" == 'true' ]]; then
+            source_sha=$(git rev-parse HEAD)
+            test "$source_sha" = "$CAPTURE_REF"
+            directory="$RUNNER_TEMP/design-review-source"
+            mkdir "$directory"
+            git archive "$source_sha" | tar -xf - -C "$directory"
+            if git -C "$directory" rev-parse --git-dir >/dev/null 2>&1; then
+              echo 'Render source archive must be outside a Git checkout' >&2
+              exit 1
+            fi
+          fi
+          echo "directory=$directory" >> "$GITHUB_OUTPUT"
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: package.json
       - run: bun --version
       - run: bun install --frozen-lockfile
+        working-directory: ${{ steps.source.outputs.directory }}
       # Inputs reach the shell through the environment, never by interpolation into the script. Inside a
       # container `github.workspace` names the host's path, so the output takes the container's
       # `GITHUB_WORKSPACE`; the upload step names it relative to the workspace.
       - name: Capture
-        working-directory: applications/interborough
+        working-directory: ${{ format('{0}/applications/interborough', steps.source.outputs.directory) }}
         shell: bash
         timeout-minutes: 50
         env:
@@ -145,11 +174,72 @@ jobs:
           CAPTURE_SCHEME: ${{ matrix.scheme }}
           CAPTURE_DATA: ${{ inputs.data }}
           CAPTURE_SHARD: ${{ matrix.shard }}
+          CAPTURE_SPECIFICATION: ${{ inputs.specification }}
         run: |
           arguments=(--out "$GITHUB_WORKSPACE/design-review-capture" --scheme "$CAPTURE_SCHEME" --data "$CAPTURE_DATA" --shard "$CAPTURE_SHARD/6")
-          if [ -n "$CAPTURE_GREP" ]; then arguments+=(--grep "$CAPTURE_GREP"); fi
           status=0
-          bun scripts/design-review-capture.ts "${arguments[@]}" || status=$?
+          if [[ -n "$CAPTURE_SPECIFICATION" ]]; then
+            if [[ -n "$CAPTURE_GREP" || ! "$CAPTURE_SPECIFICATION" =~ ^[a-z0-9-]+\.spec\.ts$ ]]; then
+              echo 'A named specification must be a single .spec.ts filename with no separate grep' >&2
+              exit 1
+            fi
+            # Playwright includes the file in its full title. Escape the dots and anchor the match.
+            export CAPTURE_GREP="^chromium (?:[^/ ]+/)*${CAPTURE_SPECIFICATION//./\\.} "
+            bun - <<'JS' || status=$?
+          export function selectSpecification(specifications, name) {
+            const matches = specifications.filter((path) => path.split('/').at(-1) === name);
+            if (matches.length === 0) {
+              throw new Error(`Capture specification "${name}" is unavailable for the selected data`);
+            }
+            if (matches.length > 1) throw new Error(`Capture specification "${name}" is ambiguous`);
+            return matches[0];
+          }
+
+          if (import.meta.main) {
+            const { captureDesignReview, hostEnvironment, parseArguments, underHostSlots } =
+              await import('./scripts/design-review-capture.ts');
+            const { CAPTURE_SPECIFICATION: name, CAPTURE_GREP: grep, CAPTURE_SCHEME: scheme,
+              CAPTURE_DATA: data, CAPTURE_SHARD: index, GITHUB_WORKSPACE: workspace } = process.env;
+            const unsharded = ['--out', `${workspace}/design-review-capture`, '--scheme', scheme, '--data', data];
+            const plan = parseArguments(unsharded);
+            const shard = parseArguments([...unsharded, '--shard', `${index}/6`]);
+            if (typeof plan === 'string' || typeof shard === 'string') {
+              throw new Error(`Cannot resolve capture shard: ${plan} ${shard}`);
+            }
+            const specification = selectSpecification(plan.specifications, name);
+            if (!(await Bun.file(specification).exists())) {
+              throw new Error(`Missing capture specification ${specification}`);
+            }
+            if (!shard.specifications.includes(specification)) {
+              console.log(`Capture shard ${shard.shard.index} does not hold ${specification}`);
+              await Bun.write(`${plan.out}/summary.json`, JSON.stringify({
+                captures: 0, grep, runs: [], clean: true,
+              }) + '\n');
+            } else {
+              // The checkout's title-only shard prefilter cannot see Playwright's file prefix.
+              // The plan already selected the shard. Run that revision's capture with just the file.
+              const { ensureCinderGenerated } =
+                await import('../../components/cinder/scripts/ensure-cinder-generated.ts');
+              const { withHostSlots, withMemoryAdmission } = await import('../../scripts/host-slots.ts');
+              await ensureCinderGenerated();
+              process.exitCode = await withMemoryAdmission(() => withHostSlots(1, (slots) => {
+                const environment = underHostSlots(hostEnvironment, slots);
+                return captureDesignReview([...unsharded, '--grep', grep], {
+                  ...environment,
+                  run: (command, variables) => {
+                    const scoped = command.filter((argument) => !plan.specifications.includes(argument));
+                    scoped.push('/' + specification.replaceAll('.', '\\.') + '$');
+                    return environment.run(scoped, variables);
+                  },
+                });
+              }, { poolDirectory: `${process.env.RUNNER_TEMP}/design-review-host-slots` }));
+            }
+          }
+          JS
+          else
+            if [[ -n "$CAPTURE_GREP" ]]; then arguments+=(--grep "$CAPTURE_GREP"); fi
+            bun scripts/design-review-capture.ts "${arguments[@]}" || status=$?
+          fi
           if [ -z "$CAPTURE_GREP" ] || [ "$status" -gt 1 ]; then exit "$status"; fi
 
           # The workflow supplies the check even when the checked-out capture script is older.
@@ -253,6 +343,10 @@ jobs:
         shell: bash
         env:
           CAPTURE_SCHEME: ${{ inputs.scheme }}
+          CAPTURE_DATA: ${{ inputs.data }}
+          CAPTURE_SPECIFICATION: ${{ inputs.specification }}
+          CAPTURE_REF: ${{ inputs.ref }}
+          ARCHIVED_SOURCE: ${{ inputs.archived_source }}
           ARTIFACT_SUFFIX: ${{ inputs.artifact_suffix }}
         run: |
           # The merge script parses the scheme and shard from the end of each directory name.
@@ -268,6 +362,16 @@ jobs:
             *) schemes=light,dark ;;
           esac
           bun scripts/design-review-merge.ts --out "$GITHUB_WORKSPACE/design-review-merged" --schemes "$schemes" --shards 6 "$GITHUB_WORKSPACE/shards"
+          if [[ "$ARCHIVED_SOURCE" == 'true' ]]; then
+            source_sha=$(git rev-parse HEAD)
+            test "$source_sha" = "$CAPTURE_REF"
+            bun - <<'JS'
+          const { CAPTURE_REF: sha, CAPTURE_SPECIFICATION: specification,
+            CAPTURE_SCHEME: scheme, CAPTURE_DATA: data, GITHUB_WORKSPACE: workspace } = process.env;
+          await Bun.write(`${workspace}/design-review-merged/capture-source.json`,
+            JSON.stringify({ sha, sourceMode: 'archive', specification, scheme, data }) + '\n');
+          JS
+          fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ always() }}
         with:
