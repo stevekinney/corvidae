@@ -106,10 +106,19 @@ describe('D1Storage conditional batch deadlines', () => {
   });
 
   it('treats a deadline equal to the clock as expired, as the other adapters do', async () => {
-    using storage = await seeded(() => 5_000);
-    expect(await storage.conditionalBatch(conditions, operations, 5_000)).toBe(false);
-    expect(await storage.conditionalBatch(conditions, operations, 5_001)).toBe(true);
-    expect(await storage.get('grant')).toEqual(bytes('new'));
+    const deadline = Date.now() + 60_000;
+    using storage = await seeded(() => deadline);
+    expect(await storage.conditionalBatch(conditions, operations, deadline)).toBe(false);
+    expect(await storage.get('grant')).toBeNull();
+  });
+
+  it('writes nothing when the deadline passes by the database clock after the Worker-side check', async () => {
+    const deadline = Date.now() - 60_000;
+    // The Worker clock still says the batch is in time, so only the guard inside the D1 batch can refuse it.
+    using storage = await seeded(() => deadline - 1);
+    expect(await storage.conditionalBatch(conditions, operations, deadline)).toBe(false);
+    expect(await storage.get('grant')).toBeNull();
+    expect(await storage.get('stale')).toEqual(bytes('old'));
   });
 
   it('still reports a failed expectation as false before the deadline', async () => {

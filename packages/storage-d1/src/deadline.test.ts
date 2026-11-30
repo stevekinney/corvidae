@@ -28,7 +28,8 @@ describe('D1Storage conditional batch deadline', () => {
     const batches: number[] = [];
     const storage = new D1Storage(recordingDatabase(batches), { now: () => 999 });
     expect(await storage.conditionalBatch(conditions, operations, 1_000)).toBe(true);
-    expect(batches).toEqual([2]);
+    // The condition guard, the operation and the deadline guard travel in one batch.
+    expect(batches).toEqual([3]);
   });
 
   test('sends nothing when it starts at or after the deadline', async () => {

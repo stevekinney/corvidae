@@ -174,8 +174,8 @@ export class D1Storage implements Storage {
     assertStorageBatchOperationCount('conditionalBatch conditions', conditions.length);
     assertStorageBatchOperationCount('conditionalBatch operations', operations.length);
 
-    // D1 has no transaction timer, so the deadline is checked against the clock immediately before
-    // the single atomic batch is sent. A batch that starts at or after the deadline applies nothing.
+    // Fast path: a batch that already starts at or after the deadline by the Worker's clock is
+    // refused without a round trip. The guard statement below is what enforces the deadline.
     if (deadline !== undefined && this.#now() >= deadline) return false;
 
     const expectations = this.#expectationStatements(conditions);
@@ -183,6 +183,7 @@ export class D1Storage implements Storage {
       await this.#database.batch([
         ...expectations,
         ...operations.map((operation) => this.#operationStatement(operation)),
+        ...(deadline === undefined ? [] : [this.#deadlineStatement(deadline)]),
       ]);
       return true;
     } catch (error) {
@@ -202,6 +203,19 @@ export class D1Storage implements Storage {
     return this.#database
       .prepare(`DELETE FROM ${KEY_VALUE_TABLE} WHERE key = ?`)
       .bind(operation.key);
+  }
+
+  /**
+   * D1 has no transaction timer, so the deadline is a guard statement at the end of the same atomic
+   * batch, evaluated by D1's own clock. It reuses the expectation guard table: once the deadline has
+   * passed it inserts a row that violates the CHECK constraint, which rolls back every statement.
+   */
+  #deadlineStatement(deadline: number): D1PreparedStatement {
+    return this.#database
+      .prepare(
+        `INSERT INTO ${EXPECTATION_GUARD_TABLE} (value) SELECT 1 WHERE unixepoch('subsec') * 1000 >= ?`,
+      )
+      .bind(deadline);
   }
 
   #expectationStatements(conditions: ConditionalBatchCondition[]): D1PreparedStatement[] {
