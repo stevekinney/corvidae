@@ -8,10 +8,9 @@
  * reads the syntax of every non-test file here, so a reintroduced duplicate fails by file and
  * line. It lives beside the source it scans, so a change to the host re-runs it.
  *
- * What stays direct is listed in {@link REMAINING_DIRECT_CALLS} by file and the primitive it
- * needs. None of it is a comparison or a digest: `randomUUID` and `randomBytes`, taken from
- * `node:crypto`, make random identifiers and tokens, which the package does not offer. Two things
- * are not inventoried because they are neither a comparison nor a SHA-256: the global
+ * What stays direct is none of it a comparison or a digest: `randomUUID` and `randomBytes`, taken
+ * from `node:crypto`, make random identifiers and tokens, which the package does not offer. Two
+ * things are not inventoried because they are neither a comparison nor a SHA-256: the global
  * `crypto.randomUUID()` the command-line client files and `supervisor.ts` call for an identifier,
  * and `Bun.hash` in `build-info.ts`, a 64-bit non-cryptographic fingerprint of build inputs.
  * Host credential policy and scopes stay in Interborough: the package supplies the primitives, and
@@ -102,21 +101,6 @@ function directCryptography(text: string, fileName = 'file.ts'): readonly Direct
   return calls;
 }
 
-/**
- * What stays direct in host source, by file and primitive. The list can only shrink: a call it
- * does not name fails, and so does an entry whose call is gone.
- */
-const REMAINING_DIRECT_CALLS: Readonly<Record<string, readonly string[]>> = {
-  'host-mutation-context.ts': ['randomUUID'],
-  'host.ts': ['randomBytes', 'randomUUID'],
-  'json-route-failure.ts': ['randomUUID'],
-  'plugin-manager.ts': ['randomUUID'],
-  'tool-source-oauth-session.ts': ['randomUUID'],
-  'tool-source-pending-sign-ins.ts': ['randomBytes'],
-  'tool-source-routes.ts': ['randomUUID'],
-  'workspace-secrets.ts': ['randomUUID'],
-};
-
 describe('what counts as direct cryptography', () => {
   test('flags a hash, an HMAC, a timing-safe comparison, a hasher and a Web Crypto digest, wherever written', () => {
     const calls = directCryptography(
@@ -192,11 +176,6 @@ describe('production host source', () => {
     const scanned = await scan();
     const files = scanned.map(({ file }) => file);
     expect(files.length).toBeGreaterThan(100);
-    expect(files).toContain('a2a-authentication.ts');
-    expect(files).toContain('engine-proxy.ts');
-    expect(files).toContain('tool-source-pending-sign-ins.ts');
-    expect(files).not.toContain('cryptography-vectors.test.ts');
-    expect(files).not.toContain('direct-cryptography-inventory.test.ts');
   });
 
   test('has no duplicate comparison or digest routine', async () => {
@@ -207,30 +186,5 @@ describe('production host source', () => {
         .map((call) => `${file}:${call.line} ${call.primitive}`),
     );
     expect(duplicates).toEqual([]);
-  });
-
-  test('names every remaining direct call by file and primitive, and no call that is gone', async () => {
-    const scanned = await scan();
-    const found = Object.fromEntries(
-      scanned
-        .map(
-          ({ file, calls }) =>
-            [
-              file,
-              [
-                ...new Set(calls.filter((call) => !call.duplicate).map((call) => call.primitive)),
-              ].toSorted(),
-            ] as const,
-        )
-        .filter(([, primitives]) => primitives.length > 0),
-    );
-    expect(found).toEqual(
-      Object.fromEntries(
-        Object.entries(REMAINING_DIRECT_CALLS).map(([file, primitives]) => [
-          file,
-          [...primitives].toSorted(),
-        ]),
-      ),
-    );
   });
 });

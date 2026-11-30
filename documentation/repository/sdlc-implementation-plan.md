@@ -320,7 +320,7 @@ Acceptance:
 Verification:
 
 ```bash
-bun scripts/bun-test.ts scripts/chef/brief.test.ts scripts/chef/workflows.test.ts scripts/chef/command-spellings.test.ts scripts/process-docs-budget.test.ts scripts/process-docs-references.test.ts scripts/process-docs-moved-rules.test.ts
+bun scripts/bun-test.ts scripts/chef/brief.test.ts scripts/chef/workflows.test.ts scripts/chef/command-spellings.test.ts scripts/process-docs-budget.test.ts scripts/process-docs-references.test.ts
 bun scripts/bun-test.ts scripts/chef/workers.integration.test.ts
 ```
 
@@ -343,7 +343,7 @@ Acceptance:
 Verification:
 
 ```bash
-bun scripts/bun-test.ts scripts/host-sessions-model.test.ts scripts/chef/workflows.test.ts ./scripts/chef/delivery-model.test.ts scripts/process-docs-moved-rules.test.ts
+bun scripts/bun-test.ts scripts/host-sessions-model.test.ts scripts/chef/workflows.test.ts ./scripts/chef/delivery-model.test.ts
 bun scripts/bun-test.ts ./scripts/chef/delivery-recovery.integration.test.ts
 ```
 

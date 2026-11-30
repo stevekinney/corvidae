@@ -1128,6 +1128,11 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
   const incarnationId = randomUUID();
   // The clock the host's own times are read from: its runtime's, so they agree with its Bureau's.
   const clock = options.runtime?.clock ?? { now: () => Date.now() };
+  // When this start began. `host.started` is stamped with it, not with the moment the listener is
+  // up: the engine notices the occurrences a schedule missed while the host was off as the Bureau
+  // comes up, and which of the two was stamped first was a race (COR-2920). A start is the cause of
+  // what it finds, so its record is never newer than a `schedule.missed` it led to.
+  const startBeganAt = clock.now();
   // The demo plugin's agents are named `demo:<name>`, and Bureau skips a plugin whose contribution
   // takes a name a host option already holds. That is a mistake in whoever named the extra agent,
   // so it stops the host before anything opens, rather than silently dropping the plugin.
@@ -2122,6 +2127,7 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
       runId: 'host',
       type: 'host.started',
       principal: HOST_ACTOR,
+      timestampMs: startBeganAt,
       detail: options.version === undefined ? {} : { version: options.version },
     });
     bureauHandler = createBureauHandler(bureau, {

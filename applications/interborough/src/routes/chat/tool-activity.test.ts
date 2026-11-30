@@ -208,9 +208,9 @@ describe('toolGroups', () => {
           toolResult: {
             callId: 'c1',
             outcome: 'error',
-            content: 'SMTP timeout after 10s',
+            content: 'No reply from mail.example.com after 10s',
             error: {
-              message: 'SMTP timeout after 10s',
+              message: 'No reply from mail.example.com after 10s',
               code: 'smtp-timeout',
               category: 'timeout',
               retryable: true,
@@ -223,7 +223,7 @@ describe('toolGroups', () => {
     );
     const [failed, fine] = groups.get('s0')?.entries ?? [];
     expect(failed?.failure).toEqual({
-      message: 'SMTP timeout after 10s',
+      message: 'No reply from mail.example.com after 10s',
       code: 'smtp-timeout',
       retryable: true,
     });

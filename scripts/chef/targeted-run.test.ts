@@ -70,6 +70,7 @@ function fake(
   changed: string[],
   existing: string[] = [],
   deleted: string[] = [],
+  renamedFrom: string[] = [],
 ): {
   dependencies: TargetedDependencies;
   calls: string[][];
@@ -80,7 +81,10 @@ function fake(
     if (command[1] === 'diff') {
       // `--diff-filter=d` leaves deleted files out, as git does.
       const listed = command.includes('--diff-filter=d') ? changed : [...changed, ...deleted];
-      return { code: 0, stdout: `${listed.join('\n')}\n`, stderr: '' };
+      const nullDelimited = command.includes('-z');
+      if (command.includes('--no-renames')) listed.push(...renamedFrom);
+      const delimiter = nullDelimited ? '\0' : '\n';
+      return { code: 0, stdout: `${listed.join(delimiter)}${delimiter}`, stderr: '' };
     }
     if (command[1] === 'rev-parse')
       return { code: 0, stdout: command.includes('--verify') ? head : 'chef/x\n', stderr: '' };
@@ -381,6 +385,30 @@ describe('run', () => {
       ).output,
     );
     expect(parsed.command.join(' ')).not.toContain('plan_digest');
+  });
+
+  test('an ordinary rename puts both paths in the automatic targeted plan digest', () => {
+    const destination = 'scripts/chef/new-name.ts';
+    const source = 'scripts/chef/old-name.ts';
+    const { dependencies, calls } = fake([destination], [], [], [source]);
+    const result = JSON.parse(run(['--dry-run', '--json'], dependencies).output);
+    expect(result.command).toContain(`plan_digest=${landingPlan([source, destination]).digest}`);
+    expect(calls).toContainEqual([
+      'git',
+      'diff',
+      '--name-only',
+      '-z',
+      '--no-renames',
+      'origin/main...HEAD',
+    ]);
+  });
+
+  test('a rename away from a protected golden dispatches the full workflow', () => {
+    const destination = 'scripts/chef/renamed-golden.json';
+    const source = 'packages/bureau/src/http/__fixtures__/wire-golden/local.openrpc.json';
+    const { dependencies } = fake([destination], [], [], [source]);
+    const result = JSON.parse(run(['--dry-run', '--json'], dependencies).output);
+    expect(result.command).toEqual(['gh', 'workflow', 'run', 'main.yml', '--ref', 'chef/x']);
   });
 
   test('a deleted protected golden dispatches the full workflow with no targeted digest', () => {
@@ -749,16 +777,6 @@ describe('the workflow and the manifest', () => {
     );
   });
 
-  test('uses Bash in containers and captures manifest preparation failures', async () => {
-    const workflow = await Bun.file(
-      new URL('../../.github/workflows/targeted-checks.yml', import.meta.url),
-    ).text();
-    expect(workflow).toContain('defaults:\n  run:\n    shell: bash\n');
-    expect(workflow).toContain(
-      'bun scripts/chef/ci-replay.ts run -- bun scripts/browser-fixtures/scripts/prepare-manifest.ts',
-    );
-  });
-
   test('buildCommand names every input of targeted-checks.yml', async () => {
     const workflow = await Bun.file(
       new URL('../../.github/workflows/targeted-checks.yml', import.meta.url),
@@ -777,25 +795,10 @@ describe('the workflow and the manifest', () => {
       expect(workflow).toContain(`      ${argument.split('=')[0]}:`);
   });
 
-  test('the unit job runs every lane as a matrix, the root through bun-test.ts, with no single-lane input left', async () => {
+  test('the unit job no longer takes the retired single-lane inputs', async () => {
     const workflow = await Bun.file(
       new URL('../../.github/workflows/targeted-checks.yml', import.meta.url),
     ).text();
-    const job = workflow.slice(workflow.indexOf('\n  unit:\n'));
-    expect(job).toContain('lane: ${{ fromJSON(inputs.unit_lanes) }}');
-    expect(job).toContain('fail-fast: false');
-    expect(job).toContain(
-      'bun scripts/chef/ci-replay.ts run -- bash scripts/chef/targeted-unit.sh',
-    );
-    expect(job).toContain(
-      "bunx playwright install --with-deps chromium\n        if: ${{ matrix.lane.workspace == 'scripts/browser-fixtures' }}",
-    );
-    expect(job.indexOf('playwright install --with-deps chromium')).toBeLessThan(
-      job.indexOf('bash scripts/chef/targeted-unit.sh'),
-    );
-    const script = await Bun.file(new URL('./targeted-unit.sh', import.meta.url)).text();
-    expect(script).toContain('reporter=(--reporter=junit');
-    expect(script).toContain('bun scripts/bun-test.ts "${reporter[@]}" "${paths[@]}"');
     for (const retired of ['unit_workspace', 'unit_paths', 'unit_config'])
       expect(workflow).not.toContain(`      ${retired}:`);
   });

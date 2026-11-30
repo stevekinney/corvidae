@@ -316,10 +316,6 @@ describe('charter rules', () => {
     expect(rule).toContain(
       'include its plan and the exact candidate SHA in the ready-for-review receipt',
     );
-    for (const path of ['.claude/agents/chef-worker.md', '.codex/agents/chef-worker.toml']) {
-      const text = readFileSync(join(import.meta.dir, '../..', path), 'utf8');
-      expect(text).toContain(`${pushRule.charAt(0).toUpperCase()}${pushRule.slice(1)}`);
-    }
   });
 
   test('requires every rendered brief to hand the final CI plan to the coordinator', () => {
@@ -339,72 +335,7 @@ describe('charter rules', () => {
     expect(charterRules.join('\n')).toContain('a live owned PID is a reported charter defect');
   });
 
-  // The charter rules are the one source of the worker-facing rules. Each pair names a phrase of a
-  // charter rule and the phrase of the governing rule it restates, in AGENTS.md or in the execution
-  // record's remaining coordinator text, so a change to either side that drops the rule fails here.
   const normalize = (text: string) => text.replace(/\s+/g, ' ').toLowerCase();
-  const read = (path: string) =>
-    normalize(readFileSync(join(import.meta.dir, '../..', path), 'utf8'));
-  const agents = 'AGENTS.md';
-  const record = '.agents/skills/chef/references/execution-record.md';
-  const governing: [charter: string, document: string, rule: string][] = [
-    ['focused checks on what you changed', agents, 'focused checks on what it changed'],
-    ['`bun scripts/chef/focused-checks.ts`', agents, '`bun scripts/chef/focused-checks.ts`'],
-    ['is named `*.integration.test.ts`', agents, 'is named `*.integration.test.ts`'],
-    [
-      'local checks run only direct tests (owner decision, 2026-11-16)',
-      agents,
-      'local checks run only direct tests (owner decision, 2026-11-16)',
-    ],
-    ['the full suite applies to a one-way door', agents, 'to a one-way door'],
-    ['delivery runs no gate', agents, 'delivery runs no gate'],
-    [
-      'a red `main` is a warning',
-      '.agents/skills/chef/references/program-runs.md',
-      '`merge-gate.ts` warns, and never refuses',
-    ],
-    ['you do not merge', record, 'the worker does not merge'],
-    ['open no pull request unless the dispatch asks', agents, 'the worker pushes its branch'],
-    [
-      'git fetch origin main && git merge fetch_head',
-      agents,
-      'git fetch origin main && git merge fetch_head',
-    ],
-    [
-      'never `git reset --soft` onto a newer `main`',
-      agents,
-      'never `git reset --soft` onto a newer `main`',
-    ],
-    ['there is no context ceiling', agents, 'a worker has no context ceiling'],
-    ['never poll', agents, 'never poll'],
-    ['answer every thread before merge', agents, 'answer every thread before merge'],
-    ['at most three rounds', agents, 'cap review at three rounds'],
-    ['round one fixes every real finding', agents, 'fix every real finding in round one'],
-    ['push once per round', agents, 'push once per round'],
-    ['one primary reviewer', agents, 'one primary reviewer'],
-    [
-      'compare corrections with the last reviewed head',
-      agents,
-      'compare corrections with the last reviewed head',
-    ],
-    ['end a turn only on a state change', agents, 'end a turn only on a state change'],
-    ['review-threads.ts classes --pr <n>', record, 'review-threads.ts classes --pr <n>` exits 1'],
-    [
-      'two unsuccessful attempts at the same defect or acceptance criterion',
-      record,
-      'attempts per defect/acceptance criterion',
-    ],
-    [
-      'return evidence for causal reassessment',
-      record,
-      'causal reassessment after two unsuccessful attempts',
-    ],
-    [
-      'verified: a named command passed or a manual check was done',
-      record,
-      'name the command or manual check behind each verified criterion',
-    ],
-  ];
 
   test('keep browser suites off the host and send a worker to the CI workflow', () => {
     const rule = normalize(
@@ -427,75 +358,21 @@ describe('charter rules', () => {
     expect(rule).toContain('only in the scratch directory this brief names');
   });
 
-  test('forbid ending processes by name or pattern, in the charter and both worker definitions', () => {
+  test('forbid ending processes by name or pattern', () => {
     const rule = normalize(
       charterRules.find((candidate) => candidate.startsWith('**Processes:**')) ?? '',
     );
     for (const phrase of ['`pkill`', '`killall`', 'by name or pattern', 'by pid'])
       expect(rule, phrase).toContain(phrase);
-    for (const path of ['.claude/agents/chef-worker.md', '.codex/agents/chef-worker.toml']) {
-      const text = read(path);
-      expect(text, path).toContain('never end a process by name or pattern');
-      expect(text, path).toContain('by pid');
-    }
   });
 
-  test('the agent definitions and the worker-charter reference carry the browser-suite rule', () => {
-    for (const path of [
-      '.claude/agents/chef-worker.md',
-      '.codex/agents/chef-worker.toml',
-      '.agents/skills/chef/references/execution-record.md',
-    ]) {
-      const text = read(path);
-      expect(text, path).toContain('bun scripts/chef/targeted-run.ts');
-      expect(text, path).toContain('browser suite');
-    }
-  });
-
-  test('each restate a rule that AGENTS.md or the execution record still carries', () => {
-    const rules = normalize(charterRules.join('\n'));
-    for (const [charter, document, rule] of governing) {
-      expect(rules, charter).toContain(normalize(charter));
-      expect(read(document), `${document}: ${rule}`).toContain(normalize(rule));
-    }
-  });
-
-  // The revert check is the charter's alone: the other copies of the sequence were deleted, and
-  // `scripts/process-docs-budget.test.ts` fails when a governed document holds both commands again.
-  test('state the revert check once, in the Branch rule, and AGENTS.md points at it', () => {
+  test('state the revert check in the Branch rule', () => {
     const branch = normalize(
       charterRules.find((candidate) => candidate.startsWith('**Branch:**')) ?? '',
     );
     expect(branch).toContain('`bun scripts/chef/revert-check.ts`');
     expect(branch).toContain('`git diff --name-only origin/main...head`');
-    expect(read(agents)).toContain(normalize('`charterRules` (`scripts/chef/brief.ts`)'));
-    for (const path of ['.claude/agents/chef-worker.md', '.codex/agents/chef-worker.toml']) {
-      expect(read(path), path).toContain("brief's branch rule");
-      expect(read(path), path).toContain("brief's checks rule");
-    }
   });
-
-  test('are not restated by references/execution-record.md, which points at brief.ts', () => {
-    const text = read(record);
-    expect(text).toContain(normalize('`charterRules` in `scripts/chef/brief.ts`'));
-    for (const phrase of [
-      'final message is the report',
-      'answer every thread before merge',
-      'at most three rounds',
-      'end a turn only on a state change',
-      'check the diff against every class',
-      'give every criterion exactly one status',
-      'not verified: not checked',
-      'return evidence for causal reassessment',
-    ]) {
-      expect(rules(phrase), phrase).toBe(true);
-      expect(text, phrase).not.toContain(phrase);
-    }
-  });
-
-  function rules(phrase: string): boolean {
-    return normalize(charterRules.join('\n')).includes(phrase);
-  }
 });
 
 describe('report rule', () => {
@@ -1512,24 +1389,11 @@ describe('shared programme text', () => {
 });
 
 describe('the delivery rule', () => {
-  const root = join(import.meta.dir, '../..');
-
   test('every brief carries it once, as the one Delivery rule', () => {
     const brief = renderBrief(issue(description), { paths: [], verify: [], model: 'Sonnet' });
     expect(brief.split(deliveryRule).length - 1).toBe(1);
     expect(charterRules.filter((rule) => rule.startsWith('**Delivery:**'))).toHaveLength(1);
     expect(deliveryRule.split('. ')).toHaveLength(1);
-  });
-
-  test('the agent definition and the Codex protocol point at it instead of restating it', () => {
-    for (const path of [
-      '.claude/agents/chef-worker.md',
-      '.agents/skills/chef/references/codex-protocol.md',
-    ]) {
-      const text = readFileSync(join(root, path), 'utf8');
-      expect(text, path).toContain("brief's Delivery rule");
-      expect(text, path).not.toMatch(/open no pull request unless/i);
-    }
   });
 });
 

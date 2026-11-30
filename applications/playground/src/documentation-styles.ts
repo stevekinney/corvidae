@@ -8,7 +8,7 @@ import {
 } from './component-sources.ts';
 import { PLAYGROUND_ROOT } from './playground-paths.ts';
 
-export { DOCUMENTATION_CINDER_COMPONENTS, LANDING_CINDER_COMPONENTS } from './component-sources.ts';
+export { LANDING_CINDER_COMPONENTS } from './component-sources.ts';
 
 /**
  * Cinder primitives rendered by the documentation chrome and its colour-token

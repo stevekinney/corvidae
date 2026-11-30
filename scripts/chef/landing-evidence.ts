@@ -20,7 +20,7 @@
 //      (`design-verdict.ts`);
 //   5. a one-way door goes through a pull request.
 //
-// The plan is computed here, from `git diff --name-only <base>...<head>` with every status and the
+// The plan is computed here, from `git diff --name-only -z --no-renames <base>...<head>` with every status and the
 // rules this code carries. Nothing from the worker's checkout is executed: a head cannot rewrite
 // the gate that judges it.
 //
@@ -34,13 +34,8 @@ import { createGitHubCiEvidenceProvider } from './ci-evidence-github.ts';
 import { ciEvidenceRequestKey, type CiEvidenceProvider } from './ci-evidence.ts';
 import { batchVerificationPlanDigest } from './delivery-completion.ts';
 import type { LoadedDeliveryVerification } from './delivery-verification.ts';
-import { designDigest, exclusionResult } from './design-exclusions.ts';
-import {
-  comparisonProblem,
-  designStagingPath,
-  designVerdictPath,
-  failingVerdictRows,
-} from './design-verdict.ts';
+import { designStagingPath, designVerdictPath, failingVerdictRows } from './design-verdict.ts';
+import { landingComparisonProblem } from './landing-comparison.ts';
 import { changedPaths, landingPlan, type LandingPlan } from './landing-plan.ts';
 import { defaultRunner, type Runner } from './process-runner.ts';
 import { sharedFailureProblem } from './shared-failures.ts';
@@ -85,9 +80,13 @@ const INTERFACE_PATH =
   /^(?:applications\/interborough\/src\/(?:app|routes|views|styles)\/|components\/[^/]+\/src\/)/;
 const NOT_INTERFACE = /\.(?:test|test-support|spec|playwright|bench)\.[cm]?[jt]sx?$|\.md$/;
 
+function isInterfacePath(path: string): boolean {
+  return INTERFACE_PATH.test(path) && !NOT_INTERFACE.test(path);
+}
+
 /** The interface paths of a change: what needs a design verdict. */
 export function interfacePaths(changed: readonly string[]): string[] {
-  return changed.filter((path) => INTERFACE_PATH.test(path) && !NOT_INTERFACE.test(path));
+  return changed.filter(isInterfacePath);
 }
 
 /** The run name `targeted-checks.yml` takes from its `plan_digest` input. */
@@ -416,10 +415,35 @@ export async function validateLandingEvidence(
     const read = dependencies.readVerdicts ?? ((file: string) => readFileSync(file, 'utf8'));
     const comparison = readComparison(comparisonPath, staging, read);
     if (comparison.problem !== undefined) return comparison.problem;
-    if (comparison.text !== undefined) {
-      const problem = comparisonProblem(comparison.text, request.revision);
-      if (problem !== undefined) return problem;
-    }
+    if (comparison.text === undefined)
+      return `${interfaces[0]} is an interface path and requires ${comparisonPath}`;
+    const integrationBase = route.incomingBase ?? request.base;
+    if (!/^[0-9a-f]{40}$/.test(integrationBase))
+      return 'the design comparison requires the integration base SHA';
+    const problem = landingComparisonProblem(comparison.text, {
+      head: request.revision,
+      base: integrationBase,
+      worktree: request.worktree,
+      pathPrefix: path.replace(/\.verdicts$/, ''),
+      interfacePaths: interfaces,
+      isInterfacePath,
+      runner,
+      read:
+        dependencies.readVerdicts === undefined
+          ? (file) => {
+              try {
+                return readFileSync(file);
+              } catch (error) {
+                if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+                return undefined;
+              }
+            }
+          : (file) => {
+              const contents = read(file);
+              return contents === undefined ? undefined : Buffer.from(contents);
+            },
+    });
+    if (problem !== undefined) return problem;
     let text: string | undefined;
     try {
       text = read(path);
@@ -428,39 +452,9 @@ export async function validateLandingEvidence(
     }
     if (text === undefined)
       return `${interfaces[0]} is an interface path and ${path} records no design verdict for the head`;
-    let failing = failingVerdictRows(text);
-    try {
-      const exclusions = read(path.replace(/\.verdicts$/, '.exclusions.json'));
-      if (exclusions !== undefined) {
-        const binding: unknown = JSON.parse(exclusions);
-        if (!binding || typeof binding !== 'object' || Array.isArray(binding))
-          return 'invalid design exclusion binding';
-        const record = binding as Record<string, unknown>;
-        if (
-          Object.keys(record).toSorted().join(',') !== 'attestation,recordedDigest' ||
-          typeof record['attestation'] !== 'string' ||
-          record['recordedDigest'] !== designDigest(text)
-        )
-          return 'invalid design exclusion binding';
-        const rows = read(path.replace(/\.verdicts$/, '.rows'));
-        const ledger = read(path.replace(/\.verdicts$/, '.ledger'));
-        failing =
-          rows === undefined || ledger === undefined
-            ? ['missing design exclusion evidence']
-            : exclusionResult(
-                record['attestation'],
-                request.revision,
-                route.incomingBase ?? '',
-                rows,
-                ledger,
-              );
-      }
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT')
-        return 'design exclusion evidence could not be read';
-    }
+    const failing = failingVerdictRows(text);
     if (failing.length > 0) return `the design verdict has failing rows: ${failing.join('; ')}`;
-    // A writer that finished during these reads may have changed the recording mode.
+    // A writer that finished during these reads may have replaced the comparison.
     const current = readComparison(comparisonPath, staging, read);
     if (current.problem !== undefined) return current.problem;
     if (current.text !== comparison.text)

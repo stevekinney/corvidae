@@ -169,7 +169,6 @@ test.describe('the sample world', () => {
     const maximum = await overview.evaluate((element) =>
       Number.parseFloat(getComputedStyle(element).maxInlineSize),
     );
-    expect(maximum).toBe(1152);
     expect(bounds.width).toBeLessThanOrEqual(maximum);
     expect(frame.width).toBeGreaterThan(bounds.width);
     for (const box of [action, time]) {

@@ -1898,9 +1898,8 @@ for (const width of WIDTHS) {
     const item = page
       .getByTestId('hook-deliveries')
       .locator('li[data-delivery="delivery-review-retry"]');
-    await expect(item).toContainText(
-      'Notify Slack when a review is waiting, Refund order 4471 for $42.00?',
-    );
+    await expect(item).toContainText('Notify Slack when a review is waiting');
+    await expect(item).toContainText('Refund order 4471 for $42.00?');
     await expect(item.getByRole('img', { name: 'Retrying, try 3 of 8' })).toBeVisible();
     await expect(item).toContainText('Next try in 40 seconds');
     await captureForDesignReview(page, {
