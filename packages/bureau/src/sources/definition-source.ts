@@ -174,9 +174,9 @@ export type SiblingRead =
   | { readonly kind: 'missing' }
   | { readonly kind: 'too-large'; readonly size: number };
 
-/** A sibling document this writer created. Its stamp fences a compensating delete. */
+/** The writer's receipt binds rollback to the original source and version. */
 export interface SiblingWrite {
-  readonly stamp?: string | undefined;
+  rollback(): Promise<void>;
 }
 
 /**
@@ -227,12 +227,6 @@ export type AgentSource = DefinitionSource & {
     bytes: Uint8Array,
     options?: { readonly definitionId?: string | undefined },
   ): Promise<SiblingWrite>;
-  /** Deletes only the sibling still holding the exact stamp this writer received from writeSibling. */
-  deleteSibling?(
-    path: string,
-    write: SiblingWrite,
-    options?: { readonly definitionId?: string | undefined },
-  ): Promise<void>;
   /**
    * How often, in milliseconds, the source looks for changes on its own: its poll interval. The
    * catalog reads an agent's reference documents again at this period, because nothing else

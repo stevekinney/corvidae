@@ -76,6 +76,7 @@ export function agentFileDirectory(
   }
   async function writeSibling(sibling: string, bytes: Uint8Array): Promise<SiblingWrite> {
     assertReferencePath(sibling);
+    const owned = bytes.slice();
     const target = resolve(root, ...sibling.split('/'));
     const inside = relative(root, target);
     if (inside === '' || inside.startsWith('..') || isAbsolute(inside)) {
@@ -88,32 +89,32 @@ export function agentFileDirectory(
     try {
       // `writeTemporary` is an exclusive create. A reference upload must never overwrite a
       // document another editor already added.
-      await operations.writeTemporary(target, bytes.slice());
+      await operations.writeTemporary(target, owned);
     } catch (error) {
       if ((error as { code?: unknown }).code === 'EEXIST') {
         throw new SourceConflictError(sibling, null, 'exists');
       }
       throw error;
     }
-    const info = await operations.stat(target);
+    const created = await operations.stat(target);
     return {
-      stamp:
-        info === undefined ? undefined : `${info.size}:${info.inode}:${info.modifiedMilliseconds}`,
+      async rollback() {
+        if (created === undefined) return;
+        const current = await operations.stat(target);
+        if (
+          current?.inode === created.inode &&
+          current.size === created.size &&
+          current.modifiedMilliseconds === created.modifiedMilliseconds
+        ) {
+          await operations.remove(target);
+        }
+      },
     };
-  }
-  async function deleteSibling(sibling: string, write: SiblingWrite): Promise<void> {
-    if (write.stamp === undefined) return;
-    const target = resolve(root, ...sibling.split('/'));
-    const info = await operations.stat(target);
-    const stamp =
-      info === undefined ? undefined : `${info.size}:${info.inode}:${info.modifiedMilliseconds}`;
-    // A subsequent owner or an external edit won the path: cleanup must not remove it.
-    if (stamp === write.stamp) await operations.remove(target);
   }
   const agentSource: AgentSource = Object.assign(source, {
     kind: 'agent' as const,
     readSibling,
-    ...(options.plugin === undefined ? { writeSibling, deleteSibling } : {}),
+    ...(options.plugin === undefined ? { writeSibling } : {}),
     ...(options.watch === false
       ? {}
       : { referencePollMilliseconds: DIRECTORY_POLL_INTERVAL_MILLISECONDS }),

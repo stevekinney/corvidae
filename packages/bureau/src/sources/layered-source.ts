@@ -177,21 +177,11 @@ export function layeredAgentSource(sources: readonly AgentSource[]): AgentSource
     }
     return await target.writeSibling(path, bytes, options);
   }
-  async function deleteSibling(
-    path: string,
-    write: SiblingWrite,
-    options?: { readonly definitionId?: string | undefined },
-  ): Promise<void> {
-    const target = await writableSiblingOwner(options?.definitionId);
-    if (target?.deleteSibling === undefined) return;
-    await target.deleteSibling(path, write, options);
-  }
-
   return {
     ...layeredDefinitionSource(layers),
     kind: 'agent',
     readSibling,
-    ...(layers.owners.length === 0 ? {} : { writeSibling, deleteSibling }),
+    ...(layers.owners.length === 0 ? {} : { writeSibling }),
     ...(Object.keys(tools).length === 0 ? {} : { tools }),
     ...(polls.length === 0 ? {} : { referencePollMilliseconds: Math.min(...polls) }),
   };
