@@ -415,7 +415,7 @@
   .weft-agent-form {
     display: flex;
     flex-direction: column;
-    gap: var(--cinder-space-4);
+    gap: var(--cinder-space-6);
     max-inline-size: 48rem;
   }
 
