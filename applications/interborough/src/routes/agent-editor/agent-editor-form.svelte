@@ -80,6 +80,9 @@
     savedName?: string;
     /** The size in bytes of each reference document, as the Bureau reports them (row 41t). */
     referenceSizes?: readonly { readonly path: string; readonly size: number }[] | null;
+    /** Uploads one document into the saved agent's reserved reference directory. */
+    onAddReference?: ((file: File) => void) | undefined;
+    uploadingReference?: boolean;
   }
 
   let {
@@ -94,6 +97,8 @@
     savedRevision,
     savedName = '',
     referenceSizes = null,
+    onAddReference,
+    uploadingReference = false,
   }: Props = $props();
 
   const copy = AGENT_EDITOR_COPY;
@@ -131,6 +136,11 @@
   function submit(event: SubmitEvent): void {
     event.preventDefault();
     if (!saving) onSave();
+  }
+
+  function addReference(event: Event): void {
+    const file = (event.currentTarget as HTMLInputElement).files?.[0];
+    if (file !== undefined) onAddReference?.(file);
   }
 </script>
 
@@ -284,6 +294,15 @@
             {/each}
           </ul>
         {/if}
+        <label class="weft-agent-form__reference-upload" data-testid="agent-reference-upload">
+          <span>{copy.edit.references.add}</span>
+          <input
+            type="file"
+            accept="text/plain,text/markdown,.txt,.md"
+            disabled={saving || uploadingReference}
+            onchange={addReference}
+          />
+        </label>
       </FormSection>
     </div>
   {/if}

@@ -28,6 +28,7 @@ import type { WorkflowsOperationTypes } from './workflows-operations.generated.t
 
 const operationNames = [
   'bureau.agents.catalog',
+  'bureau.agents.definitions.addreference',
   'bureau.agents.definitions.create',
   'bureau.agents.definitions.delete',
   'bureau.agents.definitions.duplicate',

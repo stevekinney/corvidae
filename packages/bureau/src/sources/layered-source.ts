@@ -155,10 +155,19 @@ export function layeredAgentSource(sources: readonly AgentSource[]): AgentSource
     return holder.readSibling(path, options);
   }
 
+  async function writeSibling(path: string, bytes: Uint8Array): Promise<void> {
+    const target = layers.owners[0];
+    if (target?.writeSibling === undefined) {
+      throw new SourceReadOnlyError(path, 'owner');
+    }
+    return await target.writeSibling(path, bytes);
+  }
+
   return {
     ...layeredDefinitionSource(layers),
     kind: 'agent',
     readSibling,
+    ...(layers.owners.length === 0 ? {} : { writeSibling }),
     ...(Object.keys(tools).length === 0 ? {} : { tools }),
     ...(polls.length === 0 ? {} : { referencePollMilliseconds: Math.min(...polls) }),
   };

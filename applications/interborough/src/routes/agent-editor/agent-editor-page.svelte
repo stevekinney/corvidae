@@ -72,6 +72,7 @@
   import { RETRY_LABEL } from '../../app/copy/views.ts';
   import {
     agentFaultOf,
+    addAgentReference,
     createAgent,
     deleteAgent,
     getAgentCatalog,
@@ -427,9 +428,33 @@
     },
   }));
 
+  const referenceUpload = createMutation(() => ({
+    mutationFn: async (file: File) => {
+      if (editor === undefined || editor.mode === 'create' || editor.hash === undefined) {
+        throw new Error('This agent must be saved before adding a document.');
+      }
+      if (file.name.toLowerCase().endsWith('.pdf'))
+        throw new Error('PDF files cannot be reference documents.');
+      let content: string;
+      try {
+        content = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer());
+      } catch {
+        throw new Error('A reference document must be valid UTF-8 text.');
+      }
+      return await addAgentReference(editor.identifier, editor.hash, file.name, content);
+    },
+    onSuccess: () => wasWritten(),
+    onError: (error) => {
+      failure = {
+        title: copy.saveFailed,
+        message: error instanceof Error ? error.message : String(error),
+      };
+    },
+  }));
+
   /** A save is in flight and the page is still waiting for it: Save shows its loading state. */
   const saving = $derived(save.isPending && !timedOut);
-  const busy = $derived(saving || removal.isPending);
+  const busy = $derived(saving || removal.isPending || referenceUpload.isPending);
 
   /**
    * The line under the heading of a saved agent (rows 41q, 43k): what a save makes, and, while one
@@ -780,6 +805,8 @@
             savedRevision={latestVersion?.revision}
             {savedName}
             referenceSizes={detail.data?.referenceSizes ?? null}
+            uploadingReference={referenceUpload.isPending}
+            onAddReference={(file) => referenceUpload.mutate(file)}
           />
         {/key}
       </div>
