@@ -326,13 +326,24 @@ test.describe('the memory page /agents/:agent/memory', () => {
     await page.goto(MEMORY_PATH);
     await openDetails(page, label);
 
+    await expect(
+      page.getByRole('heading', {
+        name: MEMORY_COPY.heading.title('Echo text'),
+      }),
+    ).toBeVisible();
+    await expect(page.getByText(MEMORY_COPY.heading.description)).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: MEMORY_COPY.govern.export.action }),
+    ).toBeVisible();
+    await expect(page.getByRole('button', { name: MEMORY_COPY.add.action })).toBeVisible();
+
     await openMoreOptions(page);
     await expect(
       detailOf(page).getByRole('button', { name: MEMORY_COPY.govern.share.action }),
     ).toHaveCount(0);
     await captureOpenMenuForDesignReview(page, {
       route: '/agents/:agent/memory',
-      state: 'single-owner more options',
+      state: 'heading with an open memory',
       tab: 'Memory',
       source: '27-agent-memory.spec.ts',
       ready: async (capturePage) => {

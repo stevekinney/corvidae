@@ -5,9 +5,10 @@
    * as Chats and Reviews), under the agent's header and tab bar. The open memory is in the address
    * (`?selected=`), so it can be linked and reloaded; choosing one replaces the address in place
    * (the tab stays mounted, with what was typed). The list's header holds Add a memory
-   * (`memory-add.svelte`) as a "+", a search that runs as you type, the three filters ("Kind: All",
-   * "Written by: Anyone" and "Status: In use") and Export, which is hidden until there is something
-   * to export. "Status: Quarantined" lists the memories taken out of use instead (the list operation's
+   * (`memory-add.svelte`) in the tab heading as a "+", alongside Export (hidden until there is
+   * something to export). The list header keeps the search that runs as you type and its three
+   * filters ("Kind: All", "Written by: Anyone" and "Status: In use"). "Status: Quarantined" lists
+   * the memories taken out of use instead (the list operation's
    * `state`), each opening in `memory-quarantined.svelte` with why it was held and the one action,
    * "Release from quarantine"; a quarantined memory is in no other list, so this is where it is
    * inspected, released or forgotten, and the notice after a quarantine links here. The tab's
@@ -34,6 +35,7 @@
     EmptyState,
     ListDetail,
     SearchField,
+    SectionHeading,
     Select,
     Skeleton,
     StackedListItem,
@@ -580,6 +582,41 @@
     />
     <MemoryAdd bind:this={adding} {agentId} {agentName} onAdded={added} onUndone={closed} />
 
+    <SectionHeading
+      level={2}
+      title={MEMORY_COPY.heading.title(agentName)}
+      description={MEMORY_COPY.heading.description}
+    >
+      {#snippet actions()}
+        {#if loaded > 0 && !quarantinedView}
+          <Button
+            data-changes
+            variant="secondary"
+            size="sm"
+            disabled={governancePending}
+            onclick={() => governance?.exportAll()}
+          >
+            {#snippet leadingIcon()}<Download aria-hidden="true" size={14} />{/snippet}
+            {exporting ? MEMORY_COPY.govern.export.exporting : MEMORY_COPY.govern.export.action}
+          </Button>
+        {/if}
+        {#if !firstUse && !quarantinedView}
+          <Tooltip text={MEMORY_COPY.add.action}>
+            <Button
+              data-changes
+              variant="secondary"
+              size="sm"
+              iconOnly
+              aria-label={MEMORY_COPY.add.action}
+              onclick={() => adding?.ask()}
+            >
+              <Plus aria-hidden="true" size={16} />
+            </Button>
+          </Tooltip>
+        {/if}
+      {/snippet}
+    </SectionHeading>
+
     <!-- A filter that hides the search hits is not "no match": the hits are there. -->
     {#snippet emptiness()}
       {#if active.isPending}
@@ -715,29 +752,14 @@
             </h2>
           {/if}
           {#if showControls}
-            <div class="ib-memory__search-row">
-              <div class="ib-memory__search">
-                <SearchField
-                  id="ib-memory-search"
-                  aria-label={MEMORY_COPY.searchLabel}
-                  placeholder={MEMORY_COPY.searchPlaceholder}
-                  bind:value={typed}
-                  onClear={() => (typed = '')}
-                />
-              </div>
-              {#if !firstUse && !quarantinedView}
-                <Button
-                  data-changes
-                  variant="secondary"
-                  size="sm"
-                  iconOnly
-                  title={MEMORY_COPY.add.action}
-                  aria-label={MEMORY_COPY.add.action}
-                  onclick={() => adding?.ask()}
-                >
-                  <Plus aria-hidden="true" size={16} />
-                </Button>
-              {/if}
+            <div class="ib-memory__search">
+              <SearchField
+                id="ib-memory-search"
+                aria-label={MEMORY_COPY.searchLabel}
+                placeholder={MEMORY_COPY.searchPlaceholder}
+                bind:value={typed}
+                onClear={() => (typed = '')}
+              />
             </div>
             <div class="ib-memory__filters">
               <Select
@@ -756,20 +778,6 @@
                 value={writerFilter}
                 onchange={(event) => (writerFilter = writerNamed(event.currentTarget.value))}
               />
-            </div>
-          {/if}
-          {#if loaded > 0 && !quarantinedView}
-            <div>
-              <Button
-                data-changes
-                variant="ghost"
-                size="sm"
-                disabled={governancePending}
-                onclick={() => governance?.exportAll()}
-              >
-                {#snippet leadingIcon()}<Download aria-hidden="true" size={14} />{/snippet}
-                {exporting ? MEMORY_COPY.govern.export.exporting : MEMORY_COPY.govern.export.action}
-              </Button>
             </div>
           {/if}
           {#if pinned.length > 0 && shown.length === 0}
@@ -892,15 +900,7 @@
     font-weight: 600;
   }
 
-  /* The search takes the row, with the "+" that adds a memory at its end. */
-  .ib-memory__search-row {
-    display: flex;
-    gap: var(--cinder-space-2);
-    align-items: center;
-  }
-
   .ib-memory__search {
-    flex: 1;
     min-inline-size: 0;
   }
 
