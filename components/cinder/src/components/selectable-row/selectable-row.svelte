@@ -2,6 +2,7 @@
   export type {
     SelectableRowCurrentValue,
     SelectableRowDensity,
+    SelectableRowLayout,
     SelectableRowProps,
     SelectableRowSchemaProps,
     SelectableRowSelectedState,
@@ -16,6 +17,7 @@
 
   let {
     density = 'comfortable',
+    layout = 'default',
     clampDescription = true,
     selected = false,
     selectedState = 'pressed',
@@ -25,6 +27,8 @@
     leading,
     title,
     description,
+    status,
+    time,
     meta,
     trailingActions,
     class: className,
@@ -71,6 +75,7 @@
 <div
   class={classNames(
     'cinder-selectable-row',
+    layout === 'status' && 'cinder-selectable-row--status-layout',
     leading && 'cinder-selectable-row--has-leading',
     trailingActions && 'cinder-selectable-row--has-trailing-actions',
     className,
@@ -79,14 +84,29 @@
   data-cinder-density={density}
   data-cinder-selected={selectedDataAttribute}
 >
-  {#if isLink}
-    <a
-      {...anchorAttributes}
-      class="cinder-selectable-row__primary"
-      {href}
-      rel={resolvedRel}
-      aria-current={ariaCurrent}
-    >
+  {#snippet primaryContent()}
+    {#if layout === 'status'}
+      {#if status || leading}
+        <span
+          class={classNames(
+            'cinder-selectable-row__status',
+            leading && 'cinder-selectable-row__status--has-leading',
+          )}
+        >
+          {#if leading}<span class="cinder-selectable-row__leading">{@render leading()}</span>{/if}
+          {#if status}{@render status()}{/if}
+        </span>
+      {/if}
+      <span class="cinder-selectable-row__title">{@render title()}</span>
+      {#if time}<span class="cinder-selectable-row__time">{@render time()}</span>{/if}
+      {#if description}
+        <span
+          class="cinder-selectable-row__description"
+          data-cinder-clamp={clampDescription ? '' : undefined}>{@render description()}</span
+        >
+      {/if}
+      {#if meta}<span class="cinder-selectable-row__meta">{@render meta()}</span>{/if}
+    {:else}
       {#if leading}
         <span class="cinder-selectable-row__leading">{@render leading()}</span>
       {/if}
@@ -100,6 +120,17 @@
         {/if}
         {#if meta}<span class="cinder-selectable-row__meta">{@render meta()}</span>{/if}
       </span>
+    {/if}
+  {/snippet}
+  {#if isLink}
+    <a
+      {...anchorAttributes}
+      class="cinder-selectable-row__primary"
+      {href}
+      rel={resolvedRel}
+      aria-current={ariaCurrent}
+    >
+      {@render primaryContent()}
     </a>
   {:else}
     <button
@@ -109,19 +140,7 @@
       aria-pressed={ariaPressed}
       aria-current={ariaCurrent}
     >
-      {#if leading}
-        <span class="cinder-selectable-row__leading">{@render leading()}</span>
-      {/if}
-      <span class="cinder-selectable-row__body">
-        <span class="cinder-selectable-row__title">{@render title()}</span>
-        {#if description}
-          <span
-            class="cinder-selectable-row__description"
-            data-cinder-clamp={clampDescription ? '' : undefined}>{@render description()}</span
-          >
-        {/if}
-        {#if meta}<span class="cinder-selectable-row__meta">{@render meta()}</span>{/if}
-      </span>
+      {@render primaryContent()}
     </button>
   {/if}
 

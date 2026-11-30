@@ -5,6 +5,7 @@ export default SelectableRow;
 export type {
   SelectableRowCurrentValue,
   SelectableRowDensity,
+  SelectableRowLayout,
   SelectableRowProps,
   SelectableRowSchemaProps,
   SelectableRowSelectedState,

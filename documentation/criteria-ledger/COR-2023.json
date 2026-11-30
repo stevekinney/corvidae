@@ -1,14 +1,24 @@
 {
   "issue": "COR-2023",
-  "branch": "codex/cor-2023-schedule-live-run-current",
-  "checkedAt": "2281d60924777812f4aca38438d22b3744bf601a",
-  "briefVersion": "e30875552e42",
+  "branch": "codex/cor-2023-reviews-status-current",
+  "checkedAt": "d83d0cf531ad2790c335ce4f9aa1af80988547e2",
+  "briefVersion": "ac36fc265e13",
   "status": "READY",
   "criteria": [
     {
-      "id": "71a",
+      "id": "25e",
       "status": "met-on-branch",
-      "evidence": "The focused gate passed. schedule-last-fire.test.ts verifies running, waiting on you, waiting on a signal, permission-scoped reads, lifecycle cache refresh, and settled outcomes. Browser fixture selection is deferred to the coordinator."
+      "evidence": "The shared SelectableRow status layout supplies a fixed leading status column, bold two-line title, right time, and kind-before-agent second line; direct selection test and focused checks passed. Browser visual evidence is coordinator-owned."
+    },
+    {
+      "id": "26n",
+      "status": "met-on-branch",
+      "evidence": "The ListDetail stacked layout moves status before kind and agent on line two while title and time remain on line one; the J/K hint retains its existing touch suppression. Direct selection test and focused checks passed. Browser visual evidence is coordinator-owned."
+    },
+    {
+      "id": "71a",
+      "status": "met-on-main",
+      "evidence": "Landed 63e38ceb76f9d1a94abf20747f5edf1032dcb274. Checked 2281d60924777812f4aca38438d22b3744bf601a with four focused stages, twelve live browser cases, and independent design and correctness approval."
     }
   ]
 }
