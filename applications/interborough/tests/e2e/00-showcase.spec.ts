@@ -24,6 +24,7 @@ import { connectProviderWithModels } from './chat-states-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_BASE_URL, E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, goOffline, test } from './fixtures.ts';
+import { tooltipIsOverRow } from './list-edges.ts';
 import { readBoxes } from './read-boxes.ts';
 import { listEngineReviews } from './review-support.ts';
 import {
@@ -154,6 +155,52 @@ test('gives every shared-showcase route an address', () => {
     )
     .map((r) => r.pattern);
   for (const pattern of patterns) expect(addresses, pattern).toHaveProperty([pattern]);
+});
+
+/**
+ * Focuses the question-waiting tool row and, when the row cuts its name off ("Request human in…"),
+ * waits for the tooltip that gives the whole name: the state the design review reads (COR-2725).
+ */
+async function showCutNameTooltip(page: Page): Promise<void> {
+  const row = page
+    .locator('[data-cinder-tool-call-row]')
+    .filter({ hasText: 'Request human input' });
+  await expect(row).toBeVisible();
+  await page.mouse.move(0, 0);
+  // Open it again at this size: the capture helper resizes the page between its views, and a
+  // tooltip opened at the earlier size is not guaranteed to have moved by the time it is shot.
+  await row.blur();
+  await row.focus();
+  const cut = await row
+    .locator('.cinder-tool-call-rail__name-text')
+    .evaluate((name) => name.scrollWidth - name.clientWidth > 1);
+  if (cut) {
+    await expect(
+      page
+        .locator('[role="tooltip"][data-cinder-visible]')
+        .filter({ hasText: 'Request human input' }),
+    ).toBeVisible();
+    // And beside its own row, not where the row was at another width.
+    await expect.poll(() => tooltipIsOverRow(page, row, 'Request human input')).toBe(true);
+  }
+}
+
+test('/chats/:chat (question waiting): the tool row that cuts its name off shows the whole name in a tooltip', async ({
+  page,
+}) => {
+  for (const width of [1280, 1920]) {
+    await page.setViewportSize({ width, height: HEIGHT });
+    await connectProviderWithModels(page);
+    await page.goto(`${E2E_SHOWCASE_URL}${addresses['/chats/:chat (question waiting)']}`);
+    await expect(page.locator('[data-chat-question-dock="host"]')).toBeVisible();
+    await showCutNameTooltip(page);
+    await captureForDesignReview(page, {
+      route: '/chats/:chat (question waiting)',
+      state: 'cut tool name tooltip',
+      source: '00-showcase.spec.ts',
+      ready: showCutNameTooltip,
+    });
+  }
 });
 
 const NAMES = [

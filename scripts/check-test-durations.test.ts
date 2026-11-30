@@ -336,7 +336,7 @@ describe('the on-demand check measures before it enforces', () => {
     const { scripts } = (await Bun.file(join(root, 'package.json')).json()) as {
       scripts: Record<string, string>;
     };
-    expect(scripts['validate']).not.toContain('test-durations');
+    expect(scripts['validate:local']).not.toContain('test-durations');
     expect(scripts['report:test-durations']).toBeUndefined();
     expect(scripts['release:check']).toContain('bun run check:test-durations');
   });

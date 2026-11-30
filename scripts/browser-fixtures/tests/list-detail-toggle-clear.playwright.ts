@@ -60,3 +60,52 @@ for (const viewport of [
     });
   });
 }
+
+// The handle floats over the list's rows with either pointer. The pane is never padded for it, so
+// its search, segments and heading bands keep their width (COR-2725); the list names an inset for
+// the rows' text, only where the handle is drawn beside it, never on the stacked phone layout.
+for (const pointer of ['touch', 'mouse'] as const) {
+  test.describe(`ListDetail handle inset, ${pointer}`, () => {
+    test.use(pointer === 'touch' ? { hasTouch: true, isMobile: true } : {});
+
+    for (const viewport of [
+      { name: 'stacked phone at 375', width: 375, height: 800, inset: false },
+      { name: 'stacked phone at 320', width: 320, height: 640, inset: false },
+      { name: 'side by side at 768', width: 768, height: 900, inset: true },
+      { name: 'side by side at 1280', width: 1280, height: 900, inset: true },
+    ] as const) {
+      // A mouse never meets the stacked layout at a phone width in this fixture.
+      if (pointer === 'mouse' && !viewport.inset) continue;
+      test(`${viewport.name}: ${viewport.inset ? 'the rows get an inset and the list is not padded' : 'no inset, no padding'}`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width: viewport.width, height: viewport.height });
+        await page.goto(
+          fixtureRoute('list-detail', { fixtureName: 'list-collapsible-unselected' }),
+          { waitUntil: 'load' },
+        );
+        await page.locator('.cinder-list-detail__list').waitFor();
+        const read = await page.locator('.cinder-list-detail').evaluate((root) => {
+          const list = root.querySelector('.cinder-list-detail__list');
+          if (list === null) throw new Error('Missing list');
+          const probe = document.createElement('div');
+          probe.style.cssText =
+            'position:absolute;visibility:hidden;inline-size:var(--_cinder-list-detail-handle-inset, 0px)';
+          // The inset is named on the rows' region, which the heading bands and rows sit in.
+          (root.querySelector('.cinder-list-detail__rows') ?? list).append(probe);
+          const inset = probe.getBoundingClientRect().width;
+          probe.remove();
+          return {
+            padding: Number.parseFloat(getComputedStyle(list).paddingInlineEnd),
+            inset,
+            handle: root.querySelector('.cinder-list-detail__toggle') !== null,
+          };
+        });
+        expect(read.handle).toBe(viewport.inset);
+        expect(read.padding).toBe(0);
+        if (viewport.inset) expect(read.inset).toBeGreaterThan(0);
+        else expect(read.inset).toBe(0);
+      });
+    }
+  });
+}

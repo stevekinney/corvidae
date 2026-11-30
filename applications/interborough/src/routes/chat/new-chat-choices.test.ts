@@ -3,7 +3,7 @@
  * hides from Chat (COR-2233).
  */
 import { cleanup, render } from '@testing-library/svelte';
-import { afterEach, describe, expect, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 
 import type { AgentSummary } from '../../lib/bureau-client.ts';
 import NewChatChoices from './new-chat-choices.svelte';
@@ -16,6 +16,66 @@ const agents = [
   { ...AGENT, name: 'bookkeeper', displayName: 'Bookkeeper' },
   { ...AGENT, name: 'demo:internal', displayName: 'Internal', visibility: 'hidden' },
 ] as unknown as AgentSummary[];
+
+describe('a list of agents that continues past the scroll box', () => {
+  type Callback = (entries: Partial<IntersectionObserverEntry>[]) => void;
+  const observers: { callback: Callback; observed: Element[]; disconnected: boolean }[] = [];
+  const original = globalThis.IntersectionObserver;
+
+  beforeEach(() => {
+    observers.length = 0;
+    globalThis.IntersectionObserver = class {
+      readonly record: (typeof observers)[number];
+      constructor(callback: Callback) {
+        this.record = { callback, observed: [], disconnected: false };
+        observers.push(this.record);
+      }
+      observe(element: Element) {
+        this.record.observed.push(element);
+      }
+      unobserve() {}
+      disconnect() {
+        this.record.disconnected = true;
+      }
+      takeRecords() {
+        return [];
+      }
+    } as unknown as typeof IntersectionObserver;
+  });
+
+  afterEach(() => {
+    globalThis.IntersectionObserver = original;
+  });
+
+  const props = {
+    agents,
+    selected: 'tool-runner',
+    blocked: false,
+    onChoose: () => {},
+    onExample: () => {},
+  };
+
+  test('tells the page while the last agent is cut off, and draws no cue over the choices itself', async () => {
+    const said: boolean[] = [];
+    const { getByTestId, queryByRole } = render(NewChatChoices, {
+      props: { ...props, onMoreChange: (more: boolean) => said.push(more) },
+    } as never);
+    const last = getByTestId('other-agents').querySelector('[data-agent]:last-of-type')!;
+
+    // The last agent is watched.
+    const live = observers.filter((record) => !record.disconnected);
+    expect(live.some((record) => record.observed.includes(last))).toBe(true);
+
+    // Cut off by the end of the scroll box: the page is told, so it can say so outside the box.
+    for (const record of live) record.callback([{ isIntersecting: true, intersectionRatio: 0.4 }]);
+    expect(said.at(-1)).toBe(true);
+    // Whole in view again: the page is told that too.
+    for (const record of live) record.callback([{ isIntersecting: true, intersectionRatio: 1 }]);
+    expect(said.at(-1)).toBe(false);
+    // The cue is never drawn among the choices, where it covered them.
+    expect(queryByRole('button', { name: 'More agents' })).toBeNull();
+  });
+});
 
 describe('the other agents a new chat offers', () => {
   test('are not a hidden agent', () => {

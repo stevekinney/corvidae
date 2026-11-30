@@ -118,6 +118,28 @@ const everythingDecided = {
 
 const needsYou = (page: Page) => page.locator('[data-home-card="Needs you"]');
 
+test('Needs attention rows keep the Needs you row height at 1280 and 1920', async ({ page }) => {
+  await openHome(page);
+  const home = page.locator('[data-page="home"][data-mode="overview"]');
+  const attention = home.getByRole('list', { name: 'System problems' }).getByRole('listitem');
+  const needsYouRows = needsYou(page).getByRole('listitem');
+  for (const width of [1280, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(attention.nth(1)).toBeVisible();
+    // One read, so the four rows come from one layout.
+    const rows = await readBoxes(page, {
+      attentionFirst: attention.nth(0),
+      attentionSecond: attention.nth(1),
+      needsYouFirst: needsYouRows.nth(0),
+      needsYouSecond: needsYouRows.nth(1),
+    });
+    // The card ends at its rows: they were about 97px apart, stretched to the Recent chats card.
+    const attentionPitch = rows.attentionSecond.y - rows.attentionFirst.y;
+    const needsYouPitch = rows.needsYouSecond.y - rows.needsYouFirst.y;
+    expect(Math.abs(attentionPitch - needsYouPitch)).toBeLessThan(2);
+  }
+});
+
 test('wide Home keeps attention actions in the content bound', async ({ page }) => {
   await openHome(page);
   const home = page.locator('[data-page="home"][data-mode="overview"]');
@@ -285,9 +307,15 @@ test.describe('Home on the sample world, with something waiting on you', () => {
       const gapMain = boxes.attention.y - (boxes.needsYou.y + boxes.needsYou.height);
       expect(Math.abs(gapAside - 32)).toBeLessThanOrEqual(1);
       expect(Math.abs(gapMain - 32)).toBeLessThanOrEqual(1);
+      // Recent chats takes its column's leftover height; Needs attention ends at its content (COR-2725),
+      // so its card stops a card padding under its last row and never past the Recent chats card.
+      const last = await readBoxes(page, {
+        row: page.locator('[data-home-card="Needs attention"] [data-attention]').last(),
+      });
       const mainEnd = boxes.attention.y + boxes.attention.height;
       const asideEnd = boxes.recent.y + boxes.recent.height;
-      expect(Math.abs(mainEnd - asideEnd)).toBeLessThanOrEqual(1);
+      expect(mainEnd - (last.row.y + last.row.height)).toBeLessThanOrEqual(24);
+      expect(mainEnd).toBeLessThanOrEqual(asideEnd + 1);
     });
   }
 

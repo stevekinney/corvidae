@@ -13,6 +13,7 @@ import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
+import { scrolledIntoWhole } from './list-edges.ts';
 
 test.use({ baseURL: E2E_SHOWCASE_URL, timezoneId: SAMPLE_TIME_ZONE });
 
@@ -166,6 +167,78 @@ test.describe('New chat on the sample world (23a, 23b, 23c, 23e, 23g, 23j)', () 
       state: 'default',
       source: SOURCE,
     });
+  });
+
+  test('on a 320 by 640 phone, says the agents continue in a band of its own, over nothing, and drops it at the end (COR-2725)', async ({
+    page,
+  }) => {
+    await open(page, '/chats/new', 320);
+    await page.setViewportSize({ width: 320, height: 640 });
+    const more = page.getByRole('button', { name: 'More agents' });
+    await expect(more).toBeVisible();
+    // At rest the cue overlaps no agent, prompt or lead: it stands in the band above the composer,
+    // outside the scroll box, not over the choices.
+    const overlaps = await page.evaluate(() => {
+      const cue = [...document.querySelectorAll('button')].find(
+        (button) => button.textContent?.trim() === 'More agents',
+      );
+      if (cue === undefined) return ['no cue'];
+      const box = cue.getBoundingClientRect();
+      // What the person can see of a choice is what the scroll box shows of it: a choice cut off by
+      // the box's end is under the box, not under the cue.
+      const log = document.querySelector('[role="log"]')!.getBoundingClientRect();
+      // The invariant that holds on every platform: the band is under the scroll box, never in it.
+      // Where a choice straddles the box's end (it depends on the font's metrics), its clipped
+      // lower part lies in the band's space, so a choice counts only by the part the box shows.
+      if (box.top < log.bottom - 0.5) return ['the cue is inside the scroll box'];
+      const hits: string[] = [];
+      for (const element of document.querySelectorAll(
+        '[data-testid="new-chat-choices"] button, [data-testid="new-chat-choices"] span',
+      )) {
+        const rect = element.getBoundingClientRect();
+        const shownTop = Math.max(rect.top, log.top);
+        const shownBottom = Math.min(rect.bottom, log.bottom);
+        if (
+          rect.width > 0 &&
+          shownBottom > shownTop &&
+          rect.left < box.right &&
+          rect.right > box.left &&
+          shownTop < box.bottom &&
+          shownBottom > box.top
+        ) {
+          hits.push((element.textContent ?? '').trim());
+        }
+      }
+      return hits;
+    });
+    expect(overlaps).toEqual([]);
+    // Scrolled to the end, the last agent is whole in view and the cue is gone.
+    await page.getByRole('log').evaluate((log) => {
+      log.scrollTop = log.scrollHeight;
+    });
+    await expect(more).toHaveCount(0);
+  });
+
+  test('on a phone, captures the agent list scrolled to its end, the last agent whole and no cue (COR-2725)', async ({
+    page,
+  }) => {
+    const scrollToEnd = async (target: Page): Promise<void> => {
+      const last = others(target).getByRole('button').last();
+      // The page may still be laying the list out, so scroll again until the last agent is whole.
+      await expect.poll(() => scrolledIntoWhole(last)).toBe(true);
+      await expect(target.getByRole('button', { name: 'More agents' })).toHaveCount(0);
+    };
+    for (const width of [320, 375]) {
+      await open(page, '/chats/new', width);
+      await page.setViewportSize({ width, height: 640 });
+      await scrollToEnd(page);
+      await captureForDesignReview(page, {
+        route: '/chats/new',
+        state: 'agent list scrolled to its end',
+        source: SOURCE,
+        ready: scrollToEnd,
+      });
+    }
   });
 
   test('lists the chats under their days beside it (23e)', async ({ page }) => {

@@ -24,6 +24,7 @@ const cases = [
   ['bureau.agents.models', false],
   ['bureau.agents.references', true],
   ['bureau.agents.try', true],
+  ['bureau.agents.definitions.addreference', true],
   ['bureau.agents.definitions.create', true],
   ['bureau.agents.definitions.update', true],
   ['bureau.agents.definitions.delete', true],
@@ -98,27 +99,34 @@ for (const [operation, administrative] of cases) {
           ? { agentName: 'workspace-agent' }
           : operation === 'bureau.agents.try'
             ? { definition: DEFINITION, message: 'administrator test' }
-            : operation === 'bureau.agents.definitions.create'
-              ? { id: 'new-workspace-agent', definition: DEFINITION }
-              : operation === 'bureau.agents.definitions.update'
-                ? {
-                    id: 'workspace-agent',
-                    expectedHash: hash,
-                    definition: { ...DEFINITION, description: 'updated shared definition' },
-                  }
-                : operation === 'bureau.agents.definitions.delete'
-                  ? { id: 'workspace-agent', expectedHash: hash }
-                  : operation === 'bureau.agents.versions.restore'
-                    ? { id: 'workspace-agent', revision: 1, expectedHash: hash }
-                    : operation === 'bureau.agents.overrides.get'
-                      ? { id: 'alpha' }
-                      : operation === 'bureau.agents.overrides.update'
-                        ? {
-                            id: 'alpha',
-                            expectedHash: override.body?.result?.['hash'],
-                            overrides: { limits: { steps: 20 } },
-                          }
-                        : { id: 'workspace-agent' };
+            : operation === 'bureau.agents.definitions.addreference'
+              ? {
+                  id: 'workspace-agent',
+                  expectedHash: hash,
+                  name: 'guide.txt',
+                  content: 'Shared guide',
+                }
+              : operation === 'bureau.agents.definitions.create'
+                ? { id: 'new-workspace-agent', definition: DEFINITION }
+                : operation === 'bureau.agents.definitions.update'
+                  ? {
+                      id: 'workspace-agent',
+                      expectedHash: hash,
+                      definition: { ...DEFINITION, description: 'updated shared definition' },
+                    }
+                  : operation === 'bureau.agents.definitions.delete'
+                    ? { id: 'workspace-agent', expectedHash: hash }
+                    : operation === 'bureau.agents.versions.restore'
+                      ? { id: 'workspace-agent', revision: 1, expectedHash: hash }
+                      : operation === 'bureau.agents.overrides.get'
+                        ? { id: 'alpha' }
+                        : operation === 'bureau.agents.overrides.update'
+                          ? {
+                              id: 'alpha',
+                              expectedHash: override.body?.result?.['hash'],
+                              overrides: { limits: { steps: 20 } },
+                            }
+                          : { id: 'workspace-agent' };
     for (const actor of [
       ...actors.filter((value) => value !== 'administrator'),
       'administrator',

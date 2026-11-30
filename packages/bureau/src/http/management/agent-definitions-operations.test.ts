@@ -41,10 +41,11 @@ import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 afterEach(disposeServed);
 
 describe('the operations list', () => {
-  it('serves the eleven agent definition operations, with their scopes registered', () => {
+  it('serves the twelve agent definition operations, with their scopes registered', () => {
     expect(bureauAgentDefinitionsOperations.map((operation) => operation.name)).toEqual([
       'bureau.agents.definitions.create',
       'bureau.agents.definitions.update',
+      'bureau.agents.definitions.addreference',
       'bureau.agents.definitions.delete',
       'bureau.agents.definitions.duplicate',
       'bureau.agents.definitions.get',
@@ -121,6 +122,17 @@ const CALLS: readonly Call[] = [
       id: 'researcher',
       expectedHash: hash,
       definition: { ...DEFINITION, name: 'Renamed' },
+    }),
+    scope: 'write',
+    denial: 'not-found',
+  },
+  {
+    method: 'bureau.agents.definitions.addreference',
+    params: (hash) => ({
+      id: 'researcher',
+      expectedHash: hash,
+      name: 'guide.txt',
+      content: 'Shared guide',
     }),
     scope: 'write',
     denial: 'not-found',
@@ -1028,6 +1040,7 @@ describe('bureau.agents.catalog', () => {
     return [
       {
         ...first,
+        modelClass: 'Balanced',
         pricing: {
           inputPerMillionTokens: 3,
           outputPerMillionTokens: 15,
@@ -1051,6 +1064,7 @@ describe('bureau.agents.catalog', () => {
     const held = served.bureau.models.catalog().descriptors;
     expect(held.some((row) => row.pricing !== undefined)).toBe(true);
     expect(held.some((row) => row.endpointAmbiguous === true)).toBe(true);
+    expect(held.some((row) => row.modelClass === 'Balanced')).toBe(true);
     expect(held.some((row) => row.lifecycle === 'retired')).toBe(true);
 
     const response = await rpc(served.keyed, 'bureau.agents.catalog', {}, 'agents-reader-key');
@@ -1060,6 +1074,7 @@ describe('bureau.agents.catalog', () => {
       entries.map((entry) => `${String(entry.provider)}/${String(entry.model)}`).toSorted();
     expect(pairs(models as never)).toEqual(pairs(held));
     expect(models.length).toBe(held.length);
+    expect(models).toContainEqual(expect.objectContaining({ modelClass: 'Balanced' }));
     for (const model of models) {
       expect(Object.hasOwn(model, 'pricing')).toBe(false);
       expect(Object.hasOwn(model, 'endpointAmbiguous')).toBe(false);

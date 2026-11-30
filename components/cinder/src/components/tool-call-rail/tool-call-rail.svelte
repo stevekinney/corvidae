@@ -17,7 +17,8 @@
   import ShieldAlert from '@lucide/svelte/icons/shield-alert';
   import X from '@lucide/svelte/icons/x';
 
-  import { SvelteMap } from 'svelte/reactivity';
+  import { untrack } from 'svelte';
+  import { SvelteMap, SvelteSet } from 'svelte/reactivity';
   import type { Attachment } from 'svelte/attachments';
 
   import { classNames } from '../../utilities/class-names.ts';
@@ -165,6 +166,76 @@
     rowTrackers.set(id, tracker);
     return tracker;
   };
+
+  /**
+   * The names the name column cuts off, by call id. A cut-off name keeps a tooltip with all of it,
+   * since the row no longer says it; a name the row shows whole gets none (it would only repeat it).
+   */
+  const cutNames = new SvelteSet<string>();
+
+  /**
+   * Measures what the rows' fixed columns cut, after they are drawn: which names are cut off, and
+   * how wide the input column needs to be. The input column is as wide as the widest input in the
+   * rail, up to its cap, and every row takes that one width, so each row's input and result start
+   * at one edge down the rail while a rail of short inputs still gives the result the spare room
+   * (a per-row `fit-content` gave each row its own edge). The text is measured with a range, which
+   * reports the words' own width, not the width of the box that clips them.
+   */
+  function measureColumns(): void {
+    if (rootElement === null || rootElement === undefined) return;
+    let widest = 0;
+    for (const [id, row] of rowElements) {
+      const name = row.querySelector<HTMLElement>('.cinder-tool-call-rail__name-text');
+      const cut = name !== null && name.scrollWidth - name.clientWidth > 1;
+      if (cut) cutNames.add(id);
+      else cutNames.delete(id);
+      const input = row.querySelector<HTMLElement>('.cinder-tool-call-rail__input');
+      // Every badged name (Waiting on you, No longer waiting, whatever the badge says) spans the
+      // name and input columns, so the input column must hold what the name and its badge need
+      // past the name column, or the name is cut with room to spare.
+      const badged = row.querySelector<HTMLElement>(
+        '.cinder-tool-call-rail__name[data-cinder-badged]',
+      );
+      if (badged !== null && name !== null) {
+        const nameRange = document.createRange();
+        nameRange.selectNodeContents(name);
+        const badge = badged.querySelector<HTMLElement>('.cinder-badge');
+        const gap = Number.parseFloat(getComputedStyle(badged).columnGap) || 0;
+        const need =
+          nameRange.getBoundingClientRect().width +
+          gap +
+          (badge?.getBoundingClientRect().width ?? 0);
+        const columns = getComputedStyle(row);
+        const nameColumn = Number.parseFloat(columns.gridTemplateColumns.split(' ')[0] ?? '') || 0;
+        const columnGap = Number.parseFloat(columns.columnGap) || 0;
+        widest = Math.max(widest, need - nameColumn - columnGap);
+      }
+      // A waiting call's input sits in the result column, so it does not size the input column.
+      if (row.closest('[data-cinder-status="waiting"]') !== null) continue;
+      if (input === null) continue;
+      const range = document.createRange();
+      range.selectNodeContents(input);
+      widest = Math.max(widest, range.getBoundingClientRect().width);
+    }
+    rootElement.style.setProperty('--_cinder-tool-call-rail-input-fit', `${Math.ceil(widest)}px`);
+  }
+
+  $effect(() => {
+    // Measure again when the calls, the fold or the rail's width change.
+    void calls;
+    void open;
+    void openedGroups;
+    void rowElements.size;
+    const measure = () => untrack(measureColumns);
+    measure();
+    if (rootElement === null || rootElement === undefined) return;
+    const observer =
+      typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(measure);
+    observer?.observe(rootElement);
+    // The words' widths depend on the font, which may arrive after the first draw.
+    void document.fonts?.ready.then(measure);
+    return () => observer?.disconnect();
+  });
 
   const resultText = (call: ToolCallRailCall): string => {
     if (call.status === 'running') return call.result ?? words.running;
@@ -322,12 +393,17 @@
         {@render cells(call)}
       </div>
     {/if}
-    <!-- The name never wraps, so the tooltip carries the tool's identifier, or its whole name when it has none. -->
-    <Tooltip
-      text={call.identifier ?? call.name}
-      placement="top"
-      triggerRef={rowElements.get(call.id) ?? null}
-    />
+    <!-- The tooltip carries the tool's identifier, or the whole name when the row cuts it off. A call
+         whose name shows whole and has no other identifier has nothing new to say, so it gets none. -->
+    {#if call.identifier !== undefined && call.identifier !== '' && call.identifier !== call.name}
+      <Tooltip
+        text={call.identifier}
+        placement="top"
+        triggerRef={rowElements.get(call.id) ?? null}
+      />
+    {:else if cutNames.has(call.id)}
+      <Tooltip text={call.name} placement="top" triggerRef={rowElements.get(call.id) ?? null} />
+    {/if}
     {#if call.status === 'failed' && call.failure !== undefined && call.failure !== ''}
       <div class="cinder-tool-call-rail__failure">
         <span class="cinder-tool-call-rail__failure-text">

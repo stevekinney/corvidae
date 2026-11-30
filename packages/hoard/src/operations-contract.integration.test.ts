@@ -32,8 +32,9 @@ describe('object-store operations contract', () => {
     expect(nextPage.objects).toHaveLength(1);
     const first = await operations.read('a');
     expect(decoder.decode(first?.bytes)).toBe('a');
-    expect(await operations.put('new', encoder.encode('first'), { kind: 'absent' })).toEqual({
+    expect(await operations.put('new', encoder.encode('first'), { kind: 'absent' })).toMatchObject({
       outcome: 'written',
+      etag: expect.any(String),
     });
     expect(await operations.put('new', encoder.encode('second'), { kind: 'absent' })).toEqual({
       outcome: 'refused',
@@ -47,7 +48,7 @@ describe('object-store operations contract', () => {
         kind: 'etag',
         etag: current?.etag ?? '',
       }),
-    ).toEqual({ outcome: 'written' });
+    ).toMatchObject({ outcome: 'written', etag: expect.any(String) });
     expect(await operations.remove('new', '"stale"')).toBe('refused');
     const currentForRemove = await operations.read('new');
     expect(await operations.remove('new', currentForRemove?.etag ?? '')).toBe('removed');
@@ -81,8 +82,11 @@ describe('object-store operations contract', () => {
         expect(decoder.decode(listed?.bytes)).toBe('0');
         expect(listed?.etag).not.toBe('');
         expect('remove' in operations).toBe(false);
-        expect(await operations.put('key', encoder.encode('first'), { kind: 'absent' })).toEqual({
+        expect(
+          await operations.put('key', encoder.encode('first'), { kind: 'absent' }),
+        ).toMatchObject({
           outcome: 'written',
+          etag: expect.any(String),
         });
         expect(await operations.put('key', encoder.encode('second'), { kind: 'absent' })).toEqual({
           outcome: 'refused',
@@ -96,7 +100,7 @@ describe('object-store operations contract', () => {
             kind: 'etag',
             etag: first?.etag ?? '',
           }),
-        ).toEqual({ outcome: 'written' });
+        ).toMatchObject({ outcome: 'written', etag: expect.any(String) });
         const current = await operations.read('key');
         expect(decoder.decode(current?.bytes)).toBe('current');
         await operations.deleteUnconditionally('key');

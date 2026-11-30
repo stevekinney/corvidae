@@ -4,7 +4,7 @@
 // hand-run sequence used to forget.
 //
 // It runs no test gate. A worker runs its focused checks before opening the pull request, and
-// GitHub Actions' full suite on every push to `main` is the backstop (AGENTS.md "Gate on local
+// GitHub Actions' nightly full suite on `main` is the backstop (AGENTS.md "Gate on local
 // checks"); `main`
 // moving is not a reason to repeat either. It refuses only for the reasons below, each a fast check.
 //
