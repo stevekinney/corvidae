@@ -359,9 +359,13 @@ for (const width of WIDTHS) {
     }) => {
       test.skip(width !== 1280, 'The phone tab select has its own compact interaction witness.');
       await page.setViewportSize({ width, height: 900 });
-      await page.goto(new URL('/agents/tool-runner/hooks', E2E_SHOWCASE_URL).toString());
+      const agentId = 'responsive-long-instructions';
+      await page.goto(`/agents/${agentId}/hooks`);
       const hooks = page.getByTestId('agent-hooks');
       await expect(hooks).toBeVisible();
+      const edit = page.getByRole('link', { name: 'Edit' });
+      await expect(edit).toBeVisible();
+      await expect(edit).not.toHaveAttribute('aria-disabled', 'true');
       const retained = hooks.locator('[data-hook]').first();
       await expect(retained).toBeVisible();
       const retainedHook = await retained.getAttribute('data-hook');
@@ -385,7 +389,7 @@ for (const width of WIDTHS) {
       await expect(page.getByTestId('agent-tab-stale')).toBeVisible();
       await expect(hooks).toBeVisible();
       await expect(hooks.locator(`[data-hook="${retainedHook ?? ''}"]`)).toBeVisible();
-      await expect(page.getByRole('link', { name: 'Edit' })).toHaveAttribute('aria-disabled', 'true');
+      await expect(edit).toHaveAttribute('aria-disabled', 'true');
       await captureForDesignReview(page, {
         route: '/agents/:agent/hooks',
         state: 'stale Hooks retained, Edit held',
