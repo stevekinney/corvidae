@@ -391,7 +391,11 @@ test.describe('workflow revision review in Chat', () => {
     // the proposal is invalid), where the old panel labelled the key "Expected hash".
     const details = page.locator('.chat-tool-call-details:not([hidden])');
     await expect(details).toContainText('"expectedHash"');
-    await expect(details).toContainText('trigger kind "webhook" is not registered');
+    // The reason is drawn inside the Output's JSON, so its quotes are escaped.
+    await expect(details).toContainText('"path": "trigger.kind"');
+    await expect(details).toContainText(
+      '"message": "trigger kind \\"webhook\\" is not registered"',
+    );
     await expect(page.locator('iframe[title="Review workflow revision"]')).toHaveCount(0);
     await captureForDesignReview(page, {
       route: `/chats/${invalidThread}`,
