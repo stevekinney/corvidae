@@ -11,15 +11,35 @@ import {
   type BureauOperationSource,
   mayWrite,
   readBureauOperationSources,
+  readServedBureauMethods,
   unclassifiedMutations,
+  withServedOperations,
 } from './bureau-operation-sources.test-support.ts';
 import { BUREAU_METHOD_SCOPES, BUREAU_UNSCOPED_MUTATIONS } from './scope-gate.ts';
 
 const ADDREFERENCE = 'bureau.agents.definitions.addreference';
-const operations = await readBureauOperationSources(join(import.meta.dir, '../../../..'));
+const repositoryRoot = join(import.meta.dir, '../../../..');
+const sources = await readBureauOperationSources(repositoryRoot);
+const served = await readServedBureauMethods(repositoryRoot);
+const operations = withServedOperations(sources, served);
 const byName = new Map(operations.map((operation) => [operation.name, operation]));
 
 describe('the Bureau operation inventory', () => {
+  test('names every method the Bureau serves, including those defined with a computed name', () => {
+    const names = new Set(operations.map(({ name }) => name));
+    for (const method of served) expect(names.has(method), method).toBe(true);
+    expect(operations.find(({ name }) => name === 'bureau.workflows.pause')?.file).toContain(
+      'local.openrpc.json',
+    );
+  });
+
+  test('a served write defined with a computed name is an unclassified write', () => {
+    const added = withServedOperations([], ['bureau.example.pause', 'bureau.example.get']);
+    expect(unclassifiedMutations(added, BUREAU_METHOD_SCOPES, BUREAU_UNSCOPED_MUTATIONS)).toEqual([
+      'bureau.example.pause',
+    ]);
+  });
+
   test('finds the operations the Bureau serves, and reads the reference upload as a write', () => {
     expect(operations.length).toBeGreaterThan(100);
     expect(byName.get(ADDREFERENCE)?.destructive).toBe(true);

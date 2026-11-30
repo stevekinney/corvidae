@@ -162,6 +162,8 @@ export const BUREAU_UNSCOPED_MUTATIONS: ReadonlyMap<string, string> = new Map<st
     'bureau.workflows.create',
     'bureau.workflows.delete',
     'bureau.workflows.impact',
+    'bureau.workflows.pause',
+    'bureau.workflows.resume',
     'bureau.workflows.runs.cancel',
     'bureau.workflows.triggers.retry',
     'bureau.workflows.update',
