@@ -416,23 +416,6 @@ const showcaseStartup = trackStartupPromise(
     return started;
   }),
 );
-// Connect has its own home, port, and services. Start it while the main host seeds its ledger.
-const connectStartup = Promise.allSettled([
-  trackStartupPromise(
-    (async () => {
-      const connectHome = join(scratch, 'connect-home');
-      await mkdir(connectHome, { recursive: true });
-      const started = await startConnectHost({
-        home: connectHome,
-        buildDirectory,
-        port: E2E_CONNECT_PORT,
-        onStartupResource: (stop) => startupCleanup.push(stop),
-      });
-      reportStartupPhase('connect-ready');
-      return started;
-    })(),
-  ),
-] as const);
 const host = await startHost({
   extraTools: { [REVIEW_REMEMBER_TOOL]: reviewRememberTool },
   extraAgents: {
@@ -650,9 +633,18 @@ const secondaryResults = await Promise.allSettled([
     }
   })(),
   (async () => {
-    const [connect] = await connectStartup;
-    if (connect.status === 'rejected') throw connect.reason;
-    return connect.value;
+    const connectHome = join(scratch, 'connect-home');
+    await mkdir(connectHome, { recursive: true });
+    const started = await trackStartupPromise(
+      startConnectHost({
+        home: connectHome,
+        buildDirectory,
+        port: E2E_CONNECT_PORT,
+        onStartupResource: (stop) => startupCleanup.push(stop),
+      }),
+    );
+    reportStartupPhase('connect-ready');
+    return started;
   })(),
   (async () => {
     return showcaseStartup;
