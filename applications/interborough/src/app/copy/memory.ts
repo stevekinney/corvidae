@@ -10,7 +10,10 @@ export type MemoryDeletionState = 'completed' | 'pending' | 'exempt' | 'failed' 
 export const MEMORY_COPY = {
   /** The link on an agent's page that opens its memory. */
   link: 'Memory',
-  heading: 'Memories',
+  heading: {
+    title: (agent: string): string => `What ${agent} has learned and been told`,
+    description: 'It reads these in every chat.',
+  },
   listLabel: 'What this agent remembers',
   searchLabel: 'Search memories',
   searchPlaceholder: 'Search memories',
