@@ -275,6 +275,8 @@ test('defines an agent in the editor with the workflow tool, and chats with it u
     .getByRole('textbox', { name: /^Instructions/ })
     .fill('Write the workflows a person asks for, with the workflow tools.');
   await addTools(page, [JOURNEY_TOOL_NAME]);
+  await page.getByRole('combobox', { name: 'Model', exact: true }).click();
+  await page.getByRole('option', { name: /^Claude Sonnet 5(?:,|$)/ }).click();
   await page.getByRole('button', { name: AGENT_EDITOR_COPY.createAction }).click();
   await expect(page).toHaveURL(new RegExp(`/agents/${AUTHOR_ID}$`));
 
