@@ -630,7 +630,6 @@ describe('evidence plan: one-way doors', () => {
   });
 });
 
-
 test('an edited Reviews capture never removes Schedules evidence from a mixed change', () => {
   const reviews = 'applications/interborough/src/routes/reviews/reviews-page.svelte';
   const schedules = 'applications/interborough/src/routes/schedules/schedules-page.svelte';
@@ -671,7 +670,9 @@ test('an edited Reviews capture never removes Schedules evidence from a mixed ch
     review_paths: [reviews],
   });
   expect(computeVisualEvidencePlan([schedules, reviewsCapture], context).review_paths).toEqual([]);
-  expect(computeVisualEvidencePlan([schedules, reviewsCapture], context).comparisons).toContainEqual({
+  expect(
+    computeVisualEvidencePlan([schedules, reviewsCapture], context).comparisons,
+  ).toContainEqual({
     specification: 'tests/e2e/schedules.spec.ts',
     reason: 'route-consumer',
   });
