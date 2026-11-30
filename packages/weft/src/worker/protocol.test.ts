@@ -1086,5 +1086,10 @@ describe('RemoteWorker protocol contract', () => {
     );
 
     expect(documentedMessages).toEqual(Object.keys(REMOTE_WORKER_MESSAGE_SCHEMAS));
+
+    expect(documentation).toContain(`"protocolVersion": ${String(REMOTE_WORKER_PROTOCOL_VERSION)}`);
+    expect(documentation).toContain(
+      `"supportedProtocolVersions": [${REMOTE_WORKER_SUPPORTED_PROTOCOL_VERSIONS.join(', ')}]`,
+    );
   });
 });
