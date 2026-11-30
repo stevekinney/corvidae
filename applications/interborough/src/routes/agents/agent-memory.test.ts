@@ -305,16 +305,17 @@ describe('the list', () => {
     expect(heading.nextElementSibling?.textContent).toContain(MEMORY_COPY.heading.description);
     const actions = heading
       .closest('.cinder-section-heading')
-      ?.querySelector('.cinder-section-heading__actions');
-    expect(actions).not.toBeNull();
-    expect(within(actions!).getByRole('button', { name: MEMORY_COPY.add.action })).not.toBeNull();
+      ?.querySelector<HTMLElement>('.cinder-section-heading__actions');
+    if (actions === undefined || actions === null)
+      throw new Error('Memory heading actions are missing.');
+    expect(within(actions).getByRole('button', { name: MEMORY_COPY.add.action })).not.toBeNull();
     expect(
-      within(actions!).getByRole('button', { name: MEMORY_COPY.govern.export.action }),
+      within(actions).getByRole('button', { name: MEMORY_COPY.govern.export.action }),
     ).not.toBeNull();
     expect(within(list).getByRole('searchbox', { name: MEMORY_COPY.searchLabel })).not.toBeNull();
     expect(within(list).getByLabelText(MEMORY_COPY.filter.kindLabel)).not.toBeNull();
     expect(within(list).getByLabelText(MEMORY_COPY.filter.writerLabel)).not.toBeNull();
-    expect(actions!.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
+    expect(actions.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
     // Nothing is open, and a row has no actions of its own.
     expect(view.getByText(MEMORY_COPY.nothingOpen.title)).not.toBeNull();
     expect(within(rowOf(view, AISLE.id).closest('li')!).queryAllByRole('button')).toHaveLength(1);
