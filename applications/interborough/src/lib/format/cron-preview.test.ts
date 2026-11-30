@@ -87,6 +87,49 @@ describe('computeNextFires', () => {
     ]);
   });
 
+  test('cron mode: previews in the viewer’s zone and shows the schedule clock alongside', () => {
+    const fires = computeNextFires(
+      { cron: '0 9 * * *', timeZone: 'UTC' },
+      3,
+      new Date('2026-11-02T16:46:00.000Z'),
+      { previewTimeZone: 'America/Chicago' },
+    );
+
+    expect(fires).toEqual([
+      { id: '2026-11-03T09:00:00.000Z', label: 'Tue Nov 3, 3:00 AM (9:00 AM UTC)' },
+      { id: '2026-11-04T09:00:00.000Z', label: 'Wed Nov 4, 3:00 AM (9:00 AM UTC)' },
+      { id: '2026-11-05T09:00:00.000Z', label: 'Thu Nov 5, 3:00 AM (9:00 AM UTC)' },
+    ]);
+  });
+
+  test('cron mode: the preview uses the viewer’s calendar day across midnight', () => {
+    const fires = computeNextFires(
+      { cron: '0 1 * * *', timeZone: 'UTC' },
+      1,
+      new Date('2026-11-02T16:46:00.000Z'),
+      { previewTimeZone: 'America/Chicago' },
+    );
+
+    expect(fires).toEqual([
+      { id: '2026-11-03T01:00:00.000Z', label: 'Mon Nov 2, 7:00 PM (1:00 AM UTC)' },
+    ]);
+  });
+
+  test('cron mode: the monthly preview shows the viewer time and the familiar Pacific zone name', () => {
+    const fires = computeNextFires(
+      { cron: '0 9 1 * *', timeZone: 'America/Los_Angeles' },
+      3,
+      new Date('2026-11-02T16:46:00.000Z'),
+      { previewTimeZone: 'America/Chicago' },
+    );
+
+    expect(fires).toEqual([
+      { id: '2026-12-01T17:00:00.000Z', label: 'Tue Dec 1, 11:00 AM (9:00 AM Pacific)' },
+      { id: '2027-01-01T17:00:00.000Z', label: 'Fri Jan 1, 11:00 AM (9:00 AM Pacific)' },
+      { id: '2027-02-01T17:00:00.000Z', label: 'Mon Feb 1, 11:00 AM (9:00 AM Pacific)' },
+    ]);
+  });
+
   test('cron mode: step syntax ("*/15")', () => {
     const from = new Date('2026-07-20T10:05:00.000Z');
     const fires = computeNextFires({ cron: '*/15 * * * *', timeZone: 'UTC' }, 3, from);
