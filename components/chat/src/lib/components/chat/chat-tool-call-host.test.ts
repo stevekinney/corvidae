@@ -299,6 +299,37 @@ describe('Chat — what the host says of a call', () => {
   });
 });
 
+describe('Chat — a call that waits on the person', () => {
+  test('is drawn with its status even in a group nobody opened: the actionable row is never folded away', async () => {
+    const { container } = render(Chat, {
+      id: 'waiting-row-visible',
+      conversation: waiting('waiting-row-visible'),
+      adapter: { ...quiet, resolveToolApproval: async () => undefined },
+    });
+    await tick();
+    const row = container.querySelector<HTMLElement>('.chat-tool-call-row');
+
+    expect(row).not.toBeNull();
+    expect(row?.closest('[hidden]')).toBeNull();
+    const status = row?.querySelector('.chat-tool-call-status');
+    expect(textOf(status)).toBe('Waiting for approval');
+    expect(status?.closest('[hidden]')).toBeNull();
+  });
+
+  test('a group of calls that all finished is still closed until its header is chosen', async () => {
+    const { container } = render(Chat, {
+      id: 'finished-group-closed',
+      conversation: answered('finished-group-closed'),
+      adapter: quiet,
+    });
+    await tick();
+
+    expect(
+      container.querySelector('.chat-tool-call-row')?.closest('[hidden]') ?? null,
+    ).not.toBeNull();
+  });
+});
+
 describe('Chat — what the host sets on an approval', () => {
   test('the grant it offers, the note under the card and a reason decisions are off are the card’s', async () => {
     const { container } = render(Chat, {

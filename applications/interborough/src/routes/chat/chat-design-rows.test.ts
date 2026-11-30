@@ -288,6 +288,24 @@ describe('Main.dc.html M7: a waiting approval holds the composer', () => {
   });
 });
 
+describe('a call that waits on the person (the visible actionable row)', () => {
+  test('is drawn with its Waiting for approval status, in a group nobody opened', async () => {
+    servedApproval();
+    landAt('/chats/session-1');
+    const { container } = mount();
+    await send(container, 'Refund it');
+
+    await waitFor(() =>
+      expect(textOf(container.querySelector('.chat-tool-call-status'))).toBe(
+        'Waiting for approval',
+      ),
+    );
+    const status = container.querySelector('.chat-tool-call-status')!;
+    expect(status.closest('[hidden]')).toBeNull();
+    expect(container.querySelector('.chat-tool-call-row')?.closest('[hidden]') ?? null).toBeNull();
+  });
+});
+
 describe('Approvals.dc.html A1: an irreversible first press arms', () => {
   test('the first press of Approve arms Press again, and Escape puts it away without deciding', async () => {
     const resumes = servedApproval({ irreversible: true });

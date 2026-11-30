@@ -387,9 +387,11 @@ test.describe('workflow revision review in Chat', () => {
     await expect(invalidTool).toBeVisible();
     // Choosing the row opens what the call was given and answered in the row itself.
     await invalidTool.click();
-    await expect(page.locator('.chat-tool-call-details:not([hidden])')).toContainText(
-      'Expected hash',
-    );
+    // The step shows its payload as it is (Input, with the hash it was given, and Output, with why
+    // the proposal is invalid), where the old panel labelled the key "Expected hash".
+    const details = page.locator('.chat-tool-call-details:not([hidden])');
+    await expect(details).toContainText('"expectedHash"');
+    await expect(details).toContainText('trigger kind "webhook" is not registered');
     await expect(page.locator('iframe[title="Review workflow revision"]')).toHaveCount(0);
     await captureForDesignReview(page, {
       route: `/chats/${invalidThread}`,

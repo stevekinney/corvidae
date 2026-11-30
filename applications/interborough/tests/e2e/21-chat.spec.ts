@@ -162,13 +162,12 @@ test.describe('a tool approval', () => {
     ).toHaveCount(2);
     // The seeded turn already submitted one refund, so its pending reply is present on load.
     await expect(conversation(page).getByText(REFUNDED)).toHaveCount(1);
-    // Chat's own card for the approval is not in the transcript: there is one place to decide.
-    // Interborough's own row carries the same marker now (so a retry can find its card), so the
-    // check is that no card other than the one row exists.
-    await expect(page.locator('[data-cinder-tool-approval]')).toHaveCount(1);
-    await expect(
-      page.locator('[data-cinder-tool-approval]:not([data-chat-approval-open])'),
-    ).toHaveCount(0);
+    // There is one place to decide: one live approval card. The seeded turn's earlier refund is a
+    // receipt (Approvals A4), a settled card with no Deny or Approve, not a second live approval.
+    await expect(page.locator('[data-chat-approval-open]')).toHaveCount(1);
+    const receipts = page.locator('[data-cinder-tool-approval]:not([data-chat-approval-open])');
+    await expect(receipts).toHaveCount(1);
+    await expect(receipts.getByRole('button', { name: /^(Approve|Deny)$/ })).toHaveCount(0);
     await checkA11y('a session waiting on an approval');
     await alert.getByRole('button', { name: 'Approve' }).click();
 

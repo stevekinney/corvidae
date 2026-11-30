@@ -326,7 +326,14 @@
   // Failures and denials start open; the reader's own toggle wins after that.
   let groupOverride = $state<boolean | undefined>(undefined);
   const hasPinnedContent = $derived(rows.some((row) => row.pinned));
-  const groupOpen = $derived(groupOverride ?? (expanded || hasProblem || hasPinnedContent));
+  // A call that waits on the person is the row they act on: its group opens on it, so the
+  // actionable row and its status are drawn, never folded away with the finished steps.
+  const hasWaitingCall = $derived(
+    rows.some((row) => row.status === 'waiting' || row.status === 'waiting-input'),
+  );
+  const groupOpen = $derived(
+    groupOverride ?? (expanded || hasProblem || hasPinnedContent || hasWaitingCall),
+  );
   let callOverrides = $state(new Map<string, boolean>());
 
   function toggleGroup(): void {
