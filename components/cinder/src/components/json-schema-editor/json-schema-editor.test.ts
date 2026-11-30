@@ -151,6 +151,29 @@ describe('JsonSchemaEditor — Diff tab Badge indicator', () => {
     return new Promise<void>((resolve) => setTimeout(resolve, 0));
   }
 
+  test('compact schema views expose only the named Form and JSON schema tabs', () => {
+    render(JsonSchemaEditorImplementation, {
+      props: {
+        id: 'input-schema',
+        label: 'Input',
+        schema: { type: 'object' },
+        variant: 'fields-with-json',
+        view: 'json',
+      },
+    });
+
+    const editor = within(screen.getByRole('region', { name: 'Input' }));
+    const views = within(editor.getByRole('tablist', { name: 'Input view' }));
+    expect(views.getAllByRole('tab').map((tab) => tab.textContent?.trim())).toEqual([
+      'Form',
+      'JSON schema',
+    ]);
+    expect(views.getByRole('tab', { name: 'JSON schema' }).getAttribute('aria-selected')).toBe(
+      'true',
+    );
+    expect(editor.queryByRole('toolbar')).toBeNull();
+  });
+
   test('renders a Badge in the Diff tab only after a change is committed', async () => {
     render(JsonSchemaEditorImplementation, {
       props: {

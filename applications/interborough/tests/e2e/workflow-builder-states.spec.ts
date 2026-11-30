@@ -18,7 +18,7 @@ import {
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
 import { jsonEditor, jsonEditorSource, replaceJsonEditorText } from './json-editor-support.ts';
-import { openJsonTab, openTab } from './workflow-support.ts';
+import { openJsonTab, openTab, readWorkflow, removeWorkflow } from './workflow-support.ts';
 
 test.use({ baseURL: E2E_SHOWCASE_URL, timezoneId: SAMPLE_TIME_ZONE });
 
@@ -99,7 +99,13 @@ async function openBuilder(page: Page, path: string): Promise<Locator> {
   return root;
 }
 
-async function capture(page: Page, route: string, state: string, tab?: string): Promise<void> {
+async function capture(
+  page: Page,
+  route: string,
+  state: string,
+  tab?: string,
+  widths: 'all' | 'desktop' = 'all',
+): Promise<void> {
   if (designReviewCaptureDirectory() === undefined) return;
   const captureState = {
     route,
@@ -107,7 +113,8 @@ async function capture(page: Page, route: string, state: string, tab?: string): 
     source: SOURCE,
     ...(tab === undefined ? {} : { tab }),
   };
-  await captureForDesignReviewWithPhone(page, captureState);
+  if (widths === 'all') await captureForDesignReviewWithPhone(page, captureState);
+  else await captureForDesignReview(page, captureState);
   const desktop = page.viewportSize();
   if (desktop === null) throw new Error('A Builder capture requires a fixed viewport.');
   await page.setViewportSize({ width: 768, height: 900 });
@@ -268,6 +275,106 @@ test.describe('workflow builder design states for /workflows/new and /workflows/
       BUILDER.readBack.other,
     );
     await capture(page, '/workflows/new', 'a step the builder does not model');
+  });
+
+  test('new workflow keeps independent schema views and saves both schemas (64p)', async ({
+    page,
+  }) => {
+    const id = 'e2e-builder-schema-views';
+    const inputSchema = {
+      type: 'object',
+      properties: { branch: { type: 'string', description: 'The branch to release from.' } },
+      additionalProperties: false,
+    };
+    const outputSchema = {
+      type: 'object',
+      properties: { notes: { type: 'string', description: 'The approved release notes.' } },
+    };
+    const revisedInputSchema = { ...inputSchema, required: ['branch'] };
+    const revisedOutputSchema = {
+      ...outputSchema,
+      properties: { notes: { ...outputSchema.properties.notes, minLength: 1 } },
+    };
+
+    const root = await openBuilder(page, '/workflows/new');
+    await openJsonTab(tabs(root));
+    await replaceJsonEditorText(
+      await jsonEditor(root, WORKFLOW_COPY.creator.textLabel),
+      JSON.stringify({
+        ...morningBriefing,
+        name: id,
+        trigger: { ...morningBriefing.trigger, input: { branch: 'main' } },
+        inputSchema,
+        outputSchema,
+      }),
+    );
+    await openTab(tabs(root), BUILDER.builderTab);
+
+    const input = root.getByRole('region', { name: 'Input', exact: true });
+    const output = root.getByRole('region', { name: 'Output', exact: true });
+    await expect(input.getByRole('tab', { name: 'Form' })).toHaveAttribute('aria-selected', 'true');
+    await expect(output.getByRole('tab', { name: 'Form' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await expect(input.getByRole('table')).toBeVisible();
+    await expect(output.getByRole('table')).toBeVisible();
+    await expect(
+      root.getByText(
+        'What a run asks for when it starts. The Start run page draws its form from this.',
+      ),
+    ).toBeVisible();
+    await expect(root.getByText('What a finished run hands back.')).toBeVisible();
+    await capture(page, '/workflows/new', 'both new workflow schema fields', 'builder');
+
+    await input.getByRole('tab', { name: 'JSON schema' }).click();
+    await expect(output.getByRole('table')).toBeVisible();
+    await input.getByRole('button', { name: 'Edit JSON' }).click();
+    await input.getByRole('textbox', { name: 'JSON' }).fill(JSON.stringify(revisedInputSchema));
+    await input.getByRole('tab', { name: 'Form' }).click();
+    await expect(
+      input.getByText('The JSON view has uncommitted changes.', { exact: false }),
+    ).toBeVisible();
+    await expect(output.getByRole('table')).toBeVisible();
+    await input.getByRole('tab', { name: 'JSON schema' }).click();
+    await input.getByRole('button', { name: 'Apply', exact: true }).click();
+    await capture(
+      page,
+      '/workflows/new',
+      'input schema JSON and output form',
+      'builder',
+      'desktop',
+    );
+
+    await output.getByRole('tab', { name: 'JSON schema' }).click();
+    await output.getByRole('button', { name: 'Edit JSON' }).click();
+    await output.getByRole('textbox', { name: 'JSON' }).fill(JSON.stringify(revisedOutputSchema));
+    await output.getByRole('button', { name: 'Apply', exact: true }).click();
+    await input.getByRole('tab', { name: 'Form' }).click();
+    await expect(input.getByRole('table')).toBeVisible();
+    await expect(output.getByRole('tab', { name: 'JSON schema' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await capture(
+      page,
+      '/workflows/new',
+      'input form and output schema JSON',
+      'builder',
+      'desktop',
+    );
+
+    try {
+      await root.getByRole('button', { name: 'Create workflow', exact: true }).click();
+      await expect(page).toHaveURL(new RegExp(`/workflows/${id}$`));
+      const persisted = await readWorkflow(page.request, id);
+      expect(JSON.parse(persisted.text ?? '')).toMatchObject({
+        inputSchema: revisedInputSchema,
+        outputSchema: revisedOutputSchema,
+      });
+    } finally {
+      await removeWorkflow(page.request, id);
+    }
   });
 
   test('create that the host cannot write stays at the action (65n)', async ({ page }) => {

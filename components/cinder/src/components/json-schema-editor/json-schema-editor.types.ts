@@ -24,6 +24,8 @@ export type {
 type JsonSchemaEditorCommonProps = {
   /** Required for ARIA wiring. */
   id: string;
+  /** Accessible name for the editor region and its view controls. */
+  label?: string;
   /** Optional explicit baseline; defaults to the initial schema input. */
   original?: JsonSchemaValue | string;
   /** Changing this triggers a full reset (history clears). */
@@ -37,9 +39,10 @@ type JsonSchemaEditorCommonProps = {
    * views, and the schema's title, description and type. `fields` is the fields table alone, for
    * an object schema whose page already says what it is: Field, Type, Description and Required,
    * each row's actions, and "Add a field", with no document chrome around it.
+   * `fields-with-json` adds Form and JSON schema tabs to that table.
    * @default 'document'
    */
-  variant?: 'document' | 'fields';
+  variant?: 'document' | 'fields' | 'fields-with-json';
   /** Maximum history entries (default 100). */
   maxHistory?: number;
   /** Force a draft override regardless of $schema. */
