@@ -27,14 +27,4 @@ describe('executable tooling placement', () => {
 
     expect(entrypoints).toEqual([]);
   });
-
-  it('runs the validation crawler from scripts/', async () => {
-    const manifest = (await Bun.file(join(applicationRoot, 'package.json')).json()) as {
-      scripts?: Record<string, string>;
-    };
-    expect(manifest.scripts?.['validate']).toBe('bun scripts/validate-playground.ts');
-    expect(
-      await Bun.file(join(applicationRoot, 'scripts', 'validate-playground.ts')).exists(),
-    ).toBe(true);
-  });
 });

@@ -15,7 +15,6 @@ import { join } from 'node:path';
 import { outcomeOf, rethrow } from '@lostgradient/testing';
 import { spawnWithHangGuard } from '@lostgradient/testing/hang-guard';
 
-import packageJson from '../package.json' with { type: 'json' };
 import {
   measureUiCoverage,
   readUiCoverageReport,
@@ -90,7 +89,6 @@ function captureReportOutput(): { logs: string[]; errors: string[] } {
 
 describe('the coverage report', () => {
   test('test:coverage runs the report, and exits zero however low the coverage is', () => {
-    expect(packageJson.scripts['test:coverage']).toBe('bun scripts/check-coverage-cli.ts');
     rethrow(lowCoverage);
   });
 

@@ -29,6 +29,12 @@ export interface ComputedPathRule {
   tests: readonly (string | RegExp)[];
   /** What the tests read that no import reaches. */
   reads: string;
+  /**
+   * Playwright specifications the change also needs as related evidence. No fast lane can run one,
+   * so the planners name it for CI instead: `computeEvidencePlan` adds it to the end-to-end specs,
+   * and the focused checks list it as a pending obligation.
+   */
+  specs?: readonly string[];
 }
 
 const CINDER = 'components/cinder/';
@@ -36,6 +42,7 @@ const CHAT = 'components/chat/';
 const EDITOR = 'components/editor/';
 const TERMINAL = 'components/terminal/';
 const PLAYGROUND = 'applications/playground/';
+const INTERBOROUGH_ROUTES = 'applications/interborough/src/routes/';
 
 /**
  * The Bureau sources that make up its operation contract: the files that define an operation, the
@@ -199,6 +206,38 @@ export const computedPathRules: readonly ComputedPathRule[] = [
     tests: ['scripts/check-playwright-collection.test.ts'],
     reads: 'the component libraries browser harnesses by a path it computes',
   },
+  {
+    changed: [`${INTERBOROUGH_ROUTES}agents/`],
+    workspace: 'applications/interborough',
+    tests: [
+      `${INTERBOROUGH_ROUTES}agents/agent-pages.test.ts`,
+      `${INTERBOROUGH_ROUTES}agents/agent-tabs.test.ts`,
+    ],
+    reads:
+      'the rendered Agent frame, header and tab error surface that every Agent route source shapes (COR-2926)',
+  },
+  {
+    changed: [
+      `${INTERBOROUGH_ROUTES}agent-editor/agent-editor-form.svelte`,
+      `${INTERBOROUGH_ROUTES}agent-editor/agent-editor-model-field.svelte`,
+      `${INTERBOROUGH_ROUTES}agent-editor/agent-editor-models.ts`,
+      `${INTERBOROUGH_ROUTES}agent-editor/agent-editor-page.svelte`,
+      `${INTERBOROUGH_ROUTES}agent-editor/agent-editor-saved-model.svelte`,
+      `${INTERBOROUGH_ROUTES}agent-editor/agent-editor-state.svelte.ts`,
+    ],
+    workspace: 'applications/interborough',
+    tests: [
+      `${INTERBOROUGH_ROUTES}agent-editor/agent-editor-new-form.test.ts`,
+      `${INTERBOROUGH_ROUTES}agent-editor/agent-editor-page.test.ts`,
+      `${INTERBOROUGH_ROUTES}agent-editor/agent-editor-model-field.test.ts`,
+      `${INTERBOROUGH_ROUTES}agent-editor/agent-editor-models.test.ts`,
+      `${INTERBOROUGH_ROUTES}agent-editor/agent-editor-tool-picker.test.ts`,
+      `${INTERBOROUGH_ROUTES}agent-editor/agent-try-drawer.test.ts`,
+    ],
+    specs: ['applications/interborough/tests/e2e/first-run.spec.ts'],
+    reads:
+      'the model an agent starts with and whether a field is required, as the create form, the model picker and Try before save each render it (COR-2926)',
+  },
 ];
 
 export interface ComputedPathSelection {
@@ -236,4 +275,20 @@ export function computedPathTests(
     }
   }
   return [...found.values()].toSorted((a, b) => a.path.localeCompare(b.path));
+}
+
+/**
+ * The Playwright specifications a change selects by rule, that exist. They are
+ * related evidence for CI, never a fast-lane test. Pure.
+ */
+export function computedPathSpecs(
+  changed: readonly string[],
+  exists: (path: string) => boolean,
+): string[] {
+  const specs = new Set<string>();
+  for (const rule of computedPathRules) {
+    if (!armsRule(changed, rule)) continue;
+    for (const spec of rule.specs ?? []) if (exists(spec)) specs.add(spec);
+  }
+  return [...specs].toSorted();
 }

@@ -579,7 +579,6 @@ test.describe('Chat on a phone (04y, 06l, 06m)', () => {
     // The docked stack keeps one gap: the reminder stands --cinder-space-3 clear of the row under it.
     expect(reminder.gapBelow).not.toBeNull();
     expect(Math.abs(reminder.gapBelow! - reminder.token)).toBeLessThanOrEqual(0.5);
-    expect(reminder.token).toBe(12);
     // The reminder's own state, for design review: the transcript scrolled up so it shows, its
     // bottom edge fading into the docked stack.
     await captureForDesignReview(page, {

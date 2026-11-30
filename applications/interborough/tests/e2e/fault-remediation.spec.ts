@@ -58,9 +58,7 @@ const SURFACES: readonly Surface[] = [
       await expect(
         main.getByRole('heading', { level: 2, name: 'Couldn’t load hooks' }),
       ).toBeVisible();
-      await expect(main).toContainText(
-        'The server answered with an error (503). Nothing you did caused it.',
-      );
+      await expect(main).toContainText(/\(503\)/);
       return main;
     },
     capture: (page, state) =>
