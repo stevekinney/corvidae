@@ -22,7 +22,7 @@
    */
   import { Alert, Button, Input, Modal, Textarea } from '@lostgradient/cinder';
   import { createMutation, useQueryClient } from '@tanstack/svelte-query';
-  import { tick } from 'svelte';
+  import { onDestroy, tick } from 'svelte';
   import type { SvelteMap } from 'svelte/reactivity';
 
   import { MEMORY_COPY } from '../../app/copy/memory.ts';
@@ -37,7 +37,7 @@
     type MemoryFault,
   } from '../../lib/memory-client.ts';
   import { memoryListingsFilter, queryKeys } from '../../lib/query.ts';
-  import { hasToastHost, showToast } from '../../app/toast-host.svelte';
+  import { dismissToast, hasToastHost, showToast } from '../../app/toast-host.svelte';
   import { downloadJson } from '../workflows/detail/export-events.ts';
   import { excerpt, refusalWords } from './memory-presentation.ts';
 
@@ -209,8 +209,15 @@
     onError: failed,
   }));
 
+  let exportFailureToast: string | undefined;
+  let mounted = true;
+  onDestroy(() => {
+    mounted = false;
+    if (exportFailureToast !== undefined) dismissToast(exportFailureToast);
+  });
+
   const exportation = createMutation(() => ({
-    mutationFn: () => exportMemories(agentId),
+    mutationFn: (requestedAgentId: string) => exportMemories(requestedAgentId),
     onSuccess: (result) => {
       downloadJson(result.memories, result.fileName);
       if (toasts) {
@@ -219,7 +226,22 @@
         });
       }
     },
-    onError: failed,
+    onError: (error, requestedAgentId) => {
+      if (!mounted || requestedAgentId !== agentId) return;
+      if (!toasts) {
+        failed(error);
+        return;
+      }
+      exportFailureToast = showToast(words.export.failed, {
+        variant: 'danger',
+        action: {
+          label: words.export.retry,
+          onAction: () => {
+            if (agentId === requestedAgentId) exportAll();
+          },
+        },
+      });
+    },
   }));
 
   /** Whether a change is being saved, read from the mutations themselves so a second press in the same tick is refused too. */
@@ -283,8 +305,12 @@
   /** Exports every memory of the agent to a file. */
   export function exportAll(): void {
     if (busy()) return;
+    if (exportFailureToast !== undefined) {
+      dismissToast(exportFailureToast);
+      exportFailureToast = undefined;
+    }
     notice = undefined;
-    exportation.mutate();
+    exportation.mutate(agentId);
   }
 
   function submitShare(change: 'granted' | 'revoked'): void {

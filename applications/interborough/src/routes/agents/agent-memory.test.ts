@@ -3210,18 +3210,36 @@ describe('exporting the memories', () => {
     });
   });
 
-  test('says when an export could not be made', async () => {
-    bureau({
+  test('keeps a dismissible export failure with a retry for the same agent', async () => {
+    let attempts = 0;
+    const served = bureau({
       'bureau.memory.export': () => {
-        throw new StubFault('Forbidden', 403, 'No scope.');
+        attempts += 1;
+        if (attempts === 1) throw new StubFault('EngineFailure', 503, 'Export unavailable.');
+        return { exportId: 'retried', fileName: 'assistant-memories.json', memories: EXPORTED };
       },
     });
-    const view = open();
-    await view.findByText(AISLE.content);
+    const words = MEMORY_COPY.govern.export;
+    await downloading(async (created) => {
+      const view = open();
+      await view.findByText(AISLE.content);
+      await fireEvent.click(view.getByRole('button', { name: words.action }));
 
-    await fireEvent.click(view.getByRole('button', { name: MEMORY_COPY.govern.export.action }));
+      const failure = await view.findByText(words.failed);
+      const toast = failure.closest<HTMLElement>('[data-cinder-toast-id]');
+      expect(toast?.getAttribute('data-cinder-variant')).toBe('danger');
+      if (toast === null) throw new Error('Expected the failure inside a toast');
+      expect(within(toast).getByRole('button', { name: `Dismiss: ${words.failed}` })).toBeVisible();
+      expect(created).toHaveLength(0);
+      await fireEvent.click(within(toast).getByRole('button', { name: words.retry }));
 
-    await view.findByText(MEMORY_COPY.govern.failed);
+      await view.findByText(words.done(2, 'assistant-memories.json'));
+      expect(served.callsTo('bureau.memory.export').map((call) => call.params)).toEqual([
+        { agentId: 'assistant' },
+        { agentId: 'assistant' },
+      ]);
+      expect(created).toHaveLength(1);
+    });
   });
 });
 
