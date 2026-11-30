@@ -120,6 +120,12 @@ const RUN_STEP = /^([^\t]+)\t.*?##\[group\]Run (.+)\s*$/;
 const STEP_FAILURE = /^([^\t]+)\t.*?##\[error\]Process completed with exit code \d+\./;
 /** A Playwright failure heading, `  1) [chromium] › tests/e2e/x.spec.ts:69:3 › title`. */
 const PLAYWRIGHT_FAILURE = /^([^\t]+)\t.*?\s\d+\) \[[\w-]+\] › (.+?)\s*$/;
+/** Playwright's locator assertion diagnostic, indented beneath a named failure. */
+const PLAYWRIGHT_ASSERTION = /^([^\t]+)\t.*?\s{5}Error: expect\(locator\)\..+ failed\s*$/;
+/** The locator detail immediately preceding Playwright's generic Expected diagnostic. */
+const PLAYWRIGHT_LOCATOR = /^([^\t]+)\t.*?\s{5}Locator: /;
+/** A GitHub Actions log line with no message after its timestamp. */
+const LOG_BLANK = /^[^\t]+\t.*?\t\S+\s*$/;
 
 interface TestEvidence {
   job: string;
@@ -136,8 +142,8 @@ interface TestContext {
   task?: string | undefined;
   file?: string | undefined;
   assertion?: { message: string; expected?: string | undefined } | undefined;
-  /** A named Playwright failure owns the assertion details that follow its heading. */
-  playwrightFailure?: boolean | undefined;
+  /** The contiguous Playwright detail currently attributable to a named failure. */
+  playwrightDetail?: 'heading' | 'assertion' | 'locator' | undefined;
   unparseable?: boolean | undefined;
 }
 
@@ -213,18 +219,48 @@ function testEvidence(log: string): TestEvidence[] {
       else markUnknown(assertion[1] ?? '', context);
       continue;
     }
-    const expected = BUN_EXPECTED.exec(line);
-    if (expected !== null) {
-      const job = expected[1] ?? '';
+    const playwright = PLAYWRIGHT_FAILURE.exec(line);
+    if (playwright !== null) {
+      const job = playwright[1] ?? '';
       const context = contexts.get(job);
-      // Playwright prints its assertion details after an already-qualified failure heading. The
-      // generic Bun matcher also recognizes lines such as "Expected: visible", but there is no
-      // Bun file/assertion context to attach. The heading is sufficient provenance for those
-      // details. Other generic Expected lines remain unknown below.
-      if (context?.playwrightFailure === true) continue;
-      if (context?.file !== undefined && context.assertion !== undefined) {
-        context.assertion.expected = expected[2] ?? '';
+      if (context !== undefined) {
+        found.push({
+          job,
+          step: context.step,
+          command: context.command,
+          identity: playwright[2] ?? '',
+        });
+        context.playwrightDetail = 'heading';
       } else markUnknown(job, context);
+      continue;
+    }
+    const expected = BUN_EXPECTED.exec(line);
+    const playwrightAssertion = PLAYWRIGHT_ASSERTION.exec(line);
+    const playwrightLocator = PLAYWRIGHT_LOCATOR.exec(line);
+    const lineJob = line.split('\t', 1)[0] ?? '';
+    const detailContext = contexts.get(lineJob);
+    if (detailContext?.playwrightDetail !== undefined) {
+      if (LOG_BLANK.test(line)) continue;
+      if (playwrightAssertion !== null && detailContext.playwrightDetail === 'heading') {
+        detailContext.playwrightDetail = 'assertion';
+        continue;
+      }
+      if (playwrightLocator !== null && detailContext.playwrightDetail === 'assertion') {
+        detailContext.playwrightDetail = 'locator';
+        continue;
+      }
+      if (expected !== null && detailContext.playwrightDetail === 'locator') {
+        detailContext.playwrightDetail = undefined;
+        continue;
+      }
+      detailContext.playwrightDetail = undefined;
+    }
+    if (expected !== null) {
+      const expectedJob = expected[1] ?? '';
+      const expectedContext = contexts.get(expectedJob);
+      if (expectedContext?.file !== undefined && expectedContext.assertion !== undefined) {
+        expectedContext.assertion.expected = expected[2] ?? '';
+      } else markUnknown(expectedJob, expectedContext);
       continue;
     }
     const bun = BUN_FAILURE.exec(line);
@@ -242,21 +278,6 @@ function testEvidence(log: string): TestEvidence[] {
         // `toThrow` assertion's Expected substring leaks through `finish` as a second unknown.
         context.assertion = undefined;
       } else markUnknown(job, context);
-      continue;
-    }
-    const playwright = PLAYWRIGHT_FAILURE.exec(line);
-    if (playwright !== null) {
-      const job = playwright[1] ?? '';
-      const context = contexts.get(job);
-      if (context !== undefined)
-        found.push({
-          job,
-          step: context.step,
-          command: context.command,
-          identity: playwright[2] ?? '',
-        });
-      if (context !== undefined) context.playwrightFailure = true;
-      else markUnknown(job, context);
       continue;
     }
     const error = BUN_ERROR.exec(line);
