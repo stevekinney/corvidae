@@ -1,15 +1,19 @@
 #!/usr/bin/env bash
 set -eo pipefail
 read -r -a paths <<< "$UNIT_PATHS"
+# Every lane starts `bun test` through the shared runner, which carries the repository's per-test
+# deadline (scripts/test-deadlines.ts). Bun's own five-second default applies to a bare `bun test`.
+runner="$PWD/scripts/bun-test.ts"
+bun_test() { bun "$runner" "$@"; }
 reporter=(--reporter=junit "--reporter-outfile=$RUNNER_TEMP/ci-replay-junit-raw.xml")
 
 if [ "$UNIT_WORKSPACE" = . ]; then
-  bun scripts/bun-test.ts "${reporter[@]}" "${paths[@]}"
+  bun_test "${reporter[@]}" "${paths[@]}"
   exit
 fi
 if [ "$UNIT_WORKSPACE" = scripts/browser-fixtures ]; then
   bun scripts/browser-fixtures/scripts/prepare-manifest.ts
-  (cd "$UNIT_WORKSPACE" && bun test "${reporter[@]}" --conditions browser --conditions svelte "${paths[@]}")
+  (cd "$UNIT_WORKSPACE" && bun_test "${reporter[@]}" --conditions browser --conditions svelte "${paths[@]}")
   bun scripts/browser-fixtures/scripts/verify-curated-build.ts
   exit
 fi
@@ -29,7 +33,7 @@ if [ -z "$UNIT_CONFIG" ] && [ "$UNIT_WORKSPACE" = applications/interborough ]; t
   conditions=()
 fi
 if [ "$UNIT_WORKSPACE" = applications/playground ]; then
-  bun test "${reporter[@]}" --isolate "${config[@]}" "${conditions[@]}" "${paths[@]}"
+  bun_test "${reporter[@]}" --isolate "${config[@]}" "${conditions[@]}" "${paths[@]}"
   exit
 fi
-bun test "${reporter[@]}" "${config[@]}" "${conditions[@]}" "${paths[@]}"
+bun_test "${reporter[@]}" "${config[@]}" "${conditions[@]}" "${paths[@]}"
