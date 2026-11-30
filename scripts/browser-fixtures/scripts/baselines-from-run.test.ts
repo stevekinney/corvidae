@@ -3,7 +3,6 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 
-
 import playwrightConfiguration from '../playwright.config.ts';
 import { LINUX_BASELINE_DIRECTORY, REPOSITORY_ROOT } from './baseline-provenance.ts';
 import {
@@ -115,7 +114,7 @@ describe('baselines from a run', () => {
     const download = mkdtempSync(join(tmpdir(), 'baselines-from-run-download-'));
     put(
       download,
-      'playwright-fixtures-targeted/test-results/case-c/button/light-desktop-primary-actual.png',
+      'playwright-fixtures-targeted/test-results/case-c/inspector/dark-tablet-wide-actual.png',
       'never committed',
     );
     const plan = await planBaselineCopies(download, repository);
