@@ -209,6 +209,7 @@ function readOptionalFile(path: string | undefined): Buffer | undefined {
       if (!(error instanceof Error && 'code' in error && error.code === 'ENOENT')) throw error;
     }
   }
+  return undefined;
 }
 
 function readComparisonSource(head: string, reportFile: string, screensFile: string | undefined) {
