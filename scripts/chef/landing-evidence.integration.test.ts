@@ -306,14 +306,18 @@ function withComparisonArtifacts() {
   const writeJson = (path: string, value: unknown) => writeFileSync(path, JSON.stringify(value));
   function record({
     captured = unchanged,
-    selected = scope,
+    selected = captureScope(captured.beforeSha, head, [UI_PATH]),
     verdicts = '',
+    producerReportDigest = undefined as string | undefined,
     fixture = false,
     fixtureBefore = baseline,
     additionalCaptures = undefined as string | undefined,
   } = {}) {
     writeJson(report, captured);
-    writeJson(scopePath, selected);
+    writeJson(scopePath, {
+      ...selected,
+      reportDigest: producerReportDigest ?? comparisonDigest(readFileSync(report)),
+    });
     writeFileSync(screens, verdicts);
     writeJson(fixtureReport, unchangedReport(fixtureBefore, head));
     writeFileSync(fixtureScreens, '');
@@ -480,8 +484,21 @@ test('refuses a retargeted report and a changed capture scope', async () => {
     expect(await comparison.check()).toContain('does not name the candidate');
 
     comparison.record();
-    writeFileSync(comparison.output('capture-scope.json'), '{}');
+    const scopePath = comparison.output('capture-scope.json');
+    const scope = JSON.parse(readFileSync(scopePath, 'utf8'));
+    writeFileSync(scopePath, '{}');
     expect(await comparison.check()).toContain('mismatched capture scope');
+
+    const recorded = JSON.parse(readFileSync(marker, 'utf8'));
+    for (const reportDigest of [undefined, 'invalid']) {
+      comparison.writeJson(scopePath, { ...scope, reportDigest });
+      recorded.captureScopeDigest = comparisonDigest(readFileSync(scopePath));
+      comparison.writeJson(marker, recorded);
+      expect(await comparison.check()).toContain('invalid capture scope: reportDigest');
+    }
+    expect(comparison.tryRecord({ producerReportDigest: 'invalid' }).output).toContain(
+      'invalid capture scope: reportDigest',
+    );
 
     comparison.record({ fixture: true });
     expect(await comparison.check()).toBeUndefined();
@@ -505,10 +522,18 @@ test('refuses an unrelated scope, changed path omissions, asymmetric renders and
     expect(await comparison.check()).toContain('do not match the evidence plan');
     comparison.record({ selected: { ...comparison.scope, changedInterfacePaths: [] } });
     expect(await comparison.check()).toContain('paths do not match the Git diff');
-    comparison.record({
-      selected: { ...comparison.scope, renders: { ...comparison.scope.renders, after: [] } },
-    });
-    expect(await comparison.check()).toContain('after renders do not match the selection');
+    comparison.record();
+    const scopePath = comparison.output('capture-scope.json');
+    const markerPath = comparison.output('comparison.json');
+    const stored = JSON.parse(readFileSync(scopePath, 'utf8'));
+    const marker = JSON.parse(readFileSync(markerPath, 'utf8'));
+    const selected = { ...comparison.scope, renders: { ...comparison.scope.renders, after: [] } };
+    const refusal = 'after renders do not match the selection';
+    expect(comparison.tryRecord({ selected }).output).toContain(refusal);
+    comparison.writeJson(scopePath, { ...stored, renders: selected.renders });
+    marker.captureScopeDigest = comparisonDigest(readFileSync(scopePath));
+    comparison.writeJson(markerPath, marker);
+    expect(await comparison.check()).toContain(refusal);
     comparison.record({
       captured: {
         ...comparison.unchanged,
@@ -649,13 +674,19 @@ test('requires both single-spec capture artifacts for a health route change', as
   const screens = join(second, 'verdicts.txt');
   const scope = join(second, 'scope.json');
   const additionalCaptures = join(comparison.directory, 'captures.json');
+  const secondReport = unchangedReport(baseline, head, 'health-states');
+  const writeSecondScope = (selection: typeof secondScope) =>
+    comparison.writeJson(scope, {
+      ...selection,
+      reportDigest: comparisonDigest(readFileSync(report)),
+    });
   try {
     mkdirSync(second);
     comparison.writeJson(additionalCaptures, [
       { diff: 'second/diff-report.json', screens: 'second/verdicts.txt' },
     ]);
-    comparison.writeJson(report, comparison.unchanged);
-    comparison.writeJson(scope, secondScope);
+    comparison.writeJson(report, secondReport);
+    writeSecondScope(secondScope);
     writeFileSync(screens, '');
     comparison.record({ selected });
     expect(await comparison.check(paths, overrides)).toContain('do not match the evidence plan');
@@ -664,6 +695,38 @@ test('requires both single-spec capture artifacts for a health route change', as
     expect(await comparison.check(paths, overrides)).toBeUndefined();
     const bundle = comparison.output('additional-captures.json');
     const members = JSON.parse(readFileSync(bundle, 'utf8'));
+    const marker = comparison.output('comparison.json');
+    const originalMarker = readFileSync(marker, 'utf8');
+    const primary = comparison.output('capture-diff.json');
+    const primaryBytes = readFileSync(primary);
+    const secondBytes = readFileSync(report);
+    const mismatch = 'capture scope reportDigest does not match the diff report';
+
+    expect(
+      comparison.tryRecord({
+        selected,
+        captured: secondReport,
+        producerReportDigest: comparisonDigest(primaryBytes),
+      }).output,
+    ).toContain(mismatch);
+    writeFileSync(report, primaryBytes);
+    expect(comparison.tryRecord({ selected, additionalCaptures }).output).toContain(mismatch);
+    writeFileSync(report, secondBytes);
+
+    const crossedPrimary = JSON.parse(originalMarker);
+    crossedPrimary.sources.capture.reportDigest = comparisonDigest(secondBytes);
+    writeFileSync(primary, secondBytes);
+    comparison.writeJson(marker, crossedPrimary);
+    expect(await comparison.check(paths, overrides)).toContain(mismatch);
+    writeFileSync(primary, primaryBytes);
+
+    const crossedBundle = JSON.parse(originalMarker);
+    comparison.writeJson(bundle, [{ ...members[0], report: primaryBytes.toString('base64') }]);
+    crossedBundle.additionalCaptures.digest = comparisonDigest(readFileSync(bundle));
+    comparison.writeJson(marker, crossedBundle);
+    expect(await comparison.check(paths, overrides)).toContain(mismatch);
+    writeFileSync(marker, originalMarker);
+
     rmSync(bundle);
     expect(await comparison.check(paths, overrides)).toContain('additional-captures.json');
     members[0].scope = Buffer.from('{}').toString('base64');
@@ -676,18 +739,18 @@ test('requires both single-spec capture artifacts for a health route change', as
     );
     comparison.writeJson(report, { ...comparison.unchanged, beforeSha: 'd'.repeat(40) });
     expect(comparison.tryRecord({ selected, additionalCaptures }).output).toContain('baseline');
-    comparison.writeJson(report, comparison.unchanged);
-    comparison.writeJson(scope, { ...secondScope, renders: { ...secondScope.renders, after: [] } });
+    comparison.writeJson(report, secondReport);
+    writeSecondScope({ ...secondScope, renders: { ...secondScope.renders, after: [] } });
     expect(comparison.tryRecord({ selected, additionalCaptures }).output).toContain(
       'after renders',
     );
 
-    comparison.writeJson(scope, secondScope);
     comparison.writeJson(report, {
       ...comparison.unchanged,
       counts: { ...comparison.unchanged.counts, unchanged: 0, changed: 1 },
       screens: [{ viewport: 'health-states', status: 'changed' }],
     });
+    writeSecondScope(secondScope);
     writeFileSync(screens, 'health-states | regressed | missing state\n');
     comparison.record({ selected, additionalCaptures });
     expect(await comparison.check(paths, overrides)).toContain(
@@ -696,8 +759,8 @@ test('requires both single-spec capture artifacts for a health route change', as
 
     const sharedPaths = [...paths, SHARED_PATHS[0]!].toSorted();
     const primaryShared = captureScope(baseline, head, sharedPaths, COMPARISON_OTHER_SPEC);
-    comparison.writeJson(scope, captureScope(baseline, head, sharedPaths, states));
-    comparison.writeJson(report, comparison.unchanged);
+    comparison.writeJson(report, secondReport);
+    writeSecondScope(captureScope(baseline, head, sharedPaths, states));
     writeFileSync(screens, '');
     comparison.record({ selected: primaryShared, additionalCaptures });
     const primaryDigest = comparisonDigest(readFileSync(comparison.output('capture-scope.json')));
@@ -908,12 +971,16 @@ test('lands the real Health plan with all selectable specs and review of its beh
       .filter((spec) => spec !== COMPARISON_OTHER_SPEC)
       .map((spec, index) => {
         const directory = mkdtempSync(join(comparison.directory, `spec-${index}-`));
-        comparison.writeJson(join(directory, 'diff-report.json'), comparison.unchanged);
-        const scope = JSON.stringify(scopeFor(spec));
+        const diff = join(directory, 'diff-report.json');
+        comparison.writeJson(diff, unchangedReport(baseline, head, spec));
+        const scope = JSON.stringify({
+          ...scopeFor(spec),
+          reportDigest: comparisonDigest(readFileSync(diff)),
+        });
         writeFileSync(join(directory, 'scope.json'), scope);
         return {
           spec,
-          diff: join(directory, 'diff-report.json'),
+          diff,
           digest: comparisonDigest(Buffer.from(scope)),
         };
       });

@@ -1778,9 +1778,13 @@ async function landBranch(landing: Landing = {}) {
       mkdirSync(join(path, '..'), { recursive: true });
       writeFileSync(path, landing.verdicts);
       if (landing.interfacePath !== undefined) {
-        const scope = JSON.stringify(captureScope(BASE, HEAD, [landing.interfacePath]));
+        const reportBytes = Buffer.from(JSON.stringify(unchangedReport(BASE, HEAD)));
+        const scope = JSON.stringify({
+          ...captureScope(BASE, HEAD, [landing.interfacePath]),
+          reportDigest: comparisonDigest(reportBytes),
+        });
         const report = join(controlDirectory, 'diff-report.json');
-        writeFileSync(report, JSON.stringify(unchangedReport(BASE, HEAD)));
+        writeFileSync(report, reportBytes);
         writeFileSync(join(controlDirectory, 'scope.json'), scope);
         expect(
           recordVerdict([

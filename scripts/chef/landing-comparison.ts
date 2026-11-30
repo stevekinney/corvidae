@@ -317,7 +317,7 @@ export function landingComparisonProblem(
         if (digest === captureScopeDigest || scopeDigests.has(digest))
           return `${name} repeats a capture scope`;
         try {
-          scopes.push(decodeCaptureScope(scope, baseline, head));
+          scopes.push(decodeCaptureScope(scope, baseline, head, capture.evidence.reportDigest));
         } catch (error) {
           return `${name}: ${error instanceof Error ? error.message : String(error)}`;
         }
@@ -370,7 +370,7 @@ export function landingComparisonProblem(
     const primaryScope = read(`${pathPrefix}.capture-scope.json`);
     if (primaryScope === undefined || captureScopeDigest !== comparisonDigest(primaryScope))
       return 'missing or mismatched capture scope (.capture-scope.json)';
-    scopes.push(decodeCaptureScope(primaryScope, baseline, head));
+    scopes.push(decodeCaptureScope(primaryScope, baseline, head, sources.capture.reportDigest));
     scopeDigests.add(captureScopeDigest);
     return checkCaptureScopes(context, baseline, scopes, [...scopeDigests].toSorted());
   } catch (error) {

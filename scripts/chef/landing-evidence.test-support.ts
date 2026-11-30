@@ -260,11 +260,11 @@ export function comparisonAnswers(base: string, head: string, paths: string[]) {
   };
 }
 
-export function unchangedReport(beforeSha: string, afterSha: string) {
+export function unchangedReport(beforeSha: string, afterSha: string, viewport = 'schedule') {
   return {
     beforeSha,
     afterSha,
     counts: { unchanged: 1, changed: 0, added: 0, removed: 0, resized: 0 },
-    screens: [{ viewport: 'schedule', status: 'unchanged' }],
+    screens: [{ viewport, status: 'unchanged' }],
   };
 }

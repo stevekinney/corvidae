@@ -14,7 +14,7 @@
 // `<head>.capture-screens.txt` and, when supplied, `<head>.fixture-diff.json` and
 // `<head>.fixture-screens.txt` under `<state directory>/design-verdicts/`. It writes
 // `<head>.comparison.json` last, with each report's baseline SHA and both input digests.
-// The capture scope is copied from scope.json beside the capture report when present.
+// The capture scope is copied from scope.json beside the capture report after verifying its report digest.
 // Exit 0 recorded (including a blocking comparison), 1 refused, 2 invalid usage.
 //
 // The coordinator runs `record` after the design-reviewer's verdict. `--file` is the verdicts file of
@@ -201,7 +201,7 @@ export function comparisonDigest(bytes: Uint8Array): string {
   return createHash('sha256').update(bytes).digest('hex');
 }
 
-function readScreens(path: string | undefined): Buffer {
+function readOptionalFile(path: string | undefined): Buffer | undefined {
   if (path !== undefined) {
     try {
       return readFileSync(path);
@@ -209,12 +209,15 @@ function readScreens(path: string | undefined): Buffer {
       if (!(error instanceof Error && 'code' in error && error.code === 'ENOENT')) throw error;
     }
   }
-  return Buffer.alloc(0);
 }
 
 function readComparisonSource(head: string, reportFile: string, screensFile: string | undefined) {
   try {
-    return readComparisonSourceBytes(head, readFileSync(reportFile), readScreens(screensFile));
+    return readComparisonSourceBytes(
+      head,
+      readFileSync(reportFile),
+      readOptionalFile(screensFile) ?? Buffer.alloc(0),
+    );
   } catch (error) {
     return { problems: [error instanceof Error ? error.message : String(error)] };
   }
@@ -304,12 +307,11 @@ function readAdditionalCaptures(
   list: string,
   head: string,
   beforeSha: string,
-  primaryScope: Buffer,
+  primaryScopeDigest: string,
 ) {
-  decodeCaptureScope(primaryScope, beforeSha, head);
   const directory = dirname(list);
   const parsed = additionalCaptureInputs.parse(JSON.parse(readFileSync(list, 'utf8')));
-  const scopeDigests = new Set([comparisonDigest(primaryScope)]);
+  const scopeDigests = new Set([primaryScopeDigest]);
   return parsed.map(({ diff, screens }, index) => {
     const reportFile = resolve(directory, diff);
     try {
@@ -324,7 +326,7 @@ function readAdditionalCaptures(
       if (Object.values(capture.evidence.counts).every((count) => count === 0))
         throw new Error('report records an empty comparison');
       const scope = readFileSync(join(dirname(reportFile), 'scope.json'));
-      decodeCaptureScope(scope, beforeSha, head);
+      decodeCaptureScope(scope, beforeSha, head, capture.evidence.reportDigest);
       const scopeDigest = comparisonDigest(scope);
       if (scopeDigests.has(scopeDigest)) throw new Error('duplicate capture scope');
       scopeDigests.add(scopeDigest);
@@ -377,18 +379,31 @@ function recordComparison(
     inputs.set('fixture-diff.json', fixture.report);
     inputs.set('fixture-screens.txt', fixture.screensBytes);
   }
-  const scope = readScreens(join(dirname(captureDiff), 'scope.json'));
-  const captureScopeDigest = scope.length === 0 ? undefined : comparisonDigest(scope);
-  if (captureScopeDigest !== undefined) inputs.set('capture-scope.json', scope);
+  let captureScopeDigest: string | undefined;
+  try {
+    const scope = readOptionalFile(join(dirname(captureDiff), 'scope.json'));
+    if (scope !== undefined) {
+      decodeCaptureScope(scope, capture.evidence.beforeSha, head, capture.evidence.reportDigest);
+      captureScopeDigest = comparisonDigest(scope);
+      inputs.set('capture-scope.json', scope);
+    }
+  } catch (error) {
+    return {
+      code: 1,
+      output: `refused: capture scope: ${error instanceof Error ? error.message : String(error)}`,
+    };
+  }
   let additionalCaptures;
   let pass = sourcesPass(Object.values(sources));
   if (additionalCapturesFilePath !== undefined) {
+    if (captureScopeDigest === undefined)
+      return { code: 1, output: 'refused: --additional-captures requires a primary capture scope' };
     try {
       const members = readAdditionalCaptures(
         additionalCapturesFilePath,
         head,
         capture.evidence.beforeSha,
-        scope,
+        captureScopeDigest,
       );
       const bundle = Buffer.from(JSON.stringify(members.map((member) => member.bytes)));
       additionalCaptures = {

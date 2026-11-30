@@ -14,6 +14,7 @@ const render = z.object({
 const captureScope = z.object({
   beforeSha: z.string(),
   afterSha: z.string(),
+  reportDigest: z.string().regex(/^[0-9a-f]{64}$/),
   changedInterfacePaths: z.array(z.string()),
   selectedSpecifications: z.array(specificationPath).min(1),
   fixtureComponentSlugs: z.tuple([]),
@@ -41,12 +42,22 @@ export const additionalCaptureBundle = z
   .min(1);
 
 /** Validate the scope and both render receipts against their report identity. */
-export function decodeCaptureScope(bytes: Uint8Array, beforeSha: string, head: string) {
+export function decodeCaptureScope(
+  bytes: Uint8Array,
+  beforeSha: string,
+  head: string,
+  reportDigest: string,
+) {
   const decoded = captureScope.safeParse(JSON.parse(Buffer.from(bytes).toString('utf8')));
-  if (!decoded.success) throw new Error('invalid capture scope or empty render selection');
+  if (!decoded.success)
+    throw new Error(
+      `invalid capture scope: ${decoded.error.issues.map((issue) => issue.path.join('.')).join(', ')}`,
+    );
   const scope = decoded.data;
   if (scope.beforeSha !== beforeSha || scope.afterSha !== head)
     throw new Error('capture scope does not name the recorded baseline and candidate');
+  if (scope.reportDigest !== reportDigest)
+    throw new Error('capture scope reportDigest does not match the diff report');
   const selected = new Set(scope.selectedSpecifications);
   if (!sameList(scope.selectedSpecifications, [...selected].toSorted()))
     throw new Error('capture scope specifications must be sorted and distinct');
