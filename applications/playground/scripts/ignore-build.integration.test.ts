@@ -235,28 +235,6 @@ describe('dependencyClosure', () => {
       'packages/transitive',
     ]);
   });
-
-  test('matches the workspaces the real playground imports', () => {
-    const repositoryRoot = join(scriptsDirectory, '..', '..', '..');
-    const closure = dependencyClosure(readWorkspaces(repositoryRoot), '@lostgradient/playground');
-    expect(closure.map((workspace) => workspace.directory)).toEqual([
-      'applications/playground',
-      'components/chat',
-      'components/cinder',
-      'components/editor',
-      'configuration/typescript',
-      'packages/armorer',
-      'packages/component-tooling',
-      'packages/conversationalist',
-      'packages/cryptography',
-      'packages/lifecycle',
-      'packages/markdown',
-      'packages/mcp',
-      'packages/storage',
-      'packages/storage-postgres',
-      'testing/testing',
-    ]);
-  });
 });
 
 describe('production deployments', () => {

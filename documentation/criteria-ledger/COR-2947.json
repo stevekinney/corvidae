@@ -1,0 +1,24 @@
+{
+  "issue": "COR-2947",
+  "branch": "codex/cor-2947-playwright-failure-identity",
+  "checkedAt": "f8568dcd5edf95b736a0d73c1d2b2096cfcb9296",
+  "briefVersion": "c5f36a51891c",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "The fixture transcribes provider headings, Turbo-prefixed blank lines, locator details, and Expected diagnostics. Replaying the exact Memory and Workflows raw logs retains both exact 320px and 375px identities with no unknown record."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "A named Playwright detail block consumes only an immediate same-job, five-space Expected after its locator. A blank or later unrelated line followed by generic Expected remains an unknown refusal."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "Focused checks pass (4 passed, 0 failed), including ci-compare tests. Exact Memory and Workflows raw-log replays name only the two shared phone failures and no unknown job."
+    }
+  ]
+}

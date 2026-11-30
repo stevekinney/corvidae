@@ -90,13 +90,27 @@ test.describe('a declaration covers only what it says', () => {
   });
 });
 
+/**
+ * Loads a same-origin document with no script, stylesheet, or other subresource, so nothing is left
+ * importing when the test goes offline. `/chats` is not that: the app is still importing its
+ * JavaScript layout after `goto` returns, and an import that fails offline is an uncaught exception
+ * the test never asked for (COR-2847). The route answers the one path itself, so the document does
+ * not depend on what the host serves, and it is served before the test touches the network.
+ */
+async function openInertDocument(page: Page): Promise<void> {
+  await page.route('**/__inert-document__', (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>inert</title>' }),
+  );
+  await page.goto('/__inert-document__');
+}
+
 test.describe('an offline window the test opens on purpose', () => {
   test('covers every request that lands in it, however many', async ({
     context,
     page,
     pageErrors,
   }) => {
-    await page.goto('/chats');
+    await openInertDocument(page);
     await goOffline(context, pageErrors);
     await page.evaluate(async () => {
       await fetch('/bureau/v1/health').catch(() => undefined);
@@ -106,7 +120,7 @@ test.describe('an offline window the test opens on purpose', () => {
   });
 
   test('requires no request to have landed in it', async ({ context, page, pageErrors }) => {
-    await page.goto('/chats');
+    await openInertDocument(page);
     await goOffline(context, pageErrors);
     await context.setOffline(false);
   });
@@ -117,7 +131,7 @@ test.describe('an offline window the test opens on purpose', () => {
     pageErrors,
   }) => {
     test.fail(true, 'a refused connection is not the offline window, so it is still a failure');
-    await page.goto('/chats');
+    await openInertDocument(page);
     await goOffline(context, pageErrors);
     await context.setOffline(false);
     await page.evaluate(() => fetch('http://127.0.0.1:1/').catch(() => undefined));

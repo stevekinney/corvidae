@@ -32,7 +32,7 @@
     type AppliedFilter,
     type FacetDefinition,
   } from '@lostgradient/cinder';
-  import { Search } from '@lucide/svelte';
+  import { MessageCircle, Search } from '@lucide/svelte';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { tick } from 'svelte';
 
@@ -278,6 +278,8 @@
   }
 </script>
 
+{#snippet askAgentIcon()}<MessageCircle aria-hidden="true" />{/snippet}
+
 <section class="ib-workflows ib-records" aria-label={VIEW_COPY.workflows.label}>
   <!-- While the server gives no answer the shell holds every control that changes something; this
        region is how the header's "+" (and the empty state's button) join them. Rows stay live links. -->
@@ -364,6 +366,8 @@
           {
             label: copy.empty.askAction,
             href: router.href(askPath),
+            icon: askAgentIcon,
+            variant: 'ghost',
             ...(askUnavailable === undefined ? {} : { inertReason: askUnavailable }),
           },
         ]}

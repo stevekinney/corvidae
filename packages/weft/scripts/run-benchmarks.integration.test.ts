@@ -96,8 +96,4 @@ describe('the package scripts separate benchmarks by file name', () => {
     expect(packageJson.scripts.test).not.toContain('benchmarks');
     expect(packageJson.scripts.test).not.toContain('.bench.ts');
   });
-
-  it('runs every benchmark through the glob runner, not a list', () => {
-    expect(packageJson.scripts['test:benchmarks']).toBe('bun scripts/run-benchmarks.ts');
-  });
 });

@@ -498,6 +498,56 @@
           "default": "./dist/oauth/postgres.js"
         }
       }
+    },
+    "@lostgradient/api-key-settings": {
+      "exports": {
+        "./backchannel": {
+          "types": "./dist/backchannel.d.ts",
+          "default": "./dist/backchannel.js"
+        },
+        "./svelte": {
+          "types": "./dist/svelte.d.ts",
+          "default": "./dist/svelte.js"
+        },
+        "./ui": {
+          "types": "./dist/ApiKeySettings.svelte.d.ts",
+          "svelte": "./dist/ApiKeySettings.svelte",
+          "default": "./dist/ApiKeySettings.svelte"
+        }
+      }
+    },
+    "@lostgradient/connected-apps": {
+      "exports": {
+        "./backchannel": {
+          "types": "./dist/backchannel.d.ts",
+          "default": "./dist/backchannel.js"
+        },
+        "./svelte": {
+          "types": "./dist/svelte.d.ts",
+          "default": "./dist/svelte.js"
+        },
+        "./ui": {
+          "types": "./dist/ConnectedApps.svelte.d.ts",
+          "svelte": "./dist/ConnectedApps.svelte",
+          "default": "./dist/ConnectedApps.svelte"
+        }
+      }
+    },
+    "@lostgradient/velveteen": {
+      "exports": {
+        "./compiler": "./src/compiler/index.ts",
+        "./build": "./src/build/index.ts",
+        "./build/publication": "./src/build/publication.ts",
+        "./build/serving": "./src/build/serving.ts",
+        "./routing": "./src/routing/index.ts",
+        "./navigation": "./src/client/navigation-context.ts",
+        "./remote/client": "./src/remote/client.ts",
+        "./remote/server": "./src/remote/server.ts",
+        "./remote/forms": "./src/remote/forms.ts",
+        "./server": "./src/server/index.ts",
+        "./types": "./src/types/index.ts",
+        "./create": "./src/create.ts"
+      }
     }
   }
 }
