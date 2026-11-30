@@ -80,11 +80,23 @@ async function answerAuditRecords(
   });
 }
 
-/** The records in the order the trail answers them: newest first, the later sequence first on a tie. */
+/**
+ * The notice of missed runs is what a start finds, so it follows the start it belongs to. The story
+ * clock stamps both with one instant, and which of the two is written first is a race at boot
+ * (the poller's notice or the host's `host.started` record), so the frames rank the tie instead of
+ * leaving it to the sequence the race handed out.
+ */
+function noticeRank(record: AuditAnswerRecord): number {
+  return record.type === 'schedule.missed' ? 1 : 0;
+}
+
+/** The records in the order the trail answers them: newest first, a start's notice above it, then the later sequence first on a tie. */
 function newestFirst(records: readonly AuditAnswerRecord[]): readonly AuditAnswerRecord[] {
   return records.toSorted(
     (left, right) =>
-      right.timestamp.localeCompare(left.timestamp) || right.sequence - left.sequence,
+      right.timestamp.localeCompare(left.timestamp) ||
+      noticeRank(right) - noticeRank(left) ||
+      right.sequence - left.sequence,
   );
 }
 
