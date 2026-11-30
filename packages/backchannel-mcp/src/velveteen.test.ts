@@ -268,3 +268,116 @@ test.each(['modern', 'legacy'] as const)(
     }
   },
 );
+
+const rootPrincipal = principalFromApiKey({ subject: 'user', scopes: ['equipment:read'] });
+const rootLookup = defineOperation({
+  name: 'equipment.lookup',
+  summary: 'Lookup',
+  destructive: false,
+  mcpExposable: true,
+  inputSchema: z.object({}),
+  outputSchema: z.object({ name: z.string() }),
+  access: { kind: 'scoped', scopes: { kind: 'allOf', scopes: ['equipment:read'] } },
+  transports: { http: false, jsonRpcHttp: true, jsonRpcWebSocket: false, jsonRpcStdio: false },
+  unknownKeyPolicy: { http: 'reject', jsonRpc: 'reject' },
+  invoke: async () => ({ name: 'Camera' }),
+});
+const rootAuthority = () =>
+  externalOAuth({
+    issuer: 'https://login.example',
+    verifyAccessToken: async () => null,
+    resolvePrincipal: async () => ({
+      principal: rootPrincipal,
+      delegableScopes: ['equipment:read'],
+    }),
+  });
+const catalogWith = (
+  mcp: Partial<Parameters<typeof mountCatalog>[0]['mcp']> = {},
+  basePath = '/api',
+) =>
+  mountCatalog({
+    basePath,
+    publicOrigin: 'https://equipment.example',
+    operations: [rootLookup],
+    host: {},
+    authenticateApi: async () => ({ method: 'api-key', principal: rootPrincipal }),
+    mcp: {
+      serverInfo: { name: 'equipment', version: '1' },
+      authorization: rootAuthority(),
+      ...mcp,
+    },
+  })[basePath]!;
+
+test.each(['', '/app'])('registers a root MCP path and its metadata for base %p', (base) => {
+  const paths = catalogWith({ path: '/mcp' }).rootPaths(base);
+  expect(paths).toContain('/mcp');
+  expect(paths).toContain('/.well-known/oauth-protected-resource/mcp');
+  expect(paths).not.toContain(`/.well-known/oauth-protected-resource${base}/api/mcp`);
+  expect(paths).not.toContain(`${base}/api/mcp`);
+});
+
+test('advertises the root MCP resource and hands it to a hosted profile', async () => {
+  const received: { origin: string; resourcePath: string; scopes: string[] }[] = [];
+  const group = catalogWith({
+    path: '/mcp',
+    authorization: {
+      configure(options) {
+        received.push(options);
+        return rootAuthority();
+      },
+    },
+  });
+  const service = group.start('/app').fetch;
+  const response = await service(
+    new Request('https://equipment.example/.well-known/oauth-protected-resource/mcp'),
+  );
+  expect(await response.json()).toEqual({
+    resource: 'https://equipment.example/mcp',
+    authorization_servers: ['https://login.example'],
+    scopes_supported: ['equipment:read'],
+  });
+  expect(received.map(({ resourcePath }) => resourcePath)).toEqual(['/mcp']);
+});
+
+test('still serves the default MCP resource when no path is given', async () => {
+  const group = catalogWith();
+  expect(group.rootPaths('/app')).toEqual(['/.well-known/oauth-protected-resource/app/api/mcp']);
+  const service = group.start('/app').fetch;
+  const metadata = await service(
+    new Request('https://equipment.example/.well-known/oauth-protected-resource/app/api/mcp'),
+  );
+  const advertised = await metadata.json();
+  expect(advertised.resource).toBe('https://equipment.example/app/api/mcp');
+  const challenge = await service(new Request('https://equipment.example/mcp', { method: 'POST' }));
+  expect(challenge.status).toBe(401);
+  expect(challenge.headers.get('www-authenticate')).toContain(
+    'resource_metadata="https://equipment.example/.well-known/oauth-protected-resource/app/api/mcp"',
+  );
+});
+
+test.each([
+  '',
+  '/',
+  'mcp',
+  '/mcp/',
+  '//x',
+  '/mcp?x=1',
+  '/mcp#x',
+  '/a\\b',
+  '/./x',
+  '/../x',
+  '/a/./x',
+  '/a/%2E%2E/x',
+  '/%zz',
+])('refuses the MCP resource path %p', (path) => {
+  expect(() => catalogWith({ path })).toThrow(new TypeError('Invalid MCP resource path'));
+});
+
+test('serves MCP only for a root arrival when a path is set', async () => {
+  const service = catalogWith({ path: '/mcp' }).start('/app').fetch;
+  const post = () => new Request('https://equipment.example/mcp', { method: 'POST' });
+  const served = await service(post(), { root: true });
+  const stripped = await service(post(), { root: false });
+  const direct = await service(post());
+  expect([served.status, stripped.status, direct.status]).toEqual([401, 404, 404]);
+});

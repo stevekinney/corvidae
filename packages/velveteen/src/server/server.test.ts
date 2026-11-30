@@ -650,6 +650,40 @@ describe("server application", () => {
     expect(closes).toBe(1);
   });
 
+  test("tells a mounted handler whether a request arrived on a root path", async () => {
+    const arrivals: string[] = [];
+    const app = await createApplication({
+      generation: generation(),
+      registry: registry([]) as never,
+      mounts: {
+        "/api": {
+          rootPaths: () => ["/shared"],
+          start: () => (request, arrival) => {
+            arrivals.push(
+              `${new URL(request.url).pathname}:${String(arrival?.root)}`,
+            );
+            return new Response("ok");
+          },
+        },
+        "/legacy":
+          () =>
+          (request, ...rest) =>
+            new Response(`${new URL(request.url).pathname}:${rest.length}`),
+      },
+    });
+    try {
+      await app.fetch(new Request("https://example.test/shared"));
+      await app.fetch(new Request("https://example.test/api/shared"));
+      expect(arrivals).toEqual(["/shared:true", "/shared:false"]);
+      const legacy = await app.fetch(
+        new Request("https://example.test/legacy/x"),
+      );
+      expect(await legacy.text()).toBe("/x:1");
+    } finally {
+      await app.dispose();
+    }
+  });
+
   test("rejects overlapping and protected mounts before startup", async () => {
     let starts = 0;
     const factory = () => {
