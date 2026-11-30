@@ -69,3 +69,20 @@ test('disposes Miniflare when the callback throws', async () => {
   expect(dispose).toHaveBeenCalledTimes(1);
   dispose.mockRestore();
 });
+
+test('binds plain-text variables into the Worker environment', async () => {
+  await withWorker(
+    { entry, bindings: { PUBLIC_ORIGIN: 'https://example.test' } },
+    async ({ dispatchFetch }) => {
+      expect(await responseText(dispatchFetch('https://fixture.test/variable'))).toBe(
+        'https://example.test',
+      );
+    },
+  );
+});
+
+test('leaves the variable unbound when no bindings are given', async () => {
+  await withWorker({ entry }, async ({ dispatchFetch }) => {
+    expect(await responseText(dispatchFetch('https://fixture.test/variable'))).toBe('unbound');
+  });
+});
