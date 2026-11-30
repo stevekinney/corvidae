@@ -481,6 +481,12 @@ async function startTrial(page: Page, message: string): Promise<string> {
   return contextId ?? '';
 }
 
+/** The closed tablet capture starts only after the editor header is ready to use. */
+async function closedTryItReady(page: Page): Promise<void> {
+  await expect(page.getByRole('heading', { name: 'New agent', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: words.try.action })).toBeVisible();
+}
+
 test.describe('Try it', () => {
   test('/agents/:agent/edit shows Stop while a Try it approval is parked (43g)', async ({
     page,
@@ -616,6 +622,46 @@ test.describe('Try it', () => {
     await drawer(page).getByRole('button', { name: /^Send/ }).click();
     await expect(page.getByTestId('agent-try-failure')).toContainText(refused);
     expect(await chatRows(request, 'try')).toEqual([]);
+  });
+
+  test('/agents/new: at 800px opens Try it as a small right sheet', async ({ page }) => {
+    await page.setViewportSize({ width: 800, height: 900 });
+    await page.goto('/agents/new');
+    await closedTryItReady(page);
+    await captureForDesignReview(page, {
+      route: '/agents/new',
+      state: '800px Try it trigger, connected closed',
+      source: 'agent-editor.spec.ts',
+      ready: closedTryItReady,
+    });
+    await page.getByRole('button', { name: words.try.action }).click();
+
+    const sheet = page.getByRole('dialog', { name: words.try.title });
+    const panel = sheet.locator('.cinder-drawer__panel');
+    await expect(panel).toHaveAttribute('data-cinder-placement', 'right');
+    await expect(panel).toHaveAttribute('data-cinder-size', 'sm');
+    await expect(panel).toHaveCSS('width', '360px');
+    await captureForDesignReview(page, {
+      route: '/agents/new',
+      state: '800px Try it right sheet',
+      source: 'agent-editor.spec.ts',
+    });
+  });
+
+  test('/agents/new: at 375px opens Try it as a bottom sheet', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto('/agents/new');
+    await closedTryItReady(page);
+    await page.getByRole('button', { name: words.try.action }).click();
+
+    await expect(
+      page.getByRole('dialog', { name: words.try.title }).locator('.cinder-drawer__panel'),
+    ).toHaveAttribute('data-cinder-placement', 'bottom');
+    await captureForDesignReview(page, {
+      route: '/agents/new',
+      state: '375px Try it bottom sheet',
+      source: 'agent-editor.spec.ts',
+    });
   });
 });
 
