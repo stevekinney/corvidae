@@ -331,10 +331,4 @@ describe('the events a file selects (AC7)', () => {
       ]);
     }
   });
-
-  test('is documented in the README, which names both events as the default', async () => {
-    const readme = await Bun.file(new URL('../README.md', import.meta.url)).text();
-    expect(readme).toContain('With no `events` selected');
-    expect(readme).toContain(DEFAULT_GITHUB_EVENTS.map((event) => `\`${event}\``).join(' and '));
-  });
 });

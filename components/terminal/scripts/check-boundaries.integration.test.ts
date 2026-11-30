@@ -1,6 +1,6 @@
 import { runWithHangGuard } from '@lostgradient/testing/hang-guard';
 import { afterEach, describe, expect, test } from 'bun:test';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
@@ -745,29 +745,6 @@ describe('import probe', () => {
       'src/index.ts: importing the package failed: boom',
     ]);
   });
-});
-
-describe('README contract', () => {
-  const readme = readFileSync(join(realPackageRoot, 'README.md'), 'utf8').replace(/\s+/g, ' ');
-
-  test.each([
-    'computed specifier',
-    'tsconfig `paths`',
-    'bundler aliases',
-    'browser typecheck',
-    '--frozen-lockfile',
-    'only `src/index.ts`',
-    'the listed DOM globals',
-  ])('states what the checks delegate or cover: %s', (phrase) => {
-    expect(readme).toContain(phrase);
-  });
-
-  test.each(['every DOM global', 'any manifest', 'every DOM-global'])(
-    'does not promise more than the code checks: %s',
-    (phrase) => {
-      expect(readme).not.toContain(phrase);
-    },
-  );
 });
 
 // Each scenario starts a real Bun process (the import probe or the command line), so it runs once

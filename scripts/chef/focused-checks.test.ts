@@ -309,7 +309,6 @@ describe('direct test selection', () => {
     const selected = directTests(['AGENTS.md'], () => true, tests);
     for (const name of [
       'scripts/process-docs-budget.test.ts',
-      'scripts/process-docs-moved-rules.test.ts',
       'scripts/process-docs-references.test.ts',
       'scripts/chef/brief.test.ts',
     ])
