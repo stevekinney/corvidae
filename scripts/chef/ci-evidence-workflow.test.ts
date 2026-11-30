@@ -359,6 +359,18 @@ describe('CI evidence workflow producers', () => {
     expect(pullRequest.split('\n  evidence:\n')[1]).toContain('needs: [static, workspaces, tests]');
   });
 
+  test.each([
+    ['main', main],
+    ['pull request', pullRequest],
+  ])('only uploads a produced evidence receipt in %s', (_, workflow) => {
+    const evidence = workflow.split('\n  evidence:')[1];
+    expect(evidence).toMatch(/id: receipt\n/u);
+    const upload = evidence?.match(
+      /- uses: actions\/upload-artifact@[^\n]*\n\s*if:[^\n]*\n\s*with:\n\s*name: ci-evidence-receipt-[^\n]*\n\s*path: ci-evidence-receipt\.json\n\s*if-no-files-found: error/u,
+    )?.[0];
+    expect(upload).toContain("steps.receipt.outcome == 'success'");
+  });
+
   test('produces independent pull-request evidence', () => {
     expect(pullRequest).toContain('name: Evidence aggregate');
     expect(pullRequest.split('\n  evidence:')[1]).toContain('bun install --frozen-lockfile');
