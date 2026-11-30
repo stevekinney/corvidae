@@ -616,10 +616,10 @@ function compareRun(issue, runId) {
 
 /**
  * The acceptance review of every candidate: the read-only contract check. Its contract is the
- * issue's own sections of the brief; its range starts where the worker started (or at the default
- * branch for a coordinator-requested correction, which has no recorded start).
+ * issue's own sections of the brief. After a correction, reuse evidence from a reviewed ancestor
+ * when it covers the current contract. Otherwise review the full candidate from its starting base.
  */
-function review(issue, where, base, briefPath) {
+function review(issue, where, base, briefPath, previous) {
   phase('review');
   log(`${issue}: checking ${where.branch} at ${where.head} against its contract`);
   const contract =
@@ -630,7 +630,9 @@ function review(issue, where, base, briefPath) {
     [
       `Check branch ${where.branch} of ${issue} at head ${where.head} against its contract. cd ${where.worktree} and confirm \`git rev-parse HEAD\` is ${where.head}; change nothing.`,
       `The contract is the issue's own sections of the brief file ${contract}: its brief, criteria, decisions, out of scope, constraints, files, verification and delivery boundary. The charter rules and coordinator sections are not contract.`,
-      `The diff is \`git diff ${base}...${where.head}\`.`,
+      previous === undefined
+        ? `The diff is \`git diff ${base}...${where.head}\`.`
+        : `The last contract review was at ${previous.head}, with evidence at ${previous.evidencePath}. Run \`git merge-base --is-ancestor ${previous.head} ${where.head}\`. If it succeeds and the evidence is available for the same contract, review \`git diff ${previous.head}...${where.head}\` and the criteria the correction can affect. Recheck the earlier departures and carry forward any still-unverifiable criteria. If ancestry or earlier evidence cannot be verified, or the contract changed, review the full diff \`git diff ${base}...${where.head}\`. Earlier departures: ${JSON.stringify(previous.departures ?? [])}. Earlier unverifiable criteria: ${JSON.stringify(previous.unverifiable ?? [])}.`,
       'Return status conforms or departures, each departure as one line (the contract line and the diff location), each unverifiable criterion as one line, and evidencePath: the reference to cite for this check (the diff range and head).',
     ].join('\n'),
     { label: `review ${issue}`, phase: 'review', schema: VERDICT, agentType: 'stickler' },
@@ -1085,11 +1087,17 @@ async function verifyRound(context, head, round, key) {
     let findings = unsettled === null ? verifyBlockers(evidence) : unsettled.findings;
 
     if (findings.length === 0) {
+      const previousRound = steps[`round${round - 1}`];
+      const previous =
+        previousRound?.review?.evidencePath?.trim() && previousRound.checks?.head
+          ? { ...previousRound.review, head: previousRound.checks.head }
+          : undefined;
       const verdict = await review(
         issue,
         where,
         normalizeCommitSha(built.startingBase) ?? 'origin/main',
         context.briefPath,
+        previous,
       );
       if (verdict === null) return judgment(issue, 'local review failed', steps, where);
       evidence.review = verdict;
