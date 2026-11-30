@@ -272,7 +272,11 @@
   });
 </script>
 
-<HealthFrame active="overview" live={!loading && !failedFirstRead}>
+<HealthFrame
+  active="overview"
+  live={!loading && !failedFirstRead}
+  showConnectionBanner={!failedFirstRead}
+>
   {#if failedFirstRead}
     <ErrorState
       headingLevel={2}

@@ -14,6 +14,7 @@ import { afterEach, describe, expect, jest, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { flushSync } from 'svelte';
 
+import { ConnectionMonitor } from '../../app/connection.svelte.ts';
 import RouteOutletHarness from '../../app/shell/route-outlet.test-harness.svelte';
 import {
   installBureauStub,
@@ -40,6 +41,7 @@ import HealthCountsRow from './health-counts-row.svelte';
 
 let stub: BureauStub | undefined;
 let engine: WorkflowStub | undefined;
+const monitors: ConnectionMonitor[] = [];
 afterEach(() => {
   jest.useRealTimers();
   cleanup();
@@ -47,6 +49,7 @@ afterEach(() => {
   stub = undefined;
   engine?.restore();
   engine = undefined;
+  for (const monitor of monitors.splice(0)) monitor.dispose();
 });
 
 const AT = Date.now() - 60 * 60_000;
@@ -114,6 +117,7 @@ function open(
   handlers: Record<string, (params: Record<string, unknown>) => unknown> = {},
   passThrough = false,
   onQueryClient?: (queryClient: QueryClient) => void,
+  connection?: ConnectionMonitor,
 ) {
   stub = installBureauStub(
     {
@@ -135,6 +139,7 @@ function open(
       scopes: AUTHORIZATION_SCOPES,
       fleetEvents: new FleetEventSource({ baseUrl: 'http://weft.test' }),
       onQueryClient,
+      connection,
     },
   } as never);
 }
@@ -415,6 +420,40 @@ describe('Needs attention', () => {
     await waitFor(() => expect(card.textContent).toContain('Not available to you'));
     expect(view.queryByRole('heading', { name: 'Couldn’t load Health' })).toBeNull();
     expect(view.getByRole('heading', { level: 1, name: 'Health' })).not.toBeNull();
+  });
+});
+
+describe('connection recovery', () => {
+  test('marks retained Health data out of date after retries stop and tries again on request', async () => {
+    let probes = 0;
+    const connection = new ConnectionMonitor({
+      probe: async () => {
+        probes += 1;
+        throw new TypeError('Failed to fetch');
+      },
+      probeDelayMs: () => 60_000,
+      now: () => Date.UTC(2026, 10, 2, 16, 44),
+    });
+    monitors.push(connection);
+    const view = open('/health', {}, false, undefined, connection);
+    const card = await view.findByTestId('needs-attention');
+    await waitFor(() => expect(card.querySelectorAll('li')).toHaveLength(3));
+
+    connection.reportUnreachable();
+    connection.stopped = true;
+    flushSync();
+
+    expect(view.getByRole('status', { name: 'Connection: Out of date' })).not.toBeNull();
+    const banner = view.container.querySelector('[data-cinder-preset="out-of-date"]');
+    expect(banner?.textContent).toContain('Can’t reach the Interborough server.');
+    expect(banner?.textContent).toContain('Retries stopped after 8 attempts.');
+    expect(banner?.textContent).toContain('Showing what loaded as of Mon Nov 2, 4:44 PM UTC.');
+    expect(card.querySelectorAll('li')).toHaveLength(3);
+    expect(view.getByRole('tab', { name: 'Workers' })).not.toBeDisabled();
+
+    await fireEvent.click(view.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(probes).toBe(1));
+    expect(connection.stopped).toBe(false);
   });
 });
 
