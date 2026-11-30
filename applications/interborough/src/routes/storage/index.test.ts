@@ -88,7 +88,12 @@ describe('the gate', () => {
     // The heading's line still says where the installation runs, and the details open: they come
     // from the host, not from the storage the scope guards.
     expect(view.getByRole('button', { name: 'Storage details' })).not.toBeNull();
-    expect(server?.calls.filter((call) => call.method === 'POST')).toHaveLength(0);
+    expect(
+      server?.calls.some((call) => call.body?.includes('weft.storage.capabilities')),
+    ).toBe(false);
+    expect(
+      server?.calls.filter((call) => new URL(call.url).pathname.startsWith('/v1/storage')),
+    ).toHaveLength(0);
   });
 });
 
