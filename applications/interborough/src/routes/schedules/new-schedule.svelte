@@ -96,7 +96,7 @@
     type NewScheduleDraft,
     type NewScheduleOverlap,
   } from './new-schedule-model.ts';
-  import { cadenceOf, describeCadence, isSubMinuteInterval } from './cadence.ts';
+  import { browserTimeZone, cadenceOf, describeCadence, isSubMinuteInterval } from './cadence.ts';
   import { loadModelAgents } from './schedule-row-context.ts';
   import {
     agentUpdateOf,
@@ -926,6 +926,7 @@
         value={draft.cadence}
         onValueChange={chooseCadence}
         label={copy.whenLabel}
+        previewTimeZone={browserTimeZone()}
         overlap={draft.overlap}
         onOverlapChange={chooseOverlap}
         {overlapOptions}

@@ -45,6 +45,8 @@
     onProblem?: ((field: string | undefined) => void) | undefined;
     /** Whether Next runs names the schedule's zone after each time ("11:00 AM CST", row 65q). */
     fireZone?: boolean | undefined;
+    /** The viewer's clock for the cron preview in the create and edit forms. */
+    previewTimeZone?: string | undefined;
   }
 
   let {
@@ -59,12 +61,13 @@
     catchUpLabel,
     onProblem,
     fireZone = false,
+    previewTimeZone,
   }: Props = $props();
 
   const nextFires = $derived(
-    fireZone
+    fireZone || previewTimeZone !== undefined
       ? (next: ScheduleValue, count: number) =>
-          computeNextFires(next, count, new Date(), { zone: true })
+          computeNextFires(next, count, new Date(), { zone: fireZone, previewTimeZone })
       : computeNextFires,
   );
 
