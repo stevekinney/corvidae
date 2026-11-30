@@ -96,6 +96,11 @@
 
   const waiting = waitingReviewsQuery();
   const waitingForbidden = $derived(waiting.isError && isForbidden(waiting.error));
+  let waitingDenied = $state(false);
+  $effect(() => {
+    if (waitingForbidden) waitingDenied = true;
+    else if (waitingDenied && waiting.isSuccess) waitingDenied = false;
+  });
   const queryWaitingByRun = $derived(waitingRuns(waiting.data ?? []));
 
   const runningRuns = createQuery(() => ({
@@ -155,23 +160,27 @@
   const startedForbidden = $derived(startedRuns.isError && isForbidden(startedRuns.error));
   const previousForbidden = $derived(previousRuns.isError && isForbidden(previousRuns.error));
   const failedForbidden = $derived(failedRuns.isError && isForbidden(failedRuns.error));
+  const activityAttention = $derived(attentionAccess.denied ? [] : (attention.data?.items ?? []));
+  const activityWaiting = $derived(waitingDenied ? [] : queryWaitingByRun);
 
   const activity = createQuery(() => ({
     queryKey: [
       'health',
       'activity',
       attention.dataUpdatedAt,
-      [...queryWaitingByRun]
+      [...activityWaiting]
         .map(([run, kind]) => `${run}:${kind}`)
         .toSorted()
         .join(','),
+      attentionAccess.denied,
+      waitingDenied,
       queryScope,
     ],
     queryFn: ({ signal }) =>
       loadRecentActivity({
         client: bureau,
-        attention: attention.data?.items ?? [],
-        waitingRuns: queryWaitingByRun,
+        attention: activityAttention,
+        waitingRuns: activityWaiting,
         now: Date.now(),
         signal,
       }),
@@ -195,7 +204,6 @@
   let retainedFailed = $state<typeof failedRuns.data>(undefined);
   let retainedActivity = $state<typeof activity.data>(undefined);
   let retainedScope = $state<string | undefined>(undefined);
-  let waitingDenied = $state(false);
   let runningDenied = $state(false);
   let startedDenied = $state(false);
   let previousDenied = $state(false);
@@ -219,8 +227,6 @@
     activityDenied = false;
   });
   $effect(() => {
-    if (waitingForbidden) waitingDenied = true;
-    else if (waitingDenied && waiting.isSuccess) waitingDenied = false;
     if (runningForbidden) runningDenied = true;
     else if (runningDenied && runningRuns.isSuccess) runningDenied = false;
     if (startedForbidden) startedDenied = true;
@@ -248,7 +254,12 @@
     if (failedRuns.data !== undefined) retainedFailed = failedRuns.data;
   });
   $effect(() => {
-    if (activity.data !== undefined) retainedActivity = activity.data;
+    if (!attentionAccess.denied && !waitingDenied && activity.data !== undefined) {
+      retainedActivity = activity.data;
+    }
+  });
+  $effect(() => {
+    if (attentionAccess.denied || waitingDenied) retainedActivity = undefined;
   });
   const attentionData = $derived(
     attentionAccess.denied
@@ -295,7 +306,10 @@
   const activityData = $derived(
     activityDenied
       ? undefined
-      : connection.unreachable && retainedScope === queryScope
+      : connection.unreachable &&
+          retainedScope === queryScope &&
+          !attentionAccess.denied &&
+          !waitingDenied
         ? (activity.data ?? retainedActivity)
         : activity.data,
   );
