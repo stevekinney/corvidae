@@ -37,6 +37,7 @@
   import {
     Button,
     EmptyState,
+    FileUpload,
     FormActions,
     FormSection,
     Input,
@@ -136,11 +137,6 @@
   function submit(event: SubmitEvent): void {
     event.preventDefault();
     if (!saving) onSave();
-  }
-
-  function addReference(event: Event): void {
-    const file = (event.currentTarget as HTMLInputElement).files?.[0];
-    if (file !== undefined) onAddReference?.(file);
   }
 </script>
 
@@ -294,15 +290,24 @@
             {/each}
           </ul>
         {/if}
-        <label class="weft-agent-form__reference-upload" data-testid="agent-reference-upload">
-          <span>{copy.edit.references.add}</span>
-          <input
-            type="file"
-            accept="text/plain,text/markdown,.txt,.md"
-            disabled={saving || uploadingReference}
-            onchange={addReference}
-          />
-        </label>
+        <FileUpload
+          id="agent-reference-upload"
+          variant="compact"
+          accept="text/plain,text/markdown,.txt,.md"
+          maxSize={64 * 1024}
+          maxFiles={1}
+          browseLabel={copy.edit.references.add}
+          description="or drop files here, text or Markdown, up to 64 KB"
+          disabled={saving || uploadingReference}
+          onFilesAccepted={(files) => {
+            const file = files[0];
+            if (file !== undefined) onAddReference?.(file);
+          }}
+          rejectionMessage={({ file, reason }) =>
+            reason === 'too-large'
+              ? `${file.name} is too large; documents can be up to 64 KB. Nothing was added.`
+              : `${file.name} must be text or Markdown. Nothing was added.`}
+        />
       </FormSection>
     </div>
   {/if}

@@ -414,12 +414,21 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
             `The reference document "${name}" is already listed.`,
           );
         }
-        await throughSource(() => source.writeSibling!(path, bytes));
         const input = { ...agentFileInputOf(before), references: [...references, path] };
         const next = serializeUpdatedAgentFile(id, parsed.file, input);
         if (next === undefined) throw new Error('expected a changed reference list');
-        await checkWritable(id, next, before);
-        return { ...(await replace(id, next, expectedHash, savedBy)), path };
+        // Serialization validates the complete definition before any durable sibling exists. The
+        // source-dependent validation follows the sibling write, because it must read that file.
+        const sibling = await throughSource(() =>
+          source.writeSibling!(path, bytes, { definitionId: id }),
+        );
+        try {
+          await checkWritable(id, next, before);
+          return { ...(await replace(id, next, expectedHash, savedBy)), path };
+        } catch (error) {
+          await source.deleteSibling?.(path, sibling, { definitionId: id });
+          throw error;
+        }
       });
     },
 

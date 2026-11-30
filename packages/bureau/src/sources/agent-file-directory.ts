@@ -12,7 +12,7 @@ import type { Tool } from 'armorer';
 import { AGENT_FILE_EXTENSION, AGENT_FILE_SIZE_LIMIT } from '../agent-file';
 import { nodeAgentFileOperations } from './agent-file-operations';
 import { DIRECTORY_POLL_INTERVAL_MILLISECONDS } from './watched-directory';
-import type { AgentSource, SiblingRead } from './definition-source';
+import type { AgentSource, SiblingRead, SiblingWrite } from './definition-source';
 import { SourceConflictError } from './definition-source';
 import { createDirectorySource, type DirectorySourceOptions } from './directory-source';
 import { pluginLayer } from './plugin-layer';
@@ -74,7 +74,7 @@ export function agentFileDirectory(
     if (bytes.byteLength > readOptions.limit) return { kind: 'too-large', size: bytes.byteLength };
     return { kind: 'found', bytes, stamp };
   }
-  async function writeSibling(sibling: string, bytes: Uint8Array): Promise<void> {
+  async function writeSibling(sibling: string, bytes: Uint8Array): Promise<SiblingWrite> {
     assertReferencePath(sibling);
     const target = resolve(root, ...sibling.split('/'));
     const inside = relative(root, target);
@@ -95,11 +95,25 @@ export function agentFileDirectory(
       }
       throw error;
     }
+    const info = await operations.stat(target);
+    return {
+      stamp:
+        info === undefined ? undefined : `${info.size}:${info.inode}:${info.modifiedMilliseconds}`,
+    };
+  }
+  async function deleteSibling(sibling: string, write: SiblingWrite): Promise<void> {
+    if (write.stamp === undefined) return;
+    const target = resolve(root, ...sibling.split('/'));
+    const info = await operations.stat(target);
+    const stamp =
+      info === undefined ? undefined : `${info.size}:${info.inode}:${info.modifiedMilliseconds}`;
+    // A subsequent owner or an external edit won the path: cleanup must not remove it.
+    if (stamp === write.stamp) await operations.remove(target);
   }
   const agentSource: AgentSource = Object.assign(source, {
     kind: 'agent' as const,
     readSibling,
-    ...(options.plugin === undefined ? { writeSibling } : {}),
+    ...(options.plugin === undefined ? { writeSibling, deleteSibling } : {}),
     ...(options.watch === false
       ? {}
       : { referencePollMilliseconds: DIRECTORY_POLL_INTERVAL_MILLISECONDS }),

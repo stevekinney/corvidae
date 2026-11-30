@@ -24,6 +24,7 @@ import {
   type DefinitionSourceHost,
   hashDefinitionBytes,
   type SiblingRead,
+  type SiblingWrite,
   SourceConflictError,
 } from './definition-source';
 import { type ObjectLocation } from './object-operations';
@@ -115,7 +116,8 @@ export type ObjectSource = DefinitionSource & {
     options: { readonly limit: number; readonly unlessStamp?: string | undefined },
   ): Promise<SiblingRead>;
   /** Creates an object under the source prefix only when it is absent. */
-  writeBeside(path: string, bytes: Uint8Array): Promise<boolean>;
+  writeBeside(path: string, bytes: Uint8Array): Promise<SiblingWrite | undefined>;
+  deleteBeside(path: string, write: SiblingWrite): Promise<void>;
   /** The poll interval, or `undefined` under `watch: false`. */
   readonly pollIntervalMilliseconds: number | undefined;
 };
@@ -188,7 +190,14 @@ export function createObjectSource(
     async writeBeside(path, bytes) {
       const key = `${prefix}${path}`;
       const result = await operations.put(key, bytes.slice(), { kind: 'absent' });
-      return result.outcome !== 'refused';
+      if (result.outcome === 'refused') return undefined;
+      const written = await operations.read(key);
+      return { stamp: written?.etag === '' ? undefined : written?.etag };
+    },
+
+    async deleteBeside(path, write) {
+      if (write.stamp === undefined) return;
+      await operations.remove(`${prefix}${path}`, write.stamp);
     },
 
     async load(): Promise<readonly DefinitionEntry[]> {
