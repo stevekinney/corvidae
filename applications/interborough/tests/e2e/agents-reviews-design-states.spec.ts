@@ -382,17 +382,17 @@ for (const width of WIDTHS) {
         await expect(retained).toBeVisible();
 
         await standIn(page, 'bureau.hooks.list', async (route, call) => {
-        await route.fulfill({
-          json: {
-            jsonrpc: '2.0',
-            id: call.id,
-            error: {
-              code: -32000,
-              message: 'Hooks read failed.',
-              data: { httpStatus: 500, weftCode: 'EngineFailure' },
+          await route.fulfill({
+            json: {
+              jsonrpc: '2.0',
+              id: call.id,
+              error: {
+                code: -32000,
+                message: 'Hooks read failed.',
+                data: { httpStatus: 500, weftCode: 'EngineFailure' },
+              },
             },
-          },
-        });
+          });
         });
         await page.getByRole('tab', { name: 'Instructions' }).click();
         await page.getByRole('tab', { name: /^Hooks/ }).click();
