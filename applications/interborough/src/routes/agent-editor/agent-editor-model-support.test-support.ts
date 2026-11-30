@@ -7,7 +7,7 @@
 import { fireEvent, waitFor } from '@testing-library/svelte';
 
 /** The search field of the open model list. */
-export function modelSearchField(): HTMLInputElement {
+function modelSearchField(): HTMLInputElement {
   const found = document.querySelector<HTMLInputElement>('.cinder-combobox__search input');
   if (found === null) throw new Error('Expected the model list to be open.');
   return found;

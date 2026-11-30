@@ -116,7 +116,7 @@
       </div>
     {/if}
     {#if matching.length === 0}
-      <Text as="p" tone="muted" text={copy.noMatches} data-testid="models-no-match" />
+      <Text as="p" variant="caption" data-testid="models-no-match">{copy.noMatches}</Text>
     {/if}
     <Table caption={copy.tableLabel} density="comfortable" fit sortable bind:sort>
       <colgroup>
