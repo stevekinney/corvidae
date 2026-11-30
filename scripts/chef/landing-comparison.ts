@@ -7,7 +7,7 @@ import { computeEvidencePlan, wholeSuiteMatches } from './verification-plan.ts';
 
 const specificationPath = z
   .string()
-  .regex(/^applications\/interborough\/tests\/e2e\/(?:[\w-]+\/)*[\w.-]+\.spec\.ts$/);
+  .regex(/^applications\/interborough\/tests\/(?:e2e|panels)\/(?:[\w-]+\/)*[\w.-]+\.spec\.ts$/);
 const render = z.object({
   sha: z.string(),
   sourceMode: z.literal('archive'),

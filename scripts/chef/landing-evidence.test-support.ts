@@ -192,6 +192,8 @@ export function greenLandingAnswers(
 
 export const COMPARISON_SPEC = 'applications/interborough/tests/e2e/schedules-list.spec.ts';
 export const COMPARISON_OTHER_SPEC = 'applications/interborough/tests/e2e/health-overview.spec.ts';
+export const COMPARISON_PANEL_SPEC =
+  'applications/interborough/tests/panels/pending-review.spec.ts';
 
 /** The same scope and paired render receipts emitted by the comparison workflow. */
 export function captureScope(base: string, head: string, paths: string[], spec = COMPARISON_SPEC) {
@@ -225,13 +227,14 @@ export function comparisonAnswers(base: string, head: string, paths: string[]) {
     [`merge-base --is-ancestor ${base} ${base}`]: reply(),
     [`diff --name-only -z --no-renames ${base} ${head}`]: names(paths),
     [`ls-tree -r --name-only -z ${head}`]: names([
-      ...new Set([...paths, routes, COMPARISON_SPEC, COMPARISON_OTHER_SPEC]),
+      ...new Set([...paths, routes, COMPARISON_SPEC, COMPARISON_OTHER_SPEC, COMPARISON_PANEL_SPEC]),
     ]),
     [`show ${head}:${routes}`]: reply(
       "pattern: '/schedules', load: () => import('../routes/schedules/page.svelte'),",
     ),
     [`show ${head}:${COMPARISON_SPEC}`]: reply("page.goto('/schedules')"),
     [`show ${head}:${COMPARISON_OTHER_SPEC}`]: reply("page.goto('/health')"),
+    [`show ${head}:${COMPARISON_PANEL_SPEC}`]: reply("page.goto('/reviews')"),
     ...Object.fromEntries(
       paths.filter((path) => path !== routes).map((path) => [`show ${head}:${path}`, reply()]),
     ),

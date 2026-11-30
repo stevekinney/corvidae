@@ -12,6 +12,7 @@ import {
   captureScope,
   changedAnswer,
   COMPARISON_OTHER_SPEC,
+  COMPARISON_PANEL_SPEC,
   COMPARISON_SPEC,
   comparisonAnswers,
   jobsAnswer,
@@ -559,6 +560,28 @@ test('requires every shared interface path to have a named witness reviewed for 
     });
     expect(await comparison.check(SHARED_PATHS)).toContain('outside the capture selection');
     comparison.writeJson(file, receipt);
+    expect(await comparison.check(SHARED_PATHS)).toBeUndefined();
+  } finally {
+    comparison.cleanup();
+  }
+});
+
+test('lands a producer-supported panel capture with reviewed shared-path witnesses', async () => {
+  const comparison = withComparisonArtifacts();
+  try {
+    comparison.record({
+      selected: captureScope(
+        comparison.baseline,
+        comparison.head,
+        SHARED_PATHS,
+        COMPARISON_PANEL_SPEC,
+      ),
+    });
+    comparison.writeJson(comparison.output('comparison-review.json'), {
+      head: comparison.head,
+      captureScopeDigest: comparisonDigest(readFileSync(comparison.output('capture-scope.json'))),
+      witnesses: Object.fromEntries(SHARED_PATHS.map((path) => [path, [COMPARISON_PANEL_SPEC]])),
+    });
     expect(await comparison.check(SHARED_PATHS)).toBeUndefined();
   } finally {
     comparison.cleanup();
