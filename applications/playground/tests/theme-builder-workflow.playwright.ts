@@ -1,6 +1,7 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import {
   hasNoHorizontalOverflow,
   previewFrame,
@@ -35,7 +36,7 @@ test.beforeAll(async ({ browser }, testInfo) => {
   context = await browser.newContext({ baseURL });
   page = await context.newPage();
   problems = trackConsoleProblems(page);
-  await page.setViewportSize({ width: 1440, height: 1000 });
+  await resizeAndSettle(page, { width: 1440, height: 1000 });
   await page.goto('/theme-builder');
   await expect(page.getByTestId('theme-workbench')).toBeVisible();
   await expect(page.getByTestId('draft-ready')).toBeAttached({ timeout: 60_000 });
@@ -324,7 +325,7 @@ test('11. every light, dark and motion context previews the same draft', async (
 
 for (const width of [1440, 768, 390, 320]) {
   test(`12. reflows at ${width}px with no horizontal overflow on any tab`, async () => {
-    await page.setViewportSize({ width, height: width >= 768 ? 1000 : 800 });
+    await resizeAndSettle(page, { width, height: width >= 768 ? 1000 : 800 });
     await expect(page.getByTestId('theme-workbench')).toBeVisible();
     expect(await hasNoHorizontalOverflow(page), `${width}px`).toBe(true);
     const tabs = page.getByRole('tab');
@@ -336,6 +337,6 @@ for (const width of [1440, 768, 390, 320]) {
       // Switching tabs keeps the selected token and the draft.
       await expect(page.getByTestId('selected-token-path')).not.toHaveText('');
     }
-    await page.setViewportSize({ width: 1440, height: 1000 });
+    await resizeAndSettle(page, { width: 1440, height: 1000 });
   });
 }

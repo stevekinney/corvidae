@@ -17,6 +17,7 @@ import { FIXTURE_ORIGIN } from '@lostgradient/testing/browser/fixture-port';
 import { loadManifest, runAxe, THEME_STORAGE_KEY } from '@lostgradient/testing';
 import { environmentConfiguration } from '@lostgradient/testing/environment-configuration';
 import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import {
   expect,
   test,
@@ -1576,12 +1577,12 @@ test.describe('chat harness — wide Markdown tables (COR-2261)', () => {
       await expect(scroller).not.toHaveAttribute('role', /.*/);
       await expect(harness.locator('.cinder-markdown-table-cue')).toHaveCount(0);
 
-      await page.setViewportSize({ width: 320, height: 900 });
+      await resizeAndSettle(page, { width: 320, height: 900 });
       await expect(scroller).toHaveAttribute('tabindex', '0');
       await expect(scroller).toHaveAttribute('role', 'region');
       await expect(harness.locator('.cinder-markdown-table-cue')).toHaveCount(1);
 
-      await page.setViewportSize({ width: 1440, height: 900 });
+      await resizeAndSettle(page, { width: 1440, height: 900 });
       await expect(scroller).not.toHaveAttribute('tabindex', /.*/);
       await expect(harness.locator('.cinder-markdown-table-cue')).toHaveCount(0);
     } finally {

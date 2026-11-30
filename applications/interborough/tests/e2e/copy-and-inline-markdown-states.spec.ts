@@ -18,6 +18,7 @@
  */
 import type { Page } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
 import { readSampleWorldRecords } from '../../fixtures/sample-world-records.ts';
 import { deleteChats, newThreadId, runToEnd } from './chat-support.ts';
@@ -58,10 +59,10 @@ async function atEachWidth(
   capture: (page: Page) => Promise<void>,
 ): Promise<void> {
   for (const width of widths) {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await capture(page);
   }
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
 }
 
 for (const width of RUN_WIDTHS) {
@@ -71,7 +72,7 @@ for (const width of RUN_WIDTHS) {
     async function openRun(page: Page): Promise<void> {
       const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
       await page.clock.setFixedTime(SAMPLE_NOW);
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await page.goto(`${E2E_SHOWCASE_URL}/runs/${encodeURIComponent(world.runs.failed)}`);
       await expect(page.locator('[data-run-header] [data-status-word]')).toBeVisible();
     }
@@ -175,7 +176,7 @@ test.describe('copy-and-inline-markdown-states: /settings/plugins', () => {
   }) => {
     await standInForClipboard(page, 'accepts');
     await answerWithDevelopmentFolder(page);
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto(`${E2E_SHOWCASE_URL}/settings/plugins?plugin=guardrails`);
 
     await expect(card(page)).toContainText('Loaded from your working copy');
@@ -217,7 +218,7 @@ test.describe('copy-and-inline-markdown-states: /settings', () => {
   test('a setting whose description names another setting in a code span says it as words, with no backticks', async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto(`${E2E_SHOWCASE_URL}/settings`);
     await expect(page.locator('[data-view="settings"]')).toHaveAttribute('data-state', 'ready');
     await page.getByRole('button', { name: 'Advanced', exact: true }).click();
@@ -259,7 +260,7 @@ test.describe('copy-and-inline-markdown-states: /chats/:chat', () => {
     const thread = newThreadId('inline-markdown-title');
     threads.push(thread);
     await runToEnd(request, 'demo:model-switcher', thread, MARKDOWN_TITLE);
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await page.goto(`/chats/${thread}`);
     await expect(page.locator('[data-view="chat"]')).toHaveAttribute('data-state', 'ready');
   }

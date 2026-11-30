@@ -9,6 +9,7 @@
  */
 import type { Page } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { CHAT_COPY } from '../../src/app/copy/chat.ts';
 import { UPLOAD_CHUNK_BYTES } from '../../src/lib/bureau-assets.ts';
 import { hideModelPicker, newThreadId, revealSettings, runToEnd } from './chat-support.ts';
@@ -50,7 +51,7 @@ for (const viewport of VIEWPORTS) {
     request,
     checkA11y,
   }) => {
-    await page.setViewportSize(viewport);
+    await resizeAndSettle(page, viewport);
     await open(page, request, 'demo:model-switcher');
     // A composer too narrow for the three values in full folds them into one Settings control; open it.
     await revealSettings(page, [
@@ -93,7 +94,7 @@ for (const viewport of VIEWPORTS) {
     request,
     checkA11y,
   }) => {
-    await page.setViewportSize(viewport);
+    await resizeAndSettle(page, viewport);
     await open(page, request, 'demo:model-switcher');
 
     // One meter, by Send in the composer, reading a percentage (COR-2438); the header has none.
@@ -195,7 +196,7 @@ for (const viewport of VIEWPORTS) {
     request,
     checkA11y,
   }) => {
-    await page.setViewportSize(viewport);
+    await resizeAndSettle(page, viewport);
     const threadId = await open(page, request, 'demo:model-switcher');
 
     await moreButton(page).click();
@@ -295,7 +296,7 @@ for (const width of [1280, 1920, 900, 768, 375]) {
     page,
     request,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     const threadId = newThreadId('header-align');
     await runToEnd(
       request,

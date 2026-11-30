@@ -1,4 +1,5 @@
 import { openFixture } from '@lostgradient/testing/playwright/overlay-fixture';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test } from '@playwright/test';
 
 async function clipComponent(page: import('@playwright/test').Page, selector: string) {
@@ -81,7 +82,7 @@ test.describe('floating surfaces escape component containment', () => {
   });
 
   test('NavigationBar mobile panel portals outside the bar surface', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
+    await resizeAndSettle(page, { width: 390, height: 844 });
     await openFixture(page, 'navigation-bar');
     await clipComponent(page, '.cinder-navigation-bar');
 

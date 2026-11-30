@@ -25,6 +25,7 @@
  */
 import type { Locator, Page, Route } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { designReviewCaptureDirectory } from '../../scripts/environment-configuration.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import {
@@ -49,7 +50,7 @@ const SIZES = [
 async function captureDialog(page: Page, dialog: string, state: string): Promise<void> {
   if (designReviewCaptureDirectory() === undefined) return;
   for (const size of SIZES) {
-    await page.setViewportSize(size);
+    await resizeAndSettle(page, size);
     await expect(page.getByRole('dialog')).toBeVisible();
     await captureForDesignReview(page, {
       route: dialog,

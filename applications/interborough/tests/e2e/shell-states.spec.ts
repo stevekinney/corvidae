@@ -9,6 +9,7 @@
  */
 import type { Page } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
 import { FORBIDDEN_COPY, NOT_FOUND_COPY } from '../../src/app/copy/views.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
@@ -21,7 +22,7 @@ const SOURCE = 'shell-states.spec.ts';
 const WIDTHS = [1280, 375] as const;
 
 async function captureAt(page: Page, width: number, route: string, state: string): Promise<void> {
-  await page.setViewportSize({ width, height: 900 });
+  await resizeAndSettle(page, { width, height: 900 });
   await captureForDesignReview(page, { route, state, source: SOURCE });
 }
 
@@ -30,7 +31,7 @@ for (const width of WIDTHS) {
     page,
     pageErrors,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     pageErrors.expectEvery({
       pattern: loggedFailedResponse(404, /\/v1\/workflows\/no-such-run/),
       reason: 'the engine has no run called no-such-run',
@@ -65,7 +66,7 @@ for (const width of WIDTHS) {
     page,
     pageErrors,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await holdBureauFeed(page);
     pageErrors.expectEvery({
       pattern: loggedFailedResponse(403, /\/jsonrpc/),

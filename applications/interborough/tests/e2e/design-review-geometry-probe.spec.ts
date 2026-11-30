@@ -8,6 +8,7 @@ import { expect, test } from '@playwright/test';
 import { auditCapture, type GeometryCapture } from '@lostgradient/testing/design-review-geometry';
 import { measureGeometry } from '@lostgradient/testing/design-review-geometry-probe';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { physicalWitnessTitle } from './design-review-capture.ts';
 
 test('constructs the exact grep title for a physical witness', () => {
@@ -58,7 +59,7 @@ const capture: GeometryCapture = {
 test('the probe sees each defect on a page built to hold it, and the audit names it', async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 375, height: 800 });
+  await resizeAndSettle(page, { width: 375, height: 800 });
   await page.setContent(PAGE);
   const facts = await measureGeometry(page);
 
@@ -151,7 +152,7 @@ const TOUCH_PAGE = `
 test('the probe measures hit areas, covering, sibling edges, insets and fixed chrome under touch', async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 320, height: 640 });
+  await resizeAndSettle(page, { width: 320, height: 640 });
   const session = await page.context().newCDPSession(page);
   await session.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
   await page.setContent(TOUCH_PAGE);
@@ -247,7 +248,7 @@ const REACH_PAGE = `
 test('the probe asks the browser whether a tap reaches each hit area, and the audit names the ones it does not', async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 375, height: 800 });
+  await resizeAndSettle(page, { width: 375, height: 800 });
   const session = await page.context().newCDPSession(page);
   await session.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
   await page.setContent(REACH_PAGE);
@@ -302,7 +303,7 @@ const POPUP_PAGE = `
 test('a button that opens a menu or a dialog is a button; one that opens a list of values is a field', async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 375, height: 800 });
+  await resizeAndSettle(page, { width: 375, height: 800 });
   const session = await page.context().newCDPSession(page);
   await session.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
   await page.setContent(POPUP_PAGE);
@@ -343,7 +344,7 @@ test('a button that opens a menu or a dialog is a button; one that opens a list 
 test('the probe finds a floating control on shown text and not on text a scroller clips away', async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 320, height: 640 });
+  await resizeAndSettle(page, { width: 320, height: 640 });
   const markup = (scrollerHeight: number): string => `
     <style>
       body { margin: 0; font: 14px/20px sans-serif; }
@@ -402,7 +403,7 @@ const WEIGHT_PAGE = `
 test('the probe measures a hovered tooltip and the weight of a primary beside a secondary', async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 600, height: 800 });
+  await resizeAndSettle(page, { width: 600, height: 800 });
   await page.setContent(WEIGHT_PAGE);
   const rested = await measureGeometry(page);
   expect(rested.tooltips).toEqual([]);

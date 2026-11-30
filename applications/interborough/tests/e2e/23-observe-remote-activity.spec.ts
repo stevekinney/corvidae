@@ -16,6 +16,7 @@
  */
 import type { Page } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test } from './fixtures.ts';
 import { openHowItRan } from './workflow-support.ts';
 
@@ -257,7 +258,7 @@ test('the running remote task panel keeps every value inside its card at support
       { width: 768, height: 1024 },
       { width: 1280, height: 800 },
     ]) {
-      await page.setViewportSize(viewport);
+      await resizeAndSettle(page, viewport);
       await page.addInitScript((selectedTheme) => {
         localStorage.setItem('weft-ui-theme', selectedTheme);
       }, theme);

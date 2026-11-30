@@ -13,6 +13,7 @@
  */
 import type { Page } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
 import { chooseAuditFilter } from './audit-support.ts';
 import { answerAuditAsDesigned } from './board-activity-world.ts';
@@ -99,7 +100,7 @@ test.describe('Health › Audit log on the sample world', () => {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     // The rows the board draws (`board-activity-world.ts`), in the sample world's own words.
     await answerAuditAsDesigned(page);
     await openAudit(page);
@@ -339,7 +340,7 @@ test.describe('Health › Audit log on the sample world', () => {
   }) => {
     // The table is as tall as the window less the page around it, and scrolls inside that, so the
     // last day is below the fold of an ordinary window. 1500 pixels hold every day (rows 82h, 82i).
-    await page.setViewportSize({ width: 1280, height: 1500 });
+    await resizeAndSettle(page, { width: 1280, height: 1500 });
     await answerAuditAsDesigned(page);
     await openAudit(page);
     const main = page.locator('main');
@@ -367,7 +368,7 @@ test.describe('Health › Audit log on the sample world', () => {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     // The rows the board draws: the sample world also holds the settings changes its own seeding
     // made at 10:45 AM (three `settings.changed` events), which the design's nine rows leave out.
     await answerAuditAsDesigned(page);
@@ -427,7 +428,7 @@ test.describe('Health › Audit log on the sample world', () => {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     const definition = (instructions: string) => ({
       name: 'tool-runner',
       description: null,
@@ -571,7 +572,7 @@ test.describe('Health › Audit log on the sample world', () => {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     const stem = 'workflows/release-notes/checkpoints/9f2c1e7a-4b6d-48aa-b0e3-5d7f1c2a9e11/steps/';
     const key =
       `${stem}${'collect-merged-changes/attempts/3/output/'.repeat(60)}`.slice(0, 1990) +
@@ -647,7 +648,7 @@ test.describe('Health › Audit log on the sample world', () => {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width: 375, height: 812 });
+    await resizeAndSettle(page, { width: 375, height: 812 });
     // The rows the board draws, as above: the sample world's own settings changes are not among them.
     await answerAuditAsDesigned(page);
     await openAudit(page);
@@ -680,7 +681,7 @@ test.describe('Health › Audit log on the sample world', () => {
   test('at 320 wide, an Agents row is whole and opens without horizontal clipping', async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 320, height: 640 });
+    await resizeAndSettle(page, { width: 320, height: 640 });
     await answerAuditAsDesigned(page);
     await openAudit(page);
     await chooseAuditFilter(page, 'Who', 'Agents');
@@ -708,7 +709,7 @@ test.describe('Health › Audit log on the sample world', () => {
   test('narrows by who, action and text, holds the filters in the address, and opens the first event each filter lists', async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await openAudit(page);
     const main = page.locator('main');
     // The open event is the first row the filters list, named in the address, and the pane never

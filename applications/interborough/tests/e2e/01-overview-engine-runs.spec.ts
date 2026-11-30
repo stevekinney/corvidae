@@ -8,6 +8,7 @@
  * Read-only, so it can run anywhere in the order; `05-bulk-retry-confirm.spec.ts` retries every
  * failed workflow and must stay after it.
  */
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expectAuditSettled } from './audit-support.ts';
 import { expect, test } from './fixtures.ts';
 
@@ -27,7 +28,7 @@ for (const viewport of VIEWPORTS) {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize(viewport);
+    await resizeAndSettle(page, viewport);
     await page.goto('/health');
 
     const counts = page.getByRole('group', { name: 'Health counts' });

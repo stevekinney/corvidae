@@ -11,6 +11,7 @@
  */
 import type { Page } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
 import { readSampleWorldRecords } from '../../fixtures/sample-world-records.ts';
 import { CHAT_COPY } from '../../src/app/copy/chat.ts';
@@ -40,7 +41,7 @@ function usage(totalTokens: number, costUsd: number | null): Json {
 /** Opens `path` at the sample clock and `width`. */
 async function openAt(page: Page, path: string, width: number): Promise<void> {
   await page.clock.setFixedTime(SAMPLE_NOW);
-  await page.setViewportSize({ width, height: 900 });
+  await resizeAndSettle(page, { width, height: 900 });
   await page.goto(path);
 }
 
@@ -339,7 +340,7 @@ test.describe('/chats/:chat: the cost in a reply’s details (COR-2525)', () => 
     for (const reply of CASES) {
       test(`${reply.state} at ${String(width)} pixels`, async ({ page }) => {
         await priceStreamedRuns(page, reply.cost);
-        await page.setViewportSize({ width, height: 900 });
+        await resizeAndSettle(page, { width, height: 900 });
         await page.goto('/chats/new?agent=demo:assistant');
         await untilChatLoaded(page);
         const composer = page.getByRole('textbox');

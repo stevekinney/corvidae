@@ -10,6 +10,7 @@
  */
 import type { APIRequestContext } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { SCHEDULE_COPY } from '../../src/app/copy/schedules.ts';
 import { expect, test } from './fixtures.ts';
 
@@ -68,7 +69,7 @@ for (const width of WIDTHS) {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await page.goto(`/schedules/${SCHEDULE_ID}`);
 
     await expect(page.getByRole('heading', { level: 1, name: DESCRIPTION })).toBeVisible();

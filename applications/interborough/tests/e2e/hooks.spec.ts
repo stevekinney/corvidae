@@ -12,6 +12,7 @@ import type { AddressInfo } from 'node:net';
 
 import type { APIRequestContext, Page } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { HOOKS_COPY } from '../../src/routes/hooks/hook-copy.ts';
 import { deleteChats, newThreadId, runToEnd } from './chat-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
@@ -139,7 +140,7 @@ for (const width of WIDTHS) {
   test(`/hooks/new: the Check actions use shared FormActions at ${width} pixels`, async ({
     page,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await openHooks(page, '/hooks/new', []);
     const actions = page.getByRole('group', { name: 'Form actions' });
     await expect(actions).toBeVisible();
@@ -156,7 +157,7 @@ for (const width of WIDTHS) {
   test(`/hooks/new: shared FormActions shows an unsaved test result without writing at ${width} pixels`, async ({
     page,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     const calls = await openHooks(page, '/hooks/new', [], {
       'bureau.hooks.create': () => ({}),
       'bureau.hooks.draft.test': () => ({
@@ -350,7 +351,7 @@ for (const width of WIDTHS) {
       events: ['schedule.missed'],
       action: { type: 'notify', title: 'A fire was missed' },
     })) as { id: string };
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await page.goto('/hooks');
 
     await expect(page.locator('[data-view="hooks"]')).toHaveAttribute('data-state', 'ready');
@@ -710,7 +711,7 @@ for (const width of WIDTHS) {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await openHooks(page, '/hooks', [
       DEFAULT_ON,
       DEFAULT_OFF,
@@ -767,7 +768,7 @@ for (const width of [1280, 1920] as const) {
   test(`[hook-row-first-line-alignment] /hooks: status, title, timestamp and switch share line one at ${width} pixels`, async ({
     page,
   }) => {
-    await page.setViewportSize({ width, height: 720 });
+    await resizeAndSettle(page, { width, height: 720 });
     const onCall = hookRecord('page-on-call', {
       name: 'Page on-call when a run fails',
       declaredBy: null,
@@ -828,7 +829,7 @@ test.describe('the Hooks list on a wide coarse pointer', () => {
     test(`[hook-row-wide-touch-alignment] /hooks: line-one facts and the painted On switch share a centre at ${width} pixels`, async ({
       page,
     }) => {
-      await page.setViewportSize({ width, height: 720 });
+      await resizeAndSettle(page, { width, height: 720 });
       const onCall = hookRecord('page-on-call', {
         name: 'Page on-call when a run fails',
         declaredBy: null,
@@ -904,7 +905,7 @@ test.describe('the Hooks list on a coarse-pointer phone', () => {
     test(`[hook-row-phone-target] /hooks: the On switch has a 44px target without page overflow at ${width} pixels`, async ({
       page,
     }) => {
-      await page.setViewportSize({ width, height: 720 });
+      await resizeAndSettle(page, { width, height: 720 });
       await openHooks(page, '/hooks', [DEFAULT_ON, DEFAULT_OFF]);
       expect(await page.evaluate(() => matchMedia('(any-pointer: coarse)').matches)).toBe(true);
       const box = await page
@@ -926,7 +927,7 @@ for (const width of [320, 375] as const) {
   test(`[default-hooks] at ${width} pixels each status word is whole and each Plugin badge sits just after its name`, async ({
     page,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await openHooks(page, '/hooks', [
       DEFAULT_ON,
       DEFAULT_OFF,
@@ -1051,7 +1052,7 @@ for (const width of WIDTHS) {
   test(`[default-hooks-loading] /hooks: a list holding a default hook keeps its header while it loads, then draws the hook with Plugin, at ${width} pixels`, async ({
     page,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     let release: () => void = () => undefined;
     const held = new Promise<void>((resolve) => {
       release = resolve;
@@ -1080,7 +1081,7 @@ for (const width of WIDTHS) {
   test(`[default-hooks-filtered] /hooks: a search keeps a default hook that matches, with Plugin, at ${width} pixels`, async ({
     page,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await openHooks(page, '/hooks?q=settled', [DEFAULT_ON, OWNER_PLUGIN_HOOK]);
     const main = page.locator('main');
     await expect(main.locator('li[data-hook]')).toHaveCount(1);
@@ -1097,7 +1098,7 @@ for (const width of WIDTHS) {
   test(`[hook-page-loading] /hooks/:hook: a hook's page shows placeholders while it is read, at ${width} pixels`, async ({
     page,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     let release: () => void = () => undefined;
     const held = new Promise<void>((resolve) => {
       release = resolve;
@@ -1131,7 +1132,7 @@ for (const width of WIDTHS) {
       reason:
         'the test answers the read of the hook with the failure the Bureau gives when it breaks',
     });
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await openHooks(page, '/hooks/default-on', [DEFAULT_ON], {
       'bureau.hooks.get': { status: 500, message: 'The server broke.' },
     });
@@ -1149,7 +1150,7 @@ for (const width of WIDTHS) {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await openHooks(page, '/hooks/default-on', [DEFAULT_ON]);
     const head = page.getByTestId('hook-header');
     await expect(head.getByRole('heading', { level: 1, name: 'Post settled runs' })).toBeVisible();
@@ -1207,7 +1208,7 @@ for (const width of WIDTHS) {
 test('[default-hook-phone] /hooks/:hook: at 320 by 640 the switch and Duplicate share one row at the leading edge, 8 pixels apart', async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 320, height: 640 });
+  await resizeAndSettle(page, { width: 320, height: 640 });
   await openHooks(page, '/hooks/default-on', [DEFAULT_ON]);
   const head = page.getByTestId('hook-header');
   const heading = head.getByRole('heading', { level: 1, name: 'Post settled runs' });
@@ -1402,7 +1403,7 @@ for (const width of WIDTHS) {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     const calls = await openHooks(page, '/hooks/owner-plugin', [OWNER_PLUGIN_HOOK], {
       'bureau.hooks.update': (params) => ({ ...OWNER_PLUGIN_HOOK, ...params, revision: 2 }),
     });
@@ -1811,7 +1812,7 @@ for (const width of WIDTHS) {
   test(`[hook-delivery-run-error] /hooks/:hook: an expanded failed run error keeps its actual body separate from its authorized related run, at ${width} pixels`, async ({
     page,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await openHooks(page, '/hooks/run-error-hook', [RUN_ERROR_HOOK], {
       'bureau.hooks.deliveries': () => ({
         deliveries: [RUN_ERROR_DELIVERY, TEST_EVENT_DELIVERY],
@@ -1881,7 +1882,7 @@ for (const width of WIDTHS) {
   test(`[hook-delivery-review-retry] /hooks/:hook: a retrying review names its hook and request, at ${width} pixels`, async ({
     page,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await page.clock.setFixedTime(new Date(RETRY_TIME));
     await openHooks(page, '/hooks/retrying-review-hook', [RETRYING_REVIEW_HOOK], {
       'bureau.hooks.deliveries': () => ({ deliveries: [RETRYING_REVIEW_DELIVERY] }),
@@ -1915,7 +1916,7 @@ for (const width of WIDTHS) {
   test(`[hook-delivery-receipt] /hooks/:hook: a delivery whose reaction made something shows its summary, a link to it and its reference, at ${width} pixels`, async ({
     page,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await openHooks(page, '/hooks/owner-plugin', [OWNER_PLUGIN_HOOK], {
       'bureau.hooks.deliveries': () => ({ deliveries: [RECEIPTED] }),
     });
@@ -1976,7 +1977,7 @@ for (const width of WIDTHS) {
     test(`[${state}] /hooks and /hooks/:hook: a hook the Bureau lists with a ${problem.code} problem says ${word} in its row and its page, at ${width} pixels`, async ({
       page,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await openHooks(page, '/hooks', [record], {
         'bureau.hooks.list': () => ({
           hooks: [{ ...record, lastDelivery: DELIVERED, problems: [problem] }],
@@ -2054,7 +2055,7 @@ test('[plugin-hook-secret-list] /hooks/:hook: the secret Select lists the keys b
   page,
 }) => {
   const longKey = 'slack-workspace-admin-bot-token-for-the-reviews-channel';
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   await openHooks(page, '/hooks/owner-plugin', [OWNER_PLUGIN_HOOK], {}, () => [
     pluginStanding('slack', 'Slack', 'running', [...SLACK_KEYS, { key: longKey, set: true }]),
     pluginStanding('pager', 'Pager', 'disabled'),
@@ -2079,7 +2080,7 @@ test('[plugin-hook-secret-long-key] /hooks/:hook: a long key chosen at 320 pixel
   page,
 }) => {
   const longKey = 'slack-workspace-admin-bot-token-for-the-reviews-channel';
-  await page.setViewportSize({ width: 320, height: 900 });
+  await resizeAndSettle(page, { width: 320, height: 900 });
   await openHooks(page, '/hooks/owner-plugin', [OWNER_PLUGIN_HOOK], {}, () => [
     pluginStanding('slack', 'Slack', 'running', [...SLACK_KEYS, { key: longKey, set: true }]),
     pluginStanding('pager', 'Pager', 'disabled'),
@@ -2113,7 +2114,7 @@ for (const width of WIDTHS) {
   test(`[new-hook-event-picker] /hooks/new: the event picker lists events in words, at ${width} pixels`, async ({
     page,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await openHooks(page, '/hooks/new', []);
     const picker = page.getByRole('combobox', { name: copy.event.label });
     await picker.click();
@@ -2134,7 +2135,7 @@ for (const width of [320, ...WIDTHS] as const) {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await openHooks(page, '/hooks/new', []);
     const action = HOOKS_COPY.editor.action;
     const labels = [action.webhook, action.startWorkflow, action.notify, action.plugin];
@@ -2236,7 +2237,7 @@ for (const width of [320, ...WIDTHS] as const) {
   test(`[new-hook-plugin-event-picker] /hooks/new: the event picker groups each plugin’s kinds under its title, after the Bureau’s areas, at ${width} pixels`, async ({
     page,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await openHooks(
       page,
       '/hooks/new',
@@ -2279,7 +2280,7 @@ const LONG_KIND = 'reports:weekly-digest-ready-for-every-workspace-member-to-rea
 test('[new-hook-plugin-event-long] /hooks/new: a raw kind too long for the phone’s panel drops under its words, which stay whole, at 320 pixels', async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 320, height: 900 });
+  await resizeAndSettle(page, { width: 320, height: 900 });
   await openHooks(
     page,
     '/hooks/new',
@@ -2344,7 +2345,7 @@ for (const width of [320, ...WIDTHS] as const) {
   test(`[new-hook-plugin-event-chosen] /hooks/new: two plugins’ kinds of one name, chosen, never read the same, at ${width} pixels`, async ({
     page,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await openHooks(
       page,
       '/hooks/new',
@@ -2413,7 +2414,7 @@ for (const width of WIDTHS) {
   test(`[hook-plugin-event] /hooks and /hooks/:hook: a saved hook on a plugin’s kind names the plugin in its sentence and its pin on the locked When row, at ${width} pixels`, async ({
     page,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await openHooks(
       page,
       '/hooks',
@@ -2463,7 +2464,7 @@ for (const width of WIDTHS) {
     test(`[${state}] /hooks and /hooks/:hook: a saved hook whose plugin kind is missing says Missing and why on its page, and why on line two of its row, at ${width} pixels`, async ({
       page,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       const problem = { code: 'event-missing', kind: 'reports:digest-ready@1.0.0', loadedVersion };
       await openHooks(
         page,
@@ -2509,7 +2510,7 @@ for (const width of WIDTHS) {
 test('[hook-event-missing-edit] /hooks/:hook: at 320 pixels the When step’s Edit sits at the top inline end, beside Missing, where the Then step’s Edit sits', async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 320, height: 900 });
+  await resizeAndSettle(page, { width: 320, height: 900 });
   const problem = {
     code: 'event-missing',
     kind: 'reports:digest-ready@1.0.0',

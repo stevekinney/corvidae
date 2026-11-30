@@ -6,6 +6,7 @@
  */
 import type { Page } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { CHAT_COPY } from '../../src/app/copy/chat.ts';
 import { VIEW_COPY } from '../../src/app/copy/view-pages.ts';
 import {
@@ -265,7 +266,7 @@ test.describe('a turn’s tool calls', () => {
       const threadId = newThreadId('demo:tool-runner');
       const stream = await runToEnd(request, 'demo:tool-runner', threadId, 'Refund order-1001');
       await approveThroughMount(request, threadId, stream);
-      await page.setViewportSize({ width, height: 812 });
+      await resizeAndSettle(page, { width, height: 812 });
       await page.goto(`/chats/${threadId}`);
 
       await expect(page.locator('[data-cinder-tool-call-row]')).toHaveCount(2);
@@ -463,7 +464,7 @@ async function answerSessionProbe(
 for (const width of [375, 1280] as const) {
   test.describe(`a session's view at ${width} pixels`, () => {
     test.beforeEach(async ({ page }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
     });
 
     test('is ready for a session the caller can see, and passes axe', async ({
@@ -547,7 +548,7 @@ for (const width of [375, 1280] as const) {
 for (const width of [375, 1280] as const) {
   test.describe(`a new chat's agent card at ${width} pixels`, () => {
     test.beforeEach(async ({ page }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
     });
 
     test('greets the agent, says what it does and offers its example prompt, and a prompt fills the composer without sending it', async ({

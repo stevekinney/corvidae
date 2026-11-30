@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { trackConsoleProblems, waitForPreviewApplied } from './support/theme-builder.ts';
 
 /**
@@ -19,7 +20,7 @@ const announcer = (page: Page) => page.getByTestId('checks-announcer');
 
 async function openFailingDraft(page: Page): Promise<void> {
   problems = trackConsoleProblems(page);
-  await page.setViewportSize({ width: 1440, height: 1000 });
+  await resizeAndSettle(page, { width: 1440, height: 1000 });
   await page.goto('/theme-builder?filter=color');
   await expect(page.getByTestId('theme-workbench')).toBeVisible();
   await expect(page.getByTestId('draft-ready')).toBeAttached({ timeout: 30_000 });

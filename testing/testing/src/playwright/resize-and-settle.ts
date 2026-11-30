@@ -28,10 +28,11 @@ async function gutters(
   return page.evaluate((viewportWidth) => {
     const outlet = document.querySelector<HTMLElement>('.weft-shell-outlet');
     const property = '--weft-outlet-gutter';
-    if (outlet === null) return { now: 0, expected: 0 };
     // The media queries themselves lag the resize too: until they report the new width, the rule
-    // they pick is the old width's, and a gutter that agrees with it proves nothing.
+    // they pick is the old width's, and a gutter that agrees with it proves nothing. This holds on
+    // a page with no shell outlet as well (a fixture, a component page, a page not yet loaded).
     if (!matchMedia(`(width: ${String(viewportWidth)}px)`).matches) return { now: 0, expected: -1 };
+    if (outlet === null) return { now: 0, expected: 0 };
     const matches = (rule: CSSRule): boolean => {
       for (let parent = rule.parentRule; parent !== null; parent = parent.parentRule) {
         if (parent instanceof CSSMediaRule && !matchMedia(parent.conditionText).matches) {
@@ -89,11 +90,15 @@ export async function resizeAndSettle(
     .toBe(true);
   // The rules apply in one style pass, but what the page builds from the width in script (a layout a
   // media listener switches, an effect that follows it) lands a frame or two later. Two frames after
-  // the rules apply, the DOM those rules style has caught up as well.
-  await page.evaluate(
-    () =>
-      new Promise<void>((resolve) => {
-        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
-      }),
-  );
+  // the rules apply, the DOM those rules style has caught up as well. The frames are counted on the
+  // document timeline, by an animation of one millisecond that has no target: a test that stopped
+  // the page's clock (`freezePageTimers`) stops its `requestAnimationFrame` too, and a frame wait
+  // built on it would never end.
+  await page.evaluate(async () => {
+    for (let frame = 0; frame < 2; frame += 1) {
+      const animation = new Animation(new KeyframeEffect(null, [], 1), document.timeline);
+      animation.play();
+      await animation.finished;
+    }
+  });
 }

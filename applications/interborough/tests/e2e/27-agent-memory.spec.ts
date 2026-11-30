@@ -13,6 +13,7 @@
  */
 import type { Page } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { AGENT_PAGE_COPY } from '../../src/app/copy/agents.ts';
 import { MEMORY_COPY } from '../../src/app/copy/memory.ts';
 import { VIEW_COPY } from '../../src/app/copy/view-pages.ts';
@@ -251,7 +252,7 @@ test.describe('the memory page /agents/:agent/memory', () => {
   }) => {
     const label = uniqueLabel('Row opens');
     await runToEnd(request, TEXT_ECHO_AGENT_NAME, newThreadId('memory-row'), label);
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto(MEMORY_PATH);
     const row = rowOf(page, label);
     await expect(row).toHaveCount(1);
@@ -298,7 +299,7 @@ test.describe('the memory page /agents/:agent/memory', () => {
   }) => {
     const label = uniqueLabel('Hold me');
     await runToEnd(request, TEXT_ECHO_AGENT_NAME, newThreadId('memory-hold'), label);
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto(MEMORY_PATH);
     await openDetails(page, label);
     const detail = detailOf(page);
@@ -325,7 +326,7 @@ test.describe('the memory page /agents/:agent/memory', () => {
   test('does not offer sharing on the single-owner host', async ({ page, request }) => {
     const label = uniqueLabel('Share me');
     await runToEnd(request, TEXT_ECHO_AGENT_NAME, newThreadId('memory-share'), label);
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto(MEMORY_PATH);
     await openDetails(page, label);
 
@@ -393,7 +394,7 @@ test.describe('the memory page /agents/:agent/memory', () => {
       newThreadId('memory-quarantine-keep'),
       uniqueLabel('Keep me too'),
     );
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto(MEMORY_PATH);
     await openDetails(page, label);
 
@@ -498,7 +499,7 @@ test.describe('the memory page /agents/:agent/memory', () => {
 for (const width of WIDTHS) {
   test.describe(`at ${width} pixels`, () => {
     test.beforeEach(async ({ page }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
     });
 
     test('shows how many memories a search ranked, with the words marked', async ({

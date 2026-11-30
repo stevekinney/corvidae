@@ -8,6 +8,7 @@
  */
 import type { Page } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { openStatesChat } from './chat-states-support.ts';
 import { expect, test } from './fixtures.ts';
 
@@ -122,7 +123,7 @@ for (const width of [1280, 1920]) {
       page,
     }) => {
       if (path === '/chats') await leaveNoChats(page);
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await page.goto(path);
       // The page has settled when its own state is on screen and its title is the plain current crumb.
       if (path === '/chats') await expect(page.getByTestId('chats-first-use')).toBeVisible();
@@ -146,7 +147,7 @@ for (const width of [1280, 1920]) {
     request,
   }) => {
     await openStatesChat(page, request, 'discover-agents');
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await expect(page.locator('.weft-shell-topbar .cinder-breadcrumbs__trigger')).toBeVisible();
     const read = await readTopbar(page);
     expect(read).toBeDefined();

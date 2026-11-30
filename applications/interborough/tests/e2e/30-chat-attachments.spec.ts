@@ -7,6 +7,7 @@
  */
 import type { Page } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { UPLOAD_CHUNK_BYTES } from '../../src/lib/bureau-assets.ts';
 import { conversation } from './chat-support.ts';
 import { ECHO_NOTHING_REPLY, IMAGE_ECHO_AGENT_NAME } from './echo-agent.ts';
@@ -35,7 +36,7 @@ for (const viewport of VIEWPORTS) {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize(viewport);
+    await resizeAndSettle(page, viewport);
     await page.goto(`/chats/new?agent=${IMAGE_ECHO_AGENT_NAME}`);
     await expect(page.locator('[data-view="chat"]')).toHaveAttribute('data-state', 'ready');
 

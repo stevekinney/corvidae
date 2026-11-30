@@ -1,6 +1,7 @@
 import { FIXTURE_ORIGIN } from '@lostgradient/testing/browser/fixture-port';
 import { environmentConfiguration } from '@lostgradient/testing/environment-configuration';
 import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 /**
@@ -501,7 +502,7 @@ for (const width of [1280, 768, 375, 320]) {
       const steps = page.getByTestId('chat-turn-outcome-anchor');
       await steps.getByRole('button', { name: 'Discard' }).click();
       await expect(steps.locator('.chat-turn-command-failure')).toHaveCount(1);
-      await page.setViewportSize({ width: width === 375 ? 1280 : 375, height: 900 });
+      await resizeAndSettle(page, { width: width === 375 ? 1280 : 375, height: 900 });
       await expect(steps.locator('.chat-turn-command-failure')).toHaveCount(1);
     });
   });

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { openBuilder, selectContext, trackConsoleProblems } from './support/theme-builder.ts';
 
 /**
@@ -329,7 +330,7 @@ test.describe('labels and layout', () => {
   test('390px: the Foundations view and an editor fit without horizontal scrolling', async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 390, height: 800 });
+    await resizeAndSettle(page, { width: 390, height: 800 });
     await select(page, 'font.sans');
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,

@@ -6,10 +6,11 @@
  */
 
 import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test } from '@playwright/test';
 
 test('five bottom tabs in a 320px bar show every label whole', async ({ page }) => {
-  await page.setViewportSize({ width: 375, height: 800 });
+  await resizeAndSettle(page, { width: 375, height: 800 });
   await page.goto(fixtureRoute('navigation-bar'), { waitUntil: 'load' });
   const host = page.locator('[data-testid="navigation-bar-five-tabs"]');
   await host.locator('[data-cinder-navigation-label]').first().waitFor();

@@ -10,6 +10,7 @@
  */
 
 import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import {
   openServerRenderedPage,
@@ -61,7 +62,7 @@ async function cellBoxes(page: Page, section: string): Promise<CellBox[]> {
 }
 
 async function openServerPage(page: Page, width: number): Promise<void> {
-  await page.setViewportSize({ width, height: 900 });
+  await resizeAndSettle(page, { width, height: 900 });
   await openServerRenderedPage(page, rendered, { path: PATH });
   await expect(page.locator('[data-testid="namespaces"] table')).toBeVisible();
 }
