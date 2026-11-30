@@ -195,14 +195,29 @@ export const COMPARISON_OTHER_SPEC = 'applications/interborough/tests/e2e/health
 export const COMPARISON_PANEL_SPEC =
   'applications/interborough/tests/panels/pending-review.spec.ts';
 
+export const CAPTURE_PRODUCER = 'applications/interborough/scripts/design-review-capture.ts';
+
+export function mockCaptureInventory(specifications: string[]) {
+  return reply(`const SPECIFICATIONS = { responsive: 'tests/e2e/responsive.spec.ts' } as const;
+    const SHOWCASE_SPECIFICATIONS = ${JSON.stringify(
+      specifications.map((spec) => spec.replace('applications/interborough/', '')),
+    )};`);
+}
+
 /** The same scope and paired render receipts emitted by the comparison workflow. */
-export function captureScope(base: string, head: string, paths: string[], spec = COMPARISON_SPEC) {
+export function captureScope(
+  base: string,
+  head: string,
+  paths: string[],
+  spec = COMPARISON_SPEC,
+  data = 'showcase',
+) {
   const receipt = (sha: string) => ({
     sha,
     sourceMode: 'archive',
     specification: spec,
     scheme: 'light',
-    data: 'showcase',
+    data,
     chromiumRasterizationFlag: '--disable-gpu-rasterization',
   });
   return {
@@ -213,7 +228,7 @@ export function captureScope(base: string, head: string, paths: string[], spec =
     fixtureComponentSlugs: [],
     sourceMode: 'archive',
     scheme: 'light',
-    data: 'showcase',
+    data,
     renders: { before: [receipt(base)], after: [receipt(head)] },
   };
 }
@@ -222,7 +237,11 @@ export function captureScope(base: string, head: string, paths: string[], spec =
 export function comparisonAnswers(base: string, head: string, paths: string[]) {
   const routes = 'applications/interborough/src/app/routes.ts';
   const names = (paths: string[]) => reply(paths.map((path) => `${path}\0`).join(''));
+  const specs = [COMPARISON_SPEC, COMPARISON_OTHER_SPEC, COMPARISON_PANEL_SPEC];
   return {
+    [`show ${base}:${CAPTURE_PRODUCER}`]: mockCaptureInventory(specs),
+    [`show ${head}:${CAPTURE_PRODUCER}`]: mockCaptureInventory(specs),
+    [`ls-tree -r --name-only -z ${base}`]: names(specs),
     [`merge-base --is-ancestor ${base} ${head}`]: reply(),
     [`merge-base --is-ancestor ${base} ${base}`]: reply(),
     [`diff --name-only -z --no-renames ${base} ${head}`]: names(paths),

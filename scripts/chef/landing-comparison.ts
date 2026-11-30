@@ -1,4 +1,5 @@
 // Validate the coordinator's copied visual evidence without executing candidate code.
+import ts from 'typescript';
 import { z } from 'zod';
 
 import {
@@ -18,10 +19,105 @@ import {
 import type { Runner } from './process-runner.ts';
 import { computeEvidencePlan, wholeSuiteMatches } from './verification-plan.ts';
 
+const applicationPath = 'applications/interborough';
+const captureProducer = `${applicationPath}/scripts/design-review-capture.ts`;
+const captureModes = ['showcase', 'stress', 'both'] as const;
+
+function containsSyntaxError(node: ts.Node): boolean {
+  return (
+    (node.flags & ts.NodeFlags.ThisNodeHasError) !== 0 ||
+    ts.forEachChild(node, (child) => containsSyntaxError(child) || undefined) === true
+  );
+}
+
+function literalInventory(source: ts.SourceFile, name: string): ts.Expression {
+  const declarations = source.statements.flatMap((statement) =>
+    ts.isVariableStatement(statement) ? [...statement.declarationList.declarations] : [],
+  );
+  const matches = declarations.filter(
+    (declaration) => ts.isIdentifier(declaration.name) && declaration.name.text === name,
+  );
+  const declaration = matches[0];
+  if (
+    matches.length !== 1 ||
+    declaration?.initializer === undefined ||
+    (declaration.parent.flags & ts.NodeFlags.Const) === 0
+  )
+    throw new Error(`expected one literal const ${name} in the capture producer inventory`);
+  const value = declaration.initializer;
+  return ts.isAsExpression(value) && value.type.getText(source) === 'const'
+    ? value.expression
+    : value;
+}
+
+function literalSpecification(value: ts.Expression): string {
+  if (
+    !ts.isStringLiteral(value) ||
+    !specificationPath.safeParse(`${applicationPath}/${value.text}`).success
+  )
+    throw new Error('expected a literal specification path in the capture producer inventory');
+  return value.text;
+}
+
+/** Read the hosted producer's unsharded mode lists from committed source without importing it. */
+export function captureInventory(text: string) {
+  const source = ts.createSourceFile(captureProducer, text, ts.ScriptTarget.Latest, true);
+  if (containsSyntaxError(source))
+    throw new Error('invalid TypeScript in the capture producer inventory');
+  const showcase = literalInventory(source, 'SHOWCASE_SPECIFICATIONS');
+  const stress = literalInventory(source, 'SPECIFICATIONS');
+  if (!ts.isArrayLiteralExpression(showcase) || !ts.isObjectLiteralExpression(stress))
+    throw new Error('expected a literal array and object in the capture producer inventory');
+  const showcasePaths = [...new Set(showcase.elements.map(literalSpecification))];
+  const keys = new Set<string>();
+  const stressPaths = [
+    ...new Set(
+      stress.properties.map((property) => {
+        // The producer uses Object.values, so accept its literal named properties in source order.
+        if (
+          !ts.isPropertyAssignment(property) ||
+          !ts.isIdentifier(property.name) ||
+          property.name.text === '__proto__' ||
+          keys.has(property.name.text)
+        )
+          throw new Error(
+            'expected distinct literal stress properties in the capture producer inventory',
+          );
+        keys.add(property.name.text);
+        return literalSpecification(property.initializer);
+      }),
+    ),
+  ];
+  if (showcasePaths.length === 0 || stressPaths.length === 0)
+    throw new Error('empty capture producer inventory');
+  return {
+    showcase: showcasePaths,
+    stress: stressPaths,
+    both: [...new Set([...showcasePaths, ...stressPaths])],
+  };
+}
+
+function selectableSpecifications(specifications: readonly string[], paths: ReadonlySet<string>) {
+  const byBasename = new Map<string, string[]>();
+  for (const spec of specifications) {
+    const name = spec.slice(spec.lastIndexOf('/') + 1);
+    const matching = byBasename.get(name) ?? [];
+    matching.push(`${applicationPath}/${spec}`);
+    byBasename.set(name, matching);
+  }
+  return new Set(
+    [...byBasename.values()].flatMap((matches) =>
+      matches.length === 1 && matches[0] !== undefined && paths.has(matches[0]) ? matches : [],
+    ),
+  );
+}
+
+const behavioralGapList = z.record(z.string(), z.array(specificationPath));
 const reviewReceipt = z.object({
   head: z.string(),
   captureScopeDigests: z.array(z.string()),
   witnesses: z.record(z.string(), z.array(specificationPath).min(1)),
+  behavioralGaps: z.unknown().default({}),
 });
 
 type ComparisonContext = {
@@ -47,14 +143,15 @@ function checkCaptureScopes(
   if (changed.code !== 0) return 'capture scope changed paths could not be read';
   const allPaths = changed.stdout.split('\0').filter(Boolean).toSorted();
   const diffPaths = new Set(allPaths);
+  const interfacePaths = context.interfacePaths.toSorted();
   // The hosted pathspecs also return colocated tests and Markdown files.
   if (
-    !sameList(allPaths.filter(context.isInterfacePath), context.interfacePaths) ||
+    !sameList(allPaths.filter(context.isInterfacePath), interfacePaths) ||
     scopes.some(
       ({ changedInterfacePaths: suppliedPaths }) =>
         !sameList(suppliedPaths, [...new Set(suppliedPaths)].toSorted()) ||
         suppliedPaths.some((path) => !diffPaths.has(path)) ||
-        !sameList(suppliedPaths.filter(context.isInterfacePath), context.interfacePaths),
+        !sameList(suppliedPaths.filter(context.isInterfacePath), interfacePaths),
     )
   )
     return 'capture scope changed interface paths do not match the Git diff';
@@ -64,6 +161,38 @@ function checkCaptureScopes(
   const tree = git('ls-tree', '-r', '--name-only', '-z', head);
   if (tree.code !== 0) return 'capture evidence plan candidate tree could not be read';
   const paths = new Set(tree.stdout.split('\0').filter(Boolean));
+  const baselineTree = git('ls-tree', '-r', '--name-only', '-z', beforeSha);
+  if (baselineTree.code !== 0) return 'capture evidence plan baseline tree could not be read';
+  const baselinePaths = new Set(baselineTree.stdout.split('\0').filter(Boolean));
+  const readInventory = (revision: string) => {
+    const file = git('show', `${revision}:${captureProducer}`);
+    if (file.code !== 0)
+      throw new Error(`capture producer inventory could not be read at ${revision}`);
+    return captureInventory(file.stdout);
+  };
+  const candidateInventory = readInventory(head);
+  const baselineInventory = readInventory(beforeSha);
+  const selectableByMode = {
+    showcase: new Set<string>(),
+    stress: new Set<string>(),
+    both: new Set<string>(),
+  };
+  const captureCapable = new Set<string>();
+  for (const mode of captureModes) {
+    const candidate = selectableSpecifications(candidateInventory[mode], paths);
+    const baseline = selectableSpecifications(baselineInventory[mode], baselinePaths);
+    const common = candidate.intersection(baseline);
+    selectableByMode[mode] = common;
+    for (const spec of common) captureCapable.add(spec);
+  }
+  for (const scope of scopes) {
+    const unavailable = scope.selectedSpecifications.find(
+      (spec) => !selectableByMode[scope.data].has(spec),
+    );
+    if (unavailable !== undefined)
+      return `capture specification ${unavailable} is unavailable or ambiguous on an archived revision for ${scope.data}`;
+  }
+
   const sources = new Map<string, string>();
   const planContext = {
     paths,
@@ -80,22 +209,37 @@ function checkCaptureScopes(
     },
   };
   const required = new Set<string>();
-  const shared: string[] = [];
+  const reviewPaths = new Set<string>();
+  const gaps = new Map<string, string[]>();
   // Keep concrete requirements even when another changed path has whole-suite coverage.
   for (const path of allPaths.filter((file) => paths.has(file) || context.isInterfacePath(file))) {
     const wholeSuite = wholeSuiteMatches([path]).some(({ rule }) => rule.includes('Interborough'));
     if (wholeSuite) {
-      if (context.isInterfacePath(path)) shared.push(path);
+      if (context.isInterfacePath(path)) reviewPaths.add(path);
       continue;
     }
     const plan = computeEvidencePlan([path], planContext);
-    for (const spec of plan.e2e_specs) required.add(`applications/interborough/${spec}`);
-    if (plan.e2e_specs.length === 0 && context.isInterfacePath(path)) shared.push(path);
+    const specs = plan.e2e_specs.map((spec) => `${applicationPath}/${spec}`);
+    const behaviorOnly = specs.filter((spec) => !captureCapable.has(spec));
+    for (const spec of specs) if (captureCapable.has(spec)) required.add(spec);
+    if (behaviorOnly.length > 0) {
+      reviewPaths.add(path);
+      gaps.set(path, behaviorOnly.toSorted());
+    }
+    if (specs.length === 0 && context.isInterfacePath(path)) reviewPaths.add(path);
   }
-  if (shared.length > 0) {
-    const receipt = read(`${pathPrefix}.comparison-review.json`);
-    if (receipt === undefined)
-      return `missing independent comparison review witnesses for ${shared.join(', ')}`;
+  const missing = [...required].filter((spec) => !selected.has(spec)).toSorted();
+  if (missing.length > 0)
+    return `capture scope specifications do not match the evidence plan: missing required capture for ${missing.join(', ')}`;
+  const expectedGaps = Object.fromEntries(gaps);
+  const describeGaps = () => `expected behavioralGaps ${JSON.stringify(expectedGaps)}`;
+  const receipt = read(`${pathPrefix}.comparison-review.json`);
+  if (receipt === undefined && reviewPaths.size > 0)
+    return (
+      `missing independent comparison review witnesses for ${[...reviewPaths].join(', ')}` +
+      (gaps.size === 0 ? '' : `; ${describeGaps()}`)
+    );
+  if (receipt !== undefined) {
     const review = reviewReceipt.safeParse(JSON.parse(Buffer.from(receipt).toString('utf8')));
     if (
       !review.success ||
@@ -103,12 +247,19 @@ function checkCaptureScopes(
       !sameList(review.data.captureScopeDigests, scopeDigests)
     )
       return 'independent comparison review does not match the candidate and capture scope';
-    if (!sameList(Object.keys(review.data.witnesses).toSorted(), shared))
-      return 'independent comparison review must name witnesses for every shared interface path';
+    if (!sameList(Object.keys(review.data.witnesses).toSorted(), [...reviewPaths].toSorted()))
+      return 'independent comparison review must name witnesses for every shared interface path and behavioral gap';
+    const suppliedGaps = behavioralGapList.safeParse(review.data.behavioralGaps);
+    if (
+      !suppliedGaps.success ||
+      !sameList(Object.keys(suppliedGaps.data).toSorted(), [...gaps.keys()].toSorted()) ||
+      [...gaps].some(([path, specs]) => !sameList(suppliedGaps.data[path] ?? [], specs))
+    )
+      return `independent comparison review does not match the planned behavioral gaps: ${describeGaps()}`;
     for (const specs of Object.values(review.data.witnesses)) {
       for (const spec of specs) {
-        if (!paths.has(spec) || !selected.has(spec))
-          return `independent comparison review witness ${spec} is outside the capture selection or candidate`;
+        if (!selected.has(spec))
+          return `independent comparison review witness ${spec} is outside the capture selection`;
         required.add(spec);
       }
     }

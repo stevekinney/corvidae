@@ -3,12 +3,15 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { parseArguments as parseCaptureArguments } from '../../applications/interborough/scripts/design-review-capture.ts';
 import { ciEvidenceRequestKey, type CiEvidenceRequest } from './ci-evidence.ts';
 import { batchVerificationPlanDigest } from './delivery-completion.ts';
 import type { LoadedDeliveryVerification } from './delivery-verification.ts';
 import { comparisonDigest, designVerdictPath, run as recordVerdict } from './design-verdict.ts';
 import { createExecutionStateStore } from './execution-state.ts';
+import { captureInventory } from './landing-comparison.ts';
 import {
+  CAPTURE_PRODUCER,
   captureScope,
   changedAnswer,
   COMPARISON_OTHER_SPEC,
@@ -17,12 +20,18 @@ import {
   comparisonAnswers,
   jobsAnswer,
   landingIdentity,
+  mockCaptureInventory,
   runsAnswer,
   unchangedReport,
 } from './landing-evidence.test-support.ts';
 import { validateLandingEvidence } from './landing-evidence.ts';
 import type { Runner, RunnerResult } from './process-runner.ts';
-import { assignmentVersion, createVerificationPlan, type Assignment } from './verification-plan.ts';
+import {
+  assignmentVersion,
+  computeEvidencePlan,
+  createVerificationPlan,
+  type Assignment,
+} from './verification-plan.ts';
 
 const directory = mkdtempSync(join(tmpdir(), 'chef-landing-evidence-'));
 function loadedVerification(): LoadedDeliveryVerification {
@@ -614,7 +623,15 @@ test('requires both single-spec capture artifacts for a health route change', as
   const { baseline, head } = comparison;
   const selected = captureScope(baseline, head, paths, COMPARISON_OTHER_SPEC);
   const secondScope = captureScope(baseline, head, paths, states);
+  const inventory = mockCaptureInventory([COMPARISON_OTHER_SPEC, states]);
   const overrides = {
+    [`show ${head}:${CAPTURE_PRODUCER}`]: inventory,
+    [`show ${baseline}:${CAPTURE_PRODUCER}`]: inventory,
+    [`ls-tree -r --name-only -z ${baseline}`]: {
+      code: 0,
+      stdout: [COMPARISON_OTHER_SPEC, states].join('\0') + '\0',
+      stderr: '',
+    },
     [`show ${head}:${routes}`]: {
       code: 0,
       stdout: "pattern: '/health', load: () => import('../routes/health/index.svelte'),",
@@ -699,6 +716,233 @@ test('requires both single-spec capture artifacts for a health route change', as
     comparison.record({ selected });
     expect(await comparison.check(paths, overrides)).toContain('do not match the evidence plan');
     expect(() => readFileSync(bundle)).toThrow();
+  } finally {
+    comparison.cleanup();
+  }
+});
+
+// spawn-free: archived Git reads are supplied by the landing fixture.
+test.each(['baseline', 'candidate'] as const)(
+  'requires exact behavioral gap coverage when a planned Health spec is unavailable on the %s',
+  async (unavailableOn) => {
+    const comparison = withComparisonArtifacts();
+    const path = 'applications/interborough/src/routes/health/index.svelte';
+    const routes = 'applications/interborough/src/app/routes.ts';
+    const behaviorOnly = 'applications/interborough/tests/e2e/health-live.spec.ts';
+    const witness = COMPARISON_OTHER_SPEC;
+    const { baseline, head } = comparison;
+    const files = {
+      code: 0,
+      stdout: [path, routes, witness, behaviorOnly].join('\0') + '\0',
+      stderr: '',
+    };
+    const overrides = {
+      [`show ${head}:${routes}`]: {
+        code: 0,
+        stdout: "pattern: '/health', load: () => import('../routes/health/index.svelte'),",
+        stderr: '',
+      },
+      [`show ${head}:${behaviorOnly}`]: { code: 0, stdout: "page.goto('/health')", stderr: '' },
+      [`ls-tree -r --name-only -z ${head}`]: files,
+      [`ls-tree -r --name-only -z ${baseline}`]: files,
+      [`show ${head}:${CAPTURE_PRODUCER}`]: mockCaptureInventory(
+        unavailableOn === 'candidate' ? [witness] : [witness, behaviorOnly],
+      ),
+      [`show ${baseline}:${CAPTURE_PRODUCER}`]: mockCaptureInventory(
+        unavailableOn === 'baseline' ? [witness] : [witness, behaviorOnly],
+      ),
+    };
+    try {
+      comparison.record({ selected: captureScope(baseline, head, [path], witness) });
+      const file = comparison.output('comparison-review.json');
+      const receipt = {
+        head,
+        captureScopeDigests: [
+          comparisonDigest(readFileSync(comparison.output('capture-scope.json'))),
+        ],
+        witnesses: { [path]: [witness] },
+        behavioralGaps: { [path]: [behaviorOnly] },
+      };
+      comparison.writeJson(file, receipt);
+      expect(await comparison.check([path], overrides)).toBeUndefined();
+
+      rmSync(file);
+      const expected = `expected behavioralGaps ${JSON.stringify(receipt.behavioralGaps)}`;
+      const missingReview = await comparison.check([path], overrides);
+      expect(missingReview).toContain('missing independent comparison review');
+      expect(missingReview).toContain(expected);
+      for (const behavioralGaps of [
+        {},
+        { [path]: [] },
+        { [path]: [witness] },
+        { ...receipt.behavioralGaps, 'unrelated.svelte': [behaviorOnly] },
+      ]) {
+        comparison.writeJson(file, { ...receipt, behavioralGaps });
+        const wrongReview = await comparison.check([path], overrides);
+        expect(wrongReview).toContain('behavioral gaps');
+        expect(wrongReview).toContain(expected);
+      }
+      for (const stale of [{ head: baseline }, { captureScopeDigests: ['stale'] }]) {
+        comparison.writeJson(file, { ...receipt, ...stale });
+        expect(await comparison.check([path], overrides)).toContain('does not match the candidate');
+      }
+      comparison.writeJson(file, { ...receipt, witnesses: { [path]: [] } });
+      expect(await comparison.check([path], overrides)).toContain('does not match the candidate');
+      comparison.writeJson(file, { ...receipt, witnesses: { [path]: [behaviorOnly] } });
+      expect(await comparison.check([path], overrides)).toContain('outside the capture selection');
+      comparison.record({ selected: captureScope(baseline, head, [path], behaviorOnly) });
+      expect(await comparison.check([path], overrides)).toContain('unavailable');
+    } finally {
+      comparison.cleanup();
+    }
+  },
+);
+
+test('refuses capture receipts for the wrong mode, an ambiguous basename or a missing archive file', async () => {
+  const comparison = withComparisonArtifacts();
+  const { baseline, head } = comparison;
+  const duplicate = COMPARISON_SPEC.replace('/e2e/', '/panels/');
+  try {
+    comparison.record({
+      selected: captureScope(baseline, head, [UI_PATH], COMPARISON_SPEC, 'stress'),
+    });
+    expect(await comparison.check()).toContain('for stress');
+    comparison.record();
+    for (const overrides of [
+      {
+        [`show ${baseline}:${CAPTURE_PRODUCER}`]: mockCaptureInventory([
+          COMPARISON_SPEC,
+          duplicate,
+        ]),
+      },
+      { [`ls-tree -r --name-only -z ${baseline}`]: { code: 0, stdout: '', stderr: '' } },
+    ]) {
+      expect(await comparison.check([UI_PATH], overrides)).toContain('unavailable or ambiguous');
+    }
+  } finally {
+    comparison.cleanup();
+  }
+});
+
+test('reads the hosted producer’s showcase, stress and combined selections as committed data', () => {
+  const producer = readFileSync(CAPTURE_PRODUCER, 'utf8');
+  const inventory = captureInventory(producer);
+  for (const mode of ['showcase', 'stress', 'both'] as const) {
+    const parsed = parseCaptureArguments(['--out', 'capture', '--scheme', 'light', '--data', mode]);
+    if (typeof parsed === 'string') throw new Error(parsed);
+    expect(inventory[mode]).toEqual([...parsed.specifications]);
+  }
+  for (const invalid of [
+    producer.replace('const SHOWCASE_SPECIFICATIONS', 'const NOT_THE_INVENTORY'),
+    producer.replace(
+      'const SHOWCASE_SPECIFICATIONS = [',
+      'const SHOWCASE_SPECIFICATIONS = [...other,',
+    ),
+    producer + '\nconst SHOWCASE_SPECIFICATIONS = [];',
+    producer + '\nconst incomplete = [',
+  ]) {
+    expect(() => captureInventory(invalid)).toThrow();
+  }
+});
+
+// Spawn-free. Read the real planner inputs and producer, then supply synthetic paired receipts.
+test('lands the real Health plan with all selectable specs and review of its behavioral gaps', async () => {
+  const comparison = withComparisonArtifacts();
+  const application = 'applications/interborough';
+  const path = `${application}/src/routes/health/index.svelte`;
+  const routes = `${application}/src/app/routes.ts`;
+  const { baseline, head } = comparison;
+  const specs = [...new Bun.Glob('tests/{e2e,panels}/**/*.spec.ts').scanSync(application)].map(
+    (spec) => `${application}/${spec}`,
+  );
+  const sources = new Map(
+    [...specs, path, routes, CAPTURE_PRODUCER].map(
+      (file) => [file, readFileSync(file, 'utf8')] as const,
+    ),
+  );
+  const plan = computeEvidencePlan([path], {
+    paths: new Set(sources.keys()),
+    knownSlugs: new Set(),
+    read: (file) => sources.get(file),
+    selectUnitTests: () => [],
+  });
+  const modeBySpec = new Map<string, 'showcase' | 'stress' | 'both'>();
+  for (const mode of ['both', 'stress', 'showcase'] as const) {
+    const options = parseCaptureArguments([
+      '--out',
+      'capture',
+      '--scheme',
+      'light',
+      '--data',
+      mode,
+    ]);
+    if (typeof options === 'string') throw new Error(options);
+    for (const spec of options.specifications) {
+      const basename = spec.split('/').at(-1);
+      if (options.specifications.filter((name) => name.split('/').at(-1) === basename).length === 1)
+        modeBySpec.set(`${application}/${spec}`, mode);
+    }
+  }
+  const planned = plan.e2e_specs.map((spec) => `${application}/${spec}`);
+  const selected = planned.filter((spec) => modeBySpec.has(spec));
+  const gaps = planned.filter((spec) => !modeBySpec.has(spec)).toSorted();
+  expect(selected).toContain(COMPARISON_OTHER_SPEC);
+  expect(gaps).toContain(`${application}/tests/e2e/health-live.spec.ts`);
+  expect(gaps).toContain(`${application}/tests/e2e/health-workers.spec.ts`);
+  const answer = (stdout: string) => ({ code: 0, stdout, stderr: '' });
+  const tree = answer([...sources.keys()].join('\0') + '\0');
+  const overrides = {
+    ...Object.fromEntries(
+      [...sources].map(([file, source]) => [`show ${head}:${file}`, answer(source)]),
+    ),
+    [`show ${baseline}:${CAPTURE_PRODUCER}`]: answer(readFileSync(CAPTURE_PRODUCER, 'utf8')),
+    [`ls-tree -r --name-only -z ${head}`]: tree,
+    [`ls-tree -r --name-only -z ${baseline}`]: tree,
+  };
+  const scopeFor = (spec: string) =>
+    captureScope(baseline, head, [path], spec, modeBySpec.get(spec));
+  try {
+    const additionalCaptures = join(comparison.directory, 'captures.json');
+    const members = selected
+      .filter((spec) => spec !== COMPARISON_OTHER_SPEC)
+      .map((spec, index) => {
+        const directory = mkdtempSync(join(comparison.directory, `spec-${index}-`));
+        comparison.writeJson(join(directory, 'diff-report.json'), comparison.unchanged);
+        const scope = JSON.stringify(scopeFor(spec));
+        writeFileSync(join(directory, 'scope.json'), scope);
+        return {
+          spec,
+          diff: join(directory, 'diff-report.json'),
+          digest: comparisonDigest(Buffer.from(scope)),
+        };
+      });
+    const record = (captures: typeof members) => {
+      comparison.writeJson(
+        additionalCaptures,
+        captures.map(({ diff }) => ({ diff })),
+      );
+      comparison.record({ selected: scopeFor(COMPARISON_OTHER_SPEC), additionalCaptures });
+    };
+    const [omitted, ...remaining] = members;
+    if (omitted === undefined) throw new Error('Expected more than one selectable Health spec');
+    record(remaining);
+    const missingCapture = await comparison.check([path], overrides);
+    expect(missingCapture).toContain('missing required capture');
+    expect(missingCapture).toContain(omitted.spec);
+    record(members);
+    expect(await comparison.check([path], overrides)).toContain(
+      'missing independent comparison review',
+    );
+    comparison.writeJson(comparison.output('comparison-review.json'), {
+      head,
+      captureScopeDigests: [
+        comparisonDigest(readFileSync(comparison.output('capture-scope.json'))),
+        ...members.map(({ digest }) => digest),
+      ].toSorted(),
+      witnesses: { [path]: [COMPARISON_OTHER_SPEC] },
+      behavioralGaps: { [path]: gaps },
+    });
+    expect(await comparison.check([path], overrides)).toBeUndefined();
   } finally {
     comparison.cleanup();
   }
