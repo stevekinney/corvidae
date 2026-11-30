@@ -729,6 +729,20 @@ export async function updateAgent(
   );
 }
 
+/** Adds one UTF-8 text reference document to an editable saved agent. */
+export async function addAgentReference(
+  id: string,
+  expectedHash: string,
+  name: string,
+  content: string,
+  options?: Options,
+): Promise<BureauOutput<'bureau.agents.definitions.addreference'>> {
+  return bureauClient['bureau.agents.definitions.addreference'](
+    { id, expectedHash, name, content },
+    options,
+  );
+}
+
 /**
  * Copies a plugin's read-only agent (`plugin:name`) into the owner's agents as `name`, with its
  * tools unversioned. A name the owner already uses is a `Conflict` (`agent-file-exists`).
