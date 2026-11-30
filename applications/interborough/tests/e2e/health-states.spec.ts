@@ -597,6 +597,20 @@ test('exhausted Health recovery keeps retained rows, names them out of date, and
   await expect(warning).toContainText('Showing what loaded as of');
   await expect(rows).toHaveCount(3);
   await expect(rows.first()).toContainText('No model provider connected');
+  const connectProvider = main.getByRole('link', { name: 'Connect a provider' });
+  const changeRetention = main.getByRole('link', { name: 'Change retention' });
+  await expect(connectProvider).toHaveAttribute('aria-disabled', 'true');
+  await expect(connectProvider).toHaveAttribute('title', 'Off until it’s back');
+  await expect(changeRetention).toHaveAttribute('aria-disabled', 'true');
+  await expect(changeRetention).toHaveAttribute('title', 'Off until it’s back');
+  await expect(main.getByRole('link', { name: 'View storage' })).not.toHaveAttribute(
+    'aria-disabled',
+  );
+  await expect(main.getByRole('link', { name: 'View schedule' })).not.toHaveAttribute(
+    'aria-disabled',
+  );
+  await connectProvider.click();
+  await expect(page).toHaveURL(/\/health$/);
   await expect(main.getByRole('tablist', { name: 'Section' })).toBeVisible();
   expect(
     await warning.evaluate(
@@ -617,6 +631,8 @@ test('exhausted Health recovery keeps retained rows, names them out of date, and
   await expect(warning).toHaveCount(0);
   await expect(main.getByRole('status', { name: 'Connection: Live' })).toBeVisible();
   await expect(rows).toHaveCount(3);
+  await expect(connectProvider).not.toHaveAttribute('aria-disabled');
+  await expect(changeRetention).not.toHaveAttribute('aria-disabled');
 
   declareOutage(pageErrors, outage, REFUSED);
 });
