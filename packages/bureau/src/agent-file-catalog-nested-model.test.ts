@@ -64,7 +64,8 @@ describe('a model reference with a second slash (COR-2861)', () => {
     const snapshots = createAgentSnapshotStore({ nowISO: () => '2026-11-29T00:00:00.000Z' });
     await snapshots.recordRun(binding, 'run-1');
     const snapshot = (await snapshots.load('router', binding.hash))!;
-    const pin = (await snapshots.reference('run-1'))?.resolvedModel;
+    const reference = await snapshots.reference('run-1');
+    const pin = reference?.resolvedModel;
     expect(pin).toBe(REFERENCE);
 
     const after = await start({ directory: before.directory });

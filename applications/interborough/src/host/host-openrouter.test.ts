@@ -7,12 +7,15 @@
  * stubs.
  */
 import { openBungalow } from '@lostgradient/bungalow';
+import { createDemoPlugin } from '@lostgradient/plugin-demo';
 import { createOpenRouterPlugin } from '@lostgradient/plugin-openrouter';
+import { waitUntil } from '@lostgradient/testing/wait-until';
 import { afterEach, describe, expect, test } from 'bun:test';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { enableDemoPlugin } from './demo-plugin-home.ts';
 import { startHost, type Host } from './host.ts';
 import { workspacePlugins } from './plugins.ts';
 import { initializeWorkspaceHome } from './workspace-home.test-support.ts';
@@ -52,9 +55,15 @@ function liveList(ids: readonly string[] = [MODEL, 'meta-llama/llama-3.3-70b-ins
   return { fetch, requested };
 }
 
-const noNetwork = (async () => {
-  throw new Error('This test must not reach the network.');
-}) as unknown as typeof globalThis.fetch;
+/** A `fetch` that refuses every request, and counts them: a catch under the plugin cannot hide a call. */
+function noNetwork() {
+  const requested: string[] = [];
+  const fetch = (async (input: RequestInfo | URL) => {
+    requested.push(String(input));
+    throw new Error('This test must not reach the network.');
+  }) as unknown as typeof globalThis.fetch;
+  return { fetch, requested };
+}
 
 /** A client that answers every request at once, reporting `cost` as its price, and notes the model asked for. */
 function answeringClient(cost: number | undefined) {
@@ -85,10 +94,66 @@ function answeringClient(cost: number | undefined) {
   return { models, client };
 }
 
-async function prepareHome(agent: string | undefined, withKey = false): Promise<string> {
+/**
+ * A client that asks for `demo:lookup-order` on its first request, and says it is done on the one
+ * that follows the tool's answer, noting the model each request asked for.
+ */
+function toolCallingClient() {
+  const models: string[] = [];
+  const client = {
+    chat: {
+      completions: {
+        create: async (request: unknown) => {
+          const body = request as {
+            model: string;
+            messages: { role: string }[];
+            tools?: { function: { name: string } }[];
+          };
+          models.push(body.model);
+          const afterTool = body.messages.at(-1)?.role === 'tool';
+          const message = afterTool
+            ? { role: 'assistant', content: 'Looked it up.' }
+            : {
+                role: 'assistant',
+                content: null,
+                tool_calls: [
+                  {
+                    id: 'call_1',
+                    type: 'function',
+                    function: {
+                      name: body.tools?.[0]?.function.name ?? 'demo:lookup-order',
+                      arguments: JSON.stringify({ orderId: 'order-1001' }),
+                    },
+                  },
+                ],
+              };
+          return {
+            id: `completion-${String(models.length)}`,
+            model: body.model,
+            choices: [{ index: 0, message, finish_reason: afterTool ? 'stop' : 'tool_calls' }],
+            usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 },
+          };
+        },
+      },
+    },
+  };
+  return { models, client };
+}
+
+async function prepareHome(
+  agent: string | undefined,
+  withKey = false,
+  models?: readonly string[],
+): Promise<string> {
   const home = await mkdtemp(join(tmpdir(), 'interborough-openrouter-'));
   homes.push(home);
   await initializeWorkspaceHome(home);
+  if (models !== undefined) {
+    await writeFile(
+      join(home, 'configuration.json'),
+      JSON.stringify({ plugins: { openrouter: { configuration: { models } } } }),
+    );
+  }
   if (withKey) {
     // The key a remote deployment sets as `INTERBOROUGH_SECRET_OPENROUTER_API_KEY` is this secret.
     const bungalow = await openBungalow({
@@ -110,11 +175,16 @@ async function prepareHome(agent: string | undefined, withKey = false): Promise<
 
 /** The workspace's plugins with OpenRouter built over a stub list and a stub client. */
 function pluginsWith(options: Parameters<typeof createOpenRouterPlugin>[0]) {
-  return workspacePlugins().map((entry) =>
-    entry.descriptor.name === 'openrouter'
-      ? { ...entry, descriptor: createOpenRouterPlugin(options) }
-      : entry,
-  );
+  return workspacePlugins().map((entry) => {
+    if (entry.descriptor.name === 'openrouter') {
+      return { ...entry, descriptor: createOpenRouterPlugin(options) };
+    }
+    // The demo plugin without its seeding step, for the agent that needs its tool.
+    if (entry.descriptor.name === 'demo') {
+      return { ...entry, descriptor: createDemoPlugin({ seedOnStart: false }) };
+    }
+    return entry;
+  });
 }
 
 async function startAt(
@@ -137,7 +207,12 @@ function openRouterRows(host: Host) {
 async function pluginStatus(host: Host) {
   const response = await fetch(new URL('/host/plugins', host.url));
   const body = (await response.json()) as {
-    plugins: { descriptor: { name: string }; status: string; secrets: unknown[] }[];
+    plugins: {
+      descriptor: { name: string };
+      status: string;
+      secrets: unknown[];
+      problems: { code: string; field?: string }[];
+    }[];
   };
   return body.plugins.find((plugin) => plugin.descriptor.name === 'openrouter');
 }
@@ -145,8 +220,10 @@ async function pluginStatus(host: Host) {
 describe('the openrouter plugin in the host', () => {
   test('needs setup without a key, offers its seed rows as unavailable, and reads no list', async () => {
     const home = await prepareHome(undefined);
-    const host = await startAt(home, { fetch: noNetwork });
+    const { fetch, requested } = noNetwork();
+    const host = await startAt(home, { fetch });
 
+    expect(requested).toEqual([]);
     expect(await pluginStatus(host)).toMatchObject({
       status: 'needs-setup',
       secrets: [{ key: 'openrouter-api-key', set: false }],
@@ -172,6 +249,88 @@ describe('the openrouter plugin in the host', () => {
     const rows = openRouterRows(host);
     expect(rows.map((row) => row.model)).toEqual(['zeta/first', MODEL]);
     expect(rows.every((row) => row.availability !== 'unavailable')).toBe(true);
+  });
+});
+
+describe('the allowlist of the openrouter plugin in the host', () => {
+  test('offers only the listed rows of the live list', async () => {
+    const home = await prepareHome(undefined, true, [MODEL]);
+    const host = await startAt(home, { fetch: liveList().fetch });
+
+    expect(await pluginStatus(host)).toMatchObject({ status: 'running' });
+    expect(openRouterRows(host).map((row) => row.model)).toEqual([MODEL]);
+  });
+
+  // The host's own rule for every provider (`selectCatalogRows`): an entry that matches no row skips
+  // the plugin with a `configuration-invalid` problem that names it.
+  test('skips the plugin, naming the entry, when a listed ID has no row', async () => {
+    const home = await prepareHome(undefined, true, [MODEL, 'no/such-model']);
+    const host = await startAt(home, { fetch: liveList().fetch });
+
+    expect(await pluginStatus(host)).toMatchObject({
+      status: 'skipped',
+      problems: [{ code: 'configuration-invalid', field: 'models[1]' }],
+    });
+  });
+
+  test('skips the plugin the same way when the live list could not be read and the entry is not a seed model', async () => {
+    const home = await prepareHome(undefined, true, [MODEL]);
+    const { fetch, requested } = noNetwork();
+    const host = await startAt(home, { fetch });
+
+    expect(requested).toEqual(['https://openrouter.ai/api/v1/models']);
+    expect(await pluginStatus(host)).toMatchObject({
+      status: 'skipped',
+      problems: [{ code: 'configuration-invalid', field: 'models[0]' }],
+    });
+  });
+
+  test('loads with the seed rows and no problem when the live list could not be read and nothing is listed', async () => {
+    const home = await prepareHome(undefined, true);
+    const host = await startAt(home, { fetch: noNetwork().fetch });
+
+    expect(await pluginStatus(host)).toMatchObject({ status: 'running', problems: [] });
+    expect(openRouterRows(host).length).toBeGreaterThan(0);
+  });
+});
+
+describe('a run parked on an approval', () => {
+  const PARKING_AGENT = `---\nname: Router\nmodel: ${REFERENCE}\ntools: [demo:lookup-order]\napprovals:\n  "demo:lookup-order": always\n---\nLook the order up.\n`;
+
+  test('is decided after a restart over the same Bungalow, on an agent that names an OpenRouter row', async () => {
+    const home = await prepareHome(PARKING_AGENT, true);
+    await enableDemoPlugin(home);
+    const { fetch } = liveList();
+    const replies = toolCallingClient();
+    const first = await startAt(home, { fetch, client: replies.client as never });
+
+    const task = await first.bureau.tasks.start('router', 'Find order order-1001.', {
+      principal: OWNER,
+    });
+    await waitUntil(() => first.bureau.reviews.list().some((review) => review.runId === task.id), {
+      message: 'the approval before the restart',
+    });
+    expect(replies.models).toEqual([MODEL]);
+    await first.close();
+    hosts.splice(hosts.indexOf(first), 1);
+
+    const second = await startAt(home, { fetch, client: replies.client as never });
+    await waitUntil(() => second.bureau.reviews.list().some((review) => review.runId === task.id), {
+      message: 'the approval after the restart',
+    });
+    const review = second.bureau.reviews.list().find((candidate) => candidate.runId === task.id);
+    const outcome = await second.bureau.reviews.resolve({
+      id: review!.id,
+      decision: 'approve',
+      principal: OWNER,
+    });
+
+    // The approval a run parked on before the restart is decided after it, and the tool runs. The
+    // run ended at the approval, so no further model call follows: the pin a run records and
+    // resolves again is checked in `packages/bureau` (`agent-file-catalog-nested-model.test.ts`).
+    expect(outcome).toMatchObject({ decision: 'approve', result: { outcome: 'success' } });
+    expect(review).toMatchObject({ agentName: 'router' });
+    expect(replies.models).toEqual([MODEL]);
   });
 });
 
@@ -214,6 +373,9 @@ describe('a run on an OpenRouter row', () => {
     const task = await host.bureau.tasks.start('router', 'Hello.', { principal: OWNER });
     expect((await host.bureau.tasks.wait(task.id))?.status).toBe('completed');
 
+    // Read once everything the Bureau wrote for the task has landed.
+    await host.bureau.internals.whenTaskRecorded(task.id);
+    await host.bureau.internals.taskRegistry.flush();
     const view = await host.bureau.tasks.get(task.id);
     expect(view?.usage?.costUsd).toBeCloseTo(0.0123, 10);
   });

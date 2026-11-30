@@ -54,7 +54,9 @@ function seedFirst(live: readonly BackendDescriptor[]): readonly BackendDescript
 
 /** Whether `row` is named by an allowlist entry: its model, or one of its aliases. */
 function allowed(row: BackendDescriptor, models: readonly string[]): boolean {
-  return models.some((entry) => row.model === entry || (row.aliases ?? []).includes(entry));
+  return models.some(
+    (entry) => row.model === entry || row.aliases.some((alias) => alias.alias === entry),
+  );
 }
 
 /**
@@ -65,6 +67,8 @@ function allowed(row: BackendDescriptor, models: readonly string[]): boolean {
  * list follows at the next restart.
  */
 export function createOpenRouterPlugin(options: OpenRouterPluginOptions = {}) {
+  // Read now: `setup` runs after an `await`, and the caller owns `options`.
+  const { fetch, client } = options;
   return definePlugin({
     name: 'openrouter',
     title: 'OpenRouter',
@@ -78,14 +82,14 @@ export function createOpenRouterPlugin(options: OpenRouterPluginOptions = {}) {
       const rows = hasKey
         ? seedFirst(
             await fetchOpenRouterRows({
-              fetch: options.fetch,
+              fetch,
               signal: AbortSignal.timeout(OPENROUTER_CATALOG_TIMEOUT_MILLISECONDS),
             }),
           )
         : openRouterSeedRows();
       const listed = configuration.models;
       const offered = listed === undefined ? rows : rows.filter((row) => allowed(row, listed));
-      const definition = createOpenRouterDefinition({ rows: offered, client: options.client });
+      const definition = createOpenRouterDefinition({ rows: offered, client });
       return { providers: [{ ...definition, rows: offered }] };
     },
   });

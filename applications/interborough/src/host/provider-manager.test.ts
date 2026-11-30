@@ -1031,7 +1031,10 @@ describe('testing a key', () => {
       usage: { prompt_tokens: 3, completion_tokens: 1, total_tokens: 4 },
     };
 
-    async function openRouterManager(failure?: { readonly status: number }) {
+    async function openRouterManager(
+      failure?: { readonly status: number },
+      rowsOf: Parameters<typeof contributedFixtures>[1] = undefined,
+    ) {
       const asked: unknown[] = [];
       const client = {
         chat: {
@@ -1060,7 +1063,7 @@ describe('testing a key', () => {
             configuration,
           ),
       });
-      await manager.adopt(contributedFixtures(['openrouter']));
+      await manager.adopt(contributedFixtures(['openrouter'], rowsOf));
       manager.attach((rows) => Promise.resolve(rows.length));
       return { manager, asked, home };
     }
@@ -1079,9 +1082,10 @@ describe('testing a key', () => {
     });
 
     test('saves a catalog edit to a row whose model holds a slash, and reads it back', async () => {
-      const { manager, home } = await openRouterManager();
       const [seed] = contributedFixtures(['openrouter'])[0]!.rows;
-      const edit = { provider: 'openrouter', model: seed!.model, maxOutputTokens: 8_000 };
+      const sonnet = { ...seed!, model: 'anthropic/claude-sonnet-4.5' };
+      const { manager, home } = await openRouterManager(undefined, [sonnet]);
+      const edit = { provider: 'openrouter', model: sonnet.model, maxOutputTokens: 8_000 };
 
       await manager.editCatalog([edit]);
 
@@ -1089,7 +1093,7 @@ describe('testing a key', () => {
       const snapshot = await manager.snapshot();
       expect(snapshot.catalog).toEqual([edit]);
       const row = snapshot.models.find(
-        (model) => model.provider === 'openrouter' && model.model === seed!.model,
+        (model) => model.provider === 'openrouter' && model.model === sonnet.model,
       );
       expect(row?.maxOutputTokens).toBe(8_000);
     });

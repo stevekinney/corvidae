@@ -63,7 +63,6 @@
         "@lostgradient/operative-anthropic": "workspace:*",
         "@lostgradient/operative-gemini": "workspace:*",
         "@lostgradient/operative-openai": "workspace:*",
-        "@lostgradient/operative-openrouter": "workspace:*",
         "@lostgradient/plugin-anthropic": "workspace:*",
         "@lostgradient/plugin-demo": "workspace:*",
         "@lostgradient/plugin-gemini": "workspace:*",
@@ -102,6 +101,7 @@
       "devDependencies": {
         "@axe-core/playwright": "catalog:",
         "@lostgradient/lifecycle": "workspace:*",
+        "@lostgradient/operative-openrouter": "workspace:*",
         "@lostgradient/typescript": "workspace:*",
         "@modelcontextprotocol/client": "catalog:",
         "@playwright/test": "catalog:",

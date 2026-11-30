@@ -43,9 +43,15 @@ function liveFetch(ids: readonly string[]) {
   return { fetch, calls };
 }
 
-const failingFetch = (async () => {
-  throw new Error('no request was expected');
-}) as unknown as typeof globalThis.fetch;
+/** A `fetch` that refuses every request, and counts them: a catch in the code under test cannot hide a call. */
+function refusingFetch() {
+  const calls: string[] = [];
+  const fetch = (async (input: RequestInfo | URL) => {
+    calls.push(String(input));
+    throw new Error('no request was expected');
+  }) as unknown as typeof globalThis.fetch;
+  return { fetch, calls };
+}
 
 const realTimeout = AbortSignal.timeout;
 afterEach(() => {
@@ -71,9 +77,9 @@ describe('the openrouter plugin', () => {
   });
 
   test('without a key contributes the seed rows and makes no network request', async () => {
-    const result = await createOpenRouterPlugin({ fetch: failingFetch }).setup?.(
-      context(withoutKey),
-    );
+    const { fetch, calls } = refusingFetch();
+    const result = await createOpenRouterPlugin({ fetch }).setup?.(context(withoutKey));
+    expect(calls).toEqual([]);
     expect(result?.providers?.map((provider) => provider.name)).toEqual(['openrouter']);
     expect(result?.providers?.[0]?.rows?.map((row) => row.model)).toEqual(seedModels);
   });
@@ -107,7 +113,9 @@ describe('the openrouter plugin', () => {
   });
 
   test('settles for the seed rows, with no problem, when the read fails', async () => {
-    const result = await createOpenRouterPlugin({ fetch: failingFetch }).setup?.(context(withKey));
+    const { fetch, calls } = refusingFetch();
+    const result = await createOpenRouterPlugin({ fetch }).setup?.(context(withKey));
+    expect(calls).toEqual(['https://openrouter.ai/api/v1/models']);
     expect(result?.providers?.[0]?.rows?.map((row) => row.model)).toEqual(seedModels);
   });
 

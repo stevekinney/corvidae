@@ -4,7 +4,7 @@ An Interborough plugin that contributes the OpenRouter model provider (`createOp
 
 | Setting | Default | What it is |
 | --- | --- | --- |
-| `models` | every model the catalog holds | An optional allowlist of model IDs. Only the listed rows are offered, and a listed ID that has no row adds none. The host reads it from `plugins.openrouter.configuration.models`. |
+| `models` | every model the catalog holds | An optional allowlist of model IDs. Only the listed rows are offered, and a listed ID that has no row adds none. The host reads it from `plugins.openrouter.configuration.models`. As for every provider, the host also skips the plugin at startup with a `configuration-invalid` problem that names the entry when an entry matches no row. The live list is read only when the key is set at startup, so an allowlist of models outside the seed rows needs the key set, and the read to succeed, at startup. |
 | `dataCollection` | `deny` | `deny` or `allow`. `deny` asks OpenRouter to route only to endpoints that do not collect data; `allow` lets it route to any endpoint. |
 
 The plugin declares the Bungalow secret `openrouter-api-key`. Until it is saved the plugin is `needs-setup`, and the host offers none of its models. A remote deployment supplies the key as `INTERBOROUGH_SECRET_OPENROUTER_API_KEY`.
