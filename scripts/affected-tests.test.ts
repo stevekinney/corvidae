@@ -901,6 +901,7 @@ describe('the repository itself', () => {
                 (path) => test.test(path),
               );
         expect(matched.length, `${test}`).toBeGreaterThan(0);
+        for (const spec of rule.specs ?? []) expect(existsSync(join(root, spec)), spec).toBe(true);
         for (const path of matched) {
           expect(path.endsWith('.test.ts'), path).toBe(true);
           expect(owningWorkspace(path, workspaces).directory, path).toBe(rule.workspace);
