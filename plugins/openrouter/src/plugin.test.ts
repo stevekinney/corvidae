@@ -34,10 +34,15 @@ function context(secrets: { get: () => Promise<string | undefined> }, configurat
   return { secrets, configuration: plugin.configuration!.parse(configuration) } as never;
 }
 
+/** The address a `fetch` was called with. */
+function addressOf(input: RequestInfo | URL): string {
+  return typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+}
+
 function liveFetch(ids: readonly string[]) {
   const calls: string[] = [];
   const fetch = (async (input: RequestInfo | URL) => {
-    calls.push(String(input));
+    calls.push(addressOf(input));
     return Response.json({ data: ids.map(record) });
   }) as typeof globalThis.fetch;
   return { fetch, calls };
@@ -47,7 +52,7 @@ function liveFetch(ids: readonly string[]) {
 function refusingFetch() {
   const calls: string[] = [];
   const fetch = (async (input: RequestInfo | URL) => {
-    calls.push(String(input));
+    calls.push(addressOf(input));
     throw new Error('no request was expected');
   }) as unknown as typeof globalThis.fetch;
   return { fetch, calls };
@@ -104,10 +109,10 @@ describe('the openrouter plugin', () => {
   test('bounds the live read by the exported timeout', async () => {
     expect(OPENROUTER_CATALOG_TIMEOUT_MILLISECONDS).toBe(5000);
     const requested: number[] = [];
-    AbortSignal.timeout = ((milliseconds: number) => {
+    AbortSignal.timeout = (milliseconds: number) => {
       requested.push(milliseconds);
       return realTimeout.call(AbortSignal, milliseconds);
-    }) as typeof AbortSignal.timeout;
+    };
     await createOpenRouterPlugin({ fetch: liveFetch(liveIds).fetch }).setup?.(context(withKey));
     expect(requested).toEqual([OPENROUTER_CATALOG_TIMEOUT_MILLISECONDS]);
   });
@@ -122,8 +127,9 @@ describe('the openrouter plugin', () => {
   test('settles for the seed rows when the read never settles and the signal aborts', async () => {
     const aborted = new AbortController();
     aborted.abort();
-    AbortSignal.timeout = (() => aborted.signal) as typeof AbortSignal.timeout;
-    const neverSettles = (() => new Promise<Response>(() => {})) as typeof globalThis.fetch;
+    AbortSignal.timeout = () => aborted.signal;
+    const neverSettles = (() =>
+      new Promise<Response>(() => {})) as unknown as typeof globalThis.fetch;
     const result = await createOpenRouterPlugin({ fetch: neverSettles }).setup?.(context(withKey));
     expect(result?.providers?.[0]?.rows?.map((row) => row.model)).toEqual(seedModels);
   });

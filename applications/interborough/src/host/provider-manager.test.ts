@@ -1033,7 +1033,7 @@ describe('testing a key', () => {
 
     async function openRouterManager(
       failure?: { readonly status: number },
-      rowsOf: Parameters<typeof contributedFixtures>[1] = undefined,
+      rowsOf?: Parameters<typeof contributedFixtures>[1],
     ) {
       const asked: unknown[] = [];
       const client = {

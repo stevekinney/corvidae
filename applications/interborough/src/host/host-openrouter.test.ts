@@ -34,6 +34,11 @@ afterEach(async () => {
   for (const home of homes.splice(0)) await rm(home, { recursive: true, force: true });
 });
 
+/** The address a `fetch` was called with. */
+function addressOf(input: RequestInfo | URL): string {
+  return typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+}
+
 /** One record of OpenRouter's `/models` list that yields a row. */
 function record(id: string) {
   return {
@@ -49,7 +54,7 @@ function record(id: string) {
 function liveList(ids: readonly string[] = [MODEL, 'meta-llama/llama-3.3-70b-instruct']) {
   const requested: string[] = [];
   const fetch = (async (input: RequestInfo | URL) => {
-    requested.push(String(input));
+    requested.push(addressOf(input));
     return Response.json({ data: ids.map(record) });
   }) as typeof globalThis.fetch;
   return { fetch, requested };
@@ -59,7 +64,7 @@ function liveList(ids: readonly string[] = [MODEL, 'meta-llama/llama-3.3-70b-ins
 function noNetwork() {
   const requested: string[] = [];
   const fetch = (async (input: RequestInfo | URL) => {
-    requested.push(String(input));
+    requested.push(addressOf(input));
     throw new Error('This test must not reach the network.');
   }) as unknown as typeof globalThis.fetch;
   return { fetch, requested };
@@ -345,7 +350,8 @@ describe('a run on an OpenRouter row', () => {
     });
 
     const task = await first.bureau.tasks.start('router', 'Hello.', { principal: OWNER });
-    expect((await first.bureau.tasks.wait(task.id))?.status).toBe('completed');
+    const firstOutcome = await first.bureau.tasks.wait(task.id);
+    expect(firstOutcome?.status).toBe('completed');
     expect(replies.models).toEqual([MODEL]);
     await first.close();
     hosts.splice(hosts.indexOf(first), 1);
@@ -354,13 +360,15 @@ describe('a run on an OpenRouter row', () => {
     expect(second.bureau.agents.list().find((listing) => listing.id === 'router')).toMatchObject({
       state: 'ready',
     });
-    expect((await second.bureau.contexts.get(task.contextId))?.agentName).toBe('router');
+    const session = await second.bureau.contexts.get(task.contextId);
+    expect(session?.agentName).toBe('router');
     // The same session goes on, on the same model.
     const again = await second.bureau.tasks.start('router', 'Again.', {
       principal: OWNER,
       contextId: task.contextId,
     });
-    expect((await second.bureau.tasks.wait(again.id))?.status).toBe('completed');
+    const againOutcome = await second.bureau.tasks.wait(again.id);
+    expect(againOutcome?.status).toBe('completed');
     expect(replies.models).toEqual([MODEL, MODEL]);
   });
 
@@ -371,7 +379,8 @@ describe('a run on an OpenRouter row', () => {
     const host = await startAt(home, { fetch, client: replies.client as never });
 
     const task = await host.bureau.tasks.start('router', 'Hello.', { principal: OWNER });
-    expect((await host.bureau.tasks.wait(task.id))?.status).toBe('completed');
+    const outcome = await host.bureau.tasks.wait(task.id);
+    expect(outcome?.status).toBe('completed');
 
     // Read once everything the Bureau wrote for the task has landed.
     await host.bureau.internals.whenTaskRecorded(task.id);
