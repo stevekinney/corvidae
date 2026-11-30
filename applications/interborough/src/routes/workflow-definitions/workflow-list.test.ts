@@ -306,10 +306,15 @@ describe('the list of workflows', () => {
     await waitFor(() =>
       expect(testId(broken, 'workflow-last-run')?.textContent).toBe(WORKFLOW_COPY.list.neverRun),
     );
-    expect(partsOf(broken)).toEqual(['broken.json', 'The document is not a workflow.']);
+    expect(
+      [...(testId(broken, 'workflow-problem')?.parentElement?.children ?? [])].map((part) =>
+        part.textContent?.trim(),
+      ),
+    ).toEqual(['broken.json', 'The document is not a workflow.']);
     expect(testId(broken, 'workflow-problem')?.textContent).toContain(
       'The document is not a workflow.',
     );
+    expect(testId(broken, 'workflow-problem')?.closest('.ib-workflow-line')).toBeNull();
     expect(testId(broken, 'workflow-run-counts')).toBeNull();
     // A file that loaded has none of these.
     expect(testId(row(container, 'digest'), 'workflow-problem')).toBeNull();
@@ -581,7 +586,8 @@ describe('a host with no workflow of its own', () => {
     for (const maker of makers) expect(maker.getAttribute('href')).toBe('/workflows/new');
     const ask = await findByRole('link', { name: WORKFLOW_COPY.list.empty.askAction });
     await waitFor(() => expect(ask.getAttribute('href')).toBe('/chats/new?from=workflows'));
-    expect(ask.classList.contains('button-variant-secondary')).toBe(true);
+    expect(ask.classList.contains('button-variant-ghost')).toBe(true);
+    expect(ask.querySelector('svg')).not.toBeNull();
     // With no type of its own, the header has no Internal workflows affordance.
     expect(testId(container, 'internal-workflows-action')).toBeNull();
     expect(state?.querySelectorAll('.cinder-empty-state-action > a')).toHaveLength(2);

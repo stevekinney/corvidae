@@ -28,6 +28,12 @@
   const rowState = $derived(
     row.file?.state === 'invalid' ? 'invalid' : row.failure === null ? 'ready' : 'failed',
   );
+  /** Diagnostics stay normal inline text, so Cinder can apply its line-two ellipsis. */
+  const diagnostic = $derived(
+    model.line.some(
+      (part) => part.testId === 'workflow-problem' || part.testId === 'workflow-failure',
+    ),
+  );
 </script>
 
 {#snippet statusSlot()}
@@ -55,15 +61,21 @@
     {#if model.date !== null}<span data-testid="workflow-last-run">{model.date}</span>{/if}
   {/snippet}
   {#snippet meta()}
-    <span class="ib-workflow-line" aria-label={model.line.map((part) => part.text).join(' ')}>
+    {#if diagnostic}
       {#each model.line as part, index (index)}
-        <span class="ib-workflow-line__part" data-testid={part.testId}>
-          {#if part.status !== undefined}<StatusDot
-              word={part.status}
-              size="sm"
-            />{:else}{part.text}{/if}
-        </span>
+        <span data-testid={part.testId}>{part.text}</span>{index < model.line.length - 1 ? ' ' : ''}
       {/each}
-    </span>
+    {:else}
+      <span class="ib-workflow-line" aria-label={model.line.map((part) => part.text).join(' ')}>
+        {#each model.line as part, index (index)}
+          <span class="ib-workflow-line__part" data-testid={part.testId}>
+            {#if part.status !== undefined}<StatusDot
+                word={part.status}
+                size="sm"
+              />{:else}{part.text}{/if}
+          </span>
+        {/each}
+      </span>
+    {/if}
   {/snippet}
 </StackedListItem>
