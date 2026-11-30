@@ -1,43 +1,28 @@
 // Validate the coordinator's copied visual evidence without executing candidate code.
 import { z } from 'zod';
 
-import { comparisonDigest, comparisonRecord, diffReport, sourcesPass } from './design-verdict.ts';
+import {
+  additionalCaptureBundle,
+  additionalCapturesFile,
+  decodeCaptureScope,
+  sameList,
+  specificationPath,
+} from './comparison-capture-scope.ts';
+import {
+  comparisonDigest,
+  comparisonRecord,
+  diffReport,
+  readComparisonSourceBytes,
+  sourcesPass,
+} from './design-verdict.ts';
 import type { Runner } from './process-runner.ts';
 import { computeEvidencePlan, wholeSuiteMatches } from './verification-plan.ts';
 
-const specificationPath = z
-  .string()
-  .regex(/^applications\/interborough\/tests\/(?:e2e|panels)\/(?:[\w-]+\/)*[\w.-]+\.spec\.ts$/);
-const render = z.object({
-  sha: z.string(),
-  sourceMode: z.literal('archive'),
-  specification: specificationPath,
-  scheme: z.enum(['light', 'dark']),
-  data: z.enum(['both', 'showcase', 'stress']),
-  chromiumRasterizationFlag: z.literal('--disable-gpu-rasterization'),
-});
-const captureScope = z.object({
-  beforeSha: z.string(),
-  afterSha: z.string(),
-  changedInterfacePaths: z.array(z.string()),
-  selectedSpecifications: z.array(specificationPath).min(1),
-  fixtureComponentSlugs: z.tuple([]),
-  sourceMode: z.literal('archive'),
-  scheme: z.enum(['both', 'light', 'dark']),
-  data: render.shape.data,
-  renders: z.object({ before: z.array(render), after: z.array(render) }),
-});
 const reviewReceipt = z.object({
   head: z.string(),
-  captureScopeDigest: z.string(),
+  captureScopeDigests: z.array(z.string()),
   witnesses: z.record(z.string(), z.array(specificationPath).min(1)),
 });
-
-function sameList(actual: readonly string[], expected: readonly string[]): boolean {
-  return (
-    actual.length === expected.length && actual.every((value, index) => value === expected[index])
-  );
-}
 
 type ComparisonContext = {
   head: string;
@@ -50,57 +35,31 @@ type ComparisonContext = {
   read: (path: string) => Uint8Array | undefined;
 };
 
-function checkCaptureScope(
+function checkCaptureScopes(
   context: ComparisonContext,
   beforeSha: string,
-  digest: string | undefined,
+  scopes: readonly ReturnType<typeof decodeCaptureScope>[],
+  scopeDigests: readonly string[],
 ): string | undefined {
   const { head, worktree, runner, pathPrefix, read } = context;
   const git = (...args: string[]) => runner(['git', ...args], { cwd: worktree });
-  const bytes = read(`${pathPrefix}.capture-scope.json`);
-  if (bytes === undefined || comparisonDigest(bytes) !== digest)
-    return 'missing or mismatched capture scope (.capture-scope.json)';
-  const decoded = captureScope.safeParse(JSON.parse(Buffer.from(bytes).toString('utf8')));
-  if (!decoded.success) return 'invalid capture scope or empty render selection';
-  const scope = decoded.data;
-  if (scope.beforeSha !== beforeSha || scope.afterSha !== head)
-    return 'capture scope does not name the recorded baseline and candidate';
   const changed = git('diff', '--name-only', '-z', '--no-renames', beforeSha, head);
   if (changed.code !== 0) return 'capture scope changed paths could not be read';
   const allPaths = changed.stdout.split('\0').filter(Boolean).toSorted();
   const diffPaths = new Set(allPaths);
-  const suppliedPaths = scope.changedInterfacePaths;
   // The hosted pathspecs also return colocated tests and Markdown files.
   if (
-    !sameList(suppliedPaths, [...new Set(suppliedPaths)].toSorted()) ||
-    suppliedPaths.some((path) => !diffPaths.has(path)) ||
-    !sameList(suppliedPaths.filter(context.isInterfacePath), context.interfacePaths) ||
-    !sameList(allPaths.filter(context.isInterfacePath), context.interfacePaths)
+    !sameList(allPaths.filter(context.isInterfacePath), context.interfacePaths) ||
+    scopes.some(
+      ({ changedInterfacePaths: suppliedPaths }) =>
+        !sameList(suppliedPaths, [...new Set(suppliedPaths)].toSorted()) ||
+        suppliedPaths.some((path) => !diffPaths.has(path)) ||
+        !sameList(suppliedPaths.filter(context.isInterfacePath), context.interfacePaths),
+    )
   )
     return 'capture scope changed interface paths do not match the Git diff';
 
-  const selected = new Set(scope.selectedSpecifications);
-  if (!sameList(scope.selectedSpecifications, [...selected].toSorted()))
-    return 'capture scope specifications must be sorted and distinct';
-  const schemes = scope.scheme === 'both' ? ['light', 'dark'] : [scope.scheme];
-  const expected = scope.selectedSpecifications
-    .flatMap((specification) => schemes.map((scheme) => `${specification} ${scheme}`))
-    .toSorted();
-  for (const [side, sha] of [
-    ['before', beforeSha],
-    ['after', head],
-  ] as const) {
-    const receipts = scope.renders[side];
-    if (
-      receipts.some((receipt) => receipt.sha !== sha || receipt.data !== scope.data) ||
-      !sameList(
-        receipts.map(({ specification, scheme }) => `${specification} ${scheme}`).toSorted(),
-        expected,
-      )
-    )
-      return `capture scope ${side} renders do not match the selection`;
-  }
-
+  const selected = new Set(scopes.flatMap((scope) => scope.selectedSpecifications));
   // Use the evidence planner's rules with the candidate's committed sources as data.
   const tree = git('ls-tree', '-r', '--name-only', '-z', head);
   if (tree.code !== 0) return 'capture evidence plan candidate tree could not be read';
@@ -138,7 +97,11 @@ function checkCaptureScope(
     if (receipt === undefined)
       return `missing independent comparison review witnesses for ${shared.join(', ')}`;
     const review = reviewReceipt.safeParse(JSON.parse(Buffer.from(receipt).toString('utf8')));
-    if (!review.success || review.data.head !== head || review.data.captureScopeDigest !== digest)
+    if (
+      !review.success ||
+      review.data.head !== head ||
+      !sameList(review.data.captureScopeDigests, scopeDigests)
+    )
       return 'independent comparison review does not match the candidate and capture scope';
     if (!sameList(Object.keys(review.data.witnesses).toSorted(), shared))
       return 'independent comparison review must name witnesses for every shared interface path';
@@ -150,7 +113,7 @@ function checkCaptureScope(
       }
     }
   }
-  if (!sameList(scope.selectedSpecifications, [...required].toSorted()))
+  if (!sameList([...selected].toSorted(), [...required].toSorted()))
     return 'capture scope specifications do not match the evidence plan and reviewed witnesses';
   return undefined;
 }
@@ -173,11 +136,50 @@ export function landingComparisonProblem(
       const fields = parsed.error.issues.map((issue) => issue.path.join('.'));
       return `invalid design comparison for the head: ${fields.join(', ')}`;
     }
-    const { pass, sources, captureScopeDigest } = parsed.data;
-    if (parsed.data.head !== head || pass !== sourcesPass(sources))
+    const { pass, sources, captureScopeDigest, additionalCaptures } = parsed.data;
+    if (parsed.data.head !== head) return 'invalid design comparison for the head';
+    const baseline = sources.capture.beforeSha;
+    const scopes: ReturnType<typeof decodeCaptureScope>[] = [];
+    const scopeDigests = new Set<string>();
+    const reviewedSources = Object.entries(sources);
+    if (additionalCaptures !== undefined) {
+      const bundlePath = `${pathPrefix}.${additionalCapturesFile}`;
+      const bytes = read(bundlePath);
+      if (bytes === undefined || comparisonDigest(bytes) !== additionalCaptures.digest)
+        return `missing or mismatched digest for ${bundlePath}`;
+      const bundle = additionalCaptureBundle.parse(JSON.parse(Buffer.from(bytes).toString('utf8')));
+      for (const [index, member] of bundle.entries()) {
+        const name = `additional capture ${index + 1}`;
+        const capture = readComparisonSourceBytes(
+          head,
+          Buffer.from(member.report, 'base64'),
+          Buffer.from(member.screens, 'base64'),
+        );
+        if (!capture.evidence) return `${name}: ${capture.problems?.join('; ')}`;
+        // All capture members share the primary baseline verified against head and base below.
+        if (capture.evidence.beforeSha !== baseline)
+          return `${name} report baseline does not match the primary capture`;
+        if (Object.values(capture.evidence.counts).every((count) => count === 0))
+          return `${name} report records an empty comparison`;
+        const scope = Buffer.from(member.scope, 'base64');
+        const digest = comparisonDigest(scope);
+        if (digest === captureScopeDigest || scopeDigests.has(digest))
+          return `${name} repeats a capture scope`;
+        try {
+          scopes.push(decodeCaptureScope(scope, baseline, head));
+        } catch (error) {
+          return `${name}: ${error instanceof Error ? error.message : String(error)}`;
+        }
+        scopeDigests.add(digest);
+        reviewedSources.push([name, capture.evidence]);
+      }
+      if (!sameList(additionalCaptures.scopeDigests, [...scopeDigests].toSorted()))
+        return `capture scope digests do not match ${bundlePath}`;
+    }
+    if (pass !== sourcesPass(reviewedSources.map(([, source]) => source)))
       return 'invalid design comparison for the head';
     if (!pass) {
-      const findings = Object.entries(sources).flatMap(([name, source]) =>
+      const findings = reviewedSources.flatMap(([name, source]) =>
         source === null
           ? []
           : [
@@ -214,7 +216,12 @@ export function landingComparisonProblem(
         return `${reportPath} does not name the candidate and recorded baseline`;
       if (decoded.data.screens.length === 0) return `${reportPath} records an empty comparison`;
     }
-    return checkCaptureScope(context, sources.capture.beforeSha, captureScopeDigest);
+    const primaryScope = read(`${pathPrefix}.capture-scope.json`);
+    if (primaryScope === undefined || captureScopeDigest !== comparisonDigest(primaryScope))
+      return 'missing or mismatched capture scope (.capture-scope.json)';
+    scopes.push(decodeCaptureScope(primaryScope, baseline, head));
+    scopeDigests.add(captureScopeDigest);
+    return checkCaptureScopes(context, baseline, scopes, [...scopeDigests].toSorted());
   } catch (error) {
     return `design comparison evidence could not be read: ${error instanceof Error ? error.message : String(error)}`;
   }

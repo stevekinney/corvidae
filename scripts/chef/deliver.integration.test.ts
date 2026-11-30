@@ -1800,7 +1800,7 @@ async function landBranch(landing: Landing = {}) {
             path.replace(/\.verdicts$/, '.comparison-review.json'),
             JSON.stringify({
               head: HEAD,
-              captureScopeDigest: comparisonDigest(Buffer.from(scope)),
+              captureScopeDigests: [comparisonDigest(Buffer.from(scope))],
               witnesses: { [landing.interfacePath]: [COMPARISON_SPEC] },
             }),
           );

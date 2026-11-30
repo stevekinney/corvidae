@@ -3,7 +3,7 @@
 //
 // Usage:
 //   bun scripts/chef/design-verdict.ts record --head <sha> --file <rows file> --capture-diff <diff-report.json>
-//     [--capture-screens <file>] [--fixture-diff <diff-report.json> --fixture-screens <file>]
+//     [--capture-screens <file>] [--additional-captures <file>] [--fixture-diff <diff-report.json> --fixture-screens <file>]
 //     --state-directory <dir>
 //
 // The comparison form records one verdict per changed, added, removed or resized screen:
@@ -40,6 +40,7 @@ import { dirname, join, resolve } from 'node:path';
 
 import { z } from 'zod';
 
+import { additionalCapturesFile, decodeCaptureScope } from './comparison-capture-scope.ts';
 import { emitResult, parseOptions, UsageError } from './process-runner.ts';
 
 /** Every verdict word a row can carry (`.agents/skills/design-review/references/findings.md`). */
@@ -116,12 +117,15 @@ export const comparisonRecord = z.object({
   head: commitSha,
   pass: z.boolean(),
   captureScopeDigest: sha256.optional(),
+  additionalCaptures: z.object({ digest: sha256, scopeDigests: z.array(sha256).min(1) }).optional(),
   sources: z.object({ capture: comparisonSource, fixture: comparisonSource.nullable() }),
 });
 
 /** Whether every recorded source has zero adverse screen verdicts. */
-export function sourcesPass(sources: z.infer<typeof comparisonRecord>['sources']): boolean {
-  return Object.values(sources).every(
+export function sourcesPass(
+  sources: readonly (z.infer<typeof comparisonSource> | null)[],
+): boolean {
+  return sources.every(
     (source) => source === null || (source.regressed.length === 0 && source.unsure.length === 0),
   );
 }
@@ -210,7 +214,14 @@ function readScreens(path: string | undefined): Buffer {
 
 function readComparisonSource(head: string, reportFile: string, screensFile: string | undefined) {
   try {
-    const report = readFileSync(reportFile);
+    return readComparisonSourceBytes(head, readFileSync(reportFile), readScreens(screensFile));
+  } catch (error) {
+    return { problems: [error instanceof Error ? error.message : String(error)] };
+  }
+}
+
+export function readComparisonSourceBytes(head: string, report: Buffer, screensBytes: Buffer) {
+  try {
     const decoded = diffReport.safeParse(JSON.parse(report.toString('utf8')));
     if (!decoded.success)
       return {
@@ -233,7 +244,6 @@ function readComparisonSource(head: string, reportFile: string, screensFile: str
     if (screenStatus.options.some((status) => observed[status] !== counts[status]))
       return { problems: ['report counts do not match its screens'] };
 
-    const screensBytes = readScreens(screensFile);
     const problems: string[] = [];
     const seen = new Set<string>();
     const regressed: string[] = [];
@@ -281,6 +291,62 @@ function readComparisonSource(head: string, reportFile: string, screensFile: str
   }
 }
 
+const additionalCaptureInputs = z
+  .array(
+    z.strictObject({
+      diff: z.string().min(1),
+      screens: z.string().min(1).optional(),
+    }),
+  )
+  .min(1);
+
+function readAdditionalCaptures(
+  list: string,
+  head: string,
+  beforeSha: string,
+  primaryScope: Buffer,
+) {
+  decodeCaptureScope(primaryScope, beforeSha, head);
+  const directory = dirname(list);
+  const parsed = additionalCaptureInputs.parse(JSON.parse(readFileSync(list, 'utf8')));
+  const scopeDigests = new Set([comparisonDigest(primaryScope)]);
+  return parsed.map(({ diff, screens }, index) => {
+    const reportFile = resolve(directory, diff);
+    try {
+      const capture = readComparisonSourceBytes(
+        head,
+        readFileSync(reportFile),
+        screens === undefined ? Buffer.alloc(0) : readFileSync(resolve(directory, screens)),
+      );
+      if (!capture.evidence) throw new Error(capture.problems?.join('; '));
+      if (capture.evidence.beforeSha !== beforeSha)
+        throw new Error('report baseline does not match the primary capture');
+      if (Object.values(capture.evidence.counts).every((count) => count === 0))
+        throw new Error('report records an empty comparison');
+      const scope = readFileSync(join(dirname(reportFile), 'scope.json'));
+      decodeCaptureScope(scope, beforeSha, head);
+      const scopeDigest = comparisonDigest(scope);
+      if (scopeDigests.has(scopeDigest)) throw new Error('duplicate capture scope');
+      scopeDigests.add(scopeDigest);
+      return {
+        evidence: capture.evidence,
+        scopeDigest,
+        // Encode the original bytes so recording never reserializes reports or receipts.
+        bytes: {
+          report: capture.report.toString('base64'),
+          screens: capture.screensBytes.toString('base64'),
+          scope: scope.toString('base64'),
+        },
+      };
+    } catch (error) {
+      throw new Error(
+        `additional capture ${index + 1} (${diff}): ${error instanceof Error ? error.message : String(error)}`,
+        { cause: error },
+      );
+    }
+  });
+}
+
 function recordComparison(
   head: string,
   file: string,
@@ -289,6 +355,7 @@ function recordComparison(
   captureScreens: string | undefined,
   fixtureDiff: string | undefined,
   fixtureScreens: string | undefined,
+  additionalCapturesFilePath: string | undefined,
 ): { code: number; output: string } {
   const rows = readFileSync(file);
   const problems = verdictFileProblems(rows.toString('utf8'));
@@ -301,7 +368,6 @@ function recordComparison(
     return { code: 1, output: `refused: ${problems.join('; ')}` };
 
   const sources = { capture: capture.evidence, fixture: fixture?.evidence ?? null };
-  const pass = sourcesPass(sources);
   const inputs = new Map<string, Buffer | string>([
     ['verdicts', rows],
     ['capture-diff.json', capture.report],
@@ -314,14 +380,39 @@ function recordComparison(
   const scope = readScreens(join(dirname(captureDiff), 'scope.json'));
   const captureScopeDigest = scope.length === 0 ? undefined : comparisonDigest(scope);
   if (captureScopeDigest !== undefined) inputs.set('capture-scope.json', scope);
+  let additionalCaptures;
+  let pass = sourcesPass(Object.values(sources));
+  if (additionalCapturesFilePath !== undefined) {
+    try {
+      const members = readAdditionalCaptures(
+        additionalCapturesFilePath,
+        head,
+        capture.evidence.beforeSha,
+        scope,
+      );
+      const bundle = Buffer.from(JSON.stringify(members.map((member) => member.bytes)));
+      additionalCaptures = {
+        digest: comparisonDigest(bundle),
+        scopeDigests: members.map((member) => member.scopeDigest).toSorted(),
+      };
+      inputs.set(additionalCapturesFile, bundle);
+      pass = pass && sourcesPass(members.map((member) => member.evidence));
+    } catch (error) {
+      return {
+        code: 1,
+        output: `refused: --additional-captures: ${error instanceof Error ? error.message : String(error)}`,
+      };
+    }
+  }
   inputs.set(
     'comparison.json',
-    `${JSON.stringify({ head, pass, sources, captureScopeDigest }, null, 2)}\n`,
+    `${JSON.stringify({ head, pass, sources, captureScopeDigest, additionalCaptures }, null, 2)}\n`,
   );
   const state = resolve(stateDirectory);
   publishEvidence(state, head, inputs, [
     ...(captureScopeDigest === undefined ? ['capture-scope.json'] : []),
     ...(fixture === null ? fixtureFiles : []),
+    ...(additionalCaptures === undefined ? [additionalCapturesFile] : []),
   ]);
   const comparisonPath = designVerdictPath(state, head).replace(/\.verdicts$/, '.comparison.json');
   return {
@@ -331,13 +422,19 @@ function recordComparison(
 }
 
 export function run(argv: string[]): { code: number; output: string } {
-  const comparisonOptions = ['capture-diff', 'capture-screens', 'fixture-diff', 'fixture-screens'];
+  const comparisonOptions = [
+    'capture-diff',
+    'capture-screens',
+    'fixture-diff',
+    'fixture-screens',
+    'additional-captures',
+  ];
   const parsed = parseOptions(argv, {
     values: ['head', 'file', 'state-directory', ...comparisonOptions],
   });
   if (parsed.positionals[0] !== 'record' || parsed.positionals.length !== 1)
     throw new UsageError(
-      'Usage: design-verdict.ts record --head <sha> --file <rows file> --state-directory <dir> --capture-diff <report> [--capture-screens <file>] [--fixture-diff <report> --fixture-screens <file>]',
+      'Usage: design-verdict.ts record --head <sha> --file <rows file> --state-directory <dir> --capture-diff <report> [--capture-screens <file>] [--additional-captures <file>] [--fixture-diff <report> --fixture-screens <file>]',
     );
   const head = parsed.values['head'];
   if (head === undefined || !/^[0-9a-f]{40}$/.test(head))
@@ -364,6 +461,7 @@ export function run(argv: string[]): { code: number; output: string } {
     captureScreens,
     fixtureDiff,
     fixtureScreens,
+    parsed.values['additional-captures'],
   );
 }
 
