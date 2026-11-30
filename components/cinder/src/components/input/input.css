@@ -150,14 +150,23 @@
   }
 
   .cinder-input[data-cinder-native-date] {
+    --_cinder-input-picker-width: max(var(--cinder-space-10), var(--_cinder-input-height));
+    position: relative;
     cursor: pointer;
   }
 
-  /* The browser still owns the native calendar. We hide the inconsistent WebKit
-   indicator while keeping its hit area inside the input, aligned under the
-   design-system calendar glyph. */
+  /* Keep the browser's picker target under the visible Cinder glyph. The
+   date segments end before this area, including at the larger touch height. */
   .cinder-input[data-cinder-native-date]::-webkit-calendar-picker-indicator {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: 0;
+    inline-size: var(--_cinder-input-picker-width);
+    block-size: auto;
+    padding: 0;
+    margin: 0;
     opacity: 0;
+    cursor: pointer;
   }
 
   /* Focus ring — same pattern as Button so the system is visually consistent. */
@@ -459,7 +468,7 @@
   }
 
   .cinder-input-group--native-date > .cinder-input {
-    padding-inline-end: var(--cinder-space-10);
+    padding-inline-end: var(--_cinder-input-picker-width);
   }
 
   .cinder-input-group > .cinder-input:focus-visible {
