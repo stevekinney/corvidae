@@ -34,6 +34,20 @@ async function emptyFiles(page: Page): Promise<void> {
   }));
 }
 
+/** Makes independently configured schedules absent while a workflow-list state is exercised. */
+async function emptySchedules(page: Page): Promise<void> {
+  await page.route(isBureauCall, async (route) => {
+    const body = route.request().postDataJSON() as { method?: string; id?: unknown };
+    if (body.method !== 'weft.schedules.list') {
+      await route.fallback();
+      return;
+    }
+    await route.fulfill({
+      json: { jsonrpc: '2.0', id: body.id, result: { items: [], total: 0, offset: 0, limit: 50 } },
+    });
+  });
+}
+
 async function releaseRun(
   page: Page,
   status: 'running' | 'suspended',
@@ -312,9 +326,27 @@ for (const width of [1280, 768, 375]) {
   });
 }
 
+test('/workflows: independently scheduled workflows enter Starts results (60c)', async ({
+  page,
+}) => {
+  await rewriteBureauAnswer(page, LIST_METHOD, (result) => ({
+    ...result,
+    workflows: (result['workflows'] as WorkflowFileListing[]).map((workflow) => ({
+      ...workflow,
+      trigger: { kind: 'signal', name: 'only-schedule-starts-this' },
+    })),
+  }));
+  await openWorkflows(page, 1280);
+  const main = page.locator('main');
+  await main.getByRole('button', { name: 'Starts' }).click();
+  await page.getByRole('radio', { name: 'On a schedule' }).click();
+  await expect(row(page, 'release-notes')).toBeVisible();
+});
+
 test('/workflows: Starts stays visible and removable when no workflows match (60c, 60x)', async ({
   page,
 }) => {
+  await emptySchedules(page);
   await rewriteBureauAnswer(page, LIST_METHOD, (result) => ({
     ...result,
     workflows: (result['workflows'] as WorkflowFileListing[]).map((workflow) => ({
