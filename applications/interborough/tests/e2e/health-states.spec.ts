@@ -609,7 +609,8 @@ test('exhausted Health recovery keeps retained rows, names them out of date, and
   await expect(main.getByRole('link', { name: 'View schedule' })).not.toHaveAttribute(
     'aria-disabled',
   );
-  await connectProvider.click();
+  await connectProvider.focus();
+  await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/health$/);
   await expect(main.getByRole('tablist', { name: 'Section' })).toBeVisible();
   expect(
