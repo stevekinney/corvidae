@@ -354,6 +354,45 @@ for (const width of [375, 1280]) {
 
 for (const width of WIDTHS) {
   test.describe(`/agents design states at ${width} pixels`, () => {
+    test(`/agents/:agent/hooks keeps its loaded result and holds Edit after a refresh fails at ${width} pixels`, async ({
+      page,
+    }) => {
+      test.skip(width !== 1280, 'The phone tab select has its own compact interaction witness.');
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(new URL('/agents/tool-runner/hooks', E2E_SHOWCASE_URL).toString());
+      const hooks = page.getByTestId('agent-hooks');
+      await expect(hooks).toBeVisible();
+      const retained = hooks.locator('[data-hook]').first();
+      await expect(retained).toBeVisible();
+      const retainedHook = await retained.getAttribute('data-hook');
+
+      await standIn(page, 'bureau.hooks.list', async (route, call) => {
+        await route.fulfill({
+          json: {
+            jsonrpc: '2.0',
+            id: call.id,
+            error: {
+              code: -32000,
+              message: 'Hooks read failed.',
+              data: { httpStatus: 500, weftCode: 'EngineFailure' },
+            },
+          },
+        });
+      });
+      await page.getByRole('tab', { name: 'Instructions' }).click();
+      await page.getByRole('tab', { name: /^Hooks/ }).click();
+
+      await expect(page.getByTestId('agent-tab-stale')).toBeVisible();
+      await expect(hooks).toBeVisible();
+      await expect(hooks.locator(`[data-hook="${retainedHook ?? ''}"]`)).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Edit' })).toHaveAttribute('aria-disabled', 'true');
+      await captureForDesignReview(page, {
+        route: '/agents/:agent/hooks',
+        state: 'stale Hooks retained, Edit held',
+        source: SOURCE,
+      });
+    });
+
     test(`/agents/:agent/edit, /agents/:agent/settings and /agents/:agent/access show shared agent delete states at ${width} pixels`, async ({
       page,
       request,

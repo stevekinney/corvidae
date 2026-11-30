@@ -10,6 +10,7 @@ import {
   StubFault,
 } from '../../lib/bureau-stub.test-support.ts';
 import { router } from '../../lib/router.svelte.ts';
+import { createQueryClient, queryKeys } from '../../lib/query.ts';
 import { AGENT, bureau, CONTEXT, landAt } from '../chat/pages.test-support.ts';
 import QueryPage from '../chat/query-page.test-harness.svelte';
 import AgentDetail from './agent-detail.svelte';
@@ -225,6 +226,89 @@ describe('Edit, which the header holds once for every tab', () => {
     await fireEvent.click(await findByRole('link', { name: 'Edit' }), { ctrlKey: true });
 
     expect(router.pathname).toBe('/agents/researcher/instructions');
+  });
+});
+
+describe('stale Agent tab reads', () => {
+  test('keeps Hooks rows under a stale banner and holds Edit after a failed refresh', async () => {
+    landAt('/agents/researcher/hooks');
+    let failing = false;
+    serve({
+      'bureau.hooks.list': () => {
+        if (failing) throw new StubFault('EngineFailure', 500, 'It broke.');
+        return { hooks: [] };
+      },
+    });
+    const client = createQueryClient();
+    const { findByRole, findByTestId } = render(QueryPage, {
+      props: { page: AgentDetail, client },
+    } as never);
+
+    await findByTestId('agent-hooks');
+    failing = true;
+    await client.refetchQueries({ queryKey: queryKeys.hooks.ofAgent('researcher') }).catch(() => undefined);
+
+    await findByTestId('agent-tab-stale');
+    const edit = await findByRole('link', { name: 'Edit' });
+    expect(edit.getAttribute('aria-disabled')).toBe('true');
+  });
+
+  test('keeps Memory rows under a stale banner after a failed load more', async () => {
+    landAt('/agents/researcher/memory');
+    serve({
+      'bureau.memory.list': ({ offset }: { offset?: number }) => {
+        if (offset === 1) throw new StubFault('EngineFailure', 500, 'It broke.');
+        return {
+          memories: [
+            {
+              id: 'memory-1', content: 'Known memory.', memoryClass: 'episodic', kind: 'fact',
+              source: 'chat', writer: 'agent', trust: 'observed', createdAt: '2026-10-19T08:00:00.000Z', sessionId: null,
+            },
+          ],
+          nextOffset: 1,
+        };
+      },
+    });
+    const { findByRole, findByTestId, findByText } = mount();
+
+    await findByText('Known memory.');
+    await fireEvent.click(await findByRole('button', { name: 'Load more' }));
+
+    await findByTestId('agent-tab-stale');
+    expect(await findByText('Known memory.')).not.toBeNull();
+  });
+
+  test('keeps Memory controls and loaded rows under a stale banner after a failed search', async () => {
+    landAt('/agents/researcher/memory');
+    serve({
+      'bureau.memory.list': () => ({
+        memories: [
+          {
+            id: 'memory-1', content: 'Known memory.', memoryClass: 'episodic', kind: 'fact',
+            source: 'chat', writer: 'agent', trust: 'observed', createdAt: '2026-10-19T08:00:00.000Z', sessionId: null,
+          },
+        ], nextOffset: null,
+      }),
+      'bureau.memory.search': () => { throw new StubFault('EngineFailure', 500, 'It broke.'); },
+    });
+    const { findByRole, findByTestId, findByText } = mount();
+
+    await findByText('Known memory.');
+    await fireEvent.input(await findByRole('searchbox', { name: 'Search memories' }), { target: { value: 'known' } });
+
+    await findByTestId('agent-tab-stale');
+    expect(await findByRole('searchbox', { name: 'Search memories' })).not.toBeNull();
+  });
+
+  test('names bureau.memory:read when the first Memory read is forbidden', async () => {
+    landAt('/agents/researcher/memory');
+    serve({
+      'bureau.memory.list': () => { throw new StubFault('Forbidden', 403, 'No.'); },
+    });
+    const { findByTestId } = mount();
+
+    const failed = await findByTestId('agent-tab-failed');
+    expect(failed.textContent).toContain('bureau.memory:read');
   });
 });
 
