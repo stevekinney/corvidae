@@ -81,7 +81,7 @@
     },
     onError: () => {
       heldNotRemoved = true;
-      open = true;
+      if (!readOnly) open = true;
     },
   }));
 
@@ -93,6 +93,7 @@
 
   /** Undo on the toast: forgets the memory that was just added, and says when it could not. */
   async function undoAdd(id: string): Promise<void> {
+    if (readOnly) return;
     try {
       const forgotten = await forgetMemory(agentId, id);
       if (forgotten.deletion !== 'completed') throw new Error('The memory was not removed.');
@@ -113,7 +114,7 @@
       if (result.outcome === 'held') {
         heldId = result.id;
         heldNotRemoved = false;
-        open = true;
+        if (!readOnly) open = true;
         return;
       }
       open = false;
@@ -135,13 +136,13 @@
     },
     onError: (error) => {
       failure = memoryFaultOf(error);
-      open = true;
+      if (!readOnly) open = true;
     },
   }));
 
   // Closing the dialog, by Cancel, Escape or the close button, forgets what it held back.
   $effect(() => {
-    if (!open && heldId !== undefined && !release.isPending && !remember.isPending) {
+    if (!readOnly && !open && heldId !== undefined && !release.isPending && !remember.isPending) {
       release.mutate(heldId);
     }
   });

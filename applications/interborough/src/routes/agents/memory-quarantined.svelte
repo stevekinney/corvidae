@@ -106,7 +106,7 @@
           title={MEMORY_COPY.forget.iconLabel}
           aria-label={MEMORY_COPY.forget.iconLabel}
           aria-disabled={readOnly ? 'true' : undefined}
-          aria-describedby={readOnly ? 'agent-memory-unavailable' : undefined}
+          aria-describedby={readOnly ? 'agent-memory-unavailable-reason' : undefined}
           onclick={() => {
             if (!readOnly) onForget(memory);
           }}
@@ -148,7 +148,7 @@
         loading={releasing}
         disabled={governancePending && !releasing}
         aria-disabled={readOnly ? 'true' : undefined}
-        aria-describedby={readOnly ? 'agent-memory-unavailable' : undefined}
+        aria-describedby={readOnly ? 'agent-memory-unavailable-reason' : undefined}
         onclick={() => {
           if (!readOnly) onRelease(memory);
         }}>{words.action}</Button
