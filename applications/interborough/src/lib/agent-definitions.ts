@@ -415,6 +415,8 @@ const catalogModelSchema = z.object({
   provider: z.string(),
   model: z.string(),
   aliases: z.array(z.object({ alias: z.string(), resolvesTo: z.string() })),
+  /** A display class the provider or operator explicitly declared, when present. */
+  modelClass: z.string().optional(),
   /** Where the row is in its life; the Bureau refuses an agent file whose model is `retired`. */
   lifecycle: z.enum(['preview', 'stable', 'deprecated', 'retired']),
   /** `unavailable` is a row turned off in Settings › Models, which agents and plans do not use. */

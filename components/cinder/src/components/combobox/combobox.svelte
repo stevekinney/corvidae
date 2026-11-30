@@ -952,8 +952,10 @@
               <code class="cinder-combobox__option-code">{selectedOption.code}</code>
             {/if}
           </span>
-          {#if selectedOption.description}
-            <span class="cinder-combobox__trigger-description">{selectedOption.description}</span>
+          {#if selectedOption.triggerDescription ?? selectedOption.description}
+            <span class="cinder-combobox__trigger-description"
+              >{selectedOption.triggerDescription ?? selectedOption.description}</span
+            >
           {/if}
         {:else}
           <span class="cinder-combobox__trigger-value" data-cinder-placeholder
