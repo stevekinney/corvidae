@@ -1231,14 +1231,14 @@ describe('FilterBar search', () => {
 });
 
 describe('FilterBar styles', () => {
-  test('only the narrow row wraps, and the search is the one control that gives way', () => {
+  test('the narrow row wraps, and medium wraps only to keep an applied chip reachable on a phone', () => {
     expect(filterBarCss).toMatch(/\.cinder-filter-bar__row \{[^}]*flex-wrap: nowrap;/);
-    const wrapping = [...filterBarCss.matchAll(/([^{}]+)\{[^}]*flex-wrap: wrap;/g)].map((rule) =>
-      (rule[1] ?? '').replace(/\/\*[\s\S]*?\*\//g, '').trim(),
+    expect(filterBarCss).toMatch(
+      /@container cinder-filter-bar \(max-inline-size: 24rem\) \{\s*\.cinder-filter-bar\[data-cinder-layout='medium'\] \.cinder-filter-bar__row \{\s*flex-wrap: wrap;/,
     );
-    expect(wrapping).toEqual([
-      ".cinder-filter-bar[data-cinder-layout='narrow'] .cinder-filter-bar__row",
-    ]);
+    expect(filterBarCss).toMatch(
+      /\.cinder-filter-bar\[data-cinder-layout='narrow'\] \.cinder-filter-bar__row \{\s*flex-wrap: wrap;/,
+    );
     expect(filterBarCss).toContain('.cinder-filter-bar__row > .cinder-filter-bar__search');
   });
 
@@ -1253,5 +1253,23 @@ describe('FilterBar styles', () => {
       /\.cinder-select__text:has\(> \.cinder-select__prefix\) \{[^}]*flex-flow: row-reverse wrap;[^}]*max-block-size: 1lh;[^}]*overflow: hidden;/,
     );
     expect(filterBarCss).toMatch(/> \.cinder-select__prefix \{\s*order: 1;/);
+  });
+
+  test('choice-chip trigger and remove actions keep separate 44px touch contacts without growing the face', () => {
+    expect(filterBarCss).toMatch(
+      /@media \(any-pointer: coarse\) \{[\s\S]*?\.cinder-filter-bar__chip-trigger,[\s\S]*?\.cinder-filter-bar__chip-remove \{\s*position: relative;/,
+    );
+    expect(filterBarCss).toContain('button.cinder-filter-bar__chip-trigger::before {');
+    expect(filterBarCss).toContain('button.cinder-filter-bar__chip-remove::before {');
+    expect(filterBarCss).toContain(
+      'inset-block: min(0px, calc((100% - var(--cinder-touch-target-min)) / 2));',
+    );
+    expect(filterBarCss).toContain(
+      'inset-inline-start: min(0px, calc(100% - var(--cinder-touch-target-min)));',
+    );
+    expect(filterBarCss).toContain(
+      'inset-inline-end: min(0px, calc(100% - var(--cinder-touch-target-min)));',
+    );
+    expect(filterBarCss).not.toContain('min-block-size: var(--cinder-touch-target-min)');
   });
 });

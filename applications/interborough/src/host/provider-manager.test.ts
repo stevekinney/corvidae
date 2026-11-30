@@ -1023,6 +1023,98 @@ describe('testing a key', () => {
     }
   });
 
+  describe('an OpenRouter key (COR-2861)', () => {
+    const OPENROUTER_REPLY = {
+      id: 'completion-1',
+      model: 'anthropic/claude-sonnet-5.5',
+      choices: [{ index: 0, message: { role: 'assistant', content: 'ok' }, finish_reason: 'stop' }],
+      usage: { prompt_tokens: 3, completion_tokens: 1, total_tokens: 4 },
+    };
+
+    async function openRouterManager(
+      failure?: { readonly status: number },
+      rowsOf?: Parameters<typeof contributedFixtures>[1],
+    ) {
+      const asked: unknown[] = [];
+      const client = {
+        chat: {
+          completions: {
+            create: async (request: unknown) => {
+              asked.push(request);
+              if (failure !== undefined) {
+                throw Object.assign(new Error('refused'), { status: failure.status });
+              }
+              return OPENROUTER_REPLY;
+            },
+          },
+        },
+      };
+      const home = fakeHome('local');
+      home.secrets.set('openrouter-api-key', 'fixture-existing-openrouter-key');
+      const manager = createProviderManager({
+        bungalow: home,
+        warn: () => undefined,
+        resolveProviderGenerate: (definitions, provider, target, streaming, configuration) =>
+          resolveProviderGenerate(
+            definitions,
+            Object.assign({}, provider, { client }),
+            target,
+            streaming,
+            configuration,
+          ),
+      });
+      await manager.adopt(contributedFixtures(['openrouter'], rowsOf));
+      manager.attach((rows) => Promise.resolve(rows.length));
+      return { manager, asked, home };
+    }
+
+    test('reports success with the count of offered models, asking the first seed row once', async () => {
+      const { manager, asked, home } = await openRouterManager();
+      const seed = contributedFixtures(['openrouter'])[0]!.rows;
+
+      expect(await manager.testKey({ provider: 'openrouter', apiKey: KEY })).toEqual({
+        ok: true,
+        models: seed.length,
+      });
+      expect(asked).toHaveLength(1);
+      expect(Reflect.get(asked[0] as object, 'model')).toBe(seed[0]!.model);
+      expect(home.writes).toEqual([]);
+    });
+
+    test('saves a catalog edit to a row whose model holds a slash, and reads it back', async () => {
+      const [seed] = contributedFixtures(['openrouter'])[0]!.rows;
+      const sonnet = { ...seed!, model: 'anthropic/claude-sonnet-4.5' };
+      const { manager, home } = await openRouterManager(undefined, [sonnet]);
+      const edit = { provider: 'openrouter', model: sonnet.model, maxOutputTokens: 8_000 };
+
+      await manager.editCatalog([edit]);
+
+      expect(JSON.parse(home.configuration ?? '{}').catalog).toEqual([edit]);
+      const snapshot = await manager.snapshot();
+      expect(snapshot.catalog).toEqual([edit]);
+      const row = snapshot.models.find(
+        (model) => model.provider === 'openrouter' && model.model === sonnet.model,
+      );
+      expect(row?.maxOutputTokens).toBe(8_000);
+    });
+
+    test('reports a 401 as a refused key', async () => {
+      const { manager } = await openRouterManager({ status: 401 });
+      expect(await manager.testKey({ provider: 'openrouter', apiKey: KEY })).toEqual({
+        ok: false,
+        status: 401,
+      });
+    });
+
+    test('reports a 402 with its status, so the page can say the account has no credits', async () => {
+      const { manager } = await openRouterManager({ status: 402 });
+      expect(await manager.testKey({ provider: 'openrouter', apiKey: KEY })).toEqual({
+        ok: false,
+        status: 402,
+      });
+    });
+  });
+
   test('tests the key of a decision-only provider with one decision, since it has no generate to probe with (COR-2157)', async () => {
     const [seed] = vendorRows();
     if (seed === undefined) throw new Error('Expected the seed catalog to hold rows.');
