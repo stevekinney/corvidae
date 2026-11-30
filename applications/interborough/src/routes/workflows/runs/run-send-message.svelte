@@ -30,6 +30,7 @@
   let { contextId, runId, task = undefined }: RunSendMessageProps = $props();
 
   const copy = RUN_DETAIL_COPY.sendMessage;
+  const placeholder = 'Add context the agent will see on its next step';
   // hidden-label-allowed: a docked bar keeps its field label available to assistive technology.
   const hiddenLabel = { labelVisible: false } as const;
   let text = $state('');
@@ -80,18 +81,18 @@
         bind:value={text}
         label={copy.field}
         {...hiddenLabel}
-        placeholder={copy.placeholder}
+        {placeholder}
         autocomplete="off"
       />
       <span class="ib-run-send-message-hint" aria-hidden="true" data-testid="run-message-hint">
-        {copy.placeholder}
+        {placeholder}
       </span>
     </div>
     {#snippet actions()}
       <Button
         type="submit"
         variant="primary"
-        label={copy.send}
+        label={copy.field}
         loading={send.isPending}
         disabled={message === ''}
       >
