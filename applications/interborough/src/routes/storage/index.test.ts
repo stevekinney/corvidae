@@ -88,9 +88,9 @@ describe('the gate', () => {
     // The heading's line still says where the installation runs, and the details open: they come
     // from the host, not from the storage the scope guards.
     expect(view.getByRole('button', { name: 'Storage details' })).not.toBeNull();
-    expect(
-      server?.calls.some((call) => call.body?.includes('weft.storage.capabilities')),
-    ).toBe(false);
+    expect(server?.calls.some((call) => call.body?.includes('weft.storage.capabilities'))).toBe(
+      false,
+    );
     expect(
       server?.calls.filter((call) => new URL(call.url).pathname.startsWith('/v1/storage')),
     ).toHaveLength(0);
@@ -1094,6 +1094,9 @@ describe('Delete', () => {
     if (server) server.control.valueStatus = 500;
     await chooseDelete(view, pane);
     const dialog = await view.findByRole('dialog');
+    expect(dialog.textContent?.replaceAll(/\s+/g, ' ')).toContain(
+      `cache:rates${STORAGE_COPY.confirmDelete.afterKey('9 B', true)}`,
+    );
     await fireEvent.click(
       within(dialog).getByRole('button', { name: STORAGE_COPY.confirmDelete.confirm }),
     );
@@ -1118,9 +1121,12 @@ describe('Delete', () => {
 
     if (server) server.control.valueStatus = undefined;
     await fireEvent.click(view.getByRole('button', { name: STORAGE_COPY.detail.valueRetry }));
-    await waitFor(() => expect(rowOf(view, 'cache:rates').textContent).toContain('10 B'));
+    await waitFor(() => expect(pane.getByText('{"usd":22}')).not.toBeNull());
     await chooseDelete(view, pane);
-    expect(await view.findByRole('dialog')).not.toBeNull();
+    const freshDialog = await view.findByRole('dialog');
+    expect(freshDialog.textContent?.replaceAll(/\s+/g, ' ')).toContain(
+      `cache:rates${STORAGE_COPY.confirmDelete.afterKey('10 B', true)}`,
+    );
     expect(server?.store.has('cache:rates')).toBe(true);
   });
 
