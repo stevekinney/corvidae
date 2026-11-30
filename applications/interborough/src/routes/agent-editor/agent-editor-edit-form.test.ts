@@ -407,6 +407,61 @@ describe('the reference documents (row 41t)', () => {
     await fireEvent.click(within(dialog).getByRole('button', { name: copy.newAgent.leave.keep }));
     expect(getByRole('form', { name: copy.formLabel })).not.toBeNull();
   });
+
+  test('shows one saved reference after upload and keeps the mounted draft', async () => {
+    const calls = bureau();
+    calls.on('bureau.agents.definitions.addreference', () => ({
+      path: 'references/draft.md',
+      hash: 'hash-after-reference',
+    }));
+    const view = mountEditor();
+    const description = await view.findByRole('textbox', { name: /^Description/ });
+    await type(description, 'A draft that stays mounted.');
+    const upload = view.container.querySelector<HTMLInputElement>('#agent-reference-upload');
+    if (upload === null) throw new Error('expected the reference upload input');
+    Object.defineProperty(upload, 'files', {
+      configurable: true,
+      value: [new File(['Keep this reference.'], 'draft.md', { type: 'text/markdown' })],
+    });
+
+    await fireEvent.change(upload);
+
+    await waitFor(() =>
+      expect(view.getByTestId('agent-references').textContent).toContain('references/draft.md'),
+    );
+    expect(description).toHaveValue('A draft that stays mounted.');
+    expect(view.container.querySelector('[data-status="pending"]')).toBeNull();
+    expect(calls.callsTo('bureau.agents.definitions.addreference')[0]?.params).toEqual({
+      id: 'researcher',
+      expectedHash: 'hash-1',
+      name: 'draft.md',
+      content: 'Keep this reference.',
+    });
+  });
+
+  test('refuses PDF and oversized reference documents before it writes', async () => {
+    const calls = bureau();
+    const view = mountEditor();
+    await view.findByRole('textbox', { name: /^Name/ });
+    const upload = view.container.querySelector<HTMLInputElement>('#agent-reference-upload');
+    if (upload === null) throw new Error('expected the reference upload input');
+
+    Object.defineProperty(upload, 'files', {
+      configurable: true,
+      value: [new File(['%PDF'], 'source.pdf', { type: 'application/pdf' })],
+    });
+    await fireEvent.change(upload);
+    await view.findByText('source.pdf must be text or Markdown. Nothing was added.');
+
+    const oversized = new File(['x'], 'large.txt', { type: 'text/plain' });
+    Object.defineProperty(oversized, 'size', { configurable: true, value: 64 * 1024 + 1 });
+    Object.defineProperty(upload, 'files', { configurable: true, value: [oversized] });
+    await fireEvent.change(upload);
+    await view.findByText(
+      'large.txt is too large; documents can be up to 64 KB. Nothing was added.',
+    );
+    expect(calls.callsTo('bureau.agents.definitions.addreference')).toEqual([]);
+  });
 });
 
 describe('the delete block (row 41x)', () => {
