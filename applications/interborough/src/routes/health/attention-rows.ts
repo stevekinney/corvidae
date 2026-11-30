@@ -31,6 +31,8 @@ export interface AttentionAction {
   readonly label: string;
   /** Where it goes. */
   readonly href: string;
+  /** Whether this Settings action changes server state and is held during an outage. */
+  readonly changes?: boolean;
 }
 
 /** One row of the Needs attention list. */
@@ -92,7 +94,7 @@ export function attentionRow(item: AttentionItem): AttentionRow {
           item.provider === null ? null : providerDisplayName(item.provider),
           item.at === null ? null : clockTime(item.at),
         ),
-        actions: [{ label: copy.provider.action, href: '/settings/models' }],
+        actions: [{ label: copy.provider.action, href: '/settings/models', changes: true }],
       };
     case 'alert':
       if (item.metric === 'storage.size') {
@@ -103,7 +105,7 @@ export function attentionRow(item: AttentionItem): AttentionRow {
           description: copy.storage.line(clockTime(item.at)),
           actions: [
             { label: copy.storage.view, href: '/health/storage' },
-            { label: copy.storage.retention, href: '/settings/data-and-retention' },
+            { label: copy.storage.retention, href: '/settings/data-and-retention', changes: true },
           ],
         };
       }

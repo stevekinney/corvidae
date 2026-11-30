@@ -7,8 +7,13 @@ import type { QueryClient } from '@tanstack/svelte-query';
  */
 class HealthAttentionAccess {
   denied = $state(false);
+  #scope: string | undefined;
 
-  observe(forbidden: boolean, succeeded: boolean): void {
+  observe(scope: string, forbidden: boolean, succeeded: boolean): void {
+    if (scope !== this.#scope) {
+      this.#scope = scope;
+      this.denied = false;
+    }
     if (forbidden) this.denied = true;
     else if (this.denied && succeeded) this.denied = false;
   }

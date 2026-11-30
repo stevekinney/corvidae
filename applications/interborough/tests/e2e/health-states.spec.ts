@@ -16,12 +16,53 @@ import { SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
 import { SAMPLE_WORLD_THREADS } from '../../fixtures/sample-world-records.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
-import { expect, test } from './fixtures.ts';
+import { expect, test, type PageErrorLog } from './fixtures.ts';
 
 test.use({ baseURL: E2E_SHOWCASE_URL, timezoneId: SAMPLE_TIME_ZONE });
 
 const SOURCE = 'health-states.spec.ts';
 const WIDTHS = [1280, 375] as const;
+const HOST_REQUESTS = /\/(v1|bureau|api)\/|\/jsonrpc$/;
+const REFUSED = 'net::ERR_CONNECTION_REFUSED';
+
+function watchOutage(page: Page, errorText: string) {
+  const outage = { requests: 0, consoles: 0 };
+  page.on('requestfailed', (request) => {
+    if (request.failure()?.errorText === errorText) outage.requests += 1;
+  });
+  page.on('console', (message) => {
+    if (message.type() === 'error' && message.text().includes(errorText)) outage.consoles += 1;
+  });
+  return outage;
+}
+
+function declareOutage(
+  pageErrors: PageErrorLog,
+  outage: ReturnType<typeof watchOutage>,
+  errorText: string,
+): void {
+  const reason = 'the test took the Health page’s network away on purpose';
+  if (outage.requests > 0) {
+    pageErrors.expect({
+      pattern: new RegExp(`^request failed: .* \\(${errorText}\\)$`),
+      reason,
+      count: outage.requests,
+    });
+  }
+  if (outage.consoles > 0) {
+    pageErrors.expect({
+      pattern: new RegExp(`^console error: .*${errorText}`),
+      reason,
+      count: outage.consoles,
+    });
+  }
+}
+
+const stopHost = (page: Page) =>
+  page.route(HOST_REQUESTS, (route) => route.abort('connectionrefused'));
+const startHost = (page: Page) => page.unroute(HOST_REQUESTS);
+const refocus = (page: Page) =>
+  page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
 
 interface WarningFixtureWindow extends Window {
   emitCheckpointSizeWarning?: () => void;
@@ -529,6 +570,57 @@ test('first attention read failure keeps the Health frame, replaces Overview, an
   await expect(main.getByTestId('needs-attention')).toBeVisible();
 });
 
+test('exhausted Health recovery keeps retained rows, names them out of date, and tries again', async ({
+  page,
+  pageErrors,
+}) => {
+  const outage = watchOutage(page, REFUSED);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/health');
+  const main = page.locator('main');
+  const rows = attentionRows(page);
+  await expect(rows).toHaveCount(3);
+
+  await page.clock.install();
+  await stopHost(page);
+  await refocus(page);
+
+  // The monitor tries after 1, 2, 4, then five 8-second delays. Advance every retry on the
+  // installed fake clock instead of racing the real-time assertion deadline.
+  await page.clock.runFor(60_000);
+  await expect(main.getByRole('status', { name: 'Connection: Out of date' })).toBeVisible();
+
+  const warning = main.getByRole('region', { name: 'Connection problem' });
+  await expect(warning).toHaveCount(1);
+  await expect(warning).toContainText('Can’t reach the Interborough server.');
+  await expect(warning).toContainText('Retries stopped after 8 attempts.');
+  await expect(warning).toContainText('Showing what loaded as of');
+  await expect(rows).toHaveCount(3);
+  await expect(rows.first()).toContainText('No model provider connected');
+  await expect(main.getByRole('tablist', { name: 'Section' })).toBeVisible();
+  expect(
+    await warning.evaluate(
+      (element) =>
+        element.compareDocumentPosition(
+          element.closest('[data-page="health"]')!.querySelector('[role="tablist"]')!,
+        ) & Node.DOCUMENT_POSITION_PRECEDING,
+    ),
+  ).not.toBe(0);
+  await captureForDesignReview(page, {
+    route: '/health',
+    state: 'retries-exhausted',
+    source: SOURCE,
+  });
+
+  await startHost(page);
+  await warning.getByRole('button', { name: 'Try again' }).click();
+  await expect(warning).toHaveCount(0);
+  await expect(main.getByRole('status', { name: 'Connection: Live' })).toBeVisible();
+  await expect(rows).toHaveCount(3);
+
+  declareOutage(pageErrors, outage, REFUSED);
+});
+
 /** What a button on a row is called, and where it goes. */
 const action = (page: Page, row: number, name: string) =>
   attentionRows(page).nth(row).getByRole('link', { name });
@@ -588,6 +680,9 @@ test('a deployment with a remote worker that stopped answering lists it second, 
   );
   await page.goto('/health');
   await expect(attentionRows(page)).toHaveCount(4);
+  await expect(
+    page.locator('main [data-activity]').filter({ hasText: 'Run finished, Refund order 4472' }),
+  ).toHaveCount(1);
   await captureForDesignReview(page, {
     route: '/health',
     state: 'worker-disconnected',

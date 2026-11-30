@@ -12,17 +12,21 @@
    */
   import type { Snippet } from 'svelte';
 
-  import { ConnectionIndicator, PageHeader, Tabs } from '@lostgradient/cinder';
+  import { Banner, ConnectionIndicator, PageHeader, Tabs } from '@lostgradient/cinder';
   import type { ConnectionIndicatorStatus } from '@lostgradient/cinder';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 
-  import { getConnection } from '../../app/connection.svelte.ts';
+  import {
+    CONNECTION_MAX_ATTEMPTS,
+    CONNECTION_RETRY_LABEL,
+    getConnection,
+  } from '../../app/connection.svelte.ts';
   import { getFleetEventSource, hasFleetEventSource } from '../../app/engine-status.svelte.ts';
   import { getHostPaths } from '../../lib/host-paths.ts';
   import { readAttention } from '../../lib/bureau-attention.ts';
   import { queryKeys } from '../../lib/query.ts';
   import { router } from '../../lib/router.svelte.ts';
-  import { isForbidden } from '../../lib/scopes.svelte.ts';
+  import { getPrincipalStore, isForbidden, principalQueryScope } from '../../lib/scopes.svelte.ts';
   import StorageBackend from '../storage/storage-backend.svelte';
   import {
     HEALTH_FRAME_COPY,
@@ -37,13 +41,17 @@
     active: HealthTabValue;
     /** Nothing to draw: a page that is still loading shows its own skeleton, and the frame stays real text. */
     live?: boolean;
+    /** A full first-read error is its own account of the outage, so it suppresses the retained-data banner. */
+    showConnectionBanner?: boolean;
     /** The tab's content. */
     children: Snippet;
   }
 
-  let { active, live = true, children }: Props = $props();
+  let { active, live = true, showConnectionBanner = false, children }: Props = $props();
 
   const attentionAccess = healthAttentionAccess(useQueryClient());
+  const principalStore = getPrincipalStore();
+  const attentionScope = $derived(JSON.stringify(principalQueryScope(principalStore.principal)));
   const pathsQuery = createQuery(
     () => ({
       queryKey: queryKeys.hostPaths(),
@@ -56,14 +64,14 @@
   // Every Health tab observes this one cache entry, so tab navigation cannot start a competing
   // read. A refusal clears the count for all tabs until an authorized result arrives.
   const attention = createQuery(() => ({
-    queryKey: queryKeys.bureauAttention.list(),
+    queryKey: [...queryKeys.bureauAttention.list(), attentionScope],
     queryFn: ({ signal }) => readAttention({ signal }),
     // poll-reason: timer
     refetchInterval: 30_000,
     retry: false,
   }));
   const attentionForbidden = $derived(attention.isError && isForbidden(attention.error));
-  $effect(() => attentionAccess.observe(attentionForbidden, attention.isSuccess));
+  $effect(() => attentionAccess.observe(attentionScope, attentionForbidden, attention.isSuccess));
   const attentionData = $derived(attentionAccess.denied ? undefined : attention.data);
   const workersAttention = $derived(
     attentionData?.items.filter((item) => item.area === 'workers').length ?? 0,
@@ -72,13 +80,24 @@
     attentionData?.items.filter((item) => item.area === 'storage').length ?? 0,
   );
 
-  // The one indicator: the fleet feed's own state, and a server that does not answer reads as
-  // reconnecting, which is all it says (the shell's banner carries the attempt).
+  // The one indicator: the fleet feed's own state, a server that does not answer reads as
+  // reconnecting, and exhausted retries as out of date. The last state uses Cinder's hollow ring.
   const source = hasFleetEventSource() ? getFleetEventSource() : undefined;
   const connection = getConnection();
   const status = $derived<ConnectionIndicatorStatus>(
-    connection.unreachable ? 'reconnecting' : (source?.status ?? 'live'),
+    connection.unreachable
+      ? connection.stopped && !connection.browserOffline
+        ? 'out-of-date'
+        : 'reconnecting'
+      : (source?.status ?? 'live'),
   );
+
+  // Health owns a retained-data warning because it belongs below this tab bar, immediately above
+  // the tab's last good data. A full first-read error is the only account when there is no data.
+  $effect(() => {
+    if (!connection.unreachable || connection.browserOffline || !showConnectionBanner) return;
+    return connection.claimBanner();
+  });
 
   function open(next: string): void {
     const tab = HEALTH_PAGE_TABS.find((candidate) => candidate.value === next);
@@ -124,6 +143,20 @@
       {/each}
     </Tabs.List>
     <Tabs.Panel value={active}>
+      {#if connection.unreachable && !connection.browserOffline && showConnectionBanner}
+        <Banner
+          preset={connection.stopped ? 'out-of-date' : 'unreachable'}
+          retryLabel={CONNECTION_RETRY_LABEL}
+          dataUpdatedAt={connection.lastHealthyAt}
+          retryInSeconds={connection.retryInSeconds}
+          attempt={connection.browserOffline || connection.attempt === 0
+            ? undefined
+            : connection.attempt}
+          maxAttempts={CONNECTION_MAX_ATTEMPTS}
+          consequence={connection.stopped ? undefined : false}
+          onRetry={() => void connection.retryNow()}
+        />
+      {/if}
       {@render children()}
     </Tabs.Panel>
   </Tabs>
