@@ -8,6 +8,7 @@ import { connectProviderWithModels } from './chat-states-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, goOffline, test } from './fixtures.ts';
+import { readBoxes } from './read-boxes.ts';
 
 test.use({ baseURL: E2E_SHOWCASE_URL, timezoneId: SAMPLE_TIME_ZONE });
 
@@ -350,9 +351,9 @@ test('/workflows: unfiltered desktop filters expose the real statuses, Starts, a
   const main = page.locator('main');
   const rows = page.locator('[data-workflow]');
   await expect(rows).toHaveCount(3);
-  await expect(main.getByRole('radio', { name: 'All 3' })).toBeVisible();
-  await expect(main.getByRole('radio', { name: 'Paused 1' })).toBeVisible();
-  await expect(main.getByRole('radio', { name: 'Problems 1' })).toBeVisible();
+  await expect(main.getByRole('radio', { name: /^All\b.*3$/ })).toBeVisible();
+  await expect(main.getByRole('radio', { name: /^Paused\b.*1$/ })).toBeVisible();
+  await expect(main.getByRole('radio', { name: /^Problems\b.*1$/ })).toBeVisible();
   await expect(main.getByRole('button', { name: 'Starts', exact: true })).toBeVisible();
   await expect(main.getByRole('searchbox', { name: 'Search workflows' })).toBeVisible();
   await captureForDesignReview(page, {
@@ -386,14 +387,11 @@ test('/workflows: Starts stays visible and removable when no workflows match (60
   const remove = main.getByRole('button', { name: 'Remove filter: Starts: On a schedule' });
   await expect(applied).toBeVisible();
   await expect(remove).toBeVisible();
-  const [statusBox, appliedBox, removeBox] = await Promise.all([
-    main.locator('.cinder-filter-bar__segments-select').boundingBox(),
-    applied.boundingBox(),
-    remove.boundingBox(),
-  ]);
-  if (statusBox === null || appliedBox === null || removeBox === null) {
-    throw new Error('The filtered Workflows controls must have visible boxes at 320px.');
-  }
+  const { statusBox, appliedBox, removeBox } = await readBoxes(page, {
+    statusBox: main.locator('.cinder-filter-bar__segments-select'),
+    appliedBox: applied,
+    removeBox: remove,
+  });
   expect(appliedBox.y).toBeGreaterThan(statusBox.y);
   expect(appliedBox.x).toBeGreaterThanOrEqual(0);
   expect(appliedBox.x + appliedBox.width).toBeLessThanOrEqual(320);

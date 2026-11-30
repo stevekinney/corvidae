@@ -220,6 +220,24 @@
     border-end-end-radius: var(--cinder-radius-full);
   }
 
+  /* Choice chips keep their compact painted face on touch. Their two independent actions still
+   * each reach the shared 44px contact floor through an invisible hit area, rather than making a
+   * dense filter row taller or letting the remove action become a narrow icon target. */
+  @media (any-pointer: coarse) {
+    .cinder-filter-bar__chip-trigger,
+    .cinder-filter-bar__chip-remove {
+      position: relative;
+    }
+
+    .cinder-filter-bar__chip-trigger::before,
+    .cinder-filter-bar__chip-remove::before {
+      content: '';
+      position: absolute;
+      inset-block: min(0px, calc((100% - var(--cinder-touch-target-min)) / 2));
+      inset-inline: min(0px, calc((100% - var(--cinder-touch-target-min)) / 2));
+    }
+  }
+
   @media (hover: hover) {
     .cinder-filter-bar__chip:not([data-cinder-disabled], [data-cinder-applied]):hover {
       background: var(--cinder-surface-hover);
