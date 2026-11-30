@@ -188,15 +188,23 @@ export async function generateRouteTypes(
   const writes = new Map([[rootFile, rootDeclarations(manifest, rootFile)]]);
   const pageLayouts = new Map<number, RouteNode[]>();
   const layoutParameters = manifest.nodes.map((node) => [...node.params]);
+  const nodeAt = (index: number) => {
+    const node = manifest.nodes[index];
+    if (node === undefined) throw new Error(`Unknown route node ${index}`);
+    return node;
+  };
+  const parametersAt = (index: number) => {
+    const nodeParameters = layoutParameters[index];
+    if (nodeParameters === undefined)
+      throw new Error(`Unknown route node ${index}`);
+    return nodeParameters;
+  };
   for (const route of manifest.routes) {
     if (route.leaf === undefined) continue;
     const inherited = route.layouts.filter((index) => index !== null);
-    pageLayouts.set(
-      route.leaf,
-      inherited.map((index) => manifest.nodes[index]),
-    );
+    pageLayouts.set(route.leaf, inherited.map(nodeAt));
     for (const index of inherited) {
-      const params = layoutParameters[index];
+      const params = parametersAt(index);
       for (const parameter of route.params)
         if (
           !params.some(
@@ -222,7 +230,7 @@ export async function generateRouteTypes(
         file,
         layoutParents,
         pageLayouts.get(index) ?? [...layoutParents, node],
-        layoutParameters[index],
+        parametersAt(index),
       ),
     );
   }

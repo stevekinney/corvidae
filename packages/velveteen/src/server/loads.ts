@@ -8,6 +8,7 @@ import type {
 import { emptyUses, trackLoad } from "../data/tracking.ts";
 import { LoadFailure } from "../data/errors.ts";
 import { loadOutput, type LoadObserver } from "../data/loads.ts";
+import { registryNode } from "../data/registry-node.ts";
 import { resolvePageOptions } from "./page-options.ts";
 import type { RequestEvent, ServerModule } from "./types.ts";
 
@@ -21,7 +22,7 @@ export async function preparePage(
   const nodes: LoadNode[] = [];
   const branch: PagePayload["branch"] = [];
   for (const node of route.ancestors) {
-    const entry = registry.nodes[node];
+    const entry = registryNode(registry, node);
     if (entry.layout || entry.layoutServer || entry.layoutUniversal)
       nodes.push({
         key: `${node}:layout`,
@@ -44,7 +45,7 @@ export async function preparePage(
   }
   const modules = await Promise.all(
     nodes.map(async (node) => {
-      const entry = registry.nodes[node.node];
+      const entry = registryNode(registry, node.node);
       const server = (await entry[
         node.role === "layout" ? "layoutServer" : "pageServer"
       ]?.()) as ServerModule | undefined;
@@ -93,10 +94,12 @@ export async function runServerLoads(
     const cached = pending.get(index);
     if (cached) return cached;
     const node = payload.nodes[index];
+    if (node === undefined)
+      return Promise.reject(new RangeError("Unknown load index"));
     node.skip = false;
     const promise = Promise.resolve().then(async () => {
       event.signal.throwIfAborted();
-      const load = modules[index].server?.load;
+      const load = modules[index]?.server?.load;
       if (!load) return node.data;
       const tracked = trackLoad({
         ...event,

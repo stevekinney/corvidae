@@ -43,7 +43,7 @@ export type NavigationOptions = NonNullable<
   pop?: HistoryEntry;
   refresh?: boolean;
   invalidation?: Invalidation;
-  submission?: RequestInit;
+  submission?: RequestInit | undefined;
 };
 export type Prepared = {
   payload: PagePayload;
