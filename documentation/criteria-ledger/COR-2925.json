@@ -1,0 +1,79 @@
+{
+  "issue": "COR-2925",
+  "branch": "claude/cor-2925-mcp-workers-dns",
+  "checkedAt": "b451a76c92df4a3d8024e2fa2e8454abb48d7a88",
+  "briefVersion": "c94b6674bca1",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "probe run and reported; Branch B built"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "not applicable, Branch A only"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "README states nodejs_compat; check-documentation-code-blocks exit 0"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "export and type-level test; typecheck passes"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "dns-over-https-lookup.test.ts"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "dns-over-https-lookup.test.ts"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "dns-over-https-lookup.test.ts"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "dns-over-https-lookup.test.ts"
+    },
+    {
+      "id": "AC9",
+      "status": "met-on-branch",
+      "evidence": "dns-over-https-lookup.test.ts; only node:net imported"
+    },
+    {
+      "id": "AC10",
+      "status": "met-on-branch",
+      "evidence": "unit tests both ways plus explicit lookupImpl"
+    },
+    {
+      "id": "AC11",
+      "status": "met-on-branch",
+      "evidence": "workerd-default-lookup.integration.test.ts, 6 pass; 4 fail with default reverted"
+    },
+    {
+      "id": "AC12",
+      "status": "met-on-branch",
+      "evidence": "README and issuer.ts comment"
+    },
+    {
+      "id": "AC13",
+      "status": "met-on-branch",
+      "evidence": "existing workerd and client-metadata tests pass unmodified"
+    },
+    {
+      "id": "AC14",
+      "status": "met-on-branch",
+      "evidence": "focused-checks: 6 passed, 0 failed"
+    }
+  ]
+}

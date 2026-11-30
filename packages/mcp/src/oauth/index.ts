@@ -1,6 +1,11 @@
 import type { Principal, VerifiedGrant } from '../http.ts';
 export { OAuthStore, type OAuthGrant } from '../oauth-store.ts';
+export {
+  createDnsOverHttpsLookup,
+  type DnsOverHttpsLookupOptions,
+} from './dns-over-https-lookup.ts';
 export { hostedOAuth } from './issuer.ts';
+export type { DnsLookupAllFunction } from './safe-public-https-fetch.ts';
 
 /** Configure a resource to advertise and verify an external authorization server. */
 export function externalOAuth<T extends Principal>(authority: {
