@@ -1398,7 +1398,7 @@ describe('captureDesignReview', () => {
 
         /** A host that answers `/api/agents` with one agent of the given source, and counts its life. */
         function ownedHost(source: 'code' | 'file') {
-          const life = { started: 0, stopped: 0, reads: [] as string[] };
+          const life = { started: 0, stopped: 0, restarted: 0, reads: [] as string[] };
           const environment = {
             async ownHost() {
               life.started += 1;
@@ -1407,6 +1407,9 @@ describe('captureDesignReview', () => {
                 async fetchJson(world: string, path: string) {
                   life.reads.push(`${world} ${path}`);
                   return { agents: [{ agent: 'writer', kind: source }] };
+                },
+                async restart() {
+                  life.restarted += 1;
                 },
                 async stop() {
                   life.stopped += 1;
@@ -1459,6 +1462,7 @@ describe('captureDesignReview', () => {
                 async fetchJson(): Promise<unknown> {
                   throw new Error('connect ECONNREFUSED sk-secret-key');
                 },
+                async restart() {},
                 async stop() {
                   life.stopped += 1;
                 },
@@ -1581,13 +1585,64 @@ describe('captureDesignReview', () => {
             expect(call.variables['INTERBOROUGH_E2E_PORT']).toBe('7777');
           }
           // One host for the whole run, read once for the one declared check, then released.
-          expect(host.life).toMatchObject({ started: 1, stopped: 1 });
+          expect(host.life).toMatchObject({ started: 1, stopped: 1, restarted: 1 });
           expect(host.life.reads).toEqual(['e2e-host /api/agents']);
           const summary = JSON.parse(await readFile(join(out, 'summary.json'), 'utf8'));
           expect(summary.clean).toBe(true);
           expect(summary.runs).toHaveLength(2);
           expect(summary).not.toHaveProperty('stoppedAt');
           expect(summary).not.toHaveProperty('fixtureFailures');
+        });
+
+        test('restores the host between witness groups, so one case never inherits another case’s state', async () => {
+          // A case that connects a provider and starts a chat (first-run.spec.ts) leaves the host
+          // changed; the next group must start from a host as fresh as a newly started one.
+          const events: string[] = [];
+          const run = witnessRun({
+            manifest: [
+              witnessLine('screens/first-run.png'),
+              JSON.stringify({
+                ...JSON.parse(witnessLine('screens/first-run-dark.png', ['12a:phone-dark'])),
+                colorScheme: 'dark',
+              }),
+            ].join('\n'),
+            frames: ['screens/first-run.png', 'screens/first-run-dark.png'],
+          });
+          const host = ownedHost('file');
+          const ownHost = host.environment.ownHost;
+          const recording: CaptureEnvironment = {
+            ...run.environment,
+            async run(command, variables) {
+              events.push(`run ${variables['INTERBOROUGH_DESIGN_REVIEW_COLOR_SCHEME']}`);
+              return run.environment.run(command, variables);
+            },
+            async ownHost() {
+              const owned = await ownHost();
+              return {
+                ...owned,
+                async restart() {
+                  events.push('restart');
+                },
+              };
+            },
+          };
+          expect(
+            await captureDesignReview(
+              [
+                '--out',
+                join(directory, 'capture'),
+                '--narrow',
+                '--expect',
+                await planOf([
+                  { ...witness, fixture },
+                  { ...dark, fixture },
+                ]),
+              ],
+              recording,
+            ),
+          ).toBe(0);
+          // The first group runs on the host as started; every later group follows a restart.
+          expect(events).toEqual(['run light', 'restart', 'run dark']);
         });
 
         test('releases the host when a launch throws, and a broad run never owns one', async () => {

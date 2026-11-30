@@ -560,6 +560,12 @@ export interface OwnedHost {
   readonly variables: Record<string, string>;
   /** Reads JSON from a fixture world's host. */
   readonly fetchJson: (world: FixtureWorld, path: string) => Promise<unknown>;
+  /**
+   * Replaces the host's server with a fresh one that serves the same build, so every fixture holds
+   * the state it was seeded with. A case can change a fixture (connecting a provider, creating an
+   * agent) and the host never undoes it, so each group after the first starts from a restart.
+   */
+  readonly restart: () => Promise<void>;
   readonly stop: () => Promise<void>;
 }
 
@@ -812,6 +818,9 @@ async function runWitnessGroups(
   ];
   for (const [groupIndex, witnesses] of groups.entries()) {
     const witness = witnesses[0]!;
+    // The first group runs on the host as started (its fixtures were just checked); each later one
+    // follows a restart, as it would have had a server of its own before the host was shared.
+    if (groupIndex > 0) await owned?.restart();
     // One report per run, removed first, so a run that writes none is never judged by another's.
     const report = join(options.out, `playwright-witness-${groupIndex + 1}.json`);
     await rm(report, { force: true });

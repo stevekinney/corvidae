@@ -80,24 +80,24 @@ export async function startOwnedHost(): Promise<OwnedHost> {
   if (source.commit === UNKNOWN_COMMIT) throw new Error('Cannot identify the capture checkout.');
   const buildDirectory = await mkdtemp(join(tmpdir(), 'interborough-owned-host-build-'));
   let child: Bun.Subprocess<'ignore', 'pipe', 'inherit'> | undefined;
-  const release = async (): Promise<void> => {
-    if (child !== undefined && child.exitCode === null) {
-      child.kill('SIGTERM');
+  /** Stops the running server, letting it remove the scratch directory (its homes) it seeded. */
+  const stopServer = async (): Promise<void> => {
+    const running = child;
+    child = undefined;
+    if (running !== undefined && running.exitCode === null) {
+      running.kill('SIGTERM');
       const graceful = await Promise.race([
-        child.exited.then(() => true),
+        running.exited.then(() => true),
         Bun.sleep(GRACEFUL_SHUTDOWN_MILLISECONDS).then(() => false),
       ]);
       if (!graceful) {
-        child.kill('SIGKILL');
-        await child.exited;
+        running.kill('SIGKILL');
+        await running.exited;
       }
     }
-    await rm(buildDirectory, { recursive: true, force: true });
   };
-  try {
-    await buildApplication({ outdir: buildDirectory, source });
-    const problem = serveProblem(buildDirectory, applicationDirectory);
-    if (problem !== undefined) throw new Error(problem);
+  /** Starts the server on the one build, with every fixture home seeded anew. */
+  const startServer = async (): Promise<void> => {
     child = Bun.spawn(['bun', 'tests/e2e/e2e-server.ts'], {
       cwd: applicationDirectory,
       env: {
@@ -110,6 +110,16 @@ export async function startOwnedHost(): Promise<OwnedHost> {
       stderr: 'inherit',
     });
     await waitForReady(child, READY_LINE);
+  };
+  const release = async (): Promise<void> => {
+    await stopServer();
+    await rm(buildDirectory, { recursive: true, force: true });
+  };
+  try {
+    await buildApplication({ outdir: buildDirectory, source });
+    const problem = serveProblem(buildDirectory, applicationDirectory);
+    if (problem !== undefined) throw new Error(problem);
+    await startServer();
   } catch (error) {
     await release();
     throw error;
@@ -123,6 +133,13 @@ export async function startOwnedHost(): Promise<OwnedHost> {
       const response = await fetch(new URL(path, fixtureOrigin(world, port)));
       if (!response.ok) throw new Error(`${path} answered ${String(response.status)}`);
       return response.json();
+    },
+    // The fixture state lives in the server's own homes (a case can connect a provider, create an
+    // agent, start a chat), and the server seeds them only at startup. Starting it again on the
+    // same build restores all of them at once; the build is the slow part and is kept.
+    async restart() {
+      await stopServer();
+      await startServer();
     },
     stop: release,
   };
