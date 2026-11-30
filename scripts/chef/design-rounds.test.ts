@@ -428,7 +428,8 @@ describe('design-rounds dispatch from a comparison', () => {
     };
     const first = comparison(reviewInput([added, other]), 'first-comparison');
     for (const screen of [added, other]) writeImage(join(first, screen.after));
-    expect((await dispatchDiff(first)).code).toBe(0);
+    const firstReview = await dispatchDiff(first);
+    expect(firstReview.code).toBe(0);
     const state = join(stateDirectory, 'design-rounds.json');
     const original = readFileSync(state);
     const againstMain = comparison(
@@ -459,7 +460,8 @@ describe('design-rounds dispatch from a comparison', () => {
         .map((image) => join(realpathSync(narrow), image))
         .join('\n'),
     });
-    expect((await dispatchDiff(againstMain, [], correctedHead)).code).toBe(1);
+    const broadRepeat = await dispatchDiff(againstMain, [], correctedHead);
+    expect(broadRepeat.code).toBe(1);
     const repeat = await dispatchDiff(narrow, ['--json'], correctedHead);
     expect(JSON.parse(repeat.output)).toMatchObject({ round: 2, counted: false, repeat: true });
   });
