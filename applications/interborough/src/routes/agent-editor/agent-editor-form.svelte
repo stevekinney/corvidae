@@ -152,7 +152,8 @@
   novalidate
   onsubmit={submit}
 >
-  <FormSection heading={copy.sections.identity} columns={1}>
+  <!-- At the reading width Cinder pairs the short identity fields, keeping Instructions in the first desktop viewport. -->
+  <FormSection heading={copy.sections.identity} columns={2}>
     <Input
       id="agent-name"
       label={copy.nameLabel}
