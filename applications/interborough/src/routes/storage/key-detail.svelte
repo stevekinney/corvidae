@@ -240,12 +240,15 @@
   async function closeUnconfirmedDelete(): Promise<void> {
     confirmDelete = false;
     cancelDeleting();
+    await refreshUnconfirmedDelete();
+  }
+
+  /** A lost unfenced write stays closed until this key, rather than stale cache data, reads again. */
+  async function refreshUnconfirmedDelete(): Promise<void> {
     deleteRefreshPending = true;
-    try {
-      await refresh();
-    } finally {
-      deleteRefreshPending = false;
-    }
+    await refresh();
+    const result = await valueQuery.refetch();
+    if (result.isSuccess) deleteRefreshPending = false;
   }
 
   async function refresh(): Promise<void> {
@@ -398,6 +401,14 @@
         <CopyButton value={text ?? ''} label={copy.copyValue} disabled={text === undefined}>
           {copy.copyValue}
         </CopyButton>
+        {#if deleteRefreshPending}
+          <Button
+            variant="secondary"
+            loading={valueQuery.isFetching}
+            onclick={() => void refreshUnconfirmedDelete()}
+            label={copy.refreshKey}
+          />
+        {/if}
         {#if writable && text !== undefined}
           <Button variant="secondary" onclick={startEditing}>
             {#snippet leadingIcon()}<Pencil aria-hidden="true" size={14} />{/snippet}

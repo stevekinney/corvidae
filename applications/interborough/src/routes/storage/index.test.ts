@@ -1104,7 +1104,7 @@ describe('Delete', () => {
     expect(
       within(dialog).queryByRole('button', { name: STORAGE_COPY.confirmDelete.confirm }),
     ).toBeNull();
-    if (server) server.control.holdScan = true;
+    if (server) server.control.valueStatus = 500;
     await fireEvent.click(
       within(dialog).getByRole('button', { name: STORAGE_COPY.detail.closeAndRefresh }),
     );
@@ -1113,6 +1113,15 @@ describe('Delete', () => {
     await fireEvent.click(await view.findByRole('menuitem', { name: STORAGE_COPY.detail.delete }));
     expect(view.queryByRole('dialog')).toBeNull();
     expect(server?.calls.filter((call) => call.method === 'DELETE')).toHaveLength(1);
+    expect(
+      await view.findByRole('button', { name: STORAGE_COPY.detail.refreshKey }),
+    ).not.toBeNull();
+
+    if (server) server.control.valueStatus = undefined;
+    await fireEvent.click(view.getByRole('button', { name: STORAGE_COPY.detail.refreshKey }));
+    await waitFor(() => expect(rowOf(view, 'cache:rates').textContent).toContain('10 B'));
+    await chooseDelete(view, pane);
+    expect(await view.findByRole('dialog')).not.toBeNull();
     expect(server?.store.has('cache:rates')).toBe(true);
   });
 
