@@ -574,6 +574,30 @@ describe('runChecks', () => {
     expect(result.output).toContain('pending broader obligation: lint:root on the pull request');
   });
 
+  test('names the selected direct tests, and the first-run browser spec an editor change needs (COR-2926)', async () => {
+    const editor = 'applications/interborough/src/routes/agent-editor/agent-editor-state.svelte.ts';
+    const { runner } = fakeRunner({ changed: [editor] });
+    const withPaths = {
+      ...dependencies(runner),
+      testPaths: () => [
+        'applications/interborough/src/routes/agent-editor/agent-editor-new-form.test.ts',
+      ],
+    };
+    const result = await runChecks('/repo', options, withPaths);
+    expect(result.output).toMatch(
+      /\d+ direct test\(s\) selected: .*agent-editor-new-form\.test\.ts/u,
+    );
+    expect(result.output).toContain(
+      'pending broader obligation: applications/interborough/tests/e2e/first-run.spec.ts is related browser evidence',
+    );
+    const json = JSON.parse(
+      (await runChecks('/repo', { ...options, json: true }, withPaths)).output,
+    );
+    expect(json.directTests).toContain(
+      'applications/interborough/src/routes/agent-editor/agent-editor-new-form.test.ts',
+    );
+  });
+
   test('keeps root Markdown edits focused on the pull request route', () => {
     const changed = ['README.md', 'MIGRATION.md', 'AGENTS.md'];
     expect(

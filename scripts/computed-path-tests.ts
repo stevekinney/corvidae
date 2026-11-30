@@ -29,6 +29,12 @@ export interface ComputedPathRule {
   tests: readonly (string | RegExp)[];
   /** What the tests read that no import reaches. */
   reads: string;
+  /**
+   * Playwright specifications the change also needs as related evidence. No fast lane can run one,
+   * so the planners name it for CI instead: `computeEvidencePlan` adds it to the end-to-end specs,
+   * and the focused checks list it as a pending obligation.
+   */
+  specs?: readonly string[];
 }
 
 const CINDER = 'components/cinder/';
@@ -193,6 +199,7 @@ export const computedPathRules: readonly ComputedPathRule[] = [
       `${INTERBOROUGH_ROUTES}agent-editor/agent-editor-models.test.ts`,
       `${INTERBOROUGH_ROUTES}agent-editor/agent-try-drawer.test.ts`,
     ],
+    specs: ['applications/interborough/tests/e2e/first-run.spec.ts'],
     reads:
       'the model an agent starts with and whether a field is required, as the create form, the model picker and Try before save each render it (COR-2926)',
   },
@@ -227,4 +234,20 @@ export function computedPathTests(
     }
   }
   return [...found.values()].toSorted((a, b) => a.path.localeCompare(b.path));
+}
+
+/**
+ * The Playwright specifications a change selects by rule, that exist. They are
+ * related evidence for CI, never a fast-lane test. Pure.
+ */
+export function computedPathSpecs(
+  changed: readonly string[],
+  exists: (path: string) => boolean,
+): string[] {
+  const specs = new Set<string>();
+  for (const rule of computedPathRules) {
+    if (!changed.some((path) => rule.changed.some((prefix) => path.startsWith(prefix)))) continue;
+    for (const spec of rule.specs ?? []) if (exists(spec)) specs.add(spec);
+  }
+  return [...specs].toSorted();
 }
