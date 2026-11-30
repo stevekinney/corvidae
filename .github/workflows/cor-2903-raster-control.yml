@@ -62,7 +62,8 @@ jobs:
                 bun run test:browser -- --project chromium --workers 1 --reporter=line,json --grep 'light-desktop-diff-selected$' \
                 > "$sample/browser.log" 2>&1
               test -s "$sample/capture/$target" && test -s "$sample/results.json"
-              test "$(find "$sample/capture" -type f -name '*.png' | wc -l)" -eq 1
+              test -s "$sample/capture/segmented-control/light-desktop-diff-selected-resting.png"
+              test "$(find "$sample/capture" -type f -name '*.png' | wc -l)" -eq 2
               flag_lines="$(grep -Fc -- '--disable-gpu-rasterization' "$sample/browser.log" || true)"
               if [[ "$mode" == cpu ]]; then test "$flag_lines" -gt 0; else test "$flag_lines" -eq 0; fi
               echo "$mode $pair"
