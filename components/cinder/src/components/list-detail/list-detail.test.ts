@@ -953,7 +953,9 @@ describe('ListDetail', () => {
       // with a pointer that hovers only under the condition that shows the handle.
       const svelte = await Bun.file(new URL('./list-detail.svelte', import.meta.url)).text();
       expect(svelte).toContain("data-cinder-handle-inset={handleInset ? '' : undefined}");
-      expect(svelte).toMatch(/const handleInset = \$derived\(toggleShown && !below && !collapsed\);/);
+      expect(svelte).toMatch(
+        /const handleInset = \$derived\(toggleShown && !below && !collapsed\);/,
+      );
       expect(svelte).not.toContain('HANDLE_INSET_MINIMUM_LIST_WIDTH');
       const touchInset = css.match(
         /@media not \(hover: hover\) \{\s*\.cinder-list-detail\[data-cinder-handle-inset\] \.cinder-list-detail__rows \{([^}]*)\}/,

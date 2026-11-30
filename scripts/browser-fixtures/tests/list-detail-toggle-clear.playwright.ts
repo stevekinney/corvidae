@@ -98,7 +98,8 @@ for (const pointer of ['touch', 'mouse'] as const) {
         if (pointer === 'mouse') {
           // The gutter follows the handle: nothing is reserved while the handle is not drawn, so
           // row titles keep their whole width (the pointer rests outside the list).
-          await page.mouse.move(0, 0);
+          // Over the detail pane's far corner: the list sits at the start edge, so (0, 0) is on it.
+          await page.mouse.move(viewport.width - 2, viewport.height - 2);
           await page.locator('.cinder-list-detail__toggle').waitFor({ state: 'attached' });
           expect(await readInset()).toBe(0);
           await page.locator('.cinder-list-detail__list').hover();

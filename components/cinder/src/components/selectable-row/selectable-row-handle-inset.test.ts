@@ -1,8 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
-const css = (await Bun.file(new URL('./selectable-row.css', import.meta.url)).text())
-  .replace(/\/\*.*?\*\//gs, '')
-  .replace(/\s+/g, ' ');
+const source = await Bun.file(new URL('./selectable-row.css', import.meta.url)).text();
+const css = source.replace(/\/\*.*?\*\//gs, '').replace(/\s+/g, ' ');
 
 describe('SelectableRow beside a ListDetail handle', () => {
   test('keeps its text and trailing actions clear of the handle, by the inset the list names', () => {

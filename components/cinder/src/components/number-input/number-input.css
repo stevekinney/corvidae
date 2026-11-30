@@ -149,6 +149,11 @@
       position: relative;
     }
 
+    /* The input paints above the hit area, so a tap on the face still reaches the field. */
+    .cinder-input-group.cinder-number-input > .cinder-number-input__input {
+      position: relative;
+    }
+
     .cinder-input-group.cinder-number-input::before {
       content: '';
       position: absolute;

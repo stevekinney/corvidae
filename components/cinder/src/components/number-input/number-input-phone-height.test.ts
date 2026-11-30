@@ -1,9 +1,9 @@
 import { describe, expect, test } from 'bun:test';
 
-const read = async (name: string) =>
-  (await Bun.file(new URL(name, import.meta.url)).text())
-    .replace(/\/\*.*?\*\//gs, '')
-    .replace(/\s+/g, ' ');
+const read = async (name: string) => {
+  const source = await Bun.file(new URL(name, import.meta.url)).text();
+  return source.replace(/\/\*.*?\*\//gs, '').replace(/\s+/g, ' ');
+};
 
 describe('phone control height', () => {
   const phone = '@media (pointer: coarse) and (max-width: 480px) {';

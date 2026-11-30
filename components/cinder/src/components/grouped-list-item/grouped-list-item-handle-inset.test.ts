@@ -1,8 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
-const css = (await Bun.file(new URL('./grouped-list-item.css', import.meta.url)).text())
-  .replace(/\/\*.*?\*\//gs, '')
-  .replace(/\s+/g, ' ');
+const source = await Bun.file(new URL('./grouped-list-item.css', import.meta.url)).text();
+const css = source.replace(/\/\*.*?\*\//gs, '').replace(/\s+/g, ' ');
 
 describe('GroupedListItem beside a ListDetail handle', () => {
   test('ends clear of the handle, chevron included, by the inset the list names', () => {
