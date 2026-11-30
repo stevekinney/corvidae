@@ -1,4 +1,4 @@
-name: COR-2903 focused Chromium raster control
+name: COR-2903 cross-runner Chromium raster control
 on:
   push:
     branches: [stevekinney/cor-2903-raster-control]
@@ -6,9 +6,13 @@ permissions:
   contents: read
 jobs:
   compare:
-    name: Paired raster modes on archived fixture
+    name: Paired raster modes on archived fixture shard
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -19,15 +23,17 @@ jobs:
           bun-version-file: package.json
       - name: Render the same fixture in both modes
         env:
+          RUNNER_PAIR: ${{ matrix.runner }}
           EXPECTED_SOURCE: df98165ea81d7d319a00bab226992a83e87623f3
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$EXPECTED_SOURCE"
           test "$(uname -m)" = aarch64
+          test "$RUNNER_PAIR" -ge 1 && test "$RUNNER_PAIR" -le 6
           output="$RUNNER_TEMP/fixture-raster-control"
           mkdir -m 0777 "$output"
           bun -e 'import { readRepositoryPins } from "./scripts/browser-fixtures/scripts/baseline-provenance.ts"; console.log(JSON.stringify(readRepositoryPins(process.cwd())));' > "$output/pins.json"
-          jq --arg source "$EXPECTED_SOURCE" '. + {source:$source,platform:"linux/arm64",scope:"segmented-control",test:"light-desktop-diff-selected",pairs:8}' "$output/pins.json" > "$output/control.json"
+          jq --arg source "$EXPECTED_SOURCE" --argjson runner "$RUNNER_PAIR" '. + {source:$source,platform:"linux/arm64",scope:"segmented-control",test:"light-desktop-diff-selected",pairs:2,shard:"3/6",runner:$runner}' "$output/pins.json" > "$output/control.json"
           docker build --platform linux/arm64 --tag corvidae-raster-control \
             --build-arg "PLAYWRIGHT_VERSION=$(jq -er .playwrightVersion "$output/pins.json")" \
             --build-arg "BUN_VERSION=$(jq -er .bunVersion "$output/pins.json")" \
@@ -51,19 +57,20 @@ jobs:
           await Bun.write(path,after);'
           export CINDER_TEST_COMPONENTS=segmented-control CINDER_VISUAL_DIFF=capture DEBUG=pw:browser
           target=segmented-control/light-desktop-diff-selected.png
-          for pair in 1 2 3 4 5 6 7 8; do
+          printf '%s\n' components-sweep.playwright.ts > /out/component-screenshots.txt
+          for pair in 1 2; do
             order=(default cpu)
-            if (( pair % 2 == 0 )); then order=(cpu default); fi
+            if (( (pair + RUNNER_PAIR) % 2 == 0 )); then order=(cpu default); fi
             for mode in "${order[@]}"; do
               sample="/out/$mode-$pair"
               mkdir "$sample"
               FIXTURE_RASTER_MODE="$mode" CINDER_VISUAL_CAPTURE_DIRECTORY="$sample/capture" \
                 PLAYWRIGHT_JSON_OUTPUT_FILE="$sample/results.json" \
-                bun run test:browser -- --project chromium --workers 1 --reporter=line,json --grep 'light-desktop-diff-selected$' \
+                bun run test:browser -- --reporter=line,json --shard=3/6 --test-list /out/component-screenshots.txt --pass-with-no-tests \
                 > "$sample/browser.log" 2>&1
               test -s "$sample/capture/$target" && test -s "$sample/results.json"
               test -s "$sample/capture/segmented-control/light-desktop-diff-selected-resting.png"
-              test "$(find "$sample/capture" -type f -name '*.png' | wc -l)" -eq 2
+              test "$(find "$sample/capture" -type f -name '*.png' | wc -l)" -eq 8
               flag_lines="$(grep -Fc -- '--disable-gpu-rasterization' "$sample/browser.log" || true)"
               if [[ "$mode" == cpu ]]; then test "$flag_lines" -gt 0; else test "$flag_lines" -eq 0; fi
               echo "$mode $pair"
@@ -71,11 +78,11 @@ jobs:
           done
           PROBE
           git archive "$EXPECTED_SOURCE" | docker run --interactive --rm --init --platform linux/arm64 \
-            --cpus 4 --env "BASELINE_SOURCE_SHA=$EXPECTED_SOURCE" --env "BASELINE_HOST_UID=$(id -u)" \
+            --cpus 4 --env "RUNNER_PAIR=$RUNNER_PAIR" --env "BASELINE_SOURCE_SHA=$EXPECTED_SOURCE" --env "BASELINE_HOST_UID=$(id -u)" \
             --env "BASELINE_HOST_GID=$(id -g)" --volume "$output:/out" corvidae-raster-control 'bash /out/probe.sh'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
-          name: fixture-raster-control
+          name: fixture-raster-control-${{ matrix.runner }}
           path: ${{ runner.temp }}/fixture-raster-control
           if-no-files-found: error
