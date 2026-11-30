@@ -496,6 +496,14 @@ export type ChatProps = Omit<HTMLAttributes<HTMLElement>, 'class' | 'onsubmit'> 
   /** Called when the explicit history trigger is activated. The consumer prepends compatible messages into `conversation`. */
   onLoadHistory?: () => void | Promise<void>;
   onStopGenerating?: (event: ChatStopGeneratingEvent) => void;
+  /**
+   * Called when a run is parked on an unresolved approval and the host can stop that parked run.
+   * Chat shows the compact composer Stop control while the approval waits, without requiring the
+   * host to report that it is streaming. Omit this to retain the usual Queue behavior for drafts
+   * behind an approval. This is distinct from {@link onStopGenerating}, which stops an active or
+   * reconnecting stream and identifies its message.
+   */
+  onStopParkedApproval?: () => void | Promise<void>;
   onJumpToLatest?: () => void;
   onScrollStateChange?: (event: ChatScrollStateChangeEvent) => void;
   onUnreadIndicatorChange?: (event: ChatUnreadIndicatorChangeEvent) => void;

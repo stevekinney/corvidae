@@ -1,14 +1,20 @@
 /**
- * Unit tests for resolveVisualDiffMode() — the env-var parsing logic extracted
- * from screenshot.ts. These tests deliberately avoid spinning up a Playwright
- * browser; they only exercise the pure string-to-mode mapping.
+ * Unit tests for screenshot modes, using a stubbed page for capture.
  */
 
-import type { FullConfig, Locator } from '@playwright/test';
-import { afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test';
+import { test as playwrightTest, type FullConfig, type Locator, type Page } from '@playwright/test';
+import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test';
+import { readdir, readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import pixelmatch from 'pixelmatch';
+import { PNG } from 'pngjs';
+import { createTemporaryDirectory, removeTemporaryPath } from '../temporary-path.ts';
+import type { ArtifactKey } from './artifact-path.ts';
+import { throwingRejectionOf } from './promise-outcome.ts';
 import {
   BASELINES_FROM_RUN_COMMAND,
   blockBaselineGuard,
+  captureScreenshot,
   isScreenshotInComponentScope,
   missingBaselineActualName,
   missingBaselineCaptureOptions,
@@ -75,6 +81,17 @@ describe('resolveVisualDiffMode — valid values', () => {
   it("returns 'block' when CINDER_VISUAL_DIFF is 'block'", () => {
     setMode('block');
     expect(resolveVisualDiffMode()).toBe('block');
+  });
+
+  it("returns 'capture' when CINDER_VISUAL_DIFF is 'capture'", () => {
+    const warningSpy = spyOn(process, 'emitWarning').mockImplementation(() => undefined);
+    try {
+      setMode('capture');
+      expect(resolveVisualDiffMode()).toBe('capture');
+      expect(warningSpy).not.toHaveBeenCalled();
+    } finally {
+      warningSpy.mockRestore();
+    }
   });
 });
 
@@ -156,6 +173,98 @@ function expectInvalidMode(value: string): void {
     warningSpy.mockRestore();
   }
 }
+
+describe('captureScreenshot — capture mode', () => {
+  const key = {
+    slug: 'button',
+    theme: 'dark',
+    viewport: 'tablet',
+    fixture: 'disabled',
+  } satisfies ArtifactKey;
+  const environmentName = 'CINDER_VISUAL_CAPTURE_DIRECTORY';
+  let originalDirectory: string | undefined;
+
+  beforeEach(() => {
+    originalDirectory = process.env[environmentName];
+    setMode('capture');
+    delete process.env['CINDER_TEST_COMPONENTS'];
+  });
+
+  afterEach(() => {
+    if (originalDirectory === undefined) delete process.env[environmentName];
+    else process.env[environmentName] = originalDirectory;
+  });
+
+  function stubPage(render = Buffer.alloc(0)) {
+    const screenshot = mock(async (options: Parameters<Page['screenshot']>[0]) => {
+      if (options?.path === undefined) throw new Error('Expected a screenshot output path');
+      await writeFile(options.path, render);
+      return render;
+    });
+    const mask = {} as Locator;
+    const page = {
+      addStyleTag: async () => {},
+      evaluate: async () => {},
+      getByTestId: mock(() => mask),
+      screenshot,
+    };
+    return { page: page as unknown as Page, screenshot, mask, getByTestId: page.getByTestId };
+  }
+
+  it.each([undefined, ''])('requires a capture directory when the value is %p', async (value) => {
+    if (value === undefined) delete process.env[environmentName];
+    else process.env[environmentName] = value;
+    const { page, screenshot } = stubPage();
+
+    expect(await throwingRejectionOf(captureScreenshot(page, key))).toThrow(environmentName);
+    expect(screenshot).not.toHaveBeenCalled();
+  });
+
+  it('writes only the named screenshot even when the render would fail block mode', async () => {
+    const baseline = new PNG({ width: 2, height: 2 });
+    const changed = new PNG({ width: 2, height: 2 });
+    baseline.data.fill(0);
+    changed.data.fill(255);
+    for (let index = 3; index < baseline.data.length; index += 4) baseline.data[index] = 255;
+    const diffPixels = pixelmatch(baseline.data, changed.data, undefined, 2, 2, {
+      threshold: SNAPSHOT_DIFF_OPTIONS.threshold ?? 0.1,
+    });
+    expect(diffPixels).toBeGreaterThan(SNAPSHOT_DIFF_OPTIONS.maxDiffPixels ?? 0);
+
+    const render = Buffer.from(PNG.sync.write(changed));
+    const { page, screenshot, mask, getByTestId } = stubPage(render);
+    const directory = createTemporaryDirectory('visual-capture');
+    const testInfo = spyOn(playwrightTest, 'info').mockImplementation(() => {
+      throw new Error('Capture must not consult Playwright snapshot state');
+    });
+
+    try {
+      process.env[environmentName] = directory;
+      const path = join(directory, 'button', 'dark-tablet-disabled.png');
+      await captureScreenshot(page, key, {
+        masks: [{ testId: 'timestamp', reason: 'timestamp', maxAreaPercent: 1 }],
+      });
+
+      expect(testInfo).not.toHaveBeenCalled();
+      expect(getByTestId).toHaveBeenCalledWith('timestamp');
+      expect(screenshot).toHaveBeenCalledTimes(1);
+      expect(screenshot).toHaveBeenCalledWith({
+        path,
+        fullPage: false,
+        scale: 'css',
+        animations: 'disabled',
+        caret: 'hide',
+        mask: [mask],
+      });
+      expect(await readFile(path)).toEqual(render);
+      expect(await readdir(directory)).toEqual(['button']);
+      expect(await readdir(join(directory, 'button'))).toEqual(['dark-tablet-disabled.png']);
+    } finally {
+      testInfo.mockRestore();
+      removeTemporaryPath(directory);
+    }
+  });
+});
 
 // ---------------------------------------------------------------------------
 // blockBaselineGuard — actionable "update baselines" failure in block mode

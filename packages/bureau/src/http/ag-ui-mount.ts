@@ -79,6 +79,7 @@ import type { OperationHandlerMount } from '@lostgradient/backchannel';
 import { createConversationHistory } from 'conversationalist';
 
 import { AssetNotFoundError } from '../assets/errors.ts';
+import { isTryAgentName } from '../agent-try.ts';
 import { BureauLedgerConflictError } from '../command-ledger.ts';
 import { readContextTombstone } from '../context-tombstone.ts';
 import { ContextArchivedError } from '../bureau-errors.ts';
@@ -156,6 +157,20 @@ export const DEFAULT_AG_UI_KEEP_ALIVE_INTERVAL_MS = 5000;
 const PROTOCOL_VERSION = '1.0';
 /** The task states a task ends in. */
 const SETTLED_TASK_STATES: ReadonlySet<TaskState> = new Set(['completed', 'failed', 'canceled']);
+
+/** The cancel endpoint's protocol vocabulary for a durable task's terminal state. */
+function cancelStatusOfTask(task: TaskState): 'completed' | 'error' | 'aborted' {
+  switch (task) {
+    case 'canceled':
+      return 'aborted';
+    case 'failed':
+      return 'error';
+    case 'completed':
+      return 'completed';
+    default:
+      return 'error';
+  }
+}
 
 /** What the mount reads from the Bureau. */
 export type AgUiBureau = Pick<Bureau, 'addEventListener' | 'removeEventListener'> &
@@ -553,10 +568,20 @@ export function createAgUiMount(
     if (owner === undefined || !may(principal, owner, 'bureau.tasks:write')) {
       return notFound('run', runId);
     }
-    // A run this process holds and has ended answers its own outcome: `completed`, `aborted` or
-    // `error`.
     const held = bureau.tasks.detail(runId);
-    if (held !== undefined && held.status !== 'running' && held.status !== 'aborting') {
+    // An ordinary run's own settled receipt remains its cancel answer. The Agent Editor's
+    // ephemeral Try it agent is the exception: its durable task can still be parked on an
+    // approval after its invocation settled, so it must continue to cancellation below.
+    let task =
+      held !== undefined && held.status !== 'running' && held.status !== 'aborting'
+        ? await bureau.tasks.get(runId)
+        : undefined;
+    if (
+      held !== undefined &&
+      held.status !== 'running' &&
+      held.status !== 'aborting' &&
+      (task === undefined || !isTryAgentName(task.agentName ?? ''))
+    ) {
       return json({ runId, status: held.status }, 200);
     }
     // A child run is a task now (COR-1868), but it is still stopped through the topology that
@@ -564,8 +589,36 @@ export function createAgUiMount(
     if ((await bureau.children.locate(runId).catch(() => undefined)) !== undefined) {
       return cancelChild(runId);
     }
-    const task = await bureau.tasks.get(runId);
+    task ??= await bureau.tasks.get(runId);
     if (task === undefined) return notFound('run', runId);
+    if (!isTryAgentName(task.agentName ?? '')) {
+      if (held !== undefined || !SETTLED_TASK_STATES.has(task.status)) {
+        const outcome = await bureau.tasks.cancel(runId);
+        if (outcome.receipt !== 'rejected') return json({ runId, status: 'aborting' }, 200);
+        // An attempt of a goal and a step of a workflow are stopped through the goal and the
+        // instance that own them. This mount never cancelled them, and still does not.
+        if (outcome.reason === 'owned-by-goal' || outcome.reason === 'owned-by-workflow') {
+          return notFound('run', runId);
+        }
+      }
+      // The task had already ended.
+      const ended = bureau.tasks.detail(runId);
+      if (ended !== undefined) return json({ runId, status: ended.status }, 200);
+      const settled = await bureau.tasks.workflow(runId);
+      const outcome =
+        settled === undefined || settled === null ? undefined : settledOutcomeOf(settled);
+      return json({ runId, status: outcome ?? 'error' }, 200);
+    }
+    // A genuinely terminal held receipt is idempotent. `input-required` is deliberately not
+    // terminal here: cancellation must settle its durable parked task.
+    if (
+      held !== undefined &&
+      held.status !== 'running' &&
+      held.status !== 'aborting' &&
+      SETTLED_TASK_STATES.has(task.status)
+    ) {
+      return json({ runId, status: cancelStatusOfTask(task.status) }, 200);
+    }
     if (held !== undefined || !SETTLED_TASK_STATES.has(task.status)) {
       const outcome = await bureau.tasks.cancel(runId);
       if (outcome.receipt !== 'rejected') return json({ runId, status: 'aborting' }, 200);
@@ -574,7 +627,22 @@ export function createAgUiMount(
       if (outcome.reason === 'owned-by-goal' || outcome.reason === 'owned-by-workflow') {
         return notFound('run', runId);
       }
+      const current = await bureau.tasks.get(runId);
+      if (current?.status === 'input-required') {
+        return json(
+          {
+            code: 'Conflict',
+            message: 'The pending approval was resolved before this run could stop.',
+          },
+          409,
+        );
+      }
     }
+    // The peer's durable record is authoritative when this process has no held task. A local
+    // task snapshot can be from the completed model turn that parked the approval, even after a
+    // peer has durably canceled that approval's run.
+    if (SETTLED_TASK_STATES.has(task.status))
+      return json({ runId, status: cancelStatusOfTask(task.status) }, 200);
     // The task had already ended.
     const ended = bureau.tasks.detail(runId);
     if (ended !== undefined) return json({ runId, status: ended.status }, 200);

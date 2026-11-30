@@ -420,6 +420,7 @@ test.describe('/hooks: the hooks list states', () => {
     test(`/agents/:agent/hooks: an active delivered hook names its approved-review event at ${width} pixels (38t)`, async ({
       page,
     }) => {
+      await page.clock.setFixedTime(SAMPLE_NOW);
       await page.setViewportSize({ width, height: 900 });
       await answerList(page, [
         listedHook({

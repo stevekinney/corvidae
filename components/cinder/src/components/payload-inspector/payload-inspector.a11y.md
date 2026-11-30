@@ -11,6 +11,7 @@ A named, read-only data card. The root is a `<div role="group">` — not a landm
 - The Fields / JSON switch is a `SegmentedControl` radio group named "<label> view". It shows disabled, not hidden, for text that is not valid JSON, and is absent when there is nothing to switch (no payload, a failed load, a payload over the size limit).
 - The Fields view is a `<dl>`: each property label is a `<dt>`, its value a `<dd>`. A nested value is a block whose label is a button with `aria-expanded` (in a tree) or plain text; its content sits in the `<dd>`. An array of objects that share keys is a real `<table>` whose caption names it ("Parts, 3 items") and whose scroll box is focusable; one that does not is a set of blocks headed "Item 1 of 3".
 - A key too long for its column is a focusable label (`tabindex="0"`) carrying a tooltip with the whole key and its length, so the full key is reachable by keyboard.
+- The one-line summary of a few short pairs wraps at the card's width and never cuts a value with an ellipsis, so every pair stays readable on a touch screen, where the `title` tooltip never shows.
 - A hidden value shows bullets that are `aria-hidden` and the word "Hidden", so the screen reader hears "Hidden" and never the value.
 - Text clamped to two lines has a Show all / Show less button with `aria-expanded` and `aria-controls`.
 - A payload still arriving shows "Receiving…" through `InlineLoading`, which announces it politely.

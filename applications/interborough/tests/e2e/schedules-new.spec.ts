@@ -594,6 +594,79 @@ test('Weekdays at 9:00 AM reads back in words and lists Tue, Wed and Thu as the 
   await checkA11y('new schedule, weekdays');
 });
 
+for (const width of [1280, 375]) {
+  test(`the captioned two-hour schedule at ${width} pixels`, async ({ page, checkA11y }) => {
+    await page.setViewportSize({ width, height: 1000 });
+    await page.clock.setFixedTime(SAMPLE_NOW);
+    await page.goto(ROUTE);
+    await choose(page, /^Release notes/);
+    const main = page.locator('main');
+    const repeats = main.getByLabel('Repeats', { exact: true });
+    const name = main.getByLabel(/^Name/);
+    await repeats.selectOption('interval');
+    const every = main.getByLabel('Every', { exact: true });
+    await every.fill('2');
+    await every.blur();
+    await expect(main.getByLabel('Unit', { exact: true })).toHaveValue('hours');
+    await expect(main.getByLabel('At', { exact: true })).toHaveCount(0);
+    await expect(main.getByRole('combobox', { name: /^Time zone/ })).toHaveCount(0);
+    await expect(main.locator('.cinder-schedule-builder__summary-text')).toHaveText(
+      'Every 2 hours.',
+    );
+    const preview = main.getByRole('list', { name: 'Next runs, counting from when you create it' });
+    await expect(preview.getByRole('listitem')).toHaveText([
+      '2 hours after you create it',
+      '4 hours after',
+      '6 hours after',
+    ]);
+    await expect(name).toHaveValue('Release notes every 2 hours');
+    await expect(footer(page)).toHaveText('Creates a schedule that starts Release notes.');
+    await captureForDesignReview(page, {
+      route: ROUTE,
+      state: 'captioned two hours',
+      source: SOURCE,
+    });
+    await checkA11y('captioned two-hour schedule');
+
+    await repeats.selectOption('daily');
+    await expect(name).toHaveValue('Release notes');
+    await repeats.selectOption('interval');
+    await name.fill('My digest');
+    await every.fill('3');
+    await every.blur();
+    await expect(preview.getByRole('listitem').first()).toHaveText('3 hours after you create it');
+    await expect(name).toHaveValue('My digest');
+  });
+
+  test(`the captioned Pacific monthly schedule at ${width} pixels`, async ({ page, checkA11y }) => {
+    await page.setViewportSize({ width, height: 1000 });
+    await page.clock.setFixedTime(SAMPLE_NOW);
+    await page.goto(ROUTE);
+    await choose(page, /^Triage inbox/);
+    const main = page.locator('main');
+    await main.getByLabel('Repeats', { exact: true }).selectOption({ label: 'Monthly on a day' });
+    await main.getByRole('combobox', { name: /^Time zone/ }).click();
+    await page.getByPlaceholder('Search time zones').fill('Los Angeles');
+    await page.getByRole('option', { name: /Los Angeles/ }).click();
+    await main.getByLabel(/^Name/).fill('Inbox check, Pacific');
+    await expect(main.locator('.cinder-schedule-builder__summary-text')).toHaveText(
+      'Monthly on the 1st at 9:00 AM Pacific time.',
+    );
+    await expect(main.locator('.cinder-schedule-builder__preview-item')).toHaveText([
+      'Tue Dec 1, 11:00 AM (9:00 AM Pacific)',
+      'Fri Jan 1, 11:00 AM (9:00 AM Pacific)',
+      'Mon Feb 1, 11:00 AM (9:00 AM Pacific)',
+    ]);
+    await expect(footer(page)).toHaveText('Creates a schedule that starts Triage inbox.');
+    await captureForDesignReview(page, {
+      route: ROUTE,
+      state: 'captioned Pacific monthly',
+      source: SOURCE,
+    });
+    await checkA11y('captioned Pacific monthly schedule');
+  });
+}
+
 test('at a phone width an interval hides At and Time zone and its preview names no zone, and a cron error sits muted under its field (06j)', async ({
   page,
   checkA11y,

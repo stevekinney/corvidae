@@ -37,7 +37,9 @@
   const cost = $derived(formatAttemptsCost(row.cost));
   // Line two as plain text, for the tooltip that carries it whole when it is cut.
   const lineTwoText = $derived(
-    [agent, count, ...(cost === undefined ? [] : [cost]), ...(phone ? [] : [check])].join('. '),
+    [agent, count, ...(!phone && cost !== undefined ? [cost] : []), ...(phone ? [] : [check])].join(
+      '. ',
+    ),
   );
 </script>
 
@@ -52,13 +54,13 @@
     title={row.cost?.partial === true ? COST_COPY.partialNote : COST_COPY.label}>{cost}</span
   >
 {/snippet}
-<!-- A phone's third and fourth lines: what the goal cost, which does not wrap onto line two at 320
-     pixels, then the check, which ends in an ellipsis. -->
+<!-- A phone's third and fourth lines: the check ends in an ellipsis, then the optional cost stays
+     out of status metadata on its own line. -->
 {#snippet phoneCheck()}
+  <span class="ib-goal-row__check" data-testid="goal-check">{check}</span>
   {#if cost !== undefined}
     <span class="ib-goal-row__cost">{@render costText()}</span>
   {/if}
-  <span class="ib-goal-row__check" data-testid="goal-check">{check}</span>
 {/snippet}
 
 <StackedListItem

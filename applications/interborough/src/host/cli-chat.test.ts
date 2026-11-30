@@ -133,6 +133,23 @@ describe('CLI chat control', () => {
         },
       },
       {
+        // COR-2861: the model is everything after the first slash, so OpenRouter's keep theirs.
+        args: [
+          'configure',
+          'thread-1',
+          '--command-id',
+          'set-openrouter',
+          '--model',
+          'openrouter/anthropic/claude-sonnet-4.5',
+        ],
+        operation: 'steer',
+        params: {
+          contextId: 'thread-1',
+          commandId: 'set-openrouter',
+          override: { provider: 'openrouter', model: 'anthropic/claude-sonnet-4.5' },
+        },
+      },
+      {
         args: ['configure', 'thread-1', '--command-id', 'set-4', '--effort', 'invalid'],
         operation: 'steer',
         params: { contextId: 'thread-1', commandId: 'set-4', effort: 'invalid' },

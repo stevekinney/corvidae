@@ -2570,6 +2570,7 @@ async function constructBureau<const D extends AgentDefinitions>(
     durableEngine,
     waitForDurableRun,
     cancelDurableRun,
+    cancelParkedToolApproval,
     listDurableRuns,
     restoreRunOwnershipAfterEvent,
     pruneStaleRunOwnership,
@@ -3868,6 +3869,7 @@ async function constructBureau<const D extends AgentDefinitions>(
         }
       },
       cancelDurable: (taskId) => cancelDurableRun(taskId),
+      cancelParkedToolApproval: (taskId) => cancelParkedToolApproval(taskId),
       // COR-1868: a child run's task is stopped by the topology that owns the child.
       cancelChild: async (child) => {
         const cancelled = await childTopology.children.cancel(child);

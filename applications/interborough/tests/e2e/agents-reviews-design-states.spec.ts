@@ -17,7 +17,11 @@
 import type { APIRequestContext, Locator, Page, Route } from '@playwright/test';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
+import {
+  SAMPLE_NOW,
+  SAMPLE_NOW_MILLISECONDS,
+  SAMPLE_TIME_ZONE,
+} from '../../fixtures/sample-now.ts';
 import { designReviewCaptureDirectory } from '../../scripts/environment-configuration.ts';
 
 import { AGENTS_COPY, AGENT_EDITOR_COPY, AGENT_PAGE_COPY } from '../../src/app/copy/agents.ts';
@@ -32,7 +36,7 @@ import {
   removeAgent,
 } from './agent-support.ts';
 import { deleteChats, newThreadId, runToEnd } from './chat-support.ts';
-import { captureForDesignReview } from './design-review-capture.ts';
+import { captureForDesignReview, nextFrame } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, loggedFailedResponse, test } from './fixtures.ts';
 import { SINGLE_MODEL_AGENT_NAME } from './model-agents.ts';
@@ -44,6 +48,7 @@ import { createWorkflowFile, removeWorkflow } from './workflow-support.ts';
 
 const WIDTHS = designReviewCaptureDirectory() === undefined ? [375, 1280] : [1280, 768, 375];
 const SOURCE = 'agents-reviews-design-states.spec.ts';
+const AGENTS_LIST_METHOD = 'bureau.agents.list';
 const settingsCopy = AGENT_PAGE_COPY.settings;
 const editorCopy = AGENT_EDITOR_COPY;
 
@@ -197,6 +202,101 @@ test('[agents-row-actions-witness] /agents shows the ready file-agent action slo
   }
 });
 
+for (const width of [1280, 375] as const) {
+  test.describe(`Agents loading at ${width}px`, () => {
+    test.use({ hasTouch: width < 640, isMobile: width < 640 });
+    test(`[agents-loading-witness] /agents reveals Status controls with its four rows at ${width}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.clock.install({ time: SAMPLE_NOW_MILLISECONDS - 1_000 });
+      await page.clock.pauseAt(SAMPLE_NOW);
+      const pending = Promise.withResolvers<void>();
+      let requests = 0;
+      await page.route('**/jsonrpc', async (route) => {
+        if (route.request().postDataJSON()?.method !== AGENTS_LIST_METHOD) {
+          await route.fallback();
+          return;
+        }
+        requests += 1;
+        await pending.promise;
+        await route.fallback();
+      });
+
+      try {
+        await page.goto(`${E2E_SHOWCASE_URL}/agents`);
+        await expect(page.getByRole('heading', { level: 1, name: 'Agents' })).toBeVisible();
+        await expect(page.getByRole('link', { name: 'New agent', exact: true })).toBeEnabled();
+        await expect.poll(() => requests).toBe(1);
+        await nextFrame(page);
+
+        const loading = page.getByTestId('agents-list-loading');
+        const list = loading.locator('.cinder-skeleton-group[data-cinder-variant="list"]');
+        await page.clock.runFor(299);
+        await expect(loading).toHaveCount(0);
+
+        await page.clock.runFor(1);
+        await expect(list.locator('.cinder-skeleton-row')).toHaveCount(4);
+        await expect(list.locator('.cinder-skeleton-row-status')).toHaveCount(4);
+        await expect(list.locator('.cinder-skeleton-title-bar')).toHaveCount(4);
+        await expect(list.locator('.cinder-skeleton-meta-bar')).toHaveCount(4);
+        await expect(list.locator('.cinder-skeleton-row-time')).toHaveCount(4);
+        if (width >= 640) {
+          await expect(loading.locator('[data-cinder-count-pending]')).toHaveCount(2);
+          for (const name of ['All', 'Available']) {
+            await expect(
+              loading.getByRole('radio', { name: new RegExp(`^${name}\\s*,\\s*loading$`) }),
+            ).toBeVisible();
+          }
+        } else {
+          const status = loading.getByRole('combobox', { name: 'Status', exact: true });
+          await expect(status).toContainText('All –');
+          const geometry = await loading.evaluate((element) => {
+            const control = element.querySelector('[role="combobox"]')!;
+            const controls = control.getBoundingClientRect();
+            const x = controls.left + controls.width / 2;
+            const y = controls.top + controls.height / 2;
+            const listBounds = element
+              .querySelector('.cinder-skeleton-group[data-cinder-variant="list"]')!
+              .getBoundingClientRect();
+            return {
+              reachesTouchArea: [-21.5, 21.5].every((offset) =>
+                control.contains(document.elementFromPoint(x, y + offset)),
+              ),
+              gap: listBounds.top - controls.bottom,
+            };
+          });
+          expect(geometry.reachesTouchArea).toBe(true);
+          expect(geometry.gap).toBeGreaterThanOrEqual(12);
+        }
+        await captureForDesignReview(page, {
+          route: '/agents',
+          state: 'list loading',
+          source: SOURCE,
+        });
+
+        await page.clock.runFor(9_699);
+        const slow = page
+          .locator('.cinder-skeleton-group[data-cinder-variant="custom"]')
+          .filter({ has: loading })
+          .locator(':scope > .cinder-skeleton-status');
+        await expect(slow.getByRole('button', { name: 'Cancel', exact: true })).toHaveCount(0);
+        await page.clock.runFor(1);
+        await expect(slow.getByText(AGENTS_COPY.stillLoading, { exact: true })).toBeVisible();
+        await expect(slow.getByRole('button', { name: 'Cancel', exact: true })).toBeEnabled();
+        await captureForDesignReview(page, {
+          route: '/agents',
+          state: 'list still loading',
+          source: SOURCE,
+        });
+      } finally {
+        pending.resolve();
+        await page.unrouteAll({ behavior: 'wait' });
+      }
+    });
+  });
+}
+
 for (const width of [375, 1280]) {
   test(`/agents/:agent/access and /agents/:agent/settings show agent limit controls at ${width} pixels`, async ({
     page,
@@ -254,6 +354,64 @@ for (const width of [375, 1280]) {
 
 for (const width of WIDTHS) {
   test.describe(`/agents design states at ${width} pixels`, () => {
+    test(`/agents/:agent/hooks keeps its loaded result and holds Edit after a refresh fails at ${width} pixels`, async ({
+      page,
+      request,
+    }) => {
+      test.skip(width !== 1280, 'The phone tab select has its own compact interaction witness.');
+      await page.setViewportSize({ width, height: 900 });
+      const agentId = uniqueLabel('stale-hooks-agent').replaceAll(' ', '-');
+      let hookId: string | undefined;
+      try {
+        await createAgentFile(request, agentId, { name: 'Stale Hooks agent' });
+        hookId = (
+          (await bureauCall(request, 'bureau.hooks.create', {
+            name: 'Stale Hooks witness',
+            events: ['review.requested'],
+            scope: { kind: 'agent', id: agentId },
+            action: { type: 'notify' },
+          })) as { id: string }
+        ).id;
+        await page.goto(`/agents/${agentId}/hooks`);
+        const hooks = page.getByTestId('agent-hooks');
+        await expect(hooks).toBeVisible();
+        const edit = page.getByRole('link', { name: 'Edit' });
+        await expect(edit).toBeVisible();
+        await expect(edit).not.toHaveAttribute('aria-disabled', 'true');
+        const retained = hooks.locator(`[data-hook="${hookId}"]`);
+        await expect(retained).toBeVisible();
+
+        await standIn(page, 'bureau.hooks.list', async (route, call) => {
+          await route.fulfill({
+            json: {
+              jsonrpc: '2.0',
+              id: call.id,
+              error: {
+                code: -32000,
+                message: 'Hooks read failed.',
+                data: { httpStatus: 500, weftCode: 'EngineFailure' },
+              },
+            },
+          });
+        });
+        await page.getByRole('tab', { name: 'Instructions' }).click();
+        await page.getByRole('tab', { name: /^Hooks/ }).click();
+
+        await expect(page.getByTestId('agent-tab-stale')).toBeVisible();
+        await expect(hooks).toBeVisible();
+        await expect(retained).toBeVisible();
+        await expect(edit).toHaveAttribute('aria-disabled', 'true');
+        await captureForDesignReview(page, {
+          route: '/agents/:agent/hooks',
+          state: 'stale Hooks retained, Edit held',
+          source: SOURCE,
+        });
+      } finally {
+        if (hookId !== undefined) await bureauCall(request, 'bureau.hooks.delete', { hookId });
+        await removeAgent(request, agentId);
+      }
+    });
+
     test(`/agents/:agent/edit, /agents/:agent/settings and /agents/:agent/access show shared agent delete states at ${width} pixels`, async ({
       page,
       request,

@@ -39,12 +39,16 @@ import { SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
 import { seedSampleWorld } from '../../fixtures/sample-world-seed.ts';
 import { seedWorkflowRevisions } from '../../fixtures/workflow-revisions.ts';
 import { seed, workflows } from '../../fixtures/workflows.ts';
-import { buildCheckoutApplication } from '../../scripts/build.ts';
+import { browserStartupDiagnostics } from '../../scripts/browser-startup-diagnostics.ts';
+import { buildApplication, PACKAGE_DIRECTORY } from '../../scripts/build.ts';
 import { browserQualification } from '../../scripts/environment-configuration.ts';
+import { readSourceInfo, UNKNOWN_COMMIT } from '../../src/host/build-info.ts';
 import { bindHome, enableDemoPlugin } from '../../src/host/demo-plugin-home.ts';
+import { processEnvironment } from '../../src/host/environment-configuration.ts';
 import { startHost, type Host } from '../../src/host/host.ts';
 import { workspacePlugins } from '../../src/host/plugins.ts';
 import { fakeProvider, writeProviderHome } from '../../src/host/stub-provider.ts';
+import { serveProblem } from '../../src/host/supervisor.ts';
 import {
   createAccessProviderResolver,
   REVIEW_REMEMBER_TOOL,
@@ -54,6 +58,7 @@ import { createBarrier, createBarrierAgents } from './barrier-agent.ts';
 import { startConnectHost, type ConnectHost } from './connect-host.ts';
 import {
   E2E_BARRIER_PORT,
+  E2E_BASE_URL,
   E2E_BUREAU_PORT,
   E2E_CANCELLATION_GRACE_PERIOD_MS,
   E2E_CANCELLING_TASK_OPERATION_ID,
@@ -71,6 +76,7 @@ import {
   E2E_PORT,
   E2E_RECONNECT_GRACE_PERIOD_MS,
   E2E_SHOWCASE_PORT,
+  E2E_SHOWCASE_URL,
   E2E_TASK_OPERATION_ID,
   isBindCollision,
 } from './e2e-constants.ts';
@@ -102,9 +108,18 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+const source = readSourceInfo(PACKAGE_DIRECTORY);
+const startup = browserStartupDiagnostics(
+  source,
+  { main: E2E_BASE_URL, showcase: E2E_SHOWCASE_URL },
+  (line) => void process.stderr.write(line),
+);
+const reportStartupPhase = startup.phase;
 let startupComplete = false;
 process.on('uncaughtExceptionMonitor', (error) => {
-  if (!startupComplete && isBindCollision(error)) {
+  if (startupComplete) return;
+  startup.interrupted('server failed');
+  if (isBindCollision(error)) {
     process.stderr.write('INTERBOROUGH_E2E_STARTUP_BIND_COLLISION\n');
   }
 });
@@ -127,8 +142,9 @@ const cleanupStartup = (): Promise<void> => {
   })();
   return startupCleanupPromise;
 };
-const handleStartupSignal = (): void => {
+const handleStartupSignal = (signal: NodeJS.Signals): void => {
   if (startupComplete) return;
+  startup.interrupted(signal);
   void cleanupStartup().then(() => process.exit(1));
 };
 process.on('SIGINT', handleStartupSignal);
@@ -139,18 +155,20 @@ process.on('SIGTERM', handleStartupSignal);
 exitWhenOrphaned();
 
 const scratch = await mkdtemp(join(tmpdir(), 'interborough-e2e-'));
-const startupStartedAt = performance.now();
-const reportStartupPhase = (phase: string): void => {
-  process.stderr.write(
-    `[e2e startup] ${phase} ${Math.round(performance.now() - startupStartedAt)}ms\n`,
-  );
-};
-const buildDirectory = join(scratch, 'build');
-reportStartupPhase('building-application');
-// Recorded with the checkout's commit, because the connect host serves it through `serve`, which
-// refuses a build that does not match the checkout.
-await buildCheckoutApplication({ outdir: buildDirectory });
-reportStartupPhase('application-built');
+const preparedBuild = processEnvironment()['INTERBOROUGH_E2E_BUILD_DIRECTORY'] || undefined;
+const buildDirectory = preparedBuild ?? join(scratch, 'build');
+if (preparedBuild === undefined) {
+  // Direct Playwright invocations still build their own application.
+  reportStartupPhase('building-application');
+  await buildApplication({ outdir: buildDirectory, source });
+  reportStartupPhase('application-built');
+} else {
+  reportStartupPhase('verifying-application-build');
+  if (source.commit === UNKNOWN_COMMIT) throw new Error('Cannot identify the browser checkout.');
+  const problem = serveProblem(buildDirectory, PACKAGE_DIRECTORY);
+  if (problem !== undefined) throw new Error(problem);
+  reportStartupPhase('application-build-verified');
+}
 
 // The host's model catalog holds a model, so the agent editor can save an agent: the home names the
 // `anthropic` provider with a fixture key in its secrets, and the provider path runs against a fake

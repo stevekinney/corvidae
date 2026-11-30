@@ -451,7 +451,7 @@ describe('the Hooks tab', () => {
     });
     landAt('/agents/researcher/hooks');
     const view = mount();
-    await view.findByText(HOOKS_COPY.agentTab.loadFailed);
+    await view.findByTestId('agent-tab-failed');
     failing = false;
     await fireEvent.click(view.getByRole('button', { name: RETRY_LABEL }));
     await view.findByRole('link', {

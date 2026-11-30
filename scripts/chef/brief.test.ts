@@ -394,7 +394,12 @@ describe('charter rules', () => {
     ['at most three rounds', agents, 'cap review at three rounds'],
     ['round one fixes every real finding', agents, 'fix every real finding in round one'],
     ['push once per round', agents, 'push once per round'],
-    ['codex reviews every push automatically', agents, 'codex reviews every push'],
+    ['one primary reviewer', agents, 'one primary reviewer'],
+    [
+      'compare corrections with the last reviewed head',
+      agents,
+      'compare corrections with the last reviewed head',
+    ],
     ['end a turn only on a state change', agents, 'end a turn only on a state change'],
     ['review-threads.ts classes --pr <n>', record, 'review-threads.ts classes --pr <n>` exits 1'],
     [

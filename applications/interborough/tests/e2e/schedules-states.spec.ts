@@ -10,7 +10,11 @@
  */
 import type { Page, Route } from '@playwright/test';
 
-import { SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
+import {
+  SAMPLE_NOW,
+  SAMPLE_NOW_MILLISECONDS,
+  SAMPLE_TIME_ZONE,
+} from '../../fixtures/sample-now.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, loggedFailedResponse, pressRecorder, test } from './fixtures.ts';
@@ -199,6 +203,71 @@ for (const width of WIDTHS) {
     release();
     await expect(main.locator('li[data-schedule]')).toHaveCount(4);
     await expect(rows).toHaveCount(0);
+  });
+}
+
+for (const width of WIDTHS) {
+  test(`a slow first schedule read offers Cancel on /schedules?status=paused at ${width} pixels`, async ({
+    page,
+    checkA11y,
+  }) => {
+    await page.clock.install({ time: SAMPLE_NOW_MILLISECONDS - 1_000 });
+    await page.clock.pauseAt(SAMPLE_NOW);
+    await page.setViewportSize({ width, height: 900 });
+    const held = Promise.withResolvers<void>();
+    const unrouteScheduleRead = await routeScheduleRead(page, async (route) => {
+      await held.promise;
+      await route.fallback().catch(() => undefined);
+    });
+    try {
+      await page.goto('/schedules?status=paused');
+      const main = page.locator('main');
+      await expect(main.getByRole('heading', { level: 1, name: 'Schedules' })).toBeVisible();
+      const status = main.locator('.cinder-skeleton-status');
+      const cancel = status.getByRole('button', { name: 'Cancel', exact: true });
+      await page.clock.runFor(300);
+      await expect(main.locator('.cinder-skeleton-row')).toHaveCount(4);
+      await expect(cancel).toHaveCount(0);
+      await page.clock.runFor(10_000);
+      await expect(status).toContainText(
+        'Still loading schedules. This is taking longer than usual.',
+      );
+      await expect(cancel).toContainClass('button-variant-ghost');
+      await expect(page.getByRole('region', { name: 'Connection problem' })).toHaveCount(0);
+      await page.clock.resume();
+      await captureForDesignReview(page, {
+        route: '/schedules?status=paused',
+        state: 'loading slow',
+        source: SOURCE,
+      });
+      await checkA11y(`schedules slow loading at ${width}px`);
+
+      await cancel.click();
+      await expect(
+        main.getByRole('heading', { level: 2, name: 'Stopped loading schedules' }),
+      ).toBeVisible();
+      await expect(page).toHaveURL(/\/schedules\?status=paused$/);
+      const filters = filterBar(page);
+      if (width >= 1024) {
+        await expect(filters.getByRole('radio', { name: 'Paused', exact: true })).toBeChecked();
+      } else {
+        await expect(filters.getByRole('combobox', { name: 'Status' })).toContainText('Paused');
+      }
+      await expect(headerCreate(page)).not.toHaveAttribute('aria-disabled', 'true');
+      await captureForDesignReview(page, {
+        route: '/schedules?status=paused',
+        state: 'stopped loading',
+        source: SOURCE,
+      });
+
+      held.resolve();
+      await unrouteScheduleRead();
+      await main.getByRole('button', { name: 'Try again' }).click();
+      await expect(main.locator('li[data-schedule]').first()).toBeVisible();
+    } finally {
+      held.resolve();
+      await unrouteScheduleRead();
+    }
   });
 }
 

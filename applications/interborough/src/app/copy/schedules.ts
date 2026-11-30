@@ -52,6 +52,11 @@ export const SCHEDULE_COPY = {
     description:
       'A schedule starts a chat or a workflow on a timetable, such as every weekday at 9:00 AM. Create one and its next runs show here.',
   },
+  /** The person stopped the first read. */
+  loadStopped: {
+    title: 'Stopped loading schedules',
+    description: 'You stopped the read, so the schedules are not shown. Nothing was changed.',
+  },
   /** The schedules could not be read, and there are none from before to show. */
   loadFailed: {
     title: 'Couldn’t load schedules',
@@ -392,6 +397,9 @@ export const SCHEDULE_COPY = {
     connectProvider: 'Connect a provider',
     whenHeading: 'When',
     whenLabel: 'Schedule',
+    intervalPreview: (amount: string, first: boolean): string =>
+      first ? `${amount} after you create it` : `${amount} after`,
+    intervalName: (workflow: string, amount: string): string => `${workflow} every ${amount}`,
     catchUpLabel: 'If Interborough was off',
     nameLabel: 'Name',
     namePlaceholder: 'For example, Daily summary',

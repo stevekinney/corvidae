@@ -32,6 +32,7 @@ import {
   chooseModel,
   openModelOptions,
   optionLabel,
+  shownModel,
 } from './agent-editor-model-support.test-support.ts';
 import Harness from './agent-editor-test-harness.test-harness.svelte';
 
@@ -488,7 +489,7 @@ describe('a new agent', () => {
     const name = await findByRole('textbox', { name: /^Name/ });
     const model = getByRole('combobox', { name: 'Model' });
     expect(name).toBeRequired();
-    expect(model).toHaveValue('');
+    expect(shownModel(model)).toBe('');
 
     await fireEvent.click(getByRole('button', { name: AGENT_EDITOR_COPY.createAction }));
     expect(await findByText(AGENT_EDITOR_COPY.newAgent.nameRequired)).not.toBeNull();

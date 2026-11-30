@@ -356,6 +356,7 @@ export const CONTRACT: Record<string, ComponentContract> = {
       description: { optional: true, type_kind: 'TSStringKeyword', default: NO_DEFAULT },
       headingLevel: { optional: true, type_kind: 'TSUnionType', default: L(3) },
       kind: { optional: true, type_kind: 'TSTypeReference', default: L('first-use') },
+      placement: { optional: true, type_kind: 'TSUnionType', default: L('content') },
       onClearFilters: { optional: true, type_kind: 'TSFunctionType', default: NO_DEFAULT },
       clearFiltersLabel: {
         optional: true,

@@ -323,6 +323,8 @@ export const AGENT_EDITOR_COPY = {
   model: {
     /** The option that stands for a provider with no key. */
     notConnected: (provider: string): string => `${provider} is not connected`,
+    /** The placeholder of the search field in the open model list. */
+    searchPlaceholder: 'Search models',
     notConnectedDescription: 'Connect it in Settings › Models to use its models.',
     /** What precedes the link to Settings › Models when a provider is not connected. */
     unconnectedLead: (providers: readonly string[]): string => {

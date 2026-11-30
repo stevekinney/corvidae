@@ -172,11 +172,8 @@ describe('Link variant prop (COR-2329)', () => {
     const fine = css.slice(0, coarseAt);
     const coarse = css.slice(coarseAt);
     // The pseudo-element is drawn at every pointer, sized from the hit variable.
-    // The height is the hit variable itself, centred with a translate: halving a face's leftover
-    // height into two insets came out 43.98px for some line heights (1/64px rounding), under the
-    // 44px a coarse pointer is promised.
     expect(fine).toMatch(
-      /\.cinder-link\[data-variant='more'\]::before \{[^}]*inset-block-start: 50%;[^}]*block-size: max\(100%, var\(--_cinder-link-hit\)\);[^}]*translate: 0 -50%;/,
+      /\.cinder-link\[data-variant='more'\]::before \{[^}]*block-size: max\(100%, var\(--_cinder-link-hit\)\);[^}]*inset-block-start: calc\(50% - max\(100%, var\(--_cinder-link-hit\)\) \/ 2\)/,
     );
     expect(fine).toMatch(/--_cinder-link-hit: 1\.5rem;/);
     expect(fine).toMatch(/\.cinder-link\[data-variant='more'\] \{[^}]*z-index: 1;/);

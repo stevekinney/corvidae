@@ -498,8 +498,7 @@ test.describe('Health › Storage on the sample world', () => {
 
     // A chosen group and typed text that part ways match nothing.
     await main.getByLabel('Group', { exact: true }).selectOption({ label: 'Chat sessions' });
-    // COR-2023 words the empty state by the prefix that matched nothing ("No keys start with
-    // “audit:v1:”"), where it said "No keys match" before.
+    // The empty state names the prefix still in the search box (COR-2023, 41a04a9262).
     await expect(
       main.getByRole('heading', { name: 'No keys start with “audit:v1:”' }),
     ).toBeVisible();

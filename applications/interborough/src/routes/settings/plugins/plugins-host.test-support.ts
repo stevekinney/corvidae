@@ -35,6 +35,8 @@ export type PluginFixture = {
   problems?: PluginStanding['problems'];
   /** Whether the plugin applies a configuration change at once, so it never waits for a restart. */
   liveConfiguration?: boolean;
+  /** Whether enabling or disabling this plugin applies at once, so it never waits for a restart. */
+  liveEnabled?: boolean;
 };
 
 /** What the stand-in holds and how it answers. */
@@ -128,7 +130,7 @@ function standingOf(host: FakePluginHost, plugin: PluginFixture): PluginStanding
     running: { enabled: loadedEnabled, configuration: loadedConfiguration },
     secrets,
     restartRequired:
-      stored.enabled !== loadedEnabled ||
+      (plugin.liveEnabled !== true && stored.enabled !== loadedEnabled) ||
       (plugin.liveConfiguration !== true &&
         JSON.stringify(stored.configuration) !== JSON.stringify(loadedConfiguration)),
   };
@@ -291,6 +293,7 @@ export function installFakePluginHost(
         ? (Reflect.get(record, 'configuration') ?? {})
         : current.configuration,
     };
+    if (plugin.liveEnabled === true) plugin.enabled = host.stored[name].enabled;
     return Response.json({
       plugin: name,
       enabled: host.stored[name].enabled,

@@ -23,7 +23,8 @@
 // within `AGENT_QUIET_MILLISECONDS`. It reads `origin/<default>` as last fetched (`--remove`
 // fetches first). A live
 // process in the listing is one whose working directory is inside the worktree, seen by one
-// host-wide `lsof` that shows only the running user's processes. In an unlocked worktree whose
+// host-wide process listing (`scripts/process-paths.ts`) that shows only the processes the running
+// user can read. In an unlocked worktree whose
 // branch was squash-merged (`changes-in-default`), which is finished, `--remove` ends the processes
 // left inside it (`endProcessesInside`); in a locked worktree it never does, and one whose tip is a
 // commit of the default branch looks like a worktree a session has just created, so a live
@@ -68,6 +69,13 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { basename, dirname, isAbsolute, join, resolve, sep } from 'node:path';
+import {
+  isInsideDirectory,
+  type ProcessPaths,
+  type ProcessPathsReader,
+  ProcessPathsUnavailable,
+  readProcessPaths,
+} from '../process-paths.ts';
 import { ancestorsOf } from '../run-exclusively.ts';
 import { readLedgerHeads } from './delivery-ledger.ts';
 import { findWorktreeProcesses, ProbeError } from './leftovers.ts';
@@ -167,6 +175,8 @@ export interface WorktreeDependencies {
   endProcesses?: EndProcessesDependencies;
   /** The clock, in milliseconds since the epoch; tests set time instead of waiting. */
   now?: () => number;
+  /** The process listing; tests substitute a fixed one so they never read the real host. */
+  readProcessPaths?: ProcessPathsReader;
 }
 
 /** An Agent-locked worktree used within this long is kept: its agent may be between tool calls. */
@@ -194,6 +204,7 @@ function resolveDependencies(
     runner,
     checkout: partial.checkout ?? resolveMainCheckout(runner),
     now: partial.now ?? Date.now,
+    readProcessPaths: partial.readProcessPaths ?? readProcessPaths,
   };
 }
 
@@ -419,7 +430,7 @@ export function removeWorktree(
   options: RemoveOptions,
   partial: Partial<WorktreeDependencies> = {},
 ): RemoveResult {
-  const { runner, checkout } = resolveDependencies(partial);
+  const { runner, checkout, readProcessPaths: readPaths } = resolveDependencies(partial);
   const config = loadRepositoryConfig(options.configPath);
   const roots = acceptedRoots(config, checkout, options.provider);
   const listing = git(runner, checkout, 'worktree', 'list', '--porcelain');
@@ -503,18 +514,22 @@ export function removeWorktree(
     // Never in a locked worktree: an Agent lock names a live session, so a process inside means
     // its worker is still running, and it refuses the removal below instead.
     if (options.endProcesses === true && !entry.locked && reasons.length === 0) {
-      ended = endProcessesInside(path, runner, partial.endProcesses);
+      ended = endProcessesInside(path, runner, {
+        readProcessPaths: readPaths,
+        ...partial.endProcesses,
+      });
     }
     // Then every open file, not only working directories: an editor or a server holding a file
     // inside still refuses the removal.
-    const holders = findWorktreeProcesses(path, runner);
+    const holders = findWorktreeProcesses(path, runner, process.pid, readPaths);
     if (holders.length > 0) {
       reasons.push(
         `processes are inside it: ${holders.map((item) => `${item.pid} ${item.command}`).join(', ')}`,
       );
     }
   } catch (error) {
-    // An `lsof` that could not run proves nothing about the worktree, so it blocks the removal.
+    // A process listing that could not be read proves nothing about the worktree, so it blocks
+    // the removal.
     if (!(error instanceof ProbeError)) throw error;
     reasons.push(`it could not be checked for processes (${error.message})`);
   }
@@ -563,7 +578,7 @@ export function removeWorktree(
   return { path, branch, remoteDeleted, ended };
 }
 
-/** A process and its working directory, from `lsof -d cwd`. */
+/** A process and its working directory, from the host's process listing. */
 export interface WorkingDirectoryProcess {
   pid: number;
   command: string;
@@ -572,28 +587,34 @@ export interface WorkingDirectoryProcess {
 
 /**
  * The processes whose working directory is `root` or inside it, less `exclude`. `root` must be
- * resolved, as `lsof` prints resolved paths. A sibling that only shares the prefix (`/w/a-1` beside
- * `/w/a-10`) is not inside.
+ * resolved, as the kernel reports resolved paths. A sibling that only shares the prefix (`/w/a-1`
+ * beside `/w/a-10`) is not inside.
  */
 export function processesInside(
   root: string,
   processes: readonly WorkingDirectoryProcess[],
   exclude: ReadonlySet<number> = new Set(),
 ): WorkingDirectoryProcess[] {
-  return processes.filter(
-    (item) => !exclude.has(item.pid) && (item.cwd === root || item.cwd.startsWith(root + sep)),
-  );
+  return processes.filter((item) => !exclude.has(item.pid) && isInsideDirectory(item.cwd, root));
 }
 
-/** Every process's working directory, from one host-wide `lsof`; `undefined` when it failed. */
-function workingDirectories(runner: Runner): WorkingDirectoryProcess[] | undefined {
-  const open = runner(['lsof', '-w', '-a', '-d', 'cwd', '-F', 'pcn']);
-  if (open.code !== 0 && open.stdout.trim() === '') return undefined;
-  return [...lsofOpenFiles(open.stdout)].map((file) => ({
-    pid: file.pid,
-    command: file.command,
-    cwd: file.name,
-  }));
+/**
+ * Every readable process's working directory, from one host-wide listing; `undefined` when the
+ * listing could not be read or trusted.
+ */
+function workingDirectories(readPaths: ProcessPathsReader): WorkingDirectoryProcess[] | undefined {
+  let listing: ProcessPaths[];
+  try {
+    listing = readPaths();
+  } catch (error) {
+    if (error instanceof ProcessPathsUnavailable) return undefined;
+    throw error;
+  }
+  return listing.flatMap((item) =>
+    item.workingDirectory === undefined
+      ? []
+      : [{ pid: item.pid, command: item.command, cwd: item.workingDirectory }],
+  );
 }
 
 export interface EndProcessesDependencies {
@@ -606,6 +627,8 @@ export interface EndProcessesDependencies {
    * unreadable process table. Absent, it is read with the runner's `ps`.
    */
   parents?: ReadonlyMap<number, number> | undefined;
+  /** The process listing; absent, the host's. */
+  readProcessPaths?: ProcessPathsReader;
 }
 
 const endGraceMs = 3000;
@@ -644,7 +667,7 @@ function signalProcess(pid: number, signal: NodeJS.Signals): void {
  * `bun test` lived for ten hours): SIGTERM, then SIGKILL to whatever a fresh listing still shows
  * inside after a grace. Every signal goes only to a pid that the listing just taken shows inside,
  * and never to this process or its ancestors. Resolves to the processes it signalled; throws
- * `ProbeError` when `lsof` cannot list.
+ * `ProbeError` when the process listing cannot be read or trusted.
  */
 export function endProcessesInside(
   path: string,
@@ -659,9 +682,10 @@ export function endProcessesInside(
     );
   const send = dependencies.signal ?? signalProcess;
   const sleep = dependencies.sleep ?? ((milliseconds: number) => Bun.sleepSync(milliseconds));
+  const readPaths = dependencies.readProcessPaths ?? readProcessPaths;
   const inside = (): WorkingDirectoryProcess[] => {
-    const all = workingDirectories(runner);
-    if (all === undefined) throw new ProbeError(`lsof could not list working directories`);
+    const all = workingDirectories(readPaths);
+    if (all === undefined) throw new ProbeError(`could not list working directories`);
     return processesInside(root, all, exclude);
   };
   const ended = new Map<number, WorkingDirectoryProcess>();
@@ -693,7 +717,7 @@ export interface StaleEntry {
   /** `undefined` when `git status` failed. */
   clean: boolean | undefined;
   locked: boolean;
-  /** Processes whose working directory is inside it; `undefined` when `lsof` could not answer. */
+  /** Processes whose working directory is inside it; `undefined` when the listing failed. */
   processes: number | undefined;
   delivered: boolean;
   deliveredBy: DeliveredBy;
@@ -717,17 +741,6 @@ export interface StaleResult {
   refused: { path: string; reason: string }[];
   /** What could not be read (for example `gh`), so a narrower answer is never silent. */
   notes: string[];
-}
-
-/** Every `n` (file name) line of an `lsof -F pcn` listing, with the pid and command that opened it. */
-function* lsofOpenFiles(stdout: string): Generator<{ pid: number; command: string; name: string }> {
-  let pid = 0;
-  let command = '';
-  for (const line of stdout.split('\n')) {
-    if (line.startsWith('p')) pid = Number(line.slice(1));
-    else if (line.startsWith('c')) command = line.slice(1);
-    else if (line.startsWith('n')) yield { pid, command, name: line.slice(1) };
-  }
 }
 
 /**
@@ -965,7 +978,12 @@ export function staleWorktrees(
   options: StaleOptions,
   partial: Partial<WorktreeDependencies> = {},
 ): StaleResult {
-  const { runner, checkout, now: clock } = resolveDependencies(partial);
+  const {
+    runner,
+    checkout,
+    now: clock,
+    readProcessPaths: readPaths,
+  } = resolveDependencies(partial);
   const config = loadRepositoryConfig(options.configPath);
   const roots = acceptedRoots(config, checkout, undefined);
   if (options.remove) {
@@ -982,20 +1000,19 @@ export function staleWorktrees(
       roots.some((root) => isUnder(root, realpath(entry.path))),
   );
 
-  // One `lsof` for the host, for working directories only, rather than one per worktree: a
-  // directory scan of each worktree's `node_modules` takes minutes across hundreds of them, and a
-  // host-wide listing of every open file about twenty seconds on a loaded host. `remove` re-checks
-  // each candidate for open files with its own `+D` scan.
-  const open = runner(['lsof', '-w', '-a', '-d', 'cwd', '-F', 'pcn']);
-  const probed = open.code === 0 || open.stdout.trim() !== '';
+  // One host-wide listing of working directories, rather than open files per worktree: the
+  // listing of every open and mapped file takes seconds on a busy host. `remove` re-checks each
+  // candidate for open files with its own listing.
+  const working = workingDirectories(readPaths);
+  const probed = working !== undefined;
   const holders = new Map<string, Set<number>>();
   if (probed) {
     const resolved = candidates.map((entry) => ({ entry, root: realpath(entry.path) }));
-    for (const file of lsofOpenFiles(open.stdout)) {
-      if (file.pid === process.pid) continue;
+    for (const item of working) {
+      if (item.pid === process.pid) continue;
       for (const { entry, root } of resolved) {
-        if (file.name === root || file.name.startsWith(root + sep)) {
-          holders.set(entry.path, (holders.get(entry.path) ?? new Set()).add(file.pid));
+        if (isInsideDirectory(item.cwd, root)) {
+          holders.set(entry.path, (holders.get(entry.path) ?? new Set()).add(item.pid));
           break;
         }
       }

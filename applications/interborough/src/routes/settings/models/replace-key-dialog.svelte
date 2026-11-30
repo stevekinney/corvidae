@@ -6,12 +6,12 @@
    * key is worded at the field and nothing is saved. The key sequence lives in
    * `key-flow.svelte.ts`; the saved key is never shown.
    */
-  import { Button, Callout, InlineLoading, Input, Modal } from '@lostgradient/cinder';
+  import { Button, Callout, InlineLoading, Input, Link, Modal } from '@lostgradient/cinder';
   import { useQueryClient } from '@tanstack/svelte-query';
 
   import { MODELS_COPY } from '../../../app/copy/models.ts';
   import { showToast } from '../../../app/toast-host.svelte';
-  import { providerDisplayName } from './format-model.ts';
+  import { providerCreditsPage, providerDisplayName } from './format-model.ts';
   import { KeyFlow } from './key-flow.svelte.ts';
   import { markConnected, refreshAfterKeyChange } from './provider-cache.ts';
 
@@ -37,6 +37,7 @@
   });
 
   const displayName = $derived(provider === null ? '' : providerDisplayName(provider));
+  const creditsPage = $derived(provider === null ? undefined : providerCreditsPage(provider));
   const open = $derived(provider !== null);
 
   $effect(() => {
@@ -82,6 +83,18 @@
       />
       {#if flow.busy}
         <InlineLoading status="active" description={copy.testing} />
+      {/if}
+      {#if flow.notice !== ''}
+        <Callout variant="warning" data-testid="provider-replace-notice">
+          <p class="ib-replace__failure">{flow.notice}</p>
+          {#if creditsPage !== undefined}
+            <p class="ib-replace__failure">
+              <Link href={creditsPage} external underline="always"
+                >{MODELS_COPY.connectDialog.addCredits}</Link
+              >
+            </p>
+          {/if}
+        </Callout>
       {/if}
       {#if flow.failure !== ''}
         <Callout variant="danger" data-testid="provider-replace-failure">

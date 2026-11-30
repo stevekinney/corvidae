@@ -372,6 +372,37 @@ function completedJobs(
 }
 
 /**
+ * The failed jobs of a failed attempt, or nothing when the jobs cannot be read, a job was cancelled
+ * or unfinished, or no job failed: a run whose failure is unexplained is never covered.
+ */
+function failedJobsOf(
+  raw: RawCommandTransport,
+  request: CiEvidenceRequest,
+  runId: number,
+  attempt: number,
+): { failedJobs?: string[] } {
+  try {
+    const current = pages(
+      raw,
+      request.repository,
+      `actions/runs/${runId}/attempts/${attempt}/jobs`,
+      'jobs',
+    );
+    const records = completedJobs(raw, request, runId, attempt, current);
+    const failed = records.filter((job) => ['failure', 'timed_out'].includes(text(job.conclusion)));
+    const settled = records.every(
+      (job) =>
+        text(job.status) === 'completed' &&
+        ['failure', 'timed_out', 'success', 'skipped'].includes(text(job.conclusion)),
+    );
+    if (!settled || failed.length === 0) return {};
+    return { failedJobs: failed.map((job) => text(job.name)).toSorted() };
+  } catch {
+    return {};
+  }
+}
+
+/**
  * Authenticated `gh` implementation for the durable CI evidence provider. A run becomes usable
  * only after its attempt-scoped receipt artifact binds the requested identity to local Git data.
  */
@@ -422,7 +453,8 @@ export function createGitHubCiEvidenceProvider(
         throw new CiEvidenceError('authenticated CI run details changed during collection');
       if (runDetail.status !== 'completed') return { state: 'pending', id, attempt };
       if (runDetail.conclusion === 'cancelled') return { state: 'canceled', id, attempt };
-      if (runDetail.conclusion !== 'success') return { state: 'failed', id, attempt };
+      if (runDetail.conclusion !== 'success')
+        return { state: 'failed', id, attempt, ...failedJobsOf(raw, request, id, attempt) };
       const metadata = transport.artifact(id, `ci-evidence-receipt-${attempt}`);
       if (!metadata.present || metadata.expired || metadata.id === undefined)
         throw new CiEvidenceError('authenticated CI run has no usable receipt artifact');
@@ -535,7 +567,7 @@ export function createGitHubCiEvidenceProvider(
     findRuns,
     async findAutomaticPullRequestRuns(
       request: AutomaticPullRequestEvidenceRequest,
-    ): Promise<CiEvidenceRun[]> {
+    ): Promise<CiEvidenceObservation[]> {
       if (request.repository !== options.repository)
         throw new CiEvidenceError('CI evidence request repository differs from provider');
       const candidates = pages(
@@ -552,12 +584,21 @@ export function createGitHubCiEvidenceProvider(
           pullRequestIdentity(run)?.head === request.candidate &&
           pullRequestIdentity(run)?.base === request.base,
       );
-      const runs = new Map<number, CiEvidenceRun>();
+      const runs = new Map<number, CiEvidenceObservation>();
       for (const candidate of candidates) {
         const id = integer(candidate.id);
         const attempt = integer(candidate.run_attempt);
         if (id === undefined || id < 1 || attempt === undefined || attempt < 1)
           throw new CiEvidenceError('authenticated CI run has invalid identity');
+        // The workflow listing is fresh on every call. Avoid caching a queued run's details.
+        if (
+          ['queued', 'in_progress', 'pending', 'requested', 'waiting'].includes(
+            text(candidate.status),
+          )
+        ) {
+          runs.set(id, { state: 'pending', id, attempt });
+          continue;
+        }
         const detail = transport.run(id);
         if (
           detail.repository !== request.repository ||

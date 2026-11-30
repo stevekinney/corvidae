@@ -48,7 +48,13 @@ export interface RunCostBudget {
 /** The sum of the cost components a run has accumulated; `0` for a run with no priced request. */
 export function totalAccumulatedCost(cost: AccumulatedCost | undefined): number {
   if (cost === undefined) return 0;
-  return cost.promptCost + cost.completionCost + cost.cacheWriteCost + cost.cacheReadCost;
+  return (
+    cost.promptCost +
+    cost.completionCost +
+    cost.cacheWriteCost +
+    cost.cacheReadCost +
+    (cost.reportedCost ?? 0)
+  );
 }
 
 /**

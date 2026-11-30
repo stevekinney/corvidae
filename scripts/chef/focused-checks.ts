@@ -4,19 +4,24 @@
 // reassembling the list from prose.
 //
 // Usage:
-//   bun scripts/chef/focused-checks.ts [--base <rev>] [--json] [--dry-run]
+//   bun scripts/chef/focused-checks.ts [--base <rev>] [--json] [--dry-run] [--no-tests] [--pull-request]
+//
+// `--no-tests` drops both test tiers and keeps the format, lint and type-check steps: the local
+// half of the `fast-track` skill, matching what the `fast-track` label leaves running in CI.
 //
 // The changed set is every path that differs from the merge base with `--base` (default
 // `origin/main`): committed, staged, unstaged and untracked. The plan, in order:
 //   prettier        bunx prettier --check on the changed files that still exist
-//   lint:root       bun run lint:root, always
+//   lint:root       bun run lint:root. With --pull-request, leave it to hosted CI for routine diffs.
 //   typecheck:root  bun run typecheck:root, when a changed file is at the root or under scripts/
 //   turbo           bunx turbo run lint typecheck, filtered to each changed workspace and its
 //                   dependents (`--filter=...name`) (typecheck:root and turbo run under `scripts/host-slots.ts`, one and two pool
 //                   slots, waiting at most five minutes for them, then `not run locally: pool busy`)
 //   tests           the direct tests only (owner decision, 2026-11-16): each changed
 //                   `*.test.ts` file, and the test files beside each changed source file (same
-//                   directory, same stem). Never `affected-tests.ts`'s dependency graph, which
+//                   directory, same stem), plus the fast-lane tests `scripts/computed-path-tests.ts`
+//                   lists for the changed paths, which read files by a path no sibling or import
+//                   names. Never `affected-tests.ts`'s dependency graph, which
 //                   hung over 60 minutes per run on the shared pool. The selection is written as a
 //                   manifest that narrows each workspace's own `test` lane (`tests`) and the root
 //                   `test:self` lane (`tests:root`).
@@ -76,6 +81,7 @@ import {
   poolBusyExitCode,
   poolWaitVariable,
 } from '../bun-test-pool.ts';
+import { computedPathTests } from '../computed-path-tests.ts';
 import { terminateProcessGroup } from '../run-exclusively.ts';
 import { directoryGlob, workspaceParentDirectories } from '../workspace-directories.ts';
 import {
@@ -125,6 +131,7 @@ export interface PlanInput {
   existing: readonly string[];
   workspaces: readonly WorkspaceReference[];
   base: string;
+  pullRequest?: boolean;
   /** The direct tests' manifest, written by the caller; absent when no test is selected. */
   direct?: DirectSelection | undefined;
 }
@@ -191,14 +198,22 @@ export function documentGuardTests(
  * the test files beside each changed source file, in its directory and with its stem
  * (`a.ts` selects `a.test.ts`, `a.slow.test.ts` and `a.integration.test.ts`). The import graph is
  * never read. A changed governed document also selects the `scriptTests` that name it
- * (`documentGuardTests`). A path that no longer exists selects nothing. Pure given its inputs.
+ * (`documentGuardTests`). Of `testPaths`, the repository's test files, it also selects the
+ * fast-lane tests `computedPathTests` lists for the change: a test that reads files by a path it
+ * computes has no sibling to find it, so without the list a change to what it reads lands with
+ * that test unrun (on 2026-11-29 a Cinder props change left `api-contract.test.ts` red on five
+ * `main` runs). A path that no longer exists selects nothing. Pure given its inputs.
  */
 export function directTests(
   changed: readonly string[],
   exists: (path: string) => boolean,
   scriptTests: ReadonlyMap<string, string> = new Map(),
+  testPaths: Iterable<string> = [],
 ): string[] {
   const selected = new Set<string>();
+  for (const { path } of computedPathTests(changed, testPaths))
+    if (!ISOLATED_SUFFIXES.some((suffix) => path.endsWith(suffix)) && exists(path))
+      selected.add(path);
   for (const test of documentGuardTests(changed.filter(exists), scriptTests))
     if (exists(test)) selected.add(test);
   for (const path of changed) {
@@ -307,8 +322,17 @@ export function planSteps(input: PlanInput): PlannedStep[] {
       name: 'prettier',
       command: ['bunx', 'prettier', '--check', '--ignore-unknown', ...input.existing],
     });
-  steps.push({ name: 'lint:root', command: ['bun', 'run', 'lint:root'] });
-  if (input.changed.some(touchesRootTypecheck))
+  const rootTypecheck = input.changed.some(
+    (path) =>
+      touchesRootTypecheck(path) &&
+      !(input.pullRequest === true && !path.includes('/') && path.endsWith('.md')),
+  );
+  const rootChange =
+    rootTypecheck ||
+    input.changed.some((path) => path.startsWith('.github/') || path.startsWith('configuration/'));
+  if (input.pullRequest !== true || rootChange)
+    steps.push({ name: 'lint:root', command: ['bun', 'run', 'lint:root'] });
+  if (rootTypecheck)
     steps.push({
       name: 'typecheck:root',
       command: [...pooled(1), 'bun', 'run', 'typecheck:root'],
@@ -486,6 +510,11 @@ export function readScriptTests(root: string): Map<string, string> {
   return tests;
 }
 
+/** Every tracked `*.test.ts` file, repository-relative. */
+function readTestPaths(runner: Runner, root: string): string[] {
+  return gitLines(runner, root, ['ls-files', '--', '*.test.ts']);
+}
+
 export interface StepResult {
   name: string;
   command: string;
@@ -541,6 +570,8 @@ export interface FocusedDependencies {
   fixtureSpecs?: (root: string) => ReadonlyMap<string, string>;
   /** Each `*.test.ts` file under `scripts/` and its source, which a governed document change reads. */
   scriptTests?: (root: string) => ReadonlyMap<string, string>;
+  /** Every tracked test file, which the computed-path rules select from. */
+  testPaths?: (root: string) => string[];
   /** Progress lines; standard error by default. */
   log?: (line: string) => void;
 }
@@ -658,7 +689,13 @@ export function broaderObligations(browserTests: readonly string[]): string[] {
 /** Plan, and unless `dryRun`, run the focused checks for the change at `root`. */
 export async function runChecks(
   root: string,
-  options: { base: string; json: boolean; dryRun: boolean },
+  options: {
+    base: string;
+    json: boolean;
+    dryRun: boolean;
+    noTests?: boolean;
+    pullRequest?: boolean;
+  },
   dependencies: FocusedDependencies = {},
 ): Promise<FocusedResult> {
   const runner = dependencies.runner ?? defaultRunner;
@@ -710,10 +747,17 @@ export async function runChecks(
   );
   if (fixtureAdvice !== undefined) warnings.push(fixtureAdvice);
 
+  let testPaths: string[];
+  try {
+    testPaths = (dependencies.testPaths ?? ((at: string) => readTestPaths(runner, at)))(root);
+  } catch (error) {
+    return failure(`focused-checks: could not list the test files (${describeError(error)}).`);
+  }
   const candidates = directTests(
     changed,
     exists,
     (dependencies.scriptTests ?? readScriptTests)(root),
+    [...testPaths, ...changed],
   );
   const browserTests = candidates.filter(
     (path) =>
@@ -725,7 +769,7 @@ export async function runChecks(
     workspaces,
   );
   const direct: DirectSelection | undefined =
-    selected === undefined
+    selected === undefined || options.noTests === true
       ? undefined
       : {
           digest: (dependencies.writeSelection ?? writeManifest)(selected.manifest, root),
@@ -740,12 +784,15 @@ export async function runChecks(
     workspaces,
     base,
     direct,
+    pullRequest: options.pullRequest === true,
   });
   if (browserTests.length > 0)
     warnings.push(
       `${browserTests.join(', ')} launch a browser, which workers never run on the host, so no lane runs them; only the full \`main.yml\` CI run does.`,
     );
   const broader = broaderObligations(browserTests);
+  if (options.pullRequest && !steps.some((step) => step.name === 'lint:root'))
+    broader.unshift('lint:root on the pull request must pass before merging.');
   const results: StepResult[] = [];
   for (const step of steps) {
     const command = step.command.join(' ');
@@ -822,15 +869,22 @@ export async function run(
   dependencies: FocusedDependencies = {},
   root?: string,
 ): Promise<FocusedResult> {
-  const parsed = parseOptions(argv, { values: ['base'], flags: ['json', 'dry-run'] });
+  const parsed = parseOptions(argv, {
+    values: ['base'],
+    flags: ['json', 'dry-run', 'no-tests', 'pull-request'],
+  });
   if (parsed.positionals.length > 0)
-    throw new UsageError('Usage: focused-checks.ts [--base <rev>] [--json] [--dry-run]');
+    throw new UsageError(
+      'Usage: focused-checks.ts [--base <rev>] [--json] [--dry-run] [--no-tests] [--pull-request]',
+    );
   return runChecks(
     root ?? worktreeRoot(dependencies.runner ?? defaultRunner),
     {
       base: parsed.values['base'] ?? 'origin/main',
       json: parsed.flags.has('json'),
       dryRun: parsed.flags.has('dry-run'),
+      noTests: parsed.flags.has('no-tests'),
+      pullRequest: parsed.flags.has('pull-request'),
     },
     dependencies,
   );

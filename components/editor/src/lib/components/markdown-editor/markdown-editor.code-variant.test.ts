@@ -54,6 +54,42 @@ describe('MarkdownEditor raw mode composes Textarea variant="code"', () => {
     }
   });
 
+  test('an opted-in source backdrop highlights headings and inline code without changing source', () => {
+    try {
+      const source = '## Role\nUse `lookup_order` before replying.';
+      const { container } = render(MarkdownEditor, {
+        props: {
+          id: 'highlighted-source-editor',
+          label: 'Instructions',
+          mode: 'source',
+          toolbarEnabled: false,
+          sourceHighlighting: true,
+          value: source,
+        },
+      });
+
+      const backdrop = requiredInstance(
+        container.querySelector('.markdown-editor-source-highlight'),
+        HTMLDivElement,
+      );
+      expect(backdrop.textContent).toBe(source);
+      expect(backdrop.querySelector('[data-markdown-source-token="heading"]')?.textContent).toBe(
+        'Role',
+      );
+      expect(backdrop.querySelector('[data-markdown-source-token="code"]')?.textContent).toBe(
+        'lookup_order',
+      );
+      expect(
+        requiredInstance(
+          container.querySelector('textarea.markdown-editor.source-mode'),
+          HTMLTextAreaElement,
+        ).value,
+      ).toBe(source);
+    } finally {
+      cleanup();
+    }
+  });
+
   test('typing in raw mode propagates up through both bind:value layers to the component API', async () => {
     // `value` now flows MarkdownEditor.value <-bind:-> Textarea.value
     // <-bind:-> native textarea.value — a second $bindable layer where

@@ -16,19 +16,36 @@ import { describe, expect, it } from 'bun:test';
 
 import { createBureau } from './create-bureau';
 import type { AgentDefinitions } from './agent-catalog';
-import { waitUntil } from '@lostgradient/testing/wait-until';
+import type { Bureau } from './bureau-types/facade';
 import { MemoryStorage } from '@lostgradient/storage';
+import { pollUntil } from './schedule-fire-fixtures.test-support';
 import { createSqliteStorageFixture } from './test/storage-fixtures';
 
-// A schedule fire is driven by Weft's poller on real elapsed time, which is why
-// this file is a slow lane: nothing here can run faster than the schedule's
-// own one-second interval.
+// Each schedule fires when the test ticks it with `maintain`, not on the scheduler poller's
+// real elapsed time; the poller itself is covered in `schedule-fire.slow.test.ts`.
 
 const generate: GenerateFunction = async () => ({ content: 'acknowledged', toolCalls: [] });
 
-async function waitForReal(condition: () => boolean): Promise<true> {
-  await waitUntil(condition, { message: 'waitForReal' });
+/** The options every Bureau here shares: durable, and maintained only by hand. */
+const MANUAL = {
+  durable: true,
+  maintenance: 'manual',
+  durableOwnership: { ownership: 'none' },
+} as const;
+
+async function until(condition: () => boolean, what: string): Promise<true> {
+  await pollUntil(() => (condition() ? true : undefined), what);
   return true;
+}
+
+/** Ticks `scheduleId`'s next occurrence, so the schedule fires once. */
+async function tick(bureau: Bureau, scheduleId: string): Promise<void> {
+  const schedule = await bureau.schedules.get(scheduleId);
+  const occurrence = schedule?.nextFireAt;
+  if (occurrence === null || occurrence === undefined) {
+    throw new Error(`Schedule ${scheduleId} has no next occurrence.`);
+  }
+  await bureau.maintain(occurrence);
 }
 
 async function openBureau() {
@@ -41,7 +58,7 @@ async function openBureau() {
       }),
     },
     storage: new MemoryStorage(),
-    durable: true,
+    ...MANUAL,
   });
 }
 
@@ -81,11 +98,12 @@ describe('the owner of a schedule and of its fires (COR-718)', () => {
       const summary = await bureau.schedules.create({
         agentName: 'default',
         input: 'tick',
-        spec: '1s',
+        spec: '1m',
         principal: 'api-key:alice',
       });
+      await tick(bureau, summary!.id);
 
-      expect(await waitForReal(() => completed.length >= 1)).toBe(true);
+      expect(await until(() => completed.length >= 1, 'the fire to finish')).toBe(true);
       await bureau.schedules.cancel(summary!.id);
       const fire = completed[0]!;
 
@@ -118,10 +136,11 @@ describe('the owner of a schedule and of its fires (COR-718)', () => {
       const summary = await bureau.schedules.create({
         agentName: 'default',
         input: 'tick',
-        spec: '1s',
+        spec: '1m',
       });
+      await tick(bureau, summary!.id);
 
-      expect(await waitForReal(() => completed.length >= 1)).toBe(true);
+      expect(await until(() => completed.length >= 1, 'the fire to finish')).toBe(true);
       await bureau.schedules.cancel(summary!.id);
 
       expect(await bureau.ownerOf({ kind: 'run', id: completed[0]!.runId })).toBe(
@@ -136,18 +155,19 @@ describe('the owner of a schedule and of its fires (COR-718)', () => {
     const bureau = await openBureau();
     try {
       const run = await bureau.tasks.start('default', 'mine', { principal: 'api-key:bob' });
-      await waitForReal(() => bureau.tasks.detail(run.id)?.status !== 'running');
+      await until(() => bureau.tasks.detail(run.id)?.status !== 'running', 'the run to finish');
       const failed: string[] = [];
       bureau.addEventListener('schedule.failed', (event) => failed.push(event.runId));
       const summary = await bureau.schedules.create({
         agentName: 'default',
         input: 'tick',
-        spec: '1s',
+        spec: '1m',
         sessionId: run.contextId,
         principal: 'api-key:alice',
       });
+      await tick(bureau, summary!.id);
 
-      expect(await waitForReal(() => failed.length >= 1)).toBe(true);
+      expect(await until(() => failed.length >= 1, 'the fire to finish')).toBe(true);
       await bureau.schedules.cancel(summary!.id);
       const session = await bureau.contexts.get(run.contextId);
       expect(session?.metadata[SESSION_OWNER_METADATA_KEY]).toBe('api-key:bob');
@@ -187,7 +207,7 @@ describe('the owner of a schedule and of its fires (COR-718)', () => {
           }),
         },
         storage: pathFixture.storage,
-        durable: true,
+        ...MANUAL,
       });
     const first = await open();
     let second: Awaited<ReturnType<typeof open>> | undefined;
@@ -197,10 +217,11 @@ describe('the owner of a schedule and of its fires (COR-718)', () => {
       const summary = await first.schedules.create({
         agentName: 'default',
         input: 'tick',
-        spec: '1s',
+        spec: '1m',
         principal: 'api-key:alice',
       });
-      expect(await waitForReal(() => completed.length >= 1)).toBe(true);
+      await tick(first, summary!.id);
+      expect(await until(() => completed.length >= 1, 'the fire to finish')).toBe(true);
       await first.schedules.cancel(summary!.id);
       const fireRunId = completed[0]!.runId;
       await first.dispose();
@@ -236,7 +257,7 @@ describe('the owner of a schedule and of its fires (COR-718)', () => {
         }),
       },
       storage: new MemoryStorage(),
-      durable: true,
+      ...MANUAL,
     });
     try {
       const failed: string[] = [];
@@ -244,10 +265,11 @@ describe('the owner of a schedule and of its fires (COR-718)', () => {
       const summary = await bureau.schedules.create({
         agentName: 'default',
         input: 'racing tick',
-        spec: '1s',
+        spec: '1m',
         sessionId: 'raced-recurring',
         principal: 'api-key:alice',
       });
+      await tick(bureau, summary!.id);
       // The fire has built its services and is waiting in generate, and the session does not exist.
       await entered.promise;
       await bureau.schedules.cancel(summary!.id);
@@ -258,7 +280,7 @@ describe('the owner of a schedule and of its fires (COR-718)', () => {
       expect(created.contextId).toBe('raced-recurring');
       release.resolve();
 
-      expect(await waitForReal(() => failed.length >= 1)).toBe(true);
+      expect(await until(() => failed.length >= 1, 'the fire to finish')).toBe(true);
       const session = await bureau.contexts.get('raced-recurring');
       expect(session?.metadata[SESSION_OWNER_METADATA_KEY]).toBe('api-key:bob');
       expect(JSON.stringify(session?.conversationHistory)).not.toContain('racing tick');
@@ -289,12 +311,13 @@ describe('the owner of a schedule and of its fires (COR-718)', () => {
       const summary = await bureau.schedules.create({
         agentName: 'default',
         input: 'tick',
-        spec: '1s',
+        spec: '1m',
         sessionId: 'plain-session-with-goal',
         principal: 'api-key:alice',
       });
+      await tick(bureau, summary!.id);
 
-      expect(await waitForReal(() => failed.length >= 1)).toBe(true);
+      expect(await until(() => failed.length >= 1, 'the fire to finish')).toBe(true);
       await bureau.schedules.cancel(summary!.id);
 
       const refusedRunId = failed[0]!;

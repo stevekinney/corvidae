@@ -10,6 +10,12 @@
       "code": "<script lang=\"ts\">\n  import { PayloadInspector } from '@lostgradient/cinder';\n\n  const payload = {\n    userId: 'u_8f2a3b',\n    action: 'checkout',\n    cart: {\n      items: [\n        { id: 'p_001', name: 'Widget', qty: 2, price: 19.99 },\n        { id: 'p_002', name: 'Gadget', qty: 1, price: 49.95 },\n      ],\n      total: 89.93,\n    },\n    timestamp: '2026-06-11T14:22:00Z',\n    flags: { guestCheckout: false, promoApplied: true },\n  };\n</script>\n\n<PayloadInspector value={payload} label=\"Checkout payload\" />\n"
     },
     {
+      "id": "one-line-summary",
+      "title": "One-line summary",
+      "description": "A few short pairs read as one line that wraps at the card's width and never cuts a value.",
+      "code": "<script lang=\"ts\">\n  import { PayloadInspector } from '@lostgradient/cinder';\n</script>\n\n<div style=\"max-inline-size: 11rem;\">\n  <PayloadInspector\n    value={{ url: 's3://media-uploads/resized/42.webp', width: 640, height: 480 }}\n    label=\"Result\"\n  />\n</div>\n"
+    },
+    {
       "id": "edge-cases",
       "title": "Edge cases",
       "description": "Demonstrates null, invalid JSON, and empty payload states in the inspector.",

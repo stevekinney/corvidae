@@ -2,6 +2,7 @@ import type { RuntimeServices } from '@lostgradient/lifecycle';
 import { createDefaultRuntimeServices } from '@lostgradient/lifecycle';
 import type { Conversation } from 'conversationalist';
 
+import { totalAccumulatedCost } from './cost-budget';
 import {
   type AccumulatedCost,
   estimateCost,
@@ -46,7 +47,13 @@ export function computeCostEstimate(
   accumulatedCost?: AccumulatedCost,
 ): RunResult['costEstimate'] {
   if (!costEstimation) return undefined;
-  if (!getModelPricing(costEstimation.model, costEstimation.pricing)) return undefined;
+  // A run on a model with no price still has a known cost when its requests reported one.
+  if (
+    !getModelPricing(costEstimation.model, costEstimation.pricing) &&
+    accumulatedCost?.reportedCost === undefined
+  ) {
+    return undefined;
+  }
   // A run whose every request was on a model with no price has no known cost, which is not the
   // run total priced at its own model.
   if (accumulatedCost && reportedAccumulatedCost(accumulatedCost) === undefined) return undefined;
@@ -59,11 +66,10 @@ export function computeCostEstimate(
       completionCost: accumulatedCost.completionCost,
       cacheWriteCost: accumulatedCost.cacheWriteCost,
       cacheReadCost: accumulatedCost.cacheReadCost,
-      totalCost:
-        accumulatedCost.promptCost +
-        accumulatedCost.completionCost +
-        accumulatedCost.cacheWriteCost +
-        accumulatedCost.cacheReadCost,
+      ...(accumulatedCost.reportedCost === undefined
+        ? {}
+        : { reportedCost: accumulatedCost.reportedCost }),
+      totalCost: totalAccumulatedCost(accumulatedCost),
       model: costEstimation.model,
       usage,
     };

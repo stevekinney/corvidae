@@ -1,0 +1,115 @@
+import type {
+  OpenAIChatCompletion,
+  OpenAIChatCompletionChunk,
+  OpenAIChatCompletionCreateRequest,
+  OpenAIClient,
+  OpenAIStreamingClient,
+} from '@lostgradient/operative-openai';
+import type {
+  BackendDescriptor,
+  BaseProviderOptions,
+  ProviderConfigurationBase,
+} from '@lostgradient/operative/provider-kit';
+
+/** OpenRouter's OpenAI-compatible API root. Every request goes to `${OPENROUTER_BASE_URL}/chat/completions`. */
+export const OPENROUTER_BASE_URL = 'https://openrouter.ai/api/v1';
+
+/** The `fetch` a provider or a catalog read uses: the platform's, or any function with its call shape. */
+export type OpenRouterFetch = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+
+/** Whether OpenRouter may route a request to an endpoint that logs or trains on prompts. */
+export type OpenRouterDataCollection = 'allow' | 'deny';
+
+/**
+ * The plugin-level configuration of the OpenRouter definition, the second argument of its
+ * `generate` and `stream`.
+ */
+export interface OpenRouterPluginConfiguration {
+  /**
+   * `'allow'` lets OpenRouter route to endpoints that collect data. Any other value, or none,
+   * sends `deny`: the privacy-preserving default.
+   */
+  readonly dataCollection?: OpenRouterDataCollection | undefined;
+}
+
+/** Options for {@link createOpenRouterProvider} and {@link createOpenRouterProviderStream}. */
+export interface OpenRouterProviderOptions extends BaseProviderOptions {
+  /** An injected client. When absent the provider loads the OpenAI SDK on first call and aims it at OpenRouter. */
+  client?: OpenAIClient | undefined;
+  /**
+   * The OpenRouter API key, sent as a bearer token. Required when no `client` is injected: the
+   * provider never falls back to `OPENAI_API_KEY`, which would send an OpenAI key to OpenRouter.
+   */
+  apiKey?: string | undefined;
+  /** The `fetch` the SDK uses when the provider builds its own client. Defaults to the global one. */
+  fetch?: OpenRouterFetch | undefined;
+  /** The data-collection policy sent with every request. Defaults to `'deny'`. */
+  dataCollection?: OpenRouterDataCollection | undefined;
+  /**
+   * The catalog rows the provider reads. A model with a row that lists native effort takes
+   * `reasoning: { effort }`; a model with no row, or a row without it, never does. Defaults to none.
+   */
+  rows?: readonly BackendDescriptor[] | undefined;
+}
+
+/**
+ * The configuration the OpenRouter definition accepts: the shared base plus every factory option
+ * except the ones the definition supplies itself. An injected `client` has to serve both the whole
+ * and the streamed path.
+ */
+export type OpenRouterProviderConfiguration = ProviderConfigurationBase &
+  Omit<OpenRouterProviderOptions, 'client' | 'rows' | 'dataCollection'> & {
+    client?: (OpenAIClient & OpenAIStreamingClient) | undefined;
+  };
+
+/** The request body: OpenAI's Chat Completions body plus OpenRouter's `provider` and `reasoning`. */
+export type OpenRouterChatCompletionCreateRequest = OpenAIChatCompletionCreateRequest & {
+  /** OpenRouter routing preferences; only `data_collection` is set. */
+  provider: { data_collection: OpenRouterDataCollection };
+  /** The reasoning controls; only `effort` is set. */
+  reasoning?: { effort: string } | undefined;
+};
+
+/** The usage OpenRouter reports, a superset of OpenAI's. */
+export interface OpenRouterUsage {
+  /** Input tokens, cached and cache-write tokens included. */
+  prompt_tokens?: number | undefined;
+  /** Output tokens, reasoning tokens included. */
+  completion_tokens?: number | undefined;
+  /** Input plus output tokens. */
+  total_tokens?: number | undefined;
+  /** What the request cost, in US dollars. */
+  cost?: number | undefined;
+  /** The input-token breakdown. */
+  prompt_tokens_details?:
+    | {
+        /** Tokens served from the prompt cache. */
+        cached_tokens?: number | undefined;
+        /** Tokens written to the prompt cache. */
+        cache_write_tokens?: number | undefined;
+      }
+    | null
+    | undefined;
+}
+
+/** An error OpenRouter reports inside a body that may still have an HTTP 200 status. */
+export interface OpenRouterBodyError {
+  /** The HTTP-like status OpenRouter attributes to the failure. */
+  code?: number | string | undefined;
+  /** OpenRouter's description of the failure. */
+  message?: string | undefined;
+}
+
+/** A whole response, as OpenRouter may return it: a completion, or an `error` with no `choices`. */
+export type OpenRouterChatCompletion = Omit<OpenAIChatCompletion, 'choices' | 'usage'> & {
+  choices?: OpenAIChatCompletion['choices'] | undefined;
+  usage?: OpenRouterUsage | undefined;
+  error?: OpenRouterBodyError | undefined;
+};
+
+/** One streamed chunk, as OpenRouter may send it: a delta, a usage-bearing chunk, or an `error`. */
+export type OpenRouterChatCompletionChunk = Omit<OpenAIChatCompletionChunk, 'choices' | 'usage'> & {
+  choices?: OpenAIChatCompletionChunk['choices'] | undefined;
+  usage?: OpenRouterUsage | null | undefined;
+  error?: OpenRouterBodyError | undefined;
+};

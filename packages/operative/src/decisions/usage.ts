@@ -22,5 +22,8 @@ export function addTokenUsage(
   if (left.cacheReadTokens !== undefined || right.cacheReadTokens !== undefined) {
     sum.cacheReadTokens = (left.cacheReadTokens ?? 0) + (right.cacheReadTokens ?? 0);
   }
+  if (left.reportedCost !== undefined || right.reportedCost !== undefined) {
+    sum.reportedCost = (left.reportedCost ?? 0) + (right.reportedCost ?? 0);
+  }
   return sum;
 }

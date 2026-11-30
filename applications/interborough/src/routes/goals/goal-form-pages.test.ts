@@ -525,6 +525,31 @@ describe('the Edit goal page on a goal read by its owner (COR-2425, row 68o)', (
   });
 });
 
+describe('a prefilled check while its catalog is loading (COR-2425)', () => {
+  for (const path of ['/goals/goal-summarize/edit', '/goals/new?from=goal-summarize']) {
+    test(`waits for the catalog before marking a check uninstalled at ${path}`, async () => {
+      const answer = deferred<unknown>();
+      const view = open(path, { listValidators: () => answer.promise });
+      const page = within(view.container);
+      const check = (await page.findByRole('combobox', {
+        name: copy.checkLabel,
+      })) as HTMLButtonElement;
+
+      try {
+        expect(check.disabled).toBe(true);
+        expect(check.textContent).not.toContain(copy.checkVersionNotInstalled('1'));
+        expect(page.queryByTestId('goal-check-stored-settings')).toBeNull();
+      } finally {
+        answer.resolve({ validators: VALIDATORS });
+      }
+
+      const phrase = (await page.findByLabelText('Phrase')) as HTMLInputElement;
+      expect(phrase.value).toBe(CHECK_PHRASE);
+      expect(phrase.disabled).toBe(false);
+    });
+  }
+});
+
 describe('Start again', () => {
   test('opens New goal with the prompt the goal was asked, not only its name (COR-2425, row 67n)', async () => {
     const view = open('/goals/new?from=goal-asked', {

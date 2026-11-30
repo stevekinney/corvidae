@@ -57,6 +57,7 @@ function fixture(
     oversized?: boolean;
     expands?: boolean;
     runConclusion?: string;
+    runStatus?: string;
   } = {},
 ) {
   const checkedRevision = options.pullRequest ? 'f'.repeat(40) : input.candidate;
@@ -150,6 +151,7 @@ function fixture(
                 path: input.workflowPath,
                 display_title: `P07 ${input.requestKey}`,
                 run_attempt: 2,
+                status: options.runStatus ?? 'completed',
                 ...(options.pullRequest
                   ? {
                       pull_requests: [
@@ -401,6 +403,26 @@ scenarios.scenario(
       base: input.base,
       head: input.candidate,
     });
+
+    const active = fixture(input, { pullRequest: true, runStatus: 'in_progress' });
+    const automaticRequest = {
+      repository: input.repository,
+      resource: input.resource,
+      base: input.base,
+      candidate: input.candidate,
+      integrationTree: input.integrationTree,
+      workflow: input.workflow,
+      workflowPath: input.workflowPath,
+    };
+    expect(await active.provider.findAutomaticPullRequestRuns?.(automaticRequest)).toEqual([
+      { state: 'pending', id: 17, attempt: 2 },
+    ]);
+    expect(
+      await active.provider.findAutomaticPullRequestRuns?.({
+        ...automaticRequest,
+        base: '0'.repeat(40),
+      }),
+    ).toEqual([]);
 
     const wrong = fixture(input, { pullRequest: true, invalidParents: true });
     expect(

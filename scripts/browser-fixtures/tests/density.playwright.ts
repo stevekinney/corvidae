@@ -167,10 +167,11 @@ test.describe('COR-2310: comfortable switches the light canvas only', () => {
     return { canvas: canvas['background-color']!, reference: literal['background-color']! };
   }
 
+  // COR-2697: the light page is white in every density.
   const LIGHT_CANVAS: Record<Density, string> = {
-    default: 'oklch(97.1% 0.006 265)',
-    compact: 'oklch(97.1% 0.006 265)',
-    comfortable: 'oklch(95.5% 0.004 265)',
+    default: 'oklch(100% 0 255)',
+    compact: 'oklch(100% 0 255)',
+    comfortable: 'oklch(100% 0 255)',
   };
 
   for (const density of DENSITIES) {

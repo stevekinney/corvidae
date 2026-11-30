@@ -10,6 +10,7 @@
       timestamp: string;
       tone?: TimelineTone | undefined;
       groupLabel?: string | undefined;
+      titleMonospace?: boolean | undefined;
       body?: string | undefined;
     }>;
     orientation?: 'vertical' | 'horizontal' | undefined;
@@ -43,6 +44,7 @@
     title: item.title ?? '',
     tone: item.tone,
     groupLabel: item.groupLabel,
+    titleMonospace: item.titleMonospace,
   }))}
   {orientation}
   {variant}

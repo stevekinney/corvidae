@@ -151,7 +151,14 @@
     display: flex;
     align-items: baseline;
     gap: var(--cinder-space-2);
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
+  }
+
+  /* The title wraps inside its own column, so a long title or identifier never pushes the time onto
+     a line of its own. */
+  .cinder-timeline:not([data-cinder-variant='list']) .cinder-timeline-item__title {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
   }
 
   .cinder-timeline-item__title {
@@ -160,10 +167,21 @@
     color: var(--cinder-text-default);
   }
 
+  .cinder-timeline-item__title[data-cinder-monospace] {
+    font-family: var(--cinder-font-mono);
+  }
+
   .cinder-timeline-item__time {
     font-size: var(--cinder-text-xs);
     color: var(--cinder-text-muted);
     font-variant-numeric: tabular-nums;
+  }
+
+  .cinder-timeline:not([data-cinder-variant='list'])
+    .cinder-timeline-item__header
+    .cinder-timeline-item__time {
+    flex: none;
+    white-space: nowrap;
   }
 
   .cinder-timeline-item__body {
