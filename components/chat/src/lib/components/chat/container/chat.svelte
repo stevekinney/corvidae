@@ -3581,7 +3581,11 @@
     white-space: nowrap;
   }
 
+  /* The label draws in a band of its own, the height of its pill, so it never covers the first row
+     (a date divider, a message) it would otherwise float over. The band is only in flow while the
+     label shows: an unfocused transcript starts where it always did. */
   .chat-timeline:focus-visible .chat-timeline-focus-label {
+    block-size: 24px;
     opacity: 1;
   }
 

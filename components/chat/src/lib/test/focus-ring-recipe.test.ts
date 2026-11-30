@@ -137,7 +137,12 @@ describe('Chat focus-ring recipes', () => {
         'calc(var(--cinder-space-2) + var(--_cinder-chat-overlay-inset-start))',
       );
       expect(findRules(style, `${labelSelector}::after`)).not.toEqual([]);
-      expect(findRules(style, `${selector} .chat-timeline-focus-label`)).not.toEqual([]);
+      const shown = findRules(style, `${selector} .chat-timeline-focus-label`);
+      expect(shown).not.toEqual([]);
+      // While shown the label has a band of its own, as tall as its pill, so it never covers the
+      // first row; at rest it takes no space (block-size 0 above).
+      expect(declarationValue(shown[0]!, 'block-size')).toBe('24px');
+      expect(declarationValue(shown[0]!, 'opacity')).toBe('1');
     }
   });
   const outerCases = [
