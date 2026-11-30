@@ -354,6 +354,64 @@ for (const width of [375, 1280]) {
 
 for (const width of WIDTHS) {
   test.describe(`/agents design states at ${width} pixels`, () => {
+    test(`/agents/:agent/hooks keeps its loaded result and holds Edit after a refresh fails at ${width} pixels`, async ({
+      page,
+      request,
+    }) => {
+      test.skip(width !== 1280, 'The phone tab select has its own compact interaction witness.');
+      await page.setViewportSize({ width, height: 900 });
+      const agentId = uniqueLabel('stale-hooks-agent').replaceAll(' ', '-');
+      let hookId: string | undefined;
+      try {
+        await createAgentFile(request, agentId, { name: 'Stale Hooks agent' });
+        hookId = (
+          (await bureauCall(request, 'bureau.hooks.create', {
+            name: 'Stale Hooks witness',
+            events: ['review.requested'],
+            scope: { kind: 'agent', id: agentId },
+            action: { type: 'notify' },
+          })) as { id: string }
+        ).id;
+        await page.goto(`/agents/${agentId}/hooks`);
+        const hooks = page.getByTestId('agent-hooks');
+        await expect(hooks).toBeVisible();
+        const edit = page.getByRole('link', { name: 'Edit' });
+        await expect(edit).toBeVisible();
+        await expect(edit).not.toHaveAttribute('aria-disabled', 'true');
+        const retained = hooks.locator(`[data-hook="${hookId}"]`);
+        await expect(retained).toBeVisible();
+
+        await standIn(page, 'bureau.hooks.list', async (route, call) => {
+          await route.fulfill({
+            json: {
+              jsonrpc: '2.0',
+              id: call.id,
+              error: {
+                code: -32000,
+                message: 'Hooks read failed.',
+                data: { httpStatus: 500, weftCode: 'EngineFailure' },
+              },
+            },
+          });
+        });
+        await page.getByRole('tab', { name: 'Instructions' }).click();
+        await page.getByRole('tab', { name: /^Hooks/ }).click();
+
+        await expect(page.getByTestId('agent-tab-stale')).toBeVisible();
+        await expect(hooks).toBeVisible();
+        await expect(retained).toBeVisible();
+        await expect(edit).toHaveAttribute('aria-disabled', 'true');
+        await captureForDesignReview(page, {
+          route: '/agents/:agent/hooks',
+          state: 'stale Hooks retained, Edit held',
+          source: SOURCE,
+        });
+      } finally {
+        if (hookId !== undefined) await bureauCall(request, 'bureau.hooks.delete', { hookId });
+        await removeAgent(request, agentId);
+      }
+    });
+
     test(`/agents/:agent/edit, /agents/:agent/settings and /agents/:agent/access show shared agent delete states at ${width} pixels`, async ({
       page,
       request,

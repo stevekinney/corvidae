@@ -630,11 +630,8 @@ export async function captureDesignReview(
       await rm(report, { force: true });
       const command = [
         'bun',
-        '--bun',
-        'playwright',
-        'test',
-        '--config',
-        'playwright.config.ts',
+        'scripts/run-gated-browser-suite.ts',
+        '--playwright-child',
         '--reporter=list,json',
         // Playwright runs in the application directory; the manifest validated the prefix.
         witness.specification.slice(WITNESS_APPLICATION_DIRECTORY.length),
@@ -675,11 +672,8 @@ export async function captureDesignReview(
     const report = join(options.out, `playwright-${scheme}.json`);
     const command = [
       'bun',
-      '--bun',
-      'playwright',
-      'test',
-      '--config',
-      'playwright.config.ts',
+      'scripts/run-gated-browser-suite.ts',
+      '--playwright-child',
       '--reporter=list,json',
       ...options.specifications,
       ...(options.grep === undefined ? [] : ['--grep', options.grep]),
