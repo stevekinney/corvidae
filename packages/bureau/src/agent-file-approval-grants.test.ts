@@ -29,6 +29,7 @@ import { type FileBureauHarness, startFileBureau } from './testing/agent-file-bu
 import { waitForTaskState } from './test';
 import { agentFileText, KNOWN_MODEL } from './testing/agent-file-fixtures.test-support';
 import type { Bureau } from './bureau-types/facade';
+import type { BureauDiagnostic } from './bureau-types/options';
 
 const executed: string[] = [];
 
@@ -103,6 +104,7 @@ async function start(
   approvals?: string,
   storage?: MemoryStorage,
   tools = '[issue-refund, send-receipt]',
+  onDiagnostic?: (diagnostic: BureauDiagnostic) => void,
 ): Promise<FileBureauHarness> {
   const directory = await mkdtemp(join(tmpdir(), 'bureau-approval-grants-'));
   roots.push(directory);
@@ -128,6 +130,7 @@ async function start(
       id: 'grants-bureau',
       agentApprovalSecret: 'grants-secret',
       ...(storage === undefined ? {} : { storage }),
+      ...(onDiagnostic === undefined ? {} : { onDiagnostic }),
       agentSource: agentFileDirectory(directory, { tools: TOOLS }),
     },
   });
@@ -527,8 +530,12 @@ describe('Allow for the rest of this chat, answered on an AG-UI resume (COR-1990
 
 describe('Allow for the rest of this chat, in a tried agent’s chat (COR-1990)', () => {
   /** Tries a definition whose one tool asks, and returns the tried chat and the first approval. */
-  async function tryAsking(approvals?: Record<string, 'always' | 'on-changes'>) {
-    const { bureau } = await start();
+  async function tryAsking(
+    approvals?: Record<string, 'always' | 'on-changes'>,
+    storage?: MemoryStorage,
+    onDiagnostic?: (diagnostic: BureauDiagnostic) => void,
+  ) {
+    const { bureau } = await start(undefined, storage, undefined, onDiagnostic);
     plan.tool = 'issue-refund';
     plan.orderId = 'A1';
     const tried = await bureau.agents.try(
@@ -640,6 +647,47 @@ describe('Allow for the rest of this chat, in a tried agent’s chat (COR-1990)'
       expect(await bureau.tasks.get(tried.taskId)).toMatchObject({ status: 'canceled' });
       expect(canceled).toHaveLength(1);
       expect(executed).toEqual([]);
+    } finally {
+      subscription.unsubscribe();
+    }
+  });
+
+  it('publishes the cancellation when its deduplicated audit write fails', async () => {
+    let failAuditWrite = true;
+    const storage = new Proxy(new MemoryStorage(), {
+      get(target, property) {
+        const member = Reflect.get(target, property, target) as unknown;
+        if (typeof member !== 'function') return member;
+        if (property !== 'conditionalBatch') return member.bind(target);
+        return (...args: unknown[]) => {
+          if (
+            failAuditWrite &&
+            JSON.stringify(args).includes('audit-dedupe:v1:review.canceled')
+          ) {
+            failAuditWrite = false;
+            return Promise.reject(new Error('audit write unavailable'));
+          }
+          return (member as (...arguments_: unknown[]) => unknown).apply(target, args);
+        };
+      },
+    }) as MemoryStorage;
+    const diagnostics: BureauDiagnostic[] = [];
+    const { bureau, tried } = await tryAsking(
+      { 'issue-refund': 'always' },
+      storage,
+      (diagnostic) => diagnostics.push(diagnostic),
+    );
+    const canceled: unknown[] = [];
+    const subscription = bureau.subscribe('review.canceled', (event) => canceled.push(event));
+    try {
+      expect(await bureau.tasks.cancel(tried.taskId)).toMatchObject({ receipt: 'canceled' });
+      expect(canceled).toHaveLength(1);
+      expect(diagnostics).toContainEqual(
+        expect.objectContaining({
+          scope: 'audit-trail',
+          message: expect.stringContaining('Could not record the canceled closing'),
+        }),
+      );
     } finally {
       subscription.unsubscribe();
     }
