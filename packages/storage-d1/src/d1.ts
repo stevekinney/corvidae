@@ -58,12 +58,20 @@ export async function migrate(database: D1Database): Promise<void> {
   }
 }
 
+/** Options for a D1Storage view. */
+export type D1StorageOptions = {
+  /** The clock a conditional batch deadline is checked against, in milliseconds since the epoch. Defaults to `Date.now`. */
+  now?: () => number;
+};
+
 /** A non-owning Storage view over a D1 primary binding. */
 export class D1Storage implements Storage {
   readonly #database: D1Database;
+  readonly #now: () => number;
 
-  constructor(database: D1Database) {
+  constructor(database: D1Database, options: D1StorageOptions = {}) {
     this.#database = database;
+    this.#now = options.now ?? Date.now;
   }
 
   capabilities(): StorageCapabilities {
@@ -73,6 +81,7 @@ export class D1Storage implements Storage {
       scanConsistency: 'snapshot',
       atomicBatch: true,
       conditionalBatch: true,
+      conditionalBatchDeadline: true,
       boundedRangeDelete: true,
     };
   }
@@ -160,9 +169,14 @@ export class D1Storage implements Storage {
   async conditionalBatch(
     conditions: ConditionalBatchCondition[],
     operations: BatchOperation[],
+    deadline?: number,
   ): Promise<boolean> {
     assertStorageBatchOperationCount('conditionalBatch conditions', conditions.length);
     assertStorageBatchOperationCount('conditionalBatch operations', operations.length);
+
+    // D1 has no transaction timer, so the deadline is checked against the clock immediately before
+    // the single atomic batch is sent. A batch that starts at or after the deadline applies nothing.
+    if (deadline !== undefined && this.#now() >= deadline) return false;
 
     const expectations = this.#expectationStatements(conditions);
     try {
