@@ -224,7 +224,7 @@ test('a page that loads the chat after its approval stopped waiting never shows 
   await expect(card(page)).toContainText(CHAT_COPY.approval.lapsed);
   await expect(card(page).getByRole('button', { name: 'Approve' })).toHaveCount(0);
   await expect(card(page).getByRole('button', { name: 'Deny' })).toHaveCount(0);
-  await expectNoLongerWaitingBadge(page);
+  await expectNoLongerWaiting(page);
 });
 
 // 13. The chat list is flush to the navigation rail and the top bar, with no frame of its own.
