@@ -2,7 +2,10 @@
 import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test';
 import { tick } from 'svelte';
 
-import { stripCinderComponentsLayer } from '@lostgradient/component-tooling/test/css.ts';
+import {
+  declarationsFor,
+  stripCinderComponentsLayer,
+} from '@lostgradient/component-tooling/test/css.ts';
 import { requiredInstance, setupHappyDom } from '@lostgradient/testing';
 import { stackDeclarations } from './table-stack.test-support.ts';
 import { lengthToPixels } from './table.length.ts';
@@ -1173,11 +1176,37 @@ describe('Table data display', () => {
     // The CSS contract that keeps the column from growing with its content.
     const rule = ruleBody('.cinder-table__cell-text');
     expect(rule).toMatch(/max-inline-size:\s*var\(--_cinder-table-truncate-size\)/);
-    expect(rule).toMatch(/overflow:\s*hidden/);
     expect(rule).toMatch(/text-overflow:\s*ellipsis/);
     expect(rule).toMatch(/white-space:\s*nowrap/);
     expect(rule).toMatch(/display:\s*block/);
     expect(ruleBody('.cinder-table')).toMatch(/--_cinder-table-truncate-size:\s*28rem/);
+  });
+
+  // COR-2808: both clips reach past their boxes, so the touch reach Cinder draws outside a link or
+  // a button in a cut cell is not cut with them. The text never paints past its box, which its
+  // ellipsis ends. The span is a line high and ends at its content, so its margin is the larger
+  // (the reach beyond a 13px icon); the cell holds the reach in its padding, so 10px is enough.
+  test('the cut text and the fit cell clip with a margin, so a control keeps its touch reach', () => {
+    const span = declarationsFor(tableCss, '.cinder-table__cell-text');
+    expect(span.get('overflow')).toBe('clip');
+    expect(span.get('overflow-clip-margin')).toBe('16px');
+    expect(span.get('text-overflow')).toBe('ellipsis');
+    expect(span.get('white-space')).toBe('nowrap');
+    expect(span.get('display')).toBe('block');
+    expect(span.get('min-inline-size')).toBe('0');
+    expect(span.get('max-inline-size')).toBe('var(--_cinder-table-truncate-size)');
+    expect([...span.values()]).not.toContain('hidden');
+
+    const cell = declarationsFor(tableCss, '.cinder-table[data-cinder-fit] .cinder-table__cell');
+    expect(cell.get('overflow')).toBe('clip');
+    expect(cell.get('overflow-clip-margin')).toBe('10px');
+    expect(cell.has('overflow-wrap')).toBe(false);
+    expect(
+      declarationsFor(
+        tableCss,
+        '.cinder-table[data-cinder-fit] :is(.cinder-table__cell, .cinder-table__header-cell)',
+      ).get('overflow-wrap'),
+    ).toBe('break-word');
   });
 
   test('an explicit title on a truncating cell wins over the rendered text', async () => {
