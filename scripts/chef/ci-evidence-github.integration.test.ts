@@ -48,12 +48,13 @@ function fixture(
   input: CiEvidenceRequest,
   options: {
     pullRequest?: boolean;
+    fastTrack?: boolean;
     invalidParents?: boolean;
     missingLocalMerge?: boolean;
     inheritedJob?: 'success' | 'failure';
     failedJob?: boolean;
     skippedRequired?: boolean;
-    browserMismatch?: boolean;
+    pullRequestMetadata?: 'missing' | 'stale';
     oversized?: boolean;
     expands?: boolean;
     runConclusion?: string;
@@ -87,14 +88,15 @@ function fixture(
       VERIFICATION_BASE: input.base,
       CI_EVIDENCE_NEEDS: options.pullRequest
         ? JSON.stringify({
-            aggregate: { result: 'success' },
-            browser: { result: options.browserMismatch ? 'success' : 'skipped' },
+            static: { result: 'success' },
+            workspaces: { result: 'success' },
+            tests: { result: options.fastTrack ? 'skipped' : 'success' },
           })
         : '{"aggregate":{"result":"success"}}',
-      CI_EVIDENCE_EXPECTED_JOBS: options.pullRequest ? '["aggregate","browser"]' : '["aggregate"]',
-      ...(options.pullRequest && !options.browserMismatch
-        ? { CI_EVIDENCE_NOT_APPLICABLE: '["browser"]' }
-        : {}),
+      CI_EVIDENCE_EXPECTED_JOBS: options.pullRequest
+        ? '["static","workspaces","tests"]'
+        : '["aggregate"]',
+      ...(options.fastTrack ? { CI_EVIDENCE_NOT_APPLICABLE: '["tests"]' } : {}),
       ...(reportDirectory === undefined
         ? {}
         : { CI_EVIDENCE_TEST_REPORT_DIRECTORY: reportDirectory }),
@@ -105,6 +107,10 @@ function fixture(
     git(command) {
       if (command.join(' ') === 'git rev-parse HEAD')
         return { code: 0, stdout: `${checkedRevision}\n` };
+      if (command.join(' ') === 'git rev-parse HEAD^1')
+        return { code: 0, stdout: `${input.base}\n` };
+      if (command.join(' ') === 'git rev-parse HEAD^2')
+        return { code: 0, stdout: `${input.candidate}\n` };
       if (command.join(' ') === 'git rev-parse HEAD^{tree}')
         return { code: 0, stdout: `${input.integrationTree}\n` };
       throw new Error(`unexpected producer Git command: ${command.join(' ')}`);
@@ -139,7 +145,7 @@ function fixture(
         const path = argv.at(-1) ?? '';
         if (argv.slice(0, 3).join(' ') === 'gh workflow run')
           return { exitCode: 0, stdout: new Uint8Array(), stderr: new Uint8Array() };
-        if (path.includes('/workflows/main.yml/runs?'))
+        if (path.includes(`/workflows/${input.workflowPath.split('/').at(-1)}/runs?`))
           return encode({
             total_count: 1,
             workflow_runs: [
@@ -154,9 +160,20 @@ function fixture(
                 status: options.runStatus ?? 'completed',
                 ...(options.pullRequest
                   ? {
-                      pull_requests: [
-                        { head: { sha: input.candidate }, base: { sha: input.base } },
-                      ],
+                      pull_requests:
+                        options.pullRequestMetadata === 'missing'
+                          ? []
+                          : [
+                              {
+                                head: { sha: input.candidate },
+                                base: {
+                                  sha:
+                                    options.pullRequestMetadata === 'stale'
+                                      ? '9'.repeat(40)
+                                      : input.base,
+                                },
+                              },
+                            ],
                     }
                   : {}),
               },
@@ -223,7 +240,7 @@ function fixture(
           return { exitCode: 0, stdout: archive, stderr: new Uint8Array() };
         if (path.endsWith('/runs/17/attempts/2/jobs?per_page=100&page=1'))
           return encode({
-            total_count: options.skippedRequired || options.pullRequest ? 2 : 1,
+            total_count: 1 + (options.pullRequest ? 3 : 0) + (options.skippedRequired ? 1 : 0),
             jobs: [
               {
                 id: 9,
@@ -233,13 +250,15 @@ function fixture(
               },
               ...(options.pullRequest
                 ? [
-                    {
-                      id: 11,
-                      name: 'Browser suites / Chromium fixtures (1/4)',
-                      status: 'completed',
-                      conclusion: 'skipped',
-                    },
-                  ]
+                    'Format and root checks',
+                    'Affected workspaces lint and type-check',
+                    'Affected fast-lane tests',
+                  ].map((name, index) => ({
+                    id: 11 + index,
+                    name,
+                    status: 'completed',
+                    conclusion: options.fastTrack && index === 2 ? 'skipped' : 'success',
+                  }))
                 : []),
               ...(options.skippedRequired
                 ? [
@@ -323,14 +342,16 @@ scenarios.scenario(
   async () => {
     const input = request({
       event: 'pull_request',
+      workflow: 'Pull request',
+      workflowPath: '.github/workflows/pull-request.yml',
       verificationPlanDigest: createHash('sha256')
         .update(
           JSON.stringify({
             version: 1,
             event: 'pull_request',
-            workflowPath: '.github/workflows/main.yml',
+            workflowPath: '.github/workflows/pull-request.yml',
             workflowRevision: 'a'.repeat(40),
-            jobs: ['aggregate', 'browser'],
+            jobs: ['static', 'tests', 'workspaces'],
           }),
         )
         .digest('hex'),
@@ -349,15 +370,6 @@ scenarios.scenario(
     expect(await throwingRejectionOf(wrongRemote.provider.findRuns(input))).toThrow(
       'does not bind',
     );
-    const wrongBrowser = fixture(input, { pullRequest: true, browserMismatch: true });
-    let browserError: unknown;
-    try {
-      await wrongBrowser.provider.findRuns(input);
-    } catch (reason) {
-      browserError = reason;
-    }
-    expect((browserError as Error).message).toContain('browser receipt disagrees');
-
     const rejected = fixture(input, { pullRequest: true, invalidParents: true });
     let error: unknown;
     try {
@@ -375,14 +387,16 @@ scenarios.scenario(
   async () => {
     const input = request({
       event: 'pull_request',
+      workflow: 'Pull request',
+      workflowPath: '.github/workflows/pull-request.yml',
       verificationPlanDigest: createHash('sha256')
         .update(
           JSON.stringify({
             version: 1,
             event: 'pull_request',
-            workflowPath: '.github/workflows/main.yml',
+            workflowPath: '.github/workflows/pull-request.yml',
             workflowRevision: 'a'.repeat(40),
-            jobs: ['aggregate', 'browser'],
+            jobs: ['static', 'tests', 'workspaces'],
           }),
         )
         .digest('hex'),
@@ -423,6 +437,30 @@ scenarios.scenario(
         base: '0'.repeat(40),
       }),
     ).toEqual([]);
+
+    for (const pullRequestMetadata of ['missing', 'stale'] as const) {
+      const labeled = fixture(input, { pullRequest: true, pullRequestMetadata });
+      expect(await labeled.provider.findAutomaticPullRequestRuns?.(automaticRequest)).toEqual([
+        expect.objectContaining({ base: input.base, head: input.candidate }),
+      ]);
+      expect(await labeled.provider.findRuns(input)).toEqual([
+        expect.objectContaining({ base: input.base, head: input.candidate }),
+      ]);
+      expect(
+        await labeled.provider.findAutomaticPullRequestRuns?.({
+          ...automaticRequest,
+          base: '0'.repeat(40),
+        }),
+      ).toEqual([]);
+    }
+
+    const fastTrack = fixture(input, {
+      pullRequest: true,
+      pullRequestMetadata: 'missing',
+      fastTrack: true,
+    });
+    expect(await fastTrack.provider.findAutomaticPullRequestRuns?.(automaticRequest)).toEqual([]);
+    expect(await fastTrack.provider.findRuns(input)).toEqual([]);
 
     const wrong = fixture(input, { pullRequest: true, invalidParents: true });
     expect(
