@@ -1,0 +1,133 @@
+import { createPluginTestHost } from '@lostgradient/bureau/testing';
+import { pluginContract } from '@lostgradient/interborough-plugin/testing';
+import { openRouterSeedRows } from '@lostgradient/operative-openrouter';
+import { afterEach, describe, expect, test } from 'bun:test';
+
+import plugin, {
+  createOpenRouterPlugin,
+  OPENROUTER_API_KEY_SECRET,
+  OPENROUTER_CATALOG_TIMEOUT_MILLISECONDS,
+} from './plugin.ts';
+
+pluginContract(plugin, { createHost: createPluginTestHost });
+
+/** One record of OpenRouter's `/models` list that yields a row. */
+function record(id: string) {
+  return {
+    id,
+    context_length: 100_000,
+    architecture: { input_modalities: ['text'], output_modalities: ['text'] },
+    pricing: { prompt: '0.000001', completion: '0.000002' },
+    supported_parameters: ['tools'],
+  };
+}
+
+const seedModels = openRouterSeedRows().map((row) => row.model);
+
+/** A live list: three models OpenRouter lists first, then two seed models, out of seed order. */
+const liveIds = ['zeta/first', 'alpha/second', seedModels[2]!, seedModels[0]!, 'beta/third'];
+
+const withKey = { get: async () => 'sk-or-test' };
+const withoutKey = { get: async () => undefined };
+
+function context(secrets: { get: () => Promise<string | undefined> }, configuration = {}) {
+  return { secrets, configuration: plugin.configuration!.parse(configuration) } as never;
+}
+
+function liveFetch(ids: readonly string[]) {
+  const calls: string[] = [];
+  const fetch = (async (input: RequestInfo | URL) => {
+    calls.push(String(input));
+    return Response.json({ data: ids.map(record) });
+  }) as typeof globalThis.fetch;
+  return { fetch, calls };
+}
+
+const failingFetch = (async () => {
+  throw new Error('no request was expected');
+}) as unknown as typeof globalThis.fetch;
+
+const realTimeout = AbortSignal.timeout;
+afterEach(() => {
+  AbortSignal.timeout = realTimeout;
+});
+
+describe('the openrouter plugin', () => {
+  test('is titled OpenRouter and declares the openrouter API key as its one secret', () => {
+    expect(plugin.name).toBe('openrouter');
+    expect(plugin.title).toBe('OpenRouter');
+    expect(plugin.secrets).toEqual([OPENROUTER_API_KEY_SECRET]);
+    expect(OPENROUTER_API_KEY_SECRET).toBe('openrouter-api-key');
+  });
+
+  test('takes an allowlist and a data-collection policy, defaulting to deny, and nothing else', () => {
+    const schema = plugin.configuration!;
+    expect(schema.parse({})).toEqual({ dataCollection: 'deny' });
+    expect(schema.parse({ dataCollection: 'allow' }).dataCollection).toBe('allow');
+    expect(schema.safeParse({ dataCollection: 'maybe' }).success).toBe(false);
+    expect(schema.safeParse({ models: ['a/b'] }).success).toBe(true);
+    expect(schema.safeParse({ models: [] }).success).toBe(false);
+    expect(schema.safeParse({ other: 1 }).success).toBe(false);
+  });
+
+  test('without a key contributes the seed rows and makes no network request', async () => {
+    const result = await createOpenRouterPlugin({ fetch: failingFetch }).setup?.(
+      context(withoutKey),
+    );
+    expect(result?.providers?.map((provider) => provider.name)).toEqual(['openrouter']);
+    expect(result?.providers?.[0]?.rows?.map((row) => row.model)).toEqual(seedModels);
+  });
+
+  test('with a key reads the live list and puts the seed models first, in seed order', async () => {
+    const { fetch, calls } = liveFetch(liveIds);
+    const result = await createOpenRouterPlugin({ fetch }).setup?.(context(withKey));
+    expect(calls).toEqual(['https://openrouter.ai/api/v1/models']);
+    const models = result?.providers?.[0]?.rows?.map((row) => row.model);
+    expect(models).toEqual([
+      seedModels[0]!,
+      seedModels[2]!,
+      'zeta/first',
+      'alpha/second',
+      'beta/third',
+    ]);
+    expect(result?.providers?.[0]?.rows?.every((row) => row.source === 'provider-reported')).toBe(
+      true,
+    );
+  });
+
+  test('bounds the live read by the exported timeout', async () => {
+    expect(OPENROUTER_CATALOG_TIMEOUT_MILLISECONDS).toBe(5000);
+    const requested: number[] = [];
+    AbortSignal.timeout = ((milliseconds: number) => {
+      requested.push(milliseconds);
+      return realTimeout.call(AbortSignal, milliseconds);
+    }) as typeof AbortSignal.timeout;
+    await createOpenRouterPlugin({ fetch: liveFetch(liveIds).fetch }).setup?.(context(withKey));
+    expect(requested).toEqual([OPENROUTER_CATALOG_TIMEOUT_MILLISECONDS]);
+  });
+
+  test('settles for the seed rows, with no problem, when the read fails', async () => {
+    const result = await createOpenRouterPlugin({ fetch: failingFetch }).setup?.(context(withKey));
+    expect(result?.providers?.[0]?.rows?.map((row) => row.model)).toEqual(seedModels);
+  });
+
+  test('settles for the seed rows when the read never settles and the signal aborts', async () => {
+    const aborted = new AbortController();
+    aborted.abort();
+    AbortSignal.timeout = (() => aborted.signal) as typeof AbortSignal.timeout;
+    const neverSettles = (() => new Promise<Response>(() => {})) as typeof globalThis.fetch;
+    const result = await createOpenRouterPlugin({ fetch: neverSettles }).setup?.(context(withKey));
+    expect(result?.providers?.[0]?.rows?.map((row) => row.model)).toEqual(seedModels);
+  });
+
+  test('offers only the allowlisted rows, and a listed ID with no row adds none', async () => {
+    const { fetch } = liveFetch(liveIds);
+    const result = await createOpenRouterPlugin({ fetch }).setup?.(
+      context(withKey, { models: ['beta/third', 'alpha/second', 'no/such-model'] }),
+    );
+    expect(result?.providers?.[0]?.rows?.map((row) => row.model)).toEqual([
+      'alpha/second',
+      'beta/third',
+    ]);
+  });
+});

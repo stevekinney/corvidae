@@ -39,6 +39,8 @@ const KEY = 'sk-live-0123456789-never-print-this';
 const SONNET = model('anthropic', 'claude-sonnet-5', { aliases: ['sonnet'] });
 const HAIKU = model('anthropic', 'claude-haiku-4-5', { aliases: ['haiku'], images: true });
 const GPT = model('openai', 'gpt-5', { tools: false, structuredOutput: false });
+const OPENROUTER_SONNET = model('openrouter', 'anthropic/claude-sonnet-4.5');
+const OPENROUTER_HAIKU = model('openrouter', 'anthropic/claude-haiku-4.5');
 
 let stub: BureauStub | undefined;
 let host: FakeHost | undefined;
@@ -136,7 +138,12 @@ function open(
   });
   host = installFakeHost({
     keys: options.keys ?? { anthropic: true, openai: false, gemini: false },
-    offered: { anthropic: [SONNET, HAIKU], openai: [GPT], gemini: [] },
+    offered: {
+      anthropic: [SONNET, HAIKU],
+      openai: [GPT],
+      gemini: [],
+      openrouter: [OPENROUTER_SONNET, OPENROUTER_HAIKU],
+    },
     ...(options.catalog === undefined ? {} : { catalog: options.catalog }),
     ...(options.lockReason === undefined ? {} : { lockReason: options.lockReason }),
   });
@@ -1293,5 +1300,108 @@ describe('a way back from connecting a provider', () => {
     await loaded(container);
 
     expect(queryByTestId('models-return')).toBeNull();
+  });
+});
+
+describe('OpenRouter (COR-2861)', () => {
+  const copy = MODELS_COPY.connectDialog;
+  const keys = { anthropic: true, openai: false, gemini: false, openrouter: false };
+
+  async function beginOpenRouter(container: HTMLElement) {
+    await fireEvent.click(within(providerOf(container, 'openrouter')!).getByRole('button'));
+    const dialog = await dialogOf(container);
+    const field = dialog.querySelector<HTMLInputElement>('input[type="password"]')!;
+    return { dialog, field };
+  }
+
+  test('is listed after Gemini, named OpenRouter, with the tagline Models from many providers', async () => {
+    const { container } = open({ keys: { openrouter: false, gemini: false, anthropic: false } });
+    await loaded(container);
+
+    const rows = [...container.querySelectorAll<HTMLElement>('[data-provider]')];
+    expect(rows.map((row) => row.dataset['provider'])).toEqual([
+      'anthropic',
+      'gemini',
+      'openrouter',
+    ]);
+    expect(rows.at(-1)?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      'OpenRouter Models from many providers Connect',
+    );
+  });
+
+  test('links Where do I get one? to OpenRouter’s key page', async () => {
+    const { container } = open({ keys });
+    await loaded(container);
+
+    const { dialog } = await beginOpenRouter(container);
+
+    expect(within(dialog).getByRole('heading', { name: copy.title('OpenRouter') })).toBeDefined();
+    expect(within(dialog).getByRole('link', { name: copy.getKey }).getAttribute('href')).toBe(
+      'https://openrouter.ai/settings/keys',
+    );
+  });
+
+  test('draws a saved key with the sk-or- prefix', () => {
+    expect(maskedKey('openrouter')).toBe(`sk-or-${'•'.repeat(16)}`);
+  });
+
+  test('reports a test that passes with the count of offered models', async () => {
+    const { container } = open({ keys });
+    await loaded(container);
+    const { dialog, field } = await beginOpenRouter(container);
+
+    await fireEvent.input(field, { target: { value: KEY } });
+    await fireEvent.click(within(dialog).getByRole('button', { name: copy.test }));
+
+    const banner = await within(dialog).findByTestId('provider-connect-success');
+    expect(banner.textContent).toContain(copy.models(2));
+  });
+
+  test('shows a 401 as a refused key', async () => {
+    const { container } = open({ keys });
+    await loaded(container);
+    const { dialog, field } = await beginOpenRouter(container);
+    host!.testAnswer = { ok: false, status: 401 };
+
+    await fireEvent.input(field, { target: { value: KEY } });
+    await fireEvent.click(within(dialog).getByRole('button', { name: copy.test }));
+
+    await waitFor(() =>
+      expect(dialog.textContent).toContain(MODELS_COPY.keyTest.rejected('OpenRouter', 401)),
+    );
+  });
+
+  test('shows a 402 as an account with no credits, and saves nothing', async () => {
+    const { container } = open({ keys });
+    await loaded(container);
+    const { dialog, field } = await beginOpenRouter(container);
+    host!.testAnswer = { ok: false, status: 402 };
+
+    await fireEvent.input(field, { target: { value: KEY } });
+    await fireEvent.click(within(dialog).getByRole('button', { name: copy.connect }));
+
+    const words =
+      'OpenRouter accepted the key, but the account has no credits. Add credits, then test again.';
+    await waitFor(() => expect(dialog.textContent).toContain(words));
+    expect(MODELS_COPY.keyTest.noCredits('OpenRouter')).toBe(words);
+    expect(dialog.textContent).not.toContain(MODELS_COPY.keyTest.rejected('OpenRouter', 402));
+    expect(writes().filter((request) => request.method === 'PUT')).toEqual([]);
+  });
+
+  test('words a 402 from any provider the same way, by status', async () => {
+    const { container } = open();
+    await loaded(container);
+    const opened = await fireEvent
+      .click(within(providerOf(container, 'openai')!).getByRole('button'))
+      .then(() => dialogOf(container));
+    host!.testAnswer = { ok: false, status: 402 };
+    const field = opened.querySelector<HTMLInputElement>('input[type="password"]')!;
+
+    await fireEvent.input(field, { target: { value: KEY } });
+    await fireEvent.click(within(opened).getByRole('button', { name: copy.test }));
+
+    await waitFor(() =>
+      expect(opened.textContent).toContain(MODELS_COPY.keyTest.noCredits('OpenAI')),
+    );
   });
 });

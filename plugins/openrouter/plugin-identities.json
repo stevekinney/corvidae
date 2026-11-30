@@ -1,0 +1,18 @@
+{
+  "plugin": "openrouter",
+  "version": "0.1.0",
+  "entries": [
+    {
+      "kind": "configuration",
+      "id": "openrouter",
+      "version": "0.1.0",
+      "schema": "sha256:a34f50bdd1df655654465933f615cf313ab00b9c0dc0c89dce139cea012de637"
+    },
+    {
+      "kind": "provider",
+      "id": "openrouter:openrouter",
+      "version": "0.1.0",
+      "schema": "sha256:b3321aac97f1d1df3dd48928f73cc7c93cb167f5741b3b269e4b41a92feedac1"
+    }
+  ]
+}

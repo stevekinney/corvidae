@@ -21,6 +21,7 @@ import gemini from '@lostgradient/plugin-gemini';
 import github from '@lostgradient/plugin-github';
 import inspectors from '@lostgradient/plugin-inspectors';
 import openai from '@lostgradient/plugin-openai';
+import openrouter from '@lostgradient/plugin-openrouter';
 import typesafe from '@lostgradient/plugin-typesafe';
 import workspace from '@lostgradient/plugin-workspace';
 
@@ -36,6 +37,7 @@ export function workspacePlugins(): readonly BureauPluginEntry[] {
     { descriptor: anthropic, source: 'package', location: '@lostgradient/plugin-anthropic' },
     { descriptor: openai, source: 'package', location: '@lostgradient/plugin-openai' },
     { descriptor: gemini, source: 'package', location: '@lostgradient/plugin-gemini' },
+    { descriptor: openrouter, source: 'package', location: '@lostgradient/plugin-openrouter' },
     { descriptor: typesafe, source: 'package', location: '@lostgradient/plugin-typesafe' },
     { descriptor: inspectors, source: 'package', location: '@lostgradient/plugin-inspectors' },
     { descriptor: demo, source: 'package', location: '@lostgradient/plugin-demo' },

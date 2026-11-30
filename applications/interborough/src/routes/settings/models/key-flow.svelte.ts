@@ -189,6 +189,7 @@ export class KeyFlow {
         this.models = result.models;
         return null;
       }
+      if (result.status === 402) return MODELS_COPY.keyTest.noCredits(name);
       return result.status === 401 || result.status === 403
         ? MODELS_COPY.keyTest.rejected(name, result.status)
         : MODELS_COPY.keyTest.unfinished(name, result.status);

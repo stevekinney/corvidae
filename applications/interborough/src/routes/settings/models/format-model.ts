@@ -108,6 +108,7 @@ const KEY_PAGES: Readonly<Record<string, string>> = {
   anthropic: 'https://console.anthropic.com/settings/keys',
   openai: 'https://platform.openai.com/api-keys',
   gemini: 'https://aistudio.google.com/app/apikey',
+  openrouter: 'https://openrouter.ai/settings/keys',
 };
 
 /** The page where a person creates an API key for `provider`, or `undefined` for one the page has no address for. */
@@ -120,6 +121,7 @@ const KEY_PREFIXES: Readonly<Record<string, string>> = {
   anthropic: 'sk-ant-',
   openai: 'sk-',
   gemini: 'AIza',
+  openrouter: 'sk-or-',
 };
 
 /**

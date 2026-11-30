@@ -63,6 +63,7 @@
         "@lostgradient/operative-anthropic": "workspace:*",
         "@lostgradient/operative-gemini": "workspace:*",
         "@lostgradient/operative-openai": "workspace:*",
+        "@lostgradient/operative-openrouter": "workspace:*",
         "@lostgradient/plugin-anthropic": "workspace:*",
         "@lostgradient/plugin-demo": "workspace:*",
         "@lostgradient/plugin-gemini": "workspace:*",
@@ -71,6 +72,7 @@
         "@lostgradient/plugin-inspectors": "workspace:*",
         "@lostgradient/plugin-ollama": "workspace:*",
         "@lostgradient/plugin-openai": "workspace:*",
+        "@lostgradient/plugin-openrouter": "workspace:*",
         "@lostgradient/plugin-typesafe": "workspace:*",
         "@lostgradient/plugin-voyage": "workspace:*",
         "@lostgradient/plugin-workspace": "workspace:*",
@@ -1354,6 +1356,22 @@
         "typescript": "catalog:",
       },
     },
+    "plugins/openrouter": {
+      "name": "@lostgradient/plugin-openrouter",
+      "dependencies": {
+        "@lostgradient/interborough-plugin": "workspace:*",
+        "@lostgradient/operative": "workspace:*",
+        "@lostgradient/operative-openrouter": "workspace:*",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@lostgradient/bureau": "workspace:*",
+        "@lostgradient/typescript": "workspace:*",
+        "@types/bun": "catalog:",
+        "oxlint": "catalog:",
+        "typescript": "catalog:",
+      },
+    },
     "plugins/typesafe": {
       "name": "@lostgradient/plugin-typesafe",
       "dependencies": {
@@ -1966,6 +1984,8 @@
     "@lostgradient/plugin-ollama": ["@lostgradient/plugin-ollama@workspace:plugins/ollama"],
 
     "@lostgradient/plugin-openai": ["@lostgradient/plugin-openai@workspace:plugins/openai"],
+
+    "@lostgradient/plugin-openrouter": ["@lostgradient/plugin-openrouter@workspace:plugins/openrouter"],
 
     "@lostgradient/plugin-typesafe": ["@lostgradient/plugin-typesafe@workspace:plugins/typesafe"],
 
