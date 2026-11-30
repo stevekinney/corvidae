@@ -35,9 +35,9 @@ function normalizeSelector(selector: string): string {
 
 /** The predicate each form's table selector starts with, in the default scope. */
 const FORM_MARKERS = {
-  card: ".cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):not(:has(> .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']))",
+  card: ".cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is([data-cinder-stack-form='card'], :where(:not([data-cinder-stack-form])):not(:has(> .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls=''])))",
   control:
-    ".cinder-table:not([data-cinder-stack-below]):is([data-cinder-fit]:has(> .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']), :not([data-cinder-fit]):has(> .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]))",
+    ".cinder-table:not([data-cinder-stack-below]):is([data-cinder-stack-form='control'], :where(:not([data-cinder-stack-form])):is([data-cinder-fit]:has(> .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']), :not([data-cinder-fit]):has(> .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls])))",
 } as const;
 
 /** The query a form's rules sit under, by default. */
