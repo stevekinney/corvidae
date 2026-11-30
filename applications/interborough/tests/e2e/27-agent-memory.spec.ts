@@ -24,6 +24,7 @@ import {
 } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
+import { readBoxes } from './read-boxes.ts';
 import { TEXT_ECHO_AGENT_NAME, TEXT_ECHO_SOLO_AGENT_NAME } from './text-echo-agent.ts';
 
 const WIDTHS = [375, 1280] as const;
@@ -117,14 +118,15 @@ test.describe('the memory page /agents/:agent/memory', () => {
       name: MEMORY_COPY.heading.title('Release helper'),
     });
     await expect(memoryHeading).toBeVisible();
-    const [noticeBox, headingBox, addBox] = await Promise.all([
-      notice.boundingBox(),
-      memoryHeading.boundingBox(),
-      add.boundingBox(),
-    ]);
-    if (noticeBox === null || headingBox === null || addBox === null) {
-      throw new Error('The disabled memory notice or its heading actions are not laid out.');
-    }
+    const {
+      notice: noticeBox,
+      heading: headingBox,
+      add: addBox,
+    } = await readBoxes(page, {
+      notice,
+      heading: memoryHeading,
+      add,
+    });
     expect(
       Math.min(headingBox.y, addBox.y) - (noticeBox.y + noticeBox.height),
     ).toBeGreaterThanOrEqual(16);
