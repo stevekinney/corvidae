@@ -79,6 +79,7 @@ import type { OperationHandlerMount } from '@lostgradient/backchannel';
 import { createConversationHistory } from 'conversationalist';
 
 import { AssetNotFoundError } from '../assets/errors.ts';
+import { isTryAgentName } from '../agent-try.ts';
 import { BureauLedgerConflictError } from '../command-ledger.ts';
 import { readContextTombstone } from '../context-tombstone.ts';
 import { ContextArchivedError } from '../bureau-errors.ts';
@@ -567,16 +568,47 @@ export function createAgUiMount(
     if (owner === undefined || !may(principal, owner, 'bureau.tasks:write')) {
       return notFound('run', runId);
     }
-    // Read the durable task before trusting an in-process receipt: a run can have returned from
-    // its executor while its durable task remains parked on an approval.
     const held = bureau.tasks.detail(runId);
+    // An ordinary run's own settled receipt remains its cancel answer. The Agent Editor's
+    // ephemeral Try it agent is the exception: its durable task can still be parked on an
+    // approval after its invocation settled, so it must continue to cancellation below.
+    let task =
+      held !== undefined && held.status !== 'running' && held.status !== 'aborting'
+        ? await bureau.tasks.get(runId)
+        : undefined;
+    if (
+      held !== undefined &&
+      held.status !== 'running' &&
+      held.status !== 'aborting' &&
+      (task === undefined || !isTryAgentName(task.agentName ?? ''))
+    ) {
+      return json({ runId, status: held.status }, 200);
+    }
     // A child run is a task now (COR-1868), but it is still stopped through the topology that
     // owns it, so it is looked up first: its path is the one it had before it was a task.
     if ((await bureau.children.locate(runId).catch(() => undefined)) !== undefined) {
       return cancelChild(runId);
     }
-    const task = await bureau.tasks.get(runId);
+    task ??= await bureau.tasks.get(runId);
     if (task === undefined) return notFound('run', runId);
+    if (!isTryAgentName(task.agentName ?? '')) {
+      if (held !== undefined || !SETTLED_TASK_STATES.has(task.status)) {
+        const outcome = await bureau.tasks.cancel(runId);
+        if (outcome.receipt !== 'rejected') return json({ runId, status: 'aborting' }, 200);
+        // An attempt of a goal and a step of a workflow are stopped through the goal and the
+        // instance that own them. This mount never cancelled them, and still does not.
+        if (outcome.reason === 'owned-by-goal' || outcome.reason === 'owned-by-workflow') {
+          return notFound('run', runId);
+        }
+      }
+      // The task had already ended.
+      const ended = bureau.tasks.detail(runId);
+      if (ended !== undefined) return json({ runId, status: ended.status }, 200);
+      const settled = await bureau.tasks.workflow(runId);
+      const outcome =
+        settled === undefined || settled === null ? undefined : settledOutcomeOf(settled);
+      return json({ runId, status: outcome ?? 'error' }, 200);
+    }
     // A genuinely terminal held receipt is idempotent. `input-required` is deliberately not
     // terminal here: cancellation must settle its durable parked task.
     if (
