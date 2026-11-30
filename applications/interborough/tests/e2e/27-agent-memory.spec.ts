@@ -84,10 +84,7 @@ test.describe('the memory page /agents/:agent/memory', () => {
     await openDetails(page, memory);
 
     const add = page.getByRole('button', { name: MEMORY_COPY.add.action });
-    await expect(add).toHaveAttribute(
-      'aria-disabled',
-      'true',
-    );
+    await expect(add).toHaveAttribute('aria-disabled', 'true');
     await expect(add).toHaveAccessibleDescription(/adding.*wait until Demo is enabled/i);
     await add.focus();
     await page.keyboard.press('Enter');
@@ -101,7 +98,9 @@ test.describe('the memory page /agents/:agent/memory', () => {
       await action.focus();
       await page.keyboard.press('Enter');
     }
-    await expect(detail.getByRole('textbox', { name: MEMORY_COPY.correct.edit.label })).toHaveCount(0);
+    await expect(detail.getByRole('textbox', { name: MEMORY_COPY.correct.edit.label })).toHaveCount(
+      0,
+    );
     await expect(rowOf(page, memory)).toBeVisible();
 
     const download = page.waitForEvent('download');
