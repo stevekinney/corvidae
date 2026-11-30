@@ -455,6 +455,25 @@ describe('connection recovery', () => {
     await waitFor(() => expect(probes).toBe(1));
     expect(connection.stopped).toBe(false);
   });
+
+  test('leaves an offline browser to the shell before Health has retained data', async () => {
+    const connection = new ConnectionMonitor({
+      probe: async () => {
+        throw new TypeError('Failed to fetch');
+      },
+      browserOffline: true,
+      probeDelayMs: () => 60_000,
+    });
+    monitors.push(connection);
+    const view = open('/health', {}, false, undefined, connection);
+    connection.reportUnreachable();
+    connection.stopped = true;
+    flushSync();
+
+    expect(view.queryByRole('status', { name: 'Connection: Out of date' })).toBeNull();
+    expect(view.getByRole('status', { name: 'Connection: Reconnecting' })).not.toBeNull();
+    expect(view.container.querySelector('[data-cinder-preset]')).toBeNull();
+  });
 });
 
 // Owner, 2026-11-19: the header read "Running on SQLite in /var/folders/…" with Storage details
