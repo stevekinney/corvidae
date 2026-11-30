@@ -780,8 +780,8 @@ const updateInput = z.object({
 const addReferenceInput = z.object({
   id: agentIdentifier,
   expectedHash: hash,
-  name: z.string().min(1).max(255),
-  content: z.string(),
+  name: z.string().min(1).max(255).describe('The file name of the reference document.'),
+  content: z.string().describe('The UTF-8 text of the document, up to 64 KiB.'),
 });
 const addReferenceResultSchema = writeResultSchema.extend({ path: z.string() });
 
