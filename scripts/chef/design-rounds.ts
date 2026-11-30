@@ -85,7 +85,8 @@ function readRounds(path: string): RoundsFile {
   let text: string;
   try {
     text = readFileSync(path, 'utf8');
-  } catch {
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
     return { version: 1, branches: Object.create(null) as Record<string, BranchRounds> };
   }
   const parsed = JSON.parse(text) as Partial<RoundsFile> | null;
@@ -289,20 +290,11 @@ export async function runRounds(
       `Design round not counted and not dispatchable: ${problem}.`,
     );
   const images = comparison?.images;
-  if (images?.length === 0)
-    return report(
-      json,
-      0,
-      { branch, autoPass: true, counted: false },
-      'AUTO_PASS: no screen changed; dispatch no reviewer',
-    );
-
   const evidence = images === undefined ? {} : { images };
   const imagePaths = images?.join('\n');
   const stateDirectory = stateDirectoryOf(parsed.values['state-directory'], dependencies);
   const path = join(stateDirectory, 'design-rounds.json');
-  mkdirSync(stateDirectory, { recursive: true });
-  return (dependencies.withLock ?? underLock)(stateDirectory, () => {
+  function decide() {
     const file = readRounds(path);
     const rounds = roundsOf(file, branch);
     const seen = rounds.rounds.findIndex((round) => round.head === head);
@@ -315,6 +307,13 @@ export async function runRounds(
       const reason = `review-input.json beforeSha must match the first reviewed head ${rounds.rounds[0]?.head} for a narrow look`;
       return report(json, 1, { branch, counted: false, reason }, reason);
     }
+    if (images?.length === 0)
+      return report(
+        json,
+        0,
+        { branch, autoPass: true, counted: false },
+        'AUTO_PASS: no screen changed; dispatch no reviewer',
+      );
     if (seen >= 0)
       return report(
         json,
@@ -340,7 +339,12 @@ export async function runRounds(
       imagePaths ??
         `${branch}: ${ROUND_NAMES[round - 1]} (round ${round} of ${ROUND_LIMIT}) counted; dispatch the design-reviewer${round === ROUND_LIMIT ? ', on what changed since the last round only, and no further round follows' : ''}.`,
     );
-  });
+  }
+
+  // The round file is atomically replaced. A no-change decision only reads it.
+  if (images?.length === 0) return decide();
+  mkdirSync(stateDirectory, { recursive: true });
+  return (dependencies.withLock ?? underLock)(stateDirectory, decide);
 }
 
 if (import.meta.main) {

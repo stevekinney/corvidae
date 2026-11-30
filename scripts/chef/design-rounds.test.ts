@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -363,6 +364,15 @@ describe('design-rounds dispatch from a comparison', () => {
     expect(readFileSync(state)).toEqual(previous);
   });
 
+  test('auto-passes the first no-change comparison without creating round state', async () => {
+    const result = await dispatchDiff(comparison(reviewInput([])));
+    expect(result).toEqual({
+      code: 0,
+      output: 'AUTO_PASS: no screen changed; dispatch no reviewer',
+    });
+    expect(existsSync(stateDirectory)).toBe(false);
+  });
+
   test('counts comparison evidence and prints only selected images in review order', async () => {
     const screens = [
       {
@@ -441,6 +451,20 @@ describe('design-rounds dispatch from a comparison', () => {
     expect(broad.code).toBe(1);
     expect(broad.output).toContain(afterSha);
     expect(readFileSync(state)).toEqual(original);
+    const emptyAgainstMain = comparison(reviewInput([], { afterSha: correctedHead }), 'empty-main');
+    const emptyWrongBaseline = await dispatchDiff(emptyAgainstMain, [], correctedHead);
+    expect(emptyWrongBaseline.code).toBe(1);
+    expect(emptyWrongBaseline.output).toContain(afterSha);
+    expect(readFileSync(state)).toEqual(original);
+    const matchingEmpty = comparison(
+      reviewInput([], { beforeSha: afterSha, afterSha: correctedHead }),
+      'empty-narrow',
+    );
+    expect(await dispatchDiff(matchingEmpty, [], correctedHead)).toEqual({
+      code: 0,
+      output: 'AUTO_PASS: no screen changed; dispatch no reviewer',
+    });
+    expect(readFileSync(state)).toEqual(original);
 
     const changed = {
       ...added,
@@ -462,6 +486,8 @@ describe('design-rounds dispatch from a comparison', () => {
     });
     const broadRepeat = await dispatchDiff(againstMain, [], correctedHead);
     expect(broadRepeat.code).toBe(1);
+    const emptyRepeat = await dispatchDiff(emptyAgainstMain, [], correctedHead);
+    expect(emptyRepeat.code).toBe(1);
     const repeat = await dispatchDiff(narrow, ['--json'], correctedHead);
     expect(JSON.parse(repeat.output)).toMatchObject({ round: 2, counted: false, repeat: true });
   });
