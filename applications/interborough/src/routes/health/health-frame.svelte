@@ -14,13 +14,15 @@
 
   import { ConnectionIndicator, PageHeader, Tabs } from '@lostgradient/cinder';
   import type { ConnectionIndicatorStatus } from '@lostgradient/cinder';
-  import { createQuery } from '@tanstack/svelte-query';
+  import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 
   import { getConnection } from '../../app/connection.svelte.ts';
   import { getFleetEventSource, hasFleetEventSource } from '../../app/engine-status.svelte.ts';
   import { getHostPaths } from '../../lib/host-paths.ts';
+  import { readAttention } from '../../lib/bureau-attention.ts';
   import { queryKeys } from '../../lib/query.ts';
   import { router } from '../../lib/router.svelte.ts';
+  import { isForbidden } from '../../lib/scopes.svelte.ts';
   import StorageBackend from '../storage/storage-backend.svelte';
   import {
     HEALTH_FRAME_COPY,
@@ -28,6 +30,7 @@
     HEALTH_TITLE,
     type HealthTabValue,
   } from './health-copy.ts';
+  import { healthAttentionAccess } from './health-attention-access.svelte.ts';
 
   interface Props {
     /** The tab this page is. */
@@ -40,6 +43,7 @@
 
   let { active, live = true, children }: Props = $props();
 
+  const attentionAccess = healthAttentionAccess(useQueryClient());
   const pathsQuery = createQuery(
     () => ({
       queryKey: queryKeys.hostPaths(),
@@ -47,6 +51,25 @@
       retry: false,
     }),
     undefined,
+  );
+
+  // Every Health tab observes this one cache entry, so tab navigation cannot start a competing
+  // read. A refusal clears the count for all tabs until an authorized result arrives.
+  const attention = createQuery(() => ({
+    queryKey: queryKeys.bureauAttention.list(),
+    queryFn: ({ signal }) => readAttention({ signal }),
+    // poll-reason: timer
+    refetchInterval: 30_000,
+    retry: false,
+  }));
+  const attentionForbidden = $derived(attention.isError && isForbidden(attention.error));
+  $effect(() => attentionAccess.observe(attentionForbidden, attention.isSuccess));
+  const attentionData = $derived(attentionAccess.denied ? undefined : attention.data);
+  const workersAttention = $derived(
+    attentionData?.items.filter((item) => item.area === 'workers').length ?? 0,
+  );
+  const storageAttention = $derived(
+    attentionData?.items.filter((item) => item.area === 'storage').length ?? 0,
   );
 
   // The one indicator: the fleet feed's own state, and a server that does not answer reads as
@@ -84,7 +107,20 @@
   >
     <Tabs.List label={HEALTH_FRAME_COPY.tabsLabel}>
       {#each HEALTH_PAGE_TABS as tab (tab.value)}
-        <Tabs.Trigger value={tab.value}>{tab.label}</Tabs.Trigger>
+        {@const count =
+          tab.value === 'workers'
+            ? workersAttention
+            : tab.value === 'storage'
+              ? storageAttention
+              : undefined}
+        <Tabs.Trigger
+          value={tab.value}
+          label={tab.label}
+          {...count === undefined ? {} : { count }}
+          countLabel="needs attention"
+        >
+          {tab.label}
+        </Tabs.Trigger>
       {/each}
     </Tabs.List>
     <Tabs.Panel value={active}>
