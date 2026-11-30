@@ -87,7 +87,8 @@
     provideFleetEventSource(feeds.fleetEvents);
     connectFleetInvalidation(feeds.fleetEvents, queryClient);
   }
-  if (connection !== undefined) provideConnection(untrack(() => connection));
+  const monitor = untrack(() => connection);
+  if (monitor !== undefined) provideConnection(monitor);
 </script>
 
 <QueryClientProvider client={queryClient}>

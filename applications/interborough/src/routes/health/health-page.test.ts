@@ -458,6 +458,84 @@ describe('connection recovery', () => {
     expect(connection.stopped).toBe(false);
   });
 
+  test('keeps the loaded Overview across transport refresh failures until Try again recovers', async () => {
+    let recovered = false;
+    const connection = new ConnectionMonitor({
+      probe: async () => {
+        if (!recovered) throw new TypeError('Failed to fetch');
+      },
+      probeDelayMs: () => 60_000,
+    });
+    monitors.push(connection);
+    let queryClient: QueryClient | undefined;
+    const view = open(
+      '/health',
+      {},
+      false,
+      (client) => {
+        queryClient = client;
+      },
+      connection,
+    );
+    const card = await view.findByTestId('needs-attention');
+    await waitFor(() => expect(card.querySelectorAll('li')).toHaveLength(3));
+    await waitFor(() => expect(view.container.querySelectorAll('[data-activity]')).toHaveLength(3));
+
+    stub?.on('bureau.health.attention', () => {
+      throw new StubFault('Internal', 500, 'The Bureau failed.');
+    });
+    stub?.on('bureau.audit.query', () => {
+      throw new StubFault('Internal', 500, 'The audit trail failed.');
+    });
+    connection.reportUnreachable();
+    await queryClient?.invalidateQueries({ queryKey: queryKeys.bureauAttention.list() });
+    await queryClient?.invalidateQueries({ queryKey: ['health', 'activity'] });
+    await waitFor(() => expect(stub?.callsTo('bureau.health.attention')).toHaveLength(2));
+    await waitFor(() => expect(stub?.callsTo('bureau.audit.query')).toHaveLength(2));
+
+    expect(card.querySelectorAll('li')).toHaveLength(3);
+    expect(card.textContent).not.toContain('Couldn’t read what needs attention');
+    expect(
+      view.getByTestId('health-counts').querySelector('[data-count="missed"]')?.textContent,
+    ).toContain('4');
+    expect(view.container.querySelectorAll('[data-activity]')).toHaveLength(3);
+    expect(view.container.textContent).not.toContain('Couldn’t read recent activity');
+
+    recovered = true;
+    stub?.on('bureau.health.attention', () => ATTENTION);
+    stub?.on('bureau.audit.query', () => AUDIT);
+    await fireEvent.click(view.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(connection.unreachable).toBe(false));
+  });
+
+  test('keeps previously denied attention hidden after a later transport failure', async () => {
+    let queryClient: QueryClient | undefined;
+    const view = open('/health', {}, false, (client) => {
+      queryClient = client;
+    });
+    const card = await view.findByTestId('needs-attention');
+    await waitFor(() => expect(card.querySelectorAll('li')).toHaveLength(3));
+
+    stub?.on('bureau.health.attention', () => {
+      throw new StubFault('Forbidden', 403, 'The caller may not read Health.');
+    });
+    await queryClient?.invalidateQueries({ queryKey: queryKeys.bureauAttention.list() });
+    await waitFor(() => expect(card.textContent).toContain('Not available to you'));
+    expect(card.querySelectorAll('li')).toHaveLength(0);
+
+    stub?.on('bureau.health.attention', () => {
+      throw new StubFault('Internal', 500, 'The Bureau failed.');
+    });
+    await queryClient?.invalidateQueries({ queryKey: queryKeys.bureauAttention.list() });
+    await waitFor(() => expect(stub?.callsTo('bureau.health.attention')).toHaveLength(3));
+
+    expect(card.textContent).toContain('Not available to you');
+    expect(card.querySelectorAll('li')).toHaveLength(0);
+    const missed = view.getByTestId('health-counts').querySelector('[data-count="missed"]');
+    expect(missed?.textContent).toContain('—');
+    expect(missed?.textContent).not.toContain('4');
+  });
+
   test('leaves an offline browser to the shell before Health has retained data', async () => {
     const connection = new ConnectionMonitor({
       probe: async () => {
