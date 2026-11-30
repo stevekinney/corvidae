@@ -324,9 +324,12 @@ describe('the list', () => {
     expect(view.queryByRole('button', { name: /^Back to/ })).toBeNull();
   });
 
-  test('uses the route display name when it is available', async () => {
+  test('uses a supplied display name for a read-only memory route', async () => {
     bureau();
-    const view = open('/agents/assistant/memory', { agentName: 'Release helper' });
+    const view = open('/agents/assistant/memory', {
+      agentName: 'Release helper',
+      readOnly: true,
+    });
 
     expect(
       await view.findByRole('heading', {
