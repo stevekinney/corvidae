@@ -13,7 +13,7 @@
 
 <script lang="ts">
   import { AudioPlayer, Link, VideoPlayer } from '@lostgradient/cinder';
-  import type { ImageContent } from '../../../conversation-model.ts';
+  import type { ImageContent } from '../conversation-model.ts';
   import MessageAttachments from './message-attachments.svelte';
   import {
     DEFAULT_CHAT_MESSAGE_ASSET_LABELS,
