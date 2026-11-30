@@ -148,6 +148,7 @@
 <form
   id={AGENT_EDITOR_FORM_ID}
   class="weft-agent-form"
+  class:weft-agent-form--new={creating}
   aria-label={copy.formLabel}
   novalidate
   onsubmit={submit}
@@ -417,6 +418,12 @@
     flex-direction: column;
     gap: var(--cinder-space-4);
     max-inline-size: 48rem;
+  }
+
+  /* The beside Try it workspace has a desktop-only first-viewport contract. Keep the paired
+   * identity fields, but use Cinder's compact section rhythm there so Instructions remains whole. */
+  :global(.weft-agent-editor__workspace[data-try='beside']) .weft-agent-form--new {
+    gap: var(--cinder-space-2);
   }
 
   .weft-agent-form__wide {

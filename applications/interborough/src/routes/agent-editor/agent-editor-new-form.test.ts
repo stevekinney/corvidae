@@ -145,6 +145,7 @@ describe('the New agent form', () => {
     );
     expect(identity).not.toBeNull();
     expect(identity).toHaveAttribute('data-columns', '2');
+    expect(identity?.closest('form')).toHaveClass('weft-agent-form--new');
   });
 
   test('lists the chosen tools in one table, with risk in words and an Asks select at each tool’s default (rows 41k, 41l, 41m)', async () => {
