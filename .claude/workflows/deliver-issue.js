@@ -425,14 +425,20 @@ function recordOverride(issue, run, override) {
   );
 }
 
-function runChecks(issue, worktree, branch, head) {
+function focusedChecksCommand(route) {
+  return route === 'pull-request'
+    ? 'bun scripts/chef/focused-checks.ts --pull-request'
+    : 'bun scripts/chef/focused-checks.ts';
+}
+
+function runChecks(issue, worktree, branch, head, route) {
   phase('check');
   log(`${issue}: re-running the focused checks at ${head}`);
   return agent(
     [
       `Run the focused checks of ${issue} on the branch head ${head}. Invoke no skills. Change nothing in the repository.`,
       `cd ${worktree}. Run \`git fetch origin ${branch}\`, then confirm \`git rev-parse HEAD\` and \`git rev-parse FETCH_HEAD\` both equal ${head}. If either differs, return exitCode 3, line "head mismatch" and the head you found.`,
-      'Otherwise run `bun scripts/chef/focused-checks.ts` once, with its output redirected to a file under tmp/ in that worktree, in the background if it runs long, and wait for it to exit. Never rerun it. Return exitCode (its exit code), line (the last non-empty line of that file), head, and pending: for every line of the file that starts `focused-checks: <step>: pending` and names a command after `run it directly: `, that command, verbatim (an empty array when there is none).',
+      `Otherwise run \`${focusedChecksCommand(route)}\` once, with its output redirected to a file under tmp/ in that worktree, in the background if it runs long, and wait for it to exit. Never rerun it. Return exitCode (its exit code), line (the last non-empty line of that file), head, and pending: for every line of the file that starts \`focused-checks: <step>: pending\` and names a command after \`run it directly: \`, that command, verbatim (an empty array when there is none).`,
       `Then, from the same worktree, run \`bun scripts/chef/report.ts check ${issue} --head ${head}\` once and read its JSON: return reportOk (its ok, false when it printed nothing) and reportProblems (its problems). It verifies that the worker's report exists, is valid, names the current brief version, lists every correction, was not recorded through the three-blocks escape, and is for this head.`,
     ].join('\n'),
     {
@@ -668,7 +674,7 @@ function classify(issue, branch, findings, pullRequest) {
 }
 
 /** Every correction, point fix or class fix, from the branch path or a coordinator, is this step. */
-function correct(issue, where, findings, model, kind, classes, briefPath) {
+function correct(issue, where, findings, model, kind, classes, briefPath, route) {
   phase('correct');
   const classFix = kind === 'CLASS_FIX';
   log(`${issue}: ${kind} of ${findings.length} finding(s) at ${where.head}`);
@@ -683,7 +689,7 @@ function correct(issue, where, findings, model, kind, classes, briefPath) {
       classFix
         ? `These findings repeat a defect class already seen on this branch (${classes.join(', ')}), so a point fix is refused. Your criterion is a test that enumerates every entry point of that class (every route, every exported boundary, every hook it can reach), not the one instance, and fails today. Return entryPoints: the entry points that test covers.`
         : 'Fix the instance the findings name.',
-      `Write the regression test first and run it on ${where.head}: it must fail there. Then fix, run \`bun scripts/chef/focused-checks.ts\`, write your report again with \`bun scripts/chef/report.ts write ${issue} --file <json in your scratch directory> --brief-version <the Brief version: line of the brief as you read it>\` (list every correction you read in correctionsRead), commit the ledger, push the branch ${where.branch} once, and return the new head and regressionTest: path (the test file), failsOn (${where.head}) and passesOn (the new head). Never edit a test to make it pass. A hook refuses your stop without a valid report. ${NO_MERGE}`,
+      `Write the regression test first and run it on ${where.head}: it must fail there. Then fix, run \`${focusedChecksCommand(route)}\`, write your report again with \`bun scripts/chef/report.ts write ${issue} --file <json in your scratch directory> --brief-version <the Brief version: line of the brief as you read it>\` (list every correction you read in correctionsRead), commit the ledger, push the branch ${where.branch} once, and return the new head and regressionTest: path (the test file), failsOn (${where.head}) and passesOn (the new head). Never edit a test to make it pass. A hook refuses your stop without a valid report. ${NO_MERGE}`,
     ].join('\n'),
     {
       label: `${classFix ? 'class-fix' : 'correct'} ${issue}`,
@@ -741,6 +747,7 @@ async function runCorrection(context, where, findings, key) {
     kind,
     repeated,
     context.briefPath,
+    context.route,
   );
   if (fixed === null) return stop('correction failed');
   record.fixed = fixed;
@@ -1055,7 +1062,7 @@ async function verifyRound(context, head, round, key) {
     const evidence = {};
     steps[key] = evidence;
 
-    const checks = await runChecks(issue, built.worktree, built.branch, head);
+    const checks = await runChecks(issue, built.worktree, built.branch, head, context.route);
     if (checks === null) return judgment(issue, 'checks step failed', steps, where);
     evidence.checks = checks;
     if (checks.head !== head)

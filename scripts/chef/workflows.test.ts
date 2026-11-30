@@ -316,6 +316,25 @@ describe('workflow scripts', () => {
     expect(branch.result[0]?.evidenceRequest?.['route']).toBe('branch');
   });
 
+  test.each(['branch', 'pull-request'] as const)(
+    'uses the %s focused checks for verification and correction',
+    async (route) => {
+      const delivery = await runDelivery(
+        { preparedBriefs: { 'COR-7': briefRecord('COR-7', { route }) } },
+        { review: { status: 'departures', departures: ['a defect'] } },
+      );
+      const checks = delivery.calls.filter(
+        (call) => call.label.startsWith('checks') || call.label.startsWith('correct'),
+      );
+      expect(checks).toHaveLength(3);
+      const command =
+        route === 'pull-request'
+          ? '`bun scripts/chef/focused-checks.ts --pull-request`'
+          : '`bun scripts/chef/focused-checks.ts`';
+      for (const call of checks) expect(call.prompt).toContain(command);
+    },
+  );
+
   test('a brief that names no delivery route dispatches no worker', async () => {
     for (const route of [undefined, 'merge']) {
       const delivery = await runDelivery({
