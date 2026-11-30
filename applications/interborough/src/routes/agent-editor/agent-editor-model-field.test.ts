@@ -147,6 +147,42 @@ describe('the models of a new agent', () => {
     });
   });
 
+  test('a model whose name holds a slash is chosen from a long OpenRouter list and saved as provider/model (COR-2861)', async () => {
+    const routed = Array.from({ length: 300 }, (_, index) => ({
+      provider: 'openrouter',
+      model:
+        index === 150
+          ? 'anthropic/claude-sonnet-4.5'
+          : `vendor-${String(index)}/model-${String(index)}`,
+    }));
+    const calls = bureau({
+      catalog: catalogFixture({
+        models: [{ provider: 'anthropic', model: 'claude-sonnet-5' }, ...routed],
+      }),
+      hostProviders: [
+        { name: 'anthropic', hasKey: true, connected: true },
+        { name: 'openrouter', hasKey: true, connected: true },
+      ],
+    });
+    const { findByRole, getByRole } = mountEditor();
+    const field = await findByRole('combobox', { name: 'Model' });
+
+    await openModelOptions(field, { clear: false });
+    await fireEvent.input(field, { target: { value: 'sonnet 4.5' } });
+    const [match] = await openModelOptions(field, { clear: false });
+    if (match === undefined) throw new Error('Expected the OpenRouter model to be offered.');
+    await fireEvent.mouseDown(match);
+
+    await fireEvent.input(await findByRole('textbox', { name: /^Name/ }), {
+      target: { value: 'Router' },
+    });
+    await fireEvent.click(getByRole('button', { name: AGENT_EDITOR_COPY.createAction }));
+    await waitFor(() => expect(calls.callsTo('bureau.agents.definitions.create')).toHaveLength(1));
+    expect(
+      calls.callsTo('bureau.agents.definitions.create')[0]?.params['definition'],
+    ).toMatchObject({ model: 'openrouter/anthropic/claude-sonnet-4.5' });
+  });
+
   test('are grouped by provider, each provider under its name', async () => {
     bureau({ hostProviders: [{ name: 'anthropic', hasKey: true, connected: true }] });
     const { findByRole } = mountEditor();

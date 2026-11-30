@@ -1047,6 +1047,7 @@ describe('testing a key', () => {
         },
       };
       const home = fakeHome('local');
+      home.secrets.set('openrouter-api-key', 'fixture-existing-openrouter-key');
       const manager = createProviderManager({
         bungalow: home,
         warn: () => undefined,
@@ -1075,6 +1076,22 @@ describe('testing a key', () => {
       expect(asked).toHaveLength(1);
       expect(Reflect.get(asked[0] as object, 'model')).toBe(seed[0]!.model);
       expect(home.writes).toEqual([]);
+    });
+
+    test('saves a catalog edit to a row whose model holds a slash, and reads it back', async () => {
+      const { manager, home } = await openRouterManager();
+      const [seed] = contributedFixtures(['openrouter'])[0]!.rows;
+      const edit = { provider: 'openrouter', model: seed!.model, maxOutputTokens: 8_000 };
+
+      await manager.editCatalog([edit]);
+
+      expect(JSON.parse(home.configuration ?? '{}').catalog).toEqual([edit]);
+      const snapshot = await manager.snapshot();
+      expect(snapshot.catalog).toEqual([edit]);
+      const row = snapshot.models.find(
+        (model) => model.provider === 'openrouter' && model.model === seed!.model,
+      );
+      expect(row?.maxOutputTokens).toBe(8_000);
     });
 
     test('reports a 401 as a refused key', async () => {

@@ -17,6 +17,7 @@ import type { Page, Route } from '@playwright/test';
 import { AGENTS_COPY } from '../../src/app/copy/agents.ts';
 import { CAPABILITIES_COPY } from '../../src/app/copy/capabilities.ts';
 import { GOALS_COPY } from '../../src/app/copy/goals.ts';
+import { MODELS_COPY } from '../../src/app/copy/models.ts';
 import { SETTINGS_COPY } from '../../src/app/copy/settings.ts';
 import { PALETTE_COPY } from '../../src/app/copy/shell.ts';
 import { TASK_COPY } from '../../src/app/copy/tasks.ts';
@@ -59,6 +60,11 @@ import {
   verdictButton,
   VERDICTS,
 } from './goal-check-support.ts';
+import {
+  OPENROUTER_ROW_COUNT,
+  openRouterCatalogModels,
+  withOpenRouterConnected,
+} from './openrouter-catalog.ts';
 import { bureauCall, expectEngineMissesForRuns, taskOfSession } from './task-support.ts';
 import { TEXT_ECHO_AGENT_NAME } from './text-echo-agent.ts';
 
@@ -2159,3 +2165,140 @@ for (const owned of OWNED_STATES) {
     }
   }
 }
+
+/**
+ * OpenRouter (COR-2861) on Settings › Models and in the agent editor's model picker, captured at
+ * every width for the design review. OpenRouter lists hundreds of models, so the connected state
+ * and the picker are made with 300 rows (`openrouter-catalog.ts`); the main host's own list is
+ * short. Each title says `OpenRouter`, so `--grep OpenRouter` reaches them alone.
+ */
+test.describe('OpenRouter', () => {
+  const connect = MODELS_COPY.connectDialog;
+
+  /** Answers every test of a key with `answer`, and every write to a provider with an empty success. */
+  async function answerKeyTests(page: Page, answer: { ok: false; status: number }): Promise<void> {
+    await page.route('**/host/providers/*/test', (route) => route.fulfill({ json: answer }));
+    await page.route(/\/host\/providers\/[a-z]+$/, (route) =>
+      route.request().method() === 'GET'
+        ? route.fallback()
+        : route.fulfill({ json: { providers: [], catalogRevision: 2 } }),
+    );
+  }
+
+  for (const width of WIDTHS) {
+    test(`OpenRouter: Settings › Models with OpenRouter connected and ${String(OPENROUTER_ROW_COUNT)} models, at ${width} pixels`, async ({
+      page,
+      checkA11y,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await withOpenRouterConnected(page);
+      await page.goto('/settings/models');
+      const row = page.locator('[data-provider="openrouter"]');
+      await expect(row).toContainText('OpenRouter');
+      await expect(row).toContainText(MODELS_COPY.providers.connected);
+      await expect(row.getByRole('button', { name: /Manage/ })).toBeVisible();
+      await expect(
+        page.locator('[data-model="openrouter/anthropic/claude-sonnet-4.5"]'),
+      ).toBeVisible();
+      await captureForDesignReview(page, {
+        route: '/settings/models',
+        state: 'openrouter-connected',
+        source: '15-view-states.spec.ts',
+      });
+      await checkA11y(`OpenRouter connected at ${width}px`);
+    });
+
+    test(`OpenRouter: Settings › Models with OpenRouter not connected, at ${width} pixels`, async ({
+      page,
+      checkA11y,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto('/settings/models');
+      const row = page.locator('[data-provider="openrouter"]');
+      await expect(row).toContainText('OpenRouter');
+      await expect(row).toContainText('Models from many providers');
+      await expect(row.getByRole('button', { name: /Connect/ })).toBeVisible();
+      await expect(row).not.toContainText(MODELS_COPY.providers.connected);
+      await captureForDesignReview(page, {
+        route: '/settings/models',
+        state: 'openrouter-not-connected',
+        source: '15-view-states.spec.ts',
+      });
+      await checkA11y(`OpenRouter not connected at ${width}px`);
+    });
+
+    test(`OpenRouter: Settings › Models, the key test finds an account with no credits, at ${width} pixels`, async ({
+      page,
+      checkA11y,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await answerKeyTests(page, { ok: false, status: 402 });
+      await page.goto('/settings/models');
+      await page
+        .locator('[data-provider="openrouter"]')
+        .getByRole('button', { name: /Connect/ })
+        .click();
+      const dialog = page.getByRole('dialog', { name: connect.title('OpenRouter') });
+      await dialog.getByLabel(connect.keyLabel).fill('sk-or-e2e-key-that-must-never-be-printed');
+      await dialog.getByRole('button', { name: connect.connect }).click();
+      await expect(dialog).toContainText(MODELS_COPY.keyTest.noCredits('OpenRouter'));
+      await expect(dialog.getByLabel(connect.keyLabel)).toHaveAttribute('aria-invalid', 'true');
+      for (const name of [connect.cancel, connect.test, connect.connect]) {
+        await expect(dialog.getByRole('button', { name })).toBeEnabled();
+      }
+      await captureForDesignReview(page, {
+        route: '/settings/models',
+        state: 'openrouter-no-credits',
+        source: '15-view-states.spec.ts',
+      });
+      await checkA11y(`OpenRouter key test with no credits at ${width}px`);
+    });
+
+    test(`OpenRouter: the agent editor's model picker lists ${String(OPENROUTER_ROW_COUNT)} models, at ${width} pixels`, async ({
+      page,
+      checkA11y,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await withOpenRouterConnected(page);
+      await page.route('**/jsonrpc', async (route: Route) => {
+        const call = route.request().postDataJSON() as { method?: string } | null;
+        if (call?.method !== 'bureau.agents.catalog') return route.fallback();
+        const response = await route.fetch();
+        const answer = (await response.json()) as {
+          result: { models: Record<string, unknown>[] };
+        };
+        const [template] = answer.result.models;
+        if (template === undefined) throw new Error('Expected the host to list a model.');
+        return route.fulfill({
+          response,
+          json: {
+            ...answer,
+            result: {
+              ...answer.result,
+              models: [
+                ...answer.result.models.filter((model) => model['provider'] !== 'openrouter'),
+                ...openRouterCatalogModels(template),
+              ],
+            },
+          },
+        });
+      });
+      await page.goto('/agents/new');
+      const model = page.getByRole('combobox', { name: 'Model' });
+      await expect(model).toBeVisible();
+      await model.click();
+      await expect(page.getByRole('listbox')).toBeVisible();
+      await model.fill('sonnet 4.5');
+      await expect(page.getByRole('option', { name: /claude sonnet 4\.5/i }).first()).toBeVisible();
+      await model.fill('');
+      await captureForDesignReview(page, {
+        route: '/agents/new',
+        state: 'openrouter-model-picker',
+        source: '15-view-states.spec.ts',
+      });
+      await checkA11y(
+        `the model picker with ${String(OPENROUTER_ROW_COUNT)} OpenRouter rows at ${width}px`,
+      );
+    });
+  }
+});
