@@ -37,10 +37,14 @@ export type OAuthGrant = Omit<Approval, 'code'> & {
   client: string;
   active: boolean;
   approvedAt: number | null;
-  /** Epoch milliseconds of the last accepted access token, or null when never used. */
+  /**
+   * Epoch milliseconds of the last accepted access token, or null when never used. Stored under a
+   * separate key so recording a use never changes the grant record's bytes.
+   */
   lastUsedAt: number | null;
 };
 type Grant = OAuthGrant;
+type StoredGrant = Omit<OAuthGrant, 'lastUsedAt'>;
 type Code = {
   grantId: string;
   client: string;
@@ -214,13 +218,12 @@ export class OAuthStore {
     const grantKey = key('grant', approval.grantId);
     const codeKey = key('code', approval.code);
     const { code: _code, ...authority } = approval;
-    const grant: Grant = {
+    const grant: StoredGrant = {
       ...authority,
       issuer: consent.issuer,
       client: binding.client,
       active: true,
       approvedAt: Date.now(),
-      lastUsedAt: null,
     };
     const code: Code = {
       grantId: approval.grantId,
@@ -249,8 +252,12 @@ export class OAuthStore {
   async getGrant(id: string): Promise<Grant | null> {
     const value = await this.storage.get(key('grant', id));
     if (!value) return null;
-    const grant = JSON.parse(decoder.decode(value)) as Grant;
-    return { ...grant, approvedAt: grant.approvedAt ?? null, lastUsedAt: grant.lastUsedAt ?? null };
+    const grant = JSON.parse(decoder.decode(value)) as StoredGrant;
+    return {
+      ...grant,
+      approvedAt: grant.approvedAt ?? null,
+      lastUsedAt: await this.readLastUsed(id),
+    };
   }
 
   async listGrants(identity: {
@@ -261,7 +268,7 @@ export class OAuthStore {
     identity = { ...identity };
     const grants: OAuthGrant[] = [];
     for await (const [, value] of this.storage.scan('oauth:grant:')) {
-      const grant = JSON.parse(decoder.decode(value)) as OAuthGrant;
+      const grant = JSON.parse(decoder.decode(value)) as StoredGrant;
       if (
         grant.active &&
         grant.issuer === identity.issuer &&
@@ -271,29 +278,40 @@ export class OAuthStore {
         grants.push({
           ...grant,
           approvedAt: grant.approvedAt ?? null,
-          lastUsedAt: grant.lastUsedAt ?? null,
+          lastUsedAt: await this.readLastUsed(grant.grantId),
         });
     }
     return grants;
   }
 
+  private async readLastUsed(grantId: string): Promise<number | null> {
+    const bytes = await this.storage.get(key('grant-use', grantId));
+    if (!bytes) return null;
+    const lastUsedAt = (JSON.parse(decoder.decode(bytes)) as { lastUsedAt?: unknown }).lastUsedAt;
+    return typeof lastUsedAt === 'number' ? lastUsedAt : null;
+  }
+
   /**
-   * Records that a grant's access token was accepted at `now`. Writes at most once per `windowMs`
-   * per grant, never resurrects a revoked grant, and returns whether it wrote.
+   * Records that a grant's access token was accepted at `now`, under its own key so the grant
+   * record never changes. Writes at most once per `windowMs` per grant, skips an inactive grant,
+   * and returns whether it wrote.
    */
   async recordGrantUse(id: string, now: number, windowMs: number): Promise<boolean> {
-    const grantKey = key('grant', id);
+    const grantBytes = await this.storage.get(key('grant', id));
+    if (!grantBytes || !(JSON.parse(decoder.decode(grantBytes)) as StoredGrant).active)
+      return false;
+    const useKey = key('grant-use', id);
     for (;;) {
-      const value = await this.storage.get(grantKey);
-      if (!value) return false;
-      const grant = JSON.parse(decoder.decode(value)) as Grant;
-      if (!grant.active) return false;
-      if (grant.lastUsedAt != null && now - grant.lastUsedAt < windowMs) return false;
+      const value = await this.storage.get(useKey);
+      const previous = value
+        ? (JSON.parse(decoder.decode(value)) as { lastUsedAt?: unknown }).lastUsedAt
+        : null;
+      if (typeof previous === 'number' && now - previous < windowMs) return false;
       if (
         await storageConditionalBatch(
           this.storage,
-          [{ key: grantKey, expectedValue: value }],
-          [{ type: 'put', key: grantKey, value: encode({ ...grant, lastUsedAt: now }) }],
+          [{ key: useKey, expectedValue: value }],
+          [{ type: 'put', key: useKey, value: encode({ lastUsedAt: now }) }],
         )
       )
         return true;
@@ -321,7 +339,10 @@ export class OAuthStore {
         await storageConditionalBatch(
           this.storage,
           [{ key: grantKey, expectedValue: value }],
-          [{ type: 'put', key: grantKey, value: encode({ ...grant, active: false }) }],
+          [
+            { type: 'put', key: grantKey, value: encode({ ...grant, active: false }) },
+            { type: 'delete', key: key('grant-use', id) },
+          ],
         )
       )
         return true;
@@ -430,7 +451,10 @@ export class OAuthStore {
         await storageConditionalBatch(
           this.storage,
           [{ key: grantKey, expectedValue: value }],
-          [{ type: 'put', key: grantKey, value: encode({ ...grant, active: false }) }],
+          [
+            { type: 'put', key: grantKey, value: encode({ ...grant, active: false }) },
+            { type: 'delete', key: key('grant-use', id) },
+          ],
         )
       )
         return true;
@@ -465,7 +489,10 @@ export class OAuthStore {
               { key: refreshKey, expectedValue: refreshBytes },
               { key: grantKey, expectedValue: grantBytes },
             ],
-            [{ type: 'put', key: grantKey, value: encode({ ...grant, active: false }) }],
+            [
+              { type: 'put', key: grantKey, value: encode({ ...grant, active: false }) },
+              { type: 'delete', key: key('grant-use', prior.grantId) },
+            ],
           )
         )
           return 'replay_revoked';

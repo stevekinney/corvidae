@@ -63,6 +63,58 @@ describe('OAuthStore consent', () => {
     const revokedGrant = await store.getGrant('old');
     expect(revokedGrant?.active).toBe(false);
   });
+  test("recording a use between rotate's read and its commit never fails the rotation", async () => {
+    using storage = new MemoryStorage();
+    const store = new OAuthStore(storage);
+    await store.createConsent('rotating', consent);
+    await store.approveConsent('rotating', binding, {
+      grantId: 'rotating',
+      code: 'code-rotating',
+      tenant: consent.tenant,
+      subject: consent.subject,
+      resource: consent.resource,
+      scopes: consent.scopes,
+    });
+    await store.exchange({
+      issuer: consent.issuer,
+      code: 'code-rotating',
+      client: 'client',
+      redirect: consent.redirect,
+      resource: consent.resource,
+      verifier,
+      access: 'access',
+      refresh: 'refresh',
+      accessExpiresAt: Date.now() + 60_000,
+      refreshExpiresAt: Date.now() + 60_000,
+    });
+    const grantKeys: string[] = [];
+    for await (const [key] of storage.scan('oauth:grant:')) grantKeys.push(key);
+    const get = storage.get.bind(storage);
+    let interleaved = false;
+    spyOn(storage, 'get').mockImplementation(async (name: string) => {
+      const value = await get(name);
+      if (!interleaved && grantKeys.includes(name) && value) {
+        interleaved = true;
+        expect(await store.recordGrantUse('rotating', 5_000, 60_000)).toBe(true);
+      }
+      return value;
+    });
+    const result = await store.rotate({
+      issuer: consent.issuer,
+      refresh: 'refresh',
+      client: 'client',
+      resource: consent.resource,
+      access: 'next-access',
+      nextRefresh: 'next-refresh',
+      accessExpiresAt: Date.now() + 60_000,
+      refreshExpiresAt: Date.now() + 60_000,
+      scopes: ['read'],
+    });
+    expect(interleaved).toBe(true);
+    expect(result).toBe('rotated');
+    const used = await store.getGrant('rotating');
+    expect(used?.lastUsedAt).toBe(5_000);
+  });
   test('reads a grant stored before last use was recorded as never used', async () => {
     using storage = new MemoryStorage();
     const store = new OAuthStore(storage);
