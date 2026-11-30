@@ -41,6 +41,29 @@ async function chat(request: APIRequestContext, message: string): Promise<string
   return threadId;
 }
 
+test('/agents/:agent/access: at 375px the Access tab is one collapsed Tab: Access select, not a visible tab bar', async ({
+  page,
+  request,
+}) => {
+  const id = 'e2e-page-access-collapse';
+  agents.add(id);
+  await createAgentFile(request, id);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto(`/agents/${id}/access`);
+
+  const tabs = page.locator('.cinder-tabs');
+  await expect(tabs).toHaveAttribute('data-cinder-collapsed', '');
+  const tabPicker = tabs.getByRole('combobox', { name: 'Tab', exact: true });
+  await expect(tabPicker).toBeVisible();
+  await expect(tabPicker).toContainText(/Tab:\s*Access/);
+  await expect(tabs.getByRole('tablist')).toBeHidden();
+  await captureForDesignReview(page, {
+    route: '/agents/:agent/access',
+    state: '375px collapsed Access tab',
+    source: 'agent-page.spec.ts',
+  });
+});
+
 test.describe('the Chats tab', () => {
   test('finds a chat beyond the first page by its title, and filters by state', async ({
     page,
