@@ -9,8 +9,6 @@ import { runInstalledRelease } from './test-installed-release.ts';
 
 const supported = process.platform === 'darwin' && process.arch === 'arm64';
 
-// load-proof: builds the real signed artifact and exercises installed process and browser boundaries.
-// spawn-free: real archive and supervised lifecycle are the acceptance subject, under the approved slow-test deadline.
 // Each phase below is its own test with its own clock, and both journeys consume the one archive.
 beforeAll(() => {
   if (!supported) return;
@@ -18,6 +16,8 @@ beforeAll(() => {
   expect(Bun.which('node', { PATH: '/usr/bin:/bin' })).toBeNull();
 });
 
+// load-proof: builds the real signed artifact and exercises installed process and browser boundaries.
+// spawn-free: real archive and supervised lifecycle are the acceptance subject, under the approved slow-test deadline.
 test('builds one archive and records its source SHA and SHA-256', async () => {
   if (!supported) return;
   const archive = await sharedReleaseArchive();
@@ -25,6 +25,8 @@ test('builds one archive and records its source SHA and SHA-256', async () => {
   expect(archive.sha256).toMatch(/^[0-9a-f]{64}$/);
 }, 240_000);
 
+// load-proof: builds the real signed artifact and exercises installed process and browser boundaries.
+// spawn-free: real archive and supervised lifecycle are the acceptance subject, under the approved slow-test deadline.
 test('runs the installed release journey from the built archive', async () => {
   if (!supported) return;
   const archive = await sharedReleaseArchive();
@@ -46,6 +48,8 @@ test('runs the installed release journey from the built archive', async () => {
   }
 }, 240_000);
 
+// load-proof: builds the real signed artifact and exercises installed process and browser boundaries.
+// spawn-free: real archive and supervised lifecycle are the acceptance subject, under the approved slow-test deadline.
 test('runs the installed release journey from the npm bin link of the same archive', async () => {
   if (!supported) return;
   const archive = await sharedReleaseArchive();

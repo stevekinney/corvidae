@@ -106,7 +106,8 @@ test('names the failing phase in the failure receipt for each journey step', asy
   };
   const failureReceipt = async (name: string) => {
     const { readdir } = await import('node:fs/promises');
-    const files = (await readdir(join(directory, name))).filter((file) => file.includes('failure'));
+    const entries = await readdir(join(directory, name));
+    const files = entries.filter((file) => file.includes('failure'));
     return Bun.file(join(directory, name, files[0] ?? '')).json();
   };
   try {
@@ -123,7 +124,8 @@ test('names the failing phase in the failure receipt for each journey step', asy
         },
       }),
     );
-    expect((await failureReceipt('verify')).failure.phase).toBe('archive-verification');
+    const verify = await failureReceipt('verify');
+    expect(verify.failure.phase).toBe('archive-verification');
     await rejectionOf(
       runInstalledRelease(arguments_('installed'), {
         unpack,
@@ -151,7 +153,8 @@ test('names the failing phase in the failure receipt for each journey step', asy
         },
       }),
     );
-    expect((await failureReceipt('relocated')).failure.phase).toBe('relocated-journey');
+    const relocated = await failureReceipt('relocated');
+    expect(relocated.failure.phase).toBe('relocated-journey');
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
