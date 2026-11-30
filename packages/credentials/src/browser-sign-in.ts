@@ -360,13 +360,21 @@ export function createBrowserSignIn(options: BrowserSignInOptions) {
       const resolved = await resolveSession(request);
       return resolved?.session.consentBinding ?? null;
     },
-    oauthIdentity: (
+    oauthIdentity: <Principal extends { delegableScopes: string[] }>(
       store: { usesStorage(storage: Storage): boolean },
       principalForGrant: (identity: {
         subject: string;
         tenant: string;
-      }) => Promise<{ delegableScopes: string[] } | null>,
+      }) => Promise<Principal | null>,
+      identityOptions: {
+        /**
+         * The tenant of the session that belongs to `account`, the account `resolveAccount`
+         * returned. Without it, every session's tenant is the configured `workspaceId`.
+         */
+        tenantFor?: (account: string) => string | Promise<string>;
+      } = {},
     ) => {
+      const tenantFor = identityOptions.tenantFor;
       if (!options.storage.capabilities().conditionalBatchDeadline)
         throw new TypeError('Browser consent requires transaction deadline support');
       if (!store.usesStorage(options.storage))
@@ -381,7 +389,9 @@ export function createBrowserSignIn(options: BrowserSignInOptions) {
           if (!resolved) return null;
           return {
             subject: resolved.session.subjectId,
-            tenant: resolved.session.workspaceId,
+            tenant: tenantFor
+              ? await tenantFor(resolved.session.subjectId)
+              : resolved.session.workspaceId,
             binding: resolved.session.consentBinding,
             sessionCondition: {
               key: resolved.key,

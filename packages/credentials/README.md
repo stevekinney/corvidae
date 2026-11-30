@@ -76,4 +76,20 @@ Route `/auth/*` requests to `browser.fetch`. A protected page can call `browser.
 
 For a hosted MCP issuer, create its `OAuthStore` with the same `storage` object supplied to `createBrowserSignIn`, then pass `browser.oauthIdentity(oauthStore, principalForGrant)` as `hostedOAuth`'s `identity`. The composition checks that the issuer uses that store before serving requests. Every application instance may open its own connection to the same atomic storage namespace, but each instance must pass its own shared storage object to both services. Consent approval checks the browser session in the same atomic write as the grant and code; sign-out after approval leaves the connector grant active. The identity and its session proof are server-only and must not be returned to a browser or logged.
 
+By default every session's tenant is the configured `workspaceId`. When the tenant belongs to the signed-in account instead, such as one tenant per owner, pass `tenantFor` as the third argument. It receives the account that `resolveAccount` returned and returns that session's tenant, as a string or a promise of one. `principalForGrant` receives the same tenant, and its return type reaches the issuer unchanged, so a caller's `principal` needs no cast.
+
+```ts
+import { createBrowserSignIn } from '@lostgradient/credentials/browser-sign-in';
+
+declare const browser: ReturnType<typeof createBrowserSignIn>;
+declare const oauthStore: Parameters<typeof browser.oauthIdentity>[0];
+declare const tenants: { forAccount(account: string): Promise<string> };
+
+const identity = browser.oauthIdentity(
+  oauthStore,
+  async ({ subject, tenant }) => ({ delegableScopes: ['read'], subject, tenant }),
+  { tenantFor: (account) => tenants.forAccount(account) },
+);
+```
+
 For a cookie-authenticated write, call `browser.validWrite(request)` before changing state. It requires the configured origin and the `x-csrf-token` header returned by `currentSession`. Submit sign-out as `POST /auth/sign-out` with the same proof. The service revokes the session in shared storage and clears the cookie. Session credentials and upstream tokens do not belong in page data or diagnostics.
