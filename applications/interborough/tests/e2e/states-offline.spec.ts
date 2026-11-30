@@ -303,7 +303,7 @@ test.describe('the server stops answering while a page with data is open', () =>
 });
 
 test.describe('requests that get no answer from the host', () => {
-  test('replace a view with nothing to keep by the unreachable page, and the banner stays when another view succeeds against the dead host', async ({
+  test('keeps Workflows recovery in place when its first read cannot reach the host, then recovers', async ({
     page,
     pageErrors,
   }) => {
@@ -312,26 +312,33 @@ test.describe('requests that get no answer from the host', () => {
     await expect(page.locator('[data-view="chat"]')).toBeVisible();
 
     await stopHost(page);
-    // The Workflows list draws its own loading and failure under its header (`pageOwnsLoadingOn`
-    // and `pageOwnsFailureOn` in `views.ts`), but a host that does not answer is the frame's: with
-    // nothing to keep, its unreachable page replaces the list. Goals, Schedules, Hooks and Workers
-    // own every state of theirs (`ownsStates`, `ownsStatesOnPatterns`), so it is never theirs.
+    // The list owns its transport failure too: its header and no-data recovery are the one account
+    // of an unavailable host, rather than the frame's generic page and a duplicate banner.
     await page.getByRole('link', { name: 'Workflows' }).first().click();
 
     const frame = page.locator('[data-view="workflows"]');
     await expect(frame).toHaveAttribute('data-state', 'unreachable');
     await expect(
-      frame.getByRole('heading', { level: 1, name: CONNECTION_COPY.page.title }),
+      frame.getByRole('heading', { level: 2, name: "Couldn't load workflows" }),
     ).toBeVisible();
-    await expect(banner(page)).toBeVisible();
+    await expect(frame.getByRole('button', { name: 'Try again' })).toBeVisible();
+    await expect(frame).toContainText(/Retrying in \d s \(attempt \d of 8\)\./);
+    await expect(page.locator('main a.cinder-page-header__create')).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    await expect(frame.locator('.cinder-filter-bar')).toHaveCount(0);
+    await expect(frame.getByTestId('internal-workflows-action')).toHaveCount(0);
+    await expect(banner(page)).toHaveCount(0);
 
     // Reviews swallows its failures, so its query succeeds against a host that is still down. That
-    // answers nothing: the banner stays and the changes stay held.
+    // answers nothing: its shell banner is still needed after leaving Workflows' in-place recovery.
     await page.getByRole('link', { name: 'Reviews' }).first().click();
     await expect(page.locator('[data-view="reviews"]')).toHaveAttribute('data-state', 'ready');
     await expect(banner(page)).toBeVisible();
     await page.getByRole('link', { name: 'Workflows' }).first().click();
     await expect(frame).toHaveAttribute('data-state', 'unreachable');
+    await expect(banner(page)).toHaveCount(0);
 
     // The host is back, and the probe finds it. Try again would only ask the view's own question.
     await startHost(page);

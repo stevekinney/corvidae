@@ -14,6 +14,7 @@ test.use({ baseURL: E2E_SHOWCASE_URL, timezoneId: SAMPLE_TIME_ZONE });
 
 const SOURCE = 'workflows-list-states.spec.ts';
 const LIST_METHOD = 'bureau.workflows.list';
+const HOST_REQUESTS = /\/(v1|bureau|api)\/|\/jsonrpc$/;
 const row = (page: Page, name: string) => page.locator(`[data-workflow="${name}"]`);
 const internal = (page: Page) => page.getByTestId('internal-workflows-action');
 const newWorkflow = (page: Page) => page.locator('main a.cinder-page-header__create');
@@ -146,15 +147,13 @@ test('/workflows captions code workflow activity as one punctuated sentence (W76
 
 test('/workflows replaces an unreadable first list with recovery, not controls (61d)', async ({
   page,
+  pageErrors,
 }) => {
-  await page.route(isBureauCall, async (route) => {
-    const body = route.request().postDataJSON() as { method?: string };
-    if (body.method !== LIST_METHOD) {
-      await route.fallback();
-      return;
-    }
-    await route.abort('failed');
+  pageErrors.expectEvery({
+    pattern: /net::ERR_CONNECTION_REFUSED/,
+    reason: 'the test holds the host unavailable while it captures the first-read recovery',
   });
+  await page.route(HOST_REQUESTS, (route) => route.abort('connectionrefused'));
   await openWorkflows(page, 1280);
   const main = page.locator('main');
   const recovery = main.getByRole('alert');
@@ -163,6 +162,7 @@ test('/workflows replaces an unreadable first list with recovery, not controls (
     "Interborough didn't answer, so nothing changed. Your workflow files are safe. New workflow is off until it answers.",
   );
   await expect(recovery.getByRole('button', { name: 'Try again' })).toBeVisible();
+  await expect(recovery).toContainText(/Retrying in \d s \(attempt \d of 8\)\./);
   await expect(newWorkflow(page)).toHaveAttribute('aria-disabled', 'true');
   await expect(main.locator('.cinder-filter-bar')).toHaveCount(0);
   await expect(internal(page)).toHaveCount(0);
