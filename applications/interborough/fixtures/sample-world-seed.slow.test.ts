@@ -432,6 +432,27 @@ describe('the sample world, part A', () => {
     expectAt(detail.history[0]?.correctedAt, SAMPLE_WORLD_TIMES.memoryCorrected);
   });
 
+  test('leaves Release helper’s readable Fact at the story’s Oct 21 memory instant', async () => {
+    const { memories } = await call<{
+      memories: Array<{
+        content: string;
+        kind: string;
+        writer: string;
+        createdAt: string;
+        sessionId: string | null;
+      }>;
+    }>('bureau.memory.list', { agentId: 'demo:release-helper' });
+
+    expect(memories).toHaveLength(1);
+    expect(memories[0]).toMatchObject({
+      content: 'Release notes go out on Fridays.',
+      kind: 'fact',
+      writer: 'person',
+      sessionId: null,
+    });
+    expectAt(memories[0]?.createdAt, SAMPLE_WORLD_TIMES.lookUpBeforeAnswering);
+  });
+
   test('leaves the deletion of Scratch test as the Bureau records a real delete: its title and twelve messages, at 4:12 PM on Nov 1', async () => {
     const records = await auditSince(SAMPLE_WORLD_TIMES.sayHello);
     const [deleted] = records.filter((record) => record.type === 'session.deleted');

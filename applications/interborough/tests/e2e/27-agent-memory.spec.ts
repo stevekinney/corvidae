@@ -112,6 +112,28 @@ test.describe('the memory page /agents/:agent/memory', () => {
     );
     await expect(rowOf(page, memory)).toBeVisible();
 
+    const memoryHeading = page.getByRole('heading', {
+      level: 2,
+      name: MEMORY_COPY.heading.title('Release helper'),
+    });
+    await expect(memoryHeading).toBeVisible();
+    const [noticeBox, headingBox, addBox] = await Promise.all([
+      notice.boundingBox(),
+      memoryHeading.boundingBox(),
+      add.boundingBox(),
+    ]);
+    if (noticeBox === null || headingBox === null || addBox === null) {
+      throw new Error('The disabled memory notice or its heading actions are not laid out.');
+    }
+    expect(
+      Math.min(headingBox.y, addBox.y) - (noticeBox.y + noticeBox.height),
+    ).toBeGreaterThanOrEqual(16);
+    await captureForDesignReviewWithPhone(page, {
+      route: '/agents/:agent/memory',
+      state: 'disabled plugin memory',
+      source: '27-agent-memory.spec.ts',
+    });
+
     const download = page.waitForEvent('download');
     await page.getByRole('button', { name: MEMORY_COPY.govern.export.action, exact: true }).click();
     const saved = await download;
@@ -119,11 +141,6 @@ test.describe('the memory page /agents/:agent/memory', () => {
       readonly content: string;
     }>;
     expect(exported).toContainEqual(expect.objectContaining({ content: memory }));
-    await captureForDesignReviewWithPhone(page, {
-      route: '/agents/:agent/memory',
-      state: 'disabled plugin memory',
-      source: '27-agent-memory.spec.ts',
-    });
   });
 
   test('lists a memory a chat stored, searches it, and shows where it came from', async ({

@@ -323,6 +323,18 @@ describe('the list', () => {
     expect(view.queryByRole('button', { name: /^Back to/ })).toBeNull();
   });
 
+  test('uses the route display name when it is available', async () => {
+    bureau();
+    const view = open('/agents/assistant/memory', { agentName: 'Release helper' });
+
+    expect(
+      await view.findByRole('heading', {
+        level: 2,
+        name: MEMORY_COPY.heading.title('Release helper'),
+      }),
+    ).not.toBeNull();
+  });
+
   test('shows the two filters as selects that read Kind: All and Written by: Anyone', async () => {
     bureau();
     const view = open();

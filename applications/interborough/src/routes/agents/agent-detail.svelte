@@ -664,19 +664,21 @@
         </Tabs.Panel>
         <Tabs.Panel value="memory">
           {#if unavailable && plugin !== null}
-            <Callout
-              variant="neutral"
-              semantic="note"
-              title={MEMORY_COPY.unavailable.title(name ?? id)}
-              id="agent-memory-unavailable"
-              data-testid="agent-memory-unavailable"
-            >
-              <span id="agent-memory-unavailable-reason"
-                >{MEMORY_COPY.unavailable.description(pluginTitle)}</span
+            <div class="ib-agent__memory-unavailable">
+              <Callout
+                variant="neutral"
+                semantic="note"
+                title={MEMORY_COPY.unavailable.title(name ?? id)}
+                id="agent-memory-unavailable"
+                data-testid="agent-memory-unavailable"
               >
-            </Callout>
+                <span id="agent-memory-unavailable-reason"
+                  >{MEMORY_COPY.unavailable.description(pluginTitle)}</span
+                >
+              </Callout>
+            </div>
           {/if}
-          <AgentMemory readOnly={unavailable} />
+          <AgentMemory agentName={name} readOnly={unavailable} />
         </Tabs.Panel>
         <Tabs.Panel value="settings">
           {@render unavailableBanner()}

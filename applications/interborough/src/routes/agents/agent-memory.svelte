@@ -86,8 +86,12 @@
   /** The one item of the entry's own list, which is not an item of the memory list. */
   const QUARANTINED_ENTRY = '__quarantined-memories__';
   const agentId = untrack(() => router.current.params['agent'] ?? '');
-  type Props = { readOnly?: boolean };
-  let { readOnly = false }: Props = $props();
+  type Props = {
+    /** The display name the route is already showing; the direct test harness falls back to the list. */
+    agentName?: string;
+    readOnly?: boolean;
+  };
+  let { agentName: routeAgentName, readOnly = false }: Props = $props();
   // Only the trusted host directory knows whether another eligible owner exists; an absent answer
   // is not enough to invite a share that the Bureau may refuse.
   const principal = hasPrincipalStore() ? getPrincipalStore() : undefined;
@@ -140,7 +144,7 @@
 
   // What the agent is called where the page names it: "From Tool runner", "Tool runner reads this".
   const agents = createQuery(agentsListQuery);
-  const agentName = $derived(agentLabel(agentId, agents.data));
+  const agentName = $derived(routeAgentName ?? agentLabel(agentId, agents.data));
 
   const listing = createInfiniteQuery(
     () => ({
