@@ -19,7 +19,7 @@ import { dirname } from 'node:path';
 import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
 import { formatBytes } from '../../src/lib/format/index.ts';
 import type { HostPaths } from '../../src/lib/host-paths.ts';
-import { captureForDesignReview, captureOpenMenuForDesignReview } from './design-review-capture.ts';
+import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
 import { readBoxes } from './read-boxes.ts';
@@ -1487,62 +1487,66 @@ test.describe('Health › Storage with the design’s own keys', () => {
   });
 });
 
-test('COR-2023 Storage delete failure stays open and retries at 1280px', async ({
-  page,
-  pageErrors,
-  request,
-}) => {
-  await request.put(valueAddress(BANNER), { data: BANNER_VALUE });
-  try {
-    for (const pattern of [
-      /request failed: POST \S+\/v1\/storage\/-\/conditional-batch/,
-      /Failed to load resource: net::ERR_CONNECTION_RESET \(\S+\/v1\/storage\/-\/conditional-batch/,
-    ]) {
-      pageErrors.expectEvery({ pattern, reason: 'the first confirmed delete receives no reply' });
-    }
-    await page.setViewportSize({ width: 1280, height: 900 });
-    await page.goto('/health/storage');
-    const main = page.locator('main');
-    await main.getByPlaceholder('Keys starting with').fill('app:welcome');
-    await main.locator(`tr[data-cinder-row-id="${BANNER}"]`).click();
-    const pane = main.getByTestId('storage-key');
-    await pane.getByRole('button', { name: 'More actions' }).click();
-    await page.getByRole('menuitem', { name: 'Delete' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Delete this key?' });
-    await expect(dialog).toContainText(BANNER);
-    await expect(dialog).toContainText('96 B');
-    let failed = false;
-    await page.route('**/v1/storage/-/conditional-batch', async (route) => {
-      if (!failed) {
-        failed = true;
-        await route.abort('connectionreset');
-      } else {
-        await route.fallback();
+for (const width of [1280, 768, 375]) {
+  test(`COR-2023 Storage delete failure stays open and retries at ${width}px`, async ({
+    page,
+    pageErrors,
+    request,
+  }) => {
+    await request.put(valueAddress(BANNER), { data: BANNER_VALUE });
+    try {
+      for (const pattern of [
+        /request failed: POST \S+\/v1\/storage\/-\/conditional-batch/,
+        /Failed to load resource: net::ERR_CONNECTION_RESET \(\S+\/v1\/storage\/-\/conditional-batch/,
+      ]) {
+        pageErrors.expectEvery({ pattern, reason: 'the first confirmed delete receives no reply' });
       }
-    });
-    const probe = page.waitForResponse((reply) => reply.url().endsWith('/v1/health') && reply.ok());
-    const remove = dialog.getByRole('button', { name: 'Delete key' });
-    await remove.click();
-    await expect(dialog.getByRole('alert')).toContainText('The server did not answer.');
-    await probe;
-    await expect(dialog).toBeVisible();
-    await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeEnabled();
-    await expect(remove).toBeEnabled();
-    await expect(remove).toContainClass('button-variant-danger');
-    await expect(page.getByRole('group', { name: 'Notification' })).toHaveCount(0);
-    await expect(dialog.getByRole('alert')).not.toContainText('Nothing was removed');
-    expect(await storedText(request, BANNER)).toBe(BANNER_VALUE);
-    await captureOpenMenuForDesignReview(page, {
-      route: '/health/storage',
-      state: 'COR-2023-storage-delete-failed-confirmation',
-      source: SOURCE,
-    });
-    await remove.click();
-    await expect(dialog).toBeHidden();
-    await expect(pane).toHaveCount(0);
-    const afterDelete = await request.get(valueAddress(BANNER));
-    expect(afterDelete.status()).toBe(404);
-  } finally {
-    await request.delete(valueAddress(BANNER));
-  }
-});
+      await page.setViewportSize({ width, height: width === 375 ? 812 : 900 });
+      await page.goto('/health/storage');
+      const main = page.locator('main');
+      await main.getByPlaceholder('Keys starting with').fill('app:welcome');
+      await main.locator(`tr[data-cinder-row-id="${BANNER}"]`).click();
+      const pane = main.getByTestId('storage-key');
+      await pane.getByRole('button', { name: 'More actions' }).click();
+      await page.getByRole('menuitem', { name: 'Delete' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Delete this key?' });
+      await expect(dialog).toContainText(BANNER);
+      await expect(dialog).toContainText('96 B');
+      let failed = false;
+      await page.route('**/v1/storage/-/conditional-batch', async (route) => {
+        if (!failed) {
+          failed = true;
+          await route.abort('connectionreset');
+        } else {
+          await route.fallback();
+        }
+      });
+      const probe = page.waitForResponse(
+        (reply) => reply.url().endsWith('/v1/health') && reply.ok(),
+      );
+      const remove = dialog.getByRole('button', { name: 'Delete key' });
+      await remove.click();
+      await expect(dialog.getByRole('alert')).toContainText('The server did not answer.');
+      await probe;
+      await expect(dialog).toBeVisible();
+      await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeEnabled();
+      await expect(remove).toBeEnabled();
+      await expect(remove).toContainClass('button-variant-danger');
+      await expect(page.getByRole('group', { name: 'Notification' })).toHaveCount(0);
+      await expect(dialog.getByRole('alert')).not.toContainText('Nothing was removed');
+      expect(await storedText(request, BANNER)).toBe(BANNER_VALUE);
+      await captureForDesignReview(page, {
+        route: '/health/storage',
+        state: 'COR-2023-storage-delete-failed-confirmation',
+        source: SOURCE,
+      });
+      await remove.click();
+      await expect(dialog).toBeHidden();
+      await expect(pane).toHaveCount(0);
+      const afterDelete = await request.get(valueAddress(BANNER));
+      expect(afterDelete.status()).toBe(404);
+    } finally {
+      await request.delete(valueAddress(BANNER));
+    }
+  });
+}
