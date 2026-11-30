@@ -256,7 +256,8 @@
     "$.text",
     "$.unavailable",
     "$.unavailable|anyOf[0].code",
-    "$.unavailable|anyOf[0].message"
+    "$.unavailable|anyOf[0].message",
+    "$.visibility"
   ],
   "output:bureau.agents.definitions.list": [
     "$.agents",
@@ -279,6 +280,7 @@
     "$.agents[].unavailable",
     "$.agents[].unavailable|anyOf[0].code",
     "$.agents[].unavailable|anyOf[0].message",
+    "$.agents[].visibility",
     "$.nextOffset"
   ],
   "output:bureau.agents.definitions.revisions": [

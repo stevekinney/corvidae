@@ -3164,7 +3164,7 @@
             {unavailableAgents}
             value={undefined}
             providerConnected={providers.data?.providers.some((provider) => provider.connected)}
-            onEnablePlugin={mayEnableUnavailablePlugin ? openUnavailablePluginEnable : undefined}
+            {...mayEnableUnavailablePlugin ? { onEnablePlugin: openUnavailablePluginEnable } : {}}
             onChange={chooseAgent}
           />
         {/if}
@@ -3199,7 +3199,7 @@
         value={agent}
         providerConnected={providers.data?.providers.some((provider) => provider.connected)}
         disabled={startingFirstMessage}
-        onEnablePlugin={mayEnableUnavailablePlugin ? openUnavailablePluginEnable : undefined}
+        {...mayEnableUnavailablePlugin ? { onEnablePlugin: openUnavailablePluginEnable } : {}}
         onChange={chooseAgent}
       />
     {/snippet}
