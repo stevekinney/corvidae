@@ -28,12 +28,77 @@ import { readBoxes } from './read-boxes.ts';
 import { taskOfSession } from './task-support.ts';
 
 const copy = AGENT_EDITOR_COPY.model;
+const editorCopy = AGENT_EDITOR_COPY;
 const WIDTHS = [375, 1280] as const;
 const MARKDOWN_INSTRUCTIONS_EXAMPLE = `## Role
 Use \`lookup-order\` to find customer purchases, explain status clearly, and never promise a refund before approval.
 
 ## Rules
 Check the order first, state missing information plainly, protect private details, ask before risky actions, and offer a concise next step.`;
+
+test('/agents/new keeps one save in flight, then retains the draft when it cannot confirm the save', async ({
+  page,
+}) => {
+  const pending = Promise.withResolvers<void>();
+  let attempts = 0;
+  await page.route('**/jsonrpc', async (route) => {
+    if (route.request().postDataJSON()?.method !== 'bureau.agents.definitions.create') {
+      await route.fallback();
+      return;
+    }
+    attempts += 1;
+    await pending.promise;
+    await route.abort();
+  });
+
+  try {
+    await page.goto('/agents/new');
+    await expect(page.locator('[data-view="agent-editor"]')).toHaveAttribute('data-state', 'ready');
+    const name = page.getByRole('textbox', { name: editorCopy.nameLabel });
+    await name.fill('Release helper');
+    await page.getByRole('combobox', { name: 'Model', exact: true }).click();
+    await page.getByRole('option', { name: /^Claude Sonnet 5(?:,|$)/ }).click();
+    await page.clock.install();
+
+    const save = page.getByRole('button', { name: editorCopy.createAction, exact: true });
+    const { save: initialSave } = await readBoxes(page, { save });
+    await save.click();
+    await expect(save).toHaveAttribute('data-cinder-loading', '');
+    await expect(save).toHaveAttribute('aria-disabled', 'true');
+    await expect(save).toBeFocused();
+    await expect(page.getByTestId('agent-save-status')).toHaveText(editorCopy.newAgent.saving);
+    await expect(page.getByRole('button', { name: editorCopy.cancelAction })).toBeVisible();
+    const { save: savingSave } = await readBoxes(page, { save });
+    expect(savingSave.width).toBe(initialSave.width);
+    await expect.poll(() => attempts).toBe(1);
+    await save.press('Enter');
+    expect(attempts).toBe(1);
+    await captureForDesignReview(page, {
+      route: '/agents/new',
+      state: 'new agent save in flight',
+      source: 'agent-editor.spec.ts',
+    });
+
+    await page.clock.runFor(15_000);
+    const timedOut = page.getByTestId('agent-save-timed-out');
+    await expect(timedOut).toContainText(editorCopy.newAgent.timedOut);
+    await expect(name).toHaveValue('Release helper');
+    await expect(
+      timedOut.getByRole('button', { name: editorCopy.newAgent.tryAgain }),
+    ).toBeVisible();
+    await expect(timedOut.getByRole('button', { name: editorCopy.cancelAction })).toBeVisible();
+    await expect(page.getByText(/^Saved,/)).toHaveCount(0);
+    expect(attempts).toBe(1);
+    await captureForDesignReview(page, {
+      route: '/agents/new',
+      state: 'new agent save unconfirmed',
+      source: 'agent-editor.spec.ts',
+    });
+  } finally {
+    pending.resolve();
+    await page.unrouteAll({ behavior: 'wait' });
+  }
+});
 
 test('/agents/:agent/edit keeps the named heading while its definition loads (43h)', async ({
   page,
