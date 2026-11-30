@@ -37,6 +37,8 @@ export type OAuthGrant = Omit<Approval, 'code'> & {
   client: string;
   active: boolean;
   approvedAt: number | null;
+  /** Epoch milliseconds of the last accepted access token, or null when never used. */
+  lastUsedAt: number | null;
 };
 type Grant = OAuthGrant;
 type Code = {
@@ -218,6 +220,7 @@ export class OAuthStore {
       client: binding.client,
       active: true,
       approvedAt: Date.now(),
+      lastUsedAt: null,
     };
     const code: Code = {
       grantId: approval.grantId,
@@ -247,7 +250,7 @@ export class OAuthStore {
     const value = await this.storage.get(key('grant', id));
     if (!value) return null;
     const grant = JSON.parse(decoder.decode(value)) as Grant;
-    return { ...grant, approvedAt: grant.approvedAt ?? null };
+    return { ...grant, approvedAt: grant.approvedAt ?? null, lastUsedAt: grant.lastUsedAt ?? null };
   }
 
   async listGrants(identity: {
@@ -265,9 +268,36 @@ export class OAuthStore {
         grant.tenant === identity.tenant &&
         grant.subject === identity.subject
       )
-        grants.push({ ...grant, approvedAt: grant.approvedAt ?? null });
+        grants.push({
+          ...grant,
+          approvedAt: grant.approvedAt ?? null,
+          lastUsedAt: grant.lastUsedAt ?? null,
+        });
     }
     return grants;
+  }
+
+  /**
+   * Records that a grant's access token was accepted at `now`. Writes at most once per `windowMs`
+   * per grant, never resurrects a revoked grant, and returns whether it wrote.
+   */
+  async recordGrantUse(id: string, now: number, windowMs: number): Promise<boolean> {
+    const grantKey = key('grant', id);
+    for (;;) {
+      const value = await this.storage.get(grantKey);
+      if (!value) return false;
+      const grant = JSON.parse(decoder.decode(value)) as Grant;
+      if (!grant.active) return false;
+      if (grant.lastUsedAt != null && now - grant.lastUsedAt < windowMs) return false;
+      if (
+        await storageConditionalBatch(
+          this.storage,
+          [{ key: grantKey, expectedValue: value }],
+          [{ type: 'put', key: grantKey, value: encode({ ...grant, lastUsedAt: now }) }],
+        )
+      )
+        return true;
+    }
   }
 
   async revokeOwnedGrant(

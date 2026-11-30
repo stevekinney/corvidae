@@ -63,6 +63,33 @@ describe('OAuthStore consent', () => {
     const revokedGrant = await store.getGrant('old');
     expect(revokedGrant?.active).toBe(false);
   });
+  test('reads a grant stored before last use was recorded as never used', async () => {
+    using storage = new MemoryStorage();
+    const store = new OAuthStore(storage);
+    await store.createConsent('old', consent);
+    await store.approveConsent('old', binding, {
+      grantId: 'old',
+      code: 'code-old',
+      tenant: consent.tenant,
+      subject: consent.subject,
+      resource: consent.resource,
+      scopes: consent.scopes,
+    });
+    for await (const [key, bytes] of storage.scan('oauth:grant:')) {
+      const grant = JSON.parse(new TextDecoder().decode(bytes));
+      delete grant.lastUsedAt;
+      await storage.put(key, new TextEncoder().encode(JSON.stringify(grant)));
+    }
+    const stored = await store.getGrant('old');
+    expect(stored?.lastUsedAt).toBeNull();
+    const identity = { issuer: consent.issuer, tenant: consent.tenant, subject: consent.subject };
+    const listed = await store.listGrants(identity);
+    expect(listed[0]?.lastUsedAt).toBeNull();
+    expect(await store.recordGrantUse('old', 1_000, 60_000)).toBe(true);
+    expect(await store.recordGrantUse('old', 1_030, 60_000)).toBe(false);
+    const updated = await store.getGrant('old');
+    expect(updated?.lastUsedAt).toBe(1_000);
+  });
   test('lists and revokes only grants owned by the member in the active workspace', async () => {
     using storage = new MemoryStorage();
     const first = new OAuthStore(storage);
