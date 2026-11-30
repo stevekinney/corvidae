@@ -405,6 +405,15 @@ describe('what a recorded entry covers (AC2)', () => {
     ).toContain('attempt 2');
   });
 
+  test('refuses to cover a run with cancelled jobs and names them', () => {
+    const problem = sharedFailureProblem(
+      { ...failedRun([BROWSER]), unreadJobs: ['Interborough end-to-end (2/7)'] },
+      [entry(BROWSER)],
+    );
+    expect(problem).toContain('Interborough end-to-end (2/7)');
+    expect(problem).toContain('unread');
+  });
+
   test('refuses a pending, cancelled or green observation', () => {
     expect(
       sharedFailureProblem({ state: 'canceled', id: 100, attempt: 1 }, [entry(BROWSER)]),
