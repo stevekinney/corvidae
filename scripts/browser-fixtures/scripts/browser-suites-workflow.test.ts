@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 import { playwrightBaseImage, readRepositoryPins, REPOSITORY_ROOT } from './baseline-provenance.ts';
@@ -171,6 +171,48 @@ describe('the browser suites workflow', () => {
           'u',
         ),
       );
+    },
+  );
+});
+
+// COR-2966: `better-sqlite3` compiles with node-gyp when its prebuilt binary can't be fetched, and
+// the Playwright image has no `make`, `g++` or `python3`, so a missed download failed `bun install`.
+describe('every Playwright container job', () => {
+  const workflowDirectory = resolve(REPOSITORY_ROOT, '.github/workflows');
+  const jobs = readdirSync(workflowDirectory)
+    .filter((file) => file.endsWith('.yml'))
+    .flatMap((file) => {
+      const source = readFileSync(resolve(workflowDirectory, file), 'utf8');
+      const starts = [...source.matchAll(/\n {2}([a-z0-9_-]+):\n/gu)];
+      return starts.map((match, index) => ({
+        name: `${file}#${match[1]}`,
+        text: source.slice(match.index, starts[index + 1]?.index ?? source.length),
+      }));
+    })
+    .filter(({ text }) => text.includes('image: mcr.microsoft.com/playwright:'));
+
+  test('is found in every workflow that runs one', () => {
+    expect(jobs.map(({ name }) => name)).toEqual(
+      expect.arrayContaining([
+        'browser-suites.yml#fixtures',
+        'browser-suites.yml#packages',
+        'browser-suites.yml#interborough',
+        'targeted-checks.yml#fixtures',
+        'targeted-checks.yml#interborough',
+        'design-review-capture.yml#capture',
+      ]),
+    );
+  });
+
+  test.each(jobs.map(({ name, text }) => [name, text] as const))(
+    'installs the native build tools before its first bun install (%s)',
+    (_name, text) => {
+      const tools = text.indexOf(
+        'apt-get install -y --no-install-recommends git unzip make g++ python3\n',
+      );
+      const install = text.search(/bun install/u);
+      expect(tools).toBeGreaterThan(-1);
+      expect(install).toBeGreaterThan(tools);
     },
   );
 });
