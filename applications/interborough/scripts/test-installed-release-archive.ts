@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { rmSync } from 'node:fs';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -84,12 +84,4 @@ export function sharedReleaseArchive(): Promise<SharedReleaseArchive> {
     })();
   }
   return shared;
-}
-
-/** Removes the shared archive directory now, for callers that want it gone before exit. */
-export async function removeSharedReleaseArchive(): Promise<void> {
-  const directory = sharedDirectory;
-  shared = undefined;
-  sharedDirectory = undefined;
-  if (directory !== undefined) await rm(directory, { recursive: true, force: true });
 }
