@@ -152,7 +152,8 @@
   novalidate
   onsubmit={submit}
 >
-  <FormSection heading={copy.sections.identity} columns={1}>
+  <!-- New-agent identity fields share the desktop row, leaving the longer form sections readable in the first viewport. -->
+  <FormSection heading={copy.sections.identity} columns={creating ? 2 : 1}>
     <Input
       id="agent-name"
       label={copy.nameLabel}
@@ -221,8 +222,8 @@
     </div>
   </FormSection>
 
-  <!-- The section's title names each control below, so the control's own label is not shown twice. -->
-  <FormSection heading={copy.sections.model} columns={1}>
+  <!-- A new agent's model and default effort describe one choice and share the desktop row. -->
+  <FormSection heading={copy.sections.model} columns={creating ? 2 : 1}>
     {#if creating}
       <AgentEditorModelField
         {editor}
