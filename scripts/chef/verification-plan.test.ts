@@ -678,15 +678,24 @@ test('an edited Reviews capture never removes Schedules evidence from a mixed ch
   });
 });
 
-test('one edited route capture cannot stand in for a shared app component', () => {
+test.each([
+  'applications/interborough/src/app/list-page-empty.svelte',
+  'applications/interborough/src/app/copy/view-pages.ts',
+  'applications/interborough/src/app/copy/goals.ts',
+])('one edited route capture cannot stand in for shared app code at %s', (sharedPath) => {
   const hooks = 'applications/interborough/tests/e2e/hooks.spec.ts';
   const goals = 'applications/interborough/tests/e2e/goals.spec.ts';
   const sources = new Map([
+    [
+      'applications/interborough/src/app/routes.ts',
+      "pattern: '/goals', load: () => import('../routes/goals/list.svelte'),",
+    ],
+    ['applications/interborough/src/app/shell/sidebar.svelte', "import '../copy/goals.ts';"],
     [hooks, "captureForDesignReview(page, { route: '/hooks' })"],
     [goals, "captureForDesignReview(page, { route: '/goals' })"],
   ]);
   expect(
-    computeVisualEvidencePlan(['applications/interborough/src/app/list-page-empty.svelte', goals], {
+    computeVisualEvidencePlan([sharedPath, goals], {
       paths: new Set(sources.keys()),
       knownSlugs: new Set(),
       read: (path) => sources.get(path),

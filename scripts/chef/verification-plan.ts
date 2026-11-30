@@ -654,13 +654,25 @@ export function computeVisualEvidencePlan(
   const whole = wholeSuiteMatches(interboroughPaths).some(({ rule }) =>
     rule.includes('Interborough'),
   );
-  const sharedShell = changed.some(
-    (path) =>
-      (path.startsWith('applications/interborough/src/app/') &&
-        !path.startsWith('applications/interborough/src/app/copy/') &&
-        !TEST_FILE.test(path)) ||
-      path === 'applications/interborough/src/styles/app.css',
-  );
+  const entries = routeEntries(context.read(ROUTES_FILE) ?? '');
+  const sharedShell = changed.some((path) => {
+    if (path === 'applications/interborough/src/styles/app.css') return true;
+    if (!path.startsWith('applications/interborough/src/app/') || TEST_FILE.test(path)) return false;
+    const copy = /^applications\/interborough\/src\/app\/copy\/([\w-]+)\.ts$/.exec(path)?.[1];
+    if (copy === undefined || !entries.some((entry) => entry.directory === copy)) return true;
+    // A route-named module can still supply another view or shell surface. Compare its
+    // consumers broadly when a production source outside the owning route imports it.
+    const ownRoute = `${INTERBOROUGH_ROUTES}${copy}/`;
+    return [...context.paths].some(
+      (source) =>
+        source !== path &&
+        source.startsWith('applications/interborough/src/') &&
+        !source.startsWith(ownRoute) &&
+        /\.(?:svelte|ts)$/.test(source) &&
+        !TEST_FILE.test(source) &&
+        context.read(source)?.includes(`/copy/${copy}.ts`) === true,
+    );
+  });
   if (whole || sharedShell) {
     for (const path of captureSpecs) selected.set(specification(path), 'shared-interface');
     return {
@@ -672,7 +684,6 @@ export function computeVisualEvidencePlan(
   const changedCaptures = changed.filter((path) => captureSpecs.includes(path));
   for (const path of changedCaptures) selected.set(specification(path), 'changed-capture');
   const ownedRoutes = changedCaptures.flatMap((path) => capturedRoutes(context.read(path) ?? ''));
-  const entries = routeEntries(context.read(ROUTES_FILE) ?? '');
   const requiredPatterns = new Set<string>();
   for (const path of changed) {
     if (!path.startsWith('applications/interborough/src/') || TEST_FILE.test(path)) continue;
