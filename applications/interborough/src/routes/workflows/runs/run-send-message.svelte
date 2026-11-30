@@ -73,14 +73,20 @@
      dock it to the bottom of the screen (row 06b). The run's page is its parent's box. -->
 <form class="ib-run-send-message" data-testid="run-send-message" onsubmit={submit}>
   <DockedActionBar label={copy.label} variant="card">
-    <Input
-      id={`run-send-message-${runId}`}
-      bind:value={text}
-      label={copy.field}
-      {...hiddenLabel}
-      placeholder={copy.placeholder}
-      autocomplete="off"
-    />
+    <div class="ib-run-send-message-field">
+      <Input
+        id={`run-send-message-${runId}`}
+        class="ib-run-send-message-input"
+        bind:value={text}
+        label={copy.field}
+        {...hiddenLabel}
+        placeholder={copy.placeholder}
+        autocomplete="off"
+      />
+      <span class="ib-run-send-message-hint" aria-hidden="true" data-testid="run-message-hint">
+        {copy.placeholder}
+      </span>
+    </div>
     {#snippet actions()}
       <Button
         type="submit"
@@ -95,3 +101,47 @@
     {/snippet}
   </DockedActionBar>
 </form>
+
+<style>
+  .ib-run-send-message-field {
+    display: contents;
+  }
+
+  .ib-run-send-message-hint {
+    display: none;
+  }
+
+  /* Keep the native single-line field and its default form submission. In a narrow dock,
+   * the visual placeholder can wrap over the same field without duplicating its accessible name. */
+  @container (inline-size < 19rem) {
+    .ib-run-send-message-field {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .ib-run-send-message-field > :global(*) {
+      grid-area: 1 / 1;
+    }
+
+    .ib-run-send-message-field :global(.ib-run-send-message-input) {
+      block-size: 100%;
+    }
+
+    .ib-run-send-message-field :global(.ib-run-send-message-input::placeholder) {
+      opacity: 0;
+    }
+
+    .ib-run-send-message-field:has(:global(.ib-run-send-message-input:placeholder-shown))
+      .ib-run-send-message-hint {
+      display: block;
+      z-index: 1;
+      align-self: center;
+      padding: var(--cinder-space-1) calc(var(--cinder-space-3) + var(--cinder-border-width));
+      color: var(--cinder-text-subtle);
+      font-size: var(--cinder-text-sm);
+      line-height: var(--cinder-leading-normal);
+      pointer-events: none;
+      overflow-wrap: anywhere;
+    }
+  }
+</style>
