@@ -159,6 +159,39 @@ test('names the failing phase in the failure receipt for each journey step', asy
     );
     const relocated = await failureReceipt('relocated');
     expect(relocated.failure.phase).toBe('relocated-journey');
+    await rejectionOf(
+      runInstalledRelease(arguments_('relocation'), {
+        unpack,
+        runInstalled: async (_executable, prefix) => {
+          const { mkdir } = await import('node:fs/promises');
+          await mkdir(`${prefix}/home/plugins`, { recursive: true });
+          await rm(`${prefix}/interborough`, { recursive: true, force: true });
+          return [];
+        },
+      }),
+    );
+    const relocation = await failureReceipt('relocation');
+    expect(relocation.failure.phase).toBe('relocation');
+    expect(relocation.phases.at(-1)).toEqual({ phase: 'relocation', exit: 1 });
+    const { readdir } = await import('node:fs/promises');
+    await rejectionOf(
+      runInstalledRelease(arguments_('cleanup'), {
+        unpack,
+        runInstalled: async (_executable, prefix) => {
+          const { mkdir } = await import('node:fs/promises');
+          await mkdir(`${prefix}/home/plugins`, { recursive: true });
+          return [];
+        },
+        remove: async () => {
+          throw new Error('cannot remove');
+        },
+      }),
+    );
+    const cleanup = await failureReceipt('cleanup');
+    expect(cleanup.failure.phase).toBe('cleanup');
+    expect(cleanup.phases.at(-1)).toEqual({ phase: 'cleanup', exit: 1 });
+    const cleanupFiles = await readdir(join(directory, 'cleanup'));
+    expect(cleanupFiles.filter((file) => !file.includes('failure'))).toEqual([]);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

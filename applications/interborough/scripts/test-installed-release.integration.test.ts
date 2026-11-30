@@ -159,6 +159,7 @@ const packagedJourneyOutcome = await outcomeOf(async () => {
       'installed-journey',
       'relocation',
       'relocated-journey',
+      'cleanup',
     ]);
     expect(payload.phases.every((phase: { exit: number }) => phase.exit === 0)).toBe(true);
   } finally {

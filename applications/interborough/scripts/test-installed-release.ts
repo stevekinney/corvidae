@@ -1345,6 +1345,8 @@ async function unpack(
 export type InstalledReleaseOperations = {
   readonly unpack?: typeof unpack;
   readonly runInstalled?: typeof runInstalled;
+  /** Removes the run's scratch directory; injectable so a cleanup failure can be exercised. */
+  readonly remove?: (directory: string) => Promise<void>;
 };
 
 export async function runInstalledRelease(
@@ -1354,9 +1356,10 @@ export async function runInstalledRelease(
   const options = parseInstalledReleaseArguments(argv);
   const assertions: Acceptance[] = [];
   const phases: PhaseResult[] = [];
-  let runFailed = false;
   const unpackOperation = operations.unpack ?? unpack;
   const runOperation = operations.runInstalled ?? runInstalled;
+  const removeOperation =
+    operations.remove ?? ((directory: string) => rm(directory, { recursive: true, force: true }));
   const root = await mkdtemp(join(tmpdir(), 'interborough-installed-release-'));
   let receiptArchive: InstalledReleaseReceipt['archive'];
   let installedExecutable: string | undefined;
@@ -1439,6 +1442,9 @@ export async function runInstalledRelease(
         )),
       );
     }
+    // Cleanup runs before the pass receipt so a cleanup failure is reported in its own phase and
+    // no pass receipt is left on disk for a run that failed.
+    await inPhase('cleanup', () => removeOperation(root), phases);
     const evidenceDirectory = options.evidence ?? DEFAULT_EVIDENCE;
     const evidence = join(evidenceDirectory, `installed-release-${Date.now()}.json`);
     await mkdir(evidenceDirectory, { recursive: true });
@@ -1455,7 +1461,6 @@ export async function runInstalledRelease(
     await writeFile(evidence, `${JSON.stringify(receipt, null, 2)}\n`);
     return evidence;
   } catch (error) {
-    runFailed = true;
     const evidenceDirectory = options.evidence ?? DEFAULT_EVIDENCE;
     await mkdir(evidenceDirectory, { recursive: true });
     const evidence = join(evidenceDirectory, `installed-release-failure-${Date.now()}.json`);
@@ -1495,10 +1500,9 @@ export async function runInstalledRelease(
     await writeFile(evidence, `${JSON.stringify(receipt, null, 2)}\n`);
     throw error;
   } finally {
-    // A cleanup failure after a passing run fails the run in its own phase; after a failed run it
-    // must not replace the failure that explains what went wrong.
-    if (runFailed) await rm(root, { recursive: true, force: true }).catch(() => {});
-    else await inPhase('cleanup', () => rm(root, { recursive: true, force: true }), phases);
+    // Best effort only: the cleanup phase above already reported a removal failure, and a failure
+    // here must not replace the error that explains what went wrong.
+    await rm(root, { recursive: true, force: true }).catch(() => {});
   }
 }
 
