@@ -275,7 +275,7 @@ describe('the reviews page', () => {
     await findByText(REVIEWS_COPY.allCaughtUp);
     expect(container.querySelector('[data-kind="done"], .cinder-empty-state')).not.toBeNull();
     expect(container.querySelector('[role="status"][aria-busy="true"]')).toBeNull();
-    expect(container.textContent).not.toContain('See past decisions');
+    expect(container.textContent).not.toContain(REVIEWS_COPY.pastDecisions);
   });
 
   test('recovers the ordinary Done list from an empty Waiting inbox with past decisions', async () => {
@@ -284,7 +284,7 @@ describe('the reviews page', () => {
       resolution: { decision: 'approve', decidedBy: 'steve', decidedAt: Date.now() - 60_000 },
     });
     const { findByRole, container } = open({ reviews: [pastDecision] });
-    const link = await findByRole('link', { name: 'See past decisions' });
+    const link = await findByRole('link', { name: REVIEWS_COPY.pastDecisions });
 
     expect(link.getAttribute('href')).toBe('/reviews?tab=done');
     await fireEvent.click(link);

@@ -735,6 +735,55 @@ for (const width of REVIEW_STATUS_WIDTHS) {
   });
 
   test.describe(`/reviews design states at ${width} pixels`, () => {
+    test(`/reviews recovers 12 past decisions from an empty Waiting list at ${width} pixels`, async ({
+      page,
+    }) => {
+      test.skip(width !== 1280 && width !== 375, 'This recovery witness covers desktop and phone.');
+      await page.setViewportSize({ width, height: 900 });
+      const now = await page.evaluate(() => Date.now());
+      const pastDecisions = decidedApprovals(now).slice(0, 12);
+      await standIn(page, 'bureau.reviews.list', async (route, call) => {
+        await changedAnswer(route, (result) => {
+          if (call.params?.['status'] === 'resolved') {
+            result['reviews'] = pastDecisions;
+            result['total'] = pastDecisions.length;
+            result['nextPageToken'] = null;
+            return;
+          }
+          result['reviews'] = [];
+          result['total'] = 0;
+          result['nextPageToken'] = null;
+        });
+      });
+
+      try {
+        await page.goto('/reviews');
+        await expect(page.getByRole('radio', { name: /^Waiting\s*,\s*0$/ })).toBeVisible();
+        await expect(page.getByRole('radio', { name: /^Done\s*,\s*12$/ })).toBeVisible();
+        // Capture the shared Waiting-empty state before the candidate-only recovery assertion, so
+        // an absent link still leaves the comparable empty screen for the design review.
+        await captureForDesignReview(page, {
+          route: '/reviews',
+          state: 'waiting empty, with past decisions',
+          source: SOURCE,
+        });
+
+        const past = page.getByRole('link', { name: REVIEWS_COPY.pastDecisions, exact: true });
+        await expect(past).toHaveAttribute('data-underline', 'hover');
+        await past.hover();
+        await expect(past).toHaveCSS('text-decoration-line', 'underline');
+        await past.focus();
+        await past.press('Enter');
+        await expect(page).toHaveURL(/\/reviews\?tab=done$/);
+        await expect(
+          page.getByRole('radio', { name: /^Done\s*,\s*12$/, checked: true }),
+        ).toBeVisible();
+        await expect(page.locator('[data-review-row]')).toHaveCount(12);
+      } finally {
+        await page.unrouteAll({ behavior: 'wait' });
+      }
+    });
+
     test(`/reviews loads, and an approval resolved elsewhere leaves its row, then is Denied under Done, at ${width} pixels`, async ({
       page,
       request,

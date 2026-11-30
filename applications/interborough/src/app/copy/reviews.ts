@@ -98,6 +98,8 @@ export const REVIEWS_COPY = {
   chooseReview: 'Choose a review from the list.',
   allCaughtUp: 'Nothing waiting on you',
   nothingWaiting: 'When an agent asks for approval or has a question, it shows up here.',
+  /** The quiet recovery link from an empty Waiting list to the already-read Done list. */
+  pastDecisions: 'See past decisions',
   nothingDecided: 'Nothing decided yet',
   nothingDecidedDescription: 'Reviews you approve, deny or answer are listed here.',
   /** The source line under a question: who asked, where, and since when. */

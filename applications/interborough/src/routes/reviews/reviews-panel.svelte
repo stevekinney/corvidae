@@ -569,7 +569,9 @@
     >
       {#snippet children()}
         {#if pastDecisionsHref !== undefined}
-          <Link href={pastDecisionsHref} onclick={onSeePastDecisions}>See past decisions</Link>
+          <Link href={pastDecisionsHref} onclick={onSeePastDecisions}
+            >{REVIEWS_COPY.pastDecisions}</Link
+          >
         {/if}
       {/snippet}
     </ListPageEmpty>
