@@ -53,23 +53,21 @@ export const JUSTIFIED_WORKFLOW_TESTS: Readonly<Record<string, string>> = {
   'scripts/chef/ci-replay.test.ts':
     'every covered job finalizes and uploads before it saves, with the replay token from github.token',
   'scripts/chef/delivery-request.integration.test.ts':
-    'main.yml names the evidence job the delivery binding uses (EVIDENCE_JOB); its input and run-name checks are literal copies',
+    'main.yml names the evidence job the delivery binding uses, compared with the EVIDENCE_JOB constant (a second source); the file also keeps literal checks of three input keys and the run-name format, which are copies of workflow text and a known weakness',
   'scripts/chef/discretionary-ci-decision.test.ts':
     'every verification job refuses a moved revision before it starts',
   'scripts/chef/targeted-run.test.ts':
     'the dispatch command names every input targeted-checks.yml declares, and no checkout trusts every directory',
   'scripts/ci-turbo-cache-workflow.test.ts':
     'every job that runs Turborepo restores before and saves after it, and no job deletes the cache',
-  'scripts/dispatch-concurrency-workflow.test.ts':
-    'the targeted-checks unit job runs the shell script whose lane logic the tests read (the one workflow read is a wiring check; the rest read targeted-unit.sh)',
   'scripts/interborough-homebrew-release-workflow.test.ts':
-    'step order in the release workflow: the tested-source check precedes the archive digest check, which precedes the tag pin (keyed on step names, so a rename fails it)',
+    'release workflow order: chromium installs after the frozen-lockfile install and before test-installed-release, and the tested-source check precedes the archive digest check (keyed on step and command text, so a rename fails it)',
   'scripts/junit-artifact-paths.test.ts':
     'main.yml’s two JUnit upload path blocks equal the report patterns built from workspaceParentDirectories',
   'scripts/npm-library-release-workflow.test.ts':
     'publishes only the artifact the isolated consumer tests passed, within GitHub’s 25-input limit',
   'scripts/registry-smoke-specifier.test.ts':
-    'the registry smoke step calls the tested specifier script',
+    'the release workflow mentions the tested specifier script by path; a substring check, so it proves the path appears, not that a step runs it',
   'scripts/release-nightly-gate.test.ts':
     'every release runs the nightly gate as the step just before its irreversible one',
   'scripts/required-status-checks.test.ts':
