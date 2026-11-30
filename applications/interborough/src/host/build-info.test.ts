@@ -119,6 +119,16 @@ describe('serveProblem', () => {
   });
 
   // spawn-free: the git runner is a stand-in that answers from memory
+  // spawn-free: the git runner is a stand-in that answers from memory
+  test('refuses mismatched checkout edits and an unpublished browser generation', () => {
+    const directory = build(clean);
+    const edited = { ...clean, edits: 'edit after building' };
+    expect(serveProblem(directory, '.', fakeGit(edited))).toContain('uncommitted changes');
+
+    writeFileSync(join(directory, BUILD_INFO_FILE), JSON.stringify({ commit: first, changes: '' }));
+    expect(serveProblem(directory, '.', fakeGit(clean))).toContain('no generation');
+  });
+
   test('still names a build that is missing', () => {
     const directory = mkdtempSync(join(scratch, 'empty-'));
     expect(serveProblem(directory, '.', fakeGit(clean))).toContain('has not been built');
