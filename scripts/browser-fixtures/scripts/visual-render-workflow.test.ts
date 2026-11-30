@@ -63,7 +63,7 @@ describe('the visual render workflow', () => {
     ) as { on: { schedule?: unknown }; jobs: Record<string, unknown> };
     expect(main.on.schedule).toBeDefined();
     expect(main.jobs['visual-render']).toMatchObject({
-      if: "${{ github.event_name == 'schedule' && github.ref == 'refs/heads/main' }}",
+      if: "${{ (inputs.chef_candidate == '' || inputs.chef_candidate == github.sha) && github.event_name == 'schedule' && github.ref == 'refs/heads/main' }}",
       uses: './.github/workflows/visual-render.yml',
       with: { ref: '${{ github.sha }}', components: 'all', verify_determinism: true },
     });

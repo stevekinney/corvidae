@@ -263,7 +263,7 @@ jobs:
 
   visual-render:
     name: Nightly full fixture capture
-    if: ${{ github.event_name == 'schedule' && github.ref == 'refs/heads/main' }}
+    if: ${{ (inputs.chef_candidate == '' || inputs.chef_candidate == github.sha) && github.event_name == 'schedule' && github.ref == 'refs/heads/main' }}
     uses: ./.github/workflows/visual-render.yml
     with:
       ref: ${{ github.sha }}
