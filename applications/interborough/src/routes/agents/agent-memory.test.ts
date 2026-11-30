@@ -371,9 +371,9 @@ describe('the list', () => {
 
     const details = await openDetails(view, AISLE.content);
     for (const label of [MEMORY_COPY.correct.iconLabel, MEMORY_COPY.forget.iconLabel]) {
-      expect(within(details).getByRole('button', { name: label }).getAttribute('aria-disabled')).toBe(
-        'true',
-      );
+      expect(
+        within(details).getByRole('button', { name: label }).getAttribute('aria-disabled'),
+      ).toBe('true');
     }
   });
 

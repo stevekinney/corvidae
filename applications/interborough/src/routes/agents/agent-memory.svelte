@@ -601,7 +601,14 @@
       onReleased={(id) => void released(id)}
       onSeeQuarantined={() => void switchView(undefined, true)}
     />
-    <MemoryAdd bind:this={adding} {agentId} {agentName} {readOnly} onAdded={added} onUndone={closed} />
+    <MemoryAdd
+      bind:this={adding}
+      {agentId}
+      {agentName}
+      {readOnly}
+      onAdded={added}
+      onUndone={closed}
+    />
 
     <SectionHeading
       level={2}
@@ -690,17 +697,19 @@
           kind="first-use"
           headingLevel={2}
           title={MEMORY_COPY.nothing.title}
-          description={readOnly ? MEMORY_COPY.nothing.readOnlyDescription : MEMORY_COPY.nothing.description}
+          description={readOnly
+            ? MEMORY_COPY.nothing.readOnlyDescription
+            : MEMORY_COPY.nothing.description}
         >
           {#snippet icon()}<Brain aria-hidden="true" />{/snippet}
           {#snippet action()}
             {#if !readOnly}
-            <Button
-              data-changes
-              variant="primary"
-              onclick={() => adding?.ask()}
-              label={MEMORY_COPY.add.action}
-            />
+              <Button
+                data-changes
+                variant="primary"
+                onclick={() => adding?.ask()}
+                label={MEMORY_COPY.add.action}
+              />
             {/if}
           {/snippet}
         </EmptyState>

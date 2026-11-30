@@ -295,7 +295,8 @@
 
   function confirmQuarantine(event: SubmitEvent): void {
     event.preventDefault();
-    if (readOnly || quarantining === undefined || quarantine.isPending || reason.trim() === '') return;
+    if (readOnly || quarantining === undefined || quarantine.isPending || reason.trim() === '')
+      return;
     notice = undefined;
     quarantine.mutate({
       id: quarantining.id,
