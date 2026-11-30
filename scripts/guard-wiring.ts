@@ -9,6 +9,7 @@ export const REQUIRED_GUARDS = [
   'scripts/check-installed-dependencies.ts',
   'scripts/run-knip.ts',
   'scripts/guard-wiring.ts',
+  'scripts/check-change-detector-tests.ts',
 ] as const;
 
 export function missingRequiredGuards(scripts: Readonly<Record<string, string>>): string[] {
