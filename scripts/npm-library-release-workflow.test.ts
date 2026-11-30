@@ -86,6 +86,19 @@ test('waits for the published tarball before installing it', () => {
   expect(script.indexOf('npm install')).toBeGreaterThan(script.indexOf('%{http_code}'));
 });
 
+test('waits for the attestations endpoint before installing, within the dist deadline', () => {
+  const script = jobs.verify.steps.find((step) => step.run?.includes('npm install'))?.run ?? '';
+  const endpoint = script.indexOf('https://registry.npmjs.org/-/npm/v1/attestations/');
+  const loop = script.slice(endpoint, script.indexOf('npm install'));
+
+  expect(endpoint).toBeGreaterThan(script.indexOf('npm view'));
+  expect(script.indexOf('npm install')).toBeGreaterThan(endpoint);
+  expect(script.slice(endpoint - 200, endpoint + 200)).toContain('${NPM_NAME/\\//%2f}@$VERSION');
+  expect(loop).toContain('SECONDS >= deadline');
+  expect(script.match(/deadline=/g)).toHaveLength(1);
+  expect(loop).toContain('exit 1');
+});
+
 test('stays within the 25 inputs a workflow dispatch accepts', () => {
   expect(Object.keys(trigger.workflow_dispatch.inputs).length).toBeLessThanOrEqual(25);
 });
