@@ -138,6 +138,16 @@
       : matchedOptions.slice(0, maxVisibleOptions);
   });
   const optionSections = $derived(groupOptions(filteredOptions, groupOf).sections);
+  // A group's heading counts every match, not only the members the cap leaves visible.
+  const matchedGroupCounts = $derived(
+    new Map(
+      groupOptions(matchedOptions, groupOf).sections.map((section) => [
+        section.group,
+        section.members.length,
+      ]),
+    ),
+  );
+  const capped = $derived(matchedOptions.length > maxVisibleOptions);
   const selectedOption = $derived(
     value ? options.find((option) => option.value === value) : undefined,
   );
@@ -811,7 +821,7 @@
             >
             {#if groupCountVisible}
               <span class="cinder-_option-group__count" aria-hidden="true"
-                >{section.members.length}</span
+                >{matchedGroupCounts.get(section.group) ?? section.members.length}</span
               >
             {/if}
           </div>
@@ -892,6 +902,11 @@
         `.cinder-combobox__empty-status` below.
       -->
       <div class="cinder-combobox__empty" data-cinder-active>{noMatchText}</div>
+    {/if}
+    {#if capped}
+      <div class="cinder-combobox__cap-note" data-testid="combobox-cap-note">
+        Showing {filteredOptions.length} of {matchedOptions.length}. Type to narrow.
+      </div>
     {/if}
     {#if footer}
       <div bind:this={footerElement} class="cinder-combobox__footer">

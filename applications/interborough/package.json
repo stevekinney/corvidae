@@ -51,6 +51,7 @@
     "@lostgradient/plugin-inspectors": "workspace:*",
     "@lostgradient/plugin-ollama": "workspace:*",
     "@lostgradient/plugin-openai": "workspace:*",
+    "@lostgradient/plugin-openrouter": "workspace:*",
     "@lostgradient/plugin-typesafe": "workspace:*",
     "@lostgradient/plugin-voyage": "workspace:*",
     "@lostgradient/plugin-workspace": "workspace:*",
@@ -83,6 +84,7 @@
   "devDependencies": {
     "@axe-core/playwright": "catalog:",
     "@lostgradient/lifecycle": "workspace:*",
+    "@lostgradient/operative-openrouter": "workspace:*",
     "@lostgradient/typescript": "workspace:*",
     "@modelcontextprotocol/client": "catalog:",
     "@playwright/test": "catalog:",

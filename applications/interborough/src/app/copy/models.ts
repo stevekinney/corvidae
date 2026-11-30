@@ -20,17 +20,21 @@ export const MODELS_COPY = {
     description: 'The host did not answer. Check that it is running, then try again.',
   },
   /** The names of the providers the host can call. A provider not listed here shows its own name. */
-  providerNames: { anthropic: 'Anthropic', openai: 'OpenAI', gemini: 'Gemini' } as Readonly<
-    Record<string, string>
-  >,
+  providerNames: {
+    anthropic: 'Anthropic',
+    openai: 'OpenAI',
+    gemini: 'Gemini',
+    openrouter: 'OpenRouter',
+  } as Readonly<Record<string, string>>,
   /** What each provider's models are called, under its name. A provider not listed here shows nothing. */
   providerTaglines: {
     anthropic: 'Claude models',
     openai: 'GPT models',
     gemini: 'Gemini models',
+    openrouter: 'Models from many providers',
   } as Readonly<Record<string, string>>,
   /** The order the providers are listed in; one the host adds follows them. */
-  providerOrder: ['anthropic', 'openai', 'gemini'] as readonly string[],
+  providerOrder: ['anthropic', 'openai', 'gemini', 'openrouter'] as readonly string[],
   locked:
     'This host keeps its providers and keys in its deployment, so they cannot be changed here.',
   providers: {
@@ -56,6 +60,8 @@ export const MODELS_COPY = {
     /** Where or how a key is stored is never said (owner, 2026-11-19): no path, no secret reference. */
     keyHelp: 'Tested with the provider before it is saved.',
     getKey: 'Where do I get one?',
+    /** The link under a no-credits notice, to the provider's page for adding them. */
+    addCredits: 'Add credits',
     keyRequired: 'Enter the key.',
     /** Under the field while Connect, or Test, asks the provider. */
     testing: 'Testing the connection…',
@@ -80,6 +86,9 @@ export const MODELS_COPY = {
       `${provider} didn’t accept this key${status === undefined ? '' : ` (${String(status)})`}. Check that you copied all of it.`,
     unfinished: (provider: string, status: number | undefined): string =>
       `Couldn’t finish testing the key with ${provider}${status === undefined ? '' : ` (${String(status)})`}. Check your connection and try again.`,
+    /** A 402: the provider knows the key and has no credit to run the test against. */
+    noCredits: (provider: string): string =>
+      `${provider} accepted the key, but the account has no credits. Add credits, then test again.`,
     failed: 'The key could not be tested.',
   },
   /** Replace key (board SettingsShell, "Replace key, in progress"). */
@@ -146,6 +155,12 @@ export const MODELS_COPY = {
     description:
       'Every model your connected providers offer. Which models agents may use is set under Allowed models.',
     tableLabel: 'Models',
+    /** The filter over a long table of models: shown once there is more than a page of them. */
+    filterLabel: 'Filter models',
+    filterPlaceholder: 'Filter by name or ID',
+    /** Said under the filter when nothing it names is in the list. */
+    noMatches: 'No model matches the filter.',
+    paginationLabel: 'Models pages',
     columns: {
       model: 'Model',
       abilities: 'Abilities',
