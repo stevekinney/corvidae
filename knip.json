@@ -504,6 +504,7 @@
         "**/*.integration.test.ts",
         "**/*.slow.test.ts",
         "src/fixture-worker.ts",
+        "src/fixtures/runtime-modules-worker.ts",
         "scripts/test-consumer.ts!"
       ],
       "project": ["src/**/*.ts!", "!src/**/*.test.ts!", "scripts/**/*.ts"]
