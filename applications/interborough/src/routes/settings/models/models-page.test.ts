@@ -829,9 +829,9 @@ describe('managing a connected provider', () => {
 describe('replacing a provider’s key', () => {
   const copy = MODELS_COPY.replaceDialog;
 
-  async function replace(container: HTMLElement) {
+  async function replace(container: HTMLElement, name = 'anthropic') {
     await fireEvent.click(
-      within(providerOf(container, 'anthropic')!).getByRole('button', { name: /^Manage/ }),
+      within(providerOf(container, name)!).getByRole('button', { name: /^Manage/ }),
     );
     const manage = await dialogOf(container);
     await fireEvent.click(
@@ -860,6 +860,29 @@ describe('replacing a provider’s key', () => {
     expect(dialog.querySelector('.cinder-_required-marker')).toBeNull();
     expect(dialog.textContent).not.toContain(MODELS_COPY.connectDialog.keyHelp);
     expect(writes()).toEqual([]);
+  });
+
+  test('says an account with no credits has none, with a link to add them, on a 402 (COR-2861)', async () => {
+    const { container } = open({
+      keys: { anthropic: true, openai: false, gemini: false, openrouter: true },
+    });
+    await loaded(container);
+    const { dialog, field } = await replace(container, 'openrouter');
+    host!.testAnswer = { ok: false, status: 402 };
+
+    await fireEvent.input(field, { target: { value: KEY } });
+    await fireEvent.click(within(dialog).getByRole('button', { name: copy.replace }));
+
+    const notice = await within(dialog).findByTestId('provider-replace-notice');
+    expect(notice.textContent).toContain(MODELS_COPY.keyTest.noCredits('OpenRouter'));
+    expect(notice.getAttribute('data-cinder-variant')).toBe('warning');
+    expect(
+      within(notice)
+        .getByRole('link', { name: MODELS_COPY.connectDialog.addCredits })
+        .getAttribute('href'),
+    ).toBe('https://openrouter.ai/settings/credits');
+    expect(field.getAttribute('aria-invalid')).not.toBe('true');
+    expect(writes().filter((request) => request.method === 'PUT')).toEqual([]);
   });
 
   test('tests the new key while the old one stays in use, then replaces it and says so', async () => {

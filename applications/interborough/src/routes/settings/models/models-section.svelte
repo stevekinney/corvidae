@@ -77,9 +77,17 @@
     );
   });
 
+  /** Whether the list is long enough to page, and so to filter: the filter field shows only then. */
+  const paged = $derived(models.length > PAGE_SIZE);
+
+  // A filter nobody can see must not go on narrowing the table: it is dropped with its field.
+  $effect(() => {
+    if (!paged && filter !== '') filter = '';
+  });
+
   /** The models whose name or identifier holds the filter's words. */
   const matching = $derived.by(() => {
-    const text = filter.trim().toLowerCase();
+    const text = paged ? filter.trim().toLowerCase() : '';
     return text === ''
       ? sorted
       : sorted.filter(
@@ -90,7 +98,6 @@
   const totalPages = $derived(Math.max(1, Math.ceil(matching.length / PAGE_SIZE)));
   const currentPage = $derived(Math.min(page, totalPages));
   const rows = $derived(matching.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE));
-  const paged = $derived(models.length > PAGE_SIZE);
 
   function goToProviders(event: MouseEvent): void {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
