@@ -2,6 +2,8 @@
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import remarkParse from 'remark-parse';
+import { unified } from 'unified';
 
 const scanPatterns = [
   '.agents/**/*',
@@ -23,36 +25,35 @@ const fallbackGuides = new Set([
 const fallbackHeading = 'Local Docker fallback';
 const localDockerCommand = /test:browser:(?:visual|update):docker/u;
 
+const markdown = unified().use(remarkParse);
+
 function routingLines(file: string, source: string): number[] {
-  const violations: number[] = [];
-  let fallbackDepth: number | undefined;
-  let seenFallback = false;
-  let fence: string | undefined;
-  const lines = source.split(/\r?\n/u);
-  for (const [index, line] of lines.entries()) {
-    if (fallbackGuides.has(file)) {
-      const delimiter = /^ {0,3}(`{3,}|~{3,})(.*)$/u.exec(line);
-      if (fence !== undefined) {
-        if (delimiter?.[1]?.startsWith(fence) && delimiter[2]?.trim() === '') fence = undefined;
-      } else if (delimiter?.[1] !== undefined) {
-        fence = delimiter[1];
-      } else {
-        const heading = /^ {0,3}(#{1,6})[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$/u.exec(line);
-        const setext =
-          index > 0 && (lines[index - 1] ?? '').trim() !== ''
-            ? /^ {0,3}(=+|-+)[ \t]*$/u.exec(line)?.[1]
-            : undefined;
-        const depth =
-          heading?.[1]?.length ?? (setext?.startsWith('=') ? 1 : setext ? 2 : undefined);
-        if (depth !== undefined && fallbackDepth !== undefined && depth <= fallbackDepth)
-          fallbackDepth = undefined;
-        if (!seenFallback && depth !== undefined && heading?.[2] === fallbackHeading) {
-          fallbackDepth = depth;
-          seenFallback = true;
-        }
-      }
+  let fallbackStart = 0;
+  let fallbackEnd = 0;
+  if (fallbackGuides.has(file)) {
+    const headings = markdown.parse(source).children.filter((node) => node.type === 'heading');
+    const index = headings.findIndex(({ children }) => {
+      const [title] = children;
+      return children.length === 1 && title?.type === 'text' && title.value === fallbackHeading;
+    });
+    const fallback = headings[index];
+    if (fallback?.position !== undefined) {
+      fallbackStart = fallback.position.end.line;
+      fallbackEnd =
+        headings.slice(index + 1).find(({ depth }) => depth <= fallback.depth)?.position?.start
+          .line ?? Infinity;
     }
-    if (fallbackDepth === undefined && localDockerCommand.test(line)) violations.push(index + 1);
+  }
+
+  const violations: number[] = [];
+  for (const [index, line] of source.split(/\r?\n/u).entries()) {
+    const lineNumber = index + 1;
+    if (
+      localDockerCommand.test(line) &&
+      !(lineNumber > fallbackStart && lineNumber < fallbackEnd)
+    ) {
+      violations.push(lineNumber);
+    }
   }
   return violations;
 }

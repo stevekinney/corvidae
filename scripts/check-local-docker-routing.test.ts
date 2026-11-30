@@ -75,3 +75,18 @@ test('rejects both commands throughout the scan, outside the two fallback sectio
     'testing/testing/README.md:1',
   ]);
 });
+
+test('rejects the command in a new Setext heading outside the fallback', () => {
+  expect(
+    checkFixture({
+      'testing/testing/README.md': [
+        '## Local Docker fallback',
+        visual,
+        '',
+        'Review instructions',
+        update,
+        '---',
+      ].join('\n'),
+    }),
+  ).toEqual(['testing/testing/README.md:5']);
+});
