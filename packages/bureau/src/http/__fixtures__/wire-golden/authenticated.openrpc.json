@@ -16128,6 +16128,9 @@
                   "model": {
                     "type": "string"
                   },
+                  "modelClass": {
+                    "type": "string"
+                  },
                   "parallelTools": {
                     "type": "boolean"
                   },
