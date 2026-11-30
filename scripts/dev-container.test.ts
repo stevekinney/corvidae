@@ -39,7 +39,7 @@ describe('the Dev Container', () => {
     expect(dockerfile).toContain(`ENV PATH=/usr/lib/postgresql/${major}/bin:$PATH`);
   });
 
-  test("installs lsof, which chef's leftover check needs to find processes in a worktree", () => {
+  test('installs lsof, which the Interborough worktree-instances test needs to find a listener', () => {
     const install = /apt-get install[^\n]*/u.exec(dockerfile)?.[0] ?? '';
     expect(install).toMatch(/\blsof\b/u);
   });

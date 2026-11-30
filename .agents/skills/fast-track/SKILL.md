@@ -20,10 +20,10 @@ Invoking this skill is an explicit owner instruction for the current change: it 
 Run this instead of the full focused checks:
 
 ```bash
-bun scripts/chef/focused-checks.ts --no-tests
+bun scripts/chef/focused-checks.ts --pull-request --no-tests
 ```
 
-It runs prettier on the changed files, `bun run lint:root`, `bun run typecheck:root` when a root or `scripts/` file changed, and lint and type-check of each changed workspace and its dependents. Fix every failure it reports; suppressing one is still forbidden.
+It runs Prettier on changed files and lint and type-check for changed workspaces and their dependents. Root tooling and CI changes keep local root lint. Routine changes get root lint from the pull request's `Format and root checks` job before merging. Fix every failure it reports.
 
 Skip, for this change:
 

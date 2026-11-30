@@ -4,7 +4,7 @@
 // reassembling the list from prose.
 //
 // Usage:
-//   bun scripts/chef/focused-checks.ts [--base <rev>] [--json] [--dry-run] [--no-tests]
+//   bun scripts/chef/focused-checks.ts [--base <rev>] [--json] [--dry-run] [--no-tests] [--pull-request]
 //
 // `--no-tests` drops both test tiers and keeps the format, lint and type-check steps: the local
 // half of the `fast-track` skill, matching what the `fast-track` label leaves running in CI.
@@ -12,7 +12,7 @@
 // The changed set is every path that differs from the merge base with `--base` (default
 // `origin/main`): committed, staged, unstaged and untracked. The plan, in order:
 //   prettier        bunx prettier --check on the changed files that still exist
-//   lint:root       bun run lint:root, always
+//   lint:root       bun run lint:root. With --pull-request, leave it to hosted CI for routine diffs.
 //   typecheck:root  bun run typecheck:root, when a changed file is at the root or under scripts/
 //   turbo           bunx turbo run lint typecheck, filtered to each changed workspace and its
 //                   dependents (`--filter=...name`) (typecheck:root and turbo run under `scripts/host-slots.ts`, one and two pool
@@ -128,6 +128,7 @@ export interface PlanInput {
   existing: readonly string[];
   workspaces: readonly WorkspaceReference[];
   base: string;
+  pullRequest?: boolean;
   /** The direct tests' manifest, written by the caller; absent when no test is selected. */
   direct?: DirectSelection | undefined;
 }
@@ -310,7 +311,14 @@ export function planSteps(input: PlanInput): PlannedStep[] {
       name: 'prettier',
       command: ['bunx', 'prettier', '--check', '--ignore-unknown', ...input.existing],
     });
-  steps.push({ name: 'lint:root', command: ['bun', 'run', 'lint:root'] });
+  const rootChange = input.changed.some(
+    (path) =>
+      touchesRootTypecheck(path) ||
+      path.startsWith('.github/') ||
+      path.startsWith('configuration/'),
+  );
+  if (input.pullRequest !== true || rootChange)
+    steps.push({ name: 'lint:root', command: ['bun', 'run', 'lint:root'] });
   if (input.changed.some(touchesRootTypecheck))
     steps.push({
       name: 'typecheck:root',
@@ -661,7 +669,13 @@ export function broaderObligations(browserTests: readonly string[]): string[] {
 /** Plan, and unless `dryRun`, run the focused checks for the change at `root`. */
 export async function runChecks(
   root: string,
-  options: { base: string; json: boolean; dryRun: boolean; noTests?: boolean },
+  options: {
+    base: string;
+    json: boolean;
+    dryRun: boolean;
+    noTests?: boolean;
+    pullRequest?: boolean;
+  },
   dependencies: FocusedDependencies = {},
 ): Promise<FocusedResult> {
   const runner = dependencies.runner ?? defaultRunner;
@@ -743,12 +757,15 @@ export async function runChecks(
     workspaces,
     base,
     direct,
+    pullRequest: options.pullRequest === true,
   });
   if (browserTests.length > 0)
     warnings.push(
       `${browserTests.join(', ')} launch a browser, which workers never run on the host, so no lane runs them; only the full \`main.yml\` CI run does.`,
     );
   const broader = broaderObligations(browserTests);
+  if (options.pullRequest && !steps.some((step) => step.name === 'lint:root'))
+    broader.unshift('lint:root on the pull request must pass before merging.');
   const results: StepResult[] = [];
   for (const step of steps) {
     const command = step.command.join(' ');
@@ -827,11 +844,11 @@ export async function run(
 ): Promise<FocusedResult> {
   const parsed = parseOptions(argv, {
     values: ['base'],
-    flags: ['json', 'dry-run', 'no-tests'],
+    flags: ['json', 'dry-run', 'no-tests', 'pull-request'],
   });
   if (parsed.positionals.length > 0)
     throw new UsageError(
-      'Usage: focused-checks.ts [--base <rev>] [--json] [--dry-run] [--no-tests]',
+      'Usage: focused-checks.ts [--base <rev>] [--json] [--dry-run] [--no-tests] [--pull-request]',
     );
   return runChecks(
     root ?? worktreeRoot(dependencies.runner ?? defaultRunner),
@@ -840,6 +857,7 @@ export async function run(
       json: parsed.flags.has('json'),
       dryRun: parsed.flags.has('dry-run'),
       noTests: parsed.flags.has('no-tests'),
+      pullRequest: parsed.flags.has('pull-request'),
     },
     dependencies,
   );

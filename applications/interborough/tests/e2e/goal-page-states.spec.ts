@@ -54,7 +54,9 @@ async function openGoal(page: Page, path: string, width: number): Promise<void> 
 }
 
 for (const width of [1280, 375] as const) {
-  test(`unknown goal full state (68u) at ${String(width)}px`, async ({ page }) => {
+  test(`/goals/:goal and /goals/:goal/edit show their missing goal states (68u) at ${String(width)}px`, async ({
+    page,
+  }) => {
     const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
     await page.clock.setFixedTime(SAMPLE_NOW);
     await page.setViewportSize({ width, height: 900 });
@@ -88,6 +90,18 @@ for (const width of [1280, 375] as const) {
 
     await back.click();
     await expect(page).toHaveURL(/\/goals$/);
+
+    await page.goto('/goals/goal-that-does-not-exist-68u/edit');
+    await expect(page.locator('[data-view="goals"]')).toHaveAttribute('data-state', 'not-found');
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'This goal doesn’t exist' }),
+    ).toBeVisible();
+    await captureForDesignReview(page, {
+      route: '/goals/:goal/edit',
+      state: 'cannot edit missing goal',
+      source: SOURCE,
+    });
+
     await page.goto(`/goals/${encodeURIComponent(world.goals.summarizeRefunds)}`);
     await expect(breadcrumb).toContainText('Goals');
     await expect(breadcrumb).toContainText('Summarize open refunds');

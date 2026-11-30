@@ -35,7 +35,17 @@ export const PIXEL_THRESHOLD = 0.1;
 export const CLASSIFICATION_RATIO = 0.01;
 
 export type BaselineComparison =
-  | { path: string; kind: 'unchanged'; byteIdentical: boolean }
+  | {
+      path: string;
+      kind: 'unchanged';
+      byteIdentical: boolean;
+      /**
+       * The decoded pixels differ, though no pixel moved past {@link PIXEL_THRESHOLD}: a page that
+       * turned from a pale grey to white, say. A default refresh leaves these alone; a refresh run
+       * with `--apply-below-threshold` applies them (COR-2697).
+       */
+      pixelsDiffer: boolean;
+    }
   | {
       path: string;
       kind: 'changed';
@@ -145,7 +155,7 @@ export function compareBaselinePair(
 ): PairComparison {
   if (oldBytes === undefined) return { comparison: { path, kind: 'added' } };
   if (oldBytes.equals(newBytes)) {
-    return { comparison: { path, kind: 'unchanged', byteIdentical: true } };
+    return { comparison: { path, kind: 'unchanged', byteIdentical: true, pixelsDiffer: false } };
   }
   const before = PNG.sync.read(oldBytes);
   const after = PNG.sync.read(newBytes);
@@ -164,7 +174,8 @@ export function compareBaselinePair(
     threshold: PIXEL_THRESHOLD,
   });
   if (changedPixels === 0) {
-    return { comparison: { path, kind: 'unchanged', byteIdentical: false } };
+    const pixelsDiffer = !before.data.equals(after.data);
+    return { comparison: { path, kind: 'unchanged', byteIdentical: false, pixelsDiffer } };
   }
   const totalPixels = after.width * after.height;
   return {
@@ -366,10 +377,18 @@ export function needsClassification(
   );
 }
 
-/** The baselines a refresh writes: pixel-changed, dimension-changed, added, and renamed. */
-export function filesToApply(report: BaselineDiffReport): string[] {
+/** The baselines a refresh writes: pixel-changed, dimension-changed, added, and renamed, plus, with
+ * `applyBelowThreshold`, those whose pixels moved below the threshold. */
+export function filesToApply(
+  report: BaselineDiffReport,
+  options: { applyBelowThreshold?: boolean } = {},
+): string[] {
   return report.comparisons
-    .filter((comparison) => comparison.kind !== 'unchanged')
+    .filter(
+      (comparison) =>
+        comparison.kind !== 'unchanged' ||
+        (options.applyBelowThreshold === true && comparison.pixelsDiffer),
+    )
     .map((comparison) => comparison.path);
 }
 

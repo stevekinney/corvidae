@@ -45,6 +45,8 @@
     onFacetChange: (key: string, value: string) => void;
     /** Called when an applied chip is removed. */
     onFilterRemove: (key: string) => void;
+    /** Called when the schedule read has taken longer than usual and is given up on. */
+    onCancel: () => void;
   }
 
   let {
@@ -56,6 +58,7 @@
     onSegmentChange,
     onFacetChange,
     onFilterRemove,
+    onCancel,
   }: Props = $props();
 
   // The skeleton keeps its own time, so the filter bar waits the same delay beside it.
@@ -102,4 +105,5 @@
   stillLoadingAfter={LIST_STILL_LOADING_MILLISECONDS}
   stillLoadingLabel={SCHEDULE_COPY.stillLoading}
   label={SCHEDULE_COPY.loading}
+  {onCancel}
 />
