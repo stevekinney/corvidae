@@ -41,22 +41,12 @@ describe('required status check workflow contract', () => {
   });
 
   test('every pull request job that is not a called workflow needs the ci label', () => {
-    const {
-      evidence,
-      browser,
-      tests,
-      'browser-selection': selection,
-      ...always
-    } = pullRequestWorkflow.jobs;
+    const { evidence, tests, ...always } = pullRequestWorkflow.jobs;
     for (const [name, job] of Object.entries(always)) {
       expect(job.if, `job ${name}`).toBe(`\${{ ${OPT_IN_LABEL} }}`);
     }
-    // The tests and the browser selection also skip under fast-track.
-    for (const job of [tests, selection]) {
-      expect(job?.if).toBe(`\${{ ${OPT_IN_LABEL} && !${FAST_TRACK_LABEL} }}`);
-    }
-    // The browser job needs the gated selection job, so it skips with it.
-    expect([browser?.needs ?? []].flat()).toEqual(['browser-selection']);
+    // The tests also skip under fast-track.
+    expect(tests?.if).toBe(`\${{ ${OPT_IN_LABEL} && !${FAST_TRACK_LABEL} }}`);
     // The aggregate still reports every result of a labeled run, failures included.
     const needs = [evidence?.needs ?? []].flat();
     expect(needs.toSorted()).toEqual(
@@ -81,20 +71,20 @@ describe('required status check workflow contract', () => {
     expect(Object.keys(trigger).toSorted()).toEqual(['schedule', 'workflow_dispatch']);
   });
 
-  test('the fast-track label skips only the tests and browser suites, and the evidence records them', () => {
+  test('the fast-track label skips only the tests, and the evidence records them', () => {
     const label = FAST_TRACK_LABEL;
     const { jobs } = pullRequestWorkflow;
     const gated = Object.keys(jobs).filter((name) => jobs[name]?.if?.includes('fast-track'));
-    expect(gated.toSorted()).toEqual(['browser-selection', 'tests']);
+    expect(gated).toEqual(['tests']);
     for (const name of gated) {
       expect(jobs[name]?.if).toBe(`\${{ ${OPT_IN_LABEL} && !${label} }}`);
     }
-    expect([jobs['browser']?.needs].flat()).toEqual(['browser-selection']);
+    expect(Object.hasOwn(jobs, 'browser')).toBe(false);
     const receipt = (
       jobs['evidence'] as WorkflowJob & { steps: { id?: string; env?: Record<string, string> }[] }
     ).steps.find((step) => step.id === 'receipt');
     expect(receipt?.env?.['CI_EVIDENCE_NOT_APPLICABLE']).toStartWith(
-      `\${{ ${label} && '["tests","browser-selection","browser"]' || `,
+      `\${{ ${label} && '["tests"]' || `,
     );
   });
 
