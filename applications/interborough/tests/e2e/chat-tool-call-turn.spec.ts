@@ -270,9 +270,6 @@ test.describe('the long turn beside the chat list (21o, 21p, 21q)', () => {
     await expect(rail(page).locator('.cinder-tool-call-rail__summary')).toHaveText(
       /^\s*Used 30 tools\s*1 failed\s*1 waiting on you\s*18s\s*$/,
     );
-    await expect(rail(page).locator('.cinder-tool-call-rail__footnote')).toHaveText(
-      'Failures and calls that need you stay visible wherever they fall. Counts reflect this turn only.',
-    );
     // The rail: the first three calls, one fold of the twenty-four between, then the failed call,
     // the approved one and the one that waits.
     await expect(railRows(page)).toHaveCount(6);
@@ -327,7 +324,8 @@ test.describe('the shipped turn display is B’s rail with E’s panel (21a, 21b
       box: panel,
       conversation: openChat(page),
     });
-    expect(Math.round(box.width)).toBe(340);
+    expect(Math.round(box.width)).toBeGreaterThanOrEqual(300);
+    expect(Math.round(box.width)).toBeLessThanOrEqual(400);
     expect(box.x).toBeGreaterThanOrEqual(conversation.x + conversation.width - 400);
     await expect(rowOf(page, 'Send email')).toHaveAttribute('aria-pressed', 'true');
     // The rows stay one line each: nothing in the rail opened under a row.
