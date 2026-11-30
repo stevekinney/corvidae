@@ -11,6 +11,7 @@
  */
 import type { Locator, Page, Route } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { CAPABILITIES_COPY } from '../../src/app/copy/capabilities.ts';
 import { E2E_BASE_URL, E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
@@ -161,7 +162,7 @@ for (const item of CASES) {
         page,
       }) => {
         await item.prepare?.(page);
-        await page.setViewportSize({ width, height: 900 });
+        await resizeAndSettle(page, { width, height: 900 });
         await page.goto(at(BEFORE, item.origin));
         await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
         await page.goto(at(item.path, item.origin));
@@ -199,7 +200,7 @@ for (const item of CASES) {
       page,
     }) => {
       await item.prepare?.(page);
-      await page.setViewportSize({ width: PHONE, height: 800 });
+      await resizeAndSettle(page, { width: PHONE, height: 800 });
       await page.goto(at(item.path, item.origin));
       const first = item.rows(page).first();
       await expect(first).toBeVisible();
@@ -217,7 +218,7 @@ test.describe('a deep link is never overridden', () => {
   test('a tool the address names opens, and one the catalog does not hold shows its not-found detail', async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto('/capabilities');
     const second = page.locator('[data-tool-row]').nth(1);
     await expect(second).toBeVisible();
@@ -239,7 +240,7 @@ test.describe('a deep link is never overridden', () => {
   test('a filter that hides the open tool opens the new first one, and one that hides every tool clears it', async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto('/capabilities');
     const rows = page.locator('[data-tool-row]');
     await expect.poll(() => isSelected(rows.first())).toBe(true);
@@ -289,7 +290,7 @@ for (const flat of FLAT_PAGES) {
     test(`${flat.name} draws its list and detail flat on the page, with no box, at ${width} pixels`, async ({
       page,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await page.goto(at(flat.path, 'origin' in flat ? flat.origin : undefined));
       const listDetail = page.locator('.cinder-list-detail').first();
       await expect(listDetail).toBeVisible();

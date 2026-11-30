@@ -13,6 +13,7 @@
  */
 import type { Page, Route } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
@@ -44,7 +45,7 @@ for (const width of WIDTHS) {
   test(`the sample world's four schedules, missed runs first, with the reason and the cadence as the design says, at ${width} pixels`, async ({
     page,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await page.goto('/schedules');
     await listed(page, 4);
     const main = page.locator('main');
@@ -112,7 +113,7 @@ test('the schedule list uses the content width at 1920 pixels and keeps its 1280
   page,
 }) => {
   for (const width of [1920, 1280] as const) {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await page.goto('/schedules');
     await listed(page, 4);
     const geometry = await page.locator('[data-page="schedules"]').evaluate((section) => {
@@ -170,7 +171,7 @@ for (const scenario of RELEASE_RUN_STATES) {
     test(`Release notes schedule run state ${scenario.state} at ${width} pixels (71a)`, async ({
       page,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       const releaseRun = Promise.withResolvers<string>();
       let runId: string | undefined;
       await page.route('**/jsonrpc', async (route) => {
@@ -314,7 +315,7 @@ for (const width of WIDTHS) {
   test(`a schedule whose workflow was deleted is Can't find workflow in red with no next run, beside counts that are the frame's own, at ${width} pixels`, async ({
     page,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await drawRowStatesOutsideTheSampleWorld(page);
     await page.goto('/schedules');
     await listed(page, 5);

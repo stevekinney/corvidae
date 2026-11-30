@@ -16,6 +16,7 @@
 import type { APIRequestContext, Locator, Page, Route } from '@playwright/test';
 import { dirname } from 'node:path';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
 import { formatBytes } from '../../src/lib/format/index.ts';
 import type { HostPaths } from '../../src/lib/host-paths.ts';
@@ -120,7 +121,7 @@ async function expectFlatPhoneStorageList(layout: Locator): Promise<void> {
 
 /** Opens the Storage tab and waits for its table. */
 async function openStorage(page: Page): Promise<void> {
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   await page.goto('/health/storage');
   await expect(page.locator('main tbody tr[data-cinder-row-id]').first()).toBeVisible();
 }
@@ -158,7 +159,7 @@ test.describe('Health › Storage on the sample world', () => {
     await expect(keyName).toHaveText(key);
 
     for (const width of [1280, 1920]) {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await expect(layout).toHaveAttribute('data-cinder-layout', 'split');
       await expect(keyName).toBeVisible();
       await expect(copyKey).toBeEnabled();
@@ -195,7 +196,7 @@ test.describe('Health › Storage on the sample world', () => {
       }
     }
 
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await captureForDesignReview(page, {
       route: '/health/storage',
       state: 'storage-bounded-selected-key',
@@ -217,7 +218,7 @@ test.describe('Health › Storage on the sample world', () => {
       test(`wide Health Storage keeps the selected key within the content bound at ${width}px`, async ({
         page,
       }) => {
-        await page.setViewportSize({ width, height: 812 });
+        await resizeAndSettle(page, { width, height: 812 });
         await page.goto('/health/storage');
         const main = page.locator('main');
         const layout = main.locator('.cinder-list-detail');
@@ -248,7 +249,7 @@ test.describe('Health › Storage on the sample world', () => {
       await answerStorageFrom(page, BOARD_RANGE_KEYS);
 
       for (const width of [320, 375]) {
-        await page.setViewportSize({ width, height: 812 });
+        await resizeAndSettle(page, { width, height: 812 });
         await page.goto('/health/storage');
         const main = page.locator('main');
         const layout = main.locator('.cinder-list-detail');
@@ -528,7 +529,7 @@ test.describe('Health › Storage on the sample world', () => {
       [768, 900],
       [375, 900],
     ] as const) {
-      await page.setViewportSize({ width, height });
+      await resizeAndSettle(page, { width, height });
       await captureForDesignReview(page, {
         route: '/health/storage',
         state: `filtered empty, ${width}px`,
@@ -806,7 +807,7 @@ test.describe('Health › Storage on the sample world', () => {
         const { database } = (await paths.json()) as HostPaths;
         if (database.kind !== 'sqlite') throw new Error('The Storage showcase must use SQLite.');
         const expectedLocation = dirname(database.path);
-        await page.setViewportSize({ width, height: 900 });
+        await resizeAndSettle(page, { width, height: 900 });
         await page.goto('/health/storage');
         const main = page.locator('main');
         await expect(main.locator('tbody tr[data-cinder-row-id]').first()).toBeVisible();
@@ -916,7 +917,7 @@ async function holdRequests(
 
 /** Opens the Storage tab on a clock that can be moved, which the loading states need. */
 async function openStorageOnAClock(page: Page, width = 1280): Promise<void> {
-  await page.setViewportSize({ width, height: 900 });
+  await resizeAndSettle(page, { width, height: 900 });
   await page.clock.install();
   await page.goto('/health/storage');
 }
@@ -1195,7 +1196,7 @@ test.describe('Health › Storage writes and states', () => {
     checkA11y,
   }) => {
     // COR-2445: beside the table the first key opens, so the pane never says "Select a key".
-    await page.setViewportSize({ width: 1920, height: 900 });
+    await resizeAndSettle(page, { width: 1920, height: 900 });
     await page.goto('/health/storage');
     const main = page.locator('main');
     const first = main.locator('tbody tr[data-cinder-row-id]').first();
@@ -1212,7 +1213,7 @@ test.describe('Health › Storage writes and states', () => {
     await checkA11y('health storage, the first key open');
 
     // With the pane under the table the table is where it starts: nothing opens.
-    await page.setViewportSize({ width: 900, height: 900 });
+    await resizeAndSettle(page, { width: 900, height: 900 });
     await page.goto('/health/storage');
     await expect(main.locator('tbody tr[data-cinder-row-id]').first()).toBeVisible();
     await expect(main.locator('.cinder-list-detail')).not.toHaveAttribute(
@@ -1495,7 +1496,7 @@ test('storage-first-read-http-500 names the database failure and retries without
     pattern: /status of 500.*\/v1\/storage(?:\?|\s|$)/,
     reason: 'the first Storage read receives an HTTP 500 while the host remains reachable',
   });
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   let unavailable = true;
   await page.route(
     (url) => url.pathname === '/v1/storage',

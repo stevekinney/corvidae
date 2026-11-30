@@ -10,6 +10,7 @@
  */
 import type { Page } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import {
   DISCOVER_AGENTS_ASK,
   DISCOVER_AGENTS_REASON,
@@ -54,7 +55,7 @@ async function openAt(
     localStorage.setItem('weft-ui-theme', selected);
   }, theme);
   await openStatesChat(page, request, 'discover-agents');
-  await page.setViewportSize({ width, height: 900 });
+  await resizeAndSettle(page, { width, height: 900 });
   expect(page.viewportSize()).toEqual({ width, height: 900 });
   await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
   await expect(card(page)).toBeVisible();

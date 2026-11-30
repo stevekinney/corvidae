@@ -27,6 +27,7 @@
  * refuses, so no new workflow or catalog mutation survives it) and one new
  * schedule — safe anywhere in the run order relative to the other flows.
  */
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test } from './fixtures.ts';
 import { openHowItRan } from './workflow-support.ts';
 
@@ -116,7 +117,7 @@ test('the revision surfaces are usable across supported widths and themes', asyn
       { width: 768, height: 1024 },
       { width: 1280, height: 800 },
     ]) {
-      await page.setViewportSize(viewport);
+      await resizeAndSettle(page, viewport);
       await page.addInitScript((selectedTheme) => {
         localStorage.setItem('weft-ui-theme', selectedTheme);
       }, theme);

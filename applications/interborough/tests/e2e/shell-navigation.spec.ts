@@ -4,6 +4,7 @@
  * ListDetail handles itself, the sidebar's icon rail is remembered across a
  * reload, and the top bar's breadcrumb trail follows the route.
  */
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { VIEW_COPY } from '../../src/app/copy/view-pages.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
@@ -34,7 +35,7 @@ function inView(pathname: string, path: string): boolean {
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.setViewportSize(DESKTOP);
+  await resizeAndSettle(page, DESKTOP);
 });
 
 test('each g shortcut opens its destination, and the sidebar marks it current', async ({
@@ -138,7 +139,7 @@ test('the sidebar folds to its icon rail and stays folded across a reload', asyn
 test('quick settings has no density switch, and the Sidebar choice survives a reload', async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   await page.goto('/agents');
   const outlet = page.locator('main.weft-shell-outlet');
   await expect(outlet).not.toHaveAttribute('data-density', /.*/);

@@ -1094,10 +1094,9 @@ scenarios.describe('prepare', () => {
       );
       expect(String(gaveUp)).toContain('has no runner yet');
       expect(first.dispatched).toHaveLength(1);
-      // The issue is edited on Linear, so a fresh read would carry a new revision and a new request key.
+      // A changed criterion is accepted source material, so a fresh read must not reuse the run.
       let reads = 0;
-      const edited = assignmentFor('COR-1', ['AC1', 'AC2']);
-      edited.identity.revision = 'edited';
+      const edited = assignmentFor('COR-1', ['AC1', 'AC2', 'AC3']);
       edited.identity.digest = digest(
         JSON.stringify({ ...edited, identity: { ...edited.identity, digest: undefined } }),
       );
@@ -1114,6 +1113,40 @@ scenarios.describe('prepare', () => {
       expect(String(await retried)).toContain('accepted batch changed');
       expect(reads).toBe(1);
       expect(first.dispatched).toHaveLength(1);
+    },
+  );
+
+  scenarios.scenario(
+    'reuses one bound run when only a Linear progress comment changes the revision',
+    async () => {
+      const first = await harness(
+        { readJobs: () => [{ name: EVIDENCE_JOB, runner: '', startedAt: '' }] },
+        {},
+        answers(),
+        'progress-comment',
+      );
+      expect(String(await rejectionOf(first.prepared()))).toContain('has no runner yet');
+      const progressOnly = assignmentFor('COR-1', ['AC1', 'AC2']);
+      progressOnly.identity.revision = 'progress-comment';
+      progressOnly.identity.digest = digest(
+        JSON.stringify({
+          ...progressOnly,
+          identity: { ...progressOnly.identity, digest: undefined },
+        }),
+      );
+      const retried = await prepare(first.options, {
+        ...first.dependencies,
+        readAssignments: async () => ({
+          assignments: [progressOnly, assignmentFor('COR-2', ['AC1'])],
+          refusals: [],
+        }),
+        provider: { findRuns: async () => [{ state: 'pending', id: LANDING_RUN_ID, attempt: 1 }] },
+        readJobs: () => [{ name: EVIDENCE_JOB, runner: RUNNER_NAME, startedAt: 't' }],
+      });
+      expect(retried.dispatched).toBe(false);
+      expect(first.dispatched).toHaveLength(1);
+      const request = readDeliveryRequest(retried.file, retried.digest);
+      expect(request.members[0]?.assignment.identity.revision).toBe('fixture');
     },
   );
 

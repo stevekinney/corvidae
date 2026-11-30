@@ -9,6 +9,7 @@
  */
 import type { Locator, Page, Route } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import {
   SAMPLE_NOW,
   SAMPLE_NOW_MILLISECONDS,
@@ -122,7 +123,7 @@ test.describe('New chat while its agents load (24o)', () => {
   }) => {
     await pausedClock(page);
     const release = await holdAgentReads(page);
-    await page.setViewportSize({ width: 1440, height: 900 });
+    await resizeAndSettle(page, { width: 1440, height: 900 });
     await page.goto('/chats/new');
     // The shell is unchanged, and the page draws nothing in its main area yet.
     await expectShell(page);
@@ -174,7 +175,7 @@ test.describe('New chat while its agents load (24o)', () => {
   test('Cancel returns to the chat list', async ({ page }) => {
     await pausedClock(page);
     await holdAgentReads(page);
-    await page.setViewportSize({ width: 1440, height: 900 });
+    await resizeAndSettle(page, { width: 1440, height: 900 });
     await page.goto('/chats/new');
     await expect(loading(page)).toBeAttached();
     await page.clock.runFor(300);
@@ -198,7 +199,7 @@ test.describe('New chat when the agents cannot be loaded (24p)', () => {
     });
     await answerAgents(page, { status: 500 });
     await page.clock.setFixedTime(SAMPLE_NOW);
-    await page.setViewportSize({ width: 1440, height: 900 });
+    await resizeAndSettle(page, { width: 1440, height: 900 });
     await page.goto('/chats/new');
 
     await expectShell(page);
@@ -230,7 +231,7 @@ test.describe('New chat with no agents (24q)', () => {
   }) => {
     await answerAgents(page, { agents: [] });
     await page.clock.setFixedTime(SAMPLE_NOW);
-    await page.setViewportSize({ width: 1440, height: 900 });
+    await resizeAndSettle(page, { width: 1440, height: 900 });
     await page.goto('/chats/new');
 
     await expectShell(page);
@@ -276,7 +277,7 @@ test('New chat skips a hidden Assistant when choosing its default agent', async 
   await page.clock.setFixedTime(SAMPLE_NOW);
   const widths = designReviewCaptureDirectory() === undefined ? [375] : [1280, 768, 375];
   for (const width of widths) {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await page.goto('/chats/new');
     await expect(page.getByRole('combobox', { name: 'Agent' })).toContainText(/tool runner/i);
     await expect(page.getByText('Hidden Assistant', { exact: true })).toHaveCount(0);
@@ -298,7 +299,7 @@ test.describe('New chat when the first message cannot be sent (24c, 24r, 24s)', 
   async function typeRefund(page: Page): Promise<void> {
     await connectProviderWithModels(page);
     await page.clock.setFixedTime(SAMPLE_NOW);
-    await page.setViewportSize({ width: 1440, height: 900 });
+    await resizeAndSettle(page, { width: 1440, height: 900 });
     await page.goto('/chats/new?agent=tool-runner');
     await expect(welcome(page)).toBeVisible();
     await field(page).fill(REFUND_ASK);
@@ -403,7 +404,7 @@ test.describe('New chat at 375 pixels (24v)', () => {
   }) => {
     await connectProviderWithModels(page);
     await page.clock.setFixedTime(SAMPLE_NOW);
-    await page.setViewportSize({ width: 375, height: 812 });
+    await resizeAndSettle(page, { width: 375, height: 812 });
     await page.goto('/chats/new?agent=tool-runner');
     await expect(welcome(page)).toBeVisible();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('What should Tool runner do?');

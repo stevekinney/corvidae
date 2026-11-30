@@ -9,6 +9,7 @@
  */
 import type { Locator, Page } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
@@ -21,10 +22,10 @@ const SOURCE = 'chat-new.spec.ts';
 const ASSISTANT_SENTENCE = 'Answers every message with the same scripted reply.';
 const REASON = 'Connect a model provider';
 
-/** Opens `path` at `width` by 900 pixels on the sample clock, once New chat holds its greeting. */
-async function open(page: Page, path: string, width = 1440): Promise<void> {
+/** Opens `path` at its final viewport on the sample clock, once New chat holds its greeting. */
+async function open(page: Page, path: string, width = 1440, height = 900): Promise<void> {
   await page.clock.setFixedTime(SAMPLE_NOW);
-  await page.setViewportSize({ width, height: 900 });
+  await resizeAndSettle(page, { width, height });
   await page.goto(path);
   await expect(page.getByTestId('new-chat-welcome')).toBeVisible();
   await expect(page.getByTestId('new-chat-choices')).toBeVisible();
@@ -173,7 +174,7 @@ test.describe('New chat on the sample world (23a, 23b, 23c, 23e, 23g, 23j)', () 
     page,
   }) => {
     await open(page, '/chats/new', 320);
-    await page.setViewportSize({ width: 320, height: 640 });
+    await resizeAndSettle(page, { width: 320, height: 640 });
     const more = page.getByRole('button', { name: 'More agents' });
     await expect(more).toBeVisible();
     // At rest the cue overlaps no agent, prompt or lead: it stands in the band above the composer,
@@ -224,13 +225,18 @@ test.describe('New chat on the sample world (23a, 23b, 23c, 23e, 23g, 23j)', () 
   }) => {
     const scrollToEnd = async (target: Page): Promise<void> => {
       const last = others(target).getByRole('button').last();
-      // The page may still be laying the list out, so scroll again until the last agent is whole.
-      await expect.poll(() => scrolledIntoWhole(last)).toBe(true);
-      await expect(target.getByRole('button', { name: 'More agents' })).toHaveCount(0);
+      const more = target.getByRole('button', { name: 'More agents' });
+      // Scroll every owning box until the last agent is whole, then wait for the observer's cue
+      // state from that same final layout. A whole row alone can precede its intersection update.
+      await expect
+        .poll(async () => ({
+          lastAgentIsWhole: await scrolledIntoWhole(last),
+          moreAgentCues: await more.count(),
+        }))
+        .toEqual({ lastAgentIsWhole: true, moreAgentCues: 0 });
     };
     for (const width of [320, 375]) {
-      await open(page, '/chats/new', width);
-      await page.setViewportSize({ width, height: 640 });
+      await open(page, '/chats/new', width, 640);
       await scrollToEnd(page);
       await captureForDesignReview(page, {
         route: '/chats/new',
@@ -280,7 +286,7 @@ test.describe('New chat with no model provider (COR-2285 V4)', () => {
     page,
   }) => {
     await page.clock.setFixedTime(SAMPLE_NOW);
-    await page.setViewportSize({ width: 1440, height: 900 });
+    await resizeAndSettle(page, { width: 1440, height: 900 });
     await page.goto('/chats/new?agent=tool-runner');
     const state = unconfigured(page);
     await expect(state.getByRole('heading', { level: 2 })).toHaveText('Connect a model provider');
@@ -306,7 +312,7 @@ test.describe('New chat with no model provider (COR-2285 V4)', () => {
     page,
   }) => {
     await page.clock.setFixedTime(SAMPLE_NOW);
-    await page.setViewportSize({ width: 1440, height: 900 });
+    await resizeAndSettle(page, { width: 1440, height: 900 });
     await page.goto('/chats/new?agent=tool-runner');
     await expect(unconfigured(page)).toBeVisible();
     await expect(page.locator('.cinder-banner')).toHaveCount(0);

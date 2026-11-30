@@ -13,6 +13,7 @@
  */
 import type { APIRequestContext, Page } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { RUN_STEPS_RUN_ID } from '../../fixtures/run-steps-ids.ts';
 import { expect, test } from './fixtures.ts';
 import { openHowItRan } from './workflow-support.ts';
@@ -40,7 +41,7 @@ test('each step has a waterfall bar placed by its start, and the open step shows
   request,
   checkA11y,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   const timeline = await timelineOf(request, RUN_STEPS_RUN_ID);
   expect(timeline.length).toBeGreaterThanOrEqual(3);
 
@@ -138,7 +139,7 @@ test('Related runs list the runs a run started and, from a child, its parent and
   page,
   checkA11y,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   await page.goto(`/runs/${RUN_STEPS_RUN_ID}`);
   const related = page.locator('[data-section="related"]');
   await expect(related.getByRole('heading', { level: 2, name: 'Related runs' })).toBeVisible();
@@ -229,7 +230,7 @@ test('the steps, logs and related runs do not scroll sideways at 375, 768 and 12
   const [firstStep] = timeline;
   if (firstStep === undefined) throw new Error('The seeded run has no steps.');
   for (const width of WIDTHS) {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await page.goto(`/runs/${RUN_STEPS_RUN_ID}?step=${String(firstStep.step)}`);
     await openHowItRan(page);
     await expect(page.locator('article[data-step]')).toBeVisible();

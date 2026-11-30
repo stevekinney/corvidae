@@ -10,6 +10,7 @@
  */
 import type { APIRequestContext, Locator, Page, Route } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import {
   SAMPLE_NOW,
   SAMPLE_NOW_MILLISECONDS,
@@ -56,7 +57,7 @@ async function connectProvider(page: Page): Promise<void> {
 async function openRefundChat(page: Page, viewport = { width: 1280, height: 900 }): Promise<void> {
   await connectProvider(page);
   await page.clock.setFixedTime(SAMPLE_NOW);
-  await page.setViewportSize(viewport);
+  await resizeAndSettle(page, viewport);
   await page.goto(`/chats/${SAMPLE_WORLD_THREADS.refund}`);
   await expect(page.locator('[data-view="chat"]')).toHaveAttribute('data-state', 'ready');
   await expect(page.locator('[data-chat-approval-open]')).toBeVisible();
@@ -265,7 +266,7 @@ test.describe('an open chat while it loads (17j, 17y)', () => {
       await gate;
       await route.fallback().catch(() => undefined);
     });
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto(`/chats/${SAMPLE_WORLD_THREADS.refund}`);
     const loading = page.getByTestId('chat-unavailable');
     await expect(loading).toBeAttached();
@@ -323,7 +324,7 @@ test.describe('an open chat while it loads (17j, 17y)', () => {
       response.url().endsWith('/host/providers'),
     );
     await page.clock.setFixedTime(SAMPLE_NOW);
-    await page.setViewportSize({ width: 768, height: 900 });
+    await resizeAndSettle(page, { width: 768, height: 900 });
     await page.goto(`/chats/${SAMPLE_WORLD_THREADS.refund}`);
     await expect(page.getByRole('heading', { level: 1, name: TITLE })).toBeVisible();
     await providers;
@@ -363,7 +364,7 @@ test.describe('an open chat while it loads (17j, 17y)', () => {
       if (holding) await gate;
       await route.fallback().catch(() => undefined);
     });
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto(`/chats/${SAMPLE_WORLD_THREADS.refund}`);
     const loading = page.getByTestId('chat-unavailable');
     // The read counts from when the pane mounts, so the clock moves once it has.
@@ -436,7 +437,7 @@ test.describe('an open chat that cannot be loaded (17c, 17e)', () => {
       route.fulfill({ status: 500, json: { error: 'No.' } }),
     );
     await page.clock.setFixedTime(SAMPLE_NOW);
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto(`/chats/${SAMPLE_WORLD_THREADS.refund}`);
 
     const area = conversationArea(page);
@@ -499,7 +500,7 @@ test.describe('an open chat while the server does not answer (16y, 18e)', () => 
     // Captures already fix Date at SAMPLE_NOW. Pause there first, then set the paused clock back.
     await page.clock.pauseAt(SAMPLE_NOW);
     await page.clock.setSystemTime(loadedAt);
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto(`/chats/${SAMPLE_WORLD_THREADS.refund}`);
     await expect(page.locator('[data-chat-approval-open]')).toBeVisible();
     // The connection drops as the message goes out, so it is the transport that fails and the row
@@ -613,7 +614,7 @@ test.describe('an open chat whose message send fails while it remains online (17
     const sentAt = SAMPLE_NOW_MILLISECONDS - 60_000;
     await page.clock.pauseAt(SAMPLE_NOW);
     await page.clock.setSystemTime(sentAt);
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     const inputBodies: unknown[] = [];
     await page.route('**/jsonrpc', async (route) => {
       const body = JSON.parse(route.request().postData() ?? '{}') as { method?: string };
@@ -715,7 +716,7 @@ test.describe('an open chat whose approval is answered in Reviews (18i, 18j)', (
     await connectProvider(page);
     await holdContinuationStream(page, SAMPLE_WORLD_THREADS.refund);
     await page.clock.setFixedTime(SAMPLE_NOW);
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto(`/chats/${SAMPLE_WORLD_THREADS.refund}`);
     const waiting = page.locator('[data-chat-approval-open]');
     await expect(waiting).toBeVisible();
@@ -966,7 +967,7 @@ test.describe('an open chat whose approval is answered in Reviews (18i, 18j)', (
     await expect(conversationArea(page).getByTestId('chat-header')).toContainText('Running');
     // The transcript rests at the top of the chat, so its first reply is read whole and not from
     // its last line. (The 4472 refund, approved at 10:33 AM, is a chat of its own.)
-    await page.setViewportSize({ width: 1280, height: 1400 });
+    await resizeAndSettle(page, { width: 1280, height: 1400 });
     await conversationArea(page)
       .getByText('Please refund order 4471, it arrived damaged.', { exact: true })
       .first()
@@ -985,7 +986,7 @@ test.describe('an open chat whose approval is answered in Reviews (18i, 18j)', (
     // The same receipt on a phone (COR-2282 A5). A phone width stacks the list and the chat, so the
     // chat page mounts again, last, after everything this page watched has been checked: the
     // receipt is read from the decision the Bureau recorded, once, with Reviews a link to it.
-    await page.setViewportSize({ width: 375, height: 812 });
+    await resizeAndSettle(page, { width: 375, height: 812 });
     await expect(decided).toHaveCount(1);
     await expect(decided).toBeVisible();
     await expect(decided.locator('.cinder-approval-card__settled-note')).toHaveText(
@@ -1138,7 +1139,7 @@ test.describe('an open chat whose approval was denied with a note (18h)', () => 
     await connectProvider(page);
     await serveDeniedChat(page, request);
     await page.clock.setFixedTime(SAMPLE_NOW);
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto(`/chats/${THREAD}`);
 
     const denied = page

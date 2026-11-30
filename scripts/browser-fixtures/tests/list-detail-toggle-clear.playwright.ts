@@ -9,6 +9,7 @@
  */
 
 import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test } from '@playwright/test';
 
 for (const viewport of [
@@ -17,7 +18,7 @@ for (const viewport of [
 ] as const) {
   test.describe(`ListDetail toggle against the header title, ${viewport.name}`, () => {
     test.beforeEach(async ({ page }) => {
-      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      await resizeAndSettle(page, { width: viewport.width, height: viewport.height });
       await page.goto(fixtureRoute('list-detail', { fixtureName: 'list-collapsible' }), {
         waitUntil: 'load',
       });
@@ -79,7 +80,7 @@ for (const pointer of ['touch', 'mouse'] as const) {
       test(`${viewport.name}: ${viewport.inset ? 'the rows get an inset and the list is not padded' : 'no inset, no padding'}`, async ({
         page,
       }) => {
-        await page.setViewportSize({ width: viewport.width, height: viewport.height });
+        await resizeAndSettle(page, { width: viewport.width, height: viewport.height });
         await page.goto(
           fixtureRoute('list-detail', { fixtureName: 'list-collapsible-unselected' }),
           { waitUntil: 'load' },

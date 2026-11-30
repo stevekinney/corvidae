@@ -8,6 +8,7 @@
  */
 
 import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test } from '@playwright/test';
 
 /** What one row of the fixture shows, read in one pass. */
@@ -39,7 +40,7 @@ async function readRow(page: import('@playwright/test').Page, testId: string) {
 test('on a phone the missed runs read "Schedule since Oct 30", led by the status, with the time and Show on line one', async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 375, height: 800 });
+  await resizeAndSettle(page, { width: 375, height: 800 });
   await page.goto(fixtureRoute('stacked-list-item', { fixtureName: 'meta-compact' }), {
     waitUntil: 'load',
   });
@@ -60,7 +61,7 @@ test('on a phone the missed runs read "Schedule since Oct 30", led by the status
 test('wider, the status leads in its column and line two is the whole sentence', async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 800 });
+  await resizeAndSettle(page, { width: 1280, height: 800 });
   await page.goto(fixtureRoute('stacked-list-item', { fixtureName: 'meta-compact' }), {
     waitUntil: 'load',
   });
@@ -76,7 +77,7 @@ test('wider, the status leads in its column and line two is the whole sentence',
 test('a row that follows the window keeps its status column on a tablet, below 640px of its own width', async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 768, height: 800 });
+  await resizeAndSettle(page, { width: 768, height: 800 });
   await page.goto(fixtureRoute('stacked-list-item', { fixtureName: 'meta-compact' }), {
     waitUntil: 'load',
   });

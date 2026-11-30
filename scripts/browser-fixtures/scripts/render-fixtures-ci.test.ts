@@ -83,6 +83,7 @@ describe('render', () => {
     write(runDirectory, 'out/capture/chip/dark.png', 'image bytes');
     write(runDirectory, 'out/results.json', REPORT);
     write(runDirectory, 'out/manifest.json', '{}');
+    write(runDirectory, 'out/fixture-rasterization.txt', '--disable-skia-runtime-opts');
     const output = join(temporaryDirectory(), 'shard');
     expect(await command('render', '--shard=2/6', '--out', output, '--components', 'all')).toBe(0);
     expect(startRun).toHaveBeenCalledWith('capture', ['--shard=2/6'], undefined, '');
@@ -97,6 +98,7 @@ describe('render', () => {
       hostLoad: HOST_LOAD,
       requestedScope: 'all',
       componentScope: 'all',
+      chromiumRasterizationFlag: '--disable-skia-runtime-opts',
     });
   });
 
@@ -218,6 +220,7 @@ type ShardFixture = Partial<ShardRecord> & {
   manifest?: string;
   requestedScope?: string;
   componentScope?: string;
+  chromiumRasterizationFlag?: string;
 };
 
 function writeShard(root: string, index: number, fixture: ShardFixture): void {
@@ -231,6 +234,7 @@ function writeShard(root: string, index: number, fixture: ShardFixture): void {
     hostLoad: HOST_LOAD,
     requestedScope: 'all',
     componentScope: 'all',
+    chromiumRasterizationFlag: '--disable-skia-runtime-opts',
     ...overrides,
   };
   write(shard, 'shard.json', JSON.stringify(record));
@@ -348,6 +352,7 @@ describe('merge', () => {
           requestedScope: 'chip',
           componentScope: 'chip',
           imageCount: 1,
+          chromiumRasterizationFlag: '--disable-skia-runtime-opts',
         });
         expect(readFileSync(join(output, 'expected-images.txt'), 'utf8')).toContain(
           'button/light.png',
@@ -454,6 +459,7 @@ describe('merge', () => {
           shards: 6,
           componentScope: 'chip',
           imageCount: 1,
+          chromiumRasterizationFlag: '--disable-skia-runtime-opts',
         });
       }
     },
@@ -482,6 +488,7 @@ describe('merge', () => {
         requestedScope: 'all',
         componentScope: 'all',
         imageCount: 2,
+        chromiumRasterizationFlag: '--disable-skia-runtime-opts',
       });
       expect(stdout).toHaveBeenCalledWith(expect.stringContaining('Merged 2 fixture screenshots'));
       expect(await command('verify-run', '--in', output, '--sha', SHA)).toBe(exitCode);
@@ -497,6 +504,16 @@ describe('merge', () => {
 describe('verify-run', () => {
   it.each([
     { name: 'missing report', report: undefined, reason: 'run.json' },
+    {
+      name: 'wrong Chromium rasterization setting',
+      report: JSON.stringify({
+        sha: SHA,
+        exitCode: 0,
+        shards: 6,
+        chromiumRasterizationFlag: '--disable-gpu-rasterization',
+      }),
+      reason: 'Chromium rasterization',
+    },
     { name: 'invalid JSON', report: '{', reason: 'run.json' },
     {
       name: 'missing shard count',

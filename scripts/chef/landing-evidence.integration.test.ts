@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from 'bun:test';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -168,8 +168,12 @@ async function evidence(
             duplicate.conclusion === 'failure' ? 'failure' : 'success',
           )),
   };
-  const runner: Runner = (command) =>
-    answers[command.slice(1).join(' ')] ?? { code: 1, stdout: '', stderr: 'unexpected command' };
+  const runner: Runner = (command, options) =>
+    answers[command.slice(1).join(' ') + (options?.input ?? '')] ?? {
+      code: 1,
+      stdout: '',
+      stderr: 'unexpected command',
+    };
   return validateLandingEvidence(
     loaded,
     {
@@ -311,6 +315,8 @@ function withComparisonArtifacts() {
     producerReportDigest = undefined as string | undefined,
     fixture = false,
     fixtureBefore = baseline,
+    fixtureVerdicts = '',
+    fixtureData = unchangedReport(fixtureBefore, head),
     additionalCaptures = undefined as string | undefined,
   } = {}) {
     writeJson(report, captured);
@@ -319,8 +325,8 @@ function withComparisonArtifacts() {
       reportDigest: producerReportDigest ?? comparisonDigest(readFileSync(report)),
     });
     writeFileSync(screens, verdicts);
-    writeJson(fixtureReport, unchangedReport(fixtureBefore, head));
-    writeFileSync(fixtureScreens, '');
+    writeJson(fixtureReport, fixtureData);
+    writeFileSync(fixtureScreens, fixtureVerdicts);
     return recordVerdict([
       'record',
       '--head',
@@ -608,14 +614,14 @@ test('requires every shared interface path to have a named witness reviewed for 
     });
     expect(await comparison.check(SHARED_PATHS)).toContain('outside the capture selection');
     comparison.writeJson(file, receipt);
-    expect(await comparison.check(SHARED_PATHS)).toBeUndefined();
+    expect(await comparison.check(SHARED_PATHS)).toContain('require a focused fixture comparison');
   } finally {
     comparison.cleanup();
   }
 });
 
 // spawn-free: the fixture supplies a Git/GitHub runner stub and an explicit verdict state directory.
-test('lands a producer-supported panel capture with reviewed shared-path witnesses', async () => {
+test('honors a producer-supported panel witness and then requires the fixture source', async () => {
   const comparison = withComparisonArtifacts();
   try {
     comparison.record({
@@ -633,7 +639,7 @@ test('lands a producer-supported panel capture with reviewed shared-path witness
       ],
       witnesses: Object.fromEntries(SHARED_PATHS.map((path) => [path, [COMPARISON_PANEL_SPEC]])),
     });
-    expect(await comparison.check(SHARED_PATHS)).toBeUndefined();
+    expect(await comparison.check(SHARED_PATHS)).toContain('require a focused fixture comparison');
   } finally {
     comparison.cleanup();
   }
@@ -774,7 +780,9 @@ test('requires both single-spec capture artifacts for a health route change', as
       ...receipt,
       captureScopeDigests: [primaryDigest, comparisonDigest(readFileSync(scope))].toSorted(),
     });
-    expect(await comparison.check(sharedPaths, overrides)).toBeUndefined();
+    expect(await comparison.check(sharedPaths, overrides)).toContain(
+      'require a focused fixture comparison',
+    );
 
     comparison.record({ selected });
     expect(await comparison.check(paths, overrides)).toContain('do not match the evidence plan');
@@ -1011,6 +1019,393 @@ test('lands the real Health plan with all selectable specs and review of its beh
       behavioralGaps: { [path]: gaps },
     });
     expect(await comparison.check([path], overrides)).toBeUndefined();
+  } finally {
+    comparison.cleanup();
+  }
+});
+
+function fixtureBatch(revision: string, sources: Record<string, string>) {
+  const entries = Object.entries(sources);
+  const input = entries.map(([path]) => `${revision}:${path}\n`).join('');
+  const stdout = entries
+    .map(([, source]) => `${'0'.repeat(40)} blob ${Buffer.byteLength(source)}\n${source}\n`)
+    .join('');
+  return { [`cat-file --batch${input}`]: { code: 0, stdout, stderr: '' } };
+}
+
+const buttonFixture = 'components/cinder/src/components/button/button-fixtures.ts';
+const accordionFixture = 'components/cinder/src/components/accordion/accordion-fixtures.ts';
+const validFixture = "export default [{ name: 'primary', props: { label: 'Café' } }];";
+
+// spawn-free: the fixture supplies a Git/GitHub runner stub and an explicit verdict state directory.
+test.each([
+  [SHARED_PATHS[0]!, true],
+  ['components/cinder/src/components/button/button.svelte', false],
+] as const)(
+  'requires exact, nonempty and symmetric fixture evidence for %s',
+  async (path, shared) => {
+    const comparison = withComparisonArtifacts();
+    try {
+      const { baseline, head } = comparison;
+      const paths = [path];
+      const selected = captureScope(baseline, head, paths);
+      const slug = 'button';
+      const run = (sha: string) => ({
+        sha,
+        exitCode: 0,
+        shards: 6,
+        requestedScope: slug,
+        componentScope: slug,
+        imageCount: 1,
+        chromiumRasterizationFlag: '--disable-skia-runtime-opts',
+      });
+      const renders = { before: run(baseline), after: run(head) };
+      const report = {
+        ...unchangedReport(baseline, head, 'button/primary.png'),
+        repeatEvidence: { status: 'stable', renders, affected: [] },
+        screens: [{ viewport: 'button/primary.png', status: 'unchanged', component: slug }],
+        scope: {
+          changedInterfacePaths: paths,
+          selectedSpecifications: [],
+          fixtureComponentSlugs: [slug],
+          armComponentSlugs: { before: [slug], after: [slug] },
+          renders: { before: run(baseline), after: run(head) },
+        },
+      };
+      const tree = {
+        code: 0,
+        stdout: [path, COMPARISON_SPEC, buttonFixture, accordionFixture].join('\0'),
+        stderr: '',
+      };
+      const overrides = {
+        [`merge-base ${baseline} ${head}`]: { code: 0, stdout: baseline, stderr: '' },
+        [`ls-tree -r --name-only -z ${head}`]: tree,
+        [`ls-tree -r --name-only -z ${baseline}`]: tree,
+        ...fixtureBatch(baseline, {
+          [buttonFixture]: validFixture,
+          [accordionFixture]: validFixture,
+        }),
+        ...fixtureBatch(head, { [buttonFixture]: validFixture, [accordionFixture]: validFixture }),
+      };
+      const review = (witnesses: Record<string, string[]>, fields: object = {}) =>
+        comparison.writeJson(comparison.output('comparison-review.json'), {
+          head,
+          captureScopeDigests: [
+            comparisonDigest(readFileSync(comparison.output('capture-scope.json'))),
+          ],
+          witnesses: { [path]: [COMPARISON_SPEC] },
+          fixtureWitnesses: witnesses,
+          fixtureReportDigest: existsSync(comparison.output('fixture-diff.json'))
+            ? comparisonDigest(readFileSync(comparison.output('fixture-diff.json')))
+            : undefined,
+          ...fields,
+        });
+      comparison.record({ selected });
+      review({ [path]: [slug] });
+      expect(await comparison.check(paths, overrides)).toContain(
+        'require a focused fixture comparison',
+      );
+      comparison.record({ selected, fixture: true, fixtureData: report });
+      review({ [path]: [slug] });
+      expect(await comparison.check(paths, overrides)).toBeUndefined();
+      if (shared) {
+        review({});
+        expect(await comparison.check(paths, overrides)).toContain('every shared component path');
+        review({ [path]: ['unrelated'] });
+        expect(await comparison.check(paths, overrides)).toContain(
+          'does not match the evidence plan',
+        );
+      } else {
+        const unrelated = 'accordion';
+        const unrelatedRun = (sha: string) => ({
+          ...run(sha),
+          requestedScope: unrelated,
+          componentScope: unrelated,
+        });
+        const unrelatedRenders = { before: unrelatedRun(baseline), after: unrelatedRun(head) };
+        const unrelatedReport = {
+          ...report,
+          repeatEvidence: { ...report.repeatEvidence, renders: unrelatedRenders },
+          screens: [
+            { viewport: 'accordion/primary.png', status: 'unchanged', component: unrelated },
+          ],
+          scope: {
+            ...report.scope,
+            fixtureComponentSlugs: [unrelated],
+            armComponentSlugs: { before: [unrelated], after: [unrelated] },
+            renders: unrelatedRenders,
+          },
+        };
+        comparison.record({ selected, fixture: true, fixtureData: unrelatedReport });
+        review({});
+        expect(await comparison.check(paths, overrides)).toContain(
+          'does not match the evidence plan',
+        );
+      }
+
+      const viewport = 'button/primary.png';
+      const affected = [
+        { arm: 'before', viewport },
+        { arm: 'after', viewport },
+      ];
+      const drift = {
+        status: 'review-required',
+        renders,
+        affected: affected.map((image) => ({
+          ...image,
+          changedPixels: 1,
+          ratio: 1,
+          boundingBox: { x: 0, y: 0, width: 1, height: 1 },
+          digests: { primary: '1'.repeat(64), repeat: '2'.repeat(64), diff: '3'.repeat(64) },
+        })),
+      };
+      const driftReport = { ...report, repeatEvidence: drift };
+      const witnesses = shared ? { [path]: [slug] } : {};
+      const approve = { fixtureDrift: { verdict: 'approved', affected } };
+      comparison.record({ selected, fixture: true, fixtureData: driftReport });
+      review(witnesses);
+      expect(await comparison.check(paths, overrides)).toContain('fixture drift');
+      for (const fields of [
+        { ...approve, fixtureReportDigest: 'f'.repeat(64) },
+        { ...approve, head: 'f'.repeat(40) },
+        { fixtureDrift: { verdict: 'regressed', affected } },
+        { fixtureDrift: { verdict: 'approved', affected: affected.slice(1) } },
+      ]) {
+        review(witnesses, fields);
+        expect(await comparison.check(paths, overrides)).toContain('comparison review');
+      }
+      review(witnesses, approve);
+      expect(await comparison.check(paths, overrides)).toBeUndefined();
+
+      const changed = {
+        ...driftReport,
+        counts: { ...report.counts, changed: 1, unchanged: 0 },
+        screens: [{ ...report.screens[0]!, status: 'changed' }],
+      };
+      comparison.record({
+        selected,
+        fixture: true,
+        fixtureData: changed,
+        fixtureVerdicts: `${viewport} | regressed | The component shrank.\n`,
+      });
+      review(witnesses, approve);
+      expect(await comparison.check(paths, overrides)).toContain(`fixture regressed: ${viewport}`);
+
+      for (const fixtureData of [
+        { ...report, repeatEvidence: undefined },
+        { ...driftReport, repeatEvidence: { ...drift, status: 'stable' } },
+        {
+          ...driftReport,
+          repeatEvidence: { ...drift, renders: { before: run(head), after: run(head) } },
+        },
+        {
+          ...driftReport,
+          repeatEvidence: {
+            ...drift,
+            affected: [{ ...drift.affected[0]!, viewport: 'button/other.png' }],
+          },
+        },
+        {
+          ...driftReport,
+          repeatEvidence: {
+            ...drift,
+            affected: [{ ...drift.affected[0]!, digests: { primary: 'invalid' } }],
+          },
+        },
+      ]) {
+        comparison.record({ selected, fixture: true, fixtureData });
+        review(witnesses, approve);
+        expect(await comparison.check(paths, overrides)).toContain('fixture repeat');
+      }
+
+      const refusals: [typeof report, string][] = [
+        [
+          { ...report, scope: { ...report.scope, changedInterfacePaths: [] } },
+          'paths do not match',
+        ],
+        [
+          { ...report, screens: [], counts: { ...report.counts, unchanged: 0 } },
+          'empty comparison',
+        ],
+        [
+          {
+            ...report,
+            scope: {
+              ...report.scope,
+              renders: {
+                before: run(baseline),
+                after: {
+                  ...run(head),
+                  componentScope: 'unrelated',
+                },
+              },
+            },
+          },
+          'asymmetric',
+        ],
+      ];
+      for (const [fixtureData, reason] of refusals) {
+        comparison.record({ selected, fixture: true, fixtureData });
+        review({ [path]: [slug] });
+        expect(await comparison.check(paths, overrides)).toContain(reason);
+      }
+      comparison.record({ selected, fixture: true, fixtureData: report });
+      review({ [path]: [slug] });
+      expect(
+        await comparison.check(paths, {
+          ...overrides,
+          [`merge-base ${baseline} ${head}`]: { code: 0, stdout: 'f'.repeat(40), stderr: '' },
+        }),
+      ).toContain('exact head and merge base');
+    } finally {
+      comparison.cleanup();
+    }
+  },
+);
+
+// spawn-free: fixture declarations and comparison metadata come from the in-process landing runner.
+test.each([
+  [true, false],
+  [false, false],
+  [true, true],
+  [false, true],
+] as const)('lands reviewed structural evidence (added=%s, mixed=%s)', async (added, mixed) => {
+  const comparison = withComparisonArtifacts();
+  try {
+    const { baseline, head } = comparison;
+    const slug = 'segmented-control';
+    const component = `components/cinder/src/components/${slug}/`;
+    const fixturePath = `${component}${slug}-fixtures.ts`;
+    const paths = [
+      mixed ? `${component}${slug}.svelte` : fixturePath,
+      ...(mixed ? ['components/cinder/src/components/button/button.svelte'] : []),
+    ].toSorted();
+    const status = added ? 'added' : 'removed';
+    const viewport = `${slug}/primary.png`;
+    const selected = captureScope(baseline, head, paths);
+    const common = mixed ? ['button'] : [];
+    const fixtureComponentSlugs = [...common, slug];
+    const run = (sha: string, scope: string[]) =>
+      scope.length === 0
+        ? { sha, absent: true, imageCount: 0 }
+        : {
+            sha,
+            exitCode: 0,
+            shards: 6,
+            requestedScope: scope.join(','),
+            componentScope: scope.join(','),
+            imageCount: scope.length,
+            chromiumRasterizationFlag: '--disable-skia-runtime-opts',
+          };
+    const armComponentSlugs = {
+      before: added ? common : fixtureComponentSlugs,
+      after: added ? fixtureComponentSlugs : common,
+    };
+    const renders = {
+      before: run(baseline, armComponentSlugs.before),
+      after: run(head, armComponentSlugs.after),
+    };
+    const report = {
+      beforeSha: baseline,
+      afterSha: head,
+      counts: {
+        unchanged: common.length,
+        changed: 0,
+        added: Number(added),
+        removed: Number(!added),
+        resized: 0,
+      },
+      screens: [
+        ...common.map((component) => ({
+          component,
+          viewport: `${component}/primary.png`,
+          status: 'unchanged',
+        })),
+        { component: slug, viewport, status },
+      ],
+      scope: {
+        changedInterfacePaths: paths,
+        selectedSpecifications: [],
+        fixtureComponentSlugs,
+        armComponentSlugs,
+        renders,
+      },
+      repeatEvidence: { status: 'stable', renders, affected: [] },
+    };
+    const tree = (hasFixtureFile: boolean) => ({
+      code: 0,
+      stdout: [COMPARISON_SPEC, buttonFixture, ...(hasFixtureFile ? [fixturePath] : [])].join('\0'),
+      stderr: '',
+    });
+    const fixtureSources = (hasFixture: boolean) => ({
+      [buttonFixture]: validFixture,
+      ...(hasFixture || !mixed
+        ? { [fixturePath]: hasFixture ? validFixture : "export const helper = 'Café';" }
+        : {}),
+    });
+    const overrides = {
+      [`merge-base ${baseline} ${head}`]: { code: 0, stdout: baseline, stderr: '' },
+      [`ls-tree -r --name-only -z ${head}`]: tree(added || !mixed),
+      [`ls-tree -r --name-only -z ${baseline}`]: tree(!added || !mixed),
+      ...fixtureBatch(baseline, fixtureSources(!added)),
+      ...fixtureBatch(head, fixtureSources(added)),
+    };
+    const options = { selected, fixture: true, fixtureData: report };
+    const withoutVerdict = comparison.tryRecord(options);
+    expect(withoutVerdict.code).toBe(1);
+    expect(withoutVerdict.output).toContain(`missing verdict for ${viewport}`);
+    const record = (fixtureData = report, verdict = 'same') =>
+      comparison.record({
+        ...options,
+        fixtureData,
+        fixtureVerdicts: `${viewport} | ${verdict} | Reviewed the ${status} fixture.\n`,
+      });
+    record(report, 'regressed');
+    expect(await comparison.check(paths, overrides)).toContain(`fixture regressed: ${viewport}`);
+    record();
+    comparison.writeJson(comparison.output('comparison-review.json'), {
+      head,
+      captureScopeDigests: [
+        comparisonDigest(readFileSync(comparison.output('capture-scope.json'))),
+      ],
+      witnesses: Object.fromEntries(paths.map((path) => [path, [COMPARISON_SPEC]])),
+    });
+    expect(await comparison.check(paths, overrides)).toBeUndefined();
+
+    const missingArm = added ? 'before' : 'after';
+    const presentArm = added ? 'after' : 'before';
+    const omittedRevision = added ? baseline : head;
+    expect(
+      await comparison.check(paths, {
+        ...overrides,
+        [`ls-tree -r --name-only -z ${omittedRevision}`]: tree(true),
+        ...fixtureBatch(omittedRevision, fixtureSources(true)),
+      }),
+    ).toContain(`does not match the ${missingArm} Git tree`);
+    record({
+      ...report,
+      scope: { ...report.scope, armComponentSlugs: { ...armComponentSlugs, [presentArm]: common } },
+    });
+    expect(await comparison.check(paths, overrides)).toContain(
+      `does not match the ${presentArm} Git tree`,
+    );
+
+    record({
+      ...report,
+      repeatEvidence: {
+        ...report.repeatEvidence,
+        renders: { ...renders, [presentArm]: run(added ? head : baseline, common) },
+      },
+    });
+    expect(await comparison.check(paths, overrides)).toContain('repeat receipt does not match');
+    record({
+      ...report,
+      scope: {
+        ...report.scope,
+        renders: { ...renders, [presentArm]: { ...renders[presentArm], exitCode: 1 } },
+      },
+    });
+    expect(await comparison.check(paths, overrides)).toContain('missing scope');
   } finally {
     comparison.cleanup();
   }

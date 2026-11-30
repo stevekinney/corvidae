@@ -17,6 +17,7 @@
  */
 import type { Page } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { readSampleWorldRecords } from '../../fixtures/sample-world-records.ts';
 import { designReviewCaptureDirectory } from '../../scripts/environment-configuration.ts';
 import { routes } from '../../src/app/routes.ts';
@@ -173,7 +174,7 @@ test('/chats/:chat (question waiting): the focused tool row keeps its whole name
   page,
 }) => {
   for (const width of [1280, 1920]) {
-    await page.setViewportSize({ width, height: HEIGHT });
+    await resizeAndSettle(page, { width, height: HEIGHT });
     await connectProviderWithModels(page);
     await page.goto(`${E2E_SHOWCASE_URL}${addresses['/chats/:chat (question waiting)']}`);
     await expect(page.locator('[data-chat-question-dock="host"]')).toBeVisible();
@@ -206,7 +207,7 @@ const SHOWCASE_CASES = NAMES.flatMap((name) => {
 for (const { name, widths } of SHOWCASE_CASES) {
   test(`${name} holds believable content at ${widths.join(', ')} pixels`, async ({ page }) => {
     for (const width of widths) {
-      await page.setViewportSize({ width, height: HEIGHT });
+      await resizeAndSettle(page, { width, height: HEIGHT });
       // A pending question docks only when the conversation can continue. The sample showcase
       // otherwise intentionally has no provider configured, which is a different blocked state.
       if (name === '/chats/:chat (question waiting)') await connectProviderWithModels(page);
@@ -269,7 +270,7 @@ for (const { name, widths } of SHOWCASE_CASES) {
         await expect(staging).toBeVisible();
         await expect(staging).toHaveAttribute('aria-checked', 'false');
         if (width === 375) {
-          await page.setViewportSize({ width: 320, height: 640 });
+          await resizeAndSettle(page, { width: 320, height: 640 });
           await expect(page.locator('[data-chat-question-dock="host"]')).toBeVisible();
           await expect(staging).toBeVisible();
         }
@@ -283,7 +284,7 @@ for (const width of WIDTHS) {
   test(`/runs shows the Workflow menu open and the whole list after Load more, at ${width} pixels`, async ({
     page,
   }) => {
-    await page.setViewportSize({ width, height: HEIGHT });
+    await resizeAndSettle(page, { width, height: HEIGHT });
     await page.goto(`${E2E_SHOWCASE_URL}${addresses['/runs']}`);
     const frame = page.locator('main.weft-shell-outlet [data-view]').first();
     await expect(frame).toHaveAttribute('data-state', 'ready');
@@ -335,7 +336,7 @@ for (const name of OFFLINE_ROUTES) {
     pageErrors,
   }) => {
     for (const width of [375, 1280] as const) {
-      await page.setViewportSize({ width, height: HEIGHT });
+      await resizeAndSettle(page, { width, height: HEIGHT });
       await page.goto(`${E2E_SHOWCASE_URL}${addresses[name]}`);
       const frame = page.locator('main.weft-shell-outlet [data-view]').first();
       await expect(frame, `${name} at ${width}px`).toHaveAttribute('data-state', 'ready');
@@ -380,7 +381,7 @@ for (const width of [320, 375, 1280] as const) {
     context,
     pageErrors,
   }) => {
-    await page.setViewportSize({ width, height: HEIGHT });
+    await resizeAndSettle(page, { width, height: HEIGHT });
     await page.goto(`${E2E_SHOWCASE_URL}/chats/new`);
     const composer = page.getByRole('textbox', { name: /message/i });
     await composer.fill('What did I approve yesterday?');
@@ -445,7 +446,7 @@ for (const width of [320, 375, 1280] as const) {
     context,
     pageErrors,
   }) => {
-    await page.setViewportSize({ width, height: HEIGHT });
+    await resizeAndSettle(page, { width, height: HEIGHT });
     await page.goto(`${E2E_SHOWCASE_URL}/`);
     await untilQuiet(page);
     await goOffline(context, pageErrors);
@@ -474,7 +475,7 @@ for (const width of [375, 1280] as const) {
     page,
     request,
   }) => {
-    await page.setViewportSize({ width, height: HEIGHT });
+    await resizeAndSettle(page, { width, height: HEIGHT });
     // The engine's reviews reach the inbox list through the same route `02-approve-review-partial`
     // uses (`review-support.ts`).
     await listEngineReviews(page, request);

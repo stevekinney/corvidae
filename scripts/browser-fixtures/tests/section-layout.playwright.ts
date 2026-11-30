@@ -1,3 +1,4 @@
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test } from '@playwright/test';
 import { fixtureRoute } from './layout-fixture.ts';
 
@@ -161,7 +162,7 @@ test.describe('GroupedList layout', () => {
     }
     // On a phone, where a row with a trailing value gives its subtitle a line of its own, a
     // time-led row's subtitle still starts under its title, never under the number.
-    await page.setViewportSize({ width: 375, height: 800 });
+    await resizeAndSettle(page, { width: 375, height: 800 });
     for (const index of [1, 2, 3]) {
       const row = rows.nth(index);
       const title = await row.locator('.cinder-grouped-list-item__title').boundingBox();
@@ -183,7 +184,7 @@ test.describe('GroupedList layout', () => {
       'border-bottom-style',
       'solid',
     );
-    await page.setViewportSize({ width: 1024, height: 800 });
+    await resizeAndSettle(page, { width: 1024, height: 800 });
     const wide = await rows.first().locator('.cinder-skeleton-action-bar').boundingBox();
     expect(wide!.width).toBeCloseTo(84, 0);
     // A placeholder row is as tall as a real row with a title, a subtitle and an action, so nothing
@@ -196,7 +197,7 @@ test.describe('GroupedList layout', () => {
       .nth(1);
     expect(Math.abs((await real.boundingBox())!.height - placeholderHeight)).toBeLessThanOrEqual(1);
     await page.goto(fixtureRoute('skeleton'), { waitUntil: 'load' });
-    await page.setViewportSize({ width: 375, height: 800 });
+    await resizeAndSettle(page, { width: 375, height: 800 });
     const text = await rows.first().locator('.cinder-skeleton-grouped-text').boundingBox();
     const block = await rows.first().locator('.cinder-skeleton-action-bar').boundingBox();
     // Under the text, at the button's own 84px, from the text's leading edge, as the real one is.
@@ -239,13 +240,13 @@ test.describe('GroupedList layout', () => {
     ).toHaveCSS('visibility', 'hidden');
     // The list variant's line, wrapped on a phone, still fits inside the first row.
     for (const width of [1024, 320]) {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       const list = page.getByTestId('skeleton-list-slow');
       const listLine = await list.locator('.cinder-skeleton-status').boundingBox();
       const second = await list.locator('.cinder-skeleton-row').nth(1).boundingBox();
       expect(listLine!.y + listLine!.height, `list at ${width}`).toBeLessThanOrEqual(second!.y + 1);
     }
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     // A page's own placeholder: the block that holds the line keeps the page where it was.
     const pageTops = async (testId: string) => {
       const group = await page.getByTestId(testId).boundingBox();
@@ -272,7 +273,7 @@ test.describe('GroupedList layout', () => {
     // and ends on the row's trailing edge (trailing-edge actions everywhere, owner 2026-11-13),
     // the edge the list's own buttons end on. An empty list has no row form: it draws Cinder's
     // one EmptyState layout (owner report, 2026-11-19).
-    await page.setViewportSize({ width: 1024, height: 800 });
+    await resizeAndSettle(page, { width: 1024, height: 800 });
     const errorRow = page.getByTestId('grouped-list-error-row');
     const [listButton, retry, errorText] = await Promise.all([
       page.getByTestId('grouped-list-actions').getByRole('link', { name: 'Answer' }).boundingBox(),
@@ -312,7 +313,7 @@ test.describe('GroupedList layout', () => {
       };
     };
     for (const width of [1024, 375, 320]) {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       for (const index of [0, 1]) {
         const { title, subtitle, trailing, chevron, content, titleLine } = await measure(index);
         const at = `row ${index} at ${width}`;
@@ -340,7 +341,7 @@ test.describe('GroupedList layout', () => {
     }
     // A title alone in a row the 44px minimum makes taller, and a row beside an avatar: the title
     // stays centred in the row, and the chevron and the value sit on its line.
-    await page.setViewportSize({ width: 1024, height: 900 });
+    await resizeAndSettle(page, { width: 1024, height: 900 });
     for (const testId of ['row-title-only', 'row-avatar']) {
       const row = page.getByTestId(testId);
       const [rowBox, titleBox, chevronBox] = await Promise.all(
@@ -364,7 +365,7 @@ test.describe('GroupedList layout', () => {
       }
     }
     // The fixture's longer value beside a lead column: the title never breaks letter by letter.
-    await page.setViewportSize({ width: 320, height: 900 });
+    await resizeAndSettle(page, { width: 320, height: 900 });
     const indexRebuild = page
       .locator('.cinder-grouped-list-item')
       .filter({ hasText: 'Index rebuild' });
@@ -387,7 +388,7 @@ test.describe('GroupedList layout', () => {
   });
 
   test('text actions trail their row on a wide screen (COR-2329)', async ({ page }) => {
-    await page.setViewportSize({ width: 1024, height: 800 });
+    await resizeAndSettle(page, { width: 1024, height: 800 });
     const rows = page.getByTestId('grouped-list-actions').locator('.cinder-grouped-list-item');
     const row = await rows.nth(0).boundingBox();
     const button = await rows.nth(0).getByRole('link', { name: 'Answer' }).boundingBox();
@@ -404,13 +405,13 @@ test.describe('GroupedList layout', () => {
       [1, 'View run'],
     ] as const;
     // The natural width of each button is its width beside the text on a wide screen.
-    await page.setViewportSize({ width: 1024, height: 800 });
+    await resizeAndSettle(page, { width: 1024, height: 800 });
     const natural = new Map<string, number>();
     for (const [index, name] of actions) {
       natural.set(name, (await rows.nth(index).getByRole('link', { name }).boundingBox())!.width);
     }
     for (const width of [320, 375]) {
-      await page.setViewportSize({ width, height: 800 });
+      await resizeAndSettle(page, { width, height: 800 });
       for (const [index, name] of actions) {
         const text = await rows.nth(index).locator('.cinder-grouped-list-item__text').boundingBox();
         const title = await rows

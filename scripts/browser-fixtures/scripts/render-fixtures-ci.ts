@@ -11,6 +11,7 @@ import { dirname, join, relative, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
 
 import { CAPTURE_DIRECTORY_NAME, EXPECTED_CAPTURE_IMAGES } from './docker-baseline-runner.ts';
+import { FIXTURE_RASTERIZATION_FLAG, FIXTURE_RASTERIZATION_RECEIPT } from './historical-capture.ts';
 import {
   MERGED_RECORD,
   SHARD_RECORD,
@@ -72,7 +73,15 @@ async function render(
       cpSync(join(source, name), join(outDirectory, name), { recursive: true });
     }
   }
-  const record: ShardRecord & { requestedScope: string; componentScope: string } = {
+  const rasterizationReceipt = join(source, FIXTURE_RASTERIZATION_RECEIPT);
+  const chromiumRasterizationFlag = existsSync(rasterizationReceipt)
+    ? readFileSync(rasterizationReceipt, 'utf8')
+    : undefined;
+  const record: ShardRecord & {
+    requestedScope: string;
+    componentScope: string;
+    chromiumRasterizationFlag?: string;
+  } = {
     shard,
     total,
     sha: run.sha,
@@ -80,6 +89,7 @@ async function render(
     hostLoad: run.hostLoad,
     requestedScope,
     componentScope,
+    ...(chromiumRasterizationFlag === undefined ? {} : { chromiumRasterizationFlag }),
   };
   writeFileSync(join(outDirectory, SHARD_RECORD), `${JSON.stringify(record, null, 2)}\n`);
   output.stdout(`Shard ${shard} of ${total} exited ${run.exitCode}; output in ${outDirectory}.\n`);
@@ -121,6 +131,8 @@ function merge(args: string[], output: Output): number {
 
   const images = new Map<string, { directory: string; shard: number }>();
   for (const { directory, record, results: shardResults } of shards) {
+    if (record['chromiumRasterizationFlag'] !== FIXTURE_RASTERIZATION_FLAG)
+      throw new Error(`Shard ${record.shard} has the wrong Chromium rasterization setting.`);
     if (
       record['requestedScope'] !== requestedScope ||
       record['componentScope'] !== requestedScope
@@ -195,6 +207,7 @@ function merge(args: string[], output: Output): number {
     requestedScope,
     componentScope: requestedScope,
     imageCount: images.size,
+    chromiumRasterizationFlag: FIXTURE_RASTERIZATION_FLAG,
   };
   writeFileSync(join(outDirectory, MERGED_RECORD), `${JSON.stringify(record, null, 2)}\n`);
   output.stdout(
@@ -236,6 +249,11 @@ function verifyRun(args: string[]): number {
   if (record.sha !== sha) {
     throw new Error(`${path} records commit ${record.sha}; expected commit ${sha}.`);
   }
+  if (
+    !('chromiumRasterizationFlag' in record) ||
+    record.chromiumRasterizationFlag !== FIXTURE_RASTERIZATION_FLAG
+  )
+    throw new Error(`${path} has the wrong Chromium rasterization setting.`);
   if (record.exitCode !== 0) {
     throw new Error(`${path} records aggregate exit code ${record.exitCode}.`);
   }

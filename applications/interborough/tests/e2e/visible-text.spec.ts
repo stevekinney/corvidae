@@ -12,6 +12,7 @@
  */
 import type { Page } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { routes } from '../../src/app/routes.ts';
 import {
   forbiddenVisibleText,
@@ -68,7 +69,7 @@ for (const [host, base] of [
   test.describe(`no page shows a host path, a secret reference or a ULID, on ${host}`, () => {
     for (const address of ADDRESSES) {
       test(address, async ({ page }) => {
-        await page.setViewportSize({ width: 1280, height: 900 });
+        await resizeAndSettle(page, { width: 1280, height: 900 });
         await settle(page, `${base}${address}`);
         expect(forbiddenVisibleText(await outletText(page)), address).toEqual([]);
       });

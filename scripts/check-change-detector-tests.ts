@@ -42,6 +42,8 @@ export const JUSTIFIED_WORKFLOW_TESTS: Readonly<Record<string, string>> = {
     'the shard count matches the renderer’s SHARD_COUNT and the action pins match browser-suites.yml',
   'scripts/browser-fixtures/scripts/browser-suites-workflow.test.ts':
     'the Playwright image matches bun.lock, checkout is verified before launch, and no producer task sees a CI token',
+  'scripts/browser-fixtures/scripts/visual-diff-workflow.test.ts':
+    'both comparison arms match the reusable renderer input contract, the prerequisite gate reads both results, every action is pinned and only scheduled main calls the full render',
   'scripts/browser-fixtures/scripts/visual-render-workflow.test.ts':
     'read-only permissions, full-SHA pins, and the same pins as baseline-refresh.yml',
   'scripts/chef/candidate-preflight.integration.test.ts':

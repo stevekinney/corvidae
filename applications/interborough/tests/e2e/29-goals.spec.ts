@@ -13,6 +13,7 @@ import type { Page } from '@playwright/test';
 import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { competitionDirectory } from '../../scripts/environment-configuration.ts';
 import { GOALS_COPY } from '../../src/app/copy/goals.ts';
 import { expect, test } from './fixtures.ts';
@@ -39,7 +40,7 @@ async function chooseCheck(page: Page, name: RegExp): Promise<void> {
 
 for (const width of WIDTHS) {
   test(`lists the seeded goal at ${width} pixels, and passes axe`, async ({ page, checkA11y }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await page.goto('/goals');
 
     const directory = competitionDirectory();
@@ -183,7 +184,7 @@ test.describe('Goal edit actions above the phone tab bar', () => {
     test(`Save and Cancel keep their coarse hit areas in the ${width}px goal editor outlet`, async ({
       page,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       for (const control of ['Save', 'Cancel'] as const) {
         await page.goto('/goals/seeded-goal/edit');
         const action = page.getByRole(control === 'Save' ? 'button' : 'link', { name: control });

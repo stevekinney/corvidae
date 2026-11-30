@@ -8,6 +8,7 @@
  */
 import type { Page, Route } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { tasksOf } from '../../fixtures/chat-states.ts';
 import {
   SAMPLE_NOW,
@@ -38,7 +39,7 @@ const DIVIDER_KEY = 'interborough-chats';
 /** Opens the chat list at `width` and waits until the chats are listed. */
 async function openChats(page: Page, width = 1280, path = '/chats'): Promise<void> {
   await page.clock.setFixedTime(SAMPLE_NOW);
-  await page.setViewportSize({ width, height: 900 });
+  await resizeAndSettle(page, { width, height: 900 });
   await page.goto(path);
   await expect(page.locator('[data-chat]')).toHaveCount(CHAT_COUNT);
 }
@@ -582,7 +583,7 @@ test.describe('the chat list at other widths', () => {
   test('the archived Chat list keeps search on desktop and no status selectors at either width', async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 375, height: 900 });
+    await resizeAndSettle(page, { width: 375, height: 900 });
     await page.goto('/chats?view=archived');
     const archived = list(page);
     await expect(
@@ -590,7 +591,7 @@ test.describe('the chat list at other widths', () => {
     ).toBeVisible();
     await expect(archived.getByRole('searchbox', { name: 'Search chats' })).toHaveCount(0);
     await expect(archived.getByRole('radiogroup', { name: 'Status' })).toHaveCount(0);
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await expect(archived.getByRole('searchbox', { name: 'Search chats' })).toBeVisible();
     await expect(archived.getByRole('radiogroup', { name: 'Status' })).toHaveCount(0);
   });
@@ -719,7 +720,7 @@ test.describe('the states of the chat list', () => {
       }),
     );
     await page.clock.setFixedTime(SAMPLE_NOW);
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto('/chats');
     const state = page.getByTestId('chats-first-use');
     await expect(state.getByRole('heading', { level: 2, name: 'No chats yet' })).toBeVisible();
@@ -733,7 +734,7 @@ test.describe('the states of the chat list', () => {
     await expect(page.locator('main .cinder-empty-state')).toHaveCount(1);
     await expect(page.getByText('No chat open')).toHaveCount(0);
     await captureForDesignReview(page, { route: '/chats', state: 'first use', source: SOURCE });
-    await page.setViewportSize({ width: 375, height: 900 });
+    await resizeAndSettle(page, { width: 375, height: 900 });
     await expect(state.getByRole('heading', { name: 'No chats yet' })).toBeVisible();
     await expect(list(page).getByRole('searchbox')).toHaveCount(0);
     await expect(list(page).getByRole('radiogroup', { name: 'Status' })).toHaveCount(0);
@@ -795,7 +796,7 @@ test.describe('the states of the chat list', () => {
             }),
           );
           await page.clock.setFixedTime(SAMPLE_NOW);
-          await page.setViewportSize({ width, height: 900 });
+          await resizeAndSettle(page, { width, height: 900 });
           await page.goto('/chats');
 
           const state = page.getByTestId('chats-first-use');
@@ -851,7 +852,7 @@ test.describe('the states of the chat list', () => {
       await gate;
       await route.fallback().catch(() => undefined);
     });
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto('/chats');
     const pane = list(page);
     await expect(pane.getByRole('heading', { level: 1, name: 'Chats' })).toBeVisible();
@@ -879,7 +880,7 @@ test.describe('the states of the chat list', () => {
       route.fulfill({ status: 500, json: { error: 'No.' } }),
     );
     await page.clock.setFixedTime(SAMPLE_NOW);
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto('/chats');
     const state = list(page).locator('.cinder-error-state');
     await expect(

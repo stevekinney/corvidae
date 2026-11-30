@@ -1,0 +1,24 @@
+{
+  "issue": "COR-2942",
+  "branch": "codex/cor-2942-safe-delivery-resume",
+  "checkedAt": "5819797e661f4b43613f9b7122582ab363d6e891",
+  "briefVersion": "80a2cdeb7403",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "The integration scenario changes only the Linear revision and its derived digest, reuses the original request members, and observes one dispatched run."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "The changed-criterion scenario refuses the frozen batch. The existing authority, blocker, source, provider and overlapping-retry scenarios remain green."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "The delivery reference documents retry rules, immutable evidence, and the substantive changes requiring a fresh request."
+    }
+  ]
+}

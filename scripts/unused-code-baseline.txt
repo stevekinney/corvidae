@@ -2926,6 +2926,7 @@
 ["files","scripts/browser-fixtures/scripts/snapshot-change-detection.test.ts","scripts/browser-fixtures/scripts/snapshot-change-detection.test.ts"]
 ["files","scripts/browser-fixtures/scripts/snapshot-change-detection.ts","scripts/browser-fixtures/scripts/snapshot-change-detection.ts"]
 ["files","scripts/browser-fixtures/scripts/suite-results.test.ts","scripts/browser-fixtures/scripts/suite-results.test.ts"]
+["files","scripts/browser-fixtures/scripts/table-stack-performance.bench.ts","scripts/browser-fixtures/scripts/table-stack-performance.bench.ts"]
 ["files","scripts/browser-fixtures/scripts/update-snapshots-docker.test.ts","scripts/browser-fixtures/scripts/update-snapshots-docker.test.ts"]
 ["files","scripts/browser-fixtures/scripts/update-snapshots.integration.test.ts","scripts/browser-fixtures/scripts/update-snapshots.integration.test.ts"]
 ["files","scripts/browser-fixtures/src/fixtures/a2ui-a2a-part.svelte","scripts/browser-fixtures/src/fixtures/a2ui-a2a-part.svelte"]

@@ -15,12 +15,13 @@
  */
 
 import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test, type Page } from '@playwright/test';
 
 type Box = { top: number; bottom: number; left: number; right: number; width: number };
 
 async function measure(page: Page, width: number, fixtureName: 'detail-page' | 'wide') {
-  await page.setViewportSize({ width, height: 900 });
+  await resizeAndSettle(page, { width, height: 900 });
   await page.goto(fixtureRoute('inspector', { fixtureName }), { waitUntil: 'load' });
   await page.locator('.cinder-inspector-row').first().waitFor({ state: 'visible' });
   return page.evaluate(() => {

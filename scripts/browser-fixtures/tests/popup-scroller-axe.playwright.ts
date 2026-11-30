@@ -1,5 +1,6 @@
 import { runAxe } from '@lostgradient/testing';
 import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 // COR-1999. axe's `scrollable-region-focusable` rule fails a scrolling element that
@@ -121,7 +122,7 @@ async function openPopup(
   scenario: Scenario,
   viewport: { width: number; height: number },
 ): Promise<Locator> {
-  await page.setViewportSize(viewport);
+  await resizeAndSettle(page, viewport);
   await page.goto(fixtureRoute(scenario.slug));
   await scenario.open(page);
   const scroller = page.locator(scenario.scroller).first();

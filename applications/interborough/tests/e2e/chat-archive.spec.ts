@@ -15,6 +15,7 @@
  */
 import type { Page } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { CHAT_COPY } from '../../src/app/copy/chat.ts';
 import { deleteChats, newThreadId, runToEnd } from './chat-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
@@ -75,7 +76,7 @@ async function archivedAtOf(
 for (const viewport of VIEWPORTS) {
   test.describe(`at ${viewport.width} pixels`, () => {
     test.beforeEach(async ({ page }) => {
-      await page.setViewportSize(viewport);
+      await resizeAndSettle(page, viewport);
     });
 
     test('archives from the More menu, lists the chat under Archived chats, and Unarchive brings it back', async ({

@@ -1,3 +1,4 @@
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test } from '@playwright/test';
 import { fixtureRoute } from './layout-fixture.ts';
 
@@ -25,7 +26,7 @@ test.describe('Time-led row fit', () => {
   test('on a 390px phone the window stays on one line, the name keeps its room, and the subtitle takes the full text width', async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 390, height: 900 });
+    await resizeAndSettle(page, { width: 390, height: 900 });
     await page.goto(fixtureRoute('grouped-list'), { waitUntil: 'load' });
     for (const testId of ['timed-widest', 'timed-long-meta']) {
       // Both sides of every comparison are read in one evaluate, so they come from one layout.
@@ -83,7 +84,7 @@ test.describe('Time-led row fit', () => {
   test('the lead holds the longest window without wrapping at the default and the comfortable density', async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto(fixtureRoute('grouped-list'), { waitUntil: 'load' });
     const row = page.getByTestId('timed-widest');
     for (const density of ['default', 'comfortable']) {
@@ -112,7 +113,7 @@ test.describe('Time-led row fit', () => {
   test('on a wide row the meta takes a line of its own before the name is squeezed', async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto(fixtureRoute('grouped-list'), { waitUntil: 'load' });
     const row = page.getByTestId('timed-long-meta');
     // A pane too narrow for the name's 10rem beside the lead and the meta, wide enough for a row
@@ -147,7 +148,7 @@ test.describe('Time-led row fit', () => {
   test('urgent colours only the caption, soon mutes the window, and a plain row uses the defaults', async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto(fixtureRoute('grouped-list'), { waitUntil: 'load' });
     await expect(page.getByTestId('timed-plain')).toBeVisible();
     const colours = await page.evaluate(() => {
@@ -192,7 +193,7 @@ test.describe('Time-led row fit', () => {
   test('the window is larger than the name, and the longest window fits its lead, on a wide row and on a narrow one', async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto(fixtureRoute('grouped-list'), { waitUntil: 'load' });
     for (const testId of ['timed-wide-stale', 'timed-widest']) {
       const row = page.getByTestId(testId);
@@ -244,7 +245,7 @@ test.describe('Time-led row fit', () => {
   test('a photo is the last thing before the chevron, after the distance, and the subtitle stays on its line', async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto(fixtureRoute('grouped-list'), { waitUntil: 'load' });
     for (const testId of ['timed-photo-phone', 'timed-photo-wide']) {
       const row = page.getByTestId(testId);
@@ -291,7 +292,7 @@ test.describe('Time-led row fit', () => {
   // COR-2688: a time-led row's disclosure chevron centres on the row, wide or narrow.
   for (const width of [1024, 375, 320]) {
     test(`at ${width}px a time-led row's chevron centres on the row`, async ({ page }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await page.goto(fixtureRoute('grouped-list'), { waitUntil: 'load' });
       for (const testId of [
         'timed-widest',

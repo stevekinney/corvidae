@@ -12,6 +12,7 @@
  */
 import type { APIResponse, Page, Route } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
@@ -55,7 +56,7 @@ for (const width of WIDTHS) {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width, height: 1000 });
+    await resizeAndSettle(page, { width, height: 1000 });
     await page.goto(ROUTE);
     const main = page.locator('main');
 
@@ -118,7 +119,7 @@ for (const width of [1280, 375] as const) {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await page.goto(ROUTE);
     await openWorkflowPicker(page);
 
@@ -147,7 +148,7 @@ for (const width of WIDTHS) {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width, height: 1000 });
+    await resizeAndSettle(page, { width, height: 1000 });
     await page.goto(ROUTE);
     const main = page.locator('main');
     await choose(page, /Chat with an agent/);
@@ -182,7 +183,7 @@ test('a model agent with no provider connected says it will not run, with a link
   page,
   checkA11y,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 1000 });
+  await resizeAndSettle(page, { width: 1280, height: 1000 });
   await page.goto(ROUTE);
   const main = page.locator('main');
   await choose(page, /Chat with an agent/);
@@ -220,7 +221,7 @@ test('a name another schedule has is said at the field with a link to it, with n
   page,
   checkA11y,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 1000 });
+  await resizeAndSettle(page, { width: 1280, height: 1000 });
   await page.goto(ROUTE);
   const main = page.locator('main');
   await choose(page, /Chat with an agent/);
@@ -246,7 +247,7 @@ test('a name another schedule has is said at the field with a link to it, with n
 });
 
 test('leaving after typing asks first, with Keep editing focused', async ({ page, checkA11y }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   await page.goto(ROUTE);
   await choose(page, /Chat with an agent/);
   await cancelLink(page).click();
@@ -273,7 +274,7 @@ test('a workflow with input draws its fields from its schema under an Input sect
   page,
   checkA11y,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 1000 });
+  await resizeAndSettle(page, { width: 1280, height: 1000 });
   await page.goto(ROUTE);
   const main = page.locator('main');
   await choose(page, /Release notes/);
@@ -291,7 +292,7 @@ test('the workflow list is waited for in the field and the footer, with Cancel l
   page,
   checkA11y,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   let release!: () => void;
   const held = new Promise<void>((resolve) => {
     release = resolve;
@@ -322,7 +323,7 @@ test('a failed workflow list keeps the field a combobox, with the error in its l
   checkA11y,
   pageErrors,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   pageErrors.expectEvery({
     pattern: loggedFailedResponse(500, /\/jsonrpc/),
     reason: 'the test answers the engine’s workflow definitions with a 500',
@@ -353,7 +354,7 @@ test('a workflow’s input fields are waited for with placeholders and the foote
   page,
   checkA11y,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   let release!: () => void;
   const held = new Promise<void>((resolve) => {
     release = resolve;
@@ -498,7 +499,7 @@ test('a workflow whose schema takes no input says so in one line, with no fields
   page,
   checkA11y,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   // The sample world gives Release notes a branch and a date (its schedule feeds them), so the
   // frame's no-input workflow is the same workflow described as taking none.
   await describeWorkflow(page, 'release-notes', {
@@ -521,7 +522,7 @@ test('Triage inbox draws Folder, Messages and Limit and a switch from its input 
   page,
   checkA11y,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 1000 });
+  await resizeAndSettle(page, { width: 1280, height: 1000 });
   await describeWorkflow(page, 'triage-inbox', TRIAGE_INPUT_SCHEMA);
   await page.goto(ROUTE);
   const main = page.locator('main');
@@ -545,7 +546,7 @@ test('Order refund draws its Line items as a JSON editor with its validity line 
   page,
   checkA11y,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 1100 });
+  await resizeAndSettle(page, { width: 1280, height: 1100 });
   // The sample world's Order refund cannot load, so the picker holds it off; the frame is the same
   // workflow with its file mended.
   await describeWorkflow(page, 'order-refund', REFUND_INPUT_SCHEMA);
@@ -568,7 +569,7 @@ test('Weekdays at 9:00 AM reads back in words and lists Tue, Wed and Thu as the 
   page,
   checkA11y,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 1100 });
+  await resizeAndSettle(page, { width: 1280, height: 1100 });
   // The next runs count from the sample world's Monday, Nov 2, whatever day the run is on.
   await page.clock.setFixedTime(SAMPLE_NOW);
   await page.goto(ROUTE);
@@ -596,7 +597,7 @@ test('Weekdays at 9:00 AM reads back in words and lists Tue, Wed and Thu as the 
 
 for (const width of [1280, 375]) {
   test(`the captioned two-hour schedule at ${width} pixels`, async ({ page, checkA11y }) => {
-    await page.setViewportSize({ width, height: 1000 });
+    await resizeAndSettle(page, { width, height: 1000 });
     await page.clock.setFixedTime(SAMPLE_NOW);
     await page.goto(ROUTE);
     await choose(page, /^Release notes/);
@@ -639,7 +640,7 @@ for (const width of [1280, 375]) {
   });
 
   test(`the captioned Pacific monthly schedule at ${width} pixels`, async ({ page, checkA11y }) => {
-    await page.setViewportSize({ width, height: 1000 });
+    await resizeAndSettle(page, { width, height: 1000 });
     await page.clock.setFixedTime(SAMPLE_NOW);
     await page.goto(ROUTE);
     await choose(page, /^Triage inbox/);
@@ -671,7 +672,7 @@ test('at a phone width an interval hides At and Time zone and its preview names 
   page,
   checkA11y,
 }) => {
-  await page.setViewportSize({ width: 375, height: 1000 });
+  await resizeAndSettle(page, { width: 375, height: 1000 });
   await page.goto(ROUTE);
   const main = page.locator('main');
   await choose(page, /Chat with an agent/);

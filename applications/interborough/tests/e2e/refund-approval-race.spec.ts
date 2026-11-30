@@ -1,3 +1,4 @@
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import {
   createTemporaryDirectory,
   removeTemporaryPath,
@@ -192,7 +193,7 @@ test('private Reviews uses the phone viewport and reaches Status at 320px and 37
       ]);
       const page = await context.newPage();
       for (const width of [320, 375]) {
-        await page.setViewportSize({ width, height: width === 320 ? 640 : 812 });
+        await resizeAndSettle(page, { width, height: width === 320 ? 640 : 812 });
         const response = await page.goto(`${fixture.origin}/reviews`);
         expect(response?.status()).toBe(200);
         expect(await page.evaluate(() => window.innerWidth)).toBe(width);

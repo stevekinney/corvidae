@@ -10,6 +10,7 @@
 import type { APIRequestContext, Locator, Page } from '@playwright/test';
 
 import { HUMAN_INPUT_PROMPT } from '@lostgradient/plugin-demo';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { SAMPLE_NOW_MILLISECONDS } from '../../fixtures/sample-now.ts';
 import { designReviewColorScheme } from '../../scripts/environment-configuration.ts';
 import { REVIEWS_COPY } from '../../src/app/copy/reviews.ts';
@@ -297,7 +298,7 @@ async function checkRememberTouchTarget(page: Page, checkbox: Locator): Promise<
   if (!viewport) throw new Error('A fixed viewport is required');
   const session = await page.context().newCDPSession(page);
   try {
-    await page.setViewportSize({ width: 320, height: 640 });
+    await resizeAndSettle(page, { width: 320, height: 640 });
     await session.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
     await expect
       .poll(() => page.evaluate(() => matchMedia('(any-pointer: coarse)').matches))
@@ -330,7 +331,7 @@ async function checkRememberTouchTarget(page: Page, checkbox: Locator): Promise<
   } finally {
     await session.send('Emulation.setTouchEmulationEnabled', { enabled: false });
     await session.detach();
-    await page.setViewportSize(viewport);
+    await resizeAndSettle(page, viewport);
   }
 }
 
@@ -344,7 +345,7 @@ async function captureApprovalAtWidths(
   if (originalViewport === null) throw new Error('The Reviews test requires a viewport.');
   try {
     for (const width of WIDTHS) {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       if (width === 375) {
         expect(
           await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
@@ -369,7 +370,7 @@ async function captureApprovalAtWidths(
       });
     }
   } finally {
-    await page.setViewportSize(originalViewport);
+    await resizeAndSettle(page, originalViewport);
   }
 }
 
@@ -379,7 +380,7 @@ async function captureDecisionNotice(page: Page, state: string, title: string): 
   if (originalViewport === null) throw new Error('The Reviews test requires a viewport.');
   try {
     for (const width of [1280, 768, 375]) {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       const ready = async (current: Page) => {
         await expect(current.getByText(title)).toBeVisible();
       };
@@ -392,7 +393,7 @@ async function captureDecisionNotice(page: Page, state: string, title: string): 
       });
     }
   } finally {
-    await page.setViewportSize(originalViewport);
+    await resizeAndSettle(page, originalViewport);
   }
 }
 
@@ -401,7 +402,7 @@ test.describe('a tool approval', () => {
     page,
     request,
   }) => {
-    await page.setViewportSize({ width: 1920, height: 1080 });
+    await resizeAndSettle(page, { width: 1920, height: 1080 });
     await waitingRefund(page, request, 'reviews-wide-decision', REFUND_APPROVAL);
     const pane = paneOf(page);
     const card = pane.locator('.cinder-approval-card--detail');
@@ -803,7 +804,7 @@ test.describe('a tool approval', () => {
       const viewport = page.viewportSize();
       if (viewport === null) throw new Error('A fixed viewport is required');
       try {
-        await page.setViewportSize({ width: 375, height: 812 });
+        await resizeAndSettle(page, { width: 375, height: 812 });
         await captureForDesignReview(page, {
           route: '/reviews',
           state: 'pending approval consequence scrolled',
@@ -844,7 +845,7 @@ test.describe('a tool approval', () => {
           },
         });
       } finally {
-        await page.setViewportSize(viewport);
+        await resizeAndSettle(page, viewport);
       }
     });
   });
@@ -1064,7 +1065,7 @@ test.describe('a phone tool approval', () => {
       const messagesBefore = await threadMessages(request, threadId);
 
       for (const width of [320, 375]) {
-        await page.setViewportSize({ width, height: 640 });
+        await resizeAndSettle(page, { width, height: 640 });
         await page.goto(`/runs/${encodeURIComponent(review.runId)}`);
 
         await expect(page.getByRole('button', { name: 'Deny', exact: true })).toBeVisible();
@@ -1112,7 +1113,7 @@ test.describe('a phone tool approval', () => {
       for (const theme of ['light', 'dark'] as const) {
         await page.emulateMedia({ colorScheme: theme });
         for (const width of [320, 375]) {
-          await page.setViewportSize({ width, height: 640 });
+          await resizeAndSettle(page, { width, height: 640 });
           await page.goto('/reviews');
           const status = page.getByRole('combobox', { name: 'Status' });
           await expect(status).toBeVisible();
@@ -1212,7 +1213,7 @@ test.describe('a phone tool approval', () => {
     page,
     request,
   }) => {
-    await page.setViewportSize({ width: 320, height: 640 });
+    await resizeAndSettle(page, { width: 320, height: 640 });
     await withAlwaysRefundMode(request, async () => {
       await waitingRefund(page, request, 'reviews-320-approval-input', REFUND_APPROVAL);
       const pane = paneOf(page);
@@ -1286,7 +1287,7 @@ test.describe('a phone tool approval', () => {
         source: '31-reviews.spec.ts',
       });
 
-      await page.setViewportSize({ width: 375, height: 640 });
+      await resizeAndSettle(page, { width: 375, height: 640 });
       await input.getByText('Fields', { exact: true }).tap();
       for (const argument of Object.values(REFUND_APPROVAL.arguments)) {
         await readAboveActions(input.getByText(argument, { exact: true }));
@@ -1434,7 +1435,7 @@ test.describe('/reviews: a question a run asks', () => {
     const originalViewport = page.viewportSize();
     if (originalViewport === null) throw new Error('The Reviews test requires a viewport.');
     for (const width of [...WIDTHS, 1920]) {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await expect(paneOf(page).getByLabel('Your answer')).toBeVisible();
       await expect(paneOf(page).getByRole('button', { name: 'Send', exact: true })).toBeVisible();
       if (width === 1920) {
@@ -1473,7 +1474,7 @@ test.describe('/reviews: a question a run asks', () => {
         source: '31-reviews.spec.ts',
       });
     }
-    await page.setViewportSize(originalViewport);
+    await resizeAndSettle(page, originalViewport);
     await paneOf(page).getByLabel('Your answer').fill('staging');
     await paneOf(page).getByRole('button', { name: 'Send', exact: true }).click();
 
@@ -1672,7 +1673,7 @@ for (const width of WIDTHS) {
     request,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     const threadId = newThreadId('reviews-width');
     await runToEnd(request, 'demo:tool-runner', threadId, 'Refund order-1001');
     const review = await waitingReviewOf(request, threadId);

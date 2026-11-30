@@ -9,6 +9,7 @@
  */
 import type { Locator, Page } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
 import { SAMPLE_WORLD_THREADS } from '../../fixtures/sample-world-records.ts';
 import { CHAT_COPY } from '../../src/app/copy/chat.ts';
@@ -35,7 +36,7 @@ const CONNECT = 'Connect provider';
 /** Opens `path` at the requested viewport on the sample clock. */
 async function open(page: Page, width: number, path: string, height = 812): Promise<void> {
   await page.clock.setFixedTime(SAMPLE_NOW);
-  await page.setViewportSize({ width, height });
+  await resizeAndSettle(page, { width, height });
   await page.goto(path);
 }
 
@@ -73,7 +74,7 @@ test('Warning indicator in Chat', async ({ page }) => {
     categories: [{ name: 'messages', tokens: 80_000 }],
   }));
   await page.clock.setFixedTime(SAMPLE_NOW);
-  await page.setViewportSize({ width: 1280, height: 800 });
+  await resizeAndSettle(page, { width: 1280, height: 800 });
   await page.goto(`/chats/${SAMPLE_WORLD_THREADS.refund}`);
 
   const meter = page.locator('.weft-context-meter');
@@ -337,7 +338,7 @@ test.describe('Chat on a phone (04y, 06l, 06m)', () => {
   }) => {
     await connectProvider(page);
     await page.clock.setFixedTime(SAMPLE_NOW);
-    await page.setViewportSize({ width: 375, height: 640 });
+    await resizeAndSettle(page, { width: 375, height: 640 });
     await page.goto(`/chats/${SAMPLE_WORLD_THREADS.refund}`);
     await expect(page.locator('[data-chat-approval-open]')).toBeVisible();
     await page.locator('.chat-timeline').first().hover();
@@ -372,7 +373,7 @@ test.describe('Chat on a phone (04y, 06l, 06m)', () => {
     await expect(approval.getByRole('button', { name: 'Review approval' })).toBeVisible();
     await expect(composer).toBeVisible();
     for (const width of [320, 375]) {
-      await page.setViewportSize({ width, height: 640 });
+      await resizeAndSettle(page, { width, height: 640 });
       const composerBounds = await composer.boundingBox();
       expect(composerBounds?.width).toBeGreaterThan(width / 2);
       await expect(composer).toBeInViewport({ ratio: 1 });
@@ -529,7 +530,7 @@ test.describe('Chat on a phone (04y, 06l, 06m)', () => {
     page,
   }) => {
     await page.clock.setFixedTime(SAMPLE_NOW);
-    await page.setViewportSize({ width: 320, height: 640 });
+    await resizeAndSettle(page, { width: 320, height: 640 });
     await page.goto(`/chats/${SAMPLE_WORLD_THREADS.refund}`);
     const row = page.locator('[data-chat-approval-open]');
     await expect(row).toBeFocused();
@@ -639,14 +640,14 @@ test.describe('Chat on a phone (04y, 06l, 06m)', () => {
     page,
   }) => {
     await page.clock.setFixedTime(SAMPLE_NOW);
-    await page.setViewportSize({ width: 375, height: 900 });
+    await resizeAndSettle(page, { width: 375, height: 900 });
     await page.goto(`/chats/${SAMPLE_WORLD_THREADS.refund}`);
     const approval = page.locator('[data-chat-approval-open]');
     await expect(approval).toBeFocused();
     const tool = page.getByRole('button', { name: /Issue refund/ }).first();
     await expect(tool).toBeVisible();
     await page.evaluate(() => document.fonts.ready.then(() => undefined));
-    await page.setViewportSize({ width: 320, height: 640 });
+    await resizeAndSettle(page, { width: 320, height: 640 });
 
     const readToolTarget = () =>
       tool.evaluate((element) => {
@@ -695,7 +696,7 @@ test.describe('Chat on a phone (04y, 06l, 06m)', () => {
   }) => {
     await connectProvider(page);
     await page.clock.setFixedTime(SAMPLE_NOW);
-    await page.setViewportSize({ width: 320, height: 640 });
+    await resizeAndSettle(page, { width: 320, height: 640 });
     await page.goto(`/chats/${SAMPLE_WORLD_THREADS.refund}`);
     // The live composer, not the blocked row, stands under the transcript.
     await expect(page.getByRole('textbox', { name: 'Message' })).toBeVisible();
@@ -715,7 +716,7 @@ test.describe('Chat on a phone (04y, 06l, 06m)', () => {
     page,
   }) => {
     await page.clock.setFixedTime(SAMPLE_NOW);
-    await page.setViewportSize({ width: 320, height: 1000 });
+    await resizeAndSettle(page, { width: 320, height: 1000 });
     await page.goto(`/chats/${SAMPLE_WORLD_THREADS.refund}`);
     const row = page.locator('[data-chat-approval-open]');
     await expect(row).toBeFocused();

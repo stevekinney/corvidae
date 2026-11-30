@@ -7,6 +7,7 @@
  */
 import type { Page } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { NOTIFICATION_COPY, PALETTE_COPY } from '../../src/app/copy/shell.ts';
 import { VIEW_COPY } from '../../src/app/copy/view-pages.ts';
 import { ROUTE_LOAD_FAILURE_COPY } from '../../src/app/copy/views.ts';
@@ -201,7 +202,7 @@ test.describe('the notification bell, about the person and not the engine', () =
   });
 
   test('the panel fits a phone and passes axe', async ({ page, checkA11y }) => {
-    await page.setViewportSize({ width: 375, height: 812 });
+    await resizeAndSettle(page, { width: 375, height: 812 });
     await page.goto('/agents');
     await bell(page, 'Notifications').click();
     await expect(rows(page).first()).toBeVisible();
@@ -218,7 +219,7 @@ test.describe('the notification bell, about the person and not the engine', () =
 
 for (const { name, width, height } of WIDTHS) {
   test(`the top bar's controls are one height at ${name}`, async ({ page, checkA11y }) => {
-    await page.setViewportSize({ width, height });
+    await resizeAndSettle(page, { width, height });
     await page.goto('/');
     const controls = page.getByRole('banner').locator('.cinder-button:visible');
     await expect(controls.first()).toBeVisible();
@@ -342,7 +343,7 @@ test('Bureau answers beside the engine on the same origin', async ({ request }) 
 test('the sidebar groups Home, Work, Build and System, with System pinned to the bottom', async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   await page.goto('/');
   const navigation = page.getByRole('navigation', { name: 'Views' });
   const links = navigation.getByRole('link');

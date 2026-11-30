@@ -7,6 +7,7 @@
  */
 import type { Page } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { conversation, deleteChats, newThreadId, runToEnd } from './chat-support.ts';
 import { E2E_BARRIER_URL, E2E_BUREAU_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
@@ -60,7 +61,7 @@ test.describe('an approval in the chat', () => {
     const threadId = await waitingSession(request);
     // Beside the chats' list the transcript is about 630px wide at 1280, which wraps the buttons
     // under the question; with room for them the row is one line.
-    await page.setViewportSize({ width: 1600, height: 900 });
+    await resizeAndSettle(page, { width: 1600, height: 900 });
     await page.goto(`/chats/${threadId}`);
 
     const approval = page.locator('[data-chat-approval-open]');

@@ -294,7 +294,8 @@ async function requireUnusedPath(path: string): Promise<void> {
   throw new Error(`${path} already exists`);
 }
 
-function cropImages(before: PNG, after: PNG, box: BoundingBox): [PNG, PNG, PNG] {
+/** Crops a changed region with context and highlights each differing pixel. */
+export function cropImages(before: PNG, after: PNG, box: BoundingBox): [PNG, PNG, PNG] {
   if (
     before.width !== after.width ||
     before.height !== after.height ||

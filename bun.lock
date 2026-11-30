@@ -201,6 +201,7 @@
         "@types/bun": "catalog:",
         "@types/pngjs": "catalog:",
         "ajv": "catalog:",
+        "armorer": "workspace:*",
         "happy-dom": "catalog:",
         "oxlint": "catalog:",
         "pngjs": "catalog:",

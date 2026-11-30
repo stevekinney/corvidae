@@ -11,6 +11,7 @@
  */
 
 import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
   openServerRenderedPage,
@@ -51,7 +52,7 @@ test.beforeAll(async () => {
 test.use({ javaScriptEnabled: false });
 
 async function openFirstPaint(page: Page, width: number): Promise<Locator> {
-  await page.setViewportSize({ width, height: 800 });
+  await resizeAndSettle(page, { width, height: 800 });
   await openServerRenderedPage(page, rendered, { path: PATH });
   return page.locator('nav.cinder-breadcrumbs');
 }
@@ -111,12 +112,12 @@ test('with no script, a collapseBelow of 48rem paints its phone form below 768px
 }) => {
   const back = page.locator('a.cinder-breadcrumbs__back');
 
-  await page.setViewportSize({ width: 700, height: 800 });
+  await resizeAndSettle(page, { width: 700, height: 800 });
   await openServerRenderedPage(page, custom, { path: `${PATH}/collapse-below` });
   await expect(back).toBeVisible();
   expect(await visibleWords(page.locator('nav.cinder-breadcrumbs'))).toEqual(PHONE_WORDS);
 
-  await page.setViewportSize({ width: 800, height: 800 });
+  await resizeAndSettle(page, { width: 800, height: 800 });
   await expect(back).toBeHidden();
   expect(await visibleWords(page.locator('nav.cinder-breadcrumbs'))).toEqual(WIDE_WORDS);
 });
