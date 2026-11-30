@@ -1,14 +1,14 @@
 {
   "issue": "COR-2724",
   "branch": "chef/cor-2724",
-  "checkedAt": "37460e326c",
+  "checkedAt": "024cf836ee7aa25a73f1510f1ecdb9dbb8d68de2",
   "briefVersion": "c29d0a2aab93",
   "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "c9125fc475 replaces composer-settings.svelte with ChatComposerSettings (semibold word and fields width moved into the Chat component, .ib-composer-settings CSS removed). e126267e45 removes chat-assets.svelte for Chat's ChatMessageAssets. f602aad67e replaces the route's questionDock, hostQuestionDocked and trailing placement with Chat's hostQuestions and hostQuestion. Draft restore and discard drawer, follow-up queue drawers, undo and busy props and the attachment strip were already Chat-owned on main (restoredDraft and queuedFollowUps pass through composerStatus). The .weft-chat-question card CSS stays: it styles the host's own question content, not a superseded renderer."
+      "evidence": "c9125fc475 replaces composer-settings.svelte with ChatComposerSettings (semibold word and fields width moved into the Chat component, .ib-composer-settings CSS removed). e126267e45 removes chat-assets.svelte for Chat's ChatMessageAssets. f602aad67e replaces the route's questionDock, hostQuestionDocked and trailing placement with Chat's hostQuestions and hostQuestion. The draft-restored and queue drawers, and the attachment strip, were already drawn by Chat on main: the route's composer-state.ts only maps facts (restoredDraft when and discard, queuedFollowUps) to Chat's composerStatus. What stays in the route is the persistence and wording around them: restoredDraftAt, rememberDraft and forgetDraft over chat-drafts.ts, and draftTime. Undo and busy stay with the page's ChatQuestion (AC3). The .weft-chat-question card CSS stays: it styles the host's own question content, not a superseded renderer."
     },
     {
       "id": "AC2",
@@ -23,7 +23,7 @@
     {
       "id": "AC4",
       "status": "met-on-branch",
-      "evidence": "Shared component: chat-composer-drafts.test.ts (draft hand-off, draft-restored drawer), chat-input-upload.test.ts 'Retry, on the line under the strip, uploads a failed file again' (failed upload and retry, on main), chat-question-dock.test.ts 'is answered with the keyboard alone'. Route: chat-conversation-composer.test.ts 'is kept per person: another actor ... (actor change)' and 'is kept per chat ... (draft isolation)', chat-conversation-attachments.test.ts 'keeps its place with Send off and a Retry', chat-conversation-questions.test.ts 'is answered with the keyboard alone'. Chat deliberately keeps the box through a conversation switch (the new-chat flow relies on it), pinned by 'keeps the box through a switch of conversation'; per-conversation drafts are the host's."
+      "evidence": "Shared component: chat-composer-drafts.test.ts ('an unsent draft stays in the conversation it was typed in' now holds: Chat clears the box and its files when conversation.id changes, found as a real leak, safe for the new chat because the unstarted and started conversations share the session id; 'the same conversation read again keeps its box'; the draft-restored drawer), no shared-component actor test because Chat has no actor, which is the route's identity key (route tests below), chat-input-upload.test.ts 'Retry, on the line under the strip, uploads a failed file again' (failed upload and retry, on main), chat-question-dock.test.ts 'is answered with the keyboard alone'. Route: chat-conversation-composer.test.ts 'is kept per person: another actor ... (actor change)' and 'is kept per chat ... (draft isolation)', chat-conversation-attachments.test.ts 'keeps its place with Send off and a Retry', chat-conversation-questions.test.ts 'is answered with the keyboard alone'. Per-conversation drafts stay the host's: it stores each under its own key."
     },
     {
       "id": "AC5",
@@ -43,7 +43,7 @@
     {
       "id": "AC8",
       "status": "met-on-main",
-      "evidence": "chat-input-composer-states.test.ts 'the run toolbar (C4)': Running with m:ss, Stop, follow-up placeholder. Deferred in part: a visible Stop label is not asserted; the shipped test 'keeps a translated Stop icon-only while naming it accessibly' keeps it icon-only for translations. Filled-square and label rendering not verified without a browser."
+      "evidence": "chat-input-composer-states.test.ts 'the run toolbar (C4)': Running with m:ss, Stop, follow-up placeholder. Deferred in part: the shipped toolbar draws Stop icon-only and hides the Running m:ss from sight (it stays in the accessibility tree) while a Stop button is present, both set by COR-2289 4c2e5340ba (owner audit 2026-11-13), whose tests 'a working run keeps visible progress compact' and 'keeps a translated Stop icon-only' pin it; the board's visible label and visible m:ss are not restored. The visible Running m:ss shows when no Stop button is in the toolbar. Rendering not verified without a browser."
     },
     {
       "id": "AC9",
@@ -68,12 +68,12 @@
     {
       "id": "AC13",
       "status": "met-on-main",
-      "evidence": "Deferred in part. The phone composer keeps the shipped horizontal chip strip and failure line (COR-2289, COR-2406; owner 2026-11-13 chip width cap) instead of one row per file with a faded cap and 'N more'; the blocking reason under the composer, Retry and remove at 44 px on a coarse pointer and the 44 px phone controls are on main (chat-follow-up-queue.test.ts phone rows, chat-input-upload.test.ts, chat-input-layout.test.ts). 390 px geometry and light theme not verified on this host."
+      "evidence": "Deferred in part. The phone composer keeps the shipped horizontal chip strip and failure line (COR-2289, COR-2406; owner 2026-11-13 chip width cap) instead of one row per file with a faded cap and 'N more'; the blocking reason under the composer is on main (chat-input-upload.test.ts, 'with only a send-disabled reason' in chat-input-composer-states.test.ts). The 44 px hit areas and the 390 px light layout are CSS, covered by no unit test, and were not verified on this host."
     },
     {
       "id": "AC14",
       "status": "met-on-main",
-      "evidence": "Deferred in part. Shared component: chat-question-dock.test.ts covers the flat dock, Needs you warning, radios with keys 1 to 3 and details, Something else, Reply in chat and primary Answer, multi-question progression and receipt (on main). The legend stays visually hidden and named Question, as shipped (the same test: the eyebrow is gone), not 'The agent is asking'. Route: Chat now places the host question once in the dock, but its content is still Interborough's ChatQuestion in row style, because the guarded answer, Undo hold and busy state (AC3) live with the page and Chat's dock draws only questions in its own conversation. Moving the content into ChatQuestionDock is not done and needs the human-request projection decided; the route does not yet show the dock's Needs you, pager or primary Answer. 52 px rows and dark 390 not verified."
+      "evidence": "Deferred in part. Shared component: chat-question-dock.test.ts covers the flat dock, Needs you warning, radios with keys 1 to 3 and details, Something else, Reply in chat and primary Answer, multi-question progression and receipt (on main). The legend stays visually hidden and named Question, as shipped (the same test: the eyebrow is gone), not 'The agent is asking'. Route: Chat now places the host question once in the dock, but its content is still Interborough's ChatQuestion in row style, because the shipped one-click answer with a five-second Undo (answer-undo.ts, COR-2014 03d099f3d4, one window for the chat, the Reviews inbox and the run page) and the guarded answer (AC3) live with the page, and Chat's dock draws only questions in its own conversation, where a choice only selects and Answer sends. The route therefore does not show the dock's Needs you, pager or primary Answer. Moving the content into ChatQuestionDock needs the human-request projection and the select-then-Answer change decided by the owner against the Undo window. 52 px rows and dark 390 not verified."
     },
     {
       "id": "AC15",
