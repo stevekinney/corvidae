@@ -5,9 +5,9 @@ import {
   caseError,
   countListedTests,
   judgeCaseSelection,
-  planNamedCapture,
-  resolveSpecification,
-} from './design-review-selection.ts';
+  judgeComparisonCase,
+} from './design-review-case-check.ts';
+import { planNamedCapture, resolveSpecification } from './design-review-selection.ts';
 import { planShards, SHARD_COUNT } from './design-review-shards.ts';
 
 const specificationsFor = (data: 'showcase' | 'stress' | 'both'): readonly string[] => {
@@ -127,6 +127,54 @@ describe('judgeCaseSelection', () => {
     expect(judgeCaseSelection({ ...base, selected: 2 })).toBe(
       'Capture case "one" is ambiguous in tests/e2e/a.spec.ts: it selects 2 tests',
     );
+  });
+});
+
+describe('judgeComparisonCase', () => {
+  const base = { specification: 'a.spec.ts', caseTitle: 'one' };
+
+  test('passes only when both revisions select exactly one test', () => {
+    expect(
+      judgeComparisonCase({
+        ...base,
+        revisions: [
+          { revision: 'the merge base', selected: 1 },
+          { revision: 'the candidate', selected: 1 },
+        ],
+      }),
+    ).toEqual([]);
+  });
+
+  test('names an absent title and an ambiguous title in either revision, and both when both fail', () => {
+    expect(
+      judgeComparisonCase({
+        ...base,
+        revisions: [
+          { revision: 'the merge base', selected: 0 },
+          { revision: 'the candidate', selected: 1 },
+        ],
+      }),
+    ).toEqual(['Capture case "one" is absent from a.spec.ts at the merge base']);
+    expect(
+      judgeComparisonCase({
+        ...base,
+        revisions: [
+          { revision: 'the merge base', selected: 1 },
+          { revision: 'the candidate', selected: 3 },
+        ],
+      }),
+    ).toEqual([
+      'Capture case "one" is ambiguous in a.spec.ts at the candidate: it selects 3 tests',
+    ]);
+    expect(
+      judgeComparisonCase({
+        ...base,
+        revisions: [
+          { revision: 'the merge base', selected: 0 },
+          { revision: 'the candidate', selected: 2 },
+        ],
+      }),
+    ).toHaveLength(2);
   });
 });
 
