@@ -11,15 +11,16 @@
  * case that sends a unique label stores a memory that is its own, whatever the seeded agents' fixed
  * replies have stored in the same run.
  */
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import type { Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 
-import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { SAMPLE_NOW, SAMPLE_NOW_MILLISECONDS } from '../../fixtures/sample-now.ts';
 import { AGENT_PAGE_COPY } from '../../src/app/copy/agents.ts';
 import { MEMORY_COPY } from '../../src/app/copy/memory.ts';
 import { VIEW_COPY } from '../../src/app/copy/view-pages.ts';
 import { assertedWidths } from './asserted-widths.ts';
+import { isBureauCall } from './bureau-answer-support.ts';
 import { newThreadId, runToEnd } from './chat-support.ts';
 import {
   captureForDesignReviewWithPhone,
@@ -195,7 +196,7 @@ test.describe('the memory page /agents/:agent/memory', () => {
   test('keeps a disabled plugin memory readable while holding every write (COR-2023 46h 46i)', async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto(
       `${E2E_SHOWCASE_URL}/agents/${encodeURIComponent('demo:release-helper')}/memory`,
     );
@@ -263,8 +264,42 @@ test.describe('the memory page /agents/:agent/memory', () => {
       Math.min(headingBox.y, addBox.y) - (noticeBox.y + noticeBox.height),
     ).toBeGreaterThanOrEqual(12);
 
-    const download = page.waitForEvent('download');
+    let refuseExport = true;
+    await page.route(isBureauCall, async (route) => {
+      const request = route.request().postDataJSON() as {
+        id?: string | number;
+        method?: string;
+      } | null;
+      if (request?.method !== 'bureau.memory.export' || !refuseExport) {
+        await route.fallback();
+        return;
+      }
+      refuseExport = false;
+      await route.fulfill({
+        json: {
+          jsonrpc: '2.0',
+          id: request.id,
+          error: {
+            code: -32000,
+            message: 'Export temporarily unavailable',
+            data: { httpStatus: 503, weftCode: 'EngineFailure' },
+          },
+        },
+      });
+    });
     await page.getByRole('button', { name: MEMORY_COPY.govern.export.action, exact: true }).click();
+    const failure = page.getByRole('group', { name: 'Notification' }).filter({
+      hasText: MEMORY_COPY.govern.export.failed,
+    });
+    await expect(failure).toBeVisible();
+    await expect(failure).toHaveAttribute('data-cinder-variant', 'danger');
+    await captureForDesignReviewWithPhone(page, {
+      route: '/agents/:agent/memory',
+      state: 'memory export failed',
+      source: '27-agent-memory.spec.ts',
+    });
+    const download = page.waitForEvent('download');
+    await failure.getByRole('button', { name: MEMORY_COPY.govern.export.retry }).click();
     const saved = await download;
     const exported = JSON.parse(await readFile(await saved.path(), 'utf8')) as Array<{
       readonly content: string;

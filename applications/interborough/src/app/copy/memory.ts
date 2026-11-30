@@ -510,6 +510,8 @@ export const MEMORY_COPY = {
     },
     export: {
       action: 'Export',
+      failed: 'Couldn’t export memories',
+      retry: 'Try again',
       /** The button while the export runs. */
       exporting: 'Exporting…',
       /**
