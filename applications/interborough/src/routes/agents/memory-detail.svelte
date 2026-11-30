@@ -244,7 +244,7 @@
           aria-pressed={editing}
           disabled={editing}
           aria-disabled={readOnly ? 'true' : undefined}
-          aria-describedby={readOnly ? 'ib-memory-read-only-reason' : undefined}
+          aria-describedby={readOnly ? 'agent-memory-unavailable' : undefined}
           onclick={() => {
             if (!readOnly) startCorrecting(memory);
           }}
@@ -260,7 +260,7 @@
           aria-label={MEMORY_COPY.forget.iconLabel}
           disabled={forgetPending}
           aria-disabled={readOnly ? 'true' : undefined}
-          aria-describedby={readOnly ? 'ib-memory-read-only-reason' : undefined}
+          aria-describedby={readOnly ? 'agent-memory-unavailable' : undefined}
           onclick={() => {
             if (!readOnly) onForget(memory);
           }}
@@ -323,7 +323,11 @@
               variant="secondary"
               size="sm"
               disabled={governancePending}
-              onclick={() => onShare(memory)}
+              aria-disabled={readOnly ? 'true' : undefined}
+              aria-describedby={readOnly ? 'agent-memory-unavailable' : undefined}
+              onclick={() => {
+                if (!readOnly) onShare(memory);
+              }}
               label={MEMORY_COPY.govern.share.action}
             />
           {/if}
@@ -332,7 +336,11 @@
             variant="secondary"
             size="sm"
             disabled={governancePending}
-            onclick={() => onHold(memory.id, hold === 'held' ? 'release' : 'place')}
+            aria-disabled={readOnly ? 'true' : undefined}
+            aria-describedby={readOnly ? 'agent-memory-unavailable' : undefined}
+            onclick={() => {
+              if (!readOnly) onHold(memory.id, hold === 'held' ? 'release' : 'place');
+            }}
             >{hold === 'held'
               ? MEMORY_COPY.govern.hold.release
               : MEMORY_COPY.govern.hold.place}</Button
@@ -342,7 +350,11 @@
             variant="danger"
             size="sm"
             disabled={governancePending}
-            onclick={() => onQuarantine(memory)}
+            aria-disabled={readOnly ? 'true' : undefined}
+            aria-describedby={readOnly ? 'agent-memory-unavailable' : undefined}
+            onclick={() => {
+              if (!readOnly) onQuarantine(memory);
+            }}
             label={MEMORY_COPY.govern.quarantine.action}
           />
         </div>

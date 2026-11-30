@@ -670,6 +670,7 @@
               variant="neutral"
               semantic="note"
               title={MEMORY_COPY.unavailable.title(name ?? id)}
+              id="agent-memory-unavailable"
               data-testid="agent-memory-unavailable"
             >
               {MEMORY_COPY.unavailable.description(pluginTitle)}

@@ -53,6 +53,8 @@
     releasing?: string | undefined;
     /** What refused the last release, and for which memory, until the next release is started. */
     releaseFault?: { readonly id: string; readonly fault: MemoryFault } | undefined;
+    /** A disabled plugin permits export but holds every mutation. */
+    readOnly?: boolean;
     /** Called once a memory is quarantined, so the page can close its details. */
     onQuarantined: (id: string) => void;
     /** Called once a memory is released, so the page can close its details: it left the list it was in. */
@@ -68,6 +70,7 @@
     exporting = $bindable(false),
     releasing = $bindable(undefined),
     releaseFault = $bindable(undefined),
+    readOnly = false,
     onQuarantined,
     onReleased,
     onSeeQuarantined,
@@ -234,7 +237,7 @@
 
   /** Opens the question of who to share `memory` with. */
   export function askToShare(memory: Pick<Memory, 'id' | 'content'>): void {
-    if (busy()) return;
+    if (readOnly || busy()) return;
     sharing = memory;
     grantee = '';
     notice = undefined;
@@ -243,14 +246,14 @@
 
   /** Places the legal hold on the memory `id`, or lifts it. */
   export function changeHold(id: string, change: 'place' | 'release'): void {
-    if (busy()) return;
+    if (readOnly || busy()) return;
     notice = undefined;
     hold.mutate({ id, change });
   }
 
   /** Opens the question of whether, and why, to quarantine `memory`. */
   export function askToQuarantine(memory: Pick<Memory, 'id' | 'content'>): void {
-    if (busy()) return;
+    if (readOnly || busy()) return;
     quarantining = memory;
     reason = '';
     notice = undefined;
@@ -272,7 +275,7 @@
    * (`releaseFault`).
    */
   export function releaseMemory(memory: Pick<Memory, 'id' | 'content'>): void {
-    if (busy()) return;
+    if (readOnly || busy()) return;
     notice = undefined;
     release.mutate({ id: memory.id, content: memory.content });
   }
@@ -285,14 +288,14 @@
   }
 
   function submitShare(change: 'granted' | 'revoked'): void {
-    if (sharing === undefined || share.isPending || grantee.trim() === '') return;
+    if (readOnly || sharing === undefined || share.isPending || grantee.trim() === '') return;
     notice = undefined;
     share.mutate({ id: sharing.id, owner: grantee.trim(), change });
   }
 
   function confirmQuarantine(event: SubmitEvent): void {
     event.preventDefault();
-    if (quarantining === undefined || quarantine.isPending || reason.trim() === '') return;
+    if (readOnly || quarantining === undefined || quarantine.isPending || reason.trim() === '') return;
     notice = undefined;
     quarantine.mutate({
       id: quarantining.id,

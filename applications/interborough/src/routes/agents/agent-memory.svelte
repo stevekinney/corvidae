@@ -596,17 +596,12 @@
       bind:exporting
       bind:releasing
       bind:releaseFault
+      {readOnly}
       onQuarantined={closed}
       onReleased={(id) => void released(id)}
       onSeeQuarantined={() => void switchView(undefined, true)}
     />
     <MemoryAdd bind:this={adding} {agentId} {agentName} onAdded={added} onUndone={closed} />
-
-    {#if readOnly}
-      <p id="ib-memory-read-only-reason" class="ib-memory__read-only-reason">
-        {MEMORY_COPY.unavailable.actionReason}
-      </p>
-    {/if}
 
     <SectionHeading
       level={2}
@@ -635,7 +630,7 @@
               iconOnly
               aria-label={MEMORY_COPY.add.action}
               aria-disabled={readOnly ? 'true' : undefined}
-              aria-describedby={readOnly ? 'ib-memory-read-only-reason' : undefined}
+              aria-describedby={readOnly ? 'agent-memory-unavailable' : undefined}
               onclick={() => {
                 if (!readOnly) adding?.ask();
               }}
@@ -877,6 +872,7 @@
                 {governancePending}
                 releasing={releasing === row.id}
                 fault={releaseFault?.id === row.id ? releaseFault.fault : undefined}
+                {readOnly}
                 onRelease={(memory) => governance?.releaseMemory(memory)}
                 onForget={(memory) => changes?.askToForget(memory)}
               />
