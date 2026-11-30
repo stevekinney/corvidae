@@ -347,6 +347,42 @@ describe('failingTests', () => {
     ]);
   });
 
+  test('keeps Playwright assertion details with their named failures', () => {
+    const command = 'bunx turbo run //#ci:browser-interborough --log-order=stream';
+    const title =
+      'tests/e2e/run-page-states.spec.ts:311:5 › /workflows/:workflow/run — Run Again keeps Start run by the final field';
+    const log = [
+      `Browser suites / Interborough end-to-end (6/7)\tUNKNOWN STEP\t2026-11-30T15:01:17Z ##[group]Run ${command}`,
+      `Browser suites / Interborough end-to-end (6/7)\tUNKNOWN STEP\t2026-11-30T15:03:28Z   1) [chromium] › ${title} › keeps Since help above a reachable Start run at 320 pixels `,
+      'Browser suites / Interborough end-to-end (6/7)\tUNKNOWN STEP\t2026-11-30T15:03:28Z     Error: expect(locator).toBeVisible() failed',
+      'Browser suites / Interborough end-to-end (6/7)\tUNKNOWN STEP\t2026-11-30T15:03:28Z     Expected: visible',
+      `Browser suites / Interborough end-to-end (6/7)\tUNKNOWN STEP\t2026-11-30T15:05:35Z   2) [chromium] › ${title} › keeps Since help above a reachable Start run at 375 pixels `,
+      'Browser suites / Interborough end-to-end (6/7)\tUNKNOWN STEP\t2026-11-30T15:05:35Z     Error: expect(locator).toBeVisible() failed',
+      'Browser suites / Interborough end-to-end (6/7)\tUNKNOWN STEP\t2026-11-30T15:05:35Z     Expected: visible',
+    ].join('\n');
+    const job = 'Browser suites / Interborough end-to-end (6/7)';
+    expect(failingTests(log)).toEqual(
+      new Map([
+        [
+          job,
+          [
+            `${title} › keeps Since help above a reachable Start run at 320 pixels`,
+            `${title} › keeps Since help above a reachable Start run at 375 pixels`,
+          ],
+        ],
+      ]),
+    );
+    expect(unparseableTestJobs(log)).toEqual(new Set());
+  });
+
+  test('keeps a generic Expected detail unknown without a preceding Playwright failure', () => {
+    const log = [
+      'Browser\tUNKNOWN STEP\t2026-11-17T19:18:57Z ##[group]Run bun --bun playwright test tests/e2e/x.spec.ts',
+      'Browser\tUNKNOWN STEP\t2026-11-17T19:18:59Z     Expected: visible',
+    ].join('\n');
+    expect(unparseableTestJobs(log)).toEqual(new Set(['Browser']));
+  });
+
   test.each([
     'bun run test:self',
     'bun run test:browser-fixtures',

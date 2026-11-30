@@ -136,6 +136,8 @@ interface TestContext {
   task?: string | undefined;
   file?: string | undefined;
   assertion?: { message: string; expected?: string | undefined } | undefined;
+  /** A named Playwright failure owns the assertion details that follow its heading. */
+  playwrightFailure?: boolean | undefined;
   unparseable?: boolean | undefined;
 }
 
@@ -215,6 +217,11 @@ function testEvidence(log: string): TestEvidence[] {
     if (expected !== null) {
       const job = expected[1] ?? '';
       const context = contexts.get(job);
+      // Playwright prints its assertion details after an already-qualified failure heading. The
+      // generic Bun matcher also recognizes lines such as "Expected: visible", but there is no
+      // Bun file/assertion context to attach. The heading is sufficient provenance for those
+      // details. Other generic Expected lines remain unknown below.
+      if (context?.playwrightFailure === true) continue;
       if (context?.file !== undefined && context.assertion !== undefined) {
         context.assertion.expected = expected[2] ?? '';
       } else markUnknown(job, context);
@@ -248,6 +255,7 @@ function testEvidence(log: string): TestEvidence[] {
           command: context.command,
           identity: playwright[2] ?? '',
         });
+      if (context !== undefined) context.playwrightFailure = true;
       else markUnknown(job, context);
       continue;
     }
