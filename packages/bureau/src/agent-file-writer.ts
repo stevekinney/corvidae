@@ -17,6 +17,7 @@
 
 import {
   AGENT_FILE_SIZE_LIMIT,
+  AGENT_REFERENCE_SIZE_LIMIT,
   AgentFileConflictError,
   AgentFileError,
   type AgentFileDefinition,
@@ -110,6 +111,13 @@ export interface AgentFileWriter {
    * documents beside the plugin's files, which the copy could not read.
    */
   duplicate(id: string, options?: AgentFileSaveOptions): Promise<AgentFileWriteResult>;
+  /** Adds a UTF-8 text document beside a saved agent and records its reserved path. */
+  addReference(
+    id: string,
+    name: string,
+    content: string,
+    options: { readonly expectedHash: string } & AgentFileSaveOptions,
+  ): Promise<AgentFileWriteResult & { readonly path: string }>;
 }
 
 /** `name` without a pinned `@version`: files float to whichever version is loaded (COR-1873). */
@@ -205,6 +213,19 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
     if (isNamespacedIdentifier(id)) throw readOnly(id, id.slice(0, id.indexOf(':')));
     const problem = checkAgentIdentifier(id);
     if (problem !== undefined) refuse(problem);
+  }
+
+  function referencePath(id: string, name: string): string {
+    if (name === '' || name.includes('/') || name.includes('\\') || name === '.' || name === '..') {
+      throw new AgentFileError('invalid-reference-name', 'A reference document needs a file name.');
+    }
+    if (name.toLowerCase().endsWith('.pdf')) {
+      throw new AgentFileError(
+        'unsupported-reference-type',
+        'PDF files cannot be reference documents.',
+      );
+    }
+    return `references/${id}/${name}`;
   }
 
   /** The copy of the plugin agent `id` the owner's `name.md` holds. */
@@ -356,6 +377,58 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
         checkIdentifier(name);
         await checkWritable(name, bytes);
         return replace(name, bytes, null, saveOptions?.savedBy);
+      });
+    },
+
+    addReference(id, name, content, { expectedHash, savedBy }) {
+      return exclusive(async () => {
+        checkIdentifier(id);
+        const path = referencePath(id, name);
+        const bytes = new TextEncoder().encode(content);
+        if (bytes.byteLength > AGENT_REFERENCE_SIZE_LIMIT) {
+          throw new AgentFileError(
+            'reference-too-large',
+            `A reference document may be at most ${AGENT_REFERENCE_SIZE_LIMIT} bytes.`,
+          );
+        }
+        if (source.writeSibling === undefined) {
+          throw new AgentFileError(
+            'agent-file-read-only',
+            `The agent file for "${id}" cannot add reference documents.`,
+          );
+        }
+        const current = await readExisting(id, expectedHash);
+        const text = decodeAgentFile(current);
+        const parsed = text === undefined ? undefined : parseAgentFile(id, text);
+        if (parsed === undefined || !parsed.ok) {
+          throw new AgentFileError(
+            'agent-file-unreadable',
+            `The file for "${id}" cannot be read as an agent file.`,
+          );
+        }
+        const before = parsed.file.definition;
+        const references = before.references ?? [];
+        if (references.includes(path)) {
+          throw new AgentFileError(
+            'reference-exists',
+            `The reference document "${name}" is already listed.`,
+          );
+        }
+        const input = { ...agentFileInputOf(before), references: [...references, path] };
+        const next = serializeUpdatedAgentFile(id, parsed.file, input);
+        if (next === undefined) throw new Error('expected a changed reference list');
+        // Serialization validates the complete definition before any durable sibling exists. The
+        // source-dependent validation follows the sibling write, because it must read that file.
+        const sibling = await throughSource(() =>
+          source.writeSibling!(path, bytes, { definitionId: id }),
+        );
+        try {
+          await checkWritable(id, next, before);
+          return { ...(await replace(id, next, expectedHash, savedBy)), path };
+        } catch (error) {
+          await source.deleteSibling?.(path, sibling, { definitionId: id });
+          throw error;
+        }
       });
     },
 
