@@ -418,7 +418,7 @@ describe('the attempts of a goal that gave up (rows 67i and 67l)', () => {
       {
         term: 'Check',
         definition: 'Contains phrase "staging fix"',
-        note: 'contains-phrase, version 1',
+        validator: { name: 'contains-phrase', version: '1' },
       },
       { term: 'Agent', definition: 'Assistant' },
       { term: 'Attempt limit', definition: '5 attempts' },
