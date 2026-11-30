@@ -6,6 +6,7 @@ import {
   PortalAttachmentTest,
   render,
   restorePortalGlobalState,
+  waitFor,
 } from './portal-test-helpers.ts';
 
 beforeEach(() => document.body.replaceChildren());
@@ -61,5 +62,44 @@ describe('createPortalAttachment computedDirection: false', () => {
     expect(
       defaultTarget.querySelector('[data-testid="direct-portal-attachment"]')?.getAttribute('dir'),
     ).toBe('rtl');
+  });
+
+  // Turning off computed direction must not turn off the ancestry watch that rebinds the inherited
+  // `lang` and theme when the source moves, which the computed-direction observer used to carry.
+  test('rebinds inherited attributes to new ancestors when the source moves', async () => {
+    const oldAncestor = document.createElement('div');
+    oldAncestor.setAttribute('lang', 'en');
+    oldAncestor.setAttribute('data-theme', 'old-theme');
+    const newAncestor = document.createElement('div');
+    newAncestor.setAttribute('lang', 'ar');
+    newAncestor.setAttribute('data-theme', 'new-theme');
+    const source = document.createElement('div');
+    oldAncestor.append(source);
+    const target = document.createElement('div');
+    document.body.append(oldAncestor, newAncestor, target);
+    const reads = countComputedStyleReads();
+
+    render(PortalAttachmentTest, { props: { source, target, computedDirection: false } });
+    await tick();
+    const wrapper = target.querySelector('[data-testid="direct-portal-attachment"]');
+    expect(wrapper?.getAttribute('lang')).toBe('en');
+
+    newAncestor.append(source);
+    await waitFor(() => expect(wrapper?.getAttribute('lang')).toBe('ar'));
+    expect(wrapper?.getAttribute('data-theme')).toBe('new-theme');
+
+    newAncestor.setAttribute('lang', 'he');
+    await waitFor(() => expect(wrapper?.getAttribute('lang')).toBe('he'));
+    oldAncestor.setAttribute('lang', 'stale');
+    await tick();
+    expect(wrapper?.getAttribute('lang')).toBe('he');
+
+    const host = document.createElement('div');
+    host.setAttribute('lang', 'fr');
+    const shadow = host.attachShadow({ mode: 'open' });
+    document.body.append(host);
+    shadow.append(source);
+    await waitFor(() => expect(wrapper?.getAttribute('lang')).toBe('fr'));
+    expect(reads.count).toBe(0);
   });
 });
