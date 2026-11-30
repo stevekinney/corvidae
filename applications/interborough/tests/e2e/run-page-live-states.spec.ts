@@ -303,6 +303,13 @@ for (const width of WIDTHS) {
         'Add context the agent will see on its next step',
       );
       await expect(submit).toBeDisabled();
+      // Capture the empty dock before typing: it is the baseline state whose placeholder names
+      // the context a person can add on the agent's next step.
+      await captureForDesignReview(page, {
+        route: '/runs/:run',
+        state: 'live chat run',
+        source: SOURCE,
+      });
       await field.fill('Please include the customer’s updated address.');
       // These remain distinct native controls after text makes the submission available.
       await expect(submit).toBeEnabled();
@@ -322,7 +329,7 @@ for (const width of WIDTHS) {
       }
       await captureForDesignReview(page, {
         route: '/runs/:run',
-        state: 'live chat run',
+        state: 'live chat run with a draft',
         source: SOURCE,
       });
     });
