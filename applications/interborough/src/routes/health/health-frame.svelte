@@ -47,7 +47,7 @@
     children: Snippet;
   }
 
-  let { active, live = true, showConnectionBanner = true, children }: Props = $props();
+  let { active, live = true, showConnectionBanner = false, children }: Props = $props();
 
   const attentionAccess = healthAttentionAccess(useQueryClient());
   const pathsQuery = createQuery(
@@ -84,7 +84,7 @@
   const connection = getConnection();
   const status = $derived<ConnectionIndicatorStatus>(
     connection.unreachable
-      ? connection.stopped
+      ? connection.stopped && !connection.browserOffline
         ? 'out-of-date'
         : 'reconnecting'
       : (source?.status ?? 'live'),
@@ -93,7 +93,7 @@
   // Health owns a retained-data warning because it belongs below this tab bar, immediately above
   // the tab's last good data. A full first-read error is the only account when there is no data.
   $effect(() => {
-    if (!connection.unreachable || !showConnectionBanner) return;
+    if (!connection.unreachable || connection.browserOffline || !showConnectionBanner) return;
     return connection.claimBanner();
   });
 
@@ -141,7 +141,7 @@
       {/each}
     </Tabs.List>
     <Tabs.Panel value={active}>
-      {#if connection.unreachable && showConnectionBanner}
+      {#if connection.unreachable && !connection.browserOffline && showConnectionBanner}
         <Banner
           preset={connection.stopped ? 'out-of-date' : 'unreachable'}
           retryLabel={CONNECTION_RETRY_LABEL}

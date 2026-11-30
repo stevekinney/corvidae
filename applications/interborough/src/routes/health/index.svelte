@@ -275,7 +275,7 @@
 <HealthFrame
   active="overview"
   live={!loading && !failedFirstRead}
-  showConnectionBanner={!failedFirstRead}
+  showConnectionBanner={!failedFirstRead && attention.data !== undefined}
 >
   {#if failedFirstRead}
     <ErrorState
