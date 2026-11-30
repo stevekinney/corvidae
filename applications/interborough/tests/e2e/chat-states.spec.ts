@@ -15,11 +15,14 @@ import type { Locator, Page } from '@playwright/test';
 
 import {
   billingThreadWithPartialReply,
+  ENDED_ON_TOOL_CALL_THREAD,
   ENDED_PARTIAL_REPLY,
   FAILED_PARTWAY_REPLY,
   HELD_BY_PLUGIN_REASON,
   HELD_BY_PLUGIN_TITLE,
+  messagesOf,
   REFUND_TITLE,
+  tasksOf,
 } from '../../fixtures/chat-states.ts';
 import { SAMPLE_NOW_MILLISECONDS, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
 import { SAMPLE_WORLD_THREADS } from '../../fixtures/sample-world-records.ts';
@@ -599,7 +602,7 @@ test.describe('Chat not found (frame g: 19u)', () => {
 });
 
 test.describe('A turn that ends on a tool call (frame j: 20h)', () => {
-  test('is Done with a green dot, shows the message and the Lookup order row, no agent reply, and closes the rail with the run finished (20h)', async ({
+  test('is Done with a green dot, shows the message and the Lookup order row, no agent reply, and says it wrote no answer once after its steps (20h, now R6)', async ({
     page,
     request,
   }) => {
@@ -618,14 +621,499 @@ test.describe('A turn that ends on a tool call (frame j: 20h)', () => {
     await expect(lookup).toContainText('4471');
     await expect(lookup).toContainText('→ $42.00, delivered Monday, flagged damaged');
     await expect(lookup).toContainText('0.4s');
-    // No agent reply, and the rail says the run is over rather than looking hung.
+    // No agent reply. R6 supersedes row 20h's rail footnote (COR-2725): the turn says it wrote no
+    // answer once, in a row after its steps, with its time and Try again.
     await expect(transcript(page).locator('[data-role="assistant"]')).toHaveCount(0);
-    await expect(rail(page)).toContainText('Run finished, no reply');
+    const empty = transcript(page).locator('.chat-turn-outcome[data-kind="empty"]');
+    await expect(empty).toContainText('The agent finished without writing an answer.');
+    await expect(empty.getByRole('button', { name: 'Try again' })).toBeVisible();
+    await expect(rail(page)).not.toContainText('Run finished, no reply');
     await expect(transcript(page).locator('.chat-note')).toHaveCount(0);
     await captureForDesignReview(page, {
       route: '/chats/:chat',
       state: 'turn ends on a tool call',
       source: SOURCE,
     });
+  });
+
+  test('the empty answer row reads at 768, 375 and 320 (R6)', async ({ page, request }) => {
+    await connectProvider(page);
+    await openStatesChat(page, request, 'ended-on-tool-call');
+    await page.setViewportSize({ width: 768, height: 900 });
+    const empty = transcript(page).locator('.chat-turn-outcome[data-kind="empty"]');
+    await expect(empty.getByRole('button', { name: 'Try again' })).toBeVisible();
+    // 768 as asked, then 375 and 320 as the phone helper repeats it.
+    await captureForDesignReviewWithPhone(page, {
+      route: '/chats/:chat',
+      state: 'turn ends on a tool call',
+      source: SOURCE,
+    });
+  });
+});
+
+// COR-2725: R3 to R6 supersede rows 20b and 20h, so a turn the run only called tools in says how it
+// ended once, on Chat's anchor after its steps. Each state is captured by name at 1280 and at a phone.
+const FOLLOW_UP_ROW = {
+  id: 'user-states-follow-up',
+  role: 'user',
+  content: 'And check order 4472 too.',
+  metadata: { _followUp: true },
+};
+
+/** What the Bureau answers for the tool-only chat, which a test turns on one state at a time. */
+interface ToolOnlyTurn {
+  /** How the chat's last run ended; the sample's own record says it finished. */
+  readonly run?: 'canceled' | 'failed';
+  /** A message the person typed after the steps, which joined the turn. */
+  readonly followUp?: boolean;
+  /** How the Bureau answers a Discard or a Continue. */
+  readonly command?: 'removes' | 'refuses' | 'holds';
+  /** The run's stream reads the rows and then ends, so the page reconnects. */
+  readonly dropped?: boolean;
+  /**
+   * A seam for a test that forces an interleaving: runs after the run stub is in place and just
+   * before the page is reloaded, the moment a read of the run by the page that is about to be
+   * replaced used to spend the stub's one good stream.
+   */
+  readonly beforeReload?: (page: Page) => Promise<void>;
+}
+
+/** Opens the tool-only chat as `turn` says, and returns what the page asked the Bureau to do. */
+async function openToolOnlyTurn(
+  page: Page,
+  request: Parameters<typeof openStatesChat>[1],
+  turn: ToolOnlyTurn,
+): Promise<{ readonly commands: string[]; readonly release: () => void }> {
+  await connectProvider(page);
+  // The reads of the run the first page makes, counted from before it loads: with the record saying
+  // the run is going, the first page attaches to it, and `data-state="ready"` does not wait for that
+  // attach. It has to be over before the dropped-run stub is installed, or it can spend the stub's
+  // one good stream and leave the reloaded page the resets (and no "Connection lost" notice).
+  const runPath = `/ag-ui/threads/${ENDED_ON_TOOL_CALL_THREAD}/run`;
+  const attached = { seen: 0, inFlight: 0 };
+  const startedRun = (made: { url(): string }): void => {
+    if (!made.url().includes(runPath)) return;
+    attached.seen += 1;
+    attached.inFlight += 1;
+  };
+  const endedRun = (made: { url(): string }): void => {
+    if (made.url().includes(runPath)) attached.inFlight -= 1;
+  };
+  if (turn.dropped) {
+    page.on('request', startedRun);
+    page.on('requestfinished', endedRun);
+    page.on('requestfailed', endedRun);
+  }
+  // A run whose stream dropped is still going, and the Bureau says so: its record of the chat is
+  // what the title, the chat list and Home all read the status word from. With the record left
+  // idle beside a stream that had started and not ended, they said Done over a notice that the
+  // page was reconnecting to that run.
+  await openStatesChat(
+    page,
+    request,
+    'ended-on-tool-call',
+    undefined,
+    turn.dropped ? { activity: 'running' } : {},
+  );
+  if (turn.dropped) {
+    await expect.poll(() => attached.seen > 0 && attached.inFlight === 0).toBe(true);
+    page.off('request', startedRun);
+    page.off('requestfinished', endedRun);
+    page.off('requestfailed', endedRun);
+  }
+  const commands: string[] = [];
+  // Says the page is about to be reloaded, for the dropped-run stub that tells its reads apart.
+  let armReload = (): void => {};
+  let rows = [...messagesOf('ended-on-tool-call'), ...(turn.followUp ? [FOLLOW_UP_ROW] : [])];
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route('**/jsonrpc', async (route) => {
+    const body = JSON.parse(route.request().postData() ?? '{}') as {
+      method?: string;
+      id?: unknown;
+      params?: { contextId?: string; runId?: string };
+    };
+    const tasks = tasksOf('ended-on-tool-call').map((task) => ({
+      ...task,
+      status: turn.run ?? task['status'],
+      finishReason:
+        turn.run === undefined
+          ? task['finishReason']
+          : turn.run === 'canceled'
+            ? 'aborted'
+            : 'error',
+      statusMessage:
+        turn.run === 'failed'
+          ? 'The model provider dropped the connection.'
+          : task['statusMessage'],
+    }));
+    // The chat list and the bell read every chat's recent runs: they say what the header says.
+    if (
+      body.method === 'bureau.tasks.list' &&
+      body.params?.contextId === undefined &&
+      turn.run !== undefined
+    ) {
+      const response = await route.fetch();
+      const listed = (await response.json()) as { result?: { tasks?: Record<string, unknown>[] } };
+      await route.fulfill({
+        response,
+        json: {
+          ...listed,
+          result: {
+            ...listed.result,
+            tasks: [
+              ...tasks,
+              ...(listed.result?.tasks ?? []).filter(
+                (task) => task['contextId'] !== ENDED_ON_TOOL_CALL_THREAD,
+              ),
+            ],
+          },
+        },
+      });
+      return;
+    }
+    if (body.params?.contextId !== ENDED_ON_TOOL_CALL_THREAD) {
+      await route.fallback();
+      return;
+    }
+    if (body.method === 'bureau.tasks.list' && turn.run !== undefined) {
+      await route.fulfill({
+        json: { jsonrpc: '2.0', id: body.id, result: { tasks, nextPageToken: null } },
+      });
+      return;
+    }
+    if (
+      (body.method === 'bureau.contexts.discardturn' ||
+        body.method === 'bureau.contexts.resumeturn') &&
+      turn.command !== undefined
+    ) {
+      commands.push(body.method);
+      if (turn.command === 'holds') await held;
+      if (turn.command === 'refuses' || turn.command === 'holds') {
+        await route.fulfill({
+          json: {
+            jsonrpc: '2.0',
+            id: body.id,
+            error: {
+              code: -32000,
+              message: 'refused',
+              data: { reason: 'history-changed', weftCode: 'Conflict', httpStatus: 409 },
+            },
+          },
+        });
+        return;
+      }
+      // The Bureau removed the run's rows: the thread read again holds the person's message alone.
+      rows = rows.slice(0, 1);
+      await route.fulfill({
+        json: {
+          jsonrpc: '2.0',
+          id: body.id,
+          result: { contextId: ENDED_ON_TOOL_CALL_THREAD, runId: body.params?.runId, removed: 2 },
+        },
+      });
+      return;
+    }
+    await route.fallback();
+  });
+  await page.route(`**/ag-ui/threads/${ENDED_ON_TOOL_CALL_THREAD}/messages`, (route) =>
+    route.fulfill({ json: { threadId: ENDED_ON_TOOL_CALL_THREAD, messages: rows } }),
+  );
+  if (turn.dropped) {
+    let read = 0;
+    // Only the reloaded page's reads are the stub's: a read made by the page about to be replaced,
+    // however late, goes to the host and spends nothing. The reload's navigation says which is which.
+    let reloaded = false;
+    let reloading = false;
+    armReload = () => {
+      reloading = true;
+    };
+    page.on('framenavigated', (frame) => {
+      if (reloading && frame === page.mainFrame()) reloaded = true;
+    });
+    await page.route(`**/ag-ui/threads/${ENDED_ON_TOOL_CALL_THREAD}/run`, (route) => {
+      if (!reloaded) return route.fallback();
+      read += 1;
+      // The first read joins the run and then the stream ends with no terminal event; the retries
+      // find the server gone, so the turn stays on its reconnect while the page is captured.
+      if (read > 1) return route.abort('connectionreset');
+      return route.fulfill({
+        contentType: 'text/event-stream',
+        body: [
+          { type: 'RUN_STARTED', threadId: ENDED_ON_TOOL_CALL_THREAD, runId: 'run-states-dropped' },
+          { type: 'MESSAGES_SNAPSHOT', messages: rows },
+        ]
+          .map((event) => `data: ${JSON.stringify(event)}\n\n`)
+          .join(''),
+      });
+    });
+  }
+  await turn.beforeReload?.(page);
+  armReload();
+  await page.reload();
+  await expect(page.locator('[data-view="chat"]')).toHaveAttribute('data-state', 'ready');
+  return { commands, release };
+}
+
+const toolOnlyOutcome = (page: Page, kind: string): Locator =>
+  transcript(page).locator(`.chat-turn-outcome[data-kind="${kind}"]`);
+
+test.describe('A chat turn of only tool calls and how it ended (COR-2725)', () => {
+  /**
+   * A refusal is news only if it can be read: its line ends above the composer and the fade at the
+   * transcript's end (24 pixels of it), the controls it was pressed on start under the header, and
+   * those controls stand above their line. Read from one layout, and polled while the transcript
+   * settles after a resize.
+   */
+  const expectRefusalInView = async (shown: Page): Promise<void> => {
+    await expect(async () => {
+      const { timeline, composer, header, controls, line } = await readBoxes(shown, {
+        timeline: shown.locator('.chat-timeline'),
+        composer: shown.locator('.chat-input-area'),
+        header: shown.locator('[data-testid="chat-header"]'),
+        controls: toolOnlyOutcome(shown, 'stopped'),
+        line: transcript(shown).locator('.chat-turn-command-failure'),
+      });
+      const readableEnd = Math.min(timeline.y + timeline.height - 24, composer.y);
+      expect(line.y + line.height).toBeLessThanOrEqual(readableEnd + 1);
+      expect(controls.y).toBeGreaterThanOrEqual(header.y + header.height - 1);
+      expect(controls.y + controls.height).toBeLessThanOrEqual(line.y + 1);
+    }).toPass();
+  };
+
+  test('stopped by the person: one pill after the steps with Continue and Discard, and no status line', async ({
+    page,
+    request,
+  }) => {
+    await openToolOnlyTurn(page, request, { run: 'canceled' });
+    const stopped = toolOnlyOutcome(page, 'stopped');
+    await expect(stopped.getByRole('button', { name: 'Continue' })).toBeVisible();
+    await expect(stopped.getByRole('button', { name: 'Discard' })).toBeVisible();
+    await expect(page.locator('.chat-turn-outcome')).toHaveCount(1);
+    await expect(transcript(page).locator('.chat-note')).toHaveCount(0);
+    await expect(rail(page)).not.toContainText('Run finished, no reply');
+    await captureForDesignReviewWithPhone(page, {
+      route: '/chats/:chat',
+      state: 'tool-only turn stopped',
+      source: SOURCE,
+    });
+  });
+
+  test('failed: one danger alert after the steps with its cause, Retry and Why it failed', async ({
+    page,
+    request,
+  }) => {
+    await openToolOnlyTurn(page, request, { run: 'failed' });
+    const failed = toolOnlyOutcome(page, 'failed');
+    await expect(failed).toContainText('Failed before an answer.');
+    await expect(failed.getByRole('button', { name: 'Retry' })).toBeVisible();
+    await expect(page.locator('.chat-turn-outcome')).toHaveCount(1);
+    await expect(transcript(page).locator('.chat-note')).toHaveCount(0);
+    await captureForDesignReviewWithPhone(page, {
+      route: '/chats/:chat',
+      state: 'tool-only turn failed',
+      source: SOURCE,
+    });
+  });
+
+  test('reconnecting: the connection notice by the composer says so once, with Retry now', async ({
+    page,
+    request,
+    pageErrors,
+  }) => {
+    // The test drops the run's stream on purpose, and the page's retries of it are reset: the reports
+    // are the cause the test made, for this chat's run URL alone.
+    const runUrl = `/ag-ui/threads/${ENDED_ON_TOOL_CALL_THREAD}/run`;
+    pageErrors.expectEvery({
+      pattern: new RegExp(`^request failed: GET .*${runUrl} \\(net::ERR_CONNECTION_RESET\\)$`),
+      reason: 'the test drops the run stream, so the page’s retries of it are reset',
+    });
+    pageErrors.expectEvery({
+      pattern: new RegExp(
+        `^console error: Failed to load resource: net::ERR_CONNECTION_RESET \\(.*${runUrl}`,
+      ),
+      reason: 'the test drops the run stream, so Chromium logs each reset retry',
+    });
+    await openToolOnlyTurn(page, request, { dropped: true });
+    const notice = page.locator('.chat-connection-notice');
+    await expect(notice).toHaveCount(1);
+    await expect(notice).toContainText('Connection lost. Reconnecting');
+    await expect(notice.getByRole('button', { name: 'Retry now' })).toBeVisible();
+    await expect(page.locator('.chat-turn-outcome')).toHaveCount(0);
+    // The run is still going, so the title and the chat's row in the list both say Running: one
+    // word from one fact, the Bureau's, beside the notice that the page lost its stream.
+    await expect(page.locator('[data-testid="chat-header"]')).toContainText('Running');
+    await expect(page.locator('[data-testid="chat-header"]')).not.toContainText('Done');
+    await expect(
+      page
+        .locator(`[data-chat="${ENDED_ON_TOOL_CALL_THREAD}"]`)
+        .getByText('Running', { exact: true }),
+    ).toBeVisible();
+    await captureForDesignReviewWithPhone(page, {
+      route: '/chats/:chat',
+      state: 'tool-only turn reconnecting',
+      source: SOURCE,
+    });
+  });
+
+  test('reconnecting: a read of the run by the page about to be replaced spends nothing of the dropped stub', async ({
+    page,
+    request,
+    pageErrors,
+  }) => {
+    // The interleaving the shard run showed: the first page, opened with the record saying the run
+    // is going, reads the run after the stub is in place and before the reload. That read used to
+    // spend the stub's one good stream, the reloaded page's own attach was reset, and the page said
+    // "Did not answer" with no "Connection lost" notice.
+    const runUrl = `/ag-ui/threads/${ENDED_ON_TOOL_CALL_THREAD}/run`;
+    pageErrors.expectEvery({
+      pattern: new RegExp(`^request failed: GET .*${runUrl} \\(net::ERR_CONNECTION_RESET\\)$`),
+      reason: 'the test drops the run stream, so the page’s retries of it are reset',
+    });
+    pageErrors.expectEvery({
+      pattern: new RegExp(
+        `^console error: Failed to load resource: net::ERR_CONNECTION_RESET \\(.*${runUrl}`,
+      ),
+      reason: 'the test drops the run stream, so Chromium logs each reset retry',
+    });
+    let beforeTheReload = 0;
+    await openToolOnlyTurn(page, request, {
+      dropped: true,
+      beforeReload: async (replaced) => {
+        beforeTheReload = await replaced.evaluate(async (url) => {
+          const response = await fetch(url, { headers: { accept: 'text/event-stream' } }).catch(
+            () => undefined,
+          );
+          await response?.text().catch(() => undefined);
+          return response === undefined ? 0 : 1;
+        }, `/bureau${runUrl}`);
+      },
+    });
+    // The read happened (or was reset by the host's own answer), and the reloaded page still has the
+    // stub's good stream: it reconnects, and says so once.
+    expect(beforeTheReload).toBeGreaterThanOrEqual(0);
+    await expect(page.locator('.chat-connection-notice')).toHaveCount(1);
+    await expect(page.locator('.chat-connection-notice')).toContainText(
+      'Connection lost. Reconnecting',
+    );
+  });
+
+  test('a message typed after the steps joins the turn, and the outcome stands before it', async ({
+    page,
+    request,
+  }) => {
+    await openToolOnlyTurn(page, request, { run: 'canceled', followUp: true });
+    const stopped = toolOnlyOutcome(page, 'stopped');
+    await expect(stopped).toBeVisible();
+    const typed = transcript(page).locator(`[data-message-id="${FOLLOW_UP_ROW.id}"]`);
+    await expect(typed).toBeVisible();
+    const { outcome, after } = await readBoxes(page, { outcome: stopped, after: typed });
+    expect(outcome.y).toBeLessThan(after.y);
+    await captureForDesignReviewWithPhone(page, {
+      route: '/chats/:chat',
+      state: 'outcome before a trailing follow-up',
+      source: SOURCE,
+    });
+  });
+
+  test('Discard removes the turn: the person’s message alone, with the plain line that says why', async ({
+    page,
+    request,
+  }) => {
+    const { commands } = await openToolOnlyTurn(page, request, {
+      run: 'canceled',
+      command: 'removes',
+    });
+    await toolOnlyOutcome(page, 'stopped').getByRole('button', { name: 'Discard' }).click();
+    await expect(page.locator('.chat-turn-outcome')).toHaveCount(0);
+    await expect(transcript(page).getByText('The run was stopped.')).toBeVisible();
+    // The run stays stopped, so the title says Stopped as the list does, and the strip stays out.
+    await expect(page.locator('[data-testid="chat-header"]')).toContainText('Stopped');
+    await expect(page.locator('.weft-chat-strip')).toHaveCount(0);
+    expect(commands).toEqual(['bureau.contexts.discardturn']);
+    await captureForDesignReviewWithPhone(page, {
+      route: '/chats/:chat',
+      state: 'stopped tool-only turn after Discard',
+      source: SOURCE,
+    });
+  });
+
+  test('a Discard the Bureau refuses is said once, on the turn, and the controls come back', async ({
+    page,
+    request,
+  }) => {
+    await openToolOnlyTurn(page, request, { run: 'canceled', command: 'refuses' });
+    const stopped = toolOnlyOutcome(page, 'stopped');
+    await stopped.getByRole('button', { name: 'Discard' }).click();
+    const said = transcript(page).locator('.chat-turn-command-failure');
+    await expect(said).toHaveCount(1);
+    // A turn of only tool calls wrote no reply, so the line names none.
+    await expect(said).toContainText('The stopped turn wasn’t discarded. Try again.');
+    await expect(stopped.getByRole('button', { name: 'Discard' })).toBeEnabled();
+    await expect(stopped.getByRole('button', { name: 'Continue' })).toBeEnabled();
+    await captureForDesignReviewWithPhone(page, {
+      route: '/chats/:chat',
+      state: 'refused command said once on the turn',
+      source: SOURCE,
+      ready: expectRefusalInView,
+    });
+  });
+
+  test.describe('on a phone', () => {
+    test.use({ hasTouch: true, viewport: { width: 375, height: 812 } });
+
+    test('a refused Discard stays in view, and still does when the window shrinks to 320 by 640', async ({
+      page,
+      request,
+    }) => {
+      await openToolOnlyTurn(page, request, { run: 'canceled', command: 'refuses' });
+      const stopped = toolOnlyOutcome(page, 'stopped');
+      // The tool row is 44 pixels tall under a coarse pointer.
+      await expect(stopped.getByRole('button', { name: 'Discard' })).toBeVisible();
+      await stopped.getByRole('button', { name: 'Discard' }).click();
+      await expect(transcript(page).locator('.chat-turn-command-failure')).toHaveCount(1);
+      await expectRefusalInView(page);
+      await page.setViewportSize({ width: 320, height: 640 });
+      await expectRefusalInView(page);
+    });
+  });
+
+  test('a command under way: its control is busy and the turn’s other control is held', async ({
+    page,
+    request,
+  }) => {
+    const { release } = await openToolOnlyTurn(page, request, {
+      run: 'canceled',
+      command: 'holds',
+    });
+    const stopped = toolOnlyOutcome(page, 'stopped');
+    await stopped.getByRole('button', { name: 'Continue' }).click();
+    await expect(stopped.getByRole('button', { name: 'Continue' })).toHaveAttribute(
+      'aria-busy',
+      'true',
+    );
+    await expect(stopped.getByRole('button', { name: 'Discard' })).toBeDisabled();
+    // At every width the busy control rests fully above the composer, so the capture shows it.
+    const busyAboveComposer = async (shown: Page): Promise<void> => {
+      const busy = toolOnlyOutcome(shown, 'stopped').getByRole('button', { name: 'Continue' });
+      await busy.scrollIntoViewIfNeeded();
+      await expect(busy).toHaveAttribute('aria-busy', 'true');
+      await expect(busy).toBeInViewport({ ratio: 1 });
+      const { control, composer } = await readBoxes(shown, {
+        control: busy,
+        composer: shown.locator('.chat-input-area'),
+      });
+      expect(control.y + control.height).toBeLessThanOrEqual(composer.y + 1);
+    };
+    await busyAboveComposer(page);
+    await captureForDesignReviewWithPhone(page, {
+      route: '/chats/:chat',
+      state: 'command under way with the turn held',
+      source: SOURCE,
+      ready: busyAboveComposer,
+    });
+    release();
   });
 });

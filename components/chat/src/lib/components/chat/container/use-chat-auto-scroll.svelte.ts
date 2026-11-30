@@ -1,5 +1,12 @@
 import { tick, untrack } from 'svelte';
 import type { Message } from '../conversation-model.ts';
+import { heldApprovalLayoutChanged } from './chat-approval-review.ts';
+import { commandFailureHeld } from './command-failure-reveal.ts';
+import {
+  keepPinnedThroughResize,
+  startSideRest,
+  type PinnedThroughResize,
+} from './keep-pinned-through-resize.ts';
 import { isAtBottom as checkIsAtBottom } from './scroll-utilities.ts';
 import type { useChatHistoryLifecycle } from './use-chat-history-lifecycle.svelte.ts';
 import type { useChatHistoryRestoration } from './use-chat-history-restoration.svelte.ts';
@@ -28,10 +35,36 @@ export interface UseChatAutoScrollOptions {
   getHistoryLifecycle: () => AutoScrollHistoryLifecycle;
   getHistoryRestoration: () => AutoScrollHistoryRestoration;
   getIsEditing: () => boolean;
+  /**
+   * Whether a row resting at the end of the reading box is clear of the transcript's end fade:
+   * true where the fade is a mask (the stylesheet keeps the fade's size clear) or nothing fades,
+   * false where an overlay fades the end with no room kept clear (the default surface with
+   * `scrollFadeVisible`), where the transcript rests at its true end.
+   */
+  getStartSideRestAllowed: () => boolean;
 }
 
 export interface UseChatAutoScrollReturn {
   resetPrependSuppression(): void;
+  /**
+   * Where `viewport` rests now: the smallest scroll that clears its last row, or its true end where
+   * it cannot rest from its start. Jump to latest lands here, so it rests where every other rest
+   * does and a reply that streams after it moves the transcript on and never back.
+   */
+  restingTop(viewport: HTMLElement): number;
+  /**
+   * The page scrolled the transcript itself (Jump to latest): that scroll is not a person taking
+   * the transcript to its end, whatever they pressed to ask for it.
+   */
+  pageScrolled(): void;
+  /**
+   * Whether the page keeps the transcript where it rests: nobody has taken it away
+   * (`keepPinnedThroughResize`), and nothing stops the page resting it again as it grows (no
+   * message yet, earlier messages put before a reader, a refusal kept in view, history loading, a
+   * person editing, a scroll the person started). The control that jumps to the latest message is
+   * not offered then: the reader is at the latest, and stays there.
+   */
+  resting(): boolean;
 }
 
 type TranscriptGrowth = {
@@ -49,6 +82,8 @@ export function useChatAutoScroll(options: UseChatAutoScrollOptions): UseChatAut
   let previousLastMessageId = untrack(() => options.getMessages().at(-1)?.id);
   let previousVirtualExtent: number | null = null;
   let prependSuppressed = false;
+  // The record of where the transcript that is mounted now rests (`keepPinnedThroughResize`).
+  let pin: PinnedThroughResize | null = null;
 
   const resetPrependSuppression = (): void => {
     prependSuppressed = false;
@@ -96,6 +131,11 @@ export function useChatAutoScroll(options: UseChatAutoScrollOptions): UseChatAut
     virtualizer.scrollToOffset(virtualizer.scrollSize, { behavior: 'instant' });
   };
 
+  // Rests the transcript where the layout as it is now says it rests: from its start, at the
+  // smallest scroll that clears its last row, or at its true end where it cannot rest from its
+  // start (an overlay fades the end, the transcript is virtualized, no row is laid out). A message
+  // that arrives and a layout that changes both come here, so the same rows in the same box rest
+  // in the same place whichever came first, and every rest is recorded.
   const applyBottomCorrection = (): void => {
     const viewport = options.getViewport();
     if (!viewport) return;
@@ -110,12 +150,24 @@ export function useChatAutoScroll(options: UseChatAutoScrollOptions): UseChatAut
       return;
     }
     if (options.getScrollState().isUserScrolling) return;
+    // A waiting approval's arrival placement rests the transcript by its own rule: it is told to
+    // place the approval again, against what has arrived.
+    if (heldApprovalLayoutChanged(viewport)) return;
     if (options.getIsVirtualized()) {
       correctVirtualizedViewport(viewport);
+      pin?.rested();
       return;
     }
-    viewport.scrollTo({ top: viewport.scrollHeight, behavior: 'instant' });
+    // A transcript a person took to its true end is theirs there: it is followed to its end.
+    const top = pin?.takenToEnd() === true ? viewport.scrollHeight : restingTop(viewport);
+    viewport.scrollTo({ top, behavior: 'instant' });
+    pin?.rested();
   };
+
+  const restingTop = (viewport: HTMLElement): number =>
+    (!options.getIsVirtualized() && options.getStartSideRestAllowed()
+      ? startSideRest(viewport)
+      : null) ?? viewport.scrollHeight;
 
   const scheduleBottomCorrection = (isTranscriptAppend: boolean): (() => void) => {
     let cancelled = false;
@@ -190,5 +242,56 @@ export function useChatAutoScroll(options: UseChatAutoScrollOptions): UseChatAut
     return undefined;
   });
 
-  return { resetPrependSuppression };
+  // The transcript is rested again whenever its layout changes with no message arriving: its own
+  // box (a notice that grows the composer, a keyboard, a smaller window) or the box of any row (a
+  // panel that sizes itself after it loads, highlighted code, a font, an image).
+  $effect(() => {
+    const viewport = options.getViewport();
+    if (!viewport) return undefined;
+    const kept = keepPinnedThroughResize(
+      viewport,
+      () => {
+        // An empty or welcome transcript has no last row to rest on: it is never moved.
+        if (options.getMessages().length === 0) return;
+        // Earlier messages were put before a transcript that was not at its end: the rows that
+        // changed are the ones a person is reading, and their place is kept, as a message's own
+        // correction keeps it.
+        if (prependSuppressed) return;
+        // A refusal being kept in view rests the transcript itself (`commandFailureHeld`).
+        if (commandFailureHeld(viewport)) return;
+        applyBottomCorrection();
+      },
+      // A waiting approval's placement holds the transcript wherever it left it: it is told of
+      // every change to the layout, whether or not the transcript is where the pin would rest it,
+      // and places the approval again in the same frame. A refusal kept in view comes first, as it
+      // does for the pin.
+      () => !commandFailureHeld(viewport) && heldApprovalLayoutChanged(viewport),
+    );
+    pin = kept;
+    return () => {
+      kept.stop();
+      if (pin === kept) pin = null;
+    };
+  });
+
+  const resting = (): boolean => {
+    const viewport = options.getViewport();
+    if (!viewport || pin?.following() !== true) return false;
+    if (options.getMessages().length === 0 || prependSuppressed) return false;
+    if (commandFailureHeld(viewport)) return false;
+    if (
+      options.getHistoryLifecycle().pending ||
+      options.getHistoryRestoration().historyAnchorMessageId !== null
+    ) {
+      return false;
+    }
+    return !options.getIsEditing() && !options.getScrollState().isUserScrolling;
+  };
+
+  return {
+    resetPrependSuppression,
+    restingTop,
+    pageScrolled: () => pin?.pageScrolled(),
+    resting,
+  };
 }

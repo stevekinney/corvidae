@@ -226,6 +226,30 @@ async function expectApprovalTitleInView(page: Page): Promise<void> {
     .toBe(true);
 }
 
+/**
+ * Chat's arrival placement of the waiting approval has settled: the row that labels it rests on or
+ * below the header's line (the transcript's reading box starts there, under the header laid over its
+ * start), not under the header.
+ */
+async function expectApprovalPlaced(page: Page): Promise<void> {
+  const row = page.locator('[data-cinder-tool-call-row]').filter({ hasText: 'Issue refund' });
+  const transcript = page.locator('.chat-timeline').first();
+  await expect
+    .poll(async () => {
+      // A poll that throws would not retry, so a missing element is "not yet", as above.
+      const boxes = await readBoxes(page, { rowBox: row.first(), transcriptBox: transcript }).catch(
+        () => null,
+      );
+      if (boxes === null) return false;
+      const padding = await transcript.evaluate((element) =>
+        Number.parseFloat(getComputedStyle(element).scrollPaddingTop),
+      );
+      const line = boxes.transcriptBox.y + (Number.isFinite(padding) ? padding : 0);
+      return boxes.rowBox.y >= line - 1;
+    })
+    .toBe(true);
+}
+
 test.describe('Chat on a phone (04y, 06l, 06m)', () => {
   // A button's 44px hit area exists only under a coarse pointer, so the phone is a touch phone.
   test.use({ hasTouch: true, isMobile: true });
@@ -236,7 +260,22 @@ test.describe('Chat on a phone (04y, 06l, 06m)', () => {
     await open(page, 320, `/chats/${SAMPLE_WORLD_THREADS.refund}`, 640);
     const approval = page.locator('[data-approval-decision]');
     await expect(approval.getByRole('button', { name: 'Approve', exact: true })).toBeVisible();
-    await approval.getByRole('button', { name: 'Review in deck' }).click();
+    // The waiting row's label rests on the header's line, not under it.
+    await expectApprovalPlaced(page);
+    // The deck is opened as a press opens it, with the button focused and clicked, and with no
+    // pointer. A pointer's press does two things to the transcript behind the deck that are no
+    // part of what this test and its frames are about: it first scrolls the button clear of the
+    // transcript's end padding, by 18.5px, and then ends the approval's placement where that left
+    // it. Whether the placement had put the card back in between depended on what else was
+    // settling, so the frames came out in one of two places (the waiting row at 116 or at 135).
+    // With no press the placement holds the transcript throughout, and the card is where its rule
+    // puts it, as in every other frame of this chat at this size.
+    await approval
+      .getByRole('button', { name: 'Review in deck' })
+      .evaluate((button: HTMLElement) => {
+        button.focus({ preventScroll: true });
+        button.click();
+      });
     const deck = page.getByRole('dialog', { name: 'Review tool approval' });
     const irreversible = deck.getByText('Approval can’t be undone.', { exact: true });
     await expect(deck).toContainText('Refund order 4471 for $42.00?');

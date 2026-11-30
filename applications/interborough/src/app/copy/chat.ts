@@ -209,8 +209,6 @@ export const CHAT_COPY = {
     expiredBeforeDecision: 'Expired before a decision was made.',
     /** The row of a call whose approval no run waits on any more, though nobody decided it. */
     noLongerWaiting: 'No longer waiting',
-    /** The rail's end state for a turn that ended on a tool call, so it does not look hung. */
-    runFinishedNoReply: 'Run finished, no reply',
     /**
      * How a decided approval is worded on the rail and under the call: "Approved by you 10:33 AM",
      * and, for one decided on a page that is not this one, "Approved by you in Reviews 10:46 AM".
@@ -248,6 +246,11 @@ export const CHAT_COPY = {
    */
   stopLine: {
     partway: (cause: string): string => `The reply stopped partway: ${cause}.`,
+    /**
+     * For a turn that made its steps and wrote no reply at all: the cause alone, since the alert's
+     * heading ("Failed before an answer.") already says where the run was.
+     */
+    beforeAnswer: (cause: string): string => `${cause.charAt(0).toUpperCase()}${cause.slice(1)}.`,
     whileRunning: (tool: string, cause: string): string =>
       `The reply stopped while ${tool} was running: ${cause}.`,
     /** Added for an interrupted tool that only reads. */
@@ -283,9 +286,13 @@ export const CHAT_COPY = {
   /** Actions on a terminal stopped turn (COR-2437). */
   discardTurn: {
     failed: 'The stopped reply wasn’t discarded. Try again.',
+    /** For a turn that wrote no reply, only steps. */
+    failedBeforeAnswer: 'The stopped turn wasn’t discarded. Try again.',
   },
   resumeTurn: {
     failed: 'The stopped reply couldn’t continue. Try again.',
+    /** For a turn that wrote no reply, only steps. */
+    failedBeforeAnswer: 'The stopped turn couldn’t continue. Try again.',
   },
   /** The host-owned answer replacement action. */
   regeneration: {
@@ -604,6 +611,8 @@ export const CHAT_COPY = {
     waiting: 'Waiting on you',
     running: 'Running',
     failed: 'Failed',
+    /** The last turn is one the person stopped, which says so on its own row. */
+    stopped: 'Stopped',
     ended: 'Ended',
     done: 'Done',
   },

@@ -21,7 +21,7 @@
   import { chatsWithFailedRun, recentTasksQuery } from '../../lib/recent-tasks.ts';
   import { router } from '../../lib/router.svelte.ts';
   import { listIsClear } from '../../lib/worth-showing.ts';
-  import { pendingQuestions, waitingChatIds } from '../chat/session-groups.ts';
+  import { chatsWithStoppedRun, pendingQuestions, waitingChatIds } from '../chat/session-groups.ts';
   import { bureauReviewsQuery } from '../reviews/reviews-data.ts';
   import { useMinuteClock } from './home-clock.svelte.ts';
   import HomeCard from './home-card.svelte';
@@ -44,6 +44,7 @@
       undefined,
       // Waiting on you as the chat list and the chat itself say it (COR-2438).
       new Set(waitingChatIds(reviews.data ?? [])),
+      chatsWithStoppedRun(tasks.data?.tasks ?? []),
     ),
   );
 </script>

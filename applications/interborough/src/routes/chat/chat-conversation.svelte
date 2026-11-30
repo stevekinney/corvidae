@@ -67,10 +67,15 @@
     ChatQuestion,
     classifyQuestion,
     createConversationHistory,
+    DEFAULT_TURN_LABELS,
+    holdApprovalPlacement,
     McpApp,
     resolveMessageNotes,
+    resolveTurnOutcome,
+    turnStateOf as turnStateFromOutcome,
     type ChatAvailability,
     type ChatRowContext,
+    type ChatTurnLabels,
     type ChatTurnState,
     type QuestionKind,
     type MessageNoteInfo,
@@ -175,7 +180,6 @@
   import type { DecisionContext } from './approval-decision-words.ts';
   import { editForkPoint, lastBranchPoint } from './edit-fork.ts';
   import { composerStatusOf } from './composer-state.ts';
-  import { lastAssistantId, lastTurnStop, turnStateOf, withoutStopLine } from './turn-states.ts';
   import { draftTime, forgetChatDraft, readChatDraft, writeChatDraft } from './chat-drafts.ts';
   import { changeSetting, type SteerNotices } from './steer-change.ts';
   import ModelPicker from './model-picker.svelte';
@@ -198,6 +202,7 @@
   } from './tool-activity.ts';
   import { stoppedRunIdOf } from './event-notes.ts';
   import { failedStopNoteId, withEndedLine, withStopLine } from './stop-line.ts';
+  import { settledStatusWord } from './session-groups.ts';
   import ToolCalls from './tool-calls.svelte';
   import { lapsedChats } from './lapsed-chats.svelte.ts';
   import SessionTasks from './session-tasks.svelte';
@@ -691,6 +696,7 @@
       connectHref: router.href('/settings/models'),
       newChatHref: router.href('/chats/new'),
       reconnectAttempt: session.reconnectAttempt,
+      reconnectOnTurn: reconnectOnTurn(),
       restoredDraft:
         restoredDraftAt === undefined
           ? undefined
@@ -1008,8 +1014,18 @@
   let placedApprovalRow: HTMLElement | undefined;
   const approvalPlacement = createApprovalPlacement(() => {
     if (placedApprovalRow?.isConnected) bringApprovalIntoView(placedApprovalRow);
-  });
+  }, holdApprovalPlacement);
   onDestroy(() => approvalPlacement.release());
+
+  // A command that answers after the person left this chat says nothing: its toast would land over
+  // the chat they went to (COR-2725).
+  let left = false;
+  onDestroy(() => {
+    left = true;
+  });
+  function warnUnlessLeft(text: string): void {
+    if (!left) showToast(text, { variant: 'warning', duration: 0 });
+  }
 
   /** Scrolls the first approval's row into view and focuses it, once it is drawn. */
   async function focusApproval(): Promise<void> {
@@ -1144,10 +1160,35 @@
       ),
     ),
   );
-  // Chat owns the terminal turn presentation, so its source stop line is removed only for the
-  // last settled turn. Earlier failures keep their recorded note in the transcript.
-  const lastStop = $derived(session.streaming ? undefined : lastTurnStop(lined));
-  const shown = $derived(withoutStopLine(lined, lastStop));
+  let reconnectNow = $state(Date.now());
+  $effect(() => {
+    if (session.reconnectSchedule === undefined) return;
+    reconnectNow = Date.now();
+    // The reconnect countdown is a local display that advances once per second.
+    // poll-reason: clock
+    const timer = setInterval(() => (reconnectNow = Date.now()), 1000);
+    return () => clearInterval(timer);
+  });
+  // Chat owns the last turn's outcome (a dropped stream, a stop, a failure partway, no answer at
+  // all) and removes the stop line it draws as that state. The page supplies only what the Bureau
+  // says: whether a run is going, the retry its stream waits on, and whether something else (an
+  // approval, a question, a failure shown above) holds the turn. Earlier failures keep their
+  // recorded note in the transcript.
+  const outcome = $derived(
+    resolveTurnOutcome(lined, {
+      running: session.streaming,
+      reconnect: session.reconnectSchedule,
+      now: reconnectNow,
+      holding: turnHeld(),
+    }),
+  );
+  const lastStop = $derived(outcome.stop);
+  const shown = $derived(outcome.conversation);
+  // A dropped run says it once, on its turn: with the retry and its countdown. The composer does not
+  // count the attempts again and the failure the drop left does not stand above the chat.
+  function reconnectOnTurn(): boolean {
+    return outcome.assistantId !== undefined && outcome.state?.kind === 'reconnecting';
+  }
   const currentTurnMessageIds = $derived(new Set(shown.ids.slice(lastTurnStart(shown))));
   const failedTurnExplanation = $derived.by(() => {
     if (readOnly || lastStop?.state.kind !== 'failed') return undefined;
@@ -1160,49 +1201,44 @@
         };
   });
 
-  // The status line Retry is offered beside: the last turn's, when its run failed. A failed attempt
-  // of an earlier turn keeps its line (row 20b) with nothing beside it, since Retry runs the last
-  // turn again.
+  // The status line Retry is offered beside: the last turn's, when its run failed before it made a
+  // single step, so the turn is the person's message alone and Chat has no turn to draw the outcome
+  // on. Every other last turn's stop is Chat's (`outcome`). A failed attempt of an earlier turn
+  // keeps its line (row 20b) with nothing beside it, since Retry runs the last turn again.
   const retryNoteId = $derived(readOnly ? undefined : failedStopNoteId(shown));
-  const lastAssistant = $derived(lastAssistantId(shown));
-  let reconnectNow = $state(Date.now());
-  $effect(() => {
-    if (session.reconnectSchedule === undefined) return;
-    reconnectNow = Date.now();
-    // The reconnect countdown is a local display that advances once per second.
-    // poll-reason: clock
-    const timer = setInterval(() => (reconnectNow = Date.now()), 1000);
-    return () => clearInterval(timer);
-  });
   function turnState(message: Message): ChatTurnState | undefined {
-    const state = turnStateOf(message, {
-      reconnect: session.reconnectSchedule,
-      lastAssistantId: lastAssistant,
-      now: reconnectNow,
-      stop: lastStop?.state,
-    });
+    const state = turnStateFromOutcome(outcome, message);
     return state?.kind === 'failed' && failedTurnExplanation !== undefined
       ? { ...state, explanationLink: failedTurnExplanation }
       : state;
   }
 
   const discardableRun = $derived(
-    !readOnly && lastStop?.state.kind === 'stopped' && lastAssistant !== undefined
-      ? replyStepOf(lastAssistant)?.runId
+    !readOnly && lastStop?.state.kind === 'stopped' && outcome.rowId !== undefined
+      ? parseStepRowIdentifier(outcome.rowId)?.runId
       : undefined,
   );
-  async function discardTurn(): Promise<void> {
-    if (discardableRun === undefined) return;
-    if (!(await session.discardTurn(discardableRun))) {
-      showToast(CHAT_COPY.discardTurn.failed, { variant: 'danger', duration: 0 });
-    }
+  // Discard and Continue answer Chat whether the Bureau took them: Chat holds the turn's controls
+  // while one runs, says a refusal once on the turn in these words, and ignores an answer that
+  // arrives after this chat was left.
+  async function discardTurn(): Promise<boolean> {
+    return discardableRun !== undefined && (await session.discardTurn(discardableRun));
   }
-  async function resumeTurn(): Promise<void> {
-    if (discardableRun === undefined) return;
-    if (!(await session.resumeTurn(discardableRun))) {
-      showToast(CHAT_COPY.resumeTurn.failed, { variant: 'danger', duration: 0 });
-    }
+  async function resumeTurn(): Promise<boolean> {
+    return discardableRun !== undefined && (await session.resumeTurn(discardableRun));
   }
+  const turnLabels: Partial<ChatTurnLabels> = {
+    commandFailed: (command, beforeAnswer) =>
+      command === 'discard'
+        ? beforeAnswer
+          ? CHAT_COPY.discardTurn.failedBeforeAnswer
+          : CHAT_COPY.discardTurn.failed
+        : command === 'continue'
+          ? beforeAnswer
+            ? CHAT_COPY.resumeTurn.failedBeforeAnswer
+            : CHAT_COPY.resumeTurn.failed
+          : DEFAULT_TURN_LABELS.commandFailed(command, beforeAnswer),
+  };
 
   // The messages that offer a branch. A run that is going, or that the page is still reading, has
   // not finished its last message.
@@ -1254,10 +1290,7 @@
         notices: SETTINGS.permissionNotices,
       });
       if (!result.applied) {
-        showToast(result.notice ?? SETTINGS.permissionNotices.notChanged, {
-          variant: 'warning',
-          duration: 0,
-        });
+        warnUnlessLeft(result.notice ?? SETTINGS.permissionNotices.notChanged);
         return;
       }
       const onChanges = SETTINGS.permissionOptions.find((entry) => entry.value === 'on-changes');
@@ -1330,10 +1363,7 @@
         notices: SETTINGS.permissionNotices,
       });
       if (!result.applied) {
-        showToast(result.notice ?? SETTINGS.permissionNotices.notChanged, {
-          variant: 'warning',
-          duration: 0,
-        });
+        warnUnlessLeft(result.notice ?? SETTINGS.permissionNotices.notChanged);
         return;
       }
       const onChanges = SETTINGS.permissionOptions.find((option) => option.value === 'on-changes');
@@ -1716,31 +1746,19 @@
   // message that never got an answer is marked "Not sent".
   const failureShownInTranscript = $derived(
     retryNoteId !== undefined ||
+      reconnectOnTurn() ||
       (session.failureWasTransport &&
         Object.values(session.conversation.messages).some(
           (row) => row.metadata['_deliveryStatus'] === 'failed',
         )),
   );
-  // The last row the transcript draws: a row that only carries a call's answer is drawn under the
-  // call's own row, so it does not count, and a turn that ends on a call ends on the call's row.
-  const lastRowId = $derived(
-    shown.ids.findLast((rowId) => {
-      const row = shown.messages[rowId];
-      return row?.hidden === false && row.toolResult === undefined;
-    }),
-  );
-  /** Whether a group of calls is the end of a turn that finished with no reply, so its rail closes with the run's end state. */
-  function endsTheTurn(group: {
-    readonly entries: readonly { readonly state: string }[];
-    readonly messageIds: readonly string[];
-  }): boolean {
+  // Something other than the stream holds the last turn, so it has not finished: a run the Bureau
+  // still reports going, an approval or a question waiting, or a failure shown above the chat.
+  // A function, read inside the derived values that decide the outcome, which come before the
+  // approvals and questions it reads.
+  function turnHeld(): boolean {
     return (
-      !runGoing &&
-      approvals.length === 0 &&
-      shownRequests.length === 0 &&
-      session.failure === undefined &&
-      group.messageIds.at(-1) === lastRowId &&
-      group.entries.every((entry) => entry.state === 'done' || entry.state === 'denied')
+      runGoing || approvals.length > 0 || shownRequests.length > 0 || session.failure !== undefined
     );
   }
   // The Bureau's time, which a running call's duration counts to. It moves only while a call runs,
@@ -1838,6 +1856,8 @@
       untrack(() => lapsedChats.delete(sessionId));
     }
   });
+  /** Whether the chat's latest run stopped without failing, as the runs say; `undefined` until read. */
+  let latestRunStopped = $state<boolean | undefined>();
   const chatStatus = $derived.by(() => {
     if (choosing || Object.keys(session.conversation.messages).length === 0) return undefined;
     if (endedByRestart) return CHAT_COPY.status.ended;
@@ -1845,16 +1865,22 @@
     if (runGoing && !parkedOnLapsed) return CHAT_COPY.status.running;
     // `shown` intentionally removes the canonical stopped/failed line once its richer outcome
     // row owns it. Keep the title state attached to that durable stop, not that filtered view.
-    if (lastStop?.state.kind === 'failed' || retryNoteId !== undefined)
-      return CHAT_COPY.status.failed;
-    return CHAT_COPY.status.done;
+    // The same word the chat list says for the same run (`settledStatusWord`), from the same fact:
+    // whether the latest run stopped (`chatsWithStoppedRun`), not whether this page still draws an
+    // outcome row for it: Discard removes the row and the run stays stopped. Until the runs are
+    // read, the stopped turn the page draws stands in.
+    return settledStatusWord({
+      failed: lastStop?.state.kind === 'failed' || retryNoteId !== undefined,
+      ended: false,
+      stopped: latestRunStopped ?? lastStop?.state.kind === 'stopped',
+    });
   });
   /** The Badge tone of each status word beside the title. */
   function chatStatusTone(word: string): 'warning' | 'info' | 'danger' | 'neutral' | 'success' {
     if (word === CHAT_COPY.status.waiting) return 'warning';
     if (word === CHAT_COPY.status.running) return 'info';
     if (word === CHAT_COPY.status.failed) return 'danger';
-    if (word === CHAT_COPY.status.ended) return 'neutral';
+    if (word === CHAT_COPY.status.ended || word === CHAT_COPY.status.stopped) return 'neutral';
     return 'success';
   }
   // What holds Archive back in the More menu, in the order and the words of the status: the
@@ -2515,11 +2541,15 @@
       {/if}
       <!-- The transcript already explains the current failed reply; older failed notes remain
            ordinary history, so their run summaries can still appear here. -->
-      {#if !choosing && !endedByRestart && retryNoteId === undefined && lastStop?.state.kind !== 'failed'}
+      {#if !choosing && !endedByRestart}
         <SessionTasks
           {sessionId}
           streaming={session.streaming}
           headerSaysWaiting={chatStatus === CHAT_COPY.status.waiting}
+          hidden={retryNoteId !== undefined ||
+            lastStop !== undefined ||
+            chatStatus === CHAT_COPY.status.stopped}
+          bind:latestRunStopped
         />
       {/if}
     </div>
@@ -2661,14 +2691,19 @@
           composerStatus={sharedComposerStatus ?? composerStatus}
           onComposerInput={rememberDraft}
           messageTurnState={turnState}
-          {...!readOnly ? { onRetryConnection: () => void session.reconnect() } : {}}
-          {...!readOnly && session.canRetryTurn ? { onRetryTurn: () => void retryTurn() } : {}}
-          {...!readOnly && discardableRun !== undefined && session.discarding === undefined
-            ? { onDiscardTurn: () => void discardTurn() }
+          {turnLabels}
+          turnCommands={session.turnCommands}
+          {...!readOnly
+            ? {
+                // A reconnect that finds no run to join has still done what was asked.
+                onRetryConnection: async () => {
+                  await session.reconnect();
+                },
+              }
             : {}}
-          {...!readOnly && discardableRun !== undefined && session.resuming === undefined
-            ? { onContinueTurn: () => void resumeTurn() }
-            : {}}
+          {...!readOnly && session.canRetryTurn ? { onRetryTurn: retryTurn } : {}}
+          {...!readOnly && discardableRun !== undefined ? { onDiscardTurn: discardTurn } : {}}
+          {...!readOnly && discardableRun !== undefined ? { onContinueTurn: resumeTurn } : {}}
           questionDock={dockedRequest === undefined ? undefined : hostQuestionDock}
           composerHeader={choosing && agent !== '' ? newChatHeader : undefined}
           composerLead={choosing && (fromWorkflows || agent === '' || (phone.current && moreAgents))
@@ -2804,7 +2839,6 @@
                 opensPanel={(entry) =>
                   chatToolPanelFor(entry) !== undefined &&
                   structuredResultText(entry) !== undefined}
-                endLabel={endsTheTurn(group) ? CHAT_COPY.tools.runFinishedNoReply : undefined}
                 duration={group.durationMilliseconds === undefined
                   ? undefined
                   : formatCallDuration(group.durationMilliseconds)}

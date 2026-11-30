@@ -1,5 +1,6 @@
 import { formatCountdown } from '../../../utilities/format-countdown.ts';
 import type { ToolCallRowStatus } from './tool-call-summary.ts';
+import type { TurnCommandKind } from './turn-commands.ts';
 
 /**
  * The words of a turn's outcome and of the steps under it (COR-2283), kept apart from the
@@ -47,12 +48,23 @@ export type ChatTurnLabels = {
   failedBeforeAnswer: string;
   /** What Retry keeps, when the failed state names nothing itself. Default `Retry keeps what was written so far.`. */
   retryKeeps: string;
+  /**
+   * What Retry keeps on a turn that wrote no answer, so it does not mention a reply. Default
+   * `Retry keeps the steps that finished.`.
+   */
+  retryKeepsBeforeAnswer: string;
   /** The button that runs a failed turn again. Default `Retry`. */
   retry: string;
   /** The row on a turn that finished without an answer. */
   empty: string;
   /** The button on that row that asks again. Default `Try again`. */
   tryAgain: string;
+  /**
+   * The line under a turn when a command its controls ran (`reconnect`, `retry`, `discard`,
+   * `continue` or `regenerate`) was refused or failed; `beforeAnswer` is true on a turn that wrote
+   * no answer, which a reply it never wrote cannot be named in. Default `That did not go through. Try again.`
+   */
+  commandFailed: (command: TurnCommandKind, beforeAnswer: boolean) => string;
   /** Where the step under way falls among the steps so far. Default `Step 2 of 3`. */
   stepPosition: (position: number, total: number) => string;
   /**
@@ -106,9 +118,11 @@ export const DEFAULT_TURN_LABELS: ChatTurnLabels = {
   incomplete: 'This answer is incomplete.',
   failedBeforeAnswer: 'Failed before an answer.',
   retryKeeps: 'Retry keeps what was written so far.',
+  retryKeepsBeforeAnswer: 'Retry keeps the steps that finished.',
   retry: 'Retry',
   empty: 'The agent finished without writing an answer.',
   tryAgain: 'Try again',
+  commandFailed: () => 'That did not go through. Try again.',
   stepPosition: (position, total) => `Step ${position} of ${total}`,
   stepsDone: (done, total) => `${done} of ${total} ${total === 1 ? 'step' : 'steps'}`,
   steps: (count) => `${count} ${count === 1 ? 'step' : 'steps'}`,

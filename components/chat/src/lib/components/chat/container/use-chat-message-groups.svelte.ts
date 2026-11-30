@@ -6,7 +6,9 @@
  * - Tool call pairs indexed by call ID for O(1) lookup
  */
 
+import { isFollowUpMessage } from '../builders.ts';
 import type { Message, ToolCallPair } from '../conversation-model.ts';
+import { toolEndedTurnAnchor } from '../message/turn-outcome.ts';
 import {
   CINDER_ARTIFACT_METADATA_KEY,
   CINDER_NOTES_METADATA_KEY,
@@ -124,6 +126,14 @@ export interface ChatRenderRowOptions {
    * follows directly, which is narration: the turn has no answer. Absent, no outcome moves.
    */
   deferOutcome?: (message: Message) => boolean;
+  /**
+   * Whether the outcome of a last turn with no assistant message (its run only called tools) is
+   * drawn: asked of the anchor `toolEndedTurnAnchor` makes for the turn. When it is, the outcome is
+   * the last row, after the turn's steps. Absent, none is drawn.
+   */
+  turnEndOutcome?: (anchor: Message) => boolean;
+  /** The anchor of the last turn when it has no assistant message, made from every message, not only the rows drawn. */
+  turnEndAnchor?: Message | undefined;
 }
 
 /** Return type for the message groups helper */
@@ -408,6 +418,20 @@ export function buildChatRenderRows(
   }
   flushToolCallRun();
 
+  const anchor = options?.turnEndAnchor;
+  if (anchor !== undefined && options?.turnEndOutcome?.(anchor) === true) {
+    // After the turn's last step, before what the person typed after it (and the date or unread
+    // divider that goes with that), which joined the turn but is no part of how it ended.
+    let at = rows.length;
+    for (let index = rows.length - 1; index >= 0; index -= 1) {
+      const row = rows[index]!;
+      if (row.type === 'message' && isFollowUpMessage(row.message)) at = index;
+      else if (row.type !== 'date' && row.type !== 'unread-divider') break;
+      else if (at === index + 1) at = index;
+    }
+    rows.splice(at, 0, { type: 'turn-outcome', message: anchor });
+  }
+
   if (options?.showTypingIndicator) {
     rows.push({ type: 'typing' });
   }
@@ -543,6 +567,10 @@ export function useChatMessageGroups(
     return buildChatRenderRows(messagesWithDates, {
       pendingToolCallIds: actionRequiredToolCallIds,
       ...renderOptions,
+      turnEndAnchor:
+        renderOptions?.turnEndOutcome === undefined
+          ? undefined
+          : toolEndedTurnAnchor(getMessages()),
       ungroupedToolCallIds: new Set([
         ...(renderOptions?.ungroupedToolCallIds ?? []),
         ...(options.getAnsweredToolCallIds?.() ?? []),
