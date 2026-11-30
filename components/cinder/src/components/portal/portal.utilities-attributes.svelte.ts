@@ -28,6 +28,7 @@ export function copyInheritedPortalAttributes(
     dataTheme: element.getAttribute('data-theme'),
     theme: element.getAttribute('data-cinder-theme'),
   },
+  computedDirection = true,
 ): PortalInheritedAttributes {
   const inheritedDirectionAttribute = 'data-cinder-portal-inherited-direction';
   const preservesExplicitDirection =
@@ -36,6 +37,7 @@ export function copyInheritedPortalAttributes(
     source,
     inheritAttributes && !preservesExplicitDirection,
     inheritedDirectionAttribute,
+    computedDirection,
   );
   applyDirection(
     element,
@@ -93,19 +95,22 @@ function resolveInheritedDirection(
   source: HTMLElement | null | undefined,
   shouldInherit: boolean,
   inheritedDirectionAttribute: string,
+  computedDirection: boolean,
 ): string | null | undefined {
   if (!shouldInherit || !source) return null;
   let inherited: string | null | undefined = null;
   let generatedFallback: string | null = null;
-  let computedDirection: string | null = null;
+  let computedValue: string | null = null;
   let hasComputedDirection = false;
   const readComputedDirection = () => {
     if (!hasComputedDirection) {
-      computedDirection =
-        typeof getComputedStyle === 'function' ? getComputedStyle(source).direction : null;
+      computedValue =
+        computedDirection && typeof getComputedStyle === 'function'
+          ? getComputedStyle(source).direction
+          : null;
       hasComputedDirection = true;
     }
-    return computedDirection;
+    return computedValue;
   };
   const result = scanDirectionAncestors(source, inheritedDirectionAttribute, readComputedDirection);
   inherited = result.inherited;

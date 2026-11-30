@@ -5,6 +5,7 @@ export function observeInheritedPortalAttributes(
   source: HTMLElement | null | undefined,
   inheritAttributes: boolean,
   syncAttributes: () => void,
+  computedDirection = true,
 ): (() => void) | null {
   if (!inheritAttributes || !source) return null;
   const observer =
@@ -37,14 +38,16 @@ export function observeInheritedPortalAttributes(
     for (const element of nextElements) observe(element);
   };
   rebindObservedElements();
+  // The resize and computed-direction observers only catch a computed `direction` change, and each
+  // reads computed style, so an attribute-only inheritance skips them.
   const resizeObserver =
-    typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(syncAttributes);
+    !computedDirection || typeof ResizeObserver === 'undefined'
+      ? null
+      : new ResizeObserver(syncAttributes);
   resizeObserver?.observe(source);
-  const stopObservingComputedDirection = observeComputedDirection(
-    source,
-    syncAttributes,
-    rebindObservedElements,
-  );
+  const stopObservingComputedDirection = computedDirection
+    ? observeComputedDirection(source, syncAttributes, rebindObservedElements)
+    : () => {};
   return () => {
     observer?.disconnect();
     resizeObserver?.disconnect();
