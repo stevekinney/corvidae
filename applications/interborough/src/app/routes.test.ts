@@ -227,6 +227,12 @@ describe('the route table', () => {
       expect(patterns).toContain(path);
     }
   });
+
+  test('classifies the stacked record lists for the bounded desktop measure', () => {
+    for (const pattern of ['/agents', '/workflows', '/runs', '/schedules', '/goals']) {
+      expect(routes.find((route) => route.pattern === pattern)?.kind, pattern).toBe('list');
+    }
+  });
 });
 
 describe('the capabilities route', () => {
