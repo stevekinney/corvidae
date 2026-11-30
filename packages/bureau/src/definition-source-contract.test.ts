@@ -314,7 +314,10 @@ describe('reference write compensation', () => {
     const failure = new Error('Catalog refresh failed');
     const writer = createAgentFileWriter({
       source,
-      read: async (id) => (await source.load()).find((entry) => entry.id === id),
+      read: async (id) => {
+        const entries = await source.load();
+        return entries.find((entry) => entry.id === id);
+      },
       validate: () => undefined,
       refresh: async () => {
         throw failure;
@@ -342,7 +345,10 @@ describe('reference write compensation', () => {
     const path = 'references/helper/guide.md';
     const writer = createAgentFileWriter({
       source,
-      read: async (id) => (await source.load()).find((entry) => entry.id === id),
+      read: async (id) => {
+        const entries = await source.load();
+        return entries.find((entry) => entry.id === id);
+      },
       validate: async () => {
         expect(await first.source.readSibling(path, { limit: 10 })).toEqual({ kind: 'missing' });
         expect(await second.source.readSibling(path, { limit: 10 })).toMatchObject({
