@@ -687,7 +687,8 @@ export const RUN_DETAIL_COPY = {
   sendMessage: {
     label: 'Message the run',
     field: 'Send a message',
-    send: 'Send',
+    placeholder: 'Add context the agent will see on its next step',
+    send: 'Send a message',
     sent: 'Message sent. The agent reads it at its next step.',
     failed: 'The message was not sent',
   },
