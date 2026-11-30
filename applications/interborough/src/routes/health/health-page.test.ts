@@ -14,6 +14,7 @@ import { afterEach, describe, expect, jest, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { flushSync } from 'svelte';
 
+import { ConnectionMonitor } from '../../app/connection.svelte.ts';
 import RouteOutletHarness from '../../app/shell/route-outlet.test-harness.svelte';
 import {
   installBureauStub,
@@ -40,6 +41,7 @@ import HealthCountsRow from './health-counts-row.svelte';
 
 let stub: BureauStub | undefined;
 let engine: WorkflowStub | undefined;
+const monitors: ConnectionMonitor[] = [];
 afterEach(() => {
   jest.useRealTimers();
   cleanup();
@@ -47,6 +49,7 @@ afterEach(() => {
   stub = undefined;
   engine?.restore();
   engine = undefined;
+  for (const monitor of monitors.splice(0)) monitor.dispose();
 });
 
 const AT = Date.now() - 60 * 60_000;
@@ -114,6 +117,7 @@ function open(
   handlers: Record<string, (params: Record<string, unknown>) => unknown> = {},
   passThrough = false,
   onQueryClient?: (queryClient: QueryClient) => void,
+  connection?: ConnectionMonitor,
 ) {
   stub = installBureauStub(
     {
@@ -135,6 +139,7 @@ function open(
       scopes: AUTHORIZATION_SCOPES,
       fleetEvents: new FleetEventSource({ baseUrl: 'http://weft.test' }),
       onQueryClient,
+      connection,
     },
   } as never);
 }
@@ -415,6 +420,121 @@ describe('Needs attention', () => {
     await waitFor(() => expect(card.textContent).toContain('Not available to you'));
     expect(view.queryByRole('heading', { name: 'Couldn’t load Health' })).toBeNull();
     expect(view.getByRole('heading', { level: 1, name: 'Health' })).not.toBeNull();
+  });
+});
+
+describe('connection recovery', () => {
+  test('exhausts and resumes the connection monitor that drives retained Health data', async () => {
+    let probes = 0;
+    let recovered = false;
+    const connection = new ConnectionMonitor({
+      probe: async () => {
+        probes += 1;
+        if (!recovered) throw new TypeError('Failed to fetch');
+      },
+      probeDelayMs: () => 0,
+      now: () => Date.UTC(2026, 10, 2, 16, 44),
+    });
+    monitors.push(connection);
+
+    connection.reportUnreachable();
+    await waitUntil(() => connection.stopped, { message: 'Health retries to stop' });
+    expect(probes).toBe(8);
+    expect(connection.attempt).toBe(8);
+
+    recovered = true;
+    await connection.retryNow();
+    expect(probes).toBe(9);
+    expect(connection.unreachable).toBe(false);
+    expect(connection.stopped).toBe(false);
+  });
+
+  test('keeps the loaded Overview across transport refresh failures', async () => {
+    const connection = new ConnectionMonitor({
+      probe: async () => {},
+      probeDelayMs: () => 60_000,
+    });
+    monitors.push(connection);
+    let queryClient: QueryClient | undefined;
+    const view = open(
+      '/health',
+      {},
+      false,
+      (client) => {
+        queryClient = client;
+      },
+      connection,
+    );
+    const card = await view.findByTestId('needs-attention');
+    await waitFor(() => expect(card.querySelectorAll('li')).toHaveLength(3));
+    await waitFor(() => expect(view.container.querySelectorAll('[data-activity]')).toHaveLength(3));
+
+    stub?.on('bureau.health.attention', () => {
+      throw new StubFault('Internal', 500, 'The Bureau failed.');
+    });
+    stub?.on('bureau.audit.query', () => {
+      throw new StubFault('Internal', 500, 'The audit trail failed.');
+    });
+    connection.reportUnreachable();
+    await queryClient?.invalidateQueries({ queryKey: queryKeys.bureauAttention.list() });
+    await queryClient?.invalidateQueries({ queryKey: ['health', 'activity'] });
+    await waitFor(() => expect(stub?.callsTo('bureau.health.attention')).toHaveLength(2));
+    await waitFor(() => expect(stub?.callsTo('bureau.audit.query')).toHaveLength(2));
+
+    expect(card.querySelectorAll('li')).toHaveLength(3);
+    expect(card.textContent).not.toContain('Couldn’t read what needs attention');
+    expect(
+      view.getByTestId('health-counts').querySelector('[data-count="missed"]')?.textContent,
+    ).toContain('4');
+    expect(view.container.querySelectorAll('[data-activity]')).toHaveLength(3);
+    expect(view.container.textContent).not.toContain('Couldn’t read recent activity');
+  });
+
+  test('keeps previously denied attention hidden after a later transport failure', async () => {
+    let queryClient: QueryClient | undefined;
+    const view = open('/health', {}, false, (client) => {
+      queryClient = client;
+    });
+    const card = await view.findByTestId('needs-attention');
+    await waitFor(() => expect(card.querySelectorAll('li')).toHaveLength(3));
+
+    stub?.on('bureau.health.attention', () => {
+      throw new StubFault('Forbidden', 403, 'The caller may not read Health.');
+    });
+    await queryClient?.invalidateQueries({ queryKey: queryKeys.bureauAttention.list() });
+    await waitFor(() => expect(card.textContent).toContain('Not available to you'));
+    expect(card.querySelectorAll('li')).toHaveLength(0);
+
+    stub?.on('bureau.health.attention', () => {
+      throw new StubFault('Internal', 500, 'The Bureau failed.');
+    });
+    await queryClient?.invalidateQueries({ queryKey: queryKeys.bureauAttention.list() });
+    await waitFor(() => expect(stub?.callsTo('bureau.health.attention')).toHaveLength(3));
+
+    expect(card.textContent).toContain('Not available to you');
+    expect(card.querySelectorAll('li')).toHaveLength(0);
+    const missed = view.getByTestId('health-counts').querySelector('[data-count="missed"]');
+    expect(missed?.textContent).toContain('—');
+    expect(missed?.textContent).not.toContain('4');
+  });
+
+  test('leaves an offline browser to the shell before Health has retained data', async () => {
+    const connection = new ConnectionMonitor({
+      probe: async () => {
+        throw new TypeError('Failed to fetch');
+      },
+      browserOffline: true,
+      probeDelayMs: () => 60_000,
+    });
+    monitors.push(connection);
+    const view = open('/health', {}, false, undefined, connection);
+    connection.reportUnreachable();
+    connection.stopped = true;
+    flushSync();
+
+    expect(view.queryByRole('status', { name: 'Connection: Out of date' })).toBeNull();
+    expect(view.container.querySelector('[data-cinder-preset]')).toBeNull();
+    expect(connection.bannerDrawnByPage).toBe(false);
   });
 });
 
