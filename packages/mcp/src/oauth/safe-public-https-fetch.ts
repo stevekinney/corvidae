@@ -48,6 +48,12 @@ export class ClientMetadataDocumentFetchError extends Error {
   }
 }
 
+/**
+ * A hostname lookup that returns the hostname's complete address set, as accepted by
+ * `clientMetadataDocumentFetch.lookupImpl`. The issuer validates every returned address, so an
+ * implementation must not omit any address it can resolve. `createDnsOverHttpsLookup()` returns
+ * this type.
+ */
 export type DnsLookupAllFunction = (
   hostname: string,
   options: { all: true; verbatim: true },

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'bun:test';
+import { describe, expect, it, jest } from 'bun:test';
 import type { ClientMetadataDocumentFetchDependencies } from './client-metadata-documents.ts';
 import { createDnsOverHttpsLookup } from './dns-over-https-lookup.ts';
 import { safeFetchPublicHttpsUrl } from './safe-public-https-fetch.ts';
@@ -248,18 +248,31 @@ describe('createDnsOverHttpsLookup', () => {
   });
 
   it('defaults the deadline to five seconds', async () => {
-    const { fetchImpl } = fakeDns({
-      A: () => json(answerBody([publicIpv4])),
-      AAAA: () => json(answerBody([])),
-    });
-    let signal: AbortSignal | undefined;
-    await createDnsOverHttpsLookup({
-      fetchImpl: (input, init) => {
-        signal = init?.signal ?? undefined;
-        return fetchImpl(input, init);
-      },
-    })('upstream.test', options);
-    expect(signal).toBeInstanceOf(AbortSignal);
+    jest.useFakeTimers();
+    try {
+      const fetchImpl = () => new Promise<Response>(() => {});
+      let settled = false;
+      const pending = createDnsOverHttpsLookup({ fetchImpl })('upstream.test', options).then(
+        () => {
+          settled = true;
+        },
+        () => {
+          settled = true;
+        },
+      );
+      const flush = async () => {
+        for (let tick = 0; tick < 25; tick += 1) await Promise.resolve();
+      };
+      jest.advanceTimersByTime(4_999);
+      await flush();
+      expect(settled).toBe(false);
+      jest.advanceTimersByTime(1);
+      await flush();
+      expect(settled).toBe(true);
+      await pending;
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });
 
