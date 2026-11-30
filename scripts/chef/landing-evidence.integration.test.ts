@@ -341,6 +341,7 @@ function withComparisonArtifacts() {
   };
 }
 
+// spawn-free: the fixture supplies a Git/GitHub runner stub and an explicit verdict state directory.
 test('an Interborough-only change requires the comparison even with passing rows', async () => {
   const comparison = withComparisonArtifacts();
   try {
@@ -351,6 +352,7 @@ test('an Interborough-only change requires the comparison even with passing rows
   }
 });
 
+// spawn-free: the fixture supplies a Git/GitHub runner stub and an explicit verdict state directory.
 test('lands a scoped zero-change capture and keeps the rows and publication gates', async () => {
   const comparison = withComparisonArtifacts();
   try {
@@ -381,6 +383,7 @@ test('lands a scoped zero-change capture and keeps the rows and publication gate
   }
 });
 
+// spawn-free: the fixture supplies a Git/GitHub runner stub and an explicit verdict state directory.
 test('refuses malformed, wrong-head, capture-less and adverse comparisons', async () => {
   const comparison = withComparisonArtifacts();
   try {
@@ -413,6 +416,7 @@ test('refuses malformed, wrong-head, capture-less and adverse comparisons', asyn
   }
 });
 
+// spawn-free: the fixture supplies a Git/GitHub runner stub and an explicit verdict state directory.
 test.each(['capture', 'fixture'])(
   'checks both %s digests and baseline ancestry',
   async (source) => {
@@ -449,6 +453,7 @@ test.each(['capture', 'fixture'])(
   },
 );
 
+// spawn-free: the fixture supplies a Git/GitHub runner stub and an explicit verdict state directory.
 test('refuses a retargeted report and a changed capture scope', async () => {
   const comparison = withComparisonArtifacts();
   try {
@@ -472,6 +477,7 @@ test('refuses a retargeted report and a changed capture scope', async () => {
   }
 });
 
+// spawn-free: the fixture supplies a Git/GitHub runner stub and an explicit verdict state directory.
 test('refuses an unrelated scope, changed path omissions, asymmetric renders and empty comparisons', async () => {
   const comparison = withComparisonArtifacts();
   try {
@@ -503,6 +509,7 @@ test('refuses an unrelated scope, changed path omissions, asymmetric renders and
   }
 });
 
+// spawn-free: the fixture supplies a Git/GitHub runner stub and an explicit verdict state directory.
 test('normalizes hosted interface paths while requiring every raw path to exist in the diff', async () => {
   const comparison = withComparisonArtifacts();
   const paths = [
@@ -536,6 +543,7 @@ test('normalizes hosted interface paths while requiring every raw path to exist 
   }
 });
 
+// spawn-free: the fixture supplies a Git/GitHub runner stub and an explicit verdict state directory.
 test('requires every shared interface path to have a named witness reviewed for this capture', async () => {
   const comparison = withComparisonArtifacts();
   try {
@@ -566,6 +574,7 @@ test('requires every shared interface path to have a named witness reviewed for 
   }
 });
 
+// spawn-free: the fixture supplies a Git/GitHub runner stub and an explicit verdict state directory.
 test('lands a producer-supported panel capture with reviewed shared-path witnesses', async () => {
   const comparison = withComparisonArtifacts();
   try {
