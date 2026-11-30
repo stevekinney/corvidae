@@ -1,5 +1,4 @@
-import { chromium, type Page } from '@playwright/test';
-import { describe, expect, it } from 'bun:test';
+import { chromium, expect, test, type Page } from '@playwright/test';
 
 import {
   CALLOUT_GLYPH_CLEARANCE,
@@ -31,11 +30,11 @@ import {
   stepRowSpacingProblems,
   waitForCaptureLayout,
   waitForFinalCaptureReadiness,
-} from './capture-chat-stress.ts';
+} from '../scripts/capture-chat-stress.ts';
 
-describe('chat stress visual measurement', () => {
-  describe('final capture readiness', () => {
-    it('waits for a code block that enters pending after the layout frame', async () => {
+test.describe('chat stress visual measurement', () => {
+  test.describe('final capture readiness', () => {
+    test('waits for a code block that enters pending after the layout frame', async () => {
       const browser = await chromium.launch();
       try {
         const page = await browser.newPage();
@@ -63,7 +62,7 @@ describe('chat stress visual measurement', () => {
     });
   });
 
-  describe('repeated rollup guard', () => {
+  test.describe('repeated rollup guard', () => {
     // The real mechanism of `tool-call-timeline.svelte`: the summary becomes a two-column grid, the
     // count spans the first row, and the tool/count and duration share the second row.
     const rollup = (toolsStyle: string): string => `
@@ -95,17 +94,17 @@ describe('chat stress visual measurement', () => {
       }
     };
 
-    it('passes when the tool/count and duration are fully painted', async () => {
+    test('passes when the tool/count and duration are fully painted', async () => {
       expect(await problemsFor(rollup(''))).toEqual([]);
     });
 
-    it('fails when the tool/count is display: none', async () => {
+    test('fails when the tool/count is display: none', async () => {
       expect(await problemsFor(rollup('display: none;'))).toContain(
         'repeated summary tool/count is not painted',
       );
     });
 
-    it('fails when an ellipsis clips the tool/count in a too-narrow container', async () => {
+    test('fails when an ellipsis clips the tool/count in a too-narrow container', async () => {
       expect(
         await problemsFor(
           rollup(
@@ -116,7 +115,7 @@ describe('chat stress visual measurement', () => {
     });
   });
 
-  describe('failed step guard', () => {
+  test.describe('failed step guard', () => {
     // The real mechanism of the narrow-container rule: the row is a three-column grid and the status
     // and duration both live in the last column, each in a row of its own.
     const failedRow = (durationArea: string): string => `
@@ -151,18 +150,18 @@ describe('chat stress visual measurement', () => {
       }
     };
 
-    it('fails when the tool name and duration share one grid cell', async () => {
+    test('fails when the tool name and duration share one grid cell', async () => {
       expect(await problemsFor(failedRow('2 / 2 / 3 / 4'))).toContain(
         'failed step tool overlaps duration',
       );
     });
 
-    it('passes when the duration sits beside the tool name in its own column', async () => {
+    test('passes when the duration sits beside the tool name in its own column', async () => {
       expect(await problemsFor(failedRow('2 / 3 / 3 / 4'))).toEqual([]);
     });
   });
 
-  describe('question steps guard', () => {
+  test.describe('question steps guard', () => {
     // The real mechanism of the dock's header, one question or several: a row that wraps upwards,
     // the question first and growing, the tag after it, and the progress with its two compact
     // buttons last, asking for a whole line: the muted 12px words at the leading edge and the
@@ -214,11 +213,11 @@ describe('chat stress visual measurement', () => {
       }
     };
 
-    it('passes for the second of four, with both buttons on', async () => {
+    test('passes for the second of four, with both buttons on', async () => {
       expect(await problemsFor(dock({}))).toEqual([]);
     });
 
-    it('passes for the first, with previous off, and the last, with next off', async () => {
+    test('passes for the first, with previous off, and the last, with next off', async () => {
       expect(
         await problemsFor(dock({ progress: 'Question 1 of 4', previousDisabled: true }), 1, 4),
       ).toEqual([]);
@@ -227,13 +226,13 @@ describe('chat stress visual measurement', () => {
       ).toEqual([]);
     });
 
-    it('fails when the progress reads another question', async () => {
+    test('fails when the progress reads another question', async () => {
       expect(await problemsFor(dock({ progress: 'Question 3 of 4' }))).toEqual([
         expect.stringContaining('the progress reads'),
       ]);
     });
 
-    it('fails when previous stays on at the first question or next at the last', async () => {
+    test('fails when previous stays on at the first question or next at the last', async () => {
       expect(await problemsFor(dock({ progress: 'Question 1 of 4' }), 1, 4)).toContain(
         'previous is on at question 1',
       );
@@ -242,19 +241,19 @@ describe('chat stress visual measurement', () => {
       );
     });
 
-    it('fails when a button is off in the middle', async () => {
+    test('fails when a button is off in the middle', async () => {
       expect(await problemsFor(dock({ nextDisabled: true }))).toContain(
         'next is off at question 2',
       );
     });
 
-    it('fails when the progress comes before the tag in the document', async () => {
+    test('fails when the progress comes before the tag in the document', async () => {
       expect(await problemsFor(dock({ stepsFirst: true }))).toContain(
         'the tag, progress, buttons and choices are not in that order',
       );
     });
 
-    it('fails the old pager: a slot pushed to the trailing end with nothing before it', async () => {
+    test('fails the old pager: a slot pushed to the trailing end with nothing before it', async () => {
       const problems = await problemsFor(
         dock({ stepsStyle: 'flex: none; margin-inline-start: auto;' }),
       );
@@ -263,18 +262,18 @@ describe('chat stress visual measurement', () => {
       ).toBe(true);
     });
 
-    it('fails buttons that are not directly after the words', async () => {
+    test('fails buttons that are not directly after the words', async () => {
       const problems = await problemsFor(dock({ stepsStyle: 'justify-content: space-between;' }));
       expect(problems.some((problem) => problem.includes('not directly after'))).toBe(true);
     });
 
-    it('fails a count that crowds the buttons as closely as they crowd each other', async () => {
+    test('fails a count that crowds the buttons as closely as they crowd each other', async () => {
       expect(await problemsFor(dock({ progressStyle: 'margin-inline-end: 0;' }))).toEqual([
         'the words are 4.0px from the buttons, not the 8px that sets the count apart',
       ]);
     });
 
-    it('fails two buttons spread wider than 4px, though the count is set apart', async () => {
+    test('fails two buttons spread wider than 4px, though the count is set apart', async () => {
       expect(
         await problemsFor(
           dock({ stepsStyle: 'gap: 8px;', progressStyle: 'margin-inline-end: 0;' }),
@@ -282,14 +281,14 @@ describe('chat stress visual measurement', () => {
       ).toEqual(['the two buttons are 8.0px apart, not 4px']);
     });
 
-    it('fails a pager on the tag’s line instead of its own row', async () => {
+    test('fails a pager on the tag’s line instead of its own row', async () => {
       const problems = await problemsFor(
         dock({ width: 1200, stepsStyle: 'flex: none; order: 3;' }),
       );
       expect(problems).toContain('the pager shares a line with the tag or the question');
     });
 
-    it('fails progress words that are not a muted 12px eyebrow', async () => {
+    test('fails progress words that are not a muted 12px eyebrow', async () => {
       expect(await problemsFor(dock({ progressStyle: 'font-size: 13px;' }))).toContain(
         'the progress is 13px, not a 12px eyebrow',
       );
@@ -298,25 +297,25 @@ describe('chat stress visual measurement', () => {
       );
     });
 
-    it('passes a short question on the tag’s line, with the pager wrapped above it', async () => {
+    test('passes a short question on the tag’s line, with the pager wrapped above it', async () => {
       expect(await problemsFor(dock({ width: 296 }))).toEqual([]);
       expect(await problemsFor(dock({ width: 1200 }))).toEqual([]);
     });
 
-    it('passes a long question on its own line under the tag at the leading end', async () => {
+    test('passes a long question on its own line under the tag at the leading end', async () => {
       const question =
         'Which of the three regional warehouses should the replacement order ship from?';
       expect(await problemsFor(dock({ question }))).toEqual([]);
     });
 
-    it('fails a question that drops to its own line though it fits beside the tag', async () => {
+    test('fails a question that drops to its own line though it fits beside the tag', async () => {
       expect(await problemsFor(dock({ width: 1200, questionOwnLine: true }))).toContain(
         'the question fits beside the tag but the tag is not on its line',
       );
     });
   });
 
-  describe('label fit guard', () => {
+  test.describe('label fit guard', () => {
     // The real mechanism of the approval card's action row: the note toggle's tooltip wrapper is
     // centred, Deny and the primary stretch, a visually hidden live region sits one pixel above the
     // line, and InlineConfirm's wrapper makes no box of its own. The words are a nowrap label; the
@@ -389,36 +388,36 @@ describe('chat stress visual measurement', () => {
       }
     };
 
-    it('the shipped attachment shows the words on a row that holds them, though a centred control and a hidden live region sit at other tops', async () => {
+    test('the shipped attachment shows the words on a row that holds them, though a centred control and a hidden live region sit at other tops', async () => {
       expect(await compactAfterFitting(390)).toBe(false);
     });
 
-    it('the shipped attachment goes icon-only on a row that cannot hold the words', async () => {
+    test('the shipped attachment goes icon-only on a row that cannot hold the words', async () => {
       expect(await compactAfterFitting(200)).toBe(true);
     });
 
-    it('passes when the words show and the row holds them on one line', async () => {
+    test('passes when the words show and the row holds them on one line', async () => {
       expect(await problemsFor(actionRow(390, ''))).toEqual([]);
     });
 
-    it('fails when the control is icon-only although the row has room for its words', async () => {
+    test('fails when the control is icon-only although the row has room for its words', async () => {
       expect(await problemsFor(actionRow(390, 'data-cinder-note-compact'))).toEqual([
         expect.stringContaining('is icon-only with room for its words'),
       ]);
     });
 
-    it('fails when the words stay while the row is too narrow to hold them', async () => {
+    test('fails when the words stay while the row is too narrow to hold them', async () => {
       expect(await problemsFor(actionRow(200, ''))).toEqual([
         expect.stringContaining('keeps its words while the row cannot hold them'),
       ]);
     });
 
-    it('passes when the control is icon-only because the row is too narrow', async () => {
+    test('passes when the control is icon-only because the row is too narrow', async () => {
       expect(await problemsFor(actionRow(200, 'data-cinder-note-compact'))).toEqual([]);
     });
   });
 
-  it('proves scroll-reveal for a clipped control and rejects fixed-mask interception', async () => {
+  test('proves scroll-reveal for a clipped control and rejects fixed-mask interception', async () => {
     const browser = await chromium.launch();
     try {
       const page = await browser.newPage({ viewport: { width: 390, height: 640 } });
@@ -473,7 +472,7 @@ describe('chat stress visual measurement', () => {
     }
   });
 
-  it('reveals a control at the centre of its scroller, clear of a floating corner button', async () => {
+  test('reveals a control at the centre of its scroller, clear of a floating corner button', async () => {
     const browser = await chromium.launch();
     try {
       const page = await browser.newPage({ viewport: { width: 390, height: 640 } });
@@ -509,7 +508,7 @@ describe('chat stress visual measurement', () => {
     }
   });
 
-  it('reveals a control no scroller clips when a floating button covers it, and not one that stays covered', async () => {
+  test('reveals a control no scroller clips when a floating button covers it, and not one that stays covered', async () => {
     const browser = await chromium.launch();
     try {
       const page = await browser.newPage({ viewport: { width: 390, height: 640 } });
@@ -558,7 +557,7 @@ describe('chat stress visual measurement', () => {
     }
   });
 
-  it('scrolls an inner user-scrollport through an outer hidden clip', async () => {
+  test('scrolls an inner user-scrollport through an outer hidden clip', async () => {
     const browser = await chromium.launch();
     try {
       const page = await browser.newPage({ viewport: { width: 390, height: 640 } });
@@ -580,7 +579,7 @@ describe('chat stress visual measurement', () => {
     }
   });
 
-  it('measures the visible question dock and safe-area override, and preserves RTL direction evidence', async () => {
+  test('measures the visible question dock and safe-area override, and preserves RTL direction evidence', async () => {
     const browser = await chromium.launch();
     try {
       const page = await browser.newPage({ viewport: { width: 320, height: 640 } });
@@ -633,7 +632,7 @@ describe('chat stress visual measurement', () => {
     }
   });
 
-  it('checks the real streaming assistant article and body, not a guessed message selector', async () => {
+  test('checks the real streaming assistant article and body, not a guessed message selector', async () => {
     const browser = await chromium.launch();
     try {
       const page = await browser.newPage();
@@ -653,7 +652,7 @@ describe('chat stress visual measurement', () => {
     }
   });
 
-  it('waits for the post-font resize delivery and completes without a composer', async () => {
+  test('waits for the post-font resize delivery and completes without a composer', async () => {
     const browser = await chromium.launch();
     try {
       const page = await browser.newPage({ viewport: { width: 390, height: 640 } });
@@ -704,7 +703,7 @@ describe('chat stress visual measurement', () => {
     }
   });
 
-  it('recognizes a focus ring painted by a pseudo-element after withdrawal', async () => {
+  test('recognizes a focus ring painted by a pseudo-element after withdrawal', async () => {
     const browser = await chromium.launch();
     try {
       const page = await browser.newPage({ viewport: { width: 390, height: 640 } });
@@ -719,7 +718,7 @@ describe('chat stress visual measurement', () => {
     }
   });
 
-  it('recognizes the next remaining source row as the withdrawal focus', async () => {
+  test('recognizes the next remaining source row as the withdrawal focus', async () => {
     const browser = await chromium.launch();
     try {
       const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
@@ -734,7 +733,7 @@ describe('chat stress visual measurement', () => {
     }
   });
 
-  it('rejects a focused action whose pseudo-element focus face is hidden', async () => {
+  test('rejects a focused action whose pseudo-element focus face is hidden', async () => {
     const browser = await chromium.launch();
     try {
       const page = await browser.newPage({ viewport: { width: 390, height: 640 } });
@@ -749,7 +748,7 @@ describe('chat stress visual measurement', () => {
     }
   });
 
-  it('reports masked ancestors, pointer-transparent fades, and code Copy overlap', async () => {
+  test('reports masked ancestors, pointer-transparent fades, and code Copy overlap', async () => {
     const browser = await chromium.launch();
     try {
       const page = await browser.newPage({ viewport: { width: 390, height: 640 } });
@@ -793,7 +792,7 @@ describe('chat stress visual measurement', () => {
     }
   });
 
-  it('reports an inset pseudo-element face separately from a 44px hit region', async () => {
+  test('reports an inset pseudo-element face separately from a 44px hit region', async () => {
     const browser = await chromium.launch();
     try {
       const page = await browser.newPage({ viewport: { width: 390, height: 640 } });
@@ -819,7 +818,7 @@ describe('chat stress visual measurement', () => {
     }
   });
 
-  it('ignores clipped and modal-background controls but reports a reachable obstruction', async () => {
+  test('ignores clipped and modal-background controls but reports a reachable obstruction', async () => {
     const browser = await chromium.launch();
     try {
       const page = await browser.newPage({ viewport: { width: 390, height: 640 } });
@@ -857,7 +856,7 @@ describe('chat stress visual measurement', () => {
     }
   });
 
-  it('keeps target size and reachable hit evidence for a partially clipped control', async () => {
+  test('keeps target size and reachable hit evidence for a partially clipped control', async () => {
     const browser = await chromium.launch();
     try {
       const page = await browser.newPage({ viewport: { width: 390, height: 640 } });
@@ -885,7 +884,7 @@ describe('chat stress visual measurement', () => {
     }
   });
 
-  it('keeps same-name hit failures associated with their exact control after one reveal passes', async () => {
+  test('keeps same-name hit failures associated with their exact control after one reveal passes', async () => {
     const browser = await chromium.launch();
     try {
       const page = await browser.newPage({ viewport: { width: 390, height: 640 } });
@@ -919,7 +918,7 @@ describe('chat stress visual measurement', () => {
     }
   });
 
-  it('keeps nonmodal popovers interactive and clips each axis independently', async () => {
+  test('keeps nonmodal popovers interactive and clips each axis independently', async () => {
     const browser = await chromium.launch();
     try {
       const page = await browser.newPage({ viewport: { width: 390, height: 640 } });
@@ -942,7 +941,7 @@ describe('chat stress visual measurement', () => {
     }
   });
 
-  it('measures active portaled surfaces without measuring inert background controls', async () => {
+  test('measures active portaled surfaces without measuring inert background controls', async () => {
     const browser = await chromium.launch();
     try {
       const page = await browser.newPage({ viewport: { width: 390, height: 640 } });
@@ -971,7 +970,7 @@ describe('chat stress visual measurement', () => {
     }
   });
 
-  it('assigns control identities in shell-then-portal order for identical names', async () => {
+  test('assigns control identities in shell-then-portal order for identical names', async () => {
     const browser = await chromium.launch();
     try {
       const page = await browser.newPage({ viewport: { width: 390, height: 640 } });
@@ -997,7 +996,7 @@ describe('chat stress visual measurement', () => {
     }
   });
 
-  it('compares Copy against the clipped code viewport, not an overflowing pre', async () => {
+  test('compares Copy against the clipped code viewport, not an overflowing pre', async () => {
     const browser = await chromium.launch();
     try {
       const page = await browser.newPage({ viewport: { width: 390, height: 640 } });
@@ -1020,7 +1019,7 @@ describe('chat stress visual measurement', () => {
     }
   });
 
-  it('keeps scoped expectation locators from matching identical controls outside the scope', async () => {
+  test('keeps scoped expectation locators from matching identical controls outside the scope', async () => {
     const browser = await chromium.launch();
     try {
       const page = await browser.newPage({ viewport: { width: 390, height: 640 } });
@@ -1045,7 +1044,7 @@ describe('chat stress visual measurement', () => {
     }
   });
 
-  it('preserves partial text expectations while supporting scoped exact witnesses', async () => {
+  test('preserves partial text expectations while supporting scoped exact witnesses', async () => {
     const browser = await chromium.launch();
     try {
       const page = await browser.newPage({ viewport: { width: 390, height: 640 } });
@@ -1067,7 +1066,7 @@ describe('chat stress visual measurement', () => {
     }
   });
 
-  it('uses background clip when measuring a control face', async () => {
+  test('uses background clip when measuring a control face', async () => {
     const browser = await chromium.launch();
     try {
       const page = await browser.newPage({ viewport: { width: 390, height: 640 } });
@@ -1094,7 +1093,7 @@ describe('chat stress visual measurement', () => {
       await browser.close();
     }
   });
-  describe('message line action touch region', () => {
+  test.describe('message line action touch region', () => {
     // Owner decision of 2026-11-15 on COR-2406: a line action's region on touch is smaller than
     // 44px and clear of text; the 44px rule does not apply to it. An answer, its line of time and
     // actions pulled up under it, an 8px gap, then the next message.
@@ -1127,11 +1126,11 @@ describe('chat stress visual measurement', () => {
       }
     };
 
-    it('passes a region that is the line plus the gap below it, clear of both texts', async () => {
+    test('passes a region that is the line plus the gap below it, clear of both texts', async () => {
       expect(await regionFor('inset: 0 -4px -8px;')).toEqual([]);
     });
 
-    it('fails a region that reaches up into the answer above it', async () => {
+    test('fails a region that reaches up into the answer above it', async () => {
       const targets = await regionFor('inset: -10px -4px -8px;');
       expect(targets).toHaveLength(1);
       expect(targets[0]?.lineActionProblems).toEqual([
@@ -1139,7 +1138,7 @@ describe('chat stress visual measurement', () => {
       ]);
     });
 
-    it("fails a region that reaches into the next message's first line", async () => {
+    test("fails a region that reaches into the next message's first line", async () => {
       const targets = await regionFor('inset: 0 -4px -20px;');
       expect(targets).toHaveLength(1);
       expect(targets[0]?.lineActionProblems).toEqual([
@@ -1147,7 +1146,7 @@ describe('chat stress visual measurement', () => {
       ]);
     });
 
-    it("passes a region whose gap the next row's own control takes", async () => {
+    test("passes a region whose gap the next row's own control takes", async () => {
       // A step row's hit area reaches up over the gap, so the tap there is that control's.
       const row =
         '<button class="step" style="position:relative;display:block;width:100%;height:44px;border:0;padding:0">Step</button>';
@@ -1159,14 +1158,14 @@ describe('chat stress visual measurement', () => {
       ).toEqual([]);
     });
 
-    it('fails a region that shrinks further than the room allows', async () => {
+    test('fails a region that shrinks further than the room allows', async () => {
       const targets = await regionFor('inset: 0 -4px 0;');
       expect(targets).toHaveLength(1);
       expect(targets[0]?.lineActionProblems).toEqual([expect.stringContaining('shorter than the')]);
     });
   });
 
-  describe('touch target hit area', () => {
+  test.describe('touch target hit area', () => {
     // The real mechanism of Cinder's Button (`button.css`): the box is the painted face, and a
     // positioned pseudo-element reaches 44px without taking layout space.
     const hitStyle = `
@@ -1196,7 +1195,7 @@ describe('chat stress visual measurement', () => {
       }
     };
 
-    it('passes a 24px button whose hit pseudo-element reaches 44px', async () => {
+    test('passes a 24px button whose hit pseudo-element reaches 44px', async () => {
       expect(
         await smallTargetsFor(
           '<button class="cinder-button" data-cinder-hit-target="44" aria-label="Copy"></button>',
@@ -1204,7 +1203,7 @@ describe('chat stress visual measurement', () => {
       ).toEqual([]);
     });
 
-    it('fails the same 24px button without the pseudo-element, naming the control and its sides', async () => {
+    test('fails the same 24px button without the pseudo-element, naming the control and its sides', async () => {
       const targets = await smallTargetsFor(
         '<button class="cinder-button" aria-label="Copy"></button>',
       );
@@ -1222,7 +1221,7 @@ describe('chat stress visual measurement', () => {
       ]);
     });
 
-    it('fails a hit area cut off by an overflow: hidden parent', async () => {
+    test('fails a hit area cut off by an overflow: hidden parent', async () => {
       const targets = await smallTargetsFor(
         '<div style="width:24px;height:24px;overflow:hidden"><button class="cinder-button" data-cinder-hit-target="44" aria-label="Copy"></button></div>',
       );
@@ -1230,7 +1229,7 @@ describe('chat stress visual measurement', () => {
       expect(targets[0]?.name).toBe('Copy');
     });
 
-    it("passes a button whose hit area is covered by the next button's own hit area just short of the probe radius", async () => {
+    test("passes a button whose hit area is covered by the next button's own hit area just short of the probe radius", async () => {
       // The second button's centre is 43.25px below the first's: its 44px area starts 21.75px from
       // the first's centre, so the probe at 21.5px lands in it. That is the neighbour's tap, and a
       // distance test with the probe radius would have missed it by a quarter pixel.
@@ -1241,7 +1240,7 @@ describe('chat stress visual measurement', () => {
       ).toEqual([]);
     });
 
-    it('fails a 44px control whose face is partly covered by a neighbouring control', async () => {
+    test('fails a 44px control whose face is partly covered by a neighbouring control', async () => {
       // The neighbour sits over the right half of the first button's own face, so a tap there
       // never reaches it. That is a defect, unlike a neighbour's hit area beyond the box.
       const targets = await smallTargetsFor(
@@ -1251,7 +1250,7 @@ describe('chat stress visual measurement', () => {
       expect(under?.shortSides?.map((side) => side.split(' ')[0])).toContain('right');
     });
 
-    it('passes two touching 44px buttons whose hit pseudo-elements sit on the shared edge', async () => {
+    test('passes two touching 44px buttons whose hit pseudo-elements sit on the shared edge', async () => {
       // A bordered 44px button (Cinder's) has a pseudo-element offset by its border, so its
       // region is exactly its box; the neighbour starts where it ends.
       const bordered = 'width:44px;height:44px;border:1px solid #999;';
@@ -1262,7 +1261,7 @@ describe('chat stress visual measurement', () => {
       ).toEqual([]);
     });
 
-    it('passes a button whose 44px hit area meets a plain positioned block within a third of a pixel', async () => {
+    test('passes a button whose 44px hit area meets a plain positioned block within a third of a pixel', async () => {
       // The block starts 9.7px under the face, 0.3px short of where the 44px area ends, and paints
       // above it. The probe sits half a pixel inside the area, within the engine's shared-edge
       // tolerance of the block's edge, so it answers the block: the same shared edge two touching
@@ -1274,14 +1273,14 @@ describe('chat stress visual measurement', () => {
       ).toEqual([]);
     });
 
-    it('fails a button whose hit area is cut short by a plain positioned block starting well inside it', async () => {
+    test('fails a button whose hit area is cut short by a plain positioned block starting well inside it', async () => {
       const targets = await smallTargetsFor(
         `<div style="height:24px;margin-block-end:4px"><button class="cinder-button" data-cinder-hit-target="44" aria-label="Copy"></button></div><div style="position:relative;height:20px">Details</div>`,
       );
       expect(targets[0]?.shortSides?.map((side) => side.split(' ')[0])).toEqual(['below']);
     });
 
-    it('passes two adjacent 24px buttons at a 28px pitch, whose hit areas overlap by design', async () => {
+    test('passes two adjacent 24px buttons at a 28px pitch, whose hit areas overlap by design', async () => {
       expect(
         await smallTargetsFor(
           `<button class="cinder-button" data-cinder-hit-target="44" aria-label="Copy"></button><button class="cinder-button" data-cinder-hit-target="44" aria-label="Retry" style="margin-inline-start:4px"></button>`,
@@ -1290,7 +1289,7 @@ describe('chat stress visual measurement', () => {
     });
   });
 
-  describe('action row guard', () => {
+  test.describe('action row guard', () => {
     // The real mechanism of a notice's action row: a padded, bordered container holding the text
     // and a flex row whose buttons are positioned by `justify-content` and `direction`.
     const notice = (rowStyle: string, direction = 'ltr', extra = ''): string => `
@@ -1317,21 +1316,21 @@ describe('chat stress visual measurement', () => {
       }
     };
 
-    it('passes a row that ends at the trailing content edge, primary last', async () => {
+    test('passes a row that ends at the trailing content edge, primary last', async () => {
       expect(await problemsFor(notice('justify-content: flex-end;'))).toEqual([]);
     });
 
-    it('passes the mirrored row in right-to-left, ending at the left content edge', async () => {
+    test('passes the mirrored row in right-to-left, ending at the left content edge', async () => {
       expect(await problemsFor(notice('justify-content: flex-end;', 'rtl'))).toEqual([]);
     });
 
-    it('fails a row that starts at the leading edge', async () => {
+    test('fails a row that starts at the leading edge', async () => {
       const problems = await problemsFor(notice('justify-content: flex-start;'));
       expect(problems).toHaveLength(1);
       expect(problems[0]).toContain('action row .cinder-callout__action ends');
     });
 
-    it('fails a wrapped primary left on a leading line, though an earlier control touches the trailing edge', async () => {
+    test('fails a wrapped primary left on a leading line, though an earlier control touches the trailing edge', async () => {
       // Discard fills the first line edge to edge, so the trailing-most control of the row touches
       // the edge; Continue, the last control, wraps to a second line that starts at the leading edge.
       const filling =
@@ -1342,7 +1341,7 @@ describe('chat stress visual measurement', () => {
       expect(await problemsFor(notice('justify-content: flex-end;', 'ltr', filling))).toEqual([]);
     });
 
-    it('measures a control that is itself the row, such as a submit button', async () => {
+    test('measures a control that is itself the row, such as a submit button', async () => {
       const submit = (placement: string): string => `
         <style>
           body { margin: 0; }
@@ -1354,12 +1353,12 @@ describe('chat stress visual measurement', () => {
       expect(await problemsFor(submit('justify-self: start;'))).toHaveLength(1);
     });
 
-    it('fails a right-to-left row that starts at its leading (right) edge', async () => {
+    test('fails a right-to-left row that starts at its leading (right) edge', async () => {
       const problems = await problemsFor(notice('justify-content: flex-start;', 'rtl'));
       expect(problems).toHaveLength(1);
     });
 
-    it('stops short of a dismiss button that owns the callout trailing track', async () => {
+    test('stops short of a dismiss button that owns the callout trailing track', async () => {
       const dismissed = (rowStyle: string): string =>
         notice(
           rowStyle,
@@ -1374,7 +1373,7 @@ describe('chat stress visual measurement', () => {
     });
   });
 
-  describe('notice progress spacing guard', () => {
+  test.describe('notice progress spacing guard', () => {
     // The real mechanism of a Callout: text, a progress line in a flex wrapper, and an action row,
     // with the margin above the bar and the grid gap below it as the two inputs.
     const notice = (barMargin: number, actionGap: number): string => `
@@ -1409,7 +1408,7 @@ describe('chat stress visual measurement', () => {
       }
     };
 
-    it('passes a bar as far under the letters as above the action row', async () => {
+    test('passes a bar as far under the letters as above the action row', async () => {
       // 14px sans-serif on a 21px line leaves about 2px of leading under the letters.
       const gaps = await withPage(notice(10, 12), readCalloutGaps);
       expect(gaps).toHaveLength(1);
@@ -1417,18 +1416,18 @@ describe('chat stress visual measurement', () => {
       expect(await withPage(notice(10, 12), readCalloutSpacingProblems)).toEqual([]);
     });
 
-    it('fails a bar that sits much nearer the action row than the text', async () => {
+    test('fails a bar that sits much nearer the action row than the text', async () => {
       const problems = await withPage(notice(22, 8), readCalloutSpacingProblems);
       expect(problems).toHaveLength(1);
       expect(problems[0]).toContain('under the text');
     });
 
-    it('fails a bar that sits much nearer the text than the action row', async () => {
+    test('fails a bar that sits much nearer the text than the action row', async () => {
       expect(await withPage(notice(2, 24), readCalloutSpacingProblems)).toHaveLength(1);
     });
   });
 
-  describe('icon size guard', () => {
+  test.describe('icon size guard', () => {
     const row = (iconSize: number, extra = ''): string => `
       <style>
         body { margin: 0; font: 14px/20px sans-serif; }
@@ -1449,24 +1448,24 @@ describe('chat stress visual measurement', () => {
       }
     };
 
-    it('passes a 16px glyph beside 14px text on a 20px line', async () => {
+    test('passes a 16px glyph beside 14px text on a 20px line', async () => {
       expect(await problemsFor(row(16))).toEqual([]);
     });
 
-    it('fails a glyph taller than the text line beside it', async () => {
+    test('fails a glyph taller than the text line beside it', async () => {
       const problems = await problemsFor(row(28));
       expect(problems).toHaveLength(1);
       expect(problems[0]).toContain('icon is 28.0px tall beside 14px text with a 20.0px line');
     });
 
-    it('fails a glyph inside its own wrapper beside the text', async () => {
+    test('fails a glyph inside its own wrapper beside the text', async () => {
       const wrapped = row(28)
         .replace('<svg', '<span class="wrap"><svg')
         .replace('</svg>', '</svg></span>');
       expect(await problemsFor(wrapped)).toHaveLength(1);
     });
 
-    it("does not measure an icon-only button against the next button's label", async () => {
+    test("does not measure an icon-only button against the next button's label", async () => {
       const neighbours = `
         <style>
           body { margin: 0; font: 13px/13px sans-serif; }
@@ -1481,14 +1480,14 @@ describe('chat stress visual measurement', () => {
       expect(await problemsFor(neighbours)).toEqual([]);
     });
 
-    it('does not measure a glyph stacked above its text or a decorative one with no text beside it', async () => {
+    test('does not measure a glyph stacked above its text or a decorative one with no text beside it', async () => {
       expect(await problemsFor(row(48, 'flex-direction: column;'))).toEqual([]);
       const alone = row(48).replace('<span>Read the October ledger</span>', '');
       expect(await problemsFor(alone)).toEqual([]);
     });
   });
 
-  describe('notice ink inset guard', () => {
+  test.describe('notice ink inset guard', () => {
     // The shipped stylesheet on the real markup of a notice: a glyph, the words, and an action that
     // is stacked under the words on a phone and beside them on a wide notice.
     const stylesheet = Bun.file(
@@ -1544,7 +1543,7 @@ describe('chat stress visual measurement', () => {
 
     // The dismiss button sits where it did before the text was trimmed: 12px under the border's
     // outer edge, in the corner of a notice with no inline action (COR-2406).
-    it('keeps the dismiss button 12px under the top border', async () => {
+    test('keeps the dismiss button 12px under the top border', async () => {
       // A notice with no inline action: the class that centres the dismiss button is not set.
       const dismissible = notice({ title: true })
         .replace(' cinder-callout--inline-action', '')
@@ -1564,7 +1563,7 @@ describe('chat stress visual measurement', () => {
       expect(Math.abs(top - 12)).toBeLessThan(0.5);
     });
 
-    it('passes a notice with a glyph and no action, with an action under it, and one beside it', async () => {
+    test('passes a notice with a glyph and no action, with an action under it, and one beside it', async () => {
       for (const markup of [
         notice({}),
         notice({ action: true }),
@@ -1586,7 +1585,7 @@ describe('chat stress visual measurement', () => {
     // nearer the top of their line than SF's and WenQuanYi's do, so a derived "air" is 1 to 2px off
     // in one of them: a notice measured in one host's system-ui passed while the same notice
     // failed in another's (COR-2406). The ink insets hold in a font of each shape.
-    it('keeps the ink insets in fonts whose capitals do not sit centred in their line', async () => {
+    test('keeps the ink insets in fonts whose capitals do not sit centred in their line', async () => {
       for (const family of ["Arial, 'Liberation Sans'", 'system-ui, sans-serif']) {
         for (const markup of [
           notice({}),
@@ -1602,7 +1601,7 @@ describe('chat stress visual measurement', () => {
       }
     });
 
-    it('measures the letters and the button face, not their boxes, and the glyph apart from them', async () => {
+    test('measures the letters and the button face, not their boxes, and the glyph apart from them', async () => {
       const [stacked] = await insetsFor(notice({ action: true }));
       // The button face is the last ink, at the inset; the capitals are the first.
       expect(Math.abs(stacked!.bottom - 12)).toBeLessThan(0.5);
@@ -1612,7 +1611,7 @@ describe('chat stress visual measurement', () => {
       expect(stacked!.glyph).toBeLessThan(stacked!.top);
     });
 
-    it('fails a notice that pads every side alike, whose first line stands lower than its last ink', async () => {
+    test('fails a notice that pads every side alike, whose first line stands lower than its last ink', async () => {
       const heavy = `.cinder-callout { padding-block: 12px !important; }
         .cinder-callout__message { margin-block: 0 !important; }
         .cinder-callout__content { text-box: none !important; }`;
@@ -1626,19 +1625,19 @@ describe('chat stress visual measurement', () => {
       }
     });
 
-    it('fails a glyph that crowds the border', async () => {
+    test('fails a glyph that crowds the border', async () => {
       const crowded = '.cinder-callout { padding-block-start: 4px !important; }';
       const problems = calloutInsetProblems(await insetsFor(notice({ action: true }), crowded));
       expect(problems).toContainEqual(expect.stringContaining('has its glyph'));
     });
 
-    it('fails a notice whose last line of text has more air under it than its first has above', async () => {
+    test('fails a notice whose last line of text has more air under it than its first has above', async () => {
       const light = '.cinder-callout { padding-block-end: 20px !important; }';
       expect(calloutInsetProblems(await insetsFor(notice({}), light))).toHaveLength(1);
     });
   });
 
-  describe('step row spacing guard', () => {
+  test.describe('step row spacing guard', () => {
     // An assistant message with its time, a collapsed step row, then the answer. `answerLeading`
     // is the answer's line height: it moves the letters inside their boxes and no box.
     const transcript = (stepToAnswer: number, answerLeading = 20): string => `
@@ -1670,14 +1669,14 @@ describe('chat stress visual measurement', () => {
       }
     };
 
-    it('measures the answer under the row and a message above its time, from the letters', async () => {
+    test('measures the answer under the row and a message above its time, from the letters', async () => {
       const spacing = await spacingFor(transcript(14));
       expect(spacing).toBeDefined();
       expect(spacing!.stepToAnswer).toBeGreaterThan(14);
       expect(spacing!.betweenParts).toBeGreaterThan(12);
     });
 
-    it('measures ink and not boxes: leading inside the answer moves the letters and no box', async () => {
+    test('measures ink and not boxes: leading inside the answer moves the letters and no box', async () => {
       const snug = await spacingFor(transcript(14, 20));
       const loose = await spacingFor(transcript(14, 48));
       // Half of the 28px of extra leading sits above the answer's letters, so they stand 14px lower
@@ -1686,7 +1685,7 @@ describe('chat stress visual measurement', () => {
       expect(loose!.betweenParts).toBeCloseTo(snug!.betweenParts, 1);
     });
 
-    it('passes when the two distances are within a pixel and fails when they are not', async () => {
+    test('passes when the two distances are within a pixel and fails when they are not', async () => {
       const equal = await spacingFor(transcript(14));
       const gap = equal!.betweenParts - equal!.stepToAnswer;
       const matched = await spacingFor(transcript(14 + gap));
@@ -1699,7 +1698,7 @@ describe('chat stress visual measurement', () => {
       expect(stepRowSpacingProblems(tooNear)).toHaveLength(1);
     });
 
-    it('reports a page with no collapsed step row, and does not measure an open one', async () => {
+    test('reports a page with no collapsed step row, and does not measure an open one', async () => {
       expect(await spacingFor('<p>No steps.</p>')).toBeUndefined();
       expect(stepRowSpacingProblems(undefined)).toHaveLength(1);
       expect(
@@ -1708,7 +1707,7 @@ describe('chat stress visual measurement', () => {
     });
   });
 
-  describe('stopped turn order guard', () => {
+  test.describe('stopped turn order guard', () => {
     const wrapper = (parts: string): string =>
       `<div class="chat-message-wrapper" data-narration>${parts}</div>`;
     const narration = wrapper(
@@ -1733,24 +1732,24 @@ describe('chat stress visual measurement', () => {
       }
     };
 
-    it('passes the narration, the step row, then the notice with its time', async () => {
+    test('passes the narration, the step row, then the notice with its time', async () => {
       expect(await problemsFor(narration + stepRow + notice)).toEqual([]);
     });
 
-    it('fails a notice crowded under the step row, as the answer’s pull would leave it', async () => {
+    test('fails a notice crowded under the step row, as the answer’s pull would leave it', async () => {
       expect(await problemsFor(narration + stepRow + notice, 2)).toEqual([
         expect.stringContaining('crowded against it'),
       ]);
       expect(await problemsFor(narration + stepRow + notice, 8)).toEqual([]);
     });
 
-    it('fails a step row that comes after the notice', async () => {
+    test('fails a step row that comes after the notice', async () => {
       expect(await problemsFor(narration + notice + stepRow)).toEqual([
         'the step row comes after the notice, so it reads as a new turn',
       ]);
     });
 
-    it('fails a step row above the narration, and names what is missing', async () => {
+    test('fails a step row above the narration, and names what is missing', async () => {
       expect(await problemsFor(stepRow + narration + notice)).toContain(
         'the step row is above the narration',
       );
@@ -1760,7 +1759,7 @@ describe('chat stress visual measurement', () => {
     });
   });
 
-  describe('narration line guard', () => {
+  test.describe('narration line guard', () => {
     const line = (parts: { time?: boolean; actions?: boolean; sources?: boolean }): string =>
       `<div class="chat-message-line">${parts.time === false ? '' : '<time>9:01 AM</time>'}${
         parts.actions === false
@@ -1781,7 +1780,7 @@ describe('chat stress visual measurement', () => {
       }
     };
 
-    it('passes bare narration with no line, or with its sources control alone', async () => {
+    test('passes bare narration with no line, or with its sources control alone', async () => {
       expect(await problemsFor(narrationWith(''), 'bare')).toEqual([]);
       expect(
         await problemsFor(
@@ -1791,14 +1790,14 @@ describe('chat stress visual measurement', () => {
       ).toEqual([]);
     });
 
-    it('fails bare narration that has a time or action buttons under it', async () => {
+    test('fails bare narration that has a time or action buttons under it', async () => {
       expect(await problemsFor(narrationWith(line({})), 'bare')).toEqual([
         'the narration "Looking up the order." has a time under it',
         'the narration "Looking up the order." has 2 action buttons under it',
       ]);
     });
 
-    it('passes asking text that keeps its time and actions, and fails one that lost either', async () => {
+    test('passes asking text that keeps its time and actions, and fails one that lost either', async () => {
       expect(await problemsFor(narrationWith(line({})), 'asking')).toEqual([]);
       expect(await problemsFor(narrationWith(''), 'asking')).toEqual([
         'the asking text "Looking up the order." has no time under it',
@@ -1817,18 +1816,18 @@ describe('chat stress visual measurement', () => {
     const askingWith = (attributes: string): string =>
       `${rules}<div class="chat-message-wrapper" data-narration ${attributes}><div class="chat-message-body"><p>Looking up the order.</p></div>${line({})}</div>`;
 
-    it('passes asking text drawn in an answer’s ink and size', async () => {
+    test('passes asking text drawn in an answer’s ink and size', async () => {
       expect(await problemsFor(askingWith('data-asking'), 'asking')).toEqual([]);
     });
 
-    it('fails asking text still drawn as muted, smaller narration', async () => {
+    test('fails asking text still drawn as muted, smaller narration', async () => {
       expect(await problemsFor(askingWith(''), 'asking')).toEqual([
         'the asking text "Looking up the order." is rgb(120, 120, 120), not an answer\'s rgb(20, 20, 20)',
         'the asking text "Looking up the order." is 13px, not an answer\'s 14px',
       ]);
     });
 
-    it('fails asking text that only has the size, or only the colour, of narration', async () => {
+    test('fails asking text that only has the size, or only the colour, of narration', async () => {
       const sizeOnly = `${rules}<style>.chat-message-wrapper[data-asking] .chat-message-body { font-size: 13px; }</style>`;
       expect(await problemsFor(sizeOnly + askingWith('data-asking'), 'asking')).toEqual([
         'the asking text "Looking up the order." is 13px, not an answer\'s 14px',
@@ -1839,7 +1838,7 @@ describe('chat stress visual measurement', () => {
       ]);
     });
 
-    it('reports a page with no narration, and ignores narration folded into a step row', async () => {
+    test('reports a page with no narration, and ignores narration folded into a step row', async () => {
       expect(await problemsFor('<p>Nothing.</p>', 'bare')).toEqual([
         'no narration message was found on the page',
       ]);
@@ -1852,7 +1851,7 @@ describe('chat stress visual measurement', () => {
     });
   });
 
-  describe('composer notice guard', () => {
+  test.describe('composer notice guard', () => {
     // The bar of `chat-input.svelte` in miniature: a glyph and its words, then the actions.
     const bar = (parts: {
       reasonStyle?: string;
@@ -1887,7 +1886,7 @@ describe('chat stress visual measurement', () => {
     // The wrapped bar's mechanism: the words' half-leading comes out of the top inset.
     const wrappedInset = 'margin-block-start: calc((1lh - 1cap) / -2);';
 
-    it('passes a bar whose actions took a row of their own, its words as far under the border as the buttons are over it', async () => {
+    test('passes a bar whose actions took a row of their own, its words as far under the border as the buttons are over it', async () => {
       // The words and the actions do not fit one row, so the actions wrap under them.
       expect(
         await problemsFor(
@@ -1896,7 +1895,7 @@ describe('chat stress visual measurement', () => {
       ).toEqual([]);
     });
 
-    it('fails a wrapped bar whose words keep their half-leading over the capitals', async () => {
+    test('fails a wrapped bar whose words keep their half-leading over the capitals', async () => {
       const problems = await problemsFor(bar({ actionsStyle: 'margin-inline-start: auto;' }));
       expect(problems).toHaveLength(1);
       expect(problems[0]).toMatch(
@@ -1904,7 +1903,7 @@ describe('chat stress visual measurement', () => {
       );
     });
 
-    it('fails a bar whose buttons stand closer to the bottom border than the words to the top', async () => {
+    test('fails a bar whose buttons stand closer to the bottom border than the words to the top', async () => {
       const problems = await problemsFor(
         bar({
           actionsStyle: 'margin-inline-start: auto;',
@@ -1916,11 +1915,11 @@ describe('chat stress visual measurement', () => {
       expect(problems[0]).toContain("notice's ink stands");
     });
 
-    it('passes a bar whose words and actions share one row', async () => {
+    test('passes a bar whose words and actions share one row', async () => {
       expect(await problemsFor(bar({ barStyle: 'inline-size: 400px;' }))).toEqual([]);
     });
 
-    it('fails words run under a sibling control, as when `nowrap` kept them on the row with the buttons', async () => {
+    test('fails words run under a sibling control, as when `nowrap` kept them on the row with the buttons', async () => {
       // `nowrap` and a zero-basis message: the words keep one line and the buttons sit over them.
       const problems = await problemsFor(
         bar({
@@ -1931,7 +1930,7 @@ describe('chat stress visual measurement', () => {
       expect(problems.some((problem) => problem.includes('lies under the control'))).toBe(true);
     });
 
-    it('fails words cut off by the notice edge', async () => {
+    test('fails words cut off by the notice edge', async () => {
       const problems = await problemsFor(
         bar({
           reasonStyle: 'white-space: nowrap; overflow: hidden; inline-size: 20px;',
@@ -1940,12 +1939,12 @@ describe('chat stress visual measurement', () => {
       expect(problems.some((problem) => problem.includes('cut off'))).toBe(true);
     });
 
-    it('measures nothing on a page with no composer notice', async () => {
+    test('measures nothing on a page with no composer notice', async () => {
       expect(await problemsFor('<p>Nothing.</p>')).toEqual([]);
     });
   });
 
-  describe('jump to latest guard', () => {
+  test.describe('jump to latest guard', () => {
     // The real mechanism in miniature: a transcript whose last row ends in a duration at the
     // trailing edge, the 32px round button floating 8px over the composer at the trailing edge, and
     // the band the transcript gives up while the button shows.
@@ -1980,21 +1979,21 @@ describe('chat stress visual measurement', () => {
       }
     };
 
-    it('passes a transcript that ends above the button, with a row cut at its edge', async () => {
+    test('passes a transcript that ends above the button, with a row cut at its edge', async () => {
       expect(await problemsFor(chat({ band: true }))).toEqual([]);
     });
 
-    it('fails the button lying on the duration of the last row, with no band reserved', async () => {
+    test('fails the button lying on the duration of the last row, with no band reserved', async () => {
       expect(await problemsFor(chat({ band: false }))).toEqual([
         'Jump to latest lies on the text "0.0s"',
       ]);
     });
 
-    it('passes no button at all', async () => {
+    test('passes no button at all', async () => {
       expect(await problemsFor(chat({ band: false, button: false }))).toEqual([]);
     });
 
-    it('passes a word beside the button, clear of its circle', async () => {
+    test('passes a word beside the button, clear of its circle', async () => {
       // The word ends 40px short of the trailing edge, left of the button's box.
       const beside = chat({ band: false }).replace(
         '<span>0.0s</span>',
@@ -2004,7 +2003,7 @@ describe('chat stress visual measurement', () => {
     });
   });
 
-  describe('narration fold guard', () => {
+  test.describe('narration fold guard', () => {
     const lines = ['Reading the refund policy first.', 'Now the recent orders.'];
     // The real mechanism of the settled turn: one step row whose list holds the lines (hidden while
     // the row is closed), then the answer as a message of its own.
@@ -2036,29 +2035,29 @@ describe('chat stress visual measurement', () => {
       }
     };
 
-    it('passes one step row that holds every line, with none shown outside it', async () => {
+    test('passes one step row that holds every line, with none shown outside it', async () => {
       expect(await problemsFor(turn({}))).toEqual([]);
     });
 
-    it('fails a line still shown as a message outside the step row', async () => {
+    test('fails a line still shown as a message outside the step row', async () => {
       const outside = `<div class="chat-message-wrapper" data-narration><div class="chat-message-body">${lines[0]}</div></div>`;
       expect(await problemsFor(turn({ outside }))).toEqual([
         `the narration "${lines[0]}" is visible outside the step row`,
       ]);
     });
 
-    it('does not count a line that is hidden outside the step row as shown', async () => {
+    test('does not count a line that is hidden outside the step row as shown', async () => {
       const outside = `<div hidden>${lines[0]}</div><div style="display:none">${lines[1]}</div>`;
       expect(await problemsFor(turn({ outside }))).toEqual([]);
     });
 
-    it('fails a turn with two step rows', async () => {
+    test('fails a turn with two step rows', async () => {
       expect(await problemsFor(turn({ rows: 2 }))).toContain(
         'a settled turn shows 2 step rows, not one',
       );
     });
 
-    it('fails a line that is in neither the step row nor the page', async () => {
+    test('fails a line that is in neither the step row nor the page', async () => {
       expect(await problemsFor(turn({ inside: false }))).toEqual([
         `the narration "${lines[0]}" is not inside the step row`,
         `the narration "${lines[1]}" is not inside the step row`,
@@ -2066,7 +2065,7 @@ describe('chat stress visual measurement', () => {
     });
   });
 
-  describe('narration style guard', () => {
+  test.describe('narration style guard', () => {
     // The real mechanism: narration is muted and 13px inside the opened row; the answer is body
     // colour at 14px.
     const opened = (narrationStyle: string, hidden = false): string => `
@@ -2092,17 +2091,17 @@ describe('chat stress visual measurement', () => {
       }
     };
 
-    it('passes narration that is muted and one step smaller than the answer', async () => {
+    test('passes narration that is muted and one step smaller than the answer', async () => {
       expect(await problemsFor(opened('color: rgb(110, 110, 110); font-size: 13px;'))).toEqual([]);
     });
 
-    it("fails narration in the answer's colour", async () => {
+    test("fails narration in the answer's colour", async () => {
       const problems = await problemsFor(opened('font-size: 13px;'));
       expect(problems).toHaveLength(1);
       expect(problems[0]).toContain("has the answer's colour");
     });
 
-    it("fails narration at the answer's size, and larger", async () => {
+    test("fails narration at the answer's size, and larger", async () => {
       const same = await problemsFor(opened('color: rgb(110, 110, 110);'));
       expect(same).toHaveLength(1);
       expect(same[0]).toContain("has the answer's size 14px");
@@ -2111,14 +2110,14 @@ describe('chat stress visual measurement', () => {
       expect(larger[0]).toContain("larger than the answer's 14px");
     });
 
-    it('fails when no line is visible, as in a closed row', async () => {
+    test('fails when no line is visible, as in a closed row', async () => {
       expect(
         await problemsFor(opened('color: rgb(110, 110, 110); font-size: 13px;', true)),
       ).toEqual(['no narration line is visible in the opened step row']);
     });
   });
 
-  describe('icon centre guard', () => {
+  test.describe('icon centre guard', () => {
     const row = (offset: number): string => `
       <style>
         body { margin: 0; font: 14px/20px sans-serif; }
@@ -2139,17 +2138,17 @@ describe('chat stress visual measurement', () => {
       }
     };
 
-    it('passes a 16px glyph centred on a 20px line', async () => {
+    test('passes a 16px glyph centred on a 20px line', async () => {
       expect(await problemsFor(row(2))).toEqual([]);
     });
 
-    it('fails a glyph hanging from the top of the line', async () => {
+    test('fails a glyph hanging from the top of the line', async () => {
       const problems = await problemsFor(row(0));
       expect(problems).toHaveLength(1);
       expect(problems[0]).toContain('glyph centre is 2.00px off its text');
     });
 
-    it('reads no text where the label is visually hidden by a 1px clip, and still reads one that shows', async () => {
+    test('reads no text where the label is visually hidden by a 1px clip, and still reads one that shows', async () => {
       const labelled = (hidden: boolean): string => `
         <style>
           body { margin: 0; font: 14px/20px sans-serif; }
@@ -2166,7 +2165,7 @@ describe('chat stress visual measurement', () => {
       expect(await problemsFor(labelled(true))).toEqual([]);
     });
 
-    it('reads a trimmed line by its capitals: a glyph centred on them passes, one hung from their top fails (COR-2406)', async () => {
+    test('reads a trimmed line by its capitals: a glyph centred on them passes, one hung from their top fails (COR-2406)', async () => {
       const trimmed = (offset: string): string => `
         <style>
           body { margin: 0; font: 14px/20px Arial, 'Liberation Sans', sans-serif; }
@@ -2182,12 +2181,12 @@ describe('chat stress visual measurement', () => {
       expect(hung[0]).toContain('glyph centre is');
     });
 
-    it('allows half a pixel and no more', async () => {
+    test('allows half a pixel and no more', async () => {
       expect(await problemsFor(row(2.5))).toEqual([]);
       expect(await problemsFor(row(3))).toHaveLength(1);
     });
 
-    it('reads text that is a flex item itself by its line box, not the 0.75px its letters ride above it', async () => {
+    test('reads text that is a flex item itself by its line box, not the 0.75px its letters ride above it', async () => {
       const bare = (align: string, offset: number): string => `
         <style>
           body { margin: 0; font: 13px/19.5px sans-serif; }
@@ -2200,14 +2199,14 @@ describe('chat stress visual measurement', () => {
       expect(await problemsFor(bare('flex-start', 0))).toHaveLength(1);
     });
 
-    it('measures a glyph in a labelled row that is not a control', async () => {
+    test('measures a glyph in a labelled row that is not a control', async () => {
       const labelled = row(0)
         .replace('<button class="row">', '<li class="row" aria-label="Ledger">')
         .replace('</button>', '</li>');
       expect(await problemsFor(labelled)).toHaveLength(1);
     });
 
-    it('does not measure a glyph in a plain row, or one with no text beside it', async () => {
+    test('does not measure a glyph in a plain row, or one with no text beside it', async () => {
       const plain = row(0)
         .replace('<button class="row">', '<div class="row">')
         .replace('</button>', '</div>');
@@ -2218,9 +2217,12 @@ describe('chat stress visual measurement', () => {
     });
   });
 
-  describe('edge fade guard', () => {
+  test.describe('edge fade guard', () => {
     const fadeCss = Bun.file(
-      `${import.meta.dir}/../../../components/cinder/src/styles/components/_scroll-edge-fade.css`,
+      new URL(
+        '../../../components/cinder/src/styles/components/_scroll-edge-fade.css',
+        import.meta.url,
+      ),
     ).text();
 
     interface FadeOptions {
@@ -2266,17 +2268,17 @@ describe('chat stress visual measurement', () => {
       }
     };
 
-    it('passes a strip that fades only the edge with content past it, at the start, middle and end', async () => {
+    test('passes a strip that fades only the edge with content past it, at the start, middle and end', async () => {
       expect(await fadePage({ at: 'start' })).toEqual([]);
       expect(await fadePage({ at: 'middle' })).toEqual([]);
       expect(await fadePage({ at: 'end' })).toEqual([]);
     });
 
-    it('passes a strip whose chips all fit, which fades neither edge', async () => {
+    test('passes a strip whose chips all fit, which fades neither edge', async () => {
       expect(await fadePage({ at: 'fits' })).toEqual([]);
     });
 
-    it('fails a cut-off edge that has no fade', async () => {
+    test('fails a cut-off edge that has no fade', async () => {
       expect(await fadePage({ at: 'start', attributes: [] })).toEqual([
         'the attachment strip hides content past its trailing edge and does not fade it',
       ]);
@@ -2285,7 +2287,7 @@ describe('chat stress visual measurement', () => {
       ).toEqual(['the attachment strip hides content past its leading edge and does not fade it']);
     });
 
-    it('fails an edge that fades with nothing hidden past it', async () => {
+    test('fails an edge that fades with nothing hidden past it', async () => {
       expect(
         await fadePage({
           at: 'end',
@@ -2297,14 +2299,14 @@ describe('chat stress visual measurement', () => {
       ).toEqual(['the attachment strip fades its leading edge with nothing hidden past it']);
     });
 
-    it('fails a cut-off strip that never took the fade', async () => {
+    test('fails a cut-off strip that never took the fade', async () => {
       expect(await fadePage({ at: 'start', marked: false })).toEqual([
         'the attachment strip is cut off and paints no edge fade',
       ]);
     });
   });
 
-  describe('attachment strip guard', () => {
+  test.describe('attachment strip guard', () => {
     interface StripOptions {
       readonly chipHeights?: readonly number[];
       readonly extension?: string;
@@ -2360,11 +2362,11 @@ describe('chat stress visual measurement', () => {
       }
     };
 
-    it('passes chips of one height with whole names, apart remove controls and a line ending at the edge', async () => {
+    test('passes chips of one height with whole names, apart remove controls and a line ending at the edge', async () => {
       expect(await problemsFor(strip())).toEqual([]);
     });
 
-    it('fails chips of different heights, down to a fraction of a pixel', async () => {
+    test('fails chips of different heights, down to a fraction of a pixel', async () => {
       expect(await problemsFor(strip({ chipHeights: [28, 28, 30] }))).toEqual([
         expect.stringContaining('not one height'),
       ]);
@@ -2373,13 +2375,13 @@ describe('chat stress visual measurement', () => {
       ]);
     });
 
-    it('fails a name with an ellipsis in the page: a cut in the middle with a detached fragment', async () => {
+    test('fails a name with an ellipsis in the page: a cut in the middle with a detached fragment', async () => {
       expect(await problemsFor(strip({ cutInMiddle: true }))).toContainEqual(
         expect.stringContaining('shows a name that is not the file'),
       );
     });
 
-    it('fails an extension that is clipped inside its name', async () => {
+    test('fails an extension that is clipped inside its name', async () => {
       // A name box narrower than its stem and extension together pushes the extension past its end.
       const overflowing = strip().replace(
         '.chat-attachment-preview-name { display: flex }',
@@ -2390,7 +2392,7 @@ describe('chat stress visual measurement', () => {
       );
     });
 
-    it('fails a stem cut with no ellipsis', async () => {
+    test('fails a stem cut with no ellipsis', async () => {
       const plain = strip().replace('text-overflow: ellipsis', 'text-overflow: clip');
       const narrow = plain.replace(
         '.chat-attachment-preview-stem {',
@@ -2401,7 +2403,7 @@ describe('chat stress visual measurement', () => {
       );
     });
 
-    it('fails coarse remove controls whose 44px hit areas overlap, and passes ones that stand apart', async () => {
+    test('fails coarse remove controls whose 44px hit areas overlap, and passes ones that stand apart', async () => {
       // Chips this narrow put two 24px controls less than 44px apart.
       const crowded = strip().replace(
         '.item { flex: none; display: flex }',
@@ -2413,14 +2415,14 @@ describe('chat stress visual measurement', () => {
       expect(await problemsFor(strip(), true)).toEqual([]);
     });
 
-    it('fails a coarse hit area a strip clips', async () => {
+    test('fails a coarse hit area a strip clips', async () => {
       const clipped = strip().replace('padding: 8px; overflow-x', 'padding: 0; overflow-x');
       expect(await problemsFor(clipped, true)).toContainEqual(
         expect.stringContaining('is clipped by the strip'),
       );
     });
 
-    it('fails a failure line whose action stops short of the trailing edge', async () => {
+    test('fails a failure line whose action stops short of the trailing edge', async () => {
       const short = strip().replace(
         '.chat-input-attachment-reason button { width: 60px;',
         '.chat-input-attachment-reason button { margin-inline-end: 6px; width: 60px;',
@@ -2430,7 +2432,7 @@ describe('chat stress visual measurement', () => {
       );
     });
 
-    it('judges the trailing-most action when the line has two: Remove failed first, Retry last', async () => {
+    test('judges the trailing-most action when the line has two: Remove failed first, Retry last', async () => {
       const two = strip().replace(
         '<button>Retry</button>',
         '<button>Remove failed</button><button>Retry 1</button>',
@@ -2447,7 +2449,7 @@ describe('chat stress visual measurement', () => {
       );
     });
 
-    it('measures the line against the left edge when the text runs right to left', async () => {
+    test('measures the line against the left edge when the text runs right to left', async () => {
       expect(await problemsFor(strip({ direction: 'rtl' }))).toEqual([]);
       const short = strip({ direction: 'rtl' }).replace(
         '.chat-input-attachment-reason button { width: 60px;',
