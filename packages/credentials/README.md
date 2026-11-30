@@ -72,6 +72,23 @@ const browser = createBrowserSignIn({
 
 The GitHub identity is the numeric user ID with the issuer `https://github.com`, because a login can be renamed and reused. Check organization or team membership in `resolveMembership`. Every GitHub failure ends in the same generic 400 response.
 
+A verified identity can still be refused: `resolveAccount` returns `null`, or `resolveMembership` finds no membership. By default that ends in the generic 400 `Invalid sign-in`. Pass `onRefused(request, reason)` to answer with your own page instead, such as a 403 that says the account is not invited. `reason` is `'account'` or `'membership'`, and the function returns a `Response` or a promise of one. The service still clears the transaction cookie on that response and creates no session. Every other failure, such as a bad state, a missing cookie, a replayed or expired attempt, or a token error, keeps the generic 400 and never calls `onRefused`.
+
+```ts
+import { createBrowserSignIn } from '@lostgradient/credentials/browser-sign-in';
+
+declare const options: Parameters<typeof createBrowserSignIn>[0];
+
+const browser = createBrowserSignIn({
+  ...options,
+  onRefused: (_request, reason) =>
+    new Response(`Not invited (${reason})`, {
+      status: 403,
+      headers: { 'content-type': 'text/plain' },
+    }),
+});
+```
+
 Route `/auth/*` requests to `browser.fetch`. A protected page can call `browser.currentSession(request)` and redirect a signed-out navigation with `browser.startSignIn(request)`. Resolve membership on every request and return only safe display data to the page. The application owns the identity mapping and must use both issuer and subject; equal email addresses do not establish account ownership.
 
 For a hosted MCP issuer, create its `OAuthStore` with the same `storage` object supplied to `createBrowserSignIn`, then pass `browser.oauthIdentity(oauthStore, principalForGrant)` as `hostedOAuth`'s `identity`. The composition checks that the issuer uses that store before serving requests. Every application instance may open its own connection to the same atomic storage namespace, but each instance must pass its own shared storage object to both services. Consent approval checks the browser session in the same atomic write as the grant and code; sign-out after approval leaves the connector grant active. The identity and its session proof are server-only and must not be returned to a browser or logged.
