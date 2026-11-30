@@ -887,9 +887,16 @@ describe('the repository itself', () => {
 
   test('every computed-path rule names tests and a workspace that exist', () => {
     const directories = new Set(workspaces.map((entry) => entry.directory));
+    const tracked = Bun.spawnSync(['git', 'ls-files'], { cwd: root }).stdout.toString().split('\n');
     for (const rule of computedPathRules) {
       expect(directories.has(rule.workspace), rule.workspace).toBe(true);
-      for (const prefix of rule.changed) expect(existsSync(join(root, prefix)), prefix).toBe(true);
+      for (const entry of rule.changed)
+        expect(
+          typeof entry === 'string'
+            ? existsSync(join(root, entry))
+            : tracked.some((path) => entry.test(path)),
+          String(entry),
+        ).toBe(true);
       for (const test of rule.tests) {
         // A pattern is read against the top-level test files of the rule's workspace source.
         const matched =

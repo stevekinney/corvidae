@@ -100,6 +100,61 @@ export const BUREAU_METHOD_SCOPES: ReadonlyMap<string, ApiScope> = new Map<strin
   ['bureau.memory.embedding.cancel', 'settings:write'],
 ]);
 
+/**
+ * The Bureau operations that change something (`destructive: true` on their definition) and that no
+ * scope of Interborough's API gates, each with why. An operation the Bureau serves with a write
+ * effect is either a key of {@link BUREAU_METHOD_SCOPES} or a key here, and `scope-classification.test.ts`
+ * fails for one that is neither, so a new write never reaches the browser unclassified (COR-2928:
+ * `bureau.agents.definitions.addreference` was served with no `agents:write` row). Adding a row
+ * here is a decision that no API scope governs the operation; prefer a scope.
+ */
+export const BUREAU_UNSCOPED_MUTATIONS: ReadonlyMap<string, string> = new Map<string, string>([
+  ...[
+    'bureau.contexts.delete',
+    'bureau.contexts.discardturn',
+    'bureau.contexts.fork',
+    'bureau.contexts.retract',
+    'bureau.tasks.respond',
+  ].map((name): [string, string] => [
+    name,
+    'a chat or run operation that predates the explicit classification; no Interborough scope gates it',
+  ]),
+  ...[
+    'bureau.workflows.create',
+    'bureau.workflows.update',
+    'bureau.workflows.delete',
+    'bureau.workflows.triggers.retry',
+    'bureau.workflows.runs.cancel',
+  ].map((name): [string, string] => [
+    name,
+    'a workflow operation that predates the explicit classification; no Interborough scope covers workflows',
+  ]),
+  ...['bureau.goals.create', 'bureau.goals.update', 'bureau.goals.cancel'].map(
+    (name): [string, string] => [
+      name,
+      'a goal operation that predates the explicit classification; no Interborough scope covers goals',
+    ],
+  ),
+  ...['bureau.memory.forget', 'bureau.memory.quarantine'].map((name): [string, string] => [
+    name,
+    'a memory operation that predates the explicit classification; no Interborough scope covers memory',
+  ]),
+  ...['bureau.deployments.ramp', 'bureau.deployments.promote', 'bureau.deployments.rollback'].map(
+    (name): [string, string] => [
+      name,
+      'a deployment operation that predates the explicit classification; no Interborough scope covers deployments',
+    ],
+  ),
+  [
+    'bureau.assets.uploads.abort',
+    'abandons the caller’s own upload; no Interborough scope covers assets',
+  ],
+  [
+    'bureau.agents.try',
+    'runs an unsaved draft in a throwaway chat and writes no definition; no Interborough scope covers it',
+  ],
+]);
+
 /** The Bureau's JSON-RPC path, with the `/bureau` prefix removed. */
 const JSON_RPC_PATH = '/jsonrpc';
 

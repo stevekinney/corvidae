@@ -21,8 +21,8 @@
  */
 
 export interface ComputedPathRule {
-  /** A changed path under any of these prefixes arms the rule. */
-  changed: readonly string[];
+  /** A changed path under any of these prefixes, or matching any of these patterns, arms the rule. */
+  changed: readonly (string | RegExp)[];
   /** The workspace directory that holds the tests, `''` for the repository root. */
   workspace: string;
   /** The tests the rule selects: exact repository-relative paths, or patterns over them. */
@@ -36,6 +36,18 @@ const CHAT = 'components/chat/';
 const EDITOR = 'components/editor/';
 const TERMINAL = 'components/terminal/';
 const PLAYGROUND = 'applications/playground/';
+
+/**
+ * The Bureau sources that make up its operation contract: the files that define an operation, the
+ * shared operation schemas, the handler's registry, and the workspace field inventory. A Bureau
+ * change outside them (a store, a runtime, a test) does not arm the contract rules.
+ */
+const BUREAU_OPERATION_CONTRACT: readonly (string | RegExp)[] = [
+  /^packages\/bureau\/src\/(?:http\/)?(?:management\/)?[^/]+-operations?\.ts$/,
+  'packages/bureau/src/http/management/management-schemas.ts',
+  'packages/bureau/src/http/create-bureau-handler.ts',
+  'packages/bureau/src/http/workspace-projection-fields.json',
+];
 
 export const computedPathRules: readonly ComputedPathRule[] = [
   {
@@ -118,6 +130,28 @@ export const computedPathRules: readonly ComputedPathRule[] = [
     reads: 'Bureau sources by a path it computes',
   },
   {
+    changed: [...BUREAU_OPERATION_CONTRACT],
+    workspace: 'packages/bureau',
+    tests: [
+      'packages/bureau/src/http/wire-golden.test.ts',
+      'packages/bureau/src/http/operation-descriptions.test.ts',
+      'packages/bureau/src/http/bureau-handler-authorization.test.ts',
+      'packages/bureau/src/http/workspace-privacy.test.ts',
+    ],
+    reads:
+      'the served operations, their schemas and descriptions, through the handler: the OpenRPC, OpenAPI and AsyncAPI goldens (regenerate with `(cd packages/bureau && bun scripts/update-wire-golden.ts)`), every operation description, an authorization probe of every operation, and the workspace field inventory (COR-2928)',
+  },
+  {
+    changed: [...BUREAU_OPERATION_CONTRACT],
+    workspace: 'applications/interborough',
+    tests: [
+      'applications/interborough/src/host/scope-gate.test.ts',
+      'applications/interborough/src/host/scope-classification.test.ts',
+    ],
+    reads:
+      "the Bureau operation sources, to classify each destructive operation under an Interborough API scope or an explicit exemption in the host's scope gate (COR-2928)",
+  },
+  {
     changed: ['packages/memory/src/'],
     workspace: 'packages/memory',
     tests: ['packages/memory/test/create-in-memory-evidence-projection-storage.test.ts'],
@@ -176,6 +210,14 @@ export interface ComputedPathSelection {
   reason: string;
 }
 
+/** Whether a changed path arms a rule: it starts with a prefix, or a pattern matches it. */
+const armsRule = (changed: readonly string[], rule: ComputedPathRule): boolean =>
+  changed.some((path) =>
+    rule.changed.some((entry) =>
+      typeof entry === 'string' ? path.startsWith(entry) : entry.test(path),
+    ),
+  );
+
 const matches = (test: string | RegExp, path: string): boolean =>
   typeof test === 'string' ? test === path : test.test(path);
 
@@ -184,9 +226,7 @@ export function computedPathTests(
   changed: readonly string[],
   paths: Iterable<string>,
 ): ComputedPathSelection[] {
-  const armed = computedPathRules.filter((rule) =>
-    changed.some((path) => rule.changed.some((prefix) => path.startsWith(prefix))),
-  );
+  const armed = computedPathRules.filter((rule) => armsRule(changed, rule));
   if (armed.length === 0) return [];
   const found = new Map<string, ComputedPathSelection>();
   for (const path of paths) {
