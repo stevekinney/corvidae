@@ -20,7 +20,8 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { withHostSlots, withMemoryAdmission } from '../../../scripts/host-slots.ts';
-import { assertPreparedBrowserBuild, readSourceInfo } from '../src/host/build-info.ts';
+import { readSourceInfo, UNKNOWN_COMMIT } from '../src/host/build-info.ts';
+import { serveProblem } from '../src/host/supervisor.ts';
 import { buildApplication } from './build.ts';
 import { portIsFree, underHostSlots } from './design-review-capture.ts';
 import { END_TO_END_PORT_COUNT, endToEndPortOverride } from './environment-configuration.ts';
@@ -154,10 +155,12 @@ async function runPlaywrightChild(argv: readonly string[]): Promise<number> {
   const buildDirectory = await mkdtemp(join(tmpdir(), 'interborough-browser-build-'));
   try {
     const source = readSourceInfo(applicationDirectory);
+    if (source.commit === UNKNOWN_COMMIT) throw new Error('Cannot identify the browser checkout.');
     const started = performance.now();
     console.error(`[e2e build] preparing revision=${source.commit}`);
     await buildApplication({ outdir: buildDirectory, source });
-    assertPreparedBrowserBuild(buildDirectory, readSourceInfo(applicationDirectory));
+    const problem = serveProblem(buildDirectory, applicationDirectory);
+    if (problem !== undefined) throw new Error(problem);
     console.error(
       `[e2e build] verified revision=${source.commit} ${Math.round(performance.now() - started)}ms`,
     );

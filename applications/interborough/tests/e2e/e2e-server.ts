@@ -42,12 +42,13 @@ import { seed, workflows } from '../../fixtures/workflows.ts';
 import { browserStartupDiagnostics } from '../../scripts/browser-startup-diagnostics.ts';
 import { buildApplication, PACKAGE_DIRECTORY } from '../../scripts/build.ts';
 import { browserQualification } from '../../scripts/environment-configuration.ts';
-import { assertPreparedBrowserBuild, readSourceInfo } from '../../src/host/build-info.ts';
+import { readSourceInfo, UNKNOWN_COMMIT } from '../../src/host/build-info.ts';
 import { bindHome, enableDemoPlugin } from '../../src/host/demo-plugin-home.ts';
 import { processEnvironment } from '../../src/host/environment-configuration.ts';
 import { startHost, type Host } from '../../src/host/host.ts';
 import { workspacePlugins } from '../../src/host/plugins.ts';
 import { fakeProvider, writeProviderHome } from '../../src/host/stub-provider.ts';
+import { serveProblem } from '../../src/host/supervisor.ts';
 import {
   createAccessProviderResolver,
   REVIEW_REMEMBER_TOOL,
@@ -163,7 +164,9 @@ if (preparedBuild === undefined) {
   reportStartupPhase('application-built');
 } else {
   reportStartupPhase('verifying-application-build');
-  assertPreparedBrowserBuild(buildDirectory, source);
+  if (source.commit === UNKNOWN_COMMIT) throw new Error('Cannot identify the browser checkout.');
+  const problem = serveProblem(buildDirectory, PACKAGE_DIRECTORY);
+  if (problem !== undefined) throw new Error(problem);
   reportStartupPhase('application-build-verified');
 }
 
