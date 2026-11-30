@@ -44,6 +44,7 @@ describe('a goal’s row', () => {
   test('says the agent, the attempts bar with its count and the check on line two', () => {
     const { container } = mount(false);
     const lineTwo = container.querySelector('.cinder-stacked-list-item__meta');
+    expect(lineTwo?.querySelector('.ib-goal-row__line--desktop')).not.toBeNull();
     expect(lineTwo?.textContent).toContain('Tool runner');
     expect(lineTwo?.textContent).toContain('2 of 5');
     expect(lineTwo?.textContent).toContain(CHECK);
@@ -77,6 +78,7 @@ describe('a goal’s row', () => {
   test('moves the check to a third line of its own on a phone, so line two is the agent and the attempts', () => {
     const { container } = mount(true);
     const lineTwo = container.querySelector('.cinder-stacked-list-item__meta');
+    expect(lineTwo?.querySelector('.ib-goal-row__line--desktop')).toBeNull();
     expect(lineTwo?.textContent).toContain('Tool runner');
     expect(lineTwo?.textContent).toContain('2 of 5');
     expect(lineTwo?.textContent).not.toContain('Check:');
@@ -105,7 +107,9 @@ describe('a goal’s cost on its row (COR-2525)', () => {
   };
 
   test('AC3: says the sum of its attempts on line two, beside the attempts', () => {
-    expect(costOf([0.5, 0.25])?.textContent).toBe('$0.75');
+    const cell = costOf([0.5, 0.25]);
+    expect(cell?.textContent).toBe('$0.75');
+    expect(cell?.classList.contains('ib-goal-row__cost')).toBe(true);
   });
 
   test('AC3: says it is at least the sum when an attempt has no cost, and why in its tooltip', () => {
