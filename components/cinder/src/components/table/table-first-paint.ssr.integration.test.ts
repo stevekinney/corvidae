@@ -210,4 +210,27 @@ describe('Table server HTML', () => {
     expect(parsed(fit).querySelector('style')).toBeNull();
     expect(invalidLength).toContain('Table stackBelow must be a CSS length');
   });
+
+  test('leaves what only script can know out of the HTML: the form it may take, and whether it stacks', () => {
+    // CSS chooses the form from the markup alone (COR-2907: `:has()` until script writes
+    // `data-cinder-stack-form`), and the width is a container query's to answer, so a server writes
+    // neither the table's form nor its `data-cinder-stack-card`.
+    for (const html of [fit, fitSwitch, fitSelect, controls, plain]) {
+      const table = parsed(html).querySelector('table');
+      expect(table?.hasAttribute('data-cinder-stack-form')).toBe(false);
+      expect(table?.hasAttribute('data-cinder-stack-card')).toBe(false);
+      expect(table?.hasAttribute('data-cinder-stacked')).toBe(false);
+    }
+  });
+
+  test('carries the card title mark before hydration, to be read with the table’s stacked state (COR-2908)', () => {
+    // The title cell is marked in the server HTML of a `fit` table at any width: CSS needs it on a
+    // phone's first paint, and the server cannot know the width. A cell is a stacked card title
+    // when the mark and the table's `data-cinder-stack-card` (written by script from the
+    // container's width) are both there; `table-stack-signal.test.ts` holds that pairing.
+    const marked = bodyRows(parsed(fit)).map((row) =>
+      row.flatMap((cell, column) => (cell.hasAttribute('data-cinder-stack-title') ? [column] : [])),
+    );
+    expect(marked).toEqual([[0], [1], [0, 1]]);
+  });
 });

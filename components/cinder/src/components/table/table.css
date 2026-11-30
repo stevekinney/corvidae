@@ -760,11 +760,16 @@
   /* BEGIN GENERATED STACK RULES */
   @container cinder-table not (min-width: 640px) {
     .cinder-table:not([data-cinder-stack-below]):is(
-        [data-cinder-fit]:has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
-        ),
-        :not([data-cinder-fit]):has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+        [data-cinder-stack-form='control'],
+        :where(:not([data-cinder-stack-form])):is(
+          [data-cinder-fit]:has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          ),
+          :not([data-cinder-fit]):has(
+            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+          )
         )
       ) {
       display: block;
@@ -772,33 +777,48 @@
     }
     .cinder-table-scroll
       > .cinder-table:not([data-cinder-stack-below]):is(
-        [data-cinder-fit]:has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
-        ),
-        :not([data-cinder-fit]):has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+        [data-cinder-stack-form='control'],
+        :where(:not([data-cinder-stack-form])):is(
+          [data-cinder-fit]:has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          ),
+          :not([data-cinder-fit]):has(
+            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+          )
         )
       ) {
       flex: 1 1 auto;
       min-inline-size: 0;
     }
     .cinder-table:not([data-cinder-stack-below]):is(
-        [data-cinder-fit]:has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
-        ),
-        :not([data-cinder-fit]):has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+        [data-cinder-stack-form='control'],
+        :where(:not([data-cinder-stack-form])):is(
+          [data-cinder-fit]:has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          ),
+          :not([data-cinder-fit]):has(
+            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+          )
         )
       )
       > .cinder-table__body {
       display: block;
     }
     .cinder-table:not([data-cinder-stack-below]):is(
-        [data-cinder-fit]:has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
-        ),
-        :not([data-cinder-fit]):has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+        [data-cinder-stack-form='control'],
+        :where(:not([data-cinder-stack-form])):is(
+          [data-cinder-fit]:has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          ),
+          :not([data-cinder-fit]):has(
+            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+          )
         )
       )
       > .cinder-table__header {
@@ -814,11 +834,16 @@
       border: 0;
     }
     .cinder-table:not([data-cinder-stack-below]):is(
-        [data-cinder-fit]:has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
-        ),
-        :not([data-cinder-fit]):has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+        [data-cinder-stack-form='control'],
+        :where(:not([data-cinder-stack-form])):is(
+          [data-cinder-fit]:has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          ),
+          :not([data-cinder-fit]):has(
+            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+          )
         )
       )
       .cinder-table__body
@@ -833,11 +858,16 @@
       border-bottom: var(--cinder-border-width) solid var(--cinder-border-muted);
     }
     .cinder-table:not([data-cinder-stack-below]):is(
-        [data-cinder-fit]:has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
-        ),
-        :not([data-cinder-fit]):has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+        [data-cinder-stack-form='control'],
+        :where(:not([data-cinder-stack-form])):is(
+          [data-cinder-fit]:has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          ),
+          :not([data-cinder-fit]):has(
+            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+          )
         )
       )
       .cinder-table__body
@@ -845,11 +875,16 @@
       border-bottom: 0;
     }
     .cinder-table:not([data-cinder-stack-below]):is(
-        [data-cinder-fit]:has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
-        ),
-        :not([data-cinder-fit]):has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+        [data-cinder-stack-form='control'],
+        :where(:not([data-cinder-stack-form])):is(
+          [data-cinder-fit]:has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          ),
+          :not([data-cinder-fit]):has(
+            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+          )
         )
       )
       .cinder-table__body
@@ -861,11 +896,16 @@
       margin-block-end: calc(var(--cinder-space-2) * -1);
     }
     .cinder-table:not([data-cinder-stack-below]):is(
-        [data-cinder-fit]:has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
-        ),
-        :not([data-cinder-fit]):has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+        [data-cinder-stack-form='control'],
+        :where(:not([data-cinder-stack-form])):is(
+          [data-cinder-fit]:has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          ),
+          :not([data-cinder-fit]):has(
+            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+          )
         )
       )
       .cinder-table__body
@@ -879,11 +919,16 @@
       overflow-wrap: break-word;
     }
     .cinder-table:not([data-cinder-stack-below]):is(
-        [data-cinder-fit]:has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
-        ),
-        :not([data-cinder-fit]):has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+        [data-cinder-stack-form='control'],
+        :where(:not([data-cinder-stack-form])):is(
+          [data-cinder-fit]:has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          ),
+          :not([data-cinder-fit]):has(
+            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+          )
         )
       )
       .cinder-table__body
@@ -893,22 +938,32 @@
       white-space: normal;
     }
     .cinder-table:not([data-cinder-stack-below]):is(
-        [data-cinder-fit]:has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
-        ),
-        :not([data-cinder-fit]):has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+        [data-cinder-stack-form='control'],
+        :where(:not([data-cinder-stack-form])):is(
+          [data-cinder-fit]:has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          ),
+          :not([data-cinder-fit]):has(
+            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+          )
         )
       )
       .cinder-table__cell-detail {
       display: none;
     }
     .cinder-table:not([data-cinder-stack-below]):is(
-        [data-cinder-fit]:has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
-        ),
-        :not([data-cinder-fit]):has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+        [data-cinder-stack-form='control'],
+        :where(:not([data-cinder-stack-form])):is(
+          [data-cinder-fit]:has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          ),
+          :not([data-cinder-fit]):has(
+            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+          )
         )
       )
       .cinder-table__body
@@ -917,11 +972,16 @@
       flex: 1 1 0;
     }
     .cinder-table:not([data-cinder-stack-below]):is(
-        [data-cinder-fit]:has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
-        ),
-        :not([data-cinder-fit]):has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+        [data-cinder-stack-form='control'],
+        :where(:not([data-cinder-stack-form])):is(
+          [data-cinder-fit]:has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          ),
+          :not([data-cinder-fit]):has(
+            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+          )
         )
       )
       .cinder-table__body
@@ -932,11 +992,16 @@
       color: var(--cinder-text-muted);
     }
     .cinder-table:not([data-cinder-stack-below]):is(
-        [data-cinder-fit]:has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
-        ),
-        :not([data-cinder-fit]):has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+        [data-cinder-stack-form='control'],
+        :where(:not([data-cinder-stack-form])):is(
+          [data-cinder-fit]:has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          ),
+          :not([data-cinder-fit]):has(
+            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+          )
         )
       )
       .cinder-table__body
@@ -949,11 +1014,16 @@
       min-inline-size: 0;
     }
     .cinder-table:not([data-cinder-stack-below]):is(
-        [data-cinder-fit]:has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
-        ),
-        :not([data-cinder-fit]):has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+        [data-cinder-stack-form='control'],
+        :where(:not([data-cinder-stack-form])):is(
+          [data-cinder-fit]:has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          ),
+          :not([data-cinder-fit]):has(
+            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+          )
         )
       )
       .cinder-table__body
@@ -962,11 +1032,16 @@
       min-block-size: 2.75rem;
     }
     .cinder-table:not([data-cinder-stack-below]):is(
-        [data-cinder-fit]:has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
-        ),
-        :not([data-cinder-fit]):has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+        [data-cinder-stack-form='control'],
+        :where(:not([data-cinder-stack-form])):is(
+          [data-cinder-fit]:has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          ),
+          :not([data-cinder-fit]):has(
+            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+          )
         )
       )
       .cinder-table__body
@@ -975,11 +1050,16 @@
       min-block-size: 2.75rem;
     }
     .cinder-table:not([data-cinder-stack-below]):is(
-        [data-cinder-fit]:has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
-        ),
-        :not([data-cinder-fit]):has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+        [data-cinder-stack-form='control'],
+        :where(:not([data-cinder-stack-form])):is(
+          [data-cinder-fit]:has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          ),
+          :not([data-cinder-fit]):has(
+            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+          )
         )
       )
       .cinder-table__body
@@ -988,11 +1068,16 @@
       gap: var(--cinder-space-2);
     }
     .cinder-table:not([data-cinder-stack-below]):is(
-        [data-cinder-fit]:has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
-        ),
-        :not([data-cinder-fit]):has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+        [data-cinder-stack-form='control'],
+        :where(:not([data-cinder-stack-form])):is(
+          [data-cinder-fit]:has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          ),
+          :not([data-cinder-fit]):has(
+            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+          )
         )
       )
       .cinder-table__body
@@ -1003,11 +1088,16 @@
       min-block-size: 0;
     }
     .cinder-table:not([data-cinder-stack-below]):is(
-        [data-cinder-fit]:has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
-        ),
-        :not([data-cinder-fit]):has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+        [data-cinder-stack-form='control'],
+        :where(:not([data-cinder-stack-form])):is(
+          [data-cinder-fit]:has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          ),
+          :not([data-cinder-fit]):has(
+            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+          )
         )
       )
       .cinder-table__body
@@ -1018,11 +1108,16 @@
       color: var(--cinder-text-default);
     }
     .cinder-table:not([data-cinder-stack-below]):is(
-        [data-cinder-fit]:has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
-        ),
-        :not([data-cinder-fit]):has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+        [data-cinder-stack-form='control'],
+        :where(:not([data-cinder-stack-form])):is(
+          [data-cinder-fit]:has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          ),
+          :not([data-cinder-fit]):has(
+            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+          )
         )
       )
       .cinder-table__cell-text {
@@ -1030,66 +1125,101 @@
       max-inline-size: 100%;
     }
     .cinder-table:not([data-cinder-stack-below]):is(
-        [data-cinder-fit]:has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
-        ),
-        :not([data-cinder-fit]):has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+        [data-cinder-stack-form='control'],
+        :where(:not([data-cinder-stack-form])):is(
+          [data-cinder-fit]:has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          ),
+          :not([data-cinder-fit]):has(
+            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+          )
         )
       )
       .cinder-data-table__group-row,
     .cinder-table:not([data-cinder-stack-below]):is(
-        [data-cinder-fit]:has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
-        ),
-        :not([data-cinder-fit]):has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+        [data-cinder-stack-form='control'],
+        :where(:not([data-cinder-stack-form])):is(
+          [data-cinder-fit]:has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          ),
+          :not([data-cinder-fit]):has(
+            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+          )
         )
       )
       .cinder-data-table__row-message,
     .cinder-table:not([data-cinder-stack-below]):is(
-        [data-cinder-fit]:has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
-        ),
-        :not([data-cinder-fit]):has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+        [data-cinder-stack-form='control'],
+        :where(:not([data-cinder-stack-form])):is(
+          [data-cinder-fit]:has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          ),
+          :not([data-cinder-fit]):has(
+            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+          )
         )
       )
       .cinder-data-table__footer,
     .cinder-table:not([data-cinder-stack-below]):is(
-        [data-cinder-fit]:has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
-        ),
-        :not([data-cinder-fit]):has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+        [data-cinder-stack-form='control'],
+        :where(:not([data-cinder-stack-form])):is(
+          [data-cinder-fit]:has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          ),
+          :not([data-cinder-fit]):has(
+            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+          )
         )
       )
       .cinder-data-table__footer
       > tr,
     .cinder-table:not([data-cinder-stack-below]):is(
-        [data-cinder-fit]:has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
-        ),
-        :not([data-cinder-fit]):has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+        [data-cinder-stack-form='control'],
+        :where(:not([data-cinder-stack-form])):is(
+          [data-cinder-fit]:has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          ),
+          :not([data-cinder-fit]):has(
+            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+          )
         )
       )
       .cinder-data-table__group-cell,
     .cinder-table:not([data-cinder-stack-below]):is(
-        [data-cinder-fit]:has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
-        ),
-        :not([data-cinder-fit]):has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+        [data-cinder-stack-form='control'],
+        :where(:not([data-cinder-stack-form])):is(
+          [data-cinder-fit]:has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          ),
+          :not([data-cinder-fit]):has(
+            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+          )
         )
       )
       .cinder-data-table__row-message-cell,
     .cinder-table:not([data-cinder-stack-below]):is(
-        [data-cinder-fit]:has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
-        ),
-        :not([data-cinder-fit]):has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+        [data-cinder-stack-form='control'],
+        :where(:not([data-cinder-stack-form])):is(
+          [data-cinder-fit]:has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          ),
+          :not([data-cinder-fit]):has(
+            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+          )
         )
       )
       .cinder-data-table__footer-cell {
@@ -1097,34 +1227,54 @@
     }
   }
   @container cinder-table not (min-width: 26rem) {
-    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       ) {
       display: block;
       position: relative;
     }
     .cinder-table-scroll
-      > .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+      > .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       ) {
       flex: 1 1 auto;
       min-inline-size: 0;
     }
-    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       > .cinder-table__body {
       display: block;
     }
-    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       > .cinder-table__header {
@@ -1139,9 +1289,14 @@
       white-space: nowrap;
       border: 0;
     }
-    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
@@ -1155,18 +1310,28 @@
       padding-inline: var(--cinder-space-3);
       border-bottom: var(--cinder-border-width) solid var(--cinder-border-muted);
     }
-    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
       .cinder-table__row:last-child {
       border-bottom: 0;
     }
-    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
@@ -1177,9 +1342,14 @@
       block-size: 0;
       margin-block-end: calc(var(--cinder-space-2) * -1);
     }
-    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
@@ -1192,9 +1362,14 @@
       text-align: start;
       overflow-wrap: break-word;
     }
-    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
@@ -1203,17 +1378,27 @@
       max-inline-size: none;
       white-space: normal;
     }
-    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__cell-detail {
       display: none;
     }
-    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
@@ -1221,9 +1406,14 @@
       order: 0;
       flex: 1 1 0;
     }
-    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
@@ -1233,9 +1423,14 @@
       text-align: end;
       color: var(--cinder-text-muted);
     }
-    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
@@ -1247,9 +1442,14 @@
       min-block-size: 2.75rem;
       min-inline-size: 0;
     }
-    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
@@ -1257,9 +1457,14 @@
       > * {
       min-block-size: 2.75rem;
     }
-    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
@@ -1267,9 +1472,14 @@
       :is(.cinder-select, .cinder-input, .cinder-button) {
       min-block-size: 2.75rem;
     }
-    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
@@ -1277,9 +1487,14 @@
       flex: 0 0 auto;
       gap: var(--cinder-space-2);
     }
-    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
@@ -1289,9 +1504,14 @@
       inline-size: auto;
       min-block-size: 0;
     }
-    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
@@ -1301,55 +1521,95 @@
       font-size: var(--cinder-text-sm);
       color: var(--cinder-text-default);
     }
-    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__cell-text {
       inline-size: auto;
       max-inline-size: 100%;
     }
-    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-data-table__group-row,
-    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-data-table__row-message,
-    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-data-table__footer,
-    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-data-table__footer
       > tr,
-    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-data-table__group-cell,
-    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-data-table__row-message-cell,
-    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-data-table__footer-cell {
@@ -1380,9 +1640,14 @@
             > .cinder-table__cell[data-cinder-controls='']
         )
       )::before,
-    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )::after {
       content: none;
@@ -1399,9 +1664,14 @@
       ) {
       display: block;
     }
-    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       ) {
       background: transparent;
@@ -1409,9 +1679,14 @@
       --_cinder-table-fill: transparent;
       --_cinder-table-stack-label-size: 6.5rem;
     }
-    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
@@ -1428,18 +1703,28 @@
       box-shadow: none;
       isolation: isolate;
     }
-    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
       .cinder-table__row:has(> .cinder-table__cell[data-cinder-controls])::before {
       content: none;
     }
-    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
@@ -1452,18 +1737,28 @@
       color: var(--cinder-text-default);
       text-align: start;
     }
-    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
       .cinder-table__cell:not([data-cinder-controls]) {
       order: 3;
     }
-    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
@@ -1472,9 +1767,14 @@
       flex: 0 1 auto;
       text-align: start;
     }
-    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
@@ -1482,9 +1782,14 @@
       ~ .cinder-table__cell:not([data-cinder-controls], [data-cinder-stack]) {
       color: var(--cinder-text-default);
     }
-    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
@@ -1494,9 +1799,14 @@
       color: var(--cinder-text-muted);
       font-weight: var(--cinder-font-normal);
     }
-    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
@@ -1505,9 +1815,14 @@
       min-inline-size: 0;
       white-space: normal;
     }
-    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
@@ -1518,25 +1833,40 @@
       text-overflow: ellipsis;
       white-space: nowrap;
     }
-    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
       .cinder-table__cell[data-cinder-stack-empty],
-    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
       .cinder-table__cell:empty:not([data-cinder-stack-title]) {
       display: none;
     }
-    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
@@ -1550,18 +1880,28 @@
       font-weight: var(--cinder-font-semibold);
       overflow-wrap: break-word;
     }
-    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
       .cinder-table__cell[data-cinder-stack-title]::before {
       content: none;
     }
-    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__cell[data-cinder-stack-title]
@@ -1574,9 +1914,14 @@
       text-overflow: ellipsis;
       white-space: nowrap;
     }
-    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
@@ -1589,9 +1934,14 @@
       font-size: var(--cinder-text-sm);
       font-weight: var(--cinder-font-normal);
     }
-    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
@@ -1599,9 +1949,14 @@
       > td.cinder-table__cell[data-cinder-stack-title][data-cinder-stack-label]::before {
       content: attr(data-cinder-stack-label);
     }
-    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__row:has(> th[data-cinder-stack-title])
@@ -1609,9 +1964,14 @@
       .cinder-table__cell-detail {
       display: none;
     }
-    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__row:has(> th[data-cinder-stack-title])
@@ -1619,9 +1979,14 @@
       a::after {
       content: none;
     }
-    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
@@ -1636,32 +2001,52 @@
       font-variant-numeric: tabular-nums;
       white-space: nowrap;
     }
-    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
       .cinder-table__cell[data-cinder-stack='end']::before,
-    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
       .cinder-table__cell[data-cinder-stack='status']::before,
-    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
       .cinder-table__cell[data-cinder-stack='plain']::before {
       content: none;
     }
-    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
@@ -1672,9 +2057,14 @@
       display: block;
       white-space: nowrap;
     }
-    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
@@ -1683,9 +2073,14 @@
       display: block;
       color: var(--cinder-text-muted);
     }
-    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
@@ -1701,18 +2096,28 @@
       position: relative;
       z-index: 1;
     }
-    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
       .cinder-table__cell[data-cinder-controls='fit'][data-cinder-stack-label]::before {
       content: none;
     }
-    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__cell[data-cinder-stack-title]
@@ -1721,9 +2126,14 @@
       position: absolute;
       inset: 0;
     }
-    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__cell[data-cinder-stack-title]
@@ -1731,25 +2141,40 @@
       outline: none;
       box-shadow: none;
     }
-    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
       .cinder-table__row,
-    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
       .cinder-table__row:is(:hover, [data-cinder-open], [data-cinder-current]) {
       background: transparent;
     }
-    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
@@ -1763,11 +2188,14 @@
       transition: background var(--cinder-duration-fast) var(--cinder-ease-standard);
     }
     @media (hover: hover) {
-      .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):not(
-          :has(
-            > .cinder-table__body
-              > .cinder-table__row
-              > .cinder-table__cell[data-cinder-controls='']
+      .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
+          [data-cinder-stack-form='card'],
+          :where(:not([data-cinder-stack-form])):not(
+            :has(
+              > .cinder-table__body
+                > .cinder-table__row
+                > .cinder-table__cell[data-cinder-controls='']
+            )
           )
         )
         .cinder-table__body
@@ -1775,18 +2203,28 @@
         background: var(--_cinder-table-row-hover);
       }
     }
-    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
       .cinder-table__row:is([data-cinder-open], [data-cinder-current])::after {
       background: color-mix(in oklch, var(--cinder-accent-solid), transparent 92%);
     }
-    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
@@ -1795,11 +2233,14 @@
       box-shadow: inset 0 0 0 var(--cinder-ring-width) var(--cinder-ring-color);
     }
     @media (forced-colors: active) {
-      .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):not(
-          :has(
-            > .cinder-table__body
-              > .cinder-table__row
-              > .cinder-table__cell[data-cinder-controls='']
+      .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
+          [data-cinder-stack-form='card'],
+          :where(:not([data-cinder-stack-form])):not(
+            :has(
+              > .cinder-table__body
+                > .cinder-table__row
+                > .cinder-table__cell[data-cinder-controls='']
+            )
           )
         )
         .cinder-table__body
@@ -1808,11 +2249,14 @@
       }
     }
     @media (forced-colors: active) {
-      .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):not(
-          :has(
-            > .cinder-table__body
-              > .cinder-table__row
-              > .cinder-table__cell[data-cinder-controls='']
+      .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
+          [data-cinder-stack-form='card'],
+          :where(:not([data-cinder-stack-form])):not(
+            :has(
+              > .cinder-table__body
+                > .cinder-table__row
+                > .cinder-table__cell[data-cinder-controls='']
+            )
           )
         )
         .cinder-table__body
@@ -1846,11 +2290,16 @@
   }
   @container cinder-table not (min-width: 640px) {
     .cinder-table[data-cinder-stack-below='640px']:is(
-        [data-cinder-fit]:has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
-        ),
-        :not([data-cinder-fit]):has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+        [data-cinder-stack-form='control'],
+        :where(:not([data-cinder-stack-form])):is(
+          [data-cinder-fit]:has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          ),
+          :not([data-cinder-fit]):has(
+            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+          )
         )
       ) {
       display: block;
@@ -1858,33 +2307,48 @@
     }
     .cinder-table-scroll
       > .cinder-table[data-cinder-stack-below='640px']:is(
-        [data-cinder-fit]:has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
-        ),
-        :not([data-cinder-fit]):has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+        [data-cinder-stack-form='control'],
+        :where(:not([data-cinder-stack-form])):is(
+          [data-cinder-fit]:has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          ),
+          :not([data-cinder-fit]):has(
+            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+          )
         )
       ) {
       flex: 1 1 auto;
       min-inline-size: 0;
     }
     .cinder-table[data-cinder-stack-below='640px']:is(
-        [data-cinder-fit]:has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
-        ),
-        :not([data-cinder-fit]):has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+        [data-cinder-stack-form='control'],
+        :where(:not([data-cinder-stack-form])):is(
+          [data-cinder-fit]:has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          ),
+          :not([data-cinder-fit]):has(
+            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+          )
         )
       )
       > .cinder-table__body {
       display: block;
     }
     .cinder-table[data-cinder-stack-below='640px']:is(
-        [data-cinder-fit]:has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
-        ),
-        :not([data-cinder-fit]):has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+        [data-cinder-stack-form='control'],
+        :where(:not([data-cinder-stack-form])):is(
+          [data-cinder-fit]:has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          ),
+          :not([data-cinder-fit]):has(
+            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+          )
         )
       )
       > .cinder-table__header {
@@ -1900,11 +2364,16 @@
       border: 0;
     }
     .cinder-table[data-cinder-stack-below='640px']:is(
-        [data-cinder-fit]:has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
-        ),
-        :not([data-cinder-fit]):has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+        [data-cinder-stack-form='control'],
+        :where(:not([data-cinder-stack-form])):is(
+          [data-cinder-fit]:has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          ),
+          :not([data-cinder-fit]):has(
+            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+          )
         )
       )
       .cinder-table__body
@@ -1919,11 +2388,16 @@
       border-bottom: var(--cinder-border-width) solid var(--cinder-border-muted);
     }
     .cinder-table[data-cinder-stack-below='640px']:is(
-        [data-cinder-fit]:has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
-        ),
-        :not([data-cinder-fit]):has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+        [data-cinder-stack-form='control'],
+        :where(:not([data-cinder-stack-form])):is(
+          [data-cinder-fit]:has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          ),
+          :not([data-cinder-fit]):has(
+            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+          )
         )
       )
       .cinder-table__body
@@ -1931,11 +2405,16 @@
       border-bottom: 0;
     }
     .cinder-table[data-cinder-stack-below='640px']:is(
-        [data-cinder-fit]:has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
-        ),
-        :not([data-cinder-fit]):has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+        [data-cinder-stack-form='control'],
+        :where(:not([data-cinder-stack-form])):is(
+          [data-cinder-fit]:has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          ),
+          :not([data-cinder-fit]):has(
+            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+          )
         )
       )
       .cinder-table__body
@@ -1947,11 +2426,16 @@
       margin-block-end: calc(var(--cinder-space-2) * -1);
     }
     .cinder-table[data-cinder-stack-below='640px']:is(
-        [data-cinder-fit]:has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
-        ),
-        :not([data-cinder-fit]):has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+        [data-cinder-stack-form='control'],
+        :where(:not([data-cinder-stack-form])):is(
+          [data-cinder-fit]:has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          ),
+          :not([data-cinder-fit]):has(
+            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+          )
         )
       )
       .cinder-table__body
@@ -1965,11 +2449,16 @@
       overflow-wrap: break-word;
     }
     .cinder-table[data-cinder-stack-below='640px']:is(
-        [data-cinder-fit]:has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
-        ),
-        :not([data-cinder-fit]):has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+        [data-cinder-stack-form='control'],
+        :where(:not([data-cinder-stack-form])):is(
+          [data-cinder-fit]:has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          ),
+          :not([data-cinder-fit]):has(
+            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+          )
         )
       )
       .cinder-table__body
@@ -1979,22 +2468,32 @@
       white-space: normal;
     }
     .cinder-table[data-cinder-stack-below='640px']:is(
-        [data-cinder-fit]:has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
-        ),
-        :not([data-cinder-fit]):has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+        [data-cinder-stack-form='control'],
+        :where(:not([data-cinder-stack-form])):is(
+          [data-cinder-fit]:has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          ),
+          :not([data-cinder-fit]):has(
+            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+          )
         )
       )
       .cinder-table__cell-detail {
       display: none;
     }
     .cinder-table[data-cinder-stack-below='640px']:is(
-        [data-cinder-fit]:has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
-        ),
-        :not([data-cinder-fit]):has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+        [data-cinder-stack-form='control'],
+        :where(:not([data-cinder-stack-form])):is(
+          [data-cinder-fit]:has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          ),
+          :not([data-cinder-fit]):has(
+            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+          )
         )
       )
       .cinder-table__body
@@ -2003,11 +2502,16 @@
       flex: 1 1 0;
     }
     .cinder-table[data-cinder-stack-below='640px']:is(
-        [data-cinder-fit]:has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
-        ),
-        :not([data-cinder-fit]):has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+        [data-cinder-stack-form='control'],
+        :where(:not([data-cinder-stack-form])):is(
+          [data-cinder-fit]:has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          ),
+          :not([data-cinder-fit]):has(
+            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+          )
         )
       )
       .cinder-table__body
@@ -2018,11 +2522,16 @@
       color: var(--cinder-text-muted);
     }
     .cinder-table[data-cinder-stack-below='640px']:is(
-        [data-cinder-fit]:has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
-        ),
-        :not([data-cinder-fit]):has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+        [data-cinder-stack-form='control'],
+        :where(:not([data-cinder-stack-form])):is(
+          [data-cinder-fit]:has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          ),
+          :not([data-cinder-fit]):has(
+            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+          )
         )
       )
       .cinder-table__body
@@ -2035,11 +2544,16 @@
       min-inline-size: 0;
     }
     .cinder-table[data-cinder-stack-below='640px']:is(
-        [data-cinder-fit]:has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
-        ),
-        :not([data-cinder-fit]):has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+        [data-cinder-stack-form='control'],
+        :where(:not([data-cinder-stack-form])):is(
+          [data-cinder-fit]:has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          ),
+          :not([data-cinder-fit]):has(
+            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+          )
         )
       )
       .cinder-table__body
@@ -2048,11 +2562,16 @@
       min-block-size: 2.75rem;
     }
     .cinder-table[data-cinder-stack-below='640px']:is(
-        [data-cinder-fit]:has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
-        ),
-        :not([data-cinder-fit]):has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+        [data-cinder-stack-form='control'],
+        :where(:not([data-cinder-stack-form])):is(
+          [data-cinder-fit]:has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          ),
+          :not([data-cinder-fit]):has(
+            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+          )
         )
       )
       .cinder-table__body
@@ -2061,11 +2580,16 @@
       min-block-size: 2.75rem;
     }
     .cinder-table[data-cinder-stack-below='640px']:is(
-        [data-cinder-fit]:has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
-        ),
-        :not([data-cinder-fit]):has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+        [data-cinder-stack-form='control'],
+        :where(:not([data-cinder-stack-form])):is(
+          [data-cinder-fit]:has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          ),
+          :not([data-cinder-fit]):has(
+            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+          )
         )
       )
       .cinder-table__body
@@ -2074,11 +2598,16 @@
       gap: var(--cinder-space-2);
     }
     .cinder-table[data-cinder-stack-below='640px']:is(
-        [data-cinder-fit]:has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
-        ),
-        :not([data-cinder-fit]):has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+        [data-cinder-stack-form='control'],
+        :where(:not([data-cinder-stack-form])):is(
+          [data-cinder-fit]:has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          ),
+          :not([data-cinder-fit]):has(
+            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+          )
         )
       )
       .cinder-table__body
@@ -2089,11 +2618,16 @@
       min-block-size: 0;
     }
     .cinder-table[data-cinder-stack-below='640px']:is(
-        [data-cinder-fit]:has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
-        ),
-        :not([data-cinder-fit]):has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+        [data-cinder-stack-form='control'],
+        :where(:not([data-cinder-stack-form])):is(
+          [data-cinder-fit]:has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          ),
+          :not([data-cinder-fit]):has(
+            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+          )
         )
       )
       .cinder-table__body
@@ -2104,11 +2638,16 @@
       color: var(--cinder-text-default);
     }
     .cinder-table[data-cinder-stack-below='640px']:is(
-        [data-cinder-fit]:has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
-        ),
-        :not([data-cinder-fit]):has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+        [data-cinder-stack-form='control'],
+        :where(:not([data-cinder-stack-form])):is(
+          [data-cinder-fit]:has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          ),
+          :not([data-cinder-fit]):has(
+            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+          )
         )
       )
       .cinder-table__cell-text {
@@ -2116,66 +2655,101 @@
       max-inline-size: 100%;
     }
     .cinder-table[data-cinder-stack-below='640px']:is(
-        [data-cinder-fit]:has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
-        ),
-        :not([data-cinder-fit]):has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+        [data-cinder-stack-form='control'],
+        :where(:not([data-cinder-stack-form])):is(
+          [data-cinder-fit]:has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          ),
+          :not([data-cinder-fit]):has(
+            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+          )
         )
       )
       .cinder-data-table__group-row,
     .cinder-table[data-cinder-stack-below='640px']:is(
-        [data-cinder-fit]:has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
-        ),
-        :not([data-cinder-fit]):has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+        [data-cinder-stack-form='control'],
+        :where(:not([data-cinder-stack-form])):is(
+          [data-cinder-fit]:has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          ),
+          :not([data-cinder-fit]):has(
+            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+          )
         )
       )
       .cinder-data-table__row-message,
     .cinder-table[data-cinder-stack-below='640px']:is(
-        [data-cinder-fit]:has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
-        ),
-        :not([data-cinder-fit]):has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+        [data-cinder-stack-form='control'],
+        :where(:not([data-cinder-stack-form])):is(
+          [data-cinder-fit]:has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          ),
+          :not([data-cinder-fit]):has(
+            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+          )
         )
       )
       .cinder-data-table__footer,
     .cinder-table[data-cinder-stack-below='640px']:is(
-        [data-cinder-fit]:has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
-        ),
-        :not([data-cinder-fit]):has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+        [data-cinder-stack-form='control'],
+        :where(:not([data-cinder-stack-form])):is(
+          [data-cinder-fit]:has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          ),
+          :not([data-cinder-fit]):has(
+            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+          )
         )
       )
       .cinder-data-table__footer
       > tr,
     .cinder-table[data-cinder-stack-below='640px']:is(
-        [data-cinder-fit]:has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
-        ),
-        :not([data-cinder-fit]):has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+        [data-cinder-stack-form='control'],
+        :where(:not([data-cinder-stack-form])):is(
+          [data-cinder-fit]:has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          ),
+          :not([data-cinder-fit]):has(
+            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+          )
         )
       )
       .cinder-data-table__group-cell,
     .cinder-table[data-cinder-stack-below='640px']:is(
-        [data-cinder-fit]:has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
-        ),
-        :not([data-cinder-fit]):has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+        [data-cinder-stack-form='control'],
+        :where(:not([data-cinder-stack-form])):is(
+          [data-cinder-fit]:has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          ),
+          :not([data-cinder-fit]):has(
+            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+          )
         )
       )
       .cinder-data-table__row-message-cell,
     .cinder-table[data-cinder-stack-below='640px']:is(
-        [data-cinder-fit]:has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
-        ),
-        :not([data-cinder-fit]):has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+        [data-cinder-stack-form='control'],
+        :where(:not([data-cinder-stack-form])):is(
+          [data-cinder-fit]:has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          ),
+          :not([data-cinder-fit]):has(
+            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+          )
         )
       )
       .cinder-data-table__footer-cell {
@@ -2183,34 +2757,54 @@
     }
   }
   @container cinder-table not (min-width: 640px) {
-    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       ) {
       display: block;
       position: relative;
     }
     .cinder-table-scroll
-      > .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+      > .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       ) {
       flex: 1 1 auto;
       min-inline-size: 0;
     }
-    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       > .cinder-table__body {
       display: block;
     }
-    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       > .cinder-table__header {
@@ -2225,9 +2819,14 @@
       white-space: nowrap;
       border: 0;
     }
-    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
@@ -2241,18 +2840,28 @@
       padding-inline: var(--cinder-space-3);
       border-bottom: var(--cinder-border-width) solid var(--cinder-border-muted);
     }
-    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
       .cinder-table__row:last-child {
       border-bottom: 0;
     }
-    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
@@ -2263,9 +2872,14 @@
       block-size: 0;
       margin-block-end: calc(var(--cinder-space-2) * -1);
     }
-    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
@@ -2278,9 +2892,14 @@
       text-align: start;
       overflow-wrap: break-word;
     }
-    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
@@ -2289,17 +2908,27 @@
       max-inline-size: none;
       white-space: normal;
     }
-    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__cell-detail {
       display: none;
     }
-    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
@@ -2307,9 +2936,14 @@
       order: 0;
       flex: 1 1 0;
     }
-    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
@@ -2319,9 +2953,14 @@
       text-align: end;
       color: var(--cinder-text-muted);
     }
-    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
@@ -2333,9 +2972,14 @@
       min-block-size: 2.75rem;
       min-inline-size: 0;
     }
-    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
@@ -2343,9 +2987,14 @@
       > * {
       min-block-size: 2.75rem;
     }
-    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
@@ -2353,9 +3002,14 @@
       :is(.cinder-select, .cinder-input, .cinder-button) {
       min-block-size: 2.75rem;
     }
-    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
@@ -2363,9 +3017,14 @@
       flex: 0 0 auto;
       gap: var(--cinder-space-2);
     }
-    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
@@ -2375,9 +3034,14 @@
       inline-size: auto;
       min-block-size: 0;
     }
-    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
@@ -2387,55 +3051,95 @@
       font-size: var(--cinder-text-sm);
       color: var(--cinder-text-default);
     }
-    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__cell-text {
       inline-size: auto;
       max-inline-size: 100%;
     }
-    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-data-table__group-row,
-    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-data-table__row-message,
-    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-data-table__footer,
-    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-data-table__footer
       > tr,
-    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-data-table__group-cell,
-    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-data-table__row-message-cell,
-    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-data-table__footer-cell {
@@ -2466,9 +3170,14 @@
             > .cinder-table__cell[data-cinder-controls='']
         )
       )::before,
-    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )::after {
       content: none;
@@ -2485,9 +3194,14 @@
       ) {
       display: block;
     }
-    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       ) {
       background: transparent;
@@ -2495,9 +3209,14 @@
       --_cinder-table-fill: transparent;
       --_cinder-table-stack-label-size: 6.5rem;
     }
-    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
@@ -2514,18 +3233,28 @@
       box-shadow: none;
       isolation: isolate;
     }
-    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
       .cinder-table__row:has(> .cinder-table__cell[data-cinder-controls])::before {
       content: none;
     }
-    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
@@ -2538,18 +3267,28 @@
       color: var(--cinder-text-default);
       text-align: start;
     }
-    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
       .cinder-table__cell:not([data-cinder-controls]) {
       order: 3;
     }
-    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
@@ -2558,9 +3297,14 @@
       flex: 0 1 auto;
       text-align: start;
     }
-    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
@@ -2568,9 +3312,14 @@
       ~ .cinder-table__cell:not([data-cinder-controls], [data-cinder-stack]) {
       color: var(--cinder-text-default);
     }
-    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
@@ -2580,9 +3329,14 @@
       color: var(--cinder-text-muted);
       font-weight: var(--cinder-font-normal);
     }
-    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
@@ -2591,9 +3345,14 @@
       min-inline-size: 0;
       white-space: normal;
     }
-    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
@@ -2604,25 +3363,40 @@
       text-overflow: ellipsis;
       white-space: nowrap;
     }
-    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
       .cinder-table__cell[data-cinder-stack-empty],
-    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
       .cinder-table__cell:empty:not([data-cinder-stack-title]) {
       display: none;
     }
-    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
@@ -2636,18 +3410,28 @@
       font-weight: var(--cinder-font-semibold);
       overflow-wrap: break-word;
     }
-    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
       .cinder-table__cell[data-cinder-stack-title]::before {
       content: none;
     }
-    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__cell[data-cinder-stack-title]
@@ -2660,9 +3444,14 @@
       text-overflow: ellipsis;
       white-space: nowrap;
     }
-    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
@@ -2675,9 +3464,14 @@
       font-size: var(--cinder-text-sm);
       font-weight: var(--cinder-font-normal);
     }
-    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
@@ -2685,9 +3479,14 @@
       > td.cinder-table__cell[data-cinder-stack-title][data-cinder-stack-label]::before {
       content: attr(data-cinder-stack-label);
     }
-    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__row:has(> th[data-cinder-stack-title])
@@ -2695,9 +3494,14 @@
       .cinder-table__cell-detail {
       display: none;
     }
-    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__row:has(> th[data-cinder-stack-title])
@@ -2705,9 +3509,14 @@
       a::after {
       content: none;
     }
-    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
@@ -2722,32 +3531,52 @@
       font-variant-numeric: tabular-nums;
       white-space: nowrap;
     }
-    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
       .cinder-table__cell[data-cinder-stack='end']::before,
-    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
       .cinder-table__cell[data-cinder-stack='status']::before,
-    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
       .cinder-table__cell[data-cinder-stack='plain']::before {
       content: none;
     }
-    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
@@ -2758,9 +3587,14 @@
       display: block;
       white-space: nowrap;
     }
-    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
@@ -2769,9 +3603,14 @@
       display: block;
       color: var(--cinder-text-muted);
     }
-    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
@@ -2787,18 +3626,28 @@
       position: relative;
       z-index: 1;
     }
-    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
       .cinder-table__cell[data-cinder-controls='fit'][data-cinder-stack-label]::before {
       content: none;
     }
-    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__cell[data-cinder-stack-title]
@@ -2807,9 +3656,14 @@
       position: absolute;
       inset: 0;
     }
-    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__cell[data-cinder-stack-title]
@@ -2817,25 +3671,40 @@
       outline: none;
       box-shadow: none;
     }
-    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
       .cinder-table__row,
-    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
       .cinder-table__row:is(:hover, [data-cinder-open], [data-cinder-current]) {
       background: transparent;
     }
-    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
@@ -2849,11 +3718,14 @@
       transition: background var(--cinder-duration-fast) var(--cinder-ease-standard);
     }
     @media (hover: hover) {
-      .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:not(
-          :has(
-            > .cinder-table__body
-              > .cinder-table__row
-              > .cinder-table__cell[data-cinder-controls='']
+      .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
+          [data-cinder-stack-form='card'],
+          :where(:not([data-cinder-stack-form])):not(
+            :has(
+              > .cinder-table__body
+                > .cinder-table__row
+                > .cinder-table__cell[data-cinder-controls='']
+            )
           )
         )
         .cinder-table__body
@@ -2861,18 +3733,28 @@
         background: var(--_cinder-table-row-hover);
       }
     }
-    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
       .cinder-table__row:is([data-cinder-open], [data-cinder-current])::after {
       background: color-mix(in oklch, var(--cinder-accent-solid), transparent 92%);
     }
-    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:not(
-        :has(
-          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
         )
       )
       .cinder-table__body
@@ -2881,11 +3763,14 @@
       box-shadow: inset 0 0 0 var(--cinder-ring-width) var(--cinder-ring-color);
     }
     @media (forced-colors: active) {
-      .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:not(
-          :has(
-            > .cinder-table__body
-              > .cinder-table__row
-              > .cinder-table__cell[data-cinder-controls='']
+      .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
+          [data-cinder-stack-form='card'],
+          :where(:not([data-cinder-stack-form])):not(
+            :has(
+              > .cinder-table__body
+                > .cinder-table__row
+                > .cinder-table__cell[data-cinder-controls='']
+            )
           )
         )
         .cinder-table__body
@@ -2894,11 +3779,14 @@
       }
     }
     @media (forced-colors: active) {
-      .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:not(
-          :has(
-            > .cinder-table__body
-              > .cinder-table__row
-              > .cinder-table__cell[data-cinder-controls='']
+      .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
+          [data-cinder-stack-form='card'],
+          :where(:not([data-cinder-stack-form])):not(
+            :has(
+              > .cinder-table__body
+                > .cinder-table__row
+                > .cinder-table__cell[data-cinder-controls='']
+            )
           )
         )
         .cinder-table__body

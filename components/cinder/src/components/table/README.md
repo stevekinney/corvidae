@@ -77,6 +77,22 @@ A table whose cells hold controls (a select, a switch, a checkbox, a button) sta
 
 CSS chooses whether a table stacks, by a size container query on the table's own container, so the HTML a server renders is already the stacked form on a phone, with no script. Every body cell carries its column's label in that HTML, from its header cell's `label`, so every `Table.HeaderCell` takes a required `label`: usually its own text, `''` for a column with no name. It is required on every table, because a header cell cannot tell whether its table can stack, and a table may gain `fit` later. A `fit` table's card title and empty-cell marks and its table roles are in the server HTML too. A stacked sortable `fit` table sorts from one control above its cards. The server renders that control before the header cells that list its options, so set `sortable` on a `fit` Table with a sortable header cell: the server HTML then holds the control's row, CSS shows it only in the card form, and hydration fills in its options without moving the rows. DataTable sets it from its columns, and a sortable header cell in a `fit` Table without it warns in development. Script still adds what CSS can't do after hydration: the sort control's options, the sort buttons held out of the tab order, and the title tooltip. A loading row of skeletons takes the `stack` roles of the row it stands in for, so its lines match when the data arrives. A `stackBelow` other than the defaults and `640px` brings its rules in a small inline `<style>`, so a page's content security policy must allow inline styles for it.
 
+### Telling whether a cell is a stacked title
+
+A `fit` Table's server HTML marks one cell of each row with `data-cinder-stack-title`, the cell that is the row's card title if the table stacks: CSS needs the mark on a phone's first paint, and a server cannot know the width, so a wide table carries the marks too. The mark alone does not say the cell is acting as a title. Once script runs, a table that stacks into flat rows carries `data-cinder-stack-card` on its `<table>` (and `data-cinder-stacked` for either stacked form), written from the width of the table's own container, and a wide table carries neither. A cell is a stacked card title when both are there:
+
+```ts
+const isStackedTitle = (cell: Element) =>
+  cell.hasAttribute('data-cinder-stack-title') &&
+  cell.closest('table')?.hasAttribute('data-cinder-stack-card') === true;
+```
+
+The table's attributes follow the container as it resizes, so no consumer has to measure the header. They are a hook for scripts and tests, never for layout: before script runs, only the server HTML's marks and the container query decide what is drawn.
+
+### The form a table may take
+
+A table's own `:has()` selectors would restyle every row each time a cell is added to it, about 350 ms for a 150-row event log, so Table writes the form it may take on itself once script runs: `data-cinder-stack-form` is `card` for a `fit` table with no control that fills its cell, `control` for a `fit` table with one and for any other table with a `controls` cell, and `none` for a table that never stacks. It follows cells as they come and go. The stacking rules read it, and fall back to the same `:has()` conditions on a table that has no such attribute yet: the server's HTML, and a page that never runs script. Do not set it yourself.
+
 ### Tables that fit
 
 A records table whose values can be very long (a storage key, a URL, a model identifier) sets `fit`. The table fills its container with a fixed layout, so a value never widens it: a `truncate` cell ends its text with an ellipsis at its column's width and keeps the whole value in a tooltip a focus or a hover opens, and every other cell wraps. To size a column whose content never wraps (a status badge, a date, a short identifier with its copy button) by that content, set `sizing` on its header cell, as the next section shows; `<col>` widths still set an exact share where one is known. When the columns need more room than a phone has, set a `min-inline-size` on the table: below that floor the table scrolls inside its frame because of its column count, never because of a value.

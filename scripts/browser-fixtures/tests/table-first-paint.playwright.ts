@@ -323,3 +323,33 @@ test('with no script, the container decides, not the window', async ({ page }) =
   expect(await headerHidden('narrow-column')).toBe(true);
   expect(await headerHidden('wide-column')).toBe(false);
 });
+
+for (const [width, stacked] of [
+  [1280, false],
+  [375, true],
+] as const) {
+  test(`at ${width}px a hydrated table's cells ${stacked ? 'are' : 'are not'} stacked card titles (COR-2908)`, async ({
+    browser,
+  }) => {
+    const { context, page } = await openHydratedPage(browser, width);
+    try {
+      const signal = await page.evaluate(() => {
+        const table = document.querySelector('[data-testid="namespaces"] table')!;
+        const marked = table.querySelectorAll('tbody [data-cinder-stack-title]').length;
+        return {
+          marked,
+          card: table.hasAttribute('data-cinder-stack-card'),
+          // Where it stacks, the title is the row's first line, at its leading edge.
+          titleDisplay: getComputedStyle(table.querySelector('tbody [data-cinder-stack-title]')!)
+            .display,
+        };
+      });
+      // The server's marks are on the wide table's cells too; the table says whether they are titles.
+      expect(signal.marked).toBeGreaterThan(0);
+      expect(signal.card).toBe(stacked);
+      expect(signal.titleDisplay === 'block').toBe(stacked);
+    } finally {
+      await context.close();
+    }
+  });
+}

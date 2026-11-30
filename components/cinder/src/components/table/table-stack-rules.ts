@@ -390,9 +390,21 @@ function scopeAttribute(scope: StackScope): string {
     : `[data-cinder-stack-below="${scope.length}"]`;
 }
 
+/**
+ * Which form a table may take, written on the table by script once it is mounted
+ * (`keepStackFormCurrent`, COR-2907). A table's own `:has()` makes the browser re-ask every `:has()` of
+ * the table, and restyle everything under it, whenever a cell is added to it (about 350 ms for the
+ * 150 rows of a Temporal UI event log), so the rules read this attribute instead. The server's
+ * HTML has none, so until script runs, and for a page that never runs any, each rule falls back to
+ * the `:has()` that says the same thing. The fallback sits in `:where()` so a rule's specificity is
+ * what the `:has()` alone gave it.
+ */
+const STACK_FORM_ATTRIBUTE = 'data-cinder-stack-form';
+const UNREAD = `:where(:not([${STACK_FORM_ATTRIBUTE}]))`;
+
 /** The tables that take the card form: `fit`, with no control that fills its cell. */
 function cardTable(scope: StackScope): string {
-  return `.cinder-table[data-cinder-fit]${scopeAttribute(scope)}:not(${bodyHas(FILL_CONTROL)})`;
+  return `.cinder-table[data-cinder-fit]${scopeAttribute(scope)}:is([${STACK_FORM_ATTRIBUTE}='card'], ${UNREAD}:not(${bodyHas(FILL_CONTROL)}))`;
 }
 
 /** The scroll box around a table that takes the card form (`:has` cannot nest, so two of them). */
@@ -413,7 +425,7 @@ function cardSortRow(scope: StackScope): string {
 
 /** The tables that take the control layout: a filling control in a `fit` table, any control otherwise. */
 function controlTable(scope: StackScope): string {
-  return `.cinder-table${scopeAttribute(scope)}:is([data-cinder-fit]${bodyHas(FILL_CONTROL)}, :not([data-cinder-fit])${bodyHas(ANY_CONTROL)})`;
+  return `.cinder-table${scopeAttribute(scope)}:is([${STACK_FORM_ATTRIBUTE}='control'], ${UNREAD}:is([data-cinder-fit]${bodyHas(FILL_CONTROL)}, :not([data-cinder-fit])${bodyHas(ANY_CONTROL)}))`;
 }
 
 function expand(rules: readonly StackRule[], table: string, scroll: string): string[] {
