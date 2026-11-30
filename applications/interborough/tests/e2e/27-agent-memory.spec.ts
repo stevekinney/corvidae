@@ -24,6 +24,7 @@ import {
   captureForDesignReviewWithPhone,
   captureOpenMenuForDesignReview,
 } from './design-review-capture.ts';
+import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
 import { readBoxes } from './read-boxes.ts';
 import { TEXT_ECHO_AGENT_NAME, TEXT_ECHO_SOLO_AGENT_NAME } from './text-echo-agent.ts';
@@ -190,6 +191,27 @@ test.describe('the memory page /agents/:agent/memory', () => {
       release();
       await page.clock.resume().catch(() => undefined);
     }
+  test('keeps a disabled plugin memory readable while holding every write (COR-2023 46h 46i)', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(
+      `${E2E_SHOWCASE_URL}/agents/${encodeURIComponent('demo:release-helper')}/memory`,
+    );
+
+    const notice = page.getByTestId('agent-memory-unavailable');
+    await expect(notice).toContainText("Release helper isn't available");
+    await expect(notice).toContainText('Memories stay readable and exportable');
+    await expect(page.getByRole('button', { name: MEMORY_COPY.govern.export.action })).toBeVisible();
+    await expect(page.getByRole('button', { name: MEMORY_COPY.add.action })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    await captureForDesignReviewWithPhone(page, {
+      route: '/agents/:agent/memory',
+      state: 'disabled plugin memory',
+      source: '27-agent-memory.spec.ts',
+  });
   });
 
   test('lists a memory a chat stored, searches it, and shows where it came from', async ({

@@ -42,10 +42,11 @@ afterEach(() => {
 });
 
 /** The direct page tests use an explicit eligible workspace principal, as the shell does. */
-const mount = (page: unknown) =>
+const mount = (page: unknown, pageProps: Record<string, unknown> = {}) =>
   render(MemoryToasts, {
     props: {
       page,
+      pageProps,
       principal: {
         scopes: [],
         subject: 'tester',
@@ -175,9 +176,9 @@ function bureau(answers: Answers = {}): BureauStub {
   return stub;
 }
 
-function open(path = '/agents/assistant/memory') {
+function open(path = '/agents/assistant/memory', pageProps: Record<string, unknown> = {}) {
   landAt(path);
-  return mount(AgentMemory);
+  return mount(AgentMemory, pageProps);
 }
 
 /** The list's row for a memory, found by its identifier. */
@@ -356,6 +357,24 @@ describe('the list', () => {
     const adds = view.getAllByRole('button', { name: MEMORY_COPY.add.action });
     expect(adds).toHaveLength(1);
     expect(heading.closest('[data-cinder-kind]')?.contains(adds[0] ?? null)).toBe(true);
+  });
+
+  test('keeps a disabled plugin’s memories readable while holding add, correction and forget', async () => {
+    bureau();
+    const view = open('/agents/assistant/memory', { readOnly: true });
+
+    await view.findByText(AISLE.content);
+    const add = view.getByRole('button', { name: MEMORY_COPY.add.action });
+    expect(add.getAttribute('aria-disabled')).toBe('true');
+    await fireEvent.click(add);
+    expect(view.queryByRole('dialog', { name: ADD_LABEL })).toBeNull();
+
+    const details = await openDetails(view, AISLE.content);
+    for (const label of [MEMORY_COPY.correct.iconLabel, MEMORY_COPY.forget.iconLabel]) {
+      expect(within(details).getByRole('button', { name: label }).getAttribute('aria-disabled')).toBe(
+        'true',
+      );
+    }
   });
 
   test('loads the next page of a long list from its last row', async () => {
