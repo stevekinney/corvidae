@@ -255,11 +255,16 @@ describe('the key table', () => {
     expect(view.queryByRole('button', { name: STORAGE_COPY.noMatches.clear })).toBeNull();
   });
 
-  test('a read that fails is an error with Try again, not an empty store', async () => {
+  test('an initial HTTP 500 has a truthful error state with the filters, retry, and no redundant notice', async () => {
     const view = await open({ scanStatus: 500 });
     await view.findByText(STORAGE_COPY.failed.title);
+    expect(view.getByText(STORAGE_COPY.failed.database(500))).not.toBeNull();
     expect(view.queryByText(STORAGE_COPY.empty.title)).toBeNull();
     expect(view.getByRole('button', { name: 'Try again' })).not.toBeNull();
+    expect(view.getByLabelText('Group')).not.toBeNull();
+    expect(view.getByPlaceholderText('Keys starting with')).not.toBeNull();
+    expect(view.queryByRole('region', { name: 'Connection problem' })).toBeNull();
+    expect(view.queryByRole('link', { name: 'Open Health', exact: true })).toBeNull();
   });
 
   test('marks no key with a lock in the table, which has no Managed column, and shows no Load more button', async () => {

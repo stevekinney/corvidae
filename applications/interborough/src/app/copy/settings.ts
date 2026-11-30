@@ -410,8 +410,9 @@ export const STORAGE_COPY = {
     description: 'Nothing is stored between these two keys. Change either end.',
   },
   failed: {
-    title: 'The keys could not be read',
-    description: 'The server did not answer. Check that the host is running, then try again.',
+    title: 'Couldn’t load storage',
+    database: (status: number): string =>
+      `Interborough couldn’t read the database (${String(status)}). Nothing you did caused it. Check that the local storage directory is readable.`,
   },
   /** The marker on a key the application manages. */
   managedBadge: 'Managed',
