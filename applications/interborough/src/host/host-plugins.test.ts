@@ -1343,7 +1343,7 @@ describe('/host/paths', () => {
     const paths = await pathsOf(host);
 
     expect(paths.providers).toEqual(
-      ['anthropic', 'openai', 'gemini', 'typesafe'].map((name) => ({
+      ['anthropic', 'openai', 'gemini', 'openrouter', 'typesafe'].map((name) => ({
         name,
         secretFile: expect.stringContaining(`/${name}-api-key`),
       })),

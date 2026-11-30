@@ -162,6 +162,23 @@ describe('the Agents list when a refresh fails over a list already read', () => 
 });
 
 describe('the Agents list, in the states of its board', () => {
+  test('marks Assistant and Echo as Built in when the sample list names the host agents without a plugin namespace', async () => {
+    const builtIns = [AGENT, { ...AGENT, name: 'echo', displayName: 'Echo' }];
+    restore = bureau({
+      'bureau.agents.list': () => ({ agents: builtIns }),
+      'bureau.contexts.list': () => ({ contexts: [], nextOffset: null }),
+    }).restore;
+    landAt('/agents');
+    const { container, findByRole } = mount();
+
+    for (const agent of builtIns) {
+      await findByRole('link', { name: new RegExp(`^${agent.displayName}`) });
+      const row = container.querySelector(`[data-agent="${agent.name}"]`);
+      expect(row?.querySelector('[data-testid="agent-built-in"]')?.textContent).toBe('Built in');
+    }
+    expect(container.querySelector('[data-agent^="demo:"]')).toBeNull();
+  });
+
   test('has no filter row when no agent exists, and New agent leads the state’s buttons', async () => {
     restore = bureau({
       'bureau.agents.list': () => ({ agents: [] }),

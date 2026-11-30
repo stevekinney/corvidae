@@ -62,6 +62,8 @@ export class KeyFlow {
   fieldError = $state('');
   /** Why the host could not save a key the provider accepted: shown in a callout, not at the field. */
   failure = $state('');
+  /** What the provider said that is not about the key (an account with no credits): a warning callout, the field stays valid. */
+  notice = $state('');
   /** How many models the last passing test counted. */
   models = $state(0);
 
@@ -91,6 +93,7 @@ export class KeyFlow {
     if (this.phase === 'failed' || this.phase === 'tested') this.phase = 'idle';
     this.fieldError = '';
     this.failure = '';
+    this.notice = '';
   }
 
   /** Asks the provider whether it accepts the key, and saves no key (`beforeTest` still stores the configuration). */
@@ -113,6 +116,7 @@ export class KeyFlow {
     this.phase = 'idle';
     this.fieldError = '';
     this.failure = '';
+    this.notice = '';
     this.models = 0;
   }
 
@@ -127,6 +131,7 @@ export class KeyFlow {
     const generation = ++this.#generation;
     this.fieldError = '';
     this.failure = '';
+    this.notice = '';
     if (this.#options.beforeTest !== undefined) {
       this.phase = 'testing';
       let prepared: 'stored' | 'unchanged' | 'refused';
@@ -153,6 +158,7 @@ export class KeyFlow {
       if (generation !== this.#generation) return;
       this.#controller = undefined;
       if (reason !== null) {
+        // `''` means the answer was a notice (`this.notice`) and the field stays valid.
         this.fieldError = reason;
         this.phase = 'failed';
         return;
@@ -188,6 +194,11 @@ export class KeyFlow {
       if (result.ok) {
         this.models = result.models;
         return null;
+      }
+      // The key is fine: the account is what is out of credit, so it is a notice, not a field error.
+      if (result.status === 402) {
+        this.notice = MODELS_COPY.keyTest.noCredits(name);
+        return '';
       }
       return result.status === 401 || result.status === 403
         ? MODELS_COPY.keyTest.rejected(name, result.status)

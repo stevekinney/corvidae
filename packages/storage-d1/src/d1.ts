@@ -15,8 +15,8 @@ import {
   buildSqliteKeyRangeQuery,
 } from '@lostgradient/storage/sql';
 
-const KEY_VALUE_TABLE = 'storage_d1_kv';
-const EXPECTATION_GUARD_TABLE = 'storage_d1_expectation_guard';
+import { EXPECTATION_GUARD_TABLE, KEY_VALUE_TABLE, migrations } from './migrations.ts';
+
 const EXPECTATION_FAILURE = 'CHECK constraint failed: value = 0';
 // D1 accepts at most 100 bound parameters in one statement. A present-value
 // expectation needs a key and a value binding; an absence expectation needs
@@ -46,19 +46,16 @@ export type D1Database = {
 };
 
 /**
- * Create the durable tables D1Storage owns. It is safe to run on every Worker start.
+ * Create the durable tables D1Storage owns by running every exported migration. It is safe to run on every Worker start.
  *
  * `storage_d1_kv` is the persisted key/value format. `storage_d1_expectation_guard` has a
  * constraint which lets a failed compare-and-set abort the surrounding D1 transaction before
  * any write runs; it intentionally remains empty.
  */
 export async function migrate(database: D1Database): Promise<void> {
-  await database.exec(
-    `CREATE TABLE IF NOT EXISTS ${KEY_VALUE_TABLE} (key TEXT PRIMARY KEY, value BLOB NOT NULL) WITHOUT ROWID`,
-  );
-  await database.exec(
-    `CREATE TABLE IF NOT EXISTS ${EXPECTATION_GUARD_TABLE} (value INTEGER NOT NULL CHECK (value = 0))`,
-  );
+  for (const migration of migrations) {
+    for (const statement of migration.statements) await database.exec(statement);
+  }
 }
 
 /** A non-owning Storage view over a D1 primary binding. */

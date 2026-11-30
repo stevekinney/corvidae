@@ -57,6 +57,7 @@
   import { queryKeys } from '../../lib/query.ts';
   import { router, scheduleCreatePath } from '../../lib/router.svelte.ts';
   import { getPrincipalStore, principalQueryScope, scopeGate } from '../../lib/scopes.svelte.ts';
+  import { waitingReviewsQuery } from '../reviews/reviews-data.ts';
   import FaultBanner from './fault-banner.svelte';
   import { OVERLAY_FAILURE } from './overlay-failure.ts';
   import { useScheduleOverlay } from './overlay-query.svelte.ts';
@@ -87,6 +88,14 @@
   const queryClient = useQueryClient();
   const principal = getPrincipalStore();
   const connection = getConnection();
+  const waitingReviews = waitingReviewsQuery({ enabled: () => principal.hasScope('reviews:read') });
+  const waitingRunIds = $derived.by(() => {
+    const ids = new Set<string>();
+    for (const review of waitingReviews.data ?? []) {
+      if (typeof review.runId === 'string') ids.add(review.runId);
+    }
+    return ids;
+  });
 
   const filters = $derived(filtersFromSearch(router.current.search));
   const phone = $derived(phoneViewport.current);
@@ -463,7 +472,7 @@
             aria-label={SCHEDULE_COPY.rowsLabel}
           >
             {#snippet children(row)}
-              <ScheduleListRow {row} {phone} />
+              <ScheduleListRow {row} {phone} {waitingRunIds} />
             {/snippet}
           </DataList>
         </div>

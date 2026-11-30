@@ -8,7 +8,7 @@ import type { QueryClient } from '@tanstack/svelte-query';
 import { render, waitFor } from '@testing-library/svelte';
 import { describe, expect, test } from 'bun:test';
 
-import type { HttpClient } from '@lostgradient/weft';
+import type { HttpClient, WorkflowState } from '@lostgradient/weft';
 
 import { quietFor } from '@lostgradient/testing/wait-until';
 import {
@@ -16,7 +16,15 @@ import {
   applyScheduleFleetFrame,
 } from '../../lib/live-source/cache-integration.ts';
 import type { FleetEventFrame } from '../../lib/live-source/fleet-event-source.svelte.ts';
+import { AUTHORIZATION_SCOPES, principalQueryScope } from '../../lib/scopes.svelte.ts';
 import ScheduleLastFireHarness from './schedule-last-fire-test-harness.test-harness.svelte';
+import { scheduleRunHistoryQueryKey } from './schedule-queries.ts';
+
+const harnessPrincipal = { scopes: AUTHORIZATION_SCOPES, unauthenticatedAccess: null };
+
+function scopedHistoryKey(scheduleId: string) {
+  return [...scheduleRunHistoryQueryKey(scheduleId), principalQueryScope(harnessPrincipal)];
+}
 
 /** The text a component shows, with its whitespace collapsed. */
 function textOf(container: HTMLElement): string {
@@ -36,6 +44,7 @@ function run(id: string, status: string, createdAt: number): Run {
 function clientListing(
   history: { runs: Run[] },
   failedStep?: { step: number; stepIndex: number },
+  state?: Pick<WorkflowState, 'status' | 'waitingForSignals'>,
 ): HttpClient {
   return {
     baseUrl: 'http://localhost:1',
@@ -47,7 +56,7 @@ function clientListing(
         offset: 0,
         limit: 10,
       }),
-      'weft.workflows.get': async () => ({}),
+      'weft.workflows.get': async () => state ?? null,
       'weft.workflows.timeline.get': async () =>
         failedStep === undefined
           ? []
@@ -95,6 +104,86 @@ describe('ScheduleLastFire in the summary line of a schedule’s page', () => {
 });
 
 describe('ScheduleLastFire names the run the last fire launched', () => {
+  test('uses a running status on the list without changing the detail summary', async () => {
+    const client = clientListing({ runs: [run('run-1', 'running', 1_000)] });
+    const { container, rerender } = render(ScheduleLastFireHarness, {
+      props: { client, scheduleId: 'nightly', lastFireAt: 1_000 },
+    });
+
+    await waitFor(() => expect(textOf(container)).toBe('Running'));
+    await rerender({ summary: true });
+    expect(textOf(container)).toMatch(/^Last ran [A-Z][a-z]{2} \d{1,2}$/);
+  });
+
+  test('distinguishes a visible review on the same run from an external signal', async () => {
+    const client = clientListing({ runs: [run('run-1', 'suspended', 1_000)] }, undefined, {
+      status: 'suspended',
+      waitingForSignals: ['release-approved'],
+    });
+    const { container, rerender } = render(ScheduleLastFireHarness, {
+      props: {
+        client,
+        scheduleId: 'nightly',
+        lastFireAt: 1_000,
+        waitingRunIds: new Set(['unrelated']),
+      },
+    });
+    await waitFor(() => expect(textOf(container)).toBe('Waiting'));
+
+    await rerender({ waitingRunIds: new Set(['run-1']) });
+    expect(textOf(container)).toBe('Waiting on you');
+
+    await rerender({ waitingRunIds: new Set() });
+    expect(textOf(container)).toBe('Waiting');
+  });
+
+  test('keeps a pending review visible after the selected engine run settled', async () => {
+    const client = clientListing({ runs: [run('run-1', 'completed', 1_000)] });
+    const { container } = render(ScheduleLastFireHarness, {
+      props: {
+        client,
+        scheduleId: 'nightly',
+        lastFireAt: 1_000,
+        waitingRunIds: new Set(['run-1']),
+      },
+    });
+    await waitFor(() => expect(textOf(container)).toBe('Waiting on you'));
+  });
+
+  test('does not use a cached review without the reviews read scope', async () => {
+    const client = clientListing({ runs: [run('run-1', 'suspended', 1_000)] }, undefined, {
+      status: 'suspended',
+      waitingForSignals: ['release-approved'],
+    });
+    const { container } = render(ScheduleLastFireHarness, {
+      props: {
+        client,
+        scheduleId: 'nightly',
+        lastFireAt: 1_000,
+        waitingRunIds: new Set(['run-1']),
+        scopes: ['schedules:read', 'workflows:read'],
+      },
+    });
+    await waitFor(() => expect(textOf(container)).toBe('Waiting'));
+  });
+
+  test('keeps the date for a suspension with no known signal or review', async () => {
+    const client = clientListing({ runs: [run('run-1', 'suspended', 1_000)] }, undefined, {
+      status: 'suspended',
+    });
+    const { container, rerender } = render(ScheduleLastFireHarness, {
+      props: {
+        client,
+        scheduleId: 'nightly',
+        lastFireAt: 1_000,
+        waitingRunIds: new Set(['run-1']),
+      },
+    });
+    await waitFor(() => expect(textOf(container)).toBe('Waiting on you'));
+    await rerender({ waitingRunIds: new Set() });
+    expect(textOf(container)).toMatch(/^Last run [A-Z][a-z]{2} \d{1,2}$/);
+  });
+
   test('says where a failed run stopped in the summary line, and only there', async () => {
     const history = { runs: [run('run-2', 'failed', 2_000)] };
     const client = clientListing(history, { step: 1, stepIndex: 1 });
@@ -136,6 +225,28 @@ describe('ScheduleLastFire names the run the last fire launched', () => {
 });
 
 describe('ScheduleLastFire as the schedule fires again', () => {
+  test('moves a pending last fire into Running when the fleet reports its start', async () => {
+    const history = { runs: [run('run-1', 'pending', 1_000)] };
+    let queryClient: QueryClient | undefined;
+    const { container } = render(ScheduleLastFireHarness, {
+      props: {
+        client: clientListing(history),
+        scheduleId: 'nightly',
+        lastFireAt: 1_000,
+        onQueryClient: (created: QueryClient) => {
+          queryClient = created;
+        },
+      },
+    });
+    await waitFor(() =>
+      expect(queryClient?.getQueryState(scopedHistoryKey('nightly'))?.status).toBe('success'),
+    );
+    expect(textOf(container)).toMatch(/^Last run [A-Z][a-z]{2} \d{1,2}$/);
+    history.runs = [run('run-1', 'running', 1_000)];
+    applyFleetEventFrame(queryClient!, frame('workflow:started', 'run-1'));
+    await waitFor(() => expect(textOf(container)).toBe('Running'));
+  });
+
   test('shows the outcome of the newest run, not the run it showed when it first rendered', async () => {
     const history = { runs: [run('run-1', 'completed', 1_000)] };
     let queryClient: QueryClient | undefined;
@@ -162,7 +273,8 @@ describe('ScheduleLastFire as the schedule fires again', () => {
     history.runs = [run('run-2', 'running', 2_000), run('run-1', 'completed', 1_000)];
     await rerender({ lastFireAt: 2_000 });
     deliver(frame('schedule:fired', 'run-2'));
-    await waitFor(() => expect(outcome()).toBe('unknown'));
+    await waitFor(() => expect(textOf(container)).toBe('Running'));
+    expect(outcome()).toBe('unknown');
 
     // The run fails: the glyph changes from success to failure.
     history.runs = [run('run-2', 'failed', 2_000), run('run-1', 'completed', 1_000)];

@@ -397,6 +397,9 @@ export const SCHEDULE_COPY = {
     connectProvider: 'Connect a provider',
     whenHeading: 'When',
     whenLabel: 'Schedule',
+    intervalPreview: (amount: string, first: boolean): string =>
+      first ? `${amount} after you create it` : `${amount} after`,
+    intervalName: (workflow: string, amount: string): string => `${workflow} every ${amount}`,
     catchUpLabel: 'If Interborough was off',
     nameLabel: 'Name',
     namePlaceholder: 'For example, Daily summary',

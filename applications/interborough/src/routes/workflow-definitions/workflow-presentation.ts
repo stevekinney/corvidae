@@ -54,6 +54,23 @@ export function segmentCounts(rows: readonly CatalogRow[]): Record<ListSegment, 
   };
 }
 
+/**
+ * Whether a workflow starts itself on a schedule. Files carry their saved trigger; code workflows
+ * carry schedules only in the engine activity read, so both sources are required for the list's
+ * Starts facet.
+ */
+export function startsOnSchedule(
+  row: CatalogRow,
+  activity: CodeActivity | undefined,
+  scheduleWorkflowTypes: ReadonlySet<string>,
+): boolean {
+  return (
+    row.trigger?.['kind'] === 'schedule' ||
+    (activity?.schedules?.length ?? 0) > 0 ||
+    scheduleWorkflowTypes.has(row.name)
+  );
+}
+
 /** The rows in the order the list shows them: ready, then a file problem, then a paused file. */
 export function sortListRows(rows: readonly CatalogRow[]): CatalogRow[] {
   return rows.toSorted((first, second) => listOrder(first) - listOrder(second));

@@ -651,7 +651,7 @@ describe('one agent’s page', () => {
     expect(container.textContent?.match(/Chat 1/g)).toHaveLength(1);
   });
 
-  test('shows a file agent’s model, tools and skills, and its chats, with the name once and no file version', async () => {
+  test('shows a file agent’s chats with the name once and no facts or file version in the header', async () => {
     const served = serve(FILE_AGENT, {
       model: 'anthropic/sonnet',
       tools: ['lookup-order'],
@@ -662,15 +662,15 @@ describe('one agent’s page', () => {
 
     const { container, findByText } = mount(AgentDetail);
 
-    await findByText('Sonnet, Anthropic');
-    expect(container.textContent).toContain('lookup-order');
-    expect(container.textContent).toContain('Cite');
+    await findByText('Plan the week');
+    expect(container.querySelector('[data-testid="agent-facts"]')).toBeNull();
+    expect(container.textContent).not.toContain('lookup-order');
+    expect(container.textContent).not.toContain('Cite');
     // The header names no file version: the versions live in the Settings tab.
     expect(container.querySelector('[data-testid="agent-file-version"]')).toBeNull();
     expect(container.textContent).not.toContain('File version');
     expect(container.textContent).not.toContain('Revision');
     expect(container.querySelector('h1')?.textContent?.trim()).toBe('Researcher');
-    await findByText('Plan the week');
     expect(
       // The header counts every chat a person started; the Chats tab asks for this agent's.
       served.calls.find(
@@ -679,35 +679,7 @@ describe('one agent’s page', () => {
     ).toMatchObject({ agentName: 'researcher', sortBy: 'updatedAt', sortOrder: 'desc' });
   });
 
-  test('shows two skills that share a name, which only their identifiers tell apart', async () => {
-    const twin = (id: string) => ({ id, name: 'Cite', description: 'Cites sources', tags: [] });
-    serve(FILE_AGENT, {
-      model: 'anthropic/sonnet',
-      tools: [],
-      card: [twin('cite-a'), twin('cite-b')],
-      instructions: '',
-    });
-    landAt('/agents/researcher');
-
-    const { container, findByText } = mount(AgentDetail);
-
-    await findByText('Sonnet, Anthropic');
-    expect(container.textContent).not.toContain('Something went wrong');
-    expect(container.querySelectorAll('ul[aria-label="Skills"] li')).toHaveLength(2);
-  });
-
-  test('shows a tool its listing names twice once for each time, rather than failing on a repeated key', async () => {
-    serve({ ...AGENT, tools: ['search-web', 'search-web'] });
-    landAt('/agents/assistant');
-
-    const { container, findByText } = mount(AgentDetail);
-
-    await findByText('Answers every message.');
-    expect(container.textContent).not.toContain('Something went wrong');
-    expect(container.querySelectorAll('ul[aria-label="Tools"] li')).toHaveLength(2);
-  });
-
-  test('shows a file agent’s tool its definition names twice, beside two skills of one name', async () => {
+  test('keeps the header usable when catalog facts contain repeated names', async () => {
     const twin = (id: string) => ({ id, name: 'Cite', description: 'Cites sources', tags: [] });
     serve(FILE_AGENT, {
       model: 'anthropic/sonnet',
@@ -716,25 +688,11 @@ describe('one agent’s page', () => {
       instructions: '',
     });
     landAt('/agents/researcher');
+    const { container, findByRole } = mount(AgentDetail);
 
-    const { container, findByText } = mount(AgentDetail);
-
-    await findByText('Sonnet, Anthropic');
+    await findByRole('heading', { name: 'Researcher' });
+    expect(container.querySelector('[data-testid="agent-facts"]')).toBeNull();
     expect(container.textContent).not.toContain('Something went wrong');
-    expect(container.querySelectorAll('ul[aria-label="Tools"] li')).toHaveLength(2);
-    expect(container.querySelectorAll('ul[aria-label="Skills"] li')).toHaveLength(2);
-  });
-
-  test('says a code agent whose listing names an empty list has no tools', async () => {
-    serve({ ...AGENT, tools: [] });
-    landAt('/agents/assistant');
-
-    const { container, findByText } = mount(AgentDetail);
-
-    await findByText('No tools');
-    expect(container.querySelector('[data-testid="agent-facts"]')?.textContent).toContain(
-      'No tools',
-    );
   });
 
   test('claims nothing about the tools of an agent whose listing is silent', async () => {
@@ -748,24 +706,6 @@ describe('one agent’s page', () => {
     expect(container.textContent).not.toContain('Tools');
   });
 
-  test('says a file agent that names no tools has none, and has no skills section', async () => {
-    serve(FILE_AGENT, {
-      model: 'anthropic/sonnet',
-      tools: [],
-      card: [],
-      instructions: '',
-    });
-    landAt('/agents/researcher');
-
-    const { container, findByText } = mount(AgentDetail);
-
-    await findByText('Sonnet, Anthropic');
-    expect(container.querySelector('[data-testid="agent-facts"]')?.textContent).toContain(
-      'No tools',
-    );
-    expect(container.textContent).not.toContain('Skills');
-  });
-
   test('reads no definition for an agent defined in code, shows no model for it, with no version, and offers New chat', async () => {
     const served = serve(ASSISTANT);
     landAt('/agents/assistant');
@@ -774,8 +714,7 @@ describe('one agent’s page', () => {
 
     const action = await findByRole('link', { name: 'New chat' });
     const shown = container.textContent ?? '';
-    // Its tools come from its listing, named as a file agent's are.
-    for (const present of ['Assistant', 'Answers every message.', 'search-web', 'send-mail']) {
+    for (const present of ['Assistant', 'Answers every message.']) {
       expect(shown).toContain(present);
     }
     // Where it is defined is not worded, and it has no file version.
@@ -786,6 +725,8 @@ describe('one agent’s page', () => {
       'Skills',
       'Model',
       'Scripted',
+      'search-web',
+      'send-mail',
     ]) {
       expect(shown).not.toContain(absent);
     }
@@ -796,7 +737,7 @@ describe('one agent’s page', () => {
     );
   });
 
-  test('names the model of a code-defined agent that has one, from the models it allows', async () => {
+  test('does not read the model catalog for a code-defined agent’s Chats header', async () => {
     const withModel = { ...AGENT, media: { modalities: {}, mimeFamilies: [], mediaLimits: [] } };
     const served = bureau({
       'bureau.agents.list': () => ({ agents: [withModel] }),
@@ -811,11 +752,12 @@ describe('one agent’s page', () => {
     restore = served.restore;
     landAt('/agents/assistant');
 
-    const { container, findByText } = mount(AgentDetail);
+    const { container, findByRole } = mount(AgentDetail);
 
-    await findByText('claude-haiku');
+    await findByRole('link', { name: 'New chat' });
+    expect(container.textContent).not.toContain('claude-haiku');
     expect(container.textContent).not.toContain('Scripted');
-    expect(served.calls.some((call) => call.method === 'bureau.agents.models')).toBe(true);
+    expect(served.calls.some((call) => call.method === 'bureau.agents.models')).toBe(false);
   });
 
   test('puts the memory count on a Memory tab, and choosing the tab shows the memory in the page', async () => {

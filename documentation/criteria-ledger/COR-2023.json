@@ -1,0 +1,14 @@
+{
+  "issue": "COR-2023",
+  "branch": "codex/cor-2023-schedule-live-run-current",
+  "checkedAt": "2281d60924777812f4aca38438d22b3744bf601a",
+  "briefVersion": "e30875552e42",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "71a",
+      "status": "met-on-branch",
+      "evidence": "The focused gate passed. schedule-last-fire.test.ts verifies running, waiting on you, waiting on a signal, permission-scoped reads, lifecycle cache refresh, and settled outcomes. Browser fixture selection is deferred to the coordinator."
+    }
+  ]
+}

@@ -18,60 +18,71 @@
     row: ScheduleRow;
     /** The viewport is a phone: the status leads line two, and a third line says the rest. */
     phone: boolean;
+    waitingRunIds: ReadonlySet<string>;
   }
 
-  let { row, phone }: Props = $props();
+  let { row, phone, waitingRunIds }: Props = $props();
 
   const next = $derived(phone ? row.nextPhone : row.next);
   // A schedule that missed runs says so instead, and one that never ran has nothing to say.
   const showLastRan = $derived(row.statusKey !== 'missed' && row.lastFireAt !== undefined);
-  // Line two as plain text, for the tooltip that carries it whole when it is cut.
+  // The fixed part of line two. Its desktop last-run tail is supplied by the last-run read.
   const lineTwoText = $derived(
-    row.lineTwo.map((segment) => segment.map((part) => part.text).join('')).join(', '),
+    (phone ? row.phoneLineTwo : row.lineTwo)
+      .map((segment) => segment.map((part) => part.text).join(''))
+      .join(', '),
+  );
+  const statusText = $derived(
+    row.statusKey === 'missed' ? `${row.statusWord} ${row.missedCount}` : row.statusWord,
   );
 </script>
 
-{#snippet lastRun()}
-  <ScheduleLastFire scheduleId={row.id} lastFireAt={row.lastFireAt} />
-{/snippet}
-{#snippet phoneDetail()}
-  <span data-testid="schedule-line-three">
-    <ScheduleLine segments={row.phoneLineThree} tail={phoneTail} />
-  </span>
-{/snippet}
-{#snippet phoneTail()}
-  {#if showLastRan}
-    <ScheduleLastFire scheduleId={row.id} lastFireAt={row.lastFireAt} phone />{', '}
-  {/if}
-  {row.phoneCadence}
-{/snippet}
-
-<StackedListItem
-  href={router.href(scheduleDetailPath(row.id))}
-  tooltip={row.title}
-  {...phone ? { detail: phoneDetail } : { metaTooltip: lineTwoText }}
-  data-schedule={row.id}
-  data-kind={row.kind.kind}
-  data-status={row.status}
-  data-status-key={row.statusKey}
-  data-status-word={row.statusWord}
+<ScheduleLastFire
+  scheduleId={row.id}
+  lastFireAt={phone && !showLastRan ? undefined : row.lastFireAt}
+  {waitingRunIds}
+  {phone}
 >
-  {#snippet status()}<StatusDot
-      word={row.statusWord}
-      {...row.statusKey === 'missed' ? { qualifier: row.missedCount } : {}}
-      size="sm"
-    />{/snippet}
-  {#snippet title()}{row.title}{/snippet}
-  {#snippet time()}
-    <span class="ib-schedule-next" data-tone={next.tone} data-testid="schedule-next"
-      >{next.text}</span
+  {#snippet children(lastRunText, lastRun)}
+    {#snippet phoneDetail()}
+      {#snippet phoneTail()}
+        {#if showLastRan}{@render lastRun()}{', '}{/if}
+        {row.phoneCadence}
+      {/snippet}
+      <span data-testid="schedule-line-three">
+        <ScheduleLine segments={row.phoneLineThree} tail={phoneTail} />
+      </span>
+    {/snippet}
+
+    <StackedListItem
+      href={router.href(scheduleDetailPath(row.id))}
+      tooltip={row.title}
+      metaTooltip={phone ? `${statusText} ${lineTwoText}` : `${lineTwoText}, ${lastRunText}`}
+      {...phone ? { detail: phoneDetail } : {}}
+      data-schedule={row.id}
+      data-kind={row.kind.kind}
+      data-status={row.status}
+      data-status-key={row.statusKey}
+      data-status-word={row.statusWord}
     >
+      {#snippet status()}<StatusDot
+          word={row.statusWord}
+          {...row.statusKey === 'missed' ? { qualifier: row.missedCount } : {}}
+          size="sm"
+        />{/snippet}
+      {#snippet title()}{row.title}{/snippet}
+      {#snippet time()}
+        <span class="ib-schedule-next" data-tone={next.tone} data-testid="schedule-next"
+          >{next.text}</span
+        >
+      {/snippet}
+      {#snippet meta()}
+        {#if phone}
+          <ScheduleLine segments={row.phoneLineTwo} />
+        {:else}
+          <ScheduleLine segments={row.lineTwo} tail={lastRun} />
+        {/if}
+      {/snippet}
+    </StackedListItem>
   {/snippet}
-  {#snippet meta()}
-    {#if phone}
-      <ScheduleLine segments={row.phoneLineTwo} />
-    {:else}
-      <ScheduleLine segments={row.lineTwo} tail={lastRun} />
-    {/if}
-  {/snippet}
-</StackedListItem>
+</ScheduleLastFire>

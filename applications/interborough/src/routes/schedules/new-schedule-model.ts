@@ -17,7 +17,12 @@ import { bureauSpecOf, type AgentScheduleInput } from '../../lib/bureau-schedule
 import { AGENT_RUN_TYPE } from '../../lib/schedule-kinds.ts';
 import type { CatalogRow, WorkflowResolution } from '../../lib/workflow-catalog.ts';
 import { runSetupTarget, type RunSetupTarget } from '../workflow-definitions/run-setup-model.ts';
-import { browserTimeZone, scheduleValueTimeZone, scheduleValueToWireSpec } from './cadence.ts';
+import {
+  browserTimeZone,
+  intervalAmount,
+  scheduleValueTimeZone,
+  scheduleValueToWireSpec,
+} from './cadence.ts';
 import type { CreateScheduleArgs } from './schedule-queries.ts';
 
 const copy = SCHEDULE_COPY.create;
@@ -192,13 +197,16 @@ export function optionMatches(option: ComboboxOption, query: string): boolean {
   );
 }
 
-/** The name a new schedule starts with: the workflow's, or the agent's for a chat. */
+/** Builds the starting name from the workflow, recurrence and agent. */
 export function defaultNameOf(
-  draft: Pick<NewScheduleDraft, 'workflowType' | 'agentName'>,
+  draft: Pick<NewScheduleDraft, 'workflowType' | 'agentName' | 'cadence'>,
   workflow: string,
 ): string {
   if (draft.workflowType === '') return '';
-  return isChatDraft(draft) ? draft.agentName : workflow;
+  if (isChatDraft(draft)) return draft.agentName;
+  if ('cron' in draft.cadence) return workflow;
+  const { count, unit } = draft.cadence.every;
+  return copy.intervalName(workflow, intervalAmount(count, unit));
 }
 
 /** What the draft says is wrong, by field. A field with no problem is absent. */

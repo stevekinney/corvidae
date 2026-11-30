@@ -1,6 +1,7 @@
 import {
   openPostgresTestDatabase,
   requireOpenedPostgresTestDatabase,
+  trackPostgresPool,
 } from '@lostgradient/testing/postgres-server';
 import { afterAll, describe, expect, it } from 'bun:test';
 import { Pool } from 'pg';
@@ -46,25 +47,25 @@ describe.skipIf(database === null)('PostgresStorage concurrent first use (live p
   }
 
   it('creates a missing table once when several storages open together', async () => {
-    const admin = new Pool({ connectionString: live().url });
+    const admin = trackPostgresPool(new Pool({ connectionString: live().url }));
     try {
       for (let round = 0; round < ROUNDS; round += 1) {
-        await admin.query('DROP TABLE IF EXISTS weft_concurrent_setup_kv');
+        await admin.pool.query('DROP TABLE IF EXISTS weft_concurrent_setup_kv');
         const results = await firstGetsTogether({ table: 'weft_concurrent_setup_kv' });
         expect(describeFailures(results)).toEqual([]);
         expect(results.every((result) => result.status === 'fulfilled')).toBe(true);
       }
     } finally {
-      await admin.query('DROP TABLE IF EXISTS weft_concurrent_setup_kv');
+      await admin.pool.query('DROP TABLE IF EXISTS weft_concurrent_setup_kv');
       await admin.end();
     }
   });
 
   it('creates a missing schema and table once when several storages open together', async () => {
-    const admin = new Pool({ connectionString: live().url });
+    const admin = trackPostgresPool(new Pool({ connectionString: live().url }));
     try {
       for (let round = 0; round < ROUNDS; round += 1) {
-        await admin.query('DROP SCHEMA IF EXISTS weft_concurrent_setup_schema CASCADE');
+        await admin.pool.query('DROP SCHEMA IF EXISTS weft_concurrent_setup_schema CASCADE');
         const results = await firstGetsTogether({
           table: 'weft_concurrent_setup_kv',
           schema: 'weft_concurrent_setup_schema',
@@ -73,7 +74,7 @@ describe.skipIf(database === null)('PostgresStorage concurrent first use (live p
         expect(results.every((result) => result.status === 'fulfilled')).toBe(true);
       }
     } finally {
-      await admin.query('DROP SCHEMA IF EXISTS weft_concurrent_setup_schema CASCADE');
+      await admin.pool.query('DROP SCHEMA IF EXISTS weft_concurrent_setup_schema CASCADE');
       await admin.end();
     }
   });
