@@ -64,7 +64,7 @@ import {
   REPOSITORY_ROOT,
   repositoryContext,
 } from './evidence-plan.ts';
-import { landingPlan } from './landing-plan.ts';
+import { changedPaths, landingPlan } from './landing-plan.ts';
 import {
   defaultRunner,
   emitResult,
@@ -358,9 +358,8 @@ function runTargeted(
     0;
   // A deleted file has nothing executable, but it still selects the delivery tier.
   const changed = changedFiles(runner, 'origin/main');
-  const allChanged = git(runner, ['diff', '--name-only', 'origin/main...HEAD'])
-    .split('\n')
-    .filter(Boolean);
+  const allChanged = changedPaths(runner, worktree, 'origin/main', 'HEAD');
+  if (typeof allChanged === 'string') throw new UsageError(allChanged);
   const notes: string[] = [];
   let inputs = explicit;
   let requiresFullRun = [...oneWayDoorMatches(allChanged), ...wholeSuiteMatches(allChanged)];
@@ -398,12 +397,7 @@ function runTargeted(
   // The digest names the diff with every status, deletions included, as landing reads it. Only a
   // plan dispatched whole carries one: an explicit selection names no plan, and a plan that does
   // not fit goes to the full run, so no targeted run ever covers a truncated plan.
-  const planDigest =
-    given || fullDispatch
-      ? ''
-      : landingPlan(
-          git(runner, ['diff', '--name-only', 'origin/main...HEAD']).split('\n').filter(Boolean),
-        ).digest;
+  const planDigest = given || fullDispatch ? '' : landingPlan(allChanged).digest;
   const planCommand = fullDispatch
     ? buildFullRunCommand(ref)
     : buildCommand(ref, inputs, planDigest);
