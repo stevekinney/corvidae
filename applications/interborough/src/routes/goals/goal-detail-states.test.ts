@@ -141,12 +141,12 @@ describe('a goal’s page while Interborough does not answer (row 68w)', () => {
     expect(banner.textContent).toContain('Can’t reach the Interborough server');
     expect(within(banner).getByRole('button', { name: RETRY_LABEL })).not.toBeNull();
     expect(reason.textContent?.trim()).toBe(copy.offlineReason);
-    const edit = view.getByText(copy.editAction).closest('a');
-    const stop = view.getByText(copy.stopAction).closest('button');
-    expect(edit?.getAttribute('aria-disabled')).toBe('true');
-    expect(stop?.getAttribute('aria-disabled')).toBe('true');
-    expect(edit?.getAttribute('aria-describedby')).toContain(reason.id);
-    expect(stop?.getAttribute('aria-describedby')).toContain(reason.id);
+    const edit = view.getByRole('button', { name: copy.editAction });
+    const stop = view.getByRole('button', { name: copy.stopAction });
+    expect(edit.hasAttribute('disabled')).toBe(true);
+    expect(stop.hasAttribute('disabled')).toBe(true);
+    expect(edit.getAttribute('aria-describedby')).toContain(reason.id);
+    expect(stop.getAttribute('aria-describedby')).toContain(reason.id);
     // The attempts stay as they were read.
     expect(container.querySelectorAll('[data-attempt]').length).toBe(2);
     expect(view.getByTestId('goal-attempts-heading').textContent).toContain('2 of 5');
@@ -168,8 +168,8 @@ describe('a goal’s page while Interborough does not answer (row 68w)', () => {
     const again = view.getByText(copy.startAgainAction).closest('a');
     expect(again?.getAttribute('aria-disabled')).toBeNull();
     await waitFor(() =>
-      expect(view.getByText(copy.editAction).closest('a')?.getAttribute('aria-disabled')).toBe(
-        'true',
+      expect(view.getByRole('button', { name: copy.editAction }).hasAttribute('disabled')).toBe(
+        true,
       ),
     );
   });

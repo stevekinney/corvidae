@@ -32,7 +32,7 @@ export type {
 type FileRole = {
   role: "page" | "layout" | "error" | "endpoint";
   kind: keyof RouteModules;
-  namedParent?: string;
+  namedParent?: string | undefined;
 };
 const fileRoles: Record<string, FileRole> = {
   "+page.svelte": { role: "page", kind: "component" },
@@ -76,7 +76,7 @@ const segmentOf = (node: RouteNode) => node.directory.split("/").at(-1) ?? "";
 /** Discover every source role and physical ancestor into the canonical, serializable manifest. */
 export async function buildRouteManifest(
   routesDirectory: string,
-  options: { matcherModule?: string } = {},
+  options: { matcherModule?: string | undefined } = {},
 ): Promise<RouteManifest> {
   const root = resolve(routesDirectory);
   const requestedMatcherModule = options.matcherModule;
@@ -86,6 +86,8 @@ export async function buildRouteManifest(
   let activeMatcherModule: string | undefined;
   const referencedMatchers = new Set<string>();
   const directories = new Map<string, string[]>([["", []]]);
+  const sourceFor = (node: RouteNode) =>
+    resolve(root, directories.get(node.directory)?.[0] ?? node.directory);
   const discoveredPaths = await Array.fromAsync(
     new Bun.Glob("**/*").scan({ cwd: root, onlyFiles: true }),
   );
@@ -152,7 +154,7 @@ export async function buildRouteManifest(
         candidate.params.some((parameter) => parameter.matcher),
       )!;
       throw new RouteDiagnostic(
-        resolve(root, directories.get(node.directory)![0]),
+        sourceFor(node),
         node.id,
         segmentOf(node),
         node.id === "/" ? 0 : node.id.split("/").length - 2,
@@ -185,7 +187,7 @@ export async function buildRouteManifest(
       for (const parameter of node.params)
         if (parameter.matcher && !matcherNames.has(parameter.matcher))
           throw new RouteDiagnostic(
-            resolve(root, directories.get(node.directory)![0]),
+            sourceFor(node),
             node.id,
             segmentOf(node),
             node.id === "/" ? 0 : node.id.split("/").length - 2,
@@ -212,6 +214,7 @@ export async function buildRouteManifest(
     let matched = target === undefined;
     for (let index = chain.length - 2; index >= 0; index--) {
       const candidate = chain[index];
+      if (candidate === undefined) continue;
       if (!matched) {
         if (segmentOf(candidate) !== target) continue;
         matched = true;
@@ -248,6 +251,7 @@ export async function buildRouteManifest(
     let pendingTarget = target;
     for (let cursor = chain.length - 1; cursor >= 0; cursor--) {
       const current = chain[cursor];
+      if (current === undefined) continue;
       if (pendingTarget !== undefined && segmentOf(current) !== pendingTarget)
         continue;
       const currentIndex = indexes.get(current.id)!;
@@ -289,8 +293,9 @@ export async function buildRouteManifest(
     if (!(error instanceof RouteConflict)) throw error;
     const first = nodes[indexes.get(error.first)!];
     const second = nodes[indexes.get(error.second)!];
-    const firstSource = resolve(root, directories.get(first.directory)![0]);
-    const secondSource = resolve(root, directories.get(second.directory)![0]);
+    if (first === undefined || second === undefined) throw error;
+    const firstSource = sourceFor(first);
+    const secondSource = sourceFor(second);
     const segments = second.directory.split("/");
     throw new RouteDiagnostic(
       secondSource,

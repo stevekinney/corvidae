@@ -156,9 +156,7 @@ export const GOALS_COPY = {
     when: (day: string, clock: string): string => `${day} at ${clock}`,
     detailsHeading: 'Details',
     checkFact: 'Check',
-    /** The validator behind the check, by the exact name and version the Bureau holds it under: the Check fact's note. */
-    validatorValue: (validator: { readonly name: string; readonly version: string }): string =>
-      `${validator.name}, version ${validator.version}`,
+    validatorVersion: (version: string): string => `version ${version}`,
     agentFact: 'Agent',
     limitFact: 'Attempt limit',
     stopsFact: 'Stops',
