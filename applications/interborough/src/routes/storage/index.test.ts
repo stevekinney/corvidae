@@ -264,7 +264,7 @@ describe('the key table', () => {
     expect(view.getByLabelText('Group')).not.toBeNull();
     expect(view.getByPlaceholderText('Keys starting with')).not.toBeNull();
     expect(view.queryByRole('region', { name: 'Connection problem' })).toBeNull();
-    expect(view.queryByRole('link', { name: 'Open Health', exact: true })).toBeNull();
+    expect(view.queryByRole('link', { name: /^Open Health$/ })).toBeNull();
   });
 
   test('marks no key with a lock in the table, which has no Managed column, and shows no Load more button', async () => {
