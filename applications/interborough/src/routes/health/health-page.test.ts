@@ -8,6 +8,7 @@
  */
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { HttpClient } from '@lostgradient/weft';
+import type { QueryClient } from '@tanstack/svelte-query';
 import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/svelte';
 import { afterEach, describe, expect, jest, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
@@ -21,6 +22,7 @@ import {
 } from '../../lib/bureau-stub.test-support.ts';
 import { timesShowIn } from '../../lib/format/clock.ts';
 import { FleetEventSource } from '../../lib/live-source/fleet-event-source.svelte.ts';
+import { queryKeys } from '../../lib/query.ts';
 import { AUTHORIZATION_SCOPES } from '../../lib/scopes.svelte.ts';
 import {
   forbiddenVisibleText,
@@ -111,6 +113,7 @@ function open(
   path = '/health',
   handlers: Record<string, (params: Record<string, unknown>) => unknown> = {},
   passThrough = false,
+  onQueryClient?: (queryClient: QueryClient) => void,
 ) {
   stub = installBureauStub(
     {
@@ -131,6 +134,7 @@ function open(
       client: new HttpClient({ baseUrl: 'http://localhost/api' }),
       scopes: AUTHORIZATION_SCOPES,
       fleetEvents: new FleetEventSource({ baseUrl: 'http://weft.test' }),
+      onQueryClient,
     },
   } as never);
 }
@@ -175,13 +179,80 @@ describe('the frame', () => {
       'Overview',
       'Runs',
       'Workers',
-      'Storage',
+      'Storage 1',
       'Audit log',
     ]);
     expect(view.getByRole('tab', { name: 'Runs' }).getAttribute('aria-selected')).toBe('true');
     for (const word of ['Diagnostics', 'Metrics', 'Alerts', 'Checks']) {
       expect(view.queryByRole('tab', { name: word })).toBeNull();
     }
+  });
+
+  test('attaches amber attention counts only to Workers and Storage', async () => {
+    const view = open('/health', {
+      'bureau.health.attention': () => ({
+        items: [
+          {
+            kind: 'worker-disconnected',
+            area: 'workers',
+            at: AT,
+            workerId: 'reports-worker',
+            workerName: 'Reports worker',
+            queue: 'reports',
+            waiting: 12,
+            failedForGood: 2,
+          },
+          ATTENTION.items[1],
+        ],
+        count: 2,
+        checks: [
+          { area: 'workers', count: 1 },
+          { area: 'storage', count: 1 },
+        ],
+      }),
+    });
+
+    await view.findByTestId('needs-attention');
+    await waitFor(() =>
+      expect(view.getByRole('tab', { name: 'Workers 1 needs attention' })).toBeVisible(),
+    );
+    expect(view.getByRole('tab', { name: 'Storage 1 needs attention' })).toBeVisible();
+    for (const label of ['Overview', 'Runs', 'Audit log']) {
+      expect(view.getByRole('tab', { name: label }).querySelector('.cinder-tab__count')).toBeNull();
+    }
+  });
+
+  test('keeps tab counts hidden after a denied attention query is followed by a network failure', async () => {
+    let queryClient: QueryClient | undefined;
+    const view = open('/health', {}, false, (client) => {
+      queryClient = client;
+    });
+    await view.findByTestId('needs-attention');
+    await waitFor(() =>
+      expect(view.getByRole('tab', { name: 'Storage 1 needs attention' })).toBeVisible(),
+    );
+
+    stub?.on('bureau.health.attention', () => {
+      throw new StubFault('Forbidden', 403, 'The caller may not read Health.');
+    });
+    await queryClient?.invalidateQueries({ queryKey: queryKeys.bureauAttention.list() });
+    await waitFor(() =>
+      expect(view.container.querySelectorAll('.cinder-tab__count')).toHaveLength(0),
+    );
+
+    stub?.on('bureau.health.attention', () => {
+      throw new StubFault('Internal', 500, 'The Bureau failed.');
+    });
+    await queryClient?.invalidateQueries({ queryKey: queryKeys.bureauAttention.list() });
+    await waitFor(() =>
+      expect(view.container.querySelectorAll('.cinder-tab__count')).toHaveLength(0),
+    );
+
+    await fireEvent.click(view.getByRole('tab', { name: 'Workers' }));
+    await waitFor(() => expect(window.location.pathname).toBe('/health/workers'));
+    await waitFor(() =>
+      expect(view.container.querySelectorAll('.cinder-tab__count')).toHaveLength(0),
+    );
   });
 
   test('has one Live indicator and no "Updated every" text', async () => {
