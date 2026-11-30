@@ -41,6 +41,7 @@
   },
   "devDependencies": {
     "@floating-ui/dom": "catalog:",
+    "armorer": "workspace:*",
     "@lostgradient/operative": "workspace:*",
     "@lostgradient/testing": "workspace:*",
     "@lostgradient/typescript": "workspace:*",
