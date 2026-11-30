@@ -45,10 +45,10 @@ export function observedFixtureState(check: FixtureCheck, body: unknown): string
   if (check.check === 'agent-definition-source') {
     const agents = isRecord(body) ? body['agents'] : undefined;
     if (!Array.isArray(agents)) return 'unreadable';
-    const agent = agents.find((entry) => isRecord(entry) && entry['id'] === check.subject);
+    const agent = agents.find((entry) => isRecord(entry) && entry['agent'] === check.subject);
     if (!isRecord(agent)) return 'absent';
-    const source = agent['source'];
-    return source === 'code' || source === 'file' ? source : 'unreadable';
+    const kind = agent['kind'];
+    return kind === 'code' || kind === 'file' ? kind : 'unreadable';
   }
   const providers = isRecord(body) ? body['providers'] : undefined;
   if (!Array.isArray(providers)) return 'unreadable';

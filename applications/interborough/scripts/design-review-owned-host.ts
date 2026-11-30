@@ -28,26 +28,42 @@ const READY_LINE = /Interborough E2E host listening/;
 /** How long a stopping host has to remove its scratch directory before it is killed (`playwright.config.ts`). */
 const GRACEFUL_SHUTDOWN_MILLISECONDS = 10_000;
 
-/** Waits for `pattern` in the child's output, or fails when it exits first or the hang guard passes. */
+/**
+ * Waits for `pattern` in the child's output, or fails when it exits first or the hang guard passes.
+ * The child keeps writing to this pipe for as long as it runs, so the reader keeps draining it after
+ * the line arrives: a pipe nobody reads is a closed pipe, and the next write ends the server (EPIPE).
+ */
 async function waitForReady(
   child: Bun.Subprocess<'ignore', 'pipe', 'inherit'>,
   pattern: RegExp,
 ): Promise<void> {
   const decoder = new TextDecoder();
+  const reader = child.stdout.getReader();
   let seen = '';
-  const reading = (async () => {
-    for await (const chunk of child.stdout) {
-      seen = (seen + decoder.decode(chunk, { stream: true })).slice(-4096);
-      if (pattern.test(seen)) return true;
+  let announce: (ready: boolean) => void = () => {};
+  const ready = new Promise<boolean>((resolve) => {
+    announce = resolve;
+  });
+  void (async () => {
+    let announced = false;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (announced) continue;
+      seen = (seen + decoder.decode(value, { stream: true })).slice(-4096);
+      if (pattern.test(seen)) {
+        announced = true;
+        announce(true);
+      }
     }
-    return false;
+    announce(false);
   })();
   let timer: ReturnType<typeof setTimeout> | undefined;
   const expired = new Promise<'expired'>((resolve) => {
     timer = setTimeout(() => resolve('expired'), HANG_GUARD_MILLISECONDS);
   });
   try {
-    const outcome = await Promise.race([reading, expired]);
+    const outcome = await Promise.race([ready, expired]);
     if (outcome === 'expired') {
       throw new Error('The owned end-to-end host was not ready within the hang guard.');
     }

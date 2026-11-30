@@ -1655,7 +1655,7 @@ describe('captureDesignReview', () => {
                 variables: { INTERBOROUGH_E2E_OWNED_HOST: '1', INTERBOROUGH_E2E_PORT: '7777' },
                 async fetchJson(world: string, path: string) {
                   life.reads.push(`${world} ${path}`);
-                  return { agents: [{ id: 'writer', source, state: 'ready' }] };
+                  return { agents: [{ agent: 'writer', kind: source }] };
                 },
                 async stop() {
                   life.stopped += 1;

@@ -46,13 +46,13 @@ describe('observedFixtureState', () => {
   test('reads an agent source from the agents the host lists', () => {
     const body = {
       agents: [
-        { id: 'writer', source: 'code' },
-        { id: 'other', source: 'file' },
+        { agent: 'writer', kind: 'code' },
+        { agent: 'other', kind: 'file' },
       ],
     };
     expect(observedFixtureState(agent, body)).toBe('code');
     expect(observedFixtureState({ ...agent, subject: 'missing' }, body)).toBe('absent');
-    expect(observedFixtureState(agent, { agents: [{ id: 'writer', source: 'odd' }] })).toBe(
+    expect(observedFixtureState(agent, { agents: [{ agent: 'writer', kind: 'odd' }] })).toBe(
       'unreadable',
     );
     expect(observedFixtureState(agent, { providers: [] })).toBe('unreadable');
@@ -98,7 +98,7 @@ describe('the host a check reads', () => {
     const failures = await failedFixtureChecks([agent, provider], async (world, path) => {
       reads.push(`${world} ${path}`);
       if (path === '/host/providers') throw new Error('refused');
-      return { agents: [{ id: 'writer', source: 'file' }] };
+      return { agents: [{ agent: 'writer', kind: 'file' }] };
     });
     expect(reads).toEqual(['e2e-host /api/agents', 'sample-world /host/providers']);
     expect(failures).toEqual([
