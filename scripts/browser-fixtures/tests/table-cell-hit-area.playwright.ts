@@ -129,7 +129,7 @@ const PINNED = {
     [35, 36.5],
     [71.5, 45],
     [116.5, 35.5],
-  ],
+  ] as const,
   /** The middle row's spans, left to right: a line, a small button, an extra-small one, then lines. */
   controlSpans: [
     [83.75, 19.5],
@@ -137,7 +137,7 @@ const PINNED = {
     [81.5, 24],
     [83.75, 19.5],
     [83.75, 19.5],
-  ],
+  ] as const,
   /** The first and third rows' spans are one line high, at these tops. */
   lineTops: [43, 124.5],
   line: 19.5,
@@ -146,7 +146,7 @@ const PINNED = {
     [44, 16],
     [84.75, 16],
     [125.5, 16],
-  ],
+  ] as const,
   /** The copy button's top and box, and its distance from the end of its value. */
   copy: { top: 84.75, size: [13, 13], gapAfterValue: 3.59 },
   /** The span starts at its cell's inline padding: the first column's, then the others'. */
