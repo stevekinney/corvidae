@@ -55,7 +55,6 @@
     Link,
     PageHeader,
     Stack,
-    ToolCallPanel,
     VisuallyHidden,
     type ApprovalOperation,
     type ApprovalResolution,
@@ -64,14 +63,12 @@
     approvalPlacementShift,
     Chat,
     CHAT_OVERLAY_INSET_START_PROPERTY,
-    ChatNote,
     ChatQuestion,
     classifyQuestion,
     createConversationHistory,
     DEFAULT_TURN_LABELS,
     holdApprovalPlacement,
     McpApp,
-    resolveMessageNotes,
     resolveTurnOutcome,
     turnStateOf as turnStateFromOutcome,
     type ChatApprovalDetails,
@@ -368,12 +365,8 @@
       describeApproval: (call: { id: string; name: string }) => describeAsked(call.id),
       // A decision sent from the card is bookkept here: the page watches which approvals it
       // decided itself, and what came of the send.
-      ...(readOnly || adapter.resolveToolApproval === undefined
-        ? { resolveToolApproval: undefined }
-        : {
-            resolveToolApproval: (toolCallId: string, resolution: ApprovalResolution) =>
-              resolveApproval(toolCallId, resolution),
-          }),
+      resolveToolApproval: (toolCallId: string, resolution: ApprovalResolution) =>
+        resolveApproval(toolCallId, resolution),
     };
   });
 
@@ -2800,7 +2793,7 @@
           keepToolCallGroups
           toolCallOwnContent={(row) => assetsOf(row).length > 0}
           {toolCallHost}
-          currentPrincipal={context.data?.owner}
+          currentPrincipal={context.data?.owner ?? undefined}
           approvalReceiptHref={reviewHrefOf}
           {...readOnly ? {} : { onApprovalRequestAgain: askAgainOf }}
           {...readOnly ? {} : { onRetryStep: retryStepOf }}

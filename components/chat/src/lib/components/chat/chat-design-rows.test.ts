@@ -77,9 +77,7 @@ function withCall(
   options: {
     name?: string;
     arguments?: Record<string, unknown>;
-    result?:
-      | Omit<Extract<ToolResult, { outcome: 'success' }>, 'callId'>
-      | Omit<Extract<ToolResult, { outcome: 'error' }>, 'callId'>;
+    result?: Omit<ToolResult, 'callId'>;
   } = {},
 ): ConversationHistory {
   const called = appendToolCall(conversation, {

@@ -26,7 +26,7 @@ export type DecisionContext = {
 };
 
 /** Who decided: "you" when it was the chat's own person, otherwise the principal as recorded. */
-export function decidedByLabel(
+function decidedByLabel(
   decision: ApprovalDecision,
   owner: string | null | undefined,
 ): string {
