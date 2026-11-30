@@ -19,7 +19,6 @@ process.env['BROWSER_FIXTURE_MANIFEST'] ??= resolve(
 
 export default defineConfig({
   testDir: './tests',
-  snapshotPathTemplate: '{testDir}/../snapshots/{projectName}/{platform}/{arg}{ext}',
   testMatch: '**/*.{spec,playwright}.ts',
   // The one deadline every blocking test shares (`scripts/test-deadlines.ts`), as the Bun lanes use.
   timeout: TEST_TIMEOUT_MILLISECONDS,

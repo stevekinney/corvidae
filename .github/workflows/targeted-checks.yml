@@ -12,9 +12,8 @@
 #
 # Every input is optional. The `checks` job always runs lint and type-check on the changed
 # workspaces; each other job runs only when its inputs name something. The browser jobs copy
-# the image and setup of `browser-suites.yml`, so the renderer and fonts are the baselines' own, and
-# the fixtures job uploads `playwright-fixtures-targeted` on failure, which
-# `scripts/browser-fixtures/scripts/baselines-from-run.ts <run id>` reads like a `main.yml` run's.
+# the image and setup of `browser-suites.yml`, so both workflows use the same renderer and fonts.
+# The fixtures job uploads `playwright-fixtures-targeted` on failure.
 # `scripts/browser-fixtures/scripts/browser-suites-workflow.test.ts` keeps the image tag equal to the
 # Playwright that `bun.lock` resolves. Inputs reach the shell through `env`, never interpolated.
 name: Targeted checks

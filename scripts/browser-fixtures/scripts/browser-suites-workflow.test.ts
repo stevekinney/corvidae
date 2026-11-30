@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-import { playwrightBaseImage, readRepositoryPins, REPOSITORY_ROOT } from './baseline-provenance.ts';
+import { playwrightBaseImage, readRepositoryPins, REPOSITORY_ROOT } from './renderer-pins.ts';
 
 const workflow = readFileSync(
   resolve(REPOSITORY_ROOT, '.github/workflows/browser-suites.yml'),

@@ -1,6 +1,5 @@
 /**
- * Shared host-side machinery for the two Docker entry points
- * (`update-snapshots-docker.ts`), COR-1512.
+ * Host-side machinery for rendering archived fixture screenshots in Docker.
  *
  * Rewritten from cinder's mount-based wrapper for isolation: the exact commit
  * enters the container as a `git archive` on stdin, the host checkout and its
@@ -9,22 +8,13 @@
  * `scripts/browser-fixtures/visual-baselines.md`.
  */
 import { parseComponentScopeValue } from '@lostgradient/testing';
-import { rmSync, writeFileSync } from 'node:fs';
-import { copyFile, mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { writeFileSync } from 'node:fs';
+import { mkdtemp } from 'node:fs/promises';
 import { constants, cpus, loadavg, tmpdir } from 'node:os';
-import { dirname, join, relative, resolve } from 'node:path';
+import { join, relative, resolve } from 'node:path';
+import { interactionScreenshotTests } from '../src/capture-inventory.ts';
 
 import { environmentConfiguration } from '../environment-configuration.ts';
-import {
-  BROWSER_FIXTURES_ROOT,
-  LINUX_BASELINE_DIRECTORY,
-  PROVENANCE_FILE_NAME,
-  REPOSITORY_ROOT,
-  REQUIRED_BASELINE_ARCHITECTURE,
-  writeBaselineProvenance,
-  type BaselineProvenance,
-  type RepositoryPins,
-} from './baseline-provenance.ts';
 import {
   CAPTURE_PLAYWRIGHT_CONFIG,
   CAPTURE_PLAYWRIGHT_CONFIGURATION,
@@ -33,6 +23,12 @@ import {
   HISTORICAL_CAPTURE_HELPER,
   SCREENSHOT_HELPER_PATH,
 } from './historical-capture.ts';
+import {
+  BROWSER_FIXTURES_ROOT,
+  REPOSITORY_ROOT,
+  REQUIRED_BASELINE_ARCHITECTURE,
+  type RepositoryPins,
+} from './renderer-pins.ts';
 
 export const DOCKER_PLATFORM = `linux/${REQUIRED_BASELINE_ARCHITECTURE}`;
 const DOCKERFILE_RELATIVE_PATH = relative(
@@ -46,10 +42,10 @@ export function dockerfilePath(root = REPOSITORY_ROOT): string {
 }
 
 /**
- * Add the native compiler prerequisites from the trusted renderer wrapper after
- * an archived renderer Dockerfile. The archive remains the source of the
- * renderer base, pins, and authenticity environment; this layer only makes
- * lockfile-native dependencies buildable before the archived `bun install`.
+ * Add native compiler prerequisites from the trusted renderer wrapper after an
+ * archived Dockerfile. The archive still supplies the base, pins, and
+ * authenticity environment; this layer only makes native lockfile dependencies
+ * buildable before the archived install.
  */
 export function dockerfileWithNativeBuildTools(archivedDockerfile: string): string {
   return `${archivedDockerfile.trimEnd()}\n\n# Trusted renderer wrapper: native Bun dependencies need these before install.\nUSER root\nRUN apt-get update && apt-get install -y --no-install-recommends build-essential python3 && rm -rf /var/lib/apt/lists/*\n`;
@@ -154,35 +150,12 @@ function shellQuote(value: string): string {
   return `'${value.replaceAll("'", "'\\''")}'`;
 }
 
-export type ContainerMode = 'update' | 'capture';
+const HISTORICAL_BASELINE_DIRECTORY = 'scripts/browser-fixtures/snapshots/chromium/linux';
 
 export const CAPTURE_DIRECTORY_NAME = 'capture';
 export const EXPECTED_CAPTURE_IMAGES = 'expected-images.txt';
 
 export const PLAYWRIGHT_REPORTERS = '--reporter=line,json';
-
-/** Playwright test-list entries for baselines captured outside the fixture sweep. */
-const interactionScreenshots = new Map<string, string[]>([
-  [
-    'mega-menu',
-    [
-      'mega-menu.playwright.ts > nested submenu keyboard navigation enters, traverses, and exits',
-      'mega-menu.playwright.ts > Accessibility shortcut alternatives wrap without overflowing',
-    ],
-  ],
-  [
-    'popover',
-    [
-      'overlay-positioning.playwright.ts > popover anchors inside transformed and scrolled preview shells',
-    ],
-  ],
-  [
-    'tooltip',
-    [
-      'overlay-positioning.playwright.ts > tooltip anchors inside transformed and scrolled preview shells',
-    ],
-  ],
-]);
 
 /** Share the screenshot selection with the archived Playwright process via its output mount. */
 function writeScreenshotTestList(
@@ -192,10 +165,7 @@ function writeScreenshotTestList(
   const slugs = parseComponentScopeValue(rawScope);
   if (slugs.length === 0) return undefined;
   // The sweep already validates the component names and registers only their matrix cases.
-  const entries = [
-    'components-sweep.playwright.ts',
-    ...slugs.flatMap((slug) => interactionScreenshots.get(slug) ?? []),
-  ];
+  const entries = ['components-sweep.playwright.ts', ...interactionScreenshotTests(slugs)];
   const filename = 'component-screenshots.txt';
   writeFileSync(join(outputDirectory, filename), entries.join('\n'));
   return join('/out', filename);
@@ -233,7 +203,6 @@ function intersectTestLists(extraArguments: readonly string[], screenshotList: s
  * and returned verbatim, so a red suite never exits 0.
  */
 export function containerCommand(
-  mode: ContainerMode,
   extraArguments: readonly string[],
   selection?: {
     componentScope: string | undefined;
@@ -241,7 +210,6 @@ export function containerCommand(
     historicalCapture?: boolean;
   },
 ): string {
-  const script = 'test:browser:update';
   // The JSON reporter writes to PLAYWRIGHT_JSON_OUTPUT_FILE (/out/results.json) so the
   // host can name each failure and tell screenshot failures from behavioural ones.
   const screenshotList =
@@ -249,20 +217,12 @@ export function containerCommand(
   const selectionArguments = screenshotList ? ['--test-list', screenshotList] : [];
   const intersection = screenshotList ? intersectTestLists(extraArguments, screenshotList) : '';
   // Sharding a named selection can legitimately assign no tests to this container.
-  const emptySelection = mode === 'capture' && screenshotList ? ['--pass-with-no-tests'] : [];
-  const captureConfiguration = mode === 'capture' ? [`--config=${CAPTURE_PLAYWRIGHT_CONFIG}`] : [];
+  const emptySelection = screenshotList ? ['--pass-with-no-tests'] : [];
+  const captureConfiguration = [`--config=${CAPTURE_PLAYWRIGHT_CONFIG}`];
   const forwarded = ` -- ${[PLAYWRIGHT_REPORTERS, ...extraArguments, ...selectionArguments, ...emptySelection, ...captureConfiguration].map(shellQuote).join(' ')}`;
-  // `--update-snapshots=all` does not rewrite a baseline that already matches within
-  // tolerance, so an update first removes every Linux baseline: each one a test uses is
-  // then written fresh, and a committed baseline nothing writes is a true orphan.
-  const wipe =
-    mode === 'update' ? ` && find ${LINUX_BASELINE_DIRECTORY} -name '*.png' -delete` : '';
   const prepareFixtures =
     'bun run --filter @lostgradient/cinder metadata && bun scripts/browser-fixtures/scripts/prepare-manifest.ts';
-  const capture = mode === 'capture';
-  const checkNativeBuildTools = capture
-    ? 'command -v make && command -v c++ && command -v python3 && '
-    : '';
+  const checkNativeBuildTools = 'command -v make && command -v c++ && command -v python3 && ';
   const captureDirectory = `/out/${CAPTURE_DIRECTORY_NAME}`;
   const checkAuthenticity = shellQuote(
     "import { checkDockerAuthenticity, collectAuthenticityEvidence, formatFailures } from './scripts/browser-fixtures/scripts/docker-authenticity.ts'; const result = checkDockerAuthenticity(collectAuthenticityEvidence()); if (!result.ok) { console.error(formatFailures(result.failures)); process.exitCode = 1; }",
@@ -270,20 +230,20 @@ export function containerCommand(
   const installCaptureHelper = selection?.historicalCapture
     ? ` && cp /out/${HISTORICAL_CAPTURE_HELPER} ${SCREENSHOT_HELPER_PATH} && rm /out/${HISTORICAL_CAPTURE_HELPER}`
     : '';
-  const expectedImages = `find . -type f -name '*.png' > /out/${EXPECTED_CAPTURE_IMAGES}`;
+  const captureInventory = 'scripts/browser-fixtures/src/capture-inventory.ts';
+  const inventoryOutput = `/out/${EXPECTED_CAPTURE_IMAGES}`;
+  const inventoryCommand = `BROWSER_FIXTURE_MANIFEST=/work/scripts/browser-fixtures/.playwright/manifest.json bun ${captureInventory}`;
+  const archivedSelection = screenshotList
+    ? ` && ${inventoryCommand} --test-list > ${shellQuote(screenshotList)}`
+    : '';
+  // For newer sources the inventory is part of the archive's test declarations. Older
+  // revisions have an independently committed inventory in their baseline directory.
+  const expectedImages = `if test -f ${captureInventory}; then ${inventoryCommand} > ${inventoryOutput}${archivedSelection}; else (cd ${HISTORICAL_BASELINE_DIRECTORY} && find . -type f -name '*.png' > ${inventoryOutput}); fi`;
   const setupCaptureConfiguration = `test ! -e ${CAPTURE_PLAYWRIGHT_CONFIG} && printf '%s' ${shellQuote(CAPTURE_PLAYWRIGHT_CONFIGURATION)} > ${CAPTURE_PLAYWRIGHT_CONFIG} && printf '%s' ${FIXTURE_RASTERIZATION_FLAG} > /out/${FIXTURE_RASTERIZATION_RECEIPT}`;
-  const runSuite = capture
-    ? `bun -e ${checkAuthenticity}${installCaptureHelper} && ${setupCaptureConfiguration} && (cd ${LINUX_BASELINE_DIRECTORY} && ${expectedImages}) && mkdir -p ${captureDirectory} && CINDER_VISUAL_DIFF=capture CINDER_VISUAL_CAPTURE_DIRECTORY=${captureDirectory} bun run test:browser${forwarded}`
-    : `touch /tmp/baseline-marker && bun run ${script}${forwarded}`;
+  const runSuite = `bun -e ${checkAuthenticity}${installCaptureHelper} && ${setupCaptureConfiguration} && ${expectedImages}${intersection} && mkdir -p ${captureDirectory} && CINDER_VISUAL_DIFF=capture CINDER_VISUAL_CAPTURE_DIRECTORY=${captureDirectory} bun run test:browser${forwarded}`;
   return [
-    `mkdir -p /work && cd /work && tar -x && ${checkNativeBuildTools}bun install --frozen-lockfile && ${prepareFixtures}${intersection}${wipe} && ${runSuite}`,
+    `mkdir -p /work && cd /work && tar -x && ${checkNativeBuildTools}bun install --frozen-lockfile && ${prepareFixtures} && ${runSuite}`,
     'status=$?',
-    ...(capture
-      ? []
-      : [
-          `find ${LINUX_BASELINE_DIRECTORY} -name '*.png' -newer /tmp/baseline-marker > /out/regenerated.txt 2>/dev/null`,
-          `mkdir -p /out/linux && cp -R ${LINUX_BASELINE_DIRECTORY}/. /out/linux/ 2>/dev/null`,
-        ]),
     'if [ -d scripts/browser-fixtures/test-results ]; then cp -R scripts/browser-fixtures/test-results /out/test-results; fi',
     'cp scripts/browser-fixtures/.playwright/manifest.json /out/manifest.json 2>/dev/null',
     'chown -R "$BASELINE_HOST_UID:$BASELINE_HOST_GID" /out 2>/dev/null',
@@ -408,44 +368,12 @@ export function resolveCommit(reference: string, root = REPOSITORY_ROOT): string
 }
 
 /** Write `git archive <sha>` (optionally limited to paths) to a tar file. */
-export function archiveCommit(
-  sha: string,
-  tarPath: string,
-  paths: readonly string[] = [],
-  root = REPOSITORY_ROOT,
-): void {
-  const result = Bun.spawnSync(
-    ['git', 'archive', '--format=tar', `--output=${tarPath}`, sha, ...paths],
-    { cwd: root },
-  );
+export function archiveCommit(sha: string, tarPath: string, root = REPOSITORY_ROOT): void {
+  const result = Bun.spawnSync(['git', 'archive', '--format=tar', `--output=${tarPath}`, sha], {
+    cwd: root,
+  });
   if (result.exitCode !== 0) {
     throw new Error(`git archive ${sha} failed: ${result.stderr.toString().trim()}`);
-  }
-}
-
-export function extractArchive(tarPath: string, destination: string): void {
-  const result = Bun.spawnSync(['tar', '-x', '-f', tarPath, '-C', destination]);
-  if (result.exitCode !== 0) {
-    throw new Error(`Extracting ${tarPath} failed: ${result.stderr.toString().trim()}`);
-  }
-}
-
-/**
- * Extract `git archive <sha>` (limited to paths) into `destination` by way of `tarPath`, then
- * delete the tar file whether or not extraction succeeded. The run directory that holds it is kept
- * for review, and the archive is only an input.
- */
-export function extractCommitArchive(
-  sha: string,
-  tarPath: string,
-  paths: readonly string[],
-  destination: string,
-): void {
-  try {
-    archiveCommit(sha, tarPath, paths);
-    extractArchive(tarPath, destination);
-  } finally {
-    rmSync(tarPath, { force: true });
   }
 }
 
@@ -455,49 +383,4 @@ export async function createRunDirectory(prefix: string): Promise<string> {
 
 export function containerNameForRun(now: number = Date.now(), pid: number = process.pid): string {
   return `corvidae-baselines-${now}-${pid}`;
-}
-
-/**
- * Copy the refreshed baselines into the host tree, write `provenance`, and delete the
- * orphans the caller names (committed baselines no test regenerated). The caller decides
- * the provenance: a full run's own record, or the working tree's full-run record with a
- * scoped run's component renders merged in (COR-1574). Nothing else is touched.
- */
-export async function applyBaselines(
-  sourceDirectory: string,
-  targetDirectory: string,
-  relativePaths: readonly string[],
-  deletions: readonly string[],
-  provenance: BaselineProvenance,
-): Promise<void> {
-  for (const path of relativePaths) {
-    const target = join(targetDirectory, path);
-    await mkdir(dirname(target), { recursive: true });
-    await copyFile(join(sourceDirectory, path), target);
-  }
-  await writeBaselineProvenance(join(targetDirectory, PROVENANCE_FILE_NAME), provenance);
-  for (const path of deletions) await rm(join(targetDirectory, path), { force: true });
-}
-
-/** Split the wrapper's own flags from the arguments forwarded to Playwright. */
-export function parseWrapperArguments(dockerArguments: readonly string[]): {
-  source: string;
-  acceptBehaviouralFailures: boolean;
-  forwarded: string[];
-} {
-  let source = 'HEAD';
-  let acceptBehaviouralFailures = false;
-  const forwarded: string[] = [];
-  for (let index = 0; index < dockerArguments.length; index += 1) {
-    const argument = dockerArguments[index] ?? '';
-    if (argument === '--accept-behavioural-failures') acceptBehaviouralFailures = true;
-    else if (argument === '--source') {
-      const value = dockerArguments[index + 1];
-      if (value === undefined) throw new Error('--source needs a commit reference.');
-      source = value;
-      index += 1;
-    } else if (argument.startsWith('--source=')) source = argument.slice('--source='.length);
-    else forwarded.push(argument);
-  }
-  return { source, acceptBehaviouralFailures, forwarded };
 }
