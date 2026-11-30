@@ -50,6 +50,7 @@
 {/snippet}
 {#snippet costText()}
   <span
+    class="ib-goal-row__cost"
     data-testid="goal-cost"
     title={row.cost?.partial === true ? COST_COPY.partialNote : COST_COPY.label}>{cost}</span
   >
@@ -80,9 +81,10 @@
     {/if}
   {/snippet}
   {#snippet meta()}
-    <span class="ib-goal-row__line"
-      ><span>{agent}</span
+    <span class={['ib-goal-row__line', { 'ib-goal-row__line--desktop': !phone }]}
+      ><span class="ib-goal-row__agent">{agent}</span
       >{@render attempts()}{#if cost !== undefined && !phone}{@render costText()}{/if}{#if !phone}<span
+          class="ib-goal-row__desktop-check"
           data-testid="goal-check">{check}</span
         >{/if}</span
     >
@@ -98,6 +100,28 @@
     column-gap: var(--cinder-space-3);
   }
 
+  /* Desktop metadata remains one line: fixed details have a bounded share, then the validator
+     takes the rest and ellipsizes. The unmodified phone layout deliberately keeps its wrapping. */
+  .ib-goal-row__line--desktop {
+    display: flex;
+    flex-wrap: nowrap;
+    min-inline-size: 0;
+  }
+
+  .ib-goal-row__line--desktop :is(.ib-goal-row__agent, .ib-goal-row__cost) {
+    flex: none;
+    min-inline-size: 0;
+    max-inline-size: 25%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .ib-goal-row__line--desktop .ib-goal-row__attempts {
+    flex: none;
+    white-space: nowrap;
+  }
+
   .ib-goal-row__attempts {
     display: inline-flex;
     align-items: center;
@@ -108,6 +132,14 @@
   .ib-goal-row__cost {
     display: block;
     max-inline-size: 100%;
+  }
+
+  .ib-goal-row__line--desktop .ib-goal-row__desktop-check {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   /* The phone's last line ends in an ellipsis, so a long check never grows the row. */
