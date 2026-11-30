@@ -384,7 +384,8 @@ describe('captureForDesignReview readiness', () => {
         events.push('screenshot');
       },
       url: () => 'http://127.0.0.1/ready',
-      evaluate: async () => ({ viewport: { width: 1280, height: 900 } }),
+      // `now` and `expected` are the answer `resizeAndSettle` waits on: a page already settled.
+      evaluate: async () => ({ viewport: { width: 1280, height: 900 }, now: 0, expected: 0 }),
       locator() {
         return {
           evaluate: async () => 1,
@@ -512,7 +513,7 @@ describe('capture file names', () => {
       async setViewportSize() {},
       async screenshot() {},
       url: () => `http://127.0.0.1:${E2E_PORT}/runs`,
-      evaluate: async () => ({ viewport: { width: 768, height: 900 } }),
+      evaluate: async () => ({ viewport: { width: 768, height: 900 }, now: 0, expected: 0 }),
       locator: () => ({ count: async () => 0, evaluate: async () => 0 }),
     };
 

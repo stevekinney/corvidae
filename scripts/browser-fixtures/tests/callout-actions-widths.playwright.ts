@@ -1,3 +1,4 @@
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test } from '@playwright/test';
 import { fixtureRoute } from './layout-fixture.ts';
 
@@ -9,7 +10,7 @@ for (const width of [360, 768, 1280]) {
   test(`neutral callout actions stay inside the callout at ${String(width)}px`, async ({
     page,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await page.goto(fixtureRoute('callout'), { waitUntil: 'load' });
     for (const testId of ['callout-action-inline', 'callout-action-stacked']) {
       // Both sides of every comparison are read in one evaluate, so they come from one layout.

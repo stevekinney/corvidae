@@ -14,6 +14,7 @@
  */
 import type { Page, Route } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { AGENT_EDITOR_COPY, AGENTS_COPY } from '../../src/app/copy/agents.ts';
 import { CAPABILITIES_COPY } from '../../src/app/copy/capabilities.ts';
 import { GOALS_COPY } from '../../src/app/copy/goals.ts';
@@ -378,7 +379,7 @@ for (const view of VIEW_NAMES) {
         checkA11y,
         pageErrors,
       }) => {
-        await page.setViewportSize({ width, height: 900 });
+        await resizeAndSettle(page, { width, height: 900 });
         // The chat list has something to show once the caller has a session,
         // whose run is listed under Runs.
         if (view === 'chat' && outcome === 'ready') {
@@ -567,7 +568,7 @@ for (const width of WIDTHS) {
     checkA11y,
     pageErrors,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     // A 4xx the engine sent is not retried, so the read fails at once (a 5xx is asked again, with a
     // back-off, before the query gives up). How many reads there are follows how often the page
     // asks, so the status is declared and not the count.
@@ -612,7 +613,7 @@ for (const width of WIDTHS) {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     // The runs scope alone opens the page: Needs you also counts the Bureau's reviews, which the
     // principal owns and no console scope gates, so it still has a number.
     await holdOnlyScopes(page, ['workflows:read']);
@@ -635,7 +636,7 @@ for (const width of WIDTHS) {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     // Never answered: the list stays a skeleton for as long as the page is open.
     await page.route('**/jsonrpc', async (route) => {
       if ((route.request().postData() ?? '').includes('"bureau.health.attention"')) return;
@@ -737,7 +738,7 @@ for (const width of WIDTHS) {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await answerMemory(page, {
       'bureau.memory.list': (params) =>
         params['state'] === 'quarantined'
@@ -756,7 +757,7 @@ for (const width of WIDTHS) {
   });
 
   test(`quarantined view: empty, at ${width} pixels`, async ({ page, checkA11y }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await answerMemory(page, { 'bureau.memory.list': () => ({ memories: [], nextOffset: null }) });
     await page.goto(quarantinedPath());
     await expect(page.getByText('No quarantined memories')).toBeVisible();
@@ -772,7 +773,7 @@ for (const width of WIDTHS) {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await answerMemory(page, {
       'bureau.memory.list': (params) =>
         params['state'] === 'quarantined'
@@ -799,7 +800,7 @@ for (const width of WIDTHS) {
     checkA11y,
     pageErrors,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     pageErrors.expectEvery({
       pattern: loggedFailedResponse(422, /\/jsonrpc/),
       reason: 'the test refuses the release, as the checks do for a memory that is flagged again',
@@ -849,7 +850,7 @@ for (const width of WIDTHS) {
   });
 
   test(`quarantined view: a released outcome, at ${width} pixels`, async ({ page, checkA11y }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     let released = false;
     await answerMemory(page, {
       'bureau.memory.list': (params) =>
@@ -880,7 +881,7 @@ for (const width of WIDTHS) {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await answerMemory(page, {
       'bureau.memory.list': (params) => ({
         memories: params['state'] === 'quarantined' ? [QUARANTINED_THREE[0]] : [],
@@ -902,7 +903,7 @@ for (const width of WIDTHS) {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await answerMemory(page, {
       'bureau.memory.list': (params) =>
         params['state'] === 'quarantined'
@@ -933,7 +934,7 @@ for (const width of WIDTHS) {
     checkA11y,
     pageErrors,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     pageErrors.expectEvery({
       pattern: loggedFailedResponse(403, /\/jsonrpc/),
       reason: 'the test refuses the quarantined list, as a caller without bureau.memory:govern is',
@@ -985,7 +986,7 @@ for (const width of WIDTHS) {
     checkA11y,
     pageErrors,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     pageErrors.expect({
       pattern: loggedFailedResponse(404, /\/nonsense\/route:0\)$/u),
       reason: 'native document dispatch returns HTTP 404 with the Interborough view',
@@ -1057,7 +1058,7 @@ for (const width of WIDTHS) {
     checkA11y,
     pageErrors,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     // The run page asks the workflow engine for a run the Bureau does not know, and it says no.
     pageErrors.expectEvery({
       pattern: loggedFailedResponse(404, /\/v1\/workflows\/no-such-run/),
@@ -1081,7 +1082,7 @@ for (const width of WIDTHS) {
   });
 
   test(`the not-found page keeps the sidebar at ${width} pixels`, async ({ page, pageErrors }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     pageErrors.expect({
       pattern: loggedFailedResponse(404, /\/nonsense\/route:0\)$/u),
       reason: 'the test opens an unmatched document',
@@ -1160,7 +1161,7 @@ for (const width of WIDTHS) {
       page,
       checkA11y,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await answerWith(page, 'bureau.goals.verdict', verdict);
       await openVerdict(page);
       const body = page.getByTestId('goal-verdict-body');
@@ -1175,7 +1176,7 @@ for (const width of WIDTHS) {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await holdMethod(page, 'bureau.goals.verdict');
     await openVerdict(page);
     await expect(page.getByTestId('goal-verdict')).toBeVisible();
@@ -1192,7 +1193,7 @@ for (const width of WIDTHS) {
     checkA11y,
     pageErrors,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     pageErrors.expectEvery({
       pattern: loggedFailedResponse(404, /\/jsonrpc/),
       reason: 'the test answers the verdict as the Bureau does for a goal the caller does not own',
@@ -1213,7 +1214,7 @@ for (const width of WIDTHS) {
     checkA11y,
     pageErrors,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     pageErrors.expectEvery({
       pattern: loggedFailedResponse(404, /\/jsonrpc/),
       reason: 'the test answers the verdict as the Bureau does for an attempt with none yet',
@@ -1236,7 +1237,7 @@ for (const width of WIDTHS) {
     checkA11y,
     pageErrors,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     pageErrors.expectEvery({
       pattern: loggedFailedResponse(503, /\/jsonrpc/),
       reason: 'the test answers the verdict with a 503, the read that failed',
@@ -1272,7 +1273,7 @@ for (const width of [320, 1280] as const) {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await answerWith(page, 'bureau.validators.list', { validators: ALL_SOURCES });
     await page.goto('/goals/new');
     await openPicker(page);
@@ -1293,7 +1294,7 @@ for (const width of [320, 1280] as const) {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await answerWith(page, 'bureau.validators.list', { validators: ALL_SOURCES });
     await page.goto('/goals/new');
     await chooseCheck(page, /contains phrase/i);
@@ -1324,7 +1325,7 @@ for (const width of WIDTHS) {
     checkA11y,
     pageErrors,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     // The form sends nothing a client can refuse; if it sends the empty setting, the Bureau refuses
     // it as it does a required field that is missing, and the field says so either way.
     pageErrors.expectEvery({
@@ -1351,7 +1352,7 @@ for (const width of WIDTHS) {
     checkA11y,
     pageErrors,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     pageErrors.expectEvery({
       pattern: loggedFailedResponse(400, /\/jsonrpc/),
       reason: 'the test answers the create with the refusal the Bureau gives a setting it rejects',
@@ -1377,7 +1378,7 @@ for (const width of WIDTHS) {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await answerWith(page, 'bureau.validators.list', { validators: [] });
     await page.goto('/goals/new');
     // The field says there is nothing to choose once a submit is tried, and the goal is not made.
@@ -1398,7 +1399,7 @@ for (const width of WIDTHS) {
     checkA11y,
     pageErrors,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     pageErrors.expectEvery({
       pattern: loggedFailedResponse(503, /\/jsonrpc/),
       reason: 'the test answers the list of checks with a 503',
@@ -1418,7 +1419,7 @@ for (const width of WIDTHS) {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await holdMethod(page, 'bureau.validators.list');
     await page.goto('/goals/new');
     await expect(checkPicker(page)).toBeDisabled();
@@ -1429,7 +1430,7 @@ for (const width of WIDTHS) {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     // The Bureau lists none of the goal's own check.
     await answerWith(page, 'bureau.validators.list', { validators: [OWN_STAGING_NOTES] });
     await page.goto(GOAL_EDIT_PAGE);
@@ -1442,7 +1443,7 @@ for (const width of WIDTHS) {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await answerWith(page, 'bureau.validators.list', { validators: [OWN_STAGING_NOTES] });
     // The goal holds settings for its check.
     await patchResult(page, 'bureau.goals.get', (goal) => ({
@@ -1724,7 +1725,7 @@ test.describe('trigger state', () => {
         page,
         checkA11y,
       }) => {
-        await page.setViewportSize({ width, height: 900 });
+        await resizeAndSettle(page, { width, height: 900 });
         await withPluginTitles(page);
         await changeBureau(page, asPluginTrigger(LISTENING_KIND, triggerListener(state)));
         await page.goto(path);
@@ -1759,7 +1760,7 @@ test.describe('trigger state', () => {
       page,
       checkA11y,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await withPluginTitles(page);
       await changeBureau(page, asPluginTrigger(RECEIVING_KIND, triggerListener('ready')));
       await page.goto(path);
@@ -1783,7 +1784,7 @@ test.describe('trigger state', () => {
       page,
       checkA11y,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await page.goto(path);
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
       await expect(page.locator('[data-view="workflows"]')).toHaveAttribute('data-state', 'ready');
@@ -1800,7 +1801,7 @@ test.describe('trigger state', () => {
       page,
       checkA11y,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       const run = {
         id: 'trigger-started-run',
         workflow: TRIGGER_FILE,
@@ -1837,7 +1838,7 @@ test.describe('trigger state', () => {
       request,
       checkA11y,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       // A run shaped as the Bureau shapes a task, from one the host lists, started by a trigger.
       let listed = (await bureauCall(request, 'bureau.tasks.list', { limit: 1 })) as {
         tasks: Record<string, unknown>[];
@@ -1876,7 +1877,7 @@ test.describe('trigger state', () => {
       page,
       checkA11y,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await withPluginTitles(page);
       await changeBureau(page, asPluginTrigger(LISTENING_KIND, triggerListener('failed')));
       const release = await answerRetry(page, 'held');
@@ -1900,7 +1901,7 @@ test.describe('trigger state', () => {
       page,
       checkA11y,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await withPluginTitles(page);
       let listener = triggerListener('failed');
       await changeBureau(
@@ -1930,7 +1931,7 @@ test.describe('trigger state', () => {
         page,
         checkA11y,
       }) => {
-        await page.setViewportSize({ width, height: 900 });
+        await resizeAndSettle(page, { width, height: 900 });
         await withPluginTitles(page);
         await changeBureau(page, asPluginTrigger(LISTENING_KIND, triggerListener('failed')));
         await answerRetry(page, answer);
@@ -1952,7 +1953,7 @@ test.describe('trigger state', () => {
       page,
       checkA11y,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await withPluginTitles(page);
       await changeBureau(
         page,
@@ -1979,7 +1980,7 @@ test.describe('trigger state', () => {
       page,
       checkA11y,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await withPluginTitles(page);
       await changeBureau(
         page,
@@ -2001,7 +2002,7 @@ test.describe('trigger state', () => {
       page,
       checkA11y,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await withPluginTitles(page);
       await changeBureau(
         page,
@@ -2026,7 +2027,7 @@ test.describe('trigger state', () => {
       pageErrors,
       checkA11y,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       // The run page of a chat's run reads the engine for it, which this suite's engine does not hold.
       expectEngineMissesForRuns(pageErrors);
       // A run the harness can fully serve: a chat of this test's own, whose thread and task exist,
@@ -2068,7 +2069,7 @@ test.describe('trigger state', () => {
       page,
       checkA11y,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await page.goto('/hooks/new');
       const picker = page.getByRole('combobox', { name: HOOKS_COPY.editor.event.label });
       await expect(page.getByTestId('hook-deliveries')).toHaveCount(0);
@@ -2146,7 +2147,7 @@ for (const owned of OWNED_STATES) {
   for (const outcome of ['empty', 'error'] as const) {
     for (const width of WIDTHS) {
       test(`${owned.label} is ${outcome} at ${width} pixels`, async ({ page, pageErrors }) => {
-        await page.setViewportSize({ width, height: 900 });
+        await resizeAndSettle(page, { width, height: 900 });
         const url = 'path' in owned ? owned.path : /\/jsonrpc/;
         if (outcome === 'error') {
           await holdBureauFeed(page);
@@ -2218,7 +2219,7 @@ test.describe('OpenRouter', () => {
       page,
       checkA11y,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await withOpenRouterConnected(page);
       await page.goto('/settings/models');
       const row = page.locator('[data-provider="openrouter"]');
@@ -2247,7 +2248,7 @@ test.describe('OpenRouter', () => {
       page,
       checkA11y,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await page.goto('/settings/models');
       const row = page.locator('[data-provider="openrouter"]');
       await expect(row).toContainText('OpenRouter');
@@ -2266,7 +2267,7 @@ test.describe('OpenRouter', () => {
       page,
       checkA11y,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await answerKeyTests(page, { ok: false, status: 402 });
       await page.goto('/settings/models');
       await page
@@ -2302,7 +2303,7 @@ test.describe('OpenRouter', () => {
       page,
       checkA11y,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await withOpenRouterConnected(page);
       await page.route('**/jsonrpc', async (route: Route) => {
         const call = route.request().postDataJSON() as { method?: string } | null;

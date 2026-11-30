@@ -8,6 +8,7 @@
 import type { Page } from '@playwright/test';
 
 import { MODEL_SWITCHER_MODELS } from '@lostgradient/plugin-demo';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { CHAT_COPY } from '../../src/app/copy/chat.ts';
 import {
   conversation,
@@ -69,7 +70,7 @@ for (const viewport of VIEWPORTS) {
     request,
     checkA11y,
   }) => {
-    await page.setViewportSize(viewport);
+    await resizeAndSettle(page, viewport);
     const parentId = newThreadId('branch');
     await seedSession(request, parentId);
     await page.goto(`/chats/${parentId}`);

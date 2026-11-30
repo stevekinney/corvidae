@@ -29,6 +29,7 @@ import type { ComponentEntry, Theme, Viewport } from '@lostgradient/testing';
 import { THEMES, VIEWPORTS } from '@lostgradient/testing';
 import { expect, test } from '@lostgradient/testing/playwright/component-page-fixture';
 import { fixtureEntry } from '@lostgradient/testing/playwright/editor-fixture';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import type { CDPSession, Locator, Page } from '@playwright/test';
 
 const entry = fixtureEntry('markdown-editor-template-placeholders');
@@ -630,7 +631,7 @@ test.describe('MarkdownEditor source-mode listbox positioning', () => {
     const fieldBox = await textarea(page).boundingBox();
     if (fieldBox === null) throw new Error('The textarea must have a layout box.');
     const small = { width: 900, height: Math.round(fieldBox.y + 120) };
-    await page.setViewportSize(small);
+    await resizeAndSettle(page, small);
     const resized = await settledPlacement(page, opened.generation);
     expectInsideViewport(resized.box, small);
   });
@@ -1168,7 +1169,7 @@ test.describe('MarkdownEditor rich-mode placeholder completion', () => {
     expect(scrolled.leftOffset).toBeCloseTo(0, 0);
     expect(scrolled.top - opened.top).toBeCloseTo(scrolledBy, 0);
 
-    await page.setViewportSize({ width: 900, height: 600 });
+    await resizeAndSettle(page, { width: 900, height: 600 });
     const resized = await readPlacementAtCaret();
     expect(resized.gap).toBeCloseTo(4, 0);
     expect(resized.leftOffset).toBeCloseTo(0, 0);

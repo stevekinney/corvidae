@@ -8,10 +8,11 @@
  */
 
 import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test } from '@playwright/test';
 
 test('an open "…" menu closes when the viewport narrows to the phone form', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 800 });
+  await resizeAndSettle(page, { width: 1280, height: 800 });
   await page.goto(`${fixtureRoute('breadcrumbs')}&overflow=1`, { waitUntil: 'load' });
   const trigger = page.locator('[data-testid="overflow-trail"] .cinder-breadcrumbs__overflow');
   const menu = page.locator('.cinder-breadcrumbs__overflow-list');
@@ -20,7 +21,7 @@ test('an open "…" menu closes when the viewport narrows to the phone form', as
   await expect(menu).toBeVisible();
   await expect(trigger).toHaveAttribute('aria-expanded', 'true');
 
-  await page.setViewportSize({ width: 375, height: 800 });
+  await resizeAndSettle(page, { width: 375, height: 800 });
   await expect(trigger).toBeHidden();
   await expect(trigger).toHaveAttribute('aria-expanded', 'false');
   await expect(menu).toBeHidden();

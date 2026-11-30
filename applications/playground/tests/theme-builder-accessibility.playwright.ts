@@ -3,6 +3,7 @@ import { expect, test, type Frame, type Page } from '@playwright/test';
 
 import { WCAG_22_AA_TAGS } from '@lostgradient/testing';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { THEME_PREVIEW_SCENES } from '../src/shell-app/theme-preview-scenes.ts';
 import {
   hasNoHorizontalOverflow,
@@ -299,7 +300,7 @@ test.describe('axe on every builder surface and state', () => {
 
   for (const tab of ['Edit', 'Preview', 'Checks']) {
     test(`the mobile ${tab} tab at 390px`, async ({ page }) => {
-      await page.setViewportSize({ width: 390, height: 800 });
+      await resizeAndSettle(page, { width: 390, height: 800 });
       await page.getByRole('tab', { name: tab }).click();
       await expect(page.getByRole('tab', { name: tab })).toHaveAttribute('aria-selected', 'true');
       await clean(page, `${tab} tab at 390px`);

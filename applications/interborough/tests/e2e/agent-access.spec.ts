@@ -9,6 +9,7 @@
  */
 import type { Page } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { ACCESS_LOOKUP_MARKER, ACCESS_LOOP_MARKER } from './access-provider.ts';
 import { bureau, createAgentFile, readAgent, removeAgent } from './agent-support.ts';
 import { deleteChats, newThreadId, runToEnd } from './chat-support.ts';
@@ -215,7 +216,7 @@ test.describe('the Access tab', () => {
 
 for (const width of [375, 768, 1280] as const) {
   test(`the Access tab passes axe at ${width} pixels`, async ({ page, request, checkA11y }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     const id = 'e2e-access-axe';
     await agentWithLookup(request, id);
     await page.goto(`/agents/${id}/access`);

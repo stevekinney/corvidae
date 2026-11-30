@@ -1,4 +1,5 @@
 import { openFixture } from '@lostgradient/testing/playwright/overlay-fixture';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test, type Page } from '@playwright/test';
 import { fixtureRoute } from './layout-fixture.ts';
 
@@ -101,7 +102,7 @@ async function expectOnTheEdge(page: Page, width: number): Promise<void> {
 
 for (const width of [320, 1280] as const) {
   test(`the header and footer sit on the group edge at ${width}px`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await page.goto(fixtureRoute('grouped-list-header-edge'), { waitUntil: 'load' });
     await expectOnTheEdge(page, width);
   });
@@ -131,7 +132,7 @@ for (const width of [375, 1280] as const) {
   test(`in a modal drawer sheet the header lines up with the row titles at ${width}px`, async ({
     page,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await openFixture(page, 'drawer', { fixtureName: 'sheet-header-bar' });
     const sheet = page.locator('.cinder-drawer__body .cinder-grouped-list');
     await expect(sheet).toBeVisible();
@@ -158,7 +159,7 @@ for (const width of [375, 1280] as const) {
   test(`in light, a group draws the page hairline on the page but none in a modal drawer at ${width}px`, async ({
     page,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await page.emulateMedia({ colorScheme: 'light' });
     await openFixture(page, 'drawer', { fixtureName: 'sheet-header-bar' });
     await expect(page.locator('.cinder-drawer__body .cinder-grouped-list')).toBeVisible();
@@ -188,7 +189,7 @@ for (const width of [375, 1280] as const) {
   test(`in light, a group in a non-modal drawer draws the page hairline at ${width}px`, async ({
     page,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await page.emulateMedia({ colorScheme: 'light' });
     await openFixture(page, 'drawer', { fixtureName: 'non-modal-grouped' });
     const group = page.locator('.cinder-drawer__body .cinder-grouped-list__group');
@@ -210,7 +211,7 @@ for (const width of [375, 1280] as const) {
 for (const colorScheme of ['light', 'dark'] as const) {
   test(`in ${colorScheme}, a GroupedList group's own box has no border`, async ({ page }) => {
     await page.emulateMedia({ colorScheme });
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto(fixtureRoute('grouped-list-header-edge'), { waitUntil: 'load' });
     const widths = await page.locator('.cinder-grouped-list__group').evaluateAll((groups) =>
       groups.map((group) => {

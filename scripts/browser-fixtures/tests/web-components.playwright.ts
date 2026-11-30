@@ -1,3 +1,4 @@
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 
@@ -319,7 +320,7 @@ test('Cinder upgrades plain HTML with theme, native form, and single-open accord
 });
 
 test('accordion spacing follows the component width', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await resizeAndSettle(page, { width: 1280, height: 720 });
   await page.goto('/web-components/index.html');
   const accordion = page.locator('cinder-accordion');
   const trigger = accordion.getByRole('button', { name: 'Daily digest' });
@@ -328,7 +329,7 @@ test('accordion spacing follows the component width', async ({ page }) => {
   await accordion.evaluate((element) => element.style.setProperty('inline-size', '20rem'));
   await expect(trigger).toHaveCSS('padding-block-start', '12px');
 
-  await page.setViewportSize({ width: 375, height: 640 });
+  await resizeAndSettle(page, { width: 375, height: 640 });
   await accordion.evaluate((element) => element.style.setProperty('inline-size', '32rem'));
   await expect(trigger).toHaveCSS('padding-block-start', '16px');
 });
@@ -449,7 +450,7 @@ test('workspace components use their public browser properties and render real i
   await expect(page.locator('#parsed-output')).toHaveText('Output parsed');
   await expect(page.locator('cinder-terminal .xterm-rows')).toContainText('Terminal proof ready');
 
-  await page.setViewportSize({ width: 375, height: 640 });
+  await resizeAndSettle(page, { width: 375, height: 640 });
   await page.reload();
   const toolbar = page.getByRole('toolbar', { name: 'Formatting toolbar' });
   const moreFormatting = toolbar.getByRole('button', { name: 'More formatting' });
@@ -458,7 +459,7 @@ test('workspace components use their public browser properties and render real i
     .poll(() => toolbar.evaluate((element) => element.scrollWidth - element.clientWidth))
     .toBe(0);
 
-  await page.setViewportSize({ width: 320, height: 640 });
+  await resizeAndSettle(page, { width: 320, height: 640 });
   await expect
     .poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth))
     .toBe(0);

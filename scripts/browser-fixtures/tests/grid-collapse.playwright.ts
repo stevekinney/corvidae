@@ -1,3 +1,4 @@
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test } from '@playwright/test';
 import { fixtureRoute } from './layout-fixture.ts';
 
@@ -29,7 +30,7 @@ test.describe('Grid / bento mosaic recipe container-breakpoint collapse', () => 
     expect(wideBox).not.toBeNull();
     expect(wideBox!.width).toBeGreaterThan(768);
     await expect.poll(() => distinctLeftEdgeCount(page, selector)).toBe(3);
-    await page.setViewportSize({ width: 390, height: 844 });
+    await resizeAndSettle(page, { width: 390, height: 844 });
     await expect
       .poll(async () => {
         const box = await grid.boundingBox();
@@ -50,7 +51,7 @@ test.describe('Grid / bento mosaic recipe container-breakpoint collapse', () => 
     expect(wideBox).not.toBeNull();
     expect(wideBox!.width).toBeGreaterThan(768);
     await expect.poll(() => distinctLeftEdgeCount(page, selector)).toBeGreaterThan(1);
-    await page.setViewportSize({ width: 390, height: 844 });
+    await resizeAndSettle(page, { width: 390, height: 844 });
     await expect
       .poll(async () => {
         const box = await grid.boundingBox();

@@ -14,6 +14,7 @@
  */
 import type { Page, Route } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
 import { SAMPLE_WORLD_DURATIONS } from '../../fixtures/sample-world-history.ts';
 import { readSampleWorldRecords } from '../../fixtures/sample-world-records.ts';
@@ -45,7 +46,7 @@ const WORKING_ATTEMPT_RUN_MILLISECONDS =
 /** Opens `path` at `width` and waits until the goal's attempts are listed. */
 async function openGoal(page: Page, path: string, width: number): Promise<void> {
   await page.clock.setFixedTime(SAMPLE_NOW);
-  await page.setViewportSize({ width, height: 900 });
+  await resizeAndSettle(page, { width, height: 900 });
   await page.goto(path);
   // A goal with no attempt shows the empty state alone, without the heading (owner report, 2026-11-19).
   await expect(
@@ -59,7 +60,7 @@ for (const width of [1280, 375] as const) {
   }) => {
     const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
     await page.clock.setFixedTime(SAMPLE_NOW);
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await page.goto('/goals/goal-that-does-not-exist-68u');
 
     const state = page.getByRole('group', { name: 'Goal not found', exact: true });

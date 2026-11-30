@@ -7,12 +7,13 @@
  */
 
 import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test } from '@playwright/test';
 
 test('a wrapped line two starts at the row’s text edge, not beside the status word', async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 320, height: 800 });
+  await resizeAndSettle(page, { width: 320, height: 800 });
   await page.goto(fixtureRoute('stacked-list-item', { fixtureName: 'wrap-meta' }), {
     waitUntil: 'load',
   });
@@ -54,7 +55,7 @@ for (const width of [320, 375] as const) {
   test(`with a trailing action at ${String(width)}px, line two wraps beside the action and never runs under it`, async ({
     page,
   }) => {
-    await page.setViewportSize({ width, height: 800 });
+    await resizeAndSettle(page, { width, height: 800 });
     await page.goto(fixtureRoute('stacked-list-item', { fixtureName: 'wrap-meta' }), {
       waitUntil: 'load',
     });

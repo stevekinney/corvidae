@@ -9,6 +9,7 @@
  * Captured for the design review on a desktop and a phone, in `/runs/:run`'s `failed run explained`
  * state. Not run on this host (the browser suites run on GitHub, `main.yml`).
  */
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { SAMPLE_NOW_MILLISECONDS, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
 import { readSampleWorldRecords } from '../../fixtures/sample-world-records.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
@@ -28,7 +29,7 @@ for (const width of WIDTHS) {
     }) => {
       const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
       await page.clock.setFixedTime(SAMPLE_NOW_MILLISECONDS);
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await page.goto(`/runs/${encodeURIComponent(world.runs.failed)}`);
 
       const block = page.getByTestId('run-step-failure');
@@ -60,7 +61,7 @@ for (const width of WIDTHS) {
     }) => {
       const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
       await page.clock.setFixedTime(SAMPLE_NOW_MILLISECONDS);
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await page.goto(`/runs/${encodeURIComponent(world.runs.failed)}#failure-explanation`);
 
       // The section mounts after the run's own queries resolve, so the page scrolls to it itself

@@ -1,4 +1,5 @@
 /** Primary WFC-17 operator flow against the seeded real Weft server. */
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test } from './fixtures.ts';
 
 test('operator inspects a server-accepted canonical worker manifest', async ({
@@ -43,7 +44,7 @@ test('canonical manifest remains usable across supported widths and themes', asy
       { width: 768, height: 1024 },
       { width: 1280, height: 800 },
     ]) {
-      await page.setViewportSize(viewport);
+      await resizeAndSettle(page, viewport);
       await page.addInitScript((selectedTheme) => {
         localStorage.setItem('weft-ui-theme', selectedTheme);
       }, theme);

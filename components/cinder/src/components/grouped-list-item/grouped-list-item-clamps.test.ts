@@ -171,7 +171,10 @@ describe('GroupedListItem chevron column', () => {
     expect(chevron).toContain('inset: 0');
     expect(chevron).not.toMatch(/inset-inline(-start|-end)?:/);
     expect(chevron).toContain('justify-content: flex-end');
-    expect(chevron).toContain('padding-inline-end: var(--cinder-space-2)');
+    // Its end padding also keeps the ListDetail handle's inset (unset outside a ListDetail).
+    expect(chevron).toContain(
+      'padding-inline-end: calc(var(--cinder-space-2) + var(--_cinder-list-detail-handle-inset, 0px))',
+    );
     expect(chevron).toContain('align-items: center');
     // Drawn over the link's cover, so it takes no pointer: a press on it opens the row.
     expect(chevron).toContain('pointer-events: none');

@@ -13,6 +13,7 @@
  */
 import type { Locator, Page } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
 import { designReviewColorScheme } from '../../scripts/environment-configuration.ts';
 import { createAgentFile, removeAgent } from './agent-support.ts';
@@ -129,7 +130,7 @@ async function open(
   height = 900,
   counts = width >= 1200,
 ): Promise<void> {
-  await page.setViewportSize({ width, height });
+  await resizeAndSettle(page, { width, height });
   await page.goto(path);
   await expect(page.getByRole('banner')).toBeVisible();
   if (!counts) return;
@@ -393,9 +394,9 @@ test.describe('on a tablet', () => {
     await expect(menu).toHaveAttribute('aria-expanded', 'false');
     await menu.click();
     await expect(drawer(page)).toBeVisible();
-    await page.setViewportSize({ width: 1200, height: 900 });
+    await resizeAndSettle(page, { width: 1200, height: 900 });
     await expectWidth(sidebar(page), 190);
-    await page.setViewportSize({ width: 1199, height: 900 });
+    await resizeAndSettle(page, { width: 1199, height: 900 });
     await expect(menu).toHaveAttribute('aria-expanded', 'false');
     await expect(drawer(page)).toHaveCount(0);
     expect(
@@ -416,7 +417,7 @@ test.describe('on a tablet', () => {
       state: 'desktop sidebar preference',
       source: SOURCE,
     });
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await expectWidth(sidebar(page), 56);
   });
 });
@@ -614,7 +615,7 @@ test.describe('on a phone', () => {
     page,
   }) => {
     await open(page, '/agents/demo:assistant/memory', 1280);
-    await page.setViewportSize({ width: 320, height: 640 });
+    await resizeAndSettle(page, { width: 320, height: 640 });
     const trail = page.getByRole('banner').getByRole('navigation', { name: 'Breadcrumb' });
     // No fragment such as "C ›" is left over: every visible crumb shows its whole word.
     for (const text of await trail.locator('a, [aria-current]').allInnerTexts()) {

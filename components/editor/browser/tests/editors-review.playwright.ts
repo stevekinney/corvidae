@@ -1,3 +1,4 @@
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test } from '@lostgradient/testing/playwright/review-editor-browser-errors';
 import { parseFrontMatter } from '../../../../packages/markdown/src/pipeline/frontmatter.ts';
 
@@ -133,7 +134,7 @@ test.describe('review editor front matter', () => {
   }, testInfo) => {
     for (const theme of ['light', 'dark'] as const) {
       for (const width of [320, 512, 848] as const) {
-        await page.setViewportSize({ width: Math.max(width + 80, 420), height: 920 });
+        await resizeAndSettle(page, { width: Math.max(width + 80, 420), height: 920 });
         await openReviewEditorFixture(page, theme);
 
         const mount = page.locator('#review-editor-front-matter');
@@ -215,7 +216,7 @@ test.describe('review editor front matter', () => {
   }, testInfo) => {
     for (const theme of ['light', 'dark'] as const) {
       for (const width of [320, 512, 848] as const) {
-        await page.setViewportSize({ width: Math.max(width + 80, 420), height: 940 });
+        await resizeAndSettle(page, { width: Math.max(width + 80, 420), height: 940 });
         await openReviewEditorFixture(page, theme);
 
         const mount = page.locator('#review-editor-front-matter-typed');
@@ -314,7 +315,7 @@ test.describe('review editor front matter', () => {
 
 test.describe('diff viewer rows', () => {
   test('diff rows use compact gutters and paired modified lines', async ({ page }, testInfo) => {
-    await page.setViewportSize({ width: 900, height: 760 });
+    await resizeAndSettle(page, { width: 900, height: 760 });
     await openDiffViewerFixture(page);
 
     const viewer = page.locator('.diff-viewer').first();
@@ -699,7 +700,7 @@ test.describe('review comments toggle', () => {
   test('comment metadata and composer actions keep their spacing', async ({ page }, testInfo) => {
     for (const theme of ['light', 'dark'] as const) {
       for (const width of [320, 512, 848] as const) {
-        await page.setViewportSize({ width: Math.max(width + 80, 420), height: 900 });
+        await resizeAndSettle(page, { width: Math.max(width + 80, 420), height: 900 });
         await openReviewCommentsFixture(page, theme);
         const mount = page.locator('#example-mount-with-comments');
         await mount.evaluate((element, inlineSize) => {

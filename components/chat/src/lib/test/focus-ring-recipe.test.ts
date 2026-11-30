@@ -137,6 +137,18 @@ describe('Chat focus-ring recipes', () => {
         'calc(var(--cinder-space-2) + var(--_cinder-chat-overlay-inset-start))',
       );
       expect(findRules(style, `${labelSelector}::after`)).not.toEqual([]);
+      // The label is an overlay: no layout space at rest or shown, drawn only for keyboard focus
+      // (`:focus-visible`, never pointer focus), with a surface behind its tint.
+      const shownRules = findRules(style, `${selector} .chat-timeline-focus-label`);
+      expect(shownRules).not.toEqual([]);
+      for (const shown of shownRules) {
+        expect(declarationValue(shown, 'block-size')).toBeUndefined();
+        expect(declarationValue(shown, 'position')).toBeUndefined();
+        expect(declarationValue(shown, 'opacity')).toBe('1');
+      }
+      const pill = findRules(style, `${labelSelector}::after`)[0]!;
+      expect(declarationValue(pill, 'background')).toContain('var(--cinder-surface)');
+      expect(declarationValue(pill, 'position')).toBe('absolute');
       expect(findRules(style, `${selector} .chat-timeline-focus-label`)).not.toEqual([]);
     }
   });

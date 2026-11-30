@@ -10,6 +10,7 @@
  */
 import type { Page } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import {
   ATTRIBUTE_SHOWCASE_RUN_ID,
   UPDATE_DESK_RUN_ID,
@@ -66,7 +67,7 @@ test('a run is one header with one status, and only How it ran holds tabs', asyn
 test('the Details rail is 320 px beside the sections, with each label above its value', async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   await page.goto(`/runs/${ATTRIBUTE_SHOWCASE_RUN_ID}`);
 
   const rail = page.getByRole('complementary', { name: 'Details' });
@@ -92,7 +93,7 @@ test('a run fits at 375, 768 and 1280 pixels, with the Details rail under the se
   page,
 }) => {
   for (const width of WIDTHS) {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await page.goto(`/runs/${ATTRIBUTE_SHOWCASE_RUN_ID}`);
     await expect(page.getByRole('heading', { level: 2, name: 'Details' })).toBeVisible();
     expect(await scrollsSideways(page), `scrolls sideways at ${width}`).toBe(false);

@@ -6,6 +6,7 @@
  */
 import type { Page } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test } from './fixtures.ts';
 
 const PAGES = ['/agents', '/workflows', '/runs', '/reviews', '/schedules'] as const;
@@ -55,7 +56,7 @@ for (const width of [1280, 1920]) {
     test(`centres the header controls on the title's first line on ${path}, at ${width} pixels`, async ({
       page,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await page.goto(path);
       await expect(page.locator('.cinder-page-header__title').first()).toBeVisible();
       const measured = await centres(page);

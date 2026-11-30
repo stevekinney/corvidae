@@ -2,6 +2,7 @@ import { captureScreenshot, THEME_STORAGE_KEY, type Theme } from '@lostgradient/
 import { expect, test, type Page } from '@playwright/test';
 
 import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 
 const desktopViewport = { width: 1280, height: 720 };
 
@@ -11,7 +12,7 @@ async function openOverlayFixture(
   theme: Theme = 'light',
   fixtureName = 'assertion',
 ): Promise<void> {
-  await page.setViewportSize(desktopViewport);
+  await resizeAndSettle(page, desktopViewport);
   await page
     .context()
     .addInitScript(([key, value]) => localStorage.setItem(key, value), [

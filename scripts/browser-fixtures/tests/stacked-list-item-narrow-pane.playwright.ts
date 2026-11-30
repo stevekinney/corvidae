@@ -7,12 +7,13 @@
  */
 
 import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test } from '@playwright/test';
 import { boxOf } from './first-line-alignment.ts';
 
 test.describe('StackedListItem in a narrow pane of a wide viewport', () => {
   test('the name column is wider than 120px in a 360px pane at 1280px', async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 800 });
+    await resizeAndSettle(page, { width: 1280, height: 800 });
     await page.goto(fixtureRoute('stacked-list-item', { fixtureName: 'narrow-trailing' }), {
       waitUntil: 'load',
     });

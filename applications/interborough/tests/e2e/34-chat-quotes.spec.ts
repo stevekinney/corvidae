@@ -7,6 +7,7 @@
  */
 import type { Page } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { newThreadId, runToEnd } from './chat-support.ts';
 import { expect, test } from './fixtures.ts';
 
@@ -59,7 +60,7 @@ for (const viewport of VIEWPORTS) {
     request,
     checkA11y,
   }) => {
-    await page.setViewportSize(viewport);
+    await resizeAndSettle(page, viewport);
     const threadId = newThreadId('quote');
     await runToEnd(request, 'demo:echo', threadId, FIRST_QUESTION);
     await runToEnd(request, 'demo:echo', threadId, SECOND_QUESTION);

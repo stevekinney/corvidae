@@ -1,4 +1,5 @@
 import { openFixture } from '@lostgradient/testing/playwright/overlay-fixture';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test } from '@playwright/test';
 
 /**
@@ -193,7 +194,7 @@ test('HoverCard unmounts immediately under reduced motion', async ({ page }) => 
 });
 
 test('NavigationBar mobile panel hides immediately under reduced motion', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await resizeAndSettle(page, { width: 390, height: 844 });
   await openFixture(page, 'navigation-bar', { snapshot: false });
   const overview = page.getByRole('region', { name: 'Overview preview' });
   await expect(page.locator('#overview-mount-basic')).toHaveAttribute(
