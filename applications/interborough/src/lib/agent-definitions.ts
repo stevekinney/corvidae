@@ -223,6 +223,8 @@ const detailSchema = z.object({
    */
   state: z.enum(['ready', 'invalid', 'unavailable', 'disabled']),
   unavailable: unavailableSchema,
+  /** A disabled plugin agent keeps the Chat visibility its plugin declared (COR-2233). */
+  visibility: z.literal('hidden').nullable().default(null),
   name: z.string(),
   description: z.string().nullable(),
   a2a: z.boolean(),
@@ -638,6 +640,8 @@ const listingSchema = z.object({
   /** `unavailable` is a code agent of a disabled plugin, `disabled` an agent a person disabled (COR-2429). */
   state: z.enum(['ready', 'invalid', 'unavailable', 'disabled']),
   unavailable: unavailableSchema,
+  /** `hidden` keeps a disabled plugin agent out of Chat's agent picker (COR-2233). */
+  visibility: z.literal('hidden').nullable().default(null),
   name: z.string(),
   description: z.string().nullable(),
   a2a: z.boolean(),

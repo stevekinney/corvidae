@@ -323,6 +323,18 @@ test('New chat shows disabled Demo agents without selecting them, and asks befor
         hash: null,
         problem: null,
       },
+      {
+        id: 'demo:internal',
+        source: 'code',
+        state: 'unavailable',
+        unavailable: { code: 'plugin-disabled', message: 'Plugin Demo is disabled' },
+        visibility: 'hidden',
+        name: 'internal',
+        description: 'Runs only from a workflow.',
+        a2a: false,
+        hash: null,
+        problem: null,
+      },
     ],
     nextOffset: null,
   }));
@@ -375,6 +387,7 @@ test('New chat shows disabled Demo agents without selecting them, and asks befor
   await expect(releaseHelper).toHaveAttribute('aria-disabled', 'true');
   await expect(changelogWriter).toHaveAttribute('aria-disabled', 'true');
   await expect(listbox).toContainText('Plugin Demo is disabled');
+  await expect(listbox.getByRole('option', { name: /Internal/ })).toHaveCount(0);
 
   // The cursor may read a disabled reason but cannot commit it.
   await picker.press('ArrowDown');

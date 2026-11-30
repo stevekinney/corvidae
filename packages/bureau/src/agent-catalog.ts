@@ -409,6 +409,8 @@ export interface UnavailableCodeAgent {
   readonly plugin: string;
   /** The agent, read only for what it states about itself and never run. */
   readonly agent: AnyRunnableAgent;
+  /** `hidden` keeps this disabled plugin agent out of Chat's picker as it was while running. */
+  readonly visibility?: 'hidden' | undefined;
   /** Why it cannot run. */
   readonly unavailable: AgentUnavailability;
 }
@@ -586,6 +588,7 @@ export function createAgentCatalog<D extends AgentDefinitions>(
     definitionRevision: readGenerationProfile(entry.agent).revision,
     plugin: entry.plugin,
     unavailable: entry.unavailable,
+    ...(entry.visibility === 'hidden' ? { visibility: 'hidden' as const } : {}),
   });
   /** A plugin's code agent (`plugin:name`), running or disabled, which `duplicate` copies from. */
   const pluginCodeAgent = (id: string): AnyRunnableAgent | undefined => {

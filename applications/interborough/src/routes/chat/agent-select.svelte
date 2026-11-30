@@ -60,7 +60,7 @@
     // `agents`, because no chat can start with them. Hidden agents remain governed by the normal
     // catalog predicate above; a definition never makes an available hidden agent visible.
     ...unavailableAgents
-      .filter((agent) => agent.state === 'unavailable')
+      .filter((agent) => agent.state === 'unavailable' && agent.visibility !== 'hidden')
       .map((agent) => ({
         value: agent.id,
         label: agentLabel(agent.name, undefined),
@@ -73,7 +73,7 @@
   const unavailablePlugins = $derived([
     ...new Set(
       unavailableAgents
-        .filter((agent) => agent.state === 'unavailable')
+        .filter((agent) => agent.state === 'unavailable' && agent.visibility !== 'hidden')
         .flatMap((agent) => {
           const plugin = pluginOfAgent(agent.id);
           return plugin === null ? [] : [plugin];

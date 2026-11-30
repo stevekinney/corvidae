@@ -83,6 +83,18 @@ describe('the agent picker', () => {
         hash: null,
         problem: null,
       },
+      {
+        id: 'demo:internal',
+        source: 'code',
+        state: 'unavailable',
+        unavailable: { code: 'plugin-disabled', message: 'Plugin Demo is disabled' },
+        visibility: 'hidden',
+        name: 'internal',
+        description: 'Runs only from a workflow.',
+        a2a: false,
+        hash: null,
+        problem: null,
+      },
     ] as const;
     const { container } = render(AgentSelect, {
       props: {
@@ -102,6 +114,7 @@ describe('the agent picker', () => {
       expect.stringContaining('Changelog writer Plugin Demo is disabled'),
     ]);
     expect(rows.slice(1).every((row) => row.getAttribute('aria-disabled') === 'true')).toBe(true);
+    expect(rows.some((row) => row.textContent?.includes('Internal'))).toBe(false);
     expect(document.body.querySelector('.cinder-_option-group__label')?.textContent).toBe(
       'Unavailable',
     );
