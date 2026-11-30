@@ -15,6 +15,7 @@
 import type { Page, Route } from '@playwright/test';
 
 import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
+import { assertedWidths } from './asserted-widths.ts';
 import { chooseAuditFilter } from './audit-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
@@ -23,7 +24,7 @@ import { expect, loggedFailedResponse, pressRecorder, test } from './fixtures.ts
 test.use({ baseURL: E2E_SHOWCASE_URL, timezoneId: SAMPLE_TIME_ZONE });
 
 const SOURCE = 'health-audit-states.spec.ts';
-const WIDTHS = [1280, 375] as const;
+const WIDTHS = assertedWidths([1280, 375] as const);
 
 /** What a request for the log asks for, from its own parameters. */
 type Read = 'page' | 'total' | 'probe' | 'export';

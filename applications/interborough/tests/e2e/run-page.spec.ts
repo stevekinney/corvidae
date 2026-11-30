@@ -14,12 +14,13 @@ import {
   ATTRIBUTE_SHOWCASE_RUN_ID,
   UPDATE_DESK_RUN_ID,
 } from '../../fixtures/engine-console-ids.ts';
+import { assertedWidths } from './asserted-widths.ts';
 import { newThreadId, runToEnd } from './chat-support.ts';
 import { expect, test } from './fixtures.ts';
 import { expectEngineMissesForRuns, taskOfSession } from './task-support.ts';
 import { openHowItRan, openSendUpdate } from './workflow-support.ts';
 
-const WIDTHS = [375, 768, 1280] as const;
+const WIDTHS = assertedWidths([375, 768, 1280] as const);
 
 /** Whether the page, or the shell's outlet, scrolls sideways. */
 async function scrollsSideways(page: Page): Promise<boolean> {

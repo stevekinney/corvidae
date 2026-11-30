@@ -20,6 +20,7 @@ import type { Page } from '@playwright/test';
 
 import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
 import { readSampleWorldRecords } from '../../fixtures/sample-world-records.ts';
+import { assertedWidths } from './asserted-widths.ts';
 import { deleteChats, newThreadId, runToEnd } from './chat-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
@@ -28,8 +29,8 @@ import { expect, test } from './fixtures.ts';
 test.use({ timezoneId: SAMPLE_TIME_ZONE });
 
 const SOURCE = 'copy-and-inline-markdown-states.spec.ts';
-const RUN_WIDTHS = [1280, 375] as const;
-const PLUGIN_WIDTHS = [1280, 768, 375] as const;
+const RUN_WIDTHS = assertedWidths([1280, 375] as const);
+const PLUGIN_WIDTHS = assertedWidths([1280, 768, 375] as const);
 const MARKDOWN_TITLE = 'Plan **the week** with `refund` and *then* ship';
 const FOLDER = '~/code/guardrails-plugin';
 

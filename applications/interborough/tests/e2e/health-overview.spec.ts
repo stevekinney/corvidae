@@ -15,6 +15,7 @@
 import type { Page } from '@playwright/test';
 
 import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
+import { assertedWidths } from './asserted-widths.ts';
 import { answerRecentActivityAsDesigned } from './board-activity-world.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_BASE_URL, E2E_FIRST_RUN_URL, E2E_SHOWCASE_URL } from './e2e-constants.ts';
@@ -24,7 +25,7 @@ import { readBoxes } from './read-boxes.ts';
 import { expectTabOpen } from './workflow-support.ts';
 
 const SOURCE = 'health-overview.spec.ts';
-const WIDTHS = [1280, 768, 375] as const;
+const WIDTHS = assertedWidths([1280, 768, 375] as const, { phone: true });
 // The clock for a time today, and the day for one that is not: the browser's clock is the real one unless a capture fixes it.
 const WHEN = /^(\d{1,2}:\d{2} (AM|PM)|[A-Z][a-z]{2} \d{1,2})$/;
 

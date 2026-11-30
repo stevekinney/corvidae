@@ -15,10 +15,11 @@ import { RUN_ENGINE_WORKFLOW_TYPES } from '@lostgradient/operative/run-engine-wo
 
 import { SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
 import { SCHEDULE_COPY } from '../../src/app/copy/schedules.ts';
+import { assertedWidths } from './asserted-widths.ts';
 import { E2E_BASE_URL, E2E_BUREAU_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
 
-const WIDTHS = [375, 1280] as const;
+const WIDTHS = assertedWidths([375, 1280] as const);
 const SEEDED_DESCRIPTION = 'Daily summary';
 const SEEDED_CRON = '0 9 * * *';
 const SEEDED_INPUT = 'Summarize what happened yesterday.';

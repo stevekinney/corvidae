@@ -13,6 +13,7 @@ import type { Page } from '@playwright/test';
 
 import { PLUGINS_COPY } from '../../src/app/copy/plugins.ts';
 import { SETTINGS_COPY } from '../../src/app/copy/settings.ts';
+import { assertedWidths } from './asserted-widths.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_BASE_URL, E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, loggedFailedResponse, test } from './fixtures.ts';
@@ -24,7 +25,7 @@ const SOURCE = 'settings-plugins.spec.ts';
 const ROUTE = '/settings/plugins';
 
 /** The wide desktops Settings › Plugins is also judged at, where its column stops growing (COR-2509). */
-const WIDE_DESKTOP_WIDTHS = [1440, 1920] as const;
+const WIDE_DESKTOP_WIDTHS = assertedWidths([1440, 1920] as const);
 
 /**
  * Captures the screen at the three widths Settings is drawn at: desktop, tablet and phone, and at

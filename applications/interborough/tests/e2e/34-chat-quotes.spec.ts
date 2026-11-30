@@ -7,13 +7,14 @@
  */
 import type { Page } from '@playwright/test';
 
+import { assertedViewports } from './asserted-widths.ts';
 import { newThreadId, runToEnd } from './chat-support.ts';
 import { expect, test } from './fixtures.ts';
 
-const VIEWPORTS = [
+const VIEWPORTS = assertedViewports([
   { width: 375, height: 812 },
   { width: 1280, height: 800 },
-] as const;
+] as const);
 
 const FIRST_QUESTION = 'The first item is alpha.';
 const SECOND_QUESTION = 'The second item is bravo.';

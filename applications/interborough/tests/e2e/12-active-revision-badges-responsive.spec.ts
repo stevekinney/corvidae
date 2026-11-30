@@ -4,15 +4,16 @@
  * runs (the runs it started and the runs started alongside it). Read-only
  * against the seeded server.
  */
+import { assertedViewports } from './asserted-widths.ts';
 import { expect, test } from './fixtures.ts';
 
 const BADGE = /Active|Differs from active/;
 
-const VIEWPORTS = [
+const VIEWPORTS = assertedViewports([
   { width: 375, height: 812 },
   { width: 768, height: 1024 },
   { width: 1280, height: 800 },
-];
+]);
 
 test('list-row active-revision badges fit across widths and themes', async ({ page }) => {
   for (const theme of ['light', 'dark'] as const) {

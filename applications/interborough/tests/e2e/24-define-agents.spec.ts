@@ -31,12 +31,13 @@ import {
   removeAgent,
   writeAgentFileAtomically,
 } from './agent-support.ts';
+import { assertedWidths } from './asserted-widths.ts';
 import { newThreadId, runToEnd } from './chat-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_FIRST_RUN_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
 
-const WIDTHS = [375, 1280] as const;
+const WIDTHS = assertedWidths([375, 1280] as const);
 
 /** Identifiers this file's specs create, removed after each spec. */
 const created = new Set<string>();

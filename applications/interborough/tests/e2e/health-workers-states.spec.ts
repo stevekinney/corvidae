@@ -12,6 +12,7 @@ import type { Page, Route } from '@playwright/test';
 
 import { SAMPLE_NOW_MILLISECONDS, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
 import { designReviewCaptureDirectory } from '../../scripts/environment-configuration.ts';
+import { assertedWidths } from './asserted-widths.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
@@ -827,7 +828,7 @@ test('below the push width one pane shows at a time, with a Back button', async 
   await expect(rows(page)).toHaveCount(4);
 });
 
-const STATE_WIDTHS = [1280, 375] as const;
+const STATE_WIDTHS = assertedWidths([1280, 375] as const);
 
 /** The region the page draws below its heading while it has no worker to list. */
 const stateRegion = (page: Page) => page.getByTestId('workers-state');

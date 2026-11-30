@@ -7,11 +7,12 @@
 import type { Page } from '@playwright/test';
 
 import { AUDIT_COPY } from '../../src/app/copy/audit.ts';
+import { assertedWidths } from './asserted-widths.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { expect, test } from './fixtures.ts';
 import { readBoxes } from './read-boxes.ts';
 
-const WIDTHS = [375, 1280] as const;
+const WIDTHS = assertedWidths([375, 1280] as const);
 
 const events = (page: Page) => page.locator('tbody tr[data-cinder-row-id]');
 

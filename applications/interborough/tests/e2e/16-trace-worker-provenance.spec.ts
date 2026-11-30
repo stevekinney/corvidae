@@ -6,6 +6,7 @@
  */
 import type { Page } from '@playwright/test';
 
+import { assertedViewports } from './asserted-widths.ts';
 import {
   E2E_CROSS_BUILD_TASK_OPERATION_ID,
   E2E_CROSS_BUILD_WORKER_ID,
@@ -14,11 +15,11 @@ import {
 } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
 
-const VIEWPORTS = [
+const VIEWPORTS = assertedViewports([
   { width: 375, height: 812 },
   { width: 768, height: 1024 },
   { width: 1280, height: 800 },
-] as const;
+] as const);
 
 async function openCrossBuildTask(page: Page): Promise<void> {
   await page.goto(`/health/workers?tab=diagnostics&task=${E2E_CROSS_BUILD_TASK_OPERATION_ID}`);

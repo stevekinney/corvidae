@@ -10,11 +10,12 @@ import { readFile } from 'node:fs/promises';
 
 import { AUDIT_COPY } from '../../src/app/copy/audit.ts';
 import { STORAGE_COPY } from '../../src/app/copy/settings.ts';
+import { assertedWidths } from './asserted-widths.ts';
 import { expectAuditSettled } from './audit-support.ts';
 import { expect, test } from './fixtures.ts';
 import { pressChord } from './shortcut-support.ts';
 
-const WIDTHS = [375, 1280] as const;
+const WIDTHS = assertedWidths([375, 1280] as const);
 
 const APP_KEY = 'e2e-storage:note';
 const APP_VALUE = 'a note from the end-to-end suite';

@@ -31,6 +31,7 @@ import {
   readSampleWorldRecords,
   type SampleWorldRecords,
 } from '../../fixtures/sample-world-records.ts';
+import { assertedWidths } from './asserted-widths.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, loggedFailedResponse, test } from './fixtures.ts';
@@ -38,7 +39,7 @@ import { expect, loggedFailedResponse, test } from './fixtures.ts';
 test.use({ baseURL: E2E_SHOWCASE_URL, timezoneId: SAMPLE_TIME_ZONE });
 
 const SOURCE = 'run-hooks-states.spec.ts';
-const WIDTHS = [1280, 375] as const;
+const WIDTHS = assertedWidths([1280, 375] as const);
 /** Every request the page makes of the host, which a test takes away to make the server stop answering. */
 const HOST_REQUESTS = /\/(v1|bureau|api)\/|\/jsonrpc$/;
 

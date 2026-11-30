@@ -19,6 +19,7 @@ import type { Page, Route } from '@playwright/test';
 
 import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
 import { readSampleWorldRecords } from '../../fixtures/sample-world-records.ts';
+import { assertedWidths } from './asserted-widths.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, loggedFailedResponse, test } from './fixtures.ts';
@@ -33,7 +34,7 @@ test.beforeEach(async ({ context }) => {
 });
 
 const SOURCE = 'schedules-detail.spec.ts';
-const WIDTHS = [1280, 768, 375] as const;
+const WIDTHS = assertedWidths([1280, 768, 375] as const);
 
 for (const width of WIDTHS) {
   test(`/schedules/:schedule a missing schedule has one way back at ${width} pixels`, async ({

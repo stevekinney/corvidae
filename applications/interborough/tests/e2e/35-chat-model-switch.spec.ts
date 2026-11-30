@@ -8,6 +8,7 @@
 import type { Page } from '@playwright/test';
 
 import { MODEL_SWITCHER_MODELS, modelSwitcherReply } from '@lostgradient/plugin-demo';
+import { assertedViewports } from './asserted-widths.ts';
 import {
   hideModelPicker,
   modelPicker,
@@ -19,10 +20,10 @@ import {
 import { expect, test } from './fixtures.ts';
 import { SINGLE_MODEL_AGENT_NAME } from './model-agents.ts';
 
-const VIEWPORTS = [
+const VIEWPORTS = assertedViewports([
   { width: 375, height: 812 },
   { width: 1280, height: 800 },
-] as const;
+] as const);
 
 const [SONNET, HAIKU] = MODEL_SWITCHER_MODELS;
 const SONNET_LABEL = 'Claude Sonnet 5';

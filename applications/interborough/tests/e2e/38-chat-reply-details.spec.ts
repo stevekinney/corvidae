@@ -8,13 +8,14 @@
 import type { Page } from '@playwright/test';
 
 import { CHAT_COPY } from '../../src/app/copy/chat.ts';
+import { assertedViewports } from './asserted-widths.ts';
 import { newThreadId, runToEnd } from './chat-support.ts';
 import { expect, test } from './fixtures.ts';
 
-const VIEWPORTS = [
+const VIEWPORTS = assertedViewports([
   { width: 375, height: 812 },
   { width: 1280, height: 800 },
-] as const;
+] as const);
 
 const COPY = CHAT_COPY.replyDetails;
 const ASSISTANT_ROW = '[data-message-role="assistant"]';

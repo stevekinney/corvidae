@@ -15,11 +15,12 @@ import { join } from 'node:path';
 
 import { competitionDirectory } from '../../scripts/environment-configuration.ts';
 import { GOALS_COPY } from '../../src/app/copy/goals.ts';
+import { assertedWidths } from './asserted-widths.ts';
 import { expect, test } from './fixtures.ts';
 import { pressChord } from './shortcut-support.ts';
 import { bureauCall } from './task-support.ts';
 
-const WIDTHS = [375, 1280] as const;
+const WIDTHS = assertedWidths([375, 1280] as const);
 
 /**
  * The check picker: a listbox select, drawn as a button with `role="combobox"` that opens a list of

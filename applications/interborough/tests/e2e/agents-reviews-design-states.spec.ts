@@ -22,7 +22,6 @@ import {
   SAMPLE_NOW_MILLISECONDS,
   SAMPLE_TIME_ZONE,
 } from '../../fixtures/sample-now.ts';
-import { designReviewCaptureDirectory } from '../../scripts/environment-configuration.ts';
 
 import { AGENTS_COPY, AGENT_EDITOR_COPY, AGENT_PAGE_COPY } from '../../src/app/copy/agents.ts';
 import { MEMORY_COPY } from '../../src/app/copy/memory.ts';
@@ -35,6 +34,7 @@ import {
   readAgent,
   removeAgent,
 } from './agent-support.ts';
+import { assertedWidths } from './asserted-widths.ts';
 import { deleteChats, newThreadId, runToEnd } from './chat-support.ts';
 import { captureForDesignReview, nextFrame } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
@@ -46,8 +46,8 @@ import { approveReview, bureauCall, waitingReviewOf } from './task-support.ts';
 import { TEXT_ECHO_AGENT_NAME } from './text-echo-agent.ts';
 import { createWorkflowFile, removeWorkflow } from './workflow-support.ts';
 
-const WIDTHS = designReviewCaptureDirectory() === undefined ? [375, 1280] : [1280, 768, 375];
-const REVIEW_STATUS_WIDTHS = [1920, 1280, 768, 375, 320] as const;
+const WIDTHS = assertedWidths([1280, 768, 375] as const, { phone: true });
+const REVIEW_STATUS_WIDTHS = assertedWidths([1920, 1280, 768, 375, 320] as const, { phone: true });
 const SOURCE = 'agents-reviews-design-states.spec.ts';
 const AGENTS_LIST_METHOD = 'bureau.agents.list';
 const settingsCopy = AGENT_PAGE_COPY.settings;

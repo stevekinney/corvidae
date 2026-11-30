@@ -10,6 +10,7 @@
 import type { Page, Route } from '@playwright/test';
 
 import { CAPABILITIES_COPY } from '../../src/app/copy/capabilities.ts';
+import { assertedWidths } from './asserted-widths.ts';
 import {
   BLOCKED_AGENT_LIST,
   DELETE_BRANCH_TOOL,
@@ -36,7 +37,7 @@ import { readBoxes } from './read-boxes.ts';
 test.use({ baseURL: E2E_SHOWCASE_URL });
 
 const SOURCE = 'capabilities-states.spec.ts';
-const WIDTHS = [1280, 375] as const;
+const WIDTHS = assertedWidths([1280, 375] as const);
 const copy = CAPABILITIES_COPY;
 const signInCopy = copy.source.connect.authentication.signIn;
 
