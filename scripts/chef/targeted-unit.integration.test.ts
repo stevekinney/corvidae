@@ -23,7 +23,7 @@ if [ "$1" = test ]; then
   exit "\${STUB_TEST_EXIT:-0}"
 fi
 case "$1" in
-  */scripts/bun-test.ts) exec "$REAL_BUN" "$@" ;;
+  *scripts/bun-test.ts) exec "$REAL_BUN" "$@" ;;
 esac
 printf '%s\\n' "$(bun_json other "$PWD" "$@")" >> "$STUB_LOG"
 `;
