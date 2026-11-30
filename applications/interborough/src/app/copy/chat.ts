@@ -29,10 +29,6 @@ export const CHAT_COPY = {
     needsProvider: 'Needs a provider',
     /** Said, muted, beside the name of an agent that has no description (the greeting then has no sentence either). */
     noDescription: 'no description',
-    /** The heading for plugin agents that the Bureau says cannot start a chat yet. */
-    unavailable: 'Unavailable',
-    /** The one concrete recovery action when every held-back agent belongs to one plugin. */
-    enablePlugin: (plugin: string): string => `Enable the ${plugin} plugin and restart`,
   },
   sessionsTitle: 'Chats',
   /** The list's heading on a phone, where the list is a screen of its own under the page's name. */

@@ -8,6 +8,7 @@
    */
   import { Avatar, Link, Select } from '@lostgradient/cinder';
 
+  import { CHAT_AGENT_RECOVERY_COPY } from '../../app/copy/chat-agent-recovery.ts';
   import { CHAT_COPY } from '../../app/copy/chat.ts';
   import type { AgentListing } from '../../lib/agent-definitions.ts';
   import { agentLabel } from '../../lib/agent-label.ts';
@@ -69,7 +70,7 @@
       .map((agent) => ({
         value: agent.id,
         label: agentLabel(agent.name, undefined),
-        description: agent.unavailable?.message ?? CHAT_COPY.agentSelect.unavailable,
+        description: agent.unavailable?.message ?? CHAT_AGENT_RECOVERY_COPY.unavailable,
         disabled: true,
         group: 'unavailable',
       })),
@@ -101,7 +102,7 @@
       onclick={(event) => {
         event.preventDefault();
         onEnablePlugin?.(footerPlugin);
-      }}>{CHAT_COPY.agentSelect.enablePlugin(agentLabel(footerPlugin, undefined))}</Link
+      }}>{CHAT_AGENT_RECOVERY_COPY.enablePlugin(agentLabel(footerPlugin, undefined))}</Link
     >
   {/if}
 {/snippet}
@@ -122,7 +123,7 @@
     {...unavailablePlugins.length > 0
       ? {
           groups: [
-            { name: 'unavailable', heading: CHAT_COPY.agentSelect.unavailable, divided: true },
+            { name: 'unavailable', heading: CHAT_AGENT_RECOVERY_COPY.unavailable, divided: true },
           ],
         }
       : {}}
