@@ -64,9 +64,9 @@ function bureauProbe(method: string, empty: unknown): ProbeRoute {
  * chat list words its own loading, first use and failure inside its pane, so `/chats` has none
  * (`chat-list.spec.ts`). A new chat has one, which `chat/new` states cover.
  */
-export type ProbedView = Exclude<ViewName, 'health' | 'home' | 'chat' | 'plugin-page'>;
+type ProbedView = Exclude<ViewName, 'health' | 'home' | 'chat' | 'plugin-page'>;
 
-export const VIEW_STATE_PROBES: Readonly<Record<ProbedView, ProbeRoute>> = {
+const VIEW_STATE_PROBES: Readonly<Record<ProbedView, ProbeRoute>> = {
   agents: bureauProbe('bureau.agents.list', { agents: [] }),
   audit: bureauProbe('bureau.audit.query', { records: [], nextCursor: null }),
   goals: bureauProbe('bureau.goals.list', { goals: [], nextOffset: null }),
