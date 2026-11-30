@@ -56,6 +56,36 @@ describe('SelectableRow description clamp', () => {
 });
 
 describe('SelectableRow', () => {
+  test('keeps status, title, time, and description in an opt-in two-line primary action', async () => {
+    const css = await Bun.file(new URL('./selectable-row.css', import.meta.url)).text();
+    const { container } = render(SelectableRow, {
+      props: {
+        layout: 'status',
+        onclick: mock(),
+        title: textSnippet('Refund order 4471 for $42.00?'),
+        status: textSnippet('Waiting on you'),
+        time: textSnippet('4 min'),
+        description: textSnippet('Approval Tool runner'),
+      },
+    });
+
+    const primary = container.querySelector('.cinder-selectable-row__primary');
+    expect(primary?.tagName).toBe('BUTTON');
+    expect(primary?.querySelector('.cinder-selectable-row__status')?.textContent).toBe(
+      'Waiting on you',
+    );
+    expect(primary?.querySelector('.cinder-selectable-row__time')?.textContent).toBe('4 min');
+    expect(primary?.querySelector('.cinder-selectable-row__description')?.textContent).toBe(
+      'Approval Tool runner',
+    );
+    expect(css).toMatch(
+      /grid-template-areas:\s*'status title time'\s*'status description description'\s*'status meta meta';/,
+    );
+    expect(css).toMatch(/@container cinder-selectable-row \(inline-size < 21rem\)/);
+    expect(css).toMatch(/overflow-wrap:\s*normal;[\s\S]*word-break:\s*normal;/);
+    expect(css).toContain('.cinder-selectable-row__meta:has(> [hidden]:only-child)');
+  });
+
   test('centers leading content and trailing actions on the row axis', async () => {
     const css = await Bun.file(new URL('./selectable-row.css', import.meta.url)).text();
     expect(css).toMatch(/\.cinder-selectable-row\s*\{[^}]*align-items:\s*center;/);
