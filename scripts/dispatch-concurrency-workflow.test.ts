@@ -25,7 +25,9 @@ function concurrencyBlock(text: string): string {
 describe('workflow_dispatch concurrency', () => {
   test('main.yml cancels an older dispatch on the same ref and never a push to main', () => {
     const block = concurrencyBlock(workflow('main.yml'));
-    expect(block).toContain("format('main-dispatch-{0}', github.ref) || 'main'");
+    expect(block).toContain(
+      "format('main-dispatch-{0}', github.ref) || github.event_name == 'schedule' && 'main-nightly' || 'main'",
+    );
     expect(block).toContain("cancel-in-progress: ${{ github.event_name == 'workflow_dispatch' }}");
     expect(block).not.toContain('cancel-in-progress: true');
   });

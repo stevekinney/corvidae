@@ -62,7 +62,7 @@ describe('Interborough Homebrew release workflow', () => {
     expect(workflow).toContain(
       "if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main' && github.ref_protected }}",
     );
-    expect(workflow).toContain('needs: package');
+    expect(workflow).toContain('needs: [package, nightly-gate]');
     expect(workflow).toContain(
       'actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333',
     );

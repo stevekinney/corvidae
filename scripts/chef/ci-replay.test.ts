@@ -182,12 +182,6 @@ describe('failure replay evidence', () => {
     expect(browser.replaySetup.PLAYWRIGHT_JSON_OUTPUT_FILE).toBe(
       '$GITHUB_WORKSPACE/playwright-output/results.json',
     );
-    const selector = replayRecord({
-      ...input,
-      command: 'bash scripts/chef/select-browser-suites.sh',
-    });
-    expect(selector.replaySetup.GITHUB_OUTPUT).toBe('$RUNNER_TEMP/github-output');
-    expect(selector.replaySetup.TURBO_SCM_BASE).toContain('unavailable if either is missing');
     const postgres = replayRecord({
       ...input,
       command: 'bash scripts/chef/prepare-postgres-path.sh',
@@ -195,7 +189,7 @@ describe('failure replay evidence', () => {
     expect(postgres.replaySetup.GITHUB_PATH).toBe('$RUNNER_TEMP/github-path');
   });
 
-  test('wraps replayable setup and browser-selection commands after Bun is installed', () => {
+  test('wraps replayable setup commands after Bun is installed', () => {
     const workflow = readFileSync(
       new URL('../../.github/workflows/pull-request.yml', import.meta.url),
       'utf8',
@@ -203,7 +197,6 @@ describe('failure replay evidence', () => {
     for (const command of [
       'bunx playwright install --with-deps chromium',
       'bash scripts/chef/prepare-postgres-path.sh',
-      'bash scripts/chef/select-browser-suites.sh',
     ])
       expect(workflow).toContain(`bun scripts/chef/ci-replay.ts run -- ${command}`);
     const browser = readFileSync(
@@ -371,7 +364,7 @@ describe('failure replay evidence', () => {
     };
     for (const [workflow, jobs] of [
       ['targeted-checks.yml', ['checks', 'fixtures', 'interborough', 'unit']],
-      ['pull-request.yml', ['static', 'workspaces', 'tests', 'browser-selection', 'evidence']],
+      ['pull-request.yml', ['static', 'workspaces', 'tests', 'evidence']],
       ['browser-suites.yml', ['fixtures', 'packages', 'interborough']],
     ] as const) {
       const yaml = Bun.YAML.parse(

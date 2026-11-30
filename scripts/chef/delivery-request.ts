@@ -156,7 +156,9 @@ const EVIDENCE_WORKFLOW_PATH = '.github/workflows/main.yml';
 const PULL_REQUEST_WORKFLOW = 'Pull request';
 const PULL_REQUEST_WORKFLOW_PATH = '.github/workflows/pull-request.yml';
 const PULL_REQUEST_AGGREGATE = 'Evidence aggregate';
-const PULL_REQUEST_RECEIPT_JOBS = ['static', 'workspaces', 'tests', 'browser-selection', 'browser'];
+// The pull request workflow runs no browser suite (they run nightly), and automatic pull request
+// evidence serves only a plan with no browser case (`supportsAutomaticPullRequestEvidence`).
+const PULL_REQUEST_RECEIPT_JOBS = ['static', 'workspaces', 'tests'];
 
 const ISSUE = /^[A-Z][A-Z0-9]*-[1-9]\d*$/;
 const COMMIT = /^[0-9a-f]{40}$/;
@@ -410,11 +412,7 @@ function reusablePullRequestRun(
   if (candidateRun === undefined || !candidateRun.jobs.includes(PULL_REQUEST_AGGREGATE))
     return undefined;
   if (
-    PULL_REQUEST_RECEIPT_JOBS.some((job) =>
-      job === 'browser'
-        ? !['success', 'not-applicable'].includes(candidateRun.receiptJobs[job] ?? '')
-        : candidateRun.receiptJobs[job] !== 'success',
-    ) ||
+    PULL_REQUEST_RECEIPT_JOBS.some((job) => candidateRun.receiptJobs[job] !== 'success') ||
     Object.keys(candidateRun.receiptJobs).length !== PULL_REQUEST_RECEIPT_JOBS.length
   )
     return undefined;

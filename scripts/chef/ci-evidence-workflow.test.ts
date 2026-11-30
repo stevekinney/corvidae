@@ -302,28 +302,33 @@ describe('CI evidence workflow producers', () => {
   const main = readFileSync(join(root, '.github/workflows/main.yml'), 'utf8');
   const pullRequest = readFileSync(join(root, '.github/workflows/pull-request.yml'), 'utf8');
 
-  test('a paused push records both slow jobs as inapplicable while a manual or scheduled run still requires them', () => {
+  test('a push records both heavy jobs as inapplicable; only a nightly or a dispatch runs them', () => {
     expect(main).toContain("schedule:\n    - cron: '17 9 * * *'");
+    expect(main).not.toContain('PAUSE_AUTOMATIC_SLOW_TESTS');
     for (const name of ['tests-slow', 'browser']) {
       const job = main.split(`\n  ${name}:\n`)[1]?.split(/\n  [a-z-]+:\n/)[0];
       expect(job).toContain(
-        "if: ${{ (inputs.chef_candidate == '' || inputs.chef_candidate == github.sha) && (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' || vars.PAUSE_AUTOMATIC_SLOW_TESTS != 'true') }}",
+        "if: ${{ (inputs.chef_candidate == '' || inputs.chef_candidate == github.sha) && (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') }}",
       );
     }
-    // A scheduled run shares the push group and never cancels or is cancelled by one.
+    // The scheduled run has a group of its own, so a push never replaces a pending nightly run.
     expect(main).toContain(
-      "group: ${{ github.event_name == 'workflow_dispatch' && format('main-dispatch-{0}', github.ref) || 'main' }}",
+      "group: ${{ github.event_name == 'workflow_dispatch' && format('main-dispatch-{0}', github.ref) || github.event_name == 'schedule' && 'main-nightly' || 'main' }}",
     );
     expect(main).toContain("cancel-in-progress: ${{ github.event_name == 'workflow_dispatch' }}");
     expect(main).toContain(
-      `CI_EVIDENCE_NOT_APPLICABLE: \${{ github.event_name == 'push' && vars.PAUSE_AUTOMATIC_SLOW_TESTS == 'true' && '["tests-slow","browser"]' || '[]' }}`,
+      `CI_EVIDENCE_NOT_APPLICABLE: \${{ github.event_name == 'push' && '["tests-slow","browser"]' || '[]' }}`,
     );
-    expect(pullRequest).toContain(
-      "TEST_LANES: ${{ vars.PAUSE_AUTOMATIC_SLOW_TESTS == 'true' && '--fast-only' || '--isolated' }}",
-    );
-    expect(pullRequest).toContain(
-      "id: select\n        if: ${{ vars.PAUSE_AUTOMATIC_SLOW_TESTS != 'true' }}",
-    );
+    // `scripts/chef/nightly.ts` finds the nightly runs by their name.
+    expect(main).toContain("&& 'Nightly' ||");
+    expect(main).toContain('bun scripts/chef/nightly.ts report --run "$GITHUB_RUN_ID"');
+  });
+
+  test('a pull request runs the quick tier only: no isolated lanes, no browser suites', () => {
+    expect(pullRequest).not.toContain('PAUSE_AUTOMATIC_SLOW_TESTS');
+    expect(pullRequest).not.toContain('uses: ./.github/workflows/browser-suites.yml');
+    expect(pullRequest).toContain('bun scripts/affected-tests.ts run --fast-only --base');
+    expect(pullRequest).not.toContain('--isolated');
   });
 
   test('installs the producer and preserves required job bundles across partial reruns', () => {
@@ -343,16 +348,14 @@ describe('CI evidence workflow producers', () => {
     );
   });
 
-  test('produces independent pull-request evidence with explicit browser non-applicability', () => {
+  test('produces independent pull-request evidence', () => {
     expect(pullRequest).toContain('name: Evidence aggregate');
     expect(pullRequest.split('\n  evidence:')[1]).toContain('bun install --frozen-lockfile');
     expect(pullRequest).toContain('name: ci-evidence-tests');
     expect(pullRequest).toContain('CI_EVIDENCE_TEST_REPORT_DIRECTORY: ci-evidence-tests');
     expect(pullRequest).toContain('CI_EVIDENCE_NEEDS: ${{ toJSON(needs) }}');
     expect(pullRequest).toContain('CI_EVIDENCE_NOT_APPLICABLE:');
-    expect(pullRequest).toContain(
-      'CI_EVIDENCE_EXPECTED_JOBS: \'["static","workspaces","tests","browser-selection","browser"]\'',
-    );
+    expect(pullRequest).toContain('CI_EVIDENCE_EXPECTED_JOBS: \'["static","workspaces","tests"]\'');
     expect(pullRequest).toContain('name: ci-evidence-receipt-${{ github.run_attempt }}');
   });
 });

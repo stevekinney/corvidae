@@ -47,7 +47,7 @@ test('publishes the original artifact only after isolated consumer tests pass', 
 
   expect(testPackage.needs).toBe('package');
   expect(testPackage.permissions?.['id-token']).toBeUndefined();
-  expect(jobs.publish.needs).toEqual(['package', 'test-package']);
+  expect(jobs.publish.needs).toEqual(['package', 'test-package', 'nightly-gate']);
 
   for (const consumer of [testPackage, jobs.publish, jobs.verify]) {
     const download = consumer.steps.find((step) =>

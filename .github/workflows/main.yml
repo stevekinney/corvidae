@@ -1,10 +1,17 @@
-# Advisory full suite on every push to `main` (COR-2369): every stage of `bun run validate`,
-# split into jobs so no job's peak memory passes the 16 GB standard runner (Cinder's suite peaked
-# at 7.8 GB under coverage on a laptop, so it still runs alone). Nothing here is a required status
-# check. Coverage (`bun run coverage`) and the publish-surface sweep (`bun run release:check`) are
-# not part of `validate` and not run here.
-# The Playwright browser suites, the Chromium fixture suite with screenshot comparison and
-# Interborough's end-to-end suite, run in the `browser` job (`browser-suites.yml`, COR-2411).
+# Advisory suite on every push to `main` (COR-2369), and the nightly full run: every stage of
+# `bun run validate`, split into jobs so no job's peak memory passes the 16 GB standard runner
+# (Cinder's suite peaked at 7.8 GB under coverage on a laptop, so it still runs alone). Nothing here
+# is a required status check. Coverage (`bun run coverage`) and the publish-surface sweep
+# (`bun run release:check`) are not part of `validate` and not run here.
+# The heavy suites run only in the nightly run (owner decision, 2026-11-29: every workspace is
+# pre-1.0, and pre-1.0 software runs its heavy and flaky suites nightly, not on every change): the
+# isolated lanes in `tests-slow`, and the Playwright browser suites, the Chromium fixture suite with
+# screenshot comparison and Interborough's end-to-end suite, in `browser` (`browser-suites.yml`,
+# COR-2411). A nightly run is the schedule below or a manual dispatch on `main`; both are named
+# `Nightly`. A push runs the fast jobs only. A Chef candidate dispatch on a branch (an exception
+# validate) still runs every job. The `evidence` job summarizes a red nightly for the coordinator,
+# who files or updates a COR Backlog issue the same day, and the release workflows refuse to publish
+# while the newest nightly is red (`scripts/chef/nightly.ts gate`).
 name: Main
 
 on:
@@ -29,8 +36,8 @@ on:
   push:
     branches:
       - main
-  # The nightly full run on `main`'s latest commit (owner decision, 2026-11-23): it runs `tests-slow`
-  # and `browser` whatever `PAUSE_AUTOMATIC_SLOW_TESTS` says, so a pause on pushes never hides them for long.
+  # The nightly full run on `main`'s latest commit (owner decisions, 2026-11-23 and 2026-11-29): the
+  # only automatic run of `tests-slow` and `browser`.
   schedule:
     - cron: '17 9 * * *'
 
@@ -38,14 +45,16 @@ permissions:
   contents: read
   actions: read
 
-run-name: ${{ github.event_name == 'workflow_dispatch' && inputs.verification_request != '' && format('P07 {0}', inputs.verification_request) || github.workflow }}
+# `scripts/chef/nightly.ts` finds the nightly runs by this name.
+run-name: ${{ github.event_name == 'workflow_dispatch' && inputs.verification_request != '' && format('P07 {0}', inputs.verification_request) || (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.chef_candidate == '')) && 'Nightly' || github.workflow }}
 
-# One group for every push and every scheduled run: a running run finishes, and a newer pending run replaces the older pending one.
+# One group for every push: a running run finishes, and a newer pending run replaces the older pending one.
+# The scheduled run takes a group of its own, so a push never replaces a pending nightly run.
 # A manual dispatch (an exception validate on a branch, COR-2374) takes a group of its own per ref, so
 # it never replaces a pending run from a push to `main`, and a newer dispatch on the same branch
 # cancels the older one: a branch gets one full run, on its final head.
 concurrency:
-  group: ${{ github.event_name == 'workflow_dispatch' && format('main-dispatch-{0}', github.ref) || 'main' }}${{ inputs.chef_candidate != '' && inputs.chef_candidate != github.sha && '-stale-candidate' || '' }}
+  group: ${{ github.event_name == 'workflow_dispatch' && format('main-dispatch-{0}', github.ref) || github.event_name == 'schedule' && 'main-nightly' || 'main' }}${{ inputs.chef_candidate != '' && inputs.chef_candidate != github.sha && '-stale-candidate' || '' }}
   cancel-in-progress: ${{ github.event_name == 'workflow_dispatch' }}
 
 env:
@@ -223,7 +232,7 @@ jobs:
 
   tests-slow:
     name: Slow and integration tests
-    if: ${{ (inputs.chef_candidate == '' || inputs.chef_candidate == github.sha) && (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' || vars.PAUSE_AUTOMATIC_SLOW_TESTS != 'true') }}
+    if: ${{ (inputs.chef_candidate == '' || inputs.chef_candidate == github.sha) && (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
@@ -253,7 +262,7 @@ jobs:
 
   browser:
     name: Browser suites
-    if: ${{ (inputs.chef_candidate == '' || inputs.chef_candidate == github.sha) && (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' || vars.PAUSE_AUTOMATIC_SLOW_TESTS != 'true') }}
+    if: ${{ (inputs.chef_candidate == '' || inputs.chef_candidate == github.sha) && (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') }}
     uses: ./.github/workflows/browser-suites.yml
     # The called workflow reads TURBO_TOKEN for the remote cache.
     secrets: inherit
@@ -310,6 +319,16 @@ jobs:
         with:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
+      # A red nightly is surfaced, not retried: the job summary names each failed job, and the
+      # coordinator files or updates a COR Backlog issue for it the same day (`nightly.ts status`).
+      # A step, not a job of its own: bound delivery requires every job of a Main run to succeed.
+      - name: Summarize a red nightly
+        if: ${{ always() && (inputs.chef_candidate == '' || inputs.chef_candidate == github.sha) && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.chef_candidate == '')) && contains(needs.*.result, 'failure') }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          bun scripts/chef/nightly.ts report --run "$GITHUB_RUN_ID" --repository "$GITHUB_REPOSITORY" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "::error::The nightly run failed. File or update a COR Backlog issue for each failed job today; nothing releases until the nightly is green."
       # Keep one bundle per producing job within the run. A partial rerun replaces only the
       # bundles it rebuilds. The receipt itself remains immutable and pinned to its attempt.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -323,7 +342,7 @@ jobs:
           VERIFICATION_PLAN: ${{ inputs.verification_plan }}
           VERIFICATION_BASE: ${{ inputs.verification_base }}
           CI_EVIDENCE_NEEDS: ${{ toJSON(needs) }}
-          CI_EVIDENCE_NOT_APPLICABLE: ${{ github.event_name == 'push' && vars.PAUSE_AUTOMATIC_SLOW_TESTS == 'true' && '["tests-slow","browser"]' || '[]' }}
+          CI_EVIDENCE_NOT_APPLICABLE: ${{ github.event_name == 'push' && '["tests-slow","browser"]' || '[]' }}
           CI_EVIDENCE_EXPECTED_JOBS: '["root","workspaces","tests","tests-slow","browser","test-durations"]'
           CI_EVIDENCE_ARTIFACT_DIRECTORY: ci-evidence-artifacts
         run: bun scripts/chef/ci-evidence-workflow.ts ci-evidence-receipt.json
