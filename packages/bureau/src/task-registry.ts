@@ -2936,6 +2936,7 @@ export function createTaskRegistry(options: CreateTaskRegistryOptions): TaskRegi
         // review lifecycle before committing the task's cancellation; this is deliberately not
         // used for a human wait, whose live workflow is stopped by `abort` above.
         if (
+          isTryAgentName(record.agentName ?? '') &&
           before.status === 'input-required' &&
           reviews.some((review) => review.kind === 'tool-approval') &&
           (await host.cancelParkedToolApproval?.(taskId)) === true

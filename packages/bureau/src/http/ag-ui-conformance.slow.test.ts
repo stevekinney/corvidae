@@ -35,7 +35,6 @@ import {
 import { EventSchemas } from '@ag-ui/core/schemas';
 import { createManualRuntimeServices } from '@lostgradient/lifecycle';
 import { stopWhen, type Toolbox } from '@lostgradient/operative';
-import { waitUntil } from '@lostgradient/testing/wait-until';
 import { agUiConversationAdapter } from 'conversationalist';
 import { createTool, createToolbox } from 'armorer';
 import { describe, expect, it, spyOn } from 'bun:test';
@@ -533,7 +532,7 @@ describe('reconnect', () => {
 });
 
 describe('cancel', () => {
-  it('cancels a run parked on approval and reports its settled result again', async () => {
+  it('keeps an ordinary approval parked until its interrupt is cancelled', async () => {
     const charges: number[] = [];
     await withServed(
       {
@@ -545,27 +544,26 @@ describe('cancel', () => {
         const observer = observed();
         const agent = agentFor(served, observer);
         await agent.runAgent({ runId: 'client-parked-cancel' });
-        expect(agent.pendingInterrupts).toHaveLength(1);
+        const [interrupt] = agent.pendingInterrupts;
         const frames = await observer.frames();
         const firstFrame = frames[0];
         expect(firstFrame).toBeDefined();
         const runId = String(bureauMetadata(firstFrame!.event)['runId']);
-        const parked = await harness.bureau.tasks.get(runId);
-        expect(parked?.status).toBe('input-required');
 
         const address = `${served.base}/ag-ui/runs/${encodeURIComponent(runId)}/cancel`;
         const cancel = await fetch(address, { method: 'POST' });
         expect(cancel.status).toBe(200);
         expect(await cancel.json()).toEqual({ runId, status: 'aborting' });
-        await waitUntil(async () => {
-          const canceled = await harness.bureau.tasks.get(runId);
-          return canceled?.status === 'canceled';
-        });
+        expect((await harness.bureau.tasks.get(runId))?.status).toBe('input-required');
 
-        const repeat = await fetch(address, { method: 'POST' });
-        expect(repeat.status).toBe(200);
-        expect(await repeat.json()).toEqual({ runId, status: 'aborted' });
+        await agent.runAgent({
+          runId: 'client-parked-cancel-resume',
+          resume: buildResumeArray([interrupt!], {
+            [interrupt!.id]: { status: 'cancelled' },
+          }),
+        });
         expect(charges).toEqual([]);
+        expect(harness.bureau.reviews.list()).toHaveLength(0);
       },
     );
   });
