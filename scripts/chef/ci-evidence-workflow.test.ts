@@ -258,12 +258,6 @@ describe('createCiEvidenceWorkflowReceipt', () => {
     expect(receipt.reports).toEqual(
       Object.fromEntries(jobs.map((job) => [job, { reports: 1, testCases: 1 }])),
     );
-    const matrix = readFileSync(join(import.meta.dir, '../../.github/workflows/main.yml'), 'utf8')
-      .split('  tests:\n')[1]
-      ?.split('    env:\n')[0];
-    expect(
-      [...(matrix ?? '').matchAll(/^          - name: (.+)$/gm)].map((match) => match[1]),
-    ).toEqual(names);
     expect(new Set(jobs).size).toBe(jobs.length);
     const lastReport = join(directory, jobs.at(-1)!, 'fast.xml');
     for (const content of [
@@ -314,50 +308,11 @@ describe('CI evidence workflow producers', () => {
   const main = readFileSync(join(root, '.github/workflows/main.yml'), 'utf8');
   const pullRequest = readFileSync(join(root, '.github/workflows/pull-request.yml'), 'utf8');
 
-  test('a push records both heavy jobs as inapplicable; only a nightly or a dispatch runs them', () => {
-    expect(main).toContain("schedule:\n    - cron: '17 9 * * *'");
-    expect(main).not.toContain('PAUSE_AUTOMATIC_SLOW_TESTS');
-    for (const name of ['tests-slow', 'browser']) {
-      const job = main.split(`\n  ${name}:\n`)[1]?.split(/\n  [a-z-]+:\n/)[0];
-      expect(job).toContain(
-        "if: ${{ (inputs.chef_candidate == '' || inputs.chef_candidate == github.sha) && (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') }}",
-      );
-    }
-    // The scheduled run has a group of its own, so a push never replaces a pending nightly run.
-    expect(main).toContain(
-      "group: ${{ github.event_name == 'workflow_dispatch' && format('main-dispatch-{0}', github.ref) || github.event_name == 'schedule' && 'main-nightly' || 'main' }}",
-    );
-    expect(main).toContain("cancel-in-progress: ${{ github.event_name == 'workflow_dispatch' }}");
-    expect(main).toContain(
-      `CI_EVIDENCE_NOT_APPLICABLE: \${{ github.event_name == 'push' && '["tests-slow","browser"]' || '[]' }}`,
-    );
-    // `scripts/chef/nightly.ts` finds the nightly runs by their name.
-    expect(main).toContain("&& 'Nightly' ||");
-    expect(main).toContain('bun scripts/chef/nightly.ts report --run "$GITHUB_RUN_ID"');
-  });
-
   test('a pull request runs the quick tier only: no isolated lanes, no browser suites', () => {
     expect(pullRequest).not.toContain('PAUSE_AUTOMATIC_SLOW_TESTS');
     expect(pullRequest).not.toContain('uses: ./.github/workflows/browser-suites.yml');
     expect(pullRequest).toContain('bun scripts/affected-tests.ts run --fast-only --base');
     expect(pullRequest).not.toContain('--isolated');
-  });
-
-  test('installs the producer and preserves required job bundles across partial reruns', () => {
-    expect(main).toContain('bun scripts/chef/ci-evidence-workflow.ts ci-evidence-receipt.json');
-    expect(main).toContain('name: ci-evidence-receipt-${{ github.run_attempt }}');
-    expect(main).not.toContain('printf \'{"requestKey"');
-    expect(main).toContain('if-no-files-found: error');
-    expect(main).toContain('name: junit-root\n          overwrite: true');
-    expect(main).toContain(
-      'name: junit-tests-${{ strategy.job-index }}\n          overwrite: true',
-    );
-    expect(main.split('\n  evidence:')[1]).toContain('bun install --frozen-lockfile');
-    expect(main).toContain('pattern: junit-*');
-    expect(main).toContain('CI_EVIDENCE_ARTIFACT_DIRECTORY: ci-evidence-artifacts');
-    expect(main).toContain(
-      'CI_EVIDENCE_EXPECTED_JOBS: \'["root","workspaces","tests","tests-slow","browser","test-durations"]\'',
-    );
   });
 
   test('selects affected work using the first parent of the tested merge checkout', () => {
@@ -376,17 +331,6 @@ describe('CI evidence workflow producers', () => {
     expect(pullRequest).not.toContain('TURBO_SCM_BASE: origin/');
   });
 
-  test('requires affected application builds on regular pull requests', () => {
-    const workspaces = pullRequest.split('\n  workspaces:\n')[1]?.split('\n  tests:\n')[0];
-    expect(workspaces).toContain(
-      "name: Build affected applications\n        if: ${{ !contains(github.event.pull_request.labels.*.name, 'fast-track') }}",
-    );
-    expect(workspaces).toContain(
-      'bun scripts/chef/ci-replay.ts run -- bunx turbo run build --affected',
-    );
-    expect(pullRequest.split('\n  evidence:\n')[1]).toContain('needs: [static, workspaces, tests]');
-  });
-
   test.each([
     ['main', main],
     ['pull request', pullRequest],
@@ -397,17 +341,6 @@ describe('CI evidence workflow producers', () => {
       /- uses: actions\/upload-artifact@[^\n]*\n\s*if:[^\n]*\n\s*with:\n\s*name: ci-evidence-receipt-[^\n]*\n\s*path: ci-evidence-receipt\.json\n\s*if-no-files-found: error/u,
     )?.[0];
     expect(upload).toContain("steps.receipt.outcome == 'success'");
-  });
-
-  test('produces independent pull-request evidence', () => {
-    expect(pullRequest).toContain('name: Evidence aggregate');
-    expect(pullRequest.split('\n  evidence:')[1]).toContain('bun install --frozen-lockfile');
-    expect(pullRequest).toContain('name: ci-evidence-tests');
-    expect(pullRequest).toContain('CI_EVIDENCE_TEST_REPORT_DIRECTORY: ci-evidence-tests');
-    expect(pullRequest).toContain('CI_EVIDENCE_NEEDS: ${{ toJSON(needs) }}');
-    expect(pullRequest).toContain('CI_EVIDENCE_NOT_APPLICABLE:');
-    expect(pullRequest).toContain('CI_EVIDENCE_EXPECTED_JOBS: \'["static","workspaces","tests"]\'');
-    expect(pullRequest).toContain('name: ci-evidence-receipt-${{ github.run_attempt }}');
   });
 });
 

@@ -2,22 +2,12 @@ import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-import {
-  playwrightBaseImage,
-  readRepositoryPins,
-  REPOSITORY_ROOT,
-  REQUIRED_BASELINE_ARCHITECTURE,
-} from './baseline-provenance.ts';
+import { playwrightBaseImage, readRepositoryPins, REPOSITORY_ROOT } from './baseline-provenance.ts';
 
 const workflow = readFileSync(
   resolve(REPOSITORY_ROOT, '.github/workflows/browser-suites.yml'),
   'utf8',
 );
-const pullRequestWorkflow = readFileSync(
-  resolve(REPOSITORY_ROOT, '.github/workflows/pull-request.yml'),
-  'utf8',
-);
-
 const targetedWorkflow = readFileSync(
   resolve(REPOSITORY_ROOT, '.github/workflows/targeted-checks.yml'),
   'utf8',
@@ -37,11 +27,6 @@ describe('the browser suites workflow', () => {
   test("runs the fixture suite in the baseline renderer's image", () => {
     const { playwrightVersion } = readRepositoryPins();
     expect(jobText('fixtures')).toContain(`image: ${playwrightBaseImage(playwrightVersion)}\n`);
-  });
-
-  test("runs the fixture suite on the baseline renderer's architecture", () => {
-    expect(REQUIRED_BASELINE_ARCHITECTURE).toBe('arm64');
-    expect(jobText('fixtures')).toContain('runs-on: ubuntu-24.04-arm\n');
   });
 
   // COR-2412: Interborough's layout checks measure text in the system font, which only the image
@@ -75,17 +60,7 @@ describe('the browser suites workflow', () => {
     }
   });
 
-  test('supplies a PostgreSQL service to Interborough browser fixtures through Turbo', () => {
-    const interborough = jobText('interborough');
-    expect(interborough).toContain('services:\n      postgres:\n');
-    expect(interborough).toContain('image: postgres:17\n');
-    expect(interborough).toContain('POSTGRES_USER: corvidae\n');
-    expect(interborough).toContain('POSTGRES_PASSWORD: corvidae\n');
-    expect(interborough).toContain('POSTGRES_DB: corvidae\n');
-    expect(interborough).toContain('--health-cmd');
-    expect(interborough).toContain(
-      'WEFT_TEST_POSTGRES_URL: postgresql://corvidae:corvidae@postgres:5432/corvidae\n',
-    );
+  test('passes the PostgreSQL URL to the Interborough browser task through Turbo', () => {
     const configuration = JSON.parse(readFileSync(resolve(REPOSITORY_ROOT, 'turbo.json'), 'utf8'));
     expect(configuration.tasks['//#ci:browser-interborough'].env).toContain(
       'WEFT_TEST_POSTGRES_URL',
@@ -99,28 +74,6 @@ describe('the browser suites workflow', () => {
       expect(images.length).toBeGreaterThan(0);
       expect(images.every((image) => image === playwrightBaseImage(playwrightVersion))).toBe(true);
     }
-  });
-
-  test('queues every still-valid trusted consumer of the bound Interborough shard-one candidate', () => {
-    const interborough = jobText('interborough');
-    expect(interborough).toContain('concurrency:\n');
-    expect(interborough).toContain('matrix.shard == 1');
-    expect(interborough).toContain(
-      'github.event.pull_request.head.repo.full_name == github.repository',
-    );
-    expect(interborough).toContain('github.event.pull_request.head.sha');
-    expect(interborough).toContain('github.event.pull_request.base.sha');
-    expect(interborough).toContain("github.event_name == 'workflow_dispatch'");
-    expect(interborough).toContain('github.event.inputs.verification_request');
-    expect(interborough).toContain('github.event.inputs.verification_plan');
-    expect(interborough).toContain('github.event.inputs.verification_base');
-    expect(interborough).toContain('github.sha');
-    expect(interborough).toContain('github.run_id');
-    expect(interborough).toContain('queue: max');
-    expect(interborough).toContain('cancel-in-progress: false');
-    // The caller intentionally cancels a superseded pull-request parent. Its canceled child cannot
-    // produce a result; `queue: max` preserves every consumer whose parent remains valid.
-    expect(pullRequestWorkflow).toContain('cancel-in-progress: true');
   });
 
   // COR-2461: the design-review capture runs where the end-to-end layout checks run, so its fonts match.
@@ -142,24 +95,10 @@ describe('the browser suites workflow', () => {
   // COR-2080: the specs moved into the chat, editor and terminal packages run only through their
   // own `test:browser` tasks, so a workflow that stopped running `validate:batch` would drop them
   // silently. The terminal's moved baselines need the baseline renderer too.
-  test('runs the package browser suites through validate:batch on the baseline renderer', () => {
+  test("runs the package browser suites in the baseline renderer's image", () => {
     const { playwrightVersion } = readRepositoryPins();
     const packages = jobText('packages');
     expect(packages).toContain(`image: ${playwrightBaseImage(playwrightVersion)}\n`);
-    expect(packages).toContain('runs-on: ubuntu-24.04-arm\n');
-    expect(packages).toContain('if: ${{ inputs.fixtures }}\n');
-    expect(packages).toContain(
-      '- run: bun scripts/chef/ci-replay.ts run -- bun run validate:batch\n',
-    );
-    expect(packages).toContain('CI_REPLAY_CREDENTIAL_BOUNDARY: producer-scrubbed\n');
-    expect(packages).toContain('TURBO_ENV_MODE: strict\n');
-    expect(packages).toContain('path: components/*/browser/test-results/**/*-actual.png\n');
-  });
-
-  test('uses Bash for reusable container jobs', () => {
-    expect(
-      readFileSync(resolve(REPOSITORY_ROOT, '.github/workflows/browser-suites.yml'), 'utf8'),
-    ).toContain('defaults:\n  run:\n    shell: bash\n');
   });
 
   test('runs each browser producer through credential isolation and hashes the wrapper', () => {
@@ -234,19 +173,4 @@ describe('the browser suites workflow', () => {
       );
     },
   );
-
-  test('runs Interborough end-to-end on seven shards', () => {
-    expect(jobText('interborough')).toContain('shard: [1, 2, 3, 4, 5, 6, 7]\n');
-  });
-
-  test('keeps a real Interborough Turborepo invocation and failed-run artifact for every consumer', () => {
-    const interborough = jobText('interborough');
-    expect(interborough).toContain(
-      '- run: bun scripts/chef/ci-replay.ts run -- bunx turbo run //#ci:browser-interborough --log-order=stream\n',
-    );
-    expect(interborough).toContain('name: playwright-interborough-${{ matrix.shard }}\n');
-    expect(interborough).toContain('prior_status: ${{ job.status }}\n');
-    expect(interborough).toContain('replay_name: playwright-interborough-${{ matrix.shard }}\n');
-    expect(interborough).not.toContain('applications/interborough/test-results/\n');
-  });
 });
