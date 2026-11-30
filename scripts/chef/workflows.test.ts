@@ -899,6 +899,28 @@ describe('workflow scripts', () => {
     expect(delivery.calls[1]?.prompt).toContain(`brief file ${path} and nothing else`);
   });
 
+  // COR-2873: a worker pushes `git push origin HEAD:<branch>` from a differently named local branch.
+  test('deliver-issue.js names the pushed branch in every targeted-run command and returns it as the ref', async () => {
+    const pushed = 'openrouter/cor-7-pushed';
+    const delivery = await runDelivery(
+      {},
+      {
+        implement: { ...(cleanResponses['implement'] as object), branch: pushed },
+        dispatch: { ...(cleanResponses['dispatch'] as object), ref: 'worktree-wf_local' },
+      },
+    );
+    const prompt = delivery.calls.find((call) => call.label === 'dispatch COR-7')?.prompt ?? '';
+    // Several commands share one prompt line, so isolate each command: the text from its flag up to
+    // the next `targeted-run.ts` mention.
+    const segments = prompt.split('targeted-run.ts ').slice(1);
+    for (const flag of ['--dry-run --json', '--approve', '--decision']) {
+      const matching = segments.filter((segment) => segment.startsWith(flag));
+      expect(matching.length, flag).toBe(1);
+      expect(matching[0], flag).toContain(`--ref ${pushed}`);
+    }
+    expect(delivery.result[0]?.evidenceRequest?.['ref']).toBe(pushed);
+  });
+
   test('deliver-issue.js dispatches no worker for missing, malformed, or refused preparation', async () => {
     for (const brief of [
       undefined,

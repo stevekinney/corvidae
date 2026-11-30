@@ -1,0 +1,74 @@
+{
+  "issue": "COR-2860",
+  "branch": "worktree-agent-a786139025febcb8b",
+  "checkedAt": "b5fe541b615331afa074082dfb80a136a2d14876",
+  "briefVersion": "c56c630fec40",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "packages/operative-openrouter exports createOpenRouterDefinition, openrouterProvider, createOpenRouterProvider, createOpenRouterProviderStream; test/contract.test.ts passes the provider contract suite"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "test/request.test.ts drives the real SDK with a recording fetch: URL https://openrouter.ai/api/v1/chat/completions, Bearer key, model verbatim, no stream_options, whole and streamed"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "test/request.test.ts data-collection policy: deny by default, allow only for the exact value, whole and streamed"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "test/request.test.ts reasoning effort: reasoning.effort with the same tier, omitted for a row without reasoning or no row, effectiveEffort, never reasoning_effort"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "test/usage.test.ts: whole response and a stream whose final chunk has non-empty choices; absent fields stay absent"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "test/rows.test.ts over src/test/openrouter-models-response.json plus synthetic malformed, router, non-text and duplicate records"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "test/catalog.test.ts: injected fetch, failures, non-list bodies, never-settling fetch, already-aborted signal, abort during body read, listener removal"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "test/catalog.test.ts: seed records deep-equal the recording, six vendors present, first row priced non-free with tools, static source"
+    },
+    {
+      "id": "AC9",
+      "status": "met-on-branch",
+      "evidence": "test/errors.test.ts: 401, 402, 429, 400, 404 data-policy, body-level and stream-chunk errors, contract errors under openrouter"
+    },
+    {
+      "id": "AC10",
+      "status": "met-on-branch",
+      "evidence": "test/request.test.ts: no HTTP-Referer, X-OpenRouter-Title, X-Title, and no OpenAI organization or project header"
+    },
+    {
+      "id": "AC11",
+      "status": "met-on-branch",
+      "evidence": "test/request.test.ts: finish_reason length with empty content returns a response, whole and streamed"
+    },
+    {
+      "id": "AC12",
+      "status": "met-on-branch",
+      "evidence": "src/runtime-smoke.ts with node-runtime and workerd integration tests; test:slow exit 0"
+    },
+    {
+      "id": "AC13",
+      "status": "met-on-branch",
+      "evidence": "no file of packages/operative-openai changed (git diff --name-only origin/main...HEAD)"
+    }
+  ]
+}

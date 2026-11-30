@@ -202,6 +202,7 @@ const costEstimateSchema = z.object({
   completionCost: z.number(),
   cacheWriteCost: z.number(),
   cacheReadCost: z.number(),
+  reportedCost: z.number().finite().nonnegative().optional(),
   totalCost: z.number(),
   model: z.string(),
   usage: tokenUsageSchema,

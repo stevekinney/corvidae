@@ -6,6 +6,7 @@
   "tags": ["timeline", "history", "events"],
   "useWhen": [
     "Showing dated workflow, audit, or run-history events on a temporal rail.",
+    "Long titles beside a no-wrap time (titleMonospace); empty timestamp: no time cell.",
     "Listing upcoming and past runs as compact rows split by a Now marker, with a labelled break where the clock changed."
   ],
   "avoidWhen": [

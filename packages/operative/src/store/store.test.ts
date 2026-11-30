@@ -55,6 +55,43 @@ function heldRun(emitter: CompletableEventTarget<CombinedOperativeEventMap>): Ac
   return { toObservable: emitter.toObservable.bind(emitter) } as unknown as ActiveRun;
 }
 
+describe('Store usage (COR-2859)', () => {
+  function runReporting(runId: string, reportedCost: number | undefined) {
+    return createActiveRun({
+      runId,
+      generate: async () => ({
+        content: 'done',
+        toolCalls: [],
+        usage: {
+          prompt: 1,
+          completion: 1,
+          total: 2,
+          ...(reportedCost === undefined ? {} : { reportedCost }),
+        },
+      }),
+      toolbox: createToolbox([]),
+      conversation: createConversationHistory(),
+      stopWhen: stopWhen.noToolCalls(),
+    });
+  }
+
+  it('keeps a provider-reported cost on the run record', async () => {
+    const store = createStore();
+    const run = runReporting('reporting-run', 0.004);
+    store.register(run, run.runId);
+    await run.result;
+    expect(store.getRun('reporting-run')?.usage?.reportedCost).toBe(0.004);
+  });
+
+  it('leaves the field absent for a run that reports none', async () => {
+    const store = createStore();
+    const run = runReporting('plain-run', undefined);
+    store.register(run, run.runId);
+    await run.result;
+    expect(Object.hasOwn(store.getRun('plain-run')?.usage ?? {}, 'reportedCost')).toBe(false);
+  });
+});
+
 describe('Store.settleRun (COR-1614)', () => {
   it('ends a running run’s record with the outcome, once, and stops observing the run', () => {
     const store = createStore();

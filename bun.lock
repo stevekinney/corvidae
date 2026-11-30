@@ -52,6 +52,7 @@
         "@lostgradient/connected-apps": "workspace:*",
         "@lostgradient/credentials": "workspace:*",
         "@lostgradient/cryptography": "workspace:*",
+        "@lostgradient/editor": "workspace:*",
         "@lostgradient/environmentalist": "catalog:",
         "@lostgradient/hoard": "workspace:*",
         "@lostgradient/interborough-plugin": "workspace:*",
@@ -898,6 +899,25 @@
       },
       "devDependencies": {
         "@lostgradient/lifecycle": "workspace:*",
+        "@lostgradient/testing": "workspace:*",
+        "@lostgradient/typescript": "workspace:*",
+        "@lostgradient/workerd-testing": "workspace:*",
+        "@types/bun": "catalog:",
+        "oxlint": "catalog:",
+        "typescript": "catalog:",
+        "zod": "catalog:",
+      },
+    },
+    "packages/operative-openrouter": {
+      "name": "@lostgradient/operative-openrouter",
+      "dependencies": {
+        "@lostgradient/operative": "workspace:*",
+        "@lostgradient/operative-openai": "workspace:*",
+        "armorer": "workspace:*",
+        "conversationalist": "workspace:*",
+        "openai": "catalog:",
+      },
+      "devDependencies": {
         "@lostgradient/testing": "workspace:*",
         "@lostgradient/typescript": "workspace:*",
         "@lostgradient/workerd-testing": "workspace:*",
@@ -1924,6 +1944,8 @@
     "@lostgradient/operative-gemini": ["@lostgradient/operative-gemini@workspace:packages/operative-gemini"],
 
     "@lostgradient/operative-openai": ["@lostgradient/operative-openai@workspace:packages/operative-openai"],
+
+    "@lostgradient/operative-openrouter": ["@lostgradient/operative-openrouter@workspace:packages/operative-openrouter"],
 
     "@lostgradient/operative-typesafe": ["@lostgradient/operative-typesafe@workspace:packages/operative-typesafe"],
 

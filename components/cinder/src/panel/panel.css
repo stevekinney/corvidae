@@ -16,7 +16,7 @@
 :root {
   --cinder-surface-canvas: var(
     --color-background-primary,
-    light-dark(oklch(97.1% 0.006 265), oklch(14.5% 0.022 265))
+    light-dark(oklch(100% 0 255), oklch(14.5% 0.022 265))
   );
   --cinder-surface: var(
     --color-background-secondary,

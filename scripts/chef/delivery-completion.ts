@@ -13,6 +13,12 @@ import {
 } from './evidence.ts';
 import type { Authority } from './execution-state.ts';
 import {
+  renderSharedFailures,
+  sharedFailureTransport,
+  validateSharedFailures,
+  type SharedFailure,
+} from './shared-failures.ts';
+import {
   digest,
   gateAssignment,
   type Assignment,
@@ -46,6 +52,8 @@ export interface DeliveryRequest extends Omit<
   worktree: string;
   members: DeliveryMember[];
   ciEvidence?: CiEvidenceRequest[];
+  /** Failed jobs of the bound run that the coordinator accepted as `main`'s own (`shared-failures.ts`). */
+  sharedFailures?: SharedFailure[];
 }
 
 /** Bind one manual verification run to every approved plan in its batch. */
@@ -73,6 +81,8 @@ export interface CompletionRecord {
   remainingGates: string[];
   changes: string[];
   blockers: string[];
+  /** The failed jobs accepted as shared with `main`, so the completion report names them. */
+  sharedFailures?: SharedFailure[];
 }
 
 const plain = (value: unknown): value is Record<string, unknown> =>
@@ -221,6 +231,13 @@ export function readDeliveryRequest(file: string, expectedDigest: string): Deliv
       providerRuns: member.providerRuns,
     });
   }
+  if (request.sharedFailures !== undefined) {
+    try {
+      validateSharedFailures(request.sharedFailures);
+    } catch (error) {
+      throw new EvidenceRequestError(error instanceof Error ? error.message : String(error));
+    }
+  }
   const issueOnly = request.authority.resource.startsWith('issue:');
   if (issueOnly && request.members.some((member) => member.authority === undefined))
     throw new EvidenceRequestError('issue-only delivery request lacks a member authority');
@@ -233,8 +250,11 @@ export function readDeliveryRequest(file: string, expectedDigest: string): Deliv
 export function collectCompletionRecords(
   request: DeliveryRequest,
   phase: 'pre-integration' | 'completion',
-  transport: ProviderEvidenceTransport = createGitHubEvidenceTransport(request.repository),
+  providerTransport: ProviderEvidenceTransport = createGitHubEvidenceTransport(request.repository),
 ): CompletionRecord[] {
+  // A run red only on accepted shared failures reads green here; `validateDeliveryCiEvidence` and
+  // the landing check are what prove every failed job of the run is covered.
+  const transport = sharedFailureTransport(providerTransport, request.sharedFailures);
   return request.members.map((member) => {
     const obligations = member.plan.obligations.filter(
       (item) => phase === 'completion' || item.phase === phase,
@@ -284,6 +304,7 @@ export function collectCompletionRecords(
       remainingGates,
       changes: member.changes,
       blockers: member.blockers,
+      ...(request.sharedFailures === undefined ? {} : { sharedFailures: request.sharedFailures }),
     };
   });
 }
@@ -322,6 +343,9 @@ export function renderMemberCompletion(record: CompletionRecord, mergeCommit: st
           `${item.obligation}: ${item.status}; ${item.command}; exit ${item.exitCode}; inventory ${item.inventory.length}.`,
       ),
     ),
+    ...(record.sharedFailures === undefined
+      ? []
+      : ['', '## Accepted shared failures', lines(renderSharedFailures(record.sharedFailures))]),
     '',
     '## Changes',
     lines(record.changes),

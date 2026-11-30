@@ -1,14 +1,18 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { Button } from '../button/index.ts';
+  import { GroupedList } from '../grouped-list/index.ts';
+  import { GroupedListItem } from '../grouped-list-item/index.ts';
   import { Drawer } from './index.ts';
 
   type FixtureProps = {
     open?: boolean;
     modal?: boolean;
+    /** Draw a GroupedList in the panel (COR-2697: a non-modal drawer keeps the group's page edge). */
+    grouped?: boolean;
   };
 
-  let { open = true, modal = true }: FixtureProps = $props();
+  let { open = true, modal = true, grouped = false }: FixtureProps = $props();
   let drawerOpen = $state(untrack(() => open));
 </script>
 
@@ -17,6 +21,18 @@
 
   <Drawer bind:open={drawerOpen} {modal} title="Run details" size="sm">
     <p>Status, owner, and the latest checkpoint for this run.</p>
+    {#if grouped}
+      <GroupedList header="Checkpoints">
+        <GroupedListItem>
+          {#snippet title()}Fetched the release notes{/snippet}
+          {#snippet subtitle()}Completed{/snippet}
+        </GroupedListItem>
+        <GroupedListItem>
+          {#snippet title()}Drafted the summary{/snippet}
+          {#snippet subtitle()}Waiting on you{/snippet}
+        </GroupedListItem>
+      </GroupedList>
+    {/if}
 
     {#snippet footer()}
       <Button variant="secondary" label="Close" onclick={() => (drawerOpen = false)} />

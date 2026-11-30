@@ -20,11 +20,10 @@
  * Usage: `bun scripts/agent-process-audit.ts [--older-than <hours>] [--kill]`
  */
 
-import { readlinkSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 
-import { processTableEnvironment } from '../packages/process-lease/src/index.ts';
 import { readProcessTable, type ProcessTable } from './bun-test-pool.ts';
+import { ProcessPathsUnavailable, readProcessPaths, type ProcessPaths } from './process-paths.ts';
 import { ancestorsOf } from './run-exclusively.ts';
 import { footprintReader, type FootprintReader } from './test-watchdog.ts';
 
@@ -52,14 +51,11 @@ export function parseWorktreeRoots(porcelain: string): string[] {
     .map((line) => line.slice('worktree '.length));
 }
 
-/** The working directory of each process in the output of `lsof -a -d cwd -Fpn`. */
-export function parseWorkingDirectories(listing: string): Map<number, string> {
+/** The working directory of each process in a process listing that shows one. */
+export function workingDirectoriesOf(listing: readonly ProcessPaths[]): Map<number, string> {
   const directories = new Map<number, string>();
-  let pid: number | undefined;
-  for (const line of listing.split('\n')) {
-    if (line.startsWith('p')) pid = Number(line.slice(1));
-    else if (line.startsWith('n') && pid !== undefined) directories.set(pid, line.slice(1));
-  }
+  for (const item of listing)
+    if (item.workingDirectory !== undefined) directories.set(item.pid, item.workingDirectory);
   return directories;
 }
 
@@ -173,25 +169,14 @@ export function describeFinding(finding: AuditFinding): string {
   return `pid ${finding.pid}, ${describeAge(finding.ageMilliseconds)}, ${megabytes} MB, ${finding.reasons.join(' and ')}, in ${finding.worktree}: ${command}`;
 }
 
-function readWorkingDirectories(table: ProcessTable): Map<number, string> {
-  if (process.platform === 'linux') {
-    const directories = new Map<number, string>();
-    for (const pid of table.keys()) {
-      try {
-        directories.set(pid, readlinkSync(`/proc/${pid}/cwd`));
-      } catch {
-        // Another user's process, or one that has exited.
-      }
-    }
-    return directories;
+/** The working directory of each readable process; the reason when the listing failed. */
+function readWorkingDirectories(): Map<number, string> | { unavailable: string } {
+  try {
+    return workingDirectoriesOf(readProcessPaths());
+  } catch (error) {
+    if (error instanceof ProcessPathsUnavailable) return { unavailable: error.message };
+    throw error;
   }
-  // `lsof` exits 1 when it could not read some process, and still lists the rest.
-  const listing = Bun.spawnSync(['lsof', '-a', '-d', 'cwd', '-Fpn'], {
-    env: processTableEnvironment(),
-    stdout: 'pipe',
-    stderr: 'ignore',
-  });
-  return parseWorkingDirectories(listing.stdout.toString());
 }
 
 function readWorktreeRoots(): string[] | undefined {
@@ -262,11 +247,18 @@ async function main(): Promise<number> {
     );
     return 2;
   }
+  const workingDirectories = readWorkingDirectories();
+  if (!(workingDirectories instanceof Map)) {
+    process.stderr.write(
+      `agent-process-audit: could not read the processes' working directories (${workingDirectories.unavailable})\n`,
+    );
+    return 2;
+  }
   const parents = new Map<number, number>();
   for (const [pid, entry] of table) if (entry.parent !== undefined) parents.set(pid, entry.parent);
   const findings = auditProcesses({
     table,
-    workingDirectories: readWorkingDirectories(table),
+    workingDirectories,
     roots,
     exempt: new Set([process.pid, ...ancestorsOf(process.pid, parents)]),
     now: Date.now(),
