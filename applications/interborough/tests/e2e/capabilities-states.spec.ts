@@ -190,7 +190,7 @@ for (const width of WIDTHS) {
     }
   });
 
-  test(`a tool missing from the catalog names the recovery and returns to Capabilities (30m) at ${width} pixels`, async ({
+  test(`/capabilities: a tool missing from the catalog names the recovery and returns to Capabilities (30m) at ${width} pixels`, async ({
     page,
   }) => {
     await open(page, width, '/capabilities?tool=no-such-tool');
