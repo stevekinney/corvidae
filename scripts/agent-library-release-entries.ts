@@ -1,8 +1,10 @@
+import apiKeySettings from '../packages/api-key-settings/package.json';
 import armorer from '../packages/armorer/package.json';
 import backchannelMcp from '../packages/backchannel-mcp/package.json';
 import backchannelSvelte from '../packages/backchannel-svelte/package.json';
 import backchannel from '../packages/backchannel/package.json';
 import bungalow from '../packages/bungalow/package.json';
+import connectedApps from '../packages/connected-apps/package.json';
 import conversationalist from '../packages/conversationalist/package.json';
 import credentials from '../packages/credentials/package.json';
 import mcp from '../packages/mcp/package.json';
@@ -11,14 +13,17 @@ import storageCloudflare from '../packages/storage-cloudflare/package.json';
 import storageD1 from '../packages/storage-d1/package.json';
 import storagePostgres from '../packages/storage-postgres/package.json';
 import storage from '../packages/storage/package.json';
+import velveteen from '../packages/velveteen/package.json';
 import workerdTesting from '../testing/workerd/package.json';
 
 export const libraryManifests = {
+  'api-key-settings': apiKeySettings,
   armorer,
   backchannel,
   'backchannel-mcp': backchannelMcp,
   'backchannel-svelte': backchannelSvelte,
   bungalow,
+  'connected-apps': connectedApps,
   conversationalist,
   credentials,
   mcp,
@@ -27,6 +32,7 @@ export const libraryManifests = {
   'storage-cloudflare': storageCloudflare,
   'storage-d1': storageD1,
   'storage-postgres': storagePostgres,
+  velveteen,
   'workerd-testing': workerdTesting,
 };
 
@@ -49,6 +55,12 @@ export const releaseEntries = {
   'backchannel-svelte': backchannelSvelte.exports,
   'backchannel-mcp': backchannelMcp.exports,
   mcp: mcp.exports,
+  // The settings packages publish every manifest entry. Their `./ui` entries are Svelte components
+  // with hand-written declarations, so the condition objects stay as they are.
+  'api-key-settings': apiKeySettings.exports,
+  'connected-apps': connectedApps.exports,
+  // Velveteen ships its TypeScript source: its build reads the client sources by path.
+  velveteen: velveteen.exports,
   // The `./testing` subpaths stay in the workspace: they import bun:test and the private
   // testing workspace, which a published package cannot depend on.
   storage: { '.': storage.exports['.'], './sql': storage.exports['./sql'] },

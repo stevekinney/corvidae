@@ -1310,6 +1310,36 @@ describe('DataTable — truncating columns', () => {
     restoreLayout();
   });
 
+  // A table restyles whole when an element is inserted into it (its stacked rules are guarded by
+  // `:has()`), so a hundred cut cells that each put a tooltip host beside their value took the
+  // phone Storage list 40 seconds to mount. The host is made in the body, never in the table, and
+  // takes the attributes of where its value sits.
+  test('a cut value inserts nothing into the table for its tooltip, and the host follows its theme and direction', async () => {
+    const restoreLayout = stubCutLayout(true);
+    const scope = document.createElement('div');
+    scope.setAttribute('data-theme', 'dark');
+    scope.setAttribute('dir', 'rtl');
+    document.body.appendChild(scope);
+    const { container } = render(DataTable, {
+      columns: [{ key: 'key', label: 'Key', truncate: true }],
+      rows: [{ key: 'a long key that is cut' }],
+    });
+    await waitUntil(() => document.body.querySelector('.cinder-full-text-tooltip') !== null);
+    // The value is moved under the scope, as a page that sets a theme around its table has it.
+    scope.appendChild(container);
+    const cut = container.querySelector('.cinder-table__cell-text');
+    expect(cut).not.toBeNull();
+    await fireEvent.focusIn(cut as Element);
+    const table = container.querySelector('table');
+    expect(table?.querySelector('.cinder-full-text-tooltip')).toBeNull();
+    const host = document.body.querySelector('.cinder-full-text-tooltip');
+    expect(host?.parentElement).toBe(document.body);
+    expect(host?.getAttribute('data-theme')).toBe('dark');
+    expect(host?.getAttribute('dir')).toBe('rtl');
+    restoreLayout();
+    scope.remove();
+  });
+
   test('a value shown whole and not cut has no tab stop and no tooltip', () => {
     const restoreLayout = stubCutLayout(false);
     const { container } = render(DataTable, {

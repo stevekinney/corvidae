@@ -117,7 +117,9 @@ test.describe('/health/audit compact controls on touch', () => {
       expect(searchGeometry.target).toBeGreaterThanOrEqual(44);
       expect(searchGeometry.reaches).toBe(true);
       const { firstEvent, navigation } = await readBoxes(page, {
-        firstEvent: events(page).first(),
+        // COR-2023 (f55d3046be): the phone Audit table is a wrapped, labelled card, which can be
+        // taller than the space above the tab bar. Judge the card by its leading field.
+        firstEvent: events(page).first().locator('th, td').first(),
         navigation: page.locator('nav.weft-shell-tab-bar'),
       });
       expect(firstEvent.y).toBeGreaterThanOrEqual(0);

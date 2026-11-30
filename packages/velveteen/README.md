@@ -1,6 +1,6 @@
 # Velveteen
 
-Velveteen is a private Bun-native Svelte compiler and application framework. Corvidae consumers can depend on `@lostgradient/velveteen` with `workspace:*` and import `@lostgradient/velveteen/compiler` to use its Bun build plugin.
+Velveteen is a Bun-native Svelte compiler and application framework. Install `@lostgradient/velveteen` from npm (Corvidae workspaces depend on it with `workspace:*`) and import `@lostgradient/velveteen/compiler` to use its Bun build plugin. The package ships its TypeScript source: the build bundles the framework's own client sources by path, and a consumer's type check needs `allowImportingTsExtensions`.
 
 From this directory, run `bun run test` for the workspace tests and `bun run test:package-consumer` to verify the packed compiler and TypeScript starter in independent applications. Run `bun run prepare:reference` before `bun run typecheck:reference` or `bun run test:batch-j`, which includes the pinned SvelteKit comparisons.
 
