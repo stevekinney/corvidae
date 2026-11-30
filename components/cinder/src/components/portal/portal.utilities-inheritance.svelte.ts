@@ -91,6 +91,7 @@ export function copyInheritedPortalAttributes(
     dataTheme: element.getAttribute('data-theme'),
     theme: element.getAttribute('data-cinder-theme'),
   },
+  computedDirection = true,
 ) {
-  return copyAttributes(element, source, inheritAttributes, fallbackAttributes);
+  return copyAttributes(element, source, inheritAttributes, fallbackAttributes, computedDirection);
 }
