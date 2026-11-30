@@ -124,8 +124,8 @@ const PLAYWRIGHT_FAILURE = /^([^\t]+)\t.*?\s\d+\) \[[\w-]+\] › (.+?)\s*$/;
 const PLAYWRIGHT_ASSERTION = /^([^\t]+)\t.*?\s{5}Error: expect\(locator\)\..+ failed\s*$/;
 /** The locator detail immediately preceding Playwright's generic Expected diagnostic. */
 const PLAYWRIGHT_LOCATOR = /^([^\t]+)\t.*?\s{5}Locator: /;
-/** A GitHub Actions log line with no message after its timestamp. */
-const LOG_BLANK = /^[^\t]+\t.*?\t\S+\s*$/;
+/** An empty GitHub Actions message, including Turbo's empty provider-prefixed output. */
+const LOG_BLANK = /^[^\t]+\t.*?(?:\t\S+\s*|\/\/[^\s]*:\s*)$/;
 
 interface TestEvidence {
   job: string;
