@@ -10,7 +10,7 @@
  * them, then runs the fast lanes once under the same load. Every Turborepo task runs with
  * `--force`, because a replayed cache entry proves nothing about this run.
  *
- * Usage (from the repository root; `bun run harden` takes the host lock first):
+ * Usage (from the repository root):
  *   bun scripts/harden.ts [--rounds <n>] [--load <n>] [--isolated-only] [--json]
  *
  * It records each round's command and exit code in `tmp/harden/<timestamp>.json` under the main

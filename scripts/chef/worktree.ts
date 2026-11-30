@@ -76,7 +76,7 @@ import {
   ProcessPathsUnavailable,
   readProcessPaths,
 } from '../process-paths.ts';
-import { ancestorsOf } from '../run-exclusively.ts';
+import { ancestorsOf } from '../process-table.ts';
 import { readLedgerHeads } from './delivery-ledger.ts';
 import { findWorktreeProcesses, ProbeError } from './leftovers.ts';
 import {

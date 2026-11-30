@@ -36,7 +36,7 @@
 //                     with --dry-run.
 //
 // Cross-session merge lock: unless --dry-run, the command line holds one exclusive lock in the Git
-// common directory (`corvidae-merge-lock`, the lock of `scripts/run-exclusively.ts`) from before
+// common directory (`corvidae-merge-lock`, a lock of `scripts/directory-lock.ts`) from before
 // step 1 to after step 7, so two sessions never merge at once. A waiting merge prints who holds it;
 // a lock whose holder died is reclaimed.
 //
@@ -66,7 +66,7 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { processStartTime, type HostLockHolder } from '../../packages/process-lease/src/index.ts';
-import { acquireHostLock, type AcquireHostLockOptions } from '../run-exclusively.ts';
+import { acquireDirectoryLock, type AcquireDirectoryLockOptions } from '../directory-lock.ts';
 import {
   isDeliveryMergeObservation,
   loadDeliveryVerification,
@@ -674,7 +674,7 @@ async function recoverPullRequestMerge(
  * Run `action` holding the cross-session merge lock: one exclusive lock in the Git common
  * directory (`corvidae-merge-lock`), so two sessions never merge at once, whether through a pull
  * request or straight into the default branch. The lock is released whatever the outcome, and a
- * dead holder's lock is reclaimed by `run-exclusively.ts`'s helpers.
+ * dead holder's lock is reclaimed by `scripts/directory-lock.ts`.
  */
 export async function withMergeLock<T>(
   options: {
@@ -686,7 +686,7 @@ export async function withMergeLock<T>(
   },
   action: () => T | Promise<T>,
   runner: Runner = defaultRunner,
-  onWait?: AcquireHostLockOptions['onWait'],
+  onWait?: AcquireDirectoryLockOptions['onWait'],
 ): Promise<T> {
   let lockDirectory = options.lockDirectory;
   if (lockDirectory === undefined) {
@@ -708,7 +708,7 @@ export async function withMergeLock<T>(
     cwd: options.worktree,
     acquiredAt: new Date().toISOString(),
   };
-  const held = await acquireHostLock({
+  const held = await acquireDirectoryLock({
     lockDirectory,
     holder,
     ...(options.lockPollIntervalMs === undefined
@@ -727,7 +727,7 @@ export async function withMergeLock<T>(
 export async function mergeGate(
   options: MergeGateOptions,
   partial: Partial<MergeGateDependencies> = {},
-  onWait?: AcquireHostLockOptions['onWait'],
+  onWait?: AcquireDirectoryLockOptions['onWait'],
 ): Promise<MergeGateReport> {
   const snapshot = structuredClone(options);
   const { verification: loaded } = validateMergeInputs(snapshot, partial);

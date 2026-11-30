@@ -1,12 +1,12 @@
 /**
- * The watchdog over a pooled `bun test` run: a ceiling on the memory of its process tree, and a
+ * The watchdog over a `bun test` run: a ceiling on the memory of its process tree, and a
  * guard for a test process whose event loop is blocked.
  *
  * On 2026-11-12 a `bun test` over an unbounded Svelte render loop grew to 144 GB in 13 minutes and
  * pushed a 64 GB host to 46 GB of swap. Nothing stopped it: the repository's one test deadline
  * (`scripts/test-deadlines.ts`) runs inside the test process, and a synchronous loop never lets it
- * fire. So the wrapper that starts every `bun test` (`runPooledBunTest` in
- * `scripts/bun-test-pool.ts`) watches the run from outside, once a second, and kills it when
+ * fire. So the wrapper that starts every `bun test` (`runBunTest` in
+ * `scripts/run-bun-test.ts`) watches the run from outside, once a second, and kills it when
  * either guard trips. Neither is a performance bound: a healthy run, however slow the host, trips
  * neither.
  *
@@ -17,11 +17,10 @@
  * compressed; one measured while this was written showed 11.7 GB from `ps -o rss` against a
  * footprint of 86 GB). `top -l 1` reports the same figure but takes four seconds. On Linux it is
  * `VmRSS` plus `VmSwap` from `/proc/<pid>/status`. A process whose footprint cannot be read counts
- * as its resident memory from `ps`. The ceiling is {@link defaultMemoryCeilingBytes}, or
- * `CORVIDAE_TEST_MEMORY_CEILING_MEGABYTES`.
+ * as its resident memory from `ps`. The ceiling is {@link defaultMemoryCeilingBytes}.
  *
  * Stalls. Output cannot show progress: a lane that writes a JUnit report prints nothing while its
- * tests pass. So `runPooledBunTest` preloads `scripts/test-heartbeat.ts` into every test process,
+ * tests pass. So `runBunTest` preloads `scripts/test-heartbeat.ts` into every test process,
  * which rewrites one small record, a counter and the current test file, before and after each
  * test. A process is stalled when its record has not changed for {@link stallGuardMilliseconds} of
  * awake time (the per-test deadline plus the hang guard, so Bun's own deadline always fires first
@@ -30,8 +29,7 @@
  * credited as `afterAwakeTime` credits it (`testing/testing/src/hang-guard.ts`): each sample
  * credits at most the interval it waited, so a host that slept credits one interval. The share of
  * processor time is the one heuristic here: a spinning process on a host so loaded that it gets
- * less than half a core is not reported, and the memory ceiling and the orphan watch
- * (`runInProcessGroup`) remain.
+ * less than half a core is not reported, and the memory ceiling remains.
  *
  * A tripped guard kills the leader's process group and every process of the tree, by pid and only
  * a pid whose start time matches the sample, and the run exits with {@link runawayExitCode} after
@@ -43,11 +41,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { HANG_GUARD_MILLISECONDS } from '../testing/testing/src/hang-guard.ts';
-import type { ProcessTable } from './bun-test-pool.ts';
+import type { ProcessTable } from './process-table.ts';
 import { TEST_TIMEOUT_MILLISECONDS } from './test-deadlines.ts';
-
-/** Overrides the memory ceiling of a test run, in megabytes. */
-export const memoryCeilingVariable = 'CORVIDAE_TEST_MEMORY_CEILING_MEGABYTES';
 
 /** Names the directory a run's test processes write their heartbeat records in. */
 export const heartbeatDirectoryVariable = 'CORVIDAE_TEST_HEARTBEATS';
@@ -79,15 +74,6 @@ export const stallGuardMilliseconds = TEST_TIMEOUT_MILLISECONDS + HANG_GUARD_MIL
 export const stallProcessorShare = 0.5;
 
 const sampleIntervalMilliseconds = 1000;
-
-/** The ceiling: the variable when it is a positive whole number of megabytes, else the default. */
-export function memoryCeilingBytes(
-  environment: Readonly<Record<string, string | undefined>>,
-): number {
-  const override = environment[memoryCeilingVariable];
-  if (override !== undefined && /^[1-9]\d*$/.test(override)) return Number(override) * 1024 ** 2;
-  return defaultMemoryCeilingBytes;
-}
 
 const processorTime = /^(?:(\d+)-)?(?:(\d+):)?(\d+):(\d+(?:\.\d+)?)$/;
 
@@ -344,7 +330,7 @@ export function describeMemoryRunaway(runaway: {
     runaway.files.length > 0
       ? `while running ${runaway.files.join(', ')}`
       : `before any test reported its file (bun test ${runaway.run})`;
-  return `killed the test run: its processes reached ${gibibytes(runaway.totalBytes)} of memory, compressed and swapped pages included, above the ${gibibytes(runaway.ceilingBytes)} ceiling (${memoryCeilingVariable}), ${running}. Most likely an unbounded loop or a leak. ${notAFlake}`;
+  return `killed the test run: its processes reached ${gibibytes(runaway.totalBytes)} of memory, compressed and swapped pages included, above the ${gibibytes(runaway.ceilingBytes)} ceiling, ${running}. Most likely an unbounded loop or a leak. ${notAFlake}`;
 }
 
 /** The one line a run killed for a blocked event loop prints. */

@@ -57,6 +57,8 @@ const historicalScriptPaths = new Map<string, Map<string, string>>([
       ['scripts/shiki-grammar-assets.ts', 'P10 acceptance records the removed orphan helper.'],
       ['scripts/shiki-grammar-assets.test.ts', 'P10 acceptance records the removed orphan test.'],
       ['scripts/test-deadlines.d.ts', 'P10 acceptance records the removed redundant declaration.'],
+      ['scripts/bun-test-pool.integration.test.ts', 'Removed with the host coordination (#1399).'],
+      ['scripts/host-sessions-model.test.ts', 'Removed with the host coordination (#1399).'],
     ]),
   ],
 ]);

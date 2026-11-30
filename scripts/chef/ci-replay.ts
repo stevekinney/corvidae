@@ -104,7 +104,6 @@ export function replayEnvironment(
   delete environment['CI_REPLAY_TOKEN'];
   if (noCredentials) {
     for (const key of Object.keys(environment)) {
-      if (key === 'CORVIDAE_TEST_SLOTS_TOKEN') continue;
       if (/(?:TOKEN|SECRET|PASSWORD|CREDENTIAL|(?:^|_)KEY(?:_|$))/i.test(key))
         delete environment[key];
     }

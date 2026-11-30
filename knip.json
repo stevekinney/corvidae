@@ -1,6 +1,7 @@
 {
   "$schema": "./node_modules/knip/schema.json",
   "playwright": false,
+  "ignore": [".agents/skills/*/assets/templates/**"],
   "workspaces": {
     ".": {
       "entry": [
@@ -11,6 +12,7 @@
         "scripts/**/*.playwright.ts",
         "scripts/affected-tests.ts",
         "scripts/chef/evaluate-outcomes.ts",
+        "scripts/chef/report.ts",
         "scripts/chef/staged-check.ts",
         "scripts/cinder-release-consumer.ts",
         "scripts/ensure-cinder-owned.test-support.ts"

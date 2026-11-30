@@ -26,9 +26,7 @@
 #
 # For filtered captures, the workflow checks the saved Playwright evidence before clearing an empty
 # run. The upload runs either way and retains the Playwright JSON and its exit code in `summary.json`.
-# On CI the script's host
-# admission reports memory and never waits (`scripts/run-exclusively.ts`), and Playwright starts its own
-# server rather than reusing one.
+# On CI Playwright starts its own server rather than reusing one.
 name: Design review capture
 
 on:
@@ -308,7 +306,7 @@ jobs:
           }
 
           if (import.meta.main) {
-            const { captureDesignReview, hostEnvironment, parseArguments, underHostSlots } =
+            const { captureDesignReview, hostEnvironment, inProcessGroup, parseArguments } =
               await import('./scripts/design-review-capture.ts');
             const { CAPTURE_SPECIFICATION: name, CAPTURE_GREP: grep, CAPTURE_SCHEME: scheme,
               CAPTURE_DATA: data, CAPTURE_SHARD: index, CAPTURE_OUT: out,
@@ -333,29 +331,26 @@ jobs:
               // The plan already selected the shard. Run that revision's capture with just the file.
               const { ensureCinderGenerated } =
                 await import('../../components/cinder/scripts/ensure-cinder-generated.ts');
-              const { withHostSlots, withMemoryAdmission } = await import('../../scripts/host-slots.ts');
               await ensureCinderGenerated();
-              process.exitCode = await withMemoryAdmission(() => withHostSlots(1, (slots) => {
-                const environment = underHostSlots(hostEnvironment, slots);
-                return captureDesignReview([...unsharded, '--grep', grep], {
-                  ...environment,
-                  run: async (command, variables) => {
-                    const invocation = namedCaptureInvocation(
-                      command, variables, plan.specifications, specification, sha,
-                      slots.environment.INTERBOROUGH_E2E_BUILD_DIRECTORY,
-                    );
-                    if (sha) await writeArchiveConfiguration('.');
-                    const exitCode = await environment.run(invocation.command, invocation.variables);
-                    if (sha && exitCode === 0) {
-                      await Bun.write(`${plan.out}/capture-source.json`, JSON.stringify({
-                        sha, sourceMode: 'archive', chromiumRasterizationFlag,
-                        specification: `applications/interborough/${specification}`, scheme, data,
-                      }) + '\n');
-                    }
-                    return exitCode;
-                  },
-                });
-              }, { poolDirectory: `${process.env.RUNNER_TEMP}/design-review-host-slots` }));
+              const environment = inProcessGroup(hostEnvironment);
+              process.exitCode = await captureDesignReview([...unsharded, '--grep', grep], {
+                ...environment,
+                run: async (command, variables) => {
+                  const invocation = namedCaptureInvocation(
+                    command, variables, plan.specifications, specification, sha,
+                    process.env.INTERBOROUGH_E2E_BUILD_DIRECTORY,
+                  );
+                  if (sha) await writeArchiveConfiguration('.');
+                  const exitCode = await environment.run(invocation.command, invocation.variables);
+                  if (sha && exitCode === 0) {
+                    await Bun.write(`${plan.out}/capture-source.json`, JSON.stringify({
+                      sha, sourceMode: 'archive', chromiumRasterizationFlag,
+                      specification: `applications/interborough/${specification}`, scheme, data,
+                    }) + '\n');
+                  }
+                  return exitCode;
+                },
+              });
             }
           }
           JS

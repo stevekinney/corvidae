@@ -4,7 +4,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { cpus, freemem, hostname, loadavg, totalmem } from 'node:os';
 import { resolve as resolvePath } from 'node:path';
 import { z } from 'zod';
-import { runInProcessGroup } from '../../../scripts/run-exclusively.ts';
+import { runInProcessGroup } from '../../../scripts/process-group.ts';
 import { processEnvironment } from '../src/host/environment-configuration.ts';
 
 export function isSettingsRequest(
@@ -150,8 +150,7 @@ if (import.meta.main && process.argv[2] === '--profile-control') {
     {
       cwd: checkout,
       environment: processEnvironment(),
-      report: console.error,
-      recordProcessGroup: async (group) => {
+      onStarted: (group) => {
         console.error(`STARTUP_GROUP ${group}`);
       },
     },

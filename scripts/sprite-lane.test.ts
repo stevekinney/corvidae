@@ -136,7 +136,8 @@ describe('sprite lane routing', () => {
       expect(rootScripts[stage]).toBe(
         `bun scripts/sprite-lane.ts --route ${stage} -- bun run ${stage}:local`,
       );
-      expect(rootScripts[`${stage}:local`]).toStartWith('bun scripts/run-exclusively.ts ');
+      expect(rootScripts[`${stage}:local`]).toBeString();
+      expect(rootScripts[`${stage}:local`]).not.toContain('sprite-lane.ts');
     }
   });
 
@@ -150,7 +151,7 @@ describe('sprite lane routing', () => {
         .main,
     ).toBe(`'bun' 'run' 'test:slow' '--filter=@lostgradient/weft'`);
     expect(stageCommands(defaults, rootScript).main).toStartWith(
-      `bun scripts/run-exclusively.ts --shared 'turbo run test:slow test:self:slow --concurrency=$LANE_CONCURRENCY`,
+      'turbo run test:slow test:self:slow --concurrency=$LANE_CONCURRENCY',
     );
     // The run script sets that count from the Sprite's memory: 2 below 15 GiB, 4 at or above it.
     const run = runScript('true', 'true');

@@ -202,8 +202,7 @@ export function mainLaneCommand(
       `the root test:slow script must contain --concurrency=1 exactly once, found ${occurrences}: ${rootScript}`,
     );
   }
-  // `$LANE_CONCURRENCY` is set by the run script from the Sprite's memory; a shell expands it both
-  // in a plain command and inside the quoted string `run-exclusively.ts` hands to `sh -c`.
+  // `$LANE_CONCURRENCY` is set by the run script from the Sprite's memory; the shell expands it.
   const count = concurrency === undefined ? '$LANE_CONCURRENCY' : String(concurrency);
   const command = rootScript.replace('--concurrency=1', `--concurrency=${count}`);
   return [command, '--continue', shellQuote(`--filter=!${SEPARATE_WORKSPACE}`)]
@@ -231,7 +230,6 @@ export function stageCommands(
 ): { main: string; separate: string } {
   if (options.stage === 'test:slow' && options.stageArguments.length === 0) {
     return {
-      // The root script already starts with `bun scripts/run-exclusively.ts --shared`.
       main: mainLaneCommand(rootScript, options.concurrency, options.force),
       separate: separateLaneCommand(options.force),
     };
@@ -422,9 +420,8 @@ mv "$directory/fields" "$directory/done"
 
 /**
  * The launcher: read the cache credentials from standard input, then start the run in its own
- * session and return at once. Returning at once matters: `run-exclusively.ts` ends a run whose
- * starting process exits while it watches, and a launcher that is already gone leaves the run
- * parented to init, which it never treats as orphaned.
+ * session and return at once, so the run never depends on the `sprite exec` session that started
+ * it.
  */
 export function launchCommand(label: string): string {
   return [

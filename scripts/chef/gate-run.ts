@@ -33,7 +33,7 @@
 // When many unrelated tests time out together (`read` counts the timeouts and, from
 // `starvedTimeoutCount` of them, says so), the host was starved, not the change broken: rerun only
 // the failed tests, alone at low workers (`--workers=1`, or one file at a time), once the host is
-// quiet (`bun scripts/bun-test-pool.ts status` shows its memory). A pass there is decisive; a
+// quiet. A pass there is decisive; a
 // second full run or `control` repeats the starvation and proves nothing (COR-2404).
 //
 // Exit codes: `read` 0 only when the log holds exit code 0; `triage` 1 when any failed task maps
@@ -213,7 +213,7 @@ export function renderGateSummary(summary: GateLogSummary): string {
   }
   if (summary.timedOut >= starvedTimeoutCount) {
     lines.push(
-      `timeouts: ${summary.timedOut}; if the tests are unrelated, the host was starved: rerun only the failed tests, alone at low workers on a quiet host (\`bun scripts/bun-test-pool.ts status\` shows its memory), not a second full run or \`control\`; a pass there is decisive`,
+      `timeouts: ${summary.timedOut}; if the tests are unrelated, the host was starved: rerun only the failed tests, alone at low workers on a quiet host, not a second full run or \`control\`; a pass there is decisive`,
     );
   }
   lines.push(`over budget: ${summary.overBudget}`);

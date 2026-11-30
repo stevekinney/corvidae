@@ -283,7 +283,8 @@ const { selectSpecification, namedCaptureInvocation, writeArchiveConfiguration }
 
 test('only a verified archive uses direct Playwright with the same filters and a fresh server', () => {
   expect(captureCommand).toContain('export ARCHIVED_SHA="$2"');
-  expect(selection).toContain('slots.environment.INTERBOROUGH_E2E_BUILD_DIRECTORY');
+  expect(selection).toContain('process.env.INTERBOROUGH_E2E_BUILD_DIRECTORY');
+  expect(selection).not.toContain('host-slots');
   expect(selection).toMatch(
     /if \(sha\) await writeArchiveConfiguration\('\.'\);\s+const exitCode = await environment\.run\(invocation\.command, invocation\.variables\);/,
   );

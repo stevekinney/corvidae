@@ -17,7 +17,7 @@
 //   worker to commit. The ledger is committed, not gitignored `tmp/`: it travels with the branch
 //   (met on the branch) and lands with it (met on `main`), and a re-inventory is a read of it.
 // - `amend` records a post-dispatch amendment as a correction entry for the branch
-//   (`corrections/<issue>.jsonl`); the stop hook refuses a worker's report until it lists the entry.
+//   (`corrections/<issue>.jsonl`); a worker's report is not valid until it lists the entry.
 // - `attach` copies an owner screenshot into `attachments/<issue>/` under the same state and prints
 //   its path, so a brief points at a path a reboot does not clear.
 //
@@ -30,7 +30,6 @@ import {
   readdirSync,
   readFileSync,
   renameSync,
-  rmSync,
   writeFileSync,
 } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
@@ -192,7 +191,6 @@ export function writeReport(options: {
     writtenAt: (options.at ?? new Date()).toISOString(),
   };
   writeWhole(reportPathOf(state, issue), `${JSON.stringify(written)}\n`);
-  rmSync(escapePathOf(state, issue), { force: true });
   writeWhole(ledgerPathOf(worktree, issue), ledgerText(ledgerOf(written, branch)));
   return written;
 }
@@ -204,11 +202,6 @@ export const defaultGit: GitReader = (args, cwd) => {
   const result = defaultRunner(['git', ...args], { cwd });
   return result.code === 0 ? result.stdout.trim() : undefined;
 };
-
-/** The marker the stop hook leaves when a worker went through after the block limit. */
-export function escapePathOf(stateDirectory: string, issue: string): string {
-  return join(stateDirectory, 'reports', `${issue}.escaped.json`);
-}
 
 const ledgerDirectory = 'documentation/criteria-ledger/';
 
@@ -249,27 +242,21 @@ export function reportProblems(options: {
   head?: string | undefined;
   /** When this worker started, in milliseconds; a report written before it is another worker's. */
   workerStartedAt?: number | undefined;
-  /** The workflow's check: a stop let through after the block limit, or a head it cannot read, fails. */
+  /** The workflow's check: a head it cannot read fails. */
   strict?: boolean;
 }): string[] | undefined {
   const { stem, stateDirectory, briefsDirectory } = options;
   const strict = options.strict === true;
-  const escaped =
-    strict && existsSync(escapePathOf(stateDirectory, stem))
-      ? [
-          `the worker's stop was let through after the block limit without a valid report (${escapePathOf(stateDirectory, stem)})`,
-        ]
-      : [];
   let raw: unknown;
   try {
     raw = JSON.parse(readFileSync(reportPathOf(stateDirectory, stem), 'utf8'));
   } catch {
-    return [`there is no readable report at ${reportPathOf(stateDirectory, stem)}`, ...escaped];
+    return [`there is no readable report at ${reportPathOf(stateDirectory, stem)}`];
   }
   const checked = validateReport(raw);
-  if (!checked.ok) return [...checked.errors, ...escaped];
+  if (!checked.ok) return [...checked.errors];
   const report: WorkerReport = checked.report;
-  const problems: string[] = [...escaped];
+  const problems: string[] = [];
   if (report.issue !== stem) problems.push(`issue is ${stem}, not ${report.issue}`);
   let current: string | undefined;
   try {

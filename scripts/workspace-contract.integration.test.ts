@@ -318,12 +318,8 @@ describe('internal workspace architecture', () => {
   });
   test('validation runs root self-tests once and retains sequential quality and audit gates', async () => {
     const { scripts = {} } = await readManifest('.');
-    // The whole chain runs under one host lock, so a validate keeps its place from lint to audit
-    // instead of rejoining the queue at every stage.
-    const validationChain = scripts['validate:local']?.match(
-      /^bun scripts\/run-exclusively\.ts '([^']+)'$/,
-    );
-    const validationStages = validationChain?.[1]?.split(' && ');
+    // The chain runs its stages directly, in order, from lint to audit.
+    const validationStages = scripts['validate:local']?.split(' && ');
     expect(validationStages).toEqual([
       'bun run lint:root',
       'bun run typecheck:root',
@@ -340,15 +336,12 @@ describe('internal workspace architecture', () => {
       'bun run format:check',
       'bun run audit',
     ]);
-    // The heavy stages queue behind one lock shared by every checkout on the host, so concurrent
-    // sessions stop oversubscribing it with `tsc`, `svelte-check` and oxlint. The stages that only
-    // run tests take no lock: the test slot pool bounds their Bun test workers (COR-2371).
-    for (const stage of ['lint', 'typecheck', 'build']) {
-      expect(scripts[stage], stage).toMatch(/^bun scripts\/run-exclusively\.ts '[^']+'$/);
-    }
-    for (const stage of ['test', 'test:slow:local', 'coverage']) {
-      expect(scripts[stage], stage).toMatch(/^bun scripts\/run-exclusively\.ts --shared '[^']+'$/);
-    }
+    // The stages take no lock and no slot: heavy work runs on a disposable machine or in CI, so
+    // each stage is its command itself (the owner removed the host coordination on 2026-11-29).
+    expect(scripts['coverage']).toBe('turbo run test:coverage');
+    expect(scripts['build']).toBe('turbo run build');
+    expect(scripts['lint']).toBe('bun run lint:root && turbo run lint');
+    expect(scripts['typecheck']).toBe('bun run typecheck:root && turbo run typecheck');
     // The heavy stages run on a Fly.io Sprite by default: each is a wrapper around its local
     // script, which runs only under CI=true (GitHub Actions and the Sprite) or CORVIDAE_RUN_LOCALLY.
     for (const stage of ['test:slow', 'validate', 'harden', 'test:browser:interborough']) {
@@ -356,22 +349,17 @@ describe('internal workspace architecture', () => {
         `bun scripts/sprite-lane.ts --route ${stage} -- bun run ${stage}:local`,
       );
     }
-    expect(scripts['typecheck']).toBe(
-      "bun scripts/run-exclusively.ts 'bun run typecheck:root && turbo run typecheck'",
-    );
     // One turbo run, so the root self-tests and browser fixtures are cached like every package.
-    expect(scripts['test']).toBe(
-      "bun scripts/run-exclusively.ts --shared 'turbo run test:self test test:browser-fixtures'",
-    );
+    expect(scripts['test']).toBe('turbo run test:self test test:browser-fixtures');
     // The development loop. Lint and the type-checks run for the workspaces a change can affect,
     // judged against the default branch (`--affected`). Tests run through `affected-tests.ts`,
     // which selects test files by import graph instead of by package and drives the same Turborepo
     // lanes (`test` for a workspace selected whole or in part, the root self-tests, the browser
     // fixtures, then the serial slow lanes).
-    // `validate` stays the full gate. `check` is the per-pull-request gate, so it runs `--shared`:
-    // parallel sessions run it side by side instead of queueing it behind a full validate.
+    // `validate` stays the full gate. `check` is the per-pull-request gate. Turborepo's `--affected`
+    // compares against `origin/main`, the base `affected-tests.ts` selects test files against.
     expect(scripts['check']).toBe(
-      "bun scripts/run-exclusively.ts --shared 'bun run format:check && bun run lint:root && bun run typecheck:root && turbo run lint typecheck --affected && bun scripts/affected-tests.ts run'",
+      'bun run format:check && bun run lint:root && bun run typecheck:root && TURBO_SCM_BASE=origin/main turbo run lint typecheck --affected && bun scripts/affected-tests.ts run',
     );
     // Enumerated rather than recursive on purpose: `./scripts/**/*.test.ts` also matches
     // `scripts/browser-fixtures`, whose suites need `prepare-manifest.ts` first and run under
@@ -385,19 +373,16 @@ describe('internal workspace architecture', () => {
     expect(scripts['test:self:slow']).toBe(
       'bun scripts/bun-test-selected.ts ./scripts/*.slow.test.ts ./scripts/chef/*.slow.test.ts ./scripts/*.integration.test.ts ./scripts/chef/*.integration.test.ts ./scripts/browser-fixtures/scripts/*.slow.test.ts ./scripts/browser-fixtures/scripts/*.integration.test.ts',
     );
-    expect(scripts['test:slow:local']).toBe(
-      "bun scripts/run-exclusively.ts --shared 'turbo run test:slow test:self:slow --concurrency=1'",
-    );
-    // The browser suites are not part of `validate` (CI's `main` workflow runs it); each holds the
-    // host lock on its own, so it is safe to run alone. Firefox and WebKit projects stay out: those
-    // browsers are not installed on the host.
+    expect(scripts['test:slow:local']).toBe('turbo run test:slow test:self:slow --concurrency=1');
+    // The browser suites are not part of `validate` (CI's `main` workflow runs it). Firefox and
+    // WebKit projects stay out: those browsers are not installed on the host.
     // Interborough's suite runs on a free block of ports and never reuses a server
     // (`applications/interborough/scripts/run-gated-browser-suite.ts`).
     expect(scripts['test:browser:interborough:local']).toBe(
-      "bun scripts/run-exclusively.ts 'bun applications/interborough/scripts/run-gated-browser-suite.ts'",
+      'bun applications/interborough/scripts/run-gated-browser-suite.ts',
     );
     expect(scripts['test:browser:chromium']).toBe(
-      "bun scripts/run-exclusively.ts 'bun scripts/browser-fixtures/scripts/prepare-manifest.ts && bun --bun playwright test --config scripts/browser-fixtures/playwright.config.ts --project=chromium'",
+      'bun scripts/browser-fixtures/scripts/prepare-manifest.ts && bun --bun playwright test --config scripts/browser-fixtures/playwright.config.ts --project=chromium',
     );
     expect(scripts['validate:local']).not.toContain('playwright');
     expect(scripts['validate:local']).not.toContain('test:browser:chromium');
@@ -526,14 +511,14 @@ describe('internal workspace architecture', () => {
       expect(scripts['lint:fix'], directory).toContain('oxlint --deny-warnings --fix');
       if (directory === 'applications/playground') {
         // The playground isolates build-driving test files in fresh Bun processes, so its `test`
-        // script names the runner, and the runner is what must start `bun test`, through the
-        // test slot pool like every wrapper.
+        // script names the runner, and the runner is what must start `bun test`, through
+        // `scripts/run-bun-test.ts` like every wrapper.
         expect(scripts['test'], directory).toBe('bun scripts/run-tests.ts');
         expect(scripts['test:slow'], directory).toBe('bun scripts/run-tests.ts --slow');
         expect(
           await Bun.file(join(root, directory, 'scripts/run-tests.ts')).text(),
           directory,
-        ).toContain('runPooledBunTest({');
+        ).toContain('runBunTestProcess({');
       } else {
         // Fast-lane tests run through the JUnit wrapper, which spawns `bun test`, so the duration
         // ratchet sees every workspace (COR-1499). A direct `bun test` would drop one silently.
@@ -709,7 +694,7 @@ describe('internal workspace architecture', () => {
     const rootManifest = await readManifest('.');
     const scripts = rootManifest.scripts ?? {};
     expect(scripts['release:check']).toBe(
-      "bun scripts/run-exclusively.ts 'turbo run release:check' && bun run check:test-durations",
+      'turbo run release:check && bun run check:test-durations',
     );
     for (const stage of ['validate', 'check', 'lint', 'typecheck']) {
       expect(scripts[stage], stage).not.toMatch(/release:check|documentation|published-exports/);

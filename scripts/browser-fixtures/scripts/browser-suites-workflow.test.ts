@@ -205,7 +205,9 @@ describe('the browser suites workflow', () => {
       const manifest = JSON.parse(readFileSync(resolve(REPOSITORY_ROOT, path), 'utf8'));
       const command =
         manifest.scripts[path === 'package.json' ? 'ci:browser-fixtures' : 'test:browser'];
-      expect(command).toContain('scripts/chef/ci-replay.ts isolated -- bun');
+      expect(command).toMatch(
+        /scripts\/chef\/ci-replay\.ts isolated -- (?:env .+ )?bun --bun playwright test /u,
+      );
     }
   });
 

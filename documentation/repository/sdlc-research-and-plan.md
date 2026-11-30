@@ -92,7 +92,7 @@ The apparently contrary [AGENTS.md efficiency study, v2, March 2026](https://arx
 
 [Meta's predictive test-selection deployment](https://engineering.fb.com/2018/11/21/developer-tools/predictive-test-selection/) reports substantial savings using historical change/test outcomes, while retaining exhaustive testing before deployment. Its high change-level recall does not mean every relevant test was selected or every regression was impossible. We already have graph-based selection; improve and audit that first. Run any more aggressive selector in shadow against full results before allowing it to omit a gate. There is no present justification for building an ML selector.
 
-[FoundationDB's simulation documentation](https://apple.github.io/foundationdb/testing.html) describes reproducible schedules and injected failures, alongside live performance and hardware testing. Adopt the principle narrowly: deterministic event schedules for Chef ownership, retries, cleanup, and partial completion. Corvidae already has [host-session interleaving tests](../../scripts/host-sessions-model.test.ts); extend that pattern instead of building a general simulation platform.
+[FoundationDB's simulation documentation](https://apple.github.io/foundationdb/testing.html) describes reproducible schedules and injected failures, alongside live performance and hardware testing. Adopt the principle narrowly: deterministic event schedules for Chef ownership, retries, cleanup, and partial completion. Prefer small deterministic interleaving tests next to the code they cover over a general simulation platform.
 
 [Turborepo's caching documentation](https://turborepo.dev/docs/crafting-your-repository/caching) makes determinism and known inputs prerequisites for reuse. Corvidae already tests transitive cache inputs and artifact restoration in [task-cache.integration.test.ts](../../scripts/task-cache.integration.test.ts). Preserve valid cached evidence, label it as reused, and invalidate it when a relevant input changes. Recording a candidate SHA is useful provenance; hashing the entire SHA into every task would unnecessarily discard reuse.
 
@@ -184,7 +184,7 @@ Choose one existing ownership or delivery transition. Derive its expected behavi
 
 Acceptance: the intended invariants pass; each named wrong behavior fails for the intended reason; the same event sequence reproduces the same result; at least one real integration check covers the boundary the simulation replaces. No performance deadline substitutes for an invariant, and no assertion is weakened to match the implementation.
 
-Verification: `bun scripts/bun-test.ts scripts/host-sessions-model.test.ts` plus the selected owning test file through `bun scripts/bun-test.ts <test-file>`; focused checks; applicable infrastructure CI. Record the broken-control and repaired results separately.
+Verification: the selected owning test file through `bun scripts/bun-test.ts <test-file>`; focused checks; applicable infrastructure CI. Record the broken-control and repaired results separately.
 
 ### Remove demonstrated orphans and add reachability protection
 

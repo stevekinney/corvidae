@@ -22,9 +22,8 @@
 
 import { parseArgs } from 'node:util';
 
-import { readProcessTable, type ProcessTable } from './bun-test-pool.ts';
 import { ProcessPathsUnavailable, readProcessPaths, type ProcessPaths } from './process-paths.ts';
-import { ancestorsOf } from './run-exclusively.ts';
+import { ancestorsOf, readProcessTable, type ProcessTable } from './process-table.ts';
 import { footprintReader, type FootprintReader } from './test-watchdog.ts';
 
 /** A process older than this is listed even while its parent lives. */
