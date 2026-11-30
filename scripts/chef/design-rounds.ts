@@ -154,7 +154,7 @@ function artifactFile(directory: string, name: string): string {
 }
 
 /** The compare workflow orders the screens and names the files to open for each status. */
-function readReviewImages(diff: string, head: string): string[] {
+function readReviewImages(diff: string, head: string) {
   const directory = realpathSync(diff);
   const path = artifactFile(directory, 'review-input.json');
   const input: unknown = JSON.parse(readFileSync(path, 'utf8'));
@@ -168,7 +168,7 @@ function readReviewImages(diff: string, head: string): string[] {
   if (autoPass !== (screens.length === 0))
     throw new Error('autoPass must be true exactly when screens is empty');
 
-  return screens.flatMap((screen: unknown, index) => {
+  const images = screens.flatMap((screen: unknown, index) => {
     if (!isRecord(screen) || typeof screen['viewport'] !== 'string' || !screen['viewport'].trim())
       throw new Error(`screens[${index}] needs a viewport name`);
     const { viewport, status } = screen;
@@ -185,6 +185,7 @@ function readReviewImages(diff: string, head: string): string[] {
       return artifactFile(directory, name);
     });
   });
+  return { beforeSha, images };
 }
 
 function isReviewStatus(status: unknown): status is keyof typeof REVIEW_IMAGES {
@@ -268,13 +269,13 @@ export async function runRounds(
   const head = requireOption(parsed, 'head').toLowerCase();
   if (!/^[0-9a-f]{7,40}$/.test(head))
     throw new UsageError('--head must be a commit SHA of 7 to 40 hexadecimal digits.');
-  let images: string[] | undefined;
+  let comparison: ReturnType<typeof readReviewImages> | undefined;
   let problem: string | undefined;
   if (diff === undefined) {
     problem = coverageProblem(capture);
   } else {
     try {
-      images = readReviewImages(capture, head);
+      comparison = readReviewImages(capture, head);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       problem = `${join(capture, 'review-input.json')}: ${message}`;
@@ -287,6 +288,7 @@ export async function runRounds(
       { branch, counted: false, reason: problem },
       `Design round not counted and not dispatchable: ${problem}.`,
     );
+  const images = comparison?.images;
   if (images?.length === 0)
     return report(
       json,
@@ -304,6 +306,15 @@ export async function runRounds(
     const file = readRounds(path);
     const rounds = roundsOf(file, branch);
     const seen = rounds.rounds.findIndex((round) => round.head === head);
+    const roundIndex = seen < 0 ? rounds.rounds.length : seen;
+    if (
+      comparison &&
+      roundIndex === ROUND_LIMIT - 1 &&
+      comparison.beforeSha !== rounds.rounds[0]?.head
+    ) {
+      const reason = `review-input.json beforeSha must match the first reviewed head ${rounds.rounds[0]?.head} for a narrow look`;
+      return report(json, 1, { branch, counted: false, reason }, reason);
+    }
     if (seen >= 0)
       return report(
         json,

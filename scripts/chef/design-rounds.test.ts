@@ -225,8 +225,8 @@ const added = {
   diff: null,
 };
 
-function comparison(input?: string): string {
-  const directory = join(sandbox, 'design-review-compare-42');
+function comparison(input?: string, name = 'design-review-compare-42'): string {
+  const directory = join(sandbox, name);
   mkdirSync(directory);
   if (input !== undefined) writeFileSync(join(directory, 'review-input.json'), input);
   return directory;
@@ -417,5 +417,50 @@ describe('design-rounds dispatch from a comparison', () => {
     const narrow = await dispatch('chef/a', capture('second', complete), narrowHead);
     expect(narrow.output).toContain('narrow look');
     expect(await codeOf('chef/a', capture('third', complete))).toBe(1);
+  });
+
+  test('requires a comparison from the first reviewed head for a narrow correction', async () => {
+    const correctedHead = 'c'.repeat(40);
+    const other = {
+      ...added,
+      viewport: 'screens/still-added.png',
+      after: 'changed/still-added/after.png',
+    };
+    const first = comparison(reviewInput([added, other]), 'first-comparison');
+    for (const screen of [added, other]) writeImage(join(first, screen.after));
+    expect((await dispatchDiff(first)).code).toBe(0);
+    const state = join(stateDirectory, 'design-rounds.json');
+    const original = readFileSync(state);
+    const againstMain = comparison(
+      reviewInput([added, other], { afterSha: correctedHead }),
+      'against-main',
+    );
+    for (const screen of [added, other]) writeImage(join(againstMain, screen.after));
+    const broad = await dispatchDiff(againstMain, [], correctedHead);
+    expect(broad.code).toBe(1);
+    expect(broad.output).toContain(afterSha);
+    expect(readFileSync(state)).toEqual(original);
+
+    const changed = {
+      ...added,
+      status: 'changed',
+      before: 'changed/added/before.png',
+      diff: 'changed/added/diff.png',
+    };
+    const narrow = comparison(
+      reviewInput([changed], { beforeSha: afterSha, afterSha: correctedHead }),
+      'narrow',
+    );
+    for (const image of [changed.before, changed.after, changed.diff])
+      writeImage(join(narrow, image));
+    expect(await dispatchDiff(narrow, [], correctedHead)).toEqual({
+      code: 0,
+      output: [changed.before, changed.after, changed.diff]
+        .map((image) => join(realpathSync(narrow), image))
+        .join('\n'),
+    });
+    expect((await dispatchDiff(againstMain, [], correctedHead)).code).toBe(1);
+    const repeat = await dispatchDiff(narrow, ['--json'], correctedHead);
+    expect(JSON.parse(repeat.output)).toMatchObject({ round: 2, counted: false, repeat: true });
   });
 });
