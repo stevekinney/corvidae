@@ -374,6 +374,8 @@ test('/workflows: Starts stays visible and removable when no workflows match (60
       trigger: { kind: 'signal', name: 'only-manual-starts' },
     })),
   }));
+  const touch = await page.context().newCDPSession(page);
+  await touch.send('Emulation.setTouchEmulationEnabled', { enabled: true });
   await openWorkflows(page, 320);
   const main = page.locator('main');
   await main.getByRole('button', { name: 'Filter' }).click();
@@ -397,6 +399,32 @@ test('/workflows: Starts stays visible and removable when no workflows match (60
   expect(appliedBox.x + appliedBox.width).toBeLessThanOrEqual(320);
   expect(removeBox.x).toBeGreaterThanOrEqual(0);
   expect(removeBox.x + removeBox.width).toBeLessThanOrEqual(320);
+  const contactOwners = await remove.evaluate(
+    (removeButton, { appliedBox, removeBox }) => {
+      const trigger = removeButton
+        .closest('.cinder-filter-bar__chip')
+        ?.querySelector<HTMLButtonElement>('button.cinder-filter-bar__chip-trigger');
+      const buttonAt = (x: number, y: number) => document.elementFromPoint(x, y)?.closest('button');
+      const removeCenterY = removeBox.y + removeBox.height / 2;
+      return {
+        coarse: window.matchMedia('(any-pointer: coarse)').matches,
+        triggerTrailingEdge:
+          buttonAt(appliedBox.x + appliedBox.width - 0.5, appliedBox.y + appliedBox.height / 2) ===
+          trigger,
+        removeNearEdge: buttonAt(removeBox.x + 0.5, removeCenterY) === removeButton,
+        removeOuterEdge: buttonAt(removeBox.x + 43.5, removeCenterY) === removeButton,
+        removeTop: buttonAt(removeBox.x + 1, removeCenterY - 21.5) === removeButton,
+        removeBottom: buttonAt(removeBox.x + 1, removeCenterY + 21.5) === removeButton,
+      };
+    },
+    { appliedBox, removeBox },
+  );
+  expect(contactOwners.coarse).toBe(true);
+  expect(contactOwners.triggerTrailingEdge).toBe(true);
+  expect(contactOwners.removeNearEdge).toBe(true);
+  expect(contactOwners.removeOuterEdge).toBe(true);
+  expect(contactOwners.removeTop).toBe(true);
+  expect(contactOwners.removeBottom).toBe(true);
   await captureForDesignReview(page, {
     route: '/workflows',
     state: 'Starts filtered to nothing',

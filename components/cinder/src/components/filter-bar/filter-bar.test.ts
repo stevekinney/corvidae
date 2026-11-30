@@ -1255,17 +1255,20 @@ describe('FilterBar styles', () => {
     expect(filterBarCss).toMatch(/> \.cinder-select__prefix \{\s*order: 1;/);
   });
 
-  test('choice-chip trigger and remove actions keep a 44px touch contact without growing the face', () => {
+  test('choice-chip trigger and remove actions keep separate 44px touch contacts without growing the face', () => {
     expect(filterBarCss).toMatch(
       /@media \(any-pointer: coarse\) \{[\s\S]*?\.cinder-filter-bar__chip-trigger,[\s\S]*?\.cinder-filter-bar__chip-remove \{\s*position: relative;/,
     );
-    expect(filterBarCss).toContain('.cinder-filter-bar__chip-trigger::before,');
-    expect(filterBarCss).toContain('.cinder-filter-bar__chip-remove::before {');
+    expect(filterBarCss).toContain('button.cinder-filter-bar__chip-trigger::before {');
+    expect(filterBarCss).toContain('button.cinder-filter-bar__chip-remove::before {');
     expect(filterBarCss).toContain(
       'inset-block: min(0px, calc((100% - var(--cinder-touch-target-min)) / 2));',
     );
     expect(filterBarCss).toContain(
-      'inset-inline: min(0px, calc((100% - var(--cinder-touch-target-min)) / 2));',
+      'inset-inline-start: min(0px, calc(100% - var(--cinder-touch-target-min)));',
+    );
+    expect(filterBarCss).toContain(
+      'inset-inline-end: min(0px, calc(100% - var(--cinder-touch-target-min)));',
     );
     expect(filterBarCss).not.toContain('min-block-size: var(--cinder-touch-target-min)');
   });
