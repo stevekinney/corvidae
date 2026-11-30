@@ -20,6 +20,7 @@ const { values } = parseArgs({
     'storage-version': { type: 'string' },
     'storage-postgres-version': { type: 'string' },
     'credentials-version': { type: 'string' },
+    'hoard-version': { type: 'string' },
     'backchannel-version': { type: 'string' },
     'backchannel-svelte-version': { type: 'string' },
     'cinder-version': { type: 'string' },
@@ -41,6 +42,7 @@ const library = z
     'connected-apps',
     'conversationalist',
     'credentials',
+    'hoard',
     'mcp',
     'operative',
     'storage',
@@ -66,6 +68,11 @@ if (
     '@lostgradient/storage',
     versionSchema.parse(values['storage-version']),
   );
+}
+// Bungalow hands Hoard's object operations and presigners to its callers, so one copy of Hoard's
+// types is shared: Bungalow takes the published Hoard exactly and never inlines it.
+if (library === 'bungalow') {
+  publicWorkspaceVersions.set('@lostgradient/hoard', versionSchema.parse(values['hoard-version']));
 }
 // Backchannel, its bindings and its MCP mount form one chain: each takes the published version of
 // the package beneath it exactly, and never inlines it.

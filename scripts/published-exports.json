@@ -129,6 +129,14 @@
         }
       }
     },
+    "@lostgradient/hoard": {
+      "exports": {
+        ".": {
+          "types": "./dist/index.d.ts",
+          "default": "./dist/index.js"
+        }
+      }
+    },
     "@lostgradient/credentials": {
       "exports": {
         "./api-keys": {

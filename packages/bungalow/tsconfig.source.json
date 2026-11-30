@@ -16,5 +16,6 @@
     "**/*.test-support.ts",
     "**/*.test-d.ts",
     "**/*.bench.ts"
-  ]
+  ],
+  "references": [{ "path": "../cryptography/tsconfig.source.json" }]
 }
