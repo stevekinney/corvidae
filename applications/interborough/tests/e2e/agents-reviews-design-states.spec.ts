@@ -758,8 +758,14 @@ for (const width of REVIEW_STATUS_WIDTHS) {
 
       try {
         await page.goto('/reviews');
-        await expect(page.getByRole('radio', { name: /^Waiting\s*,\s*0$/ })).toBeVisible();
-        await expect(page.getByRole('radio', { name: /^Done\s*,\s*12$/ })).toBeVisible();
+        if (width < 640) {
+          // At phone width FilterBar collapses the segments into its Status combobox; its current
+          // value is the visible Waiting count until the recovery link opens Done.
+          await expect(page.getByRole('combobox', { name: 'Status' })).toContainText('Waiting 0');
+        } else {
+          await expect(page.getByRole('radio', { name: /^Waiting\s*,\s*0$/ })).toBeVisible();
+          await expect(page.getByRole('radio', { name: /^Done\s*,\s*12$/ })).toBeVisible();
+        }
         // Capture the shared Waiting-empty state before the candidate-only recovery assertion, so
         // an absent link still leaves the comparable empty screen for the design review.
         await captureForDesignReview(page, {
@@ -774,10 +780,14 @@ for (const width of REVIEW_STATUS_WIDTHS) {
         await expect(past).toHaveCSS('text-decoration-line', 'underline');
         await past.focus();
         await past.press('Enter');
-        await expect(page).toHaveURL(/\/reviews\?tab=done$/);
-        await expect(
-          page.getByRole('radio', { name: /^Done\s*,\s*12$/, checked: true }),
-        ).toBeVisible();
+        await expect.poll(() => new URL(page.url()).searchParams.get('tab')).toBe('done');
+        if (width < 640) {
+          await expect(page.getByRole('combobox', { name: 'Status' })).toContainText('Done 12');
+        } else {
+          await expect(
+            page.getByRole('radio', { name: /^Done\s*,\s*12$/, checked: true }),
+          ).toBeVisible();
+        }
         await expect(page.locator('[data-review-row]')).toHaveCount(12);
       } finally {
         await page.unrouteAll({ behavior: 'wait' });
