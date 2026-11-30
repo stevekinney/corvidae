@@ -325,7 +325,9 @@ export function mountCatalog<Host>(options: CatalogOptions<Host>) {
           if (rootResourcePath !== undefined) {
             if (url.pathname === rootResourcePath && arrival?.root === true)
               return protectedHttp(request);
-            if (url.pathname === '/mcp' || url.pathname === rootResourcePath)
+            // Under the mount only the retired `<base><basePath>/mcp` is refused; any other path,
+            // including one that equals `rootResourcePath`, is a catalog route and falls through.
+            if (url.pathname === '/mcp' && arrival?.root !== true)
               return new Response('Not found', { status: 404 });
           } else if (url.pathname === '/mcp') {
             url.pathname = resourcePath;

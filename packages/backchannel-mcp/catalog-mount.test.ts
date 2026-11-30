@@ -831,6 +831,29 @@ test('keeps the JSON-RPC route working when MCP is served at the root', async ()
   }
 });
 
+test('keeps a catalog route that shares the root MCP path working under the mount', async () => {
+  // A prefix-stripped `/app/api/jsonrpc` reaches the mount as `/jsonrpc` with `root: false`, so a
+  // root path of `/jsonrpc` must not shadow the catalog's own JSON-RPC route.
+  const app = await rootModeApplication('/jsonrpc');
+  try {
+    const response = await app.fetch(
+      new Request('https://equipment.example/app/api/jsonrpc', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'equipment.lookup', params: {} }),
+      }),
+    );
+    expect(response.status).toBe(200);
+    expect(await response.json().then((result) => result.result)).toEqual({ name: 'Camera' });
+    const resource = await app.fetch(
+      new Request('https://equipment.example/jsonrpc', { method: 'POST' }),
+    );
+    expect(resource.status).toBe(401);
+  } finally {
+    await app.dispose();
+  }
+});
+
 test('serves the default MCP resource through createApplication when no path is given', async () => {
   const app = await rootModeApplication(undefined);
   try {
