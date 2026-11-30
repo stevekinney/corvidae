@@ -322,15 +322,17 @@ export function planSteps(input: PlanInput): PlannedStep[] {
       name: 'prettier',
       command: ['bunx', 'prettier', '--check', '--ignore-unknown', ...input.existing],
     });
-  const rootChange = input.changed.some(
+  const rootTypecheck = input.changed.some(
     (path) =>
-      touchesRootTypecheck(path) ||
-      path.startsWith('.github/') ||
-      path.startsWith('configuration/'),
+      touchesRootTypecheck(path) &&
+      !(input.pullRequest === true && !path.includes('/') && path.endsWith('.md')),
   );
+  const rootChange =
+    rootTypecheck ||
+    input.changed.some((path) => path.startsWith('.github/') || path.startsWith('configuration/'));
   if (input.pullRequest !== true || rootChange)
     steps.push({ name: 'lint:root', command: ['bun', 'run', 'lint:root'] });
-  if (input.changed.some(touchesRootTypecheck))
+  if (rootTypecheck)
     steps.push({
       name: 'typecheck:root',
       command: [...pooled(1), 'bun', 'run', 'typecheck:root'],

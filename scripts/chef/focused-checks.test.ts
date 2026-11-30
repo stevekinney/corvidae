@@ -539,6 +539,14 @@ describe('runChecks', () => {
     expect(result.output).toContain('pending broader obligation: lint:root on the pull request');
   });
 
+  test('keeps root Markdown edits focused on the pull request route', () => {
+    const changed = ['README.md', 'MIGRATION.md', 'AGENTS.md'];
+    expect(
+      planSteps({ ...planInput(changed), pullRequest: true }).map((step) => step.name),
+    ).toEqual(['prettier']);
+    expect(names(changed)).toEqual(['prettier', 'lint:root', 'typecheck:root']);
+  });
+
   test('keeps local root lint for CI and root tooling changes even on the PR route', () => {
     for (const path of [
       'scripts/chef/a.ts',
