@@ -30,7 +30,7 @@
   let { contextId, runId, task = undefined }: RunSendMessageProps = $props();
 
   const copy = RUN_DETAIL_COPY.sendMessage;
-  // hidden-label-allowed: the bar's placeholder says Send a message, and a docked bar draws no label above its field
+  // hidden-label-allowed: a docked bar keeps its field label available to assistive technology.
   const hiddenLabel = { labelVisible: false } as const;
   let text = $state('');
   // One identifier for each message written: sending it again after a failure that may have reached
@@ -78,7 +78,7 @@
       bind:value={text}
       label={copy.field}
       {...hiddenLabel}
-      placeholder={copy.field}
+      placeholder={copy.placeholder}
       autocomplete="off"
     />
     {#snippet actions()}

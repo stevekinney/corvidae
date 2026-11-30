@@ -96,9 +96,25 @@ describe('the Send a message bar', () => {
     (stub?.callsTo('bureau.contexts.input') ?? []).map((call) => call.params);
 
   async function send(view: ReturnType<typeof mount>, text: string): Promise<void> {
-    await fireEvent.input(view.getByPlaceholderText('Send a message'), { target: { value: text } });
-    await fireEvent.click(view.getByRole('button', { name: 'Send' }));
+    await fireEvent.input(
+      view.getByPlaceholderText('Add context the agent will see on its next step'),
+      {
+        target: { value: text },
+      },
+    );
+    await fireEvent.click(view.getByRole('button', { name: 'Send a message' }));
   }
+
+  test('explains the next-step context while retaining the Send a message field label', () => {
+    const view = mount();
+
+    expect(view.getByRole('textbox', { name: 'Send a message' }).getAttribute('placeholder')).toBe(
+      'Add context the agent will see on its next step',
+    );
+    expect(view.getByRole('button', { name: 'Send a message' }).hasAttribute('disabled')).toBe(
+      true,
+    );
+  });
 
   test('sends the words into the run’s session and empties the field', async () => {
     const view = mount();
@@ -115,7 +131,13 @@ describe('the Send a message bar', () => {
       input: { payload: 'Also check order 4473' },
     });
     await waitFor(() =>
-      expect((view.getByPlaceholderText('Send a message') as HTMLInputElement).value).toBe(''),
+      expect(
+        (
+          view.getByPlaceholderText(
+            'Add context the agent will see on its next step',
+          ) as HTMLInputElement
+        ).value,
+      ).toBe(''),
     );
   });
 
@@ -133,7 +155,9 @@ describe('the Send a message bar', () => {
   test('keeps Send off until there are words', () => {
     const view = mount();
 
-    expect(view.getByRole('button', { name: 'Send' }).hasAttribute('disabled')).toBe(true);
+    expect(view.getByRole('button', { name: 'Send a message' }).hasAttribute('disabled')).toBe(
+      true,
+    );
   });
 
   test('holds Cancel run beside Send, and pressing it sends no message (rows 06b, 54l)', async () => {
@@ -145,9 +169,12 @@ describe('the Send a message bar', () => {
         task: taskFixture({ id: 'run-1', kind: 'chat', status: 'working' }),
       },
     } as never);
-    await fireEvent.input(view.getByPlaceholderText('Send a message'), {
-      target: { value: 'Words typed but not sent' },
-    });
+    await fireEvent.input(
+      view.getByPlaceholderText('Add context the agent will see on its next step'),
+      {
+        target: { value: 'Words typed but not sent' },
+      },
+    );
     const cancel = view.getByRole('button', { name: 'Cancel run' });
     expect(cancel.getAttribute('type')).toBe('button');
     await fireEvent.click(cancel);
@@ -167,7 +194,7 @@ describe('the Send a message bar', () => {
     await waitFor(() => expect(inputsSent()).toHaveLength(1));
     await waitFor(() => expect(answers).toBe(1));
     // The same words, sent again, are the input the Bureau may already hold.
-    await fireEvent.click(view.getByRole('button', { name: 'Send' }));
+    await fireEvent.click(view.getByRole('button', { name: 'Send a message' }));
     await waitFor(() => expect(inputsSent()).toHaveLength(2));
     const [first, second] = inputsSent().map((params) =>
       Reflect.get(params['input'] as object, 'id'),
