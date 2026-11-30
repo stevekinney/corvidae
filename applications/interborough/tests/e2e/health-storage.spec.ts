@@ -19,7 +19,7 @@ import { dirname } from 'node:path';
 import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
 import { formatBytes } from '../../src/lib/format/index.ts';
 import type { HostPaths } from '../../src/lib/host-paths.ts';
-import { captureForDesignReview } from './design-review-capture.ts';
+import { captureForDesignReview, captureOpenMenuForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
 import { readBoxes } from './read-boxes.ts';
@@ -1532,7 +1532,7 @@ test('COR-2023 Storage delete failure stays open and retries at 1280px', async (
     await expect(page.getByRole('group', { name: 'Notification' })).toHaveCount(0);
     await expect(dialog.getByRole('alert')).not.toContainText('Nothing was removed');
     expect(await storedText(request, BANNER)).toBe(BANNER_VALUE);
-    await captureForDesignReview(page, {
+    await captureOpenMenuForDesignReview(page, {
       route: '/health/storage',
       state: 'COR-2023-storage-delete-failed-confirmation',
       source: SOURCE,
