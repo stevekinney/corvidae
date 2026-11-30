@@ -197,6 +197,6 @@ export async function openStatesChat(
   await open(page, `/chats/${thread}`, now);
   await expect(page.locator('[data-view="chat"]')).toHaveAttribute('data-state', 'ready');
   // A turn's steps are drawn once their group is open; the board's frames read them open.
-  await expandToolCalls(page);
+  if (JSON.stringify(messagesOf(chat)).includes('"toolCalls"')) await expandToolCalls(page);
   return explanationRunId === undefined ? {} : { failedRunId: explanationRunId };
 }
