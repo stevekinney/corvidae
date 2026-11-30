@@ -79,6 +79,16 @@
     flex-wrap: wrap;
   }
 
+  /* A selected choice chip is deliberately kept in the medium form so its remove control remains
+   * available. On a narrow phone it cannot share a line with the status select, so it takes the
+   * next line instead of being clipped beyond the viewport. Unselected chips still fit beside the
+   * select; the search control remains available at the end of the wrapped line. */
+  @container cinder-filter-bar (max-inline-size: 24rem) {
+    .cinder-filter-bar[data-cinder-layout='medium'] .cinder-filter-bar__row {
+      flex-wrap: wrap;
+    }
+  }
+
   .cinder-filter-bar[data-cinder-layout='narrow']
     .cinder-filter-bar__row
     > .cinder-form-field.cinder-filter-bar__segments-select {
@@ -208,6 +218,35 @@
     padding-inline: var(--cinder-space-2);
     border-start-end-radius: var(--cinder-radius-full);
     border-end-end-radius: var(--cinder-radius-full);
+  }
+
+  /* Choice chips keep their compact painted face on touch. Their two independent actions still
+   * each reach the shared 44px contact floor through an invisible hit area, rather than making a
+   * dense filter row taller or letting the remove action become a narrow icon target. */
+  @media (any-pointer: coarse) {
+    .cinder-filter-bar__chip-trigger,
+    .cinder-filter-bar__chip-remove {
+      position: relative;
+    }
+
+    .cinder-filter-bar__chip-trigger::before,
+    .cinder-filter-bar__chip-remove::before {
+      content: '';
+      position: absolute;
+      inset-block: min(0px, calc((100% - var(--cinder-touch-target-min)) / 2));
+    }
+
+    /* The actions abut inside one chip. Grow them only toward their respective outer edges so
+     * the remove target cannot steal the visible trailing edge of the chip trigger. */
+    button.cinder-filter-bar__chip-trigger::before {
+      inset-inline-start: min(0px, calc(100% - var(--cinder-touch-target-min)));
+      inset-inline-end: 0;
+    }
+
+    button.cinder-filter-bar__chip-remove::before {
+      inset-inline-start: 0;
+      inset-inline-end: min(0px, calc(100% - var(--cinder-touch-target-min)));
+    }
   }
 
   @media (hover: hover) {

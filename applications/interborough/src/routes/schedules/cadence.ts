@@ -200,6 +200,11 @@ const CINDER_INTERVAL_UNIT_MS: Readonly<Record<ScheduleIntervalUnit, number>> = 
   hours: 3_600_000,
 };
 
+/** Reads an interval amount in its chosen unit, including the number for an elapsed offset. */
+export function intervalAmount(count: number, unit: ScheduleIntervalUnit): string {
+  return `${count} ${count === 1 ? unit.slice(0, -1) : unit}`;
+}
+
 /**
  * Converts a Cinder `ScheduleBuilder` value into the spec Weft's
  * `weft.schedules.create`/`weft.schedules.update` operations accept

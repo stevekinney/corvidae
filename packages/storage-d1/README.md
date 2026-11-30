@@ -3,10 +3,35 @@
 `D1Storage` is a durable `Storage` adapter over a Cloudflare D1 binding. Run `migrate()` before using it; the migration is idempotent and safe on every Worker start.
 
 ```ts
-import { D1Storage, migrate } from '@lostgradient/storage-d1';
+import { D1Storage, migrate, type D1Database } from '@lostgradient/storage-d1';
+
+declare const env: { DB: D1Database };
 
 await migrate(env.DB);
 const storage = new D1Storage(env.DB);
+```
+
+`migrate()` stays available for an application that creates its tables at run time. It runs every exported migration, so it and a migration pipeline always build the same schema.
+
+## Migrations
+
+A Worker that applies its schema through Wrangler and a release pipeline, instead of from inside the application, needs the SQL as files. The package exports the schema as versioned migrations: `migrations` is a deeply frozen, ordered list of `{ version, name, statements }`, `D1Migration` is its element type, and `migrationSql(migration)` renders one migration as the text of a migration file, each statement terminated by `;` and joined by a newline. Every statement is idempotent (`IF NOT EXISTS`), so a database that `migrate()` already created is already at version 1.
+
+A published migration is never edited. A schema change is a new version, which is a new file, because a pipeline's tracking table records which versions it has applied. The package pins every released version's SQL in a test.
+
+This script writes one Wrangler migration file per version, named `000N_storage_d1_<name>.sql`, and never rewrites a file that already exists:
+
+```ts
+import { migrationSql, migrations } from '@lostgradient/storage-d1';
+
+const directory = 'migrations';
+
+for (const migration of migrations) {
+  const prefix = String(migration.version).padStart(4, '0');
+  const path = `${directory}/${prefix}_storage_d1_${migration.name}.sql`;
+  if (await Bun.file(path).exists()) continue;
+  await Bun.write(path, `${migrationSql(migration)}\n`);
+}
 ```
 
 ## Persisted format

@@ -287,6 +287,15 @@
   }
 
   /* Content under the options that stays put while they scroll: "No match? Create one". */
+  /* The line under a list the cap shortened: how many are shown, and how to see the rest. */
+  .cinder-combobox__cap-note {
+    flex: none;
+    padding: var(--cinder-space-2) var(--cinder-space-2) var(--cinder-space-1);
+    font-size: var(--cinder-text-xs);
+    line-height: var(--cinder-leading-snug);
+    color: var(--cinder-text-muted);
+  }
+
   .cinder-combobox__footer {
     flex: none;
     margin-block-start: var(--cinder-space-1);

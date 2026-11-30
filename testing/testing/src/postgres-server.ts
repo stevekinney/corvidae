@@ -245,6 +245,53 @@ async function runPostgresCommand(command: string[]): Promise<void> {
   if (status !== 0) throw new Error(`${command[0]} exited ${status}: ${output}\n${error}`);
 }
 
+/** A pooled connection as {@link trackPostgresPool} sees it: one that says when it has closed. */
+export interface PostgresTestPoolClient {
+  once(event: 'end', listener: () => void): unknown;
+}
+
+/** The part of a `pg` `Pool` {@link trackPostgresPool} needs: its `connect` event and `end`. */
+export interface PostgresTestPool {
+  on(event: 'connect', listener: (client: PostgresTestPoolClient) => void): unknown;
+  end(): Promise<void>;
+}
+
+/** A pool whose `end` (and disposal) resolves only once every connection it opened has closed. */
+export interface TrackedPostgresPool<Pool extends PostgresTestPool> extends AsyncDisposable {
+  readonly pool: Pool;
+  end(): Promise<void>;
+}
+
+/**
+ * Track the connections of a `pg` pool a live suite opens itself, so ending it waits for them.
+ *
+ * `pg`'s `Pool#end()` resolves once it has asked each idle client to end, which only sends the
+ * terminate message; the sockets close afterwards. A suite that stops its disposable cluster right
+ * after (`afterAll` disposing the database) races those sockets, and a client the server terminates
+ * first receives 57P01, "terminating connection due to administrator command", with no error
+ * listener left, so Bun fails the file with an unhandled error between tests and no failed test.
+ * `PostgresStorage` guards its own pool the same way (COR-2004); this is that guard for the pools
+ * the tests open beside it. Wrap the pool as it is constructed, before its first query, so no
+ * connection is opened untracked.
+ */
+export function trackPostgresPool<Pool extends PostgresTestPool>(
+  pool: Pool,
+): TrackedPostgresPool<Pool> {
+  const closing = new Set<Promise<void>>();
+  pool.on('connect', (client) => {
+    const closed = new Promise<void>((resolve) => {
+      client.once('end', resolve);
+    });
+    closing.add(closed);
+    void closed.then(() => closing.delete(closed));
+  });
+  const end = async () => {
+    await pool.end();
+    await Promise.all(closing);
+  };
+  return { pool, end, [Symbol.asyncDispose]: end };
+}
+
 async function availablePort(): Promise<number> {
   const listener = createServer();
   await new Promise<void>((resolve, reject) => {

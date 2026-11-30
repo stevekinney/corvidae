@@ -316,6 +316,25 @@ describe('workflow scripts', () => {
     expect(branch.result[0]?.evidenceRequest?.['route']).toBe('branch');
   });
 
+  test.each(['branch', 'pull-request'] as const)(
+    'uses the %s focused checks for verification and correction',
+    async (route) => {
+      const delivery = await runDelivery(
+        { preparedBriefs: { 'COR-7': briefRecord('COR-7', { route }) } },
+        { review: { status: 'departures', departures: ['a defect'] } },
+      );
+      const checks = delivery.calls.filter(
+        (call) => call.label.startsWith('checks') || call.label.startsWith('correct'),
+      );
+      expect(checks).toHaveLength(3);
+      const command =
+        route === 'pull-request'
+          ? '`bun scripts/chef/focused-checks.ts --pull-request`'
+          : '`bun scripts/chef/focused-checks.ts`';
+      for (const call of checks) expect(call.prompt).toContain(command);
+    },
+  );
+
   test('a brief that names no delivery route dispatches no worker', async () => {
     for (const route of [undefined, 'merge']) {
       const delivery = await runDelivery({
@@ -543,6 +562,42 @@ describe('workflow scripts', () => {
     expect(unverifiable.result[0]?.evidenceRequest?.['review']).toMatchObject({
       unverifiable: ['AC4: needs a browser'],
     });
+  });
+
+  test.each([
+    ['with prior evidence', 'tmp/chef/first-review.md'],
+    ['without prior evidence', undefined],
+  ])('scopes a correction review %s', async (_, evidencePath) => {
+    const delivery = await runDelivery(
+      {},
+      {
+        review: (count: number) =>
+          count === 1
+            ? {
+                status: 'departures',
+                departures: ['AC1 is unmet'],
+                unverifiable: ['AC2 needs a browser'],
+                evidencePath,
+              }
+            : { status: 'conforms', departures: [], evidencePath: 'tmp/chef/second-review.md' },
+        checks: (count: number) => ({ exitCode: 0, line: 'ok', head: head(count) }),
+      },
+    );
+    const prompts = delivery.calls
+      .filter((call) => call.label.startsWith('review'))
+      .map((call) => call.prompt);
+    expect(prompts).toHaveLength(2);
+    expect(prompts[0]).toContain(`git diff ${dispatchBase}...abc`);
+    expect(prompts[1]).toContain(`git diff ${dispatchBase}...def`);
+    if (evidencePath !== undefined) {
+      expect(prompts[1]).toContain('git merge-base --is-ancestor abc def');
+      expect(prompts[1]).toContain('git diff abc...def');
+      expect(prompts[1]).toContain(evidencePath);
+      expect(prompts[1]).toContain('AC1 is unmet');
+      expect(prompts[1]).toContain('AC2 needs a browser');
+    } else {
+      expect(prompts[1]).not.toContain('git diff abc...def');
+    }
   });
 
   test('a local approval without an evidence reference cannot start discretionary CI', async () => {

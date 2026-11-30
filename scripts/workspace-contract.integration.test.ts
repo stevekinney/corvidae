@@ -121,6 +121,7 @@ const expectedWorkspaceNames = new Set([
   '@lostgradient/plugin-inspectors',
   '@lostgradient/plugin-ollama',
   '@lostgradient/plugin-openai',
+  '@lostgradient/plugin-openrouter',
   '@lostgradient/plugin-typesafe',
   '@lostgradient/plugin-voyage',
   '@lostgradient/plugin-workspace',

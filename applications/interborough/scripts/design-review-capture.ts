@@ -610,7 +610,12 @@ export async function captureDesignReview(
     );
     return 0;
   }
-  const runs: { scheme: Scheme; exitCode: number; ranNothing: string[] }[] = [];
+  const runs: {
+    scheme: Scheme;
+    exitCode: number;
+    ranNothing: string[];
+    emptySelection?: true;
+  }[] = [];
   const failedWitnesses: CaptureManifest['witnesses'][number][] = [];
   // The witnesses capture into their own directory, run by run: a broad run's frame of the same
   // slug would otherwise overwrite the one the targets were checked against, and an earlier run's
@@ -670,6 +675,7 @@ export async function captureDesignReview(
   for (const scheme of options.narrow ? [] : options.schemes) {
     // The JSON report says how many tests each specification ran, so one that ran none is named.
     const report = join(options.out, `playwright-${scheme}.json`);
+    await rm(report, { force: true });
     const command = [
       'bun',
       'scripts/run-gated-browser-suite.ts',
@@ -697,7 +703,19 @@ export async function captureDesignReview(
         `design review: ${specification} ran no test in ${scheme}; its titles may not name the route the filter asks for\n`,
       );
     }
-    runs.push({ scheme, exitCode, ranNothing });
+    const reportError = written?.errors?.[0]?.message;
+    const emptySelection =
+      options.shard !== undefined &&
+      options.grep !== undefined &&
+      exitCode === 1 &&
+      ranNothing.length === 0 &&
+      Array.isArray(written?.suites) &&
+      written.suites.length === 0 &&
+      Array.isArray(written.errors) &&
+      written.errors.length === 1 &&
+      typeof reportError === 'string' &&
+      reportError.split(/\r?\n/, 1)[0] === 'Error: No tests found.';
+    runs.push({ scheme, exitCode, ranNothing, ...(emptySelection ? { emptySelection } : {}) });
   }
   // A narrow run's captures are its witness frames; a broad run's are the plan's.
   const captures = await captureCount(options.narrow ? witnessDirectory : options.out);
@@ -717,7 +735,7 @@ export async function captureDesignReview(
     specifications: options.specifications,
     grep: options.grep ?? null,
     runs,
-    clean: runs.every((run) => run.exitCode === 0) && !ranNothing,
+    clean: runs.every((run) => run.exitCode === 0 || run.emptySelection === true) && !ranNothing,
     geometry,
     ...(coverage === undefined ? {} : { coverage }),
   };
@@ -731,10 +749,9 @@ export async function captureDesignReview(
     `design review: ${captures} captures in ${options.out}${summary.clean ? '' : ' (a specification failed; see summary.json)'}\n`,
   );
   if (captures > 0 && !ranNothing) return (coverage?.complete ?? true) ? 0 : 1;
-  // A shard of a filtered run may hold none of the tests the filter matches (Playwright says "No
-  // tests found" and exits 1). Its exit codes are in `summary.json`; whether the run captured
-  // anything at all is the merge's verdict.
-  if (options.shard !== undefined && options.grep !== undefined && captures === 0) return 0;
+  // An empty selection is expected only when Playwright reported it. The merge still requires
+  // captures from the run as a whole.
+  if (runs.length > 0 && runs.every((run) => run.emptySelection === true)) return 0;
   return 1;
 }
 
@@ -847,10 +864,15 @@ async function coverageOf(
   };
 }
 
+interface CaptureReport {
+  readonly suites?: ReportSuite[];
+  readonly errors?: { readonly message?: unknown }[];
+}
+
 /** Playwright's JSON report, or `undefined` when the run wrote none. */
-async function readReport(path: string): Promise<{ suites?: ReportSuite[] } | undefined> {
+async function readReport(path: string): Promise<CaptureReport | undefined> {
   try {
-    return JSON.parse(await readFile(path, 'utf8')) as { suites?: ReportSuite[] };
+    return JSON.parse(await readFile(path, 'utf8')) as CaptureReport;
   } catch {
     return undefined;
   }

@@ -1,26 +1,45 @@
 /**
- * Drives the agent editor's model field in a component test, the way a person does: open the list,
- * read the options, press one, close the list. The options live in a popover, so they are looked
- * up in the document and not within the field.
+ * Drives the agent editor's model field in a component test, the way a person does: press the
+ * field, read the options, search, press one, close the list. The field is a Combobox picker, so
+ * it is a button that opens a panel with a search field; the options live in that panel, so they
+ * are looked up in the document and not within the field.
  */
 import { fireEvent, waitFor } from '@testing-library/svelte';
 
+/** The search field of the open model list. */
+function modelSearchField(): HTMLInputElement {
+  const found = document.querySelector<HTMLInputElement>('.cinder-combobox__search input');
+  if (found === null) throw new Error('Expected the model list to be open.');
+  return found;
+}
+
+/** Types `text` into the search field of the open model list. */
+export async function searchModels(text: string): Promise<void> {
+  await fireEvent.input(modelSearchField(), { target: { value: text } });
+}
+
+/** The model the field shows as chosen, or `''` while it shows its placeholder. */
+export function shownModel(field: HTMLElement): string {
+  const value = field.querySelector('.cinder-combobox__trigger-value');
+  if (value === null || value.hasAttribute('data-cinder-placeholder')) return '';
+  return value.textContent?.trim() ?? '';
+}
+
 /**
- * Opens the model field and returns its options, in the order the list shows them. The field holds
- * the chosen model's name, as it does for a person who has not typed; `clear` empties it first, for
- * a test that is about something other than opening the list as it stands.
+ * Opens the model field and returns its options, in the order the list shows them. A picker has no
+ * text of its own, so the search starts empty; `clear` empties it again when it was used.
  */
 export async function openModelOptions(
   field: HTMLElement,
   { clear = true }: { readonly clear?: boolean } = {},
 ): Promise<HTMLElement[]> {
-  if (clear) await fireEvent.input(field, { target: { value: '' } });
-  await fireEvent.focus(field);
+  if (field.getAttribute('aria-expanded') !== 'true') await fireEvent.click(field);
   const listbox = await waitFor(() => {
     const found = document.querySelector<HTMLElement>('[role="listbox"]');
     if (found === null) throw new Error('Expected the model list to be open.');
     return found;
   });
+  if (clear && modelSearchField().value !== '') await searchModels('');
   return [...listbox.querySelectorAll<HTMLElement>('[role="option"]')];
 }
 
@@ -42,7 +61,7 @@ export async function chooseModel(field: HTMLElement, label: string): Promise<vo
   await fireEvent.mouseDown(option);
 }
 
-/** Closes the list, which puts the chosen model's name back in the field. */
-export async function closeModelList(field: HTMLElement): Promise<void> {
-  await fireEvent.keyDown(field, { key: 'Escape' });
+/** Closes the list, which leaves the chosen model's name on the field. */
+export async function closeModelList(): Promise<void> {
+  await fireEvent.keyDown(modelSearchField(), { key: 'Escape' });
 }

@@ -268,7 +268,9 @@ for (const width of WIDTHS) {
       await expect(model).toBeVisible();
       // Opened as it stands, with the chosen model in the field, the list is not narrowed to it.
       await model.click();
-      await expect(model).toHaveValue('Claude Sonnet 5');
+      await expect(model).toContainText('Claude Sonnet 5');
+      // The keys go to the search field of the open list, which a picker has.
+      const search = page.getByRole('combobox', { name: copy.searchPlaceholder });
 
       await expect(page.locator('.cinder-_option-group__label').first()).toHaveText('Anthropic');
       for (const provider of unconnected) {
@@ -305,19 +307,19 @@ for (const width of WIDTHS) {
         .evaluateAll((rows) => rows.map((row) => row.id));
       const steps = optionIds.indexOf(disabledId ?? '');
       expect(steps).toBeGreaterThan(0);
-      await model.press('Home');
-      for (let step = 0; step < steps; step += 1) await model.press('ArrowDown');
-      await expect(model).toHaveAttribute('aria-activedescendant', disabledId ?? '');
+      await search.press('Home');
+      for (let step = 0; step < steps; step += 1) await search.press('ArrowDown');
+      await expect(search).toHaveAttribute('aria-activedescendant', disabledId ?? '');
       await expect(disabledOption).toBeInViewport();
       // Enter on it chooses nothing and leaves the list open.
-      await model.press('Enter');
+      await search.press('Enter');
       await expect(model).toHaveAttribute('aria-expanded', 'true');
-      await expect(model).toHaveValue('Claude Sonnet 5');
+      await expect(model).toContainText('Claude Sonnet 5');
 
       // Pressing a provider that is not connected chooses nothing.
       await disabledOption.click({ force: true });
       await page.keyboard.press('Escape');
-      await expect(model).toHaveValue('Claude Sonnet 5');
+      await expect(model).toContainText('Claude Sonnet 5');
 
       // The line under the field links to the page that connects a provider.
       const hint = page.getByTestId('agent-model-unconnected');
@@ -349,7 +351,8 @@ for (const width of WIDTHS) {
       await expect(abilities).toContainText(copy.abilities.tools);
 
       const model = page.getByRole('combobox', { name: 'Model' });
-      await model.fill('claude haiku 4.5');
+      await model.click();
+      await page.getByRole('combobox', { name: copy.searchPlaceholder }).fill('claude haiku 4.5');
       const option = page.getByRole('option', { name: /^Claude Haiku 4\.5/ });
       await expect(option).toBeVisible();
       await expect(page.getByRole('option', { name: /^Claude Sonnet 5/ })).toHaveCount(0);
@@ -369,7 +372,7 @@ for (const width of WIDTHS) {
         source: 'agent-editor.spec.ts',
       });
       await option.click();
-      await expect(model).toHaveValue('Claude Haiku 4.5');
+      await expect(model).toContainText('Claude Haiku 4.5');
       await expect(abilities).toBeVisible();
       await expect(abilities).toContainText(/context window/);
       await captureForDesignReview(page, {
@@ -397,9 +400,9 @@ for (const width of WIDTHS) {
       await checkA11y('the default effort chosen');
 
       const model = page.getByRole('combobox', { name: 'Model' });
-      await model.fill('');
+      await model.click();
       await page.getByRole('option', { name: /^Claude Haiku 4\.5/ }).click();
-      await expect(model).toHaveValue('Claude Haiku 4.5');
+      await expect(model).toContainText('Claude Haiku 4.5');
       await expect(effort).toHaveValue('');
       await expect(effort).toBeDisabled();
       await expect(page.getByText(AGENT_EDITOR_COPY.effort.notSupportedByModel)).toBeVisible();
@@ -476,6 +479,12 @@ async function startTrial(page: Page, message: string): Promise<string> {
   const contextId = await page.getByTestId('agent-try').getAttribute('data-context-id');
   expect(contextId).toBeTruthy();
   return contextId ?? '';
+}
+
+/** The closed tablet capture starts only after the editor header is ready to use. */
+async function closedTryItReady(page: Page): Promise<void> {
+  await expect(page.getByRole('heading', { name: 'New agent', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: words.try.action })).toBeVisible();
 }
 
 test.describe('Try it', () => {
@@ -613,6 +622,46 @@ test.describe('Try it', () => {
     await drawer(page).getByRole('button', { name: /^Send/ }).click();
     await expect(page.getByTestId('agent-try-failure')).toContainText(refused);
     expect(await chatRows(request, 'try')).toEqual([]);
+  });
+
+  test('/agents/new: at 800px opens Try it as a small right sheet', async ({ page }) => {
+    await page.setViewportSize({ width: 800, height: 900 });
+    await page.goto('/agents/new');
+    await closedTryItReady(page);
+    await captureForDesignReview(page, {
+      route: '/agents/new',
+      state: '800px Try it trigger, connected closed',
+      source: 'agent-editor.spec.ts',
+      ready: closedTryItReady,
+    });
+    await page.getByRole('button', { name: words.try.action }).click();
+
+    const sheet = page.getByRole('dialog', { name: words.try.title });
+    const panel = sheet.locator('.cinder-drawer__panel');
+    await expect(panel).toHaveAttribute('data-cinder-placement', 'right');
+    await expect(panel).toHaveAttribute('data-cinder-size', 'sm');
+    await expect(panel).toHaveCSS('width', '360px');
+    await captureForDesignReview(page, {
+      route: '/agents/new',
+      state: '800px Try it right sheet',
+      source: 'agent-editor.spec.ts',
+    });
+  });
+
+  test('/agents/new: at 375px opens Try it as a bottom sheet', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto('/agents/new');
+    await closedTryItReady(page);
+    await page.getByRole('button', { name: words.try.action }).click();
+
+    await expect(
+      page.getByRole('dialog', { name: words.try.title }).locator('.cinder-drawer__panel'),
+    ).toHaveAttribute('data-cinder-placement', 'bottom');
+    await captureForDesignReview(page, {
+      route: '/agents/new',
+      state: '375px Try it bottom sheet',
+      source: 'agent-editor.spec.ts',
+    });
   });
 });
 
