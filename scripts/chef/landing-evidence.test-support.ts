@@ -127,7 +127,7 @@ export function jobsAnswer(
 }
 
 /**
- * `git diff --name-only <base>...<head>` with every status: the changed files the landing plan
+ * `git diff --name-only -z --no-renames <base>...<head>` with every status: the changed files the landing plan
  * reads. Only this exact form is answered, so a `--diff-filter` form gets no answer and a check
  * that used one would refuse.
  */
@@ -137,7 +137,9 @@ export function changedAnswer(
   paths: string[] = ['a.ts'],
 ): Record<string, RunnerResult> {
   return {
-    [`diff --name-only ${base}...${head}`]: reply(paths.map((path) => `${path}\n`).join('')),
+    [`diff --name-only -z --no-renames ${base}...${head}`]: reply(
+      paths.map((path) => `${path}\0`).join(''),
+    ),
   };
 }
 
@@ -161,10 +163,12 @@ export function greenLanding(inner: Runner): Runner {
       command[0] === 'git' &&
       command[1] === 'diff' &&
       command[2] === '--name-only' &&
-      command.length === 4 &&
-      command[3]?.includes('...')
+      command[3] === '-z' &&
+      command[4] === '--no-renames' &&
+      command.length === 6 &&
+      command[5]?.includes('...')
     )
-      return reply('a.ts\n');
+      return reply('a.ts\0');
     return inner(command, options);
   };
 }
@@ -183,5 +187,62 @@ export function greenLandingAnswers(
     [`rev-parse --verify ${head}^{commit}`]: reply(`${head}\n`),
     [`rev-parse --verify ${base}^{commit}`]: reply(`${base}\n`),
     [`rev-list --reverse ${base}..${base}`]: reply(),
+  };
+}
+
+export const COMPARISON_SPEC = 'applications/interborough/tests/e2e/schedules-list.spec.ts';
+export const COMPARISON_OTHER_SPEC = 'applications/interborough/tests/e2e/health-overview.spec.ts';
+
+/** The same scope and paired render receipts emitted by the comparison workflow. */
+export function captureScope(base: string, head: string, paths: string[], spec = COMPARISON_SPEC) {
+  const receipt = (sha: string) => ({
+    sha,
+    sourceMode: 'archive',
+    specification: spec,
+    scheme: 'light',
+    data: 'showcase',
+    chromiumRasterizationFlag: '--disable-gpu-rasterization',
+  });
+  return {
+    beforeSha: base,
+    afterSha: head,
+    changedInterfacePaths: paths.toSorted(),
+    selectedSpecifications: [spec],
+    fixtureComponentSlugs: [],
+    sourceMode: 'archive',
+    scheme: 'light',
+    data: 'showcase',
+    renders: { before: [receipt(base)], after: [receipt(head)] },
+  };
+}
+
+/** Git observations for an interface diff and a candidate with a concrete schedule witness. */
+export function comparisonAnswers(base: string, head: string, paths: string[]) {
+  const routes = 'applications/interborough/src/app/routes.ts';
+  const names = (paths: string[]) => reply(paths.map((path) => `${path}\0`).join(''));
+  return {
+    [`merge-base --is-ancestor ${base} ${head}`]: reply(),
+    [`merge-base --is-ancestor ${base} ${base}`]: reply(),
+    [`diff --name-only -z --no-renames ${base} ${head}`]: names(paths),
+    [`ls-tree -r --name-only -z ${head}`]: names([
+      ...new Set([...paths, routes, COMPARISON_SPEC, COMPARISON_OTHER_SPEC]),
+    ]),
+    [`show ${head}:${routes}`]: reply(
+      "pattern: '/schedules', load: () => import('../routes/schedules/page.svelte'),",
+    ),
+    [`show ${head}:${COMPARISON_SPEC}`]: reply("page.goto('/schedules')"),
+    [`show ${head}:${COMPARISON_OTHER_SPEC}`]: reply("page.goto('/health')"),
+    ...Object.fromEntries(
+      paths.filter((path) => path !== routes).map((path) => [`show ${head}:${path}`, reply()]),
+    ),
+  };
+}
+
+export function unchangedReport(beforeSha: string, afterSha: string) {
+  return {
+    beforeSha,
+    afterSha,
+    counts: { unchanged: 1, changed: 0, added: 0, removed: 0, resized: 0 },
+    screens: [{ viewport: 'schedule', status: 'unchanged' }],
   };
 }

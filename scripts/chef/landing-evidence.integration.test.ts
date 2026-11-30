@@ -4,26 +4,79 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { ciEvidenceRequestKey, type CiEvidenceRequest } from './ci-evidence.ts';
-import { createDeliveryVerificationFixture } from './delivery-verification.test-support.ts';
-import { loadDeliveryVerification } from './delivery-verification.ts';
-import { SWEEP_CATEGORIES } from './design-coverage.ts';
-import { designDigest, designFingerprint } from './design-exclusions.ts';
-import { designVerdictPath, run as recordVerdict } from './design-verdict.ts';
-import { changedAnswer, jobsAnswer, runsAnswer } from './landing-evidence.test-support.ts';
+import { batchVerificationPlanDigest } from './delivery-completion.ts';
+import type { LoadedDeliveryVerification } from './delivery-verification.ts';
+import { comparisonDigest, designVerdictPath, run as recordVerdict } from './design-verdict.ts';
+import { createExecutionStateStore } from './execution-state.ts';
+import {
+  captureScope,
+  changedAnswer,
+  COMPARISON_OTHER_SPEC,
+  COMPARISON_SPEC,
+  comparisonAnswers,
+  jobsAnswer,
+  landingIdentity,
+  runsAnswer,
+  unchangedReport,
+} from './landing-evidence.test-support.ts';
 import { validateLandingEvidence } from './landing-evidence.ts';
-import type { Runner } from './process-runner.ts';
+import type { Runner, RunnerResult } from './process-runner.ts';
+import { assignmentVersion, createVerificationPlan, type Assignment } from './verification-plan.ts';
 
 const directory = mkdtempSync(join(tmpdir(), 'chef-landing-evidence-'));
-const fixture = await createDeliveryVerificationFixture(
-  {
-    directory,
-    outputDirectory: directory,
-    base: 'a'.repeat(40),
+function loadedVerification(): LoadedDeliveryVerification {
+  const base = 'a'.repeat(40);
+  const repository = 'acme/widgets';
+  const assignment: Assignment = {
+    version: assignmentVersion,
+    identity: { identifier: 'COR-1', revision: 'fixture', repository, base, digest: '' },
+    criteria: [],
+    ownedPaths: [],
+    exclusions: [],
+    dependencies: [],
+    sourceReferences: [],
+    designRows: [],
+    deliveryBoundary: 'merge',
+    allowedConsequentialActions: ['merge'],
+    classification: 'no-behavior',
+  };
+  const plan = createVerificationPlan({ assignment, commands: [], policy: 'fixture' });
+  const request: LoadedDeliveryVerification['request'] = {
+    repository,
+    base,
     revision: 'b'.repeat(40),
     integrationTree: 'c'.repeat(40),
-  },
-  { route: 'pull-request', landing: true },
-);
+    worktree: directory,
+    environment: 'linux',
+    authority: { runId: 'run', ownerId: 'owner', resource: 'fixture', generation: 1 },
+    operationId: 'operation',
+    members: [
+      {
+        assignment,
+        plan: { ...plan, obligations: [] },
+        providerRuns: [],
+        track: false,
+        requestedClose: false,
+        changes: [],
+        blockers: [],
+      },
+    ],
+  };
+  request.ciEvidence = [
+    landingIdentity(request, {
+      verificationPlanDigest: batchVerificationPlanDigest(request.members),
+    }),
+  ];
+  return {
+    request,
+    state: createExecutionStateStore({
+      stateDirectory: join(directory, 'state'),
+      hostId: 'fixture',
+    }),
+    file: join(directory, 'verification.json'),
+    digest: '',
+  };
+}
 
 afterAll(() => rmSync(directory, { recursive: true, force: true }));
 
@@ -45,8 +98,9 @@ async function evidence(
   checkedTree?: string,
   actualIntegrationTree?: string,
   actualBase?: string,
+  overrides?: Record<string, RunnerResult>,
 ): Promise<string | undefined> {
-  const loaded = loadDeliveryVerification(fixture.verification, fixture.dependencies);
+  const loaded = loadedVerification();
   const { request } = loaded;
   const listed = [
     { id: 4242, head_sha: request.revision },
@@ -86,6 +140,8 @@ async function evidence(
     ...runsAnswer(request.repository, request.revision, listed),
     ...jobsAnswer(request.repository),
     ...changedAnswer(request.base, request.revision, paths),
+    ...comparisonAnswers(request.base, request.revision, paths),
+    ...overrides,
     ...(duplicate === undefined
       ? {}
       : duplicate.noJobs
@@ -209,273 +265,302 @@ test('keeps pinned, failed, incomplete, and wrong-tree evidence blocking', async
   ).toContain('has not finished');
 });
 
-// spawn-free: an in-process Runner and CI provider supply all Git and GitHub observations.
-test('an interface change with passing rows still needs any present comparison to pass', async () => {
-  const { request, state } = loadDeliveryVerification(fixture.verification, fixture.dependencies);
-  const interfaceFile = ['components/cinder/src/button.ts'];
-  const rows = join(directory, 'comparison-rows');
-  const report = join(directory, 'comparison-report');
-  const screens = join(directory, 'comparison-screens');
-  const path = designVerdictPath(state.stateDirectory, request.revision);
-  const marker = path.replace(/\.verdicts$/, '.comparison.json');
+const UI_PATH = 'applications/interborough/src/routes/schedules/page.svelte';
+const SHARED_PATHS = ['components/cinder/src/button.ts', 'components/cinder/src/input.ts'];
+
+function withComparisonArtifacts() {
+  const { request, state } = loadedVerification();
+  const prefix = designVerdictPath(state.stateDirectory, request.revision).replace(
+    /\.verdicts$/,
+    '',
+  );
+  const comparisonDirectory = mkdtempSync(join(directory, 'comparison-'));
+  const rows = join(comparisonDirectory, 'rows');
+  const report = join(comparisonDirectory, 'diff-report.json');
+  const screens = join(comparisonDirectory, 'screens.txt');
+  const scopePath = join(comparisonDirectory, 'scope.json');
+  const fixtureReport = join(comparisonDirectory, 'fixture-diff.json');
+  const fixtureScreens = join(comparisonDirectory, 'fixture-screens.txt');
   const staging = join(
     state.stateDirectory,
     'design-verdicts',
     `.${request.revision}.comparison-staging`,
   );
-  writeFileSync(rows, 'row | matches |\r\n');
-  writeFileSync(
-    report,
-    JSON.stringify({
-      beforeSha: request.base,
-      afterSha: request.revision,
-      counts: { unchanged: 0, changed: 1, added: 0, removed: 0, resized: 0 },
-      screens: [{ viewport: 'button', status: 'changed' }],
-    }),
-  );
-  const flags = [
-    'record',
-    '--head',
-    request.revision,
-    '--file',
+  mkdirSync(join(state.stateDirectory, 'design-verdicts'), { recursive: true });
+  writeFileSync(rows, 'row | matches |\n');
+  const baseline = request.base;
+  const head = request.revision;
+  const unchanged = unchangedReport(baseline, head);
+  const scope = captureScope(baseline, head, [UI_PATH]);
+  const output = (suffix: string) => `${prefix}.${suffix}`;
+  const writeJson = (path: string, value: unknown) => writeFileSync(path, JSON.stringify(value));
+  function record({
+    captured = unchanged,
+    selected = scope,
+    verdicts = '',
+    fixture = false,
+    fixtureBefore = baseline,
+  } = {}) {
+    writeJson(report, captured);
+    writeJson(scopePath, selected);
+    writeFileSync(screens, verdicts);
+    writeJson(fixtureReport, unchangedReport(fixtureBefore, head));
+    writeFileSync(fixtureScreens, '');
+    expect(
+      recordVerdict([
+        'record',
+        '--head',
+        head,
+        '--file',
+        rows,
+        '--state-directory',
+        state.stateDirectory,
+        '--capture-diff',
+        report,
+        '--capture-screens',
+        screens,
+        ...(fixture ? ['--fixture-diff', fixtureReport, '--fixture-screens', fixtureScreens] : []),
+      ]).code,
+    ).toBe(0);
+  }
+  return {
+    baseline,
+    head,
     rows,
-    '--state-directory',
-    state.stateDirectory,
-    '--capture-diff',
-    report,
-    '--capture-screens',
-    screens,
-  ];
+    record,
+    unchanged,
+    scope,
+    staging,
+    output,
+    writeJson,
+    check: (paths = [UI_PATH], overrides?: Record<string, RunnerResult>, incomingBase?: string) =>
+      evidence(paths, undefined, undefined, undefined, undefined, incomingBase, overrides),
+    cleanup: () =>
+      rmSync(join(state.stateDirectory, 'design-verdicts'), { recursive: true, force: true }),
+  };
+}
+
+test('an Interborough-only change requires the comparison even with passing rows', async () => {
+  const comparison = withComparisonArtifacts();
   try {
-    for (const word of ['regressed', 'unsure']) {
-      writeFileSync(screens, `button | ${word} | See changed spacing\n`);
-      expect(recordVerdict(flags).code).toBe(0);
-      expect(readFileSync(path)).toEqual(readFileSync(rows));
-      expect(await evidence(interfaceFile, undefined)).toContain(
-        'design comparison blocks landing',
-      );
-      const blocking = readFileSync(marker, 'utf8');
-      writeFileSync(marker, blocking.replace('"pass": false', '"pass": true'));
-      expect(await evidence(interfaceFile, undefined)).toContain('invalid design comparison');
-    }
-
-    writeFileSync(screens, 'button | same |\n');
-    expect(recordVerdict(flags).code).toBe(0);
-    expect(await evidence(interfaceFile, undefined)).toBeUndefined();
-    const valid = readFileSync(marker, 'utf8');
-    for (const invalid of [
-      '{',
-      JSON.stringify({ head: request.revision, pass: true }),
-      valid.replace(request.revision, 'd'.repeat(40)),
-    ]) {
-      writeFileSync(marker, invalid);
-      expect(await evidence(interfaceFile, undefined)).toContain('invalid design comparison');
-    }
-
-    writeFileSync(marker, valid);
-    mkdirSync(staging);
-    expect(await evidence(interfaceFile, undefined)).toContain(
-      'design evidence is being published',
-    );
-    // The marker may already have been removed while the writer is replacing inputs.
-    rmSync(marker);
-    expect(await evidence(interfaceFile, undefined)).toContain(
-      'design evidence is being published',
-    );
+    writeFileSync(comparison.output('verdicts'), readFileSync(comparison.rows));
+    expect(await comparison.check()).toContain(`${comparison.head}.comparison.json`);
   } finally {
-    rmSync(join(state.stateDirectory, 'design-verdicts'), { recursive: true, force: true });
+    comparison.cleanup();
   }
 });
 
-// spawn-free: an in-process Runner and CI provider supply all Git and GitHub observations.
-test('recorded exclusions bind individual adverse findings to the landing base and evidence', async () => {
-  const loaded = loadDeliveryVerification(fixture.verification, fixture.dependencies);
-  const { request } = loaded;
-  const capture = join(directory, 'capture');
-  mkdirSync(capture, { recursive: true });
-  writeFileSync(join(capture, 'screen.png'), '');
-  const rows = 'row | drifted | Existing spacing issue\n';
-  const screen =
-    'screen | screen.png | wrong | The existing screen has an alignment problem in its heading';
-  const ledger = [
-    screen,
-    ...SWEEP_CATEGORIES.map((category) => `sweep | ${category} | clear | checked`),
-  ].join('\n');
-  const rowsPath = join(directory, 'rows');
-  const ledgerPath = join(directory, 'ledger');
-  const exclusionsPath = join(directory, 'exclusions');
-  writeFileSync(rowsPath, rows);
-  writeFileSync(ledgerPath, ledger);
-  const entry = (fingerprint: string) => ({
-    fingerprint,
-    baselineEvidence: 'base capture and comparison',
-    ownerApproval: 'https://linear.app/lost-gradient/issue/COR-2736/example#comment-123',
-    issue: 'https://linear.app/lost-gradient/issue/COR-2736/example',
-  });
-  const attestation = {
-    head: request.revision,
-    base: request.base,
-    verdictDigest: designDigest(rows),
-    ledgerDigest: designDigest(ledger),
-    exclusions: [
-      entry(designFingerprint('verdict', rows.trimEnd())),
-      entry(designFingerprint('ledger', screen)),
-    ],
-  };
-  const flags = [
-    'record',
-    '--head',
-    request.revision,
-    '--base',
-    request.base,
-    '--file',
-    rowsPath,
-    '--ledger',
-    ledgerPath,
-    '--capture',
-    capture,
-    '--state-directory',
-    loaded.state.stateDirectory,
-    '--exclusions',
-    exclusionsPath,
-  ];
-  writeFileSync(exclusionsPath, JSON.stringify(attestation));
-  expect(recordVerdict(flags).code).toBe(0);
-  expect(await evidence(['components/cinder/src/button.ts'], undefined)).toBeUndefined();
-  expect(
-    await evidence(
-      ['components/cinder/src/button.ts'],
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      'd'.repeat(40),
-    ),
-  ).toContain('invalid or mismatched');
-  const movedBase = 'd'.repeat(40);
-  const movedFlags = flags.map((flag) => (flag === request.base ? movedBase : flag));
-  writeFileSync(exclusionsPath, JSON.stringify({ ...attestation, base: movedBase }));
-  expect(recordVerdict(movedFlags).code).toBe(0);
-  expect(
-    await evidence(
-      ['components/cinder/src/button.ts'],
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      movedBase,
-    ),
-  ).toBeUndefined();
-  writeFileSync(exclusionsPath, JSON.stringify(attestation));
-  expect(recordVerdict(flags).code).toBe(0);
-  const recordedLedger = join(
-    loaded.state.stateDirectory,
-    'design-verdicts',
-    `${request.revision}.ledger`,
-  );
-  writeFileSync(recordedLedger, `${ledger}\nstate | omitted | not captured`);
-  expect(await evidence(['components/cinder/src/button.ts'], undefined)).toContain(
-    'invalid or mismatched',
-  );
-  for (const bad of [
-    { ...attestation, base: 'd'.repeat(40) },
-    { ...attestation, verdictDigest: designDigest('altered') },
-    { ...attestation, exclusions: [attestation.exclusions[0], attestation.exclusions[0]] },
-    { ...attestation, exclusions: [entry('f'.repeat(64))] },
-    {
-      ...attestation,
-      exclusions: [
-        entry(designFingerprint('ledger', screen)),
-        { ...entry(designFingerprint('verdict', rows.trimEnd())), issue: 'https://example.com' },
-      ],
-    },
-  ]) {
-    writeFileSync(exclusionsPath, JSON.stringify(bad));
-    expect(recordVerdict(flags).code).toBe(1);
+test('lands a scoped zero-change capture and keeps the rows and publication gates', async () => {
+  const comparison = withComparisonArtifacts();
+  try {
+    comparison.record();
+    expect(await comparison.check()).toBeUndefined();
+    const moved = 'd'.repeat(40);
+    expect(
+      await comparison.check(
+        [UI_PATH],
+        {
+          [`merge-base --is-ancestor ${comparison.baseline} ${moved}`]: {
+            code: 0,
+            stdout: '',
+            stderr: '',
+          },
+        },
+        moved,
+      ),
+    ).toBeUndefined();
+    writeFileSync(comparison.output('verdicts'), 'row | drifted | changed spacing\n');
+    expect(await comparison.check()).toContain('failing rows: row: drifted');
+    mkdirSync(comparison.staging);
+    expect(await comparison.check()).toContain('design evidence is being published');
+    rmSync(comparison.output('comparison.json'));
+    expect(await comparison.check()).toContain('design evidence is being published');
+  } finally {
+    comparison.cleanup();
   }
-  writeFileSync(
-    exclusionsPath,
-    JSON.stringify({ ...attestation, exclusions: [attestation.exclusions[0]] }),
-  );
-  expect(recordVerdict(flags).code).toBe(0);
-  expect(await evidence(['components/cinder/src/button.ts'], undefined)).toContain(
-    'screen screen.png: wrong',
-  );
-  const unsure = screen.replace('| wrong |', '| unsure |');
-  const missing = 'state | menu open | not captured';
-  const mixedLedger = [
-    unsure,
-    missing,
-    ...SWEEP_CATEGORIES.map((category) => `sweep | ${category} | clear | checked`),
-  ].join('\n');
-  writeFileSync(ledgerPath, mixedLedger);
-  const mixed = {
-    ...attestation,
-    ledgerDigest: designDigest(mixedLedger),
-    exclusions: [attestation.exclusions[0]],
-  };
-  writeFileSync(exclusionsPath, JSON.stringify(mixed));
-  expect(recordVerdict(flags).code).toBe(0);
-  expect(await evidence(['components/cinder/src/button.ts'], undefined)).toContain('unsure');
-  writeFileSync(
-    exclusionsPath,
-    JSON.stringify({ ...mixed, exclusions: [entry(designFingerprint('ledger', unsure))] }),
-  );
-  expect(recordVerdict(flags).code).toBe(1);
-  writeFileSync(exclusionsPath, JSON.stringify({ ...mixed, head: 'd'.repeat(40) }));
-  expect(recordVerdict(flags).code).toBe(1);
-  const foundFirst = 'sweep | proximity | found | Existing heading is distant from its content';
-  const foundSecond = 'sweep | proximity | found | A separate action is distant from its group';
-  const sweepLedger = [
-    screen.replace('| wrong |', '| good |'),
-    foundFirst,
-    foundSecond,
-    ...SWEEP_CATEGORIES.map((category) => `sweep | ${category} | clear | checked`),
-  ].join('\n');
-  writeFileSync(ledgerPath, sweepLedger);
-  writeFileSync(
-    exclusionsPath,
-    JSON.stringify({
-      ...attestation,
-      ledgerDigest: designDigest(sweepLedger),
-      exclusions: [entry(designFingerprint('ledger', foundFirst)), attestation.exclusions[0]],
-    }),
-  );
-  expect(recordVerdict(flags).code).toBe(0);
-  expect(await evidence(['components/cinder/src/button.ts'], undefined)).toContain(
-    'sweep proximity: found',
-  );
-  writeFileSync(rowsPath, 'row | matches |\n');
-  writeFileSync(
-    ledgerPath,
-    [
-      screen.replace('| wrong |', '| good |'),
-      ...SWEEP_CATEGORIES.map((category) => `sweep | ${category} | clear | checked`),
-    ].join('\n'),
-  );
-  expect(
-    recordVerdict([
-      'record',
-      '--head',
-      request.revision,
-      '--file',
-      rowsPath,
-      '--ledger',
-      ledgerPath,
-      '--capture',
-      capture,
-      '--state-directory',
-      loaded.state.stateDirectory,
-    ]).code,
-  ).toBe(0);
-  expect(
-    await evidence(
-      ['components/cinder/src/button.ts'],
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      movedBase,
-    ),
-  ).toBeUndefined();
+});
+
+test('refuses malformed, wrong-head, capture-less and adverse comparisons', async () => {
+  const comparison = withComparisonArtifacts();
+  try {
+    comparison.record();
+    const marker = comparison.output('comparison.json');
+    const valid = readFileSync(marker, 'utf8');
+    for (const invalid of ['{', '{}', valid.replace(comparison.head, 'd'.repeat(40))]) {
+      writeFileSync(marker, invalid);
+      expect(await comparison.check()).toContain('invalid design comparison');
+    }
+    const parsed = JSON.parse(valid);
+    comparison.writeJson(marker, { ...parsed, sources: { ...parsed.sources, capture: null } });
+    expect(await comparison.check()).toContain('sources.capture');
+    comparison.record({
+      captured: {
+        ...comparison.unchanged,
+        counts: { unchanged: 0, changed: 2, resized: 0, added: 0, removed: 0 },
+        screens: [
+          { viewport: 'wide', status: 'changed' },
+          { viewport: 'narrow', status: 'changed' },
+        ],
+      },
+      verdicts: 'wide | regressed | changed spacing\nnarrow | unsure | needs review\n',
+    });
+    const problem = await comparison.check();
+    expect(problem).toContain('regressed: wide');
+    expect(problem).toContain('unsure: narrow');
+  } finally {
+    comparison.cleanup();
+  }
+});
+
+test.each(['capture', 'fixture'])(
+  'checks both %s digests and baseline ancestry',
+  async (source) => {
+    const comparison = withComparisonArtifacts();
+    try {
+      const before = 'd'.repeat(40);
+      comparison.record({
+        fixture: true,
+        ...(source === 'fixture'
+          ? { fixtureBefore: before }
+          : { captured: { ...comparison.unchanged, beforeSha: before } }),
+      });
+      const ancestor = { code: 0, stdout: '', stderr: '' };
+      expect(await comparison.check()).toContain(`${source} comparison beforeSha`);
+      expect(
+        await comparison.check([UI_PATH], {
+          [`merge-base --is-ancestor ${before} ${comparison.head}`]: ancestor,
+        }),
+      ).toContain(`not a verified ancestor of ${comparison.baseline}`);
+      for (const [suffix, digest] of [
+        ['diff.json', 'reportDigest'],
+        ['screens.txt', 'screensDigest'],
+      ]) {
+        comparison.record({ fixture: true });
+        const path = comparison.output(`${source}-${suffix}`);
+        writeFileSync(path, 'altered');
+        const problem = await comparison.check();
+        expect(problem).toContain(digest);
+        expect(problem).toContain(path);
+      }
+    } finally {
+      comparison.cleanup();
+    }
+  },
+);
+
+test('refuses a retargeted report and a changed capture scope', async () => {
+  const comparison = withComparisonArtifacts();
+  try {
+    comparison.record();
+    const marker = comparison.output('comparison.json');
+    const report = comparison.output('capture-diff.json');
+    const parsed = JSON.parse(readFileSync(marker, 'utf8'));
+    comparison.writeJson(report, { ...comparison.unchanged, afterSha: comparison.baseline });
+    parsed.sources.capture.reportDigest = comparisonDigest(readFileSync(report));
+    comparison.writeJson(marker, parsed);
+    expect(await comparison.check()).toContain('does not name the candidate');
+
+    comparison.record();
+    writeFileSync(comparison.output('capture-scope.json'), '{}');
+    expect(await comparison.check()).toContain('mismatched capture scope');
+
+    comparison.record({ fixture: true });
+    expect(await comparison.check()).toBeUndefined();
+  } finally {
+    comparison.cleanup();
+  }
+});
+
+test('refuses an unrelated scope, changed path omissions, asymmetric renders and empty comparisons', async () => {
+  const comparison = withComparisonArtifacts();
+  try {
+    comparison.record({
+      selected: captureScope(
+        comparison.baseline,
+        comparison.head,
+        [UI_PATH],
+        COMPARISON_OTHER_SPEC,
+      ),
+    });
+    expect(await comparison.check()).toContain('do not match the evidence plan');
+    comparison.record({ selected: { ...comparison.scope, changedInterfacePaths: [] } });
+    expect(await comparison.check()).toContain('paths do not match the Git diff');
+    comparison.record({
+      selected: { ...comparison.scope, renders: { ...comparison.scope.renders, after: [] } },
+    });
+    expect(await comparison.check()).toContain('after renders do not match the selection');
+    comparison.record({
+      captured: {
+        ...comparison.unchanged,
+        counts: { ...comparison.unchanged.counts, unchanged: 0 },
+        screens: [],
+      },
+    });
+    expect(await comparison.check()).toContain('records an empty comparison');
+  } finally {
+    comparison.cleanup();
+  }
+});
+
+test('normalizes hosted interface paths while requiring every raw path to exist in the diff', async () => {
+  const comparison = withComparisonArtifacts();
+  const paths = [
+    UI_PATH,
+    UI_PATH.replace('.svelte', '.test.ts'),
+    UI_PATH.replace('.svelte', '.md'),
+  ] as const;
+  try {
+    const hosted = captureScope(comparison.baseline, comparison.head, [...paths]);
+    comparison.record({ selected: hosted });
+    expect(await comparison.check([...paths])).toBeUndefined();
+
+    comparison.record();
+    expect(await comparison.check([...paths])).toBeUndefined();
+
+    const [page, colocatedTest] = paths;
+    for (const changedInterfacePaths of [
+      [
+        page,
+        colocatedTest,
+        'applications/interborough/src/routes/schedules/other.test.ts',
+      ].toSorted(),
+      hosted.changedInterfacePaths.toReversed(),
+      [...hosted.changedInterfacePaths, colocatedTest].toSorted(),
+    ]) {
+      comparison.record({ selected: { ...hosted, changedInterfacePaths } });
+      expect(await comparison.check([...paths])).toContain('paths do not match the Git diff');
+    }
+  } finally {
+    comparison.cleanup();
+  }
+});
+
+test('requires every shared interface path to have a named witness reviewed for this capture', async () => {
+  const comparison = withComparisonArtifacts();
+  try {
+    comparison.record({
+      selected: captureScope(comparison.baseline, comparison.head, SHARED_PATHS),
+    });
+    const file = comparison.output('comparison-review.json');
+    const receipt = {
+      head: comparison.head,
+      captureScopeDigest: comparisonDigest(readFileSync(comparison.output('capture-scope.json'))),
+      witnesses: Object.fromEntries(SHARED_PATHS.map((path) => [path, [COMPARISON_SPEC]])),
+    };
+    expect(await comparison.check(SHARED_PATHS)).toContain('missing independent comparison review');
+    comparison.writeJson(file, { ...receipt, head: comparison.baseline });
+    expect(await comparison.check(SHARED_PATHS)).toContain('does not match the candidate');
+    const [first = ''] = SHARED_PATHS;
+    comparison.writeJson(file, { ...receipt, witnesses: { [first]: [COMPARISON_SPEC] } });
+    expect(await comparison.check(SHARED_PATHS)).toContain('every shared interface path');
+    comparison.writeJson(file, {
+      ...receipt,
+      witnesses: { ...receipt.witnesses, [first]: [COMPARISON_OTHER_SPEC] },
+    });
+    expect(await comparison.check(SHARED_PATHS)).toContain('outside the capture selection');
+    comparison.writeJson(file, receipt);
+    expect(await comparison.check(SHARED_PATHS)).toBeUndefined();
+  } finally {
+    comparison.cleanup();
+  }
 });

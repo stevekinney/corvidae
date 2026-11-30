@@ -19,16 +19,20 @@ import {
   type DeliveryVerification,
   type DeliveryVerificationDependencies,
 } from './delivery-verification.ts';
-import { designVerdictPath } from './design-verdict.ts';
+import { comparisonDigest, designVerdictPath, run as recordVerdict } from './design-verdict.ts';
 import { directMerge, type DirectMergeOptions } from './direct-merge.ts';
 import { acquireDispatch, cancelDispatch, recordMutationIntent } from './execution-state.ts';
 import {
+  captureScope,
   changedAnswer,
+  COMPARISON_SPEC,
+  comparisonAnswers,
   greenLandingAnswers,
   jobsAnswer,
   landingIdentity,
   landingProvider,
   runsAnswer,
+  unchangedReport,
 } from './landing-evidence.test-support.ts';
 import { targetedRunName } from './landing-evidence.ts';
 import { landingPlan } from './landing-plan.ts';
@@ -1727,6 +1731,7 @@ interface Landing {
   lease?: LeaseReading | null;
   /** Verdict file text, written beside the execution state for the head. */
   verdicts?: string;
+  interfacePath?: string;
   /** How the request pins its CI evidence (a manual dispatch, whose pin may be stale). */
   identity?: { stale?: boolean; none?: boolean };
 }
@@ -1751,7 +1756,16 @@ async function landBranch(landing: Landing = {}) {
         mergeMethod: 'squash',
       }),
     );
-    const world = landingRunner(directory, landing.answers, landing.handler);
+    const world = landingRunner(
+      directory,
+      {
+        ...(landing.interfacePath === undefined
+          ? {}
+          : comparisonAnswers(BASE, HEAD, [landing.interfacePath])),
+        ...landing.answers,
+      },
+      landing.handler,
+    );
     writeFileSync(world.messageFile, 'COR-9: Add widgets\n');
     const fixture = await createDeliveryFixture(
       controlDirectory,
@@ -1763,6 +1777,35 @@ async function landBranch(landing: Landing = {}) {
       const path = designVerdictPath(fixture.binding.stateDirectory ?? '', HEAD);
       mkdirSync(join(path, '..'), { recursive: true });
       writeFileSync(path, landing.verdicts);
+      if (landing.interfacePath !== undefined) {
+        const scope = JSON.stringify(captureScope(BASE, HEAD, [landing.interfacePath]));
+        const report = join(controlDirectory, 'diff-report.json');
+        writeFileSync(report, JSON.stringify(unchangedReport(BASE, HEAD)));
+        writeFileSync(join(controlDirectory, 'scope.json'), scope);
+        expect(
+          recordVerdict([
+            'record',
+            '--head',
+            HEAD,
+            '--file',
+            path,
+            '--state-directory',
+            fixture.binding.stateDirectory ?? '',
+            '--capture-diff',
+            report,
+          ]).code,
+        ).toBe(0);
+        if (landing.interfacePath.startsWith('components/')) {
+          writeFileSync(
+            path.replace(/\.verdicts$/, '.comparison-review.json'),
+            JSON.stringify({
+              head: HEAD,
+              captureScopeDigest: comparisonDigest(Buffer.from(scope)),
+              witnesses: { [landing.interfacePath]: [COMPARISON_SPEC] },
+            }),
+          );
+        }
+      }
     }
     const landed = {
       ...fixture.dependencies,
@@ -1813,7 +1856,7 @@ async function landBranch(landing: Landing = {}) {
   }
 }
 
-const UI_PATH = 'applications/interborough/src/routes/agents/agents-page.svelte';
+const UI_PATH = 'applications/interborough/src/routes/schedules/page.svelte';
 const DOOR = {
   rule: 'wire golden: a wire protocol or published-spec snapshot',
   path: 'packages/bureau/src/http/__fixtures__/wire-golden/local.openrpc.json',
@@ -1880,12 +1923,12 @@ scenarios.describe('deliver --branch refuses to land without evidence', () => {
     expect(code).toBe(1);
   });
 
-  scenarios.scenario('an interface path with no design verdict', async () => {
+  scenarios.scenario('an interface path with no comparison', async () => {
     const { report, code } = await landBranch({
       answers: changedAnswer(BASE, HEAD, [UI_PATH]),
     });
     expect(report).toMatchObject({ merged: false, failedStep: 'verification' });
-    expect(report.detail).toContain('records no design verdict for the head');
+    expect(report.detail).toContain(`${HEAD}.comparison.json`);
     expect(code).toBe(1);
   });
 
@@ -1895,11 +1938,13 @@ scenarios.describe('deliver --branch refuses to land without evidence', () => {
       const answers = changedAnswer(BASE, HEAD, [UI_PATH]);
       const passing = await landBranch({
         answers,
+        interfacePath: UI_PATH,
         verdicts: '11a | matches |\n11b | deferred | the issue defers it to COR-9\n',
       });
       expect(passing.report).toMatchObject({ failedStep: null, merged: true });
       const failing = await landBranch({
         answers,
+        interfacePath: UI_PATH,
         verdicts: '11a | matches |\n11b | drifted | the card is 1950px wide\n',
       });
       expect(failing.report).toMatchObject({ merged: false, failedStep: 'verification' });
@@ -1963,6 +2008,7 @@ scenarios.describe('deliver --branch refuses to land without evidence', () => {
   scenarios.scenario('a whole-suite change widens the run and is no one-way door', async () => {
     const { report } = await landBranch({
       answers: changedAnswer(BASE, HEAD, [TOKEN_PATH]),
+      interfacePath: TOKEN_PATH,
       verdicts: passingVerdicts,
     });
     expect(report).toMatchObject({ failedStep: null, merged: true });
