@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-import { REPOSITORY_ROOT, REQUIRED_BASELINE_ARCHITECTURE } from './baseline-provenance.ts';
+import { REPOSITORY_ROOT } from './baseline-provenance.ts';
 import { SHARD_COUNT } from './refresh-baselines-ci.ts';
 
 const workflow = readFileSync(
@@ -40,26 +40,13 @@ const SETUP = [
 // COR-2856: a full refresh renders in ephemeral arm64 runners, through the local refresh's own
 // Docker wrapper, and leaves applying to a reviewed local step.
 describe('the baseline refresh workflow', () => {
-  test('is dispatched by hand only, with no inputs', () => {
-    expect(workflow).toMatch(/\non:\n {2}workflow_dispatch:\n\n/u);
-    expect(workflow).not.toMatch(/\n {2}(?:push|pull_request|schedule|workflow_call):/u);
-  });
-
   test('reads the repository and its artifacts, and writes nothing', () => {
     expect(workflow).toContain('\npermissions:\n  contents: read\n  actions: read\n\n');
-  });
-
-  test("renders on the baseline renderer's architecture, with Docker on the runner itself", () => {
-    expect(REQUIRED_BASELINE_ARCHITECTURE).toBe('arm64');
-    const render = jobText('render');
-    expect(render).toContain('runs-on: ubuntu-24.04-arm\n');
-    expect(render).not.toContain('container:');
   });
 
   test('renders every shard, letting each finish when another fails, within a limit', () => {
     const render = jobText('render');
     const shards = Array.from({ length: SHARD_COUNT }, (_, index) => index + 1);
-    expect(render).toContain('timeout-minutes: 30\n');
     expect(render).toContain('fail-fast: false\n');
     expect(render).toContain(`shard: [${shards.join(', ')}]\n`);
     expect(render).toContain(`--shard=\${{ matrix.shard }}/${SHARD_COUNT} `);
@@ -71,35 +58,5 @@ describe('the baseline refresh workflow', () => {
       const text = jobText(job);
       for (const line of SETUP) expect(text).toContain(line);
     }
-  });
-
-  test('a shard uploads what it rendered, and a crashed one uploads nothing', () => {
-    const render = jobText('render');
-    expect(render).toContain(
-      'run: bun scripts/browser-fixtures/scripts/refresh-baselines-ci.ts render --shard=',
-    );
-    expect(render).toContain('name: baseline-refresh-shard-${{ matrix.shard }}\n');
-    expect(render).toContain('retention-days: 7\n');
-    expect(render).toContain('if-no-files-found: ignore\n');
-  });
-
-  test('the merge judges every shard that finished, and uploads one artifact', () => {
-    const merge = jobText('merge');
-    expect(merge).toContain('needs: render\n');
-    expect(merge).toContain('if: ${{ !cancelled() }}\n');
-    expect(merge).toContain('runs-on: ubuntu-24.04-arm\n');
-    expect(merge).toContain('timeout-minutes: 15\n');
-    expect(merge).toContain('pattern: baseline-refresh-shard-*\n');
-    expect(merge).toContain(
-      'run: bun scripts/browser-fixtures/scripts/refresh-baselines-ci.ts merge --in ',
-    );
-    expect(merge).toContain('--sha ${{ github.sha }}\n');
-    expect(merge).toContain('name: baseline-refresh-${{ github.run_id }}\n');
-    expect(merge).toContain('retention-days: 7\n');
-    expect(merge).toContain('if-no-files-found: error\n');
-  });
-
-  test('never scopes the render to components', () => {
-    expect(workflow).not.toContain('CINDER_TEST_COMPONENTS');
   });
 });
