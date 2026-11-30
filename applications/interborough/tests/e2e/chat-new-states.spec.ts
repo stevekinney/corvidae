@@ -394,7 +394,8 @@ test('New chat shows disabled Demo agents without selecting them, and asks befor
   await picker.press('ArrowUp');
   await picker.press('Enter');
   await expect(picker).toHaveText(selectedText);
-  await expect(listbox).toBeVisible();
+  await expect(picker).toHaveAttribute('aria-expanded', 'true');
+  await expect(unavailable).toBeVisible();
 
   const enable = page.getByRole('link', { name: 'Enable the Demo plugin and restart' });
   await expect(enable).toBeVisible();
