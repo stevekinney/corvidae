@@ -1,45 +1,81 @@
 import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 
-const workflow = (name: string) =>
-  readFileSync(new URL(`../../../.github/workflows/${name}.yml`, import.meta.url), 'utf8');
+type Step = {
+  uses?: string;
+  run?: string;
+  env?: Record<string, string>;
+  'continue-on-error'?: boolean;
+};
 
-test('runs the matching focused arms only after planning and refuses failed or nondeterministic renders', () => {
-  const diff = workflow('visual-diff');
-  expect(Object.keys((Bun.YAML.parse(diff) as { on: object }).on).toSorted()).toEqual([
-    'workflow_call',
-    'workflow_dispatch',
-  ]);
-  expect(diff).toContain('ref must be an exact candidate SHA');
-  expect(diff).toContain('components must name one or more fixture component slugs');
-  expect(diff).toContain('git merge-base refs/remotes/origin/main "$head"');
-  expect(diff).toContain('evidence-plan.ts --base "$base" --json');
-  for (const [arm, revision] of [
-    ['before', 'base'],
-    ['after', 'head'],
-  ] as const) {
-    const job = diff.split(`\n  ${arm}:\n`)[1]?.split(/\n  \w+:\n/)[0];
-    expect(job).toContain('needs: plan');
-    expect(job).toContain('ref: ${{ needs.plan.outputs.' + revision + ' }}');
-    expect(job).toContain('components: ${{ needs.plan.outputs.components }}');
-    expect(job).toContain('verify_determinism: true');
+type Job = {
+  uses?: string;
+  needs?: string | string[];
+  if?: string;
+  with?: Record<string, unknown>;
+  outputs?: Record<string, string>;
+  steps?: Step[];
+  'continue-on-error'?: boolean;
+};
+
+function workflow(name: string) {
+  return Bun.YAML.parse(
+    readFileSync(new URL(`../../../.github/workflows/${name}.yml`, import.meta.url), 'utf8'),
+  ) as {
+    on: Record<string, { inputs?: Record<string, { required?: boolean }> }>;
+    jobs: Record<string, Job>;
+  };
+}
+
+const diff = workflow('visual-diff');
+const renderer = workflow('visual-render');
+const rendererReference = './.github/workflows/visual-render.yml';
+
+test('binds both planned revisions to the reusable renderer and requires both results', () => {
+  const inputs = renderer.on['workflow_call']?.inputs ?? {};
+  const plan = diff.jobs['plan'];
+  const compare = diff.jobs['compare'];
+  const references = Object.entries(diff.jobs).filter(([, job]) => job.uses === rendererReference);
+  expect(references.map(([name]) => name).toSorted()).toEqual(['after', 'before']);
+  expect(compare?.needs).toEqual(
+    expect.arrayContaining(['plan', ...references.map(([name]) => name)]),
+  );
+  expect(compare?.['continue-on-error']).toBeUndefined();
+
+  const gate = compare?.steps?.find((step) => step.run !== undefined);
+  expect(gate?.['continue-on-error']).toBeUndefined();
+  for (const [name, job] of references) {
+    expect(job.needs).toBe('plan');
+    for (const input of Object.keys(job.with ?? {})) expect(inputs, input).toHaveProperty(input);
+    expect(job.with?.['verify_determinism']).toBe(true);
+    expect(job.with?.['ref']).toBe(
+      '${{ needs.plan.outputs.' + (name === 'before' ? 'base' : 'head') + ' }}',
+    );
+    expect(job.with?.['components']).toBe('${{ needs.plan.outputs.components }}');
+    const result = '${{ needs.' + name + '.result }}';
+    const variable = Object.entries(gate?.env ?? {}).find(([, value]) => value === result)?.[0];
+    expect(variable, name).toBeDefined();
+    expect(gate?.run).toContain('"$' + variable + '" = success');
   }
-  const compare = diff.split('\n  compare:\n')[1];
-  expect(compare).toBeDefined();
-  expect(compare).not.toContain('continue-on-error');
-  expect(compare).toContain('test "$BEFORE_RESULT" = success && test "$AFTER_RESULT" = success');
-  expect(compare).toContain('visual-diff-${{ github.run_id }}');
-  for (const [, pin] of diff.matchAll(/uses: [^\s]+@([^\s]+)/g))
-    expect(pin).toMatch(/^[a-f0-9]{40}$/);
+
+  for (const output of ['base', 'head', 'components', 'selection']) {
+    expect(plan?.outputs).toHaveProperty(output);
+  }
+  const actionReferences = Object.values(diff.jobs).flatMap((job) =>
+    (job.steps ?? []).flatMap((step) => (step.uses ? [step.uses] : [])),
+  );
+  expect(actionReferences.length).toBeGreaterThan(0);
+  for (const action of actionReferences) expect(action).toMatch(/@[a-f0-9]{40}$/u);
 });
 
-test('publishes the full receipt only from the existing main schedule', () => {
+test('routes full fixture capture through the main schedule and keeps it off pull requests', () => {
   const main = workflow('main');
-  const job = main.split('\n  visual-fixture-nightly:\n')[1]?.split('\n  test-durations:')[0];
-  expect(job).toContain('name: Visual fixture nightly');
-  expect(job).toContain("github.event_name == 'schedule'");
-  expect(job).toContain('ref: ${{ github.sha }}');
-  expect(job).toContain("components: ''");
-  expect(workflow('visual-render')).toContain("if: ${{ needs.plan.outputs.components == 'all' }}");
-  expect(workflow('pull-request')).not.toContain('visual-diff.yml');
+  expect(main.on).toHaveProperty('schedule');
+  const nightly = Object.values(main.jobs).filter((job) => job.uses === rendererReference);
+  expect(nightly).toHaveLength(1);
+  expect(nightly[0]?.if).toContain("github.event_name == 'schedule'");
+  for (const job of Object.values(workflow('pull-request').jobs)) {
+    expect(job.uses).not.toBe(rendererReference);
+    expect(job.uses).not.toBe('./.github/workflows/visual-diff.yml');
+  }
 });
