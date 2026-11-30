@@ -168,8 +168,12 @@ async function evidence(
             duplicate.conclusion === 'failure' ? 'failure' : 'success',
           )),
   };
-  const runner: Runner = (command) =>
-    answers[command.slice(1).join(' ')] ?? { code: 1, stdout: '', stderr: 'unexpected command' };
+  const runner: Runner = (command, options) =>
+    answers[command.slice(1).join(' ') + (options?.input ?? '')] ?? {
+      code: 1,
+      stdout: '',
+      stderr: 'unexpected command',
+    };
   return validateLandingEvidence(
     loaded,
     {
@@ -1020,6 +1024,19 @@ test('lands the real Health plan with all selectable specs and review of its beh
   }
 });
 
+function fixtureBatch(revision: string, sources: Record<string, string>) {
+  const entries = Object.entries(sources);
+  const input = entries.map(([path]) => `${revision}:${path}\n`).join('');
+  const stdout = entries
+    .map(([, source]) => `${'0'.repeat(40)} blob ${Buffer.byteLength(source)}\n${source}\n`)
+    .join('');
+  return { [`cat-file --batch${input}`]: { code: 0, stdout, stderr: '' } };
+}
+
+const buttonFixture = 'components/cinder/src/components/button/button-fixtures.ts';
+const accordionFixture = 'components/cinder/src/components/accordion/accordion-fixtures.ts';
+const validFixture = "export default [{ name: 'primary', props: { label: 'Café' } }];";
+
 // spawn-free: the fixture supplies a Git/GitHub runner stub and an explicit verdict state directory.
 test.each([
   [SHARED_PATHS[0]!, true],
@@ -1057,18 +1074,18 @@ test.each([
       };
       const tree = {
         code: 0,
-        stdout: [
-          path,
-          COMPARISON_SPEC,
-          'components/cinder/src/components/button/button-fixtures.ts',
-          'components/cinder/src/components/accordion/accordion-fixtures.ts',
-        ].join('\0'),
+        stdout: [path, COMPARISON_SPEC, buttonFixture, accordionFixture].join('\0'),
         stderr: '',
       };
       const overrides = {
         [`merge-base ${baseline} ${head}`]: { code: 0, stdout: baseline, stderr: '' },
         [`ls-tree -r --name-only -z ${head}`]: tree,
         [`ls-tree -r --name-only -z ${baseline}`]: tree,
+        ...fixtureBatch(baseline, {
+          [buttonFixture]: validFixture,
+          [accordionFixture]: validFixture,
+        }),
+        ...fixtureBatch(head, { [buttonFixture]: validFixture, [accordionFixture]: validFixture }),
       };
       const review = (witnesses: Record<string, string[]>, fields: object = {}) =>
         comparison.writeJson(comparison.output('comparison-review.json'), {
@@ -1258,8 +1275,9 @@ test.each([
     const { baseline, head } = comparison;
     const slug = 'segmented-control';
     const component = `components/cinder/src/components/${slug}/`;
+    const fixturePath = `${component}${slug}-fixtures.ts`;
     const paths = [
-      `${component}${slug}.svelte`,
+      mixed ? `${component}${slug}.svelte` : fixturePath,
       ...(mixed ? ['components/cinder/src/components/button/button.svelte'] : []),
     ].toSorted();
     const status = added ? 'added' : 'removed';
@@ -1314,19 +1332,23 @@ test.each([
       },
       repeatEvidence: { status: 'stable', renders, affected: [] },
     };
-    const tree = (hasFixture: boolean) => ({
+    const tree = (hasFixtureFile: boolean) => ({
       code: 0,
-      stdout: [
-        COMPARISON_SPEC,
-        'components/cinder/src/components/button/button-fixtures.ts',
-        ...(hasFixture ? [`${component}${slug}-fixtures.ts`] : []),
-      ].join('\0'),
+      stdout: [COMPARISON_SPEC, buttonFixture, ...(hasFixtureFile ? [fixturePath] : [])].join('\0'),
       stderr: '',
+    });
+    const fixtureSources = (hasFixture: boolean) => ({
+      [buttonFixture]: validFixture,
+      ...(hasFixture || !mixed
+        ? { [fixturePath]: hasFixture ? validFixture : "export const helper = 'Café';" }
+        : {}),
     });
     const overrides = {
       [`merge-base ${baseline} ${head}`]: { code: 0, stdout: baseline, stderr: '' },
-      [`ls-tree -r --name-only -z ${head}`]: tree(added),
-      [`ls-tree -r --name-only -z ${baseline}`]: tree(!added),
+      [`ls-tree -r --name-only -z ${head}`]: tree(added || !mixed),
+      [`ls-tree -r --name-only -z ${baseline}`]: tree(!added || !mixed),
+      ...fixtureBatch(baseline, fixtureSources(!added)),
+      ...fixtureBatch(head, fixtureSources(added)),
     };
     const options = { selected, fixture: true, fixtureData: report };
     const withoutVerdict = comparison.tryRecord(options);
@@ -1357,6 +1379,7 @@ test.each([
       await comparison.check(paths, {
         ...overrides,
         [`ls-tree -r --name-only -z ${omittedRevision}`]: tree(true),
+        ...fixtureBatch(omittedRevision, fixtureSources(true)),
       }),
     ).toContain(`does not match the ${missingArm} Git tree`);
     record({

@@ -283,8 +283,19 @@ const componentPath = (name: string) => `components/cinder/src/components/${name
 const declarations = 'scripts/browser-fixtures/src/app-fixture-declarations.ts';
 const packageDeclarations = 'components/chat/browser/fixture-declarations.ts';
 
-function planStructuralChange(added: boolean, mixed: boolean, components: string) {
-  const changed = [componentPath(changing), ...(mixed ? [componentPath('button')] : [])];
+const fixturePath = componentPath(changing).replace('.svelte', '-fixtures.ts');
+const validFixture = "export default [{ name: 'primary', props: { label: 'Café' } }];";
+
+function planStructuralChange(
+  added: boolean,
+  mixed: boolean,
+  components: string,
+  absentSource?: string,
+) {
+  const changed = [
+    absentSource === undefined ? componentPath(changing) : fixturePath,
+    ...(mixed ? [componentPath('button')] : []),
+  ];
   return planFixtureComparison(
     beforeSha,
     afterSha,
@@ -293,7 +304,7 @@ function planStructuralChange(added: boolean, mixed: boolean, components: string
       fixture_slugs: [...(added ? [changing] : []), ...(mixed ? ['button'] : [])],
       full_run_rules: [],
     },
-    ([program, subcommand, ...args]) => {
+    ([program, subcommand, ...args], options) => {
       expect(program).toBe('git');
       const revision = args.at(-1);
       let stdout: string;
@@ -304,11 +315,23 @@ function planStructuralChange(added: boolean, mixed: boolean, components: string
           stdout = [
             declarations,
             packageDeclarations,
+            ...(absentSource === undefined ? [] : [fixturePath]),
             ...['button', 'accordion', 'unregistered', changing].map(
               (slug) => `scripts/browser-fixtures/src/fixtures/${slug}.svelte`,
             ),
           ].join('\0');
           break;
+        case 'cat-file': {
+          const request = options?.input;
+          if (request === undefined) throw new Error('Missing Git batch input');
+          expect(args).toEqual(['--batch']);
+          expect([beforeSha, afterSha].map((sha) => `${sha}:${fixturePath}\n`)).toContain(request);
+          const source = request.startsWith(added ? afterSha : beforeSha)
+            ? validFixture
+            : (absentSource ?? '');
+          stdout = `${'0'.repeat(40)} blob ${Buffer.byteLength(source)}\n${source}\n`;
+          break;
+        }
         case 'show':
           if (args[0]?.endsWith(`:${packageDeclarations}`)) {
             stdout = "export const packageFixtures = { button: ['assertion'] } as const;";
@@ -318,7 +341,7 @@ function planStructuralChange(added: boolean, mixed: boolean, components: string
               import { packageFixtures as chatFixtures } from '../../../${packageDeclarations}';
               export const appFixtureDeclarations = {
                 ...chatFixtures, accordion: ['assertion'],
-                ${args[0]?.startsWith(added ? afterSha : beforeSha) ? "'segmented-control': ['assertion']," : ''}
+                ${absentSource === undefined && args[0]?.startsWith(added ? afterSha : beforeSha) ? "'segmented-control': ['assertion']," : ''}
               } as const;
             `;
           }
@@ -336,20 +359,28 @@ function planStructuralChange(added: boolean, mixed: boolean, components: string
 }
 
 test.each([
-  [true, false],
-  [false, false],
-  [true, true],
-  [false, true],
+  [true, false, undefined],
+  [false, false, undefined],
+  [true, true, undefined],
+  [false, true, undefined],
+  [true, false, "export const helper = 'Café';"],
+  [false, true, "export const helper = 'Café';"],
 ] as const)(
-  'plans and compares structural fixture evidence (added=%s, mixed=%s)',
-  async (added, mixed) => {
+  'plans and compares structural fixture evidence (added=%s, mixed=%s, absent source=%s)',
+  async (added, mixed, absentSource) => {
     const common = mixed ? ['button'] : [];
     const withFixture = [...common, changing];
-    const planned = planStructuralChange(added, mixed, withFixture.toReversed().join(','));
+    const planned = planStructuralChange(
+      added,
+      mixed,
+      withFixture.toReversed().join(','),
+      absentSource,
+    );
     expect(planned.armComponentSlugs).toEqual({
       before: added ? common : withFixture,
       after: added ? withFixture : common,
     });
+    if (absentSource !== undefined) expect(planned.changedInterfacePaths).toContain(fixturePath);
     const { args, out, selection } = focusedComparison(planned.armComponentSlugs);
     writeFileSync(selection, JSON.stringify(planned));
     expect(await runVisualDiff(args)).toBe(0);
@@ -377,6 +408,12 @@ test.each([
     }
   },
 );
+
+test('refuses a malformed default fixture instead of treating it as absent', () => {
+  expect(() => planStructuralChange(false, false, changing, 'export default 42;')).toThrow(
+    'non-literal default export',
+  );
+});
 
 test('refuses an unregistered selector and an omitted required component', () => {
   expect(() => planStructuralChange(true, false, 'unregistered')).toThrow(

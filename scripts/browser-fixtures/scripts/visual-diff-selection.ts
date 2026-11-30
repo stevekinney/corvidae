@@ -1,6 +1,7 @@
 import { appendFileSync, readFileSync } from 'node:fs';
 import { posix } from 'node:path';
 
+import { parseFixtureFileStatic } from '@lostgradient/testing';
 import ts from 'typescript';
 
 import { interfacePaths } from '../../chef/landing-plan.ts';
@@ -14,13 +15,47 @@ const applicationFixturePath =
 const componentFixturePath =
   /^components\/(?:cinder\/src\/components|chat\/src\/lib\/components)\/([\w-]+)\/\1-fixtures\.ts$/;
 
-function readGit(runner: Runner, args: string[], cwd?: string): string {
-  const result = runner(['git', ...args], { cwd });
+function readGit(runner: Runner, args: string[], cwd?: string, input?: string): string {
+  const result = runner(['git', ...args], { cwd, input });
   if (result.code !== 0)
     throw new Error(`Could not read fixture comparison paths with git ${args[0]}`, {
       cause: result.stderr,
     });
   return result.stdout;
+}
+
+function componentFixtureSlugs(
+  runner: Runner,
+  sha: string,
+  paths: string[],
+  cwd?: string,
+): string[] {
+  if (paths.length === 0) return [];
+
+  // Read the declarations together. The batch lengths are bytes, including for non-ASCII source.
+  const input = paths.map((path) => `${sha}:${path}\n`).join('');
+  const output = Buffer.from(readGit(runner, ['cat-file', '--batch'], cwd, input));
+  const slugs: string[] = [];
+  let offset = 0;
+  for (const path of paths) {
+    const newline = output.indexOf(10, offset);
+    const header = newline < 0 ? '' : output.toString('utf8', offset, newline);
+    const match = /^[a-f0-9]+ blob (\d+)$/.exec(header);
+    const end = newline + 1 + Number(match?.[1]);
+    if (!match || output[end] !== 10)
+      throw new Error(`Could not read fixture declaration ${path} at ${sha}`);
+
+    const parsed = parseFixtureFileStatic(path, output.toString('utf8', newline + 1, end));
+    if (parsed.kind === 'violations')
+      throw new Error(
+        `Invalid fixture declaration ${path} at ${sha}: ${parsed.violations.join('\n')}`,
+      );
+    if (parsed.kind === 'entry') slugs.push(parsed.entry.componentName);
+    offset = end + 1;
+  }
+  if (offset !== output.length)
+    throw new Error(`Unexpected Git batch output for fixture declarations at ${sha}`);
+  return slugs;
 }
 
 function applicationFixtureNames(
@@ -78,13 +113,13 @@ export function fixtureSlugsAtRevision(
     readGit(runner, ['ls-tree', '-r', '--name-only', '-z', sha], cwd).split('\0'),
   );
   const applicationHosts = new Set<string>();
-  const slugs = new Set<string>();
+  const componentPaths: string[] = [];
   for (const path of paths) {
-    const component = componentFixturePath.exec(path)?.[1];
-    if (component !== undefined) slugs.add(component);
+    if (componentFixturePath.test(path)) componentPaths.push(path);
     const host = applicationFixturePath.exec(path)?.[1];
     if (host !== undefined) applicationHosts.add(host);
   }
+  const slugs = new Set(componentFixtureSlugs(runner, sha, componentPaths, cwd));
   if (paths.has(applicationFixtures)) {
     const read = (path: string) => {
       if (!paths.has(path)) throw new Error(`Missing fixture declaration file ${path} at ${sha}`);
