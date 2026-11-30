@@ -75,12 +75,36 @@ describe('design review workflow contract', () => {
     const names = steps
       .filter((step) => step.uses === upload || step.uses === download)
       .map((step) => step.with?.['name'] ?? step.with?.['pattern']);
+    const lightShard =
+      'design-review-capture-${{ github.run_id }}${{ matrix.arm }}-light-1${{ inputs.artifact_suffix }}';
+    const darkShard =
+      'design-review-capture-${{ github.run_id }}${{ matrix.arm }}-dark-1${{ inputs.artifact_suffix }}';
+    const standalonePattern =
+      'design-review-capture-${{ github.run_id }}${{ matrix.arm }}-{light,dark}-[1-6]${{ inputs.artifact_suffix }}';
     expect(names).toEqual([
       'design-review-capture-${{ github.run_id }}-${{ matrix.scheme }}-${{ matrix.shard }}${{ inputs.artifact_suffix }}',
       'design-review-capture-${{ github.run_id }}-base-${{ matrix.scheme }}-1${{ inputs.artifact_suffix }}',
       'design-review-capture-${{ github.run_id }}-head-${{ matrix.scheme }}-1${{ inputs.artifact_suffix }}',
-      'design-review-capture-${{ github.run_id }}${{ matrix.arm }}-{light,dark}-[1-6]${{ inputs.artifact_suffix }}',
+      lightShard,
+      darkShard,
+      standalonePattern,
       'design-review-capture-${{ github.run_id }}${{ matrix.arm }}${{ inputs.artifact_suffix }}',
+    ]);
+    const mergeDownloads =
+      capture.jobs['merge']?.steps?.filter((step) => step.uses === download) ?? [];
+    expect(mergeDownloads.map((step) => ({ if: step.if, with: step.with }))).toEqual([
+      {
+        if: "${{ inputs.base_ref != '' && (inputs.scheme == 'light' || inputs.scheme == 'both') }}",
+        with: { name: lightShard, path: `shards/${lightShard}` },
+      },
+      {
+        if: "${{ inputs.base_ref != '' && (inputs.scheme == 'dark' || inputs.scheme == 'both') }}",
+        with: { name: darkShard, path: `shards/${darkShard}` },
+      },
+      {
+        if: "${{ inputs.base_ref == '' }}",
+        with: { pattern: standalonePattern, path: 'shards' },
+      },
     ]);
   });
 
