@@ -2,6 +2,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { FIXTURE_RASTERIZATION_FLAG } from '../browser-fixtures/scripts/historical-capture.ts';
 import { defaultRunner, type Runner } from './process-runner.ts';
 
 type ScheduledRun = {
@@ -94,11 +95,13 @@ export function verifyVisualNightly(
       componentScope?: string;
       shards?: number;
       imageCount?: number;
+      chromiumRasterizationFlag?: string;
     };
     if (
       !receipt ||
       receipt.sha !== run.head_sha ||
       receipt.exitCode !== 0 ||
+      receipt.chromiumRasterizationFlag !== FIXTURE_RASTERIZATION_FLAG ||
       receipt.requestedScope !== 'all' ||
       receipt.componentScope !== 'all' ||
       receipt.shards !== 6 ||

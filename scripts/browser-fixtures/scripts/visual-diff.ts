@@ -8,6 +8,7 @@ import { PNG } from 'pngjs';
 import { z } from 'zod';
 
 import { cropImages, diffCaptures } from '../../chef/design-capture-diff.ts';
+import { FIXTURE_RASTERIZATION_FLAG } from './historical-capture.ts';
 
 export const componentSlug = z
   .string()
@@ -21,6 +22,7 @@ const runRecord = z.object({
   shards: z.number().int().positive(),
 });
 const scopedFixtureRun = runRecord.extend({
+  chromiumRasterizationFlag: z.literal(FIXTURE_RASTERIZATION_FLAG),
   requestedScope: z.string(),
   componentScope: z.string(),
   imageCount: z.number().int().positive(),

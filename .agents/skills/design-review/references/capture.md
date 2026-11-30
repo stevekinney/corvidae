@@ -144,7 +144,7 @@ gh workflow run visual-diff.yml --ref <branch> -f ref=<sha> -f components=<affec
 gh run download <run id> -n visual-diff-<run id> -D <fixture comparison directory>
 ```
 
-Give the reviewer the fixture artifact's `diff-report.json` alongside `review-input.json` and the changed fixture images. Use the three crops for changed images, the available whole image for additions and removals, and both whole images for resizes. The report identifies the head, base, changed paths, fixture selection and both render receipts. For each shared path that needs a witness, record its selected fixture slugs under `fixtureWitnesses` and bind the independent review to the exact report with `fixtureReportDigest`.
+Give the reviewer the fixture artifact's `diff-report.json` alongside `review-input.json` and the changed fixture images. Use the three crops for changed images, the available whole image for additions and removals, and both whole images for resizes. The report identifies the head, base, changed paths, fixture selection and both render receipts. Both render receipts identify the Chromium setting used to run Skia's baseline rendering path. For each shared path that needs a witness, record its selected fixture slugs under `fixtureWitnesses` and bind the independent review to the exact report with `fixtureReportDigest`.
 
 Pass the report to `design-verdict.ts record` with `--fixture-diff` and its screen verdicts with `--fixture-screens`. An unchanged report uses an empty fixture verdicts file. Follow the example in the [test lanes guide](../../../../documentation/repository/test-lanes-and-checks.md#focused-fixture-comparisons) alongside the Interborough record. Complete the separate independent release review before landing.
 

@@ -1039,6 +1039,7 @@ test.each([
         requestedScope: slug,
         componentScope: slug,
         imageCount: 1,
+        chromiumRasterizationFlag: '--disable-skia-runtime-opts',
       });
       const report = {
         ...unchangedReport(baseline, head, 'button/primary.png'),

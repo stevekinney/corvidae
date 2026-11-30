@@ -85,6 +85,7 @@ const fullReceipt = {
   componentScope: 'all',
   shards: 6,
   imageCount: 25,
+  chromiumRasterizationFlag: '--disable-skia-runtime-opts',
 };
 
 function verify({
