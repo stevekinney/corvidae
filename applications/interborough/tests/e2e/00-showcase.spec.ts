@@ -38,12 +38,32 @@ import {
 
 /**
  * The widths each route is held at, widest first (owner, 2026-11-19: review leads with 1280 and
- * 1920, then 768 and 375). A design-review capture adds 1920, the wide desktop the owner reads
- * first; the suite itself keeps its three.
+ * 1920, then 768 and 375). A design-review capture holds every one of them. The nightly suite holds
+ * a route at 1280 only: real layout at every supported width is `responsive.spec.ts`'s job, and
+ * here the other widths only feed the capture.
  */
 const CAPTURING = designReviewCaptureDirectory() !== undefined;
-const WIDTHS: readonly number[] = CAPTURING ? [1280, 1920, 768, 375] : [1280, 768, 375];
+const CAPTURE_WIDTHS: readonly number[] = [1280, 1920, 768, 375];
+const NIGHTLY_WIDTH = 1280;
 const HEIGHT = 900;
+
+/**
+ * Every width of `widths` while a design review captures, and otherwise only `nightly`. A test
+ * that asserts something only another width has passes that width in `nightly` too.
+ */
+function widthsFor<Width extends number>(
+  widths: readonly Width[],
+  nightly: readonly Width[],
+): readonly Width[] {
+  return CAPTURING ? widths : nightly;
+}
+
+/**
+ * The question-waiting chat holds an answer and undoes it at 1280 and 375 pixels, then at 320, so
+ * the sample world it shares is unchanged (COR-2014 row 17s). That is a journey, not a layout
+ * check, so the nightly suite keeps its widths.
+ */
+const QUESTION_WAITING_NIGHTLY_WIDTHS: readonly number[] = [1280, 375];
 
 /**
  * The routes `responsive.spec.ts` also captures with the stress seed under the state `ready`: the
@@ -173,7 +193,7 @@ async function showCutNameTooltip(page: Page): Promise<void> {
 test('/chats/:chat (question waiting): the focused tool row keeps its whole name on the timeline', async ({
   page,
 }) => {
-  for (const width of [1280, 1920]) {
+  for (const width of widthsFor([1280, 1920], [NIGHTLY_WIDTH])) {
     await resizeAndSettle(page, { width, height: HEIGHT });
     await connectProviderWithModels(page);
     await page.goto(`${E2E_SHOWCASE_URL}${addresses['/chats/:chat (question waiting)']}`);
@@ -199,8 +219,15 @@ const NAMES = [
 
 const SHOWCASE_CASES = NAMES.flatMap((name) => {
   // Storage's full-page captures need a separate test budget for the 375px and 320px pair.
-  const widthGroups =
-    CAPTURING && name === '/health/storage' ? [[1280, 1920, 768], [375]] : [WIDTHS];
+  const widthGroups = !CAPTURING
+    ? [
+        name === '/chats/:chat (question waiting)'
+          ? QUESTION_WAITING_NIGHTLY_WIDTHS
+          : [NIGHTLY_WIDTH],
+      ]
+    : name === '/health/storage'
+      ? [[1280, 1920, 768], [375]]
+      : [CAPTURE_WIDTHS];
   return widthGroups.map((widths) => ({ name, widths }));
 });
 
@@ -279,8 +306,12 @@ for (const { name, widths } of SHOWCASE_CASES) {
   });
 }
 
-/** The Runs list's open Workflow menu and its full list after Load more, on the sample world (COR-2423, rows 10h, 53l, S68). */
-for (const width of WIDTHS) {
+/**
+ * The Runs list's open Workflow menu and its full list after Load more, on the sample world (COR-2423, rows 10h, 53l, S68).
+ * The nightly suite keeps 375 pixels beside 1280, because only a phone folds the chips into the
+ * Filter menu (05t).
+ */
+for (const width of widthsFor(CAPTURE_WIDTHS, [NIGHTLY_WIDTH, 375])) {
   test(`/runs shows the Workflow menu open and the whole list after Load more, at ${width} pixels`, async ({
     page,
   }) => {
@@ -470,7 +501,7 @@ for (const width of [320, 375, 1280] as const) {
  * CodeBlock's `light-dark()` colours: a highlighted token takes its `--shiki-dark` colour in a dark
  * scheme and its `--shiki-light` colour in a light one.
  */
-for (const width of [375, 1280] as const) {
+for (const width of widthsFor([375, 1280], [NIGHTLY_WIDTH])) {
   test(`/reviews shows a Markdown artifact with its table and highlighted code at ${width} pixels`, async ({
     page,
     request,

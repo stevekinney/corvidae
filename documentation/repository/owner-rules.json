@@ -106,6 +106,22 @@
       ]
     },
     {
+      "id": "action-rows-hold-only-actions",
+      "rule": "An action row holds only actions. A descriptive Badge or caption Text belongs with the field it describes.",
+      "date": "2026-11-26",
+      "source": "Temporal UI Owner Rules, Menus and controls, and Exemplar Action Row Holds Field Metadata",
+      "guard": {
+        "script": "scripts/check-action-row-metadata.ts",
+        "test": "scripts/check-action-row-metadata.test.ts",
+        "allowlist": "scripts/action-row-metadata-allowlist.json"
+      },
+      "scans": [
+        "applications/interborough/src",
+        "components/chat/src",
+        "applications/playground/src"
+      ]
+    },
+    {
       "id": "status-words-are-badges",
       "rule": "A status word is a badge, not plain text.",
       "date": "2026-11-19",

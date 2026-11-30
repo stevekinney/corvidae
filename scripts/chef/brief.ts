@@ -453,6 +453,7 @@ export function stripShared(description: string): SharedStripped {
 
 /** The heading that opens an issue's brief: "Execution brief", or "Brief" alone. */
 const briefHeading = /execution\s+brief|^brief$/i;
+const filesHeading = /^files?\b|files? to (?:change|touch)/i;
 
 /**
  * The sections a brief carries after the issue's own brief, in this order. Each is the issue's
@@ -474,7 +475,7 @@ const carriedSections: {
   { title: 'Decisions', heading: /^decisions?\b/i },
   { title: 'Out of scope', heading: /^out\s+of\s+scope\b/i },
   { title: 'Constraints', heading: /^constraints?\b/i },
-  { title: 'Files', heading: /^files?\b|files? to (?:change|touch)/i },
+  { title: 'Files', heading: filesHeading },
   { title: 'Verification', heading: /^verification\b/i, before: () => issueVerificationLead },
   { title: 'Delivery boundary', heading: /^delivery\s+boundary\b/i, after: deliveryRoute },
 ];
@@ -509,6 +510,8 @@ export interface BriefOptions {
   scratch?: string | undefined;
   /** The parent of every brief's scratch directory; `readBrief` appends `<issue>-<short id>`. */
   scratchRoot?: string | undefined;
+  /** Repository containing the rule sources and, by default, the briefs directory. */
+  repositoryRoot?: string | undefined;
   /**
    * The briefs directory that holds each issue's `<ID>/rows.resolved.json`. When set, an issue with
    * design rows is refused until its pre-build critique wrote a valid file there.
@@ -629,18 +632,94 @@ export function blockerLines(blockers: BlockerRead | undefined, depth = 0): stri
 function pathsOfIssue(issue: IssueSummary, options: BriefOptions): string[] {
   if (options.paths.length > 0) return options.paths;
   const description = stripShared((issue.description ?? '').trim()).text.trim();
-  const filesSection = sectionOf(description, /^files?\b|files? to (?:change|touch)/i);
-  return (filesSection !== undefined ? pathsIn(filesSection) : []).concat(
-    filesSection === undefined ? pathsIn(description) : [],
+  return pathsIn(sectionOf(description, filesHeading) ?? description);
+}
+
+const uiPath =
+  /^(?:components\/(?:cinder|chat)\/src|applications\/interborough\/src\/(?:app|routes|views|styles)|applications\/playground\/src|scripts\/browser-fixtures\/src)\//;
+
+function touchesUi(issue: IssueSummary, options: BriefOptions): boolean {
+  const files = sectionOf(issue.description ?? '', filesHeading);
+  return (
+    pathsOfIssue(issue, options).some((path) => uiPath.test(path)) ||
+    pathsIn(files ?? '').some((path) => uiPath.test(path))
   );
 }
 
-/** Render the brief for `issue`. Pure. */
+function standingRules(root = join(import.meta.dir, '..', '..')): string[] {
+  const guardedPath = join(root, 'documentation/repository/owner-rules.json');
+  let guarded: unknown;
+  try {
+    guarded = JSON.parse(readFileSync(guardedPath, 'utf8'));
+  } catch {
+    throw new LinearError(`Cannot read owner rules JSON at ${guardedPath}.`);
+  }
+  if (
+    typeof guarded !== 'object' ||
+    guarded === null ||
+    !('rules' in guarded) ||
+    !Array.isArray(guarded.rules)
+  )
+    throw new LinearError(`Owner rules source ${guardedPath} is missing its rules array.`);
+  const guardedRules = guarded.rules.map((entry: unknown) => {
+    if (
+      typeof entry !== 'object' ||
+      entry === null ||
+      !('rule' in entry) ||
+      typeof entry.rule !== 'string'
+    )
+      throw new LinearError(`Owner rules source ${guardedPath} has an entry without rule text.`);
+    return `- ${entry.rule}`;
+  });
+
+  const reviewPath = join(root, '.agents/skills/design-review/SKILL.md');
+  let skill: string;
+  try {
+    skill = readFileSync(reviewPath, 'utf8');
+  } catch {
+    throw new LinearError(`Cannot read owner review rules at ${reviewPath}.`);
+  }
+  const heading = /^## The owner's standing rules[ \t]*\r?$/m.exec(skill);
+  if (heading === null)
+    throw new LinearError(
+      `Owner review rules source ${reviewPath} is missing "## The owner's standing rules".`,
+    );
+  const reviewSection =
+    skill.slice(heading.index + heading[0].length).split(/^#{1,2}[ \t]+/m, 1)[0] ?? '';
+  const reviewRules = [...reviewSection.matchAll(/^[-+*][ \t]+(.+)$/gm)].map(
+    (match) => `- ${match[1]}`,
+  );
+  return [
+    "## Owner's standing rules",
+    '',
+    '### Guarded rules',
+    '',
+    ...guardedRules,
+    '',
+    '### Review rules',
+    '',
+    ...reviewRules,
+    '',
+  ];
+}
+
+function startingBaseLines(options: BriefOptions): string[] {
+  return options.base === undefined ? [] : [`Starting base: \`${options.base}\``, ''];
+}
+
+/** Render the brief for `issue`. UI briefs read their standing rules from the repository. */
 export function renderBrief(issue: IssueSummary, options: BriefOptions): string {
+  const rules = touchesUi(issue, options) ? standingRules(options.repositoryRoot) : [];
+  const details = issueLines(issue, options, 0).join('\n').split('\n');
+  const filesIndex = rules.length === 0 ? -1 : details.indexOf('## Files');
+  const base = startingBaseLines(options);
+  // Keep the issue's Files wording and the separate coordinator assignment.
+  if (filesIndex >= 0) details.splice(filesIndex, 0, ...base, ...rules);
   const lines = [
-    ...issueLines(issue, options, 0),
+    ...details,
     ...scratchLines(options),
-    ...filesAndRules(options, [issue]),
+    ...(filesIndex < 0 ? base : []),
+    ...filesAndRules(options, [issue], filesIndex < 0 ? rules : []),
     ...versionLines([issue]),
   ];
   return withSize(lines.join('\n'));
@@ -731,7 +810,11 @@ function writeContextSnapshots(options: BriefOptions, scratch: string | undefine
 }
 
 /** The coordinator's owned paths, checks and charter sections that close every brief. */
-function filesAndRules(options: BriefOptions, issues: readonly IssueSummary[]): string[] {
+function filesAndRules(
+  options: BriefOptions,
+  issues: readonly IssueSummary[],
+  rules: string[],
+): string[] {
   const paths = [...new Set(issues.flatMap((issue) => pathsOfIssue(issue, options)))];
   // The machine-readable verification plan takes only coordinator-provided commands; the issue's
   // own Verification section travels verbatim under the issue, as commands the worker runs.
@@ -739,8 +822,8 @@ function filesAndRules(options: BriefOptions, issues: readonly IssueSummary[]): 
     (command) => `- \`${command}\``,
   );
   return [
-    ...(options.base === undefined ? [] : [`Starting base: \`${options.base}\``, '']),
-    '## Owned paths',
+    ...rules,
+    rules.length > 0 ? '## Files' : '## Owned paths',
     '',
     "The repository paths the coordinator's assignment records (`--path`, else the path-like entries of the issue's Files section).",
     '',
@@ -765,7 +848,7 @@ function filesAndRules(options: BriefOptions, issues: readonly IssueSummary[]): 
  * One brief for a batch of consecutive issues in one area, in dependency order. The worker commits
  * once per issue and pushes once, so the batch gets one CI run, one review and one merge. Each
  * issue keeps its own heading, execution brief, criteria, blockers and claim; the files,
- * verification and charter rules follow once. Pure.
+ * verification and charter rules follow once.
  */
 export function renderBatchBrief(
   issues: readonly { issue: IssueSummary; options: BriefOptions }[],
@@ -783,9 +866,13 @@ export function renderBatchBrief(
     lines.push(...issueLines(entry.issue, { ...options, ...entry.options }, 1));
   lines.push(
     ...scratchLines(options),
+    ...startingBaseLines(options),
     ...filesAndRules(
       options,
       issues.map(({ issue }) => issue),
+      issues.some(({ issue }) => touchesUi(issue, options))
+        ? standingRules(options.repositoryRoot)
+        : [],
     ),
     ...versionLines(issues.map(({ issue }) => issue)),
   );
@@ -1333,6 +1420,7 @@ export async function run(
     const pinnedOptions = {
       ...options,
       identityErrors: dispatchIdentityErrors(options, runner),
+      ...(customDirectory === undefined ? { repositoryRoot: checkout } : {}),
       resolvedRoot: outDirectory,
     };
     const brief = batch
