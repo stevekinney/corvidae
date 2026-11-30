@@ -26,10 +26,7 @@ export type DecisionContext = {
 };
 
 /** Who decided: "you" when it was the chat's own person, otherwise the principal as recorded. */
-function decidedByLabel(
-  decision: ApprovalDecision,
-  owner: string | null | undefined,
-): string {
+function decidedByLabel(decision: ApprovalDecision, owner: string | null | undefined): string {
   return owner !== null && owner !== undefined && decision.decidedBy === owner
     ? CHAT_COPY.tools.decided.you
     : decision.decidedBy;
