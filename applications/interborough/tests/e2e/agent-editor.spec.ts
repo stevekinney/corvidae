@@ -266,9 +266,9 @@ for (const width of WIDTHS) {
       await page.goto('/agents/new');
       const model = page.getByRole('combobox', { name: 'Model' });
       await expect(model).toBeVisible();
-      // Opened as it stands, with the chosen model in the field, the list is not narrowed to it.
+      // A fresh agent requires an explicit choice; opening the blank field lists every option.
       await model.click();
-      await expect(model).toContainText('Claude Sonnet 5');
+      await expect(model).not.toContainText('Claude Sonnet 5');
       // The keys go to the search field of the open list, which a picker has.
       const search = page.getByRole('combobox', { name: copy.searchPlaceholder });
 
@@ -314,12 +314,12 @@ for (const width of WIDTHS) {
       // Enter on it chooses nothing and leaves the list open.
       await search.press('Enter');
       await expect(model).toHaveAttribute('aria-expanded', 'true');
-      await expect(model).toContainText('Claude Sonnet 5');
+      await expect(model).not.toContainText('Claude Sonnet 5');
 
       // Pressing a provider that is not connected chooses nothing.
       await disabledOption.click({ force: true });
       await page.keyboard.press('Escape');
-      await expect(model).toContainText('Claude Sonnet 5');
+      await expect(model).not.toContainText('Claude Sonnet 5');
 
       // The line under the field links to the page that connects a provider.
       const hint = page.getByTestId('agent-model-unconnected');
@@ -378,6 +378,25 @@ for (const width of WIDTHS) {
       await captureForDesignReview(page, {
         route: '/agents/new',
         state: 'model display name selected',
+        source: 'agent-editor.spec.ts',
+      });
+    });
+
+    test('requires a model and shows the catalog-declared class once chosen', async ({ page }) => {
+      await page.goto('/agents/new');
+      const model = page.getByRole('combobox', { name: 'Model' });
+      await expect(model).toHaveValue('');
+      await page.getByRole('button', { name: AGENT_EDITOR_COPY.createAction }).click();
+      await expect(page.getByText(AGENT_EDITOR_COPY.newAgent.modelRequired)).toBeVisible();
+      await model.click();
+      await page.getByRole('option', { name: /^Claude Sonnet 5/ }).click();
+      const abilities = page.getByTestId('agent-model-abilities');
+      await expect(abilities).toContainText('Balanced');
+      await expect(abilities).toContainText('1M context');
+      await expect(abilities).toContainText(copy.maxOutput('128K'));
+      await captureForDesignReview(page, {
+        route: '/agents/new',
+        state: '41h model class and 42m explicit model selection',
         source: 'agent-editor.spec.ts',
       });
     });
@@ -481,6 +500,12 @@ async function startTrial(page: Page, message: string): Promise<string> {
   return contextId ?? '';
 }
 
+/** Selects the normal host's declared Balanced model for a new-agent trial. */
+async function chooseTrialModel(page: Page): Promise<void> {
+  await page.getByRole('combobox', { name: 'Model' }).click();
+  await page.getByRole('option', { name: /^Claude Sonnet 5/ }).click();
+}
+
 test.describe('Try it', () => {
   test('/agents/:agent/edit shows Stop while a Try it approval is parked (43g)', async ({
     page,
@@ -543,6 +568,7 @@ test.describe('Try it', () => {
     // Nothing here is saved: a name and instructions typed into a new agent.
     await page.getByRole('textbox', { name: /^Name/ }).fill('Trial agent');
     await page.getByRole('textbox', { name: /^Instructions/ }).fill('Answer in one word.');
+    await chooseTrialModel(page);
 
     const contextId = await startTrial(page, 'Hello draft');
 
@@ -587,6 +613,7 @@ test.describe('Try it', () => {
     await page.goto('/agents');
     await page.getByRole('link', { name: words.newAction }).first().click();
     await expect(page.locator('[data-view="agent-editor"]')).toHaveAttribute('data-state', 'ready');
+    await chooseTrialModel(page);
     const contextId = await startTrial(page, 'Hello');
     expect(await chatFault(request, contextId)).toBeUndefined();
 
@@ -610,6 +637,7 @@ test.describe('Try it', () => {
     );
     await page.goto('/agents/new');
     await expect(page.locator('[data-view="agent-editor"]')).toHaveAttribute('data-state', 'ready');
+    await chooseTrialModel(page);
     await addTools(page, [refused]);
 
     await drawer(page).getByRole('textbox', { name: 'Message' }).fill('Hello');

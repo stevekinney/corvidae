@@ -171,6 +171,7 @@
         <span>{copy.textOnly}</span>
       {/each}
       <span>{contextCaption(abilities.context)}</span>
+      <span>{copy.maxOutput(abilities.maxOutput)}</span>
     </div>
   {/if}
 

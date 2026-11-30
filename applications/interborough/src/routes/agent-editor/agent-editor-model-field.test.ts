@@ -270,6 +270,7 @@ describe('the models of a new agent', () => {
 
     expect(within(abilities).getByText('Balanced')).not.toBeNull();
     expect(within(abilities).getByText('1M context')).not.toBeNull();
+    expect(within(abilities).getByText(copy.maxOutput('64K'))).not.toBeNull();
     for (const ability of ['tools', 'images'] as const) {
       expect(within(abilities).getByText(copy.abilities[ability])).not.toBeNull();
     }

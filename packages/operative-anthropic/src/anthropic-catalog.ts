@@ -111,6 +111,13 @@ export const ANTHROPIC_LIMITS: Readonly<Record<string, ModelLimitEntry>> = Objec
   'claude-3-5-haiku-20241022': { contextWindowTokens: 200_000, maxOutputTokens: 8_192 },
 });
 
+/**
+ * Display classes Anthropic explicitly assigns to the small set of catalog rows that expose one
+ * in the agent editor. Do not derive a class from a model's name: absent vendor metadata stays
+ * absent on the descriptor.
+ */
+const ANTHROPIC_MODEL_CLASSES = new Map<string, string>([['claude-sonnet-5', 'Balanced']]);
+
 const ANTHROPIC_MODALITIES_TABLE: Readonly<Record<string, ModalityMatrix>> = Object.freeze({
   // ANTHROPIC_MODALITIES above — https://platform.claude.com/docs/en/build-with-claude/vision,
   // confirmed 2026-09-02. The overview's "All current models support text and image input"
@@ -381,6 +388,9 @@ function buildAnthropicRow(model: string, freshness: string): BackendDescriptor 
     endpoint: 'messages',
     model,
     aliases: aliasesFor(model, ANTHROPIC_MODEL_ALIASES),
+    ...(ANTHROPIC_MODEL_CLASSES.get(model) === undefined
+      ? {}
+      : { modelClass: ANTHROPIC_MODEL_CLASSES.get(model) }),
     lifecycle: 'stable',
     modalities: requireModalities(model),
     mimeFamilies: ['text', 'image', 'document'],
