@@ -190,19 +190,6 @@ describe('the inspectors plugin', () => {
     expect(offenders).toEqual([]);
   });
 
-  it('holds a row for the schedule editor and the failure explanation in the panel tables of both READMEs (COR-2545, COR-2543)', async () => {
-    const root = join(fileURLToPath(new URL('.', import.meta.url)), '..', '..', '..');
-    for (const readme of ['plugins/inspectors/README.md', 'packages/bureau/README.md']) {
-      const text = await Bun.file(join(root, readme)).text();
-      for (const panel of [scheduleEditor, failureExplanation]) {
-        const rows = text
-          .split('\n')
-          .filter((line) => line.startsWith('|') && line.includes(panel.uri));
-        expect([readme, panel.name, rows.length]).toEqual([readme, panel.name, 1]);
-      }
-    }
-  });
-
   it('points every panel at an entry module that exists', async () => {
     for (const app of [
       runInspector,

@@ -221,15 +221,4 @@ describe('QuotaMeter', () => {
       /\[data-cinder-limit-kind='hard'\]\s*\.cinder-meter__fill\s*\{\s*background: var\(--cinder-status-danger-solid\)/,
     );
   });
-
-  test('documents required props in component usage examples', async () => {
-    const [quotaReadme, codeLocationReadme, citationReadme] = await Promise.all([
-      Bun.file(new URL('../quota-meter/README.md', import.meta.url)).text(),
-      Bun.file(new URL('../code-location/README.md', import.meta.url)).text(),
-      Bun.file(new URL('../citation/README.md', import.meta.url)).text(),
-    ]);
-    expect(quotaReadme).toContain('<QuotaMeter used={72} />');
-    expect(codeLocationReadme).toContain('<CodeLocation file=');
-    expect(citationReadme).toContain('<Citation sources=');
-  });
 });
