@@ -22,6 +22,7 @@ import {
   runSpriteLane,
   separateLaneCommand,
   setupScript,
+  SPRITE_TASK_FUNCTION,
   spriteName,
   stageCommands,
   summarizeSpriteLane,
@@ -44,8 +45,9 @@ const matching = {
   node: '24.22.1',
   bun: '1.4.4',
   capabilities: '0000000000000000',
+  tasks: '200',
 };
-const versionsLine = `SPRITE_LANE versions os=${matching.os} postgres=${matching.postgres} node=${matching.node} bun=${matching.bun} capabilities=${matching.capabilities}`;
+const versionsLine = `SPRITE_LANE versions os=${matching.os} postgres=${matching.postgres} node=${matching.node} bun=${matching.bun} capabilities=${matching.capabilities} tasks=${matching.tasks}`;
 
 const defaults: SpriteLaneOptions = {
   stage: 'test:slow',
@@ -316,6 +318,7 @@ describe('sprite lane parsing', () => {
           node: '22.1.0',
           bun: '1.4.3',
           capabilities: '00000000a82435fb',
+          tasks: '000',
         },
         '1.4.4',
       ),
@@ -325,6 +328,7 @@ describe('sprite lane parsing', () => {
       `Node.js 22.1.0, but the runner has Node.js ${RUNNER_PARITY.nodeMajor}`,
       'Bun 1.4.3, but package.json pins 1.4.4',
       "a stage would run with Linux capabilities 00000000a82435fb, but the runner's user has none",
+      "the Sprite's Tasks API answered 000, so nothing would keep a detached run from being paused and killed",
     ]);
   });
 
@@ -336,6 +340,18 @@ describe('sprite lane parsing', () => {
     expect(setupScript('https://example.test/corvidae.git', 'abc1234', '1.4.4')).toContain(
       `capabilities=$(${DROP_CAPABILITIES} awk '/^CapEff/ {print $2}' /proc/self/status)`,
     );
+  });
+
+  it('holds the Sprite awake with a renewed Tasks API hold for as long as the run lasts', () => {
+    const run = runScript('true', 'true');
+    expect(run).toContain(SPRITE_TASK_FUNCTION);
+    expect(run).toContain(
+      'sprite_task -X POST http://sprite/v1/tasks -d "{\\"name\\":\\"$task\\",\\"expire\\":\\"5m\\"}"',
+    );
+    expect(run).toContain(`while sleep 60; do sprite_task -X PUT "http://sprite/v1/tasks/$task"`);
+    expect(run).toContain(`trap 'kill "$heartbeat" 2>/dev/null; sprite_task -X DELETE`);
+    // The hold is taken before the stage starts.
+    expect(run.indexOf('-X POST http://sprite/v1/tasks')).toBeLessThan(run.indexOf("<<'STAGE'"));
   });
 
   it('records a stage that died before its result as a failure', () => {
@@ -513,7 +529,7 @@ describe('runSpriteLane', () => {
       script(command).includes('/setup.sh')
         ? {
             stdout:
-              'SPRITE_LANE versions os=24.04 postgres=18.7 node=24.1.0 bun=1.4.4 capabilities=0000000000000000\n',
+              'SPRITE_LANE versions os=24.04 postgres=18.7 node=24.1.0 bun=1.4.4 capabilities=0000000000000000 tasks=200\n',
           }
         : {},
     );

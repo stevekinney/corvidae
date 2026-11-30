@@ -116,6 +116,8 @@ export interface Versions {
   bun: string;
   /** The effective capability set a stage runs with, as `/proc/self/status` prints it. */
   capabilities: string;
+  /** The HTTP status of the Sprite's Tasks API, whose hold keeps a run from being paused. */
+  tasks: string;
 }
 
 interface RunResult {
@@ -336,7 +338,8 @@ bun install --frozen-lockfile
 bunx playwright install --with-deps chromium
 . /etc/os-release
 capabilities=$(${DROP_CAPABILITIES} awk '/^CapEff/ {print $2}' /proc/self/status)
-echo "SPRITE_LANE versions os=$VERSION_ID postgres=$("$postgres_bin/postgres" --version | awk '{print $3}') node=$(node --version | tr -d v) bun=$(bun --version) capabilities=$capabilities" >&3
+tasks=$(curl -s -o /dev/null -w '%{http_code}' --unix-socket /.sprite/api.sock http://sprite/v1/tasks || echo 000)
+echo "SPRITE_LANE versions os=$VERSION_ID postgres=$("$postgres_bin/postgres" --version | awk '{print $3}') node=$(node --version | tr -d v) bun=$(bun --version) capabilities=$capabilities tasks=$tasks" >&3
 `;
 }
 
@@ -346,6 +349,10 @@ echo "SPRITE_LANE versions os=$VERSION_ID postgres=$("$postgres_bin/postgres" --
  * that makes a directory read-only and expects a write to fail passed on CI and failed here. The
  * GitHub runner's user has none, so the stage runs with none.
  */
+/** A shell function that calls the Sprite's own Tasks API, which keeps a Sprite from pausing. */
+export const SPRITE_TASK_FUNCTION =
+  'sprite_task() { curl -s -o /dev/null --unix-socket /.sprite/api.sock -H "Content-Type: application/json" "$@"; }';
+
 export const DROP_CAPABILITIES =
   'setpriv --inh-caps=-all --ambient-caps=-all --bounding-set=-all --';
 
@@ -361,6 +368,15 @@ export directory=${LANE}/runs/$label
 mkdir -p "$directory"
 # The wait reads this to tell a run that is still going from one a Sprite restart killed.
 echo $$ > "$directory/pid"
+# A Sprite pauses about 30 seconds after its last activity, and a cold pause kills every process;
+# a detached run is not activity. A Tasks API hold keeps it running: each hold lasts at most an
+# hour, so this one expires in five minutes and a heartbeat renews it every minute until exit.
+${SPRITE_TASK_FUNCTION}
+task="lane-$label"
+sprite_task -X POST http://sprite/v1/tasks -d "{\\"name\\":\\"$task\\",\\"expire\\":\\"5m\\"}"
+( while sleep 60; do sprite_task -X PUT "http://sprite/v1/tasks/$task" -d '{"expire":"5m"}'; done ) &
+heartbeat=$!
+trap 'kill "$heartbeat" 2>/dev/null; sprite_task -X DELETE "http://sprite/v1/tasks/$task"' EXIT
 . ${LANE}/env.sh
 cd "$HOME/corvidae"
 # A run starts from no local cache, so only the remote cache (when it is configured) can replay.
@@ -434,6 +450,7 @@ export function parseVersions(fields: string): Versions {
     node: read('node'),
     bun: read('bun'),
     capabilities: read('capabilities'),
+    tasks: read('tasks'),
   };
 }
 
@@ -460,6 +477,11 @@ export function parityProblems(versions: Versions, bunVersion: string): string[]
   if (!/^0+$/.test(versions.capabilities)) {
     problems.push(
       `a stage would run with Linux capabilities ${versions.capabilities}, but the runner's user has none`,
+    );
+  }
+  if (versions.tasks !== '200') {
+    problems.push(
+      `the Sprite's Tasks API answered ${versions.tasks}, so nothing would keep a detached run from being paused and killed`,
     );
   }
   return problems;
