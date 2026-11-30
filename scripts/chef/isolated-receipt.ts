@@ -84,6 +84,15 @@ export function isolatedReceiptProblems(receipt: unknown, delivered: string): st
     (stages as unknown[]).filter(isRecord).find((stage) => stage['name'] === name) as
       StageReceipt | undefined;
   const problems: string[] = [];
+  // A receipt with no isolated test still has to belong to the delivered revision: a worker who ran
+  // the checks before editing a slow test would otherwise vouch for it with an empty list.
+  if (isolatedTests.length === 0) {
+    if (commit !== delivered)
+      problems.push(
+        `the receipt is for ${commit === '' ? 'no known commit' : commit}, not ${delivered}`,
+      );
+    else if (!clean) problems.push(`the working tree was not clean at ${delivered}`);
+  }
   for (const entry of isolatedTests as unknown[]) {
     if (!isRecord(entry) || typeof entry['path'] !== 'string' || typeof entry['stage'] !== 'string')
       return ['an isolated test in the receipt names no path and stage'];

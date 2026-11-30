@@ -30,6 +30,17 @@ describe('isolatedReceiptProblems', () => {
     expect(isolatedReceiptProblems(receipt({ isolatedTests: [], stages: [] }), HEAD)).toEqual([]);
   });
 
+  test('an empty receipt from another commit or a dirty tree is not a pass for the delivered one', () => {
+    const empty = { isolatedTests: [], stages: [] };
+    expect(
+      isolatedReceiptProblems(receipt({ ...empty, commit: OTHER, clean: false }), HEAD),
+    ).toEqual([`the receipt is for ${OTHER}, not ${HEAD}`]);
+    expect(isolatedReceiptProblems(receipt({ ...empty, commit: '' }), HEAD)).toHaveLength(1);
+    expect(isolatedReceiptProblems(receipt({ ...empty, clean: false }), HEAD)).toEqual([
+      `the working tree was not clean at ${HEAD}`,
+    ]);
+  });
+
   test('a failing stage is not a pass, and names the stage and its exit', () => {
     const failing = receipt({
       stages: [

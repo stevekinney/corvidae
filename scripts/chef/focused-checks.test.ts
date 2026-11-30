@@ -577,18 +577,50 @@ describe('runChecks', () => {
       ]);
     });
 
-    test('a dry run, --no-tests, another commit and a dirty tree all fail the receipt', async () => {
-      for (const attempt of [
-        await receiptOf([slow], {}, {}, { dryRun: true }),
-        await receiptOf([slow], {}, {}, { noTests: true }),
-        await receiptOf([slow], {}, { dirty: true }),
-      ])
-        expect(
-          isolatedReceiptProblems(attempt.parsed.receipt, head),
-          attempt.result.output,
-        ).not.toEqual([]);
+    test('a dry run, --no-tests, a dirty tree and another commit all fail the receipt, each for its own reason', async () => {
+      const dry = await receiptOf([slow], {}, {}, { dryRun: true });
+      expect(dry.parsed.receipt.stages).toEqual([{ name: 'tests:isolated', exitCode: null }]);
+      expect(isolatedReceiptProblems(dry.parsed.receipt, head)).toEqual([
+        `${slow}: tests:isolated has no exit code (planned, not run)`,
+      ]);
+      const skipped = await receiptOf([slow], {}, {}, { noTests: true });
+      expect(skipped.parsed.receipt.isolatedTests).toEqual([
+        { path: slow, stage: 'tests:isolated' },
+      ]);
+      expect(skipped.parsed.receipt.stages).toEqual([]);
+      expect(isolatedReceiptProblems(skipped.parsed.receipt, head)).toEqual([
+        `${slow}: no tests:isolated result in the receipt`,
+      ]);
+      const dirty = await receiptOf([slow], {}, { dirty: true });
+      expect(dirty.parsed.receipt.clean).toBe(false);
+      expect(isolatedReceiptProblems(dirty.parsed.receipt, head)).toEqual([
+        `${slow}: the working tree was not clean at ${head}`,
+      ]);
       const { parsed } = await receiptOf([slow]);
-      expect(isolatedReceiptProblems(parsed.receipt, 'd'.repeat(40))).not.toEqual([]);
+      expect(isolatedReceiptProblems(parsed.receipt, 'd'.repeat(40))).toEqual([
+        `${slow}: the receipt is for ${head}, not ${'d'.repeat(40)}`,
+      ]);
+    });
+
+    test('the COR-2427 conformance test routes through the planner to the isolated stage', async () => {
+      const conformance = 'packages/bureau/src/http/ag-ui-conformance.slow.test.ts';
+      const { runner } = fakeRunner({ changed: [conformance] });
+      const result = await runChecks(
+        '/repo',
+        { ...options, json: true },
+        {
+          ...dependencies(runner),
+          exists: () => true,
+          testPaths: () => [conformance],
+          workspaces: () => [
+            ...workspaces,
+            { name: '@lostgradient/bureau', directory: 'packages/bureau' },
+          ],
+        },
+      );
+      const { receipt } = JSON.parse(result.output);
+      expect(receipt.isolatedTests).toEqual([{ path: conformance, stage: 'tests:isolated' }]);
+      expect(isolatedReceiptProblems(receipt, head)).toEqual([]);
     });
 
     test('an unreadable commit gives a receipt that vouches for nothing', async () => {
