@@ -53,7 +53,7 @@ export const JUSTIFIED_WORKFLOW_TESTS: Readonly<Record<string, string>> = {
   'scripts/chef/ci-replay.test.ts':
     'every covered job finalizes and uploads before it saves, with the replay token from github.token',
   'scripts/chef/delivery-request.integration.test.ts':
-    'main.yml names the evidence job and takes the inputs the delivery binding sends',
+    'main.yml names the evidence job the delivery binding uses (EVIDENCE_JOB); its input and run-name checks are literal copies',
   'scripts/chef/discretionary-ci-decision.test.ts':
     'every verification job refuses a moved revision before it starts',
   'scripts/chef/targeted-run.test.ts':
@@ -61,11 +61,11 @@ export const JUSTIFIED_WORKFLOW_TESTS: Readonly<Record<string, string>> = {
   'scripts/ci-turbo-cache-workflow.test.ts':
     'every job that runs Turborepo restores before and saves after it, and no job deletes the cache',
   'scripts/dispatch-concurrency-workflow.test.ts':
-    'the browser-fixtures lane runs its preparation, test and verification in order',
+    'the targeted-checks unit job runs the shell script whose lane logic the tests read (the one workflow read is a wiring check; the rest read targeted-unit.sh)',
   'scripts/interborough-homebrew-release-workflow.test.ts':
-    'each release job verifies before the step it cannot take back',
+    'step order in the release workflow: the tested-source check precedes the archive digest check, which precedes the tag pin (keyed on step names, so a rename fails it)',
   'scripts/junit-artifact-paths.test.ts':
-    'the JUnit uploads cover every workspace directory, and the CI lanes cover the whole test command',
+    'main.yml’s two JUnit upload path blocks equal the report patterns built from workspaceParentDirectories',
   'scripts/npm-library-release-workflow.test.ts':
     'publishes only the artifact the isolated consumer tests passed, within GitHub’s 25-input limit',
   'scripts/registry-smoke-specifier.test.ts':
