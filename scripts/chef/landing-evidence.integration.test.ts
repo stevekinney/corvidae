@@ -798,6 +798,7 @@ test.each(['baseline', 'candidate'] as const)(
   },
 );
 
+// spawn-free: the recorder runs in process with a fixture state directory and stubbed Git and GitHub.
 test('refuses capture receipts for the wrong mode, an ambiguous basename or a missing archive file', async () => {
   const comparison = withComparisonArtifacts();
   const { baseline, head } = comparison;
@@ -845,7 +846,7 @@ test('reads the hosted producer’s showcase, stress and combined selections as 
   }
 });
 
-// Spawn-free. Read the real planner inputs and producer, then supply synthetic paired receipts.
+// spawn-free: read planner inputs in process and supply synthetic paired Git and GitHub receipts.
 test('lands the real Health plan with all selectable specs and review of its behavioral gaps', async () => {
   const comparison = withComparisonArtifacts();
   const application = 'applications/interborough';
