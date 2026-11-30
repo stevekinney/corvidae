@@ -1,3 +1,4 @@
+import { throwingRejectionOf } from '@lostgradient/testing/promise-outcome';
 import { describe, expect, test } from 'bun:test';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -314,9 +315,11 @@ test('the merge forwards only receipts from the shards with images', async () =>
     );
     const shardReceipt = join(workspace, 'shards', 'capture-light-2', 'capture-source.json');
     const mergedReceipt = join(out, 'capture-source.json');
-    await expect(
-      mergeSourceReceipts(workspace, receipt.sha, ['light'], receipt.data),
-    ).rejects.toThrow('Missing archived render receipt from capture-light-2');
+    expect(
+      await throwingRejectionOf(
+        mergeSourceReceipts(workspace, receipt.sha, ['light'], receipt.data),
+      ),
+    ).toThrow('Missing archived render receipt from capture-light-2');
     expect(await Bun.file(mergedReceipt).exists()).toBe(false);
     await Bun.write(shardReceipt, JSON.stringify(receipt));
     await mergeSourceReceipts(workspace, receipt.sha, ['light'], receipt.data);
@@ -414,7 +417,7 @@ test.each([
       out,
     );
     if (rejection) {
-      await expect(comparison).rejects.toThrow(rejection);
+      expect(await throwingRejectionOf(comparison)).toThrow(rejection);
     } else {
       expect(await comparison).toBe(scenario === 'identical' || interfaceChanged ? 0 : 1);
     }
