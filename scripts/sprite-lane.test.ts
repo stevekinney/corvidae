@@ -270,6 +270,18 @@ describe('sprite lane commands', () => {
     expect(command).toEndWith('echo SPRITE_LANE pending');
   });
 
+  it('reports a run whose recorded process is gone without a result as died', () => {
+    const command = waitCommand('run-2');
+    expect(command).toContain(
+      '[ -f $HOME/lane/runs/run-2/pid ] && ! kill -0 "$(cat $HOME/lane/runs/run-2/pid)"',
+    );
+    // A done file written just before the process exits still wins over died.
+    expect(command.indexOf('echo SPRITE_LANE died')).toBeGreaterThan(
+      command.lastIndexOf('SPRITE_LANE done'),
+    );
+    expect(runScript('true', 'true')).toContain('echo $$ > "$directory/pid"');
+  });
+
   it('launches detached and reads the credentials from standard input, never its arguments', () => {
     const command = launchCommand('run-1');
     expect(command).toContain('IFS= read -r TURBO_TOKEN');
@@ -537,6 +549,19 @@ describe('runSpriteLane', () => {
     const result = runSpriteLane(context(runner), defaults);
     expect(waits).toBe(3);
     expect(result.code).toBe(0);
+  });
+
+  it('fails a run that died on the Sprite at once, and still destroys it', () => {
+    const healthy = healthySprite();
+    const { runner } = fakeSprite((command, options) =>
+      script(command).includes('seq 1')
+        ? { stdout: 'SPRITE_LANE died\n' }
+        : healthy(command, options),
+    );
+    const result = runSpriteLane(context(runner), defaults);
+    expect(result.code).toBe(1);
+    expect(result.problems[0]).toContain('run-1 died');
+    expect(result.destroyed).toBe(true);
   });
 
   it('gives up after repeated lost connections instead of waiting for ever', () => {

@@ -359,6 +359,8 @@ export function runScript(mainCommand: string, separateCommand: string): string 
 label=$1
 export directory=${LANE}/runs/$label
 mkdir -p "$directory"
+# The wait reads this to tell a run that is still going from one a Sprite restart killed.
+echo $$ > "$directory/pid"
 . ${LANE}/env.sh
 cd "$HOME/corvidae"
 # A run starts from no local cache, so only the remote cache (when it is configured) can replay.
@@ -401,7 +403,12 @@ export function launchCommand(label: string): string {
 /** One bounded wait on the Sprite: `done <fields>` when the run finished, else `pending`. */
 export function waitCommand(label: string): string {
   const done = `${LANE}/runs/${label}/done`;
-  return `for round in $(seq 1 ${WAIT_ROUNDS}); do if [ -f ${done} ]; then echo "SPRITE_LANE done $(cat ${done})"; exit 0; fi; sleep ${WAIT_ROUND_SECONDS}; done; echo SPRITE_LANE pending`;
+  const pid = `${LANE}/runs/${label}/pid`;
+  // A Sprite can restart under a detached run (2026-11-29: a run's processes vanished mid-test,
+  // its filesystem kept, and the next process id was 206), leaving no done file. A run whose
+  // recorded process is gone, with still no done file after that check, has died.
+  const finished = `if [ -f ${done} ]; then echo "SPRITE_LANE done $(cat ${done})"; exit 0; fi`;
+  return `for round in $(seq 1 ${WAIT_ROUNDS}); do ${finished}; if [ -f ${pid} ] && ! kill -0 "$(cat ${pid})" 2>/dev/null; then ${finished}; echo SPRITE_LANE died; exit 0; fi; sleep ${WAIT_ROUND_SECONDS}; done; echo SPRITE_LANE pending`;
 }
 
 /** The `SPRITE_LANE <kind> …` line of a command's standard output. */
@@ -526,6 +533,11 @@ function waitForRun(context: SpriteLaneContext, label: string): string {
     const result = exec(context, waitCommand(label));
     const done = marker(result.stdout, 'done');
     if (done !== undefined) return done;
+    if (marker(result.stdout, 'died') !== undefined) {
+      throw new Error(
+        `${label} died: its process is gone and it recorded no result (the Sprite may have restarted)`,
+      );
+    }
     if (marker(result.stdout, 'pending') !== undefined) {
       failures = 0;
       continue;
