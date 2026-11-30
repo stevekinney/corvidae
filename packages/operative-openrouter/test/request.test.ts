@@ -97,7 +97,9 @@ describe('the request to OpenRouter', () => {
   });
 
   it('sends no attribution header, and no OpenAI organization or project header', async () => {
-    const previous = { ...process.env };
+    const previousOrganization = process.env['OPENAI_ORG_ID'];
+    const previousProject = process.env['OPENAI_PROJECT_ID'];
+    const previousApiKey = process.env['OPENAI_API_KEY'];
     process.env['OPENAI_ORG_ID'] = 'org-from-the-environment';
     process.env['OPENAI_PROJECT_ID'] = 'proj-from-the-environment';
     process.env['OPENAI_API_KEY'] = 'sk-an-openai-key';
@@ -118,10 +120,12 @@ describe('the request to OpenRouter', () => {
       expect(names).not.toContain('openai-project');
       expect(requests[0]!.headers.get('authorization')).toBe('Bearer sk-or-test');
     } finally {
-      for (const key of ['OPENAI_ORG_ID', 'OPENAI_PROJECT_ID', 'OPENAI_API_KEY']) {
-        if (previous[key] === undefined) delete process.env[key];
-        else process.env[key] = previous[key];
-      }
+      if (previousOrganization === undefined) delete process.env['OPENAI_ORG_ID'];
+      else process.env['OPENAI_ORG_ID'] = previousOrganization;
+      if (previousProject === undefined) delete process.env['OPENAI_PROJECT_ID'];
+      else process.env['OPENAI_PROJECT_ID'] = previousProject;
+      if (previousApiKey === undefined) delete process.env['OPENAI_API_KEY'];
+      else process.env['OPENAI_API_KEY'] = previousApiKey;
     }
   });
 
