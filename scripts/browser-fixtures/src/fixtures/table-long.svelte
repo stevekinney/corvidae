@@ -2,7 +2,7 @@
   /**
    * COR-2907: a long `fit` DataTable in the shape of the Temporal UI's run History event log: a
    * monospace row header, a kind badge, an outcome badge that truncates, a truncating summary and
-   * a monospace time, in a condensed table. `table-stack-performance.playwright.ts` appends one
+   * a monospace time, in a condensed table. `table-stack-performance.bench.ts` appends one
    * cell to it and reads the style recalculation from a Chromium trace. The same log follows with a
    * custom `stackBelow` (its rules come in a `<style>` of their own), and a long Table of controls,
    * which takes the control layout.
