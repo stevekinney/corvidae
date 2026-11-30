@@ -65,7 +65,11 @@
   .cinder-link[data-variant='more']::before {
     content: '';
     position: absolute;
-    inset-block: min(0px, calc((100% - var(--_cinder-link-hit)) / 2));
+    /* The height is stated, so the hit area is exactly the hit variable (44px on a coarse pointer).
+     * Deriving it as the face less two insets left it a layout unit short in Chromium (43.9844px
+     * on a coarse pointer, COR-2809). The face still wins when it is taller than the hit area. */
+    block-size: max(100%, var(--_cinder-link-hit));
+    inset-block-start: calc(50% - max(100%, var(--_cinder-link-hit)) / 2);
     inset-inline: min(0px, calc((100% - var(--_cinder-link-hit)) / 2));
   }
 

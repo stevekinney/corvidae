@@ -157,6 +157,20 @@ const PROTOCOL_VERSION = '1.0';
 /** The task states a task ends in. */
 const SETTLED_TASK_STATES: ReadonlySet<TaskState> = new Set(['completed', 'failed', 'canceled']);
 
+/** The cancel endpoint's protocol vocabulary for a durable task's terminal state. */
+function cancelStatusOfTask(task: TaskState): 'completed' | 'error' | 'aborted' {
+  switch (task) {
+    case 'canceled':
+      return 'aborted';
+    case 'failed':
+      return 'error';
+    case 'completed':
+      return 'completed';
+    default:
+      return 'error';
+  }
+}
+
 /** What the mount reads from the Bureau. */
 export type AgUiBureau = Pick<Bureau, 'addEventListener' | 'removeEventListener'> &
   AgUiStreamBureau &
@@ -553,12 +567,9 @@ export function createAgUiMount(
     if (owner === undefined || !may(principal, owner, 'bureau.tasks:write')) {
       return notFound('run', runId);
     }
-    // A run this process holds and has ended answers its own outcome: `completed`, `aborted` or
-    // `error`.
+    // Read the durable task before trusting an in-process receipt: a run can have returned from
+    // its executor while its durable task remains parked on an approval.
     const held = bureau.tasks.detail(runId);
-    if (held !== undefined && held.status !== 'running' && held.status !== 'aborting') {
-      return json({ runId, status: held.status }, 200);
-    }
     // A child run is a task now (COR-1868), but it is still stopped through the topology that
     // owns it, so it is looked up first: its path is the one it had before it was a task.
     if ((await bureau.children.locate(runId).catch(() => undefined)) !== undefined) {
@@ -566,6 +577,16 @@ export function createAgUiMount(
     }
     const task = await bureau.tasks.get(runId);
     if (task === undefined) return notFound('run', runId);
+    // A genuinely terminal held receipt is idempotent. `input-required` is deliberately not
+    // terminal here: cancellation must settle its durable parked task.
+    if (
+      held !== undefined &&
+      held.status !== 'running' &&
+      held.status !== 'aborting' &&
+      SETTLED_TASK_STATES.has(task.status)
+    ) {
+      return json({ runId, status: cancelStatusOfTask(task.status) }, 200);
+    }
     if (held !== undefined || !SETTLED_TASK_STATES.has(task.status)) {
       const outcome = await bureau.tasks.cancel(runId);
       if (outcome.receipt !== 'rejected') return json({ runId, status: 'aborting' }, 200);
@@ -574,7 +595,22 @@ export function createAgUiMount(
       if (outcome.reason === 'owned-by-goal' || outcome.reason === 'owned-by-workflow') {
         return notFound('run', runId);
       }
+      const current = await bureau.tasks.get(runId);
+      if (current?.status === 'input-required') {
+        return json(
+          {
+            code: 'Conflict',
+            message: 'The pending approval was resolved before this run could stop.',
+          },
+          409,
+        );
+      }
     }
+    // The peer's durable record is authoritative when this process has no held task. A local
+    // task snapshot can be from the completed model turn that parked the approval, even after a
+    // peer has durably canceled that approval's run.
+    if (SETTLED_TASK_STATES.has(task.status))
+      return json({ runId, status: cancelStatusOfTask(task.status) }, 200);
     // The task had already ended.
     const ended = bureau.tasks.detail(runId);
     if (ended !== undefined) return json({ runId, status: ended.status }, 200);

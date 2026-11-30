@@ -526,6 +526,31 @@ function dependencies(
 describe('runChecks', () => {
   const options = { base: 'origin/main', json: false, dryRun: false };
 
+  test('leaves routine PR root lint to hosted CI and keeps direct tests', async () => {
+    const { runner } = fakeRunner({ changed: ['packages/weft/src/a.ts'] });
+    const deps = dependencies(runner);
+    const result = await runChecks('/repo', { ...options, pullRequest: true }, deps);
+    expect(result.code).toBe(0);
+    expect(deps.executed).toEqual([
+      expect.stringContaining('prettier --check'),
+      expect.stringContaining('turbo run lint typecheck'),
+      expect.stringContaining('turbo run test'),
+    ]);
+    expect(result.output).toContain('pending broader obligation: lint:root on the pull request');
+  });
+
+  test('keeps local root lint for CI and root tooling changes even on the PR route', () => {
+    for (const path of [
+      'scripts/chef/a.ts',
+      '.github/workflows/pull-request.yml',
+      'configuration/typescript/base.json',
+    ]) {
+      expect(
+        planSteps({ ...planInput([path]), pullRequest: true }).map((step) => step.name),
+      ).toContain('lint:root');
+    }
+  });
+
   test('runs every step, keeps going after a failure and names the failed ones', async () => {
     const { runner } = fakeRunner({ changed: ['scripts/chef/a.ts'] });
     const deps = dependencies(runner, { 'lint:root': 1, typecheck: 2 });
@@ -721,6 +746,26 @@ describe('runChecks', () => {
     expect(result.code).toBe(0);
     expect(result.output).toContain('lint:root: bun run lint:root');
     expect(result.output).toContain('dry run, 4 steps planned');
+  });
+
+  test('--no-tests keeps format, lint and type-check and plans no test lane', async () => {
+    const { runner } = fakeRunner({ changed: ['scripts/chef/a.ts', 'packages/weft/src/b.ts'] });
+    const withTests = dependencies(runner);
+    const full = await run(['--dry-run'], withTests, '/repo');
+    expect(full.output).toContain('tests:root:');
+    const deps = dependencies(runner);
+    let written = 0;
+    deps.writeSelection = () => {
+      written += 1;
+      return 'digest';
+    };
+    const result = await run(['--dry-run', '--no-tests'], deps, '/repo');
+    expect(result.code).toBe(0);
+    for (const name of ['prettier:', 'lint:root:', 'typecheck:root:', 'turbo:'])
+      expect(result.output).toContain(name);
+    expect(result.output).not.toMatch(/^ {2}tests/mu);
+    expect(result.output).toContain('dry run, 4 steps planned');
+    expect(written).toBe(0);
   });
 
   test('--json reports ok, steps and warnings; an oversized diff warns without failing', async () => {

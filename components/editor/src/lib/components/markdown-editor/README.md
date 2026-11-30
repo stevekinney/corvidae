@@ -42,6 +42,7 @@ Add `@lostgradient/editor` as a dependency. The Editor package owns its Milkdown
 | `placeholderValueMode` | `"text"` \| `"markdown"` | no | — | How preview inserts string placeholder values: `'text'` (the default) renders them as literal text, `'markdown'` lets them contribute Markdown formatting. Other values render as literal JSON either way. An invalid string reports `invalid_option` at `placeholderValueMode` and disables fill. |
 | `readonly` | `boolean` | no | — | Read-only mode |
 | `snapshotMode` | `boolean` | no | — | Snapshot mode for visual regression testing. When `true`: - Applies `caret-color: transparent` and `user-select: none` to the editor root via a `data-snapshot-mode` attribute, producing a stable visual state (no blinking cursor, no selection highlights). - Blurs any focused element inside the component on mount so the initial screenshot does not capture a focused ring or active caret. This is a purely visual / CSS concern. It does NOT affect editability, ProseMirror state, or any prop controlled by `readonly` / `mode`. |
+| `sourceHighlighting` | `boolean` | no | `false` | Paint Markdown source tokens behind the editable source textarea. |
 | `toolbarEnabled` | `boolean` | no | — | Show formatting toolbar (DEP-37) |
 | `value` | `string` | no | — | Current markdown content (two-way bindable) |
 | `onCommentShortcut` | `(opaque)` | no | — | Called when comment shortcut (Ctrl-Alt-c) is pressed (DEP-47) Not expressible in JSON Schema; see the component types for the signature. |

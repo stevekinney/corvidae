@@ -245,6 +245,7 @@
           conversation={answered(chat.conversation)}
           adapter={describedBy(chat.chatAdapter)}
           streaming={chat.streaming}
+          onStopParkedApproval={() => trial.stopParkedRun(chat)}
           surfaceMode="transparent"
           variant="transcript"
           composerCompact

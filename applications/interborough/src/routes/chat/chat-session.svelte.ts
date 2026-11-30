@@ -1095,6 +1095,12 @@ export class ChatSessionState {
     return row !== undefined && retryText(row) !== undefined;
   }
 
+  /** Stops the native run while it is parked on an approval or question. */
+  async stopParkedRun(): Promise<void> {
+    if (this.streaming || this.stopping) return;
+    await this.#stopWhileReconnecting();
+  }
+
   #lastUserRowId(): string | undefined {
     return this.conversation.ids.findLast((rowId) => {
       const row = this.conversation.messages[rowId];

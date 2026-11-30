@@ -7,9 +7,10 @@ import { findLockProcesses, findWorktreeProcesses, processIsAlive, run } from '.
 import { createScenarios } from './scenario.test-support.ts';
 
 /**
- * Real processes: each scenario starts a child, looks it up through the real `lsof`, `pgrep` and
- * `kill -0`, and kills it in `tearDown`. They run at module scope in the slow lane because a child
- * boot and an `lsof +D` walk do not belong on the five-second per-test clock.
+ * Real processes: each scenario starts a child, looks it up through the real process listing,
+ * `pgrep` and `kill -0`, and kills it in `tearDown`. They run at module scope in the slow lane
+ * because a child boot and a host-wide listing of open files do not belong on the five-second
+ * per-test clock.
  */
 
 let sandbox = '';

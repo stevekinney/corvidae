@@ -15,14 +15,20 @@
 // 2. `pruneScratch`: removes each directory directly under the main checkout's `tmp/chef/scratch/`
 //    (one per brief, created by `brief.ts`) when nothing inside it, at any depth, was modified in the
 //    last `--retention-days` days (default 7) and no process has its working directory inside it.
-//    Symbolic links are judged by themselves and never followed. When `lsof` cannot answer, nothing
-//    is removed. It never touches anything else under `tmp/chef`: the execution state, delivery
+//    Symbolic links are judged by themselves and never followed. When the process listing
+//    (`scripts/process-paths.ts`) cannot be read or trusted, nothing is removed. It never touches anything else under `tmp/chef`: the execution state, delivery
 //    requests, briefs, the delivery ledger and run notes are durable records, not scratch.
 //
 // Exit codes: 0 done, 1 the worktree sweep refused or failed, 2 invalid CLI usage.
 
-import { lstatSync, readdirSync, rmSync } from 'node:fs';
-import { join, sep } from 'node:path';
+import { lstatSync, readdirSync, realpathSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import {
+  isInsideDirectory,
+  type ProcessPathsReader,
+  ProcessPathsUnavailable,
+  readProcessPaths,
+} from '../process-paths.ts';
 import {
   defaultRunner,
   emitResult,
@@ -42,7 +48,8 @@ export interface PruneScratchOptions {
   checkout: string;
   retentionDays: number;
   now: number;
-  runner: Runner;
+  /** The process listing; absent, the host's. Tests pass a fixed one. */
+  readProcessPaths?: ProcessPathsReader;
   dryRun?: boolean;
 }
 
@@ -78,14 +85,28 @@ function modifiedSince(path: string, cutoff: number): boolean {
   return false;
 }
 
-/** The working directories of the running user's processes, or `undefined` when `lsof` failed. */
-function workingDirectories(runner: Runner): string[] | undefined {
-  const listed = runner(['lsof', '-w', '-a', '-d', 'cwd', '-F', 'pcn']);
-  if (listed.code !== 0 && listed.stdout.trim() === '') return undefined;
-  return listed.stdout
-    .split('\n')
-    .filter((line) => line.startsWith('n'))
-    .map((line) => line.slice(1));
+/**
+ * The working directories of the processes the running user can read, or the reason the listing
+ * could not be read or trusted.
+ */
+function workingDirectories(readPaths: ProcessPathsReader): string[] | { unavailable: string } {
+  try {
+    return readPaths().flatMap((item) =>
+      item.workingDirectory === undefined ? [] : [item.workingDirectory],
+    );
+  } catch (error) {
+    if (error instanceof ProcessPathsUnavailable) return { unavailable: error.message };
+    throw error;
+  }
+}
+
+/** `path` as the kernel reports it, so `/tmp` on macOS compares as `/private/tmp`. */
+function resolvedPath(path: string): string {
+  try {
+    return realpathSync(path);
+  } catch {
+    return path;
+  }
 }
 
 /** Removes the idle per-brief scratch directories under `<checkout>/tmp/chef/scratch`. */
@@ -99,15 +120,18 @@ export function pruneScratch(options: PruneScratchOptions): PruneScratchResult {
     return result;
   }
   if (names.length === 0) return result;
-  const directories = workingDirectories(options.runner);
-  if (directories === undefined) {
-    result.notes.push('processes could not be checked (lsof failed); no scratch was removed');
+  const directories = workingDirectories(options.readProcessPaths ?? readProcessPaths);
+  if (!Array.isArray(directories)) {
+    result.notes.push(
+      `processes could not be checked (${directories.unavailable}); no scratch was removed`,
+    );
     return result;
   }
   const cutoff = options.now - options.retentionDays * DAY_MILLISECONDS;
   for (const name of names.toSorted()) {
     const path = join(root, name);
-    if (directories.some((directory) => directory === path || directory.startsWith(path + sep))) {
+    const resolved = resolvedPath(path);
+    if (directories.some((directory) => isInsideDirectory(directory, resolved))) {
       result.kept.push({ path, reason: 'a live process works in it' });
       continue;
     }
@@ -176,7 +200,6 @@ function run(
     checkout,
     retentionDays: Number(retention),
     now: now(),
-    runner,
     dryRun,
   });
   const result = { worktrees, scratch };
