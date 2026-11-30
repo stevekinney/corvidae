@@ -140,6 +140,7 @@ export const FORBIDDEN_COPY = {
   title: (label: string): string => `Your sign-in can’t open ${label}`,
   description: 'Interborough refused access to this page.',
   home: 'Back to Home',
+  noAccess: 'No access',
 } as const;
 
 /**
