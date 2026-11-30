@@ -127,12 +127,18 @@ describe('the segments of the list', () => {
     const [code] = joinCatalog([codeDefinition('nightly')], []);
     if (code === undefined) throw new Error('expected a code workflow');
 
-    expect(startsOnSchedule(file, undefined)).toBe(true);
-    expect(startsOnSchedule(signal, undefined)).toBe(false);
+    const noSchedules = new Set<string>();
+    expect(startsOnSchedule(file, undefined, noSchedules)).toBe(true);
+    expect(startsOnSchedule(signal, undefined, noSchedules)).toBe(false);
     expect(
-      startsOnSchedule(code, { runs: null, schedules: [{ cronExpression: '0 9 * * *' }] }),
+      startsOnSchedule(
+        code,
+        { runs: null, schedules: [{ cronExpression: '0 9 * * *' }] },
+        noSchedules,
+      ),
     ).toBe(true);
-    expect(startsOnSchedule(code, { runs: null, schedules: [] })).toBe(false);
+    expect(startsOnSchedule(code, { runs: null, schedules: [] }, noSchedules)).toBe(false);
+    expect(startsOnSchedule(signal, undefined, new Set(['signal']))).toBe(true);
   });
 });
 

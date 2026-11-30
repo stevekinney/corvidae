@@ -27,7 +27,6 @@
     FilterBar,
     Link,
     PageHeader,
-    Skeleton,
     StaleRegion,
     Text,
     type AppliedFilter,
@@ -48,6 +47,7 @@
   import { newChatFromWorkflowsPath } from '../../lib/new-chat-address.ts';
   import { queryKeys } from '../../lib/query.ts';
   import { router } from '../../lib/router.svelte.ts';
+  import { fetchScheduleList } from '../schedules/schedule-queries.ts';
   import {
     CATALOG_STALE_TIME_MS,
     loadCatalog,
@@ -109,6 +109,18 @@
     undefined,
   );
 
+  // A schedule configured separately from a file is still a real way that workflow starts. This
+  // is the schedules area's shared list read, once for the entire list rather than once per row.
+  const schedules = createQuery(
+    () => ({
+      queryKey: queryKeys.schedules.list({}),
+      queryFn: ({ signal }: { signal: AbortSignal }) => fetchScheduleList(client, {}, { signal }),
+      enabled: catalog.isSuccess,
+      retry: false,
+    }),
+    undefined,
+  );
+
   const providers = createQuery(
     () => ({
       queryKey: queryKeys.hostProviders(),
@@ -142,17 +154,30 @@
   let starts = $state('');
   let loadStopped = $state(false);
   let filterBar = $state<HTMLElement>();
+  const scheduledWorkflowTypes = $derived(
+    new Set((schedules.data?.items ?? []).map((schedule) => schedule.workflowType)),
+  );
   const started = $derived(
     starts === 'schedule'
-      ? workflows.filter((row) => startsOnSchedule(row, activity.data?.get(row.name)))
+      ? workflows.filter((row) =>
+          startsOnSchedule(row, activity.data?.get(row.name), scheduledWorkflowTypes),
+        )
       : workflows,
   );
   // Applied facets narrow the segment totals; text search only narrows the displayed rows.
   const counts = $derived(segmentCounts(started));
   const segments = $derived([
-    { value: 'all', label: copy.segments.all, count: counts.all },
-    { value: 'paused', label: copy.segments.paused, count: counts.paused },
-    { value: 'problems', label: copy.segments.problems, count: counts.problems },
+    { value: 'all', label: copy.segments.all, ...(loadStopped ? {} : { count: counts.all }) },
+    {
+      value: 'paused',
+      label: copy.segments.paused,
+      ...(loadStopped ? {} : { count: counts.paused }),
+    },
+    {
+      value: 'problems',
+      label: copy.segments.problems,
+      ...(loadStopped ? {} : { count: counts.problems }),
+    },
   ]);
   const facets = $derived<FacetDefinition[]>([
     {

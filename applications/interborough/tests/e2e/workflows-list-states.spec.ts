@@ -255,30 +255,92 @@ for (const width of [1280, 768, 375]) {
     });
   }
 
-  test(`/workflows keeps the list skeleton and no internal workflows action while loading at ${width}px (61c)`, async ({
+  test(`/workflows delays the real list layout, then offers slow-load Cancel at ${width}px (61a, 61b)`, async ({
     page,
   }) => {
+    await page.clock.install({ time: Date.parse(SAMPLE_NOW) - 1_000 });
+    await page.clock.pauseAt(Date.parse(SAMPLE_NOW));
+    await page.setViewportSize({ width, height: 900 });
     const answer = Promise.withResolvers<void>();
     await page.route('**/jsonrpc', async (route) => {
       if (route.request().postDataJSON()?.method === LIST_METHOD) await answer.promise;
-      await route.fallback();
+      await route.fallback().catch(() => undefined);
     });
+    const main = page.locator('main');
     try {
-      await openWorkflows(page, width);
-      await expect(page.getByRole('status').getByText('Loading workflows')).toBeAttached();
-      await expect(internal(page)).toHaveCount(0);
-      await expect(row(page, 'release-notes')).toHaveCount(0);
+      await page.goto('/workflows');
+      await expect(main.getByRole('heading', { level: 1, name: 'Workflows' })).toBeVisible();
+      await expect(newWorkflow(page)).toBeEnabled();
+      await expect(main.locator('.cinder-skeleton-row')).toHaveCount(0);
+
+      await page.clock.runFor(300);
+      await expect(main.locator('.cinder-skeleton-row')).toHaveCount(3);
+      await expect(main.locator('.cinder-skeleton-status-bar')).toHaveCount(3);
+      await expect(main.locator('.cinder-skeleton-title-bar')).toHaveCount(3);
+      await expect(main.locator('.cinder-skeleton-meta-bar')).toHaveCount(3);
+      await expect(main.locator('.cinder-skeleton-time-bar')).toHaveCount(3);
+      await expect(main.getByRole('button', { name: /Starts/ })).toBeVisible();
+
+      await page.clock.runFor(10_000);
+      const status = main.locator('.cinder-skeleton-status');
+      await expect(status).toContainText(
+        'Still loading workflows. This is taking longer than usual.',
+      );
+      await expect(status.getByRole('button', { name: 'Cancel' })).toContainClass(
+        'button-variant-ghost',
+      );
+      await expect(main.locator('[role="alert"]')).toHaveCount(0);
+
+      await page.clock.resume();
       await captureForDesignReview(page, {
         route: '/workflows',
-        state: 'list loading',
+        state: 'slow loading',
         source: SOURCE,
       });
+      await status.getByRole('button', { name: 'Cancel' }).click();
+      await expect(
+        main.getByRole('heading', { level: 2, name: 'Loading workflows stopped' }),
+      ).toBeVisible();
+      const retry = main.getByRole('button', { name: 'Try again' });
+      answer.resolve();
+      await retry.click();
+      await expect(row(page, 'release-notes')).toBeVisible();
     } finally {
       answer.resolve();
+      await page.clock.resume().catch(() => undefined);
     }
-    await expect(internal(page)).toBeVisible();
   });
 }
+
+test('/workflows: Starts stays visible and removable when no workflows match (60c, 60x)', async ({
+  page,
+}) => {
+  await rewriteBureauAnswer(page, LIST_METHOD, (result) => ({
+    ...result,
+    workflows: (result['workflows'] as WorkflowFileListing[]).map((workflow) => ({
+      ...workflow,
+      trigger: { kind: 'signal', name: 'only-manual-starts' },
+    })),
+  }));
+  await openWorkflows(page, 375);
+  const main = page.locator('main');
+  await main.getByRole('button', { name: 'Filter' }).click();
+  await main.locator('.cinder-filter-bar__menu-row').filter({ hasText: 'Starts' }).click();
+  await page.getByRole('radio', { name: 'On a schedule' }).click();
+  await expect(
+    main.getByRole('heading', { level: 2, name: 'No workflow matches this filter' }),
+  ).toBeVisible();
+  await expect(main.locator('.cinder-filter-bar__segments-select')).toContainText('Status: All 0');
+  const applied = main.getByRole('button', { name: 'Starts: On a schedule' });
+  await expect(applied).toBeVisible();
+  await captureForDesignReview(page, {
+    route: '/workflows',
+    state: 'Starts filtered to nothing',
+    source: SOURCE,
+  });
+  await main.getByRole('button', { name: 'Remove filter: Starts: On a schedule' }).click();
+  await expect(row(page, 'release-notes')).toBeVisible();
+});
 
 test('/workflows keeps each wrapped first-use touch target reachable at 320px', async ({
   page,
