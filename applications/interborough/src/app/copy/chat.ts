@@ -189,6 +189,9 @@ export const CHAT_COPY = {
   tools: {
     /** The accessible name of the rail of one turn's calls. */
     railLabel: 'Tool calls',
+    /** Explains the long tool rail's fold and the scope of its counts. */
+    railFootnote:
+      'Failures and calls that need you stay visible wherever they fall. Counts reflect this turn only.',
     /** The words of the arguments and result a chosen call opens. */
     resultPrefix: 'Result:',
     /** Where a call falls in its turn, written in its panel's header after how long it took. */
