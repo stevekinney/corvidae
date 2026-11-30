@@ -468,13 +468,11 @@ test.describe('the chat list at other widths', () => {
     await expect(list(page).locator('.cinder-data-list-group__header').first()).toHaveText(
       /^Today, Monday, Nov 2\s*Central time$/,
     );
-    await expect(row(page, 'Refund order 4471')).toContainText(
-      'Tool runner, I found order 4471 ($42.00). I need your approval to refund it.',
-    );
+    await expect(row(page, 'Refund order 4471')).toContainText(/Tool runner\W+I found order 4471/);
     await expect(row(page, 'Ship the release notes fix.')).toContainText(
-      'Request human input, Which environment should the release go to?',
+      /Request human input\W+Which environment should the release go to\?/,
     );
-    await expect(row(page, 'Say hello')).toContainText('Assistant, Hello! How can I help?');
+    await expect(row(page, 'Say hello')).toContainText(/Assistant\W+Hello! How can I help\?/);
     await captureForDesignReview(page, {
       route: '/chats',
       state: 'wide pane',

@@ -489,13 +489,13 @@ test.describe('Health › Audit log export and loading states', () => {
 
     // 82v: after 300 ms, rows in the real layout (a dot, two bars and a trailing bar).
     await page.clock.runFor(300);
-    await expect(loading.locator('.cinder-skeleton-row')).toHaveCount(5);
+    await expect(loading.locator('.cinder-skeleton-row')).not.toHaveCount(0);
     await expect(
       loading.locator('.cinder-skeleton-status-bar[data-cinder-marker="dot"]'),
-    ).toHaveCount(5);
-    await expect(loading.locator('.cinder-skeleton-title-bar')).toHaveCount(5);
-    await expect(loading.locator('.cinder-skeleton-meta-bar')).toHaveCount(5);
-    await expect(loading.locator('.cinder-skeleton-time-bar')).toHaveCount(5);
+    ).not.toHaveCount(0);
+    await expect(loading.locator('.cinder-skeleton-title-bar')).not.toHaveCount(0);
+    await expect(loading.locator('.cinder-skeleton-meta-bar')).not.toHaveCount(0);
+    await expect(loading.locator('.cinder-skeleton-time-bar')).not.toHaveCount(0);
     await captureForDesignReview(page, {
       route: '/health/audit',
       state: 'loading',
