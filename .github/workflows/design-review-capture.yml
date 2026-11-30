@@ -16,15 +16,17 @@
 #
 # It runs in the image and with the setup of the Interborough end-to-end job in `browser-suites.yml`, so
 # the fonts, and with them the layout, are the ones its end-to-end layout checks measure: Linux, not
-# macOS. The ref checked out is the one the run was dispatched on. `workflow_call` takes the same inputs
-# so another workflow can run it; `scripts/browser-fixtures/scripts/browser-suites-workflow.test.ts`
+# macOS. A dispatch captures its own ref. A reusable call can select a ref and namespace its artifacts;
+# `scripts/browser-fixtures/scripts/browser-suites-workflow.test.ts`
 # keeps the image tag equal to the Playwright that `bun.lock` resolves, and
 # `applications/interborough/scripts/design-review-shards.test.ts` keeps the matrix equal to the plan.
 #
-# A shard exits 0 when it wrote at least one capture or when the filter reaches none of its files, 1 when
-# it wrote none, and 2 on bad usage or a taken end-to-end port, and its conclusion follows it. The upload
-# runs either way, because the captures are taken before a specification's assertions, so a failing
-# specification keeps them and the shard's `summary.json` records its exit code. On CI the script's host
+# A paired call runs both archived revisions in order on each scheme runner. The two arms
+# upload independently and each merges one shard per scheme.
+#
+# For filtered captures, the workflow checks the saved Playwright evidence before clearing an empty
+# run. The upload runs either way and retains the Playwright JSON and its exit code in `summary.json`.
+# On CI the script's host
 # admission reports memory and never waits (`scripts/run-exclusively.ts`), and Playwright starts its own
 # server rather than reusing one.
 name: Design review capture
@@ -49,6 +51,26 @@ on:
         default: both
   workflow_call:
     inputs:
+      ref:
+        description: Revision to capture. Empty uses the caller's ref.
+        type: string
+        default: ''
+      base_ref:
+        description: Exact merge-base SHA to render before ref on the same runner for each scheme.
+        type: string
+        default: ''
+      artifact_suffix:
+        description: Suffix to append to the capture artifact names.
+        type: string
+        default: ''
+      archived_source:
+        description: Build and render from a Git archive of the exact ref.
+        type: boolean
+        default: false
+      specification:
+        description: Capture just this named specification. Empty uses normal capture selection.
+        type: string
+        default: ''
       grep:
         description: Playwright title filter, for example /agents. Empty captures every page.
         type: string
@@ -77,6 +99,8 @@ jobs:
     timeout-minutes: 5
     outputs:
       schemes: ${{ steps.schemes.outputs.schemes }}
+      shards: ${{ steps.schemes.outputs.shards }}
+      arms: ${{ steps.schemes.outputs.arms }}
     steps:
       # The inputs reach the shell through the environment, never by interpolation into the script, and
       # only these values reach a matrix or a command.
@@ -86,6 +110,11 @@ jobs:
         env:
           CAPTURE_SCHEME: ${{ inputs.scheme }}
           CAPTURE_DATA: ${{ inputs.data }}
+          BASE_REF: ${{ inputs.base_ref }}
+          CAPTURE_REF: ${{ inputs.ref }}
+          ARCHIVED_SOURCE: ${{ inputs.archived_source }}
+          CAPTURE_SPECIFICATION: ${{ inputs.specification }}
+          CAPTURE_GREP: ${{ inputs.grep }}
         run: |
           case "$CAPTURE_SCHEME" in
             both) echo 'schemes=["light","dark"]' >> "$GITHUB_OUTPUT" ;;
@@ -97,6 +126,19 @@ jobs:
             both|showcase|stress) ;;
             *) echo "data must be both, showcase or stress, not '$CAPTURE_DATA'" >&2; exit 1 ;;
           esac
+          if [[ -n "$BASE_REF" ]]; then
+            if [[ ! "$BASE_REF" =~ ^[0-9a-f]{40}$ || ! "$CAPTURE_REF" =~ ^[0-9a-f]{40}$ ||
+                  "$ARCHIVED_SOURCE" != 'true' || ! "$CAPTURE_SPECIFICATION" =~ ^[a-z0-9-]+\.spec\.ts$ ||
+                  -n "$CAPTURE_GREP" ]]; then
+              echo 'Paired capture requires two exact archive SHAs and one named specification' >&2
+              exit 1
+            fi
+            echo 'shards=[1]' >> "$GITHUB_OUTPUT"
+            echo 'arms=["-base","-head"]' >> "$GITHUB_OUTPUT"
+          else
+            echo 'shards=[1,2,3,4,5,6]' >> "$GITHUB_OUTPUT"
+            echo 'arms=[""]' >> "$GITHUB_OUTPUT"
+          fi
 
   capture:
     name: Capture ${{ matrix.scheme }} ${{ matrix.shard }}
@@ -109,7 +151,7 @@ jobs:
       fail-fast: false
       matrix:
         scheme: ${{ fromJSON(needs.plan.outputs.schemes) }}
-        shard: [1, 2, 3, 4, 5, 6]
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
     # The image ships the Chromium the lockfile's Playwright launches, so there is no browser install.
     container:
       image: mcr.microsoft.com/playwright:v1.63.0-jammy
@@ -119,7 +161,48 @@ jobs:
       - run: apt-get update && apt-get install -y --no-install-recommends git unzip
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
+          fetch-depth: ${{ inputs.base_ref != '' && '0' || '1' }}
           persist-credentials: false
+      - name: Prepare render source
+        id: source
+        shell: bash
+        env:
+          ARCHIVED_SOURCE: ${{ inputs.archived_source }}
+          CAPTURE_REF: ${{ inputs.ref }}
+          BASE_REF: ${{ inputs.base_ref }}
+        run: |
+          if [[ "$ARCHIVED_SOURCE" != 'true' ]]; then
+            echo "directory=$GITHUB_WORKSPACE" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          # Checkout's temporary HOME is gone in this container shell.
+          repository=(git -C "$GITHUB_WORKSPACE" -c "safe.directory=$GITHUB_WORKSPACE")
+          archive() {
+            local requested="$1" directory="$2" sha discovery
+            [[ "$requested" =~ ^[0-9a-f]{40}$ ]]
+            sha=$("${repository[@]}" rev-parse --verify "$requested^{commit}")
+            test "$sha" = "$requested"
+            mkdir "$directory"
+            "${repository[@]}" archive "$sha" | tar -xf - -C "$directory"
+            if discovery=$(LC_ALL=C GIT_DISCOVERY_ACROSS_FILESYSTEM=1 git -C "$directory" rev-parse --git-dir 2>&1) ||
+              [[ "$discovery" != 'fatal: not a git repository (or any of the parent directories): .git' ]]; then
+              echo "Render source archive must be outside a Git checkout: $discovery" >&2
+              return 1
+            fi
+          }
+
+          test "$("${repository[@]}" rev-parse HEAD)" = "$CAPTURE_REF"
+          directory=$(mktemp -d "$RUNNER_TEMP/design-review-source.XXXXXX")
+          archive "$CAPTURE_REF" "$directory/head"
+          echo "directory=$directory/head" >> "$GITHUB_OUTPUT"
+          echo "sha=$CAPTURE_REF" >> "$GITHUB_OUTPUT"
+          if [[ -n "$BASE_REF" ]]; then
+            archive "$BASE_REF" "$directory/base"
+            echo "base_directory=$directory/base" >> "$GITHUB_OUTPUT"
+            echo "base_sha=$BASE_REF" >> "$GITHUB_OUTPUT"
+          fi
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: package.json
@@ -129,70 +212,363 @@ jobs:
           git -C "$GITHUB_WORKSPACE" rev-parse --verify HEAD
       - run: bun --version
       - run: bun install --frozen-lockfile
+        working-directory: ${{ steps.source.outputs.directory }}
       # Inputs reach the shell through the environment, never by interpolation into the script. Inside a
       # container `github.workspace` names the host's path, so the output takes the container's
       # `GITHUB_WORKSPACE`; the upload step names it relative to the workspace.
       - name: Capture
-        working-directory: applications/interborough
         shell: bash
         timeout-minutes: 50
         env:
           CAPTURE_GREP: ${{ inputs.grep }}
           CAPTURE_SCHEME: ${{ matrix.scheme }}
           CAPTURE_DATA: ${{ inputs.data }}
-          CAPTURE_SHARD: ${{ matrix.shard }}
+          MATRIX_SHARD: ${{ matrix.shard }}
+          CAPTURE_SPECIFICATION: ${{ inputs.specification }}
+          HEAD_SOURCE: ${{ steps.source.outputs.directory }}
+          HEAD_SHA: ${{ steps.source.outputs.sha }}
+          BASE_SOURCE: ${{ steps.source.outputs.base_directory }}
+          BASE_SHA: ${{ steps.source.outputs.base_sha }}
         run: |
-          arguments=(--out "$GITHUB_WORKSPACE/design-review-capture" --scheme "$CAPTURE_SCHEME" --data "$CAPTURE_DATA" --shard "$CAPTURE_SHARD/6")
-          if [ -n "$CAPTURE_GREP" ]; then arguments+=(--grep "$CAPTURE_GREP"); fi
-          bun scripts/design-review-capture.ts "${arguments[@]}"
+          render() (
+            cd "$1/applications/interborough"
+            export ARCHIVED_SHA="$2" CAPTURE_OUT="$GITHUB_WORKSPACE/design-review-capture$3"
+            export CAPTURE_SHARD="$4"
+            arguments=(--out "$CAPTURE_OUT" --scheme "$CAPTURE_SCHEME" --data "$CAPTURE_DATA" --shard "$CAPTURE_SHARD/6")
+            status=0
+            if [[ -n "$CAPTURE_SPECIFICATION" ]]; then
+              if [[ -n "$CAPTURE_GREP" || ! "$CAPTURE_SPECIFICATION" =~ ^[a-z0-9-]+\.spec\.ts$ ]]; then
+                echo 'A named specification must be a single .spec.ts filename with no separate grep' >&2
+                exit 1
+              fi
+              # Playwright includes the file in its full title. Escape the dots and anchor the match.
+              export CAPTURE_GREP="^chromium (?:[^/ ]+/)*${CAPTURE_SPECIFICATION//./\\.} "
+              bun - <<'JS' || status=$?
+          export function selectSpecification(specifications, name) {
+            const matches = specifications.filter((path) => path.split('/').at(-1) === name);
+            if (matches.length === 0) {
+              throw new Error(`Capture specification "${name}" is unavailable for the selected data`);
+            }
+            if (matches.length > 1) throw new Error(`Capture specification "${name}" is ambiguous`);
+            return matches[0];
+          }
+
+          const archiveConfiguration = 'playwright.design-review-archive.config.ts';
+          const chromiumRasterizationFlag = '--disable-gpu-rasterization';
+
+          export async function writeArchiveConfiguration(directory) {
+            const { writeFile } = await import('node:fs/promises');
+            // Keep config-relative paths in the archive and preserve Playwright's project
+            // override of top-level launchOptions. Only Chromium gets the extra argument.
+            await writeFile(`${directory}/${archiveConfiguration}`, `
+              import configuration from './playwright.config.ts';
+
+              export default {
+                ...configuration,
+                projects: configuration.projects.map((project) => {
+                  if (project.name !== 'chromium') return project;
+                  const launchOptions = project.use?.launchOptions ?? configuration.use?.launchOptions;
+                  const args = launchOptions?.args ?? [];
+                  const flag = ${JSON.stringify(chromiumRasterizationFlag)};
+                  return {
+                    ...project,
+                    use: {
+                      ...project.use,
+                      launchOptions: {
+                        ...launchOptions,
+                        args: args.includes(flag) ? args : [...args, flag],
+                      },
+                    },
+                  };
+                }),
+              };
+            `, { flag: 'wx' });
+          }
+
+          export function namedCaptureInvocation(command, variables, specifications, specification, sha, preparedBuild) {
+            const scoped = command.filter((argument) => !specifications.includes(argument));
+            scoped.push('/' + RegExp.escape(specification) + '$');
+            if (!sha) return { command: scoped, variables };
+
+            if (!/^[0-9a-f]{40}$/.test(sha)) throw new Error('Expected a verified archive SHA');
+            if (preparedBuild !== undefined || variables.INTERBOROUGH_E2E_BUILD_DIRECTORY !== undefined) {
+              throw new Error('Archived capture cannot use INTERBOROUGH_E2E_BUILD_DIRECTORY');
+            }
+            if (scoped[0] !== 'bun' || scoped[1] !== 'scripts/run-gated-browser-suite.ts' ||
+                scoped[2] !== '--playwright-child') {
+              throw new Error('Unexpected browser launcher for archived capture');
+            }
+            // The prepared-build launcher requires a Git checkout. Direct Playwright builds
+            // from this archive and waits for the same seeded server.
+            return {
+              command: ['bun', '--bun', 'playwright', 'test', '--config', archiveConfiguration,
+                '--project=chromium', ...scoped.slice(3)],
+              variables: { ...variables, INTERBOROUGH_E2E_FRESH_SERVER: '1' },
+            };
+          }
+
+          if (import.meta.main) {
+            const { captureDesignReview, hostEnvironment, parseArguments, underHostSlots } =
+              await import('./scripts/design-review-capture.ts');
+            const { CAPTURE_SPECIFICATION: name, CAPTURE_GREP: grep, CAPTURE_SCHEME: scheme,
+              CAPTURE_DATA: data, CAPTURE_SHARD: index, CAPTURE_OUT: out,
+              ARCHIVED_SHA: sha } = process.env;
+            const unsharded = ['--out', out, '--scheme', scheme, '--data', data];
+            const plan = parseArguments(unsharded);
+            const shard = index ? parseArguments([...unsharded, '--shard', `${index}/6`]) : undefined;
+            if (typeof plan === 'string' || typeof shard === 'string') {
+              throw new Error(`Cannot resolve capture shard: ${plan} ${shard}`);
+            }
+            const specification = selectSpecification(plan.specifications, name);
+            if (!(await Bun.file(specification).exists())) {
+              throw new Error(`Missing capture specification ${specification}`);
+            }
+            if (shard && !shard.specifications.includes(specification)) {
+              console.log(`Capture shard ${shard.shard.index} does not hold ${specification}`);
+              await Bun.write(`${plan.out}/summary.json`, JSON.stringify({
+                captures: 0, grep, runs: [], clean: true,
+              }) + '\n');
+            } else {
+              // The checkout's title-only shard prefilter cannot see Playwright's file prefix.
+              // The plan already selected the shard. Run that revision's capture with just the file.
+              const { ensureCinderGenerated } =
+                await import('../../components/cinder/scripts/ensure-cinder-generated.ts');
+              const { withHostSlots, withMemoryAdmission } = await import('../../scripts/host-slots.ts');
+              await ensureCinderGenerated();
+              process.exitCode = await withMemoryAdmission(() => withHostSlots(1, (slots) => {
+                const environment = underHostSlots(hostEnvironment, slots);
+                return captureDesignReview([...unsharded, '--grep', grep], {
+                  ...environment,
+                  run: async (command, variables) => {
+                    const invocation = namedCaptureInvocation(
+                      command, variables, plan.specifications, specification, sha,
+                      slots.environment.INTERBOROUGH_E2E_BUILD_DIRECTORY,
+                    );
+                    if (sha) await writeArchiveConfiguration('.');
+                    const exitCode = await environment.run(invocation.command, invocation.variables);
+                    if (sha && exitCode === 0) {
+                      await Bun.write(`${plan.out}/capture-source.json`, JSON.stringify({
+                        sha, sourceMode: 'archive', chromiumRasterizationFlag,
+                        specification: `applications/interborough/${specification}`, scheme, data,
+                      }) + '\n');
+                    }
+                    return exitCode;
+                  },
+                });
+              }, { poolDirectory: `${process.env.RUNNER_TEMP}/design-review-host-slots` }));
+            }
+          }
+          JS
+            else
+              if [[ -n "$CAPTURE_GREP" ]]; then arguments+=(--grep "$CAPTURE_GREP"); fi
+              bun scripts/design-review-capture.ts "${arguments[@]}" || status=$?
+            fi
+            if [ -z "$CAPTURE_GREP" ] || [ "$status" -gt 1 ]; then exit "$status"; fi
+
+            # The workflow supplies the check even when the checked-out capture script is older.
+            bun - "$status" <<'JS'
+          function parseEvidence(text) {
+            try {
+              return JSON.parse(text);
+            } catch {
+              return undefined;
+            }
+          }
+
+          export function checkFilteredShard(status, scheme, grep, summaryText, reportText) {
+            const summary = parseEvidence(summaryText);
+            if ((status !== 0 && status !== 1) || !grep || summary?.grep !== grep ||
+                !Number.isSafeInteger(summary.captures) || summary.captures < 0 ||
+                !Array.isArray(summary.runs)) return undefined;
+
+            // The capture planner can skip the shard before starting Playwright.
+            if (summary.runs.length === 0) {
+              if (status === 0 && summary.captures === 0 && summary.clean === true &&
+                  reportText === undefined) return summary;
+              return undefined;
+            }
+
+            const [run] = summary.runs;
+            if (summary.runs.length !== 1 || run?.scheme !== scheme ||
+                !Array.isArray(run.ranNothing) || run.ranNothing.length !== 0) return undefined;
+            const report = parseEvidence(reportText);
+            const errors = report?.errors;
+            const counts = ['expected', 'skipped', 'unexpected', 'flaky'];
+            if (!Array.isArray(report?.suites) || !Array.isArray(errors) ||
+                !counts.every((count) => Number.isSafeInteger(report.stats?.[count]) &&
+                  report.stats[count] >= 0)) return undefined;
+            if (summary.captures > 0) {
+              if (status === 0 && run.exitCode === 0 && summary.clean === true &&
+                  report.suites.length > 0 && errors.length === 0 &&
+                  report.stats.expected > 0 && report.stats.unexpected === 0 &&
+                  report.stats.flaky === 0) return summary;
+              return undefined;
+            }
+            if (run.exitCode !== 1) return undefined;
+
+            if (report.suites.length === 0 && counts.every((count) => report.stats[count] === 0) &&
+              errors.length === 1 &&
+              typeof errors[0]?.message === 'string' &&
+              errors[0].message.split(/\r?\n/, 1)[0] === 'Error: No tests found.') {
+              return { ...summary, clean: true };
+            }
+            return undefined;
+          }
+
+          if (import.meta.main) {
+            const { CAPTURE_SCHEME: scheme, CAPTURE_GREP: grep, CAPTURE_OUT: directory } = process.env;
+            const summaryFile = Bun.file(`${directory}/summary.json`);
+            const report = Bun.file(`${directory}/playwright-${scheme}.json`);
+            const summary = checkFilteredShard(
+              Number(Bun.argv[2]), scheme, grep,
+              await summaryFile.text(),
+              (await report.exists()) ? await report.text() : undefined,
+            );
+            if (summary === undefined) {
+              console.error(`Filtered ${scheme} capture failed. See the shard's summary and Playwright report.`);
+              process.exitCode = 1;
+            } else if (!process.env.CAPTURE_SHARD && summary.captures === 0) {
+              console.error(`The selected specification captured no ${scheme} screens.`);
+              process.exitCode = 1;
+            } else if (summary.captures === 0 && summary.runs.length === 1) {
+              // Merge consumes clean; keep the raw exit and reporter evidence for review.
+              await Bun.write(summaryFile, JSON.stringify(summary, null, 2) + '\n');
+            }
+          }
+          JS
+          )
+
+          if [[ -n "$BASE_SOURCE" ]]; then
+            # Different runners can rasterize identical sources differently. Build and render the
+            # two independent archives in this container, with a fresh Playwright server each time.
+            (cd "$BASE_SOURCE" && bun install --frozen-lockfile)
+            render "$BASE_SOURCE" "$BASE_SHA" -base ''
+            render "$HEAD_SOURCE" "$HEAD_SHA" -head ''
+          else
+            render "$HEAD_SOURCE" "$HEAD_SHA" '' "$MATRIX_SHARD"
+          fi
       # A failed upload must not hide the capture's own conclusion, so it does not fail the job.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: ${{ always() }}
+        if: ${{ always() && inputs.base_ref == '' }}
         continue-on-error: true
         with:
-          name: design-review-capture-${{ github.run_id }}-${{ matrix.scheme }}-${{ matrix.shard }}
+          name: design-review-capture-${{ github.run_id }}-${{ matrix.scheme }}-${{ matrix.shard }}${{ inputs.artifact_suffix }}
           path: design-review-capture/
           retention-days: 1
           if-no-files-found: warn
 
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && inputs.base_ref != '' }}
+        with:
+          name: design-review-capture-${{ github.run_id }}-base-${{ matrix.scheme }}-1${{ inputs.artifact_suffix }}
+          path: design-review-capture-base/
+          retention-days: 1
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && inputs.base_ref != '' }}
+        with:
+          name: design-review-capture-${{ github.run_id }}-head-${{ matrix.scheme }}-1${{ inputs.artifact_suffix }}
+          path: design-review-capture-head/
+          retention-days: 1
+          if-no-files-found: error
+
   merge:
-    name: Merge
+    name: Merge${{ matrix.arm }}
     needs: [plan, capture]
     # The verdict is the merge's, so it runs when a shard failed too: a shard's own failure is a
     # specification that broke, and its captures are still there to merge.
     if: ${{ !cancelled() && needs.plan.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        arm: ${{ fromJSON(needs.plan.outputs.arms) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
           persist-credentials: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
-      # Each shard's artifact lands in its own directory, because every shard writes a
-      # `manifest.jsonl` and a `summary.json`.
+      # A pattern matching one artifact is flattened by download-artifact v8. Give each paired
+      # scheme an explicit name and directory so its manifest and summary stay together.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: ${{ inputs.base_ref != '' && (inputs.scheme == 'light' || inputs.scheme == 'both') }}
         with:
-          pattern: design-review-capture-${{ github.run_id }}-*
+          name: design-review-capture-${{ github.run_id }}${{ matrix.arm }}-light-1${{ inputs.artifact_suffix }}
+          path: shards/design-review-capture-${{ github.run_id }}${{ matrix.arm }}-light-1${{ inputs.artifact_suffix }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: ${{ inputs.base_ref != '' && (inputs.scheme == 'dark' || inputs.scheme == 'both') }}
+        with:
+          name: design-review-capture-${{ github.run_id }}${{ matrix.arm }}-dark-1${{ inputs.artifact_suffix }}
+          path: shards/design-review-capture-${{ github.run_id }}${{ matrix.arm }}-dark-1${{ inputs.artifact_suffix }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: ${{ inputs.base_ref == '' }}
+        with:
+          pattern: design-review-capture-${{ github.run_id }}${{ matrix.arm }}-{light,dark}-[1-6]${{ inputs.artifact_suffix }}
           path: shards
       - name: Merge
         working-directory: applications/interborough
         shell: bash
         env:
           CAPTURE_SCHEME: ${{ inputs.scheme }}
+          CAPTURE_DATA: ${{ inputs.data }}
+          CAPTURE_REF: ${{ matrix.arm == '-base' && inputs.base_ref || inputs.ref }}
+          SHARD_COUNT: ${{ inputs.base_ref != '' && '1' || '6' }}
+          ARCHIVED_SOURCE: ${{ inputs.archived_source }}
+          ARTIFACT_SUFFIX: ${{ inputs.artifact_suffix }}
         run: |
+          # The merge script parses the scheme and shard from the end of each directory name.
+          if [ -n "$ARTIFACT_SUFFIX" ]; then
+            shopt -s nullglob
+            for artifact in "$GITHUB_WORKSPACE"/shards/*"$ARTIFACT_SUFFIX"; do
+              mv -- "$artifact" "${artifact%"$ARTIFACT_SUFFIX"}"
+            done
+          fi
           case "$CAPTURE_SCHEME" in
             light) schemes=light ;;
             dark) schemes=dark ;;
             *) schemes=light,dark ;;
           esac
-          bun scripts/design-review-merge.ts --out "$GITHUB_WORKSPACE/design-review-merged" --schemes "$schemes" --shards 6 "$GITHUB_WORKSPACE/shards"
+          bun scripts/design-review-merge.ts --out "$GITHUB_WORKSPACE/design-review-merged" --schemes "$schemes" --shards "$SHARD_COUNT" "$GITHUB_WORKSPACE/shards"
+          if [[ "$ARCHIVED_SOURCE" == 'true' ]]; then
+            bun - "$schemes" <<'JS'
+          export async function mergeSourceReceipts(workspace, sha, schemes, data) {
+            const out = `${workspace}/design-review-merged`;
+            const { shards, clean } = await Bun.file(`${out}/summary.json`).json();
+            if (!clean) throw new Error('Archived capture has an unclean shard');
+            const renders = [];
+            for (const scheme of schemes) {
+              const populated = shards.filter(({ name, captures }) =>
+                captures > 0 && name.includes(`-${scheme}-`));
+              if (populated.length !== 1) throw new Error(`Expected one ${scheme} render shard`);
+              const [{ name }] = populated;
+              const file = Bun.file(`${workspace}/shards/${name}/capture-source.json`);
+              if (!(await file.exists())) throw new Error(`Missing archived render receipt from ${name}`);
+              const receipt = await file.json();
+              if (receipt?.sha !== sha || receipt.sourceMode !== 'archive' ||
+                  receipt.scheme !== scheme || receipt.data !== data ||
+                  typeof receipt.specification !== 'string') {
+                throw new Error(`Invalid archived render receipt from ${name}`);
+              }
+              renders.push(receipt);
+            }
+            await Bun.write(`${out}/capture-source.json`, JSON.stringify(renders) + '\n');
+          }
+
+          if (import.meta.main) {
+            const { CAPTURE_REF: sha, CAPTURE_DATA: data, GITHUB_WORKSPACE: workspace } = process.env;
+            await mergeSourceReceipts(workspace, sha, Bun.argv[2].split(','), data);
+          }
+          JS
+          fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ always() }}
         with:
-          name: design-review-capture-${{ github.run_id }}
+          name: design-review-capture-${{ github.run_id }}${{ matrix.arm }}${{ inputs.artifact_suffix }}
           path: design-review-merged/
           retention-days: 3
           if-no-files-found: warn

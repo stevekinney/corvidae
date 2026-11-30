@@ -775,7 +775,7 @@ function shardHasTests(options: Options): boolean {
 }
 
 /** What a capture covered of the captures a manifest expects. */
-export interface Coverage {
+interface Coverage {
   readonly expected: number;
   readonly missing: readonly CaptureExpectation[];
   readonly missingWitnesses: CaptureManifest['witnesses'];
@@ -783,7 +783,7 @@ export interface Coverage {
 }
 
 /** The subdirectory of a capture the viewport witness runs write their frames and manifest to. */
-export const WITNESS_DIRECTORY = 'witnesses';
+const WITNESS_DIRECTORY = 'witnesses';
 
 /** The lines of a directory's `manifest.jsonl`, none when it has none. */
 async function capturedLines(directory: string): Promise<CapturedLine[]> {
