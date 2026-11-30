@@ -118,14 +118,14 @@ The chat, editor and terminal packages own their browser suites (COR-2080). Thei
 
 The host generates its fixture manifest and lazy-import catalog before starting. Its ignored test results contain failure traces. Accessibility and screenshot helpers write artifacts using the paths defined in `src/helpers/artifact-path.ts`; consuming tests decide which accessibility findings fail a case.
 
-## Preserved visual evidence
+## Visual evidence
 
-The browser suite owns baselines at `scripts/browser-fixtures/snapshots/{projectName}/{platform}/`. Playwright resolves both blocking comparisons and review reports through that configured path. The committed Linux Chromium baselines live under `snapshots/chromium/linux`, with their `provenance.json`; ordinary review screenshots are disposable output under `testing/testing/screenshots/`.
+Fixture screenshots are retained for manual review. Set `CINDER_VISUAL_DIFF=capture`
+and `CINDER_VISUAL_CAPTURE_DIRECTORY` to save
+`<directory>/<component>/<theme>-<viewport>-<fixture>.png`; with no mode, the
+helper writes disposable images under `testing/testing/screenshots/`.
 
-Set `CINDER_VISUAL_DIFF=capture` and `CINDER_VISUAL_CAPTURE_DIRECTORY` to save fixture screenshots as `<directory>/<component>/<theme>-<viewport>-<fixture>.png`. Capture mode uses the same relative filenames as the committed baselines and skips baseline lookup and pixel comparison.
-
-The Linux baselines use the pinned Playwright jammy image on native `linux/arm64`. To regenerate them, dispatch `gh workflow run baseline-refresh.yml --ref <branch>` and run `bun scripts/browser-fixtures/scripts/refresh-baselines-ci.ts apply <run id>` from a checkout at the rendered commit. The [visual baselines guide](../../scripts/browser-fixtures/visual-baselines.md) covers the review report and how to classify changed images.
-
-### Local Docker fallback
-
-Use the fallback when Docker is available and the one-minute load average is under the logical CPU count. `bun run test:browser:visual:docker` checks a commit against the baselines and `bun run test:browser:update:docker` regenerates them. Both archive the exact commit into the pinned renderer. The [fallback guide](../../scripts/browser-fixtures/visual-baselines.md#local-docker-fallback) explains how to scope and review a local run.
+Focused candidate-versus-`main` comparisons are the visual evidence for a UI
+change. The scheduled browser workflow runs the full fixture matrix. See the
+[fixture screenshot guide](../../scripts/browser-fixtures/visual-baselines.md)
+for the scoped CI plan and review flow.

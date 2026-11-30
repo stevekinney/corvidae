@@ -200,10 +200,8 @@
     "ci:browser-interborough": "PLAYWRIGHT_HTML_OUTPUT_DIR=\"$PWD/playwright-output/report\" PLAYWRIGHT_JSON_OUTPUT_FILE=\"$PWD/playwright-output/results.json\" bun applications/interborough/scripts/run-gated-browser-suite.ts --shard=$PLAYWRIGHT_SHARD --trace=retain-on-failure --reporter=line,html,json",
     "test:browser:preview": "FIXTURE_HOST_MODE=preview bun --bun playwright test --config scripts/browser-fixtures/playwright.config.ts --workers=4",
     "dev:browser-fixtures": "bun --watch scripts/browser-fixtures/scripts/serve.ts",
-    "test:browser:visual": "CINDER_VISUAL_DIFF=block bun run test:browser",
     "test:browser:update": "bun scripts/browser-fixtures/scripts/update-snapshots.ts",
     "test:browser:update:docker": "bun scripts/browser-fixtures/scripts/update-snapshots-docker.ts",
-    "test:browser:visual:docker": "bun scripts/browser-fixtures/scripts/run-browser-docker.ts",
     "capture:chat-stress": "bun scripts/browser-fixtures/scripts/capture-chat-stress.ts"
   },
   "devDependencies": {

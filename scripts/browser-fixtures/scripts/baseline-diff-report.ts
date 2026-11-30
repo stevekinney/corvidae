@@ -29,7 +29,7 @@ import { PNG } from 'pngjs';
 
 import type { ApplyDecision, NonPassingTest, SuiteResults } from './suite-results.ts';
 
-/** The suite's `toHaveScreenshot` threshold (`SNAPSHOT_DIFF_OPTIONS` in @lostgradient/testing). */
+/** The historical refresh report's pixel threshold. */
 export const PIXEL_THRESHOLD = 0.1;
 /** Changed baselines above this ratio need a review classification. */
 export const CLASSIFICATION_RATIO = 0.01;
@@ -41,8 +41,7 @@ export type BaselineComparison =
       byteIdentical: boolean;
       /**
        * The decoded pixels differ, though no pixel moved past {@link PIXEL_THRESHOLD}: a page that
-       * turned from a pale grey to white, say. A default refresh leaves these alone; a refresh run
-       * with `--apply-below-threshold` applies them (COR-2697).
+       * turned from a pale grey to white, say.
        */
       pixelsDiffer: boolean;
     }
@@ -377,17 +376,12 @@ export function needsClassification(
   );
 }
 
-/** The baselines a refresh writes: pixel-changed, dimension-changed, added, and renamed, plus, with
- * `applyBelowThreshold`, those whose pixels moved below the threshold. */
-export function filesToApply(
-  report: BaselineDiffReport,
-  options: { applyBelowThreshold?: boolean } = {},
-): string[] {
+/** The baselines a refresh writes: every non-identical render and every added baseline. */
+export function filesToApply(report: BaselineDiffReport): string[] {
   return report.comparisons
     .filter(
       (comparison) =>
-        comparison.kind !== 'unchanged' ||
-        (options.applyBelowThreshold === true && comparison.pixelsDiffer),
+        comparison.kind !== 'unchanged' || comparison.pixelsDiffer,
     )
     .map((comparison) => comparison.path);
 }

@@ -11,7 +11,7 @@
  * - `merge --in <directory> --out <directory> --sha <sha>` combines the shards into one full-run
  *   output, refusing, and writing nothing, unless they are every shard of one full render of
  *   `<sha>` on one renderer.
- * - `apply <run id> [--accept-behavioural-failures] [--apply-below-threshold]`, on the owner's checkout at that commit,
+ * - `apply <run id> [--accept-behavioural-failures]`, on the owner's checkout at that commit,
  *   downloads the merged artifact and hands it to `applyUpdateRun`, the local refresh's own
  *   decide-report-apply step. A merged run is full and unfiltered, so unlike a locally sharded run
  *   it removes orphans and writes one `provenance.json`.
@@ -198,7 +198,7 @@ export type AppliedRun = { ok: true; run: UpdateRun } | { ok: false; reason: str
  */
 export function appliedRunFromArtifact(
   artifactDirectory: string,
-  options: { head: string; accept: boolean; applyBelowThreshold?: boolean },
+  options: { head: string; accept: boolean },
 ): AppliedRun {
   const recordPath = join(artifactDirectory, MERGED_RECORD);
   if (!existsSync(recordPath)) return { ok: false, reason: `${recordPath} does not exist.` };
@@ -228,7 +228,6 @@ export function appliedRunFromArtifact(
       sha: record.sha,
       runDirectory: artifactDirectory,
       acceptBehaviouralFailures: options.accept,
-      applyBelowThreshold: options.applyBelowThreshold ?? false,
       forwarded: [],
       componentScope: 'all',
       results,
@@ -297,7 +296,7 @@ async function apply(argv: readonly string[]): Promise<number> {
   const runId = argv.find((argument) => !argument.startsWith('--'));
   if (runId === undefined || !/^\d+$/.test(runId)) {
     throw new Error(
-      'apply needs the baseline-refresh.yml run id: apply <run id> [--accept-behavioural-failures] [--apply-below-threshold].',
+      'apply needs the baseline-refresh.yml run id: apply <run id> [--accept-behavioural-failures].',
     );
   }
   const artifactDirectory = await createRunDirectory(`corvidae-baselines-ci-${runId}-`);
@@ -310,7 +309,6 @@ async function apply(argv: readonly string[]): Promise<number> {
   const built = appliedRunFromArtifact(artifactDirectory, {
     head,
     accept: argv.includes('--accept-behavioural-failures'),
-    applyBelowThreshold: argv.includes('--apply-below-threshold'),
   });
   if (!built.ok) {
     process.stderr.write(`${built.reason}\n`);

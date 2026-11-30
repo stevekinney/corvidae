@@ -1,6 +1,6 @@
 /**
  * Shared host-side machinery for the two Docker entry points
- * (`update-snapshots-docker.ts` and `run-browser-docker.ts`), COR-1512.
+ * (`update-snapshots-docker.ts`), COR-1512.
  *
  * Rewritten from cinder's mount-based wrapper for isolation: the exact commit
  * enters the container as a `git archive` on stdin, the host checkout and its
@@ -144,7 +144,7 @@ function shellQuote(value: string): string {
   return `'${value.replaceAll("'", "'\\''")}'`;
 }
 
-export type ContainerMode = 'update' | 'visual' | 'capture';
+export type ContainerMode = 'update' | 'capture';
 
 export const CAPTURE_DIRECTORY_NAME = 'capture';
 export const EXPECTED_CAPTURE_IMAGES = 'expected-images.txt';
@@ -231,7 +231,7 @@ export function containerCommand(
     historicalCapture?: boolean;
   },
 ): string {
-  const script = mode === 'update' ? 'test:browser:update' : 'test:browser:visual';
+  const script = 'test:browser:update';
   // The JSON reporter writes to PLAYWRIGHT_JSON_OUTPUT_FILE (/out/results.json) so the
   // host can name each failure and tell screenshot failures from behavioural ones.
   const screenshotList =
@@ -470,18 +470,14 @@ export async function applyBaselines(
 export function parseWrapperArguments(dockerArguments: readonly string[]): {
   source: string;
   acceptBehaviouralFailures: boolean;
-  /** Also apply renders whose pixels moved below the comparison threshold (COR-2697). */
-  applyBelowThreshold: boolean;
   forwarded: string[];
 } {
   let source = 'HEAD';
   let acceptBehaviouralFailures = false;
-  let applyBelowThreshold = false;
   const forwarded: string[] = [];
   for (let index = 0; index < dockerArguments.length; index += 1) {
     const argument = dockerArguments[index] ?? '';
     if (argument === '--accept-behavioural-failures') acceptBehaviouralFailures = true;
-    else if (argument === '--apply-below-threshold') applyBelowThreshold = true;
     else if (argument === '--source') {
       const value = dockerArguments[index + 1];
       if (value === undefined) throw new Error('--source needs a commit reference.');
@@ -490,5 +486,5 @@ export function parseWrapperArguments(dockerArguments: readonly string[]): {
     } else if (argument.startsWith('--source=')) source = argument.slice('--source='.length);
     else forwarded.push(argument);
   }
-  return { source, acceptBehaviouralFailures, applyBelowThreshold, forwarded };
+  return { source, acceptBehaviouralFailures, forwarded };
 }

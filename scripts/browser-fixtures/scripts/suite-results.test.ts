@@ -15,7 +15,7 @@ import {
   TERMINAL_SCOPE_GUARD_TITLE,
   compareWithControl,
   decideApply,
-  decideVisualExit,
+  decideRendererExit,
   incompleteRunReasons,
   isScreenshotFailure,
   isTerminalScopeGuard,
@@ -171,7 +171,7 @@ describe('summarizePlaywrightResults', () => {
   it('recognizes screenshot failures by their comparison messages', () => {
     expect(isScreenshotFailure(['Screenshot comparison failed: 62 pixels'])).toBe(true);
     expect(
-      isScreenshotFailure(['Visual-regression baseline missing (CINDER_VISUAL_DIFF=block):']),
+      isScreenshotFailure(['Screenshot comparison failed']),
     ).toBe(true);
     expect(isScreenshotFailure(['has 1 blocking axe violation(s)'])).toBe(false);
   });
@@ -296,7 +296,7 @@ describe('decideApply with a component scope (COR-1574)', () => {
   });
 });
 
-describe('decideVisualExit with a component scope (COR-1575)', () => {
+describe('decideRendererExit with a component scope (COR-1575)', () => {
   const guard = {
     title: `${TERMINAL_SCOPE_GUARD_FILE} › ${TERMINAL_SCOPE_GUARD_TITLE}`,
     file: TERMINAL_SCOPE_GUARD_FILE,
@@ -313,14 +313,14 @@ describe('decideVisualExit with a component scope (COR-1575)', () => {
   const otherFailure = behavioural.failures[0]!;
 
   it('fails a full run whose only failure is the terminal guard', () => {
-    expect(decideVisualExit(1, withFailures(guard), 'all')).toEqual({
+    expect(decideRendererExit(1, withFailures(guard), 'all')).toEqual({
       exitCode: 1,
       reason: undefined,
     });
   });
 
   it('passes a scoped run whose only failure is the terminal guard, and says why', () => {
-    const decision = decideVisualExit(1, withFailures(guard), ['audio-player', 'text']);
+    const decision = decideRendererExit(1, withFailures(guard), ['audio-player', 'text']);
     expect(decision.exitCode).toBe(0);
     expect(decision.reason).toContain('terminal scope guard');
     expect(decision.reason).toContain('audio-player, text');
@@ -328,13 +328,13 @@ describe('decideVisualExit with a component scope (COR-1575)', () => {
 
   it('fails a scoped run with the terminal guard failure and any other failure', () => {
     for (const other of [otherFailure, screenshot.failures[0]!]) {
-      expect(decideVisualExit(1, withFailures(guard, other), ['button']).exitCode).toBe(1);
+      expect(decideRendererExit(1, withFailures(guard, other), ['button']).exitCode).toBe(1);
     }
   });
 
   it('fails a scoped run with any other single failure', () => {
     for (const other of [otherFailure, screenshot.failures[0]!]) {
-      expect(decideVisualExit(1, withFailures(other), ['button']).exitCode).toBe(1);
+      expect(decideRendererExit(1, withFailures(other), ['button']).exitCode).toBe(1);
     }
   });
 
@@ -343,14 +343,14 @@ describe('decideVisualExit with a component scope (COR-1575)', () => {
       ...withFailures(guard),
       notRun: ['components.playwright.ts › never ran'],
     };
-    expect(decideVisualExit(1, incomplete, ['button']).exitCode).toBe(1);
-    expect(decideVisualExit(0, undefined, ['button']).exitCode).toBe(1);
-    expect(decideVisualExit(0, undefined, 'all').reason).toContain('did not complete normally');
-    expect(decideVisualExit(130, withFailures(guard), ['button']).exitCode).toBe(130);
+    expect(decideRendererExit(1, incomplete, ['button']).exitCode).toBe(1);
+    expect(decideRendererExit(0, undefined, ['button']).exitCode).toBe(1);
+    expect(decideRendererExit(0, undefined, 'all').reason).toContain('did not complete normally');
+    expect(decideRendererExit(130, withFailures(guard), ['button']).exitCode).toBe(130);
   });
 
   it('passes a passing suite through', () => {
-    expect(decideVisualExit(0, withFailures(), 'all')).toEqual({ exitCode: 0, reason: undefined });
+    expect(decideRendererExit(0, withFailures(), 'all')).toEqual({ exitCode: 0, reason: undefined });
   });
 });
 

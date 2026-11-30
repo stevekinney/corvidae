@@ -21,8 +21,7 @@ function jobText(name: string, source = workflow): string {
   return next === -1 ? source.slice(start) : source.slice(start, start + 1 + next);
 }
 
-// COR-2411: the committed Linux baselines reproduce only on the renderer that wrote them, so the
-// CI job that compares against them must run that renderer, at the Playwright the lockfile resolves.
+// COR-2411: fixture screenshots need a consistent renderer, at the Playwright the lockfile resolves.
 describe('the browser suites workflow', () => {
   test("runs the fixture suite in the baseline renderer's image", () => {
     const { playwrightVersion } = readRepositoryPins();
@@ -88,13 +87,18 @@ describe('the browser suites workflow', () => {
     expect(capture).not.toMatch(/run:[^\n]*\$\{\{ *inputs\./u);
   });
 
-  test.each(['fixtures', 'packages'])('compares screenshots in block mode in the %s job', (job) => {
-    expect(jobText(job)).toContain('CINDER_VISUAL_DIFF: block\n');
+  test('does not set retired screenshot comparison modes in fixture jobs', () => {
+    for (const [job, source] of [
+      ['fixtures', workflow],
+      ['packages', workflow],
+      ['fixtures', targetedWorkflow],
+    ] as const) {
+      expect(jobText(job, source)).not.toContain('CINDER_VISUAL_DIFF');
+    }
   });
 
   // COR-2080: the specs moved into the chat, editor and terminal packages run only through their
-  // own `test:browser` tasks, so a workflow that stopped running `validate:batch` would drop them
-  // silently. The terminal's moved baselines need the baseline renderer too.
+  // own `test:browser` tasks, so a workflow that stopped running `validate:batch` would drop them.
   test("runs the package browser suites in the baseline renderer's image", () => {
     const { playwrightVersion } = readRepositoryPins();
     const packages = jobText('packages');
