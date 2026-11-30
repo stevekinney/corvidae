@@ -55,21 +55,31 @@
     const abilities = abilitiesOf(choice.row);
     return abilitiesSentence([
       ...(choice.row.modelClass === undefined ? [] : [choice.row.modelClass]),
-      ...abilities.has.map((ability) => copy.abilities[ability]),
+      ...abilities.has
+        .filter((ability) => ability === 'tools' || ability === 'images')
+        .map((ability) => copy.abilities[ability]),
       contextCaption(abilities.context),
     ]);
   }
 
+  function optionDetails(choice: ModelChoice): string {
+    return abilityLine(choice);
+  }
+
   function optionOf(choice: ModelChoice, group: string): ComboboxOption {
     const description =
-      choice.unavailable === undefined ? abilityLine(choice) : copy.reasons[choice.unavailable];
+      choice.unavailable === undefined ? optionDetails(choice) : copy.reasons[choice.unavailable];
     const vendor = modelVendorName(choice.model);
     return {
       value: choice.value,
       label: modelDisplayName(choice.model),
+      ...(choice.unavailable === undefined
+        ? { triggerLabel: `${modelDisplayName(choice.model)}, ${group}` }
+        : {}),
       ...(vendor === undefined ? {} : { suffix: vendor }),
       group,
       ...(description === '' ? {} : { description }),
+      ...(choice.row === undefined ? {} : { meta: copy.maxOutput(abilitiesOf(choice.row).maxOutput) }),
       ...(choice.unavailable === undefined ? { triggerDescription: '' } : {}),
       ...(choice.unavailable === undefined ? {} : { disabled: true }),
     };
@@ -166,16 +176,13 @@
       {#if chosen?.row?.modelClass !== undefined}
         <span>{chosen.row.modelClass}</span>
       {/if}
-      {#each abilities.has as ability (ability)}
+      {#each abilities.has.filter((ability) => ability === 'tools' || ability === 'images') as ability (ability)}
         <span>{copy.abilities[ability]}</span>
       {:else}
         <span>{copy.textOnly}</span>
       {/each}
       <span>{contextCaption(abilities.context)}</span>
     </div>
-    <p class="weft-agent-model__max-output" data-testid="agent-model-max-output">
-      {copy.maxOutput(abilities.maxOutput)}
-    </p>
   {/if}
 
   {#if chosen?.row !== undefined}
@@ -218,10 +225,6 @@
     content: ',\00a0';
   }
 
-  .weft-agent-model__max-output {
-    margin: 0;
-    color: var(--cinder-text-muted);
-  }
 
   .weft-agent-model__failed {
     margin: 0;

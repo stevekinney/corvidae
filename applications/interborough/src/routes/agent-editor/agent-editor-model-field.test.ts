@@ -131,13 +131,13 @@ describe('the models of a new agent', () => {
     const [matchingOption] = await openModelOptions(field, { clear: false });
     if (matchingOption === undefined) throw new Error('Expected the filtered GPT 4.1 model.');
     await fireEvent.mouseDown(matchingOption);
-    expect(shownModel(field)).toBe('GPT 4.1');
+    expect(shownModel(field)).toBe('GPT 4.1, OpenAI');
 
     await openModelOptions(field, { clear: false });
     await searchModels('claude sonnet');
     expect(groupsOf()).toEqual([{ name: 'Anthropic', options: ['Claude Sonnet 5'] }]);
     await closeModelList();
-    expect(shownModel(field)).toBe('GPT 4.1');
+    expect(shownModel(field)).toBe('GPT 4.1, OpenAI');
 
     await fireEvent.input(await findByRole('textbox', { name: /^Name/ }), {
       target: { value: 'Order helper' },
@@ -274,7 +274,6 @@ describe('the models of a new agent', () => {
       copy.abilities.images,
       '1M context',
     ]);
-    expect(getByTestId('agent-model-max-output').textContent).toBe(copy.maxOutput('64K'));
     expect(abilities).toHaveAccessibleName(copy.abilitiesLabel);
 
     await chooseModel(field, 'GPT 4.1');

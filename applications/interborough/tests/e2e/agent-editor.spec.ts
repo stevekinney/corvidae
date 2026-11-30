@@ -399,7 +399,6 @@ for (const width of WIDTHS) {
       const abilities = page.getByTestId('agent-model-abilities');
       await expect(abilities).toContainText('Balanced');
       await expect(abilities).toContainText('1M context');
-      await expect(page.getByTestId('agent-model-max-output')).toHaveText(copy.maxOutput('128K'));
       await captureForDesignReview(page, {
         route: '/agents/new',
         state: '/agents/new 41h model class and compact abilities',
