@@ -95,6 +95,30 @@ function focusedRowKey(): string | null {
 }
 
 describe('arriving at the inbox', () => {
+  test('uses the shared two-line status row for waiting and completed reviews', async () => {
+    measuredAt(1200);
+    const decided = toolApprovalFixture({
+      id: 'approval:done-row:call-1',
+      status: 'approved',
+      resolution: { decision: 'approve', decidedBy: 'tester', decidedAt: Date.now() - 60_000 },
+    });
+    const waiting = open({ reviews: [APPROVAL] });
+    await waitFor(() => expect(rows(waiting.container)).toHaveLength(1));
+    const waitingRow = rows(waiting.container)[0]!;
+    expect(waitingRow.closest('.cinder-selectable-row--status-layout')).not.toBeNull();
+    expect(waitingRow.textContent).toContain('Waiting on you');
+    expect(waitingRow.querySelector('.cinder-selectable-row__time')?.textContent).toContain('min');
+    cleanup();
+    stub?.restore();
+
+    const done = open({ reviews: [decided] }, '/reviews?tab=done');
+    await waitFor(() => expect(rows(done.container)).toHaveLength(1));
+    const doneRow = rows(done.container)[0]!;
+    expect(doneRow.closest('.cinder-selectable-row--status-layout')).not.toBeNull();
+    expect(doneRow.textContent).toContain('Approved');
+    expect(doneRow.querySelector('.cinder-selectable-row__time time')).not.toBeNull();
+  });
+
   test('opens the oldest waiting review beside the list and writes it to the address', async () => {
     measuredAt(1200);
     const { container, findByRole } = open({ reviews: [QUESTION, APPROVAL] });

@@ -52,7 +52,6 @@
   }
 }
 
-.ib-review-row__title,
 .ib-review-row__kind {
   display: block;
   min-inline-size: 0;
@@ -268,8 +267,30 @@
   white-space: nowrap;
 }
 
-/* "3 min ago, can't be undone": the time and the risk as one phrase that wraps as a whole. */
-.ib-review-row__when,
+@container reviews-frame (inline-size < 600px) {
+  .ib-review-row__kind {
+    flex-wrap: wrap;
+  }
+
+  .ib-review-row__from {
+    white-space: normal;
+  }
+}
+
+/* A person can narrow a split pane independently of the page width. This follows Cinder's compact
+   status-row container and comes after the default ellipsis rule so the agent name can wrap. */
+@container cinder-selectable-row (inline-size < 21rem) {
+  .ib-review-row__kind {
+    flex-wrap: wrap;
+  }
+
+  .ib-review-row__from {
+    white-space: normal;
+  }
+}
+
+/* The irreversible-action consequence follows the row's two core lines instead of consuming its
+   timestamp track. It remains one phrase, never a cut agent name before a comma. */
 .ib-review-row__risk {
   white-space: nowrap;
 }
