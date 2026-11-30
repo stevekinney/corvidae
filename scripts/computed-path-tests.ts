@@ -149,7 +149,7 @@ export const computedPathRules: readonly ComputedPathRule[] = [
       'applications/interborough/src/host/scope-classification.test.ts',
     ],
     reads:
-      "the Bureau operation sources, to classify each destructive operation under an Interborough API scope or an explicit exemption in the host's scope gate (COR-2928)",
+      "the Bureau operation sources, to classify each operation that may write under an Interborough API scope or an explicit exemption in the host's scope gate (COR-2928)",
   },
   {
     changed: ['packages/memory/src/'],

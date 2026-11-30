@@ -1,7 +1,8 @@
 /**
  * What the Bureau's operation sources say about each operation they define, read from the source
- * text because the Bureau's package exports no registry of its operations. The scope gate's
- * classification test uses it to find every operation with a write effect.
+ * text, because the registry the Bureau exports (`BureauResourceInventoryEntry`) names each served
+ * operation and its workspace class but not whether it writes. The scope gate's classification
+ * test uses it to find every operation that may write.
  */
 import { join } from 'node:path';
 
@@ -44,7 +45,32 @@ export async function readBureauOperationSources(
 }
 
 /**
- * The operations with a write effect that neither `scopes` nor `exemptions` classifies. Pure.
+ * The last name segments of operations that only read. The `destructive` annotation is not a write
+ * flag (`bureau.hooks.create` carries `destructive: false`), so an operation is read-only only when
+ * its last segment is one of these, and any other is treated as a write until a scope or an
+ * exemption classifies it.
+ */
+const READ_SEGMENTS: ReadonlySet<string> = new Set([
+  'get',
+  'list',
+  'query',
+  'search',
+  'catalog',
+  'models',
+  'history',
+  'revisions',
+  'references',
+  'status',
+  'schema',
+  'events',
+]);
+
+/** Whether an operation may change something: it is destructive, or its name is not a read. */
+export const mayWrite = ({ name, destructive }: BureauOperationSource): boolean =>
+  destructive || !READ_SEGMENTS.has(name.slice(name.lastIndexOf('.') + 1));
+
+/**
+ * The operations that may write and that neither `scopes` nor `exemptions` classifies. Pure.
  */
 export function unclassifiedMutations(
   operations: readonly BureauOperationSource[],
@@ -52,6 +78,9 @@ export function unclassifiedMutations(
   exemptions: ReadonlyMap<string, unknown>,
 ): string[] {
   return operations
-    .filter(({ name, destructive }) => destructive && !scopes.has(name) && !exemptions.has(name))
+    .filter(
+      (operation) =>
+        mayWrite(operation) && !scopes.has(operation.name) && !exemptions.has(operation.name),
+    )
     .map(({ name }) => name);
 }
