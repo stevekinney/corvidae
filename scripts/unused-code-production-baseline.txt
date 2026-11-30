@@ -230,6 +230,7 @@
 ["exports","applications/interborough/src/host/request-guard.ts","PUBLIC_TRIGGERS_PATH_PREFIX"]
 ["exports","applications/interborough/src/host/request-guard.ts","isAmbiguousPath"]
 ["exports","applications/interborough/src/host/scope-gate.ts","BUREAU_METHOD_SCOPES"]
+["exports","applications/interborough/src/host/scope-gate.ts","BUREAU_UNSCOPED_MUTATIONS"]
 ["exports","applications/interborough/src/host/shell-request.ts","acceptsHtml"]
 ["exports","applications/interborough/src/host/showcase-agents.ts","SHOWCASE_AGENT_IDENTIFIERS"]
 ["exports","applications/interborough/src/host/showcase-agents.ts","SHOWCASE_APPROVAL_SECRET"]
