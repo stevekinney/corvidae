@@ -88,7 +88,7 @@ export const SAMPLE_WORLD_HISTORY_TIMES = {
 export const SAMPLE_WORLD_DURATIONS = {
   triageFirstRun: 38,
   triageSecondRun: 41,
-  dailySummary: 14,
+  dailySummary: 12,
   releaseNotesFailed: 3,
   lookUp4468: 23,
   sayHelloGoal: 8,
@@ -610,7 +610,7 @@ function isScheduleFire(run: EngineRun): boolean {
   return run.type === 'agentRun' && (run.tags ?? []).includes('origin:schedule');
 }
 
-/** Oct 29, 4:00 AM: Daily summary comes due and Assistant answers it (14 s). */
+/** Oct 29, 4:00 AM: Daily summary comes due and Assistant answers it (12 s). */
 export async function october29DailySummary(context: SessionContext): Promise<void> {
   const { runtime, director } = context;
   director.scene = {
