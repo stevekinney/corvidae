@@ -1,8 +1,16 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 
 import { rejectionOf } from '../../testing/testing/src/helpers/promise-outcome.ts';
 import { ROUND_LIMIT, runRounds } from './design-rounds.ts';
@@ -204,5 +212,210 @@ describe('design-rounds dispatch', () => {
     expect(
       await rejectionOf(runRounds(['nonsense', '--branch', 'x'], dependencies)),
     ).toBeInstanceOf(UsageError);
+  });
+});
+
+const beforeSha = 'a'.repeat(40);
+const afterSha = 'b'.repeat(40);
+const added = {
+  viewport: 'screens/added.png',
+  status: 'added',
+  before: null,
+  after: 'changed/added/after.png',
+  diff: null,
+};
+
+function comparison(input?: string): string {
+  const directory = join(sandbox, 'design-review-compare-42');
+  mkdirSync(directory);
+  if (input !== undefined) writeFileSync(join(directory, 'review-input.json'), input);
+  return directory;
+}
+
+function reviewInput(screens: unknown[], overrides: Record<string, unknown> = {}): string {
+  return JSON.stringify({
+    beforeSha,
+    afterSha,
+    autoPass: screens.length === 0,
+    screens,
+    ...overrides,
+  });
+}
+
+function dispatchDiff(directory: string, extra: string[] = [], head = afterSha) {
+  return runRounds(
+    [
+      'dispatch',
+      '--branch',
+      'chef/a',
+      '--head',
+      head,
+      '--diff',
+      directory,
+      '--state-directory',
+      stateDirectory,
+      ...extra,
+    ],
+    dependencies,
+  );
+}
+
+function writeImage(path: string): void {
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, 'image');
+}
+
+describe('design-rounds dispatch from a comparison', () => {
+  // spawn-free: dispatch uses the injected state directory and lock.
+  test.each([
+    { name: 'missing manifest', input: undefined, diagnostic: 'review-input.json' },
+    { name: 'invalid JSON', input: '{', diagnostic: 'review-input.json' },
+    { name: 'non-object input', input: 'null', diagnostic: 'JSON object' },
+    {
+      name: 'invalid beforeSha',
+      input: reviewInput([], { beforeSha: 'abc' }),
+      diagnostic: 'beforeSha',
+    },
+    {
+      name: 'different head',
+      input: reviewInput([], { afterSha: beforeSha }),
+      diagnostic: 'afterSha',
+    },
+    { name: 'invalid screens', input: reviewInput([], { screens: {} }), diagnostic: 'screens' },
+    {
+      name: 'invalid viewport',
+      input: reviewInput([{ ...added, viewport: 2 }]),
+      diagnostic: 'viewport',
+    },
+    {
+      name: 'missing autoPass',
+      input: reviewInput([], { autoPass: undefined }),
+      diagnostic: 'autoPass',
+    },
+    {
+      name: 'empty with autoPass false',
+      input: reviewInput([], { autoPass: false }),
+      diagnostic: 'autoPass',
+    },
+    {
+      name: 'nonempty with autoPass true',
+      input: reviewInput([added], { autoPass: true }),
+      diagnostic: 'autoPass',
+    },
+    {
+      name: 'unchanged status',
+      input: reviewInput([{ ...added, status: 'unchanged' }]),
+      diagnostic: 'unchanged',
+    },
+    {
+      name: 'unknown status',
+      input: reviewInput([{ ...added, status: 'constructor' }]),
+      diagnostic: 'constructor',
+    },
+    {
+      name: 'missing required path',
+      input: reviewInput([{ ...added, after: null }]),
+      diagnostic: 'after PNG',
+    },
+    { name: 'missing image', input: reviewInput([added]), diagnostic: added.after },
+    {
+      name: 'parent traversal',
+      input: reviewInput([{ ...added, after: '../outside.png' }]),
+      diagnostic: 'outside the compare artifact',
+    },
+    {
+      name: 'escaping symlink',
+      input: reviewInput([added]),
+      diagnostic: 'outside the compare artifact',
+    },
+    {
+      name: 'both modes',
+      input: reviewInput([]),
+      diagnostic: '--diff cannot be combined with --capture',
+    },
+  ])('refuses $name without writing round state', async ({ name, input, diagnostic }) => {
+    await dispatch('chef/a', capture('prior', complete));
+    const state = join(stateDirectory, 'design-rounds.json');
+    const previous = readFileSync(state);
+    const directory = comparison(input);
+    writeImage(join(sandbox, 'outside.png'));
+    if (name === 'escaping symlink') {
+      mkdirSync(dirname(join(directory, added.after)), { recursive: true });
+      symlinkSync(join(sandbox, 'outside.png'), join(directory, added.after));
+    }
+    const extra = name === 'both modes' ? ['--capture', join(sandbox, 'prior')] : [];
+    const result = await dispatchDiff(directory, extra);
+    expect(result.code).toBe(1);
+    expect(result.output).toContain(diagnostic);
+    expect(readFileSync(state)).toEqual(previous);
+  });
+
+  test('auto-passes even after the cap and leaves the round file byte-for-byte unchanged', async () => {
+    await dispatch('chef/a', capture('first', complete));
+    await dispatch('chef/a', capture('second', complete));
+    const state = join(stateDirectory, 'design-rounds.json');
+    const previous = readFileSync(state);
+    const result = await dispatchDiff(comparison(reviewInput([])));
+    expect(result).toEqual({
+      code: 0,
+      output: 'AUTO_PASS: no screen changed; dispatch no reviewer',
+    });
+    expect(readFileSync(state)).toEqual(previous);
+  });
+
+  test('counts comparison evidence and prints only selected images in review order', async () => {
+    const screens = [
+      {
+        viewport: 'screens/changed.png',
+        status: 'changed',
+        before: 'changed/changed/before.png',
+        after: 'changed/changed/after.png',
+        diff: 'changed/changed/diff.png',
+        boundingBox: { x: 0, y: 0, width: 1, height: 1 },
+      },
+      added,
+      {
+        viewport: 'screens/removed.png',
+        status: 'removed',
+        before: 'changed/removed/before.png',
+        after: null,
+        diff: null,
+      },
+      {
+        viewport: 'screens/resized.png',
+        status: 'resized',
+        before: 'changed/resized/before.png',
+        after: 'changed/resized/after.png',
+        diff: null,
+      },
+    ];
+    const directory = comparison(reviewInput(screens));
+    const images = [
+      'changed/changed/before.png',
+      'changed/changed/after.png',
+      'changed/changed/diff.png',
+      'changed/added/after.png',
+      'changed/removed/before.png',
+      'changed/resized/before.png',
+      'changed/resized/after.png',
+    ];
+    for (const path of [...images, 'screens/unchanged.png', 'screens/changed.full.png'])
+      writeImage(join(directory, path));
+    const result = await dispatchDiff(directory);
+    expect(result).toEqual({
+      code: 0,
+      output: images.map((image) => join(realpathSync(directory), image)).join('\n'),
+    });
+    const again = await dispatchDiff(directory, ['--json']);
+    expect(again.code).toBe(0);
+    expect(JSON.parse(again.output)).toMatchObject({ round: 1, counted: false, repeat: true });
+    const state = JSON.parse(readFileSync(join(stateDirectory, 'design-rounds.json'), 'utf8'));
+    expect(state).toMatchObject({
+      branches: { 'chef/a': { rounds: [{ head: afterSha, capture: directory }] } },
+    });
+    const narrowHead = 'c'.repeat(40);
+    const narrow = await dispatch('chef/a', capture('second', complete), narrowHead);
+    expect(narrow.output).toContain('narrow look');
+    expect(await codeOf('chef/a', capture('third', complete))).toBe(1);
   });
 });
