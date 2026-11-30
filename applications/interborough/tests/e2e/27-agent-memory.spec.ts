@@ -17,7 +17,10 @@ import { AGENT_PAGE_COPY } from '../../src/app/copy/agents.ts';
 import { MEMORY_COPY } from '../../src/app/copy/memory.ts';
 import { VIEW_COPY } from '../../src/app/copy/view-pages.ts';
 import { newThreadId, runToEnd } from './chat-support.ts';
-import { captureOpenMenuForDesignReview } from './design-review-capture.ts';
+import {
+  captureForDesignReviewWithPhone,
+  captureOpenMenuForDesignReview,
+} from './design-review-capture.ts';
 import { expect, test } from './fixtures.ts';
 import { TEXT_ECHO_AGENT_NAME, TEXT_ECHO_SOLO_AGENT_NAME } from './text-echo-agent.ts';
 
@@ -336,6 +339,29 @@ test.describe('the memory page /agents/:agent/memory', () => {
       page.getByRole('button', { name: MEMORY_COPY.govern.export.action }),
     ).toBeVisible();
     await expect(page.getByRole('button', { name: MEMORY_COPY.add.action })).toBeVisible();
+    await captureForDesignReviewWithPhone(page, {
+      route: '/agents/:agent/memory',
+      state: 'heading with an open memory',
+      tab: 'Memory',
+      source: '27-agent-memory.spec.ts',
+      ready: async (capturePage) => {
+        await capturePage.locator('main.weft-shell-outlet').evaluate((outlet) => {
+          outlet.scrollTop = 0;
+        });
+        const heading = capturePage.getByRole('heading', {
+          name: MEMORY_COPY.heading.title('Echo text'),
+        });
+        const description = capturePage.getByText(MEMORY_COPY.heading.description);
+        const exportAction = capturePage.getByRole('button', {
+          name: MEMORY_COPY.govern.export.action,
+        });
+        const addAction = capturePage.getByRole('button', { name: MEMORY_COPY.add.action });
+        await expect(heading).toBeInViewport({ ratio: 1 });
+        await expect(description).toBeInViewport({ ratio: 1 });
+        await expect(exportAction).toBeInViewport({ ratio: 1 });
+        await expect(addAction).toBeInViewport({ ratio: 1 });
+      },
+    });
 
     await openMoreOptions(page);
     await expect(
@@ -343,7 +369,7 @@ test.describe('the memory page /agents/:agent/memory', () => {
     ).toHaveCount(0);
     await captureOpenMenuForDesignReview(page, {
       route: '/agents/:agent/memory',
-      state: 'heading with an open memory',
+      state: 'single-owner more options',
       tab: 'Memory',
       source: '27-agent-memory.spec.ts',
       ready: async (capturePage) => {
