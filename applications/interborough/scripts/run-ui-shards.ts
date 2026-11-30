@@ -40,7 +40,7 @@ import {
   statSync,
 } from 'node:fs';
 import { freemem } from 'node:os';
-import { join, relative, resolve } from 'node:path';
+import { isAbsolute, join, relative } from 'node:path';
 
 import {
   rootAdmits,
@@ -413,7 +413,11 @@ export async function runUiShards(
     dependencies.recordProgress ??
     (recordingPath === undefined
       ? undefined
-      : (line: string) => appendFileSync(resolve(packageRoot, recordingPath), line));
+      : (line: string) =>
+          appendFileSync(
+            isAbsolute(recordingPath) ? recordingPath : join(packageRoot, recordingPath),
+            line,
+          ));
   const startedAt = now();
   let recordingFailed = false;
   const record = (event: DistributiveOmit<ProgressEvent, 'at'>) => {
