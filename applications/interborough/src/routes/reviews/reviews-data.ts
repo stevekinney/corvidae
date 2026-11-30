@@ -144,8 +144,12 @@ export function waitingReviewsQuery(
 ): CreateQueryResult<readonly ListedReview[]> {
   const bureauLive = useBureauEventsLive();
   const fleetLive = useFleetEventsLive();
+  const principal = hasPrincipalStore() ? getPrincipalStore() : undefined;
   return createQuery(() => ({
-    queryKey: queryKeys.reviews.inbox('pending'),
+    queryKey: [
+      ...queryKeys.reviews.inbox('pending'),
+      principalQueryScope(principal?.principal ?? null),
+    ],
     queryFn: ({ signal }) => listPendingReviews({ signal }),
     enabled: options.enabled?.() ?? true,
     // poll-reason: fallback
