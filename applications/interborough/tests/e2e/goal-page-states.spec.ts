@@ -54,6 +54,59 @@ async function openGoal(page: Page, path: string, width: number): Promise<void> 
 }
 
 for (const width of [1280, 375] as const) {
+  test(`/goals/:goal and /goals/:goal/edit show their missing goal states (68u) at ${String(width)}px`, async ({
+    page,
+  }) => {
+    const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
+    await page.clock.setFixedTime(SAMPLE_NOW);
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/goals/goal-that-does-not-exist-68u');
+
+    const state = page.getByRole('group', { name: 'Goal not found', exact: true });
+    await expect(state).toHaveAttribute('data-cinder-kind', 'not-found');
+    await expect(state.getByRole('heading', { level: 1 })).toHaveText('Goal not found');
+    await expect(state).toContainText(
+      'This goal doesn’t exist, or it was removed. Check the link, or go back to the list.',
+    );
+    await expect(state.locator('.cinder-empty-state-icon svg.lucide-target')).toBeVisible();
+    const back = state.getByRole('link', { name: 'Back to goals', exact: true });
+    await expect(back).toHaveAttribute('href', '/goals');
+    await expect(state.getByRole('link')).toHaveCount(1);
+    await expect(state.getByRole('button', { name: 'Search everything', exact: true })).toHaveCount(
+      0,
+    );
+
+    const breadcrumb = page.getByRole('navigation', { name: /breadcrumb/i });
+    await expect(breadcrumb.getByRole('link', { name: /^(Back to )?Goals$/ })).toHaveAttribute(
+      'href',
+      '/goals',
+    );
+    await expect(breadcrumb).not.toContainText('goal-that-does-not-exist-68u');
+    await captureForDesignReview(page, {
+      route: '/goals/:goal',
+      state: 'goal does not exist',
+      source: SOURCE,
+    });
+
+    await back.click();
+    await expect(page).toHaveURL(/\/goals$/);
+
+    await page.goto('/goals/goal-that-does-not-exist-68u/edit');
+    await expect(page.locator('[data-view="goals"]')).toHaveAttribute('data-state', 'not-found');
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'This goal doesn’t exist' }),
+    ).toBeVisible();
+    await captureForDesignReview(page, {
+      route: '/goals/:goal/edit',
+      state: 'cannot edit missing goal',
+      source: SOURCE,
+    });
+
+    await page.goto(`/goals/${encodeURIComponent(world.goals.summarizeRefunds)}`);
+    await expect(breadcrumb).toContainText('Goals');
+    await expect(breadcrumb).toContainText('Summarize open refunds');
+  });
+
   test(`/goals/:goal retains its loaded state offline at ${String(width)}px (68v, 68w)`, async ({
     page,
     context,

@@ -14,8 +14,8 @@
  * The verdict belongs here and not to a shard, because a shard cannot see the run. It exits 1 when
  * a planned shard is missing (the gap a cut-short run left in the dark half), when nothing was
  * captured, when two captures share a file, or when a screen exists in one scheme and not the
- * other. A specification that failed an assertion of its own is recorded in `summary.json`
- * (`clean: false`) and is not a failure of the merge: its captures were taken before the assertion.
+ * other. An unclean shard also fails the verdict. The merge retains its captures and writes the
+ * summary so the reviewer can diagnose the failure.
  */
 import { cp, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
@@ -162,6 +162,7 @@ export async function mergeShards(options: {
     const shardEntries = await readEntries(join(directory, 'manifest.jsonl'));
     if (summary === undefined)
       problems.push(`${name} wrote no summary.json: its run never finished`);
+    else if (summary.clean !== true) problems.push(`${name} did not complete cleanly`);
     shards.push({ name, captures: shardEntries.length, clean: summary?.clean ?? null });
     entries.push(...shardEntries);
     const text = await readFile(join(directory, 'manifest.jsonl'), 'utf8').catch(() => '');
@@ -192,7 +193,7 @@ export async function mergeShards(options: {
     captures: entries.length,
     shards,
     problems,
-    clean: problems.length === 0 && shards.every((shard) => shard.clean !== false),
+    clean: problems.length === 0,
   };
   await writeFile(
     join(options.out, 'summary.json'),

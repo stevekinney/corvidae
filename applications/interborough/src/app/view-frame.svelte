@@ -380,6 +380,7 @@
       create={notFoundCopy.create}
       back={fault?.back ?? notFoundCopy.back}
       search={notFoundCopy.searchHidden !== true}
+      icon={notFoundCopy.icon}
       neutralError={notFoundCopy.neutralError === true}
     />
   {:else if state === 'error'}

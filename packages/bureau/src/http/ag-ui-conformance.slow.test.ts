@@ -532,6 +532,43 @@ describe('reconnect', () => {
 });
 
 describe('cancel', () => {
+  it('keeps an ordinary approval parked until its interrupt is cancelled', async () => {
+    const charges: number[] = [];
+    await withServed(
+      {
+        script: [chargeOnce, say('Charged.')],
+        toolbox: approvalToolbox(charges),
+        storage: 'sqlite',
+      },
+      async ({ served, harness }) => {
+        const observer = observed();
+        const agent = agentFor(served, observer);
+        await agent.runAgent({ runId: 'client-parked-cancel' });
+        const [interrupt] = agent.pendingInterrupts;
+        const frames = await observer.frames();
+        const firstFrame = frames[0];
+        expect(firstFrame).toBeDefined();
+        const runId = String(bureauMetadata(firstFrame!.event)['runId']);
+
+        const address = `${served.base}/ag-ui/runs/${encodeURIComponent(runId)}/cancel`;
+        const cancel = await fetch(address, { method: 'POST' });
+        expect(cancel.status).toBe(200);
+        expect(await cancel.json()).toEqual({ runId, status: 'completed' });
+        const parked = await harness.bureau.tasks.get(runId);
+        expect(parked?.status).toBe('input-required');
+
+        await agent.runAgent({
+          runId: 'client-parked-cancel-resume',
+          resume: buildResumeArray([interrupt!], {
+            [interrupt!.id]: { status: 'cancelled' },
+          }),
+        });
+        expect(charges).toEqual([]);
+        expect(harness.bureau.reviews.list()).toHaveLength(0);
+      },
+    );
+  });
+
   it('leaves the run running when a client aborts its fetch, and ends every open stream as cancelled when the run is cancelled', async () => {
     await withServed(
       { script: [{ kind: 'block', barrier: 'hold' }, say('Never.')] },

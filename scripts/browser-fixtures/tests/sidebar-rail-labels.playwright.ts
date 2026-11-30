@@ -18,11 +18,15 @@ test('no label on the labelled rail is cut, and the items span the rail less one
 
   const read = await page.evaluate(() => {
     const host = document.querySelector('[data-testid="sidebar-rail-labels"]');
-    const rail = host?.querySelector('.cinder-sidebar')?.getBoundingClientRect();
+    const railElement = host?.querySelector<HTMLElement>('.cinder-sidebar');
+    const rail = railElement?.getBoundingClientRect();
     const labels = [...(host?.querySelectorAll('.cinder-side-navigation-item__label') ?? [])];
     const items = [...(host?.querySelectorAll('a.cinder-side-navigation-item') ?? [])];
     return {
       railWidth: rail?.width ?? 0,
+      // The rail's inner width: its border-box less the light-mode page hairline at its inline end
+      // (COR-2697), which is transparent but still 1px wide in dark.
+      railInnerWidth: railElement?.clientWidth ?? 0,
       items: items.map((item) => ({
         left: item.getBoundingClientRect().left - (rail?.left ?? 0),
         width: item.getBoundingClientRect().width,
@@ -42,8 +46,9 @@ test('no label on the labelled rail is cut, and the items span the rail less one
     expect(label.scrollWidth, `${label.text} is cut`).toBeLessThanOrEqual(label.clientWidth);
     expect(label.textOverflow, `${label.text} ends in an ellipsis`).not.toBe('ellipsis');
   }
+  // Each item spans the rail's inner width less one 4px step each side.
   for (const item of read.items) {
-    expect(item.width).toBe(68);
+    expect(item.width).toBe(read.railInnerWidth - 8);
     expect(item.left).toBe(4);
   }
 });

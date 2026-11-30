@@ -53,6 +53,7 @@ describe('compareBaselinePair', () => {
       path: 'a.png',
       kind: 'unchanged',
       byteIdentical: true,
+      pixelsDiffer: false,
     });
   });
 
@@ -64,6 +65,18 @@ describe('compareBaselinePair', () => {
       path: 'a.png',
       kind: 'unchanged',
       byteIdentical: false,
+      pixelsDiffer: false,
+    });
+  });
+
+  it('marks pixels that differ below the threshold, which the default refresh leaves alone', () => {
+    // A white page turning a pale grey moves no pixel past threshold 0.1 (COR-2697).
+    const paleGrey: Paint = () => [243, 245, 250];
+    expect(compareBaselinePair('a.png', png(paleGrey), png(white)).comparison).toEqual({
+      path: 'a.png',
+      kind: 'unchanged',
+      byteIdentical: false,
+      pixelsDiffer: true,
     });
   });
 
@@ -105,6 +118,13 @@ describe('buildBaselineDiffReport', () => {
     write(newDirectory, 'button/light-desktop-same.png', png(white));
     write(oldDirectory, 'button/light-desktop-reencoded.png', png(white, { deflateLevel: 9 }));
     write(newDirectory, 'button/light-desktop-reencoded.png', png(white, { deflateLevel: 0 }));
+    // The page turned from a pale grey to white: no pixel past threshold 0.1 (COR-2697).
+    write(
+      oldDirectory,
+      'button/light-desktop-paler.png',
+      png(() => [243, 245, 250]),
+    );
+    write(newDirectory, 'button/light-desktop-paler.png', png(white));
     write(oldDirectory, 'chip/light-desktop-changed.png', png(white));
     write(newDirectory, 'chip/light-desktop-changed.png', png(twoBlack));
     write(oldDirectory, 'chip/light-desktop-resized.png', png(white));
@@ -124,6 +144,7 @@ describe('buildBaselineDiffReport', () => {
       regenerated: [
         'button/light-desktop-same.png',
         'button/light-desktop-reencoded.png',
+        'button/light-desktop-paler.png',
         'chip/light-desktop-changed.png',
         'chip/light-desktop-resized.png',
         'tabs/light-desktop-added.png',
@@ -138,10 +159,10 @@ describe('buildBaselineDiffReport', () => {
     });
 
     expect(report.counts).toEqual({
-      regenerated: 7,
+      regenerated: 8,
       changed: 1,
       dimensionChanged: 1,
-      unchanged: 2,
+      unchanged: 3,
       byteIdentical: 1,
       added: 1,
       renamed: 2,
@@ -169,6 +190,16 @@ describe('buildBaselineDiffReport', () => {
       },
     ]);
     expect(filesToApply(report)).toEqual([
+      'chip/light-desktop-changed.png',
+      'chip/light-desktop-resized.png',
+      'input/dark-mobile-assertion.png',
+      'select/light-desktop-assertion.png',
+      'tabs/light-desktop-added.png',
+    ]);
+    // Opt-in: a refresh that must render every baseline afresh also applies pixels that moved
+    // below the threshold, but never a re-encode whose pixels are identical.
+    expect(filesToApply(report, { applyBelowThreshold: true })).toEqual([
+      'button/light-desktop-paler.png',
       'chip/light-desktop-changed.png',
       'chip/light-desktop-resized.png',
       'input/dark-mobile-assertion.png',

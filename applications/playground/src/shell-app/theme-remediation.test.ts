@@ -107,9 +107,9 @@ describe('determinism and pinned Culori fixtures', () => {
       'foreground-oklch-remediation/1+oklch-chroma-grid-101/1',
     );
     const canvas = first.results.find((result) => result.pairingId === 'text:default:canvas');
-    // The neutral status background still determines the candidate. The darker light canvas
-    // in COR-2489 lowers the contrast of that same candidate against the canvas.
-    expect(canvas?.ratio).toBeCloseTo(4.866856614920827, 9);
+    // The neutral status background still determines the candidate. The white light canvas of
+    // COR-2697 (1.000, up from COR-2489's 0.971) raises that same candidate's contrast against it.
+    expect(canvas?.ratio).toBeCloseTo(5.293029790994179, 9);
   });
 
   test('Culori conversions are pinned for sRGB and Display P3', () => {

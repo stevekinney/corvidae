@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
 // Chef leftovers: reports what is still running or holding a resource after a batch, so a
-// coordinator can see it in one call instead of stitching together `pgrep`, `lsof` and `kill -0`.
+// coordinator can see it in one call instead of stitching together `pgrep`, a process listing and
+// `kill -0`.
 // It reports three things: processes matching the repository's gate-lock pattern, processes
 // whose working directory or open files are inside a worktree, and which listed PIDs are alive.
 // It only reports; it never signals, stops or removes anything.
@@ -8,16 +9,23 @@
 // Usage:
 //   bun scripts/chef/leftovers.ts [--config <json>] [--worktree <dir> ...] [--pids <n,n>] [--json]
 //
-// `--config` (default `scripts/chef/repository.json`) supplies `lockPattern`. Worktree lookups use
-// `lsof +D`, which walks the whole directory tree, so a worktree with a large `node_modules`
-// takes a while. `lsof` exits 1 with no output when nothing matches; any other failure (not
-// installed, killed, an error on standard error) leaves the worktree unchecked, and an unchecked
-// worktree is reported with the reason and counted as found, never as empty.
+// `--config` (default `scripts/chef/repository.json`) supplies `lockPattern`. Worktree lookups read
+// every process's working directory, root, executable, open files and mapped files from the kernel
+// (`scripts/process-paths.ts`), which takes some seconds on a busy macOS host. When that listing
+// cannot be read or trusted, the worktree is left unchecked, and an unchecked worktree is reported
+// with the reason and counted as found, never as empty.
 //
 // Exit codes: 0 nothing found, 1 something found or a worktree could not be checked, 2 invalid CLI
 // usage.
 
 import { existsSync, realpathSync } from 'node:fs';
+import {
+  type ProcessPaths,
+  type ProcessPathsReader,
+  ProcessPathsUnavailable,
+  readProcessPaths,
+  usingInside,
+} from '../process-paths.ts';
 import {
   defaultRunner,
   emitResult,
@@ -32,7 +40,6 @@ export { UsageError };
 export interface FoundProcess {
   pid: number;
   command: string;
-  parent?: number;
 }
 
 export interface WorktreeLeftovers {
@@ -62,6 +69,8 @@ export interface LeftoversDependencies {
   isAlive: (pid: number) => boolean;
   /** This process, which is never reported as its own leftover. */
   ownPid: number;
+  /** The process listing; injected by unit tests so they never read the real host. */
+  readProcessPaths: ProcessPathsReader;
 }
 
 /** `kill -0`: a process that exists but belongs to another user is alive (EPERM). */
@@ -80,42 +89,6 @@ export function parsePgrep(stdout: string): FoundProcess[] {
   for (const line of stdout.split('\n')) {
     const match = /^\s*(\d+)\s+(.*)$/.exec(line);
     if (match) found.push({ pid: Number(match[1]), command: (match[2] ?? '').trim() });
-  }
-  return found;
-}
-
-/** Parse `lsof -F pc` output: a `p<pid>` line followed by that process's `c<command>` line. */
-export function parseLsofFields(stdout: string): FoundProcess[] {
-  const found = new Map<number, FoundProcess>();
-  let current: FoundProcess | undefined;
-  for (const line of stdout.split('\n')) {
-    if (line.startsWith('p')) {
-      const pid = Number(line.slice(1));
-      if (!Number.isInteger(pid)) continue;
-      current = found.get(pid) ?? { pid, command: '' };
-      found.set(pid, current);
-    } else if (line.startsWith('c') && current !== undefined) {
-      current.command = line.slice(1);
-    } else if (line.startsWith('R') && current !== undefined) {
-      const parent = Number(line.slice(1));
-      if (Number.isInteger(parent)) current.parent = parent;
-    }
-  }
-  return [...found.values()];
-}
-
-function probeTree(processes: readonly FoundProcess[], probePid: number): Set<number> {
-  const parents = new Map(
-    processes.flatMap((item) => (item.parent === undefined ? [] : [[item.pid, item.parent]])),
-  );
-  const found = new Set([probePid]);
-  for (let changed = true; changed;) {
-    changed = false;
-    for (const [pid, parent] of parents)
-      if (found.has(parent) && !found.has(pid)) {
-        found.add(pid);
-        changed = true;
-      }
   }
   return found;
 }
@@ -155,31 +128,31 @@ export function findLockProcesses(
 }
 
 /**
- * Processes whose working directory or open files lie inside `directory`. Throws `ProbeError` when
- * `lsof` cannot answer: exit 1 with no output at all is the only "nothing found".
+ * Processes whose working directory, root, executable, open files or mapped files lie inside
+ * `directory`, less this process and its callers. Throws `ProbeError` when the process listing
+ * cannot be read or trusted, so an unchecked directory is never reported as empty.
  */
 export function findWorktreeProcesses(
   directory: string,
   runner: Runner = defaultRunner,
   ownPid = process.pid,
+  readPaths: ProcessPathsReader = readProcessPaths,
 ): FoundProcess[] {
-  // lsof compares against resolved paths, so a symlinked directory (macOS /tmp) must be resolved.
+  // The kernel reports resolved paths, so a symlinked directory (macOS /tmp) must be resolved.
   const resolved = existsSync(directory) ? realpathSync(directory) : directory;
-  const result = runner(['lsof', '-F', 'pRc', '+D', resolved]);
-  const nothing = result.code === 1 && result.stdout.trim() === '' && result.stderr.trim() === '';
-  if (nothing) return [];
-  if (!nothing && result.code !== 0 && result.stdout.trim() === '') {
-    const detail = result.stderr.trim().split('\n').slice(-1)[0] ?? '';
-    throw new ProbeError(`lsof could not check ${resolved} (exit ${result.code}): ${detail}`);
+  let listing: ProcessPaths[];
+  try {
+    listing = readPaths({ heldPaths: true });
+  } catch (error) {
+    if (!(error instanceof ProcessPathsUnavailable)) throw error;
+    throw new ProbeError(`could not list the processes using ${resolved}: ${error.message}`);
   }
-  if (result.pid === undefined)
-    throw new ProbeError(`lsof could not identify its probe process for ${resolved}.`);
+  const inside = usingInside(resolved, listing);
+  if (inside.length === 0) return [];
   const callers = callerAncestorPids(runner, ownPid);
-  const processes = parseLsofFields(result.stdout);
-  const probes = probeTree(processes, result.pid);
-  return processes.filter(
-    (item) => item.pid !== ownPid && !callers.has(item.pid) && !probes.has(item.pid),
-  );
+  return inside
+    .filter((item) => item.pid !== ownPid && !callers.has(item.pid))
+    .map((item) => ({ pid: item.pid, command: item.command }));
 }
 
 export interface LeftoversRequest {
@@ -195,11 +168,12 @@ export function findLeftovers(
   const runner = dependencies.runner ?? defaultRunner;
   const isAlive = dependencies.isAlive ?? processIsAlive;
   const ownPid = dependencies.ownPid ?? process.pid;
+  const readPaths = dependencies.readProcessPaths ?? readProcessPaths;
   const lockProcesses =
     request.lockPattern === undefined ? [] : findLockProcesses(request.lockPattern, runner, ownPid);
   const worktrees = (request.worktrees ?? []).map((path): WorktreeLeftovers => {
     try {
-      return { path, processes: findWorktreeProcesses(path, runner, ownPid) };
+      return { path, processes: findWorktreeProcesses(path, runner, ownPid, readPaths) };
     } catch (error) {
       if (!(error instanceof ProbeError)) throw error;
       return { path, processes: [], error: error.message };

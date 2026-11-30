@@ -119,8 +119,9 @@ export type CardProps = SharedHtmlAttributes &
     /** Visual container style. `card` is raised; `well` is flatter and inset; `plain` is a heading on the page with no box. */
     variant?: CardVariant;
     /**
-     * The one edge the card draws: `none` (default), a `border`, or a `shadow`, never both. An interactive
-     * card strengthens whichever edge it has on hover.
+     * The one edge the card draws: `none` (default), a `border`, or a `shadow`, never both. In light mode a
+     * `none` card draws the quiet page hairline so it parts from the white page; in dark it draws nothing and
+     * the surface step separates it. An interactive card strengthens whichever edge it has on hover.
      */
     edge?: CardEdge;
     /**

@@ -246,12 +246,6 @@ export function replayRecord(input: ReplayInput) {
     replaySetup: {
       RUNNER_TEMP: 'fresh writable scratch directory',
       GITHUB_WORKSPACE: 'checkout root',
-      GITHUB_OUTPUT: input.command.includes('scripts/chef/select-browser-suites.sh')
-        ? '$RUNNER_TEMP/github-output'
-        : null,
-      TURBO_SCM_BASE: input.command.includes('scripts/chef/select-browser-suites.sh')
-        ? 'restore recorded parameter and point its local ref at selectionBase; unavailable if either is missing'
-        : null,
       GITHUB_PATH: input.command.includes('scripts/chef/prepare-postgres-path.sh')
         ? '$RUNNER_TEMP/github-path'
         : null,

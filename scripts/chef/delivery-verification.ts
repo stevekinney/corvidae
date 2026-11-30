@@ -26,6 +26,7 @@ import {
 import { changedPaths } from './landing-plan.ts';
 import { defaultRunner } from './process-runner.ts';
 import { resolveMainCheckout } from './repository-locations.ts';
+import { sharedFailureProblem } from './shared-failures.ts';
 import {
   computeEvidencePlan,
   digest,
@@ -195,6 +196,8 @@ export async function prepareDeliveryVerification(
   assignments: Assignment[],
   route: DeliveryRoute,
   partial: Partial<DeliveryVerificationDependencies> = {},
+  /** The digest of the earlier approval this one replaces (the same request plus shared failures). */
+  replaces?: string,
 ): Promise<void> {
   const request = readDeliveryRequest(verification.file, verification.digest);
   const state = deliveryState(verification, partial);
@@ -213,20 +216,26 @@ export async function prepareDeliveryVerification(
     if (!assignment.allowedConsequentialActions.includes(route.action))
       throw new Error(`delivery approval does not permit ${route.action}`);
   }
-  await registerDeliveryApproval(state, request.authority, request.operationId, {
-    members: request.members.map((member) => ({
-      identifier: member.assignment.identity.identifier,
-      assignmentDigest: member.assignment.identity.digest,
-      planDigest: digest(JSON.stringify(member.plan)),
-    })),
-    requestDigest: verification.digest,
-    repository: request.repository,
-    revision: request.revision,
-    base: request.base,
-    integrationTree: request.integrationTree,
-    route: route.route,
-    action: route.action,
-  });
+  await registerDeliveryApproval(
+    state,
+    request.authority,
+    request.operationId,
+    {
+      members: request.members.map((member) => ({
+        identifier: member.assignment.identity.identifier,
+        assignmentDigest: member.assignment.identity.digest,
+        planDigest: digest(JSON.stringify(member.plan)),
+      })),
+      requestDigest: verification.digest,
+      repository: request.repository,
+      revision: request.revision,
+      base: request.base,
+      integrationTree: request.integrationTree,
+      route: route.route,
+      action: route.action,
+    },
+    replaces,
+  );
 }
 
 function deliveryState(
@@ -319,7 +328,9 @@ const aggregatedWorkflows = new Set([
   '.github/workflows/main.yml',
   '.github/workflows/pull-request.yml',
 ]);
-const pullRequestReceiptJobs = ['static', 'workspaces', 'tests', 'browser-selection', 'browser'];
+// The pull request workflow runs no browser suite (they run nightly), and automatic pull request
+// evidence serves only a plan with no browser case (`supportsAutomaticPullRequestEvidence`).
+const pullRequestReceiptJobs = ['static', 'workspaces', 'tests'];
 
 function hasCompletePullRequestCoverage(
   member: DeliveryRequest['members'][number],
@@ -329,11 +340,7 @@ function hasCompletePullRequestCoverage(
   if (run === undefined || 'state' in run || !run.jobs.includes('Evidence aggregate')) return false;
   if (
     Object.keys(run.receiptJobs).length !== pullRequestReceiptJobs.length ||
-    pullRequestReceiptJobs.some((job) =>
-      job === 'browser'
-        ? !['success', 'not-applicable'].includes(run.receiptJobs[job] ?? '')
-        : run.receiptJobs[job] !== 'success',
-    )
+    pullRequestReceiptJobs.some((job) => run.receiptJobs[job] !== 'success')
   )
     return false;
   if (sourceCriteria === undefined || run.receiptTestFiles === undefined) return false;
@@ -423,6 +430,25 @@ export async function validateDeliveryCiEvidence(
       observed.set(identity.requestKey, runs);
     }
     const run = runs[0];
+    // A bound run red only on accepted shared failures stands in for a green one: every failed job
+    // must have an entry, and the job the obligation names must be a covered one or green.
+    if (
+      runs.length === 1 &&
+      run !== undefined &&
+      'state' in run &&
+      run.state === 'failed' &&
+      request.sharedFailures !== undefined
+    ) {
+      const problem = sharedFailureProblem(run, request.sharedFailures);
+      if (
+        problem === undefined &&
+        run.id === mapping.run.id &&
+        (request.sharedFailures.some((entry) => entry.job === mapping.run.job) ||
+          !(run.failedJobs ?? []).includes(mapping.run.job))
+      )
+        continue;
+      return `CI evidence for run ${mapping.run.id} is red and not covered by the recorded shared failures: ${problem ?? `job ${mapping.run.job} failed unrecorded`}`;
+    }
     if (
       runs.length !== 1 ||
       run === undefined ||

@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { type ProcessPathsReader, ProcessPathsUnavailable } from '../process-paths.ts';
 import {
   callerAncestors,
   findLeftovers,
   findLockProcesses,
   findWorktreeProcesses,
-  parseLsofFields,
   parsePgrep,
   ProbeError,
   renderLeftovers,
@@ -33,6 +33,26 @@ function fakeRunner(stdout: string, record?: string[][]): Runner {
   };
 }
 
+/** A process listing of `entries`, each `[pid, command, working directory, held paths]`. */
+function listing(
+  ...entries: [pid: number, command: string, cwd: string | undefined, held?: string[]][]
+): ProcessPathsReader {
+  return () =>
+    entries.map(([pid, command, workingDirectory, held]) => ({
+      pid,
+      parent: 1,
+      command,
+      workingDirectory,
+      heldPaths: held ?? [],
+    }));
+}
+
+const nothingListed = listing();
+
+const unavailable: ProcessPathsReader = () => {
+  throw new ProcessPathsUnavailable('cannot read /proc: ENOENT');
+};
+
 describe('parsers', () => {
   test('parsePgrep reads pid and command line', () => {
     expect(parsePgrep('123 bun /x/run-exclusively.ts validate\n456 sh -c y\n')).toEqual([
@@ -40,13 +60,6 @@ describe('parsers', () => {
       { pid: 456, command: 'sh -c y' },
     ]);
     expect(parsePgrep('')).toEqual([]);
-  });
-
-  test('parseLsofFields pairs each pid with its command and merges repeats', () => {
-    expect(parseLsofFields('p10\nR1\ncsleep\np11\nR10\ncbun\np10\ncsleep\n')).toEqual([
-      { pid: 10, parent: 1, command: 'sleep' },
-      { pid: 11, parent: 10, command: 'bun' },
-    ]);
   });
 
   test('caller ancestors exclude only the caller chain', () => {
@@ -75,6 +88,7 @@ describe('lookups with a fake runner', () => {
       {
         runner: fakeRunner(''),
         isAlive: () => false,
+        readProcessPaths: nothingListed,
       },
     );
     expect(empty.found).toBe(false);
@@ -96,6 +110,7 @@ describe('run', () => {
     const result = run(['--worktree', sandbox, '--pids', '999999999'], {
       runner: fakeRunner(''),
       isAlive: () => false,
+      readProcessPaths: nothingListed,
     });
     expect(result.code).toBe(0);
     expect(result.output).toContain('pids alive: none');
@@ -144,73 +159,83 @@ describe('run', () => {
   });
 });
 
-describe('findWorktreeProcesses fails closed', () => {
-  const answer =
-    (code: number, stdout: string, stderr: string): Runner =>
-    () => ({ code, stdout, stderr, pid: 50 });
+describe('findWorktreeProcesses', () => {
+  const noCallers: Runner = () => ({ code: 1, stdout: '', stderr: '' });
 
-  test('lsof exiting 1 with no output at all means nothing is there', () => {
-    expect(findWorktreeProcesses(sandbox, answer(1, '', ''), 0)).toEqual([]);
+  test('an empty listing means nothing is there', () => {
+    expect(findWorktreeProcesses(sandbox, noCallers, 0, nothingListed)).toEqual([]);
   });
 
-  test('lsof output is parsed whether it exited 0 or 1 with warnings', () => {
-    const found = [{ pid: 10, command: 'sleep' }];
-    expect(findWorktreeProcesses(sandbox, answer(0, 'p10\ncsleep\n', ''), 0)).toEqual(found);
-    expect(findWorktreeProcesses(sandbox, answer(1, 'p10\ncsleep\n', 'lsof: WARNING'), 0)).toEqual(
-      found,
+  test('sees a working directory, an open file, a mapped file and an executable inside', () => {
+    const root = realpathSync(sandbox);
+    const readPaths = listing(
+      [10, 'sleep', join(root, 'logs')],
+      [11, 'tail', '/', [join(root, 'held.txt')]],
+      [12, 'bun', '/', [join(root, 'node_modules/addon.node')]],
+      [13, 'turbo', '/', [join(root, 'node_modules/.bin/turbo')]],
+      [14, 'zsh', `${root}-sibling`, [`${root}-sibling/file`]],
+      [15, 'zsh', '/', ['/elsewhere']],
     );
+    expect(findWorktreeProcesses(sandbox, noCallers, 0, readPaths)).toEqual([
+      { pid: 10, command: 'sleep' },
+      { pid: 11, command: 'tail' },
+      { pid: 12, command: 'bun' },
+      { pid: 13, command: 'turbo' },
+    ]);
   });
 
-  test('does not report a caller ancestor but keeps an owned background child', () => {
+  test('asks the listing for held paths, not only working directories', () => {
+    const asked: unknown[] = [];
+    findWorktreeProcesses(sandbox, noCallers, 0, (options) => {
+      asked.push(options);
+      return [];
+    });
+    expect(asked).toEqual([{ heldPaths: true }]);
+  });
+
+  test('does not report this process or a caller ancestor, but keeps an owned background child', () => {
     const calls: string[][] = [];
     const runner: Runner = (command) => {
       calls.push(command);
-      if (command[0] === 'lsof')
-        return { code: 0, stdout: 'p9\nczsh\np11\ncbun\n', stderr: '', pid: 50 };
       if (command.at(-1) === '10') return { code: 0, stdout: '9\n', stderr: '' };
       if (command.at(-1) === '9') return { code: 0, stdout: '1\n', stderr: '' };
-      return { code: 1, stdout: '', stderr: '', pid: 51 };
+      return { code: 1, stdout: '', stderr: '' };
     };
-    expect(findWorktreeProcesses(sandbox, runner, 10)).toEqual([{ pid: 11, command: 'bun' }]);
+    const root = realpathSync(sandbox);
+    const readPaths = listing([9, 'zsh', root], [10, 'bun', root], [11, 'bun', root]);
+    expect(findWorktreeProcesses(sandbox, runner, 10, readPaths)).toEqual([
+      { pid: 11, command: 'bun' },
+    ]);
     expect(calls.filter((call) => call[0] === 'ps')).toHaveLength(2);
   });
 
-  test('fails closed when the runner cannot identify its lsof probe', () => {
-    expect(() =>
-      findWorktreeProcesses(sandbox, () => ({ code: 0, stdout: 'p10\ncbun\n', stderr: '' }), 1),
-    ).toThrow(ProbeError);
-  });
-
-  test('a missing lsof (exit 127) or an error on stderr is unknown, not empty', () => {
-    for (const runner of [
-      answer(127, '', 'could not start the command (Error ENOENT)'),
-      answer(1, '', 'lsof: no pwd entry for UID 501'),
-      answer(2, '', ''),
-    ]) {
-      const error = (() => {
-        try {
-          findWorktreeProcesses(sandbox, runner, 0);
-        } catch (reason) {
-          return reason;
-        }
-        return undefined;
-      })();
-      expect(error).toBeInstanceOf(ProbeError);
-      expect((error as Error).message).toContain('lsof could not check');
-    }
+  test('an unreadable listing is unknown, not empty', () => {
+    const error = (() => {
+      try {
+        findWorktreeProcesses(sandbox, noCallers, 0, unavailable);
+      } catch (reason) {
+        return reason;
+      }
+      return undefined;
+    })();
+    expect(error).toBeInstanceOf(ProbeError);
+    expect((error as Error).message).toContain('could not list the processes using');
+    expect((error as Error).message).toContain('cannot read /proc: ENOENT');
   });
 
   test('findLeftovers reports an unchecked worktree as found, with the reason', () => {
     const report = findLeftovers(
       { worktrees: [sandbox] },
-      { runner: answer(127, '', 'could not start the command (Error ENOENT)') },
+      { runner: noCallers, readProcessPaths: unavailable },
     );
     expect(report.found).toBe(true);
     expect(report.worktrees[0]?.processes).toEqual([]);
-    expect(report.worktrees[0]?.error).toContain('lsof could not check');
+    expect(report.worktrees[0]?.error).toContain('could not list the processes using');
     const text = renderLeftovers(report);
     expect(text).toContain('could not be checked');
     expect(text).toContain('Leftovers found.');
-    expect(run(['--worktree', sandbox], { runner: answer(127, '', 'x') }).code).toBe(1);
+    expect(
+      run(['--worktree', sandbox], { runner: noCallers, readProcessPaths: unavailable }).code,
+    ).toBe(1);
   });
 });

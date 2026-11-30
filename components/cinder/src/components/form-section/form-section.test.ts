@@ -299,6 +299,9 @@ describe('FormSection meta (rows 43b, 43c)', () => {
     expect(meta?.textContent).toBe('Read with every chat');
     expect(heading?.parentElement).toBe(meta?.parentElement);
     expect(heading?.parentElement?.className).toBe('cinder-form-section__title');
+    expect(container.querySelector('.cinder-form-section')?.hasAttribute('data-meta-align')).toBe(
+      false,
+    );
   });
 
   test('a fieldset puts the note inside its legend after the heading text', () => {
@@ -308,6 +311,23 @@ describe('FormSection meta (rows 43b, 43c)', () => {
     const legend = container.querySelector('legend');
     expect(legend?.querySelector('.cinder-form-section__meta')?.textContent).toBe('3 of 9');
     expect(legend?.textContent).toBe('Documents3 of 9');
+  });
+
+  test('an end-aligned section note marks its title for the trailing layout', () => {
+    const { container } = render(FormSection, {
+      props: {
+        heading: 'Instructions',
+        meta: 'Markdown, 41 words',
+        metaAlign: 'end',
+        children: emptySnippet,
+      },
+    });
+    expect(container.querySelector('.cinder-form-section')?.getAttribute('data-meta-align')).toBe(
+      'end',
+    );
+    expect(formSectionStyles).toMatch(
+      /\[data-meta-align='end'\][\s\S]*?\.cinder-form-section__meta[\s\S]*?margin-inline-start: auto;/,
+    );
   });
 
   test('without meta the markup is unchanged', () => {

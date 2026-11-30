@@ -1,5 +1,5 @@
 /**
- * COR-2448 AC6: in light, the Modal surface is the popover white, not the page gray.
+ * COR-2448 AC6: in light, the Modal surface is the popover white.
  *
  * The pairing is by token: the dialog paints every one of its surfaces (panel, header, body,
  * footer, docked sheet) with the token a popover paints with, `--cinder-surface-raised`, and never
@@ -77,10 +77,17 @@ describe('Modal surface pairing (COR-2448 AC6)', () => {
     }
   });
 
-  test('in light that token is the popover white, apart from the page canvas', () => {
+  // COR-2697: the light page is white too, so the raised sheet parts from it by its border and
+  // shadow, not by fill.
+  test('in light that token is the popover white, parted from the white page by its border', () => {
     expect(lightValue('--cinder-surface-raised')).toEqual([1, 0, 255]);
-    expect(lightValue('--cinder-surface-raised')).not.toEqual(
-      lightValue('--cinder-surface-canvas'),
-    );
+    expect(lightValue('--cinder-surface-canvas')).toEqual([1, 0, 255]);
+    const panel = new Map<string, string>();
+    parse(modalCss).walkRules('.cinder-modal__panel', (rule) => {
+      rule.walkDecls((declaration) => {
+        panel.set(declaration.prop, declaration.value);
+      });
+    });
+    expect(panel.get('border') ?? panel.get('border-color')).toMatch(/--cinder-border/);
   });
 });

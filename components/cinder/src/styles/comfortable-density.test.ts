@@ -167,7 +167,7 @@ describe('COR-2310: the comfortable density', () => {
 describe('COR-2310 and COR-2308: comfortable switches the light ladder only', () => {
   test('the light arm is the consumer ladder', () => {
     const block = comfortableBlock();
-    expect(arms(block, '--cinder-surface-canvas').light).toBe('oklch(95.5% 0.004 265)');
+    expect(arms(block, '--cinder-surface-canvas').light).toBe('oklch(100% 0 255)');
     expect(arms(block, '--cinder-surface').light).toBe('oklch(100% 0 255)');
     expect(arms(block, '--cinder-surface-inset').light).toBe('oklch(92.5% 0.005 265)');
     expect(arms(block, '--cinder-text-muted').light).toBe('oklch(42% 0.01 265)');

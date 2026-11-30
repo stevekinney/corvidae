@@ -49,6 +49,29 @@ describe('required status check workflow contract', () => {
     }
   });
 
+  test('the fast-track label skips only the tests, and the evidence records them', () => {
+    const label = "contains(github.event.pull_request.labels.*.name, 'fast-track')";
+    const trigger = pullRequestWorkflow.on as Record<string, { types?: string[] } | null>;
+    expect(trigger['pull_request']?.types).toEqual([
+      'opened',
+      'synchronize',
+      'reopened',
+      'labeled',
+      'unlabeled',
+    ]);
+    const { jobs } = pullRequestWorkflow;
+    const gated = Object.keys(jobs).filter((name) => jobs[name]?.if?.includes('fast-track'));
+    expect(gated).toEqual(['tests']);
+    for (const name of gated) expect(jobs[name]?.if).toBe(`\${{ !${label} }}`);
+    expect(Object.hasOwn(jobs, 'browser')).toBe(false);
+    const receipt = (
+      jobs['evidence'] as WorkflowJob & { steps: { id?: string; env?: Record<string, string> }[] }
+    ).steps.find((step) => step.id === 'receipt');
+    expect(receipt?.env?.['CI_EVIDENCE_NOT_APPLICABLE']).toStartWith(
+      `\${{ ${label} && '["tests"]' || `,
+    );
+  });
+
   test('main.yml cannot report its same-named job on pull_request', () => {
     expect(triggersPullRequest(mainWorkflow.on)).toBe(false);
   });

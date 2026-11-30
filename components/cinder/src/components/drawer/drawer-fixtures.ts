@@ -19,6 +19,17 @@ export default [
     },
   },
   {
+    // A non-modal drawer is a region of the page, so a GroupedList in it keeps the page hairline,
+    // unlike one in a modal sheet (COR-2697).
+    name: 'non-modal-grouped',
+    host: './drawer.fixture.svelte',
+    props: {
+      open: true,
+      modal: false,
+      grouped: true,
+    },
+  },
+  {
     name: 'sheet-detents',
     host: './drawer-sheet.fixture.svelte',
     props: {
