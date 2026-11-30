@@ -373,9 +373,8 @@ async function settle(
   await expect(outlet).toBeVisible();
   const frame = outlet.locator('[data-view]').first();
   await expect(frame).toHaveAttribute('data-state', EXPECTED_STATE[pattern] ?? 'ready');
-  const marker = MARKERS[pattern];
-  if (marker !== undefined) await expect(outlet).toContainText(marker);
   const state = loaded.get(page)!;
+  // The width before left the page on the last tab it measured; the marker is on the first.
   if (resized && state.tab !== undefined) {
     const first = outlet.getByRole('tab', { name: state.tab, exact: true }).first();
     if ((await first.count()) > 0 && (await first.getAttribute('aria-selected')) !== 'true') {
@@ -383,6 +382,8 @@ async function settle(
       await expect(first).toHaveAttribute('aria-selected', 'true');
     }
   }
+  const marker = MARKERS[pattern];
+  if (marker !== undefined) await expect(outlet).toContainText(marker);
   // Tabs a phone folds away are recorded at the first width that shows them, before any is chosen.
   state.tab ??= await selectedTab(page);
   if (resized) {
@@ -497,7 +498,8 @@ const reveal: Readonly<Record<string, (page: Page) => Promise<void>>> = {
   // table cuts it short with an ellipsis, and the pane beside it holds the whole key.
   '/health/storage': async (page) => {
     const name = page.getByTestId('storage-key-name');
-    if (!(await name.isVisible())) {
+    const shown = (await name.isVisible()) ? await name.textContent() : null;
+    if (!shown?.includes(LONG_STORAGE_KEY)) {
       await page.getByLabel(STORAGE_COPY.searchLabel).fill('responsive-');
       const key = page.locator(`tr[data-cinder-row-id="${LONG_STORAGE_KEY}"]`);
       await expect(key).toBeVisible();
