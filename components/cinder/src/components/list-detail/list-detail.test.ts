@@ -949,22 +949,26 @@ describe('ListDetail', () => {
       // pane itself is never padded (its search, segments and heading bands keep their width); the
       // list names how far a row's text keeps from its end, and only a row reads it. The name is set
       // only where the handle is drawn beside the list: the side-by-side layout with a toggle.
-      // It is set only while the list is wide enough for its rows to take it (a row's fixed columns
-      // overflow in a narrower list and ignore the inset, which left the heading's label alone on
-      // the inset edge): the heading and the rows take it together or not at all.
+      // It is set only while the handle is drawn, at every list width: always with a finger, and
+      // with a pointer that hovers only under the condition that shows the handle.
       const svelte = await Bun.file(new URL('./list-detail.svelte', import.meta.url)).text();
       expect(svelte).toContain("data-cinder-handle-inset={handleInset ? '' : undefined}");
-      expect(svelte).toMatch(
-        /const handleInset = \$derived\(\s*toggleShown && !below && !collapsed && listPaneWidth >= HANDLE_INSET_MINIMUM_LIST_WIDTH/,
+      expect(svelte).toMatch(/const handleInset = \$derived\(toggleShown && !below && !collapsed\);/);
+      expect(svelte).not.toContain('HANDLE_INSET_MINIMUM_LIST_WIDTH');
+      const touchInset = css.match(
+        /@media not \(hover: hover\) \{\s*\.cinder-list-detail\[data-cinder-handle-inset\] \.cinder-list-detail__rows \{([^}]*)\}/,
       );
-      const inset = css.match(
-        /\.cinder-list-detail\[data-cinder-handle-inset\] \.cinder-list-detail__rows \{([^}]*)\}/,
-      );
-      expect(inset?.[1]?.replace(/\s+/g, ' ')).toContain(
+      expect(touchInset?.[1]?.replace(/\s+/g, ' ')).toContain(
         '--_cinder-list-detail-handle-inset: calc( var(--cinder-button-height-sm) + var(--cinder-space-1) * 2 - var(--cinder-space-3) );',
       );
-      expect(inset?.[1]).not.toContain('padding');
-      expect(css).not.toMatch(/@media \(hover: none\)[^{]*\{\s*\.cinder-list-detail\[/);
+      expect(touchInset?.[1]).not.toContain('padding');
+      // With a hovering pointer the room is reserved only under the hover and focus condition that
+      // draws the handle: nothing outside that media block sets the name.
+      const hoverBlock = css.slice(css.indexOf('@media (hover: hover) {'));
+      expect(hoverBlock.replace(/\s+/g, ' ')).toMatch(
+        /\.cinder-list-detail\[data-cinder-handle-inset\] \.cinder-list-detail__split:has\( \.cinder-list-detail__list:hover, \.cinder-resizable-panels__handle:hover, \.cinder-list-detail__toggle:hover, \.cinder-list-detail__toggle:focus-within \) \.cinder-list-detail__rows \{ --_cinder-list-detail-handle-inset:/,
+      );
+      expect(css.match(/--_cinder-list-detail-handle-inset:/g)?.length).toBe(2);
       // Shown on hover and focus where the pointer hovers; a touch screen always shows it.
       expect(css).toMatch(
         /@media \(hover: hover\)[\s\S]*\.cinder-list-detail__toggle:focus-within/,
