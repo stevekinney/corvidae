@@ -559,7 +559,7 @@ scenarios.scenario('keeps a canceled run distinct from an unavailable receipt', 
   expect(missing).toEqual(result);
 });
 
-// Shaped like run 46346106866: real failures beside two cancelled end-to-end shards (COR-2931).
+// Hand-written approximation of run 46346106866's jobs (names abbreviated, not a recorded payload): real failures beside two cancelled end-to-end shards (COR-2931).
 const CANCELLED_RUN_JOBS = [
   { name: 'Slow and integration tests', conclusion: 'failure' },
   { name: 'Chromium fixtures (3/4)', conclusion: 'failure' },
