@@ -660,22 +660,17 @@ describe('Allow for the rest of this chat, in a tried agent’s chat (COR-1990)'
         if (typeof member !== 'function') return member;
         if (property !== 'conditionalBatch') return member.bind(target);
         return (...args: unknown[]) => {
-          if (
-            failAuditWrite &&
-            JSON.stringify(args).includes('audit-dedupe:v1:review.canceled')
-          ) {
+          if (failAuditWrite && JSON.stringify(args).includes('audit-dedupe:v1:review.canceled')) {
             failAuditWrite = false;
             return Promise.reject(new Error('audit write unavailable'));
           }
           return (member as (...arguments_: unknown[]) => unknown).apply(target, args);
         };
       },
-    }) as MemoryStorage;
+    });
     const diagnostics: BureauDiagnostic[] = [];
-    const { bureau, tried } = await tryAsking(
-      { 'issue-refund': 'always' },
-      storage,
-      (diagnostic) => diagnostics.push(diagnostic),
+    const { bureau, tried } = await tryAsking({ 'issue-refund': 'always' }, storage, (diagnostic) =>
+      diagnostics.push(diagnostic),
     );
     const canceled: unknown[] = [];
     const subscription = bureau.subscribe('review.canceled', (event) => canceled.push(event));

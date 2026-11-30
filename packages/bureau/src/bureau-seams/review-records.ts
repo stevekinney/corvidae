@@ -782,10 +782,10 @@ export function createReviewRecords<D extends AgentDefinitions>(
           detail: { review: { ...review, status }, status },
           principal,
         };
-        const recordOnce = core.auditTrailInstance?.recordOnce;
+        const auditTrail = core.auditTrailInstance;
         committed =
-          status === 'canceled' && recordOnce !== undefined
-            ? await recordOnce({
+          status === 'canceled' && auditTrail?.recordOnce !== undefined
+            ? await auditTrail.recordOnce({
                 ...entry,
                 dedupeKey: reviewCanceledDedupeKey(review.id, round),
               })
