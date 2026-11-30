@@ -100,11 +100,12 @@ export function approvalNaming(entry: ToolCallEntry | undefined): {
   readonly facts: ApprovalFact[];
 } {
   if (entry === undefined) return { facts: [] };
-  const args =
-    typeof entry.arguments === 'object' && entry.arguments !== null
-      ? (entry.arguments as Record<string, unknown>)
-      : {};
-  const cents = args['cents'];
+  const cents: unknown =
+    typeof entry.arguments === 'object' &&
+    entry.arguments !== null &&
+    Object.hasOwn(entry.arguments, 'cents')
+      ? Reflect.get(entry.arguments, 'cents')
+      : undefined;
   const amount =
     typeof cents === 'number' && Number.isSafeInteger(cents) && cents > 0
       ? dollars.format(cents / 100)
