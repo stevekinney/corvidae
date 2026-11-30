@@ -120,6 +120,21 @@ export function publishedBrowserBuildDirectory(buildDirectory: string): string |
   return entry?.isDirectory() === true ? directory : undefined;
 }
 
+/** Refuse an unpublished build or one made from a different checkout. */
+export function assertPreparedBrowserBuild(buildDirectory: string, source: BuildInfo): void {
+  const recorded = readBuildInfo(buildDirectory);
+  if (
+    source.commit === UNKNOWN_COMMIT ||
+    recorded?.commit !== source.commit ||
+    recorded.changes !== source.changes ||
+    publishedBrowserBuildDirectory(buildDirectory) === undefined
+  ) {
+    throw new Error(
+      `No complete Interborough browser build for checkout ${displayedCommit(source) || source.commit} in ${buildDirectory}.`,
+    );
+  }
+}
+
 /**
  * Say why the build in `buildDirectory` is not the current source of the checkout at `source`, or
  * `undefined` when it is, or when the checkout has no Git history to compare against.

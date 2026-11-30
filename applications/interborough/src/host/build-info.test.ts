@@ -5,6 +5,7 @@ import { join } from 'node:path';
 
 import { stubBrowserPublication } from './build-info.test-support.ts';
 import {
+  assertPreparedBrowserBuild,
   BUILD_INFO_FILE,
   displayedCommit,
   readBuildInfo,
@@ -41,6 +42,21 @@ function build(recorded?: Checkout): string {
     stubBrowserPublication(directory, readSourceInfo('.', fakeGit(recorded)));
   return directory;
 }
+
+test('requires a published browser build from the exact commit and edits', () => {
+  const directory = build(clean);
+  const current = { commit: first, changes: '' };
+  expect(() => assertPreparedBrowserBuild(directory, current)).not.toThrow();
+  expect(() => assertPreparedBrowserBuild(directory, { ...current, commit: second })).toThrow(
+    'No complete Interborough browser build for checkout bbbbbbb',
+  );
+  expect(() => assertPreparedBrowserBuild(directory, { ...current, changes: 'different' })).toThrow(
+    'No complete Interborough browser build for checkout aaaaaaa (edited)',
+  );
+  const unpublished = build();
+  writeFileSync(join(unpublished, BUILD_INFO_FILE), JSON.stringify(current));
+  expect(() => assertPreparedBrowserBuild(unpublished, current)).toThrow('No complete');
+});
 
 describe('staleBuildProblem', () => {
   // spawn-free: the git runner is a stand-in that answers from memory

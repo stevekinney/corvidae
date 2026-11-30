@@ -41,8 +41,11 @@ import { seedWorkflowRevisions } from '../../fixtures/workflow-revisions.ts';
 import { seed, workflows } from '../../fixtures/workflows.ts';
 import { browserStartupDiagnostics } from '../../scripts/browser-startup-diagnostics.ts';
 import { buildApplication, PACKAGE_DIRECTORY } from '../../scripts/build.ts';
-import { browserQualification } from '../../scripts/environment-configuration.ts';
-import { readSourceInfo } from '../../src/host/build-info.ts';
+import {
+  browserQualification,
+  endToEndBuildDirectory,
+} from '../../scripts/environment-configuration.ts';
+import { assertPreparedBrowserBuild, readSourceInfo } from '../../src/host/build-info.ts';
 import { bindHome, enableDemoPlugin } from '../../src/host/demo-plugin-home.ts';
 import { startHost, type Host } from '../../src/host/host.ts';
 import { workspacePlugins } from '../../src/host/plugins.ts';
@@ -153,12 +156,18 @@ process.on('SIGTERM', handleStartupSignal);
 exitWhenOrphaned();
 
 const scratch = await mkdtemp(join(tmpdir(), 'interborough-e2e-'));
-const buildDirectory = join(scratch, 'build');
-reportStartupPhase('building-application');
-// Recorded with the checkout's commit, because the connect host serves it through `serve`, which
-// refuses a build that does not match the checkout.
-await buildApplication({ outdir: buildDirectory, source });
-reportStartupPhase('application-built');
+const preparedBuild = endToEndBuildDirectory();
+const buildDirectory = preparedBuild ?? join(scratch, 'build');
+if (preparedBuild === undefined) {
+  // Direct Playwright invocations still build their own application.
+  reportStartupPhase('building-application');
+  await buildApplication({ outdir: buildDirectory, source });
+  reportStartupPhase('application-built');
+} else {
+  reportStartupPhase('verifying-application-build');
+  assertPreparedBrowserBuild(buildDirectory, source);
+  reportStartupPhase('application-build-verified');
+}
 
 // The host's model catalog holds a model, so the agent editor can save an agent: the home names the
 // `anthropic` provider with a fixture key in its secrets, and the provider path runs against a fake

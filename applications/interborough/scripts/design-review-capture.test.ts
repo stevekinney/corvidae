@@ -1108,17 +1108,16 @@ describe('captureDesignReview', () => {
     ]);
     expect(calls.commands[0]?.command).toEqual([
       'bun',
-      '--bun',
-      'playwright',
-      'test',
-      '--config',
-      'playwright.config.ts',
+      'scripts/run-gated-browser-suite.ts',
+      '--playwright-child',
       '--reporter=list,json',
       'tests/e2e/15-view-states.spec.ts',
       '--grep',
       'agents',
     ]);
-    expect(calls.out).toContain('design review: capturing in light: bun --bun playwright test');
+    expect(calls.out).toContain(
+      'design review: capturing in light: bun scripts/run-gated-browser-suite.ts --playwright-child',
+    );
     expect(calls.out).toContain(`design review: 3 captures in ${out}\n`);
     const summary = JSON.parse(await readFile(join(out, 'summary.json'), 'utf8'));
     expect(summary).toEqual({

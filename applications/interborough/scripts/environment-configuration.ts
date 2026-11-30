@@ -18,6 +18,11 @@ export function requiresFreshServer(): boolean {
   return Boolean(process.env['INTERBOROUGH_E2E_FRESH_SERVER']);
 }
 
+/** Build published by the browser launcher before starting Playwright. */
+export function endToEndBuildDirectory(): string | undefined {
+  return process.env['INTERBOROUGH_E2E_BUILD_DIRECTORY'] || undefined;
+}
+
 /** How many consecutive ports the end-to-end suite holds, starting at `endToEndPort()`. */
 export const END_TO_END_PORT_COUNT = 9;
 

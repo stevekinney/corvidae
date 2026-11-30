@@ -14,10 +14,14 @@
  * Every argument is passed on to `playwright test`, so `--grep` narrows a run. The exit code is
  * Playwright's, so a failing case fails the batch. 2 means no free block of ports.
  */
-import { dirname, resolve } from 'node:path';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { withHostSlots, withMemoryAdmission } from '../../../scripts/host-slots.ts';
+import { assertPreparedBrowserBuild, readSourceInfo } from '../src/host/build-info.ts';
+import { buildApplication } from './build.ts';
 import { portIsFree, underHostSlots } from './design-review-capture.ts';
 import { END_TO_END_PORT_COUNT, endToEndPortOverride } from './environment-configuration.ts';
 
@@ -143,6 +147,27 @@ export function scanCollisionOutput(
 }
 
 async function runPlaywrightChild(argv: readonly string[]): Promise<number> {
+  if (argv.some((argument) => ['--list', '--help', '-h', '--version', '-V'].includes(argument))) {
+    return runPlaywright(argv);
+  }
+
+  const buildDirectory = await mkdtemp(join(tmpdir(), 'interborough-browser-build-'));
+  try {
+    const source = readSourceInfo(applicationDirectory);
+    const started = performance.now();
+    console.error(`[e2e build] preparing revision=${source.commit}`);
+    await buildApplication({ outdir: buildDirectory, source });
+    assertPreparedBrowserBuild(buildDirectory, readSourceInfo(applicationDirectory));
+    console.error(
+      `[e2e build] verified revision=${source.commit} ${Math.round(performance.now() - started)}ms`,
+    );
+    return await runPlaywright(argv, buildDirectory);
+  } finally {
+    await rm(buildDirectory, { recursive: true, force: true });
+  }
+}
+
+async function runPlaywright(argv: readonly string[], buildDirectory?: string): Promise<number> {
   const child = Bun.spawn(
     [
       'bun',
@@ -154,7 +179,13 @@ async function runPlaywrightChild(argv: readonly string[]): Promise<number> {
       '--project=chromium',
       ...argv,
     ],
-    { cwd: applicationDirectory, stdio: ['ignore', 'pipe', 'pipe'] },
+    {
+      cwd: applicationDirectory,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      ...(buildDirectory === undefined
+        ? {}
+        : { env: { ...process.env, INTERBOROUGH_E2E_BUILD_DIRECTORY: buildDirectory } }),
+    },
   );
   let collision = false;
   const forward = async (stream: ReadableStream<Uint8Array>, target: NodeJS.WriteStream) => {
