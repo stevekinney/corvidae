@@ -249,7 +249,7 @@ describe('a schedule whose workflow is paused', () => {
 });
 
 describe('a schedule that a file defines', () => {
-  test('offers Open file and Run now only, with a switch that only shows its state', async () => {
+  test('offers Open file and Run now only, with a focusable read-only switch described by its file', async () => {
     const { findByRole, queryByRole } = open(`/schedules/${DIGEST}`);
 
     const open_ = await findByRole('link', { name: 'Open file' });
@@ -259,6 +259,11 @@ describe('a schedule that a file defines', () => {
     expect(queryByRole('button', { name: 'More actions' })).toBeNull();
     const toggle = await findByRole('switch', { name: 'Active, Release notes digest schedule' });
     expect(toggle.getAttribute('aria-readonly')).toBe('true');
+    expect(toggle.hasAttribute('disabled')).toBe(false);
+    toggle.focus();
+    expect(document.activeElement).toBe(toggle);
+    const description = document.getElementById(toggle.getAttribute('aria-describedby') ?? '');
+    expect(description?.textContent).toBe('Defined in workflows/digest.json');
   });
 });
 
