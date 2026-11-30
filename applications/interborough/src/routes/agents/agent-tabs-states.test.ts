@@ -9,8 +9,8 @@ import {
   readyAgent,
   StubFault,
 } from '../../lib/bureau-stub.test-support.ts';
-import { router } from '../../lib/router.svelte.ts';
 import { createQueryClient, queryKeys } from '../../lib/query.ts';
+import { router } from '../../lib/router.svelte.ts';
 import { AGENT, bureau, CONTEXT, landAt } from '../chat/pages.test-support.ts';
 import QueryPage from '../chat/query-page.test-harness.svelte';
 import AgentDetail from './agent-detail.svelte';
@@ -246,7 +246,9 @@ describe('stale Agent tab reads', () => {
 
     await findByTestId('agent-hooks');
     failing = true;
-    await client.refetchQueries({ queryKey: queryKeys.hooks.ofAgent('researcher') }).catch(() => undefined);
+    await client
+      .refetchQueries({ queryKey: queryKeys.hooks.ofAgent('researcher') })
+      .catch(() => undefined);
 
     await findByTestId('agent-tab-stale');
     const edit = await findByRole('link', { name: 'Edit' });
@@ -261,8 +263,15 @@ describe('stale Agent tab reads', () => {
         return {
           memories: [
             {
-              id: 'memory-1', content: 'Known memory.', memoryClass: 'episodic', kind: 'fact',
-              source: 'chat', writer: 'agent', trust: 'observed', createdAt: '2026-10-19T08:00:00.000Z', sessionId: null,
+              id: 'memory-1',
+              content: 'Known memory.',
+              memoryClass: 'episodic',
+              kind: 'fact',
+              source: 'chat',
+              writer: 'agent',
+              trust: 'observed',
+              createdAt: '2026-10-19T08:00:00.000Z',
+              sessionId: null,
             },
           ],
           nextOffset: 1,
@@ -284,17 +293,29 @@ describe('stale Agent tab reads', () => {
       'bureau.memory.list': () => ({
         memories: [
           {
-            id: 'memory-1', content: 'Known memory.', memoryClass: 'episodic', kind: 'fact',
-            source: 'chat', writer: 'agent', trust: 'observed', createdAt: '2026-10-19T08:00:00.000Z', sessionId: null,
+            id: 'memory-1',
+            content: 'Known memory.',
+            memoryClass: 'episodic',
+            kind: 'fact',
+            source: 'chat',
+            writer: 'agent',
+            trust: 'observed',
+            createdAt: '2026-10-19T08:00:00.000Z',
+            sessionId: null,
           },
-        ], nextOffset: null,
+        ],
+        nextOffset: null,
       }),
-      'bureau.memory.search': () => { throw new StubFault('EngineFailure', 500, 'It broke.'); },
+      'bureau.memory.search': () => {
+        throw new StubFault('EngineFailure', 500, 'It broke.');
+      },
     });
     const { findByRole, findByTestId, findByText } = mount();
 
     await findByText('Known memory.');
-    await fireEvent.input(await findByRole('searchbox', { name: 'Search memories' }), { target: { value: 'known' } });
+    await fireEvent.input(await findByRole('searchbox', { name: 'Search memories' }), {
+      target: { value: 'known' },
+    });
 
     await findByTestId('agent-tab-stale');
     expect(await findByRole('searchbox', { name: 'Search memories' })).not.toBeNull();
@@ -303,7 +324,9 @@ describe('stale Agent tab reads', () => {
   test('names bureau.memory:read when the first Memory read is forbidden', async () => {
     landAt('/agents/researcher/memory');
     serve({
-      'bureau.memory.list': () => { throw new StubFault('Forbidden', 403, 'No.'); },
+      'bureau.memory.list': () => {
+        throw new StubFault('Forbidden', 403, 'No.');
+      },
     });
     const { findByTestId } = mount();
 

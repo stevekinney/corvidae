@@ -42,8 +42,17 @@
     children: Snippet;
   }
 
-  let { tab, shape, pending, error, updatedAt, onRetry, forbiddenDescription, forbidden, children }: Props =
-    $props();
+  let {
+    tab,
+    shape,
+    pending,
+    error,
+    updatedAt,
+    onRetry,
+    forbiddenDescription,
+    forbidden,
+    children,
+  }: Props = $props();
 
   const copy = AGENT_PAGE_COPY.tabState;
   const failed = $derived(error !== null && error !== undefined);
