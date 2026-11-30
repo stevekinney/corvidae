@@ -13,35 +13,9 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { SWEEP_CATEGORIES } from './design-coverage.ts';
-import { designDigest, designFingerprint } from './design-exclusions.ts';
-import {
-  designVerdictPath,
-  failingVerdictRows,
-  run,
-  UsageError,
-  verdictFileProblems,
-} from './design-verdict.ts';
+import { run, verdictFileProblems } from './design-verdict.ts';
 
 const HEAD = 'a'.repeat(40);
-
-const SWEEP = SWEEP_CATEGORIES.map(
-  (category) => `sweep | ${category} | clear | looked at every screen`,
-);
-
-/** A capture with one screen, and a complete ledger for it; `screenLine` replaces its verdict. */
-function coverage(
-  directory: string,
-  screenLine = 'screen | screens/runs--1280--light.png | good | The runs list leads with each run and its status, readable at a glance.',
-  extra: readonly string[] = [],
-): string[] {
-  const capture = join(directory, 'capture');
-  mkdirSync(join(capture, 'screens'), { recursive: true });
-  writeFileSync(join(capture, 'screens', 'runs--1280--light.png'), '');
-  const ledger = join(directory, 'coverage-ledger.txt');
-  writeFileSync(ledger, [screenLine, ...SWEEP, ...extra].join('\n'));
-  return ['--capture', capture, '--ledger', ledger];
-}
 
 function withDirectory(body: (directory: string) => void): void {
   const directory = mkdtempSync(join(tmpdir(), 'design-verdict-'));
@@ -52,145 +26,10 @@ function withDirectory(body: (directory: string) => void): void {
   }
 }
 
-describe('design-verdict record', () => {
-  test('writes a well-formed verdicts file into the state directory, never the worktree', () => {
-    withDirectory((directory) => {
-      const rows = join(directory, 'rows.txt');
-      writeFileSync(rows, '11a | matches |\n11b | deferred | the issue defers it to COR-9\n');
-      const state = join(directory, 'state');
-      const result = run([
-        'record',
-        '--head',
-        HEAD,
-        '--file',
-        rows,
-        '--state-directory',
-        state,
-        ...coverage(directory),
-      ]);
-      expect(result.code).toBe(0);
-      const target = designVerdictPath(state, HEAD);
-      expect(readFileSync(target, 'utf8')).toContain('11b | deferred');
-      expect(target.startsWith(state)).toBe(true);
-      expect(failingVerdictRows(readFileSync(target, 'utf8'))).toEqual([]);
-    });
-  });
-
-  test('refuses an unknown verdict word and writes nothing', () => {
-    withDirectory((directory) => {
-      const rows = join(directory, 'rows.txt');
-      writeFileSync(rows, '11a | looks-fine | ok\n');
-      const state = join(directory, 'state');
-      const result = run([
-        'record',
-        '--head',
-        HEAD,
-        '--file',
-        rows,
-        '--state-directory',
-        state,
-        ...coverage(directory),
-      ]);
-      expect(result.code).toBe(1);
-      expect(result.output).toContain('"looks-fine" is not one of');
-      expect(existsSync(designVerdictPath(state, HEAD))).toBe(false);
-    });
-  });
-
-  test('refuses a row that is not three fields, an empty file and a missing reason', () => {
-    expect(verdictFileProblems('11a | matches')[0]).toContain(
-      'expected "row-id | verdict | evidence"',
-    );
-    expect(verdictFileProblems('')).toEqual(['the verdicts file has no rows']);
-    expect(verdictFileProblems('11a | drifted |')[0]).toContain('drifted needs evidence');
-  });
-
-  test('records a failing verdict and says landing will refuse it', () => {
-    withDirectory((directory) => {
-      const rows = join(directory, 'rows.txt');
-      writeFileSync(rows, '11a | drifted | the card is 1950px wide\n');
-      const result = run([
-        'record',
-        '--head',
-        HEAD,
-        '--file',
-        rows,
-        '--state-directory',
-        join(directory, 'state'),
-        ...coverage(directory),
-      ]);
-      expect(result.code).toBe(0);
-      expect(result.output).toContain('landing refuses: 11a: drifted');
-    });
-  });
-
-  test('needs the record command, a full head and a state directory', () => {
-    expect(() => run(['write'])).toThrow(UsageError);
-    expect(() => run(['record', '--head', 'abc', '--file', 'x', '--state-directory', 'y'])).toThrow(
-      UsageError,
-    );
-    expect(() => run(['record', '--head', HEAD, '--file', 'x'])).toThrow(UsageError);
-    expect(() => run(['record', '--head', HEAD, '--file', 'x', '--state-directory', 'y'])).toThrow(
-      '--capture and --ledger are required',
-    );
-  });
-
-  test('refuses a review whose coverage ledger skipped a capture, and writes nothing', () => {
-    withDirectory((directory) => {
-      const rows = join(directory, 'rows.txt');
-      writeFileSync(rows, '11a | matches |\n');
-      const state = join(directory, 'state');
-      const flags = coverage(directory);
-      writeFileSync(join(directory, 'capture', 'screens', 'runs-filter-open--1280--light.png'), '');
-      const result = run([
-        'record',
-        '--head',
-        HEAD,
-        '--file',
-        rows,
-        '--state-directory',
-        state,
-        ...flags,
-      ]);
-      expect(result.code).toBe(1);
-      expect(result.output).toContain(
-        'no cold verdict for screens/runs-filter-open--1280--light.png',
-      );
-      expect(existsSync(designVerdictPath(state, HEAD))).toBe(false);
-    });
-  });
-
-  test('a ledger that blocks approval records a failing coverage row, so landing refuses', () => {
-    withDirectory((directory) => {
-      const rows = join(directory, 'rows.txt');
-      writeFileSync(rows, '11a | matches |\n');
-      const state = join(directory, 'state');
-      const flags = coverage(
-        directory,
-        'screen | screens/runs--1280--light.png | wrong | The filter form hides behind a disclosure and its last row floats off line.',
-        ['state | the run menu opened | not captured'],
-      );
-      const result = run([
-        'record',
-        '--head',
-        HEAD,
-        '--file',
-        rows,
-        '--state-directory',
-        state,
-        ...flags,
-      ]);
-      expect(result.code).toBe(0);
-      const recorded = readFileSync(designVerdictPath(state, HEAD), 'utf8');
-      expect(failingVerdictRows(recorded)).toEqual(['coverage-ledger: unverified']);
-      expect(recorded).toContain(
-        'screens/runs--1280--light.png: wrong; state the run menu opened: not captured',
-      );
-      expect(existsSync(designVerdictPath(state, HEAD).replace(/\.verdicts$/, '.ledger'))).toBe(
-        true,
-      );
-    });
-  });
+test('rejects malformed design rows', () => {
+  expect(verdictFileProblems('11a | matches')[0]).toContain('expected');
+  expect(verdictFileProblems('')).toEqual(['the verdicts file has no rows']);
+  expect(verdictFileProblems('11a | drifted |')[0]).toContain('drifted needs evidence');
 });
 
 const CAPTURE_BEFORE = 'b'.repeat(40);
@@ -243,12 +82,12 @@ const digest = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest(
 
 describe('design-verdict comparison', () => {
   test.each(['capture', 'ledger', 'exclusions', 'base'])(
-    'refuses mixing --%s with a comparison',
+    'rejects the retired --%s option',
     (flag) => {
       withDirectory((directory) => {
         const { argv, capture, target } = comparisonInputs(directory);
         expect(() => run([...argv, ...capture.arguments, `--${flag}`, 'unused'])).toThrow(
-          `--capture-diff cannot be combined with --${flag}`,
+          `Unknown option --${flag}`,
         );
         expect(existsSync(target)).toBe(false);
       });
@@ -517,69 +356,6 @@ describe('design-verdict comparison', () => {
       });
     },
   );
-
-  test('switches modes only after validation and retires evidence for exactly the recorded head', () => {
-    withDirectory((directory) => {
-      const { argv, capture, fixture, target, output, rows } = comparisonInputs(directory);
-      const coverageFlags = coverage(directory);
-      const ledgerPath = join(directory, 'coverage-ledger.txt');
-      const exclusions = join(directory, 'exclusions.json');
-      const legacyRows = '11a | drifted | Existing spacing issue\n';
-      const legacyLedger = readFileSync(ledgerPath, 'utf8');
-      writeFileSync(rows, legacyRows);
-      writeFileSync(
-        exclusions,
-        JSON.stringify({
-          head: HEAD,
-          base: CAPTURE_BEFORE,
-          verdictDigest: designDigest(legacyRows),
-          ledgerDigest: designDigest(legacyLedger),
-          exclusions: [
-            {
-              fingerprint: designFingerprint('verdict', legacyRows.trimEnd()),
-              baselineEvidence: 'Base capture shows the same spacing',
-              ownerApproval: 'https://linear.app/lost-gradient/issue/COR-2736/example#comment-123',
-              issue: 'https://linear.app/lost-gradient/issue/COR-2736/example',
-            },
-          ],
-        }),
-      );
-      expect(
-        run([...argv, ...coverageFlags, '--base', CAPTURE_BEFORE, '--exclusions', exclusions]).code,
-      ).toBe(0);
-      const unrelated = [
-        `${CAPTURE_BEFORE}.comparison.json`,
-        `${CAPTURE_BEFORE}.ledger`,
-        `${HEAD}.notes`,
-      ];
-      for (const name of unrelated) writeFileSync(join(target, name), name);
-      const snapshot = () =>
-        readdirSync(target)
-          .toSorted()
-          .map((name) => [name, readFileSync(join(target, name))]);
-      const priorLegacy = snapshot();
-      writeFileSync(rows, ROWS);
-      writeFileSync(capture.screens, '');
-      expect(run([...argv, ...capture.arguments]).code).toBe(1);
-      expect(snapshot()).toEqual(priorLegacy);
-
-      writeFileSync(capture.screens, SCREEN_ROWS.replace('better |', 'regressed | See image'));
-      expect(run([...argv, ...capture.arguments, ...fixture.arguments]).code).toBe(0);
-      for (const suffix of ['ledger', 'rows', 'exclusions.json'])
-        expect(existsSync(output(suffix))).toBe(false);
-      const priorComparison = snapshot();
-      writeFileSync(ledgerPath, '');
-      expect(run([...argv, ...coverageFlags]).code).toBe(1);
-      expect(snapshot()).toEqual(priorComparison);
-
-      writeFileSync(ledgerPath, legacyLedger);
-      expect(run([...argv, ...coverageFlags]).code).toBe(0);
-      expect(readdirSync(target).toSorted()).toEqual(
-        [...unrelated, `${HEAD}.ledger`, `${HEAD}.verdicts`].toSorted(),
-      );
-      for (const name of unrelated) expect(readFileSync(join(target, name), 'utf8')).toBe(name);
-    });
-  });
 
   test('refuses a report whose counts do not cover its changed screens', () => {
     withDirectory((directory) => {

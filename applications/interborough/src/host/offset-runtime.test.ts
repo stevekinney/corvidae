@@ -72,6 +72,27 @@ describe('createOffsetRuntime', () => {
 });
 
 describe('a host on an offset clock', () => {
+  test('stamps `host.started` when the start began, before anything the start itself notices (COR-2920)', async () => {
+    const home = await mkdtemp(join(tmpdir(), 'interborough-offset-'));
+    cleanups.push(() => rm(home, { recursive: true, force: true }));
+    // A real clock that moves 1 ms on every read, so each read is a distinct, ordered instant.
+    let reads = 0;
+    const runtime = createOffsetRuntime(NINE_AM, { realNow: () => 1_000_000 + reads++ });
+    const host: Host = await startHost({
+      environment: { INTERBOROUGH_HOME: home },
+      port: 0,
+      runtime,
+      extraAgents: showcaseBuiltInAgents(),
+    });
+    cleanups.push(() => host.close());
+
+    const page = await host.bureau.audit.query({ limit: 100 });
+    const started = page.records.find((record) => record.type === 'host.started');
+    // The first read after the offset was taken is the start's own; the Bureau, the listener and
+    // every later read are newer. Before COR-2920 the record carried the time the listener was up.
+    expect(Date.parse(started?.timestamp ?? '')).toBe(NINE_AM + 1);
+  });
+
   test('records its start, and its engine schedules, at the clock’s time', async () => {
     const home = await mkdtemp(join(tmpdir(), 'interborough-offset-'));
     cleanups.push(() => rm(home, { recursive: true, force: true }));

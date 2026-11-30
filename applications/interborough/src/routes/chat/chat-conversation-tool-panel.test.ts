@@ -42,8 +42,12 @@ function lookupRun(url: string, init?: RequestInit): Response | undefined {
       content: '{"total":"$42.00"}',
       role: 'tool',
     },
-    { type: 'TOOL_CALL_START', toolCallId: 'call-missing', toolCallName: 'lookup-order' },
-    { type: 'TOOL_CALL_ARGS', toolCallId: 'call-missing', delta: '{"orderId":"0000"}' },
+    { type: 'TOOL_CALL_START', toolCallId: 'call-missing', toolCallName: 'send-email' },
+    {
+      type: 'TOOL_CALL_ARGS',
+      toolCallId: 'call-missing',
+      delta: '{"to":"maya@example.com","template":"refund-notice"}',
+    },
     { type: 'TOOL_CALL_END', toolCallId: 'call-missing' },
     {
       type: 'TOOL_CALL_RESULT',
@@ -52,7 +56,11 @@ function lookupRun(url: string, init?: RequestInit): Response | undefined {
       content: JSON.stringify({
         outcome: 'error',
         content: null,
-        error: { message: 'No such order', code: 'not_found' },
+        error: {
+          message: 'No reply from mail.example.com after 10s',
+          code: 'smtp-timeout',
+          retryable: true,
+        },
       }),
       role: 'tool',
     },
@@ -134,7 +142,9 @@ describe('a tool call’s side panel', () => {
     });
     await fireEvent.click(failed);
     await waitFor(() =>
-      expect(container.querySelector('.ib-chat-panel')?.textContent).toContain('No such order'),
+      expect(container.querySelector('.ib-chat-panel')?.textContent).toContain(
+        'No reply from mail.example.com after 10s',
+      ),
     );
     // The panel says where the call stands among the turn’s calls.
     expect(container.querySelector('.ib-chat-panel')?.textContent).toContain('call 2 of 2');

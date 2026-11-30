@@ -1,5 +1,6 @@
 import { throwingRejectionOf } from '@lostgradient/testing/promise-outcome';
 import { describe, expect, test } from 'bun:test';
+import { createHash } from 'node:crypto';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -614,13 +615,18 @@ test.each([
       if (scenario === 'field mismatch') {
         expect(diagnostics.join('')).toContain('After only: newField');
       }
-      expect(await Bun.file(join(out, 'scope.json')).json()).toMatchObject(plannedScope);
+      const failedScope = await Bun.file(join(out, 'scope.json')).json();
+      expect(failedScope).toMatchObject(plannedScope);
+      expect(failedScope).not.toHaveProperty('reportDigest');
     } else if (scenario === 'bad report') {
       expect(await review.exists()).toBe(false);
       expect(diagnostics.join('')).toContain('diff-report.json');
     } else {
       expect(await Bun.file(join(out, 'scope.json')).json()).toMatchObject({
         ...plannedScope,
+        reportDigest: createHash('sha256')
+          .update(await report.bytes())
+          .digest('hex'),
         renders: {
           before: [
             {

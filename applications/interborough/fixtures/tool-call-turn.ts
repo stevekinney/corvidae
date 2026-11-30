@@ -1,7 +1,7 @@
 /**
  * The long turn of the ToolCallOptions board (COR-2016, design rows 21o, 21p and 21q): one chat in
  * which Tool runner checks the Parcelly damaged-carrier batch against the refund policy, calls
- * thirty tools, has one fail (Send email, an SMTP timeout), has one approved after the fact (Issue
+ * thirty tools, has one fail (Send email, which got no reply), has one approved after the fact (Issue
  * refund for order 4476) and ends waiting on the person to approve the last (Issue refund for order
  * 4480). The turn is outside the sample world, whose Tool runner chats make two calls, so a capture
  * answers the Bureau's own operations with this chat's records (`tests/e2e/chat-tool-call-turn.spec.ts`).
@@ -159,7 +159,7 @@ const STEPS: readonly (readonly Call[])[] = [
       arguments: { to: 'maya@example.com', template: 'refund-notice', orderId: '4471' },
       answer: '',
       seconds: 10,
-      failure: 'SMTP timeout after 10s',
+      failure: 'No reply from mail.example.com after 10s',
     },
   ],
 ];

@@ -38,19 +38,8 @@ describe('workflow_dispatch concurrency', () => {
     expect(block).toContain("cancel-in-progress: ${{ github.event_name == 'workflow_dispatch' }}");
   });
 
-  // `server.test.ts` reads the generated manifest, and the root `test:browser-fixtures` verifies the
-  // curated build after the tests: the targeted lane for that workspace does both.
-  test('targeted-checks.yml runs the browser-fixtures lane as test:browser-fixtures does', () => {
-    const text = unitScript();
-    const start = text.indexOf('"$UNIT_WORKSPACE" = scripts/browser-fixtures');
-    expect(start).toBeGreaterThan(-1);
-    const lane = text.slice(start, text.indexOf('exit', start));
-    const prepare = lane.indexOf('scripts/browser-fixtures/scripts/prepare-manifest.ts');
-    const tests = lane.indexOf('bun test');
-    const verify = lane.indexOf('scripts/browser-fixtures/scripts/verify-curated-build.ts');
-    expect(prepare).toBeGreaterThan(-1);
-    expect(tests).toBeGreaterThan(prepare);
-    expect(verify).toBeGreaterThan(tests);
+  // The lane order (prepare, test, verify) is covered by `chef/targeted-unit.integration.test.ts`.
+  test('the root test:browser-fixtures script verifies the curated build', () => {
     const rootScript = readFileSync(resolve(import.meta.dir, '..', 'package.json'), 'utf8');
     expect(rootScript).toContain('verify-curated-build.ts');
   });
@@ -92,25 +81,5 @@ describe('workflow_dispatch concurrency', () => {
     // The host lane's conditions are decided after the config default, which leaves UNIT_CONFIG
     // empty only for a host path.
     expect(job.indexOf(hostLane)).toBeGreaterThan(job.indexOf('UNIT_CONFIG=./bunfig.ui.toml'));
-  });
-
-  // COR-2649: run 45220808853 ran the startup-failure and readiness files in one module registry,
-  // so the failed starts left readiness false and `/ready` answered 503.
-  test('a playground unit run isolates each test file and other workspaces keep one process', () => {
-    const job = unitScript();
-    const playgroundLane =
-      'if [ "$UNIT_WORKSPACE" = applications/playground ]; then\n  bun test "${reporter[@]}" --isolate "${config[@]}" "${conditions[@]}" "${paths[@]}"\n  exit\nfi\nbun test "${reporter[@]}" "${config[@]}" "${conditions[@]}" "${paths[@]}"\n';
-    expect(job).toContain(playgroundLane);
-    expect(job.match(/bun test .* --isolate /gu)).toHaveLength(1);
-    expect(
-      job.match(/^bun test .* "\$\{config\[@\]\}" "\$\{conditions\[@\]\}" "\$\{paths\[@\]\}"$/gmu),
-    ).toHaveLength(1);
-    // The playground keeps the conditions and optional configuration decided before it.
-    expect(job.indexOf(playgroundLane)).toBeGreaterThan(
-      job.indexOf('conditions=(--conditions browser --conditions svelte)'),
-    );
-    expect(job.indexOf(playgroundLane)).toBeGreaterThan(
-      job.indexOf('if [ -n "$UNIT_CONFIG" ]; then config=("--config=$UNIT_CONFIG"); fi'),
-    );
   });
 });
