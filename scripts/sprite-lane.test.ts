@@ -53,7 +53,7 @@ const defaults: SpriteLaneOptions = {
   stage: 'test:slow',
   stageArguments: [],
   commit: undefined,
-  concurrency: 4,
+  concurrency: 8,
   repeat: 1,
   force: false,
   keep: false,
@@ -61,7 +61,7 @@ const defaults: SpriteLaneOptions = {
 };
 
 describe('sprite lane options', () => {
-  it('defaults to one run at concurrency 4 that uses the cache and destroys the Sprite', () => {
+  it('defaults to one run at concurrency 8 that uses the cache and destroys the Sprite', () => {
     expect(parseSpriteLaneOptions([])).toEqual(defaults);
   });
 
@@ -150,7 +150,7 @@ describe('sprite lane routing', () => {
         .main,
     ).toBe(`'bun' 'run' 'test:slow' '--filter=@lostgradient/weft'`);
     expect(stageCommands(defaults, rootScript).main).toStartWith(
-      `bun scripts/run-exclusively.ts --shared 'turbo run test:slow test:self:slow --concurrency=4`,
+      `bun scripts/run-exclusively.ts --shared 'turbo run test:slow test:self:slow --concurrency=8`,
     );
   });
 

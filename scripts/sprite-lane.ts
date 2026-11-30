@@ -21,7 +21,7 @@
  * GitHub Actions runner `main.yml` uses (see `RUNNER_PARITY`), and runs the lane `--repeat` times
  * (default 1). A `test:slow` run mirrors `main.yml`'s `tests-slow` job: the root `test:slow` script with
  * `--continue` and Ventriloquist excluded, then Ventriloquist alone at concurrency 1. The one
- * difference is `--concurrency` (default 4): the root script runs one task at a time because this
+ * difference is `--concurrency` (default 8): the root script runs one task at a time because this
  * host is shared, and a Sprite runs nothing else.
  *
  * With `TURBO_TOKEN` and `TURBO_TEAM` set, the run reads and writes the Turborepo remote cache that
@@ -93,6 +93,13 @@ export const ROUTED_STAGES = [
 type Stage = (typeof ROUTED_STAGES)[number];
 
 const SPRITE_PREFIX = 'corvidae-lane-';
+/**
+ * Turborepo tasks run at once on a Sprite's eight vCPUs. Measured on the isolated lane at
+ * `1438e749cc`: concurrency 4 took about 25½ minutes and concurrency 8 about 19, against 47½ at
+ * concurrency 1. The two failures at 8, a PostgreSQL teardown race and a Ventriloquist PTY
+ * ordering flake, are test-mechanism defects with their own fixes, not limits of concurrency.
+ */
+const DEFAULT_CONCURRENCY = 8;
 /** Time allowed for creating and setting up a Sprite, on top of its runs. */
 const SETUP_ALLOWANCE_MILLISECONDS = 60 * 60_000;
 
@@ -165,7 +172,7 @@ export function parseSpriteLaneOptions(argv: string[]): SpriteLaneOptions {
     stage: parseStage(parsed.values['stage']),
     stageArguments: separator === -1 ? [] : argv.slice(separator + 1),
     commit,
-    concurrency: positiveInteger('concurrency', parsed.values['concurrency'], 4),
+    concurrency: positiveInteger('concurrency', parsed.values['concurrency'], DEFAULT_CONCURRENCY),
     repeat: positiveInteger('repeat', parsed.values['repeat'], 1),
     force: parsed.flags.has('force'),
     keep: parsed.flags.has('keep'),
@@ -873,7 +880,7 @@ function route(argv: string[]): number {
       stage,
       stageArguments,
       commit: decision.commit,
-      concurrency: 4,
+      concurrency: DEFAULT_CONCURRENCY,
       repeat: 1,
       force: false,
       keep: false,
