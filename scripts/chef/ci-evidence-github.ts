@@ -567,7 +567,7 @@ export function createGitHubCiEvidenceProvider(
     findRuns,
     async findAutomaticPullRequestRuns(
       request: AutomaticPullRequestEvidenceRequest,
-    ): Promise<CiEvidenceRun[]> {
+    ): Promise<CiEvidenceObservation[]> {
       if (request.repository !== options.repository)
         throw new CiEvidenceError('CI evidence request repository differs from provider');
       const candidates = pages(
@@ -584,12 +584,21 @@ export function createGitHubCiEvidenceProvider(
           pullRequestIdentity(run)?.head === request.candidate &&
           pullRequestIdentity(run)?.base === request.base,
       );
-      const runs = new Map<number, CiEvidenceRun>();
+      const runs = new Map<number, CiEvidenceObservation>();
       for (const candidate of candidates) {
         const id = integer(candidate.id);
         const attempt = integer(candidate.run_attempt);
         if (id === undefined || id < 1 || attempt === undefined || attempt < 1)
           throw new CiEvidenceError('authenticated CI run has invalid identity');
+        // The workflow listing is fresh on every call. Avoid caching a queued run's details.
+        if (
+          ['queued', 'in_progress', 'pending', 'requested', 'waiting'].includes(
+            text(candidate.status),
+          )
+        ) {
+          runs.set(id, { state: 'pending', id, attempt });
+          continue;
+        }
         const detail = transport.run(id);
         if (
           detail.repository !== request.repository ||
