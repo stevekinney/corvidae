@@ -20,6 +20,7 @@
  */
 import type { Locator, Page } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
 import { readSampleWorldRecords } from '../../fixtures/sample-world-records.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
@@ -117,7 +118,7 @@ for (const surface of SURFACES) {
         pageErrors: { expectEvery: (rule: { pattern: RegExp; reason: string }) => void },
         advice: Advice,
       ): Promise<Locator> {
-        await page.setViewportSize({ width, height: 900 });
+        await resizeAndSettle(page, { width, height: 900 });
         pageErrors.expectEvery({
           pattern: loggedFailedResponse(503, BUREAU_LOGGED),
           reason: `the test answers ${surface.method} with a 503`,
@@ -197,7 +198,7 @@ test.describe('/reviews: a conflict is drawn in the warning tone', () => {
       checkA11y,
       pageErrors,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       pageErrors.expectEvery({
         pattern: loggedFailedResponse(409, BUREAU_LOGGED),
         reason: 'the test answers bureau.reviews.list with a 409',
@@ -257,7 +258,7 @@ test.describe('/runs/:run (run hooks failing): the row under a run’s hooks', (
         await route.fulfill({ status: 500, json: { error: 'The server answered.' } });
       });
       await page.clock.setFixedTime(SAMPLE_NOW);
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await page.goto(`/runs/${encodeURIComponent(waitingRun)}`);
       await expect(page.locator('main [data-run-header]')).toBeVisible();
 

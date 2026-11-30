@@ -8,6 +8,7 @@
  */
 
 import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test, type Page } from '@playwright/test';
 
 const RADIUS = '6px';
@@ -102,7 +103,7 @@ async function paint(page: Page, key: string) {
 for (const viewport of VIEWPORTS) {
   test.describe(`ListDetail row shape, ${viewport.name}`, () => {
     test.beforeEach(async ({ page }) => {
-      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      await resizeAndSettle(page, { width: viewport.width, height: viewport.height });
       await page.goto(fixtureRoute('list-detail', { fixtureName: 'grouped-selection' }), {
         waitUntil: 'load',
       });

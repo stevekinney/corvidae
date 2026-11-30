@@ -12,6 +12,7 @@
  */
 import type { Page } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
 import { SAMPLE_WORLD_THREADS } from '../../fixtures/sample-world-records.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
@@ -355,7 +356,7 @@ const sidebarRow = (page: Page, name: RegExp | string) =>
   page.getByRole('navigation').getByRole('link', { name });
 
 test('Warning indicator in System alerts', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 800 });
+  await resizeAndSettle(page, { width: 1280, height: 800 });
   await answerCheckpointSizeWarning(page);
   await page.goto('/health?advanced=alerts');
 
@@ -384,7 +385,7 @@ for (const width of WIDTHS) {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await answerAttention(page, () => listed([]));
     await answerNoReviews(page);
     await answerAllClearActivity(page);
@@ -466,7 +467,7 @@ for (const width of WIDTHS) {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     // Never answered: the page stays on its first read for as long as it is open.
     await page.route('**/jsonrpc', async (route) => {
       if ((route.request().postData() ?? '').includes('"bureau.health.attention"')) return;
@@ -519,7 +520,7 @@ test('first attention read failure keeps the Health frame, replaces Overview, an
   page,
   checkA11y,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   let failing = true;
   await page.route('**/jsonrpc', async (route) => {
     const request = JSON.parse(route.request().postData() ?? '{}') as {
@@ -575,7 +576,7 @@ test('exhausted Health recovery keeps retained rows, names them out of date, and
   pageErrors,
 }) => {
   const outage = watchOutage(page, REFUSED);
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   await page.clock.install({ time: today(10, 44) });
   await page.goto('/health');
   const main = page.locator('main');
@@ -656,7 +657,7 @@ test('a deployment with a remote worker that stopped answering lists it second, 
   page,
   checkA11y,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   await answerAttention(page, (answer) =>
     listed([
       ...answer.items,
@@ -692,14 +693,14 @@ test('a deployment with a remote worker that stopped answering lists it second, 
   await expect(attentionRows(page).nth(3)).toContainText('Daily summary missed 4 runs');
   await expect(page.getByRole('tab', { name: 'Workers 1 needs attention' })).toBeVisible();
   await expect(page.getByRole('tab', { name: 'Storage 1 needs attention' })).toBeVisible();
-  await page.setViewportSize({ width: 375, height: 812 });
+  await resizeAndSettle(page, { width: 375, height: 812 });
   const section = page.getByRole('combobox', { name: 'Section' });
   await expect(section).toBeVisible();
   await section.click();
   await expect(page.getByRole('option', { name: 'Workers 1 needs attention' })).toBeVisible();
   await expect(page.getByRole('option', { name: 'Storage 1 needs attention' })).toBeVisible();
   await page.keyboard.press('Escape');
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   // The checks say the same four problems.
   await page.goto('/health?advanced=open');
   const diagnostics = page.getByTestId('advanced-diagnostics');
@@ -722,7 +723,7 @@ test('a hook whose last delivery failed adds a row second, after the provider', 
   page,
   checkA11y,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   await answerAttention(page, (answer) =>
     listed([
       ...answer.items,
@@ -774,7 +775,7 @@ test('a hook that gave up counts like one whose last delivery failed, and sits l
   page,
   checkA11y,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   await answerAttention(page, (answer) =>
     listed([
       ...answer.items,
@@ -818,7 +819,7 @@ test('a plugin that did not load adds a row with Open Plugins, and the count is 
   page,
   checkA11y,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   await answerAttention(page, (answer) => {
     const plugin = {
       kind: 'plugin-not-loaded',

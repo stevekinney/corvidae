@@ -8,13 +8,14 @@
  */
 
 import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test } from '@playwright/test';
 
 for (const fixtureName of ['described-narrow', 'error-narrow'] as const) {
   test(`${fixtureName}: the control stacks and the message stays inside a 280px container at 320px`, async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 320, height: 640 });
+    await resizeAndSettle(page, { width: 320, height: 640 });
     await page.goto(fixtureRoute('segmented-control', { fixtureName }), { waitUntil: 'load' });
     await page.locator('[data-testid="narrow-container"]').waitFor({ state: 'visible' });
     const read = await page.evaluate(() => {

@@ -10,6 +10,7 @@
  */
 import type { Locator, Page } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { MODELS_COPY } from '../../src/app/copy/models.ts';
 import { PLUGINS_COPY } from '../../src/app/copy/plugins.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
@@ -27,15 +28,15 @@ async function captureAtEveryWidth(
   ready?: (page: Page) => Promise<void>,
 ) {
   for (const width of [1280, 768, 375] as const) {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await ready?.(page);
     await captureForDesignReview(page, { route: ROUTE, state, source: SOURCE, ready });
   }
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
 }
 
 async function open(page: Page, origin: string) {
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   await page.goto(`${origin}${ROUTE}`);
   await expect(page.locator('[data-view="settings"]')).toHaveAttribute('data-state', 'ready');
   await expect(page.getByRole('heading', { level: 1, name: 'Models' })).toBeVisible();
@@ -890,7 +891,7 @@ test.describe('Settings › Models, manage, replace and remove', () => {
       MODELS_COPY.manageDialog.replaceKey,
       MODELS_COPY.manageDialog.save,
     ].map((name) => dialog.getByRole('button', { name, exact: true }));
-    await page.setViewportSize({ width: 320, height: 640 });
+    await resizeAndSettle(page, { width: 320, height: 640 });
     const footer = dialog.locator('.cinder-modal__footer');
     await expect(footer).toBeVisible();
     const footerBox = await footer.boundingBox();

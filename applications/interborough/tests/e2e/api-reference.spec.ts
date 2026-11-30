@@ -11,6 +11,7 @@
  */
 import type { Page } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { API_REFERENCE_COPY } from '../../src/app/copy/api-reference.ts';
 import { API_SCOPE_CATALOG } from '../../src/lib/api-scopes.ts';
 import { rewriteBureauAnswer } from './bureau-answer-support.ts';
@@ -24,7 +25,7 @@ const TABS = ['Operations', 'Discovery documents', 'Your scopes', 'Workflow sour
 
 async function captureAtEveryWidth(page: Page, state: string, tab?: string) {
   for (const width of [1280, 768, 375] as const) {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await captureForDesignReview(page, {
       route: ROUTE,
       state,
@@ -32,7 +33,7 @@ async function captureAtEveryWidth(page: Page, state: string, tab?: string) {
       ...(tab === undefined ? {} : { tab }),
     });
   }
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
 }
 
 test('one tabs row holds the four tabs, and the page has no key management', async ({
@@ -105,7 +106,7 @@ test('Operations lists the seven operations of Interborough’s API with their s
   // The whole row, chevron included, is in view at every width Settings is drawn at: the table
   // wraps its cells instead of scrolling sideways, and the page never scrolls sideways.
   for (const width of [1280, 768, 375] as const) {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     // The Settings frame changes its layout at 640px as the viewport query answers, so the fit is
     // read once the layout has settled.
     await expect
@@ -118,7 +119,7 @@ test('Operations lists the seven operations of Interborough’s API with their s
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
     ).toBe(true);
   }
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
 
   // A group narrows the table and the count.
   const group = page.getByRole('combobox', { name: 'Group' });
@@ -166,7 +167,7 @@ test('Discovery documents lists the three documents, each with its address and a
   await expect(panel.locator('[data-document="tools"] .cinder-copyable-value')).toContainText(
     /\/mcp/,
   );
-  await page.setViewportSize({ width: 768, height: 1024 });
+  await resizeAndSettle(page, { width: 768, height: 1024 });
   const first = panel.locator('[data-document="openapi"]');
   const label = first.locator('.cinder-form-field__label');
   const description = first.locator('.cinder-form-field__description');
@@ -254,7 +255,7 @@ test('Workflow sources with no workflow file is the one EmptyState and nothing e
       : [],
     nextOffset: null,
   }));
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   await page.goto(`${E2E_SHOWCASE_URL}${ROUTE}?group=sources`);
 
   const empty = page.getByTestId('api-sources-empty');
@@ -274,7 +275,7 @@ test('Operations with none listed is the one EmptyState alone, with no group sel
     const document = (await response.json()) as Record<string, unknown>;
     await route.fulfill({ response, json: { ...document, paths: {} } });
   });
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   await page.goto(`${E2E_SHOWCASE_URL}${ROUTE}`);
 
   const panel = page.getByTestId('api-operations');
@@ -302,7 +303,7 @@ test('loading shows skeleton rows with the tab row live, then a status line with
     await held;
     return route.fulfill({ status: 500, body: 'nope' });
   });
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   await page.goto(`${E2E_SHOWCASE_URL}${ROUTE}`);
 
   // The tab row and the heading are real while the rows are placeholders.

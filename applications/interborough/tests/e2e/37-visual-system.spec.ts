@@ -6,6 +6,7 @@
  */
 import type { Page } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { routes } from '../../src/app/routes.ts';
 import { pageWidth, VIEW_NAMES } from '../../src/app/views.ts';
 import { approveThroughMount, conversation, newThreadId, runToEnd } from './chat-support.ts';
@@ -65,7 +66,7 @@ test.describe('the outlet pads a page and nothing else does', () => {
       if (path === '/chats') {
         await runToEnd(request, 'demo:echo', newThreadId('visual-system-list'), 'Hello echo');
       }
-      await page.setViewportSize(DESKTOP);
+      await resizeAndSettle(page, DESKTOP);
       await page.goto(path);
       await expect(page.locator('[data-view]').first()).not.toHaveAttribute(
         'data-state',
@@ -82,14 +83,14 @@ test.describe('the outlet pads a page and nothing else does', () => {
   test('the outlet pads 16px above, 24px at the sides on a table page, and less on a phone', async ({
     page,
   }) => {
-    await page.setViewportSize(DESKTOP);
+    await resizeAndSettle(page, DESKTOP);
     await page.goto('/health/workers');
     const outlet = page.locator('main.weft-shell-outlet');
     await expect(outlet).toHaveAttribute('data-width', 'full');
     await expect(outlet).toHaveCSS('padding-top', '16px');
     await expect(outlet).toHaveCSS('padding-left', '24px');
     await expect(outlet).toHaveCSS('padding-right', '24px');
-    await page.setViewportSize({ width: 375, height: 812 });
+    await resizeAndSettle(page, { width: 375, height: 812 });
     await expect(outlet).toHaveCSS('padding-top', '12px');
     await expect(outlet).toHaveCSS('padding-left', '16px');
     await expect(outlet).toHaveCSS('padding-right', '16px');
@@ -101,7 +102,7 @@ test.describe('the first-use chat screen on a fresh host', () => {
   test.use({ baseURL: E2E_BUREAU_URL });
 
   test('adds no padding of its own inside the outlet, which pads the page', async ({ page }) => {
-    await page.setViewportSize(DESKTOP);
+    await resizeAndSettle(page, DESKTOP);
     await page.goto('/chats');
     // The frame is ready: with no chats there is no list pane, and one empty state ("No chats
     // yet") is the page (COR-2438, criterion 21a), never two side by side.
@@ -122,7 +123,7 @@ test.describe('the first-use chat screen on a fresh host', () => {
 
 test.describe('each route says what kind of page it is, and every page has one density', () => {
   test('the outlet carries the width of the route’s kind and no density', async ({ page }) => {
-    await page.setViewportSize(DESKTOP);
+    await resizeAndSettle(page, DESKTOP);
     const paths: Partial<Record<(typeof VIEW_NAMES)[number], string>> = {
       agents: '/agents',
       capabilities: '/capabilities',
@@ -143,7 +144,7 @@ test.describe('each route says what kind of page it is, and every page has one d
   test('the outlet uses the reading, full, and list widths for the corresponding page kinds', async ({
     page,
   }) => {
-    await page.setViewportSize(DESKTOP);
+    await resizeAndSettle(page, DESKTOP);
     // The new-workflow builder is a form, which keeps the reading width: the outlet pads its content
     // into the column, so the column is the outlet's width less its padding.
     await page.goto('/workflows/new');
@@ -175,7 +176,7 @@ test.describe('each route says what kind of page it is, and every page has one d
     const runsList = page.locator('[data-page="runs"]');
     await expect(runsList).toBeVisible();
     for (const width of [1280, 1920]) {
-      await page.setViewportSize({ ...DESKTOP, width });
+      await resizeAndSettle(page, { ...DESKTOP, width });
       const listWidth = await runsList.evaluate((element) => element.getBoundingClientRect().width);
       expect(listWidth).toBeGreaterThan(900);
       expect(listWidth).toBeLessThanOrEqual(960);
@@ -183,7 +184,7 @@ test.describe('each route says what kind of page it is, and every page has one d
   });
 
   test('every page reads the same row height, the comfortable one', async ({ page }) => {
-    await page.setViewportSize(DESKTOP);
+    await resizeAndSettle(page, DESKTOP);
     const heights: string[] = [];
     for (const path of ['/runs', '/agents', '/health']) {
       await page.goto(path);
@@ -206,7 +207,7 @@ test.describe('a chat', () => {
     const threadId = newThreadId('visual-system');
     const stream = await runToEnd(request, 'demo:tool-runner', threadId, 'Refund order-1001');
     await approveThroughMount(request, threadId, stream);
-    await page.setViewportSize(DESKTOP);
+    await resizeAndSettle(page, DESKTOP);
     await page.goto(`/chats/${threadId}`);
     await expect(
       conversation(page).getByText(
@@ -230,7 +231,7 @@ test.describe('the agent form', () => {
   test('fits its fields above the fold at 1280 by 812, with the instructions visible', async ({
     page,
   }) => {
-    await page.setViewportSize(DESKTOP);
+    await resizeAndSettle(page, DESKTOP);
     await page.goto('/agents/new');
     // A new agent's ID follows its name as a line with Change (S7), not a field of its own until
     // Change is pressed, so the line is what has to fit.

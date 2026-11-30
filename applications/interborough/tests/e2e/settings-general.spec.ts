@@ -15,6 +15,7 @@
  */
 import type { Page } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { SETTINGS_COPY } from '../../src/app/copy/settings.ts';
 import { VIEW_COPY } from '../../src/app/copy/view-pages.ts';
 import { API_SCOPES } from '../../src/lib/api-scopes.ts';
@@ -31,14 +32,14 @@ const settingRow = (page: Page, key: string) => page.locator(`[data-setting="${k
 /** Captures the screen at the two widths the design draws it at. */
 async function captureAtBothWidths(page: Page, state: string) {
   for (const width of [1280, 375] as const) {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await captureForDesignReview(page, { route: ROUTE, state, source: SOURCE });
   }
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
 }
 
 async function openGeneral(page: Page) {
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   await page.goto(`${E2E_SHOWCASE_URL}${ROUTE}`);
   await expect(page.locator('[data-view="settings"]')).toHaveAttribute('data-state', 'ready');
   await expect(settingRow(page, 'tools.wakeup')).toBeVisible();
@@ -189,7 +190,7 @@ test.describe('Settings › General', () => {
     await captureAtBothWidths(page, 'ready');
 
     // Below 640px the navigation is a select under the heading Settings.
-    await page.setViewportSize({ width: 375, height: 900 });
+    await resizeAndSettle(page, { width: 375, height: 900 });
     await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
     await expect(page.getByRole('combobox', { name: 'Section' })).toHaveValue('/settings');
     // The banner stacks: its Revert and Restart now sit below its words.
@@ -235,7 +236,7 @@ test.describe('Settings › General', () => {
     await openGeneral(page);
     const identifiers = page.locator('[data-view="settings"] .cinder-setting-row__identifier');
     await expect(identifiers.first()).toBeVisible();
-    await page.setViewportSize({ width: 375, height: 900 });
+    await resizeAndSettle(page, { width: 375, height: 900 });
     for (const label of [
       'Wakeup',
       'Max concurrent runs',
@@ -261,7 +262,7 @@ test.describe('Settings › General', () => {
   }) => {
     const fixture = await stubSettings(page);
     for (const width of [320, 375] as const) {
-      await page.setViewportSize({ width, height: 640 });
+      await resizeAndSettle(page, { width, height: 640 });
       await page.goto(`${E2E_SHOWCASE_URL}${ROUTE}`);
       await expect(page.locator('[data-view="settings"]')).toHaveAttribute('data-state', 'ready');
 
@@ -293,7 +294,7 @@ test.describe('Settings › General', () => {
     page,
   }, testInfo) => {
     await openGeneral(page);
-    await page.setViewportSize({ width: 768, height: 900 });
+    await resizeAndSettle(page, { width: 768, height: 900 });
     await page.getByRole('button', { name: 'Advanced', exact: true }).click();
 
     const runRow = settingRow(page, 'engine.maxConcurrentRuns');
@@ -492,7 +493,7 @@ test.describe('Settings › General', () => {
           style.candidate.surroundingContrast < style.baseline.surroundingContrast,
       ),
     ).toBe(true);
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     const wideGeometry = await runRow.evaluate((element) => {
       const description = element.querySelector<HTMLElement>('.cinder-form-field__description');
       const control = element.querySelector<HTMLElement>('input, select, [role="switch"]');
@@ -619,7 +620,7 @@ test.describe('Settings › General', () => {
       page,
     }) => {
       await openGeneral(page);
-      await page.setViewportSize({ width: 320, height: 640 });
+      await resizeAndSettle(page, { width: 320, height: 640 });
       await expect(page.getByTestId('settings-restart-summary')).toBeVisible();
       const humanInput = settingRow(page, 'tools.humanInput').getByRole('switch', {
         name: 'Human input',
@@ -796,7 +797,7 @@ test.describe('Settings › General', () => {
       const retry = row.getByRole('button', { name: 'Try again' });
       await expect(retry).toBeVisible();
       await captureAtBothWidths(page, 'save-failed');
-      await page.setViewportSize({ width: 375, height: 900 });
+      await resizeAndSettle(page, { width: 375, height: 900 });
       await retry.scrollIntoViewIfNeeded();
       const touch = await retry.evaluate((button) => {
         const box = button.getBoundingClientRect();
@@ -928,7 +929,7 @@ test.describe('Settings › General', () => {
       }
       await route.fallback();
     });
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto(`${E2E_SHOWCASE_URL}${ROUTE}`);
 
     const frame = page.locator('[data-view="settings"]');
@@ -967,7 +968,7 @@ test.describe('Settings › General', () => {
       }
       await route.continue();
     });
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto(`${E2E_SHOWCASE_URL}${ROUTE}`);
     await expect(page.getByRole('heading', { level: 1, name: 'General' })).toBeVisible();
     await expect(
@@ -1215,11 +1216,11 @@ async function showPickerOpen(page: Page): Promise<void> {
 /** Captures an Embedder state at the two widths the design draws it at, and at 320 by 640 as the capture adds. */
 async function captureEmbedder(page: Page, state: string, ready?: (page: Page) => Promise<void>) {
   for (const width of [1280, 375] as const) {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await ready?.(page);
     await captureForDesignReview(page, { route: ROUTE, state, source: SOURCE, ready });
   }
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
 }
 
 const failedReads = {
@@ -1321,7 +1322,7 @@ test.describe('Settings › General, the Embedder row', () => {
   }) => {
     const world = embeddingWorld({ statusFault: 'hold' });
     await stubEmbedding(page, world);
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto(`${E2E_SHOWCASE_URL}${ROUTE}`);
     await expect(embedderRow(page)).toBeVisible();
 

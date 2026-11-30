@@ -1,3 +1,4 @@
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { bureau } from './agent-support.ts';
 import { deleteChats, newThreadId, runToEnd } from './chat-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
@@ -140,7 +141,7 @@ test.describe('workflow revision review in Chat', () => {
       longValuesThread,
       `long-values proposal for ${WORKFLOW_ID}`,
     );
-    await page.setViewportSize({ width: 390, height: 1600 });
+    await resizeAndSettle(page, { width: 390, height: 1600 });
     await page.goto(`/chats/${longValuesThread}`);
     const longValuesFrame = page.frameLocator('iframe[title="Review workflow revision"]');
     await expect(longValuesFrame.getByRole('button', { name: 'Apply' })).toBeVisible();
@@ -157,9 +158,9 @@ test.describe('workflow revision review in Chat', () => {
       state: 'workflow revision long values scrolled',
       source: 'workflow-revision-chat.spec.ts',
     });
-    await page.setViewportSize({ width: 1280, height: 720 });
+    await resizeAndSettle(page, { width: 1280, height: 720 });
     await page.goto(`/chats/${thread}`);
-    await page.setViewportSize({ width: 375, height: 720 });
+    await resizeAndSettle(page, { width: 375, height: 720 });
     await expect(frame.getByRole('heading', { name: 'Review workflow revision' })).toBeVisible();
     await frame.getByRole('button', { name: 'Apply' }).scrollIntoViewIfNeeded();
     await captureForDesignReview(page, {

@@ -7,12 +7,13 @@
  */
 
 import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test } from '@playwright/test';
 
 test('no label on the labelled rail is cut, and the items span the rail less one step each side', async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1024, height: 800 });
+  await resizeAndSettle(page, { width: 1024, height: 800 });
   await page.goto(fixtureRoute('sidebar'), { waitUntil: 'load' });
   await page.locator('[data-testid="sidebar-rail-labels"] .cinder-sidebar').waitFor();
 

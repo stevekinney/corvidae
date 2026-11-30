@@ -5,6 +5,7 @@ import {
 } from '@lostgradient/testing/playwright/editors-complex-support';
 import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
 import { freezePageTimers } from '@lostgradient/testing/playwright/page-timers';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test } from '@lostgradient/testing/playwright/review-editor-browser-errors';
 
 const CHAT_ROUTE = fixtureRoute('chat');
@@ -25,7 +26,7 @@ async function describedbyText(
 
 test.describe('chat action buttons', () => {
   test('narrow hover layouts do not reserve space for hidden actions', async ({ page }) => {
-    await page.setViewportSize({ width: 414, height: 896 });
+    await resizeAndSettle(page, { width: 414, height: 896 });
     await page.goto(CHAT_ROUTE, { waitUntil: 'load' });
     await page.waitForSelector('#app > *', { state: 'visible' });
 

@@ -14,6 +14,7 @@
  */
 import type { Page } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import {
   SAMPLE_NOW,
   SAMPLE_NOW_MILLISECONDS,
@@ -81,7 +82,7 @@ test.describe('/hooks: the hooks list states', () => {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto('/hooks');
     const main = page.locator('main');
 
@@ -120,7 +121,7 @@ test.describe('/hooks: the hooks list states', () => {
       page,
       checkA11y,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await answerList(page, []);
       await page.goto('/hooks');
       const main = page.locator('main');
@@ -144,7 +145,7 @@ test.describe('/hooks: the hooks list states', () => {
       page,
       checkA11y,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await page.goto('/hooks?q=Slack&event=schedule.missed');
       const main = page.locator('main');
 
@@ -173,7 +174,7 @@ test.describe('/hooks: the hooks list states', () => {
       page,
       checkA11y,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       let release!: () => void;
       const held = new Promise<void>((resolve) => {
         release = resolve;
@@ -204,7 +205,7 @@ test.describe('/hooks: the hooks list states', () => {
       // The placeholders' timers are driven with the page's clock, never slept.
       await page.clock.install({ time: SAMPLE_NOW_MILLISECONDS - 1_000 });
       await page.clock.pauseAt(SAMPLE_NOW);
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       let release!: () => void;
       const held = new Promise<void>((resolve) => {
         release = resolve;
@@ -244,7 +245,7 @@ test.describe('/hooks: the hooks list states', () => {
       checkA11y,
       pageErrors,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       pageErrors.expectEvery({
         pattern: loggedFailedResponse(500, BUREAU_LOGGED),
         reason: 'the test answers the hooks list with a 500',
@@ -277,7 +278,7 @@ test.describe('/hooks: the hooks list states', () => {
       checkA11y,
       pageErrors,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       pageErrors.expectEvery({
         pattern: loggedFailedResponse(500, BUREAU_LOGGED),
         reason: 'the test answers the hooks list with a 500 once the page holds it',
@@ -324,7 +325,7 @@ test.describe('/hooks: the hooks list states', () => {
       context,
       pageErrors,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await page.goto('/hooks');
       const main = page.locator('main');
       const rows = main.locator('li[data-hook]');
@@ -361,7 +362,7 @@ test.describe('/hooks: the hooks list states', () => {
       page,
       checkA11y,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       const quiet = listedHook({
         id: 'hook-quiet',
         name: 'Tell me when a schedule misses',
@@ -416,7 +417,7 @@ test.describe('/hooks: the hooks list states', () => {
       page,
     }) => {
       await page.clock.setFixedTime(SAMPLE_NOW);
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await answerList(page, [
         listedHook({
           id: 'hook-delivered',
@@ -458,7 +459,7 @@ test.describe('/hooks: the hooks list states', () => {
     test(`a start-workflow target the Bureau cannot load reads Can't load, at ${width} pixels`, async ({
       page,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await answerList(page, [
         listedHook({
           name: 'Start Weekly cleanup after a run fails',
@@ -487,7 +488,7 @@ test.describe('/hooks: the hooks list states', () => {
   test('a very long webhook address ends line two at two lines and keeps the whole of it in the tooltip', async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 375, height: 900 });
+    await resizeAndSettle(page, { width: 375, height: 900 });
     const url = `https://events.example.com/v2/enqueue?token=${'t'.repeat(300)}`;
     await answerList(page, [
       listedHook({
