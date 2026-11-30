@@ -18,6 +18,7 @@
                 clientName: 'Claude',
                 resource: 'https://resource.test',
                 approvedAt: null,
+                lastUsedAt: '2026-11-24T12:00:00.000Z',
                 permissions: [{ scope: 'read', description: 'Read assets', available: true }],
               },
             ]
