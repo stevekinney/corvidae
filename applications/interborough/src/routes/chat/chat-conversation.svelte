@@ -65,6 +65,7 @@
     CHAT_OVERLAY_INSET_START_PROPERTY,
     ChatNote,
     ChatComposerSettings,
+    ChatMessageAssets,
     ChatQuestion,
     classifyQuestion,
     createConversationHistory,
@@ -154,7 +155,6 @@
   import { choiceButtons, pickChoice } from '../reviews/choice-buttons.ts';
   import { inboxKey } from '../reviews/review-items.ts';
   import { setChatArchived } from './chat-archive.ts';
-  import ChatAssets from './chat-assets.svelte';
   import {
     CHAT_EXPORT_TYPE,
     chatExportFilename,
@@ -173,7 +173,7 @@
   import RestartDialog from '../../app/restart/restart-dialog.svelte';
   import { RestartFlow } from '../settings/plugins/restart-flow.svelte.ts';
   import { withTypedAnswers } from './answer-rows.ts';
-  import { assetsOf, hasContent, withoutAssetParts } from './chat-assets.ts';
+  import { assetsOf, hasContent, messageAssetsOf, withoutAssetParts } from './chat-assets.ts';
   import { chatSessions, openChatSession } from './chat-session-registry.svelte.ts';
   import type { GrantNotLoosened, HumanRequest } from './run-wiring.ts';
   import { decidedKey, SeenReviews } from './decided-elsewhere.ts';
@@ -1147,7 +1147,7 @@
   }
 
   // Chat lays out the conversation without the Bureau's files in it; they are shown under their
-  // rows (`chat-assets.svelte`). An answer to a question is shown as it was typed (`answer-rows.ts`).
+  // rows (`ChatMessageAssets`). An answer to a question is shown as it was typed (`answer-rows.ts`).
   // The status line under a reply that stopped is worded here, from what the run was in the middle
   // of, so it is drawn on the row it belongs to (`withStopLine`). A chat the server stopped when it
   // restarted says so under what arrived, in place of the plain line the canceled run left
@@ -2929,7 +2929,11 @@
                later call of a run of tool rows is shown with the first (`tool-activity.ts`). -->
               {@render renderDefault()}
             {/if}
-            <ChatAssets {assets} role={message.role === 'user' ? 'user' : 'assistant'} />
+            <ChatMessageAssets
+              assets={messageAssetsOf(assets)}
+              role={message.role === 'user' ? 'user' : 'assistant'}
+              labels={CHAT_COPY.assets}
+            />
           {/snippet}
           {#snippet messagePart(part, renderDefault)}
             {#if part.type !== 'tool-approval'}

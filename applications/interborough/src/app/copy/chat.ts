@@ -765,7 +765,7 @@ export const CHAT_COPY = {
   },
   /** The names of the files a row carries: attached by the person, or returned by the agent. */
   assets: {
-    listLabel: 'Files',
+    list: 'Files',
     image: (position: number) => `Image ${position}`,
     audio: (position: number) => `Audio ${position}`,
     video: (position: number) => `Video ${position}`,
