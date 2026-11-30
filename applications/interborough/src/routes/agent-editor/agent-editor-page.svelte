@@ -431,11 +431,11 @@
   const referenceUpload = createMutation(() => ({
     mutationFn: async (file: File) => {
       const subject = editor;
-      if (subject === undefined || subject.mode === 'create' || subject.hash === undefined) {
+      const savedAgentId = subject?.identifier;
+      const expectedHash = subject?.hash;
+      if (subject?.mode !== 'edit' || savedAgentId === undefined || expectedHash == null) {
         throw new Error('This agent must be saved before adding a document.');
       }
-      const id = subject.identifier;
-      const expectedHash = subject.hash;
       if (file.name.toLowerCase().endsWith('.pdf'))
         throw new Error('PDF files cannot be reference documents.');
       if (file.size > 64 * 1024) {
@@ -447,7 +447,7 @@
       } catch {
         throw new Error('A reference document must be valid UTF-8 text.');
       }
-      const result = await addAgentReference(id, expectedHash, file.name, content);
+      const result = await addAgentReference(savedAgentId, expectedHash, file.name, content);
       return { subject, result };
     },
     onSuccess: ({ subject, result }) => {
