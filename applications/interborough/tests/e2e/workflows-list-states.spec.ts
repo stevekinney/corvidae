@@ -14,6 +14,7 @@ test.use({ baseURL: E2E_SHOWCASE_URL, timezoneId: SAMPLE_TIME_ZONE });
 
 const SOURCE = 'workflows-list-states.spec.ts';
 const LIST_METHOD = 'bureau.workflows.list';
+const HOST_REQUESTS = /\/(v1|bureau|api)\/|\/jsonrpc$/;
 const row = (page: Page, name: string) => page.locator(`[data-workflow="${name}"]`);
 const internal = (page: Page) => page.getByTestId('internal-workflows-action');
 const newWorkflow = (page: Page) => page.locator('main a.cinder-page-header__create');
@@ -140,6 +141,42 @@ test('/workflows captions code workflow activity as one punctuated sentence (W76
   await captureForDesignReview(page, {
     route: '/workflows',
     state: 'captioned code workflow activity',
+    source: SOURCE,
+  });
+});
+
+test('/workflows replaces an unreadable first list with recovery, not controls (61d)', async ({
+  page,
+  pageErrors,
+}) => {
+  pageErrors.expectEvery({
+    pattern: /net::ERR_CONNECTION_REFUSED/,
+    reason: 'the test holds the host unavailable while it captures the first-read recovery',
+  });
+  // The shell has to establish the caller before the host stops answering. Navigating straight to
+  // Workflows after the route is held would prevent that bootstrap and never reach the list read.
+  await page.clock.setFixedTime(SAMPLE_NOW);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/chats/new');
+  await expect(page.locator('[data-view="chat"]')).toBeVisible();
+  await page.route(HOST_REQUESTS, (route) => route.abort('connectionrefused'));
+  await page.getByRole('link', { name: 'Workflows' }).first().click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Workflows' })).toBeVisible();
+  const main = page.locator('main');
+  const recovery = main.getByRole('alert');
+  await expect(recovery.getByRole('heading', { level: 2 })).toHaveText("Couldn't load workflows");
+  await expect(recovery).toContainText(
+    "Interborough didn't answer, so nothing changed. Your workflow files are safe. New workflow is off until it answers.",
+  );
+  await expect(recovery.getByRole('button', { name: 'Try again' })).toBeVisible();
+  await expect(recovery).toContainText(/Retrying in \d s \(attempt \d of 8\)\./);
+  await expect(newWorkflow(page)).toHaveAttribute('aria-disabled', 'true');
+  await expect(main.locator('.cinder-filter-bar')).toHaveCount(0);
+  await expect(internal(page)).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Connection problem' })).toHaveCount(0);
+  await captureForDesignReview(page, {
+    route: '/workflows',
+    state: 'error nothing to show',
     source: SOURCE,
   });
 });

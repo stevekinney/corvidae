@@ -166,6 +166,9 @@ export const VIEWS: Readonly<Record<ViewName, ViewDefinition>> = {
   workflows: {
     scopes: ['workflows:read'],
     canBeEmpty: true,
+    // The catalog list renders every non-terminal state itself, including a host that does not
+    // answer. Detail and run routes still leave their unreachable state to the frame.
+    ownsStatesOnPatterns: ['/workflows'],
     // The list keeps its header and its "+" over its first-use state; a type's runs say theirs in the frame.
     pageOwnsEmptyOn: ['/workflows'],
     // Workflow detail, its editor and Run setup draw their headings before their bodies load (rows 63a, 65u, 58w).

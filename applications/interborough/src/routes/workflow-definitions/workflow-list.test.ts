@@ -357,11 +357,19 @@ describe('the list of workflows', () => {
     } as never);
     // The frame's probe failed and the page words it (`pageOwnsFailureOn`): the page takes that
     // answer instead of asking the failed load again, with retries, behind a skeleton.
-    await findByRole('heading', { level: 2, name: VIEW_COPY.workflows.error.title });
+    await findByRole('heading', { level: 2, name: "Couldn't load workflows" });
     expect(container.querySelector('[data-view="workflows"]')?.getAttribute('data-state')).toBe(
       'error',
     );
     expect(container.querySelector('[aria-busy="true"]')).toBeNull();
+    expect(container.querySelector('.cinder-filter-bar')).toBeNull();
+    expect(testId(container, 'internal-workflows-action')).toBeNull();
+    const create = await findByRole('link', { name: WORKFLOW_COPY.newAction });
+    expect(create.getAttribute('aria-disabled')).toBe('true');
+    expect(create.getAttribute('aria-describedby')).not.toBeNull();
+    expect(
+      document.getElementById(create.getAttribute('aria-describedby') ?? '')?.textContent,
+    ).toBe('New workflow is off until Interborough answers.');
     expect(stub.callsTo('bureau.workflows.list')).toHaveLength(1);
     await fireEvent.click(await findByRole('button', { name: RETRY_LABEL }));
     await waitFor(() => expect(stub?.callsTo('bureau.workflows.list')).toHaveLength(2));
