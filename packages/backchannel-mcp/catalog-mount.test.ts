@@ -2,6 +2,7 @@ import { defineOperation, principalFromApiKey } from '@lostgradient/backchannel'
 import { mountCatalog } from '@lostgradient/backchannel-mcp/velveteen';
 import { externalOAuth, hostedOAuth, OAuthStore } from '@lostgradient/mcp/oauth';
 import { MemoryStorage } from '@lostgradient/storage';
+import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { createApplication } from '@lostgradient/velveteen/server';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { expect, test } from 'bun:test';
@@ -880,17 +881,20 @@ test('answers 404 at the default MCP path in root mode', async () => {
 test.each(['/_remote', '/_assets'])(
   'refuses the protected MCP path %s at start-up',
   async (path) => {
-    await expect(rootModeApplication(`/app${path}`)).rejects.toThrow('Protected mount path');
+    expect(String(await rejectionOf(rootModeApplication(`/app${path}`)))).toContain(
+      'Protected mount path',
+    );
   },
 );
 
 test('refuses an MCP path that overlaps the hosted issuer at start-up', async () => {
-  await expect(
+  const failure = await rejectionOf(
     rootModeApplication('/oauth/register', {
       issuer: 'https://equipment.example',
       verifyAccessToken: async () => null,
       resolvePrincipal: async () => null,
       handle: async () => new Response(),
     }),
-  ).rejects.toThrow('Overlapping mount');
+  );
+  expect(String(failure)).toContain('Overlapping mount');
 });
