@@ -220,3 +220,55 @@ test('/goals removes the folded Agent filter and retains Gave up (68j)', async (
   await expect(menuButton).toHaveAttribute('aria-label', 'Filter');
   await expect(agent).toBeFocused();
 });
+
+for (const width of [1280, 1920] as const) {
+  test(`/goals keeps its applied Agent filter visible while no goals match at ${String(width)} pixels (68j)`, async ({
+    page,
+  }) => {
+    await page.clock.setFixedTime(SAMPLE_NOW);
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/goals?status=gave-up&agent=tool-runner');
+
+    const main = page.locator('main');
+    const filters = page.getByRole('search', { name: GOALS_COPY.filtersLabel });
+    const gaveUp = filters.getByRole('radio', { name: /^Gave up\s*,\s*0$/ });
+    const agent = filters.getByRole('button', { name: 'Agent: Tool runner', exact: true });
+    const removeAgent = filters.getByRole('button', {
+      name: 'Remove filter: Agent: Tool runner',
+      exact: true,
+    });
+    const empty = main.locator('[data-cinder-kind="filtered"]');
+    const clearAll = empty.getByRole('button', { name: GOALS_COPY.clearAction });
+
+    await expect(gaveUp).toBeVisible();
+    await expect(gaveUp).toBeChecked();
+    await expect(agent).toBeVisible();
+    await expect(removeAgent).toBeVisible();
+    await expect(
+      empty.getByRole('heading', { level: 2, name: GOALS_COPY.noMatch.title }),
+    ).toBeVisible();
+    await expect(empty).toContainText(
+      'Tool runner hasn’t given up on any goal. Try another status or agent.',
+    );
+    await expect(clearAll).toContainClass('button-variant-secondary');
+    const clearOffset = await clearAll.evaluate((button) => {
+      const state = button.closest<HTMLElement>('.cinder-empty-state');
+      if (state === null) throw new Error('The filtered empty state is incomplete.');
+      const buttonBox = button.getBoundingClientRect();
+      const stateBox = state.getBoundingClientRect();
+      return Math.abs(buttonBox.left + buttonBox.width / 2 - (stateBox.left + stateBox.width / 2));
+    });
+    expect(clearOffset).toBeLessThanOrEqual(1);
+
+    await captureForDesignReview(page, {
+      route: '/goals',
+      state: `filtered empty desktop ${String(width)} pixels`,
+      source: SOURCE,
+    });
+
+    await removeAgent.click();
+    await expect(page).toHaveURL(/\/goals\?status=gave-up$/);
+    await expect(gaveUp).toBeChecked();
+    await expect(agent).toHaveCount(0);
+  });
+}
