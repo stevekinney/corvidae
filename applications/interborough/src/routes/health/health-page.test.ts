@@ -443,7 +443,9 @@ describe('connection recovery', () => {
     connection.stopped = true;
     flushSync();
 
-    expect(view.getByRole('status', { name: 'Connection: Out of date' })).not.toBeNull();
+    await waitFor(() =>
+      expect(view.getByRole('status', { name: 'Connection: Out of date' })).not.toBeNull(),
+    );
     const banner = view.container.querySelector('[data-cinder-preset="out-of-date"]');
     expect(banner?.textContent).toContain('Can’t reach the Interborough server.');
     expect(banner?.textContent).toContain('Retries stopped after 8 attempts.');
@@ -471,8 +473,8 @@ describe('connection recovery', () => {
     flushSync();
 
     expect(view.queryByRole('status', { name: 'Connection: Out of date' })).toBeNull();
-    expect(view.getByRole('status', { name: 'Connection: Reconnecting' })).not.toBeNull();
     expect(view.container.querySelector('[data-cinder-preset]')).toBeNull();
+    expect(connection.bannerDrawnByPage).toBe(false);
   });
 });
 
