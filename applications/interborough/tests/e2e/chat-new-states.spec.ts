@@ -407,7 +407,7 @@ test('New chat shows disabled Demo agents without selecting them, and asks befor
   await picker.press('Tab');
   await expect(enable).toBeFocused();
   await enable.press('Enter');
-  const dialog = page.getByRole('dialog', { name: 'Enable Demo and restart?' });
+  const dialog = page.getByRole('dialog', { name: 'Enable the Demo plugin and restart?' });
   await expect(dialog).toBeVisible();
   await dialog.getByRole('button', { name: 'Cancel' }).click();
   await expect(dialog).toHaveCount(0);
