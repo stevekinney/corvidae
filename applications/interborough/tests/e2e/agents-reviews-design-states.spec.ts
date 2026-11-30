@@ -1212,6 +1212,8 @@ test.describe('Agent shared FormActions', () => {
       await page
         .getByRole('textbox', { name: editorCopy.instructionsLabel })
         .fill('Keep the refused draft visible.');
+      await page.getByRole('combobox', { name: 'Model', exact: true }).click();
+      await page.getByRole('option', { name: /^Claude Sonnet 5(?:,|$)/ }).click();
       const create = page.getByRole('button', { name: editorCopy.createAction });
       await create.click();
       await expect(name).toHaveAttribute('aria-invalid', 'true');
