@@ -153,7 +153,7 @@
   onsubmit={submit}
 >
   <!-- At the reading width Cinder pairs the short identity fields, keeping Instructions in the first desktop viewport. -->
-  <FormSection heading={copy.sections.identity} columns={2}>
+  <FormSection heading={copy.sections.identity} columns={creating ? 2 : 1}>
     <Input
       id="agent-name"
       label={copy.nameLabel}
