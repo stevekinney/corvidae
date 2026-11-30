@@ -148,9 +148,12 @@ test.describe('one agent', () => {
     await page.goto('/agents/demo:tool-runner');
 
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('tool-runner');
-    // Its tools are named, each as code.
-    const tools = page.getByRole('list', { name: 'Tools' });
-    await expect(tools.locator('li')).toHaveText(['lookup-order', 'issue-refund']);
+    // Tools are managed on Access, not repeated on the Chats page.
+    await page.getByRole('tab', { name: /^Access/ }).click();
+    await expect(page.locator('[data-tool]')).toHaveCount(2);
+    await expect(page.locator('[data-tool="demo:lookup-order"]')).toContainText('lookup-order');
+    await expect(page.locator('[data-tool="demo:issue-refund"]')).toContainText('issue-refund');
+    await page.getByRole('tab', { name: /^Chats/ }).click();
     const chats = page.getByTestId('agent-chats');
     await expect(chats.getByRole('link', { name: new RegExp(label) })).toHaveCount(1);
     await expect(chats).toContainText('refund for the runner');
@@ -327,10 +330,11 @@ for (const width of WIDTHS) {
         await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
         expect(await fits(), `the page of ${name}`).toBe(true);
       }
-      // The same tool listed twice shows twice, without the page failing on a repeated key, and so
-      // do two skills that share a name.
-      await expect(page.getByRole('list', { name: 'Tools' }).getByRole('listitem')).toHaveCount(2);
-      await expect(page.getByRole('list', { name: 'Skills' }).getByRole('listitem')).toHaveCount(2);
+      // Access retains repeated tools and skills as separate rows without widening the outlet.
+      await page.getByRole('tab', { name: /^Access/ }).click();
+      await expect(page.locator(`[data-tool="${longTool}"]`)).toHaveCount(2);
+      await expect(page.locator('[data-skill="skill-a"]')).toHaveCount(1);
+      await expect(page.locator('[data-skill="skill-b"]')).toHaveCount(1);
       expect(await fits()).toBe(true);
     });
 

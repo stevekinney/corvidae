@@ -535,10 +535,10 @@ test.describe('an agent that exists', () => {
     const afterOptIn = await readAgent(request, 'e2e-a2a');
     expect(afterOptIn.a2a).toBe(true);
     expect(afterOptIn.definition?.a2a).toBe(true);
-    // Its page offers a chat with it and carries no badge, and shows the file's own model and
-    // tools. Its versions are on the Settings tab, not in the header.
+    // Its page offers a chat with it and keeps its identifier in the header. A2A is an editor
+    // setting, not a badge or a fact on this page; versions stay on Settings.
     await expect(page.getByRole('link', { name: 'New chat' }).first()).toBeVisible();
-    await expect(page.getByTestId('agent-facts')).toContainText('Sonnet, Anthropic');
+    await expect(page.getByTestId('agent-header')).toContainText('e2e-a2a');
     await expect(page.getByTestId('agent-file-version')).toHaveCount(0);
 
     await page.goto('/agents/e2e-a2a/edit');
