@@ -22,6 +22,7 @@ import {
   runSpriteLane,
   separateLaneCommand,
   setupScript,
+  spriteName,
   stageCommands,
   summarizeSpriteLane,
   waitCommand,
@@ -151,17 +152,51 @@ describe('sprite lane routing', () => {
     );
   });
 
-  it('sweeps only runner Sprites old enough to have been left behind', () => {
+  it('names each Sprite with the time no live run can still need it, and a kept one with none', () => {
     const now = Date.parse('2026-11-30T12:00:00Z');
+    const one = spriteName('abc1234def0', 'a1b2c3', { repeat: 1, keep: false }, now);
+    const five = spriteName('abc1234def0', 'a1b2c3', { repeat: 5, keep: false }, now);
+    const expiry = (name: string): number =>
+      Number.parseInt(/-x([0-9a-z]+)$/.exec(name)?.[1] ?? '', 36) * 1000;
+    expect(one).toStartWith('corvidae-lane-abc1234def-a1b2c3-x');
+    // Each run may wait up to four hours, so four more runs keep the Sprite sixteen hours longer.
+    expect(Math.abs(expiry(five) - expiry(one) - 16 * 3_600_000)).toBeLessThan(2000);
+    expect(expiry(one)).toBeGreaterThan(now + 4 * 3_600_000);
+    expect(spriteName('abc1234def0', 'a1b2c3', { repeat: 1, keep: true }, now)).toBe(
+      'corvidae-lane-abc1234def-a1b2c3-keep',
+    );
+  });
+
+  it('sweeps only runner Sprites whose expiry has passed, never a live, kept or foreign one', () => {
+    const now = Date.parse('2026-11-30T12:00:00Z');
+    const expired = spriteName('abc', '1', { repeat: 1, keep: false }, now - 6 * 3_600_000);
+    // A long --repeat run created ten hours ago is still within its expiry.
+    const long = spriteName('abc', '2', { repeat: 5, keep: false }, now - 10 * 3_600_000);
+    const kept = spriteName('abc', '3', { repeat: 1, keep: true }, now - 100 * 3_600_000);
     const listing = JSON.stringify({
       data: [
-        { name: 'corvidae-lane-abc-1', created_at: '2026-11-30T05:00:00Z' },
-        { name: 'corvidae-lane-abc-2', created_at: '2026-11-30T11:00:00Z' },
-        { name: 'yes-chef-pilot-a', created_at: '2026-11-01T00:00:00Z' },
+        { name: expired },
+        { name: long },
+        { name: kept },
+        { name: 'corvidae-lane-legacy-123456' },
+        { name: 'yes-chef-pilot-a' },
       ],
     });
-    expect(leakedSprites(listing, now)).toEqual(['corvidae-lane-abc-1']);
+    expect(leakedSprites(listing, now)).toEqual([expired]);
     expect(leakedSprites('not json', now)).toEqual([]);
+  });
+
+  it('forces every task of a forwarded or other stage when --force is given', () => {
+    expect(
+      stageCommands(
+        { ...defaults, force: true, stageArguments: ['--filter=@lostgradient/weft'] },
+        rootScript,
+      ).main,
+    ).toBe(`TURBO_FORCE=true 'bun' 'run' 'test:slow' '--filter=@lostgradient/weft'`);
+    expect(stageCommands({ ...defaults, force: true, stage: 'validate' }, rootScript).main).toBe(
+      `TURBO_FORCE=true 'bun' 'run' 'validate'`,
+    );
+    expect(stageCommands({ ...defaults, force: true }, rootScript).main).toEndWith(' --force');
   });
 });
 

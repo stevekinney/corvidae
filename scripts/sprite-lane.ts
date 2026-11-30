@@ -13,8 +13,8 @@
  * `--route` is what each routed root script runs (`"validate": "bun scripts/sprite-lane.ts --route
  * validate -- bun run validate:local"`): under `CI=true` or `CORVIDAE_RUN_LOCALLY=1` it runs the
  * local command, and otherwise it runs the stage on a Sprite at `HEAD`, refusing when `HEAD` is
- * dirty or not pushed. Before each Sprite it destroys runner Sprites (`corvidae-lane-*`) older than
- * six hours, which a killed session left behind.
+ * dirty or not pushed. Before each Sprite it destroys runner Sprites (`corvidae-lane-*`) whose
+ * name's expiry has passed, which a killed session left behind (`spriteName`, `leakedSprites`).
  *
  * It creates one Sprite, clones the repository's `origin` at `--commit` (default: `origin/main`,
  * so the commit must be pushed), installs what the lane needs, checks that the Sprite matches the
@@ -92,9 +92,9 @@ export const ROUTED_STAGES = [
 ] as const;
 type Stage = (typeof ROUTED_STAGES)[number];
 
-/** A runner Sprite older than this is one a killed session left behind (a run is capped near 4 h). */
-const LEAKED_SPRITE_HOURS = 6;
 const SPRITE_PREFIX = 'corvidae-lane-';
+/** Time allowed for creating and setting up a Sprite, on top of its runs. */
+const SETUP_ALLOWANCE_MILLISECONDS = 60 * 60_000;
 
 export interface SpriteLaneOptions {
   /** The root script to run; `test:slow` mirrors `main.yml`'s `tests-slow` job. */
@@ -214,8 +214,10 @@ export function stageCommands(
       separate: separateLaneCommand(options.force),
     };
   }
+  // Turborepo reads `TURBO_FORCE` as `--force`, so a forced run of any stage executes every task.
+  const command = ['bun', 'run', options.stage, ...options.stageArguments].map(shellQuote);
   return {
-    main: ['bun', 'run', options.stage, ...options.stageArguments].map(shellQuote).join(' '),
+    main: [...(options.force ? ['TURBO_FORCE=true'] : []), ...command].join(' '),
     separate: 'true',
   };
 }
@@ -260,7 +262,29 @@ export function decideRoute(input: {
   return { kind: 'sprite', commit: input.head };
 }
 
-/** The runner Sprites in a `sprite api /v1/sprites` listing old enough to have been left behind. */
+/**
+ * The name of a runner Sprite. It carries the time past which no live run can still need it, as
+ * `-x<seconds since the epoch, base 36>`: setup plus `repeat` runs at the longest a run may wait.
+ * A `--keep` Sprite has no expiry, so the sweep never takes it.
+ */
+export function spriteName(
+  commit: string,
+  suffix: string,
+  options: Pick<SpriteLaneOptions, 'repeat' | 'keep'>,
+  now: number,
+): string {
+  const base = `${SPRITE_PREFIX}${commit.slice(0, 10)}-${suffix}`;
+  if (options.keep) return `${base}-keep`;
+  const runMilliseconds = WAIT_CALLS_ALLOWED * WAIT_ROUNDS * WAIT_ROUND_SECONDS * 1000;
+  const expiry = now + SETUP_ALLOWANCE_MILLISECONDS + options.repeat * runMilliseconds;
+  return `${base}-x${Math.ceil(expiry / 1000).toString(36)}`;
+}
+
+/**
+ * The runner Sprites in a `sprite api /v1/sprites` listing whose expiry has passed: a session that
+ * created one was killed before it could destroy it. Age alone is no evidence: a long `--repeat`
+ * run is live past any fixed age, and a `--keep` Sprite or one without an expiry is never taken.
+ */
 export function leakedSprites(listing: string, now: number): string[] {
   let data: unknown;
   try {
@@ -269,15 +293,11 @@ export function leakedSprites(listing: string, now: number): string[] {
     return [];
   }
   if (!Array.isArray(data)) return [];
-  const cutoff = now - LEAKED_SPRITE_HOURS * 3_600_000;
-  return data.flatMap((entry: { name?: unknown; created_at?: unknown }) =>
-    typeof entry.name === 'string' &&
-    entry.name.startsWith(SPRITE_PREFIX) &&
-    typeof entry.created_at === 'string' &&
-    Date.parse(entry.created_at) < cutoff
-      ? [entry.name]
-      : [],
-  );
+  return data.flatMap((entry: { name?: unknown }) => {
+    if (typeof entry.name !== 'string' || !entry.name.startsWith(SPRITE_PREFIX)) return [];
+    const expiry = /-x([0-9a-z]+)$/.exec(entry.name)?.[1];
+    return expiry !== undefined && Number.parseInt(expiry, 36) * 1000 < now ? [entry.name] : [];
+  });
 }
 
 /**
@@ -727,8 +747,8 @@ function runOnSprite(runner: Runner, options: SpriteLaneOptions, commit: string)
   const environment = rootScriptEnvironment();
   const token = environment['TURBO_TOKEN'];
   const team = environment['TURBO_TEAM'];
-  const spriteName = `${SPRITE_PREFIX}${commit.slice(0, 10)}-${randomBytes(3).toString('hex')}`;
-  const scratch = join(tmpdir(), spriteName);
+  const sprite = spriteName(commit, randomBytes(3).toString('hex'), options, Date.now());
+  const scratch = join(tmpdir(), sprite);
   mkdirSync(scratch, { recursive: true });
   const progress = (line: string): void => void process.stderr.write(`${line}\n`);
   sweepLeakedSprites(runner, progress);
@@ -743,9 +763,9 @@ function runOnSprite(runner: Runner, options: SpriteLaneOptions, commit: string)
       commit,
       bunVersion,
       rootScript,
-      outputDirectory: join(mainCheckout(runner), 'tmp', 'sprite-lane', spriteName),
+      outputDirectory: join(mainCheckout(runner), 'tmp', 'sprite-lane', sprite),
       cache: token && team ? { token, team } : undefined,
-      spriteName,
+      spriteName: sprite,
       writeTemporary: (name, contents) => {
         const path = join(scratch, name);
         writeFileSync(path, contents, { mode: 0o755 });
