@@ -5,6 +5,8 @@ read -r -a paths <<< "$UNIT_PATHS"
 # deadline (scripts/test-deadlines.ts). Bun's own five-second default applies to a bare `bun test`.
 runner="$PWD/scripts/bun-test.ts"
 bun_test() { bun "$runner" "$@"; }
+# Record the shared deadline in the job log, so a hosted run shows which one applied.
+bun -e 'import { TEST_TIMEOUT_ARGUMENT } from "./scripts/test-deadlines.ts"; console.log(`::notice::targeted unit lane runs bun test ${TEST_TIMEOUT_ARGUMENT} through scripts/bun-test.ts`);'
 reporter=(--reporter=junit "--reporter-outfile=$RUNNER_TEMP/ci-replay-junit-raw.xml")
 
 if [ "$UNIT_WORKSPACE" = . ]; then

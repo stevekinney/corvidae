@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
 import { runWithHangGuard } from '../../testing/testing/src/hang-guard.ts';
+import { rootScriptEnvironment } from '../environment-configuration.ts';
 import { TEST_TIMEOUT_ARGUMENT } from '../test-deadlines.ts';
 
 /**
@@ -13,6 +14,7 @@ import { TEST_TIMEOUT_ARGUMENT } from '../test-deadlines.ts';
  * and the working directory it ran in, instead of running any test.
  */
 
+const environment = rootScriptEnvironment();
 const repositoryRoot = resolve(import.meta.dir, '..', '..');
 const scriptPath = join(repositoryRoot, 'scripts', 'chef', 'targeted-unit.sh');
 
@@ -23,6 +25,7 @@ if [ "$1" = test ]; then
   exit "\${STUB_TEST_EXIT:-0}"
 fi
 case "$1" in
+  -e) exec "$REAL_BUN" "$@" ;;
   *scripts/bun-test.ts) exec "$REAL_BUN" "$@" ;;
 esac
 printf '%s\\n' "$(bun_json other "$PWD" "$@")" >> "$STUB_LOG"
@@ -48,14 +51,14 @@ afterAll(() => rmSync(temporaryDirectory, { recursive: true, force: true }));
 async function runLane(
   lane: { workspace: string; paths: string[]; config?: string },
   testExit = 0,
-): Promise<{ exitCode: number; calls: Call[] }> {
+): Promise<{ exitCode: number; calls: Call[]; output: string }> {
   const log = join(temporaryDirectory, `log-${Math.random().toString(36).slice(2)}.jsonl`);
   writeFileSync(log, '');
   const result = await runWithHangGuard(['bash', scriptPath], {
     cwd: repositoryRoot,
     env: {
-      PATH: `${stubDirectory}:${process.env['PATH'] ?? ''}`,
-      HOME: process.env['HOME'] ?? '',
+      PATH: `${stubDirectory}:${environment['PATH'] ?? ''}`,
+      HOME: environment['HOME'] ?? '',
       REAL_BUN: process.execPath,
       STUB_LOG: log,
       STUB_TEST_EXIT: String(testExit),
@@ -69,7 +72,7 @@ async function runLane(
     .split('\n')
     .filter((line) => line.length > 0)
     .map((line) => JSON.parse(line) as Call);
-  return { exitCode: result.exitCode ?? -1, calls };
+  return { exitCode: result.exitCode ?? -1, calls, output: String(result.stdout) };
 }
 
 function testCalls(calls: Call[]): Call[] {
@@ -158,6 +161,12 @@ describe('targeted-unit.sh', () => {
     expect(call.directory).toBe(join(repositoryRoot, 'scripts', 'browser-fixtures'));
     expectDeadline(call);
     expect(call.argumentsList.join(' ')).toContain('--conditions browser --conditions svelte');
+  });
+
+  test('the lane logs the shared deadline for the hosted job log', () => {
+    expect(rootLane.output).toContain(
+      `::notice::targeted unit lane runs bun test ${TEST_TIMEOUT_ARGUMENT} through scripts/bun-test.ts`,
+    );
   });
 
   test('a failing test run fails the lane and skips the fixture verification', () => {
