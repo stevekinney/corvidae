@@ -3470,8 +3470,6 @@
     "routes/agents/agent-detail.svelte ../../lib/host-plugins.ts { getPlugins }",
     "routes/agents/agent-detail.svelte ../../lib/host-providers.ts { getProviders }",
     "routes/agents/agent-detail.svelte ../../lib/memory-client.ts { listMemories, MEMORY_PAGE_SIZE }",
-    "routes/agents/agent-facts.svelte ../../lib/agent-definitions.ts { getAgentDefinition, type AgentDetail }",
-    "routes/agents/agent-facts.svelte ../../lib/bureau-client.ts { getAgentModels, type AgentSummary }",
     "routes/agents/agent-hooks.svelte ../../lib/bureau-hooks.ts { listHooks }",
     "routes/agents/agent-instructions.svelte ../../lib/agent-definitions.ts { listAgentVersions, type AgentDetail }",
     "routes/agents/agent-list-enable.svelte ../../lib/bureau-reviews.ts { listBureauReviews }",
