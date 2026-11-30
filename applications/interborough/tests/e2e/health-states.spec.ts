@@ -585,12 +585,10 @@ test('exhausted Health recovery keeps retained rows, names them out of date, and
   await stopHost(page);
   await refocus(page);
 
-  await expect(async () => {
-    await page.clock.runFor(11_000);
-    await expect(main.getByRole('status', { name: 'Connection: Out of date' })).toBeVisible({
-      timeout: 1_000,
-    });
-  }).toPass();
+  // The monitor tries after 1, 2, 4, then five 8-second delays. Advance every retry on the
+  // installed fake clock instead of racing the real-time assertion deadline.
+  await page.clock.runFor(60_000);
+  await expect(main.getByRole('status', { name: 'Connection: Out of date' })).toBeVisible();
 
   const warning = main.getByRole('region', { name: 'Connection problem' });
   await expect(warning).toHaveCount(1);
