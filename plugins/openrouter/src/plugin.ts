@@ -52,13 +52,6 @@ function seedFirst(live: readonly BackendDescriptor[]): readonly BackendDescript
   return [...leading, ...live.filter((row) => !seeded.has(row.model))];
 }
 
-/** Whether `row` is named by an allowlist entry: its model, or one of its aliases. */
-function allowed(row: BackendDescriptor, models: readonly string[]): boolean {
-  return models.some(
-    (entry) => row.model === entry || row.aliases.some((alias) => alias.alias === entry),
-  );
-}
-
 /**
  * Builds the OpenRouter plugin. It contributes the OpenRouter provider. When `openrouter-api-key` is
  * set at startup the rows are OpenRouter's live model list, read once under
@@ -76,7 +69,7 @@ export function createOpenRouterPlugin(options: OpenRouterPluginOptions = {}) {
     description: 'Models from many providers, through OpenRouter.',
     configuration: openRouterConfiguration,
     secrets: [OPENROUTER_API_KEY_SECRET],
-    setup: async ({ configuration, secrets }) => {
+    setup: async ({ secrets }) => {
       const apiKey = await secrets.get(OPENROUTER_API_KEY_SECRET);
       const hasKey = apiKey !== undefined && apiKey !== '';
       const rows = hasKey
@@ -87,10 +80,10 @@ export function createOpenRouterPlugin(options: OpenRouterPluginOptions = {}) {
             }),
           )
         : openRouterSeedRows();
-      const listed = configuration.models;
-      const offered = listed === undefined ? rows : rows.filter((row) => allowed(row, listed));
-      const definition = createOpenRouterDefinition({ rows: offered, client });
-      return { providers: [{ ...definition, rows: offered }] };
+      // The whole catalog: the host applies the `models` allowlist on every load, so a change to it
+      // needs no restart.
+      const definition = createOpenRouterDefinition({ rows, client });
+      return { providers: [{ ...definition, rows }] };
     },
   });
 }

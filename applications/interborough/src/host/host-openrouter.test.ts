@@ -266,6 +266,31 @@ describe('the allowlist of the openrouter plugin in the host', () => {
     expect(openRouterRows(host).map((row) => row.model)).toEqual([MODEL]);
   });
 
+  test('offers the whole catalog once the allowlist is removed, with no restart', async () => {
+    const home = await prepareHome(undefined, true, [MODEL]);
+    const host = await startAt(home, { fetch: liveList().fetch });
+    expect(openRouterRows(host).map((row) => row.model)).toEqual([MODEL]);
+
+    const snapshot = await host.providers.snapshot();
+    const response = await fetch(new URL('/host/providers/openrouter', host.url), {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        apiKey: KEY,
+        models: null,
+        operationId: crypto.randomUUID(),
+        expectedRevision: snapshot.configurationRevision,
+      }),
+    });
+
+    expect(response.status).toBe(200);
+    // The llama model is a seed model, so it leads.
+    expect(openRouterRows(host).map((row) => row.model)).toEqual([
+      'meta-llama/llama-3.3-70b-instruct',
+      MODEL,
+    ]);
+  });
+
   // The host's own rule for every provider (`selectCatalogRows`): an entry that matches no row skips
   // the plugin with a `configuration-invalid` problem that names it.
   test('skips the plugin, naming the entry, when a listed ID has no row', async () => {

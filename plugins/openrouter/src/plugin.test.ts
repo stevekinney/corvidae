@@ -134,14 +134,15 @@ describe('the openrouter plugin', () => {
     expect(result?.providers?.[0]?.rows?.map((row) => row.model)).toEqual(seedModels);
   });
 
-  test('offers only the allowlisted rows, and a listed ID with no row adds none', async () => {
+  test('contributes the whole catalog whatever the allowlist says, for the host to filter', async () => {
     const { fetch } = liveFetch(liveIds);
-    const result = await createOpenRouterPlugin({ fetch }).setup?.(
-      context(withKey, { models: ['beta/third', 'alpha/second', 'no/such-model'] }),
+    const plain = await createOpenRouterPlugin({ fetch }).setup?.(context(withKey));
+    const listed = await createOpenRouterPlugin({ fetch }).setup?.(
+      context(withKey, { models: ['beta/third'] }),
     );
-    expect(result?.providers?.[0]?.rows?.map((row) => row.model)).toEqual([
-      'alpha/second',
-      'beta/third',
-    ]);
+    expect(listed?.providers?.[0]?.rows?.map((row) => row.model)).toEqual(
+      plain?.providers?.[0]?.rows?.map((row) => row.model),
+    );
+    expect(listed?.providers?.[0]?.rows).toHaveLength(liveIds.length);
   });
 });
