@@ -353,20 +353,26 @@ async function correctToolRunnerMemory(
 }
 
 /** Writes the readable record that remains when Release helper's plugin is unavailable. */
-async function writeReleaseHelperMemory(host: Host): Promise<void> {
+async function writeReleaseHelperMemory(host: Host, runtime: OffsetRuntime): Promise<void> {
   const memory = host.bureau.memory;
   if (memory === undefined) throw new Error('The host has no governed memory.');
-  const written = await memory.write(
-    operatorMemoryAuthority(host),
-    'Release notes go out on Fridays.',
-    {
-      collection: 'demo:release-helper',
-      source: 'operator',
-      memoryClass: 'semantic',
-    },
-  );
-  if (written.recordId === undefined) {
-    throw new Error(`Release helper's memory was not written: ${written.status}.`);
+  const previousTime = runtime.clock.now();
+  runtime.setTime(SAMPLE_WORLD_TIMES.lookUpBeforeAnswering);
+  try {
+    const written = await memory.write(
+      operatorMemoryAuthority(host),
+      'Release notes go out on Fridays.',
+      {
+        collection: 'demo:release-helper',
+        source: 'operator',
+        memoryClass: 'semantic',
+      },
+    );
+    if (written.recordId === undefined) {
+      throw new Error(`Release helper's memory was not written: ${written.status}.`);
+    }
+  } finally {
+    runtime.setTime(previousTime);
   }
 }
 
@@ -628,7 +634,7 @@ async function monday(
   await sendChatMessage(host, refundEarlier.agent, refundEarlier.threadId, refundEarlier.message);
   const refund4472 = await pendingReviewOf(host, refundEarlier.threadId);
   const memories = await correctToolRunnerMemory(host, runtime, refund4472.runId);
-  await writeReleaseHelperMemory(host);
+  await writeReleaseHelperMemory(host, runtime);
 
   // Decided in process, as you: the Bureau writes the refund's outcome into the chat and starts no
   // run, so the 4472 refund is one row on Runs (owner decision, COR-2423, 2026-11-19: All 19, Done
