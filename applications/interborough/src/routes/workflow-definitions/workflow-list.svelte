@@ -30,9 +30,11 @@
     Skeleton,
     StaleRegion,
     Text,
+    type AppliedFilter,
+    type FacetDefinition,
   } from '@lostgradient/cinder';
   import { Search } from '@lucide/svelte';
-  import { createQuery } from '@tanstack/svelte-query';
+  import { createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { tick } from 'svelte';
 
   import { getConnection } from '../../app/connection.svelte.ts';
@@ -56,12 +58,15 @@
     inSegment,
     segmentCounts,
     sortListRows,
+    startsOnSchedule,
     workflowListRow,
     type ListSegment,
   } from './workflow-presentation.ts';
   import WorkflowRow from './workflow-row.svelte';
+  import WorkflowListLoading from './workflow-list-loading.svelte';
 
   const client = getClient();
+  const queryClient = useQueryClient();
   const connection = getConnection();
   const copy = WORKFLOW_COPY.list;
 
@@ -134,16 +139,36 @@
 
   let segment = $state<ListSegment>('all');
   let search = $state('');
+  let starts = $state('');
+  let loadStopped = $state(false);
   let filterBar = $state<HTMLElement>();
-  const counts = $derived(segmentCounts(workflows));
+  const started = $derived(
+    starts === 'schedule'
+      ? workflows.filter((row) => startsOnSchedule(row, activity.data?.get(row.name)))
+      : workflows,
+  );
+  // Applied facets narrow the segment totals; text search only narrows the displayed rows.
+  const counts = $derived(segmentCounts(started));
   const segments = $derived([
     { value: 'all', label: copy.segments.all, count: counts.all },
     { value: 'paused', label: copy.segments.paused, count: counts.paused },
     { value: 'problems', label: copy.segments.problems, count: counts.problems },
   ]);
+  const facets = $derived<FacetDefinition[]>([
+    {
+      type: 'choice',
+      key: 'starts',
+      label: copy.startsLabel,
+      multiple: false,
+      options: [{ value: 'schedule', label: copy.startsOnSchedule }],
+    },
+  ]);
+  const appliedFilters = $derived<AppliedFilter[]>(
+    starts === 'schedule' ? [{ key: 'starts', value: starts, label: copy.startsLabel }] : [],
+  );
   const visible = $derived.by(() => {
     const query = search.trim().toLocaleLowerCase();
-    return workflows
+    return started
       .filter(
         (row) =>
           inSegment(row, segment) &&
@@ -166,9 +191,30 @@
     segment = value === 'paused' || value === 'problems' ? value : 'all';
   }
 
+  function changeFacet(key: string, value: string): void {
+    if (key === 'starts') starts = value === 'schedule' ? value : '';
+  }
+
+  function removeFacet(key: string): void {
+    if (key === 'starts') starts = '';
+  }
+
+  /** Cancels the exact first-read query. The selected filters stay ready for retry. */
+  function stopLoading(): void {
+    if (!catalog.isPending || catalog.data !== undefined) return;
+    loadStopped = true;
+    void queryClient.cancelQueries({ queryKey: queryKeys.workflowCatalog.list() });
+  }
+
+  function readAgain(): void {
+    loadStopped = false;
+    void catalog.refetch();
+  }
+
   async function clearFilters(): Promise<void> {
     search = '';
     segment = 'all';
+    starts = '';
     await tick();
     const localSearch = filterBar?.querySelector<HTMLInputElement>('input[type="search"]');
     if (localSearch) {
@@ -214,8 +260,46 @@
         retryLabel={RETRY_LABEL}
         {...faultErrorStateAdvice(catalog.error, () => void catalog.refetch())}
       />
+    {:else if loadStopped}
+      <div bind:this={filterBar}>
+        <FilterBar
+          aria-label={copy.segmentsLabel}
+          searchQuery={search}
+          searchPlaceholder={copy.searchPlaceholder}
+          searchAriaLabel={copy.searchLabel}
+          {segments}
+          segmentValue={segment}
+          {facets}
+          {appliedFilters}
+          onSegmentChange={chooseSegment}
+          onFacetChange={changeFacet}
+          onFilterRemove={removeFacet}
+          onSearchChange={(query) => (search = query)}
+        />
+      </div>
+      <ErrorState
+        bordered
+        tone="neutral"
+        headingLevel={2}
+        title={copy.loadStopped.title}
+        description={copy.loadStopped.description}
+        retryLabel={RETRY_LABEL}
+        retryVariant="secondary"
+        onRetry={readAgain}
+      />
     {:else if catalog.isPending}
-      <Skeleton variant="list" rows={5} label={VIEW_COPY.workflows.loading.title} />
+      <WorkflowListLoading
+        {segments}
+        segmentValue={segment}
+        {facets}
+        {appliedFilters}
+        searchQuery={search}
+        onSegmentChange={chooseSegment}
+        onFacetChange={changeFacet}
+        onFilterRemove={removeFacet}
+        onSearchChange={(query) => (search = query)}
+        onCancel={stopLoading}
+      />
     {:else if workflows.length === 0}
       <ListPageEmpty
         view="workflows"
@@ -255,7 +339,11 @@
           searchAriaLabel={copy.searchLabel}
           {segments}
           segmentValue={segment}
+          {facets}
+          {appliedFilters}
           onSegmentChange={chooseSegment}
+          onFacetChange={changeFacet}
+          onFilterRemove={removeFacet}
           onSearchChange={(query) => (search = query)}
         />
       </div>
