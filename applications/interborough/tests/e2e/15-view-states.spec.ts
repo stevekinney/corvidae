@@ -1024,8 +1024,12 @@ for (const width of WIDTHS) {
     await expect(palette).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(palette).toBeHidden();
-    await back.focus();
-    await page.keyboard.press('Enter');
+    // CommandPalette finishes closing through its native dialog close event, which restores the
+    // focus it captured when Search everything opened it. Waiting for the dialog to hide alone
+    // can precede that restoration, so establish the returned focus before moving to the other
+    // recovery action.
+    await expect(search).toBeFocused();
+    await back.press('Enter');
     await expect(page).toHaveURL(/\/$/);
   });
 
