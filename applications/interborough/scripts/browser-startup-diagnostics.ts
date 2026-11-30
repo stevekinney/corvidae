@@ -28,7 +28,7 @@ export function browserStartupDiagnostics(
     phase(name: string) {
       latest = name;
       if (name.startsWith('showcase: ')) showcaseStep = name;
-      pending.delete(name);
+      pending.delete(name === 'application-build-verified' ? 'application-built' : name);
       write(`[e2e startup] ${name} ${elapsed()}\n`);
     },
     interrupted(reason: string) {
