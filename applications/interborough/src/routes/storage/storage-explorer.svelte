@@ -27,8 +27,6 @@
    * Cinder's load more in its retry state, which a keyboard can press.
    */
   import {
-    Alert,
-    Button,
     DataTable,
     EmptyState,
     ErrorState,
@@ -46,11 +44,13 @@
   import type { DataTableColumn } from '@lostgradient/cinder';
   import { Database, Search } from '@lucide/svelte';
   import { createInfiniteQuery, createQuery, useQueryClient } from '@tanstack/svelte-query';
+  import { HttpClientError } from '@lostgradient/weft/client';
 
   import { RETRY_LABEL } from '../../app/copy/views.ts';
   import { STORAGE_COPY } from '../../app/copy/settings.ts';
   import { combinePages } from '../../lib/combine-pages.ts';
   import { formatBytes } from '../../lib/format/index.ts';
+  import { faultErrorStateAdvice, faultTreatment } from '../../lib/faults.ts';
   import { getHostStorage, getHostStorageSummary } from '../../lib/host-storage.ts';
   import { phoneViewport } from '../../lib/phone-viewport.svelte.ts';
   import { queryKeys } from '../../lib/query.ts';
@@ -193,6 +193,14 @@
       (entry) => entry.key,
     ),
   );
+  const failedFirstLoad = $derived(listing.isError && listing.data === undefined);
+
+  /** A 500 has Storage-specific remediation; every other fault keeps its classified explanation. */
+  function firstLoadFailureDescription(error: unknown): string {
+    if (error instanceof HttpClientError && error.status === 500) return copy.failed.database(500);
+    return faultTreatment(error).message;
+  }
+
   const filtered = $derived(group !== '' || text !== '' || start !== '' || end !== '');
   const filteredGroup = $derived(applied.group === '' ? copy.allGroups : groupName(applied.group));
   const noMatches = $derived({
@@ -371,12 +379,15 @@
     <p class="ib-storage__problem" id="ib-storage-range-problem" role="alert">{problem}</p>
   {/if}
 
-  {#if listing.isError && listing.data === undefined}
-    <Alert variant="danger">
-      <p class="ib-storage__alert-title">{copy.failed.title}</p>
-      <p class="ib-storage__alert-body">{copy.failed.description}</p>
-      <Button variant="secondary" onclick={() => void listing.refetch()}>{RETRY_LABEL}</Button>
-    </Alert>
+  {#if failedFirstLoad}
+    <ErrorState
+      bordered
+      headingLevel={2}
+      title={copy.failed.title}
+      description={firstLoadFailureDescription(listing.error)}
+      retryLabel={RETRY_LABEL}
+      {...faultErrorStateAdvice(listing.error, () => void listing.refetch())}
+    />
   {:else if listing.isPending && loadStopped}
     <ErrorState
       bordered
@@ -589,15 +600,6 @@
     margin: 0;
     color: var(--cinder-status-danger-text);
     font-size: var(--cinder-text-sm);
-  }
-
-  .ib-storage__alert-title {
-    margin: 0;
-    font-weight: 600;
-  }
-
-  .ib-storage__alert-body {
-    margin: var(--cinder-space-1) 0 var(--cinder-space-2);
   }
 
   /* The table and the selected key, Cinder's list and detail, in one bordered box. Side by side the
