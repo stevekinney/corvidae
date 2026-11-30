@@ -195,12 +195,14 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
     bytes: Uint8Array,
     expectedHash: string | null,
     savedBy: string | undefined,
+    confirmed?: () => void,
   ): Promise<AgentFileWriteResult> {
     // Declared before the source sees the bytes: a watcher that scans the new file in the gap
     // between the write and this call would otherwise record it as an edit made outside the writer.
     const endSave = dependencies.expectSave?.(id, hashAgentFileBytes(bytes), savedBy);
     try {
       const written = await throughSource(() => source.write(id, bytes, { expectedHash }));
+      confirmed?.();
       await dependencies.refresh();
       return { id, hash: written.hash };
     } finally {
@@ -424,9 +426,33 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
         );
         try {
           await checkWritable(id, next, before);
-          return { ...(await replace(id, next, expectedHash, savedBy)), path };
         } catch (error) {
-          await source.deleteSibling?.(path, sibling, { definitionId: id });
+          await sibling.rollback();
+          throw error;
+        }
+
+        let confirmed = false;
+        try {
+          const result = await replace(id, next, expectedHash, savedBy, () => {
+            confirmed = true;
+          });
+          return { ...result, path };
+        } catch (error) {
+          if (!confirmed) {
+            // An interrupted source write can have committed. Never remove a document if the
+            // authoritative source already lists it or we cannot read back the outcome.
+            const entries = await source.load().catch(() => undefined);
+            const current = entries?.find((entry) => entry.id === id);
+            const currentText = current === undefined ? undefined : decodeAgentFile(current.bytes);
+            const parsed = currentText === undefined ? undefined : parseAgentFile(id, currentText);
+            if (
+              entries !== undefined &&
+              (current === undefined ||
+                (parsed?.ok === true && !parsed.file.definition.references?.includes(path)))
+            ) {
+              await sibling.rollback();
+            }
+          }
           throw error;
         }
       });

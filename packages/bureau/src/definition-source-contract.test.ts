@@ -20,7 +20,8 @@ import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { createS3TestServer } from '@lostgradient/testing/s3-server';
 import { afterEach, describe, expect, it } from 'bun:test';
 
-import { AgentFileConflictError } from './agent-file';
+import { AGENT_REFERENCE_SIZE_LIMIT, AgentFileConflictError } from './agent-file';
+import { createAgentFileWriter } from './agent-file-writer';
 import { readFileAgentBinding } from './agent-file-catalog';
 import type { AgentSnapshot } from './agent-snapshot-store';
 import { agentFileDirectory } from './sources/agent-file-directory';
@@ -32,6 +33,7 @@ import {
   SourceConflictError,
   type WorkflowSource,
 } from './sources/definition-source';
+import { layeredAgentSource } from './sources/layered-source';
 import { workflowFileDirectory } from './sources/workflow-file-directory';
 import { workflowObjectSource } from './sources/workflow-object-source';
 import {
@@ -244,6 +246,120 @@ function countChanges(catalog: { onChange: (listener: () => void) => () => void 
   disposers.push(async () => stop());
   return () => count;
 }
+
+describe.each(SOURCES.slice(1))('reference uploads over %s', (_name, makeHarness) => {
+  it('creates a UTF-8 document at the byte limit and rejects PDF and excess bytes before writing', async () => {
+    const harness = await makeHarness('agent');
+    const fixture = await createAgentFileFixture({ source: harness.source });
+    disposers.push(harness.dispose, fixture.dispose);
+    const definition = validAgentFile();
+    await harness.put('helper', definition);
+    await fixture.catalog.refresh();
+    const expected = { expectedHash: hashOf(definition) };
+    const path = 'references/helper/guide.md';
+    const content = 'é'.repeat(AGENT_REFERENCE_SIZE_LIMIT / 2);
+    const result = await fixture.catalog.addReference('helper', 'guide.md', content, expected);
+
+    expect(result).toMatchObject({ id: 'helper', path });
+    expect(await harness.text('helper')).toContain(path);
+    const read = await harness.source.readSibling(path, { limit: AGENT_REFERENCE_SIZE_LIMIT });
+    expect(read.kind === 'found' && read.bytes).toEqual(encoder.encode(content));
+
+    const current = { expectedHash: result.hash };
+    expect(
+      await rejectionOf(fixture.catalog.addReference('helper', 'guide.pdf', 'PDF', current)),
+    ).toMatchObject({ code: 'unsupported-reference-type' });
+    expect(
+      await rejectionOf(
+        fixture.catalog.addReference('helper', 'extra.txt', content + 'a', current),
+      ),
+    ).toMatchObject({ code: 'reference-too-large' });
+    for (const name of ['guide.pdf', 'extra.txt']) {
+      expect(await harness.source.readSibling(`references/helper/${name}`, { limit: 1 })).toEqual({
+        kind: 'missing',
+      });
+    }
+  });
+
+  it('cleans only its own staged reference when the definition write conflicts', async () => {
+    const harness = await makeHarness('agent');
+    const fixture = await createAgentFileFixture({ source: harness.source });
+    disposers.push(harness.dispose, fixture.dispose);
+    const definition = validAgentFile();
+    const later = validAgentFile().replace('Helper', 'External edit');
+    await harness.put('helper', definition);
+    await fixture.catalog.refresh();
+    harness.editDuringNextWrite('helper', later);
+    expect(
+      await rejectionOf(
+        fixture.catalog.addReference('helper', 'guide.md', 'Guide', {
+          expectedHash: hashOf(definition),
+        }),
+      ),
+    ).toBeInstanceOf(AgentFileConflictError);
+    expect(await harness.text('helper')).toBe(later);
+    expect(await harness.source.readSibling('references/helper/guide.md', { limit: 10 })).toEqual({
+      kind: 'missing',
+    });
+  });
+});
+
+describe('reference write compensation', () => {
+  it('retains the referenced bytes when publication succeeds and catalog refresh fails', async () => {
+    const harness = await directoryHarness('agent');
+    disposers.push(harness.dispose);
+    const source = harness.source;
+    const definition = validAgentFile();
+    await harness.put('helper', definition);
+    const failure = new Error('Catalog refresh failed');
+    const writer = createAgentFileWriter({
+      source,
+      read: async (id) => (await source.load()).find((entry) => entry.id === id),
+      validate: () => undefined,
+      refresh: async () => {
+        throw failure;
+      },
+    });
+    expect(
+      await rejectionOf(
+        writer.addReference('helper', 'guide.md', 'Guide', { expectedHash: hashOf(definition) }),
+      ),
+    ).toBe(failure);
+    expect(await harness.text('helper')).toContain('references/helper/guide.md');
+    expect(await source.readSibling('references/helper/guide.md', { limit: 10 })).toMatchObject({
+      kind: 'found',
+      bytes: encoder.encode('Guide'),
+    });
+  });
+
+  it('cleans the original layer after another writer removes its owning definition', async () => {
+    const first = await directoryHarness('agent');
+    const second = await directoryHarness('agent');
+    disposers.push(first.dispose, second.dispose);
+    const definition = validAgentFile();
+    await second.put('helper', definition);
+    const source = layeredAgentSource([first.source, second.source]);
+    const path = 'references/helper/guide.md';
+    const writer = createAgentFileWriter({
+      source,
+      read: async (id) => (await source.load()).find((entry) => entry.id === id),
+      validate: async () => {
+        expect(await first.source.readSibling(path, { limit: 10 })).toEqual({ kind: 'missing' });
+        expect(await second.source.readSibling(path, { limit: 10 })).toMatchObject({
+          kind: 'found',
+        });
+        await second.remove('helper');
+      },
+      refresh: async () => undefined,
+    });
+    expect(
+      await rejectionOf(
+        writer.addReference('helper', 'guide.md', 'Guide', { expectedHash: hashOf(definition) }),
+      ),
+    ).toMatchObject({ code: 'agent-file-not-found' });
+    expect(await second.source.readSibling(path, { limit: 10 })).toEqual({ kind: 'missing' });
+  });
+});
 
 describe.each(SOURCES)('agent files over %s', (_name, makeHarness) => {
   async function start(): Promise<{

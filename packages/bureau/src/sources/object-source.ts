@@ -117,7 +117,6 @@ export type ObjectSource = DefinitionSource & {
   ): Promise<SiblingRead>;
   /** Creates an object under the source prefix only when it is absent. */
   writeBeside(path: string, bytes: Uint8Array): Promise<SiblingWrite | undefined>;
-  deleteBeside(path: string, write: SiblingWrite): Promise<void>;
   /** The poll interval, or `undefined` under `watch: false`. */
   readonly pollIntervalMilliseconds: number | undefined;
 };
@@ -189,15 +188,21 @@ export function createObjectSource(
 
     async writeBeside(path, bytes) {
       const key = `${prefix}${path}`;
-      const result = await operations.put(key, bytes.slice(), { kind: 'absent' });
+      const owned = bytes.slice();
+      const result = await operations.put(key, owned, { kind: 'absent' });
       if (result.outcome === 'refused') return undefined;
       const written = await operations.read(key);
-      return { stamp: written?.etag === '' ? undefined : written?.etag };
-    },
-
-    async deleteBeside(path, write) {
-      if (write.stamp === undefined) return;
-      await operations.remove(`${prefix}${path}`, write.stamp);
+      const stamp =
+        written !== undefined && hashDefinitionBytes(written.bytes) === hashDefinitionBytes(owned)
+          ? written.etag
+          : undefined;
+      return {
+        async rollback() {
+          if (stamp === undefined || stamp === '') return;
+          const current = await operations.read(key);
+          if (current?.etag === stamp) await operations.remove(key, stamp);
+        },
+      };
     },
 
     async load(): Promise<readonly DefinitionEntry[]> {

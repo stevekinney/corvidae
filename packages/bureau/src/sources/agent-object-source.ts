@@ -61,10 +61,6 @@ export function agentObjectSource(
       if (!result) throw new SourceConflictError(path, null, 'exists');
       return result;
     },
-    async deleteSibling(path: string, write: SiblingWrite) {
-      assertReferencePath(path);
-      await source.deleteBeside(path, write);
-    },
     ...(options.tools === undefined ? {} : { tools: options.tools }),
   });
 }
