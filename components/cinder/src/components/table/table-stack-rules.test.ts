@@ -74,6 +74,25 @@ describe('Table stacked forms in CSS', () => {
       ).get('content'),
     ).toBe('attr(data-cinder-stack-label)');
   });
+
+  test('an explicit truncate stays clipped while an unmarked card value wraps', () => {
+    const normal = stackDeclarations(
+      tableCss,
+      'card',
+      ' .cinder-table__body .cinder-table__cell > *',
+    );
+    expect(normal.get('white-space')).toBe('normal');
+
+    const truncated = stackDeclarations(
+      tableCss,
+      'card',
+      ' .cinder-table__body .cinder-table__cell[data-cinder-truncate] > .cinder-table__cell-text',
+    );
+    expect(truncated.get('flex')).toBe('1 1 0');
+    expect(truncated.get('overflow')).toBe('hidden');
+    expect(truncated.get('text-overflow')).toBe('ellipsis');
+    expect(truncated.get('white-space')).toBe('nowrap');
+  });
 });
 
 describe('Table stackStyle for another stackBelow', () => {

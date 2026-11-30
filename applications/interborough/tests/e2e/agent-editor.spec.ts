@@ -27,6 +27,11 @@ import { readBoxes } from './read-boxes.ts';
 
 const copy = AGENT_EDITOR_COPY.model;
 const WIDTHS = [375, 1280] as const;
+const MARKDOWN_INSTRUCTIONS_EXAMPLE = `## Role
+Use \`lookup-order\` to find customer purchases, explain status clearly, and never promise a refund before approval.
+
+## Rules
+Check the order first, state missing information plainly, protect private details, ask before risky actions, and offer a concise next step.`;
 
 test('/agents/:agent/edit keeps the named heading while its definition loads (43h)', async ({
   page,
@@ -73,6 +78,170 @@ test('/agents/:agent/edit keeps the named heading while its definition loads (43
     if (created) await removeAgent(request, agentId);
   }
 });
+
+for (const width of WIDTHS) {
+  test(`/agents/:agent/edit writes Markdown Instructions source with visible tokens at ${width} pixels`, async ({
+    page,
+    request,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const agentId = `e2e-markdown-source-${crypto.randomUUID()}`;
+    const initial = '## Role\nUse `lookup-order` before replying.';
+    const updated = '## Role\nUse `issue-refund` only after approval.';
+    let created = false;
+    try {
+      await createAgentFile(request, agentId, { name: 'Markdown source', instructions: initial });
+      created = true;
+      await page.goto(`/agents/${agentId}/edit`);
+      await expect(page.locator('[data-view="agent-editor"]')).toHaveAttribute(
+        'data-state',
+        'ready',
+      );
+
+      const instructions = page.getByRole('textbox', { name: AGENT_EDITOR_COPY.instructionsLabel });
+      await expect(instructions).toHaveValue(initial);
+      const heading = page.locator('[data-markdown-source-token="heading"]');
+      const code = page.locator('[data-markdown-source-token="code"]');
+      const backdrop = page.locator('.markdown-editor-source-highlight');
+      await expect(heading).toHaveText('Role');
+      await expect(code).toHaveText('lookup-order');
+      const [headingColor, codeColor] = await Promise.all([
+        heading.evaluate((element) => getComputedStyle(element).color),
+        code.evaluate((element) => getComputedStyle(element).color),
+      ]);
+      expect(headingColor).not.toBe(codeColor);
+      const { backdrop: backdropBox, instructions: instructionsBox } = await readBoxes(page, {
+        backdrop,
+        instructions,
+      });
+      expect(backdropBox.x).toBeCloseTo(instructionsBox.x, 1);
+      expect(backdropBox.y).toBeCloseTo(instructionsBox.y, 1);
+      expect(backdropBox.width).toBeCloseTo(instructionsBox.width, 1);
+      expect(backdropBox.height).toBeCloseTo(instructionsBox.height, 1);
+      const paint = await instructions.evaluate((textarea) => {
+        const surface = textarea.closest('.markdown-editor-surface');
+        if (surface === null) throw new Error('Source highlight surface is absent.');
+        const highlight = surface.querySelector<HTMLElement>('.markdown-editor-source-highlight');
+        if (highlight === null) throw new Error('Source highlight backdrop is absent.');
+        const textareaStyle = getComputedStyle(textarea);
+        const surfaceStyle = getComputedStyle(surface);
+        const highlightStyle = getComputedStyle(highlight);
+        const number = (value: string): number => Number.parseFloat(value) || 0;
+        return {
+          background: textareaStyle.backgroundColor,
+          surfaceDisplay: surfaceStyle.display,
+          surfacePosition: surfaceStyle.position,
+          textareaZIndex: textareaStyle.zIndex,
+          highlightZIndex: highlightStyle.zIndex,
+          textareaContentWidth:
+            textarea.clientWidth -
+            number(textareaStyle.paddingLeft) -
+            number(textareaStyle.paddingRight),
+          highlightContentWidth:
+            highlight.clientWidth -
+            number(highlightStyle.paddingLeft) -
+            number(highlightStyle.paddingRight),
+        };
+      });
+      expect(paint.background).toBe('rgba(0, 0, 0, 0)');
+      expect(paint.surfaceDisplay).toBe('flex');
+      expect(paint.surfacePosition).toBe('relative');
+      expect(paint.textareaZIndex).toBe('1');
+      expect(paint.highlightZIndex).toBe('0');
+      expect(paint.highlightContentWidth).toBeCloseTo(paint.textareaContentWidth, 1);
+      await captureForDesignReview(page, {
+        route: '/agents/:agent/edit',
+        state: 'Markdown Instructions source tokens',
+        source: 'agent-editor.spec.ts',
+      });
+
+      await instructions.fill(
+        Array.from(
+          { length: 24 },
+          (_line, index) =>
+            `Use \`lookup-order-${index}-${'detail '.repeat(16)}\` before replying.`,
+        ).join('\n'),
+      );
+      const sourceScroll = await instructions.evaluate((textarea) => {
+        const highlight = textarea
+          .closest('.markdown-editor-surface')
+          ?.querySelector<HTMLElement>('.markdown-editor-source-highlight');
+        if (highlight === null || highlight === undefined)
+          throw new Error('Source highlight surface is absent.');
+        textarea.scrollTop = textarea.scrollHeight;
+        textarea.dispatchEvent(new Event('scroll', { bubbles: true }));
+        const textareaStyle = getComputedStyle(textarea);
+        const highlightStyle = getComputedStyle(highlight);
+        const number = (value: string): number => Number.parseFloat(value) || 0;
+        return {
+          highlightContentWidth:
+            highlight.clientWidth -
+            number(highlightStyle.paddingLeft) -
+            number(highlightStyle.paddingRight),
+          highlightScrollTop: highlight.scrollTop,
+          textareaContentWidth:
+            textarea.clientWidth -
+            number(textareaStyle.paddingLeft) -
+            number(textareaStyle.paddingRight),
+          textareaScrollTop: textarea.scrollTop,
+        };
+      });
+      expect(sourceScroll.textareaScrollTop).toBeGreaterThan(0);
+      expect(sourceScroll.highlightScrollTop).toBe(sourceScroll.textareaScrollTop);
+      expect(sourceScroll.highlightContentWidth).toBeCloseTo(sourceScroll.textareaContentWidth, 1);
+
+      await instructions.fill(updated);
+      await expect(code).toHaveText('issue-refund');
+      await page.getByRole('button', { name: AGENT_EDITOR_COPY.saveAction }).click();
+      await expect(page).toHaveURL(new RegExp(`/agents/${agentId}$`));
+      const saved = await readAgent(request, agentId);
+      expect(saved.definition?.instructions).toBe(updated);
+    } finally {
+      if (created) await removeAgent(request, agentId);
+    }
+  });
+}
+
+for (const width of WIDTHS) {
+  test(`/agents/new shows the 41-word Markdown Instructions source at ${width} pixels`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/agents/new');
+    const instructions = page.getByRole('textbox', { name: AGENT_EDITOR_COPY.instructionsLabel });
+    await instructions.fill(MARKDOWN_INSTRUCTIONS_EXAMPLE);
+    const section = instructions.locator(
+      'xpath=ancestor::section[contains(@class, "cinder-form-section")]',
+    );
+    const title = section.locator('.cinder-form-section__title');
+    const meta = section.locator('.cinder-form-section__meta');
+    await instructions.scrollIntoViewIfNeeded();
+    await expect(meta).toHaveText('Markdown, 41 words');
+    await expect(page.locator('[data-markdown-source-token="heading"]')).toHaveText([
+      'Role',
+      'Rules',
+    ]);
+    await expect(page.locator('[data-markdown-source-token="code"]')).toHaveText('lookup-order');
+    await expect(meta).toBeInViewport();
+    await expect(instructions).toBeInViewport();
+    const {
+      meta: metaBox,
+      section: sectionBox,
+      title: titleBox,
+    } = await readBoxes(page, {
+      meta,
+      section,
+      title,
+    });
+    expect(metaBox.x + metaBox.width).toBeCloseTo(sectionBox.x + sectionBox.width, 1);
+    expect(metaBox.y + metaBox.height).toBeLessThanOrEqual(titleBox.y + titleBox.height + 1);
+    await captureForDesignReview(page, {
+      route: '/agents/new',
+      state: '41-word Markdown Instructions source',
+      source: 'agent-editor.spec.ts',
+    });
+  });
+}
 
 for (const width of WIDTHS) {
   test.describe(`the model field at ${width} pixels`, () => {

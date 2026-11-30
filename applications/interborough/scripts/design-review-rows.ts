@@ -314,6 +314,29 @@ export function captureManifest(resolved: ResolvedRows, only?: readonly string[]
   return { version: 2, issue: resolved.issue, captures: sorted, witnesses };
 }
 
+/** The preferred widths for design review, followed by any other width in descending order. */
+export const REVIEW_WIDTH_ORDER: readonly number[] = [1920, 1280, 768, 375];
+
+/** The manifest metadata used to order screenshots for review. */
+export type ReviewOrderEntry = {
+  readonly width: number;
+  readonly colorScheme: 'light' | 'dark';
+};
+
+/** Orders screenshots by review width, then light before dark, preserving capture order on ties. */
+export function reviewOrder<Entry extends ReviewOrderEntry>(entries: readonly Entry[]): Entry[] {
+  const rank = (width: number): number => {
+    const index = REVIEW_WIDTH_ORDER.indexOf(width);
+    return index === -1 ? REVIEW_WIDTH_ORDER.length : index;
+  };
+  return entries.toSorted(
+    (left, right) =>
+      rank(left.width) - rank(right.width) ||
+      right.width - left.width ||
+      Number(left.colorScheme === 'dark') - Number(right.colorScheme === 'dark'),
+  );
+}
+
 /** One line of the capture's `manifest.jsonl`, as far as coverage reads it. */
 export interface CapturedLine {
   readonly route?: unknown;

@@ -163,6 +163,8 @@ const CARD_RULES: readonly StackRule[] = [
     declarations:
       'border: 0; border-radius: 0; background: transparent; --_cinder-scroll-fade-color: var(--cinder-surface-canvas); inline-size: auto; max-inline-size: none; padding-inline-start: var(--cinder-space-3); margin-inline-start: calc(var(--cinder-space-3) * -1);',
   },
+  // The card form draws no frame, so it draws no page edge either (COR-2697).
+  { selectors: ['@scroll::before', '&::after'], declarations: 'content: none;' },
   // DataTable's scroll box holds the sort control above the rows, so it stacks them.
   { selectors: ['.cinder-data-table@scroll'], declarations: 'display: block;' },
   // The table draws no frame here, so it does not clip: the row tint reaches past its start.
@@ -221,10 +223,13 @@ const CARD_RULES: readonly StackRule[] = [
     selectors: ['& .cinder-table__body .cinder-table__cell > *'],
     declarations: 'min-inline-size: 0; white-space: normal;',
   },
-  // A truncating value fills what its label leaves and wraps as the full card value.
+  // An explicitly truncating value fills what its label leaves, then keeps its one-line ellipsis
+  // and keyboard tooltip. Unmarked values above still wrap as the full card value.
   {
-    selectors: ['& .cinder-table__body .cinder-table__cell > .cinder-table__cell-text'],
-    declarations: 'flex: 1 1 0; overflow: visible; text-overflow: clip; white-space: normal;',
+    selectors: [
+      '& .cinder-table__body .cinder-table__cell[data-cinder-truncate] > .cinder-table__cell-text',
+    ],
+    declarations: 'flex: 1 1 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;',
   },
   // A cell with nothing in it, and its label, are not drawn. The server marks a cell with no content
   // at all; a cell whose content rendered nothing (an `{#if}` that is false) holds only comments, so

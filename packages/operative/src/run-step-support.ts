@@ -6,6 +6,7 @@ import type { ZodType } from 'zod';
 
 import { totalAccumulatedCost } from './cost-budget';
 import {
+  accumulateReportedCost,
   accumulateRequestCost,
   accumulateUnpricedRequest,
   getModelPricing,
@@ -302,10 +303,15 @@ export function accumulateUsage(
         costEstimation.model,
         costEstimation.pricing,
       );
-      runState.cost =
-        model === undefined
-          ? accumulateUnpricedRequest(runState.cost)
-          : accumulateRequestCost(runState.cost, usage, model, costEstimation.pricing);
+      // What the provider reported replaces the estimate for this request, priced or not.
+      if (usage.reportedCost !== undefined) {
+        runState.cost = accumulateReportedCost(runState.cost, usage.reportedCost);
+      } else {
+        runState.cost =
+          model === undefined
+            ? accumulateUnpricedRequest(runState.cost)
+            : accumulateRequestCost(runState.cost, usage, model, costEstimation.pricing);
+      }
     }
     runState.totalUsage.prompt += usage.prompt;
     runState.totalUsage.completion += usage.completion;
@@ -321,6 +327,10 @@ export function accumulateUsage(
     if (usage.cacheReadTokens !== undefined) {
       runState.totalUsage.cacheReadTokens =
         (runState.totalUsage.cacheReadTokens ?? 0) + usage.cacheReadTokens;
+    }
+    if (usage.reportedCost !== undefined) {
+      runState.totalUsage.reportedCost =
+        (runState.totalUsage.reportedCost ?? 0) + usage.reportedCost;
     }
   }
   emitter?.dispatch(

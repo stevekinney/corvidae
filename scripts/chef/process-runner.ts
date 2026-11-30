@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 // Chef process runner: the one injectable seam the chef plumbing scripts use for every external
-// command (`git`, `gh`, `pgrep`, `lsof`, a repository's gate command). A script takes a `Runner`
+// command (`git`, `gh`, `pgrep`, `ps`, a repository's gate command). A script takes a `Runner`
 // and defaults to `defaultRunner`, so its tests substitute a fake and never reach a real
 // repository, host or process. The module also holds the pieces every script shares: the
 // `UsageError` that maps to exit 2, a shell-quoting helper, a small option parser, the
@@ -40,7 +40,7 @@ function definedEntries(environment: Record<string, string | undefined>): Record
 
 /**
  * The exit code and standard error of a finished process. One killed by a signal has no exit code;
- * reporting it as exit 1 with nothing on standard error made a killed `lsof` look like "no process
+ * reporting it as exit 1 with nothing on standard error made a killed probe look like "no process
  * found", so it is the shell's `128 + signal` with the signal named.
  */
 function exitStatus(result: {

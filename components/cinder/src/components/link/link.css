@@ -61,17 +61,16 @@
 
   /* The hit area takes no layout: at least 24px under a mouse and 44px under a coarse pointer
    * (WCAG 2.5.8 and 2.5.5), centred on the face. The link stacks above what follows it, so a list
-   * row drawn after it, itself positioned, never paints over the bottom of that area (COR-2329).
-   * The insets centre the area on a face smaller than it. Chromium resolves them in 1/64 pixel
-   * layout units, so the area could land one unit short (43.9844px for 44px); the minimum sizes
-   * make the promised hit area exact. */
+   * row drawn after it, itself positioned, never paints over the bottom of that area (COR-2329). */
   .cinder-link[data-variant='more']::before {
     content: '';
     position: absolute;
-    inset-block: min(0px, calc((100% - var(--_cinder-link-hit)) / 2));
+    /* The height is stated, so the hit area is exactly the hit variable (44px on a coarse pointer).
+     * Deriving it as the face less two insets left it a layout unit short in Chromium (43.9844px
+     * on a coarse pointer, COR-2809). The face still wins when it is taller than the hit area. */
+    block-size: max(100%, var(--_cinder-link-hit));
+    inset-block-start: calc(50% - max(100%, var(--_cinder-link-hit)) / 2);
     inset-inline: min(0px, calc((100% - var(--_cinder-link-hit)) / 2));
-    min-block-size: var(--_cinder-link-hit);
-    min-inline-size: var(--_cinder-link-hit);
   }
 
   @media (any-pointer: coarse) {

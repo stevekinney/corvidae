@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 
 import { readComponentSchema } from '@lostgradient/component-tooling/scripts/lib/metadata-files.ts';
+import { declarationsFor } from '@lostgradient/component-tooling/test/css.ts';
 import { requiredInstance, setupHappyDom } from '@lostgradient/testing';
 import Ajv2020 from 'ajv/dist/2020';
 
@@ -221,10 +222,15 @@ describe('PayloadInspector', () => {
       expect(container.querySelector('.cinder-payload-inspector__size')?.textContent).toBe(
         '2 fields',
       );
-      const css = readCss();
-      expect(css).toMatch(
-        /\.cinder-payload-inspector__inline\s*\{[^}]*text-overflow:\s*ellipsis[^}]*white-space:\s*nowrap/s,
-      );
+      const rule = declarationsFor(readCss(), '.cinder-payload-inspector__inline');
+      expect(rule.get('white-space')).toBe('normal');
+      expect(rule.get('overflow-wrap')).toBe('anywhere');
+      expect(rule.has('text-overflow')).toBe(false);
+      expect(rule.has('overflow')).toBe(false);
+      expect(rule.get('margin')).toBe('0');
+      expect(rule.get('max-inline-size')).toBe('100%');
+      expect(rule.get('user-select')).toBe('text');
+      expect(inline.getAttribute('title')).not.toBeNull();
     });
 
     test('the JSON view shows the raw keys and the stored values', async () => {

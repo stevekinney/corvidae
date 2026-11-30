@@ -173,12 +173,7 @@ describe('Link variant prop (COR-2329)', () => {
     const coarse = css.slice(coarseAt);
     // The pseudo-element is drawn at every pointer, sized from the hit variable.
     expect(fine).toMatch(
-      /\.cinder-link\[data-variant='more'\]::before \{[^}]*inset-block: min\(0px, calc\(\(100% - var\(--_cinder-link-hit\)\) \/ 2\)\)/,
-    );
-    // Chromium rounds the centred insets down a layout unit (43.9844px for 44px), so the area also
-    // names its size as a minimum.
-    expect(fine).toMatch(
-      /\.cinder-link\[data-variant='more'\]::before \{[^}]*min-block-size: var\(--_cinder-link-hit\);[^}]*min-inline-size: var\(--_cinder-link-hit\);/,
+      /\.cinder-link\[data-variant='more'\]::before \{[^}]*block-size: max\(100%, var\(--_cinder-link-hit\)\);[^}]*inset-block-start: calc\(50% - max\(100%, var\(--_cinder-link-hit\)\) \/ 2\)/,
     );
     expect(fine).toMatch(/--_cinder-link-hit: 1\.5rem;/);
     expect(fine).toMatch(/\.cinder-link\[data-variant='more'\] \{[^}]*z-index: 1;/);

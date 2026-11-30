@@ -2340,6 +2340,7 @@
 ["files","applications/playground/src/examples/payload-inspector/long-text.example.svelte","applications/playground/src/examples/payload-inspector/long-text.example.svelte"]
 ["files","applications/playground/src/examples/payload-inspector/many-pairs.example.svelte","applications/playground/src/examples/payload-inspector/many-pairs.example.svelte"]
 ["files","applications/playground/src/examples/payload-inspector/mixed-array.example.svelte","applications/playground/src/examples/payload-inspector/mixed-array.example.svelte"]
+["files","applications/playground/src/examples/payload-inspector/one-line-summary.example.svelte","applications/playground/src/examples/payload-inspector/one-line-summary.example.svelte"]
 ["files","applications/playground/src/examples/payload-inspector/over-the-limit.example.svelte","applications/playground/src/examples/payload-inspector/over-the-limit.example.svelte"]
 ["files","applications/playground/src/examples/payload-inspector/patch.example.svelte","applications/playground/src/examples/payload-inspector/patch.example.svelte"]
 ["files","applications/playground/src/examples/payload-inspector/secrets-by-name.example.svelte","applications/playground/src/examples/payload-inspector/secrets-by-name.example.svelte"]
