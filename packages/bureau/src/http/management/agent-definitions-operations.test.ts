@@ -1040,6 +1040,7 @@ describe('bureau.agents.catalog', () => {
     return [
       {
         ...first,
+        modelClass: 'Balanced',
         pricing: {
           inputPerMillionTokens: 3,
           outputPerMillionTokens: 15,
@@ -1063,6 +1064,7 @@ describe('bureau.agents.catalog', () => {
     const held = served.bureau.models.catalog().descriptors;
     expect(held.some((row) => row.pricing !== undefined)).toBe(true);
     expect(held.some((row) => row.endpointAmbiguous === true)).toBe(true);
+    expect(held.some((row) => row.modelClass === 'Balanced')).toBe(true);
     expect(held.some((row) => row.lifecycle === 'retired')).toBe(true);
 
     const response = await rpc(served.keyed, 'bureau.agents.catalog', {}, 'agents-reader-key');
@@ -1072,6 +1074,7 @@ describe('bureau.agents.catalog', () => {
       entries.map((entry) => `${String(entry.provider)}/${String(entry.model)}`).toSorted();
     expect(pairs(models as never)).toEqual(pairs(held));
     expect(models.length).toBe(held.length);
+    expect(models).toContainEqual(expect.objectContaining({ modelClass: 'Balanced' }));
     for (const model of models) {
       expect(Object.hasOwn(model, 'pricing')).toBe(false);
       expect(Object.hasOwn(model, 'endpointAmbiguous')).toBe(false);

@@ -1275,6 +1275,7 @@ const modelSchema = z.object({
   endpoint: z.string(),
   model: z.string(),
   aliases: z.array(z.object({ alias: z.string(), resolvesTo: z.string() })),
+  modelClass: z.string().optional(),
   lifecycle: z.enum(['preview', 'stable', 'deprecated', 'retired']),
   modalities: z.record(z.string(), modalitySupportSchema),
   mimeFamilies: z.array(z.string()),
