@@ -124,6 +124,8 @@ const PLAYWRIGHT_FAILURE = /^([^\t]+)\t.*?\s\d+\) \[[\w-]+\] › (.+?)\s*$/;
 const PLAYWRIGHT_ASSERTION = /^([^\t]+)\t.*?\s{5}Error: expect\(locator\)\..+ failed\s*$/;
 /** The locator detail immediately preceding Playwright's generic Expected diagnostic. */
 const PLAYWRIGHT_LOCATOR = /^([^\t]+)\t.*?\s{5}Locator: /;
+/** Playwright's expected detail, which immediately follows the locator at the same indentation. */
+const PLAYWRIGHT_EXPECTED = /^([^\t]+)\t.*?\s{5}Expected: /;
 /** An empty GitHub Actions message, including Turbo's empty provider-prefixed output. */
 const LOG_BLANK = /^[^\t]+\t.*?(?:\t\S+\s*|\/\/[^\s]*:\s*)$/;
 
@@ -237,9 +239,17 @@ function testEvidence(log: string): TestEvidence[] {
     const expected = BUN_EXPECTED.exec(line);
     const playwrightAssertion = PLAYWRIGHT_ASSERTION.exec(line);
     const playwrightLocator = PLAYWRIGHT_LOCATOR.exec(line);
+    const playwrightExpected = PLAYWRIGHT_EXPECTED.exec(line);
     const lineJob = line.split('\t', 1)[0] ?? '';
     const detailContext = contexts.get(lineJob);
     if (detailContext?.playwrightDetail !== undefined) {
+      if (detailContext.playwrightDetail === 'locator') {
+        if (playwrightExpected !== null) {
+          detailContext.playwrightDetail = undefined;
+          continue;
+        }
+        detailContext.playwrightDetail = undefined;
+      }
       if (LOG_BLANK.test(line)) continue;
       if (playwrightAssertion !== null && detailContext.playwrightDetail === 'heading') {
         detailContext.playwrightDetail = 'assertion';
@@ -247,10 +257,6 @@ function testEvidence(log: string): TestEvidence[] {
       }
       if (playwrightLocator !== null && detailContext.playwrightDetail === 'assertion') {
         detailContext.playwrightDetail = 'locator';
-        continue;
-      }
-      if (expected !== null && detailContext.playwrightDetail === 'locator') {
-        detailContext.playwrightDetail = undefined;
         continue;
       }
       detailContext.playwrightDetail = undefined;

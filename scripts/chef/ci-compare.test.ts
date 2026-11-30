@@ -394,6 +394,18 @@ describe('failingTests', () => {
     expect(unparseableTestJobs(log)).toEqual(new Set(['Browser']));
   });
 
+  test('keeps an Expected diagnostic unknown when it is separated from a Playwright locator', () => {
+    const log = [
+      'Browser\tUNKNOWN STEP\t2026-11-30T15:01:17Z ##[group]Run bun --bun playwright test tests/e2e/x.spec.ts',
+      'Browser\tUNKNOWN STEP\t2026-11-30T15:03:28Z   1) [chromium] › tests/e2e/x.spec.ts:9:3 › keeps its identity',
+      'Browser\tUNKNOWN STEP\t2026-11-30T15:03:28Z     Error: expect(locator).toBeVisible() failed',
+      'Browser\tUNKNOWN STEP\t2026-11-30T15:03:28Z     Locator: locator(\'[data-page="x"]\')',
+      'Browser\tUNKNOWN STEP\t2026-11-30T15:03:28Z //:ci:browser-interborough: ',
+      'Browser\tUNKNOWN STEP\t2026-11-30T15:03:28Z     Expected: visible',
+    ].join('\n');
+    expect(unparseableTestJobs(log)).toEqual(new Set(['Browser']));
+  });
+
   test('keeps a generic Expected detail unknown without a preceding Playwright failure', () => {
     const log = [
       'Browser\tUNKNOWN STEP\t2026-11-17T19:18:57Z ##[group]Run bun --bun playwright test tests/e2e/x.spec.ts',
