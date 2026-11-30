@@ -129,10 +129,20 @@ test.describe('FilterBar folds by its measured width', () => {
     await expect(bar.getByRole('searchbox')).toHaveCount(0);
     expect(await rowOverflow(bar)).toBeLessThanOrEqual(0);
 
+    // The 320px container is still in the desktop viewport. Medium deliberately wraps there so
+    // its applied filter stays reachable; it fits without horizontal overflow, so it must not
+    // narrow merely because a previous fixture treated 320px as a phone breakpoint.
     await setBarWidth(bar, 320);
+    await expect(bar).toHaveAttribute('data-cinder-layout', 'medium');
+    expect(await rowOverflow(bar)).toBeLessThanOrEqual(0);
+
+    // The phone breakpoint, rather than the desktop container width above, is the controlled
+    // responsive condition that reaches the narrow form.
+    await page.setViewportSize({ width: 375, height: 900 });
     await expect(bar).toHaveAttribute('data-cinder-layout', 'narrow');
     expect(await rowOverflow(bar)).toBeLessThanOrEqual(0);
 
+    await page.setViewportSize({ width: 2400, height: 900 });
     await setBarWidth(bar, need + 2);
     await expect(bar).toHaveAttribute('data-cinder-layout', 'wide');
     expect(await rowOverflow(bar)).toBeLessThanOrEqual(0);
