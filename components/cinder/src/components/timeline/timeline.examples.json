@@ -34,6 +34,18 @@
       "code": "<script lang=\"ts\">\n  import { Timeline } from '@lostgradient/cinder';\n\n  const entries = [\n    {\n      id: 'created',\n      datetime: '2026-05-23T14:00:00Z',\n      timestamp: '9:00 AM',\n      title: 'Deployment created',\n      tone: 'info' as const,\n    },\n    {\n      id: 'validated',\n      datetime: '2026-05-23T14:04:00Z',\n      timestamp: '9:04 AM',\n      title: 'Configuration validated',\n      tone: 'success' as const,\n    },\n    {\n      id: 'queued',\n      datetime: '2026-05-23T14:10:00Z',\n      timestamp: '9:10 AM',\n      title: 'Rollout queued',\n      tone: 'warning' as const,\n    },\n  ];\n</script>\n\n<Timeline {entries} label=\"Deployment timeline\">\n  {#snippet children(entry)}\n    {entry.title === 'Rollout queued'\n      ? 'Waiting for the current production deploy to finish.'\n      : 'Completed by the release automation.'}\n  {/snippet}\n</Timeline>\n"
     },
     {
+      "id": "long-titles",
+      "title": "Long titles and identifiers",
+      "description": "The header stays on one line with the time beside the title, which wraps in its own column; titleMonospace sets an identifier in monospace.",
+      "code": "<script lang=\"ts\">\n  import { Timeline } from '@lostgradient/cinder';\n  import type { TimelineEntry } from '@lostgradient/cinder';\n\n  const entries: TimelineEntry[] = [\n    {\n      id: 'started',\n      datetime: '2026-05-23T13:00:00Z',\n      timestamp: '8:00 AM',\n      title: 'checkout-fulfilment-2026-05-23-warehouse-eu-west-1-attempt-3',\n      titleMonospace: true,\n    },\n    {\n      id: 'done',\n      datetime: '2026-05-23T13:05:00Z',\n      timestamp: '8:05 AM',\n      title: 'Done',\n      tone: 'success',\n    },\n  ];\n</script>\n\n<Timeline {entries} label=\"Workflow chain\" />\n"
+    },
+    {
+      "id": "no-time",
+      "title": "Entries with no time",
+      "description": "An empty timestamp draws no time cell, so the title leads the header.",
+      "code": "<script lang=\"ts\">\n  import { Timeline } from '@lostgradient/cinder';\n  import type { TimelineEntry } from '@lostgradient/cinder';\n\n  const entries: TimelineEntry[] = [\n    {\n      id: 'activity',\n      datetime: '',\n      timestamp: '',\n      title: 'Activity charge-card failed',\n      tone: 'error',\n    },\n    {\n      id: 'workflow',\n      datetime: '',\n      timestamp: '',\n      title: 'Workflow checkout failed',\n      tone: 'error',\n    },\n  ];\n</script>\n\n<Timeline {entries} label=\"Failure layers\" />\n"
+    },
+    {
       "id": "upcoming-and-past",
       "title": "Upcoming and past runs",
       "description": "The list variant with hollow pending rings, a Skip action on each upcoming run, the Now marker, the missed runs once as a collapsed amber band below it, and a separator where daylight saving time ended.",

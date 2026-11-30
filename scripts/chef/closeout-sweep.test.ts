@@ -12,8 +12,8 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { type ProcessPathsReader, ProcessPathsUnavailable } from '../process-paths.ts';
 import { pruneScratch } from './closeout-sweep.ts';
-import type { Runner } from './process-runner.ts';
 
 const DAY = 86_400_000;
 const NOW = Date.parse('2026-11-26T12:00:00Z');
@@ -42,16 +42,16 @@ function scratchDirectory(name: string, ageDays: number, nested = 'logs/run.log'
   return directory;
 }
 
-/** `lsof` answering that the given directories are some process's working directory. */
-function lsofHolding(...directories: string[]): Runner {
-  return (command) =>
-    command[0] === 'lsof'
-      ? {
-          code: 0,
-          stdout: directories.map((path, index) => `p${index + 100}\ncsh\nn${path}`).join('\n'),
-          stderr: '',
-        }
-      : { code: 1, stdout: '', stderr: `unexpected ${command.join(' ')}` };
+/** A process listing in which the given directories are some process's working directory. */
+function workingIn(...directories: string[]): ProcessPathsReader {
+  return () =>
+    directories.map((path, index) => ({
+      pid: index + 100,
+      parent: 1,
+      command: 'sh',
+      workingDirectory: path,
+      heldPaths: [],
+    }));
 }
 
 /** The state chef keeps beside its scratch, which no prune may touch. */
@@ -76,7 +76,12 @@ function writeState() {
 describe('pruneScratch', () => {
   test('removes scratch directories idle past the retention window', () => {
     const old = scratchDirectory('COR-1-aaaa', 10);
-    const result = pruneScratch({ checkout, retentionDays: 7, now: NOW, runner: lsofHolding() });
+    const result = pruneScratch({
+      checkout,
+      retentionDays: 7,
+      now: NOW,
+      readProcessPaths: workingIn(),
+    });
     expect(result.removed).toEqual([old]);
     expect(existsSync(old)).toBe(false);
   });
@@ -86,7 +91,12 @@ describe('pruneScratch', () => {
     const deep = join(directory, 'node_modules', 'a', 'b', 'fresh.txt');
     mkdirSync(join(deep, '..'), { recursive: true });
     writeFileSync(deep, 'new\n');
-    const result = pruneScratch({ checkout, retentionDays: 7, now: NOW, runner: lsofHolding() });
+    const result = pruneScratch({
+      checkout,
+      retentionDays: 7,
+      now: NOW,
+      readProcessPaths: workingIn(),
+    });
     expect(result.removed).toEqual([]);
     expect(result.kept).toContainEqual({ path: directory, reason: 'used within 7 days' });
     expect(existsSync(directory)).toBe(true);
@@ -98,7 +108,7 @@ describe('pruneScratch', () => {
       checkout,
       retentionDays: 7,
       now: NOW,
-      runner: lsofHolding(join(directory, 'logs')),
+      readProcessPaths: workingIn(join(directory, 'logs')),
     });
     expect(result.kept).toContainEqual({ path: directory, reason: 'a live process works in it' });
     expect(existsSync(directory)).toBe(true);
@@ -106,10 +116,17 @@ describe('pruneScratch', () => {
 
   test('keeps everything when processes cannot be checked', () => {
     const directory = scratchDirectory('COR-4-dddd', 30);
-    const failing: Runner = () => ({ code: 1, stdout: '', stderr: 'lsof failed' });
-    const result = pruneScratch({ checkout, retentionDays: 7, now: NOW, runner: failing });
+    const failing: ProcessPathsReader = () => {
+      throw new ProcessPathsUnavailable('cannot read /proc: ENOENT');
+    };
+    const result = pruneScratch({
+      checkout,
+      retentionDays: 7,
+      now: NOW,
+      readProcessPaths: failing,
+    });
     expect(result.removed).toEqual([]);
-    expect(result.notes[0]).toContain('processes could not be checked');
+    expect(result.notes[0]).toContain('processes could not be checked (cannot read /proc');
     expect(existsSync(directory)).toBe(true);
   });
 
@@ -119,7 +136,7 @@ describe('pruneScratch', () => {
       checkout,
       retentionDays: 7,
       now: NOW,
-      runner: lsofHolding(),
+      readProcessPaths: workingIn(),
       dryRun: true,
     });
     expect(result.removed).toEqual([old]);
@@ -129,7 +146,7 @@ describe('pruneScratch', () => {
   test('never touches chef state outside the scratch directory, however old', () => {
     const chef = writeState();
     scratchDirectory('COR-6-ffff', 10);
-    pruneScratch({ checkout, retentionDays: 7, now: NOW, runner: lsofHolding() });
+    pruneScratch({ checkout, retentionDays: 7, now: NOW, readProcessPaths: workingIn() });
     for (const path of [
       'execution-state/execution-state.json',
       'execution-state/reports/old.json',
@@ -143,7 +160,12 @@ describe('pruneScratch', () => {
 
   test('a missing scratch directory is nothing to prune', () => {
     rmSync(scratch, { recursive: true });
-    const result = pruneScratch({ checkout, retentionDays: 7, now: NOW, runner: lsofHolding() });
+    const result = pruneScratch({
+      checkout,
+      retentionDays: 7,
+      now: NOW,
+      readProcessPaths: workingIn(),
+    });
     expect(result).toEqual({ removed: [], kept: [], notes: [] });
   });
 
@@ -156,7 +178,12 @@ describe('pruneScratch', () => {
     const at = new Date(NOW - 10 * DAY);
     lutimesSync(join(directory, 'link'), at, at);
     utimesSync(directory, at, at);
-    const result = pruneScratch({ checkout, retentionDays: 7, now: NOW, runner: lsofHolding() });
+    const result = pruneScratch({
+      checkout,
+      retentionDays: 7,
+      now: NOW,
+      readProcessPaths: workingIn(),
+    });
     expect(result.removed).toEqual([directory]);
     expect(existsSync(join(outside, 'fresh.txt'))).toBe(true);
   });

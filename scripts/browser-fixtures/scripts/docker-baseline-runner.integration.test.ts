@@ -320,12 +320,20 @@ describe('container command and run arguments', () => {
     ).toEqual({
       source: 'abc',
       acceptBehaviouralFailures: true,
+      applyBelowThreshold: false,
       forwarded: ['--grep', 'x'],
+    });
+    expect(parseWrapperArguments(['--apply-below-threshold', '--shard=1/6'])).toEqual({
+      source: 'HEAD',
+      acceptBehaviouralFailures: false,
+      applyBelowThreshold: true,
+      forwarded: ['--shard=1/6'],
     });
     expect(parseWrapperArguments(['--source=def']).source).toBe('def');
     expect(parseWrapperArguments([])).toEqual({
       source: 'HEAD',
       acceptBehaviouralFailures: false,
+      applyBelowThreshold: false,
       forwarded: [],
     });
   });

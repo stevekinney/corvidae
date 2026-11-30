@@ -424,14 +424,18 @@ export async function applyBaselines(
 export function parseWrapperArguments(dockerArguments: readonly string[]): {
   source: string;
   acceptBehaviouralFailures: boolean;
+  /** Also apply renders whose pixels moved below the comparison threshold (COR-2697). */
+  applyBelowThreshold: boolean;
   forwarded: string[];
 } {
   let source = 'HEAD';
   let acceptBehaviouralFailures = false;
+  let applyBelowThreshold = false;
   const forwarded: string[] = [];
   for (let index = 0; index < dockerArguments.length; index += 1) {
     const argument = dockerArguments[index] ?? '';
     if (argument === '--accept-behavioural-failures') acceptBehaviouralFailures = true;
+    else if (argument === '--apply-below-threshold') applyBelowThreshold = true;
     else if (argument === '--source') {
       const value = dockerArguments[index + 1];
       if (value === undefined) throw new Error('--source needs a commit reference.');
@@ -440,5 +444,5 @@ export function parseWrapperArguments(dockerArguments: readonly string[]): {
     } else if (argument.startsWith('--source=')) source = argument.slice('--source='.length);
     else forwarded.push(argument);
   }
-  return { source, acceptBehaviouralFailures, forwarded };
+  return { source, acceptBehaviouralFailures, applyBelowThreshold, forwarded };
 }

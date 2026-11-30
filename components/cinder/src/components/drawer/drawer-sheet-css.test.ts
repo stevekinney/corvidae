@@ -222,4 +222,22 @@ describe('GroupedList labels in a drawer (COR-2768)', () => {
       ),
     ).toBe('0');
   });
+
+  // The white light page (COR-2697) gives a GroupedList group a page hairline. A modal drawer is the
+  // surface, not the page, so the group draws no hairline there and stays invisible, which is what
+  // lets its labels line up with the row text above (owner decision, 2026-11-28).
+  test('a modal drawer body turns off the GroupedList group edge', () => {
+    expect(declared('.cinder-drawer__body', '--_cinder-grouped-list-group-edge')).toBe(
+      'transparent',
+    );
+  });
+
+  test('a non-modal drawer body, whose group shows, gives the group the page hairline back', () => {
+    expect(
+      declared(
+        ".cinder-drawer[data-cinder-modal='false'] .cinder-drawer__body",
+        '--_cinder-grouped-list-group-edge',
+      ),
+    ).toBe('var(--_cinder-page-edge)');
+  });
 });

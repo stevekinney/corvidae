@@ -15,7 +15,7 @@ import type {
 export type TimelineItemProps = Omit<HTMLAttributes<HTMLLIElement>, 'class' | 'children'> & {
   /** Machine-readable ISO datetime rendered into `<time datetime>`. */
   datetime: string;
-  /** Visible timestamp label rendered inside `<time>`. */
+  /** Visible timestamp label rendered inside `<time>`. An empty `timestamp` draws no time cell on an `event`. */
   timestamp: string;
   /** Visible event title. */
   title: string;
@@ -35,6 +35,8 @@ export type TimelineItemProps = Omit<HTMLAttributes<HTMLLIElement>, 'class' | 'c
   duration?: string | undefined;
   /** For an `event`: draws the timestamp struck through. @default false */
   struck?: boolean | undefined;
+  /** For an `event`: sets the title in the monospace family, for an identifier. @default false */
+  titleMonospace?: boolean | undefined;
   /** For an `event`: draws no marker, so the row starts at the inline start. @default false */
   plain?: boolean | undefined;
   /** For a `band`: the text of the button that opens it. @default "Show" */
@@ -69,7 +71,7 @@ export type TimelineItemProps = Omit<HTMLAttributes<HTMLLIElement>, 'class' | 'c
 export interface TimelineItemSchemaProps {
   /** Machine-readable ISO datetime rendered into `<time datetime>`. */
   datetime: string;
-  /** Visible timestamp label rendered inside `<time>`. */
+  /** Visible timestamp label rendered inside `<time>`. An empty `timestamp` draws no time cell on an `event`. */
   timestamp: string;
   /** Visible event title. */
   title: string;
@@ -89,6 +91,8 @@ export interface TimelineItemSchemaProps {
   duration?: string | undefined;
   /** For an `event`: draws the timestamp struck through. @default false */
   struck?: boolean | undefined;
+  /** For an `event`: sets the title in the monospace family, for an identifier. @default false */
+  titleMonospace?: boolean | undefined;
   /** For an `event`: draws no marker, so the row starts at the inline start. @default false */
   plain?: boolean | undefined;
   /** For a `band`: the text of the button that opens it. @default "Show" */

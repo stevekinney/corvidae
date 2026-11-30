@@ -455,6 +455,17 @@ export interface AuditTrail {
     strict?: boolean | undefined;
   }): Promise<void>;
   /**
+   * Records a deduplicated fact and says whether this caller committed it.
+   * A peer that lost the storage fence must not publish a second live event.
+   */
+  recordOnce?(entry: {
+    runId: string;
+    type: string;
+    detail: unknown;
+    principal?: string;
+    dedupeKey: string;
+  }): Promise<boolean>;
+  /**
    * AB-388: delete every durable record whose `timestampMs` is strictly
    * before `cutoffMs`, EXCEPT one whose `runId` satisfies
    * `pruneOptions.protectRunId` (if supplied) — see that option's own doc
@@ -1505,7 +1516,7 @@ export function createAuditTrail<D extends AgentDefinitions = AgentDefinitions>(
     markerKey: string | undefined,
     attemptsRemaining: number,
     fenced = true,
-  ): Promise<void> {
+  ): Promise<boolean> {
     const built = buildRecord(await reserveSequence(store));
     const attemptRecord = fenced
       ? built
@@ -1527,17 +1538,16 @@ export function createAuditTrail<D extends AgentDefinitions = AgentDefinitions>(
         ]
       : [{ type: 'set' as const, key: attemptKey, value: JSON.stringify(attemptRecord) }];
     const committed = await store.conditionalBatch(preconditions, operations);
-    if (committed) return;
+    if (committed) return true;
     // `committed === false` — distinguish WHICH precondition failed: the
     // marker (benign — this exact fact was already recorded, by this call
     // or a peer's) or the key (a collision with an UNRELATED record,
     // needing a fresh key). Writes with no marker have only the key
     // precondition, so any failure here is always a key collision.
-    if (markerKey && (await store.has(markerKey))) return;
+    if (markerKey && (await store.has(markerKey))) return false;
     // The run's content was purged: the entry is written redacted instead.
     if (fenced && (await store.has(runTombstoneKey(attemptRecord.runId)))) {
-      await attemptKeyFencedWrite(store, buildRecord, markerKey, attemptsRemaining, false);
-      return;
+      return attemptKeyFencedWrite(store, buildRecord, markerKey, attemptsRemaining, false);
     }
     if (attemptsRemaining <= 0) {
       const target = markerKey
@@ -1547,7 +1557,7 @@ export function createAuditTrail<D extends AgentDefinitions = AgentDefinitions>(
         `[audit-trail] Exhausted retries resolving an audit-record key collision for ${target}.`,
       );
     }
-    await attemptKeyFencedWrite(store, buildRecord, markerKey, attemptsRemaining - 1, fenced);
+    return attemptKeyFencedWrite(store, buildRecord, markerKey, attemptsRemaining - 1, fenced);
   }
 
   // Subscribe to the bureau's action stream. The bureau re-emits every
@@ -1588,14 +1598,16 @@ export function createAuditTrail<D extends AgentDefinitions = AgentDefinitions>(
     // writer in this file (see `attemptKeyFencedWrite`'s own doc comment) —
     // this was the last remaining plain `kv.set` write.
     trackWrite(
-      attemptKeyFencedWrite(store, buildRecord, undefined, 3).catch((error: unknown) => {
-        diagnose({
-          level: 'error',
-          scope: 'audit-trail',
-          message: `[audit-trail] Failed to persist the "${action.type}" audit record for run "${action.runId}":`,
-          cause: error,
-        });
-      }),
+      attemptKeyFencedWrite(store, buildRecord, undefined, 3)
+        .then(() => undefined)
+        .catch((error: unknown) => {
+          diagnose({
+            level: 'error',
+            scope: 'audit-trail',
+            message: `[audit-trail] Failed to persist the "${action.type}" audit record for run "${action.runId}":`,
+            cause: error,
+          });
+        }),
       action.runId,
     );
   };
@@ -1665,8 +1677,8 @@ export function createAuditTrail<D extends AgentDefinitions = AgentDefinitions>(
       timestampMs?: number | undefined;
       dedupeKey?: string | undefined;
     },
-  ): Promise<void> {
-    if (!kv) return Promise.resolve();
+  ): Promise<boolean> {
+    if (!kv) return Promise.resolve(true);
     // Narrowed once, right after the guard above, so every call below
     // keeps `kv` typed non-null without repeating the check. `attemptKeyFencedWrite`
     // (defined once, above, shared with the action-stream listener) takes
@@ -1702,7 +1714,7 @@ export function createAuditTrail<D extends AgentDefinitions = AgentDefinitions>(
           ),
         );
       }
-      return Promise.resolve();
+      return Promise.resolve(false);
     }
 
     // AB-388: `writeOptions.timestampMs` lets the schedule-definition and
@@ -1736,7 +1748,7 @@ export function createAuditTrail<D extends AgentDefinitions = AgentDefinitions>(
         return Promise.reject(new Error(message));
       }
       diagnose({ level: 'error', scope: 'audit-trail', message });
-      return Promise.resolve();
+      return Promise.resolve(false);
     }
     const buildRecord = (sequence: number): AuditRecord => ({
       timestamp: new Date(timestampMs).toISOString(),
@@ -1833,13 +1845,17 @@ export function createAuditTrail<D extends AgentDefinitions = AgentDefinitions>(
         message: `[audit-trail] Failed to persist the "${entry.type}" audit record for run "${entry.runId}":`,
         cause: error,
       });
+      return false;
     });
     // Tracked (AB-207) in addition to being returned: a caller that does not
     // await the result must not strand this write past `dispose()`. Also
     // tracked by `entry.runId` (AB-228) so a `query({ runId: entry.runId })`
     // immediately following this write observes it without waiting on any
     // OTHER owner's in-flight write.
-    trackWrite(observedWrite, entry.runId);
+    trackWrite(
+      observedWrite.then(() => undefined),
+      entry.runId,
+    );
 
     if (writeOptions?.strict) {
       return rawWrite.catch((error: unknown) => {
@@ -2821,6 +2837,16 @@ export function createAuditTrail<D extends AgentDefinitions = AgentDefinitions>(
         dedupeKey: entry.dedupeKey,
         ...(entry.strict === true ? { strict: true } : {}),
       });
+    },
+
+    recordOnce(entry: {
+      runId: string;
+      type: string;
+      detail: unknown;
+      principal?: string;
+      dedupeKey: string;
+    }): Promise<boolean> {
+      return writeOutOfBandRecord(entry, { dedupeKey: entry.dedupeKey });
     },
 
     prune(

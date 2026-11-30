@@ -287,8 +287,21 @@ describe('applying a CI refresh (COR-2856)', () => {
     expect(result.run.componentScope).toBe('all');
     expect(result.run.forwarded).toEqual([]);
     expect(result.run.acceptBehaviouralFailures).toBe(true);
+    expect(result.run.applyBelowThreshold).toBe(false);
     expect(result.run.sha).toBe(SHA);
     expect(result.run.results?.executed).toBe(2);
+  });
+
+  it('carries --apply-below-threshold into the run, as a local refresh does (COR-2697)', async () => {
+    const artifact = await mergedArtifact();
+    const result = appliedRunFromArtifact(artifact, {
+      head: SHA,
+      accept: false,
+      applyBelowThreshold: true,
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.run.applyBelowThreshold).toBe(true);
   });
 
   it('applies changed baselines and deletes genuine orphans, as a local full refresh does', async () => {

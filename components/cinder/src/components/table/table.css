@@ -80,10 +80,49 @@
     --_cinder-scroll-fade-color: var(--cinder-surface-raised);
   }
 
+  /* The page hairline parts a framed table from the white light page; transparent in dark. The frame
+   * is a scroll box, so an overlay inside it would scroll with the columns, an outline is painted
+   * under the rows and the opaque scroll fade, and its `::after` is the fade. So the edge is a sticky
+   * `::before` the full width of the box: its negative end margin gives it no room in the flex row,
+   * `inset-inline: 0` pins it to both ends so it never scrolls, and its z-index lifts it over the rows
+   * and the fade. A table with no scroll box draws it on its own `::after` (COR-2697). */
+  .cinder-table-scroll:not([data-cinder-frameless])::before {
+    content: '';
+    flex: none;
+    align-self: stretch;
+    position: sticky;
+    inset-inline: 0;
+    z-index: 2;
+    inline-size: 100%;
+    margin-inline-end: -100%;
+    border: var(--cinder-border-width) solid var(--_cinder-page-edge);
+    border-radius: inherit;
+    pointer-events: none;
+  }
+
+  .cinder-table:not(.cinder-table-scroll > .cinder-table, [data-cinder-frameless]) {
+    position: relative;
+  }
+
+  .cinder-table:not(.cinder-table-scroll > .cinder-table, [data-cinder-frameless])::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    border: var(--cinder-border-width) solid var(--_cinder-page-edge);
+    border-radius: inherit;
+    pointer-events: none;
+  }
+
   @media (forced-colors: active) {
     .cinder-table-scroll:not([data-cinder-frameless]),
     .cinder-table:not(.cinder-table-scroll > .cinder-table, [data-cinder-frameless]) {
       border: 1px solid CanvasText;
+    }
+
+    .cinder-table-scroll:not([data-cinder-frameless])::before,
+    .cinder-table:not(.cinder-table-scroll > .cinder-table, [data-cinder-frameless])::after {
+      content: none;
     }
   }
 
@@ -117,6 +156,14 @@
   .cinder-card[data-cinder-variant='card']
     .cinder-table:not(.cinder-table-scroll > .cinder-table, [data-cinder-frameless]) {
     border: var(--cinder-border-width) solid var(--cinder-border-muted);
+  }
+
+  /* The card is the surface here, so the table draws no page edge over its own border. */
+  .cinder-card[data-cinder-variant='card']
+    .cinder-table-scroll:not([data-cinder-frameless])::before,
+  .cinder-card[data-cinder-variant='card']
+    .cinder-table:not(.cinder-table-scroll > .cinder-table, [data-cinder-frameless])::after {
+    content: none;
   }
 
   .cinder-table-scroll > .cinder-table {
@@ -1325,6 +1372,21 @@
       padding-inline-start: var(--cinder-space-3);
       margin-inline-start: calc(var(--cinder-space-3) * -1);
     }
+    .cinder-table-scroll:has(> .cinder-table[data-cinder-fit]:not([data-cinder-stack-below])):not(
+        :has(
+          > .cinder-table
+            > .cinder-table__body
+            > .cinder-table__row
+            > .cinder-table__cell[data-cinder-controls='']
+        )
+      )::before,
+    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):not(
+        :has(
+          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+        )
+      )::after {
+      content: none;
+    }
     .cinder-data-table.cinder-table-scroll:has(
         > .cinder-table[data-cinder-fit]:not([data-cinder-stack-below])
       ):not(
@@ -2395,6 +2457,21 @@
       max-inline-size: none;
       padding-inline-start: var(--cinder-space-3);
       margin-inline-start: calc(var(--cinder-space-3) * -1);
+    }
+    .cinder-table-scroll:has(> .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']):not(
+        :has(
+          > .cinder-table
+            > .cinder-table__body
+            > .cinder-table__row
+            > .cinder-table__cell[data-cinder-controls='']
+        )
+      )::before,
+    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:not(
+        :has(
+          > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls='']
+        )
+      )::after {
+      content: none;
     }
     .cinder-data-table.cinder-table-scroll:has(
         > .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']

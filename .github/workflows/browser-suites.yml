@@ -1,5 +1,6 @@
-# The two Playwright browser suites (COR-2411), called by `main.yml` on every push to `main` and by
-# `pull-request.yml` when a pull request's changes reach them. A failing case fails the job.
+# The two Playwright browser suites (COR-2411), called by `main.yml` in its nightly run (and a Chef
+# candidate dispatch), never on a pull request or a push (owner decision, 2026-11-29: pre-1.0
+# software runs its heavy suites nightly). A failing case fails the job.
 #
 # The Chromium fixture suite (`scripts/browser-fixtures`) compares screenshots (`CINDER_VISUAL_DIFF=block`)
 # against the committed Linux baselines, which reproduce only on the renderer that wrote them: native

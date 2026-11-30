@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from 'bun:test';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -8,7 +8,7 @@ import { createDeliveryVerificationFixture } from './delivery-verification.test-
 import { loadDeliveryVerification } from './delivery-verification.ts';
 import { SWEEP_CATEGORIES } from './design-coverage.ts';
 import { designDigest, designFingerprint } from './design-exclusions.ts';
-import { run as recordVerdict } from './design-verdict.ts';
+import { designVerdictPath, run as recordVerdict } from './design-verdict.ts';
 import { changedAnswer, jobsAnswer, runsAnswer } from './landing-evidence.test-support.ts';
 import { validateLandingEvidence } from './landing-evidence.ts';
 import type { Runner } from './process-runner.ts';
@@ -207,6 +207,84 @@ test('keeps pinned, failed, incomplete, and wrong-tree evidence blocking', async
       '0'.repeat(40),
     ),
   ).toContain('has not finished');
+});
+
+// spawn-free: an in-process Runner and CI provider supply all Git and GitHub observations.
+test('an interface change with passing rows still needs any present comparison to pass', async () => {
+  const { request, state } = loadDeliveryVerification(fixture.verification, fixture.dependencies);
+  const interfaceFile = ['components/cinder/src/button.ts'];
+  const rows = join(directory, 'comparison-rows');
+  const report = join(directory, 'comparison-report');
+  const screens = join(directory, 'comparison-screens');
+  const path = designVerdictPath(state.stateDirectory, request.revision);
+  const marker = path.replace(/\.verdicts$/, '.comparison.json');
+  const staging = join(
+    state.stateDirectory,
+    'design-verdicts',
+    `.${request.revision}.comparison-staging`,
+  );
+  writeFileSync(rows, 'row | matches |\r\n');
+  writeFileSync(
+    report,
+    JSON.stringify({
+      beforeSha: request.base,
+      afterSha: request.revision,
+      counts: { unchanged: 0, changed: 1, added: 0, removed: 0, resized: 0 },
+      screens: [{ viewport: 'button', status: 'changed' }],
+    }),
+  );
+  const flags = [
+    'record',
+    '--head',
+    request.revision,
+    '--file',
+    rows,
+    '--state-directory',
+    state.stateDirectory,
+    '--capture-diff',
+    report,
+    '--capture-screens',
+    screens,
+  ];
+  try {
+    for (const word of ['regressed', 'unsure']) {
+      writeFileSync(screens, `button | ${word} | See changed spacing\n`);
+      expect(recordVerdict(flags).code).toBe(0);
+      expect(readFileSync(path)).toEqual(readFileSync(rows));
+      expect(await evidence(interfaceFile, undefined)).toContain(
+        'design comparison blocks landing',
+      );
+      const blocking = readFileSync(marker, 'utf8');
+      writeFileSync(marker, blocking.replace('"pass": false', '"pass": true'));
+      expect(await evidence(interfaceFile, undefined)).toContain('invalid design comparison');
+    }
+
+    writeFileSync(screens, 'button | same |\n');
+    expect(recordVerdict(flags).code).toBe(0);
+    expect(await evidence(interfaceFile, undefined)).toBeUndefined();
+    const valid = readFileSync(marker, 'utf8');
+    for (const invalid of [
+      '{',
+      JSON.stringify({ head: request.revision, pass: true }),
+      valid.replace(request.revision, 'd'.repeat(40)),
+    ]) {
+      writeFileSync(marker, invalid);
+      expect(await evidence(interfaceFile, undefined)).toContain('invalid design comparison');
+    }
+
+    writeFileSync(marker, valid);
+    mkdirSync(staging);
+    expect(await evidence(interfaceFile, undefined)).toContain(
+      'design evidence is being published',
+    );
+    // The marker may already have been removed while the writer is replacing inputs.
+    rmSync(marker);
+    expect(await evidence(interfaceFile, undefined)).toContain(
+      'design evidence is being published',
+    );
+  } finally {
+    rmSync(join(state.stateDirectory, 'design-verdicts'), { recursive: true, force: true });
+  }
 });
 
 // spawn-free: an in-process Runner and CI provider supply all Git and GitHub observations.

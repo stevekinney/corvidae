@@ -481,8 +481,6 @@ scenarios.describe('prepare', () => {
           static: 'success',
           workspaces: 'success',
           tests: 'success',
-          'browser-selection': 'success',
-          browser: 'not-applicable',
         },
         receiptTestFiles: [observed],
         jobs: ['Evidence aggregate'],
@@ -572,7 +570,19 @@ scenarios.describe('prepare', () => {
         prepare({ ...setup.options, sourceCriteria: invalid }, setup.dependencies),
       );
       expect(String(invalidError)).toContain('--source-criteria must bind every accepted member');
+      const active = { state: 'pending' as const, id: automatic.id, attempt: automatic.attempt };
+      setup.dependencies.provider.findAutomaticPullRequestRuns = async () => [active];
+      const activeError = await rejectionOf(
+        prepare({ ...setup.options, waitMinutes: 0 }, setup.dependencies),
+      );
+      expect(String(activeError)).toContain('automatic pull-request run 77 is still active');
+      expect(setup.dispatched).toEqual([]);
+
+      let automaticReads = 0;
+      setup.dependencies.provider.findAutomaticPullRequestRuns = async () =>
+        automaticReads++ === 0 ? [active] : [automatic];
       const result = await setup.prepared();
+      expect(setup.waits).toEqual([10_000]);
       const request = readDeliveryRequest(result.file, result.digest);
       expect(result.dispatched).toBe(false);
       expect(setup.dispatched).toEqual([]);

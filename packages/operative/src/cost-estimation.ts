@@ -41,6 +41,11 @@ export interface CostEstimate {
   cacheWriteCost: number;
   /** Cost attributed to `usage.cacheReadTokens`. `0` when absent or unpriced. */
   cacheReadCost: number;
+  /**
+   * What providers reported the run's requests cost, in US dollars, present only when one did. It
+   * is in `totalCost` beside the estimated components, and those requests add nothing to them.
+   */
+  reportedCost?: number | undefined;
   totalCost: number;
   model: string;
   usage: TokenUsage;
@@ -55,6 +60,12 @@ export interface AccumulatedCost {
   completionCost: number;
   cacheWriteCost: number;
   cacheReadCost: number;
+  /**
+   * The sum of what providers reported their requests cost, in US dollars, present only once a
+   * request reported one. Such a request adds exactly that amount here and nothing to the four
+   * estimated components.
+   */
+  reportedCost?: number | undefined;
   /**
    * `true` once a request ran on a switched model with no price. Its cost is unknown and is not in
    * these figures (it is never counted at another model's rate), and a run whose figures are all
@@ -215,6 +226,27 @@ export function accumulateRequestCost(
     completionCost: (current?.completionCost ?? 0) + request.completionCost,
     cacheWriteCost: (current?.cacheWriteCost ?? 0) + request.cacheWriteCost,
     cacheReadCost: (current?.cacheReadCost ?? 0) + request.cacheReadCost,
+    ...(current?.reportedCost === undefined ? {} : { reportedCost: current.reportedCost }),
+    ...(current?.unpriced === true ? { unpriced: true as const } : {}),
+  };
+}
+
+/**
+ * Add the cost a provider reported for one request to a run's {@link AccumulatedCost}: exactly
+ * that amount in the `reportedCost` bucket and nothing in the estimated components, whether or not
+ * the request's model has a price. It never marks the run unpriced (the request's cost is known),
+ * and keeps a mark an earlier request left.
+ */
+export function accumulateReportedCost(
+  current: AccumulatedCost | undefined,
+  reportedCost: number,
+): AccumulatedCost {
+  return {
+    promptCost: current?.promptCost ?? 0,
+    completionCost: current?.completionCost ?? 0,
+    cacheWriteCost: current?.cacheWriteCost ?? 0,
+    cacheReadCost: current?.cacheReadCost ?? 0,
+    reportedCost: (current?.reportedCost ?? 0) + reportedCost,
     ...(current?.unpriced === true ? { unpriced: true as const } : {}),
   };
 }
@@ -231,6 +263,7 @@ export function accumulateUnpricedRequest(current: AccumulatedCost | undefined):
     completionCost: current?.completionCost ?? 0,
     cacheWriteCost: current?.cacheWriteCost ?? 0,
     cacheReadCost: current?.cacheReadCost ?? 0,
+    ...(current?.reportedCost === undefined ? {} : { reportedCost: current.reportedCost }),
     unpriced: true,
   };
 }
@@ -243,6 +276,14 @@ export function reportedAccumulatedCost(
   cost: AccumulatedCost | undefined,
 ): AccumulatedCost | undefined {
   if (cost === undefined) return undefined;
-  const known = cost.promptCost + cost.completionCost + cost.cacheWriteCost + cost.cacheReadCost;
-  return cost.unpriced === true && known === 0 ? undefined : cost;
+  const known =
+    cost.promptCost +
+    cost.completionCost +
+    cost.cacheWriteCost +
+    cost.cacheReadCost +
+    (cost.reportedCost ?? 0);
+  // A reported amount is a known cost even when it is `0`.
+  return cost.unpriced === true && known === 0 && cost.reportedCost === undefined
+    ? undefined
+    : cost;
 }

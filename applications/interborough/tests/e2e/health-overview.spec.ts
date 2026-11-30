@@ -552,7 +552,7 @@ test.describe('the sample world', () => {
       }
     });
 
-    test('the Storage tab stays selected after responsive tab measurement, warns without inventing a capacity, and scrolls its table inside its own box', async ({
+    test('the Storage tab stays selected after responsive tab measurement, warns without inventing a capacity, and fits its table in its own box', async ({
       page,
       checkA11y,
     }) => {
@@ -589,7 +589,7 @@ test.describe('the sample world', () => {
         expect(Math.max(...heights)).toBeGreaterThanOrEqual(44);
       }
 
-      // 06p: the columns, the absolute times, and the table in its own box with no sideways page scroll.
+      // 06p: the columns, the absolute times, and the table fitting its own box with no sideways page scroll.
       await expect(main.locator('.cinder-data-table thead th')).toHaveText([
         'Key',
         'Group',
@@ -599,17 +599,18 @@ test.describe('the sample world', () => {
       await expect(main.locator('.cinder-data-table tbody tr td:nth-child(4)').first()).toHaveText(
         /^(Today|Yesterday|[A-Z][a-z]{2} [A-Z][a-z]{2} \d{1,2}), \d{1,2}:\d{2} (AM|PM)$/,
       );
-      // The table's own box is the bordered box of Cinder's list and detail, which the table fills edge to edge.
+      // The fitted phone table (COR-2809, 5ec81a7318) is a flat list of rows that fit their own
+      // box: it never scrolls sideways, and ListDetail's desktop frame is dropped around it.
       const scroller = main.locator('.cinder-table-scroll');
       await expect(scroller).toBeVisible();
       const overflowing = await scroller.evaluate(
         (element) => element.scrollWidth > element.clientWidth,
       );
-      expect(overflowing).toBe(true);
+      expect(overflowing).toBe(false);
       const box = await main
         .locator('.cinder-list-detail')
         .evaluate((element) => getComputedStyle(element).borderTopWidth);
-      expect(box).not.toBe('0px');
+      expect(box).toBe('0px');
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
         true,
       );

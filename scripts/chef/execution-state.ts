@@ -614,6 +614,11 @@ export async function registerDeliveryApproval(
   authority: Authority,
   operationId: string,
   approval: ApprovedDeliveryBinding,
+  /**
+   * The request digest of the approval this one replaces, before any provider outcome: a red run
+   * is accepted as shared with `main` only after its first approval (`shared-failures.ts`).
+   */
+  replaces?: string,
 ): Promise<void> {
   const approved = structuredClone(approval);
   const originalAuthority = { ...authority };
@@ -627,7 +632,12 @@ export async function registerDeliveryApproval(
       operation.action !== approved.action
     )
       throw new ExecutionStateError(`Operation ${operationId} does not match its approved action.`);
-    if (operation.approval !== undefined)
+    if (
+      operation.approval !== undefined &&
+      (replaces === undefined ||
+        operation.approval.requestDigest !== replaces ||
+        operation.outcome !== 'intent')
+    )
       throw new ExecutionStateError(`Operation ${operationId} already has delivery approval.`);
     operation.approval = approved;
   });

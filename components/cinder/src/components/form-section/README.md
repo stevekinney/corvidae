@@ -70,6 +70,7 @@ A section with no children draws its heading and description alone, for a list t
 | `heading` | `string` | no | — | Heading text rendered as `<h{level}>`. |
 | `headingLevel` | `2` \| `3` \| `4` \| `5` \| `6` | no | — | Heading level. Default 2. |
 | `meta` | `string` | no | — | A short muted note beside the heading, on its baseline ("Read with every chat", "3 of 9"). It says what the section is for or how much is in it; a sentence of guidance is the `description`. |
+| `metaAlign` | `"inline"` \| `"end"` | no | — | Places a short count or format note at the title row's end edge. The default keeps a note directly after its heading. |
 | `children` | `(opaque)` | no | — | Children (FormField instances or arbitrary content). Optional: a section with none draws its heading and description alone, for a list that is empty and says so in the page's own words. Not expressible in JSON Schema; see the component types for the signature. |
 | `descriptionContent` | `(opaque)` | no | — | The description with markup in it, such as a file name in `code`. It takes the place of `description` inside the same paragraph and in the same style, so a page that needs one code span does not draw its own paragraph beside the others. Not expressible in JSON Schema; see the component types for the signature. |
 
