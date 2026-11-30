@@ -1,5 +1,35 @@
 export const SCREENSHOT_HELPER_PATH = 'testing/testing/src/helpers/screenshot.ts';
 export const HISTORICAL_CAPTURE_HELPER = 'historical-capture-helper.ts';
+export const FIXTURE_RASTERIZATION_FLAG = '--disable-skia-runtime-opts';
+export const FIXTURE_RASTERIZATION_RECEIPT = 'fixture-rasterization.txt';
+export const CAPTURE_PLAYWRIGHT_CONFIG = 'scripts/browser-fixtures/.capture-playwright.config.ts';
+
+/** Preserve the archived Playwright configuration and standardize only Chromium's capture rasterizer. */
+export const CAPTURE_PLAYWRIGHT_CONFIGURATION = `
+import archived from './playwright.config.ts';
+
+if (!archived.projects?.some((project) => project.name === 'chromium')) {
+  throw new Error('Archived fixture config needs its Chromium project.');
+}
+export default {
+  ...archived,
+  projects: archived.projects.map((project) => {
+    if (project.name !== 'chromium') return project;
+    const use = project.use ?? {};
+    const launchOptions = use.launchOptions ?? {};
+    return {
+      ...project,
+      use: {
+        ...use,
+        launchOptions: {
+          ...launchOptions,
+          args: [...(launchOptions.args ?? []), '${FIXTURE_RASTERIZATION_FLAG}'],
+        },
+      },
+    };
+  }),
+};
+`;
 
 /** Add capture at the archived helper's mode dispatch, retaining its setup and baseline options. */
 export function historicalCaptureHelper(source: string, sha: string): string | undefined {
