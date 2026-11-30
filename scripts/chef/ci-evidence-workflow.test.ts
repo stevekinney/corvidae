@@ -364,7 +364,7 @@ describe('CI evidence workflow producers', () => {
     for (const [job, next, command] of [
       ['workspaces', 'tests', 'turbo run lint typecheck --affected'],
       ['tests', 'evidence', 'affected-tests.ts run --fast-only --base "$TURBO_SCM_BASE"'],
-    ]) {
+    ] as const) {
       const steps = pullRequest.split(`\n  ${job}:\n`)[1]?.split(`\n  ${next}:\n`)[0] ?? '';
       const checkout = steps.indexOf('uses: actions/checkout@');
       const pin = steps.indexOf('git rev-parse --verify HEAD^1');
