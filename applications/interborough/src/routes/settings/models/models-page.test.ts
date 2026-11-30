@@ -80,6 +80,8 @@ function open(
     embeddingUnreadable?: boolean;
     /** The providers the running plugins contribute; the three the page knows, each from a plugin of its name, when left out. */
     contributedProviders?: { plugin: string; name: string }[];
+    /** The models OpenRouter offers once connected; two when left out. */
+    openrouterModels?: ReturnType<typeof model>[];
   } = {},
 ) {
   const agents = options.agents ?? {};
@@ -142,7 +144,7 @@ function open(
       anthropic: [SONNET, HAIKU],
       openai: [GPT],
       gemini: [],
-      openrouter: [OPENROUTER_SONNET, OPENROUTER_HAIKU],
+      openrouter: options.openrouterModels ?? [OPENROUTER_SONNET, OPENROUTER_HAIKU],
     },
     ...(options.catalog === undefined ? {} : { catalog: options.catalog }),
     ...(options.lockReason === undefined ? {} : { lockReason: options.lockReason }),
@@ -1357,6 +1359,33 @@ describe('OpenRouter (COR-2861)', () => {
     expect(banner.textContent).toContain(copy.models(2));
   });
 
+  test('pages a long list of models at 25 rows, and a filter narrows it by name or ID', async () => {
+    const many = Array.from({ length: 60 }, (_, index) =>
+      model('openrouter', `vendor-${String(index)}/model-${String(index)}`),
+    );
+    const { container, getByLabelText } = open({
+      keys: { ...keys, openrouter: true },
+      openrouterModels: [OPENROUTER_SONNET, ...many],
+    });
+    await loaded(container);
+    await waitFor(() => expect(container.querySelector('table')).not.toBeNull());
+
+    const shown = () => container.querySelectorAll('tbody tr[data-model^="openrouter/"]');
+    expect(container.querySelectorAll('tbody tr')).toHaveLength(25);
+
+    await fireEvent.input(getByLabelText(MODELS_COPY.models.filterLabel), {
+      target: { value: 'sonnet-4.5' },
+    });
+    await waitFor(() => expect(shown()).toHaveLength(1));
+    expect(container.querySelectorAll('tbody tr')).toHaveLength(1);
+
+    await fireEvent.input(getByLabelText(MODELS_COPY.models.filterLabel), {
+      target: { value: 'vendor-5' },
+    });
+    // vendor-5, and vendor-50 to vendor-59.
+    await waitFor(() => expect(container.querySelectorAll('tbody tr')).toHaveLength(11));
+  });
+
   test('shows a 401 as a refused key', async () => {
     const { container } = open({ keys });
     await loaded(container);
@@ -1386,6 +1415,16 @@ describe('OpenRouter (COR-2861)', () => {
     expect(MODELS_COPY.keyTest.noCredits('OpenRouter')).toBe(words);
     expect(dialog.textContent).not.toContain(MODELS_COPY.keyTest.rejected('OpenRouter', 402));
     expect(writes().filter((request) => request.method === 'PUT')).toEqual([]);
+
+    // The key is fine, so the field stays valid; the words are a warning with a link to add credits.
+    const notice = within(dialog).getByTestId('provider-connect-notice');
+    expect(notice.textContent).toContain(words);
+    expect(notice.getAttribute('data-cinder-variant')).toBe('warning');
+    expect(within(notice).getByRole('link', { name: copy.addCredits }).getAttribute('href')).toBe(
+      'https://openrouter.ai/settings/credits',
+    );
+    const keyField = dialog.querySelector('input#provider-api-key')!;
+    expect(keyField.getAttribute('aria-invalid')).not.toBe('true');
   });
 
   test('words a 402 from any provider the same way, by status', async () => {

@@ -15,6 +15,8 @@
     EmptyState,
     ErrorState,
     FormSection,
+    Pagination,
+    SearchField,
     StatusDot,
     Table,
     Text,
@@ -51,10 +53,15 @@
   const copy = MODELS_COPY.models;
   const PROVIDERS_ANCHOR = '#ib-models-providers';
 
+  /** How many models a page of the table holds; a longer list is paged, since OpenRouter lists hundreds. */
+  const PAGE_SIZE = 25;
+
   let sort = $state<TableSort | undefined>(undefined);
+  let filter = $state('');
+  let page = $state(1);
 
   const denied = $derived(deniedProvidersOf(policy));
-  const rows = $derived.by(() => {
+  const sorted = $derived.by(() => {
     const listed = models.map((model) => ({
       model,
       name: modelDisplayName(model.model),
@@ -70,6 +77,21 @@
     );
   });
 
+  /** The models whose name or identifier holds the filter's words. */
+  const matching = $derived.by(() => {
+    const text = filter.trim().toLowerCase();
+    return text === ''
+      ? sorted
+      : sorted.filter(
+          (row) =>
+            row.name.toLowerCase().includes(text) || row.model.model.toLowerCase().includes(text),
+        );
+  });
+  const totalPages = $derived(Math.max(1, Math.ceil(matching.length / PAGE_SIZE)));
+  const currentPage = $derived(Math.min(page, totalPages));
+  const rows = $derived(matching.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE));
+  const paged = $derived(models.length > PAGE_SIZE);
+
   function goToProviders(event: MouseEvent): void {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
       return;
@@ -82,6 +104,20 @@
 <div class="ib-models" data-section="models">
   {#if failure === undefined && models.length > 0}
     <FormSection grouped heading={copy.heading} description={copy.description} />
+    {#if paged}
+      <div class="ib-models__filter">
+        <SearchField
+          id="ib-models-filter"
+          aria-label={copy.filterLabel}
+          placeholder={copy.filterPlaceholder}
+          bind:value={filter}
+          onValueChange={() => (page = 1)}
+        />
+      </div>
+    {/if}
+    {#if matching.length === 0}
+      <Text as="p" tone="muted" text={copy.noMatches} data-testid="models-no-match" />
+    {/if}
     <Table caption={copy.tableLabel} density="comfortable" fit sortable bind:sort>
       <colgroup>
         <!-- The three narrow columns are as wide as their content (a status word is never cut, a
@@ -131,6 +167,16 @@
         {/each}
       </Table.Body>
     </Table>
+    {#if matching.length > PAGE_SIZE}
+      <div class="ib-models__pagination">
+        <Pagination
+          bind:currentPage={() => currentPage, (next) => (page = next)}
+          {totalPages}
+          totalCount={matching.length}
+          aria-label={copy.paginationLabel}
+        />
+      </div>
+    {/if}
   {:else if failure !== undefined}
     <FormSection grouped heading={copy.heading} description={copy.emptyDescription}>
       <ErrorState
@@ -167,6 +213,11 @@
   .ib-models :global(.ib-models__name) {
     font-weight: var(--cinder-font-semibold);
     text-align: start;
+  }
+
+  .ib-models__filter,
+  .ib-models__pagination {
+    margin-block: var(--cinder-space-3);
   }
 
   .ib-models__identifier {

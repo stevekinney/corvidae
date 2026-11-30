@@ -22,7 +22,7 @@
   import { useQueryClient } from '@tanstack/svelte-query';
 
   import { MODELS_COPY } from '../../../app/copy/models.ts';
-  import { maskedKey, providerKeyPage } from './format-model.ts';
+  import { maskedKey, providerCreditsPage, providerKeyPage } from './format-model.ts';
   import { KeyFlow } from './key-flow.svelte.ts';
   import {
     markConnected,
@@ -72,6 +72,7 @@
 
   const displayName = $derived(provider === null ? '' : providerTitle(provider, configurations));
   const keyPage = $derived(provider === null ? undefined : providerKeyPage(provider));
+  const creditsPage = $derived(provider === null ? undefined : providerCreditsPage(provider));
   const open = $derived(provider !== null);
   const connected = $derived(flow.phase === 'connected');
 
@@ -193,6 +194,16 @@
             <p class="ib-connect__result">{copy.models(flow.models)}</p>
           </Callout>
         </div>
+      {/if}
+      {#if flow.notice !== ''}
+        <Callout variant="warning" data-testid="provider-connect-notice">
+          <p class="ib-connect__result">{flow.notice}</p>
+          {#if creditsPage !== undefined}
+            <p class="ib-connect__result">
+              <Link href={creditsPage} external underline="always">{copy.addCredits}</Link>
+            </p>
+          {/if}
+        </Callout>
       {/if}
       {#if flow.failure !== ''}
         <Callout variant="danger" data-testid="provider-connect-failure">

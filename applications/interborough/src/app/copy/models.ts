@@ -60,6 +60,8 @@ export const MODELS_COPY = {
     /** Where or how a key is stored is never said (owner, 2026-11-19): no path, no secret reference. */
     keyHelp: 'Tested with the provider before it is saved.',
     getKey: 'Where do I get one?',
+    /** The link under a no-credits notice, to the provider's page for adding them. */
+    addCredits: 'Add credits',
     keyRequired: 'Enter the key.',
     /** Under the field while Connect, or Test, asks the provider. */
     testing: 'Testing the connection…',
@@ -153,6 +155,12 @@ export const MODELS_COPY = {
     description:
       'Every model your connected providers offer. Which models agents may use is set under Allowed models.',
     tableLabel: 'Models',
+    /** The filter over a long table of models: shown once there is more than a page of them. */
+    filterLabel: 'Filter models',
+    filterPlaceholder: 'Filter by name or ID',
+    /** Said under the filter when nothing it names is in the list. */
+    noMatches: 'No model matches the filter.',
+    paginationLabel: 'Models pages',
     columns: {
       model: 'Model',
       abilities: 'Abilities',

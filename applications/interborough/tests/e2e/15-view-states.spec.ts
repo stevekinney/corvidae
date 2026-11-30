@@ -14,7 +14,7 @@
  */
 import type { Page, Route } from '@playwright/test';
 
-import { AGENTS_COPY } from '../../src/app/copy/agents.ts';
+import { AGENT_EDITOR_COPY, AGENTS_COPY } from '../../src/app/copy/agents.ts';
 import { CAPABILITIES_COPY } from '../../src/app/copy/capabilities.ts';
 import { GOALS_COPY } from '../../src/app/copy/goals.ts';
 import { MODELS_COPY } from '../../src/app/copy/models.ts';
@@ -2197,9 +2197,16 @@ test.describe('OpenRouter', () => {
       await expect(row).toContainText('OpenRouter');
       await expect(row).toContainText(MODELS_COPY.providers.connected);
       await expect(row.getByRole('button', { name: /Manage/ })).toBeVisible();
+      // The table holds a page of 25, with a filter and the pager under it.
+      await expect(page.locator('[data-section="models"] tbody tr')).toHaveCount(25);
+      await expect(
+        page.getByRole('navigation', { name: MODELS_COPY.models.paginationLabel }),
+      ).toBeVisible();
+      await page.getByLabel(MODELS_COPY.models.filterLabel).fill('sonnet 4.5');
       await expect(
         page.locator('[data-model="openrouter/anthropic/claude-sonnet-4.5"]'),
       ).toBeVisible();
+      await page.getByLabel(MODELS_COPY.models.filterLabel).fill('');
       await captureForDesignReview(page, {
         route: '/settings/models',
         state: 'openrouter-connected',
@@ -2242,7 +2249,16 @@ test.describe('OpenRouter', () => {
       await dialog.getByLabel(connect.keyLabel).fill('sk-or-e2e-key-that-must-never-be-printed');
       await dialog.getByRole('button', { name: connect.connect }).click();
       await expect(dialog).toContainText(MODELS_COPY.keyTest.noCredits('OpenRouter'));
-      await expect(dialog.getByLabel(connect.keyLabel)).toHaveAttribute('aria-invalid', 'true');
+      // The key is fine, so the field stays valid; the words are a warning with a credits link.
+      await expect(dialog.getByLabel(connect.keyLabel)).not.toHaveAttribute('aria-invalid', 'true');
+      await expect(dialog.getByTestId('provider-connect-notice')).toHaveAttribute(
+        'data-cinder-variant',
+        'warning',
+      );
+      await expect(dialog.getByRole('link', { name: connect.addCredits })).toHaveAttribute(
+        'href',
+        'https://openrouter.ai/settings/credits',
+      );
       for (const name of [connect.cancel, connect.test, connect.connect]) {
         await expect(dialog.getByRole('button', { name })).toBeEnabled();
       }
@@ -2288,9 +2304,12 @@ test.describe('OpenRouter', () => {
       await expect(model).toBeVisible();
       await model.click();
       await expect(page.getByRole('listbox')).toBeVisible();
-      await model.fill('sonnet 4.5');
+      const search = page.getByRole('combobox', {
+        name: AGENT_EDITOR_COPY.model.searchPlaceholder,
+      });
+      await search.fill('sonnet 4.5');
       await expect(page.getByRole('option', { name: /claude sonnet 4\.5/i }).first()).toBeVisible();
-      await model.fill('');
+      await search.fill('');
       await captureForDesignReview(page, {
         route: '/agents/new',
         state: 'openrouter-model-picker',
