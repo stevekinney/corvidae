@@ -622,6 +622,18 @@ function fetchFile(context: SpriteLaneContext, path: string): Buffer {
   return contents;
 }
 
+/** Copy whatever log a failed run left, best effort: the failure is reported either way. */
+function savePartialLog(context: SpriteLaneContext, label: string): void {
+  try {
+    const directory = join(context.outputDirectory, label);
+    mkdirSync(directory, { recursive: true });
+    writeFileSync(join(directory, 'log'), fetchFile(context, `${LANE}/runs/${label}/log`));
+    context.progress(`sprite-lane: saved ${label}'s partial log to ${join(directory, 'log')}`);
+  } catch {
+    context.progress(`sprite-lane: could not copy ${label}'s partial log`);
+  }
+}
+
 function collectRun(context: SpriteLaneContext, label: string, fields: string): RunResult {
   const [mainExit, separateExit, mainSeconds, separateSeconds] = parseDone(fields);
   const directory = join(context.outputDirectory, label);
@@ -700,7 +712,15 @@ export function runSpriteLane(
       if (marker(launched.stdout, 'launched') === undefined) {
         throw new Error(`could not start ${label}: ${launched.stderr.trim()}`);
       }
-      const run = collectRun(context, label, waitForRun(context, label));
+      let fields: string;
+      try {
+        fields = waitForRun(context, label);
+      } catch (error) {
+        // A run that died or was lost still leaves a partial log; copy it before the Sprite goes.
+        savePartialLog(context, label);
+        throw error;
+      }
+      const run = collectRun(context, label, fields);
       result.runs.push(run);
       context.progress(
         `sprite-lane: ${label} exit ${run.mainExit}/${run.separateExit} in ${run.mainSeconds}s + ${run.separateSeconds}s` +

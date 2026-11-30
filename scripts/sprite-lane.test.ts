@@ -580,6 +580,18 @@ describe('runSpriteLane', () => {
     expect(result.destroyed).toBe(true);
   });
 
+  it('copies a dead run’s partial log off before the Sprite is destroyed', () => {
+    const healthy = healthySprite();
+    const { runner } = fakeSprite((command, options) =>
+      script(command).includes('seq 1')
+        ? { stdout: 'SPRITE_LANE died\n' }
+        : healthy(command, options),
+    );
+    const runContext = context(runner);
+    runSpriteLane(runContext, defaults);
+    expect(readFileSync(join(runContext.outputDirectory, 'run-1', 'log'), 'utf8')).toBe(healthyLog);
+  });
+
   it('gives up after repeated lost connections instead of waiting for ever', () => {
     const healthy = healthySprite();
     const { runner } = fakeSprite((command, options) =>
