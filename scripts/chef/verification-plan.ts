@@ -617,20 +617,30 @@ function unitTestsFor(changed: readonly string[], context: EvidenceContext): Pla
     .toSorted((a, b) => a.workspace.localeCompare(b.workspace));
 }
 
+function fixtureComponentNames(changed: readonly string[]): Set<string> {
+  const names = new Set<string>();
+  for (const path of changed)
+    for (const pattern of COMPONENT_DIRECTORIES) {
+      const slug = pattern.exec(path)?.[1];
+      if (slug !== undefined) names.add(slug);
+    }
+  return names;
+}
+
+/** Fixture slugs selected directly by changed paths, including in a mixed wildcard plan. */
+export function concreteFixtureSlugs(
+  changed: readonly string[],
+  knownSlugs: ReadonlySet<string>,
+): string[] {
+  return [...fixtureComponentNames(changed)].filter((slug) => knownSlugs.has(slug)).toSorted();
+}
+
 /** The evidence a diff requires, computed from its changed files. Pure. */
 export function computeEvidencePlan(
   changed: readonly string[],
   context: EvidenceContext,
 ): EvidencePlan {
-  const direct = new Set<string>();
-  const names = new Set<string>();
-  for (const path of changed)
-    for (const pattern of COMPONENT_DIRECTORIES) {
-      const slug = pattern.exec(path)?.[1];
-      if (slug === undefined) continue;
-      names.add(slug);
-      if (context.knownSlugs.has(slug)) direct.add(slug);
-    }
+  const names = fixtureComponentNames(changed);
   const tokenChange = changed.some((path) => TOKEN_PATH.test(path));
   const fixtureSpecs = new Set(fixtureSpecsFor(names, context));
   for (const path of changed) if (FIXTURE_SPEC_PATH.test(path)) fixtureSpecs.add(path);
@@ -639,7 +649,9 @@ export function computeEvidencePlan(
     changed: [...changed],
     unit_tests: unitTestsFor(changed, context),
     root_checks: ['lint:root', 'typecheck:root'],
-    fixture_slugs: (tokenChange ? [...context.knownSlugs] : [...direct]).toSorted(),
+    fixture_slugs: tokenChange
+      ? [...context.knownSlugs].toSorted()
+      : [...names].filter((slug) => context.knownSlugs.has(slug)).toSorted(),
     fixture_specs: [...fixtureSpecs].toSorted(),
     e2e_specs: e2eSpecsFor(changed, context),
     requires_full_run: matches.length > 0,

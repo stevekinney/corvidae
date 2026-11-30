@@ -308,9 +308,17 @@ jobs:
             *) bun scripts/verify-cinder-release.ts "$PACKAGE" "$tarball" ;;
           esac
 
+  visual-nightly-release-evidence:
+    name: Visual nightly release evidence
+    if: ${{ inputs.publish && github.ref == 'refs/heads/main' && github.ref_protected }}
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/visual-nightly-release.yml
+
   publish:
     if: ${{ inputs.publish && github.ref == 'refs/heads/main' && github.ref_protected }}
-    needs: [package, test-package]
+    needs: [package, test-package, visual-nightly-release-evidence]
     runs-on: ubuntu-latest
     environment: cinder-npm-publish
     timeout-minutes: 15
@@ -341,6 +349,10 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: nightly-gate/package.json
+      - name: Recheck visual nightly release evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bun nightly-gate/scripts/chef/visual-nightly-release.ts "$GITHUB_REPOSITORY" "$GITHUB_SHA"
       - name: Refuse to publish while the newest nightly is red
         env:
           GH_TOKEN: ${{ github.token }}

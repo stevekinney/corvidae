@@ -53,6 +53,8 @@ bun scripts/chef/design-rounds.ts dispatch --branch <branch> --diff <comparison 
 
 Wait for a passing run before downloading. Give the reviewer `review-input.json` and only the images printed by the dispatcher. For `changed`, open the three crops. For `added` or `removed`, open the available after or before image. For `resized`, open both whole images. When `autoPass: true` produces `AUTO_PASS: no screen changed; dispatch no reviewer`, skip the dispatch and spend no round. Separate design-row, viewport-witness and independent release checks use their own evidence.
 
+For changes under `components/*/src`, also collect the [focused fixture comparison](#focused-fixture-comparisons). Review and record any fixture differences even when this Interborough comparison auto-passes.
+
 For the narrow second round, run the hosted comparison again at the corrected head with the same specification, scheme, and data. Keep its comparison against `main` for landing. Compare the two runs' head captures for the reviewer. Check each `capture-source.json` for its exact head and matching specification, scheme, data, source mode, and Chromium rasterization flag.
 
 ```sh
@@ -132,6 +134,19 @@ Tell the reviewer about these, and do not let a sweep claim coverage it lacks:
 - The probe's own browser specification (`tests/e2e/design-review-geometry-probe.spec.ts`) measures hand-written static pages, not Cinder components, so it does not meet "Reproduce the real mechanism" above. The hit-area, padding, covered-control and fixed-chrome rules have also fired on real chat pages; `icon-pitch` and the scroll-fade kind of `occluded` have fired only on the static page.
 - A component gallery captured full-bleed, with no application shell around it, cannot show transcript width, page gutters or how far an action sits from the content at desktop width. Rows about those are judged on the consuming page's capture (Interborough's chat routes for Cinder Chat): route them there when the rows are written, or the reviewer can only answer `unverified`.
 - Hover and focus states are not captured. Focus rings matter to the owner, so a change to them is shown with hand-taken captures.
+
+## Focused fixture comparisons
+
+Use `visual-diff.yml` for changes under `components/*/src`. Select the affected fixture component slugs from the evidence plan for the exact candidate. Keep the selection focused for shared paths and record the named fixture witnesses. The workflow uses the same component selection on the candidate and its merge base with `main`.
+
+```sh
+gh workflow run visual-diff.yml --ref <branch> -f ref=<sha> -f components=<affected-slugs>
+gh run download <run id> -n visual-diff-<run id> -D <fixture comparison directory>
+```
+
+Give the reviewer the fixture artifact's `diff-report.json` alongside `review-input.json` and the changed fixture images. Use the three crops for changed images, the available whole image for additions and removals, and both whole images for resizes. The report identifies the head, base, changed paths, fixture selection and both render receipts. Both render receipts identify the Chromium setting used to run Skia's baseline rendering path. For each shared path that needs a witness, record its selected fixture slugs under `fixtureWitnesses` and bind the independent review to the exact report with `fixtureReportDigest`.
+
+Pass the report to `design-verdict.ts record` with `--fixture-diff` and its screen verdicts with `--fixture-screens`. An unchanged report uses an empty fixture verdicts file. Follow the example in the [test lanes guide](../../../../documentation/repository/test-lanes-and-checks.md#focused-fixture-comparisons) alongside the Interborough record. Complete the separate independent release review before landing.
 
 ## A one-page look
 

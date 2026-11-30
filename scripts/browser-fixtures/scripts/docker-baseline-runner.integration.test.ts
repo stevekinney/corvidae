@@ -38,7 +38,11 @@ import {
   terminateContainer,
   type DockerRunner,
 } from './docker-baseline-runner.ts';
-import { SCREENSHOT_HELPER_PATH, historicalCaptureHelper } from './historical-capture.ts';
+import {
+  CAPTURE_PLAYWRIGHT_CONFIGURATION,
+  SCREENSHOT_HELPER_PATH,
+  historicalCaptureHelper,
+} from './historical-capture.ts';
 
 // This is the pre-capture helper's dispatch contract. Keep the test runnable on
 // shallow checkouts, where the historical Git object may be absent.
@@ -327,7 +331,7 @@ describe('container command and run arguments', () => {
     const command = containerCommand('capture', ['--shard=2/6']);
     expect(command).toContain('checkDockerAuthenticity(collectAuthenticityEvidence())');
     expect(command).toContain(
-      "&& mkdir -p /out/capture && CINDER_VISUAL_DIFF=capture CINDER_VISUAL_CAPTURE_DIRECTORY=/out/capture bun run test:browser -- '--reporter=line,json' '--shard=2/6'; status=$?",
+      "&& mkdir -p /out/capture && CINDER_VISUAL_DIFF=capture CINDER_VISUAL_CAPTURE_DIRECTORY=/out/capture bun run test:browser -- '--reporter=line,json' '--shard=2/6' '--config=scripts/browser-fixtures/.capture-playwright.config.ts'; status=$?",
     );
     expect(command).not.toContain('-delete');
     expect(command).toContain(
@@ -528,4 +532,40 @@ describe('applyBaselines', () => {
       `${JSON.stringify(provenance, null, 2)}\n`,
     );
   });
+});
+
+it('keeps archived settings and standardizes the Chromium capture rasterizer only', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'fixture-capture-configuration-'));
+  try {
+    const original = {
+      testDir: './tests',
+      webServer: { command: 'archived-server' },
+      projects: [
+        {
+          name: 'chromium',
+          use: { trace: 'retain-on-failure', launchOptions: { args: ['--archived'] } },
+        },
+        { name: 'webkit', use: { launchOptions: { args: ['--webkit'] } } },
+      ],
+    };
+    writeFileSync(join(root, 'playwright.config.ts'), 'export default ' + JSON.stringify(original));
+    const path = join(root, '.capture-playwright.config.ts');
+    writeFileSync(path, CAPTURE_PLAYWRIGHT_CONFIGURATION);
+    const { default: wrapped } = await import(path);
+    expect(wrapped).toEqual({
+      ...original,
+      projects: [
+        {
+          ...original.projects[0],
+          use: {
+            trace: 'retain-on-failure',
+            launchOptions: { args: ['--archived', '--disable-skia-runtime-opts'] },
+          },
+        },
+        original.projects[1],
+      ],
+    });
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });

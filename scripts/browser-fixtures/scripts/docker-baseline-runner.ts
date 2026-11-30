@@ -25,7 +25,14 @@ import {
   type BaselineProvenance,
   type RepositoryPins,
 } from './baseline-provenance.ts';
-import { HISTORICAL_CAPTURE_HELPER, SCREENSHOT_HELPER_PATH } from './historical-capture.ts';
+import {
+  CAPTURE_PLAYWRIGHT_CONFIG,
+  CAPTURE_PLAYWRIGHT_CONFIGURATION,
+  FIXTURE_RASTERIZATION_FLAG,
+  FIXTURE_RASTERIZATION_RECEIPT,
+  HISTORICAL_CAPTURE_HELPER,
+  SCREENSHOT_HELPER_PATH,
+} from './historical-capture.ts';
 
 export const DOCKER_PLATFORM = `linux/${REQUIRED_BASELINE_ARCHITECTURE}`;
 const DOCKERFILE_RELATIVE_PATH = relative(
@@ -233,7 +240,8 @@ export function containerCommand(
   const intersection = screenshotList ? intersectTestLists(extraArguments, screenshotList) : '';
   // Sharding a named selection can legitimately assign no tests to this container.
   const emptySelection = mode === 'capture' && screenshotList ? ['--pass-with-no-tests'] : [];
-  const forwarded = ` -- ${[PLAYWRIGHT_REPORTERS, ...extraArguments, ...selectionArguments, ...emptySelection].map(shellQuote).join(' ')}`;
+  const captureConfiguration = mode === 'capture' ? [`--config=${CAPTURE_PLAYWRIGHT_CONFIG}`] : [];
+  const forwarded = ` -- ${[PLAYWRIGHT_REPORTERS, ...extraArguments, ...selectionArguments, ...emptySelection, ...captureConfiguration].map(shellQuote).join(' ')}`;
   // `--update-snapshots=all` does not rewrite a baseline that already matches within
   // tolerance, so an update first removes every Linux baseline: each one a test uses is
   // then written fresh, and a committed baseline nothing writes is a true orphan.
@@ -250,8 +258,9 @@ export function containerCommand(
     ? ` && cp /out/${HISTORICAL_CAPTURE_HELPER} ${SCREENSHOT_HELPER_PATH} && rm /out/${HISTORICAL_CAPTURE_HELPER}`
     : '';
   const expectedImages = `find . -type f -name '*.png' > /out/${EXPECTED_CAPTURE_IMAGES}`;
+  const setupCaptureConfiguration = `test ! -e ${CAPTURE_PLAYWRIGHT_CONFIG} && printf '%s' ${shellQuote(CAPTURE_PLAYWRIGHT_CONFIGURATION)} > ${CAPTURE_PLAYWRIGHT_CONFIG} && printf '%s' ${FIXTURE_RASTERIZATION_FLAG} > /out/${FIXTURE_RASTERIZATION_RECEIPT}`;
   const runSuite = capture
-    ? `bun -e ${checkAuthenticity}${installCaptureHelper} && (cd ${LINUX_BASELINE_DIRECTORY} && ${expectedImages}) && mkdir -p ${captureDirectory} && CINDER_VISUAL_DIFF=capture CINDER_VISUAL_CAPTURE_DIRECTORY=${captureDirectory} bun run test:browser${forwarded}`
+    ? `bun -e ${checkAuthenticity}${installCaptureHelper} && ${setupCaptureConfiguration} && (cd ${LINUX_BASELINE_DIRECTORY} && ${expectedImages}) && mkdir -p ${captureDirectory} && CINDER_VISUAL_DIFF=capture CINDER_VISUAL_CAPTURE_DIRECTORY=${captureDirectory} bun run test:browser${forwarded}`
     : `touch /tmp/baseline-marker && bun run ${script}${forwarded}`;
   return [
     `mkdir -p /work && cd /work && tar -x && bun install --frozen-lockfile && ${prepareFixtures}${intersection}${wipe} && ${runSuite}`,
