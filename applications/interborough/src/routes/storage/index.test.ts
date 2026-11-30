@@ -1082,6 +1082,37 @@ describe('Delete', () => {
     expect(view.queryByText('Server unreachable')).toBeNull();
   });
 
+  test('does not retry an unfenced delete after its committed reply was lost', async () => {
+    const view = await open({ conditionalBatch: false });
+    const pane = within(await select(view, 'cache:rates'));
+    if (server) server.control.loseWriteReply = true;
+    await chooseDelete(view, pane);
+    const dialog = await view.findByRole('dialog');
+    await fireEvent.click(
+      within(dialog).getByRole('button', { name: STORAGE_COPY.confirmDelete.confirm }),
+    );
+
+    await waitFor(() =>
+      expect(within(dialog).getByRole('alert').textContent).toContain(
+        STORAGE_COPY.detail.deleteUnconfirmedTitle,
+      ),
+    );
+    expect(server?.store.has('cache:rates')).toBe(false);
+    server?.store.set('cache:rates', new TextEncoder().encode('{"usd":22}'));
+    if (server) server.control.loseWriteReply = false;
+
+    expect(
+      within(dialog).queryByRole('button', { name: STORAGE_COPY.confirmDelete.confirm }),
+    ).toBeNull();
+    await fireEvent.click(
+      within(dialog).getByRole('button', { name: STORAGE_COPY.detail.closeAndRefresh }),
+    );
+    await waitFor(() => expect(view.queryByRole('dialog')?.outerHTML ?? null).toBeNull());
+    expect(server?.calls.filter((call) => call.method === 'DELETE')).toHaveLength(1);
+    await waitFor(() => expect(rowOf(view, 'cache:rates').textContent).toContain('10 B'));
+    expect(server?.store.has('cache:rates')).toBe(true);
+  });
+
   test('retries a failed delete with the original fence, then clears its error on success', async () => {
     const view = await open();
     const pane = within(await select(view, 'cache:rates'));
