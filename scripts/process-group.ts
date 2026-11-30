@@ -8,6 +8,7 @@ import { spawn } from 'node:child_process';
 import { constants } from 'node:os';
 
 import { errorCode, isProcessGroupAlive } from '../packages/process-lease/src/index.ts';
+import { rootScriptEnvironment } from './environment-configuration.ts';
 
 /** How long a terminated process group may take to exit before it is killed. */
 const stragglerGraceMilliseconds = 2000;
@@ -93,6 +94,6 @@ if (import.meta.main) {
     process.stderr.write('usage: bun scripts/process-group.ts <command> [arguments...]\n');
     process.exitCode = 64;
   } else {
-    process.exitCode = await runInProcessGroup(argv, { environment: process.env });
+    process.exitCode = await runInProcessGroup(argv, { environment: rootScriptEnvironment() });
   }
 }

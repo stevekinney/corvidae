@@ -68,6 +68,7 @@ import { fileURLToPath } from 'node:url';
 
 import { ensureCinderGenerated } from '../../../components/cinder/scripts/ensure-cinder-generated.ts';
 import { WITNESS_APPLICATION_DIRECTORY } from '../../../scripts/chef/design-rows-resolved.ts';
+import { rootScriptEnvironment } from '../../../scripts/environment-configuration.ts';
 import { runInProcessGroup } from '../../../scripts/process-group.ts';
 import { auditGeometry } from './design-review-geometry.ts';
 import {
@@ -897,7 +898,7 @@ export function inProcessGroup<Environment extends { run: CaptureEnvironment['ru
     ...environment,
     run: (command, variables) =>
       runInProcessGroup(command, {
-        environment: { ...process.env, ...variables },
+        environment: { ...rootScriptEnvironment(), ...variables },
         cwd: applicationDirectory,
       }),
   };
