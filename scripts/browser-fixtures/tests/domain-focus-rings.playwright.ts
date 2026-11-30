@@ -188,22 +188,6 @@ async function assertBoundedFocusLabel(target: Locator, label: string): Promise<
   const chip = target.locator('.chat-timeline-focus-label');
   await expect(chip, `${label} focus chip is shown`).toHaveCSS('opacity', '1');
   await expect(chip, `${label} focus chip has text`).toHaveAttribute('data-label', /\S/);
-  // The chip's pill has a band of its own: the row after it (a date divider, a message) starts at
-  // or below the band's end, so the pill never covers it.
-  const band = await chip.evaluate((element) => {
-    const next = element.nextElementSibling;
-    return {
-      chipBottom: element.getBoundingClientRect().bottom,
-      nextTop: next === null ? null : next.getBoundingClientRect().top,
-      height: element.getBoundingClientRect().height,
-    };
-  });
-  expect(band.height, `${label} focus chip band is as tall as its pill`).toBeGreaterThanOrEqual(24);
-  if (band.nextTop !== null) {
-    expect(band.nextTop, `${label} first row starts below the chip's band`).toBeGreaterThanOrEqual(
-      band.chipBottom - 0.5,
-    );
-  }
 }
 
 async function seedDenseChatSurface(harness: Locator): Promise<void> {

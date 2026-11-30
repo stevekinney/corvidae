@@ -193,7 +193,8 @@
     padding: var(--cinder-space-1) var(--cinder-space-2);
     overflow: hidden;
     color: var(--cinder-accent-text);
-    background: color-mix(in oklch, var(--cinder-accent-solid), transparent 88%);
+    /* The accent tint sits on the surface, never on nothing, so the pill reads over the rows it floats above. */
+    background: color-mix(in oklch, var(--cinder-accent-solid) 12%, var(--cinder-surface));
     border: 1px solid var(--cinder-accent-solid);
     border-radius: var(--cinder-radius-full);
     font-size: var(--cinder-text-xs);
@@ -201,11 +202,7 @@
     white-space: nowrap;
   }
 
-  /* The label draws in a band of its own, the height of its pill, so it never covers the first row
-   * (a date divider, a message) it would otherwise float over. The band is only in flow while the
-   * label shows: an unfocused transcript starts where it always did. */
   .cinder-chat .chat-timeline:focus-visible .chat-timeline-focus-label {
-    block-size: 24px;
     opacity: 1;
   }
 
