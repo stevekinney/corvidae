@@ -2186,7 +2186,7 @@ test.describe('OpenRouter', () => {
   }
 
   for (const width of WIDTHS) {
-    test(`OpenRouter: Settings › Models with OpenRouter connected and ${String(OPENROUTER_ROW_COUNT)} models, at ${width} pixels`, async ({
+    test(`OpenRouter: /settings/models with OpenRouter connected and ${String(OPENROUTER_ROW_COUNT)} models, at ${width} pixels`, async ({
       page,
       checkA11y,
     }) => {
@@ -2215,7 +2215,7 @@ test.describe('OpenRouter', () => {
       await checkA11y(`OpenRouter connected at ${width}px`);
     });
 
-    test(`OpenRouter: Settings › Models with OpenRouter not connected, at ${width} pixels`, async ({
+    test(`OpenRouter: /settings/models with OpenRouter not connected, at ${width} pixels`, async ({
       page,
       checkA11y,
     }) => {
@@ -2234,7 +2234,7 @@ test.describe('OpenRouter', () => {
       await checkA11y(`OpenRouter not connected at ${width}px`);
     });
 
-    test(`OpenRouter: Settings › Models, the key test finds an account with no credits, at ${width} pixels`, async ({
+    test(`OpenRouter: /settings/models, the key test finds an account with no credits, at ${width} pixels`, async ({
       page,
       checkA11y,
     }) => {
@@ -2270,7 +2270,7 @@ test.describe('OpenRouter', () => {
       await checkA11y(`OpenRouter key test with no credits at ${width}px`);
     });
 
-    test(`OpenRouter: the agent editor's model picker lists ${String(OPENROUTER_ROW_COUNT)} models, at ${width} pixels`, async ({
+    test(`OpenRouter: /agents/new model picker lists ${String(OPENROUTER_ROW_COUNT)} models, at ${width} pixels`, async ({
       page,
       checkA11y,
     }) => {
