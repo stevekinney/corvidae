@@ -13,6 +13,9 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { PNG } from 'pngjs';
+
+import { runVisualDiff } from '../browser-fixtures/scripts/visual-diff.ts';
 import { run, verdictFileProblems } from './design-verdict.ts';
 
 const HEAD = 'a'.repeat(40);
@@ -387,4 +390,59 @@ describe('design-verdict comparison', () => {
       expect(existsSync(target)).toBe(false);
     });
   });
+});
+
+test('records the visual diff CLI report without rewriting it', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'design-verdict-visual-diff-'));
+  try {
+    const { argv, capture, fixture, output } = comparisonInputs(directory);
+    const before = join(directory, 'before');
+    const after = join(directory, 'after');
+    const out = join(directory, 'diff');
+    for (const [root, sha] of [
+      [before, FIXTURE_BEFORE],
+      [after, HEAD],
+    ] as const) {
+      const images = join(root, 'capture', 'button');
+      mkdirSync(images, { recursive: true });
+      writeFileSync(join(root, 'run.json'), JSON.stringify({ sha, exitCode: 0, shards: 6 }));
+      writeFileSync(join(images, 'primary.png'), PNG.sync.write(new PNG({ width: 1, height: 1 })));
+    }
+    expect(
+      await runVisualDiff([
+        '--before',
+        before,
+        '--after',
+        after,
+        '--before-sha',
+        FIXTURE_BEFORE,
+        '--after-sha',
+        HEAD,
+        '--out',
+        out,
+        '--require-identical',
+      ]),
+    ).toBe(0);
+    const report = join(out, 'diff-report.json');
+    writeFileSync(fixture.screens, '');
+    expect(
+      run([
+        ...argv,
+        ...capture.arguments,
+        '--fixture-diff',
+        report,
+        '--fixture-screens',
+        fixture.screens,
+      ]).code,
+    ).toBe(0);
+    expect(readFileSync(output('fixture-diff.json'))).toEqual(readFileSync(report));
+    expect(
+      JSON.parse(readFileSync(output('comparison.json'), 'utf8')).sources.fixture,
+    ).toMatchObject({
+      beforeSha: FIXTURE_BEFORE,
+      counts: { unchanged: 1, changed: 0, added: 0, removed: 0, resized: 0 },
+    });
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });

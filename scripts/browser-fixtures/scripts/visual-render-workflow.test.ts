@@ -208,7 +208,7 @@ fi`,
       run: `${script} compare-passes --a "$RUNNER_TEMP/visual-render-a" --b "$RUNNER_TEMP/visual-render-b"`,
     };
     expect(merge.steps).toContainEqual(compare);
-    const upload = merge.steps.at(-1);
+    const upload = merge.steps.find((step) => step.with?.['name'] === `visual-render-${stem}`);
     expect(upload?.uses).toMatch(/^actions\/upload-artifact@/u);
     expect(upload?.if).toBe('${{ inputs.publish }}');
     expect(upload?.with).toMatchObject({
@@ -219,7 +219,15 @@ fi`,
     const uploads = Object.values(workflow.jobs).flatMap((job) =>
       job.steps.filter((step) => step.uses?.startsWith('actions/upload-artifact@')),
     );
-    expect(uploads).toHaveLength(2);
-    for (const step of uploads) expect(step.with?.['name']).toContain(stem);
+    expect(uploads).toHaveLength(3);
+    const full = uploads.find((step) => step.name === 'Publish exact-head full fixture receipt');
+    expect(full?.if).toBe("${{ needs.plan.outputs.components == 'all' }}");
+    expect(full?.with).toMatchObject({
+      name: 'visual-fixture-nightly-${{ needs.plan.outputs.sha }}-${{ github.run_attempt }}',
+      path: '${{ runner.temp }}/visual-render-a/run.json',
+      'if-no-files-found': 'error',
+    });
+    for (const step of uploads.filter((step) => step !== full))
+      expect(step.with?.['name']).toContain(stem);
   });
 });

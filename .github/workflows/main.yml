@@ -288,6 +288,16 @@ jobs:
   # `check-test-durations` reads every workspace's JUnit report from the working tree, and each
   # shard above runs on its own runner, so the shards upload their reports and this job gathers
   # them. A shard that failed before it wrote a report makes this job fail with the workspace named.
+  visual-fixture-nightly:
+    name: Visual fixture nightly
+    if: ${{ github.event_name == 'schedule' && github.ref == 'refs/heads/main' }}
+    uses: ./.github/workflows/visual-render.yml
+    with:
+      ref: ${{ github.sha }}
+      components: ''
+      publish: false
+      artifact_suffix: nightly-${{ github.run_attempt }}
+
   test-durations:
     name: Test durations
     needs: [root, tests]
@@ -316,7 +326,7 @@ jobs:
 
   evidence:
     name: Evidence aggregate
-    needs: [root, workspaces, tests, tests-slow, browser, test-durations]
+    needs: [root, workspaces, tests, tests-slow, browser, test-durations, visual-fixture-nightly]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     steps:
@@ -358,8 +368,8 @@ jobs:
           VERIFICATION_PLAN: ${{ inputs.verification_plan }}
           VERIFICATION_BASE: ${{ inputs.verification_base }}
           CI_EVIDENCE_NEEDS: ${{ toJSON(needs) }}
-          CI_EVIDENCE_NOT_APPLICABLE: ${{ github.event_name == 'push' && '["tests-slow","browser"]' || '[]' }}
-          CI_EVIDENCE_EXPECTED_JOBS: '["root","workspaces","tests","tests-slow","browser","test-durations"]'
+          CI_EVIDENCE_NOT_APPLICABLE: ${{ github.event_name != 'schedule' && '["visual-fixture-nightly"]' || '[]' }}
+          CI_EVIDENCE_EXPECTED_JOBS: '["root","workspaces","tests","tests-slow","browser","test-durations","visual-fixture-nightly"]'
           CI_EVIDENCE_ARTIFACT_DIRECTORY: ci-evidence-artifacts
         run: bun scripts/chef/ci-evidence-workflow.ts ci-evidence-receipt.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from 'bun:test';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -311,6 +311,7 @@ function withComparisonArtifacts() {
     producerReportDigest = undefined as string | undefined,
     fixture = false,
     fixtureBefore = baseline,
+    fixtureData = unchangedReport(fixtureBefore, head),
     additionalCaptures = undefined as string | undefined,
   } = {}) {
     writeJson(report, captured);
@@ -319,7 +320,7 @@ function withComparisonArtifacts() {
       reportDigest: producerReportDigest ?? comparisonDigest(readFileSync(report)),
     });
     writeFileSync(screens, verdicts);
-    writeJson(fixtureReport, unchangedReport(fixtureBefore, head));
+    writeJson(fixtureReport, fixtureData);
     writeFileSync(fixtureScreens, '');
     return recordVerdict([
       'record',
@@ -608,14 +609,14 @@ test('requires every shared interface path to have a named witness reviewed for 
     });
     expect(await comparison.check(SHARED_PATHS)).toContain('outside the capture selection');
     comparison.writeJson(file, receipt);
-    expect(await comparison.check(SHARED_PATHS)).toBeUndefined();
+    expect(await comparison.check(SHARED_PATHS)).toContain('require a focused fixture comparison');
   } finally {
     comparison.cleanup();
   }
 });
 
 // spawn-free: the fixture supplies a Git/GitHub runner stub and an explicit verdict state directory.
-test('lands a producer-supported panel capture with reviewed shared-path witnesses', async () => {
+test('honors a producer-supported panel witness and then requires the fixture source', async () => {
   const comparison = withComparisonArtifacts();
   try {
     comparison.record({
@@ -633,7 +634,7 @@ test('lands a producer-supported panel capture with reviewed shared-path witness
       ],
       witnesses: Object.fromEntries(SHARED_PATHS.map((path) => [path, [COMPARISON_PANEL_SPEC]])),
     });
-    expect(await comparison.check(SHARED_PATHS)).toBeUndefined();
+    expect(await comparison.check(SHARED_PATHS)).toContain('require a focused fixture comparison');
   } finally {
     comparison.cleanup();
   }
@@ -774,7 +775,9 @@ test('requires both single-spec capture artifacts for a health route change', as
       ...receipt,
       captureScopeDigests: [primaryDigest, comparisonDigest(readFileSync(scope))].toSorted(),
     });
-    expect(await comparison.check(sharedPaths, overrides)).toBeUndefined();
+    expect(await comparison.check(sharedPaths, overrides)).toContain(
+      'require a focused fixture comparison',
+    );
 
     comparison.record({ selected });
     expect(await comparison.check(paths, overrides)).toContain('do not match the evidence plan');
@@ -1015,3 +1018,144 @@ test('lands the real Health plan with all selectable specs and review of its beh
     comparison.cleanup();
   }
 });
+
+// spawn-free: the fixture supplies a Git/GitHub runner stub and an explicit verdict state directory.
+test.each([
+  [SHARED_PATHS[0]!, true],
+  ['components/cinder/src/components/button/button.svelte', false],
+] as const)(
+  'requires exact, nonempty and symmetric fixture evidence for %s',
+  async (path, shared) => {
+    const comparison = withComparisonArtifacts();
+    try {
+      const { baseline, head } = comparison;
+      const paths = [path];
+      const selected = captureScope(baseline, head, paths);
+      const slug = 'button';
+      const run = (sha: string) => ({
+        sha,
+        exitCode: 0,
+        shards: 6,
+        requestedScope: slug,
+        componentScope: slug,
+        imageCount: 1,
+      });
+      const report = {
+        ...unchangedReport(baseline, head, 'button/primary.png'),
+        screens: [{ viewport: 'button/primary.png', status: 'unchanged', component: slug }],
+        scope: {
+          changedInterfacePaths: paths,
+          selectedSpecifications: [],
+          fixtureComponentSlugs: [slug],
+          renders: { before: run(baseline), after: run(head) },
+        },
+      };
+      const overrides = {
+        [`merge-base ${baseline} ${head}`]: { code: 0, stdout: baseline, stderr: '' },
+        [`ls-tree -r --name-only -z ${head}`]: {
+          code: 0,
+          stdout: [
+            path,
+            COMPARISON_SPEC,
+            'scripts/browser-fixtures/src/fixtures/button.svelte',
+            'scripts/browser-fixtures/src/fixtures/accordion.svelte',
+          ].join('\0'),
+          stderr: '',
+        },
+      };
+      const review = (witnesses: Record<string, string[]>) =>
+        comparison.writeJson(comparison.output('comparison-review.json'), {
+          head,
+          captureScopeDigests: [
+            comparisonDigest(readFileSync(comparison.output('capture-scope.json'))),
+          ],
+          witnesses: { [path]: [COMPARISON_SPEC] },
+          fixtureWitnesses: witnesses,
+          fixtureReportDigest: existsSync(comparison.output('fixture-diff.json'))
+            ? comparisonDigest(readFileSync(comparison.output('fixture-diff.json')))
+            : undefined,
+        });
+      comparison.record({ selected });
+      review({ [path]: [slug] });
+      expect(await comparison.check(paths, overrides)).toContain(
+        'require a focused fixture comparison',
+      );
+      comparison.record({ selected, fixture: true, fixtureData: report });
+      review({ [path]: [slug] });
+      expect(await comparison.check(paths, overrides)).toBeUndefined();
+      if (shared) {
+        review({});
+        expect(await comparison.check(paths, overrides)).toContain('every shared component path');
+        review({ [path]: ['unrelated'] });
+        expect(await comparison.check(paths, overrides)).toContain(
+          'does not match the evidence plan',
+        );
+      } else {
+        const unrelated = 'accordion';
+        const unrelatedRun = (sha: string) => ({
+          ...run(sha),
+          requestedScope: unrelated,
+          componentScope: unrelated,
+        });
+        const unrelatedReport = {
+          ...report,
+          screens: [
+            { viewport: 'accordion/primary.png', status: 'unchanged', component: unrelated },
+          ],
+          scope: {
+            ...report.scope,
+            fixtureComponentSlugs: [unrelated],
+            renders: { before: unrelatedRun(baseline), after: unrelatedRun(head) },
+          },
+        };
+        comparison.record({ selected, fixture: true, fixtureData: unrelatedReport });
+        review({});
+        expect(await comparison.check(paths, overrides)).toContain(
+          'does not match the evidence plan',
+        );
+      }
+
+      const refusals: [typeof report, string][] = [
+        [
+          { ...report, scope: { ...report.scope, changedInterfacePaths: [] } },
+          'paths do not match',
+        ],
+        [
+          { ...report, screens: [], counts: { ...report.counts, unchanged: 0 } },
+          'empty comparison',
+        ],
+        [
+          {
+            ...report,
+            scope: {
+              ...report.scope,
+              renders: {
+                before: run(baseline),
+                after: {
+                  ...run(head),
+                  componentScope: 'unrelated',
+                },
+              },
+            },
+          },
+          'asymmetric',
+        ],
+      ];
+      for (const [fixtureData, reason] of refusals) {
+        comparison.record({ selected, fixture: true, fixtureData });
+        review({ [path]: [slug] });
+        expect(await comparison.check(paths, overrides)).toContain(reason);
+      }
+      comparison.record({ selected, fixture: true, fixtureData: report });
+      review({ [path]: [slug] });
+      expect(
+        await comparison.check(paths, {
+          ...overrides,
+          [`merge-base ${baseline} ${head}`]: { code: 0, stdout: 'f'.repeat(40), stderr: '' },
+        }),
+      ).toContain('exact head and merge base');
+    } finally {
+      comparison.cleanup();
+    }
+  },
+);

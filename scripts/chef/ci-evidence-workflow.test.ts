@@ -314,7 +314,7 @@ describe('CI evidence workflow producers', () => {
   const main = readFileSync(join(root, '.github/workflows/main.yml'), 'utf8');
   const pullRequest = readFileSync(join(root, '.github/workflows/pull-request.yml'), 'utf8');
 
-  test('a push records both heavy jobs as inapplicable; only a nightly or a dispatch runs them', () => {
+  test('a dispatch runs the existing heavy jobs and records the scheduled fixture job as inapplicable', () => {
     expect(main).toContain("schedule:\n    - cron: '17 9 * * *'");
     expect(main).not.toContain('PAUSE_AUTOMATIC_SLOW_TESTS');
     for (const name of ['tests-slow', 'browser']) {
@@ -329,7 +329,7 @@ describe('CI evidence workflow producers', () => {
     );
     expect(main).toContain("cancel-in-progress: ${{ github.event_name == 'workflow_dispatch' }}");
     expect(main).toContain(
-      `CI_EVIDENCE_NOT_APPLICABLE: \${{ github.event_name == 'push' && '["tests-slow","browser"]' || '[]' }}`,
+      `CI_EVIDENCE_NOT_APPLICABLE: \${{ github.event_name != 'schedule' && '["visual-fixture-nightly"]' || '[]' }}`,
     );
     // `scripts/chef/nightly.ts` finds the nightly runs by their name.
     expect(main).toContain("&& 'Nightly' ||");
@@ -356,7 +356,7 @@ describe('CI evidence workflow producers', () => {
     expect(main).toContain('pattern: junit-*');
     expect(main).toContain('CI_EVIDENCE_ARTIFACT_DIRECTORY: ci-evidence-artifacts');
     expect(main).toContain(
-      'CI_EVIDENCE_EXPECTED_JOBS: \'["root","workspaces","tests","tests-slow","browser","test-durations"]\'',
+      'CI_EVIDENCE_EXPECTED_JOBS: \'["root","workspaces","tests","tests-slow","browser","test-durations","visual-fixture-nightly"]\'',
     );
   });
 
