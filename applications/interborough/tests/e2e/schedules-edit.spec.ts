@@ -9,7 +9,7 @@
  */
 import type { Page } from '@playwright/test';
 
-import { SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
+import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
@@ -33,6 +33,7 @@ for (const width of WIDTHS) {
     checkA11y,
   }) => {
     await page.setViewportSize({ width, height: 1000 });
+    await page.clock.setFixedTime(SAMPLE_NOW);
     const address = `${await addressOf(page, 'Daily summary')}/edit`;
     await page.goto(address);
     const main = page.locator('main');
@@ -53,6 +54,13 @@ for (const width of WIDTHS) {
     );
     await expect(main.getByLabel(/^Name/)).toHaveValue('Daily summary');
     await expect(main.getByLabel('Repeats')).toBeFocused();
+    const when = main.getByTestId('schedule-when');
+    await expect(when.getByText('Every day at 9:00 AM UTC.', { exact: true })).toBeVisible();
+    await expect(when.getByRole('listitem')).toHaveText([
+      'Tue Nov 3, 3:00 AM (9:00 AM UTC)',
+      'Wed Nov 4, 3:00 AM (9:00 AM UTC)',
+      'Thu Nov 5, 3:00 AM (9:00 AM UTC)',
+    ]);
     await expect(main.getByTestId('new-schedule-summary')).toHaveText(
       'Saves changes to Daily summary.',
     );

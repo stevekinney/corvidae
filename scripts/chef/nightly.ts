@@ -17,6 +17,7 @@
 // writes the Markdown summary of one run's failed jobs, which the nightly run itself appends to its
 // job summary. Exit 2 is a usage error.
 
+import { rootScriptEnvironment } from '../environment-configuration.ts';
 import { MAIN_WORKFLOW } from './main-ci.ts';
 import { defaultRunner, type Runner } from './process-runner.ts';
 
@@ -170,7 +171,7 @@ function option(argv: readonly string[], name: string): string | undefined {
 }
 
 function repositoryName(runner: Runner, argv: readonly string[]): string {
-  const given = option(argv, '--repository') ?? process.env['GITHUB_REPOSITORY'];
+  const given = option(argv, '--repository') ?? rootScriptEnvironment()['GITHUB_REPOSITORY'];
   if (given !== undefined && given !== '') return given;
   const viewed = runner([
     'gh',

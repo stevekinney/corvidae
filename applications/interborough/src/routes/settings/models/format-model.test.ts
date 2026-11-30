@@ -7,6 +7,7 @@ import { describe, expect, test } from 'bun:test';
 import {
   formatModelAbilities,
   modelDisplayName,
+  modelVendorName,
   providersInOrder,
   providerTagline,
 } from './format-model.ts';
@@ -24,6 +25,23 @@ describe('modelDisplayName', () => {
     expect(modelDisplayName('gemini-2-5-pro')).toBe('Gemini 2.5 Pro');
     // A date is not a version, so it is not joined to the version before it.
     expect(modelDisplayName('claude-sonnet-4-20250514')).toBe('Claude Sonnet 4 20250514');
+  });
+});
+
+describe('an aggregator’s model identifier (COR-2861)', () => {
+  test('formats only the part after the last slash, and says the vendor apart', () => {
+    expect(modelDisplayName('anthropic/claude-sonnet-4.5')).toBe('Claude Sonnet 4.5');
+    expect(modelVendorName('anthropic/claude-sonnet-4.5')).toBe('Anthropic');
+    expect(modelVendorName('meta-llama/llama-3-3-70b-instruct')).toBe('Meta Llama');
+    expect(modelVendorName('openai/gpt-4o')).toBe('OpenAI');
+    expect(modelVendorName('claude-sonnet-5')).toBeUndefined();
+  });
+
+  test('reads a :free tag as the word free', () => {
+    expect(modelDisplayName('meta-llama/llama-3-3-70b-instruct:free')).toBe(
+      'Llama 3.3 70b Instruct free',
+    );
+    expect(modelVendorName('meta-llama/llama-3-3-70b-instruct:free')).toBe('Meta Llama');
   });
 });
 

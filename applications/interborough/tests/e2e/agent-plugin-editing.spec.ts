@@ -24,6 +24,32 @@ const SOURCE = 'agent-plugin-editing.spec.ts';
 const ECHO = 'demo:echo';
 const settings = AGENT_PAGE_COPY.settings;
 
+test('/agents/:agent/settings opens the shared restart question for Release helper (COR-2427)', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(
+    `${E2E_SHOWCASE_URL}/agents/${encodeURIComponent('demo:release-helper')}/settings`,
+  );
+
+  const unavailable = page.getByTestId('agent-unavailable');
+  await unavailable.getByRole('button', { name: 'Enable and restart' }).click();
+
+  const question = page.getByRole('dialog', { name: 'Enable Demo and restart?' });
+  await expect(question).toContainText('Release helper becomes available afterwards.');
+  await expect(question).toContainText('Running work picks up where it stopped');
+  await expect(question.getByRole('button', { name: 'Enable and restart' })).toBeEnabled();
+  await captureForDesignReview(page, {
+    route: '/agents/:agent/settings',
+    state: 'unavailable agent restart question',
+    source: SOURCE,
+  });
+
+  await question.getByRole('button', { name: 'Cancel' }).click();
+  await expect(question).toHaveCount(0);
+  await expect(unavailable).toBeVisible();
+});
+
 /** Puts the agent's overrides back to none, as a save of an empty set does, so a run leaves nothing behind. */
 async function resetOverrides(request: APIRequestContext): Promise<void> {
   const read = await bureau(request, 'bureau.agents.overrides.get', { id: ECHO });

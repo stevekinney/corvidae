@@ -26,6 +26,7 @@ import {
   sortInternalRows,
   sortListRows,
   specCadence,
+  startsOnSchedule,
   stepLabel,
   triggerLabel,
   triggerSummary,
@@ -118,6 +119,26 @@ describe('the segments of the list', () => {
     expect(
       sortListRows([named('stopped'), named('broken'), named('plain')]).map((row) => row.name),
     ).toEqual(['plain', 'broken', 'stopped']);
+  });
+
+  test('finds schedule starts from a saved file trigger and an engine-owned code schedule', () => {
+    const file = fileRow(readyFile('daily', { trigger: { kind: 'schedule', spec: '1d' } }));
+    const signal = fileRow(readyFile('signal', { trigger: { kind: 'signal', name: 'deploy' } }));
+    const [code] = joinCatalog([codeDefinition('nightly')], []);
+    if (code === undefined) throw new Error('expected a code workflow');
+
+    const noSchedules = new Set<string>();
+    expect(startsOnSchedule(file, undefined, noSchedules)).toBe(true);
+    expect(startsOnSchedule(signal, undefined, noSchedules)).toBe(false);
+    expect(
+      startsOnSchedule(
+        code,
+        { runs: null, schedules: [{ cronExpression: '0 9 * * *' }] },
+        noSchedules,
+      ),
+    ).toBe(true);
+    expect(startsOnSchedule(code, { runs: null, schedules: [] }, noSchedules)).toBe(false);
+    expect(startsOnSchedule(signal, undefined, new Set(['signal']))).toBe(true);
   });
 });
 

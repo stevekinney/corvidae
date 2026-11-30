@@ -40,11 +40,19 @@ export const WORKFLOW_COPY = {
     /** The segments above the rows, and the name of the group they form. */
     segmentsLabel: 'Show workflows',
     segments: { all: 'All', paused: 'Paused', problems: 'Problems' },
+    startsLabel: 'Starts',
+    startsOnSchedule: 'On a schedule',
     searchLabel: 'Search workflows',
     searchPlaceholder: 'Search workflows',
     /** The accessible name of the rows. */
     rowsLabel: 'Workflows',
     clearAction: 'Clear filters',
+    loading: 'Loading workflows',
+    stillLoading: 'Still loading workflows. This is taking longer than usual.',
+    loadStopped: {
+      title: 'Loading workflows stopped',
+      description: 'The workflow list stopped loading. Try again when you’re ready.',
+    },
     noMatch: {
       title: 'No workflow matches this filter',
       description: 'Choose another segment to see more workflows.',

@@ -58,6 +58,19 @@ const CHANGELOG_WRITER = held(
   'changelog-writer',
   'Turns release notes into a short customer-facing changelog entry.',
 );
+const ENGINE_REVIEW = {
+  source: 'engine' as const,
+  kind: 'engine-review' as const,
+  id: 'engine:review-1',
+  runId: 'workflow-1',
+  requestedAt: 1_792_436_554_182,
+  ageMilliseconds: 10,
+  status: 'pending' as const,
+  reviewType: 'Release approval',
+  reviewers: [],
+  allowPartial: false,
+  artifact: {},
+};
 
 /** The settings the restart flow reads once the host answers again; the page never shows them. */
 const SETTINGS = {
@@ -219,6 +232,7 @@ describe('Enable and restart, from the list', () => {
         reviews: [
           toolApprovalFixture(),
           toolApprovalFixture({ id: 'approval:run-2:call-1', runId: 'run-2' }),
+          ENGINE_REVIEW,
         ],
         nextPageToken: null,
       }),
@@ -238,7 +252,7 @@ describe('Enable and restart, from the list', () => {
     // Nothing is running in this world, so the note never says so; it says what the restart does.
     await waitFor(() =>
       expect(dialog.querySelector('[data-testid="agent-enable-work"]')?.textContent).toBe(
-        'Running work picks up where it stopped; reviews stay waiting (2 are waiting on you). Interborough reconnects on its own when it is back.',
+        'Running work picks up where it stopped; reviews stay waiting (3 are waiting on you). Interborough reconnects on its own when it is back.',
       ),
     );
     expect(dialog.textContent).not.toMatch(/nothing is running/i);
@@ -265,6 +279,60 @@ describe('Enable and restart, from the list', () => {
         '1 run is running now. Running work picks up where it stopped; reviews stay waiting. Interborough reconnects on its own when it is back.',
       ),
     );
+  });
+
+  test('draws the unconfirmed banner when the host accepts a restart but keeps the plugin pending', async () => {
+    const probing = { ...restartProbing };
+    restartProbing.delayMs = 0;
+    restartProbing.unchangedLimit = 1;
+    landAt('/agents');
+    serve();
+    const host = installFakePluginHost(
+      [{ name: 'demo', title: 'Demo', enabled: false, contributions: [] }],
+      { restartApplies: false },
+    );
+    try {
+      const { container, findByRole, findByTestId } = mount();
+      await findByRole('heading', { level: 2, name: 'Unavailable 2' });
+      await fireEvent.click(
+        container.querySelector<HTMLElement>('[data-testid="agents-enable"]') as HTMLElement,
+      );
+      await fireEvent.click(confirmButton(await findByRole('dialog')) as HTMLElement);
+
+      const banner = await findByTestId('agents-restart-unconfirmed');
+      expect(banner.textContent).toContain('Interborough has not restarted');
+      expect(host.requests.some((request) => request.path === '/host/restart')).toBe(true);
+    } finally {
+      host.restore();
+      Object.assign(restartProbing, probing);
+    }
+  });
+
+  test('closes the dialog and refetches the list when enabling applies without a restart', async () => {
+    landAt('/agents');
+    const served = serve();
+    const host = installFakePluginHost([
+      { name: 'demo', title: 'Demo', enabled: false, liveEnabled: true, contributions: [] },
+    ]);
+    try {
+      const { container, findByRole, queryByRole } = mount();
+      await findByRole('heading', { level: 2, name: 'Unavailable 2' });
+      const reads = served.calls.filter((call) => call.method === 'bureau.agents.list').length;
+      await fireEvent.click(
+        container.querySelector<HTMLElement>('[data-testid="agents-enable"]') as HTMLElement,
+      );
+      await fireEvent.click(confirmButton(await findByRole('dialog')) as HTMLElement);
+
+      await waitFor(() => expect(queryByRole('dialog')?.outerHTML ?? null).toBeNull());
+      await waitFor(() =>
+        expect(
+          served.calls.filter((call) => call.method === 'bureau.agents.list').length,
+        ).toBeGreaterThan(reads),
+      );
+      expect(host.requests.some((request) => request.path === '/host/restart')).toBe(false);
+    } finally {
+      host.restore();
+    }
   });
 
   test('keeps the list on screen under the shared restart banner, which offers Try again once the host stopped answering', async () => {

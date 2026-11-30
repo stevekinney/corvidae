@@ -348,6 +348,29 @@ describe('CI evidence workflow producers', () => {
     );
   });
 
+  test('requires affected application builds on regular pull requests', () => {
+    const workspaces = pullRequest.split('\n  workspaces:\n')[1]?.split('\n  tests:\n')[0];
+    expect(workspaces).toContain(
+      "name: Build affected applications\n        if: ${{ !contains(github.event.pull_request.labels.*.name, 'fast-track') }}",
+    );
+    expect(workspaces).toContain(
+      'bun scripts/chef/ci-replay.ts run -- bunx turbo run build --affected',
+    );
+    expect(pullRequest.split('\n  evidence:\n')[1]).toContain('needs: [static, workspaces, tests]');
+  });
+
+  test.each([
+    ['main', main],
+    ['pull request', pullRequest],
+  ])('only uploads a produced evidence receipt in %s', (_, workflow) => {
+    const evidence = workflow.split('\n  evidence:')[1];
+    expect(evidence).toMatch(/id: receipt\n/u);
+    const upload = evidence?.match(
+      /- uses: actions\/upload-artifact@[^\n]*\n\s*if:[^\n]*\n\s*with:\n\s*name: ci-evidence-receipt-[^\n]*\n\s*path: ci-evidence-receipt\.json\n\s*if-no-files-found: error/u,
+    )?.[0];
+    expect(upload).toContain("steps.receipt.outcome == 'success'");
+  });
+
   test('produces independent pull-request evidence', () => {
     expect(pullRequest).toContain('name: Evidence aggregate');
     expect(pullRequest.split('\n  evidence:')[1]).toContain('bun install --frozen-lockfile');

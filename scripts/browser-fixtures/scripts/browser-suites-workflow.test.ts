@@ -46,6 +46,29 @@ describe('the browser suites workflow', () => {
     expect(jobText('interborough')).toContain(`image: ${playwrightBaseImage(playwrightVersion)}\n`);
   });
 
+  test('verifies checkout identity from the container shell before launching Interborough browsers', () => {
+    const capture = readFileSync(
+      resolve(REPOSITORY_ROOT, '.github/workflows/design-review-capture.yml'),
+      'utf8',
+    )
+      .split('\n  capture:\n')[1]
+      ?.split('\n  merge:\n')[0];
+    for (const [job, launch] of [
+      [jobText('interborough'), 'bunx turbo run //#ci:browser-interborough'],
+      [capture, 'bun scripts/design-review-capture.ts'],
+    ] as const) {
+      expect(job).toBeDefined();
+      const checkout = job?.indexOf('uses: actions/checkout@') ?? -1;
+      const trust =
+        job?.indexOf('git config --global --add safe.directory "$GITHUB_WORKSPACE"') ?? -1;
+      const verify = job?.indexOf('git -C "$GITHUB_WORKSPACE" rev-parse --verify HEAD') ?? -1;
+      expect(checkout).toBeGreaterThan(-1);
+      expect(trust).toBeGreaterThan(checkout);
+      expect(verify).toBeGreaterThan(trust);
+      expect(job?.indexOf(launch)).toBeGreaterThan(verify);
+    }
+  });
+
   test('supplies a PostgreSQL service to Interborough browser fixtures through Turbo', () => {
     const interborough = jobText('interborough');
     expect(interborough).toContain('services:\n      postgres:\n');

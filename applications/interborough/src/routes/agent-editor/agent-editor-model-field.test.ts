@@ -26,6 +26,8 @@ import {
   openModelOptions,
   optionDescription,
   optionLabel,
+  searchModels,
+  shownModel,
 } from './agent-editor-model-support.test-support.ts';
 import Harness from './agent-editor-test-harness.test-harness.svelte';
 
@@ -119,21 +121,21 @@ describe('the models of a new agent', () => {
     const calls = bureau();
     const { findByRole, getByRole } = mountEditor();
     const field = await findByRole('combobox', { name: 'Model' });
-    expect(field).toHaveValue('Claude Sonnet 5');
+    expect(shownModel(field)).toBe('Claude Sonnet 5');
 
     await openModelOptions(field, { clear: false });
-    await fireEvent.input(field, { target: { value: 'gPt 4.1' } });
+    await searchModels('gPt 4.1');
     expect(groupsOf()).toEqual([{ name: 'OpenAI', options: ['GPT 4.1'] }]);
     const [matchingOption] = await openModelOptions(field, { clear: false });
     if (matchingOption === undefined) throw new Error('Expected the filtered GPT 4.1 model.');
     await fireEvent.mouseDown(matchingOption);
-    expect(field).toHaveValue('GPT 4.1');
+    expect(shownModel(field)).toBe('GPT 4.1');
 
     await openModelOptions(field, { clear: false });
-    await fireEvent.input(field, { target: { value: 'claude sonnet' } });
+    await searchModels('claude sonnet');
     expect(groupsOf()).toEqual([{ name: 'Anthropic', options: ['Claude Sonnet 5'] }]);
-    await closeModelList(field);
-    expect(field).toHaveValue('GPT 4.1');
+    await closeModelList();
+    expect(shownModel(field)).toBe('GPT 4.1');
 
     await fireEvent.input(await findByRole('textbox', { name: /^Name/ }), {
       target: { value: 'Order helper' },
@@ -145,6 +147,42 @@ describe('the models of a new agent', () => {
     ).toMatchObject({
       model: 'openai/gpt-4.1',
     });
+  });
+
+  test('a model whose name holds a slash is chosen from a long OpenRouter list and saved as provider/model (COR-2861)', async () => {
+    const routed = Array.from({ length: 300 }, (_, index) => ({
+      provider: 'openrouter',
+      model:
+        index === 150
+          ? 'anthropic/claude-sonnet-4.5'
+          : `vendor-${String(index)}/model-${String(index)}`,
+    }));
+    const calls = bureau({
+      catalog: catalogFixture({
+        models: [{ provider: 'anthropic', model: 'claude-sonnet-5' }, ...routed],
+      }),
+      hostProviders: [
+        { name: 'anthropic', hasKey: true, connected: true },
+        { name: 'openrouter', hasKey: true, connected: true },
+      ],
+    });
+    const { findByRole, getByRole } = mountEditor();
+    const field = await findByRole('combobox', { name: 'Model' });
+
+    await openModelOptions(field, { clear: false });
+    await searchModels('sonnet 4.5');
+    const [match] = await openModelOptions(field, { clear: false });
+    if (match === undefined) throw new Error('Expected the OpenRouter model to be offered.');
+    await fireEvent.mouseDown(match);
+
+    await fireEvent.input(await findByRole('textbox', { name: /^Name/ }), {
+      target: { value: 'Router' },
+    });
+    await fireEvent.click(getByRole('button', { name: AGENT_EDITOR_COPY.createAction }));
+    await waitFor(() => expect(calls.callsTo('bureau.agents.definitions.create')).toHaveLength(1));
+    expect(
+      calls.callsTo('bureau.agents.definitions.create')[0]?.params['definition'],
+    ).toMatchObject({ model: 'openrouter/anthropic/claude-sonnet-4.5' });
   });
 
   test('are grouped by provider, each provider under its name', async () => {
@@ -162,7 +200,7 @@ describe('the models of a new agent', () => {
     bureau({ hostProviders: [{ name: 'anthropic', hasKey: true, connected: true }] });
     const { findByRole } = mountEditor();
     const field = await findByRole('combobox', { name: 'Model' });
-    expect(field).toHaveValue('Claude Sonnet 5');
+    expect(shownModel(field)).toBe('Claude Sonnet 5');
 
     // Nothing is cleared: the text is the chosen model's name, which must not narrow the list to it.
     await openModelOptions(field, { clear: false });
@@ -172,7 +210,7 @@ describe('the models of a new agent', () => {
     ]);
 
     // Typing narrows it as before.
-    await fireEvent.input(field, { target: { value: 'gpt' } });
+    await searchModels('gpt');
     expect(groupsOf()).toEqual([{ name: 'OpenAI', options: ['GPT 4.1'] }]);
   });
 
@@ -195,8 +233,8 @@ describe('the models of a new agent', () => {
 
     // Pressing it chooses nothing.
     await fireEvent.mouseDown(gemini as HTMLElement);
-    await closeModelList(await findByRole('combobox', { name: 'Model' }));
-    expect(await findByRole('combobox', { name: 'Model' })).toHaveValue('Claude Sonnet 5');
+    await closeModelList();
+    expect(shownModel(await findByRole('combobox', { name: 'Model' }))).toBe('Claude Sonnet 5');
 
     // The line under the field names the provider and links to the page that connects it.
     const hint = getByTestId('agent-model-unconnected');
@@ -273,7 +311,7 @@ describe('a model the model policy forbids', () => {
     const { findByRole } = mountEditor();
     const field = await findByRole('combobox', { name: 'Model' });
     // The first model that is not forbidden.
-    expect(field).toHaveValue('Claude Sonnet 5');
+    expect(shownModel(field)).toBe('Claude Sonnet 5');
 
     const options = await openModelOptions(field);
     const byName = Object.fromEntries(options.map((option) => [optionLabel(option), option]));
@@ -287,8 +325,8 @@ describe('a model the model policy forbids', () => {
     expect(byName['Claude Sonnet 5']).not.toHaveAttribute('aria-disabled');
 
     await fireEvent.mouseDown(byName['GPT 4.1'] as HTMLElement);
-    await closeModelList(field);
-    expect(field).toHaveValue('Claude Sonnet 5');
+    await closeModelList();
+    expect(shownModel(field)).toBe('Claude Sonnet 5');
   });
 
   test('leaves a new agent nothing to save when every model is forbidden', async () => {
@@ -297,7 +335,7 @@ describe('a model the model policy forbids', () => {
     });
     const { findByRole, findByText } = mountEditor();
     const field = await findByRole('combobox', { name: 'Model' });
-    expect(field).toHaveValue('');
+    expect(shownModel(field)).toBe('');
     // Save stays enabled (W35); a submit says the field needs a model and sends nothing.
     const save = await findByRole('button', { name: AGENT_EDITOR_COPY.createAction });
     expect(save).not.toBeDisabled();
@@ -314,7 +352,7 @@ describe('a model the model policy forbids', () => {
       },
     });
     const { findByRole } = mountEditor();
-    expect(await findByRole('combobox', { name: 'Model' })).toHaveValue('Claude Sonnet 5');
+    expect(shownModel(await findByRole('combobox', { name: 'Model' }))).toBe('Claude Sonnet 5');
   });
 });
 
@@ -331,7 +369,7 @@ describe('a model turned off or retired', () => {
     });
     const { findByRole } = mountEditor();
     const field = await findByRole('combobox', { name: 'Model' });
-    expect(field).toHaveValue('Current');
+    expect(shownModel(field)).toBe('Current');
     const options = await openModelOptions(field);
     expect(
       options.map((option) => [optionLabel(option), optionDescription(option) === '' ? '' : 'x']),
