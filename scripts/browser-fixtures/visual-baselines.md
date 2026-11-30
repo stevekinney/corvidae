@@ -34,11 +34,43 @@ The Docker wrapper passes both as build arguments. The image bakes `BASELINE_PLA
 - the image baked the same Playwright version and `BASELINE_DOCKER=1`, which proves the container was built from this repository's Dockerfile rather than being any container with a flag set;
 - `process.arch` is `arm64`. The Playwright base image is multi-arch, so an amd64 container passes the first three checks with a different rasterizer.
 
-On a development host it exits non-zero and points at the Docker path. Inside the renderer it runs the suite with `--update-snapshots=all --retries=0`, because a retry-passing run is never authoritative. When Playwright completes, whether every case passed or some failed, it writes `provenance.json`; a crash or an interrupt writes none. It first reads the JSON report back from `PLAYWRIGHT_JSON_OUTPUT_FILE`, which it requires: a webServer or globalSetup failure also exits 1, so when the report is missing, unreadable, or shows the run did not complete normally (see below), it writes no provenance and exits 3.
+On a development host it exits non-zero. Use the CI refresh below to run it in the renderer. Inside the renderer it runs the suite with `--update-snapshots=all --retries=0`, because a retry-passing run is never authoritative. When Playwright completes, whether every case passed or some failed, it writes `provenance.json`; a crash or an interrupt writes none. It first reads the JSON report back from `PLAYWRIGHT_JSON_OUTPUT_FILE`, which it requires: a webServer or globalSetup failure also exits 1, so when the report is missing, unreadable, or shows the run did not complete normally (see below), it writes no provenance and exits 3.
 
-## The Docker workflow
+## Checking visuals on CI
 
-Two root scripts drive the renderer from the host:
+From a pushed candidate branch, run `bun scripts/chef/targeted-run.ts --ref <branch> --fixture-spec scripts/browser-fixtures/tests/<name>.playwright.ts` for the changed specifications. Repeat `--fixture-spec` for each specification, or use `--fixture-components <slug>[,<slug>]` for a component-scoped screenshot check. The command dispatches `targeted-checks.yml` in blocking visual mode. Check the run's candidate SHA and selected scope before using its result.
+
+The scheduled `main.yml` run covers the full browser and visual suites. For UI merge evidence, run the affected-path comparison against main as described in the [design-review capture reference](../../.agents/skills/design-review/references/capture.md#scoped-comparisons).
+
+## Refreshing baselines on CI
+
+Run baseline refreshes on CI's ephemeral arm64 runners (COR-2856). A refresh renders the full set, including new fixtures.
+
+- Commit and push the branch. Run `gh workflow run baseline-refresh.yml --ref <branch>` and note the run id. The workflow dispatches only once it is on `main`, and it runs the workflow and scripts from the branch it names, so the branch has to contain them.
+- `baseline-refresh.yml` renders six shards on `ubuntu-24.04-arm`. Each shard runs `bun scripts/browser-fixtures/scripts/refresh-baselines-ci.ts render`, which calls this guide's own Docker wrapper. With no `container:`, the runner builds and runs `scripts/browser-fixtures/Dockerfile` natively on arm64, so it is the authoritative renderer and the authenticity check holds.
+- Its merge job refuses, and uploads nothing, unless the shards are every shard of one full render of the dispatched commit on one renderer. It refuses a missing shard, another commit, a component scope, a shard with no provenance or report, differing provenance, an exit code other than 0 or 1, differing manifests, or a baseline two shards both rendered. Otherwise it uploads `baseline-refresh-<run id>`: the union of the shards' baselines, each shard's report, and one `provenance.json` with the combined exit code.
+- On a checkout at that commit, run `bun scripts/browser-fixtures/scripts/refresh-baselines-ci.ts apply <run id>` (`--accept-behavioural-failures` and `--apply-below-threshold` as for the local refresh). It downloads the artifact and refuses when its commit is not `HEAD`; a push after the dispatch means dispatching again at the new head. Then it hands the run to the local refresh's own decide, report and apply step.
+
+The merged run is a full, unfiltered render, so unlike a locally sharded run (`-- --shard=<n>/<total>`), which keeps every orphan and writes a top-level `provenance.json` per shard, it deletes orphans and writes one record. Review the report and `git status`, then commit the result. For a component-scoped refresh, see [Local Docker fallback](#local-docker-fallback).
+
+## Refreshing changed baselines from a CI run
+
+For an existing baseline whose source commit is already recorded, use the actual image from a `main.yml` run (COR-2457). The fixtures job runs in the renderer's image and, when it fails, uploads `playwright-fixtures-<shard>` with the `*-actual.png` files Playwright wrote for each failed comparison. Those come from the baseline renderer.
+
+- Commit and push the branch. Send the candidate SHA and `bun scripts/chef/targeted-run.ts --dry-run --json` plan to the coordinator for a dispatch decision.
+- Run `bun scripts/browser-fixtures/scripts/baselines-from-run.ts <run-id>`. It downloads the run's `playwright-fixtures-*` artifacts into a temporary directory (printed at the end), and lists each actual with the baseline it would replace, as `changed`, `new`, or `unmatched`. It copies nothing.
+- Look at the images before `--write`. An actual is whatever the renderer drew, including a regression; classify each one as described in the review report below.
+- Run the same command with `--write` to copy the changed (and new) actuals over the baselines, then commit them.
+
+The script refuses, and copies nothing, when the run's head SHA is not the current `HEAD`. An actual whose path does not have the shape `<component>/<theme>-<viewport>-<fixture>-actual.png` is listed as unmatched and never copied; resolve it by hand.
+
+A fixture with no baseline yet does not get an actual from this route. Block mode (`CINDER_VISUAL_DIFF=block`, which the job sets) throws the missing-baseline error in `captureBlockMode` before it calls `toHaveScreenshot`, so Playwright never writes an `-actual.png` for it. Use the full CI refresh for the first baseline of a new fixture. The script would map a `new` actual if one appeared, but the job does not upload one today.
+
+A CI run does not write `provenance.json`, so this route changes images only; it is for a baseline whose source commit is already recorded. Use the full CI refresh to update provenance as well.
+
+## Local Docker fallback
+
+Use this fallback only when Docker is available and the one-minute load average is under the logical CPU count. CI is the default for visual checks and baseline refreshes. Two root scripts drive the renderer from the host:
 
 ```bash
 bun run test:browser:visual:docker
@@ -81,11 +113,11 @@ Two further guards apply to a run that did complete. If it regenerated no baseli
 
 The stability comparison follows the same rule. `suite-results.ts compare` fails when either the run or the control did not complete normally, and lists why, because a run that executed nothing has no failures to compare.
 
-## Host load
+### Host load
 
-Host load never blocks a run. Each run records the 1-minute load average and the logical CPU count at its start and end, prints them, and the update run writes them into the review report. A behavioural timeout can then be read against the load it ran under; if the same failure reproduces against an `origin/main` control at the same time, it is not the refresh's blocker and is recorded as such. Suite timeouts are never raised to compensate.
+The wrapper records the 1-minute load average and the logical CPU count at its start and end, prints them, and the update run writes them into the review report. A behavioural timeout can then be read against the load it ran under; if the same failure reproduces against an `origin/main` control at the same time, it is not the refresh's blocker and is recorded as such. Suite timeouts are never raised to compensate.
 
-## Refreshing the baselines
+### Refreshing and checking locally
 
 A refresh is two commits on one branch, then a control:
 
@@ -94,32 +126,6 @@ A refresh is two commits on one branch, then a control:
 - Run `bun run test:browser:visual:docker -- --source B`, and the same command against `origin/main` as a control in the same image under the same conditions. Then run `bun scripts/browser-fixtures/scripts/suite-results.ts compare <B suite-results.json> <main suite-results.json>`. The stability rule holds when no screenshot case fails and every behavioural failure in B also fails on the control; it prints both failure sets for the pull request.
 
 After the pull request merges, run the same visual command against the merged commit and record the result. That run, not provenance, proves the set reproduces on `main`.
-
-## Refreshing changed baselines from a CI run
-
-When this host cannot start Docker, a baseline that changed can come from a `main.yml` run instead (COR-2457). The fixtures job runs in the renderer's image and, when it fails, uploads `playwright-fixtures-<shard>` with the `*-actual.png` files Playwright wrote for each failed comparison. Those come from the baseline renderer.
-
-- Commit and push the branch. Send the candidate SHA and `bun scripts/chef/targeted-run.ts --dry-run --json` plan to the coordinator for a dispatch decision.
-- Run `bun scripts/browser-fixtures/scripts/baselines-from-run.ts <run-id>`. It downloads the run's `playwright-fixtures-*` artifacts into a temporary directory (printed at the end), and lists each actual with the baseline it would replace, as `changed`, `new`, or `unmatched`. It copies nothing.
-- Look at the images before `--write`. An actual is whatever the renderer drew, including a regression; classify each one as described in the review report below.
-- Run the same command with `--write` to copy the changed (and new) actuals over the baselines, then commit them.
-
-The script refuses, and copies nothing, when the run's head SHA is not the current `HEAD`. An actual whose path does not have the shape `<component>/<theme>-<viewport>-<fixture>-actual.png` is listed as unmatched and never copied; resolve it by hand.
-
-A fixture with no baseline yet does not get an actual from this route. Block mode (`CINDER_VISUAL_DIFF=block`, which the job sets) throws the missing-baseline error in `captureBlockMode` before it calls `toHaveScreenshot`, so Playwright never writes an `-actual.png` for it. The first baseline for a new fixture needs the local Docker pass (`bun run test:browser:update:docker`). The script would map a `new` actual if one appeared, but the job does not upload one today.
-
-A CI run does not write `provenance.json`, so this route changes images only; it is for a baseline whose source commit is already recorded. A full refresh runs the Docker workflow above, or its CI form below.
-
-## Refreshing on CI
-
-A full refresh can render in CI's ephemeral arm64 runners instead of on this host, where load and memory pressure fail it or keep it from starting (COR-2856). It renders every baseline and applies the same way the local refresh does.
-
-- Commit and push the branch. Run `gh workflow run baseline-refresh.yml --ref <branch>` and note the run id. The workflow dispatches only once it is on `main`, and it runs the workflow and scripts from the branch it names, so the branch has to contain them.
-- `baseline-refresh.yml` renders six shards on `ubuntu-24.04-arm`. Each shard runs `bun scripts/browser-fixtures/scripts/refresh-baselines-ci.ts render`, which calls this guide's own Docker wrapper. With no `container:`, the runner builds and runs `scripts/browser-fixtures/Dockerfile` natively on arm64, so it is the authoritative renderer and the authenticity check holds.
-- Its merge job refuses, and uploads nothing, unless the shards are every shard of one full render of the dispatched commit on one renderer. It refuses a missing shard, another commit, a component scope, a shard with no provenance or report, differing provenance, an exit code other than 0 or 1, differing manifests, or a baseline two shards both rendered. Otherwise it uploads `baseline-refresh-<run id>`: the union of the shards' baselines, each shard's report, and one `provenance.json` with the combined exit code.
-- On a checkout at that commit, run `bun scripts/browser-fixtures/scripts/refresh-baselines-ci.ts apply <run id>` (`--accept-behavioural-failures` and `--apply-below-threshold` as for the local refresh). It downloads the artifact and refuses when its commit is not `HEAD`; a push after the dispatch means dispatching again at the new head. Then it hands the run to the local refresh's own decide, report and apply step.
-
-The merged run is a full, unfiltered render, so unlike a locally sharded run (`-- --shard=<n>/<total>`), which keeps every orphan and writes a top-level `provenance.json` per shard, it deletes orphans and writes one record. Review the report and `git status`, and commit, as for a local refresh. Prefer it for a full refresh, or whenever this host is loaded. A component-scoped refresh (`CINDER_TEST_COMPONENTS`) stays local: the CI path renders the full set only.
 
 ## The review report
 

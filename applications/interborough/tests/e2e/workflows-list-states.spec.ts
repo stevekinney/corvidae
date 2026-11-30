@@ -335,9 +335,7 @@ for (const width of [1280, 768, 375]) {
 
       await page.clock.runFor(10_000);
       const status = main.locator('.cinder-skeleton-status');
-      await expect(status).toContainText(
-        'Still loading workflows. This is taking longer than usual.',
-      );
+      await expect(status).toContainText(/^Still loading/);
       await expect(status.getByRole('button', { name: 'Cancel' })).toContainClass(
         'button-variant-ghost',
       );

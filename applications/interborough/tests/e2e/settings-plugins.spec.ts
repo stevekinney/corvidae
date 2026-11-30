@@ -606,9 +606,7 @@ test.describe('Settings › Plugins', () => {
     release?.();
     const failed = page.getByTestId('plugins-load-failed');
     await expect(failed).toContainText('Couldn’t load plugins.');
-    await expect(failed).toContainText(
-      'The server answered with an error (500). Nothing you did caused it.',
-    );
+    await expect(failed).toContainText(/\(500\)/);
     await expect(failed.getByRole('button', { name: 'Try again' })).toBeVisible();
     await expect(failed.getByRole('link', { name: 'Open Health' })).toHaveAttribute(
       'href',

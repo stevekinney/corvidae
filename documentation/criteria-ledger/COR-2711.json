@@ -1,0 +1,29 @@
+{
+  "issue": "COR-2711",
+  "branch": "HEAD",
+  "checkedAt": "96c8f6b6e9",
+  "briefVersion": "729e4aed33e3",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "Unchanged by the main merge; focused checks pass at 96c8f6b6e9."
+    },
+    {
+      "id": "AC2",
+      "status": "not-met",
+      "evidence": "Blocked on the coordinator: publishing happens after merge."
+    },
+    {
+      "id": "AC3",
+      "status": "not-met",
+      "evidence": "Implemented, blocked on AC2 (needs velveteen@0.1.0 on npm)."
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "published-exports.json and workspace-layout.md unchanged by the merge."
+    }
+  ]
+}

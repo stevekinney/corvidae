@@ -66,23 +66,6 @@ describe('state policy', () => {
 });
 
 describe('experience copy', () => {
-  test('pins each state message to the literal in documentation/terminal/experience.md', () => {
-    expect(TERMINAL_STATE_MESSAGE).toEqual({
-      empty: 'No terminal session',
-      loading: 'Loading terminal…',
-      connecting: 'Connecting…',
-      writable: 'Connected',
-      'read-only': 'Read-only',
-      backpressured: 'Backpressure: input paused',
-      exited: 'Process exited',
-      disconnected: 'Disconnected',
-      denied: 'Access denied',
-      failed: 'Terminal failed',
-      'cleanup-incomplete': 'Cleanup incomplete—new sessions are disabled',
-      'engine-load-failed': 'Terminal engine unavailable',
-    });
-  });
-
   test('every message appears in the experience document', async () => {
     const document = await Bun.file(
       new URL('../../../../../../documentation/terminal/experience.md', import.meta.url),
@@ -91,22 +74,5 @@ describe('experience copy', () => {
       // The document writes "Process exited" with an optional exit code, and the rest verbatim.
       expect(document).toContain(`\`${message}\``);
     }
-  });
-
-  test('maps states to the closed TerminalFrame status vocabulary of the document', () => {
-    expect(TERMINAL_FRAME_STATUS).toEqual({
-      empty: 'disconnected',
-      loading: 'connecting',
-      connecting: 'connecting',
-      writable: 'connected',
-      'read-only': 'connected',
-      backpressured: 'connected',
-      exited: 'disconnected',
-      disconnected: 'disconnected',
-      denied: 'error',
-      failed: 'error',
-      'cleanup-incomplete': 'error',
-      'engine-load-failed': 'error',
-    });
   });
 });

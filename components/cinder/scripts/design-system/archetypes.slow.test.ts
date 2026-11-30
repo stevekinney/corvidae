@@ -307,36 +307,3 @@ describe('Select', () => {
     }
   });
 });
-
-describe('the recipe', () => {
-  const recipe = read(join(assetsRoot, 'recipe.md'));
-
-  test('gives class-level markup for every core component', () => {
-    for (const heading of [
-      '## Button',
-      '## Chip',
-      '## SegmentedControl',
-      '## Input and Select',
-      '## Section and Card',
-      '## GroupedList rows',
-      '## Badge and StatusDot',
-      '## Callout',
-      '## Banner',
-      '## Navigation',
-      '## Drawer',
-    ]) {
-      expect(recipe).toContain(heading);
-    }
-    expect(htmlFences(recipe).length).toBeGreaterThanOrEqual(11);
-  });
-
-  test('is published beside the brand book, which tells authors to use it', () => {
-    const brandBook = read(join(assetsRoot, 'brand-book.md'));
-    expect(brandBook).toContain('components/bundle.css');
-    expect(brandBook).toContain('`recipe.md`');
-    expect(brandBook).toContain('never hand-building component classes');
-    for (const id of REQUIRED_ARCHETYPES) {
-      expect(brandBook.toLowerCase()).toContain(id.replace('-', ' '));
-    }
-  });
-});

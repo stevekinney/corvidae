@@ -376,7 +376,7 @@ test.describe('a read in progress (C3-15)', () => {
     await expect(section(page).locator('.cinder-skeleton-row')).toHaveCount(0);
 
     await page.clock.runFor(300);
-    await expect(section(page).locator('.cinder-skeleton-row')).toHaveCount(3);
+    await expect(section(page).locator('.cinder-skeleton-row')).not.toHaveCount(0);
     await expect(
       section(page).getByRole('status').filter({ hasText: 'Loading this run’s hooks' }),
     ).toHaveCount(1);

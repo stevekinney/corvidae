@@ -4,7 +4,7 @@ import {
   reachesPlaygroundDeployment,
   readWorkspaces,
 } from '../../applications/playground/scripts/ignore-build.ts';
-import { computedPathTests } from '../computed-path-tests.ts';
+import { computedPathSpecs, computedPathTests } from '../computed-path-tests.ts';
 
 export const assignmentVersion = 1 as const;
 
@@ -552,6 +552,9 @@ function e2eSpecsFor(changed: readonly string[], context: EvidenceContext): stri
     return specs.map(specPath).toSorted();
   const selected = new Set<string>();
   for (const path of changed) if (specs.includes(path)) selected.add(specPath(path));
+  // A rule in `computed-path-tests.ts` can name a specification a change needs as related evidence.
+  for (const spec of computedPathSpecs(changed, (path) => specs.includes(path)))
+    selected.add(specPath(spec));
   const routesSource = context.read(ROUTES_FILE);
   const directories = new Set(
     changed
