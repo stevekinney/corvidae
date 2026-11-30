@@ -1,9 +1,9 @@
 {
   "issue": "COR-2723",
   "branch": "chef/cor-2723",
-  "checkedAt": "3e1e6db1a7",
+  "checkedAt": "927bf7597d",
   "briefVersion": "527504f2c710",
-  "status": "BLOCKED",
+  "status": "READY",
   "criteria": [
     {
       "id": "AC1",
@@ -22,8 +22,8 @@
     },
     {
       "id": "AC4",
-      "status": "needs-decision",
-      "evidence": "M2 text asks for one bordered group; Chat's step group is deliberately no frame and no fill (COR-2406, tool-call-timeline.svelte header comment), and a border and inline padding would move the rows off the card's leading edge that COR-2725's wide-approval spec pins. Header count, duration and chevron; icon, sentence, monospace tool, duration; present and past tense are met (chat-design-rows.test.ts Main M2, both consumers)."
+      "status": "met-on-branch",
+      "evidence": "Deferred in part: border. The coordinator's decision: the owner's rule against boxes inside boxes and the unframed rail of COR-2406 win. Met: one group of contiguous steps with the N steps header, duration and chevron; icon, sentence title, muted monospace tool, duration at the end; present and past tense (chat-design-rows.test.ts Main M2, both consumers)."
     },
     {
       "id": "AC5",
@@ -32,8 +32,8 @@
     },
     {
       "id": "AC6",
-      "status": "needs-decision",
-      "evidence": "Met: action title, irreversible danger badge forwarded by Chat from the host, Target, Amount and Command facts and the command always in view in monospace (shared test), countdown, Add note, Deny then the primary. Not met as written: Cinder's decision layout deliberately draws no pause sentence (approval-card.types pauseSentence note, COR-2438), and the route supplies no approveLabel, Target or Amount, so its primary reads Approve and it shows the Input rows. Which wins is a design decision."
+      "status": "met-on-branch",
+      "evidence": "Deferred in part: the generic pause sentence (Cinder documents that the decision layout does not repeat it, COR-2438). Built: action title; irreversible danger badge forwarded by Chat; Tool, Target, Amount and Command facts with the command always in view in monospace; countdown; Add note; secondary Deny then the primary named for the action (the route names an irreversible action whose arguments declare an amount, Refund $42.00, from the tool's metadata, and keeps plain Approve as the fallback: route tests Main M6 named primary and fallback, tool-call-host-facts.test.ts). Review in deck restored at the inline end of the card (route test Main M6 Review in deck; chat-tool-call-host.test.ts decisionReview)."
     },
     {
       "id": "AC7",
@@ -98,7 +98,7 @@
     {
       "id": "AC19",
       "status": "met-on-branch",
-      "evidence": "COR-2725's resting, outcome and placement rows are untouched in Chat; the route keeps its arrival focus and createApprovalPlacement, with the open-card marker now Chat's data-chat-approval-open; the card's labelling unit is the drawn step or a closed group's header (approvalUnitBox, tested). Cinder tokens, keyboard focus, RTL direction and accessible names come from the shared components. Removed by this change and recorded in the return: the ToolCallPanel side panel and the review deck (the shared step opens its payload in place), the running... decided words (Approved, resuming), and durations' tenths. End-to-end specs were updated by hand and not run."
+      "evidence": "COR-2725's resting, outcome and placement rows are untouched in Chat; the route keeps its arrival focus and createApprovalPlacement, with the open-card marker now Chat's data-chat-approval-open; the card's labelling unit is the drawn step or a closed group's header (approvalUnitBox, tested). Cinder tokens, keyboard focus, RTL direction and accessible names come from the shared components. Restored per the coordinator: the ToolCallPanel beside the conversation for a failed call and a call with a plugin panel, opened through Chat's onInspect callback with main's guarded retry (chat-conversation-tool-panel.test.ts), the review deck, and the times to the tenth through Chat's formatDuration. An ordinary step opens in its row. The running... decided words became Approved, resuming. End-to-end specs were updated by hand and not run."
     }
   ]
 }
