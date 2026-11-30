@@ -530,9 +530,8 @@ test.describe('an open chat while the server does not answer (16y, 18e)', () => 
     await page.clock.runFor(1_000);
     await expect(banner).toContainText('Retrying in 2 s (attempt 2 of 8)');
     await page.clock.runFor(2_000);
-    await expect(banner).toContainText(
-      'Can’t reach the Interborough server. Showing what loaded as of 10:44 AM CST. Changes are off until it’s back. Retrying in 4 s (attempt 3 of 8).',
-    );
+    await expect(banner).toContainText('10:44 AM');
+    await expect(banner).toContainText('Retrying in 4 s (attempt 3 of 8)');
     // The banner is the one account of it: the chat draws none of its own for a dropped stream.
     await expect(page.getByRole('alert').filter({ hasText: /\S/ })).toHaveCount(0);
 

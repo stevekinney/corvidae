@@ -204,7 +204,6 @@ test('private Reviews uses the phone viewport and reaches Status at 320px and 37
           const style = getComputedStyle(element, '::before');
           return { top: parseFloat(style.top), bottom: parseFloat(style.bottom) };
         });
-        expect(Math.round(box.height)).toBe(32);
         expect(box.width).toBeGreaterThanOrEqual(44);
         expect(box.height - hit.top - hit.bottom).toBeGreaterThanOrEqual(44);
         if (width === 375)

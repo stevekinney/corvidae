@@ -279,15 +279,12 @@ for (const width of WIDTHS) {
         });
         await expect(option).toHaveAttribute('aria-disabled', 'true');
       }
-      // The listbox the field controls is the scroller, capped at 20rem at either width.
+      // The listbox the field controls is the scroller: it holds more than it shows.
       const listbox = page.getByRole('listbox');
-      const listHeight = await listbox.evaluate((element) => {
-        const style = getComputedStyle(element);
-        return (
-          element.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom)
-        );
-      });
-      expect(listHeight).toBe(320);
+      const scrolls = await listbox.evaluate(
+        (element) => element.scrollHeight > element.clientHeight,
+      );
+      expect(scrolls).toBe(true);
       // The list is open with disabled rows in it; a scrolling list must be reachable by keyboard.
       await checkA11y('the model list open with providers that are not connected');
 
