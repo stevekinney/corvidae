@@ -410,9 +410,7 @@ describe('the page of an agent a disabled plugin ships', () => {
       await fireEvent.click(
         within(banner).getByRole('button', { name: AGENT_PAGE_COPY.unavailable.enable }),
       );
-      expect(
-        await findByRole('dialog', { name: 'Enable the Demo plugin and restart?' }),
-      ).not.toBeNull();
+      expect(await findByRole('dialog', { name: 'Enable Demo and restart?' })).not.toBeNull();
     });
   }
 });
