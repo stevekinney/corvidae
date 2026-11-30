@@ -84,6 +84,10 @@ test('requires success from applicable render jobs and conditionally downloads t
     );
   }
 
+  const selection = plan?.steps?.find((step) => step.run?.includes('visual-diff-selection.ts'));
+  expect(selection?.run).toContain(
+    'visual-diff-selection.ts "$base" "$head" "$COMPONENTS" "$RUNNER_TEMP/evidence-plan.json" "$GITHUB_OUTPUT"',
+  );
   for (const output of ['base', 'head', 'before_components', 'after_components', 'selection']) {
     expect(plan?.outputs).toHaveProperty(output);
   }

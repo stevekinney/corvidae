@@ -1,5 +1,5 @@
 import { appendFileSync, readFileSync } from 'node:fs';
-import { join, posix } from 'node:path';
+import { posix } from 'node:path';
 
 import ts from 'typescript';
 
@@ -158,20 +158,17 @@ export function planFixtureComparison(
 }
 
 if (import.meta.main) {
-  const [base, head] = Bun.argv.slice(2);
-  const { COMPONENTS, GITHUB_OUTPUT, RUNNER_TEMP } = process.env;
-  if (!base || !head || !COMPONENTS || !GITHUB_OUTPUT || !RUNNER_TEMP) {
+  const [base, head, components, planPath, outputPath] = Bun.argv.slice(2);
+  if (!base || !head || !components || !planPath || !outputPath) {
     throw new Error(
-      'Fixture comparison planning needs both revisions, components and workflow output.',
+      'Fixture comparison planning needs both revisions, components, a plan path and an output path.',
     );
   }
-  const plan = JSON.parse(
-    readFileSync(join(RUNNER_TEMP, 'evidence-plan.json'), 'utf8'),
-  ) as EvidencePlan;
-  const selection = planFixtureComparison(base, head, COMPONENTS, plan, defaultRunner);
+  const plan = JSON.parse(readFileSync(planPath, 'utf8')) as EvidencePlan;
+  const selection = planFixtureComparison(base, head, components, plan, defaultRunner);
   const { before, after } = selection.armComponentSlugs;
   appendFileSync(
-    GITHUB_OUTPUT,
+    outputPath,
     `before_components=${before.join(',')}\nafter_components=${after.join(',')}\nselection=${JSON.stringify(selection)}\n`,
   );
 }

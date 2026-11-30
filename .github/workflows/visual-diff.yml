@@ -72,7 +72,7 @@ jobs:
           test "$head" = "$CANDIDATE"
           base="$(git merge-base refs/remotes/origin/main "$head")"
           bun scripts/chef/evidence-plan.ts --base "$base" --json > "$RUNNER_TEMP/evidence-plan.json"
-          bun scripts/browser-fixtures/scripts/visual-diff-selection.ts "$base" "$head"
+          bun scripts/browser-fixtures/scripts/visual-diff-selection.ts "$base" "$head" "$COMPONENTS" "$RUNNER_TEMP/evidence-plan.json" "$GITHUB_OUTPUT"
           printf 'head=%s\nbase=%s\n' "$head" "$base" >> "$GITHUB_OUTPUT"
 
   before:
