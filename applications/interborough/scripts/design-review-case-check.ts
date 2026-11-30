@@ -78,18 +78,25 @@ export function judgeCaseSelection(options: {
   return undefined;
 }
 
-/** The tests of a Playwright JSON listing, counted through every nested suite. */
-export function countListedTests(listing: unknown): number {
-  const walk = (suite: unknown): number => {
-    if (typeof suite !== 'object' || suite === null) return 0;
+/**
+ * The tests of a Playwright JSON listing, counted through every nested suite. With `exactTitle`, a
+ * listing none of whose tests carries exactly that title counts as empty: the capture's filter also
+ * reaches a longer title that merely ends in the case, and that is no selection of the case.
+ */
+export function countListedTests(listing: unknown, exactTitle?: string): number {
+  const titles: unknown[] = [];
+  const walk = (suite: unknown): void => {
+    if (typeof suite !== 'object' || suite === null) return;
     const { specs, suites } = suite as { specs?: unknown; suites?: unknown };
-    return (
-      (Array.isArray(specs) ? specs.length : 0) +
-      (Array.isArray(suites) ? suites.reduce<number>((sum, inner) => sum + walk(inner), 0) : 0)
-    );
+    if (Array.isArray(specs)) {
+      for (const spec of specs) titles.push((spec as { title?: unknown } | null)?.title);
+    }
+    if (Array.isArray(suites)) for (const inner of suites) walk(inner);
   };
   const { suites } = (listing ?? {}) as { suites?: unknown };
-  return Array.isArray(suites) ? suites.reduce<number>((sum, suite) => sum + walk(suite), 0) : 0;
+  if (Array.isArray(suites)) for (const suite of suites) walk(suite);
+  if (exactTitle !== undefined && !titles.includes(exactTitle)) return 0;
+  return titles.length;
 }
 
 /**
@@ -153,7 +160,7 @@ export async function listSelectedTests(
       `Playwright could not list ${specification} (exit ${String(exitCode)}): ${errors.slice(0, 500)}`,
     );
   }
-  return countListedTests(listing);
+  return countListedTests(listing, caseTitle === '' ? undefined : caseTitle);
 }
 
 /** One revision's listing result for the comparison verdict. */

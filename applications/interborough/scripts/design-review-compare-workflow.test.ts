@@ -275,15 +275,22 @@ describe('a named case in a hosted comparison', () => {
     );
   });
 
-  test('an absent or ambiguous title in either revision fails before any capture job can start', () => {
+  test('an absent or ambiguous title in either revision fails before any capture job can start', async () => {
     expect(caseCheck?.needs).toBe('plan');
     expect(compare.jobs['capture']?.needs).toEqual(['plan', 'case']);
     const steps = caseCheck?.steps ?? [];
     // Every step is gated on a named case, and the job runs the checker from the dispatching revision.
     for (const step of steps) expect(step.if).toBe("${{ inputs.case != '' }}");
-    expect(steps.map((step) => step.with?.['sparse-checkout'])).toContain(
-      'applications/interborough/scripts/design-review-case-check.ts',
-    );
+    // The checker runs alone from a sparse checkout, so every local module it imports is in it.
+    const checker = 'applications/interborough/scripts/design-review-case-check.ts';
+    const sparse = steps
+      .flatMap((step) => String(step.with?.['sparse-checkout'] ?? '').split('\n'))
+      .map((path) => path.trim());
+    expect(sparse).toContain(checker);
+    const source = await Bun.file(new URL(`../../../${checker}`, import.meta.url)).text();
+    for (const [, specifier] of source.matchAll(/from '(\.\.?\/[^']+)'/g)) {
+      expect(sparse).toContain(`applications/interborough/scripts/${specifier?.replace('./', '')}`);
+    }
     const check = steps.find((step) => step.run?.includes('design-review-case-check.ts'));
     expect(check?.run).toContain('git archive "$BASE_SHA" | tar -x -C "$base"');
     expect(check?.run).toContain('(cd "$base" && bun install --frozen-lockfile)');

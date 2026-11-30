@@ -195,6 +195,18 @@ describe('countListedTests', () => {
     );
     expect(countListedTests(undefined)).toBe(0);
   });
+
+  test('counts a case only when a test carries exactly that title, not a longer title that ends in it', () => {
+    const longer = {
+      title: 'payload size cleared: the field is emptied, which the form reads as null',
+    };
+    const exact = { title: 'which the form reads as null' };
+    const suffix = 'which the form reads as null';
+    expect(countListedTests({ suites: [{ suites: [{ specs: [longer] }] }] }, suffix)).toBe(0);
+    expect(countListedTests({ suites: [{ suites: [{ specs: [exact] }] }] }, suffix)).toBe(1);
+    // An exact title and a longer one that ends in it are both selected, so the case is ambiguous.
+    expect(countListedTests({ suites: [{ specs: [exact, longer] }] }, suffix)).toBe(2);
+  });
 });
 
 describe('listing a case the way the capture names it', () => {
