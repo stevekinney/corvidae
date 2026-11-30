@@ -213,6 +213,12 @@ export type AgentSource = DefinitionSource & {
     },
   ): Promise<SiblingRead>;
   /**
+   * Create a reference document beside an agent file. The path follows the same constraints as
+   * {@link readSibling}; an existing document is never replaced. Sources that only expose plugin
+   * content leave this absent, which keeps that layer read-only.
+   */
+  writeSibling?(path: string, bytes: Uint8Array): Promise<void>;
+  /**
    * How often, in milliseconds, the source looks for changes on its own: its poll interval. The
    * catalog reads an agent's reference documents again at this period, because nothing else
    * reports an edit to one. Absent when the source does not watch (`watch: false`), in which case

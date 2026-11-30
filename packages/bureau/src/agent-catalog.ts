@@ -378,6 +378,8 @@ export interface BureauAgentCatalog<D extends AgentDefinitions> {
     id: string,
     options?: Parameters<AgentFileWriter['duplicate']>[1],
   ) => Promise<AgentDuplicateResult>;
+  /** Creates a text reference document beside a saved agent and adds it to its definition. */
+  addReference: AgentFileWriter['addReference'];
 }
 
 /** A behavior of a code agent that an agent file cannot state, so a copy of the agent loses it (COR-2231). */
@@ -865,6 +867,8 @@ export function createAgentCatalog<D extends AgentDefinitions>(
       requireFiles().create(id, definition, writeOptions),
     update: async (id, definition, writeOptions) =>
       requireFiles().update(id, definition, writeOptions),
+    addReference: async (id, name, content, writeOptions) =>
+      requireFiles().addReference(id, name, content, writeOptions),
     delete: async (id, writeOptions) => requireFiles().delete(id, writeOptions),
     duplicate: async (id, writeOptions) => {
       const agent = pluginCodeAgent(id);

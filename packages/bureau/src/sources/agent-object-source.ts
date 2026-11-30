@@ -8,7 +8,7 @@
 import type { Tool } from 'armorer';
 
 import { AGENT_FILE_EXTENSION, AGENT_FILE_SIZE_LIMIT } from '../agent-file';
-import type { AgentSource } from './definition-source';
+import { type AgentSource, SourceConflictError } from './definition-source';
 import type { ObjectLocation } from './object-operations';
 import { createObjectSource, type ObjectSourceOptions } from './object-source';
 import { assertReferencePath } from './reference-path';
@@ -54,6 +54,11 @@ export function agentObjectSource(
     ) {
       assertReferencePath(path);
       return await source.readBeside(path, readOptions);
+    },
+    async writeSibling(path: string, bytes: Uint8Array) {
+      assertReferencePath(path);
+      const result = await source.writeBeside(path, bytes);
+      if (!result) throw new SourceConflictError(path, null, 'exists');
     },
     ...(options.tools === undefined ? {} : { tools: options.tools }),
   });

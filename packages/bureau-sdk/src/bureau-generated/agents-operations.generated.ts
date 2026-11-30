@@ -79,6 +79,16 @@ export type AgentsOperationTypes = {
     };
     readonly faults: 'Forbidden' | 'InvalidParams';
   };
+  'bureau.agents.definitions.addreference': {
+    readonly input: {
+      readonly content: string;
+      readonly expectedHash: string;
+      readonly id: string;
+      readonly name: string;
+    };
+    readonly output: { readonly hash: string; readonly id: string; readonly path: string };
+    readonly faults: 'Conflict' | 'InvalidParams' | 'NotFound' | 'StaleRevision' | 'Unprocessable';
+  };
   'bureau.agents.definitions.create': {
     readonly input: { readonly definition: SharedA2aApprovalsCard_147b5b16; readonly id: string };
     readonly output: SharedHashId_cce87f20;

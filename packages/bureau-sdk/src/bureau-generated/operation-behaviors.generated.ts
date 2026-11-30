@@ -2,6 +2,9 @@ export const CATALOG_OPERATION_BEHAVIORS = {
   'bureau.agents.catalog': {
     mcpExposable: false,
   },
+  'bureau.agents.definitions.addreference': {
+    mcpExposable: false,
+  },
   'bureau.agents.definitions.create': {
     mcpExposable: false,
   },
