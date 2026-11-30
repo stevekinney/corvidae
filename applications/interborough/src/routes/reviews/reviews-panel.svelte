@@ -75,10 +75,11 @@
   let displayedAt = $state(Date.now());
 
   onMount(() => {
-    // poll-reason: clock — compact waiting ages change even while the inbox is otherwise idle.
-    const clock = window.setInterval(() => {
-      displayedAt = Date.now();
-    }, 60_000);
+    const clock =
+      // poll-reason: clock
+      window.setInterval(() => {
+        displayedAt = Date.now();
+      }, 60_000);
     return () => window.clearInterval(clock);
   });
 
@@ -661,7 +662,7 @@
               <span
                 class="ib-review-row__risk"
                 hidden={risk === undefined}
-                data-testid="review-row-risk">{risk}</span
+                data-testid="review-row-risk">{risk === undefined ? '' : `, ${risk}`}</span
               >
             {/snippet}
           </SelectableRow>
