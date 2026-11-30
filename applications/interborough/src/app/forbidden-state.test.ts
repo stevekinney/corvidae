@@ -6,6 +6,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 
 import { router } from '../lib/router.svelte.ts';
+import { breadcrumbTrail } from './breadcrumbs.svelte.ts';
 import { FORBIDDEN_COPY } from './copy/views.ts';
 import ForbiddenState from './forbidden-state.svelte';
 
@@ -19,6 +20,23 @@ function landAt(path: string): void {
 }
 
 describe('the forbidden page', () => {
+  test('keeps the Hooks denial in the breadcrumb only while that page is open', async () => {
+    landAt('/hooks');
+    render(ForbiddenState, { props: { title: FORBIDDEN_COPY.title('Hooks') } });
+
+    await waitFor(() =>
+      expect(breadcrumbTrail('/hooks').map((item) => item.label)).toEqual([
+        'Hooks',
+        FORBIDDEN_COPY.noAccess,
+      ]),
+    );
+
+    router.navigate('/', { replace: true });
+    await waitFor(() =>
+      expect(breadcrumbTrail('/hooks').map((item) => item.label)).toEqual(['Hooks']),
+    );
+  });
+
   test('uses the shared layout and explains local access was refused', () => {
     landAt('/hooks');
     const { container, getByRole } = render(ForbiddenState, {
