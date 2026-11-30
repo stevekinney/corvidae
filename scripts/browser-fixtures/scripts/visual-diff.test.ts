@@ -299,6 +299,7 @@ function planStructuralChange(added: boolean, mixed: boolean, components: string
       let stdout: string;
       switch (subcommand) {
         case 'ls-tree':
+          if (revision === undefined) throw new Error('Missing fixture revision');
           expect([beforeSha, afterSha]).toContain(revision);
           stdout = [
             declarations,
