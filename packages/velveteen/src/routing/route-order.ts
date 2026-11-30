@@ -42,7 +42,9 @@ function split(segment: string): Segment {
     const content = segment.slice(start, (index = end + delimiter.length));
     const escaped = /^\[[ux]\+([0-9a-f]+)\]$/.exec(content);
     if (escaped) {
-      literal += decodeEscapeSequence(escaped[1]);
+      const code = escaped[1];
+      if (code === undefined) throw new Error(`Invalid route ID ${segment}`);
+      literal += decodeEscapeSequence(code);
       continue;
     }
     parts.push({ type: "static", content: literal, matched: false });
@@ -87,9 +89,9 @@ export function sortRoutes<T extends { id: string }>(routes: T[]): T[] {
           if (!a) return -1;
           if (!b) return 1;
           const nextA =
-            aSegment[j + 1]?.content || aSegments[i + 1]?.[0].content;
+            aSegment[j + 1]?.content || aSegments[i + 1]?.[0]?.content;
           const nextB =
-            bSegment[j + 1]?.content || bSegments[i + 1]?.[0].content;
+            bSegment[j + 1]?.content || bSegments[i + 1]?.[0]?.content;
           if (a.type === "rest" && b.type === "rest") {
             if (nextA && nextB) continue;
             if (nextA) return -1;
@@ -102,6 +104,8 @@ export function sortRoutes<T extends { id: string }>(routes: T[]): T[] {
             if (a.type === "required") return -1;
             if (b.type === "required") return 1;
           }
+        } else if (a === undefined || b === undefined) {
+          continue;
         } else if (a.content !== b.content) {
           if (a === EMPTY) return -1;
           if (b === EMPTY) return 1;
@@ -141,11 +145,12 @@ function normalize(id: string): string {
 }
 
 export class RouteConflict extends Error {
-  constructor(
-    readonly first: string,
-    readonly second: string,
-  ) {
+  readonly first: string;
+  readonly second: string;
+  constructor(first: string, second: string) {
     super(`Route conflict: ${first} and ${second}`);
+    this.first = first;
+    this.second = second;
     this.name = "RouteConflict";
   }
 }
@@ -161,7 +166,7 @@ export function rejectConflicts(routes: { id: string }[]): void {
       [...normalized.matchAll(/<\?.+?>/g)].length
     ) {
       const pieces = normalized.split(/<\?(.+?)>/g);
-      permutations = [pieces[0]];
+      permutations = [pieces[0] ?? ""];
       for (let index = 1; index < pieces.length; index += 2) {
         const matcher = pieces[index];
         const next = pieces[index + 1];

@@ -5,8 +5,8 @@ export type HistoryEntry = {
   view: string;
   entryKey: string;
   lineage: string;
-  renderedUrl?: string;
-  state?: Record<string, unknown>;
+  renderedUrl?: string | undefined;
+  state?: Record<string, unknown> | undefined;
 };
 
 function newHistoryKey() {
@@ -81,8 +81,8 @@ export function createHistory() {
         replace?: boolean;
         pop?: HistoryEntry;
         refresh?: boolean;
-        renderedUrl?: string;
-        state?: Record<string, unknown>;
+        renderedUrl?: string | undefined;
+        state?: Record<string, unknown> | undefined;
       },
     ) {
       if (options.refresh) return;

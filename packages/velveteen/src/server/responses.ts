@@ -7,9 +7,11 @@ import { encodePayload, escapeJson } from "../data/codec.ts";
 import type { Transport } from "../data/custom-transport.ts";
 
 type ResponseOptions = {
-  signal?: AbortSignal;
-  onError?: (error: unknown) => { message: string; [key: string]: unknown };
-  transport?: Transport;
+  signal?: AbortSignal | undefined;
+  onError?:
+    | ((error: unknown) => { message: string; [key: string]: unknown })
+    | undefined;
+  transport?: Transport | undefined;
 };
 
 const encoder = new TextEncoder();
@@ -54,7 +56,7 @@ export function dataResponse(
 type DocumentOptions = ResponseOptions & {
   payload: PagePayload;
   rendered: { body: string; head: string };
-  template?: string;
+  template?: string | undefined;
   registryUrl: string;
 };
 

@@ -51,7 +51,7 @@ export type PagePayload = {
   params: Record<string, RouteParameterValue>;
   status: number;
   error: PublicError | null;
-  redirect?: string;
+  redirect?: string | undefined;
   form?: Data | null;
   prerendered?: true;
   options: { ssr: boolean; csr: boolean };
@@ -93,7 +93,7 @@ export type RuntimeRegistry = {
   manifest: ClientRouteManifest;
 };
 export type RenderNode = Branch & {
-  component?: Component<Record<string, unknown>>;
+  component?: Component<Record<string, unknown>> | undefined;
   data: Data;
 };
 export type UniversalResult = { key: string; data: Data; uses: Uses };
@@ -150,15 +150,17 @@ export type ResolvedPage = {
 export type ApplicationState = {
   page: ResolvedPage;
   /** The identity used to recreate only the leaf page component. */
-  pageKey?: string;
+  pageKey?: string | undefined;
   /** The URL and route that a shallow navigation targets, when active. */
-  shallow?: {
-    url: URL;
-    params: Record<string, RouteParameterValue>;
-    routeId: string | null;
-  };
+  shallow?:
+    | {
+        url: URL;
+        params: Record<string, RouteParameterValue>;
+        routeId: string | null;
+      }
+    | undefined;
   state: Record<string, unknown>;
-  onError?: (error: unknown, index: number) => void;
+  onError?: ((error: unknown, index: number) => void) | undefined;
   navigation?: NavigationProtocol;
   registerNavigationHook?: <Stage extends keyof NavigationHooks>(
     stage: Stage,
