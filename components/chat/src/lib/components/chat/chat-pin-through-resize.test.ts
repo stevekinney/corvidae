@@ -553,7 +553,10 @@ describe('Chat — a waiting approval is placed again in the frame its layout ch
       }) as DOMRect;
     card.getBoundingClientRect = cardBox;
     // The row that labels the card is part of the unit that is placed: it starts where the card does.
-    for (const label of timeline.querySelectorAll<HTMLElement>('.chat-tool-call-row')) {
+    // A closed group draws its header and no step, so the header is what labels the card.
+    for (const label of timeline.querySelectorAll<HTMLElement>(
+      '.chat-tool-call-heading, .chat-tool-call-row',
+    )) {
       label.getBoundingClientRect = cardBox;
     }
     const rowAbove = [...timeline.children].find((child) =>

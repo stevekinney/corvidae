@@ -54,34 +54,6 @@ export async function trailingEdgesShared(page: Page, tolerance = 1): Promise<st
 }
 
 /**
- * Whether the open tooltip that names `text` is over `row`: its centre is inside the row's own
- * horizontal extent. A tooltip left where the row was before a resize is not. Read in one
- * evaluation, so both boxes come from one layout.
- */
-export async function tooltipIsOverRow(page: Page, row: Locator, text: string): Promise<boolean> {
-  const handle = await row.elementHandle();
-  if (handle === null) return false;
-  try {
-    return await page.evaluate(
-      ([element, words]) => {
-        if (!(element instanceof Element) || typeof words !== 'string') return false;
-        const tooltip = [
-          ...document.querySelectorAll('[role="tooltip"][data-cinder-visible]'),
-        ].find((candidate) => candidate.textContent?.includes(words));
-        if (tooltip === undefined) return false;
-        const box = tooltip.getBoundingClientRect();
-        const rowBox = element.getBoundingClientRect();
-        const centre = box.left + box.width / 2;
-        return centre >= rowBox.left && centre <= rowBox.right;
-      },
-      [handle, text] as const,
-    );
-  } finally {
-    await handle.dispose();
-  }
-}
-
-/**
  * Scrolls every scrolling ancestor of `last` to its end and says whether `last` is then whole
  * inside the window and inside each box that clips it.
  */

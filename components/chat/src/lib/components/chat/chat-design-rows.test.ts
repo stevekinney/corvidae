@@ -23,7 +23,7 @@ import {
   appendUserMessage,
   createConversationHistory,
 } from './builders.ts';
-import type { ConversationHistory } from './conversation-model.ts';
+import type { ConversationHistory, ToolResult } from './conversation-model.ts';
 import type { ToolCallHost } from './message/tool-call-host.ts';
 
 setupHappyDom();
@@ -77,9 +77,9 @@ function withCall(
   options: {
     name?: string;
     arguments?: Record<string, unknown>;
-    result?: Parameters<typeof appendToolResult>[1] extends infer R
-      ? Omit<R & object, 'callId'> | undefined
-      : never;
+    result?:
+      | Omit<Extract<ToolResult, { outcome: 'success' }>, 'callId'>
+      | Omit<Extract<ToolResult, { outcome: 'error' }>, 'callId'>;
   } = {},
 ): ConversationHistory {
   const called = appendToolCall(conversation, {
@@ -89,7 +89,7 @@ function withCall(
   });
   return options.result === undefined
     ? called
-    : appendToolResult(called, { callId: id, ...options.result } as never);
+    : appendToolResult(called, { callId: id, ...options.result });
 }
 
 /** The words of a finished call, in the past tense, and of one under way, in the present. */
