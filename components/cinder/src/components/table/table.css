@@ -507,7 +507,12 @@
     display: block;
     min-inline-size: 0;
     max-inline-size: var(--_cinder-table-truncate-size);
-    overflow: hidden;
+    /* Clipped for the ellipsis, but the clip reaches 16px past the box, so a link or a button
+     * inside keeps the touch reach Cinder draws outside its face (COR-2808). The box is a line
+     * high and ends at the control, so the margin is what a 44px reach needs beyond a control as
+     * small as a 13px icon. The text never paints past the box, which its ellipsis ends. */
+    overflow: clip;
+    overflow-clip-margin: 16px;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
@@ -541,9 +546,11 @@
     overflow-wrap: break-word;
   }
 
-  /* No value paints over the next column: what does not wrap or truncate is cut at its own cell. */
+  /* No value paints over the next column: what does not wrap or truncate is cut at its own cell,
+   * 10px out, so the reach of a control in it, drawn outside its face, is not cut (COR-2808). */
   .cinder-table[data-cinder-fit] .cinder-table__cell {
     overflow: clip;
+    overflow-clip-margin: 10px;
   }
 
   .cinder-table[data-cinder-fit] .cinder-table__cell-text {

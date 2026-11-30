@@ -3,7 +3,9 @@
     Badge,
     Button,
     Card,
+    CopyButton,
     DataTable,
+    Link,
     Table,
     TableBody,
     TableCell,
@@ -56,6 +58,10 @@
         'The certificate is valid until March and its name matches the address the worker uses.',
     },
   ] as const;
+  // COR-2808: a `fit` table whose `content` cells hold a control. Cinder draws the touch reach of
+  // a control outside its box, and the cell's text wrapper and the cell itself both clip.
+  const cellControls = new URLSearchParams(globalThis.location.search).has('cellControls');
+  const cellControlRows = ['first', 'controls', 'last'] as const;
   /** A name longer than half of any viewport the test uses, which its column must cut at half. */
   const longName = `Workflow ${'very-long-segment-'.repeat(12)}name`;
 </script>
@@ -263,6 +269,58 @@
           <TableCell>{longName}</TableCell>
           <TableCell truncate>{longKey}</TableCell>
         </TableRow>
+      </TableBody>
+    </Table>
+  </div>
+{/if}
+
+{#if cellControls}
+  <!-- COR-2808: only the middle row holds controls, so no neighbouring control's reach overlaps a
+       tap. The fill column's truncating cell holds a value longer than the column. -->
+  <div data-testid="cell-controls">
+    <Table caption="Controls in cut cells" fit>
+      <TableHeader>
+        <TableRow>
+          <TableHeaderCell label="Link" sizing="content">Link</TableHeaderCell>
+          <TableHeaderCell label="Small" sizing="content">Small</TableHeaderCell>
+          <TableHeaderCell label="Extra small" sizing="content">Extra small</TableHeaderCell>
+          <TableHeaderCell label="Address" sizing="content">Address</TableHeaderCell>
+          <TableHeaderCell label="Value" sizing="fill">Value</TableHeaderCell>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {#each cellControlRows as row (row)}
+          <TableRow>
+            <TableCell>
+              {#if row === 'controls'}
+                <Link href="/reviews" variant="more">Open Reviews</Link>
+              {:else}
+                Open Reviews
+              {/if}
+            </TableCell>
+            <TableCell>
+              {#if row === 'controls'}
+                <Button size="sm">Retry</Button>
+              {:else}
+                Retry
+              {/if}
+            </TableCell>
+            <TableCell>
+              {#if row === 'controls'}
+                <Button size="xs">Skip</Button>
+              {:else}
+                Skip
+              {/if}
+            </TableCell>
+            <TableCell>
+              <span data-testid={`cell-controls-value-${row}`}>localhost:7233</span>
+              {#if row === 'controls'}
+                <CopyButton value="localhost:7233" label="Copy address" />
+              {/if}
+            </TableCell>
+            <TableCell truncate>{longKey}</TableCell>
+          </TableRow>
+        {/each}
       </TableBody>
     </Table>
   </div>
