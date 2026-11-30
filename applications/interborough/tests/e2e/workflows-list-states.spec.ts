@@ -343,6 +343,25 @@ test('/workflows: independently scheduled workflows enter Starts results (60c)',
   await expect(row(page, 'release-notes')).toBeVisible();
 });
 
+test('/workflows: unfiltered desktop filters expose the real statuses, Starts, and search (60c)', async ({
+  page,
+}) => {
+  await openWorkflows(page, 1280);
+  const main = page.locator('main');
+  const rows = page.locator('[data-workflow]');
+  await expect(rows).toHaveCount(3);
+  await expect(main.getByRole('radio', { name: 'All 3' })).toBeVisible();
+  await expect(main.getByRole('radio', { name: 'Paused 1' })).toBeVisible();
+  await expect(main.getByRole('radio', { name: 'Problems 1' })).toBeVisible();
+  await expect(main.getByRole('button', { name: 'Starts', exact: true })).toBeVisible();
+  await expect(main.getByRole('searchbox', { name: 'Search workflows' })).toBeVisible();
+  await captureForDesignReview(page, {
+    route: '/workflows',
+    state: 'unfiltered desktop filters',
+    source: SOURCE,
+  });
+});
+
 test('/workflows: Starts stays visible and removable when no workflows match (60c, 60x)', async ({
   page,
 }) => {
@@ -354,7 +373,7 @@ test('/workflows: Starts stays visible and removable when no workflows match (60
       trigger: { kind: 'signal', name: 'only-manual-starts' },
     })),
   }));
-  await openWorkflows(page, 375);
+  await openWorkflows(page, 320);
   const main = page.locator('main');
   await main.getByRole('button', { name: 'Filter' }).click();
   await main.locator('.cinder-filter-bar__menu-row').filter({ hasText: 'Starts' }).click();
@@ -363,14 +382,29 @@ test('/workflows: Starts stays visible and removable when no workflows match (60
     main.getByRole('heading', { level: 2, name: 'No workflow matches this filter' }),
   ).toBeVisible();
   await expect(main.locator('.cinder-filter-bar__segments-select')).toContainText('Status: All 0');
-  const applied = main.getByRole('button', { name: 'Starts: On a schedule' });
+  const applied = main.getByRole('button', { name: 'Starts: On a schedule', exact: true });
+  const remove = main.getByRole('button', { name: 'Remove filter: Starts: On a schedule' });
   await expect(applied).toBeVisible();
+  await expect(remove).toBeVisible();
+  const [statusBox, appliedBox, removeBox] = await Promise.all([
+    main.locator('.cinder-filter-bar__segments-select').boundingBox(),
+    applied.boundingBox(),
+    remove.boundingBox(),
+  ]);
+  if (statusBox === null || appliedBox === null || removeBox === null) {
+    throw new Error('The filtered Workflows controls must have visible boxes at 320px.');
+  }
+  expect(appliedBox.y).toBeGreaterThan(statusBox.y);
+  expect(appliedBox.x).toBeGreaterThanOrEqual(0);
+  expect(appliedBox.x + appliedBox.width).toBeLessThanOrEqual(320);
+  expect(removeBox.x).toBeGreaterThanOrEqual(0);
+  expect(removeBox.x + removeBox.width).toBeLessThanOrEqual(320);
   await captureForDesignReview(page, {
     route: '/workflows',
     state: 'Starts filtered to nothing',
     source: SOURCE,
   });
-  await main.getByRole('button', { name: 'Remove filter: Starts: On a schedule' }).click();
+  await remove.click();
   await expect(row(page, 'release-notes')).toBeVisible();
 });
 

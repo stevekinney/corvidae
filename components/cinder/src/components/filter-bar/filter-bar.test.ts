@@ -1231,14 +1231,14 @@ describe('FilterBar search', () => {
 });
 
 describe('FilterBar styles', () => {
-  test('only the narrow row wraps, and the search is the one control that gives way', () => {
+  test('the narrow row wraps, and medium wraps only to keep an applied chip reachable on a phone', () => {
     expect(filterBarCss).toMatch(/\.cinder-filter-bar__row \{[^}]*flex-wrap: nowrap;/);
-    const wrapping = [...filterBarCss.matchAll(/([^{}]+)\{[^}]*flex-wrap: wrap;/g)].map((rule) =>
-      (rule[1] ?? '').replace(/\/\*[\s\S]*?\*\//g, '').trim(),
+    expect(filterBarCss).toMatch(
+      /@container cinder-filter-bar \(max-inline-size: 24rem\) \{\s*\.cinder-filter-bar\[data-cinder-layout='medium'\] \.cinder-filter-bar__row \{\s*flex-wrap: wrap;/,
     );
-    expect(wrapping).toEqual([
-      ".cinder-filter-bar[data-cinder-layout='narrow'] .cinder-filter-bar__row",
-    ]);
+    expect(filterBarCss).toMatch(
+      /\.cinder-filter-bar\[data-cinder-layout='narrow'\] \.cinder-filter-bar__row \{\s*flex-wrap: wrap;/,
+    );
     expect(filterBarCss).toContain('.cinder-filter-bar__row > .cinder-filter-bar__search');
   });
 
