@@ -22,7 +22,10 @@ export interface ObjectStoreOperations {
     key: string,
     bytes: Uint8Array,
     condition: ObjectWriteCondition,
-  ): Promise<{ readonly outcome: 'written' } | { readonly outcome: 'refused' }>;
+  ): Promise<
+    | { readonly outcome: 'written'; readonly etag?: string | undefined }
+    | { readonly outcome: 'refused' }
+  >;
 }
 
 /** The S3-specific extension. Cloudflare R2 deliberately does not implement conditional delete. */

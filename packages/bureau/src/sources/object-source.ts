@@ -191,16 +191,14 @@ export function createObjectSource(
       const owned = bytes.slice();
       const result = await operations.put(key, owned, { kind: 'absent' });
       if (result.outcome === 'refused') return undefined;
-      const written = await operations.read(key);
-      const stamp =
-        written !== undefined && hashDefinitionBytes(written.bytes) === hashDefinitionBytes(owned)
-          ? written.etag
-          : undefined;
+      const { etag } = result;
       return {
         async rollback() {
-          if (stamp === undefined || stamp === '') return;
+          // A provider without a successful-write ETag cannot prove this is still our object.
+          // Keep it rather than issuing an unconditional delete against a later writer's bytes.
+          if (etag === undefined || etag === '') return;
           const current = await operations.read(key);
-          if (current?.etag === stamp) await operations.remove(key, stamp);
+          if (current?.etag === etag) await operations.remove(key, etag);
         },
       };
     },
