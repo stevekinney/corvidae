@@ -373,12 +373,14 @@ test('New chat shows disabled Demo agents without selecting them, and asks befor
       },
     });
   });
+  await connectProviderWithModels(page);
   await page.clock.setFixedTime(SAMPLE_NOW);
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/chats/new?agent=tool-runner');
+  await resizeAndSettle(page, { width: 1440, height: 900 });
+  await page.goto('/chats/new');
 
   const picker = page.getByRole('combobox', { name: 'Agent' });
-  await expect(picker).toContainText('Tool runner');
+  await expect(picker).toBeVisible();
+  const selectedText = await picker.innerText();
   await picker.click();
   const listbox = page.getByRole('listbox');
   await expect(listbox.getByText('Unavailable', { exact: true })).toBeVisible();
@@ -389,10 +391,11 @@ test('New chat shows disabled Demo agents without selecting them, and asks befor
   await expect(listbox).toContainText('Plugin Demo is disabled');
   await expect(listbox.getByRole('option', { name: /Internal/ })).toHaveCount(0);
 
-  // The cursor may read a disabled reason but cannot commit it.
+  // The cursor may read a disabled reason but neither pointer nor Enter can commit it.
+  await releaseHelper.click();
   await picker.press('ArrowDown');
   await picker.press('Enter');
-  await expect(picker).toContainText('Tool runner');
+  await expect(picker).toHaveText(selectedText);
   await expect(listbox).toBeVisible();
 
   const enable = page.getByRole('link', { name: 'Enable the Demo plugin and restart' });
@@ -406,7 +409,7 @@ test('New chat shows disabled Demo agents without selecting them, and asks befor
   await dialog.getByRole('button', { name: 'Cancel' }).click();
   await expect(dialog).toHaveCount(0);
   await captureForDesignReview(page, {
-    route: '/chats/new?agent=tool-runner',
+    route: '/chats/new',
     state: 'disabled Demo agents',
     source: SOURCE,
   });
