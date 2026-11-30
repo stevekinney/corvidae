@@ -101,6 +101,53 @@ function near(actual: number, expected: number, label: string): void {
   ).toBeLessThanOrEqual(TOLERANCE);
 }
 
+/**
+ * The refusal line ends on the same inline edge as the actions it reports on: the line's text, each
+ * of its lines, against the last of the outcome's buttons (the wrapper's own inline end where the
+ * outcome has none at its end). Read from one layout, in the page, in the line's own direction.
+ */
+async function expectEndsWithItsActions(
+  page: Page,
+  kind: Kind,
+  options: { readonly everyLine?: boolean } = {},
+): Promise<void> {
+  const steps = page.getByTestId('chat-turn-outcome-anchor');
+  const edges = await steps.evaluate((anchor, outcomeKind) => {
+    const line = anchor.querySelector<HTMLElement>('.chat-turn-command-failure');
+    const outcome = anchor.querySelector<HTMLElement>(
+      `.chat-turn-outcome[data-kind="${outcomeKind}"]`,
+    );
+    const wrapper = anchor.querySelector<HTMLElement>('.chat-message-wrapper[data-turn-anchor]');
+    if (line === null || outcome === null || wrapper === null) throw new Error('Nothing is said.');
+    const toLeft = getComputedStyle(line).direction === 'rtl';
+    const endOf = (box: DOMRect): number => (toLeft ? box.left : box.right);
+    const range = document.createRange();
+    range.selectNodeContents(line);
+    const lines = [...range.getClientRects()].filter((box) => box.width > 0).map(endOf);
+    const buttons = [...outcome.querySelectorAll('button')].map((button) =>
+      endOf(button.getBoundingClientRect()),
+    );
+    const actions =
+      buttons.length === 0 ? [] : [toLeft ? Math.min(...buttons) : Math.max(...buttons)];
+    return {
+      lines,
+      // Where the actions end: the last button for a stopped turn, whose Discard and Continue are
+      // what the refusal is about; the wrapper's inline end for the others.
+      actions:
+        outcomeKind === 'stopped' && actions[0] !== undefined
+          ? actions[0]
+          : endOf(wrapper.getBoundingClientRect()),
+      toLeft,
+    };
+  }, kind);
+  expect(edges.lines.length).toBeGreaterThan(0);
+  const checked = options.everyLine === true ? edges.lines : [edges.lines.at(-1) ?? 0];
+  if (options.everyLine === true) expect(edges.lines.length).toBeGreaterThan(1);
+  for (const lineEnd of checked) {
+    near(lineEnd, edges.actions, 'the line ends where the actions end');
+  }
+}
+
 async function expectCell(page: Page, kind: Kind, width: number): Promise<void> {
   const steps = page.getByTestId('chat-turn-outcome-anchor');
   const reply = page.getByTestId('chat-turn-outcome-reply');
@@ -371,6 +418,31 @@ for (const width of [1280, 375]) {
   });
 }
 
+for (const width of [1280, 320]) {
+  test.describe(`turn outcome anchor, a refused command, right to left, at ${String(width)}px`, () => {
+    test.use({ viewport: { width, height: 900 } });
+
+    test('the refusal ends on the actions’ edge, which is the leading one in this direction', async ({
+      page,
+    }) => {
+      await open(page, 'stopped');
+      await page.evaluate(() => {
+        document.documentElement.dir = 'rtl';
+      });
+      const steps = page.getByTestId('chat-turn-outcome-anchor');
+      await steps.getByRole('button', { name: 'Discard' }).click();
+      const line = steps.locator('.chat-turn-command-failure');
+      await expect(line).toHaveCount(1);
+      // The line is `dir="auto"`: right-to-left text, as a right-to-left language's copy is.
+      await line.evaluate((element) => {
+        element.textContent = 'تعذّر تجاهل الدور المتوقف. حاول مرة أخرى.';
+      });
+      await expect(line).toHaveCSS('direction', 'rtl');
+      await expectEndsWithItsActions(page, 'stopped');
+    });
+  });
+}
+
 /** The control each outcome offers, which the fixture's host refuses. */
 const CONTROL_OF = { stopped: 'Discard', failed: 'Retry', empty: 'Try again' } as const;
 
@@ -395,13 +467,29 @@ for (const width of [1280, 768, 375, 320]) {
         // Within the block the controls end: directly under the outcome, never far from them.
         expect(m.line.top).toBeGreaterThanOrEqual(m.outcome.bottom - TOLERANCE);
         expect(m.line.top - m.outcome.bottom).toBeLessThanOrEqual(16);
-        // At the inline end of a wide row, and the full width under wrapped controls on a phone.
+        // On the wrapper's own edges, and its text aligned to the inline end at every width.
         near(m.line.right, m.wrapper.right, 'the line ends at the wrapper');
         near(m.line.left, m.wrapper.left, 'the line starts at the wrapper');
         const align = await line.evaluate((element) => getComputedStyle(element).textAlign);
-        expect(align).toBe(width > 480 ? 'end' : 'start');
+        expect(align).toBe('end');
+        await expectEndsWithItsActions(page, kind);
       });
     }
+
+    test('a refusal that wraps ends on the same edge as the actions, line after line', async ({
+      page,
+    }) => {
+      await open(page, 'stopped');
+      const steps = page.getByTestId('chat-turn-outcome-anchor');
+      await steps.getByRole('button', { name: 'Discard' }).click();
+      const line = steps.locator('.chat-turn-command-failure');
+      await expect(line).toHaveCount(1);
+      // A long refusal wraps at every width: each of its lines ends on the actions' edge.
+      await line.evaluate((element) => {
+        element.textContent = `${element.textContent ?? ''} ${'Nothing was removed, and the turn is as it was. '.repeat(6)}`;
+      });
+      await expectEndsWithItsActions(page, 'stopped', { everyLine: true });
+    });
 
     test('the line is still there after the page is resized', async ({ page }) => {
       await open(page, 'stopped');

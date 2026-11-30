@@ -2671,20 +2671,15 @@
   }
 
   /* One line under the turn when a command did not go through: danger text, no box of its own. It
-   * stands under the actions it reports on, at their inline end; on a phone, where the actions wrap
-   * under the pill, it takes the full width under them. */
+   * stands under the actions it reports on, ending on the same inline edge they end on, at every
+   * width: on a phone too, where it used to start at the leading edge and read as a page notice.
+   * A line that wraps aligns its text to that edge, and a right-to-left page mirrors it. */
   .chat-turn-command-failure {
     margin: var(--cinder-space-2) 0 0;
     font-size: var(--_cinder-chat-text-sm, var(--cinder-text-sm));
     color: var(--cinder-status-danger-text);
     text-align: end;
     overflow-wrap: anywhere;
-  }
-
-  @media (max-width: 480px) {
-    .chat-turn-command-failure {
-      text-align: start;
-    }
   }
 
   /* An anchor has no line of time under its outcome, which a reply-carried outcome's line gives it
