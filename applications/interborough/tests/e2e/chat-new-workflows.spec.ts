@@ -11,6 +11,7 @@
  */
 import type { Locator, Page } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import {
   CREATED_WORKFLOW,
   WORKFLOW_CREATED_ASK,
@@ -36,7 +37,7 @@ const REFUND_ASK = 'Please refund order 4471, it arrived damaged.';
 /** Opens `path` at 1440 pixels on the sample clock, once New chat holds its greeting. */
 async function open(page: Page, path: string): Promise<void> {
   await page.clock.setFixedTime(SAMPLE_NOW);
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await resizeAndSettle(page, { width: 1440, height: 900 });
   await page.goto(path);
   await expect(page.getByTestId('new-chat-welcome').or(blockedRow(page)).first()).toBeVisible();
 }
@@ -285,7 +286,7 @@ test.describe('New chat from Workflows with no provider (COR-2285 V4)', () => {
     page,
   }) => {
     await page.clock.setFixedTime(SAMPLE_NOW);
-    await page.setViewportSize({ width: 1440, height: 900 });
+    await resizeAndSettle(page, { width: 1440, height: 900 });
     await page.goto('/chats/new?from=workflows');
     await expectShell(page);
 

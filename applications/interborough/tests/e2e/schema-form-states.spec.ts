@@ -18,6 +18,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { rm } from 'node:fs/promises';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { WORKFLOW_COPY } from '../../src/app/copy/workflows.ts';
 import { captureForDesignReviewWithPhone, nextFrame } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
@@ -84,7 +85,7 @@ async function answerSettings(page: Page, scene: SettingsScene): Promise<void> {
 
 /** Opens Settings General on the sample world with Advanced open. */
 async function openAdvanced(page: Page): Promise<void> {
-  await page.setViewportSize(DESKTOP);
+  await resizeAndSettle(page, DESKTOP);
   await page.goto(`${E2E_SHOWCASE_URL}/settings`);
   await expect(page.locator('[data-view="settings"]')).toHaveAttribute('data-state', 'ready');
   await page.getByRole('button', { name: 'Advanced' }).click();
@@ -92,7 +93,7 @@ async function openAdvanced(page: Page): Promise<void> {
 
 /** Opens Data and retention on the end-to-end host. */
 async function openRetention(page: Page): Promise<void> {
-  await page.setViewportSize(DESKTOP);
+  await resizeAndSettle(page, DESKTOP);
   await page.goto('/settings/data-and-retention');
   await expect(settingRow(page, 'retention.audit')).toBeVisible();
 }
@@ -275,7 +276,7 @@ test.describe('Run setup /workflows/:workflow/run: an input whose optional field
         },
       },
     });
-    await page.setViewportSize(DESKTOP);
+    await resizeAndSettle(page, DESKTOP);
     await page.goto(`/workflows/${id}/run`);
     await expect(page.locator('[data-view="workflows"]')).toHaveAttribute('data-state', 'ready');
     const input = page.getByTestId('run-setup-input');
@@ -337,7 +338,7 @@ test.describe('Settings › Plugins /settings/plugins: a configuration with a fi
       }
       await route.fulfill({ response, json: snapshot });
     });
-    await page.setViewportSize(DESKTOP);
+    await resizeAndSettle(page, DESKTOP);
     await page.goto(`${E2E_SHOWCASE_URL}/settings/plugins?plugin=guardrails`);
     const configuration = page
       .locator('[data-plugin-detail="guardrails"]')
@@ -406,7 +407,7 @@ test.describe('The workflow builder /workflows/new (step cards): a step whose in
         },
       });
     });
-    await page.setViewportSize(DESKTOP);
+    await resizeAndSettle(page, DESKTOP);
     await page.goto('/workflows/new');
     await expect(page.locator('[data-view="workflows"]')).toHaveAttribute('data-state', 'ready');
     const root = page.locator('[data-page="workflow-creator"]');

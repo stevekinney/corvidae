@@ -15,6 +15,7 @@
  */
 import type { Page, Route } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
 import { designReviewColorScheme } from '../../scripts/environment-configuration.ts';
 import { CHAT_COPY } from '../../src/app/copy/chat.ts';
@@ -136,7 +137,7 @@ async function openEmpty(
   theme: 'light' | 'dark',
 ): Promise<void> {
   await page.emulateMedia({ colorScheme: theme });
-  await page.setViewportSize({ width, height: width === 1920 ? 1080 : 900 });
+  await resizeAndSettle(page, { width, height: width === 1920 ? 1080 : 900 });
   await emptyEveryList(page, list.view);
   await page.goto(new URL(list.path, list.host).toString());
   await expect(page.locator(`main [data-list-empty="${list.view}"]`)).toBeVisible();

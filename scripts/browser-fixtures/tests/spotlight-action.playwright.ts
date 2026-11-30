@@ -5,6 +5,7 @@
  * and drops to the next line only when the two do not fit side by side.
  */
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test, type Locator } from '@playwright/test';
 import { fixtureRoute } from './layout-fixture.ts';
 
@@ -34,14 +35,14 @@ test.describe('Spotlight action', () => {
   test('stays on that line at a phone’s width where it fits, and drops under the value only where it does not', async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 375, height: 800 });
+    await resizeAndSettle(page, { width: 375, height: 800 });
     await page.goto(fixtureRoute('spotlight'), { waitUntil: 'load' });
     const short = await parts(page.getByTestId('spotlight-action'));
     expect(
       Math.abs(short.action.y + short.action.height / 2 - (short.value.y + short.valueLine / 2)),
     ).toBeLessThanOrEqual(1);
     // A pane too narrow for both: 20rem holds the value, not the value and the link.
-    await page.setViewportSize({ width: 1024, height: 800 });
+    await resizeAndSettle(page, { width: 1024, height: 800 });
     const long = await parts(page.getByTestId('spotlight-action-long'));
     // "Nothing needs you" keeps its one line; the action takes the next.
     expect(Math.round(long.value.height / long.valueLine)).toBe(1);
@@ -50,7 +51,7 @@ test.describe('Spotlight action', () => {
 });
 
 test('a status badge fits the first line of a snippet headline on a phone', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 800 });
+  await resizeAndSettle(page, { width: 390, height: 800 });
   await page.goto(`${fixtureRoute('spotlight')}&headline=1`, { waitUntil: 'load' });
   const value = page.getByTestId('spotlight-headline').locator('.cinder-spotlight__value');
   await expect(value.locator('.cinder-badge')).toHaveText('Failed');

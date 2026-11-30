@@ -11,6 +11,7 @@
  */
 
 import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test } from '@playwright/test';
 
 const configurations = [
@@ -83,7 +84,7 @@ test.describe('at 375px with touch, in a 343px card', () => {
 test('a line that fits is unchanged in a 600px card, and so is the header row', async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 800 });
+  await resizeAndSettle(page, { width: 1280, height: 800 });
   await page.goto(`${fixtureRoute('payload-inspector')}&summaryWrap=1`, { waitUntil: 'load' });
   const card = page.locator('[data-testid="summary-wrap-600"]');
   await card.waitFor({ state: 'visible' });

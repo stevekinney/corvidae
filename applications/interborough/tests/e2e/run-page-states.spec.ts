@@ -16,6 +16,7 @@
 import type { WorkflowTimelineEntry } from '@lostgradient/weft';
 import type { Locator, Page } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
 import { readSampleWorldRecords } from '../../fixtures/sample-world-records.ts';
 import { logLine } from '../../src/routes/workflows/runs/run-log-cases.test-support.ts';
@@ -38,7 +39,7 @@ const SAFE_FAILURE_FRAME = 'failed ([path]/workflow-agent-step.ts:56:23)';
 /** Opens `path` at `width` and waits until the run's header says its status. */
 async function openRun(page: Page, path: string, width: number): Promise<void> {
   await page.clock.setFixedTime(SAMPLE_NOW);
-  await page.setViewportSize({ width, height: 900 });
+  await resizeAndSettle(page, { width, height: 900 });
   await page.goto(path);
   await expect(page.locator('[data-run-header] [data-status-word]')).toBeVisible();
 }
@@ -514,7 +515,7 @@ for (const width of [1280, 1920, 375, 320] as const) {
       });
 
       await openRun(page, `/runs/${runId}`, width);
-      await page.setViewportSize({
+      await resizeAndSettle(page, {
         width,
         height: width < 400 ? (width === 320 ? 640 : 812) : 900,
       });

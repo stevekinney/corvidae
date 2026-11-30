@@ -8,6 +8,7 @@
  */
 
 import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test } from '@playwright/test';
 
 const FRAME = ['border-top-width', 'border-top-style'] as const;
@@ -70,7 +71,7 @@ test.describe('flat Collapsible touch reach', () => {
     test(`the flat Collapsible reaches 44px without covering its panel control at ${String(width)}px`, async ({
       page,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await page.goto(fixtureRoute('collapsible'), { waitUntil: 'load' });
       const trigger = page
         .getByTestId('collapsible-nested-flat')

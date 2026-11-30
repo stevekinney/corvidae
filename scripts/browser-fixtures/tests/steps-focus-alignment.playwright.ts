@@ -47,6 +47,7 @@
  * companion fast unit suite (`steps.test.ts`) pins the CSS contract directly.
  */
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test } from '@playwright/test';
 import { fixtureRoute } from './layout-fixture.ts';
 import {
@@ -75,7 +76,7 @@ test.describe('Steps — focused step body aligns with marker and connector', ()
     page,
   }) => {
     // Ensure the wide horizontal layout is active (container well over 32rem).
-    await page.setViewportSize({ width: 1280, height: 720 });
+    await resizeAndSettle(page, { width: 1280, height: 720 });
     await page.waitForFunction((selector) => {
       const nav = document.querySelector(selector);
       return nav instanceof HTMLElement && nav.getBoundingClientRect().width > 640;
@@ -123,7 +124,7 @@ test.describe('Steps — focused step body aligns with marker and connector', ()
   test('WIDE: marker-capture geometry keeps the label exactly space-2 below the marker (zero net shift)', async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 1280, height: 720 });
+    await resizeAndSettle(page, { width: 1280, height: 720 });
     await page.waitForFunction((selector) => {
       const nav = document.querySelector(selector);
       return nav instanceof HTMLElement && nav.getBoundingClientRect().width > 640;
@@ -187,7 +188,7 @@ test.describe('Steps — focused step body aligns with marker and connector', ()
   }) => {
     // Drop the viewport so the `.cinder-steps` container query resolves below
     // 32rem (512px) and the stacked grid layout takes over.
-    await page.setViewportSize({ width: 420, height: 900 });
+    await resizeAndSettle(page, { width: 420, height: 900 });
     await page.waitForFunction((selector) => {
       const nav = document.querySelector(selector);
       return nav instanceof HTMLElement && nav.getBoundingClientRect().width < 512;

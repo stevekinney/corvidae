@@ -12,6 +12,7 @@
  */
 import type { APIRequestContext, Page } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { MODELS_COPY } from '../../src/app/copy/models.ts';
 import { SETTINGS_COPY } from '../../src/app/copy/settings.ts';
 import { E2E_BASE_URL } from './e2e-constants.ts';
@@ -52,7 +53,7 @@ const provider = (page: Page, name: string) => page.locator(`[data-provider="${n
 const modelRow = (page: Page, name: string) => page.locator(`[data-model="${name}"]`);
 
 async function openModels(page: Page, width = 1280): Promise<void> {
-  await page.setViewportSize({ width, height: 900 });
+  await resizeAndSettle(page, { width, height: 900 });
   await page.goto('/settings/models');
   await expect(page.locator('[data-view="settings"]')).toHaveAttribute('data-state', 'ready');
   await expect(modelRow(page, 'anthropic/claude-sonnet-5')).toBeVisible();

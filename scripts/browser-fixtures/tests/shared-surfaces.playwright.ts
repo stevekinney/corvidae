@@ -1,3 +1,4 @@
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { fixtureRoute } from './layout-fixture.ts';
 
@@ -8,7 +9,7 @@ import { fixtureRoute } from './layout-fixture.ts';
 const ROUTE = fixtureRoute('shared-surfaces');
 
 async function openAt(page: Page, width: number): Promise<void> {
-  await page.setViewportSize({ width, height: 900 });
+  await resizeAndSettle(page, { width, height: 900 });
   await page.goto(ROUTE, { waitUntil: 'load' });
 }
 

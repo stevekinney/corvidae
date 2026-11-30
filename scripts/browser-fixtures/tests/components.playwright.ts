@@ -8,6 +8,7 @@ import {
 } from '@lostgradient/testing';
 
 import { expect, test } from '@lostgradient/testing/playwright/component-page-fixture';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { resolve } from 'node:path';
 
 type LiveManifest = { digest: string; entries: unknown[] };
@@ -218,7 +219,7 @@ async function openAssertionFixture(
     fixtureName: fixture!.name,
     fixtureContentHash: fixture!.fixtureContentHash,
   });
-  await page.setViewportSize({ width, height: 900 });
+  await resizeAndSettle(page, { width, height: 900 });
   return page;
 }
 
@@ -315,7 +316,7 @@ async function openDiffViewerFixturePage(
     theme,
     viewport: desktopViewport!,
     onPage: async (nextPage) => {
-      await nextPage.setViewportSize({ width: 1280, height: 720 });
+      await resizeAndSettle(nextPage, { width: 1280, height: 720 });
       await nextPage.addInitScript(() => {
         const state = globalThis as typeof globalThis & {
           __diffViewerActionCount?: number;
@@ -338,7 +339,7 @@ async function openDiffViewerFixturePage(
     },
   });
 
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await resizeAndSettle(page, { width: 1280, height: 720 });
   if (editable) {
     await page.goto(`${diffViewerEntry!.route}?snapshot=1&editable=1`, { waitUntil: 'load' });
     await page.waitForSelector('#app > *', { state: 'visible' });

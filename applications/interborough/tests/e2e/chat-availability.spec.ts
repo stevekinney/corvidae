@@ -8,6 +8,7 @@
  * are drawn in `chat-page.spec.ts`, so the copies cannot drift. Each state is captured for the
  * design review at a phone's width and a desktop's.
  */
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
 import { SAMPLE_WORLD_THREADS } from '../../fixtures/sample-world-records.ts';
 import { newThreadId, runToEnd } from './chat-support.ts';
@@ -28,7 +29,7 @@ const VIEWPORTS = [
 for (const viewport of VIEWPORTS) {
   test.describe(`at ${viewport.width} pixels`, () => {
     test.beforeEach(async ({ page }) => {
-      await page.setViewportSize(viewport);
+      await resizeAndSettle(page, viewport);
     });
 
     test('an existing chat with no message yet offers the agent’s prompts, and one sends (V1)', async ({
@@ -119,7 +120,7 @@ test.describe('no model provider, on the sample world (V4)', () => {
       checkA11y,
     }) => {
       await page.clock.setFixedTime(SAMPLE_NOW);
-      await page.setViewportSize(viewport);
+      await resizeAndSettle(page, viewport);
       await page.goto('/chats/new?agent=tool-runner');
 
       const state = page.locator('[data-chat-availability="unconfigured"]');
@@ -143,7 +144,7 @@ test.describe('no model provider, on the sample world (V4)', () => {
       checkA11y,
     }) => {
       await page.clock.setFixedTime(SAMPLE_NOW);
-      await page.setViewportSize(viewport);
+      await resizeAndSettle(page, viewport);
       await page.goto(`/chats/${SAMPLE_WORLD_THREADS.refund}`);
 
       // The conversation and its waiting approval are there, and nothing stands in their place.

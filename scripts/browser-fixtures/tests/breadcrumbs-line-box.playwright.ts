@@ -8,12 +8,13 @@
  */
 
 import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test } from '@playwright/test';
 
 test('at 1280px a crumb link is 20px tall and shares a centre line with its separators and the selector', async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 800 });
+  await resizeAndSettle(page, { width: 1280, height: 800 });
   await page.goto(`${fixtureRoute('breadcrumbs')}&popover=1`, { waitUntil: 'load' });
   await page.locator('[data-testid="popover-trail"] .cinder-breadcrumbs__trigger').waitFor();
 

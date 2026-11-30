@@ -1,3 +1,4 @@
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test } from '@playwright/test';
 import { fixtureRoute } from './layout-fixture.ts';
 
@@ -53,7 +54,7 @@ for (const width of [320, 1280] as const) {
   test(`the more link sits 8px under the group, on the group's edge, at ${width}px`, async ({
     page,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await page.goto(fixtureRoute('grouped-list-more'), { waitUntil: 'load' });
     for (const testId of CASES) {
       const measured = await measure(page, testId);

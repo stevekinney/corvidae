@@ -10,6 +10,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { rm } from 'node:fs/promises';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { WORKFLOW_COPY } from '../../src/app/copy/workflows.ts';
 import { bureau } from './agent-support.ts';
 import { expect, test } from './fixtures.ts';
@@ -90,7 +91,7 @@ test.describe('a workflow built from cards', () => {
     expectEngineMissesForFileRuns(pageErrors);
     const id = 'e2e-built';
     created.add(id);
-    await page.setViewportSize(DESKTOP);
+    await resizeAndSettle(page, DESKTOP);
     await page.goto('/workflows/new');
     await expect(area(page)).toHaveAttribute('data-state', 'ready');
     const root = creator(page);
@@ -136,7 +137,7 @@ test.describe('a workflow built from cards', () => {
   test('writes a title, a step name, and a wait for a person in the file format', async ({
     page,
   }) => {
-    await page.setViewportSize(DESKTOP);
+    await resizeAndSettle(page, DESKTOP);
     await page.goto('/workflows/new');
     await expect(area(page)).toHaveAttribute('data-state', 'ready');
     const root = creator(page);
@@ -166,7 +167,7 @@ test.describe('a workflow built from cards', () => {
   });
 
   test('shows a JSON edit in the builder, and a builder edit in the JSON', async ({ page }) => {
-    await page.setViewportSize(DESKTOP);
+    await resizeAndSettle(page, DESKTOP);
     await page.goto('/workflows/new');
     const root = creator(page);
     await expect(area(page)).toHaveAttribute('data-state', 'ready');
@@ -193,7 +194,7 @@ test.describe('a workflow built from cards', () => {
   test('saves with ⌘Enter from a field', async ({ page, request }) => {
     const id = 'e2e-keyboard';
     created.add(id);
-    await page.setViewportSize(DESKTOP);
+    await resizeAndSettle(page, DESKTOP);
     await page.goto('/workflows/new');
     await expect(area(page)).toHaveAttribute('data-state', 'ready');
     const root = creator(page);
@@ -211,7 +212,7 @@ test.describe('a workflow built from cards', () => {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize(PHONE);
+    await resizeAndSettle(page, PHONE);
     await page.goto('/workflows/new');
     await expect(area(page)).toHaveAttribute('data-state', 'ready');
     const root = creator(page);
@@ -230,7 +231,7 @@ test.describe('the builder’s fields', () => {
   test('does not save on plain Enter in a field', async ({ page, request }) => {
     const id = 'e2e-plain-enter';
     created.add(id);
-    await page.setViewportSize(DESKTOP);
+    await resizeAndSettle(page, DESKTOP);
     await page.goto('/workflows/new');
     await expect(area(page)).toHaveAttribute('data-state', 'ready');
     const root = creator(page);
@@ -253,7 +254,7 @@ test.describe('the builder’s fields', () => {
     const id = 'e2e-multi-line';
     created.add(id);
     const message = 'First line.\n\nThird line.';
-    await page.setViewportSize(DESKTOP);
+    await resizeAndSettle(page, DESKTOP);
     await page.goto('/workflows/new');
     await expect(area(page)).toHaveAttribute('data-state', 'ready');
     const root = creator(page);
@@ -282,7 +283,7 @@ test.describe('the editor’s builder', () => {
       trigger: { kind: 'schedule', spec: '1h' },
       steps: [{ kind: 'sleep', duration: '1m' }],
     });
-    await page.setViewportSize(DESKTOP);
+    await resizeAndSettle(page, DESKTOP);
     await page.goto(`/workflows/${id}/edit`);
     await expect(area(page)).toHaveAttribute('data-state', 'ready');
     const root = editor(page);

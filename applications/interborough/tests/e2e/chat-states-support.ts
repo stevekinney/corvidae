@@ -6,6 +6,7 @@
  */
 import type { APIRequestContext, Page, Route } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import {
   contextOf,
   messagesOf,
@@ -104,7 +105,7 @@ export async function open(
   now: string | number = SAMPLE_NOW,
 ): Promise<void> {
   await page.clock.setFixedTime(now);
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   await page.goto(path);
 }
 

@@ -10,6 +10,7 @@
  */
 import type { APIRequestContext, Locator, Page } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { ALLOWED_MODELS_COPY } from '../../src/app/copy/models.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_BASE_URL, E2E_SHOWCASE_URL } from './e2e-constants.ts';
@@ -24,14 +25,14 @@ const ROUTE = '/settings/allowed-models';
 /** Captures the screen at the three widths Settings is drawn at: desktop, tablet and phone. */
 async function captureAtEveryWidth(page: Page, state: string, route = ROUTE) {
   for (const width of [1280, 768, 375] as const) {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await captureForDesignReview(page, { route, state, source: SOURCE });
   }
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
 }
 
 async function open(page: Page, origin: string, width = 1280, route = ROUTE) {
-  await page.setViewportSize({ width, height: 900 });
+  await resizeAndSettle(page, { width, height: 900 });
   await page.goto(`${origin}${route}`);
   await expect(page.locator('[data-view="settings"]')).toHaveAttribute('data-state', 'ready');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();

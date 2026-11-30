@@ -2,6 +2,7 @@
 /** COR-2403: compact ToolCallRail faces keep their real targets without stealing adjacent rows. */
 
 import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 
 async function open(page: Page): Promise<void> {
@@ -20,7 +21,7 @@ async function coarsePage(browser: Browser): Promise<{ page: Page; close: () => 
 }
 
 test('the desktop summary has a 24px target without reaching its first row', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   await open(page);
   const summary = page.locator('button.cinder-tool-call-rail__summary');
   const firstRow = page.locator('[data-cinder-tool-call-row="linked"]');
@@ -42,7 +43,7 @@ test('the desktop summary has a 24px target without reaching its first row', asy
 test('a rail’s rows share one input edge and one result edge, and the result keeps the spare room (COR-2725)', async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   await open(page);
   const rail = page.getByTestId('tool-call-rail-columns');
   const read = await rail.evaluate((element) => {
@@ -67,7 +68,7 @@ test('a rail’s rows share one input edge and one result edge, and the result k
 test('a name the row cuts off keeps a tooltip with all of it, and a name shown whole has none (COR-2725)', async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   await open(page);
   const cut = page.locator('[data-cinder-tool-call-row="columns-cut"]');
   const whole = page.locator('[data-cinder-tool-call-row="columns-whole"]');
@@ -86,7 +87,7 @@ test('a name the row cuts off keeps a tooltip with all of it, and a name shown w
 test('a rail whose only call is waiting reads that call’s badged name in full (COR-2725)', async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   await open(page);
   const name = page
     .getByTestId('tool-call-rail-waiting-only')
@@ -100,7 +101,7 @@ test('a rail whose only call is waiting reads that call’s badged name in full 
 test('a rail whose only call is no longer waiting reads its badged name in full (COR-2725)', async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   await open(page);
   const name = page
     .getByTestId('tool-call-rail-expired-only')

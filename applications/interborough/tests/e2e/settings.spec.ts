@@ -11,6 +11,7 @@
 import type { APIRequestContext, Page } from '@playwright/test';
 
 import { HUMAN_INPUT_PROMPT } from '@lostgradient/plugin-demo';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { SETTINGS_COPY } from '../../src/app/copy/settings.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_LOCKED_SETTING } from './e2e-constants.ts';
@@ -79,7 +80,7 @@ for (const width of WIDTHS) {
     request,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
 
     const published = (
       (await bureauCall(request, 'bureau.settings.schema', {})) as {
@@ -283,7 +284,7 @@ test('edits an object without JSON, and a model name from the catalog', async ({
 test('opens Settings API keys from desktop and clears an issued secret after dismissal and reload (/settings/api-keys)', async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   await page.goto('/settings');
   await page.getByRole('link', { name: 'API keys', exact: true }).click();
   await expect(page).toHaveURL(/\/settings\/api-keys$/);
@@ -322,7 +323,7 @@ test.describe('Settings API keys on touch', () => {
     test(`opens Settings API keys through the complete section selector at ${width}px (/settings/api-keys)`, async ({
       page,
     }) => {
-      await page.setViewportSize({ width, height: width === 320 ? 640 : 812 });
+      await resizeAndSettle(page, { width, height: width === 320 ? 640 : 812 });
       await page.goto('/settings/mcp');
       await page.getByLabel('Section', { exact: true }).selectOption('/settings/api-keys');
       await expect(page).toHaveURL(/\/settings\/api-keys$/);
@@ -421,7 +422,7 @@ test.describe('Settings API keys on touch', () => {
 test('opens Connected apps from desktop MCP setup and explains a disabled issuer (/settings/mcp, /settings/connected-apps)', async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   await page.goto('/settings/mcp');
   const navigation = page.getByRole('navigation', { name: 'Settings sections' });
   await expect(navigation.getByRole('link', { name: 'MCP', exact: true })).toBeVisible();
@@ -459,7 +460,7 @@ test.describe('Connected apps on touch', () => {
     test(`opens Connected apps through MCP setup and the complete Section selector at ${width}px (/settings/mcp, /settings/connected-apps)`, async ({
       page,
     }) => {
-      await page.setViewportSize({ width, height: width === 320 ? 640 : 812 });
+      await resizeAndSettle(page, { width, height: width === 320 ? 640 : 812 });
       await page.goto('/settings/mcp');
       const setup = page.getByRole('group', { name: 'MCP connection' });
       await expect(setup).toBeVisible();

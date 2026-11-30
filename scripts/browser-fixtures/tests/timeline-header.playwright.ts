@@ -7,6 +7,7 @@
  */
 
 import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test } from '@playwright/test';
 
 const configurations = [
@@ -75,7 +76,7 @@ for (const { name, viewport, touch } of configurations) {
 test('a titleMonospace title computes the first family of --cinder-font-mono, a plain one the sans family', async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 800 });
+  await resizeAndSettle(page, { width: 1280, height: 800 });
   await page.goto(`${fixtureRoute('timeline')}&longTitle=1`, { waitUntil: 'load' });
   const root = page.locator('[data-testid="long-title-timelines"]');
   await root.waitFor({ state: 'visible' });

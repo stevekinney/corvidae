@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import {
   connected,
   enroll,
@@ -21,7 +22,7 @@ test('types into the login shell and sees the output', async ({ page }) => {
 });
 
 test('resizes the process when the viewport changes', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   await enroll(page);
   await connected(page);
   const readSize = async (marker: string): Promise<[number, number]> => {
@@ -33,7 +34,7 @@ test('resizes the process when the viewport changes', async ({ page }) => {
     return [Number(match[1]), Number(match[2])];
   };
   const [rowsBefore, columnsBefore] = await readSize('first');
-  await page.setViewportSize({ width: 700, height: 900 });
+  await resizeAndSettle(page, { width: 700, height: 900 });
   await expect
     .poll(
       async () => {

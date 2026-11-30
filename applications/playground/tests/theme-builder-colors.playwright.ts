@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import {
   previewFrame,
   selectContext,
@@ -27,7 +28,7 @@ const field = (page: Page, suffix: string) => page.locator(`[id="${ID}-${suffix}
 const authored = (page: Page) => page.getByTestId('color-authored-text');
 
 async function openColors(page: Page, path = 'accent.solid'): Promise<void> {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await resizeAndSettle(page, { width: 1440, height: 900 });
   await page.goto('/theme-builder?filter=color');
   await expect(page.getByTestId('theme-workbench')).toBeVisible();
   await expect(page.getByTestId('draft-ready')).toBeAttached({ timeout: 30_000 });

@@ -17,6 +17,7 @@
  */
 import type { Locator, Page, Route } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import {
   SAMPLE_NOW,
   SAMPLE_NOW_MILLISECONDS,
@@ -44,7 +45,7 @@ const SOURCE = 'home.spec.ts';
 /** Opens Home at `width` and waits until the cards that read the Bureau hold their rows. */
 async function openHome(page: Page, width = 1280): Promise<void> {
   await page.clock.setFixedTime(SAMPLE_NOW);
-  await page.setViewportSize({ width, height: 900 });
+  await resizeAndSettle(page, { width, height: 900 });
   await page.goto('/');
   await expect(page.locator('[data-page="home"][data-mode="overview"]')).toBeVisible();
   await expect(page.locator('[data-home-card="Recent chats"] li').first()).toBeVisible();
@@ -124,7 +125,7 @@ test('Needs attention rows keep the Needs you row height at 1280 and 1920', asyn
   const attention = home.getByRole('list', { name: 'System problems' }).getByRole('listitem');
   const needsYouRows = needsYou(page).getByRole('listitem');
   for (const width of [1280, 1920]) {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await expect(attention.nth(1)).toBeVisible();
     // One read, so the four rows come from one layout.
     const rows = await readBoxes(page, {
@@ -180,12 +181,12 @@ test('wide Home keeps attention actions in the content bound', async ({ page }) 
   const at1280 = await readBoxes(page, { home });
   expect(at1280.home.width).toBe(available);
 
-  await page.setViewportSize({ width: 1920, height: 1080 });
+  await resizeAndSettle(page, { width: 1920, height: 1080 });
   await checkAttention();
   const at1920 = await readBoxes(page, { home });
   expect(at1920.home.x).toBe(at1280.home.x);
 
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   await captureForDesignReview(page, {
     route: '/',
     state: 'bounded-attention',
@@ -277,7 +278,7 @@ test.describe('Home on the sample world, with something waiting on you', () => {
       source: SOURCE,
       ready,
     });
-    await page.setViewportSize(DESIGN_REVIEW_PHONE);
+    await resizeAndSettle(page, DESIGN_REVIEW_PHONE);
     await ready(page);
   });
 
@@ -593,7 +594,7 @@ async function asNewInstallation(page: Page): Promise<void> {
 /** Opens Home and waits until the page holds its first-run checklist. */
 async function openFirstRun(page: Page, width = 1280): Promise<void> {
   await page.clock.setFixedTime(SAMPLE_NOW);
-  await page.setViewportSize({ width, height: 900 });
+  await resizeAndSettle(page, { width, height: 900 });
   await page.goto('/');
   await expect(page.getByTestId('home-first-run')).toBeVisible();
 }
@@ -873,7 +874,7 @@ test.describe('Home while it loads (02c, 02d, 02e, 02f)', () => {
   }) => {
     await pausedClock(page);
     const release = await holdHomeReads(page);
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto('/');
     // The page is mounted (its heading is for screen readers), and its body draws nothing yet.
     await expect(page.getByRole('heading', { level: 1, name: 'Home' })).toHaveClass(
@@ -964,7 +965,7 @@ test.describe('Home while it loads (02c, 02d, 02e, 02f)', () => {
   }) => {
     await pausedClock(page);
     await holdHomeReads(page);
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1, name: 'Home' })).toBeAttached();
     await page.clock.runFor(300);
@@ -1115,7 +1116,7 @@ test.describe('Home when the server does not answer (02g, 02h, 02i, 02j)', () =>
     });
     // The page loads at 10:44 AM, two minutes before the sample "now".
     await page.clock.install({ time: SAMPLE_NOW_MILLISECONDS - 2 * 60_000 });
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto('/');
     await expect(needsYou(page).getByRole('listitem')).toHaveCount(2);
     await expect(
@@ -1213,7 +1214,7 @@ test.describe('Home when the server does not answer (02g, 02h, 02i, 02j)', () =>
       reason: 'the test takes the page’s network away on purpose',
     });
     await page.route(HOME_READS, (route) => route.abort('connectionrefused'));
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto('/');
     const state = page.getByTestId('home-unreachable');
     await expect(state).toContainText('Server unreachable');
@@ -1506,7 +1507,7 @@ test.describe('Start a chat on the journey host', () => {
   test('sends the typed message as the first message of a new chat with the chosen agent (01k)', async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto('/');
     const card = page.getByTestId('home-start-chat');
     await expect(card.getByRole('combobox', { name: 'Agent' })).toContainText('Assistant');
@@ -1519,7 +1520,7 @@ test.describe('Start a chat on the journey host', () => {
   });
 
   test('with nothing typed, Send opens New chat with the agent alone (01k)', async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto('/');
     await page.getByTestId('home-start-chat').getByRole('button', { name: 'Send' }).click();
     await expect(page).toHaveURL(/\/chats\/new\?agent=demo%3Aassistant$/);

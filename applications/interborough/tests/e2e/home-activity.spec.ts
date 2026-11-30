@@ -12,6 +12,7 @@
  */
 import type { Page } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import {
   SAMPLE_NOW,
   SAMPLE_NOW_MILLISECONDS,
@@ -21,7 +22,6 @@ import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
 import { readBoxes } from './read-boxes.ts';
-import { resizeAndSettle } from './resize-and-settle.ts';
 import { expectReviewsSettled } from './review-support.ts';
 
 test.use({ baseURL: E2E_SHOWCASE_URL, timezoneId: SAMPLE_TIME_ZONE });
@@ -201,7 +201,7 @@ const rowsOf = (band: ReturnType<typeof workflow>) => band.locator('.cinder-grou
 /** Opens Home at `width` and waits until it has loaded. */
 async function openHome(page: Page, width: number): Promise<void> {
   await page.clock.setFixedTime(SAMPLE_NOW);
-  await page.setViewportSize({ width, height: 900 });
+  await resizeAndSettle(page, { width, height: 900 });
   await page.goto('/');
   // The overview is drawn (a count is shown only when it is not zero, so it is no landmark).
   await expect(page.locator('[data-page="home"][data-mode="overview"]')).toBeVisible();
@@ -214,7 +214,7 @@ async function captureEachWidth(
   ready: (page: Page) => Promise<void>,
 ): Promise<void> {
   for (const width of [1280, 768, 375]) {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await ready(page);
     await page.getByTestId('home-activity').scrollIntoViewIfNeeded();
     await captureForDesignReview(page, { route: '/', state, source: SOURCE, ready });
@@ -827,7 +827,7 @@ test.describe('Home activity bands (COR-2227)', () => {
   }) => {
     await page.clock.install({ time: SAMPLE_NOW_MILLISECONDS });
     await scriptFeeds(page, { fleet: { hold: true }, bureau: { hold: true } });
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto('/');
     await expect(page.locator('[data-page="home"][data-mode="overview"]')).toBeVisible();
     await expect(workflow(page).locator('.cinder-skeleton-grouped-row')).toHaveCount(3);

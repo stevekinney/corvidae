@@ -13,6 +13,7 @@
  */
 import type { Locator, Page } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import {
   billingThreadWithPartialReply,
   ENDED_ON_TOOL_CALL_THREAD,
@@ -212,7 +213,7 @@ test('shows one waiting status in the refund conversation on a phone (COR-2451)'
 }) => {
   await connectProvider(page);
   await page.clock.setFixedTime(SAMPLE_NOW_MILLISECONDS);
-  await page.setViewportSize({ width: 320, height: 640 });
+  await resizeAndSettle(page, { width: 320, height: 640 });
   await page.goto(`/chats/${SAMPLE_WORLD_THREADS.refund}`);
   await expect(page.locator('[data-approval-decision]')).toBeVisible();
 
@@ -220,7 +221,7 @@ test('shows one waiting status in the refund conversation on a phone (COR-2451)'
     .getByText('Waiting on you', { exact: true })
     .filter({ visible: true });
   for (const width of [320, 375]) {
-    await page.setViewportSize({ width, height: 640 });
+    await resizeAndSettle(page, { width, height: 640 });
     await expect(status).toHaveCount(1);
   }
 
@@ -515,7 +516,7 @@ test.describe('Reply failed partway (frame f: 19p)', () => {
   }) => {
     await connectProvider(page);
     await openStatesChat(page, request, 'failed-partway');
-    await page.setViewportSize({ width: 320, height: 640 });
+    await resizeAndSettle(page, { width: 320, height: 640 });
 
     const timeline = transcript(page);
     const line = timeline.locator('.chat-turn-outcome[data-kind="failed"]');
@@ -639,7 +640,7 @@ test.describe('A turn that ends on a tool call (frame j: 20h)', () => {
   test('the empty answer row reads at 768, 375 and 320 (R6)', async ({ page, request }) => {
     await connectProvider(page);
     await openStatesChat(page, request, 'ended-on-tool-call');
-    await page.setViewportSize({ width: 768, height: 900 });
+    await resizeAndSettle(page, { width: 768, height: 900 });
     const empty = transcript(page).locator('.chat-turn-outcome[data-kind="empty"]');
     await expect(empty.getByRole('button', { name: 'Try again' })).toBeVisible();
     // 768 as asked, then 375 and 320 as the phone helper repeats it.
@@ -1075,7 +1076,7 @@ test.describe('A chat turn of only tool calls and how it ended (COR-2725)', () =
       await stopped.getByRole('button', { name: 'Discard' }).click();
       await expect(transcript(page).locator('.chat-turn-command-failure')).toHaveCount(1);
       await expectRefusalInView(page);
-      await page.setViewportSize({ width: 320, height: 640 });
+      await resizeAndSettle(page, { width: 320, height: 640 });
       await expectRefusalInView(page);
     });
   });
