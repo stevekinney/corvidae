@@ -551,11 +551,11 @@
   // A question that is no longer asked is forgotten, so one asked again under the same id docks.
   $effect.pre(() => {
     const asked = new Set(hostQuestionList.map((question) => question.id));
-    const kept = untrack(() => hostRepliedInChat).filter((id) => asked.has(id));
+    const kept = untrack(() => hostRepliedInChat).filter((questionId) => asked.has(questionId));
     if (kept.length !== untrack(() => hostRepliedInChat).length) hostRepliedInChat = kept;
   });
-  function replyInChatToHostQuestion(id: string): void {
-    hostRepliedInChat = [...hostRepliedInChat, id];
+  function replyInChatToHostQuestion(questionId: string): void {
+    hostRepliedInChat = [...hostRepliedInChat, questionId];
     void tick().then(() => inputRef?.focus());
   }
 

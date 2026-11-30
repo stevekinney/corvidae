@@ -243,13 +243,7 @@ export type {
 } from './input/index.ts';
 
 // Message
-export {
-  ChatDateSeparator,
-  ChatMessage,
-  ChatMessageAssets,
-  MessageAttachments,
-  MessageContent,
-} from './message/index.ts';
+export type { ChatMessageAssetsProps } from './message/chat-message-assets.svelte';
 export {
   DEFAULT_CHAT_MESSAGE_ASSET_LABELS,
   messageAssetKind,
@@ -259,7 +253,13 @@ export type {
   ChatMessageAssetKind,
   ChatMessageAssetLabels,
 } from './message/chat-message-assets.ts';
-export type { ChatMessageAssetsProps } from './message/chat-message-assets.svelte';
+export {
+  ChatDateSeparator,
+  ChatMessage,
+  ChatMessageAssets,
+  MessageAttachments,
+  MessageContent,
+} from './message/index.ts';
 
 // Container — internal implementation utilities. The inner `Chat`
 // implementation is intentionally NOT re-exported here; consumers should use

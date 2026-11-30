@@ -2742,7 +2742,9 @@
                     variant="ghost"
                     size="sm"
                     disabled={answerHeld}
-                    title={answerHeld ? 'Reply in chat is available after Undo expires.' : undefined}
+                    title={answerHeld
+                      ? 'Reply in chat is available after Undo expires.'
+                      : undefined}
                     onclick={placement.replyInChat}>{CHAT_COPY.replyInChat}</Button
                   >
                 </div>

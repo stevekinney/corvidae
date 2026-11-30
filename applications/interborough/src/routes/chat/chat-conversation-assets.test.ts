@@ -24,7 +24,14 @@ const bureauFile = (type: string, id: string, mimeType: string) => ({
 });
 
 const TURNS = [
-  { id: 'u1', role: 'user', content: [{ type: 'text', text: 'Here is the screenshot.' }, bureauFile('image', 'pic-1', 'image/png')] },
+  {
+    id: 'u1',
+    role: 'user',
+    content: [
+      { type: 'text', text: 'Here is the screenshot.' },
+      bureauFile('image', 'pic-1', 'image/png'),
+    ],
+  },
   { id: 'u2', role: 'user', content: [bureauFile('document', 'doc-1', 'application/pdf')] },
   {
     id: 'a1',
@@ -37,19 +44,16 @@ const TURNS = [
 ];
 
 function open() {
-  const served = bureau(
-    { 'bureau.contexts.get': () => CONTEXT },
-    (url) => {
-      if (url.endsWith('/messages')) return Response.json({ threadId: 'session-1', messages: TURNS });
-      if (url.includes('/threads/')) {
-        return new Response(
-          `data: ${JSON.stringify({ type: 'RUN_ERROR', message: 'none', code: 'RUN_NOT_FOUND' })}\n\n`,
-          { headers: { 'content-type': 'text/event-stream' } },
-        );
-      }
-      return undefined;
-    },
-  );
+  const served = bureau({ 'bureau.contexts.get': () => CONTEXT }, (url) => {
+    if (url.endsWith('/messages')) return Response.json({ threadId: 'session-1', messages: TURNS });
+    if (url.includes('/threads/')) {
+      return new Response(
+        `data: ${JSON.stringify({ type: 'RUN_ERROR', message: 'none', code: 'RUN_NOT_FOUND' })}\n\n`,
+        { headers: { 'content-type': 'text/event-stream' } },
+      );
+    }
+    return undefined;
+  });
   restore = served.restore;
   landAt('/chats/session-1');
   return render(QueryPage, {

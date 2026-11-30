@@ -286,7 +286,9 @@ describe('where Chat places a question (COR-2724)', () => {
     await waitFor(() => expect(bodies).toHaveLength(2));
     expect(bodies[1]?.resume?.[0]?.payload).toEqual({ decision: 'approve', answer: 'production' });
     // Answered, the question is not drawn a second time in the dock.
-    await waitFor(() => expect(container.querySelector('.chat-host-question-dock')).toBeNull());
+    await waitFor(() =>
+      expect(container.querySelector('.chat-host-question-dock')?.outerHTML ?? null).toBeNull(),
+    );
   });
 });
 

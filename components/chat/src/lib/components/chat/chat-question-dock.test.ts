@@ -1005,7 +1005,10 @@ describe('a composer that is replaced', () => {
 describe('a host-owned docked question (COR-2437 AC6)', () => {
   // The host draws a question's content; Chat decides where it goes and tells it which.
   const hostQuestion = createRawSnippet(
-    (question: () => { id: string }, placement: () => { docked: boolean; replyInChat: () => void }) => ({
+    (
+      question: () => { id: string },
+      placement: () => { docked: boolean; replyInChat: () => void },
+    ) => ({
       render: () =>
         `<fieldset data-host-question="${question().id}" data-docked="${placement().docked}"><legend>Which environment?</legend><button type="button">Reply in chat</button></fieldset>`,
       setup: (node: Element) => {
@@ -1049,7 +1052,11 @@ describe('a host-owned docked question (COR-2437 AC6)', () => {
         createConversationHistory({ id: 'host-question-text' }),
         'Deploy',
       ),
-      hostQuestions: [{ id: 'name' }, { id: 'env', dockable: true }, { id: 'region', dockable: true }],
+      hostQuestions: [
+        { id: 'name' },
+        { id: 'env', dockable: true },
+        { id: 'region', dockable: true },
+      ],
       hostQuestion,
     });
     await settle();

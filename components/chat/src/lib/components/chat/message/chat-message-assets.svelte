@@ -24,7 +24,9 @@
   let { assets, role, labels }: ChatMessageAssetsProps = $props();
 
   const words = $derived({ ...DEFAULT_CHAT_MESSAGE_ASSET_LABELS, ...labels });
-  const kinds = $derived(assets.map((asset): ChatMessageAssetKind => messageAssetKind(asset.mediaType)));
+  const kinds = $derived(
+    assets.map((asset): ChatMessageAssetKind => messageAssetKind(asset.mediaType)),
+  );
 
   /** The image at `index`, as the content part Chat's own attachment grid draws. */
   function imageOf(asset: ChatMessageAsset, index: number): ImageContent {
