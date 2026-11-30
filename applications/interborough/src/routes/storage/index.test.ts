@@ -92,7 +92,9 @@ describe('the gate', () => {
       false,
     );
     expect(
-      server?.calls.filter((call) => new URL(call.url).pathname.startsWith('/v1/storage')),
+      server?.calls.filter((call) =>
+        new URL(call.url, 'http://localhost').pathname.startsWith('/v1/storage'),
+      ),
     ).toHaveLength(0);
   });
 });
@@ -1121,7 +1123,7 @@ describe('Delete', () => {
 
     if (server) server.control.valueStatus = undefined;
     await fireEvent.click(view.getByRole('button', { name: STORAGE_COPY.detail.valueRetry }));
-    await waitFor(() => expect(pane.getByText('{"usd":22}')).not.toBeNull());
+    expect(await pane.findByText('22')).not.toBeNull();
     await chooseDelete(view, pane);
     const freshDialog = await view.findByRole('dialog');
     expect(freshDialog.textContent?.replaceAll(/\s+/g, ' ')).toContain(
