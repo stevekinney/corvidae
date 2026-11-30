@@ -347,15 +347,14 @@ for (const width of WIDTHS) {
     }) => {
       await page.goto('/agents/new');
       const abilities = page.getByTestId('agent-model-abilities');
-      await expect(abilities).toBeVisible();
-      await expect(abilities).toContainText(copy.abilities.tools);
+      await expect(abilities).toBeHidden();
 
       const model = page.getByRole('combobox', { name: 'Model' });
       await model.click();
       await page.getByRole('combobox', { name: copy.searchPlaceholder }).fill('claude haiku 4.5');
       const option = page.getByRole('option', { name: /^Claude Haiku 4\.5/ });
       await expect(option).toBeVisible();
-      await expect(page.getByRole('option', { name: /^Claude Sonnet 5/ })).toHaveCount(0);
+      await expect(page.getByRole('option', { name: /^Claude Sonnet 5$/ })).toHaveCount(0);
       if (width === 375) {
         const navigation = page.getByRole('navigation', { name: NAVIGATION_COPY.tabBar });
         const listbox = page.getByRole('listbox');
@@ -368,35 +367,42 @@ for (const width of WIDTHS) {
       }
       await captureForDesignReview(page, {
         route: '/agents/new',
-        state: 'model display names, filtered picker',
+        state: '/agents/new model display names, filtered picker',
         source: 'agent-editor.spec.ts',
       });
       await option.click();
       await expect(model).toContainText('Claude Haiku 4.5');
       await expect(abilities).toBeVisible();
-      await expect(abilities).toContainText(/context window/);
+      await expect(abilities).toContainText('200K context');
       await captureForDesignReview(page, {
         route: '/agents/new',
-        state: 'model display name selected',
+        state: '/agents/new model display name selected',
         source: 'agent-editor.spec.ts',
       });
     });
 
-    test('requires a model and shows the catalog-declared class once chosen', async ({ page }) => {
+    test('/agents/new requires a model and shows the catalog-declared class once chosen', async ({
+      page,
+    }) => {
       await page.goto('/agents/new');
       const model = page.getByRole('combobox', { name: 'Model' });
-      await expect(model).toHaveValue('');
+      await expect(model).not.toContainText('Claude Sonnet 5');
       await page.getByRole('button', { name: AGENT_EDITOR_COPY.createAction }).click();
       await expect(page.getByText(AGENT_EDITOR_COPY.newAgent.modelRequired)).toBeVisible();
+      await captureForDesignReview(page, {
+        route: '/agents/new',
+        state: '/agents/new 42m explicit model selection required',
+        source: 'agent-editor.spec.ts',
+      });
       await model.click();
-      await page.getByRole('option', { name: /^Claude Sonnet 5/ }).click();
+      await page.getByRole('option', { name: /^Claude Sonnet 5$/ }).click();
       const abilities = page.getByTestId('agent-model-abilities');
       await expect(abilities).toContainText('Balanced');
       await expect(abilities).toContainText('1M context');
       await expect(abilities).toContainText(copy.maxOutput('128K'));
       await captureForDesignReview(page, {
         route: '/agents/new',
-        state: '41h model class and 42m explicit model selection',
+        state: '/agents/new 41h model class and compact abilities',
         source: 'agent-editor.spec.ts',
       });
     });
@@ -407,6 +413,9 @@ for (const width of WIDTHS) {
     }) => {
       const effort = page.getByLabel(AGENT_EDITOR_COPY.effort.label);
       await page.goto('/agents/new');
+      const model = page.getByRole('combobox', { name: 'Model' });
+      await model.click();
+      await page.getByRole('option', { name: /^Claude Sonnet 5$/ }).click();
       await expect(effort.locator('option')).toHaveText([
         'None',
         'Low',
@@ -418,7 +427,6 @@ for (const width of WIDTHS) {
       await effort.selectOption('max');
       await checkA11y('the default effort chosen');
 
-      const model = page.getByRole('combobox', { name: 'Model' });
       await model.click();
       await page.getByRole('option', { name: /^Claude Haiku 4\.5/ }).click();
       await expect(model).toContainText('Claude Haiku 4.5');
@@ -503,7 +511,7 @@ async function startTrial(page: Page, message: string): Promise<string> {
 /** Selects the normal host's declared Balanced model for a new-agent trial. */
 async function chooseTrialModel(page: Page): Promise<void> {
   await page.getByRole('combobox', { name: 'Model' }).click();
-  await page.getByRole('option', { name: /^Claude Sonnet 5/ }).click();
+  await page.getByRole('option', { name: /^Claude Sonnet 5$/ }).click();
 }
 
 test.describe('Try it', () => {
