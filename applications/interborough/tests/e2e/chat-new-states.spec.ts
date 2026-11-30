@@ -17,6 +17,7 @@ import {
 } from '../../fixtures/sample-now.ts';
 import { designReviewCaptureDirectory } from '../../scripts/environment-configuration.ts';
 import type { AgentSummary } from '../../src/lib/bureau-client.ts';
+import type { PluginsSnapshot } from '../../src/lib/host-plugins.ts';
 import { rewriteBureauAnswer } from './bureau-answer-support.ts';
 import { connectProviderWithModels } from './chat-states-support.ts';
 import { expectComposerSelects } from './chat-support.ts';
@@ -341,35 +342,23 @@ test('New chat shows disabled Demo agents without selecting them, and asks befor
   await page.route('**/host/plugins', async (route) => {
     if (route.request().method() !== 'GET') return route.fallback();
     const response = await route.fetch();
-    const snapshot = (await response.json()) as { plugins: unknown[] };
+    const snapshot = (await response.json()) as PluginsSnapshot;
+    const demo = snapshot.plugins.find((plugin) => plugin.descriptor.name === 'demo');
+    if (demo === undefined) throw new Error('The showcase host must list the Demo plugin.');
     await route.fulfill({
       response,
       json: {
         ...snapshot,
-        plugins: [
-          ...snapshot.plugins,
-          {
-            descriptor: {
-              name: 'demo',
-              title: 'Demo',
-              version: '1.0.0',
-              description: 'Demo agents.',
-              required: false,
-              enabledByDefault: false,
-            },
-            source: 'package',
-            location: '@lostgradient/demo',
-            status: 'disabled',
-            problems: [],
-            contributions: [],
-            enabled: false,
-            configuration: {},
-            configurationSchema: null,
-            running: { enabled: false, configuration: {} },
-            secrets: [],
-            restartRequired: false,
-          },
-        ],
+        plugins: snapshot.plugins.map((plugin) =>
+          plugin === demo
+            ? {
+                ...plugin,
+                status: 'disabled' as const,
+                enabled: false,
+                running: { ...plugin.running, enabled: false },
+              }
+            : plugin,
+        ),
       },
     });
   });
@@ -383,13 +372,20 @@ test('New chat shows disabled Demo agents without selecting them, and asks befor
   const selectedText = await picker.innerText();
   await picker.click();
   const listbox = page.getByRole('listbox');
-  await expect(listbox.getByText('Unavailable', { exact: true })).toBeVisible();
-  const releaseHelper = listbox.getByRole('option', { name: /Release helper/ });
-  const changelogWriter = listbox.getByRole('option', { name: /Changelog writer/ });
+  const unavailable = page.getByRole('group', { name: 'Unavailable' });
+  await expect(unavailable).toBeVisible();
+  const unavailableId = await unavailable.getAttribute('id');
+  expect(unavailableId).not.toBeNull();
+  await expect(listbox).toHaveAttribute(
+    'aria-owns',
+    new RegExp(`(?:^|\\s)${unavailableId}(?:\\s|$)`),
+  );
+  const releaseHelper = unavailable.getByRole('option', { name: /Release helper/ });
+  const changelogWriter = unavailable.getByRole('option', { name: /Changelog writer/ });
   await expect(releaseHelper).toHaveAttribute('aria-disabled', 'true');
   await expect(changelogWriter).toHaveAttribute('aria-disabled', 'true');
-  await expect(listbox).toContainText('Plugin Demo is disabled');
-  await expect(listbox.getByRole('option', { name: /Internal/ })).toHaveCount(0);
+  await expect(unavailable).toContainText('Plugin Demo is disabled');
+  await expect(unavailable.getByRole('option', { name: /Internal/ })).toHaveCount(0);
 
   // The cursor may read a disabled reason but neither pointer nor Enter can commit it.
   await releaseHelper.click({ force: true });
@@ -402,9 +398,6 @@ test('New chat shows disabled Demo agents without selecting them, and asks befor
 
   const enable = page.getByRole('link', { name: 'Enable the Demo plugin and restart' });
   await expect(enable).toBeVisible();
-  await expect(
-    listbox.getByRole('link', { name: 'Enable the Demo plugin and restart' }),
-  ).toHaveCount(0);
   await captureForDesignReview(page, {
     route: '/chats/new',
     state: 'disabled Demo agents',
