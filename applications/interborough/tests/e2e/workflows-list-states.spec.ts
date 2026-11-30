@@ -144,6 +144,36 @@ test('/workflows captions code workflow activity as one punctuated sentence (W76
   });
 });
 
+test('/workflows replaces an unreadable first list with recovery, not controls (61d)', async ({
+  page,
+}) => {
+  await page.route(isBureauCall, async (route) => {
+    const body = route.request().postDataJSON() as { method?: string };
+    if (body.method !== LIST_METHOD) {
+      await route.fallback();
+      return;
+    }
+    await route.abort('failed');
+  });
+  await openWorkflows(page, 1280);
+  const main = page.locator('main');
+  const recovery = main.getByRole('alert');
+  await expect(recovery.getByRole('heading', { level: 2 })).toHaveText("Couldn't load workflows");
+  await expect(recovery).toContainText(
+    "Interborough didn't answer, so nothing changed. Your workflow files are safe. New workflow is off until it answers.",
+  );
+  await expect(recovery.getByRole('button', { name: 'Try again' })).toBeVisible();
+  await expect(newWorkflow(page)).toHaveAttribute('aria-disabled', 'true');
+  await expect(main.locator('.cinder-filter-bar')).toHaveCount(0);
+  await expect(internal(page)).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Connection problem' })).toHaveCount(0);
+  await captureForDesignReview(page, {
+    route: '/workflows',
+    state: 'error nothing to show',
+    source: SOURCE,
+  });
+});
+
 for (const width of [1280, 768, 375]) {
   test(`/workflows retains the sample list and its facts offline at ${width}px (11a, 11b, 60e, 60f, 60h, 61g)`, async ({
     page,

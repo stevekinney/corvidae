@@ -36,7 +36,7 @@
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { tick } from 'svelte';
 
-  import { getConnection } from '../../app/connection.svelte.ts';
+  import { CONNECTION_MAX_ATTEMPTS, getConnection } from '../../app/connection.svelte.ts';
   import ListPageEmpty from '../../app/list-page-empty.svelte';
   import { CONNECTION_COPY, RETRY_LABEL } from '../../app/copy/views.ts';
   import { VIEW_COPY } from '../../app/copy/view-pages.ts';
@@ -86,6 +86,24 @@
   );
 
   const rows = $derived(catalog.data ?? []);
+  // A query error replaces this page only before it has ever supplied rows. Once data exists,
+  // TanStack retains it, so the rows remain the truthful thing to show rather than an empty error.
+  const failedFirstLoad = $derived(catalog.isError && catalog.data === undefined);
+  const retryStatus = $derived(
+    connection.unreachable &&
+      !connection.browserOffline &&
+      connection.attempt > 0 &&
+      connection.retryInSeconds !== undefined
+      ? `Retrying in ${connection.retryInSeconds} s (attempt ${connection.attempt} of ${CONNECTION_MAX_ATTEMPTS}).`
+      : undefined,
+  );
+
+  // A full-page first-read fault is the account of an unreachable host. The shell banner describes
+  // retained data, which this page deliberately does not have.
+  $effect(() => {
+    connection.setShownInPlace(failedFirstLoad);
+    return () => connection.setShownInPlace(false);
+  });
   // The types Interborough runs itself are counted for the card, and are never rows of the list.
   const engineRows = $derived(rows.filter((row) => row.engine));
   const workflows = $derived(sortListRows(rows.filter((row) => !row.engine)));
@@ -272,21 +290,24 @@
       title={VIEW_COPY.workflows.label}
       description={copy.subtitle}
       headingLevel={1}
-      error={catalog.isError && catalog.data === undefined}
+      error={failedFirstLoad}
       {...engineRows.length > 0 ? { actions: headerActions } : {}}
       createAction={{
         label: WORKFLOW_COPY.newAction,
         href: router.href(newPath),
+        ...(failedFirstLoad
+          ? { inertReason: 'New workflow is off until Interborough answers.' }
+          : {}),
       }}
     />
 
-    {#if catalog.isError && catalog.data === undefined}
+    {#if failedFirstLoad}
       <ErrorState
-        bordered
         title={VIEW_COPY.workflows.error.title}
         description={VIEW_COPY.workflows.error.description}
         headingLevel={2}
         retryLabel={RETRY_LABEL}
+        {retryStatus}
         {...faultErrorStateAdvice(catalog.error, () => void catalog.refetch())}
       />
     {:else if loadStopped}
