@@ -8,6 +8,7 @@ import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import { buildCheckoutApplication } from '../../scripts/build.ts';
 import { designReviewColorScheme } from '../../scripts/environment-configuration.ts';
+import { processEnvironment } from '../../src/host/environment-configuration.ts';
 import {
   captureForDesignReview,
   captureForDesignReviewWithPhone,
@@ -15,14 +16,23 @@ import {
 import { startRefundRace } from './refund-race.test-support.ts';
 import { approveReview } from './task-support.ts';
 
-let directory: string;
+let directory: string | undefined;
 let buildDirectory: string;
 let hostScript: string;
 
 test.beforeAll(async () => {
-  directory = createTemporaryDirectory('refund-browser-build');
-  buildDirectory = join(directory, 'build');
-  await buildCheckoutApplication({ outdir: buildDirectory });
+  // The suite's launcher (`run-gated-browser-suite.ts`) builds this checkout once, verifies it, and
+  // names it here for the web server, which serves it as is. The refund hosts read the same build,
+  // so they reuse it: building it again cost this file about 40 seconds (2026-11-30 probe). A direct
+  // Playwright run names none, and builds its own as the web server does.
+  const prepared = processEnvironment()['INTERBOROUGH_E2E_BUILD_DIRECTORY'] || undefined;
+  if (prepared === undefined) {
+    directory = createTemporaryDirectory('refund-browser-build');
+    buildDirectory = join(directory, 'build');
+    await buildCheckoutApplication({ outdir: buildDirectory });
+  } else {
+    buildDirectory = prepared;
+  }
   const bundle = await Bun.build({
     entrypoints: [new URL('../panels/reference-host.ts', import.meta.url).pathname],
     target: 'browser',
@@ -32,7 +42,7 @@ test.beforeAll(async () => {
   hostScript = await bundle.outputs[0]!.text();
 });
 test.afterAll(() => {
-  if (directory) removeTemporaryPath(directory);
+  if (directory !== undefined) removeTemporaryPath(directory);
 });
 
 test('hydrates private Reviews without repeating its opening reads', async ({ browser }) => {
