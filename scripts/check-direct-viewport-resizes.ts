@@ -28,8 +28,10 @@ const root = join(import.meta.dir, '..');
 export const HELPER_FILE = 'testing/testing/src/playwright/resize-and-settle.ts';
 
 /**
- * Files that keep a direct call on purpose, with the number of calls. Empty: every resize in the
- * repository reads settled geometry. The allowlist only shrinks.
+ * Files that keep a direct call on purpose, with the number of calls. Empty: no spec has been found
+ * that reads the frame right after a resize on purpose (a read of the sites in the browser fixtures,
+ * chat, editor and playground suites found each already waiting for its own layout). A spec that
+ * proves to need one is listed here with a comment at its call. The allowlist only shrinks.
  */
 export const UNSETTLED_RESIZES: Readonly<Record<string, number>> = {};
 
