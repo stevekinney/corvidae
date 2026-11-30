@@ -353,6 +353,43 @@ describe('keepPinnedThroughResize', () => {
     expect(second.kept.takenToEnd()).toBe(false);
   });
 
+  test('rows a person opens by pressing a disclosure grow under their finger: the transcript is not rested away from it', () => {
+    const control = (row: HTMLElement): HTMLButtonElement => {
+      const button = document.createElement('button');
+      button.setAttribute('aria-expanded', 'false');
+      row.append(button);
+      return button;
+    };
+    // Without a press, the same growth rests the transcript where the layout says (300).
+    const grown = transcriptOf({ rowsEnd: 240, clientHeight: 400 });
+    grown.state.rowsEnd = 700;
+    changed(grown.row);
+    expect(grown.state.scrollTop).toBe(300);
+
+    // A press on the disclosure, and the rows it opens: the control stays where it was.
+    const opened = transcriptOf({ rowsEnd: 240, clientHeight: 400 });
+    control(opened.row).dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    opened.state.rowsEnd = 700;
+    changed(opened.row);
+    expect(opened.state.scrollTop).toBe(0);
+    expect(opened.asked()).toBe(0);
+
+    // A press on something that opens nothing is no such press.
+    const plain = transcriptOf({ rowsEnd: 240, clientHeight: 400 });
+    const label = document.createElement('p');
+    plain.row.append(label);
+    label.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    plain.state.rowsEnd = 700;
+    changed(plain.row);
+    expect(plain.state.scrollTop).toBe(300);
+
+    // Brought back to where it rests, the transcript is followed again.
+    opened.scrolledTo(300);
+    opened.state.rowsEnd = 760;
+    changed(opened.row);
+    expect(opened.state.scrollTop).toBe(360);
+  });
+
   test('something that takes the transcript back toward its start in the frame of a change is not undone', () => {
     const { transcript, state, asked } = transcriptOf({ rowsEnd: 1000, clientHeight: 400 });
     changed(transcript);

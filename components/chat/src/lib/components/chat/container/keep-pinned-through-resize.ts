@@ -171,6 +171,16 @@ export function keepPinnedThroughResize(
     }
     input = true;
   };
+  // A person pressing a disclosure in the transcript (a row that expands, a summary that opens) is
+  // reading what is there: the rows it grows are theirs, and the control they pressed stays under
+  // their finger. The transcript is not rested again for that growth, which would carry the control
+  // away; it is followed again once they bring it back to where it rests.
+  const pressed = (event: Event): void => {
+    if (!(event.target instanceof Element)) return;
+    if (event.target.closest('[aria-expanded], summary') === null) return;
+    following = false;
+    toEnd = false;
+  };
   // The layout changed. A transcript that rests where it was left is rested again; one that has
   // been taken back toward its start in this frame, with its scroll not heard yet, is not (the
   // browser pulling it back to the end of a box that grew, or holding the end of the content in
@@ -224,6 +234,7 @@ export function keepPinnedThroughResize(
   transcript.addEventListener('scroll', heard, { passive: true });
   for (const type of PERSON_INPUTS)
     transcript.addEventListener(type, personInput, { passive: true });
+  transcript.addEventListener('click', pressed, { passive: true });
 
   return {
     rested: () => {
@@ -244,6 +255,7 @@ export function keepPinnedThroughResize(
       rows?.disconnect();
       transcript.removeEventListener('scroll', heard);
       for (const type of PERSON_INPUTS) transcript.removeEventListener(type, personInput);
+      transcript.removeEventListener('click', pressed);
     },
   };
 }
