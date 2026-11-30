@@ -667,8 +667,8 @@ export function computeVisualEvidencePlan(
     };
   }
 
-  for (const path of changed)
-    if (captureSpecs.includes(path)) selected.set(specification(path), 'changed-capture');
+  const changedCaptures = changed.filter((path) => captureSpecs.includes(path));
+  for (const path of changedCaptures) selected.set(specification(path), 'changed-capture');
 
   const routesSource = context.read(ROUTES_FILE);
   const directories = new Set(
@@ -694,12 +694,13 @@ export function computeVisualEvidencePlan(
         (path) => path.startsWith(E2E_DIRECTORY) && path.endsWith('.spec.ts'),
       )
     : captureSpecs;
-  for (const path of routeSources) {
-    const source = context.read(path) ?? '';
-    const routes = fallbackToNavigation ? navigatedRoutes(source) : capturedRoutes(source);
-    if (routes.some((route) => patterns.some((pattern) => routeMatches(pattern, route))))
-      selected.set(specification(path), selected.get(specification(path)) ?? 'route-consumer');
-  }
+  if (changedCaptures.length === 0)
+    for (const path of routeSources) {
+      const source = context.read(path) ?? '';
+      const routes = fallbackToNavigation ? navigatedRoutes(source) : capturedRoutes(source);
+      if (routes.some((route) => patterns.some((pattern) => routeMatches(pattern, route))))
+        selected.set(specification(path), selected.get(specification(path)) ?? 'route-consumer');
+    }
 
   for (const path of changed) {
     if (!path.startsWith('applications/interborough/src/') || TEST_FILE.test(path)) continue;
