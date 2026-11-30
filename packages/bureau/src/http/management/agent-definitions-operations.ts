@@ -786,7 +786,7 @@ const addReferenceInput = z.object({
 const addReferenceResultSchema = writeResultSchema.extend({ path: z.string() });
 
 /** Adds one new UTF-8 text reference document beside an editable saved agent. */
-export const agentDefinitionsAddReferenceOperation = defineOperation<
+const agentDefinitionsAddReferenceOperation = defineOperation<
   typeof addReferenceInput,
   typeof addReferenceResultSchema,
   BureauAgentDefinitionsOperationHost
