@@ -497,6 +497,7 @@ describe('connection recovery', () => {
     });
     const card = await view.findByTestId('needs-attention');
     await waitFor(() => expect(card.querySelectorAll('li')).toHaveLength(3));
+    await waitFor(() => expect(view.container.querySelectorAll('[data-activity]')).toHaveLength(3));
 
     stub?.on('bureau.health.attention', () => {
       throw new StubFault('Forbidden', 403, 'The caller may not read Health.');
@@ -504,6 +505,7 @@ describe('connection recovery', () => {
     await queryClient?.invalidateQueries({ queryKey: queryKeys.bureauAttention.list() });
     await waitFor(() => expect(card.textContent).toContain('Not available to you'));
     expect(card.querySelectorAll('li')).toHaveLength(0);
+    await waitFor(() => expect(view.container.querySelectorAll('[data-activity]')).toHaveLength(0));
 
     stub?.on('bureau.health.attention', () => {
       throw new StubFault('Internal', 500, 'The Bureau failed.');
