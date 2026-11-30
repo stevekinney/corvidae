@@ -268,3 +268,56 @@ export function unchangedReport(beforeSha: string, afterSha: string, viewport = 
     screens: [{ viewport, status: 'unchanged' }],
   };
 }
+
+export const BUTTON_FIXTURE = 'components/cinder/src/components/button/button-fixtures.ts';
+const VALID_FIXTURE = "export default [{ name: 'primary', props: { label: 'Café' } }];";
+
+/** The `git cat-file --batch` answer for fixture declaration sources read at one revision. */
+function fixtureBatch(revision: string, sources: Record<string, string>) {
+  const entries = Object.entries(sources);
+  const input = entries.map(([path]) => `${revision}:${path}\n`).join('');
+  const stdout = entries
+    .map(([, source]) => `${'0'.repeat(40)} blob ${Buffer.byteLength(source)}\n${source}\n`)
+    .join('');
+  return { [`cat-file --batch${input}`]: reply(stdout) };
+}
+
+/**
+ * The Git answers and focused fixture report for a change to the shared interface `path` whose
+ * fixture comparison selects the `button` fixtures on both revisions, with no image changed.
+ */
+export function fixtureComparison(base: string, head: string, path: string) {
+  const slug = 'button';
+  const run = (sha: string) => ({
+    sha,
+    exitCode: 0,
+    shards: 6,
+    requestedScope: slug,
+    componentScope: slug,
+    imageCount: 1,
+    chromiumRasterizationFlag: '--disable-skia-runtime-opts',
+  });
+  const renders = { before: run(base), after: run(head) };
+  const report = {
+    ...unchangedReport(base, head, 'button/primary.png'),
+    repeatEvidence: { status: 'stable', renders, affected: [] },
+    screens: [{ viewport: 'button/primary.png', status: 'unchanged', component: slug }],
+    scope: {
+      changedInterfacePaths: [path],
+      selectedSpecifications: [],
+      fixtureComponentSlugs: [slug],
+      armComponentSlugs: { before: [slug], after: [slug] },
+      renders,
+    },
+  };
+  const sources = { [BUTTON_FIXTURE]: VALID_FIXTURE };
+  return {
+    slug,
+    report,
+    answers: {
+      [`merge-base ${base} ${head}`]: reply(base),
+      ...fixtureBatch(base, sources),
+      ...fixtureBatch(head, sources),
+    },
+  };
+}

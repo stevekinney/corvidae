@@ -73,8 +73,9 @@ export function branchRunner(
     [`rev-parse ${SQUASH}^{tree}`]: reply(`${TREE}\n`),
     ...greenLandingAnswers('acme/widgets', HEAD, BASE),
   };
-  const runner: Runner = (command) => {
-    const key = command.slice(1).join(' ');
+  const runner: Runner = (command, runnerOptions) => {
+    // A command fed standard input is keyed by it too, as a batch read names its objects there.
+    const key = command.slice(1).join(' ') + (runnerOptions?.input ?? '');
     calls.push(key);
     return (
       handler(command) ??

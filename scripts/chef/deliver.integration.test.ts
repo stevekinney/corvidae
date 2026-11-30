@@ -23,10 +23,12 @@ import { comparisonDigest, designVerdictPath, run as recordVerdict } from './des
 import { directMerge, type DirectMergeOptions } from './direct-merge.ts';
 import { acquireDispatch, cancelDispatch, recordMutationIntent } from './execution-state.ts';
 import {
+  BUTTON_FIXTURE,
   captureScope,
   changedAnswer,
   COMPARISON_SPEC,
   comparisonAnswers,
+  fixtureComparison,
   greenLandingAnswers,
   jobsAnswer,
   landingIdentity,
@@ -1756,12 +1758,29 @@ async function landBranch(landing: Landing = {}) {
         mergeMethod: 'squash',
       }),
     );
+    const sharedComponent = landing.interfacePath?.startsWith('components/')
+      ? fixtureComparison(BASE, HEAD, landing.interfacePath)
+      : undefined;
+    // A component change also needs the focused fixture comparison: its declarations on both revisions.
+    const sharedComponentAnswers = (comparison: NonNullable<typeof sharedComponent>) => {
+      const answers = comparisonAnswers(BASE, HEAD, [landing.interfacePath ?? '']);
+      const withFixture = (key: string) => {
+        const listing = answers[key]?.stdout ?? '';
+        return reply(`${listing}${BUTTON_FIXTURE}\0`);
+      };
+      return {
+        ...comparison.answers,
+        [`ls-tree -r --name-only -z ${BASE}`]: withFixture(`ls-tree -r --name-only -z ${BASE}`),
+        [`ls-tree -r --name-only -z ${HEAD}`]: withFixture(`ls-tree -r --name-only -z ${HEAD}`),
+      };
+    };
     const world = landingRunner(
       directory,
       {
         ...(landing.interfacePath === undefined
           ? {}
           : comparisonAnswers(BASE, HEAD, [landing.interfacePath])),
+        ...(sharedComponent === undefined ? {} : sharedComponentAnswers(sharedComponent)),
         ...landing.answers,
       },
       landing.handler,
@@ -1786,6 +1805,12 @@ async function landBranch(landing: Landing = {}) {
         const report = join(controlDirectory, 'diff-report.json');
         writeFileSync(report, reportBytes);
         writeFileSync(join(controlDirectory, 'scope.json'), scope);
+        const fixtureReport = join(controlDirectory, 'fixture-diff.json');
+        const fixtureScreens = join(controlDirectory, 'fixture-screens.txt');
+        if (sharedComponent !== undefined) {
+          writeFileSync(fixtureReport, JSON.stringify(sharedComponent.report));
+          writeFileSync(fixtureScreens, '');
+        }
         expect(
           recordVerdict([
             'record',
@@ -1797,15 +1822,20 @@ async function landBranch(landing: Landing = {}) {
             fixture.binding.stateDirectory ?? '',
             '--capture-diff',
             report,
+            ...(sharedComponent === undefined
+              ? []
+              : ['--fixture-diff', fixtureReport, '--fixture-screens', fixtureScreens]),
           ]).code,
         ).toBe(0);
-        if (landing.interfacePath.startsWith('components/')) {
+        if (sharedComponent !== undefined) {
           writeFileSync(
             path.replace(/\.verdicts$/, '.comparison-review.json'),
             JSON.stringify({
               head: HEAD,
               captureScopeDigests: [comparisonDigest(Buffer.from(scope))],
               witnesses: { [landing.interfacePath]: [COMPARISON_SPEC] },
+              fixtureWitnesses: { [landing.interfacePath]: [sharedComponent.slug] },
+              fixtureReportDigest: comparisonDigest(readFileSync(fixtureReport)),
             }),
           );
         }
