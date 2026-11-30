@@ -171,8 +171,10 @@
         <span>{copy.textOnly}</span>
       {/each}
       <span>{contextCaption(abilities.context)}</span>
-      <span>{copy.maxOutput(abilities.maxOutput)}</span>
     </div>
+    <p class="weft-agent-model__max-output" data-testid="agent-model-max-output">
+      {copy.maxOutput(abilities.maxOutput)}
+    </p>
   {/if}
 
   {#if unconnected.length > 0}
@@ -208,6 +210,11 @@
   /* A comma between the words, drawn so each word stays its own text; never a middle dot. */
   .weft-agent-model__abilities > span:not(:last-child)::after {
     content: ',\00a0';
+  }
+
+  .weft-agent-model__max-output {
+    margin: 0;
+    color: var(--cinder-text-muted);
   }
 
   .weft-agent-model__failed {

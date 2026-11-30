@@ -354,7 +354,7 @@ for (const width of WIDTHS) {
       await page.getByRole('combobox', { name: copy.searchPlaceholder }).fill('claude haiku 4.5');
       const option = page.getByRole('option', { name: /^Claude Haiku 4\.5/ });
       await expect(option).toBeVisible();
-      await expect(page.getByRole('option', { name: /^Claude Sonnet 5$/ })).toHaveCount(0);
+      await expect(page.getByRole('option', { name: /^Claude Sonnet 5(?:,|$)/ })).toHaveCount(0);
       if (width === 375) {
         const navigation = page.getByRole('navigation', { name: NAVIGATION_COPY.tabBar });
         const listbox = page.getByRole('listbox');
@@ -395,11 +395,11 @@ for (const width of WIDTHS) {
         source: 'agent-editor.spec.ts',
       });
       await model.click();
-      await page.getByRole('option', { name: /^Claude Sonnet 5$/ }).click();
+      await page.getByRole('option', { name: /^Claude Sonnet 5(?:,|$)/ }).click();
       const abilities = page.getByTestId('agent-model-abilities');
       await expect(abilities).toContainText('Balanced');
       await expect(abilities).toContainText('1M context');
-      await expect(abilities).toContainText(copy.maxOutput('128K'));
+      await expect(page.getByTestId('agent-model-max-output')).toHaveText(copy.maxOutput('128K'));
       await captureForDesignReview(page, {
         route: '/agents/new',
         state: '/agents/new 41h model class and compact abilities',
@@ -415,7 +415,7 @@ for (const width of WIDTHS) {
       await page.goto('/agents/new');
       const model = page.getByRole('combobox', { name: 'Model' });
       await model.click();
-      await page.getByRole('option', { name: /^Claude Sonnet 5$/ }).click();
+      await page.getByRole('option', { name: /^Claude Sonnet 5(?:,|$)/ }).click();
       await expect(effort.locator('option')).toHaveText([
         'None',
         'Low',
@@ -511,7 +511,7 @@ async function startTrial(page: Page, message: string): Promise<string> {
 /** Selects the normal host's declared Balanced model for a new-agent trial. */
 async function chooseTrialModel(page: Page): Promise<void> {
   await page.getByRole('combobox', { name: 'Model' }).click();
-  await page.getByRole('option', { name: /^Claude Sonnet 5$/ }).click();
+  await page.getByRole('option', { name: /^Claude Sonnet 5(?:,|$)/ }).click();
 }
 
 test.describe('Try it', () => {
