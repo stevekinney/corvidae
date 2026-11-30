@@ -104,6 +104,9 @@ export function formatPlan(plan: EvidencePlan): string {
   lines.push(`fixture slugs: ${plan.fixture_slugs.length}`);
   lines.push(`fixture specs: ${plan.fixture_specs.join(' ') || 'none'}`);
   lines.push(`e2e specs: ${plan.e2e_specs.length}`);
+  lines.push(
+    `visual comparisons: ${plan.visual_comparisons.map(({ specification, reason }) => `${specification} (${reason})`).join(' ') || 'none'}`,
+  );
   lines.push(`requires_full_run: ${plan.requires_full_run}`);
   for (const { rule, path } of plan.full_run_rules) lines.push(`  ${path}: ${rule}`);
   return lines.join('\n');

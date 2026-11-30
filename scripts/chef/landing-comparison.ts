@@ -18,7 +18,7 @@ import {
 } from './design-verdict.ts';
 import { fixtureComparisonProblem } from './landing-fixture-comparison.ts';
 import type { Runner } from './process-runner.ts';
-import { computeEvidencePlan, wholeSuiteMatches } from './verification-plan.ts';
+import { computeVisualEvidencePlan } from './verification-plan.ts';
 
 const applicationPath = 'applications/interborough';
 const captureProducer = `${applicationPath}/scripts/design-review-capture.ts`;
@@ -113,7 +113,6 @@ function selectableSpecifications(specifications: readonly string[], paths: Read
   );
 }
 
-const behavioralGapList = z.record(z.string(), z.array(specificationPath));
 const reviewReceipt = z.object({
   head: z.string(),
   captureScopeDigests: z.array(z.string()),
@@ -209,37 +208,23 @@ function checkCaptureScopes(
       return file.stdout;
     },
   };
+  const visualPlan = computeVisualEvidencePlan(
+    allPaths.filter((file) => paths.has(file) || context.isInterfacePath(file)),
+    planContext,
+  );
   const required = new Set<string>();
-  const reviewPaths = new Set<string>();
-  const gaps = new Map<string, string[]>();
-  // Keep concrete requirements even when another changed path has whole-suite coverage.
-  for (const path of allPaths.filter((file) => paths.has(file) || context.isInterfacePath(file))) {
-    const wholeSuite = wholeSuiteMatches([path]).some(({ rule }) => rule.includes('Interborough'));
-    if (wholeSuite) {
-      if (context.isInterfacePath(path)) reviewPaths.add(path);
-      continue;
-    }
-    const plan = computeEvidencePlan([path], planContext);
-    const specs = plan.e2e_specs.map((spec) => `${applicationPath}/${spec}`);
-    const behaviorOnly = specs.filter((spec) => !captureCapable.has(spec));
-    for (const spec of specs) if (captureCapable.has(spec)) required.add(spec);
-    if (behaviorOnly.length > 0) {
-      reviewPaths.add(path);
-      gaps.set(path, behaviorOnly.toSorted());
-    }
-    if (specs.length === 0 && context.isInterfacePath(path)) reviewPaths.add(path);
+  const reviewPaths = new Set(visualPlan.review_paths);
+  for (const { specification } of visualPlan.comparisons) {
+    const spec = `${applicationPath}/${specification}`;
+    if (captureCapable.has(spec)) required.add(spec);
+    else for (const path of context.interfacePaths) reviewPaths.add(path);
   }
   const missing = [...required].filter((spec) => !selected.has(spec)).toSorted();
   if (missing.length > 0)
     return `capture scope specifications do not match the evidence plan: missing required capture for ${missing.join(', ')}`;
-  const expectedGaps = Object.fromEntries(gaps);
-  const describeGaps = () => `expected behavioralGaps ${JSON.stringify(expectedGaps)}`;
   const receipt = read(`${pathPrefix}.comparison-review.json`);
   if (receipt === undefined && reviewPaths.size > 0)
-    return (
-      `missing independent comparison review witnesses for ${[...reviewPaths].join(', ')}` +
-      (gaps.size === 0 ? '' : `; ${describeGaps()}`)
-    );
+    return `missing independent comparison review witnesses for ${[...reviewPaths].join(', ')}`;
   if (receipt !== undefined) {
     const review = reviewReceipt.safeParse(JSON.parse(Buffer.from(receipt).toString('utf8')));
     if (
@@ -249,14 +234,7 @@ function checkCaptureScopes(
     )
       return 'independent comparison review does not match the candidate and capture scope';
     if (!sameList(Object.keys(review.data.witnesses).toSorted(), [...reviewPaths].toSorted()))
-      return 'independent comparison review must name witnesses for every shared interface path and behavioral gap';
-    const suppliedGaps = behavioralGapList.safeParse(review.data.behavioralGaps);
-    if (
-      !suppliedGaps.success ||
-      !sameList(Object.keys(suppliedGaps.data).toSorted(), [...gaps.keys()].toSorted()) ||
-      [...gaps].some(([path, specs]) => !sameList(suppliedGaps.data[path] ?? [], specs))
-    )
-      return `independent comparison review does not match the planned behavioral gaps: ${describeGaps()}`;
+      return 'independent comparison review must name witnesses for every unresolved interface path';
     for (const specs of Object.values(review.data.witnesses)) {
       for (const spec of specs) {
         if (!selected.has(spec))
@@ -265,7 +243,7 @@ function checkCaptureScopes(
       }
     }
   }
-  if (!sameList([...selected].toSorted(), [...required].toSorted()))
+  if (reviewPaths.size === 0 && !sameList([...selected].toSorted(), [...required].toSorted()))
     return 'capture scope specifications do not match the evidence plan and reviewed witnesses';
   return undefined;
 }

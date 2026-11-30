@@ -327,8 +327,23 @@ export interface EvidencePlan {
   fixture_specs: string[];
   /** Interborough end-to-end specs as `tests/e2e/<name>.spec.ts`. */
   e2e_specs: string[];
+  /** Visual comparisons, with the route or shared interface that selected each capture. */
+  visual_comparisons: VisualComparison[];
   requires_full_run: boolean;
   full_run_rules: FullRunRule[];
+}
+
+export interface VisualComparison {
+  /** An Interborough e2e spec as `tests/e2e/<name>.spec.ts`. */
+  specification: string;
+  /** Why this capture is required; unlike e2e_specs, this is deliberately visual-only. */
+  reason: 'changed-capture' | 'route-consumer' | 'shared-interface';
+}
+
+export interface VisualEvidencePlan {
+  comparisons: VisualComparison[];
+  /** Interface paths whose visual consumers cannot be derived from committed source. */
+  review_paths: string[];
 }
 
 const COMPONENT_DIRECTORIES = [
@@ -590,6 +605,109 @@ function e2eSpecsFor(changed: readonly string[], context: EvidenceContext): stri
   return [...selected].toSorted();
 }
 
+function capturedRoutes(source: string): string[] {
+  return [...source.matchAll(/route:\s*'(\/[^']*)'/g)].map((match) => match[1] ?? '');
+}
+
+function navigatedRoutes(source: string): string[] {
+  return [...source.matchAll(/(?:goto|visit)\(\s*'(\/[^']*)'/g)].map((match) => match[1] ?? '');
+}
+
+function routeMatches(pattern: string, route: string): boolean {
+  const pieces = pattern.split('/').filter(Boolean);
+  const expression = pieces
+    .map((piece) => {
+      const parameter = /^:([\w-]+)(\?)?$/.exec(piece);
+      if (parameter === null) return `/${escapedText(piece)}`;
+      return parameter[2] === '?' ? '(?:/[^/?]+)?' : '/[^/?]+';
+    })
+    .join('');
+  return new RegExp(`^${expression === '' ? '/' : expression}$`).test(route);
+}
+
+function visualCaptureSpecs(context: EvidenceContext): string[] {
+  return [...context.paths]
+    .filter((path) => path.startsWith(E2E_DIRECTORY) && path.endsWith('.spec.ts'))
+    .filter((path) => /\bcaptureForDesignReview(?:WithPhone)?\s*\(/.test(context.read(path) ?? ''))
+    .toSorted();
+}
+
+/**
+ * The visual subset of a behavioral plan. Behavioral tests deliberately over-approximate a route's
+ * users (navigation, recovery and shell assertions); a before-and-after comparison instead follows
+ * a changed capture, the route it captures, or an actually shared UI surface. Unknown consumers are
+ * retained as an independent-review obligation rather than guessed into a broad visual sweep.
+ */
+export function computeVisualEvidencePlan(
+  changed: readonly string[],
+  context: EvidenceContext,
+): VisualEvidencePlan {
+  const captureSpecs = visualCaptureSpecs(context);
+  const specification = (path: string) => path.slice('applications/interborough/'.length);
+  const selected = new Map<string, VisualComparison['reason']>();
+  const reviewPaths = new Set<string>();
+  const whole = wholeSuiteMatches(changed).some(({ rule }) => rule.includes('Interborough'));
+  const cinderPaths = changed.filter(
+    (path) => path.startsWith(CINDER_SOURCE) && !TEST_FILE.test(path) && !path.endsWith('.md'),
+  );
+  // Cinder is accompanied by fixture evidence. It is not safe to guess a subset of its consumers
+  // from text, so require an independent visual review witness instead of silently narrowing it.
+  if (cinderPaths.length > 0) return { comparisons: [], review_paths: cinderPaths.toSorted() };
+  const sharedShell = changed.some(
+    (path) =>
+      path.startsWith('applications/interborough/src/app/') ||
+      path.startsWith('applications/interborough/src/styles/'),
+  );
+  if (whole || sharedShell) {
+    for (const path of captureSpecs) selected.set(specification(path), 'shared-interface');
+    return {
+      comparisons: [...selected].map(([specification, reason]) => ({ specification, reason })),
+      review_paths: [],
+    };
+  }
+
+  for (const path of changed)
+    if (captureSpecs.includes(path)) selected.set(specification(path), 'changed-capture');
+
+  const routesSource = context.read(ROUTES_FILE);
+  const directories = new Set(
+    changed
+      .filter((path) => path.startsWith(INTERBOROUGH_ROUTES))
+      .map((path) => path.slice(INTERBOROUGH_ROUTES.length).split('/')[0] ?? ''),
+  );
+  const patterns =
+    routesSource === undefined
+      ? []
+      : routeEntries(routesSource)
+          .filter((entry) => entry.directory !== '' && directories.has(entry.directory))
+          .map((entry) => entry.pattern);
+  const fallbackToNavigation = captureSpecs.length === 0;
+  const routeSources = fallbackToNavigation
+    ? [...context.paths].filter(
+        (path) => path.startsWith(E2E_DIRECTORY) && path.endsWith('.spec.ts'),
+      )
+    : captureSpecs;
+  for (const path of routeSources) {
+    const source = context.read(path) ?? '';
+    const routes = fallbackToNavigation ? navigatedRoutes(source) : capturedRoutes(source);
+    if (routes.some((route) => patterns.some((pattern) => routeMatches(pattern, route))))
+      selected.set(specification(path), selected.get(specification(path)) ?? 'route-consumer');
+  }
+
+  for (const path of changed) {
+    if (!path.startsWith('applications/interborough/src/') || TEST_FILE.test(path)) continue;
+    const route = path.startsWith(INTERBOROUGH_ROUTES);
+    if (!route && !path.startsWith('applications/interborough/src/routes/')) reviewPaths.add(path);
+    if (route && patterns.length === 0) reviewPaths.add(path);
+  }
+  return {
+    comparisons: [...selected]
+      .map(([specification, reason]) => ({ specification, reason }))
+      .toSorted((left, right) => left.specification.localeCompare(right.specification)),
+    review_paths: [...reviewPaths].toSorted(),
+  };
+}
+
 function unitTestsFor(changed: readonly string[], context: EvidenceContext): PlannedUnitTests[] {
   const byWorkspace = new Map<string, { paths: Set<string>; full: boolean }>();
   const lane = (directory: string) => {
@@ -654,6 +772,7 @@ export function computeEvidencePlan(
       : [...names].filter((slug) => context.knownSlugs.has(slug)).toSorted(),
     fixture_specs: [...fixtureSpecs].toSorted(),
     e2e_specs: e2eSpecsFor(changed, context),
+    visual_comparisons: computeVisualEvidencePlan(changed, context).comparisons,
     requires_full_run: matches.length > 0,
     full_run_rules: matches,
   };
