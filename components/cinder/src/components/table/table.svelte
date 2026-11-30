@@ -16,7 +16,11 @@
   import { SvelteMap } from 'svelte/reactivity';
 
   import Select from '../select/select.svelte';
-  import { holdSortButtonsOutOfTabOrder, markCardCells } from './table-stack.ts';
+  import {
+    holdSortButtonsOutOfTabOrder,
+    keepStackFormCurrent,
+    markCardCells,
+  } from './table-stack.ts';
   import { lengthToPixels } from './table.length.ts';
   import { getTableContainerProvided } from './table-container-context.ts';
   import { stackStyle, stylesheetCoversLength } from './table-stack-rules.ts';
@@ -443,6 +447,7 @@
     data-cinder-fit={fit || undefined}
     data-cinder-stack-below={stackBelowAttribute}
     style:--cinder-table-caption-height={normalizedCaption ? `${captionHeight}px` : undefined}
+    {@attach keepStackFormCurrent}
     {@attach measureContainer}
     {@attach labelCellsWhileStacked}
   >

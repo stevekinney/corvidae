@@ -1,0 +1,24 @@
+{
+  "issue": "COR-2945",
+  "branch": "codex/cor-2945-new-chat-scroll-cue",
+  "checkedAt": "c36679dbe20ff3635262e320734e8b56ad7ca2c2",
+  "briefVersion": "b420f7290d85",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "The existing hosted failure is preserved in run 46441987307. The test now loads at the final phone viewport and polls the joint scroll/observer state."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "The existing initial More agents visibility test remains. The end-state capture now verifies the last agent is whole and zero cue buttons at 320px and 375px."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "No deadlines or retry count changed. The exact hosted targeted plan selects tests/e2e/chat-new.spec.ts on the pushed branch."
+    }
+  ]
+}
