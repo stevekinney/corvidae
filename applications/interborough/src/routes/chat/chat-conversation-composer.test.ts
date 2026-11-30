@@ -215,7 +215,7 @@ describe('the draft store (COR-2284 C7)', () => {
       },
     } as never);
     await waitFor(() => expect(composer(other.container)).not.toBeNull());
-    await quietFor();
+    await quietFor(100);
 
     expect(composer(other.container)?.value).toBe('');
     expect(
@@ -244,7 +244,7 @@ describe('the draft store (COR-2284 C7)', () => {
       },
     } as never);
     await waitFor(() => expect(composer(view.container)).not.toBeNull());
-    await quietFor();
+    await quietFor(100);
 
     expect(composer(view.container)?.value).toBe('');
     expect(view.container.querySelector('[data-chat-composer-drawer="draft-restored"]')).toBeNull();
