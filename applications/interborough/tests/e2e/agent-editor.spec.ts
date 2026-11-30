@@ -755,3 +755,55 @@ test.describe('Duplicate', () => {
     });
   });
 });
+
+test('/agents/:agent/edit adds a reference document without dropping unsaved edits (41j, 41t)', async ({
+  page,
+  request,
+}) => {
+  const id = `e2e-reference-${crypto.randomUUID()}`;
+  const filename = 'Shipping zones.txt';
+  const route = `/agents/${id}`;
+  await createAgentFile(request, id, { name: 'Shipping helper' });
+  try {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(`${route}/edit#agent-reference-documents`);
+    const references = page.locator('#agent-reference-documents');
+    const draft = page.getByRole('textbox', { name: 'Description', exact: true });
+    await draft.fill('Keep this unsaved description.');
+    await references.scrollIntoViewIfNeeded();
+    await expect(references.getByRole('button', { name: 'Add a document' })).toBeVisible();
+    await expect(references.getByText(/or drop files here/)).toBeVisible();
+    await captureForDesignReview(page, {
+      route: '/agents/:agent/edit',
+      state: '41j add a reference document',
+      source: 'agent-editor.spec.ts',
+    });
+
+    await references.locator('input[type="file"]').setInputFiles({
+      name: filename,
+      mimeType: 'text/plain',
+      buffer: Buffer.from('Shipping zones\nQuébec: two business days.\n'),
+    });
+    const saved = references.getByTestId('agent-references');
+    await expect(saved.getByText(filename, { exact: false })).toBeVisible();
+    await expect(references.getByText(filename, { exact: false })).toHaveCount(1);
+    await captureForDesignReview(page, {
+      route: '/agents/:agent/edit',
+      state: '41t saved text reference document',
+      source: 'agent-editor.spec.ts',
+    });
+    await expect(draft).toHaveValue('Keep this unsaved description.');
+
+    const instructions = await page.context().newPage();
+    try {
+      await instructions.goto(`${route}/instructions`);
+      await expect(
+        instructions.getByTestId('agent-references').getByText(filename, { exact: false }),
+      ).toBeVisible();
+    } finally {
+      await instructions.close();
+    }
+  } finally {
+    await removeAgent(request, id);
+  }
+});
