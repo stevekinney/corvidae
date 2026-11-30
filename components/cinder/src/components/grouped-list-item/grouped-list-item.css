@@ -23,6 +23,10 @@
     align-items: stretch;
     min-block-size: 2.75rem;
     padding-inline-start: var(--cinder-space-4);
+    /* Beside a ListDetail's Hide handle, which floats over the rows at the divider, the row ends that
+       far early (`--_cinder-list-detail-handle-inset`), so a trailing value, action or chevron is
+       never under it; unset, there is no inset. */
+    padding-inline-end: var(--_cinder-list-detail-handle-inset, 0px);
     margin: 0;
     list-style: none;
     background: transparent;
@@ -325,7 +329,8 @@
     display: flex;
     align-items: center;
     justify-content: flex-end;
-    padding-inline-end: var(--cinder-space-2);
+    /* The box covers the whole row, past its end padding, so it keeps the handle's inset itself. */
+    padding-inline-end: calc(var(--cinder-space-2) + var(--_cinder-list-detail-handle-inset, 0px));
     color: var(--cinder-text-subtle);
     pointer-events: none;
   }
