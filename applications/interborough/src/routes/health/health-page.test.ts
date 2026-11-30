@@ -431,7 +431,7 @@ describe('connection recovery', () => {
         probes += 1;
         throw new TypeError('Failed to fetch');
       },
-      probeDelayMs: () => 60_000,
+      probeDelayMs: () => 0,
       now: () => Date.UTC(2026, 10, 2, 16, 44),
     });
     monitors.push(connection);
@@ -440,7 +440,7 @@ describe('connection recovery', () => {
     await waitFor(() => expect(card.querySelectorAll('li')).toHaveLength(3));
 
     connection.reportUnreachable();
-    connection.stopped = true;
+    await waitUntil(() => connection.stopped, { message: 'Health retries to stop' });
     flushSync();
 
     await waitFor(() =>

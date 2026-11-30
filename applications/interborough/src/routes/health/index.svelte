@@ -410,8 +410,8 @@
         <div class="ib-health-overview__attention">
           <NeedsAttention
             {rows}
-            failed={attention.isError && attentionData === undefined && !attentionForbidden}
-            forbidden={attentionForbidden}
+            failed={attention.isError && attentionData === undefined && !attentionAccess.denied}
+            forbidden={attentionAccess.denied}
             onRetry={() => void attention.refetch()}
           />
         </div>
