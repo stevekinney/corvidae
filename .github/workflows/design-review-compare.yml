@@ -123,25 +123,13 @@ jobs:
             echo "interface_changed=$interface_changed"
           } >> "$GITHUB_OUTPUT"
 
-  base:
-    name: Capture merge base
+  capture:
+    name: Capture merge base and candidate
     needs: plan
     uses: ./.github/workflows/design-review-capture.yml
     with:
-      ref: ${{ needs.plan.outputs.base_sha }}
-      artifact_suffix: -base
-      archived_source: true
-      specification: ${{ inputs.specification }}
-      scheme: ${{ inputs.scheme }}
-      data: ${{ inputs.data }}
-
-  head:
-    name: Capture candidate
-    needs: plan
-    uses: ./.github/workflows/design-review-capture.yml
-    with:
+      base_ref: ${{ needs.plan.outputs.base_sha }}
       ref: ${{ needs.plan.outputs.head_sha }}
-      artifact_suffix: -head
       archived_source: true
       specification: ${{ inputs.specification }}
       scheme: ${{ inputs.scheme }}
@@ -149,7 +137,7 @@ jobs:
 
   compare:
     name: Compare captures
-    needs: [plan, base, head]
+    needs: [plan, capture]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

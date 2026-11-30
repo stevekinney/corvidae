@@ -13,7 +13,6 @@ import { mergeShards } from './design-review-merge.ts';
 type Step = {
   id?: string;
   if?: string;
-  'working-directory'?: string;
   uses?: string;
   with?: Record<string, unknown>;
   env?: Record<string, string>;
@@ -26,6 +25,8 @@ type Job = {
   with?: Record<string, unknown>;
   needs?: string | string[];
   'continue-on-error'?: unknown;
+  container?: { image: string };
+  strategy?: { matrix: Record<string, string> };
 };
 
 async function readWorkflow(name: string) {
@@ -50,6 +51,7 @@ const reusable = './.github/workflows/design-review-capture.yml';
 const requestedRef = '${{ inputs.ref }}';
 const plannedHead = '${{ needs.plan.outputs.head_sha }}';
 const comparison = compare.jobs['compare'];
+const pairedCapture = capture.jobs['capture'];
 const diff = comparison?.steps?.find((step) => step.id === 'diff');
 
 describe('design review workflow contract', () => {
@@ -57,6 +59,7 @@ describe('design review workflow contract', () => {
     expect(capture.on['workflow_call']?.inputs).toMatchObject({
       ref: { type: 'string', default: '' },
       artifact_suffix: { type: 'string', default: '' },
+      base_ref: { type: 'string', default: '' },
       archived_source: { type: 'boolean', default: false },
       specification: { type: 'string', default: '' },
     });
@@ -74,8 +77,10 @@ describe('design review workflow contract', () => {
       .map((step) => step.with?.['name'] ?? step.with?.['pattern']);
     expect(names).toEqual([
       'design-review-capture-${{ github.run_id }}-${{ matrix.scheme }}-${{ matrix.shard }}${{ inputs.artifact_suffix }}',
-      'design-review-capture-${{ github.run_id }}-{light,dark}-[1-6]${{ inputs.artifact_suffix }}',
-      'design-review-capture-${{ github.run_id }}${{ inputs.artifact_suffix }}',
+      'design-review-capture-${{ github.run_id }}-base-${{ matrix.scheme }}-1${{ inputs.artifact_suffix }}',
+      'design-review-capture-${{ github.run_id }}-head-${{ matrix.scheme }}-1${{ inputs.artifact_suffix }}',
+      'design-review-capture-${{ github.run_id }}${{ matrix.arm }}-{light,dark}-[1-6]${{ inputs.artifact_suffix }}',
+      'design-review-capture-${{ github.run_id }}${{ matrix.arm }}${{ inputs.artifact_suffix }}',
     ]);
   });
 
@@ -115,64 +120,78 @@ describe('design review workflow contract', () => {
     expect(revisions?.run).toContain('echo "scope=$scope"');
   });
 
-  test('both captures archive their verified checkout and apply the same selection', () => {
-    const archive = stepsOf(capture).find((step) => step.id === 'source');
+  test('renders both exact archives sequentially in one Playwright job per scheme', () => {
+    expect(compare.jobs['capture']).toMatchObject({
+      uses: reusable,
+      needs: 'plan',
+      with: {
+        base_ref: '${{ needs.plan.outputs.base_sha }}',
+        ref: plannedHead,
+        archived_source: true,
+        specification: '${{ inputs.specification }}',
+        scheme: '${{ inputs.scheme }}',
+        data: '${{ inputs.data }}',
+      },
+    });
+    expect(pairedCapture?.container?.image).toBe('mcr.microsoft.com/playwright:v1.63.0-jammy');
+    expect(pairedCapture?.strategy?.matrix).toEqual({
+      scheme: '${{ fromJSON(needs.plan.outputs.schemes) }}',
+      shard: '${{ fromJSON(needs.plan.outputs.shards) }}',
+    });
+    expect(capture.jobs['plan']?.steps?.[0]?.run).toContain("echo 'shards=[1]'");
+    expect(pairedCapture?.steps?.find((step) => step.uses === checkout)?.with).toMatchObject({
+      ref: requestedRef,
+      'fetch-depth': "${{ inputs.base_ref != '' && '0' || '1' }}",
+    });
+    const archive = pairedCapture?.steps?.find((step) => step.id === 'source');
     expect(archive?.env).toEqual({
       ARCHIVED_SOURCE: '${{ inputs.archived_source }}',
       CAPTURE_REF: requestedRef,
+      BASE_REF: '${{ inputs.base_ref }}',
     });
-    const trustedGit = 'git -C "$GITHUB_WORKSPACE" -c "safe.directory=$GITHUB_WORKSPACE"';
-    expect(archive?.run).toContain('[[ ! "$CAPTURE_REF" =~ ^[0-9a-f]{40}$ ]]');
-    expect(archive?.run?.match(/^.*safe\.directory.*$/gm)).toEqual([
-      '  source_sha=$(' + trustedGit + ' rev-parse HEAD)',
-      '  ' + trustedGit + ' archive "$source_sha" | tar -xf - -C "$directory"',
-    ]);
-    expect(archive?.run).toContain(
-      'source_sha=$(' +
-        trustedGit +
-        ' rev-parse HEAD)\n' +
-        '  test "$source_sha" = "$CAPTURE_REF"\n' +
-        '  directory="$RUNNER_TEMP/design-review-source"\n' +
-        '  mkdir "$directory"\n' +
-        '  ' +
-        trustedGit +
-        ' archive "$source_sha" | tar -xf - -C "$directory"',
-    );
-    expect(archive?.run).toContain(
-      'git -C "$directory" rev-parse --git-dir 2>&1) ||\n' +
-        '    [[ "$discovery" != \'fatal: not a git repository (or any of the parent directories): .git\' ]]; then\n' +
-        '    echo "Render source archive must be outside a Git checkout: $discovery" >&2\n' +
-        '    exit 1\n' +
-        '  fi\n' +
-        '  echo "sha=$source_sha" >> "$GITHUB_OUTPUT"',
-    );
-    expect(
-      stepsOf(capture).find((step) => step.run?.includes('bun scripts/design-review-capture.ts'))?.[
-        'working-directory'
-      ],
-    ).toBe("${{ format('{0}/applications/interborough', steps.source.outputs.directory) }}");
+    expect(archive?.run).toContain('test "$("${repository[@]}" rev-parse HEAD)" = "$CAPTURE_REF"');
+    expect(archive?.run).toContain('test "$sha" = "$requested"');
+    expect(archive?.run).toContain('archive "$sha" | tar -xf - -C "$directory"');
+    expect(archive?.run).toContain('git -C "$directory" rev-parse --git-dir');
+    expect(archive?.run).toContain('archive "$BASE_REF" "$directory/base"');
+    expect(archive?.run).toContain('archive "$CAPTURE_REF" "$directory/head"');
 
-    for (const [job, ref] of [
-      ['base', '${{ needs.plan.outputs.base_sha }}'],
-      ['head', plannedHead],
-    ] as const) {
-      expect(compare.jobs[job]).toMatchObject({
-        uses: reusable,
-        needs: 'plan',
-        with: {
-          ref,
-          artifact_suffix: `-${job}`,
-          archived_source: true,
-          specification: '${{ inputs.specification }}',
-          scheme: '${{ inputs.scheme }}',
-          data: '${{ inputs.data }}',
-        },
-      });
-    }
+    expect(pairedCapture?.steps).toContainEqual(
+      expect.objectContaining({
+        run: 'bun install --frozen-lockfile',
+        'working-directory': '${{ steps.source.outputs.directory }}',
+      }),
+    );
+    const render = pairedCapture?.steps?.find((step) => step.run?.includes('render()'));
+    expect(render?.env).toMatchObject({
+      CAPTURE_SCHEME: '${{ matrix.scheme }}',
+      CAPTURE_DATA: '${{ inputs.data }}',
+      CAPTURE_SPECIFICATION: '${{ inputs.specification }}',
+      HEAD_SOURCE: '${{ steps.source.outputs.directory }}',
+      HEAD_SHA: '${{ steps.source.outputs.sha }}',
+      BASE_SOURCE: '${{ steps.source.outputs.base_directory }}',
+      BASE_SHA: '${{ steps.source.outputs.base_sha }}',
+    });
+    expect(render?.run).toContain('cd "$1/applications/interborough"');
+    expect(render?.run).toContain(
+      '(cd "$BASE_SOURCE" && bun install --frozen-lockfile)\n' +
+        '  render "$BASE_SOURCE" "$BASE_SHA" -base \'\'\n' +
+        '  render "$HEAD_SOURCE" "$HEAD_SHA" -head \'\'',
+    );
+    expect(render?.run).toContain('const shard = index ? parseArguments(');
+    expect(capture.jobs['merge']?.strategy?.matrix).toEqual({
+      arm: '${{ fromJSON(needs.plan.outputs.arms) }}',
+    });
+    expect(
+      pairedCapture?.steps
+        ?.filter((step) => step.uses === upload)
+        .slice(1)
+        .map((step) => step.with?.['path']),
+    ).toEqual(['design-review-capture-base/', 'design-review-capture-head/']);
   });
 
   test('compares the two artifacts and uploads the report directory on success or failure', () => {
-    expect(comparison?.needs).toEqual(['plan', 'base', 'head']);
+    expect(comparison?.needs).toEqual(['plan', 'capture']);
     expect(comparison?.steps?.find((step) => step.uses === checkout)?.with?.['ref']).toBe(
       plannedHead,
     );
@@ -208,7 +227,6 @@ describe('design review workflow contract', () => {
     }
     expect(Object.values(compare.jobs).flatMap((job) => (job.uses ? [job.uses] : []))).toEqual([
       reusable,
-      reusable,
     ]);
   });
 });
@@ -238,11 +256,7 @@ const { selectSpecification, namedCaptureInvocation } = (await importWorkflowSte
 };
 
 test('only a verified archive uses direct Playwright with the same filters and a fresh server', () => {
-  expect(
-    capture.jobs['capture']?.steps?.find((step) => step.run === captureCommand)?.env,
-  ).toMatchObject({
-    ARCHIVED_SHA: '${{ steps.source.outputs.sha }}',
-  });
+  expect(captureCommand).toContain('export ARCHIVED_SHA="$2"');
   expect(selection).toContain('slots.environment.INTERBOROUGH_E2E_BUILD_DIRECTORY');
   expect(selection).toContain('environment.run(invocation.command, invocation.variables)');
   const sha = 'a'.repeat(40);
@@ -406,6 +420,10 @@ test.each([
   'interface change',
   'field mismatch',
   'bad receipt',
+  'wrong scheme',
+  'wrong data',
+  'missing arm',
+  'missing manifest',
   'moved specification',
   'missing scheme',
   'bad report',
@@ -426,19 +444,21 @@ test.each([
       [before, scope.beforeSha],
       [after, scope.afterSha],
     ] as const) {
+      if (directory === after && scenario === 'missing arm') continue;
       const png = new PNG({ width: 1, height: 1 });
       png.data.fill(directory === after && pixelsChanged ? 255 : 0);
       await Bun.write(join(directory, viewport), PNG.sync.write(png));
-      await Bun.write(
-        join(directory, 'manifest.jsonl'),
-        JSON.stringify({
-          viewport,
-          width: 1,
-          colorScheme: 'light',
-          source: 'schedules-list.spec.ts',
-          ...(directory === after && scenario === 'field mismatch' ? { newField: true } : {}),
-        }),
-      );
+      if (directory !== after || scenario !== 'missing manifest')
+        await Bun.write(
+          join(directory, 'manifest.jsonl'),
+          JSON.stringify({
+            viewport,
+            width: 1,
+            colorScheme: 'light',
+            source: 'schedules-list.spec.ts',
+            ...(directory === after && scenario === 'field mismatch' ? { newField: true } : {}),
+          }),
+        );
       await Bun.write(
         join(directory, 'capture-source.json'),
         JSON.stringify(
@@ -452,8 +472,9 @@ test.each([
                     directory === before && scenario === 'moved specification'
                       ? 'applications/interborough/tests/panels/schedules-list.spec.ts'
                       : scope.selectedSpecifications[0],
-                  scheme: scope.scheme,
-                  data: scope.data,
+                  scheme:
+                    directory === after && scenario === 'wrong scheme' ? 'dark' : scope.scheme,
+                  data: directory === after && scenario === 'wrong data' ? 'stress' : scope.data,
                 },
               ],
         ),
@@ -467,14 +488,15 @@ test.each([
       if (args[0] !== 'crop' && scenario === 'bad report') await Bun.write(report, '{');
       return status;
     };
-    const rejection =
-      scenario === 'bad receipt'
-        ? 'capture receipt does not match sha'
-        : scenario === 'moved specification'
-          ? 'capture receipt does not match specification'
-          : scenario === 'missing scheme'
-            ? 'did not record every planned scheme'
-            : undefined;
+    const rejections: Partial<Record<typeof scenario, string>> = {
+      'bad receipt': 'capture receipt does not match sha',
+      'wrong scheme': 'capture receipt does not match scheme',
+      'wrong data': 'capture receipt does not match data',
+      'missing arm': 'capture-source.json',
+      'moved specification': 'capture receipt does not match specification',
+      'missing scheme': 'did not record every planned scheme',
+    };
+    const rejection = rejections[scenario];
     const comparison = diffAndCrop(
       rejection
         ? async () => {
@@ -493,7 +515,7 @@ test.each([
       expect(await comparison).toBe(scenario === 'identical' || interfaceChanged ? 0 : 1);
     }
 
-    if (rejection || scenario === 'field mismatch') {
+    if (rejection || scenario === 'field mismatch' || scenario === 'missing manifest') {
       expect(await report.exists()).toBe(false);
       expect(await review.exists()).toBe(false);
       if (scenario === 'field mismatch') {
