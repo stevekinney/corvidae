@@ -121,6 +121,24 @@ export function countListedTests(listing: unknown): number {
 }
 
 /**
+ * The environment a listing runs in. Some specifications name their tests from the widths they
+ * capture (`00-showcase.spec.ts` adds 1920 while a capture directory is set), so a title is only the
+ * one the capture will select when it is listed the way the capture runs: with a capture directory
+ * set. The directory is never written, because a listing runs no test.
+ */
+export function listingEnvironment(
+  base: Record<string, string | undefined>,
+): Record<string, string | undefined> {
+  return {
+    ...base,
+    INTERBOROUGH_DESIGN_REVIEW_CAPTURE:
+      base['INTERBOROUGH_DESIGN_REVIEW_CAPTURE'] || 'unwritten-listing',
+    INTERBOROUGH_DESIGN_REVIEW_COLOR_SCHEME:
+      base['INTERBOROUGH_DESIGN_REVIEW_COLOR_SCHEME'] || 'light',
+  };
+}
+
+/**
  * Lists the tests one selection reaches in the checkout whose `applications/interborough` is
  * `directory`, with that checkout's own Playwright and configuration. The listing starts no server
  * and no browser.
@@ -142,7 +160,7 @@ export async function listSelectedTests(
       '--grep',
       captureGrep(specification, caseTitle),
     ],
-    { cwd: directory, stdout: 'pipe', stderr: 'pipe' },
+    { cwd: directory, env: listingEnvironment(process.env), stdout: 'pipe', stderr: 'pipe' },
   );
   const [output, errors, exitCode] = await Promise.all([
     new Response(child.stdout).text(),
