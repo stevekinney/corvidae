@@ -137,6 +137,16 @@ describe('the New agent form', () => {
     ).toBe(`${newCopy.instructionsFormat}, ${newCopy.wordCount(6)}`);
   });
 
+  test('uses Cinder’s responsive two-column identity composition before the instructions section', async () => {
+    bureau();
+    const { findByRole } = mountEditor();
+    const identity = (await findByRole('heading', { name: copy.sections.identity })).closest(
+      'section',
+    );
+    expect(identity).not.toBeNull();
+    expect(identity).toHaveAttribute('data-columns', '2');
+  });
+
   test('lists the chosen tools in one table, with risk in words and an Asks select at each tool’s default (rows 41k, 41l, 41m)', async () => {
     const calls = bureau(catalogFixture({ tools: TOOLS }));
     const view = mountEditor();
