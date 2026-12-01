@@ -951,6 +951,12 @@ describe('the tools the form shows', () => {
     expect(form.chosenTools.map((tool) => tool.name)).toEqual(['a-read', 'b-change', 'c-read']);
   });
 
+  test('replaces tools in catalog order and drops a name the catalog does not offer', () => {
+    const form = withTools(['a-read'], null);
+    form.setTools(['c-read', 'gone', 'a-read']);
+    expect(form.tools).toEqual(['a-read', 'c-read']);
+  });
+
   test('says what the file states about a tool, and nothing for a name it does not state', () => {
     const form = withTools(['a-read'], { 'a-read': 'always' });
     expect(form.approvalOf('a-read')).toBe('always');

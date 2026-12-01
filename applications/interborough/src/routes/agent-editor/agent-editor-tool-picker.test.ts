@@ -9,8 +9,7 @@ import { fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 
-import { AGENT_EDITOR_COPY } from '../../app/copy/agents.ts';
-import { CAPABILITIES_COPY } from '../../app/copy/capabilities.ts';
+import { AGENT_EDITOR_COPY, AGENT_PAGE_COPY } from '../../app/copy/agents.ts';
 import {
   catalogFixture,
   installBureauStub,
@@ -20,10 +19,9 @@ import {
 import { router } from '../../lib/router.svelte.ts';
 import { chooseModel } from './agent-editor-model-support.test-support.ts';
 import Harness from './agent-editor-test-harness.test-harness.svelte';
+import { AGENT_EDITOR_TOOL_PICKER_COPY } from './agent-editor-tool-picker-copy.ts';
 
 const copy = AGENT_EDITOR_COPY;
-const sources = CAPABILITIES_COPY.tool.sources;
-
 let stub: BureauStub | undefined;
 
 beforeEach(() => {
@@ -69,10 +67,36 @@ const TOOLS: readonly CatalogToolFixture[] = [
   },
 ];
 
+const SKILLS = [
+  {
+    name: 'release-notes',
+    description: 'Drafts release notes from a change.',
+    source: { id: 'personal', kind: 'user', location: '/skills/personal', plugin: null },
+    trust: 'trusted',
+    trustReason: 'Listed in the configuration.',
+    available: true,
+    unavailableReason: null,
+    allowedTools: [],
+    tools: [],
+  },
+  {
+    name: 'writing-style',
+    description: 'Applies the team writing style.',
+    source: { id: 'workspace', kind: 'project', location: '/skills/workspace', plugin: null },
+    trust: 'trusted',
+    trustReason: 'Listed in the configuration.',
+    available: true,
+    unavailableReason: null,
+    allowedTools: [],
+    tools: [],
+  },
+];
+
 /** The New agent form, against a catalog of `tools`. */
-function mountEditor(tools: readonly CatalogToolFixture[] = TOOLS) {
+function mountEditor(tools: readonly CatalogToolFixture[] = TOOLS, skills: unknown = SKILLS) {
   const installed = installBureauStub({
     'bureau.agents.catalog': () => catalogFixture({ tools }),
+    'bureau.skills.list': () => ({ revision: 1, skills, sources: [], trustLocked: null }),
     'bureau.agents.definitions.create': (params) => ({ id: String(params['id']), hash: 'created' }),
   });
   stub = installed;
@@ -143,22 +167,20 @@ describe('the chosen tools', () => {
 describe('the Add tools picker', () => {
   async function openPicker(view: ReturnType<typeof mountEditor>['view']) {
     await fireEvent.click(await view.findByRole('button', { name: copy.addToolsAction }));
-    return view.findByRole('searchbox', { name: copy.toolPicker.searchLabel });
+    return view.findByRole('searchbox', { name: AGENT_EDITOR_TOOL_PICKER_COPY.searchLabel });
   }
 
-  test('lists every tool under the source it comes from: Bureau, the host, then each saved source', async () => {
+  test('lists built-in tools together and each saved source separately', async () => {
     const { view } = mountEditor();
     await openPicker(view);
     const groups = Array.from(document.querySelectorAll<HTMLElement>('fieldset[data-group]'));
     expect(groups.map((group) => group.dataset['group'])).toEqual([
-      'bureau',
-      'host',
+      'built-in',
       'saved:github',
       'saved:petstore',
     ]);
     expect(groups.map((group) => group.querySelector('legend span')?.textContent)).toEqual([
-      sources.bureau,
-      sources.host,
+      'Built in',
       'github',
       'petstore',
     ]);
@@ -169,12 +191,11 @@ describe('the Add tools picker', () => {
         ),
       ),
     ).toEqual([
-      ['bureau:workflows-create'],
-      ['lookup-order', 'issue-refund'],
+      ['bureau:workflows-create', 'lookup-order', 'issue-refund'],
       ['github__create_issue', 'github__list_repos'],
       ['petstore__get_pet'],
     ]);
-    expect(view.getByTestId('agent-tool-matches').textContent?.trim()).toBe('6 tools');
+    expect(view.getByTestId('agent-tool-matches').textContent?.trim()).toBe('0 of 6 tools chosen');
   });
 
   test('searches by name, by description and by source, and says when nothing matches', async () => {
@@ -195,7 +216,7 @@ describe('the Add tools picker', () => {
     // A source: every tool its server loaded, and no other.
     await fireEvent.input(search, { target: { value: 'github' } });
     expect(shown()).toEqual(['github__create_issue', 'github__list_repos']);
-    expect(view.getByTestId('agent-tool-matches').textContent?.trim()).toBe('2 tools');
+    expect(view.getByTestId('agent-tool-matches').textContent?.trim()).toBe('0 of 6 tools chosen');
 
     await fireEvent.input(search, { target: { value: 'zzz' } });
     expect(shown()).toEqual([]);
@@ -220,19 +241,68 @@ describe('the Add tools picker', () => {
     expect(standingIn(github, 'github__list_repos')).toBeNull();
   });
 
-  test('adds and clears tools straight into the table the page shows, with nothing to apply', async () => {
+  test('keeps selection in the picker draft until Done, and Cancel leaves the editor unchanged', async () => {
     const { view } = mountEditor();
     await openPicker(view);
     await fireEvent.click(view.getByRole('checkbox', { name: 'lookup-order' }));
     expect((view.getByRole('checkbox', { name: 'lookup-order' }) as HTMLInputElement).checked).toBe(
       true,
     );
-    await fireEvent.click(view.getByRole('checkbox', { name: 'petstore__get_pet' }));
+    expect(chosenNames()).toEqual([]);
+    const picker = view.getByRole('dialog', { name: AGENT_EDITOR_TOOL_PICKER_COPY.title });
+    const cancel = Array.from(picker.querySelectorAll('button')).find(
+      (button) => button.textContent?.trim() === copy.cancelAction,
+    );
+    if (cancel === undefined) throw new Error('expected the picker Cancel button');
+    await fireEvent.click(cancel);
+    expect(chosenNames()).toEqual([]);
+
+    await openPicker(view);
     await fireEvent.click(view.getByRole('checkbox', { name: 'lookup-order' }));
+    await fireEvent.click(view.getByRole('dialog', { name: AGENT_EDITOR_TOOL_PICKER_COPY.title }));
+    expect(chosenNames()).toEqual([]);
+
+    await openPicker(view);
+    await fireEvent.click(view.getByRole('checkbox', { name: 'petstore__get_pet' }));
+    await fireEvent.click(view.getByRole('button', { name: copy.toolPicker.done }));
     expect(chosenNames()).toEqual(['petstore__get_pet']);
     expect(view.getByRole('group', { name: /^Tools/ }).textContent).toContain(
       copy.newAgent.toolCount(1, 6),
     );
+  });
+
+  test('lists real skills as read-only rows, searchable with tools', async () => {
+    const { view } = mountEditor();
+    const search = await openPicker(view);
+    expect(search.getAttribute('placeholder')).toBe(AGENT_EDITOR_TOOL_PICKER_COPY.searchLabel);
+    await waitFor(() => expect(document.querySelectorAll('[data-skill]').length).toBe(2));
+    const skills = document.querySelector<HTMLElement>('[data-group="skills"]');
+    for (const skill of SKILLS) {
+      const row = skills?.querySelector<HTMLElement>(
+        `[data-skill="${skill.source.id}/${skill.name}"]`,
+      );
+      expect(row?.textContent).toContain(
+        skill.name === 'release-notes' ? 'Release notes' : 'Writing style',
+      );
+      expect(row?.querySelector('code')?.textContent).toBe(skill.name);
+      expect(row?.textContent).toContain('Skill');
+      expect(row?.textContent).toContain(skill.description);
+      expect(row?.textContent).toContain(`— ${AGENT_PAGE_COPY.access.skillAsks}`);
+    }
+    expect(skills?.querySelector('input')).toBeNull();
+
+    await fireEvent.input(search, { target: { value: 'writing style' } });
+    expect(document.querySelectorAll('[data-skill]').length).toBe(1);
+    expect(document.querySelector('[data-skill="workspace/writing-style"]')).not.toBeNull();
+  });
+
+  test('keeps the picker searchable and its tools visible while the skill request is pending', async () => {
+    const { view } = mountEditor(TOOLS, new Promise<never>(() => {}));
+    await openPicker(view);
+    expect(view.getAllByRole('checkbox')).toHaveLength(TOOLS.length);
+    expect(
+      view.getByRole('searchbox', { name: AGENT_EDITOR_TOOL_PICKER_COPY.searchLabel }),
+    ).not.toBeNull();
   });
 });
 

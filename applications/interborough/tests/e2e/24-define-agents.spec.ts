@@ -12,6 +12,7 @@ import { join } from 'node:path';
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { AGENT_EDITOR_COPY, AGENT_PAGE_COPY } from '../../src/app/copy/agents.ts';
 import { VIEW_COPY } from '../../src/app/copy/view-pages.ts';
+import { AGENT_EDITOR_TOOL_PICKER_COPY } from '../../src/routes/agent-editor/agent-editor-tool-picker-copy.ts';
 import {
   modelDisplayName,
   providerDisplayName,
@@ -34,7 +35,6 @@ import {
 } from './agent-support.ts';
 import { assertedWidths } from './asserted-widths.ts';
 import { newThreadId, runToEnd } from './chat-support.ts';
-import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_FIRST_RUN_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
 
@@ -100,13 +100,7 @@ test.describe('a new agent', () => {
     await makeAgent(request, 'e2e-child-agent-preserve', { children: ['demo:echo'] });
     await page.goto('/agents/e2e-child-agent-preserve/edit');
     await expect(editor(page)).toHaveAttribute('data-state', 'ready');
-    // The frame's `ready` is its probe; the capture is of the form the page builds after its own read.
     await expect(editor(page).locator('[data-editor="ready"]')).toBeVisible();
-    await captureForDesignReview(page, {
-      route: '/agents/:agent/edit',
-      state: 'ready',
-      source: '24-define-agents.spec.ts',
-    });
     await page.getByRole('button', { name: copy.saveAction }).click();
     await expect(page).toHaveURL(/\/agents\/e2e-child-agent-preserve$/);
 
@@ -167,6 +161,15 @@ test.describe('a new agent', () => {
       await expect(toolsSection).toContainText(copy.newAgent.toolCount(0, catalog.tools.length));
       await expect(page.getByRole('checkbox')).toHaveCount(0);
       await openToolPicker(page);
+      const picker = page.getByRole('dialog', { name: AGENT_EDITOR_TOOL_PICKER_COPY.title });
+      await expect(
+        picker.getByRole('searchbox', { name: AGENT_EDITOR_TOOL_PICKER_COPY.searchLabel }),
+      ).toBeVisible();
+      await expect(picker).toContainText(
+        `${copy.newAgent.toolCount(0, catalog.tools.length)} tools chosen`,
+      );
+      await expect(picker.getByRole('button', { name: copy.cancelAction })).toBeVisible();
+      await expect(picker.getByRole('button', { name: copy.toolPicker.done })).toBeVisible();
       await expect(page.getByRole('checkbox')).toHaveCount(catalog.tools.length);
       await expect(
         page.getByRole('checkbox', { name: 'demo:lookup-order', exact: true }),
@@ -289,26 +292,37 @@ test.describe('a new agent', () => {
     const catalog = await readCatalog(request);
     const asking = catalog.tools.filter((tool) => tool.defaultApproval === 'ask');
     const reading = catalog.tools.find((tool) => tool.defaultApproval === 'allow');
-    const bureauTools = catalog.tools.filter((tool) => tool.source === 'bureau');
+    const builtInTools = catalog.tools.filter(
+      (tool) => tool.source === 'bureau' || !tool.name.includes('__'),
+    );
+    const savedSourceTools = catalog.tools.filter(
+      (tool) => tool.source === 'host' && tool.name.includes('__'),
+    );
     expect(asking.length, 'a tool that asks first').toBeGreaterThan(0);
     expect(reading, 'a tool that runs without asking').toBeDefined();
-    expect(bureauTools.length, 'a tool Bureau adds').toBeGreaterThan(0);
+    expect(builtInTools.length, 'a built-in tool').toBeGreaterThan(0);
 
     await openToolPicker(page);
-    const picker = page.getByRole('dialog', { name: copy.toolPicker.title });
-    // Grouped by source: Bureau's tools sit together under their own heading.
-    await expect(picker.locator('fieldset[data-group="bureau"] [data-tool]')).toHaveCount(
-      bureauTools.length,
+    const picker = page.getByRole('dialog', { name: AGENT_EDITOR_TOOL_PICKER_COPY.title });
+    // Bureau's and the host's own tools form the Built in group. A named server stays separate.
+    await expect(picker.locator('fieldset[data-group="built-in"] [data-tool]')).toHaveCount(
+      builtInTools.length,
     );
+    for (const tool of savedSourceTools)
+      await expect(
+        picker.locator(`[data-group="saved:${tool.name.split('__')[0]}"]`),
+      ).toContainText(tool.name);
     // Every tool that asks first carries the marker, and no other tool does.
     await expect(picker.getByTestId('agent-tool-standing')).toHaveCount(asking.length);
 
     // Searching narrows the list to what matches, and says when nothing does.
-    const search = picker.getByRole('searchbox', { name: copy.toolPicker.searchLabel });
+    const search = picker.getByRole('searchbox', {
+      name: AGENT_EDITOR_TOOL_PICKER_COPY.searchLabel,
+    });
     await search.fill(reading?.name ?? '');
     await expect(picker.locator('fieldset [data-tool]')).toHaveCount(1);
     await expect(picker.getByTestId('agent-tool-matches')).toHaveText(
-      copy.toolPicker.resultCount(1),
+      `${copy.newAgent.toolCount(0, catalog.tools.length)} tools chosen`,
     );
     await search.fill('no tool is called this');
     await expect(
