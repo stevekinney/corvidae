@@ -1,7 +1,7 @@
 {
   "issue": "COR-3006",
   "branch": "codex/cor-3006-hook-event-scope-meta",
-  "checkedAt": "d994a6a563",
+  "checkedAt": "663e4a68cc",
   "briefVersion": "c2901e12cf2d",
   "status": "READY",
   "criteria": [
@@ -13,7 +13,7 @@
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "Registered [new-hook-event-scope-meta] scenarios derive the live fail-search count from bureau.events.catalog, assert the real run and goal scope labels, keyboard selection, removal and no overflow at 375 and 1280; they capture the named fail state. Local browser execution is prohibited."
+      "evidence": "Registered [new-hook-event-scope-meta] scenarios use their fixture-owned stable fail results, validate the live Bureau catalog's known matching kinds, assert real run and goal scope labels, keyboard selection, removal and no overflow at 375 and 1280; Playwright --list discovers both named picker cases. Local browser execution is prohibited."
     },
     {
       "id": "AC3",
