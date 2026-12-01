@@ -32,6 +32,27 @@ Pass `selectable` to draw a [`Checkbox`](../checkbox/README.md) in the card's co
 
 `selected` has no effect without `selectable`. `GridList` does not hold a selection set: bind each item's `selected` to your own state.
 
+## Highlight
+
+Pass `highlighted` to mark an item that wants attention, such as one just uploaded. It sets `data-cinder-highlighted` on the `<li>` and draws the border from `--cinder-accent-border`.
+
+Color is never the only signal: pair the highlight with text or a [`Badge`](../badge/README.md) that says why the item stands out.
+
+```svelte
+<script lang="ts">
+  import { Badge, GridList } from '@lostgradient/cinder';
+</script>
+
+<GridList aria-label="Photos">
+  <GridList.Item highlighted>
+    {#snippet title()}Sunrise{/snippet}
+    {#snippet meta()}<Badge variant="accent">New</Badge>{/snippet}
+  </GridList.Item>
+</GridList>
+```
+
+When an item is both highlighted and selected, the selected outline wins: its rule comes later in `grid-list.css`, so the selection color, not the accent border, is the one you see.
+
 ## Interactive content on a linked item
 
 A linked item's title is a stretched link: its `::after` overlay covers the whole card, so a press anywhere on the card follows `href`. Only the `actions` slot and descendants marked with `data-cinder-stretched-link-escape` sit above the overlay and stay clickable.
@@ -62,6 +83,7 @@ The attribute lifts the element above the overlay with `position: relative; z-in
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `class` | `string` | no | — | Additional class merged onto the `.cinder-grid-list__item` root element. |
+| `highlighted` | `boolean` | no | `false` | Marks an item that wants attention, such as one just uploaded: sets `data-cinder-highlighted` and draws the border in the accent color. Color is never the only signal, so pair it with text or a `Badge`. A selected item's outline wins over the highlight. |
 | `href` | `string` | no | — | Destination URL. When set, the `title` snippet is rendered as a stretched `<a>` anchor covering the entire tile. |
 | `rel` | `string` \| `null` | no | — | `rel` attribute forwarded to the stretched-link anchor; `noopener noreferrer` is merged automatically when `target="_blank"`. |
 | `selectable` | `boolean` | no | `false` | Draws a checkbox in the card's corner, named by the `title`, so the item can be selected. A press on the checkbox toggles selection and never follows `href`. The checkbox shows on hover, on focus, under a coarse pointer, and on every item while any item in the list is selected. |

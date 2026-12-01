@@ -251,6 +251,29 @@ describe('GridListItem', () => {
   });
 });
 
+describe('GridListItem highlight', () => {
+  test('highlighted sets data-cinder-highlighted on the <li>', () => {
+    const { container } = render(GridListItem, {
+      props: { highlighted: true, title: textSnippet('Sunrise') },
+    });
+    expect(container.querySelector('li')?.hasAttribute('data-cinder-highlighted')).toBe(true);
+  });
+
+  test('an item without highlighted renders no attribute', () => {
+    const { container } = render(GridListItem, { props: { title: textSnippet('Sunrise') } });
+    expect(container.querySelector('li')?.hasAttribute('data-cinder-highlighted')).toBe(false);
+  });
+
+  test('a highlighted item can also be selected, and keeps both attributes', () => {
+    const { container } = render(GridListItem, {
+      props: { highlighted: true, selectable: true, selected: true, title: textSnippet('Sunrise') },
+    });
+    const item = container.querySelector('li');
+    expect(item?.hasAttribute('data-cinder-highlighted')).toBe(true);
+    expect(item?.hasAttribute('data-cinder-selected')).toBe(true);
+  });
+});
+
 describe('GridListItem selection', () => {
   function checkboxOf(container: HTMLElement, index = 0): HTMLInputElement {
     const boxes = container.querySelectorAll('input[type="checkbox"]');

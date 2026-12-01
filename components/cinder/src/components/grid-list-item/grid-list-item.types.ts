@@ -23,6 +23,13 @@ type GridListItemBase = Omit<
   selected?: boolean;
   /** Called with the new state after the checkbox toggles. */
   onSelectedChange?: (selected: boolean) => void;
+  /**
+   * Marks an item that wants attention, such as one just uploaded: sets `data-cinder-highlighted`
+   * and draws the border in the accent color. Color is never the only signal, so pair it with
+   * text or a `Badge`. A selected item's outline wins over the highlight.
+   * @default false
+   */
+  highlighted?: boolean;
   /** Optional image region (avatar, thumbnail). */
   image?: Snippet;
   /** Primary label. Provides the accessible name for the stretched link when `href` is set. */

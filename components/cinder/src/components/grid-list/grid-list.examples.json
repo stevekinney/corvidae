@@ -14,6 +14,12 @@
       "title": "Selectable items",
       "description": "A selectable item draws a corner checkbox named by its title. Bind selected to read the state; onSelectedChange is called with the new state. While any item is selected the list sets data-cinder-selecting and every item shows its checkbox.",
       "code": "<script lang=\"ts\">\n  import { GridList } from '@lostgradient/cinder';\n\n  const photos = [\n    { id: 'sunrise', name: 'Sunrise' },\n    { id: 'harbor', name: 'Harbor' },\n    { id: 'market', name: 'Market' },\n  ];\n  let selectedIds = $state<string[]>([]);\n</script>\n\n<GridList minColumnWidth=\"12rem\" aria-label=\"Photos\">\n  {#each photos as photo (photo.id)}\n    <GridList.Item\n      selectable\n      selected={selectedIds.includes(photo.id)}\n      onSelectedChange={(next) => {\n        selectedIds = next\n          ? [...selectedIds, photo.id]\n          : selectedIds.filter((id) => id !== photo.id);\n      }}\n    >\n      {#snippet title()}\n        <strong>{photo.name}</strong>\n      {/snippet}\n    </GridList.Item>\n  {/each}\n</GridList>\n"
+    },
+    {
+      "id": "highlighted",
+      "title": "Highlighted item",
+      "description": "highlighted marks an item that wants attention, such as one just uploaded. Color is never the only signal, so the item carries a New badge.",
+      "code": "<script lang=\"ts\">\n  import { Badge, GridList } from '@lostgradient/cinder';\n</script>\n\n<GridList minColumnWidth=\"12rem\" aria-label=\"Photos\">\n  <GridList.Item highlighted>\n    {#snippet title()}\n      <strong>Sunrise</strong>\n    {/snippet}\n    {#snippet meta()}\n      <Badge variant=\"accent\">New</Badge>\n    {/snippet}\n  </GridList.Item>\n  <GridList.Item>\n    {#snippet title()}\n      <strong>Harbor</strong>\n    {/snippet}\n  </GridList.Item>\n</GridList>\n"
     }
   ]
 }
