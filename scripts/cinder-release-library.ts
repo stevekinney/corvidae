@@ -15,7 +15,7 @@ export type ExportTarget =
     };
 
 /** Where the stripped-TypeScript library lives in a packed release, beside `dist` and `src`. */
-export const libraryDirectory = './lib/';
+const libraryDirectory = './lib/';
 
 /**
  * Maps one source entry of a release to its published export.
@@ -41,7 +41,7 @@ export function releaseExportTarget(path: string): ExportTarget {
 }
 
 /** The library path of a source module: `./src/a/b.svelte.ts` becomes `./lib/a/b.svelte.js`. */
-export function libraryModulePath(sourcePath: string): string {
+function libraryModulePath(sourcePath: string): string {
   return sourcePath.replace('./src/', libraryDirectory).replace(/\.ts$/, '.js');
 }
 
@@ -146,7 +146,8 @@ export function stripTypeScript(source: string, importer: string): string {
       sourceMap: false,
     },
   });
-  const errors = diagnostics?.filter((diagnostic) => diagnostic.category === 1) ?? [];
+  const errors =
+    diagnostics?.filter((diagnostic) => diagnostic.category === ts.DiagnosticCategory.Error) ?? [];
   if (errors.length > 0) {
     throw new Error(
       `${importer}: ${errors.map((diagnostic) => ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n')).join('; ')}`,
@@ -160,7 +161,7 @@ export function stripTypeScript(source: string, importer: string): string {
  * library holds. A component may use TypeScript in its markup, which only the Svelte compiler
  * can read, so its `lang="ts"` stays.
  */
-export async function rewriteSvelteComponent(source: string, importer: string): Promise<string> {
+async function rewriteSvelteComponent(source: string, importer: string): Promise<string> {
   const { code } = await preprocess(
     source,
     { script: ({ content }) => ({ code: rewriteModuleSpecifiers(content, importer) }) },
@@ -170,7 +171,7 @@ export async function rewriteSvelteComponent(source: string, importer: string): 
 }
 
 /** Fails when an emitted component or rune module does not compile for both render targets. */
-export function assertCompiles(code: string, importer: string): void {
+function assertCompiles(code: string, importer: string): void {
   const isComponent = importer.endsWith('.svelte');
   if (!isComponent && !importer.endsWith('.svelte.js')) return;
   for (const generate of ['client', 'server'] as const) {

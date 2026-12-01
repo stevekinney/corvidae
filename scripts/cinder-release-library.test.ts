@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { rejectionOf } from '../testing/testing/src/helpers/promise-outcome.ts';
 import {
   emitLibrary,
   libraryImports,
@@ -180,6 +181,8 @@ describe('the library of a packed release', () => {
 
   test('refuses a component the Svelte compiler cannot read', async () => {
     const root = await stage({ 'src/broken.svelte': '<script>let = ;</script>\n<p>{</p>\n' });
-    await expect(emitLibrary(join(root, 'src'), join(root, 'lib'))).rejects.toThrow();
+    expect(await rejectionOf(emitLibrary(join(root, 'src'), join(root, 'lib')))).toBeInstanceOf(
+      Error,
+    );
   });
 });
