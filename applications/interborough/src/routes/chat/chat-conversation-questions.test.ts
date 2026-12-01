@@ -246,6 +246,52 @@ describe('a question with choices', () => {
   });
 });
 
+describe('where Chat places a question (COR-2724)', () => {
+  const asked = (container: HTMLElement) =>
+    [...container.querySelectorAll('.weft-chat-question')].map((card) =>
+      card.closest('.chat-host-question-dock') !== null
+        ? 'dock'
+        : card.closest('.chat-trailing') !== null
+          ? 'transcript'
+          : 'elsewhere',
+    );
+
+  test('a question with choices is shown once, in the composer’s place, and once in the transcript after Reply in chat', async () => {
+    serve(ask(CHOICES));
+    const { container, findByRole } = await open();
+    await findByRole('radio', { name: 'production' });
+
+    expect(asked(container)).toEqual(['dock']);
+    await fireEvent.click(await findByRole('button', { name: 'Reply in chat' }));
+
+    await waitFor(() => expect(asked(container)).toEqual(['transcript']));
+    expect(container.querySelector('.chat-host-question-dock')).toBeNull();
+  });
+
+  test('a question answered in the composer is shown once, in the transcript', async () => {
+    serve(ask(undefined));
+    const { container, findByText } = await open();
+    await findByText('Which environment should the release go to?');
+
+    expect(asked(container)).toEqual(['transcript']);
+  });
+
+  test('is answered with the keyboard alone: a number key picks the choice and it goes to the run', async () => {
+    const { bodies } = serve(ask(CHOICES));
+    const { container, findByRole } = await open();
+    await findByRole('radio', { name: 'staging' });
+
+    expect(press('2')).toBe(true);
+
+    await waitFor(() => expect(bodies).toHaveLength(2));
+    expect(bodies[1]?.resume?.[0]?.payload).toEqual({ decision: 'approve', answer: 'production' });
+    // Answered, the question is not drawn a second time in the dock.
+    await waitFor(() =>
+      expect(container.querySelector('.chat-host-question-dock')?.outerHTML ?? null).toBeNull(),
+    );
+  });
+});
+
 describe('a question whose answer is a form', () => {
   test('is answered with the object the form was filled in with', async () => {
     const { bodies } = serve(

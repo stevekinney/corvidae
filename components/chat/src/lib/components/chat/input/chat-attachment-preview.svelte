@@ -100,6 +100,9 @@
       class="chat-attachment-preview-extension">{parts.extension}</span
     ></span
   >
+  {#if percent !== undefined}
+    <span class="chat-attachment-preview-percent">{percent}%</span>
+  {/if}
 {/snippet}
 <span
   class={classNames('chat-attachment-preview', className)}
@@ -237,6 +240,14 @@
     flex: none;
     overflow: visible;
     text-overflow: clip;
+  }
+
+  /* The percentage an upload has reached, beside the ring that draws it. */
+  .chat-attachment-preview-percent {
+    flex: none;
+    color: var(--cinder-text-muted);
+    font-size: var(--_cinder-chat-text-xs, var(--cinder-text-xs));
+    font-variant-numeric: tabular-nums;
   }
 
   .chat-attachment-preview-extension {

@@ -204,7 +204,9 @@
   }
   /** The agent's name as a person reads it, and its description: the listing's, or its definition's. */
   const name = $derived(
-    listed?.displayName ??
+    (listed?.kind === 'code' && plugin === null
+      ? agentLabel(id, agents.data)
+      : listed?.displayName) ??
       (unavailable || disabled ? agentLabel(definition.data?.name ?? id, undefined) : undefined),
   );
   const description = $derived(

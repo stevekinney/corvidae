@@ -199,6 +199,57 @@ describe('the draft store (COR-2284 C7)', () => {
     expect(window.localStorage.getItem(KEY)).toBe('');
   });
 
+  test('is kept per person: another actor on the same chat finds no draft and no drawer (COR-2724 actor change)', async () => {
+    serve();
+    const first = mountAs();
+    await waitFor(() => expect(composer(first.container)).not.toBeNull());
+    await fireEvent.input(composer(first.container)!, { target: { value: 'Actor one’s draft' } });
+    first.unmount();
+
+    const other = render(QueryPage, {
+      props: {
+        page: ChatConversation,
+        pageProps: { sessionId: 'session-1', title: 'Plan the week', agentName: 'tool-runner' },
+        client: createQueryClient(),
+        principal: { workspace: { workspaceId: 'workspace-1', actorId: 'actor-2' }, scopes: [] },
+      },
+    } as never);
+    await waitFor(() => expect(composer(other.container)).not.toBeNull());
+    await quietFor(100);
+
+    expect(composer(other.container)?.value).toBe('');
+    expect(
+      other.container.querySelector('[data-chat-composer-drawer="draft-restored"]'),
+    ).toBeNull();
+    // What actor two types is theirs, and leaves actor one's draft where it was.
+    await fireEvent.input(composer(other.container)!, { target: { value: 'Actor two’s draft' } });
+    expect(JSON.parse(window.localStorage.getItem(KEY) ?? '{}')).toMatchObject({
+      text: 'Actor one’s draft',
+    });
+    window.localStorage.removeItem(
+      `interborough:identity:${JSON.stringify(['workspace-1', 'actor-2'])}:chat-draft:session-1`,
+    );
+  });
+
+  test('is kept per chat: another chat of the same person starts with an empty box (COR-2724 draft isolation)', async () => {
+    serve();
+    window.localStorage.setItem(KEY, JSON.stringify({ text: 'For session one', savedAt: 1 }));
+    landAt('/chats/session-2');
+    const view = render(QueryPage, {
+      props: {
+        page: ChatConversation,
+        pageProps: { sessionId: 'session-2', title: 'Other chat', agentName: 'tool-runner' },
+        client: createQueryClient(),
+        principal: { workspace: WORKSPACE, scopes: [] },
+      },
+    } as never);
+    await waitFor(() => expect(composer(view.container)).not.toBeNull());
+    await quietFor(100);
+
+    expect(composer(view.container)?.value).toBe('');
+    expect(view.container.querySelector('[data-chat-composer-drawer="draft-restored"]')).toBeNull();
+  });
+
   test('persists an edit after restoring a draft, including when it returns to the restored text', async () => {
     serve();
     const first = mountAs();

@@ -428,7 +428,7 @@ test('attaches an image to the echo agent and sees the image it returns', async 
   await send(page, 'Say it back');
 
   await expect(conversation(page).getByText('Echoed 1 image.')).toBeVisible();
-  const returned = page.locator('ul.weft-chat-assets[data-role="assistant"] img');
+  const returned = page.locator('ul.chat-message-assets[data-role="assistant"] img');
   await expect(returned).toHaveAttribute('src', /\/bureau\/assets\/[^/]+\/content$/);
   await expect
     .poll(() => returned.evaluate((image) => (image as HTMLImageElement).naturalWidth))

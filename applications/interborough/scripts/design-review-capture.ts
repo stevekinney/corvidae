@@ -181,6 +181,8 @@ const SHOWCASE_SPECIFICATIONS = [
   'tests/e2e/chat-responsive.spec.ts',
   'tests/e2e/chat-tool-call-turn.spec.ts',
   'tests/e2e/chat-states.spec.ts',
+  // A run in progress, a restored draft, files in the composer and a broken image (COR-2724).
+  'tests/e2e/chat-composer-states.spec.ts',
   // The owner's Always approval with no arguments at three widths in both themes, and a refused
   // decision on one no longer waiting (COR-2438).
   'tests/e2e/chat-approval-wide.spec.ts',

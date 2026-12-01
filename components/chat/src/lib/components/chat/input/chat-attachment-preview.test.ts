@@ -96,6 +96,18 @@ describe('chat attachment chip', () => {
     unmount(instance);
   });
 
+  test('says the percentage it has reached beside the ring, and none when the progress is unknown (C6)', async () => {
+    const known = mountPreview({ status: 'uploading', progress: 0.42 });
+    await tick();
+    expect(known.target.querySelector('.chat-attachment-preview-percent')?.textContent).toBe('42%');
+    unmount(known.instance);
+
+    const unknown = mountPreview({ status: 'uploading' });
+    await tick();
+    expect(unknown.target.querySelector('.chat-attachment-preview-percent')).toBeNull();
+    unmount(unknown.instance);
+  });
+
   test('shows an indeterminate ring when its progress is unknown', async () => {
     const { target, instance } = mountPreview({ status: 'uploading' });
     await tick();

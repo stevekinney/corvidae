@@ -64,6 +64,8 @@
     approvalPlacementShift,
     Chat,
     CHAT_OVERLAY_INSET_START_PROPERTY,
+    ChatComposerSettings,
+    ChatMessageAssets,
     ChatQuestion,
     classifyQuestion,
     createConversationHistory,
@@ -161,7 +163,6 @@
   import { choiceButtons, pickChoice } from '../reviews/choice-buttons.ts';
   import { inboxKey } from '../reviews/review-items.ts';
   import { setChatArchived } from './chat-archive.ts';
-  import ChatAssets from './chat-assets.svelte';
   import {
     CHAT_EXPORT_TYPE,
     chatExportFilename,
@@ -175,13 +176,12 @@
   import { examplePrompts } from './new-chat.ts';
   import { takeFirstMessage } from './new-chat-handoff.ts';
   import AgentSelect from './agent-select.svelte';
-  import ComposerSettings from './composer-settings.svelte';
   import ContextMeter from './context-meter.svelte';
   import SettingSelect from './setting-select.svelte';
   import RestartDialog from '../../app/restart/restart-dialog.svelte';
   import { RestartFlow } from '../settings/plugins/restart-flow.svelte.ts';
   import { withTypedAnswers } from './answer-rows.ts';
-  import { assetsOf, hasContent, withoutAssetParts } from './chat-assets.ts';
+  import { assetsOf, hasContent, messageAssetsOf, withoutAssetParts } from './chat-assets.ts';
   import { chatSessions, openChatSession } from './chat-session-registry.svelte.ts';
   import type { GrantNotLoosened, HumanRequest } from './run-wiring.ts';
   import { decidedKey, SeenReviews } from './decided-elsewhere.ts';
@@ -1175,7 +1175,7 @@
   }
 
   // Chat lays out the conversation without the Bureau's files in it; they are shown under their
-  // rows (`chat-assets.svelte`). An answer to a question is shown as it was typed (`answer-rows.ts`).
+  // rows (`ChatMessageAssets`). An answer to a question is shown as it was typed (`answer-rows.ts`).
   // The status line under a reply that stopped is worded here, from what the run was in the middle
   // of, so it is drawn on the row it belongs to (`withStopLine`). A chat the server stopped when it
   // restarted says so under what arrived, in place of the plain line the canceled run left
@@ -1597,26 +1597,35 @@
   });
 
   // Choice questions can occupy Chat's composer dock. A text question remains in its transcript
-  // row because its answer belongs in the composer. Chat confirms the dock before this host hides
-  // the inline row, preventing both a duplicate and a missing question.
+  // row because its answer belongs in the composer. Chat places each question exactly once, in the
+  // dock or in the transcript (`hostQuestions`); this page says which may dock and draws them.
   const DOCKED_QUESTION_KINDS: ReadonlySet<QuestionKind> = new Set([
     'choice',
     'choice-other',
     'boolean',
     'multiple',
   ]);
-  let repliedInChat = $state<string | undefined>();
-  let hostQuestionDocked = $state(false);
-  const dockedRequest = $derived(
-    session.streaming || sentRequest !== undefined
-      ? undefined
-      : shownRequests.find(
-          (request) =>
-            request.interruptId !== repliedInChat &&
-            request.schema !== undefined &&
-            DOCKED_QUESTION_KINDS.has(classifyQuestion(request.schema as never)),
-        ),
+  const hostQuestions = $derived(
+    shownRequests.map((request) => ({
+      id: request.interruptId,
+      dockable:
+        !session.streaming &&
+        sentRequest === undefined &&
+        request.schema !== undefined &&
+        DOCKED_QUESTION_KINDS.has(classifyQuestion(request.schema as never)),
+    })),
   );
+
+  /** How many files the rows before `messageId` carry, so each tile names its own position. */
+  function filesBefore(messageId: string): number {
+    let count = 0;
+    for (const id of session.conversation.ids) {
+      if (id === messageId) break;
+      const earlier = session.conversation.messages[id];
+      if (earlier !== undefined) count += assetsOf(earlier).length;
+    }
+    return count;
+  }
 
   async function uploadQuestionFile(file: File, signal: AbortSignal): Promise<string> {
     const asset = await uploadAsset(file, { signal });
@@ -2888,7 +2897,6 @@
       <div class="weft-chat-surface">
         <Chat
           bind:this={chat}
-          bind:hostQuestionDocked
           id={`chat-${sessionId}`}
           codeHighlighter={chatCodeHighlighter}
           conversation={choosing ? unstartedConversation : shown}
@@ -2943,7 +2951,7 @@
           {...!readOnly && session.canRetryTurn ? { onRetryTurn: retryTurn } : {}}
           {...!readOnly && discardableRun !== undefined ? { onDiscardTurn: discardTurn } : {}}
           {...!readOnly && discardableRun !== undefined ? { onContinueTurn: resumeTurn } : {}}
-          questionDock={dockedRequest === undefined ? undefined : hostQuestionDock}
+          {hostQuestions}
           composerHeader={choosing && agent !== '' ? newChatHeader : undefined}
           composerLead={choosing && (fromWorkflows || agent === '' || (phone.current && moreAgents))
             ? newChatLead
@@ -2973,19 +2981,28 @@
           maxFileSize={settings?.maxFileSize}
           formatAttachmentError={chatAttachmentErrorMessage}
         >
-          {#snippet trailing()}
-            {#each shownRequests as request (request.interruptId)}
-              {#if request.interruptId !== dockedRequest?.interruptId || !hostQuestionDocked}
-                {@render questionBlock(request, false)}
+          {#snippet hostQuestion(placed, placement)}
+            {@const request = shownRequests.find((entry) => entry.interruptId === placed.id)}
+            {#if request !== undefined}
+              {@render questionBlock(request, placement.docked)}
+              {#if placement.docked}
+                <div class="weft-chat-question__dock-actions">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={answerHeld}
+                    title={answerHeld
+                      ? 'Reply in chat is available after Undo expires.'
+                      : undefined}
+                    onclick={placement.replyInChat}>{CHAT_COPY.replyInChat}</Button
+                  >
+                </div>
               {/if}
-            {/each}
+            {/if}
           {/snippet}
           {#snippet composerControls({ folded })}
-            {#if folded}
-              <ComposerSettings>{@render settingControls()}</ComposerSettings>
-            {:else}
-              {@render settingControls()}
-            {/if}
+            <ChatComposerSettings {folded}>{@render settingControls()}</ChatComposerSettings>
           {/snippet}
           {#snippet composerActions()}
             {#if !choosing && usesModel}
@@ -3065,26 +3082,15 @@
                Chat draws the calls of a turn in one group, with their approvals. -->
               {@render renderDefault()}
             {/if}
-            <ChatAssets {assets} role={message.role === 'user' ? 'user' : 'assistant'} />
+            <ChatMessageAssets
+              assets={messageAssetsOf(assets)}
+              firstPosition={filesBefore(message.id) + 1}
+              role={message.role === 'user' ? 'user' : 'assistant'}
+              labels={CHAT_COPY.assets}
+            />
           {/snippet}
         </Chat>
       </div>
-      {#snippet hostQuestionDock()}
-        {#if dockedRequest !== undefined}
-          {@render questionBlock(dockedRequest, true)}
-          <div class="weft-chat-question__dock-actions">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              disabled={answerHeld}
-              title={answerHeld ? 'Reply in chat is available after Undo expires.' : undefined}
-              onclick={() => (repliedInChat = dockedRequest?.interruptId)}
-              >{CHAT_COPY.replyInChat}</Button
-            >
-          </div>
-        {/if}
-      {/snippet}
       {#snippet questionBlock(request: HumanRequest, docked: boolean)}
         <div
           class="weft-chat-question"

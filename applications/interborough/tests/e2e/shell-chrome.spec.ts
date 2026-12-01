@@ -194,6 +194,22 @@ async function expectNoSidewaysScroll(page: Page, label: string): Promise<void> 
   ).toBeLessThanOrEqual(widths.outlet[1] ?? 0);
 }
 
+test('the built-in agent’s Memory trail names its parent on desktop and phone', async ({
+  page,
+}) => {
+  await open(page, '/agents/tool-runner/memory', 1280);
+  const trail = page.getByRole('banner').getByRole('navigation', { name: 'Breadcrumb' });
+  const parent = trail.getByRole('link', { name: 'Tool runner', exact: true });
+  await expect(parent).toBeVisible();
+  await expect(parent).toHaveAttribute('href', '/agents/tool-runner');
+
+  await resizeAndSettle(page, { width: 375, height: 812 });
+  const back = trail.getByRole('link', { name: 'Back to Tool runner', exact: true });
+  await expect(back).toBeVisible();
+  await expect(back).toHaveText('Tool runner');
+  await expect(back).toHaveAttribute('href', '/agents/tool-runner');
+});
+
 test.describe('on a desktop', () => {
   test('the sidebar is 190px: the name as text, groups, 30px rows on a 32px pitch (03h, 03i)', async ({
     page,

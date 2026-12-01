@@ -989,7 +989,7 @@ test.describe('The composer at desktop width', () => {
       const rightEdge = right.getBoundingClientRect().left;
       return [
         ...footer.querySelectorAll<HTMLElement>(
-          '.chat-input-attach, [role="combobox"], [data-testid="composer-settings"]',
+          '.chat-input-attach, [role="combobox"], .chat-composer-settings',
         ),
       ]
         .filter((control) => control.getBoundingClientRect().width > 0)
