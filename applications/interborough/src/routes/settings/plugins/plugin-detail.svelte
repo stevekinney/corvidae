@@ -273,7 +273,12 @@
       {inUse}
     </p>
   {:else if running}
-    <EmptyState headingLevel={4} title={copy.inUse.nothing(title)} data-testid="plugin-in-use" />
+    <EmptyState
+      kind="first-use"
+      headingLevel={4}
+      title={copy.inUse.nothing(title)}
+      data-testid="plugin-in-use"
+    />
   {/if}
 </article>
 
