@@ -27,6 +27,27 @@ import Harness from './agent-editor-test-harness.test-harness.svelte';
 const copy = AGENT_EDITOR_COPY;
 const editCopy = AGENT_EDITOR_COPY.edit;
 
+const GUARDRAILS = [
+  {
+    id: 'acme:pii',
+    family: 'output',
+    description: 'Masks emails and card numbers.',
+    configurable: false,
+    configuration: null,
+    source: 'plugin',
+    plugin: 'acme',
+  },
+  {
+    id: 'acme:refund-cap',
+    family: 'tools',
+    description: 'Blocks refunds above the configured cap.',
+    configurable: true,
+    configuration: null,
+    source: 'plugin',
+    plugin: 'acme',
+  },
+] as const;
+
 let stub: BureauStub | undefined;
 
 beforeEach(() => {
@@ -57,6 +78,7 @@ function bureau(
   options: {
     readonly agent?: AgentDetail;
     readonly versions?: readonly unknown[];
+    readonly guardrails?: readonly (typeof GUARDRAILS)[number][];
   } = {},
 ): BureauStub {
   const agent = options.agent ?? readyAgent();
@@ -67,6 +89,7 @@ function bureau(
     'bureau.agents.versions.list': () => ({ versions: options.versions ?? [] }),
     'bureau.agents.definitions.update': () => ({ id: agent.id, hash: 'hash-2' }),
     'bureau.agents.definitions.delete': () => ({ id: agent.id, hash: 'deleted' }),
+    'bureau.guardrails.list': () => ({ guardrails: options.guardrails ?? [] }),
   });
   return stub;
 }
@@ -188,18 +211,21 @@ describe('what a saved agent’s form owns (rows 41s, 41u, 41v, 41w)', () => {
     );
   });
 
-  test('says the guardrails and the spend limit in one line, and where they are changed', async () => {
+  test('uses installed guardrail names with the spend limit, and links to Access for changes', async () => {
     bureau({
       agent: agentWith({
         guardrails: ['acme:pii', { id: 'acme:refund-cap', configuration: { cap: 50 } }],
         limits: { steps: 12, cost: { run: 1.5 }, tools: null },
       }),
+      guardrails: GUARDRAILS,
     });
     const { findByTestId, queryByRole } = mountEditor();
 
     const line = await findByTestId('agent-guardrails-summary');
-    expect(line.textContent).toContain(
-      editCopy.guardrails.summary(['acme:pii', 'acme:refund-cap'], '$1.5 per run'),
+    await waitFor(() =>
+      expect(line.textContent).toContain(
+        editCopy.guardrails.summary(['Pii', 'Refund cap'], '$1.5 per run'),
+      ),
     );
     expect(line.textContent).toContain(editCopy.guardrails.changeTail);
     expect(line.querySelector('a')?.getAttribute('href')).toBe('/agents/researcher/access');
@@ -207,6 +233,19 @@ describe('what a saved agent’s form owns (rows 41s, 41u, 41v, 41w)', () => {
     expect(queryByRole('textbox', { name: /^Steps per run/ })).toBeNull();
     expect(queryByRole('textbox', { name: /^Guardrails/ })).toBeNull();
     expect(queryByRole('textbox', { name: /^Spend per run/ })).toBeNull();
+  });
+
+  test('keeps an unavailable configured guardrail visible by its identifier', async () => {
+    bureau({
+      agent: agentWith({ guardrails: ['acme:retired-guardrail'] }),
+      guardrails: GUARDRAILS,
+    });
+    const { findByTestId } = mountEditor();
+
+    const line = await findByTestId('agent-guardrails-summary');
+    await waitFor(() =>
+      expect(line.textContent).toContain(editCopy.guardrails.summary(['acme:retired-guardrail'], null)),
+    );
   });
 
   test('says no guardrails and no spend limit when the file sets none', async () => {
