@@ -75,6 +75,7 @@ export { default as TriangleAlert } from '@lucide/svelte/icons/triangle-alert';
 export { default as Undo2 } from '@lucide/svelte/icons/undo-2';
 export { default as Unlink } from '@lucide/svelte/icons/unlink';
 export { default as User } from '@lucide/svelte/icons/user';
+export { default as VideoOff } from '@lucide/svelte/icons/video-off';
 export { default as WifiOff } from '@lucide/svelte/icons/wifi-off';
 export { default as Workflow } from '@lucide/svelte/icons/workflow';
 export { default as X } from '@lucide/svelte/icons/x';

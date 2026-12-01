@@ -15,6 +15,22 @@
     object-fit: cover;
   }
 
+  /* Unavailable without a fallback snippet: a muted glyph centred in the inset, sized to the
+   * box so a small thumbnail is not overrun. */
+  .cinder-video-thumbnail__fallback {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    inline-size: 100%;
+    block-size: 100%;
+    color: var(--cinder-text-muted);
+  }
+
+  .cinder-video-thumbnail__fallback > svg {
+    inline-size: var(--cinder-space-8);
+    block-size: var(--cinder-space-8);
+  }
+
   .cinder-video-thumbnail[data-cinder-fit='contain'] .cinder-video-thumbnail__media {
     object-fit: contain;
   }

@@ -8,6 +8,7 @@
   import { classNames } from '../../utilities/class-names.ts';
   import { useReducedMotion } from '../../utilities/use-reduced-motion.svelte.ts';
   import { isPlayableMediaSource } from '../_internal/media-player-state.svelte.ts';
+  import { VideoOff } from '../icons/index.ts';
   import { seekToPosterFrame } from '../_internal/poster-frame.ts';
   import type { VideoThumbnailProps } from './video-thumbnail.types.ts';
 
@@ -19,6 +20,7 @@
     previewOnHover = false,
     ratio,
     fit,
+    fallback,
     class: customClassName,
     ...rest
   }: VideoThumbnailProps = $props();
@@ -50,13 +52,27 @@
   });
 
   // The thumbnail sits under a stretched link inside a grid item, which takes the pointer over
-  // it, so the item is the host. Outside one the thumbnail is its own host.
+  // it, so the item is the host. Outside one, the closest link or button is, so a linked card's
+  // hover and keyboard focus reach the preview; with neither, the thumbnail is its own host.
   $effect(() => {
     if (!previewOnHover || root === null || video === null) return;
-    const host = root.closest<HTMLElement>('.cinder-grid-list__item') ?? root;
+    const host =
+      root.closest<HTMLElement>('.cinder-grid-list__item') ??
+      root.closest<HTMLElement>('a[href], button') ??
+      root;
     const element = video;
+    // The preview runs while the pointer or focus is in the host, and stops only when neither is.
+    let pointerInside = false;
+    let focusInside = false;
 
-    const start = (): void => {
+    // A touch has no hover: its pointerenter belongs to a tap that is about to navigate, and
+    // starting here would begin a download the person never asked for.
+    const fromHoverDevice = (event: Event): boolean =>
+      !(event instanceof PointerEvent) ||
+      event.pointerType === 'mouse' ||
+      event.pointerType === 'pen';
+
+    const play = (): void => {
       if (motion.current || unavailable) return;
       // play() rejects when the browser blocks or aborts playback; the element's own pause and
       // error events carry the resulting state.
@@ -68,47 +84,79 @@
         element.currentTime = 0;
       }
     };
+    const stopWhenIdle = (): void => {
+      if (!pointerInside && !focusInside) stop();
+    };
+    const onPointerEnter = (event: Event): void => {
+      if (!fromHoverDevice(event)) return;
+      pointerInside = true;
+      play();
+    };
+    const onPointerLeave = (event: Event): void => {
+      if (!fromHoverDevice(event)) return;
+      pointerInside = false;
+      stopWhenIdle();
+    };
+    const onFocusIn = (): void => {
+      focusInside = true;
+      play();
+    };
     // Focus moving between controls inside the host keeps the preview running.
-    const stopUnlessFocusStaysInside = (event: FocusEvent): void => {
+    const onFocusOut = (event: FocusEvent): void => {
       if (event.relatedTarget instanceof Node && host.contains(event.relatedTarget)) return;
-      stop();
+      focusInside = false;
+      stopWhenIdle();
     };
 
-    host.addEventListener('pointerenter', start);
-    host.addEventListener('focusin', start);
-    host.addEventListener('pointerleave', stop);
-    host.addEventListener('focusout', stopUnlessFocusStaysInside);
+    host.addEventListener('pointerenter', onPointerEnter);
+    host.addEventListener('focusin', onFocusIn);
+    host.addEventListener('pointerleave', onPointerLeave);
+    host.addEventListener('focusout', onFocusOut);
     return () => {
-      host.removeEventListener('pointerenter', start);
-      host.removeEventListener('focusin', start);
-      host.removeEventListener('pointerleave', stop);
-      host.removeEventListener('focusout', stopUnlessFocusStaysInside);
+      host.removeEventListener('pointerenter', onPointerEnter);
+      host.removeEventListener('focusin', onFocusIn);
+      host.removeEventListener('pointerleave', onPointerLeave);
+      host.removeEventListener('focusout', onFocusOut);
       if (!element.paused) stop();
     };
   });
 </script>
 
+<!-- The wrapper is the image: it carries the name, so the video and the fallback inside it stay
+  out of the accessibility tree. `label=""` marks the whole thumbnail decorative. -->
 <div
   {...rest}
   bind:this={root}
   class={classNames('cinder-video-thumbnail', customClassName)}
   data-cinder-fit={fit}
   data-cinder-unavailable={unavailable ? '' : undefined}
+  role={label === '' ? undefined : 'img'}
+  aria-label={label === '' ? undefined : label}
+  aria-hidden={label === '' ? 'true' : undefined}
   style:aspect-ratio={ratio}
 >
-  <video
-    bind:this={video}
-    class="cinder-video-thumbnail__media"
-    src={playable ? src : undefined}
-    {poster}
-    muted
-    playsinline
-    preload="metadata"
-    aria-label={label === '' ? undefined : label}
-    aria-hidden={label === '' ? 'true' : undefined}
-    onloadedmetadata={showPosterFrame}
-    onerror={() => {
-      erroredSource = src;
-    }}
-  ></video>
+  {#if unavailable}
+    {#if fallback}
+      {@render fallback()}
+    {:else}
+      <span class="cinder-video-thumbnail__fallback" aria-hidden="true">
+        <VideoOff />
+      </span>
+    {/if}
+  {:else}
+    <video
+      bind:this={video}
+      class="cinder-video-thumbnail__media"
+      src={playable ? src : undefined}
+      {poster}
+      muted
+      playsinline
+      preload="metadata"
+      aria-hidden="true"
+      onloadedmetadata={showPosterFrame}
+      onerror={() => {
+        erroredSource = src;
+      }}
+    ></video>
+  {/if}
 </div>

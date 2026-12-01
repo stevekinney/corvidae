@@ -5,7 +5,7 @@ Complete this record before merge. Automated checks can detect malformed APIs, m
 ## Design review (required)
 
 - Reviewer: Cinder maintainers
-- Review outcome: Pending design-review capture against `main`.
+- Review outcome: Code reviewed 2026-12-01 (approve with notes); fixture capture pending visual-diff on the new fixture.
 - Nearest neighbours: Image, VideoPlayer, GridListItem.
 - Why this component exists: A consumer gallery's video card used a raw `<video>` with a `#t=1` fragment to skip the blank first frame, plus a hand-written hover-to-play script. `Image` handles stills only, and `VideoPlayer` carries controls and sound a thumbnail in a linked card must not.
 - Findings and resolutions: `ratio` and `fit` mirror `Image`. The frame comes from `posterTime` through a seek, never a source fragment, and the seek is shared with `VideoPlayer`. The hover host is the enclosing grid item, because the item's stretched link takes the pointer over the thumbnail. The video is always muted, and a reduced-motion preference stops the preview from playing.
@@ -31,4 +31,4 @@ The thumbnail takes no focus. The preview starts on `focusin` inside the host an
 
 ### Assistive-technology announcements
 
-`label` names the video (the counterpart of `Image`'s `alt`); `label=""` hides the thumbnail from assistive technology for a card whose title already names it. The video has no controls and no sound, so it announces nothing while it plays. Under `prefers-reduced-motion: reduce` the preview never plays, so the thumbnail stays a still frame.
+The wrapper is `role="img"` named by `label` (the counterpart of `Image`'s `alt`), and the `<video>` inside it is always `aria-hidden`, so a screen reader meets one named image, never an unnamed video. `label=""` drops the role and hides the wrapper from assistive technology, for a card whose title already names it. An unavailable source draws a hidden glyph or the caller's `fallback` inside the same named wrapper. The video has no controls and no sound, so it announces nothing while it plays. Under `prefers-reduced-motion: reduce` the preview never plays, so the thumbnail stays a still frame.

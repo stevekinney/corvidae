@@ -1,3 +1,4 @@
+import type { Snippet } from 'svelte';
 import type { HTMLAttributes } from 'svelte/elements';
 
 import type { ImageFit } from '../image/image.types.ts';
@@ -32,9 +33,10 @@ export type VideoThumbnailProps = Omit<HTMLAttributes<HTMLDivElement>, 'class' |
   posterTime?: number;
   /**
    * Play the video while the pointer or focus is on the preview host, and pause it, back on
-   * `posterTime`, when the pointer or focus leaves it. The host is the closest `GridListItem` (the whole card, since
-   * its stretched link takes the pointer over the thumbnail), or the thumbnail itself when there
-   * is none. Nothing plays under `prefers-reduced-motion: reduce`.
+   * `posterTime`, when neither the pointer nor focus is on it. Touch never starts a preview. The
+   * host is the closest `GridListItem` (the whole card, since its stretched link takes the pointer
+   * over the thumbnail), else the closest link or button, else the thumbnail itself. Nothing plays
+   * under `prefers-reduced-motion: reduce`.
    */
   previewOnHover?: boolean;
   /**
@@ -47,6 +49,12 @@ export type VideoThumbnailProps = Omit<HTMLAttributes<HTMLDivElement>, 'class' |
    * (`cover`).
    */
   fit?: ImageFit;
+  /**
+   * Rendered in place of the `<video>` when the source is unavailable: a scheme other than
+   * `https:`, `http:` or `blob:`, or a load error. Omitted, the inset shows a muted video-off
+   * glyph. The wrapper keeps the `label` either way.
+   */
+  fallback?: Snippet;
   /** Additional class names merged with `.cinder-video-thumbnail`. */
   class?: string;
 };

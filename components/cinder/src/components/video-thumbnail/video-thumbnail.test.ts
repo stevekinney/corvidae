@@ -24,6 +24,10 @@ afterEach(() => {
 const SOURCE = 'https://example.com/media/clip.mp4';
 const LABEL = 'Clip preview';
 
+function wrapperOf(container: HTMLElement): HTMLElement {
+  return requiredInstance(container.querySelector('.cinder-video-thumbnail'), HTMLElement);
+}
+
 function videoOf(container: HTMLElement): HTMLVideoElement {
   return requiredInstance(container.querySelector('video'), HTMLVideoElement);
 }
@@ -58,7 +62,8 @@ describe('VideoThumbnail', () => {
     expect(media.hasAttribute('controls')).toBe(false);
     expect(media.getAttribute('preload')).toBe('metadata');
     expect(media.getAttribute('src')).toBe(SOURCE);
-    expect(media.getAttribute('aria-label')).toBe(LABEL);
+    expect(media.hasAttribute('aria-label')).toBe(false);
+    expect(media.getAttribute('aria-hidden')).toBe('true');
   });
 
   test('ratio and fit map onto the wrapper like Image', () => {
@@ -76,11 +81,22 @@ describe('VideoThumbnail', () => {
     expect(wrapper.getAttribute('data-cinder-fit')).toBe('contain');
   });
 
+  test('the wrapper is the image: role img named by the label, with the video hidden', () => {
+    const { container } = render(VideoThumbnail, { src: SOURCE, label: LABEL });
+    const wrapper = wrapperOf(container);
+    expect(wrapper.getAttribute('role')).toBe('img');
+    expect(wrapper.getAttribute('aria-label')).toBe(LABEL);
+    expect(wrapper.hasAttribute('aria-hidden')).toBe(false);
+    expect(videoOf(container).getAttribute('aria-hidden')).toBe('true');
+  });
+
   test('an empty label makes the thumbnail decorative', () => {
     const { container } = render(VideoThumbnail, { src: SOURCE, label: '' });
-    const media = videoOf(container);
-    expect(media.hasAttribute('aria-label')).toBe(false);
-    expect(media.getAttribute('aria-hidden')).toBe('true');
+    const wrapper = wrapperOf(container);
+    expect(wrapper.hasAttribute('role')).toBe(false);
+    expect(wrapper.hasAttribute('aria-label')).toBe(false);
+    expect(wrapper.getAttribute('aria-hidden')).toBe('true');
+    expect(videoOf(container).getAttribute('aria-hidden')).toBe('true');
   });
 
   test('merges a custom class and passes other attributes to the wrapper', () => {
@@ -279,7 +295,8 @@ describe('VideoThumbnail source', () => {
     '',
   ])('never loads %p', (src) => {
     const { container } = render(VideoThumbnail, { src, label: LABEL });
-    expect(videoOf(container).hasAttribute('src')).toBe(false);
+    expect(container.querySelector('video')).toBeNull();
+    expect(container.querySelector('[src]')).toBeNull();
     expect(container.querySelector('[data-cinder-unavailable]')).not.toBeNull();
   });
 
@@ -420,13 +437,13 @@ describe('VideoThumbnail previewOnHover', () => {
     expect(calls).toEqual([]);
   });
 
-  test('an unavailable source never plays', async () => {
+  test('an unavailable source has no video to play', async () => {
     const { container } = renderStandalone({ previewOnHover: true, src: 'javascript:alert(1)' });
-    const media = videoOf(container);
-    const calls = recordPlayback(media);
-    const root = requiredInstance(container.querySelector('.cinder-video-thumbnail'), HTMLElement);
+    const root = wrapperOf(container);
     await fireEvent(root, new Event('pointerenter'));
-    expect(calls).toEqual([]);
+    await fireEvent(root, new Event('focusin'));
+    await fireEvent(root, new Event('pointerleave'));
+    expect(container.querySelector('video')).toBeNull();
   });
 
   test('under reduced motion it never calls play', async () => {
@@ -471,5 +488,167 @@ describe('VideoThumbnail previewOnHover', () => {
     const root = requiredInstance(container.querySelector('.cinder-video-thumbnail'), HTMLElement);
     await fireEvent(root, new Event('pointerenter'));
     expect(media.paused).toBe(true);
+  });
+});
+
+describe('VideoThumbnail unavailable state', () => {
+  test('a blocked source draws a muted video-off glyph in the inset', () => {
+    const { container } = render(VideoThumbnail, { src: 'javascript:alert(1)', label: LABEL });
+    const wrapper = wrapperOf(container);
+    expect(wrapper.hasAttribute('data-cinder-unavailable')).toBe(true);
+    const glyph = requiredInstance(
+      wrapper.querySelector('.cinder-video-thumbnail__fallback'),
+      HTMLElement,
+    );
+    expect(glyph.querySelector('svg')?.getAttribute('class')).toContain('lucide-video-off');
+    expect(glyph.getAttribute('aria-hidden')).toBe('true');
+    // The wrapper still carries the name.
+    expect(wrapper.getAttribute('role')).toBe('img');
+    expect(wrapper.getAttribute('aria-label')).toBe(LABEL);
+  });
+
+  test('a load error replaces the video with the glyph', async () => {
+    const { container } = render(VideoThumbnail, { src: SOURCE, label: LABEL });
+    await fireEvent(videoOf(container), new Event('error'));
+    expect(container.querySelector('video')).toBeNull();
+    expect(container.querySelector('.cinder-video-thumbnail__fallback svg')).not.toBeNull();
+  });
+
+  test('a fallback snippet renders in place of the video and the glyph', () => {
+    const fallback = createRawSnippet(() => ({
+      render: () => '<span data-probe="fallback">Clip missing</span>',
+    }));
+    const { container } = render(VideoThumbnail, {
+      src: 'javascript:alert(1)',
+      label: LABEL,
+      fallback,
+    });
+    expect(container.querySelector('video')).toBeNull();
+    expect(container.querySelector('[data-probe="fallback"]')?.textContent).toBe('Clip missing');
+    expect(container.querySelector('.cinder-video-thumbnail__fallback')).toBeNull();
+    expect(wrapperOf(container).getAttribute('role')).toBe('img');
+  });
+
+  test('a decorative unavailable thumbnail stays hidden from assistive technology', () => {
+    const { container } = render(VideoThumbnail, { src: 'javascript:alert(1)', label: '' });
+    const wrapper = wrapperOf(container);
+    expect(wrapper.hasAttribute('role')).toBe(false);
+    expect(wrapper.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  test('a fallback snippet is ignored while the video is available', () => {
+    const fallback = createRawSnippet(() => ({ render: () => '<span data-probe="x"></span>' }));
+    const { container } = render(VideoThumbnail, { src: SOURCE, label: LABEL, fallback });
+    expect(container.querySelector('[data-probe="x"]')).toBeNull();
+    expect(container.querySelector('video')).not.toBeNull();
+  });
+});
+
+describe('VideoThumbnail touch and the preview host', () => {
+  /** A thumbnail mounted by hand inside `parent`, which `cleanup` does not know about. */
+  function mountInside(parent: HTMLElement) {
+    document.body.append(parent);
+    const instance = mount(VideoThumbnail, {
+      target: parent,
+      props: { src: SOURCE, label: LABEL, previewOnHover: true },
+    });
+    mounted.push(instance);
+    flushSync();
+    return recordPlayback(videoOf(parent));
+  }
+
+  function pointer(type: string, pointerType: string): Event {
+    return new PointerEvent(type, { pointerType });
+  }
+
+  function renderPreviewing() {
+    const { container } = render(VideoThumbnail, {
+      src: SOURCE,
+      label: LABEL,
+      previewOnHover: true,
+    });
+    return { calls: recordPlayback(videoOf(container)), root: wrapperOf(container) };
+  }
+
+  test('touch never starts the preview, but focus still does', async () => {
+    const { calls, root } = renderPreviewing();
+    await fireEvent(root, pointer('pointerenter', 'touch'));
+    expect(calls).toEqual([]);
+    await fireEvent(root, new Event('focusin'));
+    expect(calls).toEqual(['play']);
+  });
+
+  test.each(['mouse', 'pen'])('a %s pointer starts the preview', async (pointerType) => {
+    const { calls, root } = renderPreviewing();
+    await fireEvent(root, pointer('pointerenter', pointerType));
+    expect(calls).toEqual(['play']);
+  });
+
+  test('a touch pointer leaving does not stop a preview that focus keeps going', async () => {
+    const { calls, root } = renderPreviewing();
+    await fireEvent(root, new Event('focusin'));
+    await fireEvent(root, pointer('pointerleave', 'touch'));
+    expect(calls).toEqual(['play']);
+  });
+
+  test.each([
+    ['a link', 'a'],
+    ['a button', 'button'],
+  ])('inside %s the link or button is the host', async (_name, tag) => {
+    const host = document.createElement(tag);
+    if (tag === 'a') host.setAttribute('href', '/recordings/intro');
+    const calls = mountInside(host);
+    try {
+      await fireEvent(host, new Event('focusin'));
+      expect(calls).toEqual(['play']);
+      await fireEvent(host, new FocusEvent('focusout', { relatedTarget: null }));
+      expect(calls).toEqual(['play', 'pause']);
+      await fireEvent(host, new Event('pointerenter'));
+      expect(calls).toEqual(['play', 'pause', 'play']);
+    } finally {
+      host.remove();
+    }
+  });
+
+  test('an anchor without an href is not a host', async () => {
+    const anchor = document.createElement('a');
+    const calls = mountInside(anchor);
+    try {
+      await fireEvent(anchor, new Event('focusin'));
+      expect(calls).toEqual([]);
+    } finally {
+      anchor.remove();
+    }
+  });
+});
+
+describe('VideoThumbnail pointer and focus together', () => {
+  function renderPreviewing() {
+    const { container } = render(VideoThumbnail, {
+      src: SOURCE,
+      label: LABEL,
+      previewOnHover: true,
+    });
+    return { calls: recordPlayback(videoOf(container)), root: wrapperOf(container) };
+  }
+
+  test('the pointer leaving keeps the preview going while focus is inside', async () => {
+    const { calls, root } = renderPreviewing();
+    await fireEvent(root, new Event('focusin'));
+    await fireEvent(root, new Event('pointerenter'));
+    await fireEvent(root, new Event('pointerleave'));
+    expect(calls).toEqual(['play', 'play']);
+    await fireEvent(root, new FocusEvent('focusout', { relatedTarget: null }));
+    expect(calls).toEqual(['play', 'play', 'pause']);
+  });
+
+  test('focus leaving keeps the preview going while the pointer is inside', async () => {
+    const { calls, root } = renderPreviewing();
+    await fireEvent(root, new Event('pointerenter'));
+    await fireEvent(root, new Event('focusin'));
+    await fireEvent(root, new FocusEvent('focusout', { relatedTarget: null }));
+    expect(calls).toEqual(['play', 'play']);
+    await fireEvent(root, new Event('pointerleave'));
+    expect(calls).toEqual(['play', 'play', 'pause']);
   });
 });
