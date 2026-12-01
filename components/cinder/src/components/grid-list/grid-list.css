@@ -56,8 +56,8 @@
  * Media bleed — under `mediaBleed` the image slot runs to the card's left, right and top
  * edges, inside the item's border. The negative margins equal the item's padding; the image
  * takes the item's radius on its top corners and clips to it. Title, subtitle, meta and
- * actions keep the item's padding, and the stretched-link overlay and focus ring still cover
- * the whole card.
+ * actions keep the item's padding, and the stretched-link overlay still covers the whole card,
+ * with the focus ring drawn around it (see the stretched link below).
  * ---------------------------------------- */
 
   .cinder-grid-list__item[data-cinder-media-bleed] > .cinder-grid-list__image {
@@ -116,19 +116,31 @@
     z-index: 0;
   }
 
-  /* Focus ring on the stretched-link anchor. Uses box-shadow offset technique
-   to float the ring outside the card's border, matching stacked-list-item.css. */
+  /* The focus ring wraps the whole card, so it is drawn on the stretched link's overlay, the way
+     stacked-list-item.css does, and not on the anchor, which is only the title's text. The overlay
+     grows by the card's border and a gap while the link has focus, so the ring floats outside the
+     border with a gap between them. A selected card's outline sits over its border, inside it, so
+     focused and selected differ by shape as well as by color. */
   .cinder-grid-list__link:focus-visible {
+    /* cinder-focus-ring-owner: parent */
+    outline: none;
+  }
+
+  .cinder-grid-list__link:focus-visible::after {
+    --_cinder-grid-list-ring-reach: calc(
+      var(--cinder-border-width) + var(--_cinder-focus-ring-filled-gap)
+    );
+
+    inset: calc(var(--_cinder-grid-list-ring-reach) * -1);
+    border-radius: calc(var(--cinder-radius-lg) + var(--_cinder-grid-list-ring-reach));
     outline: var(--cinder-ring-width) solid transparent;
-    border-radius: var(--cinder-radius-lg);
     box-shadow: var(--_cinder-focus-ring-shadow);
   }
 
   /* Forced Colors Mode — box-shadow rings are invisible; use a real outline. */
   @media (forced-colors: active) {
-    .cinder-grid-list__link:focus-visible {
+    .cinder-grid-list__link:focus-visible::after {
       outline: var(--cinder-ring-width) solid ButtonText;
-      outline-offset: 3px;
     }
   }
 
@@ -160,15 +172,65 @@
  * selection (`data-cinder-selecting`, set by GridList).
  * ---------------------------------------- */
 
+  /* Where the box sits follows what it overlays, so it never covers the title:
+   *  - With an image, it sits inside the image's top start corner, a step in from the image's
+   *    edges. An inset image starts a padding in from the card; a bleed image starts at the card.
+   *  - Without an image, it sits at the content's top start corner, and the title reserves the
+   *    box's width (below), so the box and the title's first line share one centre line, as a
+   *    leading checkbox does in StackedListItem.
+   * The box is the Checkbox's painted 18px; its hit area is 24px, and 44px under a coarse pointer,
+   * so the title also keeps clear of the part of the hit area that reaches past the box. */
+  .cinder-grid-list__item {
+    --_cinder-grid-list-select-size: calc(var(--cinder-space-4) + var(--cinder-space-0-5));
+    --_cinder-grid-list-select-reach: var(--cinder-space-2);
+  }
+
+  @media (any-pointer: coarse) {
+    .cinder-grid-list__item {
+      --_cinder-grid-list-select-reach: var(--cinder-space-4);
+    }
+  }
+
   /* Declared after the escape rule above, and as specific, so `position: absolute` wins. */
   .cinder-grid-list__item .cinder-grid-list__select {
+    /* The title's first line, which the box centres itself on (see Checkbox). */
+    --_cinder-checkbox-line: calc(var(--cinder-text-base) * var(--cinder-leading-normal));
+
     position: absolute;
+    inset-block-start: var(--cinder-space-4);
+    inset-inline-start: var(--cinder-space-4);
+    z-index: 1;
+    opacity: 0;
+  }
+
+  /* A block-level field, so the wrapper's line box adds no strut above or below the box. */
+  .cinder-grid-list__item .cinder-grid-list__select > .cinder-checkbox-field {
+    display: flex;
+  }
+
+  .cinder-grid-list__item:has(> .cinder-grid-list__image) .cinder-grid-list__select {
+    --_cinder-checkbox-line: var(--_cinder-grid-list-select-size);
+
+    inset-block-start: calc(var(--cinder-space-4) + var(--cinder-space-2));
+    inset-inline-start: calc(var(--cinder-space-4) + var(--cinder-space-2));
+    border-radius: var(--cinder-radius-sm);
+    /* The box sits on the picture, so it keeps its own backing. */
+    background: var(--cinder-surface-raised);
+  }
+
+  .cinder-grid-list__item[data-cinder-media-bleed]:has(> .cinder-grid-list__image)
+    .cinder-grid-list__select {
     inset-block-start: var(--cinder-space-2);
     inset-inline-start: var(--cinder-space-2);
-    z-index: 1;
-    border-radius: var(--cinder-radius-sm);
-    background: var(--cinder-surface-raised);
-    opacity: 0;
+  }
+
+  .cinder-grid-list__item:has(.cinder-grid-list__select):not(:has(> .cinder-grid-list__image))
+    > .cinder-grid-list__title {
+    padding-inline-start: calc(
+      var(--_cinder-grid-list-select-size) + var(--_cinder-grid-list-select-reach)
+    );
+    /* The line height the box centres on, written here so the two cannot drift apart. */
+    line-height: var(--cinder-leading-normal);
   }
 
   .cinder-grid-list__item:hover .cinder-grid-list__select,
@@ -178,7 +240,7 @@
     opacity: 1;
   }
 
-  @media (pointer: coarse) {
+  @media (any-pointer: coarse) {
     .cinder-grid-list__item .cinder-grid-list__select {
       opacity: 1;
     }
