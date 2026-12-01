@@ -1,5 +1,11 @@
 <script lang="ts">
-  import { Callout, Section, Stack, Text } from '@lostgradient/cinder';
+  import { Button, Callout, ConfirmDialog, Section, Stack, Text } from '@lostgradient/cinder';
+
+  const showOverlayControls = new URLSearchParams(globalThis.location.search).has(
+    'overlayControls',
+  );
+  let ordinaryDialogOpen = $state(false);
+  let pageDialogOpen = $state(false);
 </script>
 
 <Stack rhythm="page" data-testid="page-rhythm">
@@ -22,3 +28,25 @@
     </Section>
   </div>
 </Stack>
+
+{#if showOverlayControls}
+  <Button label="Open ordinary dialog" onclick={() => (ordinaryDialogOpen = true)} />
+  <Button label="Open page-rhythm dialog" onclick={() => (pageDialogOpen = true)} />
+  <Stack data-testid="ordinary-overlay-control">
+    <ConfirmDialog
+      bind:open={ordinaryDialogOpen}
+      title="Confirm change"
+      description="Continue with this change?"
+    />
+  </Stack>
+  <Stack rhythm="page" data-testid="page-overlay-control">
+    <dialog aria-label="Closed overlay">Closed overlay</dialog>
+    <Text data-testid="first-flow-block">First page block</Text>
+    <ConfirmDialog
+      bind:open={pageDialogOpen}
+      title="Confirm change"
+      description="Continue with this change?"
+    />
+    <Text data-testid="second-flow-block">Second page block</Text>
+  </Stack>
+{/if}
