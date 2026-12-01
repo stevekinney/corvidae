@@ -11,7 +11,7 @@
     id="live-toggle"
     bind:checked={enabled}
     label={below ? 'Email notifications for completed workflow runs' : 'Email notifications'}
-    description={below ? 'Send an email when a workflow run finishes.' : undefined}
+    {...below ? { description: 'Send an email when a workflow run finishes.' } : {}}
     descriptionPlacement={below ? 'below' : 'inline'}
     {disabled}
   />

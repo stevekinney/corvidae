@@ -20,16 +20,17 @@ for (const { width, hasTouch } of [
 
       const label = field.locator('.cinder-toggle-field__label');
       const description = field.locator('.cinder-toggle-field__description');
-      const gap = (await boxOf(description)).top - (await boxOf(label)).bottom;
+      const [descriptionBox, labelBox] = await Promise.all([boxOf(description), boxOf(label)]);
+      const gap = descriptionBox.top - labelBox.bottom;
       expect(Math.abs(gap - 4), 'gap between the label and description boxes').toBeLessThanOrEqual(
         1,
       );
 
-      const switchCenter = (await boxOf(control)).center;
-      const labelLineCenter = (await firstLineOf(label)).center;
-      expect(Math.abs(switchCenter - labelLineCenter), 'first-line alignment').toBeLessThanOrEqual(
-        ALIGNMENT_TOLERANCE,
-      );
+      const [switchBox, labelLine] = await Promise.all([boxOf(control), firstLineOf(label)]);
+      expect(
+        Math.abs(switchBox.center - labelLine.center),
+        'first-line alignment',
+      ).toBeLessThanOrEqual(ALIGNMENT_TOLERANCE);
     });
   });
 }
