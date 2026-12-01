@@ -7,7 +7,8 @@
   "useWhen": [
     "Showing supplementary navigation, filters, or settings that should slide in from a page edge.",
     "Presenting long-form content that benefits from a side panel without leaving the current view.",
-    "Presenting a focused task or set of actions that slides up from the bottom of the viewport on touch surfaces — use `placement=\"bottom\"`."
+    "Presenting a focused task or set of actions that slides up from the bottom of the viewport on touch surfaces — use `placement=\"bottom\"`.",
+    "Showing an identifier in a title snippet that emits phrasing content, with titleText supplying the plain text for labelling and the peek bar."
   ],
   "avoidWhen": [
     {

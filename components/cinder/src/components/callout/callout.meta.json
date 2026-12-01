@@ -7,7 +7,8 @@
   "useWhen": [
     "Drawing attention to tangential information nested inside prose, documentation, or article content.",
     "Calling out a tip, note, or caveat that belongs next to the content it qualifies.",
-    "Explaining a state in a quiet neutral note that is not a problem, with one link or button at its end."
+    "Explaining a state in a quiet neutral note that is not a problem, with one link or button at its end.",
+    "Showing an identifier in a title snippet that emits phrasing content, with titleText supplying the plain-text name unless an ARIA label is provided."
   ],
   "avoidWhen": [
     { "reason": "Announcing a transient or urgent status — use alert or banner instead." },

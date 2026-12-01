@@ -16,6 +16,8 @@ When `modal={false}`, Drawer renders an `<aside>` instead of a native dialog. Th
 | `header` only | A visually-hidden `<h2 class="cinder-sr-only">` rendered by the drawer |
 | `header` + `ariaLabelledby="some-id"` | The consumer-supplied id |
 
+A snippet `title` must emit phrasing content and requires `titleText`. The plain text names the default heading, supplies the text of the hidden heading when one is needed, and appears in the peek bar.
+
 **Consumer guideline**: If your custom `header` snippet renders its own visible heading, pass `ariaLabelledby` pointing to that heading's `id`. This ensures the accessible name matches what sighted users see and prevents a hidden duplicate being announced.
 
 ## Keyboard interactions
