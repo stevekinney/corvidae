@@ -720,6 +720,20 @@ test.describe('Health › Audit log on the sample world', () => {
           [...row.querySelectorAll('th, td')].map((cell) => ({
             text: cell.textContent?.trim() ?? '',
             truncates: cell.hasAttribute('data-cinder-truncate'),
+            // The cell's edges sit inside the visible box of the nearest ancestor that clips or
+            // scrolls sideways: a column scrolled out of view passes the width checks below, since
+            // nothing in it is cut, but the person cannot see it (COR-2843).
+            inView: (() => {
+              let container: Element | null = cell.parentElement;
+              while (container !== null) {
+                const { overflowX } = getComputedStyle(container);
+                if (overflowX !== 'visible') break;
+                container = container.parentElement;
+              }
+              const box = cell.getBoundingClientRect();
+              const view = (container ?? document.documentElement).getBoundingClientRect();
+              return box.left >= view.left - 1 && box.right <= view.right + 1;
+            })(),
             // The cell or anything in it (a clamped title, a one-line value) holds more than it shows.
             clipped: [cell, ...cell.querySelectorAll('*')].some(
               (element) =>
@@ -735,6 +749,7 @@ test.describe('Health › Audit log on the sample world', () => {
           expect(cell, `${String(width)}px: ${cell.text}`).toMatchObject({
             truncates: false,
             clipped: false,
+            inView: true,
           });
         }
       }

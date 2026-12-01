@@ -60,7 +60,11 @@
   import { queryAudit } from '../../lib/bureau-audit.ts';
   import { combinePages } from '../../lib/combine-pages.ts';
   import { faultErrorStateAdvice } from '../../lib/faults.ts';
-  import { compactViewport, phoneViewport } from '../../lib/phone-viewport.svelte.ts';
+  import {
+    COMPACT_BREAKPOINT,
+    compactViewport,
+    phoneViewport,
+  } from '../../lib/phone-viewport.svelte.ts';
   import { createBureauClient } from '../../lib/bureau-api.ts';
   import { queryKeys } from '../../lib/query.ts';
   import { router } from '../../lib/router.svelte.ts';
@@ -602,6 +606,7 @@
             {selectionLocation}
             bind:selectedKey
             pushBelow={PUSH_BELOW}
+            stackBelow={COMPACT_BREAKPOINT}
             storageKey="interborough-audit"
             defaultListWidth={LIST_PANE_WIDTH}
             maximumListWidth={LIST_PANE_MAXIMUM_WIDTH}
@@ -772,9 +777,10 @@
     min-inline-size: 0;
   }
 
+  /* No border here: the list and detail panels draw the box's hairline themselves, and a second
+   * one around them doubled it (COR-2843). */
   .ib-audit__frame :global(.ib-audit__layout) {
     min-inline-size: 0;
-    border: 1px solid var(--cinder-border-muted);
     border-radius: var(--cinder-radius-md);
     overflow: hidden;
   }
