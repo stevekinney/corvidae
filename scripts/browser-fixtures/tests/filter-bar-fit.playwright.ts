@@ -324,6 +324,10 @@ for (const pointer of [
         expect(buttonHeight).toBeGreaterThan(0);
 
         const measured = await bar.evaluate((root, selectors) => {
+          const halfTouchTarget = 22;
+          // Hit testing excludes the bottom and right edges. Probe one Chromium layout unit inside
+          // those edges and the exact inclusive top and left edges of the 44px target.
+          const lastInside = halfTouchTarget - 1 / 64;
           return Object.entries(selectors).flatMap(([kind, selector]) =>
             [...root.querySelectorAll<HTMLElement>(selector)].flatMap((control) => {
               const box = control.getBoundingClientRect();
@@ -348,13 +352,14 @@ for (const pointer of [
                       const targetBox = target.getBoundingClientRect();
                       const x = targetBox.left + targetBox.width / 2;
                       const y = targetBox.top + targetBox.height / 2;
-                      const top = document.elementFromPoint(x, y - 21.5);
-                      const bottom = document.elementFromPoint(x, y + 21.5);
+                      const top = document.elementFromPoint(x, y - halfTouchTarget);
+                      const bottom = document.elementFromPoint(x, y + lastInside);
                       return target.contains(top) && target.contains(bottom);
                     }),
                   wideEnough:
                     box.width >= 44 ||
-                    (reaches(centerX - 21, centerY) && reaches(centerX + 21, centerY)),
+                    (reaches(centerX - halfTouchTarget, centerY) &&
+                      reaches(centerX + lastInside, centerY)),
                 },
               ];
             }),
