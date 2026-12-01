@@ -1185,9 +1185,17 @@ test.describe('an open chat whose approval was denied with a note (18h)', () => 
     ).toHaveCount(0);
     // The reason is quoted once, in the receipt's body, with no Details to open first.
     await expect(denied.locator('.cinder-approval-card__decision-quote')).toContainText(NOTE);
+    await expect(denied.locator('.cinder-approval-card__result')).toContainText(
+      'No refund issued because approval stopped this call before execution.',
+    );
     await expect(
       conversationArea(page).locator('.chat-tool-call-item[data-cinder-tool-call-status="denied"]'),
-    ).toContainText('Denied');
+    ).toContainText('Asked to use Issue refund 4398');
+    await expect(
+      conversationArea(page).locator(
+        '.chat-tool-call-item[data-cinder-tool-call-status="denied"] svg',
+      ),
+    ).toHaveClass(/lucide-ban/);
     await expect(
       conversationArea(page).getByText(
         `You denied this refund and said: “${NOTE}” I haven’t issued it, and I’ll wait for the claim before trying again.`,

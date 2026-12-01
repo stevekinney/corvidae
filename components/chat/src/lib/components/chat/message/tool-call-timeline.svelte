@@ -14,6 +14,7 @@
   import type { Snippet } from 'svelte';
   import {
     Brain,
+    Ban,
     Check,
     Badge,
     CircleAlert,
@@ -512,7 +513,10 @@
       </span>
     {:else if status === 'succeeded' || status === 'approved' || status === 'answered'}
       <Check aria-hidden="true" />
-    {:else if status === 'failed' || status === 'denied' || status === 'expired'}
+    {:else if status === 'denied'}
+      <!-- A person stopped an approval before the call ran. This is deliberately not the failure X. -->
+      <Ban aria-hidden="true" />
+    {:else if status === 'failed' || status === 'expired'}
       <X aria-hidden="true" />
     {:else if status === 'waiting' || status === 'waiting-input'}
       <CircleAlert aria-hidden="true" />
@@ -695,12 +699,24 @@
             {#if row.deniedApproval}
               <div class="chat-tool-call-row chat-tool-call-row-summary">
                 {@render statusIcon(row.status, false)}
-                <code class="chat-tool-call-name">{row.pair.call.name}</code>
+                {#if row.presentation}
+                  <span class="chat-tool-call-label">{row.prose}</span>
+                  <code
+                    class="chat-tool-call-name"
+                    class:cinder-sr-only={restrained}
+                    aria-hidden={restrained ? 'true' : undefined}>{row.pair.call.name}</code
+                  >
+                {:else}
+                  <code class="chat-tool-call-name">{row.pair.call.name}</code>
+                {/if}
                 <span class="chat-tool-call-status"
                   >{#if restrained}<Badge variant={statusTone(row.status)} size="sm"
                       >{words.toolStatus(row.status)}</Badge
                     >{:else}{words.toolStatus(row.status)}{/if}</span
                 >
+                {#if row.duration !== undefined}
+                  <span class="chat-tool-call-duration">{writeDuration(row.duration)}</span>
+                {/if}
               </div>
             {:else}
               <button
