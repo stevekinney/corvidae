@@ -81,8 +81,14 @@ export interface DeliveryMergeObservation {
    * `provider-refused`: a fresh read of the provider showed the pending attempt did not land (the
    * prepared commit is not on `main`, or the pull request is still open at the reviewed head), so
    * a relaunch may attempt the same request again. Recorded with outcome `unresolved`.
+   *
+   * `pending-unreconciled` (COR-2929): the push outlived its deadline and the `ls-remote` read that
+   * followed did not show the prepared commit (or failed too). A client ended at its deadline can
+   * still land server-side, so no refusal is recorded; the next run reads `ls-remote` before any
+   * push. Recorded with outcome `unknown`.
    */
-  state: 'pending-provider-outcome' | 'provider-refused' | 'confirmed-merge';
+  state:
+    'pending-provider-outcome' | 'pending-unreconciled' | 'provider-refused' | 'confirmed-merge';
   branch?: string;
   pullRequest?: number;
 }
@@ -153,6 +159,7 @@ export function validateDeliveryMergeObservation(
     value.base !== request.base ||
     value.integrationTree !== request.integrationTree ||
     (value.state !== 'pending-provider-outcome' &&
+      value.state !== 'pending-unreconciled' &&
       value.state !== 'provider-refused' &&
       value.state !== 'confirmed-merge') ||
     (value.state === 'confirmed-merge' && !isCommit(value.mergeCommit)) ||

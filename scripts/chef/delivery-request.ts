@@ -129,6 +129,7 @@ import {
   UsageError,
   type Runner,
 } from './process-runner.ts';
+import { REMOTE_GIT_DEADLINE_MILLISECONDS } from './remote-git.ts';
 import { DEFAULT_CONFIGURATION_PATH, loadRepositoryConfig } from './repository-config.ts';
 import { resolveMainCheckout } from './repository-locations.ts';
 import { acceptSharedFailures, SharedFailureError, type SharedFailure } from './shared-failures.ts';
@@ -855,6 +856,7 @@ export async function prepare(
               branch: options.branch,
               repository,
               request: identity.requestKey,
+              warn: (message) => process.stderr.write(`warning: ${message}\n`),
             });
             if (
               git(runner, cwd, ['rev-parse', 'HEAD']) !== options.head ||
@@ -1090,7 +1092,14 @@ export async function check(
   if (route !== 'branch' && route !== 'pull-request')
     return ['the request has no coordinator approval binding, so deliver.ts refuses it'];
   const problems: string[] = [];
-  const fetched = runner(['git', 'fetch', 'origin', defaultBranch], { cwd });
+  const fetched = runner(['git', 'fetch', 'origin', defaultBranch], {
+    cwd,
+    timeoutMilliseconds: REMOTE_GIT_DEADLINE_MILLISECONDS,
+  });
+  if (fetched.timedOut === true)
+    return [
+      `git fetch origin ${defaultBranch} timed out after ${REMOTE_GIT_DEADLINE_MILLISECONDS} ms for head ${options.head ?? 'HEAD'}: the remote did not answer; the recorded evidence is unchanged, so retry once connectivity returns.`,
+    ];
   if (fetched.code !== 0)
     return [
       `git fetch origin ${defaultBranch} failed (exit ${fetched.code}): ${fetched.stderr.trim().split('\n')[0] ?? ''}`,
