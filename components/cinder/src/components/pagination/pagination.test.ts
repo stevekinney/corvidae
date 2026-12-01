@@ -374,3 +374,39 @@ describe('Pagination', () => {
     expect(pageButtons).toEqual(['1', '2', '3', '4', '5']);
   });
 });
+
+const css = await Bun.file(new URL('./pagination.css', import.meta.url)).text();
+
+describe('Pagination on a phone (COR-2921)', () => {
+  test('every mode renders the position label that replaces the page list in a narrow container', () => {
+    const numbered = render(Pagination, { props: { currentPage: 3, totalPages: 12 } });
+    const label = numbered.container.querySelector('.cinder-pagination__position');
+    expect(label?.textContent?.trim()).toBe('Page 3 of 12');
+    expect(label?.classList.contains('cinder-pagination__position--compact')).toBe(true);
+    numbered.unmount();
+
+    const callbacks = render(Pagination, {
+      props: { currentPage: 2, totalPages: 4, hasNextPage: true, onNext: () => {} },
+    });
+    expect(
+      callbacks.container.querySelector('.cinder-pagination__position')?.textContent?.trim(),
+    ).toBe('Page 2 of 4');
+  });
+
+  test('the compact label is hidden until the container query hides the page list', () => {
+    expect(css).toMatch(/\.cinder-pagination__position--compact\s*\{\s*display:\s*none;/u);
+    const query = css.slice(css.indexOf('@container cinder-pagination (max-width: 30rem)'));
+    expect(query).toMatch(/\.cinder-pagination__pages\s*\{\s*display:\s*none;/u);
+    expect(query).toMatch(/\.cinder-pagination__position--compact\s*\{\s*display:\s*block;/u);
+  });
+
+  test('a coarse pointer answers a press over 44 by 44 px through a pseudo-element', () => {
+    const start = css.indexOf('@media (pointer: coarse) {');
+    expect(start).toBeGreaterThan(-1);
+    const coarse = css.slice(start, css.indexOf('::after', start) + 400);
+    expect(coarse).toContain('inline-size: max(100%, var(--cinder-touch-target-min));');
+    expect(coarse).toContain('block-size: max(100%, var(--cinder-touch-target-min));');
+    // The painted face is untouched: its minimum size stays outside the coarse block.
+    expect(coarse).not.toContain('min-width');
+  });
+});
