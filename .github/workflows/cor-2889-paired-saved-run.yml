@@ -1,0 +1,17 @@
+name: COR-2889 paired saved-run rendered evidence
+on:
+  push:
+    branches: [yes-chef/cor-2889-saved-run-pair-af96e2b46b]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  render:
+    uses: ./.github/workflows/design-review-capture.yml
+    with:
+      base_ref: d606014bf2e3a5cc014e4c7176dd0a8728b15651
+      ref: af96e2b46b6e1548c2f2705f169237b0e893ea75
+      archived_source: true
+      specification: workflow-detail-states.spec.ts
+      scheme: both
+      data: showcase
