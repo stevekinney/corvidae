@@ -12,7 +12,7 @@
  */
 import { stubPrototypeMethod } from '@lostgradient/testing';
 import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/svelte';
-import { afterEach, describe, expect, mock, test } from 'bun:test';
+import { afterEach, describe, expect, jest, mock, test } from 'bun:test';
 import { flushSync, tick } from 'svelte';
 
 import { AGENT_PAGE_COPY } from '../../app/copy/agents.ts';
@@ -35,6 +35,7 @@ import { excerpt } from './memory-presentation.ts';
 
 let stub: BureauStub | undefined;
 afterEach(() => {
+  jest.useRealTimers();
   cleanup();
   stub?.restore();
   stub = undefined;
@@ -1269,7 +1270,7 @@ describe('forgetting a memory', () => {
     await waitFor(() => expect(detail.querySelector('[data-memory-detail]')).not.toBeNull());
 
     await fireEvent.click(
-      within(detail).getByRole('button', { name: MEMORY_COPY.forget.iconLabel }),
+      await within(detail).findByRole('button', { name: MEMORY_COPY.forget.iconLabel }),
     );
 
     await waitFor(() => expect(router.search.get('selected')).toBe(AISLE.id));
@@ -3235,6 +3236,54 @@ describe('a fault the list or search met', () => {
       expect(within(list).queryByRole('status', { name: MEMORY_COPY.loading })).not.toBeNull(),
     );
     expect(rowOf(view, AISLE.id).textContent).toContain(MEMORY_COPY.pinnedNote);
+  });
+
+  test('keeps Memory live through a delayed first list read, cancels its stale result, and can recover', async () => {
+    jest.useFakeTimers();
+    let resolveFirstList: ((value: { memories: unknown[]; nextOffset: null }) => void) | undefined;
+    let reads = 0;
+    bureau({
+      'bureau.memory.list': () => {
+        reads += 1;
+        if (reads === 1) {
+          return new Promise((resolve) => {
+            resolveFirstList = resolve;
+          });
+        }
+        return { memories: [AISLE], nextOffset: null };
+      },
+    });
+    const view = open();
+    const list = view.getByRole('region', { name: MEMORY_COPY.listLabel });
+    const detail = view.getByRole('region', { name: MEMORY_COPY.detail.heading });
+
+    // The page frame and Memory controls stay mounted, and a fast list read draws no indicator.
+    expect(
+      view.getByRole('heading', { name: MEMORY_COPY.heading.title(AGENT_NAME) }),
+    ).not.toBeNull();
+    expect(list.querySelector('.cinder-skeleton-row')).toBeNull();
+    jest.advanceTimersByTime(300);
+    flushSync();
+    expect(list.querySelectorAll('.cinder-skeleton-row')).toHaveLength(5);
+    expect(detail.querySelector('.cinder-list-detail__loading-detail')).not.toBeNull();
+    expect(list.querySelector('[role="status"]')?.textContent).toContain(MEMORY_COPY.loading);
+
+    jest.advanceTimersByTime(9_700);
+    flushSync();
+    expect(view.queryByRole('button', { name: 'Cancel' })).not.toBeNull();
+    await fireEvent.click(view.getByRole('button', { name: 'Cancel' }));
+    flushSync();
+
+    // A result from the abandoned read cannot turn the tab into a false empty state.
+    resolveFirstList?.({ memories: [], nextOffset: null });
+    await tick();
+    expect(
+      view.getByRole('heading', { level: 2, name: AGENT_PAGE_COPY.tabState.failedTitle }),
+    ).not.toBeNull();
+    expect(view.queryByText(MEMORY_COPY.nothing.title)).toBeNull();
+
+    await fireEvent.click(view.getByRole('button', { name: RETRY_LABEL }));
+    expect(await view.findByText(AISLE.content)).not.toBeNull();
   });
 
   test('says no memory matches while a memory is open, and does not count the open memory as a match', async () => {

@@ -43,7 +43,7 @@
     type ListDetailSelectionChange,
   } from '@lostgradient/cinder';
   import { Brain, ChevronLeft, ChevronRight, Download, Plus, ShieldAlert } from '@lucide/svelte';
-  import { createInfiniteQuery, createQuery } from '@tanstack/svelte-query';
+  import { createInfiniteQuery, createQuery, useQueryClient } from '@tanstack/svelte-query';
 
   import { AGENT_PAGE_COPY } from '../../app/copy/agents.ts';
   import { MEMORY_COPY } from '../../app/copy/memory.ts';
@@ -86,6 +86,7 @@
   /** The one item of the entry's own list, which is not an item of the memory list. */
   const QUARANTINED_ENTRY = '__quarantined-memories__';
   const agentId = untrack(() => router.current.params['agent'] ?? '');
+  const queryClient = useQueryClient();
   // Only the trusted host directory knows whether another eligible owner exists; an absent answer
   // is not enough to invite a share that the Bureau may refuse.
   const principal = hasPrincipalStore() ? getPrincipalStore() : undefined;
@@ -222,14 +223,19 @@
         : applied === '' && listing.isFetchNextPageError),
   );
   const activeFault = $derived(memoryFaultOf(active.error));
+  let firstReadCanceled = $state(false);
   const activeError = $derived(
-    activeFailed && !(quarantinedView && activeFault.kind === 'forbidden')
-      ? (active.error ?? new Error(MEMORY_COPY.listFailed))
-      : null,
+    firstReadCanceled
+      ? new Error('Memory list read was canceled.')
+      : activeFailed && !(quarantinedView && activeFault.kind === 'forbidden')
+        ? (active.error ?? new Error(MEMORY_COPY.listFailed))
+        : null,
   );
   // Once the initial list has arrived, a different scope owns only the results region. Keep the
   // tab frame and its controls mounted while that request reads.
-  const framePending = $derived(active.isPending && listing.data === undefined);
+  const framePending = $derived(
+    !firstReadCanceled && active.isPending && listing.data === undefined,
+  );
   // A failed search has no result timestamp of its own. Its retained list is the data shown under
   // the stale banner, so preserve that timestamp instead.
   const activeUpdatedAt = $derived(active.dataUpdatedAt || listing.dataUpdatedAt);
@@ -369,6 +375,18 @@
     writerFilter = 'all';
   }
 
+  /** Stops the first Memory read and prevents its abandoned result from replacing the recovery state. */
+  function cancelFirstRead(): void {
+    firstReadCanceled = true;
+    void queryClient.cancelQueries({ queryKey: queryKeys.memory.all(agentId) });
+  }
+
+  /** Restarts a first read after it was canceled or failed. */
+  function readAgain(): void {
+    firstReadCanceled = false;
+    void active.refetch();
+  }
+
   /** The tab's address in the quarantined view or out of it, with the memory `id` open when one is named. */
   function viewPath(into: boolean, id?: string): string {
     return agentMemoryPath(agentId, id, into ? QUARANTINED_VIEW : undefined);
@@ -500,10 +518,10 @@
 <AgentTabState
   tab={AGENT_PAGE_COPY.tabs.memory}
   shape="rows"
-  pending={framePending}
+  pending={false}
   error={activeError}
   updatedAt={activeUpdatedAt}
-  onRetry={() => void active.refetch()}
+  onRetry={readAgain}
   forbiddenDescription={!quarantinedView &&
   applied === '' &&
   listing.data === undefined &&
@@ -714,6 +732,9 @@
     <div class="ib-memory__frame" data-shortcut-region="list-detail">
       <ListDetail
         {items}
+        loading={framePending}
+        loadingLabel={MEMORY_COPY.loading}
+        onLoadingCancel={cancelFirstRead}
         {...showEntry ? { listFooter: quarantinedEntry } : {}}
         key={(row: ListRow) => row.id}
         label={MEMORY_COPY.listLabel}
