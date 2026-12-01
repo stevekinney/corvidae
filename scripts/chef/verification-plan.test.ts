@@ -990,6 +990,204 @@ test('keeps existing copy members shared through sibling copy imports', () => {
   ]);
 });
 
+describe('visual scope of a literal nested copy replacement (COR-2979)', () => {
+  const app = 'applications/interborough/src';
+  const copy = `${app}/app/copy/agents.ts`;
+  const routesFile = `${app}/app/routes.ts`;
+  const picker = `${app}/routes/agent-editor/agent-editor-tool-picker.svelte`;
+  const editor = `${app}/routes/agent-editor/agent-editor-page.svelte`;
+  const frame = `${app}/app/view-frame.svelte`;
+  const specifications = {
+    owner: 'applications/interborough/tests/e2e/24-define-agents.spec.ts',
+    consumer: 'applications/interborough/tests/e2e/agent-editor.spec.ts',
+    home: 'applications/interborough/tests/e2e/home.spec.ts',
+    hooks: 'applications/interborough/tests/e2e/hooks.spec.ts',
+    health: 'applications/interborough/tests/e2e/health-storage.spec.ts',
+    goals: 'applications/interborough/tests/e2e/goals.spec.ts',
+  };
+  const before = `export const AGENT_PAGE_COPY = { title: 'Agents' };
+export const AGENT_EDITOR_COPY = {
+  newAction: 'New agent',
+  toolPicker: {
+    title: 'Add tools',
+    done: 'Done',
+    searchLabel: 'Search tools',
+    searchPlaceholder: 'Search by name, description or source',
+    resultCount: (count: number): string => (count === 1 ? '1 tool' : \`\${String(count)} tools\`),
+  },
+} as const;
+`;
+  const after = before
+    .replace("title: 'Add tools',", "title: 'Add tools and skills',")
+    .replace("searchLabel: 'Search tools',", "searchLabel: 'Search tools and skills',")
+    .replace("'Search by name, description or source'", "'Search tools and skills'");
+  const baseSources = (): Map<string, string> =>
+    new Map([
+      [
+        routesFile,
+        `import { AGENT_PAGE_COPY } from './copy/agents.ts';
+export const CRUMB = AGENT_PAGE_COPY.title;
+const agentEditor = () => import('../routes/agent-editor/index.svelte');
+const goalPage = () => import('../routes/goals/index.svelte');
+export const routes = [
+  {
+    pattern: '/agents/new',
+    view: 'agent-editor',
+    load: agentEditor,
+  },
+  {
+    pattern: '/agents/:agent/edit',
+    view: 'agent-editor',
+    load: agentEditor,
+  },
+  {
+    pattern: '/goals',
+    load: goalPage,
+  },
+  { pattern: '/hooks', load: () => import('../routes/hooks/index.svelte') },
+  { pattern: '/', load: () => import('../routes/home/index.svelte') },
+  { pattern: '/health/storage', load: () => import('../routes/health/storage.svelte') },
+];`,
+      ],
+      [copy, after],
+      [
+        frame,
+        "<script>import { AGENT_EDITOR_COPY, AGENTS_COPY } from './copy/agents.ts';</script>{AGENT_EDITOR_COPY.newAction}",
+      ],
+      [
+        picker,
+        "<script>import { AGENT_EDITOR_COPY } from '../../app/copy/agents.ts'; const copy = AGENT_EDITOR_COPY.toolPicker;</script>{copy.title}",
+      ],
+      [
+        editor,
+        "<script>import { AGENT_EDITOR_COPY } from '../../app/copy/agents.ts';</script>{AGENT_EDITOR_COPY.newAction}",
+      ],
+      [specifications.owner, "captureForDesignReview(page, { route: '/agents/new' })"],
+      [specifications.consumer, "captureForDesignReview(page, { route: '/agents/:agent/edit' })"],
+      [specifications.home, "captureForDesignReview(page, { route: '/' })"],
+      [specifications.hooks, "captureForDesignReview(page, { route: '/hooks' })"],
+      [specifications.health, "captureForDesignReview(page, { route: '/health/storage' })"],
+      [specifications.goals, "captureForDesignReview(page, { route: '/goals' })"],
+    ]);
+  const plan = (
+    changed: readonly string[],
+    sources: Map<string, string>,
+    previous: string | undefined = before,
+  ) =>
+    computeVisualEvidencePlan(changed, {
+      paths: new Set(sources.keys()),
+      knownSlugs: new Set(),
+      read: (path) => sources.get(path),
+      readPrevious: (path) => (path === copy ? previous : undefined),
+      selectUnitTests: () => [],
+    });
+  const names = (result: ReturnType<typeof plan>) =>
+    result.comparisons.map(({ specification }) => specification.split('/').at(-1)).toSorted();
+
+  test('narrows the pinned picker replacement to the picker and its proven consumers', () => {
+    const result = plan([copy, picker, specifications.owner], baseSources());
+    expect(result.comparisons).toEqual([
+      { specification: 'tests/e2e/24-define-agents.spec.ts', reason: 'changed-capture' },
+      { specification: 'tests/e2e/agent-editor.spec.ts', reason: 'route-consumer' },
+    ]);
+    // The reviewer still confirms the owning capture shows the replaced copy.
+    expect(result.review_paths).toContain(copy);
+    expect(names(result)).not.toContain('home.spec.ts');
+    expect(names(result)).not.toContain('hooks.spec.ts');
+    expect(names(result)).not.toContain('health-storage.spec.ts');
+  });
+
+  test('keeps every route that reads a replaced member', () => {
+    const sources = baseSources();
+    sources.set(
+      `${app}/routes/goals/goal-create.svelte`,
+      "<script>import { AGENT_EDITOR_COPY } from '../../app/copy/agents.ts';</script>{AGENT_EDITOR_COPY['toolPicker'].title}",
+    );
+    expect(names(plan([copy, specifications.owner], sources))).toEqual([
+      '24-define-agents.spec.ts',
+      'agent-editor.spec.ts',
+      'goals.spec.ts',
+    ]);
+  });
+
+  test.each([
+    [
+      'a shell consumer of a replaced member',
+      (sources: Map<string, string>) =>
+        sources.set(
+          frame,
+          "<script>import { AGENT_EDITOR_COPY } from './copy/agents.ts';</script>{AGENT_EDITOR_COPY.toolPicker.title}",
+        ),
+    ],
+    [
+      'an unresolved computed access',
+      (sources: Map<string, string>) =>
+        sources.set(
+          frame,
+          "import { AGENT_EDITOR_COPY } from './copy/agents.ts'; AGENT_EDITOR_COPY[key]",
+        ),
+    ],
+    [
+      'a destructured parent object',
+      (sources: Map<string, string>) =>
+        sources.set(
+          frame,
+          "import { AGENT_EDITOR_COPY } from './copy/agents.ts'; const { toolPicker } = AGENT_EDITOR_COPY;",
+        ),
+    ],
+    [
+      'a namespace import',
+      (sources: Map<string, string>) =>
+        sources.set(frame, "import * as agents from './copy/agents.ts'; agents.AGENT_EDITOR_COPY"),
+    ],
+    [
+      'another export of the module built from the member',
+      (sources: Map<string, string>) =>
+        sources.set(
+          copy,
+          `${after}export const MIRROR = { title: AGENT_EDITOR_COPY.toolPicker.title };\n`,
+        ),
+    ],
+  ])('retains conservative coverage for %s', (_name, mutate) => {
+    const sources = baseSources();
+    mutate(sources);
+    // A module that mirrors the member carries the same unchanged line on both sides.
+    const mirror = 'export const MIRROR = { title: AGENT_EDITOR_COPY.toolPicker.title };\n';
+    const previous = sources.get(copy)?.endsWith(mirror) ? `${before}${mirror}` : before;
+    const result = plan([copy, specifications.owner], sources, previous);
+    expect(result.comparisons).toContainEqual({
+      specification: 'tests/e2e/hooks.spec.ts',
+      reason: 'shared-interface',
+    });
+  });
+
+  test('a change beyond literal text keeps the whole module shared', () => {
+    const sources = baseSources();
+    sources.set(copy, after.replace("'1 tool'", "'one tool'").replace('count === 1', 'count <= 1'));
+    expect(
+      plan([copy, specifications.owner], sources).comparisons.map((entry) => entry.reason),
+    ).toContain('shared-interface');
+  });
+
+  test('narrows a replaced top-level literal the same way as a nested one', () => {
+    const sources = baseSources();
+    sources.set(copy, after.replace("'Agents'", "'All agents'"));
+    // AGENT_PAGE_COPY is read only by the route table, which is part of the shell.
+    expect(names(plan([copy, specifications.owner], sources))).toContain('hooks.spec.ts');
+  });
+
+  test('the plan output names each visual spec with its reason', () => {
+    const result = plan([copy, specifications.owner], baseSources());
+    const lines = result.comparisons.map(
+      ({ specification, reason }) => `${specification} (${reason})`,
+    );
+    expect(lines).toEqual([
+      'tests/e2e/24-define-agents.spec.ts (changed-capture)',
+      'tests/e2e/agent-editor.spec.ts (route-consumer)',
+    ]);
+  });
+});
+
 test('finds a copy module’s actual route when its name differs from the route directory', () => {
   const copy = 'applications/interborough/src/app/copy/memory.ts';
   const memory = 'applications/interborough/tests/e2e/memory.spec.ts';
