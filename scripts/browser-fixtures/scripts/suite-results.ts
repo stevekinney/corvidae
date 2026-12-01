@@ -18,7 +18,7 @@
 export const CONTAINER_RESULTS_PATH = '/out/results.json';
 export const RESULTS_FILE_NAME = 'results.json';
 
-export type FailedTest = {
+type FailedTest = {
   /** `file › describe › test`, the stable identity used to compare runs. */
   title: string;
   file: string;
@@ -204,7 +204,7 @@ export const TERMINAL_SCOPE_GUARD_TITLE =
   'the screenshot scope includes the terminal, so every cell captures an image';
 
 /** Whether a failure is the terminal scope guard: its file and its exact, top-level title. */
-export function isTerminalScopeGuard(failure: Pick<FailedTest, 'file' | 'title'>): boolean {
+function isTerminalScopeGuard(failure: Pick<FailedTest, 'file' | 'title'>): boolean {
   return (
     failure.file === TERMINAL_SCOPE_GUARD_FILE &&
     failure.title === `${TERMINAL_SCOPE_GUARD_FILE} › ${TERMINAL_SCOPE_GUARD_TITLE}`

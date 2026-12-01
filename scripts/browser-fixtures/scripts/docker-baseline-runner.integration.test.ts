@@ -200,7 +200,9 @@ describe('lockfile pins', () => {
   });
 
   it('forces only better-sqlite3 for the hosted native build witness', () => {
-    expect(nativeBuildEnvironment(true)).toEqual({ npm_config_build_from_source: 'better-sqlite3' });
+    expect(nativeBuildEnvironment(true)).toEqual({
+      npm_config_build_from_source: 'better-sqlite3',
+    });
     expect(nativeBuildEnvironment(false)).toEqual({});
   });
 });
