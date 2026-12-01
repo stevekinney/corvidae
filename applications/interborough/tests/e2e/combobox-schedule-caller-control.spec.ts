@@ -17,7 +17,7 @@ test('record the existing Schedule Workflow picker with no code face', async ({ 
   await page.evaluate(() => document.fonts.ready);
   const closed = await picker.evaluate((trigger) => {
     const placeholder = trigger.querySelector<HTMLElement>('.cinder-combobox__trigger-value');
-    const chevron = trigger.querySelector('.cinder-combobox__chevron');
+    const chevron = trigger.parentElement?.querySelector('.cinder-combobox__chevron');
     if (!placeholder || !chevron) throw new Error('Missing Schedule Workflow picker parts');
     const range = document.createRange();
     range.selectNodeContents(placeholder);
@@ -61,5 +61,6 @@ test('record the existing Schedule Workflow picker with no code face', async ({ 
     body: await page.screenshot({ animations: 'disabled' }),
     contentType: 'image/png',
   });
-  console.log('COR-2805 Schedule caller control ' + JSON.stringify({ closed, open }));
+  console.log('COR-2805 closed Schedule picker ' + JSON.stringify(closed));
+  console.log('COR-2805 open Schedule picker ' + JSON.stringify(open));
 });
