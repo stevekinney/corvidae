@@ -58,7 +58,9 @@ The focus ring uses `outline: var(--cinder-ring-width) solid ButtonText` under `
 
 `soft` and `soft-danger` variants add `border: 1px solid ButtonBorder` under forced-colors so they remain visually distinct. Verify in Windows High Contrast emulator before shipping.
 
-## Toggle buttons
+## Current and toggle buttons
+
+Use `aria-current="true"` for the item that is current in a set. The secondary, soft, and ghost faces keep the current tint on hover and draw a ring on keyboard focus. Under forced colors, the current face gets a `ButtonBorder` edge. Use `aria-pressed` for a toggle's on or off state. If both attributes are true, the pressed face takes precedence.
 
 A button that is a toggle carries `aria-pressed="true"` or `"false"` and keeps the same accessible name in both states. While pressed, every variant except `primary` and `danger` (already filled) takes the filled accent face with the accent contrast color. The focus ring keeps the page-coloured gap that filled faces get, and under forced colors the pressed face is `Highlight` on `HighlightText` with a `ButtonBorder` border. The state is not signaled by color alone for assistive technology: `aria-pressed` is what it reads. A disabled pressed button keeps its disabled look.
 
