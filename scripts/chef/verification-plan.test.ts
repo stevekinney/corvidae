@@ -713,6 +713,69 @@ test('requires a review witness for a registered route with an unresolved captur
   });
 });
 
+test('requires an independent witness for a named shared route loader', () => {
+  const detail = 'applications/interborough/src/routes/agents/agent-detail.svelte';
+  const list = 'applications/interborough/tests/e2e/agents-list.spec.ts';
+  const sources = new Map([
+    [
+      'applications/interborough/src/app/routes.ts',
+      `const agentPage = () => import('../routes/agents/agent-detail.svelte');
+      export const routes = [
+        {
+          pattern: '/agents',
+          load: () => import('../routes/agents/agent-list.svelte'),
+        },
+        {
+          pattern: '/agents/:agent',
+          load: agentPage,
+        },
+      ];`,
+    ],
+    [list, "captureForDesignReview(page, { route: '/agents' })"],
+  ]);
+  expect(
+    computeVisualEvidencePlan([detail], {
+      paths: new Set(sources.keys()),
+      knownSlugs: new Set(),
+      read: (path) => sources.get(path),
+      selectUnitTests: () => [],
+    }),
+  ).toEqual({
+    comparisons: [{ specification: 'tests/e2e/agents-list.spec.ts', reason: 'route-consumer' }],
+    review_paths: [detail],
+  });
+});
+
+test('keeps an agent-memory leaf on its own direct route beside a named shared loader', () => {
+  const memory = 'applications/interborough/src/routes/agents/agent-memory.svelte';
+  const memoryCapture = 'applications/interborough/tests/e2e/memory.spec.ts';
+  const sources = new Map([
+    [
+      'applications/interborough/src/app/routes.ts',
+      `const agentPage = () => import('../routes/agents/agent-detail.svelte');
+      export const routes = [
+        {
+          pattern: '/agents/:agent',
+          load: agentPage,
+        },
+        {
+          pattern: '/agents/:agent/memory',
+          load: () => import('../routes/agents/agent-memory.svelte'),
+        },
+      ];`,
+    ],
+    [memoryCapture, "captureForDesignReview(page, { route: '/agents/:agent/memory' })"],
+  ]);
+  expect(
+    computeVisualEvidencePlan([memory], {
+      paths: new Set(sources.keys()),
+      knownSlugs: new Set(),
+      read: (path) => sources.get(path),
+      selectUnitTests: () => [],
+    }).comparisons,
+  ).toEqual([{ specification: 'tests/e2e/memory.spec.ts', reason: 'route-consumer' }]);
+});
+
 test('requires review witnesses for component interfaces only', () => {
   const chat = 'components/chat/src/lib/components/chat/chat.css';
   const editor = 'components/editor/src/editor.svelte';

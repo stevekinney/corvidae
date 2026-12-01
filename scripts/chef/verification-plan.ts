@@ -534,6 +534,41 @@ function routeEntries(source: string): RouteEntry[] {
   return entries;
 }
 
+function namedRouteLoaderPaths(source: string): Set<string> {
+  const parsed = ts.createSourceFile(ROUTES_FILE, source, ts.ScriptTarget.Latest, true);
+  const loaders = new Map<string, string>();
+  for (const statement of parsed.statements) {
+    if (!ts.isVariableStatement(statement)) continue;
+    for (const declaration of statement.declarationList.declarations) {
+      if (
+        !ts.isIdentifier(declaration.name) ||
+        declaration.initializer === undefined ||
+        !ts.isArrowFunction(declaration.initializer)
+      )
+        continue;
+      const body = declaration.initializer.body;
+      if (!ts.isCallExpression(body) || body.expression.kind !== ts.SyntaxKind.ImportKeyword)
+        continue;
+      const [specifier] = body.arguments;
+      if (specifier === undefined || !ts.isStringLiteral(specifier)) continue;
+      const path = relativeImportPath(ROUTES_FILE, specifier.text);
+      if (path !== undefined) loaders.set(declaration.name.text, path);
+    }
+  }
+  const paths = new Set<string>();
+  const visit = (node: ts.Node): void => {
+    if (ts.isPropertyAssignment(node) && ts.isIdentifier(node.name) && node.name.text === 'load') {
+      if (ts.isIdentifier(node.initializer)) {
+        const path = loaders.get(node.initializer.text);
+        if (path !== undefined) paths.add(path);
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  ts.forEachChild(parsed, visit);
+  return paths;
+}
+
 /** A pattern's literal prefix: `/chats/:chat` is `/chats/`. */
 function staticPrefix(pattern: string): string {
   const colon = pattern.indexOf(':');
@@ -758,7 +793,9 @@ export function computeVisualEvidencePlan(
   const whole = wholeSuiteMatches(interboroughPaths).some(({ rule }) =>
     rule.includes('Interborough'),
   );
-  const entries = routeEntries(context.read(ROUTES_FILE) ?? '');
+  const routesSource = context.read(ROUTES_FILE) ?? '';
+  const entries = routeEntries(routesSource);
+  const namedLoaders = namedRouteLoaderPaths(routesSource);
   const copyDirectories = new Map<string, string>();
   const sharedShell = changed.some((path) => {
     if (path === 'applications/interborough/src/styles/app.css') return true;
@@ -801,6 +838,7 @@ export function computeVisualEvidencePlan(
   const requiredPatterns = new Map<string, Set<string>>();
   for (const path of changed) {
     if (!path.startsWith('applications/interborough/src/') || TEST_FILE.test(path)) continue;
+    if (namedLoaders.has(path)) reviewPaths.add(path);
     const directory = path.startsWith(INTERBOROUGH_ROUTES)
       ? path.slice(INTERBOROUGH_ROUTES.length).split('/')[0]
       : (copyDirectories.get(path) ??
