@@ -55,3 +55,37 @@ describe('generateWorkflowId', () => {
     engine[Symbol.dispose]();
   });
 });
+
+/** An engine whose `hold` workflow waits for a `release` signal, so its run stays live. */
+function holdingEngine(generateWorkflowId?: () => string): Engine {
+  const engine = new Engine({
+    storage: new MemoryStorage(),
+    ...(generateWorkflowId === undefined ? {} : { generateWorkflowId }),
+  });
+  const echo = defineWorkflow({ name: 'echo' }).execute(async function* (
+    _ctx: WorkflowContext,
+    input: unknown,
+  ) {
+    return input;
+  });
+  const hold = defineWorkflow({ name: 'hold' }).execute(async function* (ctx: WorkflowContext) {
+    return yield* ctx.waitForSignal<string>('release');
+  });
+  (engine.register as (workflow: typeof echo) => unknown)(echo);
+  (engine.register as (workflow: typeof hold) => unknown)(hold);
+  return engine;
+}
+
+describe('generateWorkflowId names run-now and queued schedule runs', () => {
+  it('uses the generator for a run-now start and for the run it queues behind it', async () => {
+    let count = 0;
+    const engine = holdingEngine(() => `run-${String(++count)}`);
+    await engine.schedule('hold', null, '0 9 * * *', { id: 'daily', overlap: 'queue' });
+    const first = await engine.triggerSchedule('daily');
+    await settleInlineLaunches();
+    const second = await engine.triggerSchedule('daily');
+    expect(first).toEqual({ outcome: 'started', workflowId: 'run-1' });
+    expect(second).toEqual({ outcome: 'queued', workflowId: 'run-2' });
+    engine[Symbol.dispose]();
+  });
+});

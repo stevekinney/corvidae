@@ -12,6 +12,7 @@ import {
   type ScheduleTriggerResult,
   type ScheduleUnskipOptions,
 } from '../types.ts';
+import { mintWorkflowId } from '../workflow-identifiers.ts';
 import type { EngineInternals } from './internals.ts';
 import { startUnderScheduleRead } from './schedule-conditioned-start.ts';
 import { resolveEffectiveScheduleFireAt } from './schedule-jitter.ts';
@@ -320,7 +321,7 @@ async function startOwnRun(
     await callbacks.cancelWorkflow(current);
     state = clearScheduleCurrentWorkflow(state);
   }
-  const workflowId = crypto.randomUUID();
+  const workflowId = mintWorkflowId(internals.options.generateWorkflowId);
   const after = state.overlap === 'allow' ? state : { ...state, currentWorkflowId: workflowId };
   const started = await startRecorded(internals, callbacks, state, after, basis.bytes, {
     workflowId,
@@ -336,7 +337,7 @@ async function recordBlockedRun(
 ): Promise<ScheduleTriggerResult | null> {
   const now = internals.options.getNow();
   if (state.overlap === 'queue') {
-    const workflowId = crypto.randomUUID();
+    const workflowId = mintWorkflowId(internals.options.generateWorkflowId);
     const after: ScheduleState = {
       ...state,
       queuedRuns: [...state.queuedRuns, { workflowId, queuedAt: now, manual: true }],
