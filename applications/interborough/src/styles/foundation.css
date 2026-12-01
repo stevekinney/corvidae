@@ -173,8 +173,7 @@
   flex-direction: column;
 }
 
-.weft-shell-sidebar
-  .cinder-sidebar__nav:has(> .weft-shell-side-navigation > .cinder-side-navigation__brand) {
+.weft-shell-sidebar--expanded .cinder-sidebar__nav {
   padding-block-start: 0;
 }
 
