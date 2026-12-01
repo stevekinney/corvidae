@@ -143,6 +143,7 @@ export const appFixtureDeclarations = {
   'diff-statistics': ['assertion'],
   divider: ['assertion'],
   'video-player': ['assertion'],
+  'video-thumbnail': ['assertion'],
   'audio-player': ['assertion'],
   text: ['assertion'],
   drawer: ['assertion'],
