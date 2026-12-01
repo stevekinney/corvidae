@@ -152,22 +152,6 @@
     border: none;
     /* The padding box's corners are the track's radius plus the padding, so the painted
      * (content-box) track keeps a full pill end on each side. */
-    border-start-start-radius: calc(
-        var(--cinder-toggle-height, 1.125rem) / 2 + var(--_cinder-toggle-pad-inline-start)
-      )
-      calc(var(--cinder-toggle-height, 1.125rem) / 2 + var(--_cinder-toggle-pad-block));
-    border-end-start-radius: calc(
-        var(--cinder-toggle-height, 1.125rem) / 2 + var(--_cinder-toggle-pad-inline-start)
-      )
-      calc(var(--cinder-toggle-height, 1.125rem) / 2 + var(--_cinder-toggle-pad-block));
-    border-start-end-radius: calc(
-        var(--cinder-toggle-height, 1.125rem) / 2 + var(--_cinder-toggle-pad-inline-end)
-      )
-      calc(var(--cinder-toggle-height, 1.125rem) / 2 + var(--_cinder-toggle-pad-block));
-    border-end-end-radius: calc(
-        var(--cinder-toggle-height, 1.125rem) / 2 + var(--_cinder-toggle-pad-inline-end)
-      )
-      calc(var(--cinder-toggle-height, 1.125rem) / 2 + var(--_cinder-toggle-pad-block));
     cursor: pointer;
     vertical-align: middle;
 
@@ -180,6 +164,50 @@
     transition:
       background-color var(--cinder-duration-fast, 150ms) var(--cinder-ease-standard, ease),
       box-shadow var(--cinder-duration-fast, 150ms) var(--cinder-ease-standard, ease);
+  }
+
+  .cinder-toggle:where(
+    :not([dir='rtl'], [dir='rtl'] *),
+    [dir='rtl'] [dir='ltr'],
+    [dir='rtl'] [dir='ltr'] *
+  ) {
+    border-top-left-radius: calc(
+        var(--cinder-toggle-height, 1.125rem) / 2 + var(--_cinder-toggle-pad-inline-start)
+      )
+      calc(var(--cinder-toggle-height, 1.125rem) / 2 + var(--_cinder-toggle-pad-block));
+    border-bottom-left-radius: calc(
+        var(--cinder-toggle-height, 1.125rem) / 2 + var(--_cinder-toggle-pad-inline-start)
+      )
+      calc(var(--cinder-toggle-height, 1.125rem) / 2 + var(--_cinder-toggle-pad-block));
+    border-top-right-radius: calc(
+        var(--cinder-toggle-height, 1.125rem) / 2 + var(--_cinder-toggle-pad-inline-end)
+      )
+      calc(var(--cinder-toggle-height, 1.125rem) / 2 + var(--_cinder-toggle-pad-block));
+    border-bottom-right-radius: calc(
+        var(--cinder-toggle-height, 1.125rem) / 2 + var(--_cinder-toggle-pad-inline-end)
+      )
+      calc(var(--cinder-toggle-height, 1.125rem) / 2 + var(--_cinder-toggle-pad-block));
+  }
+
+  .cinder-toggle:where(
+    :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+  ) {
+    border-top-right-radius: calc(
+        var(--cinder-toggle-height, 1.125rem) / 2 + var(--_cinder-toggle-pad-inline-start)
+      )
+      calc(var(--cinder-toggle-height, 1.125rem) / 2 + var(--_cinder-toggle-pad-block));
+    border-bottom-right-radius: calc(
+        var(--cinder-toggle-height, 1.125rem) / 2 + var(--_cinder-toggle-pad-inline-start)
+      )
+      calc(var(--cinder-toggle-height, 1.125rem) / 2 + var(--_cinder-toggle-pad-block));
+    border-top-left-radius: calc(
+        var(--cinder-toggle-height, 1.125rem) / 2 + var(--_cinder-toggle-pad-inline-end)
+      )
+      calc(var(--cinder-toggle-height, 1.125rem) / 2 + var(--_cinder-toggle-pad-block));
+    border-bottom-left-radius: calc(
+        var(--cinder-toggle-height, 1.125rem) / 2 + var(--_cinder-toggle-pad-inline-end)
+      )
+      calc(var(--cinder-toggle-height, 1.125rem) / 2 + var(--_cinder-toggle-pad-block));
   }
 
   /* ----------------------------------------
@@ -353,7 +381,6 @@
     inset-block-start: 50%;
     /* The padding box starts before the track does, so the 2px gap from the track edge is added
      * to the inline padding. */
-    inset-inline-start: calc(var(--_cinder-toggle-pad-inline-start) + 0.125rem);
     display: block;
     width: var(
       --cinder-toggle-thumb-size,
@@ -370,6 +397,20 @@
     /* Unpressed: thumb sits at the start of the track, vertically centered.
    * translateY(-50%) compensates for inset-block-start: 50%. */
     transform: translate(0, -50%);
+  }
+
+  .cinder-toggle__thumb:where(
+    :not([dir='rtl'], [dir='rtl'] *),
+    [dir='rtl'] [dir='ltr'],
+    [dir='rtl'] [dir='ltr'] *
+  ) {
+    left: calc(var(--_cinder-toggle-pad-inline-start) + 0.125rem);
+  }
+
+  .cinder-toggle__thumb:where(
+    :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+  ) {
+    right: calc(var(--_cinder-toggle-pad-inline-start) + 0.125rem);
   }
 
   /* Pressed: slide thumb to the end. Travel distance is track-width minus thumb-size minus

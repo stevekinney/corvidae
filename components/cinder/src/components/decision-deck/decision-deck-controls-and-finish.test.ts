@@ -143,10 +143,8 @@ describe('DecisionDeck stamps', () => {
     );
     expect(css).not.toMatch(/\.cinder-decision-card__stamp \{[^}]*inset-block-start/);
     // The trailing corner, which stays on screen as the card slides off.
-    expect(css).toMatch(
-      /\[data-stamp='accept'\] \{[^}]*inset-inline-start: var\(--cinder-space-4\)/,
-    );
-    expect(css).toMatch(/\[data-stamp='reject'\] \{[^}]*inset-inline-end: var\(--cinder-space-4\)/);
+    expect(css).toMatch(/\[data-stamp='accept'\]:where[^{}]*\{[^}]*left: var\(--cinder-space-4\)/);
+    expect(css).toMatch(/\[data-stamp='reject'\]:where[^{}]*\{[^}]*right: var\(--cinder-space-4\)/);
   });
 });
 

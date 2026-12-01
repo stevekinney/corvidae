@@ -163,8 +163,13 @@
   }
 
   /* The chevrons point the way the slides move, so they turn around in right to left. */
-  .cinder-carousel__control:dir(rtl) > :where(svg) {
+  .cinder-carousel__control:where([dir='rtl'], [dir='rtl'] *) > :where(svg) {
     transform: scaleX(-1);
+  }
+
+  .cinder-carousel__control:where([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    > :where(svg) {
+    transform: none;
   }
 
   /* The page buttons: small dots centred under the slides, the current one a wider accent pill. */
