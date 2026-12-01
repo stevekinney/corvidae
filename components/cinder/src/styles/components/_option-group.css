@@ -1,6 +1,6 @@
 @layer cinder.components {
   /* Shared heading and spacing for option lists split into named groups
-     (Combobox, MultiSelect). The markup is a presentational list item wrapping
+     (Combobox, MultiSelect, Select). The markup is a presentational list item wrapping
      a heading and a `role="group"` list that holds the options, so the options
      keep their listbox semantics while the group names them. */
   .cinder-_option-group {
@@ -18,10 +18,7 @@
     align-items: baseline;
     gap: var(--cinder-space-2);
     padding: var(--cinder-space-1) var(--cinder-space-2);
-    font-size: var(--cinder-text-xs);
-    font-weight: var(--cinder-font-semibold);
     line-height: var(--cinder-leading-snug);
-    color: var(--cinder-text-muted);
   }
 
   .cinder-_option-group__count {
