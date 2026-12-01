@@ -778,7 +778,14 @@ describe('renderGeometryReport', () => {
   test('reports a dark control edge against the dark floor the Craft rubric states', async () => {
     const minimum = GEOMETRY_THRESHOLDS.darkControlBorderContrastMinimum;
     const borders = [
-      { name: 'button.quiet', width: 1, style: 'solid', contrast: 1.3, interactive: true, count: 1 },
+      {
+        name: 'button.quiet',
+        width: 1,
+        style: 'solid',
+        contrast: 1.3,
+        interactive: true,
+        count: 1,
+      },
     ];
     const dark = capture({ colorScheme: 'dark', viewport: 'screens/home--1280--dark.png' });
     const report = renderGeometryReport(consolidateFindings(audit(facts({ borders }), dark)), {
