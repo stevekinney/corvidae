@@ -606,7 +606,7 @@
             {selectionLocation}
             bind:selectedKey
             pushBelow={PUSH_BELOW}
-            stackBelow={COMPACT_BREAKPOINT}
+            stackBelow={compactViewport.current ? COMPACT_BREAKPOINT : 0}
             storageKey="interborough-audit"
             defaultListWidth={LIST_PANE_WIDTH}
             maximumListWidth={LIST_PANE_MAXIMUM_WIDTH}
