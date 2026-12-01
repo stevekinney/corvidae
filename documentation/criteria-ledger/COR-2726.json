@@ -1,0 +1,109 @@
+{
+  "issue": "COR-2726",
+  "branch": "chef/cor-2726",
+  "checkedAt": "e911ec5172a409afe9306e7b7cae336166ddb79c",
+  "briefVersion": "0f64d446b6e7",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "not-met",
+      "evidence": "applications/interborough/src/routes/chat/chats.svelte still renders its own DataList, StackedListItem, SearchField and SegmentedControl rather than ChatConversationList, ChatConversationHeader or ChatNavigationRail; the shared list lacks day bands, hrefs, status dots and the archived entry the route keeps."
+    },
+    {
+      "id": "AC2",
+      "status": "not-met",
+      "evidence": "context-meter.svelte, reply-details.svelte and chat-export.ts remain Interborough-owned; Chat's ConversationExportActions copies Markdown or JSON while the route downloads titled Markdown, and the formats were not unified."
+    },
+    {
+      "id": "AC3",
+      "status": "not-met",
+      "evidence": "Superseded renderers cannot be removed because AC1 and AC2 are not done; search, paging, branch selection and mobile back are not re-verified in a browser."
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-main",
+      "evidence": "M1: message/chat-date-separator.test.ts 'names today in sentence case', 'draws the day muted, with no capitals and no letter spacing'. Visual match not verified."
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-main",
+      "evidence": "M4: inline citations preserved by #1250; no row-specific test re-checked here. Visual match not verified."
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-main",
+      "evidence": "M5: message/chat-message-action-buttons.test.ts 'the transcript line spaces its time and actions evenly and starts on the content edge', 'Regenerate is an optional action that follows Quote'."
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-main",
+      "evidence": "V1: chat-empty-state.test.ts 'is a first-use empty state with an icon tile and the default title', 'draws the suggested prompts as buttons'."
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-main",
+      "evidence": "V2: chat-availability.test.ts 'draws skeleton turns and a status line with the seconds so far', 'keeps the editor, and Send waits', 'once the read is slow...Cancel', 'offers Retry as the primary action'."
+    },
+    {
+      "id": "AC9",
+      "status": "met-on-main",
+      "evidence": "V3: chat-availability.test.ts 'is an ErrorState with the cause, a primary Try again and a secondary All conversations, and no composer', 'says it was deleted...'."
+    },
+    {
+      "id": "AC10",
+      "status": "met-on-main",
+      "evidence": "V4: chat-availability.test.ts 'an unconfigured chat with no message centers a provider action'."
+    },
+    {
+      "id": "AC11",
+      "status": "met-on-main",
+      "evidence": "V5: chat-composer-notice.test.ts archived bar, composerStatusText 'Archived <when>'. COR-2724 territory; not touched."
+    },
+    {
+      "id": "AC12",
+      "status": "met-on-main",
+      "evidence": "V6: chat-composer-notice.test.ts 'draws a lock, the words Read only and the primary Request access'."
+    },
+    {
+      "id": "AC13",
+      "status": "met-on-main",
+      "evidence": "X1: Cinder code-block.test.ts 'Copy SQL code', 'Copy JSON code', 'Copy typescript code' and the overflow fade styles."
+    },
+    {
+      "id": "AC14",
+      "status": "met-on-main",
+      "evidence": "X2: message/message-content-open-fence.test.ts 'streams the open fence inside a code block with its caret after the last character'."
+    },
+    {
+      "id": "AC15",
+      "status": "met-on-main",
+      "evidence": "X3: Cinder markdown-table-scroller.test.ts 'an overflowing table makes its scroller a named region with a column cue'."
+    },
+    {
+      "id": "AC16",
+      "status": "met-on-main",
+      "evidence": "X4: message/chat-message-direction.test.ts 'message text aligns to its start edge', 'a source list reads each title and excerpt in its own direction'."
+    },
+    {
+      "id": "AC17",
+      "status": "met-on-main",
+      "evidence": "X6: message/message-sources.test.ts and chat-sources.test.ts; no pager. Not re-read against the canvas."
+    },
+    {
+      "id": "AC18",
+      "status": "met-on-main",
+      "evidence": "T2: chat.test.ts around line 466 asserts code headers, table headers and the Sources count paint --cinder-surface-inset. Dark 768 capture not run."
+    },
+    {
+      "id": "AC19",
+      "status": "met-on-branch",
+      "evidence": "Chat gains `codeHighlighter` plus a `#default-code-highlighter` package import resolved by the `explicit-code-highlighter` build condition. Interborough passes chatCodeHighlighter to all four Chat mounts; curatedShikiPlugin, curated-shiki-registries and their tests are deleted. build.slow.test.ts passes: exactly the 14 grammars and 2 themes, no shiki langs/themes registry, Cinder default.ts contributes 0 bytes. chat-highlighter-bundle.slow.test.ts passes: the default consumer bundles haskell and over 100 grammars. Chat default-code-highlighter.test.ts and Interborough code-highlighter.test.ts (22 language and alias cases, plain-text fallback) pass."
+    },
+    {
+      "id": "AC20",
+      "status": "met-on-branch",
+      "evidence": "Only highlighter wiring changed; no markup, token, focus, motion or RTL change. Browser verification not run."
+    }
+  ]
+}
