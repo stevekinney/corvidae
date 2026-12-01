@@ -1,3 +1,4 @@
+import { declarationsFor } from '@lostgradient/component-tooling/test/css.ts';
 import { describe, expect, test } from 'bun:test';
 import { parse } from 'postcss';
 
@@ -30,6 +31,22 @@ function inlinePadding(selector: string, css = drawerCss): string | undefined {
 // (a reserved scrollbar gutter). Header, body and footer share one inline inset now, in the drawer
 // and in the modal, and neither body reserves a gutter.
 describe('one inline inset for header, body and footer (s4#8)', () => {
+  test('a side header matches its top and inline insets while a sheet keeps its block inset', () => {
+    const sideHeader =
+      ".cinder-drawer__panel:is([data-cinder-placement='left'], [data-cinder-placement='right']) > .cinder-drawer__header";
+    const sheetHeader =
+      ".cinder-drawer__panel[data-cinder-placement='bottom'] .cinder-drawer__header";
+    expect(declarationsFor(drawerCss, '.cinder-drawer__header').get('padding')).toBe(
+      'var(--cinder-space-3) var(--cinder-space-5)',
+    );
+    expect(declarationsFor(drawerCss, sideHeader).get('padding-block-start')).toBe(
+      'var(--cinder-space-5)',
+    );
+    expect(declarationsFor(drawerCss, sheetHeader).get('padding-block')).toBe(
+      'var(--cinder-space-1-5)',
+    );
+  });
+
   test('the drawer header, body and footer pad their inline edges alike', () => {
     const insets = ['.cinder-drawer__header', '.cinder-drawer__body', '.cinder-drawer__footer'].map(
       (selector) => inlinePadding(selector),

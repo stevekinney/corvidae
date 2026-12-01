@@ -114,13 +114,22 @@
 
   /* ---- block-end (::after) — the original recipe ---- */
 
+  .cinder-_scroll-fade {
+    /* Reset on each scroller so a nested scroller does not inherit its host's end padding. */
+    --_cinder-scroll-fade-end-padding: 0px;
+  }
+
   .cinder-_scroll-fade::after {
+    --_cinder-scroll-fade-block-end-size: calc(
+      var(--cinder-scroll-fade-size) + var(--_cinder-scroll-fade-end-padding)
+    );
+
     content: '';
     position: sticky;
-    inset-block-end: 0;
+    inset-block-end: calc(var(--_cinder-scroll-fade-end-padding) * -1);
     display: block;
-    block-size: var(--cinder-scroll-fade-size);
-    margin-block-start: calc(var(--cinder-scroll-fade-size) * -1);
+    block-size: var(--_cinder-scroll-fade-block-end-size);
+    margin-block-start: calc(var(--_cinder-scroll-fade-block-end-size) * -1);
     background: linear-gradient(to bottom, transparent, var(--_cinder-scroll-fade-color));
     pointer-events: none;
     opacity: 0;
