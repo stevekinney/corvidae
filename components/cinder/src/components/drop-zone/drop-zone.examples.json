@@ -1,0 +1,13 @@
+{
+  "$schema": "../../../../../packages/component-tooling/src/schemas/examples.schema.json",
+  "component": "drop-zone",
+  "import": "@lostgradient/cinder",
+  "examples": [
+    {
+      "id": "page-wide",
+      "title": "Page-wide drop and paste",
+      "description": "Drag image files over the window to see the overlay, drop them anywhere, or paste a copied image. Only the images the accept filter allows reach onFiles.",
+      "code": "<script lang=\"ts\">\n  import { DropZone } from '@lostgradient/cinder';\n\n  let names = $state<string[]>([]);\n\n  function addFiles(files: File[]) {\n    names = [...names, ...files.map((file) => file.name)];\n  }\n</script>\n\n<DropZone accept=\"image/*\" paste label=\"Drop images to attach\" onFiles={addFiles} />\n\n{#if names.length === 0}\n  <p>Drop or paste an image anywhere on this page.</p>\n{:else}\n  <ul>\n    {#each names as name (name)}\n      <li>{name}</li>\n    {/each}\n  </ul>\n{/if}\n"
+    }
+  ]
+}

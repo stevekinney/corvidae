@@ -247,6 +247,7 @@ const SIDEBAR_BASELINE = [
   'docked-action-bar',
   'donut-chart',
   'drawer',
+  'drop-zone',
   'dropdown',
   'duration-field',
   'empty-state',

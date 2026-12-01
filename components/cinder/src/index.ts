@@ -384,6 +384,9 @@ export type {
   DrawerSize,
 } from './components/drawer/index.ts';
 
+export { default as DropZone } from './components/drop-zone/index.ts';
+export type { DropZoneProps } from './components/drop-zone/index.ts';
+
 export { default as Dropdown } from './components/dropdown/index.ts';
 export type {
   DropdownContext,

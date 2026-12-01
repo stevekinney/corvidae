@@ -1,0 +1,300 @@
+/// <reference lib="dom" />
+import { afterEach, describe, expect, mock, test } from 'bun:test';
+
+import { setupHappyDom } from '@lostgradient/testing';
+
+// setupHappyDom() MUST run before any `@testing-library/svelte` import: testing-library reads
+// `globalThis.document` at module-init, so happy-dom's globals are registered first.
+setupHappyDom();
+
+const { cleanup, render } = await import('@testing-library/svelte');
+const { flushSync } = await import('svelte');
+const { default: DropZone } = await import('./drop-zone.svelte');
+
+afterEach(() => {
+  cleanup();
+  document.body.replaceChildren();
+});
+
+function createFile(name: string, type: string): File {
+  return new File(['x'], name, { type });
+}
+
+function createFileList(files: File[]): FileList {
+  const fileList = {
+    length: files.length,
+    item: (index: number) => files[index] ?? null,
+    [Symbol.iterator]: function* iterator() {
+      for (const file of files) yield file;
+    },
+  } as FileList & { [index: number]: File };
+  files.forEach((file, index) => {
+    fileList[index] = file;
+  });
+  return fileList;
+}
+
+function dragEvent(type: string, files: File[], types: string[] = ['Files']): DragEvent {
+  const event = new Event(type, { bubbles: true, cancelable: true }) as DragEvent;
+  Object.defineProperty(event, 'dataTransfer', {
+    configurable: true,
+    value: { files: createFileList(files), types, dropEffect: 'none' },
+  });
+  return event;
+}
+
+function pasteEvent(files: File[]): ClipboardEvent {
+  const event = new Event('paste', { bubbles: true, cancelable: true }) as ClipboardEvent;
+  Object.defineProperty(event, 'clipboardData', {
+    configurable: true,
+    value: { files: createFileList(files), types: ['Files'] },
+  });
+  return event;
+}
+
+/** Dispatches on the window, then lets Svelte write what the event changed. */
+function send(event: Event) {
+  window.dispatchEvent(event);
+  flushSync();
+}
+
+function overlayOf(container: HTMLElement): HTMLElement {
+  const overlay = container.querySelector<HTMLElement>('.cinder-drop-zone');
+  if (overlay === null) throw new Error('Expected the overlay');
+  return overlay;
+}
+
+const pdf = () => createFile('report.pdf', 'application/pdf');
+const png = () => createFile('photo.png', 'image/png');
+
+describe('DropZone overlay', () => {
+  test('a file drag entering the window activates the overlay', () => {
+    const { container } = render(DropZone, { props: { onFiles: () => {} } });
+    const overlay = overlayOf(container);
+    expect(overlay.hasAttribute('data-cinder-active')).toBe(false);
+
+    send(dragEvent('dragenter', []));
+
+    expect(overlay.hasAttribute('data-cinder-active')).toBe(true);
+  });
+
+  test('a drag with no files leaves the overlay inactive', () => {
+    const { container } = render(DropZone, { props: { onFiles: () => {} } });
+
+    send(dragEvent('dragenter', [], ['text/plain']));
+    send(dragEvent('dragenter', [], ['text/uri-list', 'text/plain']));
+
+    expect(overlayOf(container).hasAttribute('data-cinder-active')).toBe(false);
+  });
+
+  test('two nested dragenters need two dragleaves to deactivate', () => {
+    const { container } = render(DropZone, { props: { onFiles: () => {} } });
+    const overlay = overlayOf(container);
+
+    send(dragEvent('dragenter', []));
+    send(dragEvent('dragenter', []));
+    send(dragEvent('dragleave', []));
+    expect(overlay.hasAttribute('data-cinder-active')).toBe(true);
+
+    send(dragEvent('dragleave', []));
+    expect(overlay.hasAttribute('data-cinder-active')).toBe(false);
+  });
+
+  test('a dragleave that carries no dataTransfer still counts', () => {
+    const { container } = render(DropZone, { props: { onFiles: () => {} } });
+    send(dragEvent('dragenter', []));
+
+    const leave = new Event('dragleave', { bubbles: true }) as DragEvent;
+    Object.defineProperty(leave, 'dataTransfer', { configurable: true, value: null });
+    send(leave);
+
+    expect(overlayOf(container).hasAttribute('data-cinder-active')).toBe(false);
+  });
+
+  test('a drop deactivates the overlay however deep the drag was', () => {
+    const { container } = render(DropZone, { props: { onFiles: () => {} } });
+    send(dragEvent('dragenter', []));
+    send(dragEvent('dragenter', []));
+
+    send(dragEvent('drop', [png()]));
+
+    expect(overlayOf(container).hasAttribute('data-cinder-active')).toBe(false);
+  });
+
+  test('dragend deactivates the overlay', () => {
+    const { container } = render(DropZone, { props: { onFiles: () => {} } });
+    send(dragEvent('dragenter', []));
+    send(dragEvent('dragenter', []));
+
+    send(new Event('dragend'));
+
+    expect(overlayOf(container).hasAttribute('data-cinder-active')).toBe(false);
+  });
+
+  test('the overlay shows the label and is hidden from assistive technology', () => {
+    const { container } = render(DropZone, {
+      props: { onFiles: () => {}, label: 'Drop screenshots anywhere' },
+    });
+    const overlay = overlayOf(container);
+
+    expect(overlay.textContent?.trim()).toBe('Drop screenshots anywhere');
+    expect(overlay.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  test('the default label says what a drop does', () => {
+    const { container } = render(DropZone, { props: { onFiles: () => {} } });
+    expect(overlayOf(container).textContent?.trim()).toBe('Drop files to upload');
+  });
+});
+
+describe('DropZone drop', () => {
+  test('hands over only the files the accept filter allows', () => {
+    const onFiles = mock((_files: File[]) => {});
+    render(DropZone, { props: { onFiles, accept: 'image/*' } });
+    const accepted = png();
+    const rejected = pdf();
+
+    send(dragEvent('drop', [accepted, rejected]));
+
+    expect(onFiles).toHaveBeenCalledTimes(1);
+    expect(onFiles.mock.calls[0]?.[0]).toEqual([accepted]);
+  });
+
+  test('takes every file when no accept filter is set', () => {
+    const onFiles = mock((_files: File[]) => {});
+    render(DropZone, { props: { onFiles } });
+    const files = [png(), pdf()];
+
+    send(dragEvent('drop', files));
+
+    expect(onFiles.mock.calls[0]?.[0]).toEqual(files);
+  });
+
+  test('calls nothing when no dropped file is allowed', () => {
+    const onFiles = mock((_files: File[]) => {});
+    render(DropZone, { props: { onFiles, accept: 'image/*' } });
+
+    const drop = dragEvent('drop', [pdf()]);
+    send(drop);
+
+    expect(onFiles).not.toHaveBeenCalled();
+    // The browser must still not open the file in place of the page.
+    expect(drop.defaultPrevented).toBe(true);
+  });
+
+  test('ignores a drop that carries no files', () => {
+    const onFiles = mock((_files: File[]) => {});
+    render(DropZone, { props: { onFiles } });
+
+    const drop = dragEvent('drop', [], ['text/plain']);
+    send(drop);
+
+    expect(onFiles).not.toHaveBeenCalled();
+    expect(drop.defaultPrevented).toBe(false);
+  });
+
+  test('leaves a drop a nested drop target already took', () => {
+    const onFiles = mock((_files: File[]) => {});
+    render(DropZone, { props: { onFiles } });
+    const target = document.createElement('div');
+    target.addEventListener('drop', (event) => event.preventDefault());
+    document.body.append(target);
+
+    target.dispatchEvent(dragEvent('drop', [png()]));
+
+    expect(onFiles).not.toHaveBeenCalled();
+  });
+
+  test('a file dragover is cancelled so the window can take the drop', () => {
+    render(DropZone, { props: { onFiles: () => {} } });
+
+    const over = dragEvent('dragover', []);
+    send(over);
+    expect(over.defaultPrevented).toBe(true);
+
+    const textOver = dragEvent('dragover', [], ['text/plain']);
+    send(textOver);
+    expect(textOver.defaultPrevented).toBe(false);
+  });
+});
+
+describe('DropZone paste', () => {
+  test('with paste set, pasted files reach onFiles through the accept filter', () => {
+    const onFiles = mock((_files: File[]) => {});
+    render(DropZone, { props: { onFiles, paste: true, accept: 'image/*' } });
+    const accepted = png();
+
+    send(pasteEvent([accepted, pdf()]));
+
+    expect(onFiles).toHaveBeenCalledTimes(1);
+    expect(onFiles.mock.calls[0]?.[0]).toEqual([accepted]);
+  });
+
+  test('without paste, a paste is left alone', () => {
+    const onFiles = mock((_files: File[]) => {});
+    render(DropZone, { props: { onFiles } });
+
+    send(pasteEvent([png()]));
+
+    expect(onFiles).not.toHaveBeenCalled();
+  });
+
+  test('a paste into an input, a textarea or an editable element is left alone', () => {
+    const onFiles = mock((_files: File[]) => {});
+    render(DropZone, { props: { onFiles, paste: true } });
+    const input = document.createElement('input');
+    const textarea = document.createElement('textarea');
+    const editable = document.createElement('div');
+    editable.setAttribute('contenteditable', 'true');
+    const nested = document.createElement('span');
+    editable.append(nested);
+    document.body.append(input, textarea, editable);
+
+    for (const target of [input, textarea, editable, nested]) {
+      const event = pasteEvent([png()]);
+      target.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(false);
+    }
+
+    expect(onFiles).not.toHaveBeenCalled();
+  });
+
+  test('a paste with focus in an input is left alone even when it targets the page', () => {
+    const onFiles = mock((_files: File[]) => {});
+    render(DropZone, { props: { onFiles, paste: true } });
+    const input = document.createElement('input');
+    document.body.append(input);
+    input.focus();
+
+    send(pasteEvent([png()]));
+
+    expect(onFiles).not.toHaveBeenCalled();
+  });
+
+  test('a paste with no files is left alone', () => {
+    const onFiles = mock((_files: File[]) => {});
+    render(DropZone, { props: { onFiles, paste: true } });
+
+    const event = pasteEvent([]);
+    send(event);
+
+    expect(onFiles).not.toHaveBeenCalled();
+    expect(event.defaultPrevented).toBe(false);
+  });
+});
+
+describe('DropZone lifecycle', () => {
+  test('after unmount, the window no longer reaches the component', () => {
+    const onFiles = mock((_files: File[]) => {});
+    const { container, unmount } = render(DropZone, { props: { onFiles, paste: true } });
+    const overlay = overlayOf(container);
+    unmount();
+
+    send(dragEvent('dragenter', []));
+    send(dragEvent('drop', [png()]));
+    send(pasteEvent([png()]));
+
+    expect(overlay.hasAttribute('data-cinder-active')).toBe(false);
+    expect(onFiles).not.toHaveBeenCalled();
+  });
+});

@@ -1,0 +1,19 @@
+{
+  "$schema": "../../../../../packages/component-tooling/src/schemas/component-meta.schema.json",
+  "category": "form",
+  "status": "beta",
+  "purpose": "Takes files dropped anywhere in the window, showing an overlay while a file is dragged over the page, and optionally files pasted from the clipboard.",
+  "tags": ["form", "upload", "drag-and-drop"],
+  "useWhen": [
+    "A whole page is a drop target, such as a gallery or a conversation that takes screenshots.",
+    "Files pasted from the clipboard should join the same intake as files dropped."
+  ],
+  "avoidWhen": [
+    {
+      "reason": "The drop target is a box on the page with a picker button for keyboard users.",
+      "alternative": "file-upload"
+    }
+  ],
+  "related": ["file-upload"],
+  "rationale": "Nearest alternative: FileUpload — it is a box placed on the page with a native picker and local validation; DropZone is the whole window and hands over File objects only."
+}
