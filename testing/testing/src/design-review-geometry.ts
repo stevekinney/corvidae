@@ -200,7 +200,7 @@ export interface TooltipFact {
   readonly sample: string;
 }
 
-/** A rendered body's row height and content, compared with the other rows in its table. */
+/** A rendered body row's height and content, compared with the other rows in its table. */
 export interface DetailRowFact {
   readonly name: string;
   readonly height: number;

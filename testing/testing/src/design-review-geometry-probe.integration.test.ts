@@ -137,6 +137,32 @@ describe('design-review geometry probe', () => {
     }
   });
 
+  it('counts open rows without mistaking an expanded disclosure for selection', async () => {
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage({ viewport: { width: 800, height: 400 } });
+      await page.setContent(`
+        <style>
+          .approval-said span { display: block; height: 24px; }
+          .approval-said [data-cinder-open] { height: 96px; }
+          li { height: 30px; }
+          li[data-cinder-open] { height: 96px; }
+        </style>
+        <div class="approval-said"><span>Said</span><span data-cinder-open>Expanded quote</span></div>
+        <ul><li>First</li><li class="open-row" data-cinder-open>Open row</li><li>Last</li></ul>
+      `);
+      const facts = await page.evaluate(collectGeometryFacts);
+      expect(facts.selectedRows?.map(({ name }) => name)).toEqual(['li.open-row']);
+      expect(
+        auditCapture(facts, capture)
+          .filter(({ rule }) => rule === 'selection-region')
+          .map(({ subject }) => subject),
+      ).toEqual(['li.open-row']);
+    } finally {
+      await browser.close();
+    }
+  });
+
   it('ignores transparent tint matches while still reporting an oversized selected row', async () => {
     const browser = await chromium.launch();
     try {

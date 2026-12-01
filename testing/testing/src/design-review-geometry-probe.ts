@@ -1335,13 +1335,14 @@ export function collectGeometryFacts(): GeometryFacts {
   /** Measures selected rows and the other rendered boxes using their fill. */
   function selectedRows(): SelectedRowFact[] {
     const selector =
-      '[aria-current="true"], [aria-selected="true"], [data-cinder-selected], [data-cinder-open], [data-cinder-current]';
+      '[aria-current="true"], [aria-selected="true"], [data-cinder-selected], [data-cinder-current]';
+    const rowState = '[aria-pressed="true"], [data-cinder-open]';
     const selected = [
-      ...document.querySelectorAll(`${selector}, [aria-pressed="true"], [class*="--selected"]`),
+      ...document.querySelectorAll(`${selector}, ${rowState}, [class*="--selected"]`),
     ].filter(
       (element) =>
         (element.matches(selector) ||
-          (element.matches('[aria-pressed="true"]') && element.matches(ROW_SELECTOR)) ||
+          (element.matches(rowState) && element.matches(ROW_SELECTOR)) ||
           [...element.classList].some((name) => name.endsWith('--selected'))) &&
         isShown(element),
     );
