@@ -136,9 +136,24 @@ test.describe('Settings › Plugins', () => {
 
     await checkA11y('settings plugins at 1280px');
 
-    // On a phone the restart banner's two buttons are compact and side by side, not bars across
-    // the banner (COR-2511). The sample world holds one change that waits for a restart.
+    // The sample world holds one change that waits for a restart.
     const summary = page.getByTestId('settings-restart-summary');
+    const revertButton = summary.getByRole('button', { name: 'Revert 1 change' });
+    const restartButton = summary.getByRole('button', { name: 'Restart now' });
+    for (const width of [1280, 375] as const) {
+      await resizeAndSettle(page, { width, height: 900 });
+      await expect(revertButton).toBeVisible();
+      await expect(restartButton).toBeVisible();
+      await expect(revertButton, `Revert stays secondary at ${width}px`).toContainClass(
+        'button-variant-secondary',
+      );
+      await expect
+        .soft(restartButton, `Restart now is primary at ${width}px`)
+        .toContainClass('button-variant-primary');
+    }
+
+    // On a phone the restart banner's two buttons are compact and side by side, not bars across
+    // the banner (COR-2511).
     for (const width of [375, 320] as const) {
       await resizeAndSettle(page, { width, height: 900 });
       await expect(summary).toBeVisible();

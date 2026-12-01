@@ -26,6 +26,8 @@ A Section ends at its header when you omit the content or the children snippet r
 
 ### Sections side by side or in a gap
 
+In a `Stack rhythm="page"`, a Section takes its step from the stack. The stack uses `--cinder-space-8` before a Section or a wrapper whose first child is a Section.
+
 A section that directly follows another section takes a `--cinder-space-8` top margin, the space between sections in a page's flow. A flex or grid parent that spaces its sections with `gap` therefore gives each section a wrapper of its own: two adjacent sections in a gap container add that margin to the gap, so stacked sections sit twice as far apart and, side by side, the second one starts lower than the first.
 
 ```svelte

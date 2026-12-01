@@ -186,7 +186,7 @@ describe('GroupedListItem chevron column', () => {
     const phone =
       /@container cinder-grouped-list-item \(width < 26rem\) \{(.*?)\} \}/.exec(css)?.[1] ?? '';
     expect(phone).toMatch(
-      /--trailing\.cinder-grouped-list-item--chevron-column:not\( \.cinder-grouped-list-item--chevron, \.cinder-grouped-list-item--timed \) \.cinder-grouped-list-item__subtitle \{ margin-inline-end: calc\(var\(--_cinder-grouped-list-item-chevron-column\) \* -1\); \}/,
+      /__trailing:not\(:empty\)\s*\)\s*\)\.cinder-grouped-list-item--chevron-column:not\( \.cinder-grouped-list-item--chevron, \.cinder-grouped-list-item--timed \) \.cinder-grouped-list-item__subtitle \{ margin-inline-end: calc\(var\(--_cinder-grouped-list-item-chevron-column\) \* -1\); \}/,
     );
   });
 

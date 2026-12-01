@@ -31,14 +31,17 @@
   // A cell with a control tells its table, which stacks its rows only while one is mounted.
   const tableContext = tryGetTableContext();
 
-  // The cell takes its column's `sizing` from the header cell above it: by the position it claims as
+  // The cell takes sizing and visibility from the header cell above it by the position it claims as
   // it is created (so the server's HTML carries it), then by its DOM position once mounted, read
   // again whenever its row's cells change. A cell that spans columns belongs to none of them.
   const rowColumns = tryGetTableRowColumnsContext();
   // Claimed once, as the cell is created; later moves are read from the DOM.
   let columnPosition = $state(untrack(() => rowColumns?.claimColumn(spanOf(rest.colspan)) ?? -1));
   const spansColumns = $derived(spanOf(rest.colspan) > 1);
-  const sizing = $derived(spansColumns ? undefined : tableContext?.columnSizing?.(columnPosition));
+  const presentation = $derived(
+    spansColumns ? undefined : tableContext?.columnPresentation?.(columnPosition),
+  );
+  const sizing = $derived(presentation?.sizing);
   // Sizing changes a cell only in a `fit` table. CSS chooses the stacked form, so the markup is the
   // same in both forms: a `content` cell never wraps, and a value longer than its column's cap
   // (half the table) is cut the way a `truncate` cell is, with the whole value in a tooltip.
@@ -134,6 +137,8 @@
   data-cinder-stack={stack}
   data-cinder-controls={controls === 'fit' ? 'fit' : controls ? '' : undefined}
   data-cinder-sizing={sizing}
+  data-cinder-hide-below={presentation?.hideBelow}
+  data-cinder-show-only={presentation?.showOnly}
   data-cinder-stack-label={stackLabel}
   data-cinder-stack-title={isTitle ? '' : undefined}
   data-cinder-stack-empty={isEmpty ? '' : undefined}

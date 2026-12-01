@@ -34,6 +34,7 @@
   ];
 
   // COR-2769: the Connection checks shape, a Result badge and a sentence of about 120 characters.
+  const fitButton = new URLSearchParams(globalThis.location.search).get('fitButton') === '1';
   const fitColumns = new URLSearchParams(globalThis.location.search).has('fitColumns');
   const rowHeaderWeight =
     new URLSearchParams(globalThis.location.search).get('rowHeaderWeight') === '1';
@@ -232,6 +233,25 @@
       <TableBody>
         <TableRow current><TableCell>Ada Lovelace</TableCell></TableRow>
         <TableRow><TableCell>Grace Hopper</TableCell></TableRow>
+      </TableBody>
+    </Table>
+  </div>
+{/if}
+
+{#if fitButton}
+  <div data-testid="fit-button">
+    <Table caption="Workflow retry" fit>
+      <TableHeader>
+        <TableRow>
+          <TableHeaderCell label="Summary" sizing="fill">Summary</TableHeaderCell>
+          <TableHeaderCell label="Action" sizing="content">Action</TableHeaderCell>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        <TableRow>
+          <TableCell>{connectionChecks[1].found}</TableCell>
+          <TableCell><Button label="Retry workflow check" /></TableCell>
+        </TableRow>
       </TableBody>
     </Table>
   </div>

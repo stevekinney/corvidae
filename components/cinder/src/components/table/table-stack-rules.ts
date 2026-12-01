@@ -47,6 +47,17 @@ const STACKED_RULES: readonly StackRule[] = [
   { selectors: ['.cinder-table-scroll > &'], declarations: 'flex: 1 1 auto; min-inline-size: 0;' },
   { selectors: ['& > .cinder-table__body'], declarations: 'display: block;' },
   {
+    selectors: [
+      "& > .cinder-table__header > .cinder-table__row > :is([data-cinder-hide-below], [data-cinder-show-only='stacked'])",
+    ],
+    declarations: 'display: table-cell;',
+  },
+  // A table-only cell stays hidden even when its card role otherwise sets its display.
+  {
+    selectors: ["& > :is(thead, tbody) > tr > [data-cinder-show-only='table']"],
+    declarations: 'display: none !important;',
+  },
+  {
     selectors: ['& > .cinder-table__header'],
     declarations:
       'position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); clip-path: inset(50%); white-space: nowrap; border: 0;',

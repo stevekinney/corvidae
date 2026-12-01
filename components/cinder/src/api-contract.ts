@@ -906,6 +906,23 @@ export const CONTRACT: Record<string, ComponentContract> = {
     },
   },
 
+  'table-header-cell': {
+    kind: 'intersection',
+    html_attrs: 'HTMLThAttributes',
+    props: {
+      column: { optional: true, type_kind: 'TSStringKeyword', default: NO_DEFAULT },
+      sortable: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
+      scope: { optional: true, type_kind: 'TSUnionType', default: L('col') },
+      align: { optional: true, type_kind: 'TSUnionType', default: L('left') },
+      sizing: { optional: true, type_kind: 'TSTypeReference', default: NO_DEFAULT },
+      hideBelow: { optional: true, type_kind: 'TSUnionType', default: NO_DEFAULT },
+      showOnly: { optional: true, type_kind: 'TSUnionType', default: NO_DEFAULT },
+      label: { optional: false, type_kind: 'TSStringKeyword', default: REQUIRED },
+      class: { optional: true, type_kind: 'TSStringKeyword', default: NO_DEFAULT },
+    },
+    snippets: { children: s0(false), actions: s0(true) },
+  },
+
   textarea: {
     kind: 'intersection',
     html_attrs: 'HTMLTextareaAttributes',

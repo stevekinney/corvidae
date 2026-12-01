@@ -91,7 +91,6 @@
     selected && 'cinder-grouped-list-item--selected',
     timed && 'cinder-grouped-list-item--timed',
     hasActions && 'cinder-grouped-list-item--actions',
-    trailing !== undefined && 'cinder-grouped-list-item--trailing',
     showChevron && 'cinder-grouped-list-item--chevron',
     !showChevron && chevronColumn && 'cinder-grouped-list-item--chevron-column',
     arriving && 'cinder-grouped-list-item--arriving',
