@@ -26,6 +26,7 @@ jobs:
           EXPECTED_COMMIT: 5e48f83385e9f62af8fd8c2b79954a274fa0c237
         run: |
           set -euo pipefail
+          git config --global --add safe.directory "$PWD"
           test "$(git rev-parse HEAD)" = "$EXPECTED_COMMIT"
           test -z "$(git status --porcelain)"
           export BROWSER_FIXTURE_MANIFEST="$PWD/scripts/browser-fixtures/.playwright/manifest.json"
