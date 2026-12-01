@@ -234,7 +234,7 @@
     {/if}
     <div class="ib-memory-add__actions">
       <Button variant="secondary" onclick={() => (open = false)}>{words.dialog.cancel}</Button>
-      <Button type="submit" variant="primary" disabled={remember.isPending}
+      <Button type="submit" variant="primary" mutating disabled={remember.isPending}
         >{failure === undefined ? words.dialog.submit : words.dialog.retry}</Button
       >
     </div>

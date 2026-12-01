@@ -3,6 +3,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { flushSync } from 'svelte';
 
 import { AGENT_PAGE_COPY } from '../../app/copy/agents.ts';
+import { MEMORY_COPY } from '../../app/copy/memory.ts';
 import {
   catalogFixture,
   faults,
@@ -255,36 +256,73 @@ describe('stale Agent tab reads', () => {
     expect(edit.getAttribute('aria-disabled')).toBe('true');
   });
 
-  test('keeps Memory rows under a stale banner after a failed load more', async () => {
+  test('uses the Memory consequence for mutations while a retained list refresh failed', async () => {
     landAt('/agents/researcher/memory');
+    const memory = {
+      id: 'memory-1',
+      content: 'Known memory.',
+      memoryClass: 'episodic',
+      kind: 'fact',
+      source: 'chat',
+      writer: 'agent',
+      trust: 'observed',
+      createdAt: '2026-10-19T08:00:00.000Z',
+      sessionId: null,
+    };
     serve({
       'bureau.memory.list': ({ offset }: { offset?: number }) => {
         if (offset === 1) throw new StubFault('EngineFailure', 500, 'It broke.');
         return {
-          memories: [
-            {
-              id: 'memory-1',
-              content: 'Known memory.',
-              memoryClass: 'episodic',
-              kind: 'fact',
-              source: 'chat',
-              writer: 'agent',
-              trust: 'observed',
-              createdAt: '2026-10-19T08:00:00.000Z',
-              sessionId: null,
-            },
-          ],
+          memories: [memory],
           nextOffset: 1,
         };
       },
+      'bureau.memory.get': () => ({
+        memory,
+        lineage: { runId: null, corrects: null, correctedBy: null },
+        history: [],
+      }),
     });
     const { findByRole, findByTestId, findByText } = mount();
 
-    await findByText('Known memory.');
+    const memoryText = await findByText('Known memory.');
+    const row = memoryText.closest('button');
+    if (row === null) throw new Error('expected the loaded memory to be selectable');
+    await fireEvent.click(row);
+    const detail = await findByRole('region', { name: MEMORY_COPY.detail.heading });
+    await waitFor(() => expect(detail.querySelector('[data-memory-detail]')).not.toBeNull());
     await fireEvent.click(await findByRole('button', { name: 'Load more' }));
 
-    await findByTestId('agent-tab-stale');
-    expect(await findByText('Known memory.')).not.toBeNull();
+    const stale = await findByTestId('agent-tab-stale');
+    expect(detail.querySelector('[data-memory-detail]')).not.toBeNull();
+    expect(
+      within(stale).getByRole('button', { name: MEMORY_COPY.refreshFailed.retry }),
+    ).not.toBeNull();
+
+    const reasonFor = (button: HTMLElement): string[] =>
+      (button.getAttribute('aria-describedby') ?? '')
+        .split(/\s+/)
+        .filter(Boolean)
+        .map((id) => document.getElementById(id)?.textContent ?? '');
+    const buttonNamed = (name: string): HTMLElement => {
+      const button = [...document.querySelectorAll<HTMLElement>('button')].find(
+        (candidate) =>
+          candidate.getAttribute('aria-label') === name || candidate.textContent?.trim() === name,
+      );
+      if (button === undefined) throw new Error(`expected a button named ${name}`);
+      return button;
+    };
+    const mutations = [
+      buttonNamed(MEMORY_COPY.add.action),
+      buttonNamed(MEMORY_COPY.correct.iconLabel),
+      buttonNamed(MEMORY_COPY.forget.iconLabel),
+    ];
+    for (const mutation of mutations) {
+      expect(mutation.getAttribute('aria-disabled')).toBe('true');
+      expect(reasonFor(mutation)).toContain(MEMORY_COPY.refreshFailed.consequence);
+    }
+    // Export reads the retained list and remains usable while its write controls are held.
+    expect(buttonNamed(MEMORY_COPY.govern.export.action).getAttribute('aria-disabled')).toBeNull();
   });
 
   test('keeps Memory controls and loaded rows under a stale banner after a failed search', async () => {
