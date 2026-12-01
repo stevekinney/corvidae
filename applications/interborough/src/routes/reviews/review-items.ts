@@ -88,7 +88,7 @@ export function draftTitle(artifact: unknown): string | undefined {
 /**
  * A row's second line (rows 25x, 07c): what kind of review it is, the agent that asked by its
  * display name (`agentName`, already worded by the page), and, for an approval of a call that
- * cannot be undone (the risk the tool declares high), that it cannot be.
+ * cannot be undone (the action's actual irreversible fact), that it cannot be.
  */
 export function reviewLineTwo(
   review: ListedReview,
@@ -98,7 +98,7 @@ export function reviewLineTwo(
     review.status === 'pending' &&
     review.kind === 'tool-approval' &&
     review.approval.action.type === 'approval' &&
-    review.approval.action.risk === 'high';
+    review.approval.action.irreversible === true;
   return {
     kind: reviewKindLabel(review),
     ...(agentName === undefined ? {} : { from: REVIEWS_COPY.fromAgent(agentName) }),

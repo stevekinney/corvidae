@@ -50,6 +50,7 @@ export function toolApprovalFixture(
         type: 'approval',
         message: 'Refund order-1001?',
         risk: 'high',
+        irreversible: true,
         operation: { kind: 'other' },
       },
       policyPauseTier: 'capability',

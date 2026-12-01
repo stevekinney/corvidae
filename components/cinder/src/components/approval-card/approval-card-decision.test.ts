@@ -754,17 +754,24 @@ describe('ApprovalCard decision layout: the retained receipt', () => {
     expect(queryByRole('button', { name: 'Refund $42.00' })).toBeNull();
   });
 
-  test('shows the input in the open as rows at the content edge, with no disclosure', () => {
-    const { getByRole, container, queryByRole } = render(ApprovalCard, {
+  test('starts Input closed and opens its rows at the content edge', async () => {
+    const { getByRole, container } = render(ApprovalCard, {
       props: decisionCard(),
     });
-    const input = getByRole('group', { name: 'Input' });
+    const inputToggle = getByRole('button', { name: 'Input' });
+    const input = getByRole('group', { name: 'Input', hidden: true });
 
-    expect(queryByRole('button', { name: /^Input/ })).toBeNull();
+    expect(inputToggle).toHaveAttribute('aria-expanded', 'false');
+    expect(input.hidden).toBe(true);
     expect(container.querySelector('.cinder-approval-card__row-input')).toBeNull();
     expect(input.querySelectorAll('.cinder-description-list__row').length).toBeGreaterThan(0);
-    // The group sits straight in the card, after the facts, not inside a button or a box.
-    expect(input.parentElement?.classList.contains('cinder-approval-card--decision')).toBe(true);
+    // The group sits in its disclosure after the facts, not inside the trigger or another box.
+    expect(input.parentElement?.parentElement?.classList.contains('cinder-approval-card--decision')).toBe(
+      true,
+    );
+    await fireEvent.click(inputToggle);
+    expect(inputToggle).toHaveAttribute('aria-expanded', 'true');
+    expect(input.hidden).toBe(false);
   });
 
   test('draws no empty facts list, which would stand a second stack gap under the title', () => {
