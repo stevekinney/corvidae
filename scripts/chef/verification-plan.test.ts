@@ -878,8 +878,32 @@ test('uses the registered shell witness only for the independently reviewed Quic
   const before = "export const QUICK_SETTINGS_COPY = { trigger: 'Quick settings' };";
   const after =
     "export const QUICK_SETTINGS_COPY = { trigger: 'Quick settings', triggerHelp: 'Theme and sidebar' };";
+  const quickBefore = `<script lang="ts">
+  import {
+    ThemeSwitch,
+  } from '@lostgradient/cinder';
+</script>
+{#snippet trigger()}
+    <Button
+      variant="ghost"
+      iconOnly
+      quiet
+      class="weft-shell-topbar-control"
+      aria-label={QUICK_SETTINGS_COPY.trigger}
+      title={QUICK_SETTINGS_COPY.trigger}
+      onclick={() => (open = !open)}
+    >
+      <SlidersHorizontal aria-hidden="true" size={16} />
+    </Button>
+{/snippet}`;
+  const quickAfter = quickBefore
+    .replace('    ThemeSwitch,\n', '    ThemeSwitch,\n    Tooltip,\n')
+    .replace(
+      '    <Button\n      variant="ghost"\n      iconOnly\n      quiet\n      class="weft-shell-topbar-control"\n      aria-label={QUICK_SETTINGS_COPY.trigger}\n      title={QUICK_SETTINGS_COPY.trigger}\n      onclick={() => (open = !open)}\n    >\n      <SlidersHorizontal aria-hidden="true" size={16} />\n    </Button>',
+      '    <Tooltip text={QUICK_SETTINGS_COPY.triggerHelp}>\n      <Button\n        variant="ghost"\n        iconOnly\n        quiet\n        class="weft-shell-topbar-control"\n        aria-label={QUICK_SETTINGS_COPY.trigger}\n        onclick={() => (open = !open)}\n      >\n        <SlidersHorizontal aria-hidden="true" size={16} />\n      </Button>\n    </Tooltip>',
+    );
   const sources = registeredMap([
-    [quickSettings, '<script>let open = false;</script>'],
+    [quickSettings, quickAfter],
     [settingsCopy, after],
     [shellChrome, "captureForDesignReview(page, { route: '/' })"],
     [otherCapture, "captureForDesignReview(page, { route: '/hooks' })"],
@@ -888,7 +912,8 @@ test('uses the registered shell witness only for the independently reviewed Quic
     paths: new Set(sources.keys()),
     knownSlugs: new Set(),
     read: (path) => sources.get(path),
-    readPrevious: (path) => (path === settingsCopy ? before : undefined),
+    readPrevious: (path) =>
+      path === settingsCopy ? before : path === quickSettings ? quickBefore : undefined,
     selectUnitTests: () => [],
   };
 
@@ -902,6 +927,12 @@ test('uses the registered shell witness only for the independently reviewed Quic
     { specification: 'tests/e2e/hooks.spec.ts', reason: 'shared-interface' },
     { specification: 'tests/e2e/shell-chrome.spec.ts', reason: 'shared-interface' },
   ]);
+  sources.set(quickSettings, quickAfter.replace('class="weft-shell-topbar-control"', 'class="wide"'));
+  expect(computeVisualEvidencePlan([quickSettings, settingsCopy], context).comparisons).toEqual([
+    { specification: 'tests/e2e/hooks.spec.ts', reason: 'shared-interface' },
+    { specification: 'tests/e2e/shell-chrome.spec.ts', reason: 'shared-interface' },
+  ]);
+  sources.set(quickSettings, quickAfter);
   sources.set(settingsCopy, after.replace('triggerHelp', 'sidebarHelp'));
   expect(computeVisualEvidencePlan([quickSettings, settingsCopy], context).comparisons).toEqual([
     { specification: 'tests/e2e/hooks.spec.ts', reason: 'shared-interface' },

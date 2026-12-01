@@ -835,6 +835,38 @@ function visualCaptureSpecs(context: EvidenceContext): string[] {
 const QUICK_SETTINGS = 'applications/interborough/src/app/shell/quick-settings.svelte';
 const SETTINGS_COPY = 'applications/interborough/src/app/copy/settings.ts';
 const QUICK_SETTINGS_WITNESS = 'applications/interborough/tests/e2e/shell-chrome.spec.ts';
+const QUICK_SETTINGS_TRIGGER_BEFORE = `    <Button
+      variant="ghost"
+      iconOnly
+      quiet
+      class="weft-shell-topbar-control"
+      aria-label={QUICK_SETTINGS_COPY.trigger}
+      title={QUICK_SETTINGS_COPY.trigger}
+      onclick={() => (open = !open)}
+    >
+      <SlidersHorizontal aria-hidden="true" size={16} />
+    </Button>`;
+const QUICK_SETTINGS_TRIGGER_AFTER = `    <Tooltip text={QUICK_SETTINGS_COPY.triggerHelp}>
+      <Button
+        variant="ghost"
+        iconOnly
+        quiet
+        class="weft-shell-topbar-control"
+        aria-label={QUICK_SETTINGS_COPY.trigger}
+        onclick={() => (open = !open)}
+      >
+        <SlidersHorizontal aria-hidden="true" size={16} />
+      </Button>
+    </Tooltip>`;
+
+function isQuickSettingsTooltipOnly(before: string | undefined, after: string | undefined): boolean {
+  if (before === undefined || after === undefined) return false;
+  const withTooltipImport = before.replace(
+    '    ThemeSwitch,\n',
+    '    ThemeSwitch,\n    Tooltip,\n',
+  );
+  return withTooltipImport.replace(QUICK_SETTINGS_TRIGGER_BEFORE, QUICK_SETTINGS_TRIGGER_AFTER) === after;
+}
 
 export interface ScopedShellOverlayWitness {
   paths: string[];
@@ -855,6 +887,11 @@ export function scopedShellOverlayWitnesses(
     (path) => path.startsWith('applications/interborough/src/') && !TEST_FILE.test(path),
   );
   if (runtime.length === 0 || runtime.some((path) => path !== QUICK_SETTINGS && path !== SETTINGS_COPY))
+    return [];
+  if (
+    runtime.includes(QUICK_SETTINGS) &&
+    !isQuickSettingsTooltipOnly(context.readPrevious?.(QUICK_SETTINGS), context.read(QUICK_SETTINGS))
+  )
     return [];
   if (runtime.includes(SETTINGS_COPY)) {
     const members = changedCopyMembers(

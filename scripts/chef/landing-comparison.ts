@@ -50,10 +50,48 @@ const reviewReceipt = z.object({
   captureScopeDigests: z.array(z.string()),
   witnesses: z.record(z.string(), z.array(specificationPath).min(1)),
   mountedOverlayWitnesses: z
-    .record(z.string(), z.tuple([z.literal('closed'), z.literal('open')]))
+    .record(
+      z.string(),
+      z.object({
+        closed: z.object({ light: z.string().min(1), dark: z.string().min(1) }),
+        opened: z.object({ light: z.string().min(1), dark: z.string().min(1) }),
+      }),
+    )
     .default({}),
   behavioralGaps: z.unknown().default({}),
 });
+
+const overlayState = {
+  closed: 'shell-home',
+  opened: 'quick-settings-tooltip-open',
+} as const;
+
+function exactOverlayFrames(
+  report: z.infer<typeof diffReport>,
+  specification: string,
+): Record<keyof typeof overlayState, Record<'light' | 'dark', string>> | undefined {
+  const frames = {} as Record<keyof typeof overlayState, Record<'light' | 'dark', string>>;
+  const stem = specification
+    .slice(specification.lastIndexOf('/') + 1)
+    .replace(/\.spec\.ts$/, '');
+  for (const [state, slug] of Object.entries(overlayState) as [
+    keyof typeof overlayState,
+    string,
+  ][]) {
+    const schemes = {} as Record<'light' | 'dark', string>;
+    for (const scheme of ['light', 'dark'] as const) {
+      const matching = report.screens
+        .map(({ viewport }) => viewport)
+        .filter((viewport) =>
+          new RegExp(`${stem}--.+--${slug}--\\d+--${scheme}\\.png$`).test(viewport),
+        );
+      if (matching.length !== 1 || matching[0] === undefined) return undefined;
+      schemes[scheme] = matching[0];
+    }
+    frames[state] = schemes;
+  }
+  return frames;
+}
 
 type ComparisonContext = {
   head: string;
@@ -186,12 +224,32 @@ function checkCaptureScopes(
         required.add(spec);
       }
     }
-    const expectedMounted = Object.fromEntries(
-      scopedOverlays.map(({ specification }) => [
-        `${applicationPath}/${specification}`,
-        ['closed', 'open'],
-      ]),
-    );
+    const primaryReport = read(`${pathPrefix}.capture-diff.json`);
+    const decodedReport =
+      primaryReport === undefined
+        ? undefined
+        : diffReport.safeParse(JSON.parse(Buffer.from(primaryReport).toString('utf8')));
+    const expectedMounted =
+      decodedReport?.success === true
+        ? Object.fromEntries(
+            scopedOverlays.map(({ specification }) => [
+              `${applicationPath}/${specification}`,
+              exactOverlayFrames(decodedReport.data, specification),
+            ]),
+          )
+        : undefined;
+    if (
+      scopedOverlays.some(({ specification }) =>
+        !scopes.some(
+          (scope) =>
+            scope.scheme === 'both' &&
+            scope.selectedSpecifications.includes(`${applicationPath}/${specification}`),
+        ),
+      )
+    )
+      return 'authenticated capture scope does not select the mounted overlay witness in both schemes';
+    if (expectedMounted !== undefined && Object.values(expectedMounted).some((frames) => frames === undefined))
+      return 'authenticated capture report does not prove both schemes of the closed and opened overlay';
     if (JSON.stringify(review.data.mountedOverlayWitnesses) !== JSON.stringify(expectedMounted))
       return 'independent comparison review must attest the closed and opened mounted overlay witness';
     for (const overlay of scopedOverlays) {
