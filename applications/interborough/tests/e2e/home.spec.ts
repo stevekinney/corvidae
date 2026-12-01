@@ -1106,7 +1106,7 @@ const REFUSED = /net::ERR_CONNECTION_REFUSED/;
 const HOME_READS = /\/(jsonrpc|host\/providers|v1\/health)$/;
 
 test.describe('Home when the server does not answer (02g, 02h, 02i, 02j)', () => {
-  test('with data on screen, a banner over the old data names its age and counts down; only the controls that change something are held (02g, 02h, 02i)', async ({
+  test('with data on screen, a banner over the old data stops retrying after eight failures, then Try again restores changing controls (02g, 02h, 02i)', async ({
     page,
     pageErrors,
   }) => {
@@ -1203,6 +1203,37 @@ test.describe('Home when the server does not answer (02g, 02h, 02i, 02j)', () =>
       state: 'couldn’t reach Interborough',
       source: SOURCE,
     });
+
+    // Complete the third probe, then the five eight-second probes. The monitor owns this
+    // backoff; advancing the browser's virtual clock proves the actual shell stops after eight
+    // failures without making this browser test wait for a wall-clock deadline.
+    await page.clock.runFor(4_000);
+    for (const delay of [8_000, 8_000, 8_000, 8_000, 8_000]) await page.clock.runFor(delay);
+    await expect(banner).toContainText('Stopped retrying.');
+    await expect(banner).toContainText('10:44 AM CST');
+    await expect(banner).not.toContainText('Retrying in');
+    await expect(banner.getByRole('button', { name: 'Try again' })).toBeVisible();
+    // The retry stopping does not turn a transient connection problem into a read-only page:
+    // retained data and reading links remain useful, while Send remains the held mutation.
+    await expect(page.getByRole('link', { name: 'Open Reviews' })).not.toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    await expect(send).toHaveAttribute('aria-disabled', 'true');
+    await captureForDesignReview(page, {
+      route: '/',
+      state: 'couldn’t reach Interborough, stopped retrying',
+      source: SOURCE,
+    });
+
+    // A person can bring the known-healthy server back without reloading Home. The health probe
+    // clears the banner and the shell's changing-action hold, while keeping their draft intact.
+    await page.unroute(HOST_REQUESTS);
+    await banner.getByRole('button', { name: 'Try again' }).click();
+    await expect(banner).toHaveCount(0);
+    await expect(message).toHaveValue('What did I approve yesterday?');
+    await expect(send).not.toHaveAttribute('aria-disabled', 'true');
+    await expect(send).not.toHaveAttribute('title', 'Off until it’s back');
   });
 
   test('with nothing loaded the full error state shows instead of the banner, never both, and says Try again (02j)', async ({
