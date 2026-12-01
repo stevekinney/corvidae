@@ -1,7 +1,9 @@
 <script lang="ts">
   import { Button } from '@lostgradient/cinder';
 
-  const showCurrent = new URLSearchParams(globalThis.location.search).has('current');
+  const query = new URLSearchParams(globalThis.location.search);
+  const showCurrent = query.has('current');
+  const touchFaceSetting = query.get('touchFace');
   const currentVariants = [
     'secondary',
     'soft',
@@ -12,7 +14,34 @@
   ] as const;
 </script>
 
-{#if showCurrent}
+{#if touchFaceSetting !== null}
+  <div class="example-preview-row touch-face-preview" data-testid="button-touch-face">
+    <Button
+      size="sm"
+      variant="secondary"
+      label="Read details"
+      touchFace={touchFaceSetting !== '0'}
+    />
+    <Button
+      size="sm"
+      variant="secondary"
+      iconOnly
+      label="Search"
+      touchFace={touchFaceSetting !== '0'}
+    >
+      {#snippet leadingIcon()}<svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          aria-hidden="true"
+        >
+          <circle cx="10" cy="10" r="6" />
+          <path d="m14 14 6 6" />
+        </svg>{/snippet}
+    </Button>
+  </div>
+{:else if showCurrent}
   <div class="example-preview-column" data-testid="button-current">
     {#each currentVariants as variant (variant)}
       <div class="example-preview-row">
@@ -147,3 +176,12 @@
     </div>
   </div>
 {/if}
+
+<style>
+  .touch-face-preview {
+    display: flex;
+    align-items: center;
+    gap: var(--cinder-space-3);
+    padding: var(--cinder-space-3);
+  }
+</style>

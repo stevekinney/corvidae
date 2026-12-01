@@ -7,7 +7,8 @@
   "useWhen": [
     "Triggering a discrete action such as submit, save, or delete.",
     "Rendering a link that should look and behave like a button by passing href.",
-    "Marking the current item in a set with aria-current."
+    "Marking the current item in a set with aria-current.",
+    "Using touchFace to draw the full 44px target on coarse pointers."
   ],
   "avoidWhen": [
     { "reason": "Toggling a binary on or off state — use toggle instead." },

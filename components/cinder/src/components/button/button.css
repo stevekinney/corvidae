@@ -795,7 +795,7 @@
     }
   }
 
-  /* On coarse pointers a button's layout box stays its painted face (24, 28, 32 or 40px by size);
+  /* On coarse pointers a button's layout box defaults to its painted face (24, 28, 32 or 40px by size);
      the 44px hit region is a positioned pseudo-element that takes no space. The raised
      `--cinder-control-height-*` steps therefore do not reach a Button: it reads the painted
      heights, so a button in a text row never makes the row taller than its line, and neighbours
@@ -853,10 +853,15 @@
       min-width: var(--_cinder-compact-control-height);
     }
 
-    /* A link is the word alone at every size and in a compact header: the hit area above reaches
-       44px without the face growing. */
+    /* A link defaults to the word alone, with the hit area reaching 44px without growing the face. */
     .cinder-button[data-cinder-hit-target='44'].button-variant-link {
       min-height: 0;
+    }
+
+    /* The face fills the target, including for icon-only buttons and very short labels. */
+    .cinder-button[data-cinder-hit-target='44'][data-cinder-touch-face] {
+      min-block-size: var(--cinder-touch-target-min);
+      min-inline-size: var(--cinder-touch-target-min);
     }
 
     /* Two neighbouring compact icon-only buttons each reach (44px - 24px) / 2 past their face, so
