@@ -83,6 +83,67 @@ function holdingEngine(
   return engine;
 }
 
+async function outcomeOf(start: Promise<unknown>): Promise<string> {
+  try {
+    await start;
+    return 'started';
+  } catch (error) {
+    return `${(error as Error).constructor.name}: ${(error as Error).message}`;
+  }
+}
+
+describe('generateWorkflowId against a run that already holds the id', () => {
+  const scenarios = [
+    { existing: 'live', type: 'hold', expected: 'WorkflowAlreadyExistsError' },
+    { existing: 'finished', type: 'echo', expected: 'WorkflowAlreadyExistsError' },
+  ] as const;
+  for (const { existing, type, expected } of scenarios) {
+    it(`treats a generated id equal to a ${existing} run as options.id does`, async () => {
+      const seed = async (engine: Engine): Promise<void> => {
+        await engine.start(type, 'first', { id: 'taken' });
+        await settleInlineLaunches();
+      };
+
+      const explicit = holdingEngine();
+      await seed(explicit);
+      const viaOptions = await outcomeOf(explicit.start('echo', 'second', { id: 'taken' }));
+      await settleInlineLaunches();
+      const explicitState = await explicit.get('taken');
+
+      const generated = holdingEngine(() => 'taken');
+      await seed(generated);
+      const viaGenerator = await outcomeOf(generated.start('echo', 'second'));
+      await settleInlineLaunches();
+      const generatedState = await generated.get('taken');
+
+      expect(viaOptions).toStartWith(expected);
+      expect(viaGenerator).toBe(viaOptions);
+      expect(generatedState?.input).toEqual(explicitState?.input);
+      expect(generatedState?.status).toEqual(explicitState?.status);
+      explicit[Symbol.dispose]();
+      generated[Symbol.dispose]();
+    });
+  }
+
+  it('starts a run when the generated id is unused', async () => {
+    const engine = holdingEngine(() => 'unused');
+    expect(await outcomeOf(engine.start('echo', null))).toBe('started');
+    await settleInlineLaunches();
+    engine[Symbol.dispose]();
+  });
+
+  it('refuses a schedule run-now whose generated id is a finished run, as options.id would', async () => {
+    const engine = holdingEngine(() => 'taken');
+    await engine.start('echo', 'first', { id: 'taken' });
+    await settleInlineLaunches();
+    await engine.schedule('echo', null, '0 9 * * *', { id: 'daily' });
+    const error = await rejectionOf(engine.triggerSchedule('daily'));
+    expect((error as Error).constructor.name).toBe('WorkflowAlreadyExistsError');
+    expect((await engine.get('taken'))?.input).toBe('first');
+    engine[Symbol.dispose]();
+  });
+});
+
 describe('generateWorkflowId output is validated like options.id', () => {
   const invalid: Array<[string, unknown]> = [
     ['an empty string', ''],
