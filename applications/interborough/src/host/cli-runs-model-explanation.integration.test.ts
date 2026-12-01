@@ -4,13 +4,12 @@
  * what it cost, and the run's chat, exported as Markdown from the messages the Bureau serves for the
  * thread, does not hold what the model wrote.
  */
-import { appendMessages, createConversationHistory } from '@lostgradient/chat';
+import { appendMessages, createConversationHistory, transcriptMarkdown } from '@lostgradient/chat';
 import { createAgent, stopWhen } from '@lostgradient/operative';
 import { createMockGenerate } from '@lostgradient/operative/testing';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import { transcriptMarkdown } from '@lostgradient/chat';
 import {
   openBureau,
   OWNER,

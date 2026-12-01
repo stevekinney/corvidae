@@ -286,13 +286,13 @@ describe('ChatReplyDetails', () => {
 
 describe('ChatBranchAction', () => {
   test('hands the message back when pressed, and names where the branch starts', async () => {
-    const branched: string[] = [];
+    const branched: (string | null)[] = [];
     const { getByRole } = render(ChatBranchAction, {
       props: {
         messageId: 'a1',
         label: 'Branch',
         ariaLabel: 'Branch from here',
-        onBranch: (id: string) => branched.push(id),
+        onBranch: (id: string | null) => branched.push(id),
       },
     });
 
@@ -301,10 +301,29 @@ describe('ChatBranchAction', () => {
     expect(branched).toEqual(['a1']);
   });
 
-  test('does nothing while a branch is being made', async () => {
-    const branched: string[] = [];
+  test('hands back null for a branch from before the first message', async () => {
+    const branched: (string | null)[] = [];
     const { getByRole } = render(ChatBranchAction, {
-      props: { messageId: 'a1', disabled: true, onBranch: (id: string) => branched.push(id) },
+      props: {
+        messageId: null,
+        ariaLabel: 'Branch before this message',
+        onBranch: (id: string | null) => branched.push(id),
+      },
+    });
+
+    await fireEvent.click(getByRole('button', { name: 'Branch before this message' }));
+
+    expect(branched).toEqual([null]);
+  });
+
+  test('does nothing while a branch is being made', async () => {
+    const branched: (string | null)[] = [];
+    const { getByRole } = render(ChatBranchAction, {
+      props: {
+        messageId: 'a1',
+        disabled: true,
+        onBranch: (id: string | null) => branched.push(id),
+      },
     });
 
     const button = getByRole('button', { name: 'Branch' }) as HTMLButtonElement;
