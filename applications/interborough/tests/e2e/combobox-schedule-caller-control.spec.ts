@@ -40,7 +40,10 @@ test('record the existing Schedule Workflow picker with no code face', async ({ 
   });
 
   await picker.tap();
-  const panel = page.locator('.cinder-combobox__panel:popover-open');
+  await expect(picker).toHaveAttribute('aria-expanded', 'true');
+  const target = await picker.getAttribute('aria-controls');
+  if (!target) throw new Error('Workflow picker has no associated panel.');
+  const panel = page.locator(`[id=${JSON.stringify(target)}]`);
   await expect(panel).toBeVisible();
   const option = panel.getByRole('option').first();
   await expect(option).toBeVisible();
