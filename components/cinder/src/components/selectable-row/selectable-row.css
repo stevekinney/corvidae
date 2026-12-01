@@ -212,6 +212,10 @@
     font-size: var(--cinder-text-xs);
   }
 
+  .cinder-selectable-row__meta:empty {
+    display: none;
+  }
+
   .cinder-selectable-row__trailing-actions {
     display: flex;
     align-items: center;
