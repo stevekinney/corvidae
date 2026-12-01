@@ -1,0 +1,19 @@
+name: COR-2888 paired Goals rendered evidence
+on:
+  push:
+    branches: [yes-chef/cor-2888-goals-pair-8900435d7b]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  render:
+    uses: ./.github/workflows/design-review-capture.yml
+    with:
+      base_ref: ff0fb525cebe22a66c4b8b1db8acc50b518f6a20
+      ref: 8900435d7bc7148fa69f16936778ee0d858d2023
+      archived_source: true
+      specification: goals-list-states.spec.ts
+      case: "/goals identifies a partial sub-cent subtotal in the goal row (COR-2888)"
+
+      scheme: both
+      data: showcase
