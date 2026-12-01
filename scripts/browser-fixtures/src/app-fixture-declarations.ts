@@ -78,6 +78,7 @@ export const appFixtureDeclarations = {
   table: ['assertion'],
   'stacked-rows-leading-edge': ['assertion'],
   'table-first-paint': ['assertion'],
+  'skeleton-table': ['assertion'],
   'table-long': ['assertion'],
   'speed-dial': ['assertion'],
   tooltip: ['assertion'],
