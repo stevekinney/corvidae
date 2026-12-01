@@ -27,7 +27,7 @@
   data-testid="new-chat-loading"
 >
   <Skeleton
-    class="ib-new-chat-loading__body"
+    class="ib-new-chat-loading__body ib-spaced-loading-placeholder"
     label={CHAT_COPY.newChatWelcome.loadingLabel}
     delay={300}
     stillLoadingAfter={10_000}

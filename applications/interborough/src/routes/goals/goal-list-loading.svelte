@@ -92,6 +92,7 @@
   />
 {/if}
 <Skeleton
+  class="ib-spaced-loading-placeholder"
   label={GOALS_COPY.loading}
   delay={GOAL_LOADING_DELAY_MILLISECONDS}
   stillLoadingAfter={GOAL_STILL_LOADING_MILLISECONDS}

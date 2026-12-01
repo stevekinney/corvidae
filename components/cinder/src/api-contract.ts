@@ -860,7 +860,7 @@ export const CONTRACT: Record<string, ComponentContract> = {
       holdsStatusLine: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
       statusMarker: { optional: true, type_kind: 'TSTypeReference', default: L('bar') },
     },
-    snippets: { children: s0(true) },
+    snippets: { children: s0(true), holds: s0(true) },
   },
 
   spotlight: {
