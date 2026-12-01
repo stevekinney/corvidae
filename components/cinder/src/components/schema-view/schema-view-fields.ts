@@ -42,7 +42,7 @@ export type SchemaViewField = {
 };
 
 /** The kinds of value a type mark names, each with its own word and hue. */
-export type SchemaViewKind = 'text' | 'number' | 'boolean' | 'object' | 'list' | 'choice' | 'any';
+type SchemaViewKind = 'text' | 'number' | 'boolean' | 'object' | 'list' | 'choice' | 'any';
 
 /**
  * One fact about a field's value, read as `label`, then `detail` in words, then `values` in the
