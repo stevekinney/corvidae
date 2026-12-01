@@ -20,7 +20,10 @@ export async function searchModels(text: string): Promise<void> {
 
 /** The model the field shows as chosen, or `''` while it shows its placeholder. */
 export function shownModel(field: HTMLElement): string {
-  const value = field.querySelector('.cinder-combobox__trigger-value');
+  const current = document.getElementById(field.id);
+  const value = (current instanceof HTMLElement ? current : field).querySelector(
+    '.cinder-combobox__trigger-value',
+  );
   if (value === null || value.hasAttribute('data-cinder-placeholder')) return '';
   return value.textContent?.trim() ?? '';
 }
