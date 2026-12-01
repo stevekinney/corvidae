@@ -216,6 +216,7 @@ export const FOUNDATION_DOC_SECTIONS: readonly DocSection[] = ([] = [
       '--cinder-pad-control',
       '--cinder-pad-card',
       '--cinder-pad-page',
+      '--cinder-shell-header-height',
       '--cinder-gap-stack',
       '--cinder-gap-inline',
       '--cinder-radius-control',

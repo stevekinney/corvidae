@@ -3,6 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import { createRawSnippet } from 'svelte';
 
 import { readComponentVariables } from '@lostgradient/component-tooling/scripts/lib/metadata-files.ts';
+import { declarationsFor } from '@lostgradient/component-tooling/test/css.ts';
 import { setupHappyDom } from '@lostgradient/testing';
 
 setupHappyDom();
@@ -133,6 +134,14 @@ describe('SideNavigation', () => {
 });
 
 describe('SideNavigation brand and primaryAction slots (COR-2315)', () => {
+  test('centres the brand within the shared shell header minimum', async () => {
+    const css = await Bun.file(new URL('./side-navigation.css', import.meta.url)).text();
+    const brand = declarationsFor(css, '.cinder-side-navigation__brand');
+    expect(brand.get('min-block-size')).toBe('var(--cinder-shell-header-height)');
+    expect(brand.get('align-items')).toBe('center');
+    expect(brand.has('padding-block-end')).toBe(false);
+  });
+
   function slot(markup: string) {
     return createRawSnippet(() => ({ render: () => markup, setup: () => {} }));
   }
