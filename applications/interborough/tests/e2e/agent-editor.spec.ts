@@ -83,6 +83,47 @@ test('/agents/:agent/edit keeps the named heading while its definition loads (43
 });
 
 for (const width of WIDTHS) {
+  test(`/agents/new keeps Model visible while its catalog loads at ${width} pixels (42u)`, async ({
+    page,
+  }) => {
+    await resizeAndSettle(page, { width, height: 900 });
+    const release = Promise.withResolvers<void>();
+    const waiting = Promise.withResolvers<void>();
+    await page.route('**/jsonrpc', async (route: Route) => {
+      const call = route.request().postDataJSON() as { method?: string } | null;
+      if (call?.method !== 'bureau.agents.catalog') return route.fallback();
+      waiting.resolve();
+      await release.promise;
+      return route.fallback();
+    });
+    try {
+      const navigation = page.goto('/agents/new');
+      void navigation.catch((error: unknown) => waiting.reject(error));
+      await waiting.promise;
+      const model = page.getByRole('combobox', { name: AGENT_EDITOR_COPY.modelLabel });
+      await expect(model).toBeVisible();
+      await expect(model).toHaveAttribute('aria-busy', 'true');
+      await expect(model).toContainText(AGENT_EDITOR_COPY.newAgent.modelsLoading);
+      await expect(page.getByRole('form')).toHaveCount(0);
+      await captureForDesignReview(page, {
+        route: '/agents/new',
+        state: `42u loading models at ${width}px`,
+        source: 'agent-editor.spec.ts',
+      });
+
+      release.resolve();
+      await navigation;
+      await expect(model).not.toHaveAttribute('aria-busy');
+      await model.click();
+      await expect(page.getByRole('option', { name: /Claude Sonnet 5/ })).toBeVisible();
+    } finally {
+      release.resolve();
+      await page.unroute('**/jsonrpc');
+    }
+  });
+}
+
+for (const width of WIDTHS) {
   test(`/agents/:agent/edit writes Markdown Instructions source with visible tokens at ${width} pixels`, async ({
     page,
     request,

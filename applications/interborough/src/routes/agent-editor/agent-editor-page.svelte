@@ -53,6 +53,7 @@
   import {
     Alert,
     Button,
+    Combobox,
     CodeLocation,
     ConfirmDialog,
     CopyButton,
@@ -762,6 +763,20 @@
     />
   {:else if loading && agentId !== undefined}
     <AgentEditorLoading onCancel={cancel} />
+  {:else if loading && freshAgent && catalog.isPending}
+    <!-- The first thing a new agent needs is its model. Keep that named control in place while its
+         catalog is read, rather than replacing it with a generic page skeleton (row 42u). -->
+    <div class="weft-agent-editor__model-loading">
+      <Combobox
+        id="agent-model"
+        label={copy.modelLabel}
+        description={copy.modelDescription}
+        options={[]}
+        presentation="picker"
+        loading
+        loadingLabel={copy.newAgent.modelsLoading}
+      />
+    </div>
   {:else if loading}
     <div role="status" aria-busy="true" aria-label={heading}>
       <Skeleton height="1.5rem" width="40%" />
@@ -876,6 +891,11 @@
 
   .weft-agent-editor__form {
     min-inline-size: 0;
+  }
+
+  /* The loading control keeps the same reading width as the settled form (row 42u). */
+  .weft-agent-editor__model-loading {
+    max-inline-size: 48rem;
   }
 
   .weft-agent-editor__path {

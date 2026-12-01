@@ -4,10 +4,11 @@
  * Every write names the `hash` the form was filled from, a save carries the A2A switch with the
  * rest of the definition, and `card` comes back as it was read.
  */
-import { focusManager } from '@tanstack/svelte-query';
+import { focusManager, type QueryClient } from '@tanstack/svelte-query';
 import { fireEvent, render, waitFor, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
+import { tick } from 'svelte';
 
 import { AGENT_EDITOR_COPY, AGENT_PAGE_COPY } from '../../app/copy/agents.ts';
 import type { AgentCatalog, AgentDetail } from '../../lib/agent-definitions.ts';
@@ -27,6 +28,7 @@ import {
   type BureauStub,
 } from '../../lib/bureau-stub.test-support.ts';
 import { router } from '../../lib/router.svelte.ts';
+import { queryKeys } from '../../lib/query.ts';
 import { shortcuts } from '../../lib/shortcuts.ts';
 import {
   chooseModel,
@@ -54,7 +56,7 @@ function bureau(
   options: {
     readonly agent?: AgentDetail;
     /** The catalog, or a function that answers with the catalog as it is at each read. */
-    readonly catalog?: AgentCatalog | (() => AgentCatalog);
+    readonly catalog?: AgentCatalog | (() => AgentCatalog | Promise<AgentCatalog>);
     readonly hostPaths?: string | null;
     readonly hostMode?: 'local' | 'remote';
     /** The saved versions, newest first. */
@@ -107,8 +109,16 @@ function bureau(
   return stub;
 }
 
-function mountEditor(id?: string) {
-  return render(Harness, { props: id === undefined ? {} : { id } } as never);
+function mountEditor(id?: string, onQueryClient?: (queryClient: QueryClient) => void) {
+  return render(
+    Harness,
+    {
+      props: {
+        ...(id === undefined ? {} : { id }),
+        ...(onQueryClient === undefined ? {} : { onQueryClient }),
+      },
+    } as never,
+  );
 }
 
 type EditorQueries = ReturnType<typeof mountEditor>;
@@ -172,6 +182,34 @@ describe('a new agent', () => {
     expect(
       getByRole('heading', { level: 1, name: AGENT_EDITOR_COPY.createHeading }),
     ).not.toBeNull();
+  });
+
+  test('keeps Model visible and inert while its catalog loads, then offers the loaded models', async () => {
+    const heldCatalog = Promise.withResolvers<AgentCatalog>();
+    const calls = bureau({ catalog: () => heldCatalog.promise });
+    let queryClient: QueryClient | undefined;
+    const view = mountEditor(undefined, (client) => (queryClient = client));
+
+    try {
+      await Promise.resolve();
+      expect(calls.callsTo('bureau.agents.catalog')).toHaveLength(1);
+      const model = view.getByRole('combobox', { name: AGENT_EDITOR_COPY.modelLabel });
+      expect(model).toHaveAttribute('aria-busy', 'true');
+      expect(model.textContent).toContain(AGENT_EDITOR_COPY.newAgent.modelsLoading);
+      expect(view.queryByRole('form')).toBeNull();
+      await fireEvent.click(model);
+      expect(view.queryByRole('listbox')).toBeNull();
+
+      if (queryClient === undefined) throw new Error('Expected the editor query client.');
+      queryClient.setQueryData(queryKeys.agents.catalog(), catalogFixture());
+      await tick();
+      expect(view.getByRole('form', { name: AGENT_EDITOR_COPY.formLabel })).not.toBeNull();
+      const loadedModel = view.getByRole('combobox', { name: AGENT_EDITOR_COPY.modelLabel });
+      expect(loadedModel.getAttribute('aria-busy')).toBeNull();
+      expect(await openModelOptions(loadedModel)).toHaveLength(2);
+    } finally {
+      heldCatalog.resolve(catalogFixture());
+    }
   });
 
   test('shows where to add a provider, with this installation’s paths and no form, when the catalog holds no model', async () => {

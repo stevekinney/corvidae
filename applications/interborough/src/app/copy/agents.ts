@@ -53,6 +53,8 @@ export const AGENT_EDITOR_COPY = {
       description: 'The provider list didn’t load. You can keep editing.',
       retry: 'Try again',
     },
+    /** The Model control while the catalog is still being read (row 42u). */
+    modelsLoading: 'Loading models',
     /** The Tools section while the catalog has not loaded: its tools come with its models. */
     toolsWaitOnModels: 'The tools load with the models.',
     /** The counter at the right of the Instructions label (row 41i), as two words. */
