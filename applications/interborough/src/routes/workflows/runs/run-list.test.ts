@@ -221,33 +221,24 @@ function lastTasksRequest(): Record<string, unknown> | undefined {
     .findLast((params) => params['limit'] === 100 && params['status'] === undefined);
 }
 
-/**
- * Opens the bar's Filter menu on the row named `label`, where the Retrying checkbox and the
- * Failed at step field are: neither has a control in the row, which holds the segments and chips.
- */
-async function openMenuRow(view: ReturnType<typeof open>, label: string): Promise<void> {
-  if (document.querySelector('.cinder-filter-bar__menu') === null) {
+/** The Filter menu is portalled outside the rendered route. */
+async function openFilterMenu(view: ReturnType<typeof open>): Promise<HTMLElement> {
+  const openMenu = document.querySelector<HTMLElement>('.cinder-filter-bar__menu');
+  if (openMenu === null) {
     await fireEvent.click(view.getByRole('button', { name: 'Filter' }));
     flushSync();
   }
-  const row = [
-    ...document.querySelectorAll<HTMLButtonElement>('.cinder-filter-bar__menu-row'),
-  ].find((candidate) => candidate.textContent?.includes(label));
-  if (row === undefined) throw new Error(`The Filter menu has no row for ${label}.`);
-  if (row.getAttribute('aria-expanded') !== 'true') await fireEvent.click(row);
-  flushSync();
+  const menu = openMenu ?? document.querySelector<HTMLElement>('.cinder-filter-bar__menu');
+  if (menu === null) throw new Error('The Filter menu did not open.');
+  return menu;
 }
 
-/**
- * The open Filter menu's controls, by selector: the menu is a popover outside the page's tree,
- * which a query by role does not reach. Only the open row's control is in the menu.
- */
-function menuCheckbox(): HTMLInputElement {
-  const found = document.querySelector<HTMLInputElement>(
-    '.cinder-filter-bar__menu input[type="checkbox"]',
-  );
-  if (found === null) throw new Error('The Filter menu holds no checkbox.');
-  return found;
+/** Opens the editable accordion row for Failed at step. */
+async function openMenuRow(view: ReturnType<typeof open>, label: string): Promise<void> {
+  const menu = await openFilterMenu(view);
+  const row = within(menu).getByRole('button', { name: new RegExp(`^${label}(?: |$)`) });
+  if (row.getAttribute('aria-expanded') !== 'true') await fireEvent.click(row);
+  flushSync();
 }
 
 function menuField(): HTMLInputElement {
@@ -272,15 +263,19 @@ describe('the Retrying and Failed at step filters (COR-2535)', () => {
     for (const chip of [TASK_COPY.startedByLabel, TASK_COPY.workflowLabel, TASK_COPY.agentLabel]) {
       expect(view.getByRole('button', { name: chip })).not.toBeNull();
     }
-    await openMenuRow(view, TASK_COPY.retryingLabel);
-    const rows = [...document.querySelectorAll('.cinder-filter-bar__menu-label')].map(
-      (label) => label.textContent,
-    );
-    expect(rows).toEqual([
-      RUN_ATTENTION_COPY.filter,
-      TASK_COPY.retryingLabel,
-      TASK_COPY.failedStepLabel,
-    ]);
+    const menu = await openFilterMenu(view);
+    const controls = within(menu);
+    const attention = controls.getByRole('checkbox', {
+      name: new RegExp(`^${RUN_ATTENTION_COPY.filter}(?: \\d+)?$`),
+    });
+    const retrying = controls.getByRole('checkbox', { name: TASK_COPY.retryingLabel });
+    const failedStep = controls.getByRole('button', { name: TASK_COPY.failedStepLabel });
+    expect(failedStep.getAttribute('aria-expanded')).toBe('false');
+    const rows = menu.querySelectorAll('.cinder-filter-bar__menu-section');
+    expect(rows).toHaveLength(3);
+    for (const [index, control] of [attention, retrying, failedStep].entries()) {
+      expect(control.closest('.cinder-filter-bar__menu-section')).toBe(rows[index]);
+    }
   });
 
   test('while one is on, the row shows it as a chip named with its value, and the chip removes it', async () => {
@@ -307,8 +302,8 @@ describe('the Retrying and Failed at step filters (COR-2535)', () => {
       stub?.callsTo('bureau.tasks.list').some((call) => call.params['status'] === 'failed'),
     ).toBe(false);
 
-    await openMenuRow(view, TASK_COPY.retryingLabel);
-    await fireEvent.click(menuCheckbox());
+    const menu = await openFilterMenu(view);
+    await fireEvent.click(within(menu).getByRole('checkbox', { name: TASK_COPY.retryingLabel }));
     await waitFor(() => expect(router.search.get('retrying')).toBe('true'));
     await waitFor(() => expect(rowIds(view.container)).toEqual(['charge-retrying']));
     expect(lastTasksRequest()).toMatchObject({ retrying: true });
