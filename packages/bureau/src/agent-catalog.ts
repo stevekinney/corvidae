@@ -26,6 +26,7 @@ import {
 import type { Tool } from 'armorer';
 
 import { AgentFileError, type AgentFileDefinitionInput } from './agent-file';
+import type { AgentIdRenameRecord } from './agent-id-rename-store';
 import { agentSkillNames } from './agent-skills';
 import { type AgentModels, describeAgentModels } from './agent-models';
 import { modelPolicyDenialOf, type BureauModelPolicyOptions } from './model-policy';
@@ -356,6 +357,15 @@ export interface BureauAgentCatalog<D extends AgentDefinitions> {
   update: AgentFileWriter['update'];
   /** Delete an agent file. */
   delete: AgentFileWriter['delete'];
+  /** Publish and retire the two conditional source steps of a saved-ID change. */
+  publishRenameTarget: AgentFileWriter['publishRenameTarget'];
+  retireRenameSource: AgentFileWriter['retireRenameSource'];
+  /** Change a saved file agent's durable identifier and its live references. */
+  rename(
+    from: string,
+    to: string,
+    options: { readonly expectedHash: string },
+  ): Promise<AgentIdRenameRecord>;
   /**
    * COR-1873 — copy a plugin's read-only agent (`plugin:name`) into the owner's source as
    * `name.md`, with its tools unversioned. Fails with `AgentFileConflictError` when that file exists.
@@ -448,6 +458,9 @@ export interface CreateAgentCatalogOptions {
   readonly selectorAvailable?: boolean;
   /** The agents loaded from `BureauOptions.agentSource` (COR-1524). */
   readonly files?: AgentFileCatalog | undefined;
+  /** The Bureau-owned coordinator for a saved file-agent identifier change. */
+  readonly rename?:
+    ((from: string, to: string, expectedHash: string) => Promise<AgentIdRenameRecord>) | undefined;
   /** Where file agents' run snapshots live. */
   readonly snapshots?: AgentSnapshotStore | undefined;
   /**
@@ -873,6 +886,19 @@ export function createAgentCatalog<D extends AgentDefinitions>(
     addReference: async (id, name, content, writeOptions) =>
       requireFiles().addReference(id, name, content, writeOptions),
     delete: async (id, writeOptions) => requireFiles().delete(id, writeOptions),
+    publishRenameTarget: async (from, to, renameOptions) =>
+      requireFiles().publishRenameTarget(from, to, renameOptions),
+    retireRenameSource: async (id, renameOptions) =>
+      requireFiles().retireRenameSource(id, renameOptions),
+    rename: async (from, to, renameOptions) => {
+      const rename = options?.rename;
+      if (rename === undefined)
+        throw new AgentFileError(
+          'agent-directory-not-configured',
+          'This Bureau has no saved-agent identifier change coordinator.',
+        );
+      return rename(from, to, renameOptions.expectedHash);
+    },
     duplicate: async (id, writeOptions) => {
       const agent = pluginCodeAgent(id);
       if (agent === undefined) {

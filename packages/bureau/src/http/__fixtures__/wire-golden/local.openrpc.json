@@ -13971,6 +13971,138 @@
       }
     },
     {
+      "description": "Changes a saved file agent identifier if it still has expectedHash. Schedules, workflow agent references and agent-scoped hooks move with the saved file. Code and plugin agents cannot be changed this way.",
+      "errors": [
+        {
+          "$ref": "#/components/errors/Unauthorized"
+        },
+        {
+          "$ref": "#/components/errors/Forbidden"
+        },
+        {
+          "$ref": "#/components/errors/InvalidParams"
+        },
+        {
+          "$ref": "#/components/errors/EngineFailure"
+        },
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/StaleRevision"
+        },
+        {
+          "$ref": "#/components/errors/Conflict"
+        },
+        {
+          "$ref": "#/components/errors/UnsupportedCapability"
+        }
+      ],
+      "name": "bureau.agents.definitions.rename",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "expectedHash",
+          "required": true,
+          "schema": {
+            "description": "The `hash` of the agent file the caller read; a file that has changed since is a `StaleRevision` fault and nothing is written.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "name": "id",
+          "required": true,
+          "schema": {
+            "description": "The identifier of the agent.",
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        {
+          "name": "to",
+          "required": true,
+          "schema": {
+            "description": "The identifier of the agent.",
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "required": true,
+        "schema": {
+          "additionalProperties": false,
+          "properties": {
+            "from": {
+              "type": "string"
+            },
+            "phase": {
+              "enum": [
+                "prepared",
+                "target-published",
+                "cutover"
+              ],
+              "type": "string"
+            },
+            "sourceHash": {
+              "type": "string"
+            },
+            "to": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "from",
+            "to",
+            "sourceHash",
+            "phase"
+          ],
+          "type": "object"
+        }
+      },
+      "summary": "Change a saved agent identifier",
+      "tags": [
+        {
+          "name": "Agents"
+        }
+      ],
+      "x-weft-access": {
+        "kind": "authenticated"
+      },
+      "x-weft-paramsSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "expectedHash": {
+            "description": "The `hash` of the agent file the caller read; a file that has changed since is a `StaleRevision` fault and nothing is written.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "id": {
+            "description": "The identifier of the agent.",
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          },
+          "to": {
+            "description": "The identifier of the agent.",
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "to",
+          "expectedHash"
+        ],
+        "type": "object"
+      }
+    },
+    {
       "description": "Deletes the agent’s file, if it still hashes to `expectedHash`, which removes the agent. A run keeps the definition it started on: the snapshots of runs that are still retained stay, and `bureau.agents.definitions.revisions` still lists them. A run waiting for an answer can still be resumed after the delete. Deleting a code-defined agent’s key is answered `NotFound` before any file is read, whether or not a same-named file exists. Requires `bureau.agents:write` unless the caller owns the deployment’s agents. With `dryRun: true` nothing is deleted and no audit entry is written: the answer is `{ dryRun: true, target, effects }`, whose `schedules`, `goals` and `open-chats` effects count the schedules, unfinished goals and unarchived chats that name the agent, and an agent that is missing, a code-defined agent’s key or a file at another hash than `expectedHash` answers the fault the real call answers.",
       "errors": [
         {

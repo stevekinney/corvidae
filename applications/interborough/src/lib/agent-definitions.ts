@@ -735,6 +735,16 @@ export async function updateAgent(
   );
 }
 
+/** Changes a saved agent's identifier through the same abortable editor-save boundary. */
+export async function renameAgent(
+  id: string,
+  to: string,
+  expectedHash: string,
+  options?: Options,
+): Promise<BureauOutput<'bureau.agents.definitions.rename'>> {
+  return bureauClient['bureau.agents.definitions.rename']({ id, to, expectedHash }, options);
+}
+
 /** Adds one UTF-8 text reference document to an editable saved agent. */
 export async function addAgentReference(
   id: string,
