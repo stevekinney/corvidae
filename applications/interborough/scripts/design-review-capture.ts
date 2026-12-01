@@ -624,8 +624,10 @@ export async function captureDesignReview(
     }
     expected = read;
   }
+  // A plan with only uncaptured declarations has no Playwright work in either capture mode.
+  const declarationOnly = expected?.captures.length === 0 && expected.witnesses.length === 0;
   const port = endToEndPort();
-  if (!environment.portIsFree(port)) {
+  if (!declarationOnly && !environment.portIsFree(port)) {
     environment.standardError(
       `design review: port ${port} is already in use, and Playwright would capture whatever server holds it. Set INTERBOROUGH_E2E_PORT to a free port (it uses that one and the six after it) and run again.\n`,
     );
@@ -634,7 +636,7 @@ export async function captureDesignReview(
   await mkdir(options.out, { recursive: true });
   // A shard the filter does not reach has nothing to capture, which is not a failure: the merge
   // judges the whole run, and Playwright would exit 1 with "No tests found" for it.
-  if (options.shard !== undefined && !shardHasTests(options)) {
+  if (!declarationOnly && options.shard !== undefined && !shardHasTests(options)) {
     environment.standardOutput(
       `design review: shard ${options.shard.index}/${options.shard.count} holds no test the filter reaches\n`,
     );
@@ -665,7 +667,7 @@ export async function captureDesignReview(
       // A narrow capture owns one host for all its cases and checks the live fixtures it declared
       // there before any case launches: a registered case on the wrong fixture fails by name now,
       // not after a hang guard per theme (COR-2910).
-      if (options.narrow && environment.ownHost !== undefined) {
+      if (!declarationOnly && options.narrow && environment.ownHost !== undefined) {
         owned = await environment.ownHost();
         fixtureFailures = await failedFixtureChecks(
           distinctFixtureChecks(expected.witnesses),
@@ -700,7 +702,7 @@ export async function captureDesignReview(
   } finally {
     await owned?.stop();
   }
-  for (const scheme of options.narrow ? [] : options.schemes) {
+  for (const scheme of options.narrow || declarationOnly ? [] : options.schemes) {
     // The JSON report says how many tests each specification ran, so one that ran none is named.
     const report = join(options.out, `playwright-${scheme}.json`);
     await rm(report, { force: true });
@@ -746,7 +748,9 @@ export async function captureDesignReview(
     runs.push({ scheme, exitCode, ranNothing, ...(emptySelection ? { emptySelection } : {}) });
   }
   // A narrow run's captures are its witness frames; a broad run's are the plan's.
-  const captures = await captureCount(options.narrow ? witnessDirectory : options.out);
+  const captures = declarationOnly
+    ? 0
+    : await captureCount(options.narrow ? witnessDirectory : options.out);
   await writeReviewOrder(options.out);
   const geometry = await auditGeometry(options.out);
   const ranNothing = runs.some((run) => run.ranNothing.length > 0);
@@ -778,7 +782,7 @@ export async function captureDesignReview(
   environment.standardOutput(
     `design review: ${captures} captures in ${options.out}${summary.clean ? '' : ' (a specification failed; see summary.json)'}\n`,
   );
-  if (captures > 0 && !ranNothing) return (coverage?.complete ?? true) ? 0 : 1;
+  if ((declarationOnly || captures > 0) && !ranNothing) return (coverage?.complete ?? true) ? 0 : 1;
   // An empty selection is expected only when Playwright reported it. The merge still requires
   // captures from the run as a whole.
   if (runs.length > 0 && runs.every((run) => run.emptySelection === true)) return 0;

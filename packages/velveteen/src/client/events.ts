@@ -1,5 +1,7 @@
 import { matchRoute } from "../routing/match.ts";
 import type { RuntimeRegistry } from "../data/contract.ts";
+import { routerTakesClick } from "./link-click.ts";
+
 export function listenNavigation(input: {
   registry: RuntimeRegistry;
   base: string;
@@ -12,15 +14,6 @@ export function listenNavigation(input: {
 }) {
   const { registry, base, inside, preloadData, preloadCode, report } = input;
   const onClick = (event: MouseEvent) => {
-    if (
-      event.defaultPrevented ||
-      event.button !== 0 ||
-      event.metaKey ||
-      event.ctrlKey ||
-      event.shiftKey ||
-      event.altKey
-    )
-      return;
     const element =
       event.target instanceof Element
         ? event.target
@@ -28,13 +21,7 @@ export function listenNavigation(input: {
           ? event.target.parentElement
           : null;
     const anchor = element?.closest<HTMLAnchorElement>("a[href]");
-    if (
-      !anchor ||
-      anchor.target ||
-      anchor.hasAttribute("download") ||
-      anchor.hasAttribute("data-velveteen-reload")
-    )
-      return;
+    if (!anchor || !routerTakesClick(event, anchor)) return;
     const url = new URL(anchor.href);
     if (!inside(url)) return;
     event.preventDefault();
