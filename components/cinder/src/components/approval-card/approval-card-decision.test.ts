@@ -525,6 +525,7 @@ describe('ApprovalCard decision layout: the retained receipt', () => {
         decidedBy: 'you',
         decidedAt: '2026-11-02T10:40:00.000Z',
         decisionNote: 'Refund it through the original card instead',
+        result: 'Refund it through the original card instead',
       }),
     });
     const row = container.querySelector('.cinder-approval-card__settled-row');
@@ -545,9 +546,31 @@ describe('ApprovalCard decision layout: the retained receipt', () => {
         '.cinder-approval-card__receipt-details .cinder-approval-card__decision-note',
       ),
     ).toBeNull();
+    expect(container.querySelector('.cinder-approval-card__result')).toBeNull();
     expect(
       container.textContent?.split('Refund it through the original card instead'),
     ).toHaveLength(2);
+  });
+
+  test('keeps a denied action’s recorded result visible with its reason', () => {
+    const { container } = render(ApprovalCard, {
+      props: decisionCard({
+        state: 'denied',
+        decidedBy: 'you',
+        decidedAt: '2026-11-02T10:40:00.000Z',
+        decisionNote: 'Check the carrier’s claim first.',
+        result: 'No refund issued because approval stopped this call before execution.',
+      }),
+    });
+    const result = container.querySelector<HTMLElement>('.cinder-approval-card__result');
+
+    expect(result?.textContent).toContain(
+      'No refund issued because approval stopped this call before execution.',
+    );
+    expect(result?.closest('[hidden]')).toBeNull();
+    expect(
+      container.querySelector('.cinder-approval-card__receipt-details')?.textContent,
+    ).not.toContain('No refund issued because approval stopped this call before execution.');
   });
 
   test('approved, denied and expired share one structure and differ only in tone and words', () => {

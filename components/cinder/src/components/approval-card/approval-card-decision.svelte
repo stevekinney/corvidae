@@ -217,8 +217,16 @@
   // only what the body does not say. An approval's note stays one disclosure away.
   const quotesReason = $derived(hasNote && approvalState === 'denied');
   const hasDetailsNote = $derived(hasNote && !quotesReason);
+  // A refused action's known result is the receipt's immediate outcome. It must be readable with
+  // the decision rather than hidden behind Details; completed approvals retain their compact
+  // disclosure, which can contain a result, note and command together.
+  const hasVisibleResult = $derived(
+    approvalState === 'denied' &&
+      result !== undefined &&
+      !(quotesReason && result === decisionNote),
+  );
   const hasDetailsResult = $derived(
-    result !== undefined && !(quotesReason && result === decisionNote),
+    result !== undefined && !hasVisibleResult && !(quotesReason && result === decisionNote),
   );
   const hasReceiptDetails = $derived(hasDetailsNote || hasDetailsResult || command !== undefined);
 
@@ -290,6 +298,12 @@
       <blockquote class="cinder-approval-card__decision-quote" dir="auto">
         <p>{decisionNote}</p>
       </blockquote>
+    {/if}
+    {#if hasVisibleResult}
+      <p class="cinder-approval-card__result">
+        <span class="cinder-approval-card__result-label">Result:</span>
+        {result}
+      </p>
     {/if}
     {#if hasReceiptDetails}
       <div class="cinder-approval-card__input">
