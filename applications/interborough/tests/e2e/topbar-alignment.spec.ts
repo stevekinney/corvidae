@@ -155,7 +155,7 @@ async function leaveNoChats(page: Page): Promise<void> {
   });
 }
 
-for (const width of [1920, 1280, 768]) {
+for (const width of [1920, 1280, 1200]) {
   for (const theme of ['light', 'dark']) {
     for (const textSize of width === 1280 ? [100, 200] : [100]) {
       test(`aligns the sidebar brand and top bar at ${width}px in ${theme} at ${textSize}% text`, async ({
@@ -169,6 +169,7 @@ for (const width of [1920, 1280, 768]) {
           page.locator('.weft-shell-topbar span.cinder-breadcrumbs__current'),
         ).toHaveText('Agents');
         await expect(page.locator('.cinder-side-navigation__brand')).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Open navigation' })).toHaveCount(0);
         if (textSize === 200) {
           await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
         }
@@ -194,6 +195,37 @@ for (const width of [1920, 1280, 768]) {
       });
     }
   }
+}
+
+for (const theme of ['light', 'dark']) {
+  test(`opens the tablet navigation drawer from the top bar at 768px in ${theme}`, async ({
+    page,
+  }) => {
+    await resizeAndSettle(page, { width: 768, height: 900 });
+    await page.addInitScript((theme) => localStorage.setItem('weft-ui-theme', theme), theme);
+    await page.goto('/agents');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+
+    const topBar = page.locator('.weft-shell-topbar');
+    const menu = topBar.getByRole('button', { name: 'Open navigation' });
+    const drawer = page.locator('dialog.cinder-drawer[open]');
+    await expect(topBar).toBeVisible();
+    await expect(topBar.locator('span.cinder-breadcrumbs__current')).toHaveText('Agents');
+    await expect(page.locator('.cinder-side-navigation__brand')).toHaveCount(0);
+    await expect(menu).toHaveAttribute('aria-expanded', 'false');
+    await expect(drawer).toHaveCount(0);
+
+    await menu.click();
+    await expect(drawer).toBeVisible();
+    await expect(drawer.getByRole('link', { name: 'Agents', exact: true })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    await expect(page.locator('.cinder-side-navigation__brand')).toHaveCount(0);
+    await drawer.getByRole('button', { name: 'Close navigation' }).click();
+    await expect(drawer).toHaveCount(0);
+    await expect(menu).toHaveAttribute('aria-expanded', 'false');
+  });
 }
 
 for (const width of [1280, 1920]) {

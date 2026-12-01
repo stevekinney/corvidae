@@ -39,7 +39,7 @@
   .cinder-side-navigation__brand {
     display: flex;
     align-items: center;
-    min-block-size: var(--cinder-shell-header-height);
+    min-block-size: max(var(--cinder-shell-header-height), var(--_cinder-painted-height-md));
     min-inline-size: 0;
     padding-inline: var(--cinder-space-2);
   }

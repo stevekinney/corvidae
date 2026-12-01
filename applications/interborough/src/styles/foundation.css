@@ -119,12 +119,6 @@
   justify-content: space-between;
 }
 
-/* At larger text sizes the top bar grows with its medium buttons. Give the brand the same room
- * even though its fold button is small. */
-.weft-shell-sidebar .cinder-side-navigation__brand {
-  min-block-size: max(var(--cinder-shell-header-height), var(--cinder-button-height-md));
-}
-
 .weft-shell-sidebar__name {
   min-width: 0;
   overflow: hidden;

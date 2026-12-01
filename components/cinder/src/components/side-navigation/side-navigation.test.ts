@@ -137,7 +137,9 @@ describe('SideNavigation brand and primaryAction slots (COR-2315)', () => {
   test('centres the brand within the shared shell header minimum', async () => {
     const css = await Bun.file(new URL('./side-navigation.css', import.meta.url)).text();
     const brand = declarationsFor(css, '.cinder-side-navigation__brand');
-    expect(brand.get('min-block-size')).toBe('var(--cinder-shell-header-height)');
+    expect(brand.get('min-block-size')).toBe(
+      'max(var(--cinder-shell-header-height), var(--_cinder-painted-height-md))',
+    );
     expect(brand.get('align-items')).toBe('center');
     expect(brand.has('padding-block-end')).toBe(false);
   });
