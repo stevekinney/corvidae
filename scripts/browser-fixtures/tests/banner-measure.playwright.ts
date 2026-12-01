@@ -79,7 +79,7 @@ for (const theme of ['light', 'dark'] as const) {
       if (viewport.width >= 1280) {
         // The row's last item ends within the band's end padding, not beside the capped message.
         expect(bandBox.right - lastRight).toBeLessThanOrEqual(endInset + TOLERANCE);
-        expect(bandBox.right - lastRight).toBeGreaterThanOrEqual(-TOLERANCE);
+        expect(bandBox.right - lastRight).toBeGreaterThanOrEqual(endInset - TOLERANCE);
         expect(action.left).toBeGreaterThanOrEqual(content.right - TOLERANCE);
       } else {
         expect(action.top).toBeGreaterThan(content.bottom - TOLERANCE);
