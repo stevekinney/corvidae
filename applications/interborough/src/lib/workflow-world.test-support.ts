@@ -1029,7 +1029,7 @@ export function installWorkflowWorld(world: World = emptyWorld()): WorkflowStub 
       return schedule;
     },
     'weft.schedules.list': (params) => {
-      if (world.failSchedules) throw workflowFaults.unavailable();
+      if (world.failSchedules) throw workflowFaults.unprocessable('The schedules are unavailable.');
       const items = world.schedules.filter(
         (schedule) =>
           params['workflowType'] === undefined || schedule.workflowType === params['workflowType'],
