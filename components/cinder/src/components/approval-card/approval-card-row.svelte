@@ -300,7 +300,7 @@
 {:else if isDecided}
   {#if inputRows.length > 0 && !collapsed}
     <!-- What was decided on, in the waiting card's own grid at the content edge (COR-2327). -->
-    <ApprovalCardInputRows id={inputId} label={inputLabel} rows={inputRows} />
+    <ApprovalCardInputRows id={inputId} label={inputLabel} rows={inputRows} {requestKey} />
   {/if}
   {#if outcomeText !== undefined}
     <ApprovalCardOutcome
@@ -327,7 +327,7 @@
   <div class="cinder-approval-card__row-body">
     {#if isUnavailable}
       {#if inputRows.length > 0}
-        <ApprovalCardInputRows id={inputId} label={inputLabel} rows={inputRows} />
+        <ApprovalCardInputRows id={inputId} label={inputLabel} rows={inputRows} {requestKey} />
       {/if}
       {#if unavailableReason !== undefined}
         <p class="cinder-approval-card__reason" dir="auto">{unavailableReason}</p>
@@ -357,7 +357,7 @@
       {@render operationBody?.()}
 
       {#if inputRows.length > 0}
-        <ApprovalCardInputRows id={inputId} label={inputLabel} rows={inputRows} />
+        <ApprovalCardInputRows id={inputId} label={inputLabel} rows={inputRows} {requestKey} />
       {/if}
 
       {#if canAnswer && failure !== undefined}

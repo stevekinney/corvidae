@@ -422,7 +422,7 @@
     {/if}
     {@render operationBody?.()}
     {#if inputRows.length > 0}
-      <ApprovalCardInputRows id={inputId} label={inputLabel} rows={inputRows} />
+      <ApprovalCardInputRows id={inputId} label={inputLabel} rows={inputRows} {requestKey} />
     {/if}
     {#if canAnswer && failure !== undefined}
       <ApprovalCardFailure {failure} />

@@ -992,9 +992,12 @@ test.describe('chat harness — mounts cleanly', () => {
         await expect(
           card.getByRole('heading', { name: 'Approve running this tool before it executes?' }),
         ).toBeVisible();
-        // The input is in the open as rows, with the command above it, and no disclosure.
+        // Input starts closed; opening it reveals the same rows below the command.
+        const inputToggle = card.getByRole('button', { name: 'Input' });
+        await expect(inputToggle).toHaveAttribute('aria-expanded', 'false');
+        await inputToggle.click();
         await expect(card.getByRole('group', { name: 'Input' })).toBeVisible();
-        await expect(card.getByRole('button', { name: /^Input/ })).toHaveCount(0);
+        await expect(inputToggle).toHaveAttribute('aria-expanded', 'true');
         await expect(
           card.getByText('deploy_to_production --environment production --version 2.4.1', {
             exact: true,

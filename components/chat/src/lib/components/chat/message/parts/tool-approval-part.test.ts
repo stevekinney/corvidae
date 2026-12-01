@@ -57,7 +57,7 @@ describe('ToolApprovalPart', () => {
 
     expect(operation).toBe(part.action.operation);
   });
-  test('renders one Cinder approval row with the question and its input in the open', () => {
+  test('renders one Cinder approval row with the question and a closed Input disclosure', () => {
     const { container, getByRole } = render(ToolApprovalPart, {
       props: { part: pendingPart(), onApprovalResolve: () => undefined },
     });
@@ -76,10 +76,14 @@ describe('ToolApprovalPart', () => {
       (button) => button.textContent?.replace(/\s+/g, ' ').trim(),
     );
     expect(buttons).toEqual(['Add note', 'Deny', 'Approve']);
-    // The input is in the open as one row per pair, under the command, with no disclosure.
+    const inputToggle = getByRole('button', { name: 'Input' });
+    expect(inputToggle).toHaveAttribute('aria-expanded', 'false');
+    // The input remains one row per pair under the command when the disclosure is opened.
     expect(
       Array.from(
-        getByRole('group', { name: 'Input' }).querySelectorAll('.cinder-description-list__row'),
+        getByRole('group', { name: 'Input', hidden: true }).querySelectorAll(
+          '.cinder-description-list__row',
+        ),
         (row) => row.textContent?.replace(/\s+/g, ' ').trim(),
       ),
     ).toEqual(['Environment production', 'Replicas 3']);
