@@ -41,7 +41,9 @@ export function entryPath(
             if (escape)
               return encodePathnameCharacters(decodeEscapeSequence(escape));
             const name = optional || rest || required;
-            const value = Object.hasOwn(params, name) ? params[name] : "";
+            const value = Object.hasOwn(params, name)
+              ? (params[name] ?? "")
+              : "";
             return rest
               ? value.split("/").map(encodeURIComponent).join("/")
               : encodeURIComponent(value);

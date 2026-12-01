@@ -69,9 +69,9 @@
 
   let {
     'aria-label': ariaLabel = 'Filters',
-    segments = [],
+    segments: segmentsProp,
     segmentValue,
-    segmentsLabel = 'Status',
+    segmentsLabel: segmentsLabelProp,
     searchQuery,
     searchVisible = true,
     searchPlaceholder = 'Search…',
@@ -92,6 +92,23 @@
   }: FilterBarProps = $props();
 
   const searchId = $derived(`${generatedId}-search`);
+
+  const segments = $derived(segmentsProp ?? []);
+  // What the segments choose differs by page, so there is no default name. An untyped caller that
+  // passes segments without one fails here, on the server and the client alike, rather than
+  // naming them something wrong.
+  function requireSegmentsLabel(): string {
+    if (segmentsProp === undefined) return '';
+    const trimmed = segmentsLabelProp?.trim() ?? '';
+    if (trimmed === '') {
+      throw new Error('FilterBar requires a non-empty segmentsLabel when segments are passed.');
+    }
+    return trimmed;
+  }
+  // Checked once as the bar is created, so a bar with no segments to draw still refuses one that
+  // has no name, then again whenever the segments or the label change.
+  requireSegmentsLabel();
+  const segmentsLabel = $derived(requireSegmentsLabel());
 
   // Internal uncontrolled search value when searchQuery is not provided.
   let internalSearchQuery = $state('');

@@ -12,11 +12,12 @@ import type { BrowserContext, Page } from '@playwright/test';
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { TASK_COPY } from '../../src/app/copy/tasks.ts';
 import { taskCursorKey } from '../../src/routes/workflows/runs/task-follower.svelte.ts';
+import { assertedWidths } from './asserted-widths.ts';
 import { expectWaiting, newThreadId, releaseBarrier, runToEnd, startRun } from './chat-support.ts';
 import { expect, goOffline, loggedFailedResponse, test, type PageErrorLog } from './fixtures.ts';
 import { bureauCall, expectEngineMissesForRuns, taskOfSession } from './task-support.ts';
 
-const WIDTHS = [375, 1280] as const;
+const WIDTHS = assertedWidths([375, 1280] as const);
 const ASSISTANT_REPLY = 'Hello from the assistant.';
 const HUMAN_INPUT_THANKS = 'Thanks, the release will go to the environment you named.';
 

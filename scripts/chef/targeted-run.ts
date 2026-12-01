@@ -81,7 +81,12 @@ import {
   type UnitLane,
   validateInputs,
 } from './targeted-inputs.ts';
-import { computeEvidencePlan, oneWayDoorMatches, wholeSuiteMatches } from './verification-plan.ts';
+import {
+  computeEvidencePlan,
+  oneWayDoorMatches,
+  type VisualComparison,
+  wholeSuiteMatches,
+} from './verification-plan.ts';
 
 export { UsageError };
 
@@ -362,10 +367,12 @@ function runTargeted(
   if (typeof allChanged === 'string') throw new UsageError(allChanged);
   const notes: string[] = [];
   let inputs = explicit;
+  let visualComparisons: VisualComparison[] = [];
   let requiresFullRun = [...oneWayDoorMatches(allChanged), ...wholeSuiteMatches(allChanged)];
   let fullDispatch = false;
   if (!given) {
     const plan = computeEvidencePlan(changed, dependencies.context(dependencies.knownSlugs()));
+    visualComparisons = plan.visual_comparisons;
     requiresFullRun = [...requiresFullRun, ...plan.full_run_rules];
     const mapped = inputsFromPlan(plan);
     // A plan that needs a one-way-door check, the whole Interborough suite or every fixture slug
@@ -465,7 +472,13 @@ function runTargeted(
   return {
     code: 0,
     output: parsed.flags.has('json')
-      ? JSON.stringify({ ref, inputs, command, requiresFullRun: requiresFullRun.length > 0 })
+      ? JSON.stringify({
+          ref,
+          inputs,
+          command,
+          requiresFullRun: requiresFullRun.length > 0,
+          visualComparisons,
+        })
       : text,
     notes,
   };

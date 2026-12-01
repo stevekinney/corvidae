@@ -97,8 +97,8 @@ export function createCapturedFetch(
   baseURL: string,
   records: FetchRecord[],
   options: {
-    signal?: AbortSignal;
-    filterHeader?: (name: string, value: string) => boolean;
+    signal?: AbortSignal | undefined;
+    filterHeader?: ((name: string, value: string) => boolean) | undefined;
   } = {},
 ): Fetch {
   return async (input, init) => {
@@ -216,6 +216,7 @@ export function createReplayFetch(
     if (index < 0) return network(request);
     request.signal.throwIfAborted();
     const record = available.splice(index, 1)[0];
+    if (record === undefined) return network(request);
     return new Response(
       [204, 205, 304].includes(record.status) ? null : record.body.slice(),
       {

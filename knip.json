@@ -65,6 +65,7 @@
         "src/web-components/browser-renderer.svelte.ts!",
         "src/web-components/element-lifecycle.ts!",
         "**/*.test.ts",
+        "src/components/filter-bar/filter-bar.type-test.ts",
         "**/*.integration.test.ts",
         "**/*.slow.test.ts",
         "**/*.bench.ts",
@@ -77,6 +78,7 @@
         "src/**/*.{ts,svelte}!",
         "scripts/**/*.ts",
         "!src/**/*.test.ts!",
+        "!src/components/filter-bar/filter-bar.type-test.ts!",
         "!src/**/*.spec.ts!",
         "!src/**/*.fixture.svelte!",
         "!src/**/*.bench.ts!",
@@ -185,7 +187,8 @@
         "**/*.fixture.svelte",
         "**/*.playwright.ts",
         "**/*.spec.ts",
-        "src/workerd-fixture.ts"
+        "src/workerd-fixture.ts",
+        "src/workerd-d1-consent-fixture.ts"
       ],
       "project": [
         "src/**/*.ts!",
@@ -194,7 +197,8 @@
         "!src/**/*.spec.ts!",
         "!src/**/*.fixture.svelte!",
         "!src/**/*.bench.ts!",
-        "!src/workerd-fixture.ts!"
+        "!src/workerd-fixture.ts!",
+        "!src/workerd-d1-consent-fixture.ts!"
       ]
     },
     "packages/operative": {
@@ -504,6 +508,7 @@
         "**/*.integration.test.ts",
         "**/*.slow.test.ts",
         "src/fixture-worker.ts",
+        "src/fixtures/runtime-modules-worker.ts",
         "scripts/test-consumer.ts!"
       ],
       "project": ["src/**/*.ts!", "!src/**/*.test.ts!", "scripts/**/*.ts"]

@@ -72,6 +72,7 @@
       searchPlaceholder={WORKFLOW_COPY.list.searchPlaceholder}
       searchAriaLabel={WORKFLOW_COPY.list.searchLabel}
       segments={placeholders}
+      segmentsLabel={WORKFLOW_COPY.list.statusLabel}
       {segmentValue}
       {facets}
       {appliedFilters}

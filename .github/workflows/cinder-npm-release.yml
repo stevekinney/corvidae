@@ -433,6 +433,20 @@ jobs:
             echo "Waiting for npm to serve $tarball (HTTP $status)."
             sleep 30
           done
+          # npm can serve the attestations minutes after the version itself.
+          attestations="https://registry.npmjs.org/-/npm/v1/attestations/${NPM_NAME/\//%2f}@$VERSION"
+          while true; do
+            status="$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 30 "$attestations" || true)"
+            if [[ "$status" == '200' ]]; then
+              break
+            fi
+            if (( SECONDS >= deadline )); then
+              echo "Attestations $attestations answered HTTP $status." >&2
+              exit 1
+            fi
+            echo "Waiting for npm to serve $attestations (HTTP $status)."
+            sleep 30
+          done
           mkdir "$RUNNER_TEMP/registry-consumer"
           cd "$RUNNER_TEMP/registry-consumer"
           printf '{"private":true,"type":"module"}\n' > package.json

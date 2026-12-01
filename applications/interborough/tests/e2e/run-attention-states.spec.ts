@@ -24,6 +24,7 @@ import {
 import { RUN_ATTENTION_COPY } from '../../src/app/copy/run-attention.ts';
 import type { TaskAttention } from '../../src/lib/bureau-tasks.ts';
 import { HEALTH_ATTENTION_COPY } from '../../src/routes/health/health-copy.ts';
+import { assertedWidths } from './asserted-widths.ts';
 import { isBureauCall } from './bureau-answer-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
@@ -31,7 +32,13 @@ import { expect, test } from './fixtures.ts';
 import { readBoxes } from './read-boxes.ts';
 
 const SOURCE = 'run-attention-states.spec.ts';
-const WIDTHS = [1280, 375] as const;
+/**
+ * Outside a design review's capture, each case asserts at 1280 (`responsive.spec.ts` owns layout at
+ * every width). The cases whose page behaves differently on a phone also run at 375: the Needs
+ * attention chip is folded into the Filter menu there, and a row's three badges wrap there.
+ */
+const WIDTHS = assertedWidths([1280, 375] as const);
+const PHONE_WIDTHS = assertedWidths([1280, 375] as const, { phone: true });
 
 type Json = Record<string, unknown>;
 
@@ -330,7 +337,9 @@ test.describe('/runs: badges and the Needs attention chip (COR-2528)', () => {
         source: SOURCE,
       });
     });
+  }
 
+  for (const width of PHONE_WIDTHS) {
     test(`a row in three states draws three badges and keeps its title, at ${String(width)} pixels`, async ({
       page,
     }) => {

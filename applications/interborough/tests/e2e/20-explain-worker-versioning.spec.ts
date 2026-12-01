@@ -10,6 +10,7 @@
 import type { Page } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { assertedViewports } from './asserted-widths.ts';
 import {
   E2E_AUTO_UPGRADE_RUN_ID,
   E2E_PINNED_RUN_ID,
@@ -24,11 +25,11 @@ async function openVersioning(page: Page): Promise<void> {
   await openTab(await openHowItRan(page), 'Versioning');
 }
 
-const VIEWPORTS = [
+const VIEWPORTS = assertedViewports([
   { width: 375, height: 812 },
   { width: 768, height: 1024 },
   { width: 1280, height: 800 },
-] as const;
+] as const);
 
 function panel(page: Page) {
   return page.getByTestId('worker-binding-panel');

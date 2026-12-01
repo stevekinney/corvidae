@@ -308,17 +308,23 @@ describe('CI evidence workflow producers', () => {
   const main = readFileSync(join(root, '.github/workflows/main.yml'), 'utf8');
   const pullRequest = readFileSync(join(root, '.github/workflows/pull-request.yml'), 'utf8');
 
-  test('a pull request runs the quick tier only: no isolated lanes, no browser suites', () => {
+  test('a pull request runs the quick tier, plus only the Chef tests a Chef change reaches', () => {
     expect(pullRequest).not.toContain('PAUSE_AUTOMATIC_SLOW_TESTS');
     expect(pullRequest).not.toContain('uses: ./.github/workflows/browser-suites.yml');
-    expect(pullRequest).toContain('bun scripts/affected-tests.ts run --fast-only --base');
-    expect(pullRequest).not.toContain('--isolated');
+    expect(pullRequest).toContain(
+      'bun scripts/affected-tests.ts run --fast-only --isolated-chef --base',
+    );
+    expect(pullRequest).not.toMatch(/--isolated(?!-chef)/);
   });
 
   test('selects affected work using the first parent of the tested merge checkout', () => {
     for (const [job, next, command] of [
       ['workspaces', 'tests', 'turbo run lint typecheck --affected'],
-      ['tests', 'evidence', 'affected-tests.ts run --fast-only --base "$TURBO_SCM_BASE"'],
+      [
+        'tests',
+        'evidence',
+        'affected-tests.ts run --fast-only --isolated-chef --base "$TURBO_SCM_BASE"',
+      ],
     ] as const) {
       const steps = pullRequest.split(`\n  ${job}:\n`)[1]?.split(`\n  ${next}:\n`)[0] ?? '';
       const checkout = steps.indexOf('uses: actions/checkout@');

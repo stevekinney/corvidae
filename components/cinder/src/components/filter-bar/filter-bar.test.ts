@@ -141,6 +141,7 @@ describe('FilterBar structure', () => {
     const { container } = render(FilterBar, {
       layout: 'wide',
       segments: RUN_SEGMENTS,
+      segmentsLabel: 'Status',
       facets: [STARTED_BY, AGENT],
       appliedFilters: [{ key: 'agent', value: 'tool-runner', label: 'Agent' }],
     });
@@ -162,6 +163,7 @@ describe('FilterBar structure', () => {
       layout: 'wide',
       disabled: true,
       segments: RUN_SEGMENTS,
+      segmentsLabel: 'Status',
       facets: [STARTED_BY, MISSED, KIND],
     });
     expect(
@@ -182,6 +184,7 @@ describe('FilterBar wide layout (rows 10e 60c 70c)', () => {
     const { container } = render(FilterBar, {
       layout: 'wide',
       segments: RUN_SEGMENTS,
+      segmentsLabel: 'Status',
       facets: [STARTED_BY, AGENT],
       searchPlaceholder: 'Search runs',
     });
@@ -231,6 +234,7 @@ describe('FilterBar wide layout (rows 10e 60c 70c)', () => {
     const { container } = render(FilterBar, {
       layout: 'wide',
       segments: RUN_SEGMENTS,
+      segmentsLabel: 'Status',
       onSegmentChange: (value: string) => changes.push(value),
     });
     await fireEvent.click(container.querySelector('[data-cinder-segment-value="failed"]')!);
@@ -245,6 +249,7 @@ describe('FilterBar wide layout (rows 10e 60c 70c)', () => {
     const { container, rerender } = render(FilterBar, {
       layout: 'wide',
       segments: RUN_SEGMENTS,
+      segmentsLabel: 'Status',
       segmentValue: 'failed',
     });
     expect(container.querySelector('[role="radio"][aria-checked="true"]')?.textContent).toContain(
@@ -262,6 +267,7 @@ describe('FilterBar wide layout (rows 10e 60c 70c)', () => {
     const { container } = render(FilterBar, {
       layout: 'wide',
       searchVisible: false,
+      segmentsLabel: 'Status',
       segments: [
         { value: 'all', label: 'All', count: 4 },
         { value: 'active', label: 'Active', count: 3 },
@@ -450,6 +456,7 @@ describe('FilterBar choice chips (rows 10e 52l 52m 53i 53j)', () => {
     const { container } = render(FilterBar, {
       layout: 'wide',
       segments: RUN_SEGMENTS,
+      segmentsLabel: 'Status',
       facets: [STARTED_BY, WORKFLOW, AGENT],
       appliedFilters: [
         { key: 'workflow', value: 'release-notes', label: 'Workflow', values: ['release-notes'] },
@@ -561,6 +568,7 @@ describe('FilterBar choice chips (rows 10e 52l 52m 53i 53j)', () => {
     const { container } = render(FilterBar, {
       layout: 'narrow',
       segments: RUN_SEGMENTS,
+      segmentsLabel: 'Status',
       appliedFilters: [{ key: 'updated', value: 'Last 24 hours', label: 'Updated' }],
       onFilterRemove: (key: string) => removed.push(key),
     });
@@ -579,6 +587,7 @@ describe('FilterBar choice chips (rows 10e 52l 52m 53i 53j)', () => {
     const { container, rerender } = render(FilterBar, {
       layout: 'narrow',
       segments: RUN_SEGMENTS,
+      segmentsLabel: 'Status',
       appliedFilters: applied,
       onFilterRemove: () => {
         applied = [];
@@ -643,6 +652,7 @@ describe('FilterBar choice chips (rows 10e 52l 52m 53i 53j)', () => {
     const { container } = render(FilterBar, {
       layout: 'wide',
       segments: RUN_SEGMENTS,
+      segmentsLabel: 'Status',
       facets: [STARTED_BY, AGENT, WORKFLOW],
       appliedFilters: [
         { key: 'workflow', value: 'release-notes', label: 'Workflow', values: ['release-notes'] },
@@ -787,6 +797,7 @@ describe('FilterBar menu-only facets (COR-2535)', () => {
         layout,
         searchVisible: false,
         segments: RUN_SEGMENTS,
+        segmentsLabel: 'Status',
         facets: [STARTED_BY, STEP, RETRYING],
       });
       // The chip is still in the row; the menu-only toggle and custom control are not.
@@ -919,6 +930,7 @@ describe('FilterBar medium layout (row 10f)', () => {
     const { container } = render(FilterBar, {
       layout: 'medium',
       segments: RUN_SEGMENTS,
+      segmentsLabel: 'Status',
       facets: [STARTED_BY, AGENT],
       onSegmentChange: (value: string) => changes.push(value),
     });
@@ -956,6 +968,7 @@ describe('FilterBar medium layout (row 10f)', () => {
   test('the select reads the chosen segment, such as "Status: Problems 1"', () => {
     const { container } = render(FilterBar, {
       layout: 'medium',
+      segmentsLabel: 'Status',
       segments: [
         { value: 'all', label: 'All', count: 3 },
         { value: 'problems', label: 'Problems', count: 1 },
@@ -978,6 +991,7 @@ describe('FilterBar medium layout (row 10f)', () => {
     const { container } = render(FilterBar, {
       layout: 'medium',
       segments: RUN_SEGMENTS,
+      segmentsLabel: 'Status',
       onSearchChange: (query: string) => queries.push(query),
     });
     const button = container.querySelector<HTMLButtonElement>('button[aria-label="Search"]')!;
@@ -994,6 +1008,7 @@ describe('FilterBar medium layout (row 10f)', () => {
   test('a filtered-to-nothing bar keeps the "Status: All 0" select and its applied chip (row 60x)', () => {
     const { container } = render(FilterBar, {
       layout: 'medium',
+      segmentsLabel: 'Status',
       segments: [
         { value: 'all', label: 'All', count: 0 },
         { value: 'paused', label: 'Paused', count: 0 },
@@ -1021,6 +1036,7 @@ describe('FilterBar narrow layout (rows 04l 10g)', () => {
     const { container } = render(FilterBar, {
       layout: 'narrow',
       segments: RUN_SEGMENTS,
+      segmentsLabel: 'Status',
       facets: [STARTED_BY, AGENT],
     });
     expect(textOf(container.querySelector('.cinder-select__prefix'))).toBe('Status:');
@@ -1046,6 +1062,7 @@ describe('FilterBar narrow layout (rows 04l 10g)', () => {
     const { container } = render(FilterBar, {
       layout: 'narrow',
       segments: RUN_SEGMENTS,
+      segmentsLabel: 'Status',
       facets: [STARTED_BY, AGENT],
       onFacetValuesChange: (key: string, values: readonly string[]) => changes.push([key, values]),
     });
@@ -1075,6 +1092,7 @@ describe('FilterBar narrow layout (rows 04l 10g)', () => {
     const { container } = render(FilterBar, {
       layout: 'narrow',
       segments: RUN_SEGMENTS,
+      segmentsLabel: 'Status',
       facets: [AGENT],
     });
     await fireEvent.click(container.querySelector('.cinder-filter-bar__menu-button')!);
@@ -1096,6 +1114,7 @@ describe('FilterBar narrow layout (rows 04l 10g)', () => {
     const { container } = render(FilterBar, {
       layout: 'narrow',
       segments: RUN_SEGMENTS,
+      segmentsLabel: 'Status',
       facets: [STARTED_BY, AGENT],
       appliedFilters: [
         { key: 'startedBy', value: 'chats,goals', label: 'Started by', values: ['chats', 'goals'] },
@@ -1119,6 +1138,7 @@ describe('FilterBar narrow layout (rows 04l 10g)', () => {
     const { container, rerender } = render(FilterBar, {
       layout: 'narrow',
       segments: RUN_SEGMENTS,
+      segmentsLabel: 'Status',
       facets: [AGENT],
       appliedFilters: applied,
       onFilterRemove: (key: string) => {
@@ -1148,6 +1168,7 @@ describe('FilterBar narrow layout (rows 04l 10g)', () => {
     const { container } = render(FilterBar, {
       layout: 'narrow',
       segments: RUN_SEGMENTS,
+      segmentsLabel: 'Status',
       facets: [KIND],
       appliedFilters: [{ key: 'kind', value: 'fact', label: 'Kind' }],
       onFacetChange: (key: string, value: string) => changes.push([key, value]),
@@ -1168,6 +1189,41 @@ describe('FilterBar narrow layout (rows 04l 10g)', () => {
     expect(radios[1]!.checked).toBe(true);
     await fireEvent.click(radios[0]!);
     expect(changes).toEqual([['kind', '']]);
+  });
+});
+
+describe('FilterBar segmentsLabel (COR-2761)', () => {
+  test('names the radio group and prefixes the collapsed select with the label it is given', () => {
+    const wide = render(FilterBar, {
+      layout: 'wide',
+      segments: RUN_SEGMENTS,
+      segmentsLabel: 'Show',
+    });
+    expect(wide.getByRole('radiogroup', { name: 'Show' })).toBeTruthy();
+    expect(wide.queryByRole('radiogroup', { name: 'Status' })).toBeNull();
+    cleanup();
+
+    const medium = render(FilterBar, {
+      layout: 'medium',
+      segments: RUN_SEGMENTS,
+      segmentsLabel: 'Show',
+    });
+    expect(textOf(medium.container.querySelector('.cinder-select__prefix'))).toBe('Show:');
+    expect(medium.getByRole('combobox', { name: 'Show' })).toBeTruthy();
+  });
+
+  test('refuses segments with no label, or an empty one, instead of naming them Status', () => {
+    const message = 'FilterBar requires a non-empty segmentsLabel when segments are passed.';
+    expect(() => render(FilterBar, { segments: RUN_SEGMENTS } as never)).toThrow(message);
+    expect(() => render(FilterBar, { segments: RUN_SEGMENTS, segmentsLabel: '  ' })).toThrow(
+      message,
+    );
+    expect(() => render(FilterBar, { segments: [] } as never)).toThrow(message);
+  });
+
+  test('a bar with no segments needs no label', () => {
+    const { container } = render(FilterBar, { facets: [STARTED_BY] });
+    expect(container.querySelector('.cinder-filter-bar')).not.toBeNull();
   });
 });
 
@@ -1220,6 +1276,7 @@ describe('FilterBar search', () => {
     const { container } = render(FilterBar, {
       layout: 'wide',
       segments: RUN_SEGMENTS,
+      segmentsLabel: 'Status',
       searchPosition: 'start',
     });
     expect(

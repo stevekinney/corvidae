@@ -67,12 +67,72 @@ runStorageCapabilityConformance('D1Storage (Miniflare D1)', {
     scanConsistency: 'snapshot',
     atomicBatch: true,
     conditionalBatch: true,
+    conditionalBatchDeadline: true,
     boundedRangeDelete: true,
   },
 });
 
 runBasicStorageContract('D1Storage (Miniflare D1)', { create: createStorage });
 runConcurrentConditionalBatchConformance('D1Storage (Miniflare D1)', { create: createStorage });
+
+describe('D1Storage conditional batch deadlines', () => {
+  const conditions = [{ key: 'session', expectedValue: bytes('active') }];
+  const operations = [
+    { type: 'put' as const, key: 'grant', value: bytes('new') },
+    { type: 'delete' as const, key: 'stale' },
+  ];
+
+  async function seeded(now?: () => number): Promise<D1Storage> {
+    await migrate(database);
+    const storage = new D1Storage(database, now === undefined ? {} : { now });
+    await storage.deletePrefix('');
+    await storage.put('session', bytes('active'));
+    await storage.put('stale', bytes('old'));
+    return storage;
+  }
+
+  it('applies a batch that starts before a real-clock deadline', async () => {
+    using storage = await seeded();
+    expect(await storage.conditionalBatch(conditions, operations, Date.now() + 60_000)).toBe(true);
+    expect(await storage.get('grant')).toEqual(bytes('new'));
+    expect(await storage.get('stale')).toBeNull();
+  });
+
+  it('applies nothing after a real-clock deadline', async () => {
+    using storage = await seeded();
+    expect(await storage.conditionalBatch(conditions, operations, Date.now() - 1000)).toBe(false);
+    expect(await storage.get('grant')).toBeNull();
+    expect(await storage.get('stale')).toEqual(bytes('old'));
+  });
+
+  it('treats a deadline equal to the clock as expired, as the other adapters do', async () => {
+    const deadline = Date.now() + 60_000;
+    using storage = await seeded(() => deadline);
+    expect(await storage.conditionalBatch(conditions, operations, deadline)).toBe(false);
+    expect(await storage.get('grant')).toBeNull();
+  });
+
+  it('writes nothing when the deadline passes by the database clock after the Worker-side check', async () => {
+    const deadline = Date.now() - 60_000;
+    // The Worker clock still says the batch is in time, so only the guard inside the D1 batch can refuse it.
+    using storage = await seeded(() => deadline - 1);
+    expect(await storage.conditionalBatch(conditions, operations, deadline)).toBe(false);
+    expect(await storage.get('grant')).toBeNull();
+    expect(await storage.get('stale')).toEqual(bytes('old'));
+  });
+
+  it('still reports a failed expectation as false before the deadline', async () => {
+    using storage = await seeded();
+    expect(
+      await storage.conditionalBatch(
+        [{ key: 'session', expectedValue: bytes('other') }],
+        operations,
+        Date.now() + 60_000,
+      ),
+    ).toBe(false);
+    expect(await storage.get('grant')).toBeNull();
+  });
+});
 
 describe('D1Storage transactions', () => {
   it('leaves every touched key unchanged when an expectation fails', async () => {

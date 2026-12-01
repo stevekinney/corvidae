@@ -75,6 +75,7 @@ An applied choice chip is drawn after the chips still waiting for a value, whate
 <FilterBar
   aria-label="Run filters"
   {segments}
+  segmentsLabel="Status"
   {segmentValue}
   {facets}
   {appliedFilters}
@@ -89,6 +90,10 @@ An applied choice chip is drawn after the chips still waiting for a value, whate
 ```
 
 Segment values must not be empty, and a segment's `count` is part of its accessible name ("Waiting on you, 2"). Zero is shown ("Running 0"); `'pending'` draws a dash.
+
+### Naming the segments
+
+A bar that draws segments names them with `segmentsLabel`, which is required whenever `segments` is passed (an empty array included) and has no default. The label is the radio group's accessible name and the prefix of the collapsed select ("Show: All 19"). Pass `"Status"` when the segments are run or record states, and a label that says what they choose otherwise. A bar with no segments takes no label. The types make the two props a pair, so a value typed `readonly FilterSegment[] | undefined` has to be narrowed, or both props passed conditionally, and an untyped caller that passes segments without a name gets `FilterBar requires a non-empty segmentsLabel when segments are passed.`
 
 ### Search position
 
@@ -143,7 +148,7 @@ Use `type: 'custom'` with a `control` snippet for any facet that cannot be expre
 | `searchPosition` | `"start"` \| `"end"` | no | — | Which end of the row the search field sits at. A bar with segments or chips puts it at the `end`; a bar of selects alone puts it at the `start`. |
 | `searchQuery` | `string` | no | — | Current text search query. When provided, the search field is controlled. |
 | `searchVisible` | `boolean` | no | — | Whether to render the search field. Defaults to `true`. |
-| `segmentsLabel` | `string` | no | — | Accessible name of the segments and the prefix before the value in the collapsed select. Defaults to `Status`. |
+| `segmentsLabel` | `string` | no | — | Accessible name of the segments and the prefix before the value in the collapsed select. Required whenever `segments` is passed; it has no default. |
 | `segmentValue` | `string` | no | — | The chosen segment's value. Defaults to the first segment. |
 | `appliedFilters` | `(opaque)` | no | — | The facets that have a value. A select facet reads its value here, a choice facet draws a tinted chip for its entry, and a toggle facet is on while it has an entry. Controlled by the consumer; each entry is a key/value/label triple. Not expressible in JSON Schema; see the component types for the signature. |
 | `facets` | `(opaque)` | no | — | Facet definitions rendered as filter controls. Each entry is a select, a choice, a toggle or a custom snippet-driven facet. Not expressible in JSON Schema; see the component types for the signature. |
@@ -152,7 +157,7 @@ Use `type: 'custom'` with a `control` snippet for any facet that cannot be expre
 | `onFilterRemove` | `(opaque)` | no | — | Fires when an applied filter chip is removed. Not expressible in JSON Schema; see the component types for the signature. |
 | `onSearchChange` | `(opaque)` | no | — | Fires when the search query changes. Not expressible in JSON Schema; see the component types for the signature. |
 | `onSegmentChange` | `(opaque)` | no | — | Fires when a segment is chosen. Not expressible in JSON Schema; see the component types for the signature. |
-| `segments` | `(opaque)` | no | — | Status segments drawn first in the row ("All 19", "Waiting on you 2"). The first is the default. Below the wide layout they collapse to one select reading "Status: All 19". Not expressible in JSON Schema; see the component types for the signature. |
+| `segments` | `(opaque)` | no | — | Segments drawn first in the row ("All 19", "Waiting on you 2"). The first is the default. Below the wide layout they collapse to one select reading "Show: All 19", the prefix being `segmentsLabel`. Not expressible in JSON Schema; see the component types for the signature. |
 
 <!-- generated:props:end -->
 

@@ -5,7 +5,7 @@ export type RouteMatchers = Record<string, RouteMatcher>;
 /** Parameters retain route spelling; optional parameters may be absent, rest values may be empty. */
 export type RouteParam = {
   name: string;
-  matcher?: string;
+  matcher?: string | undefined;
   optional: boolean;
   rest: boolean;
   /** Optional and rest captures that can shift values into a following capture. */
@@ -14,9 +14,9 @@ export type RouteParam = {
 
 /** Application source paths are POSIX paths relative to routesDirectory. */
 export type RouteModules = {
-  component?: string;
-  universal?: string;
-  server?: string;
+  component?: string | undefined;
+  universal?: string | undefined;
+  server?: string | undefined;
 };
 
 /** One physical route directory, including groups and layout-only ancestors. */
@@ -29,8 +29,8 @@ export type RouteNode = {
   params: RouteParam[];
   page?: RouteModules;
   layout?: RouteModules;
-  error?: string;
-  endpoint?: string;
+  error?: string | undefined;
+  endpoint?: string | undefined;
 };
 
 /** One addressable page and/or endpoint. All index arrays refer to the same nodes array. */
@@ -39,8 +39,8 @@ export type RouteEntry = {
   pattern: string;
   params: RouteParam[];
   node: number;
-  leaf?: number;
-  endpoint?: string;
+  leaf?: number | undefined;
+  endpoint?: string | undefined;
   ancestors: number[];
   /** Parallel to ancestors; null means no application layout at that level. */
   layouts: Array<number | null>;
@@ -53,7 +53,7 @@ export type RouteManifest = {
   version: 1;
   routesDirectory: string;
   /** Server-only absolute source path; omitted from the client projection. */
-  matcherModule?: string;
+  matcherModule?: string | undefined;
   nodes: RouteNode[];
   routes: RouteEntry[];
 };
@@ -62,11 +62,11 @@ type ClientRouteNode = Omit<
   RouteNode,
   "page" | "layout" | "endpoint" | "layoutParentId"
 > & {
-  page?: Omit<RouteModules, "server">;
-  layout?: Omit<RouteModules, "server">;
+  page?: Omit<RouteModules, "server"> | undefined;
+  layout?: Omit<RouteModules, "server"> | undefined;
 };
 export type ClientRouteEntry = Omit<RouteEntry, "endpoint"> & {
-  endpoint?: true;
+  endpoint?: true | undefined;
 };
 export type ClientRouteManifest = {
   version: 1;

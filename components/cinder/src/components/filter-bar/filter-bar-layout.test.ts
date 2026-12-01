@@ -185,14 +185,22 @@ function layoutOf(container: HTMLElement): string | null {
 
 describe('FilterBar layout by viewport', () => {
   test('a desktop viewport draws the wide form', () => {
-    const { container } = render(FilterBar, { segments: SEGMENTS, facets: FACETS });
+    const { container } = render(FilterBar, {
+      segments: SEGMENTS,
+      segmentsLabel: 'Status',
+      facets: FACETS,
+    });
     expect(layoutOf(container)).toBe('wide');
     expect(container.querySelector('[role="radiogroup"]')).not.toBeNull();
   });
 
   test('a tablet viewport draws the medium form', () => {
     setViewport(768);
-    const { container } = render(FilterBar, { segments: SEGMENTS, facets: FACETS });
+    const { container } = render(FilterBar, {
+      segments: SEGMENTS,
+      segmentsLabel: 'Status',
+      facets: FACETS,
+    });
     expect(layoutOf(container)).toBe('medium');
     expect(container.querySelector('[role="radiogroup"]')).toBeNull();
     expect(container.querySelector('.cinder-select__prefix')?.textContent).toBe('Status:');
@@ -200,7 +208,11 @@ describe('FilterBar layout by viewport', () => {
 
   test('a phone viewport draws the narrow form, and crossing 640 switches it live', () => {
     setViewport(700);
-    const { container } = render(FilterBar, { segments: SEGMENTS, facets: FACETS });
+    const { container } = render(FilterBar, {
+      segments: SEGMENTS,
+      segmentsLabel: 'Status',
+      facets: FACETS,
+    });
     expect(layoutOf(container)).toBe('medium');
     setViewport(375);
     expect(layoutOf(container)).toBe('narrow');
@@ -212,7 +224,11 @@ describe('FilterBar layout by viewport', () => {
 
   test('a forced layout wins over the viewport', () => {
     setViewport(375);
-    const { container } = render(FilterBar, { segments: SEGMENTS, layout: 'wide' });
+    const { container } = render(FilterBar, {
+      segments: SEGMENTS,
+      segmentsLabel: 'Status',
+      layout: 'wide',
+    });
     expect(layoutOf(container)).toBe('wide');
   });
 
@@ -237,6 +253,7 @@ describe('FilterBar layout by its measured width', () => {
     needs = { wide: 1021, medium: 760, narrow: 300 };
     const { container } = render(FilterBar, {
       segments: SEGMENTS,
+      segmentsLabel: 'Status',
       facets: FACETS,
       appliedFilters: AGENT_APPLIED,
     });
@@ -247,7 +264,11 @@ describe('FilterBar layout by its measured width', () => {
 
   test('a row that overflows steps down, and steps back up once the wider form fits', () => {
     needs = { wide: 1100, medium: 700, narrow: 300 };
-    const { container } = render(FilterBar, { segments: SEGMENTS, facets: FACETS });
+    const { container } = render(FilterBar, {
+      segments: SEGMENTS,
+      segmentsLabel: 'Status',
+      facets: FACETS,
+    });
     expect(layoutOf(container)).toBe('wide');
     setBarWidth(1042);
     expect(layoutOf(container)).toBe('medium');
@@ -263,7 +284,11 @@ describe('FilterBar layout by its measured width', () => {
 
   test('a narrowing row folds the search to an icon button before the segments to a select', () => {
     needs = { wide: 1100, 'search-folded': 900, medium: 700, narrow: 300 };
-    const { container } = render(FilterBar, { segments: SEGMENTS, facets: FACETS });
+    const { container } = render(FilterBar, {
+      segments: SEGMENTS,
+      segmentsLabel: 'Status',
+      facets: FACETS,
+    });
     const searchField = (): Element | null => container.querySelector('.cinder-filter-bar__search');
     const searchButton = (): Element | null =>
       container.querySelector('.cinder-filter-bar__search-button');
@@ -292,6 +317,7 @@ describe('FilterBar layout by its measured width', () => {
     needs = { wide: 1100, medium: 700, narrow: 300 };
     const { container, rerender } = render(FilterBar, {
       segments: SEGMENTS,
+      segmentsLabel: 'Status',
       facets: FACETS,
       appliedFilters: AGENT_APPLIED,
     });
@@ -305,7 +331,11 @@ describe('FilterBar layout by its measured width', () => {
 
   test('a folded bar waits for focus to leave before it draws a wider form, so a new count does not remount the control in use', async () => {
     needs = { wide: 1100, medium: 700, narrow: 300 };
-    const { container, rerender } = render(FilterBar, { segments: SEGMENTS, facets: FACETS });
+    const { container, rerender } = render(FilterBar, {
+      segments: SEGMENTS,
+      segmentsLabel: 'Status',
+      facets: FACETS,
+    });
     setBarWidth(1042);
     expect(layoutOf(container)).toBe('medium');
     const select = container.querySelector<HTMLElement>(
@@ -331,7 +361,11 @@ describe('FilterBar layout by its measured width', () => {
 
   test('a bar with no layout to measure keeps the viewport’s form', () => {
     needs = { wide: 5000, medium: 5000, narrow: 5000 };
-    const { container } = render(FilterBar, { segments: SEGMENTS, facets: FACETS });
+    const { container } = render(FilterBar, {
+      segments: SEGMENTS,
+      segmentsLabel: 'Status',
+      facets: FACETS,
+    });
     setBarWidth(0);
     expect(layoutOf(container)).toBe('wide');
   });
@@ -354,6 +388,7 @@ describe('FilterBar layout by its measured width', () => {
     ];
     const { container } = render(FilterBar, {
       segments: SEGMENTS,
+      segmentsLabel: 'Status',
       facets,
       foldOrder: ['workflow', 'agent', 'startedBy'],
       appliedFilters: [{ key: 'startedBy', value: 'chats', label: 'Started by' }, ...AGENT_APPLIED],
@@ -389,6 +424,7 @@ describe('FilterBar layout by its measured width', () => {
     needs = { wide: 1100, medium: 700, 'medium:1': 680, 'medium:2': 660, narrow: 300 };
     const { container } = render(FilterBar, {
       segments: SEGMENTS,
+      segmentsLabel: 'Status',
       facets: FACETS,
       foldOrder: ['agent', 'startedBy'],
     });
@@ -409,7 +445,11 @@ describe('FilterBar layout by its measured width', () => {
 
   test('the viewport still narrows a bar that fits', () => {
     setViewport(375);
-    const { container } = render(FilterBar, { segments: SEGMENTS, facets: FACETS });
+    const { container } = render(FilterBar, {
+      segments: SEGMENTS,
+      segmentsLabel: 'Status',
+      facets: FACETS,
+    });
     setBarWidth(4000);
     expect(layoutOf(container)).toBe('narrow');
   });

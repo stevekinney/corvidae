@@ -12,6 +12,7 @@ import type { APIRequestContext, Page } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { CAPABILITIES_COPY } from '../../src/app/copy/capabilities.ts';
+import { assertedWidths } from './asserted-widths.ts';
 import { expect, test } from './fixtures.ts';
 import {
   E2E_FLAGGED_TOOL,
@@ -21,7 +22,7 @@ import {
 } from './tool-sources-support.ts';
 
 const copy = CAPABILITIES_COPY;
-const WIDTHS = [375, 1280] as const;
+const WIDTHS = assertedWidths([375, 1280] as const);
 
 const sourceRow = (page: Page, id: string) => page.locator(`[data-source-row="${id}"]`);
 const detail = (page: Page) => page.getByTestId('source-detail');

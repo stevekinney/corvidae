@@ -123,7 +123,7 @@ export async function prerender(
   const queue: URL[] = [],
     queued = new Set<string>();
   const add = (value: string, parent = origin, explicit = false) => {
-    const rawPath = value.split(/[?#]/)[0];
+    const rawPath = value.split(/[?#]/)[0] ?? "";
     if (
       explicit &&
       (rawPath.includes("\\") ||

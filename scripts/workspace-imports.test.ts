@@ -82,7 +82,7 @@ function isFormerPackageName(name: string): boolean {
 }
 
 function externalPackageName(specifier: string): string | undefined {
-  if (/^(?:[./$#]|bun(?::|$)|virtual:|file:)/.test(specifier) || isBuiltin(specifier))
+  if (/^(?:[./$#]|bun(?::|$)|virtual:|file:|cloudflare:)/.test(specifier) || isBuiltin(specifier))
     return undefined;
   const root = packageRootOf(specifier);
   return internalWorkspaceNames.has(root) ? undefined : root;
@@ -246,6 +246,18 @@ describe('workspace imports', () => {
         '@floating-ui/dom',
       ]),
     );
+  });
+  test('accepts cloudflare: runtime modules and still refuses an undeclared package', () => {
+    const source = `
+      import { DurableObject } from 'cloudflare:workers';
+      import { env } from 'cloudflare:test';
+    `;
+    for (const name of importedPackageNames(source, 'worker.ts')) {
+      expect(() => assertExternalDeclaration(name, {}, 'worker.ts')).not.toThrow();
+    }
+    expect(() => assertExternalDeclaration('cloudflare', {}, 'worker.ts')).toThrow();
+    expect(() => assertExternalDeclaration('cloudflared-tools', {}, 'worker.ts')).toThrow();
+    expect(() => assertExternalDeclaration('undeclared-package', {}, 'worker.ts')).toThrow();
   });
   test('finds namespace exports and escaped require names without scanning examples or AMD calls', () => {
     const source = `

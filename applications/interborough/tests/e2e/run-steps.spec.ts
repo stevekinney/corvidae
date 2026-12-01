@@ -15,10 +15,11 @@ import type { APIRequestContext, Page } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { RUN_STEPS_RUN_ID } from '../../fixtures/run-steps-ids.ts';
+import { assertedWidths } from './asserted-widths.ts';
 import { expect, test } from './fixtures.ts';
 import { openHowItRan } from './workflow-support.ts';
 
-const WIDTHS = [375, 768, 1280] as const;
+const WIDTHS = assertedWidths([375, 768, 1280] as const);
 
 interface TimelineStep {
   readonly step: number;
