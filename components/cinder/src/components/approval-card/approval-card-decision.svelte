@@ -512,7 +512,7 @@
     {/if}
   {:else if isUnavailable && unavailableReason !== undefined}
     {#if inputRows.length > 0}
-      <ApprovalCardInputRows id={inputId} label={inputLabel} rows={inputRows} />
+      <ApprovalCardInputRows id={inputId} label={inputLabel} rows={inputRows} {requestKey} />
     {/if}
     <p class="cinder-approval-card__reason" dir="auto">{unavailableReason}</p>
   {/if}
