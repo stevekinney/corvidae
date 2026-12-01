@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { join } from 'node:path';
 
 import { rejectionOf } from '../../testing/testing/src/helpers/promise-outcome.ts';
+import { candidatePreflight, PREFLIGHT_DEADLINE_MILLISECONDS } from './candidate-preflight.ts';
 import type { CiEvidenceProvider, CiEvidenceRequest, CiEvidenceRun } from './ci-evidence.ts';
 import { branchRunner, MERGE_TREE } from './deliver.test-support.ts';
 import {
@@ -44,6 +45,7 @@ import {
 } from './landing-evidence.test-support.ts';
 import { validateLandingEvidence } from './landing-evidence.ts';
 import type { Runner, RunnerResult } from './process-runner.ts';
+import { REMOTE_GIT_DEADLINE_MILLISECONDS } from './remote-git.ts';
 import { createScenarios } from './scenario.test-support.ts';
 import { dispatchVerificationRun } from './targeted-run.ts';
 import {
@@ -920,6 +922,33 @@ scenarios.describe('prepare', () => {
     expect(setup.dispatched).toHaveLength(1);
   });
 
+  // The candidate check is the dispatch of the verification run: prepare spends it only after the
+  // preflight's reads of the remote answered. A stalled read ends the preflight at its deadline, so
+  // nothing is dispatched; the retry after the stall dispatches once (COR-2929).
+  scenarios.scenario(
+    'a preflight whose remote read timed out dispatches no candidate check, and the retry dispatches one',
+    async () => {
+      const stalled: Runner = (command, options) => {
+        expect(options?.timeoutMilliseconds).toBe(PREFLIGHT_DEADLINE_MILLISECONDS);
+        return { code: 143, stdout: '', stderr: 'timed out\n', timedOut: true };
+      };
+      let recovered = false;
+      const setup = await harness({
+        preflight: (candidate) => {
+          if (recovered) return;
+          candidatePreflight({ ...candidate, runner: stalled });
+        },
+      });
+      const message = String(await rejectionOf(setup.prepared()));
+      expect(message).toContain(`timed out after ${PREFLIGHT_DEADLINE_MILLISECONDS} ms`);
+      expect(message).toContain(HEAD);
+      expect(setup.dispatched).toHaveLength(0);
+      recovered = true;
+      await setup.prepared();
+      expect(setup.dispatched).toHaveLength(1);
+    },
+  );
+
   scenarios.scenario('a worktree changed during preflight cannot dispatch', async () => {
     const table = answers();
     const setup = await harness(
@@ -1174,6 +1203,41 @@ scenarios.describe('prepare', () => {
 });
 
 scenarios.describe('check', () => {
+  scenarios.scenario(
+    'a fetch that timed out refuses with the deadline and the head, and nothing runs after it (COR-2929)',
+    async () => {
+      const setup = await harness();
+      const result = await setup.prepared();
+      const table = answers({
+        'fetch origin main': { code: 143, stdout: '', stderr: 'timed out\n', timedOut: true },
+      });
+      const { runner, calls } = runnerOf(table);
+      const seen: (number | undefined)[] = [];
+      let verdictReads = 0;
+      const problems = await check(
+        { file: result.file, digest: result.digest, stateDirectory: setup.state.stateDirectory },
+        {
+          ...checkDependencies(setup, setup.dispatched[0] ?? [], table),
+          runner: (command, options) => {
+            if (command[1] === 'fetch') seen.push(options?.timeoutMilliseconds);
+            return runner(command, options);
+          },
+          readVerdicts: () => {
+            verdictReads += 1;
+            return undefined;
+          },
+        },
+      );
+      expect(seen).toEqual([REMOTE_GIT_DEADLINE_MILLISECONDS]);
+      expect(problems).toHaveLength(1);
+      expect(problems[0]).toContain(`timed out after ${REMOTE_GIT_DEADLINE_MILLISECONDS} ms`);
+      expect(problems[0]).toContain('git fetch origin main');
+      // Only the fetch ran: no head read, merge-tree, or landing check followed it.
+      expect(calls).toEqual(['fetch origin main']);
+      expect(verdictReads).toBe(0);
+    },
+  );
+
   scenarios.scenario(
     'refuses a run no dispatch bound, naming each validator that refuses',
     async () => {

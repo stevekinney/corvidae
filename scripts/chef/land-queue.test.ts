@@ -2,10 +2,6 @@ import { describe, expect, test } from 'bun:test';
 
 import { rejectionOf } from '../../testing/testing/src/helpers/promise-outcome.ts';
 
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-
 import { OBJECT_READ_DEADLINE_MILLISECONDS } from './candidate-preflight.ts';
 import {
   fetchRemoteRef,
@@ -17,7 +13,6 @@ import {
   UsageError,
 } from './land-queue.ts';
 import type { Runner } from './process-runner.ts';
-import { lookupSavedResult, saveCompleted, savedResultDirectory } from './saved-focused-result.ts';
 
 const EVIDENCE = 'e'.repeat(40);
 const MERGE_BASE = 'b'.repeat(40);
@@ -207,7 +202,10 @@ describe('land-queue command', () => {
       };
     };
 
-    test('fails at the documented deadline naming the operation, the remote and the full candidate, then a later call succeeds with no check started', async () => {
+    // The queue has no candidate-check runner to count: it only reads Git. That no check is spent
+    // after a stalled remote read is asserted where a check can start, in
+    // delivery-request.integration.test.ts (prepare dispatches nothing after a timed-out preflight).
+    test('fails at the documented deadline naming the operation, the remote and the full candidate, then a later call succeeds', async () => {
       calls.length = 0;
       const stalled = await rejectionOf(
         run(['--evidence', EVIDENCE], {
@@ -231,8 +229,6 @@ describe('land-queue command', () => {
         },
       });
       expect(landed.code).toBe(0);
-      // No candidate check (focused-checks, bun, gh) ran across both calls: only git commands.
-      expect(calls.every((command) => command[0] === 'git')).toBe(true);
     });
 
     test('a successful fetch returns the SHA the remote-tracking ref holds', () => {
@@ -245,51 +241,31 @@ describe('land-queue command', () => {
       expect(fetched).toEqual({ remote: 'origin', branch: 'main', sha: MAIN_HEAD });
     });
 
-    test('a stalled fetch leaves the recorded receipt for the candidate readable', async () => {
-      const root = mkdtempSync(join(tmpdir(), 'land-queue-receipt-'));
-      try {
-        saveCompleted(root, EVIDENCE, { ok: true, clean: true, code: 0, steps: [] });
-        const before = readFileSync(join(savedResultDirectory(root), `${EVIDENCE}.json`), 'utf8');
-        await rejectionOf(
-          run(['--evidence', EVIDENCE], { ...dependencies(), runner: stalledFetch() }),
-        );
-        expect(lookupSavedResult(root, EVIDENCE).status).toBe('passed');
-        expect(readFileSync(join(savedResultDirectory(root), `${EVIDENCE}.json`), 'utf8')).toBe(
-          before,
-        );
-      } finally {
-        rmSync(root, { recursive: true, force: true });
-      }
-    });
-
-    test('a local object read that never completes fails at the object deadline naming the step and candidate, with the receipt unchanged (COR-2939)', async () => {
-      const root = mkdtempSync(join(tmpdir(), 'land-queue-blocked-'));
-      try {
-        saveCompleted(root, EVIDENCE, { ok: true, clean: true, code: 0, steps: [] });
-        const path = join(savedResultDirectory(root), `${EVIDENCE}.json`);
-        const before = readFileSync(path, 'utf8');
-        const answering = repository().runner;
-        const blocked: Runner = (command, options) => {
-          if (command[1] === 'merge-base') {
-            if (options?.timeoutMilliseconds !== OBJECT_READ_DEADLINE_MILLISECONDS)
-              throw new Error('a local read was started without a deadline and would never return');
-            return { code: 143, stdout: '', stderr: '', timedOut: true };
-          }
-          return answering(command, options);
-        };
-        const failure = await rejectionOf(
-          run(['--evidence', EVIDENCE], { ...dependencies(), runner: blocked }),
-        );
-        expect(failure).toBeInstanceOf(UsageError);
-        const message = (failure as Error).message;
-        expect(message).toContain('git merge-base');
-        expect(message).toContain(EVIDENCE);
-        expect(message).toContain(`${OBJECT_READ_DEADLINE_MILLISECONDS} ms`);
-        expect(readFileSync(path, 'utf8')).toBe(before);
-        expect(lookupSavedResult(root, EVIDENCE).status).toBe('passed');
-      } finally {
-        rmSync(root, { recursive: true, force: true });
-      }
+    // The queue is handed an evidence SHA, never a saved receipt, so the receipt's bytes are not
+    // something a stall here could change; the guarantee tested is the deadline and that the queue
+    // stops at the blocked read (the runner would throw if it were started without the deadline).
+    test('a local object read that never completes fails at the object deadline naming the step and candidate, and the queue runs nothing after it (COR-2939)', async () => {
+      const calls: string[] = [];
+      const answering = repository().runner;
+      const blocked: Runner = (command, options) => {
+        calls.push(command.slice(1).join(' '));
+        if (command[1] === 'merge-base') {
+          if (options?.timeoutMilliseconds !== OBJECT_READ_DEADLINE_MILLISECONDS)
+            throw new Error('a local read was started without a deadline and would never return');
+          return { code: 143, stdout: '', stderr: '', timedOut: true };
+        }
+        return answering(command, options);
+      };
+      const failure = await rejectionOf(
+        run(['--evidence', EVIDENCE], { ...dependencies(), runner: blocked }),
+      );
+      expect(failure).toBeInstanceOf(UsageError);
+      const message = (failure as Error).message;
+      expect(message).toContain('git merge-base');
+      expect(message).toContain(EVIDENCE);
+      expect(message).toContain(`${OBJECT_READ_DEADLINE_MILLISECONDS} ms`);
+      expect(message).not.toContain('receipt');
+      expect(calls.at(-1)?.startsWith('merge-base')).toBe(true);
     });
 
     // The order (push times out, then ls-remote, then no second push) is asserted against real Git

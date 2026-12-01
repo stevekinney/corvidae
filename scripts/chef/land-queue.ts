@@ -56,11 +56,11 @@ export interface LandQueueResult {
 /**
  * The error for a local Git read that outlived `OBJECT_READ_DEADLINE_MILLISECONDS` (COR-2939): the
  * object store can stall a reader with no network operation. It names the step and the candidate,
- * and nothing was written, so the candidate's saved receipt is exactly as it was.
+ * and the queue only reads and writes nothing.
  */
 function blockedRead(args: readonly string[], candidate: string): UsageError {
   return new UsageError(
-    `git ${args.join(' ')} for candidate ${candidate} did not return within ${OBJECT_READ_DEADLINE_MILLISECONDS} ms: a local object read is blocked (on macOS an on-demand, dataless object). The candidate and its saved receipt are unchanged; recover as ${ON_DEMAND_RECOVERY_DOCUMENT} describes.`,
+    `git ${args.join(' ')} for candidate ${candidate} did not return within ${OBJECT_READ_DEADLINE_MILLISECONDS} ms: a local object read is blocked (on macOS an on-demand, dataless object). The queue wrote nothing; recover as ${ON_DEMAND_RECOVERY_DOCUMENT} describes.`,
   );
 }
 
@@ -99,8 +99,7 @@ export interface FetchedRef {
 /**
  * Fetches `branch` from `remote` within `LAND_QUEUE_FETCH_DEADLINE_MILLISECONDS` and returns the
  * full SHA of the fetched ref. A fetch that stalls or fails throws a `UsageError` that names the
- * operation (`fetch`), the remote and the retained `candidate`; nothing else has run by then, so
- * the candidate and its saved receipt are exactly as they were.
+ * operation (`fetch`), the remote and the retained `candidate`; nothing else has run by then.
  */
 export function fetchRemoteRef(
   runner: Runner,
@@ -114,7 +113,7 @@ export function fetchRemoteRef(
   const subject = `fetch of ${remote} ${branch} for candidate ${candidate}`;
   if (fetched.timedOut === true)
     throw new UsageError(
-      `${subject} timed out after ${LAND_QUEUE_FETCH_DEADLINE_MILLISECONDS} ms: the remote did not answer. The candidate and its saved receipt are unchanged and no check was started; retry once connectivity returns.`,
+      `${subject} timed out after ${LAND_QUEUE_FETCH_DEADLINE_MILLISECONDS} ms: the remote did not answer. The queue ran nothing after the fetch; retry once connectivity returns.`,
     );
   if (fetched.code !== 0)
     throw new UsageError(
