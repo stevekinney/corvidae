@@ -12,6 +12,7 @@ import {
   fitUnitLanes,
   inputsFromPlan,
   OVERSIZE_RULE,
+  validateInputs,
   WHOLE_SUITE_FILE_LIMIT,
   WORKSPACE,
   type TargetedDependencies,
@@ -282,6 +283,37 @@ describe('unit lanes', () => {
       (_, index) => `src/area-${index}/deeper-${index}/file-${index}.test.ts`,
     );
     expect(fitUnitLanes([{ workspace: 'packages/a', paths, config: '' }])).toBeUndefined();
+  });
+});
+
+describe('validateInputs unit lanes', () => {
+  const cinderPath = 'components/cinder/src/api-contract.test.ts';
+  const validate = (workspace: string, paths: string[]) =>
+    validateInputs(
+      {
+        fixtureComponents: [],
+        fixtureSpecs: [],
+        e2eSpecs: [],
+        unitLanes: [{ workspace, paths, config: '' }],
+      },
+      fake([], [...paths, 'components/cinder/package.json', `components/cinder/${paths[0]}`])
+        .dependencies,
+    );
+
+  test('a root lane path that lives in another workspace names the lane it belongs to', () => {
+    const problems = validate('.', [cinderPath]);
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toContain("belongs to the workspace 'components/cinder'");
+    expect(problems[0]).toContain("'components/cinder' lane");
+  });
+
+  test('root scripts tests and the groom tests the root runs stay valid on the root lane', () => {
+    expect(validate('.', ['scripts/chef/a.test.ts'])).toEqual([]);
+    expect(validate('.', ['scripts/groom/b.test.ts'])).toEqual([]);
+  });
+
+  test('the same path on its own workspace lane stays valid', () => {
+    expect(validate('components/cinder', ['src/api-contract.test.ts'])).toEqual([]);
   });
 });
 
