@@ -47,6 +47,12 @@
       "code": "<script lang=\"ts\">\n  import { Button } from '@lostgradient/cinder';\n</script>\n\n<div class=\"example-preview-row\">\n  <Button size=\"xs\" label=\"Extra Small\" />\n  <Button size=\"sm\" label=\"Small\" />\n  <Button size=\"md\" label=\"Medium\" />\n  <Button size=\"lg\" label=\"Large\" />\n</div>\n"
     },
     {
+      "id": "touch-face",
+      "title": "Touch-sized button face",
+      "description": "Set touchFace to make the visible button at least 44px tall and wide on coarse pointers. Both faces use the same size on fine pointers.",
+      "code": "<script lang=\"ts\">\n  import { Button } from '@lostgradient/cinder';\n</script>\n\n<div class=\"example-preview-row\">\n  <Button size=\"sm\" variant=\"secondary\" label=\"Read details\" touchFace />\n  <Button size=\"sm\" variant=\"secondary\" label=\"Read history\" />\n</div>\n"
+    },
+    {
       "id": "soft",
       "title": "Soft variants",
       "description": "Soft and soft-danger use a tinted fill with no border — mid-emphasis between ghost and primary/danger.",

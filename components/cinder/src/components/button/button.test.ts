@@ -1,3 +1,7 @@
+import {
+  atRuleDeclarationsFor,
+  declarationsFor,
+} from '@lostgradient/component-tooling/test/css.ts';
 import { setupHappyDom } from '@lostgradient/testing';
 import { afterEach, describe, expect, mock, test } from 'bun:test';
 setupHappyDom();
@@ -56,6 +60,29 @@ describe('Button rendering', () => {
     const { container } = render(Button, { props: { label: 'Save', size: 'sm' } });
     const button = container.querySelector('button');
     expect(button?.getAttribute('data-cinder-hit-target')).toBe('44');
+  });
+
+  test.each([
+    [undefined, false],
+    [false, false],
+    [true, true],
+  ] as const)('exposes the touch face when touchFace is %s', (touchFace, expected) => {
+    const props = touchFace === undefined ? { label: 'Read' } : { label: 'Read', touchFace };
+    const { getByRole } = render(Button, { props });
+    expect(getByRole('button', { name: 'Read' }).hasAttribute('data-cinder-touch-face')).toBe(
+      expected,
+    );
+  });
+
+  test('sets the opted-in face dimensions only in the coarse-pointer rule', async () => {
+    const css = await Bun.file(new URL('./button.css', import.meta.url)).text();
+    const selector = ".cinder-button[data-cinder-hit-target='44'][data-cinder-touch-face]";
+    const declarations = declarationsFor(css, selector);
+    expect(declarations.get('min-block-size')).toBe('var(--cinder-touch-target-min)');
+    expect(declarations.get('min-inline-size')).toBe('var(--cinder-touch-target-min)');
+    expect(atRuleDeclarationsFor(css, 'media', '(any-pointer: coarse)', selector)).toEqual(
+      declarations,
+    );
   });
 
   test('supports the ghost-danger variant', () => {

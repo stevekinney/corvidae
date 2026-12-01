@@ -32,7 +32,7 @@ Button sizes read the shared `--cinder-control-height-*` scale, so a Button is t
 - `md` (default): 32px
 - `lg`: 40px, for page-level primary actions only; inline actions use `md`
 
-These are visual component sizes, not guaranteed touch-target sizes. Use spacing around the button, a larger containing row, or an app-level hit target pattern when a touch-first surface needs to satisfy [WCAG 2.5.5 AAA target size](https://www.w3.org/WAI/WCAG22/Understanding/target-size-enhanced.html).
+On coarse pointers a pseudo-element extends the default hit region to 44px while the face keeps its visual size. Set `touchFace` to make the face itself at least 44px tall and wide, including for icon-only buttons. The pseudo-element then stays within the face. Compact header buttons keep the smaller face and extended hit region. Leave room between targets so each can be reached independently.
 
 ### Follow-up
 
