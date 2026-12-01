@@ -46,8 +46,10 @@ test.describe('the server markup, with no script', () => {
       const measured = await page.evaluate(() => {
         const root = document.querySelector<HTMLElement>('.cinder-filter-bar');
         const row = root?.querySelector<HTMLElement>('.cinder-filter-bar__row');
-        const input = root?.querySelector<HTMLElement>('.cinder-filter-bar__search input');
-        if (!root || !row || !input) throw new Error('The server drew no bar, row and search');
+        const search = root?.querySelector<HTMLElement>('.cinder-filter-bar__search');
+        const input = search?.querySelector('input');
+        if (!root || !row || !search || !input)
+          throw new Error('The server drew no bar, row and search');
         // Every control of the row, looking through the wrappers that draw no box of their own.
         const controls: HTMLElement[] = [];
         const collect = (parent: Element): void => {
@@ -59,7 +61,11 @@ test.describe('the server markup, with no script', () => {
         };
         collect(row);
         const edge = root.getBoundingClientRect().right;
+        const rowBox = row.getBoundingClientRect();
+        const searchBox = search.getBoundingClientRect();
         return {
+          searchStartInset: searchBox.left - rowBox.left,
+          searchEndInset: rowBox.right - searchBox.right,
           documentOverflow:
             document.documentElement.scrollWidth - document.documentElement.clientWidth,
           controlCount: controls.length,
@@ -77,6 +83,10 @@ test.describe('the server markup, with no script', () => {
       expect(measured.documentOverflow).toBeLessThanOrEqual(0);
       expect(measured.pastTheEdge).toEqual([]);
       expect(measured.searchWidth).toBeGreaterThanOrEqual(120);
+      if (width === 375) {
+        expect(Math.abs(measured.searchStartInset), 'search start edge').toBeLessThanOrEqual(1);
+        expect(Math.abs(measured.searchEndInset), 'search end edge').toBeLessThanOrEqual(1);
+      }
 
       const statusGeometry = await bar
         .locator('.cinder-segmented-control-container')
