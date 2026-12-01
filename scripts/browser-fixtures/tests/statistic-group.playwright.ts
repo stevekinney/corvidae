@@ -13,12 +13,11 @@ import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-set
  * the target content width plus 32px. The thresholds are 30rem (480px) and
  * 18rem (288px), both inclusive.
  *
- * Content-box widths for the four-column fixtures: 500 -> 4 tracks, 400 -> 2 tracks, 260 -> 1 track.
- * They use four columns because three columns skip the two-track step (COR-3000, covered below).
+ * Content-box widths: 500 -> 3 tracks, 400 -> 2 tracks, 260 -> 1 track.
  */
 const CHROME = 32;
 const CASES = [
-  { content: 500, tracks: 4 },
+  { content: 500, tracks: 3 },
   { content: 400, tracks: 2 },
   { content: 260, tracks: 1 },
 ] as const;
@@ -98,7 +97,7 @@ async function cellBorders(root: Locator): Promise<CellBorders[]> {
 }
 
 test.describe('StatisticGroup column collapse (computed style)', () => {
-  test('standalone six-cell group collapses 4, 2, 1 tracks with shifting row-end dividers', async ({
+  test('standalone six-cell group collapses 3, 2, 1 tracks with shifting row-end dividers', async ({
     componentPage,
   }) => {
     const page = await openFixture(componentPage, 'statistic-group-six-cell');
@@ -209,7 +208,7 @@ test.describe('StatisticGroup plain variant (computed style)', () => {
  * COR-3000: three statistics never lay out as 2 + 1. A fixed `columns={3}` goes from three tracks
  * straight to one under 30rem; `columns="auto"` with exactly three statistics is one track until
  * three 16rem tracks and their two 1rem gaps fit (50rem), then three. Four statistics keep the
- * 2 + 2 step. Widths here are the group's outer inline size in rem; the `default` variant pads its
+ * 2 + 2 step, and so does any other count (a fixed `columns={3}` with four, or six, statistics). Widths here are the group's outer inline size in rem; the `default` variant pads its
  * root by 1rem on each side, so a 24rem group shares 22rem between its cells.
  */
 test.describe('StatisticGroup three statistics (computed style)', () => {
@@ -249,6 +248,14 @@ test.describe('StatisticGroup three statistics (computed style)', () => {
   test('columns={4} keeps two columns (2 + 2) in a 24rem container', async ({ componentPage }) => {
     const page = await openFixture(componentPage, 'statistic-group-three');
     await expectTracks(page, 'statistic-group-fixed-four', 24, 2);
+  });
+
+  test('columns={3} with four statistics keeps its two-column step in a 24rem container', async ({
+    componentPage,
+  }) => {
+    const page = await openFixture(componentPage, 'statistic-group-three');
+    // Only a group of exactly three skips the step; the six-statistic fixture above covers six.
+    await expectTracks(page, 'statistic-group-fixed-three-of-four', 24, 2);
   });
 
   test('an automatic group of three is one column at 40rem and three at 60rem', async ({

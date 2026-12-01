@@ -22,7 +22,7 @@ The leaf is also a named export of `@lostgradient/cinder`.
 
 ## Three statistics
 
-Three statistics never lay out as 2 + 1: they go straight to one column instead. A fixed `columns={3}` group is three columns above 30rem of content width and one column at or below it, with no two-column step between. A `columns="auto"` group with exactly three statistics is one column until three 16rem tracks and the gaps between them fit (50rem of content width), then three columns, so it never stops at two. Four statistics keep the two-column step, because 2 + 2 is even, and other counts keep `auto-fit`. The exactly-three case is a CSS quantity query on the grid's children (`:has()`), with no script, so it follows the number of statistics that render.
+A group of exactly three statistics never lays out as 2 + 1: it goes straight to one column instead. With `columns={3}` it is three columns above 30rem of content width and one column at or below it, with no two-column step between. With `columns="auto"` it is one column until three 16rem tracks and the gaps between them fit (50rem of content width), then three columns, so it never stops at two. Four statistics keep the two-column step, because 2 + 2 is even, and every other count keeps the layout it had. The exactly-three case is a CSS quantity query on the grid's children (`:has()`), with no script, so it follows the number of statistics that render.
 
 ## Rendering and customization
 

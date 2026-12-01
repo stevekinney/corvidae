@@ -70,10 +70,29 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
-  /* Exactly three statistics never lay out as 2 + 1 (COR-3000), so `auto` gives them one column,
-     or three once three 16rem tracks and the two gaps between them fit (3 x 16rem + 2 x 1rem =
-     50rem). It is a quantity query: the grid has a third child and no fourth. Written as the
-     grid's own children, it counts what actually lays out. Other counts keep `auto-fit`. */
+  /* Fixed multi-column layouts would squeeze each stat below readability on a
+     narrow group. Collapse to two columns under 30rem, then a single column
+     under 18rem, so values never crush. The `auto` mode already self-collapses
+     via auto-fit, so it is intentionally excluded. */
+  @container cinder-statistic-group (max-width: 30rem) {
+    .cinder-statistic-group[data-cinder-columns='3'] > .cinder-statistic-group__grid,
+    .cinder-statistic-group[data-cinder-columns='4'] > .cinder-statistic-group__grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    /* Exactly three statistics never lay out as 2 + 1 (COR-3000): they go straight to one
+       column. It is a quantity query (a third child and no fourth), so other counts keep
+       the two-column step. */
+    .cinder-statistic-group[data-cinder-columns='3']
+      > .cinder-statistic-group__grid:has(> :nth-child(3):last-child) {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  /* `auto` has the same rule for exactly three statistics (COR-3000): one column until three
+     16rem tracks and the two 1rem gaps between them fit (3 x 16rem + 2 x 1rem = 50rem), then
+     three, so it never stops at 2 + 1. Written as the grid's own children, the query counts
+     what actually lays out. Other counts keep `auto-fit`. */
   .cinder-statistic-group[data-cinder-columns='auto']
     > .cinder-statistic-group__grid:has(> :nth-child(3):last-child) {
     grid-template-columns: 1fr;
@@ -86,24 +105,9 @@
     }
   }
 
-  /* Fixed multi-column layouts would squeeze each stat below readability on a
-     narrow group. Three columns go straight to one column under 30rem, because
-     two columns would leave the third statistic alone on a row; four columns
-     collapse to two (2 + 2 is even), then every fixed count is a single column
-     under 18rem, so values never crush. The `auto` mode already self-collapses
-     via auto-fit, so it is intentionally excluded. */
-  @container cinder-statistic-group (max-width: 30rem) {
-    .cinder-statistic-group[data-cinder-columns='3'] > .cinder-statistic-group__grid {
-      grid-template-columns: 1fr;
-    }
-
-    .cinder-statistic-group[data-cinder-columns='4'] > .cinder-statistic-group__grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
-
   @container cinder-statistic-group (max-width: 18rem) {
     .cinder-statistic-group[data-cinder-columns='2'] > .cinder-statistic-group__grid,
+    .cinder-statistic-group[data-cinder-columns='3'] > .cinder-statistic-group__grid,
     .cinder-statistic-group[data-cinder-columns='4'] > .cinder-statistic-group__grid {
       grid-template-columns: 1fr;
     }
@@ -204,33 +208,45 @@
     border-block-end: 1px solid var(--cinder-border-muted);
   }
 
-  /* --- Collapsed (<= 30rem): 3 behaves as 1, 4 behaves as 2 --- */
+  /* --- Collapsed to two tracks (<= 30rem): 3 and 4 behave as 2 --- */
 
   @container cinder-statistic-group (max-width: 30rem) {
+    .cinder-statistic-group[data-cinder-variant='default'][data-cinder-columns='3']
+      > .cinder-statistic-group__grid
+      > .cinder-statistic:not(:last-child),
     .cinder-statistic-group[data-cinder-variant='default'][data-cinder-columns='4']
       > .cinder-statistic-group__grid
       > .cinder-statistic:not(:last-child) {
       border-inline-end: 1px solid var(--cinder-border-muted);
     }
 
+    .cinder-statistic-group[data-cinder-variant='default'][data-cinder-columns='3']
+      > .cinder-statistic-group__grid
+      > .cinder-statistic:nth-child(2n),
     .cinder-statistic-group[data-cinder-variant='default'][data-cinder-columns='4']
       > .cinder-statistic-group__grid
       > .cinder-statistic:nth-child(2n) {
       border-inline-end: none;
     }
 
+    /* Exactly three statistics are one track here (COR-3000), so the divider is horizontal. It
+       carries the `:has()` quantity query, which outranks the (0,6,0) rules above by
+       specificity, so it does not depend on its position among them. */
     .cinder-statistic-group[data-cinder-variant='default'][data-cinder-columns='3']
-      > .cinder-statistic-group__grid
+      > .cinder-statistic-group__grid:has(> :nth-child(3):last-child)
       > .cinder-statistic:not(:last-child) {
       border-inline-end: none;
       border-block-end: 1px solid var(--cinder-border-muted);
     }
   }
 
-  /* --- Collapsed to one track (<= 18rem): 2 and 4 behave as 1 (3 already does) --- */
+  /* --- Collapsed to one track (<= 18rem): 2, 3 and 4 behave as 1 --- */
 
   @container cinder-statistic-group (max-width: 18rem) {
     .cinder-statistic-group[data-cinder-variant='default'][data-cinder-columns='2']
+      > .cinder-statistic-group__grid
+      > .cinder-statistic:not(:last-child),
+    .cinder-statistic-group[data-cinder-variant='default'][data-cinder-columns='3']
       > .cinder-statistic-group__grid
       > .cinder-statistic:not(:last-child),
     .cinder-statistic-group[data-cinder-variant='default'][data-cinder-columns='4']
