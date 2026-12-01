@@ -9,12 +9,12 @@ import { tick } from 'svelte';
 
 import { CHAT_COPY } from '~/src/application/copy/chat.ts';
 import { StubFault } from '~/src/lib/bureau-stub.test-support.ts';
+import { chooseOption, listboxTrigger, shownLabel } from '~/src/lib/listbox.test-support.ts';
+import QueryPage from '~/src/lib/query-page.test-harness.svelte';
 import { createQueryClient, queryKeys } from '~/src/lib/query.ts';
+import { AGENT, bureau, CONTEXT, landAt } from '~/src/lib/route-component.test-support.ts';
 import { router } from '~/src/lib/router.svelte.ts';
 import ChatConversation from './chat-conversation.svelte';
-import { chooseOption, listboxTrigger, shownLabel } from './listbox.test-support.ts';
-import { AGENT, bureau, CONTEXT, landAt } from './pages.test-support.ts';
-import QueryPage from './query-page.test-harness.svelte';
 
 let restore: (() => void) | undefined;
 afterEach(() => {

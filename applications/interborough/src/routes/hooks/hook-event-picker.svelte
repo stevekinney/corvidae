@@ -29,7 +29,7 @@
   import { Lock, X } from '@lucide/svelte';
 
   import type { HookActionType, HookEventKind } from '~/src/lib/bureau-hooks.ts';
-  import { humanizeName } from '~/src/routes/settings/plugins/plugin-presentation.ts';
+  import { humanizeName } from '~/src/lib/plugin-presentation.ts';
   import { HOOKS_COPY } from './hook-copy.ts';
   import { EVENTS_MAXIMUM } from './hook-form-state.svelte.ts';
   import {

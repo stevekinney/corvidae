@@ -6,9 +6,9 @@ import { cleanup, fireEvent, render } from '@testing-library/svelte';
 import { afterEach, expect, jest, test } from 'bun:test';
 
 import { settle, until } from '~/src/lib/fake-timers.test-support.ts';
+import QueryPage from '~/src/lib/query-page.test-harness.svelte';
+import { bureau, CONTEXT, landAt, loadedComposer } from '~/src/lib/route-component.test-support.ts';
 import ChatConversation from './chat-conversation.svelte';
-import { bureau, CONTEXT, landAt, loadedComposer } from './pages.test-support.ts';
-import QueryPage from './query-page.test-harness.svelte';
 
 let restore: (() => void) | undefined;
 afterEach(() => {

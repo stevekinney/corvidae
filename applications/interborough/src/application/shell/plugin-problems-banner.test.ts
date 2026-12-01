@@ -6,12 +6,12 @@
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import { router } from '~/src/lib/router.svelte.ts';
 import {
   installFakePluginHost,
   type FakePluginHost,
   type PluginFixture,
-} from '~/src/routes/settings/plugins/plugins-host.test-support.ts';
+} from '~/src/lib/plugins-host.test-support.ts';
+import { router } from '~/src/lib/router.svelte.ts';
 import Harness from './plugin-problems-banner.test-harness.svelte';
 
 let host: FakePluginHost | undefined;

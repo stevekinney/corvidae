@@ -16,10 +16,10 @@ import {
   type BureauStub,
 } from '~/src/lib/bureau-stub.test-support.ts';
 import { installFetchImplementation } from '~/src/lib/live-source/fetch.test-support.ts';
+import QueryPage from '~/src/lib/query-page.test-harness.svelte';
 import { createQueryClient } from '~/src/lib/query.ts';
+import { AGENT, landAt } from '~/src/lib/route-component.test-support.ts';
 import { router } from '~/src/lib/router.svelte.ts';
-import { AGENT, landAt } from '~/src/routes/chat/pages.test-support.ts';
-import QueryPage from '~/src/routes/chat/query-page.test-harness.svelte';
 import AgentDetail from './agent-detail.svelte';
 
 const restores: (() => void)[] = [];

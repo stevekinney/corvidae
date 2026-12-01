@@ -13,7 +13,6 @@ import {
   StubFault,
   type BureauStub,
 } from '~/src/lib/bureau-stub.test-support.ts';
-import { createQueryClient, queryKeys } from '~/src/lib/query.ts';
 import {
   chooseOption,
   listboxTrigger,
@@ -21,9 +20,10 @@ import {
   optionLabels,
   shownLabel,
   shownPrefix,
-} from './listbox.test-support.ts';
+} from '~/src/lib/listbox.test-support.ts';
+import QueryPage from '~/src/lib/query-page.test-harness.svelte';
+import { createQueryClient, queryKeys } from '~/src/lib/query.ts';
 import ModelPicker from './model-picker.svelte';
-import QueryPage from './query-page.test-harness.svelte';
 
 const SONNET = { provider: 'anthropic', model: 'claude-sonnet-5', displayName: 'claude-sonnet-5' };
 const HAIKU = { provider: 'anthropic', model: 'claude-haiku-4-5', displayName: 'claude-haiku-4-5' };

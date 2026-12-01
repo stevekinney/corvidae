@@ -23,8 +23,8 @@ import {
   type BureauWorld,
   type BureauWorldStub,
 } from '~/src/lib/bureau-world.test-support.ts';
+import { landAt } from '~/src/lib/route-component.test-support.ts';
 import { AUTHORIZATION_SCOPES } from '~/src/lib/scopes.svelte.ts';
-import { landAt } from '~/src/routes/chat/pages.test-support.ts';
 import { goalTitle } from './run-rows.ts';
 import RunWaitingHarness from './run-waiting.test-harness.svelte';
 

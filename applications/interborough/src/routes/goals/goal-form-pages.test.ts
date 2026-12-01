@@ -19,14 +19,10 @@ import {
   type BureauHandler,
   type BureauStub,
 } from '~/src/lib/bureau-stub.test-support.ts';
+import { chooseOption, listboxTrigger, shownChoice } from '~/src/lib/listbox.test-support.ts';
+import { landAt } from '~/src/lib/route-component.test-support.ts';
 import { router } from '~/src/lib/router.svelte.ts';
 import { AUTHORIZATION_SCOPES } from '~/src/lib/scopes.svelte.ts';
-import {
-  chooseOption,
-  listboxTrigger,
-  shownChoice,
-} from '~/src/routes/chat/listbox.test-support.ts';
-import { landAt } from '~/src/routes/chat/pages.test-support.ts';
 import { GOAL_FIELD_IDS } from './goal-form-state.svelte.ts';
 
 const copy = GOALS_COPY.form;

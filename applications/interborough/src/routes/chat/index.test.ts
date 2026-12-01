@@ -11,10 +11,10 @@ import { CHAT_COPY } from '~/src/application/copy/chat.ts';
 import { VIEW_COPY } from '~/src/application/copy/view-pages.ts';
 import { settle, until } from '~/src/lib/fake-timers.test-support.ts';
 import { chatSessionPath } from '~/src/lib/identifier-paths.ts';
+import QueryPage from '~/src/lib/query-page.test-harness.svelte';
+import { bureau, CONTEXT, landAt } from '~/src/lib/route-component.test-support.ts';
 import { router } from '~/src/lib/router.svelte.ts';
 import Chats from './chats.svelte';
-import { bureau, CONTEXT, landAt } from './pages.test-support.ts';
-import QueryPage from './query-page.test-harness.svelte';
 
 let restore: (() => void) | undefined;
 afterEach(() => {

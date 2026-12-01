@@ -12,8 +12,8 @@ import { API_REFERENCE_COPY } from '~/src/application/copy/api-reference.ts';
 import RouteOutletHarness from '~/src/application/shell/route-outlet.test-harness.svelte';
 import { API_SCOPES } from '~/src/lib/api-scopes.ts';
 import { STUB_A2A_DIRECTORY_URL, type BureauStub } from '~/src/lib/bureau-stub.test-support.ts';
+import { landAt } from '~/src/lib/route-component.test-support.ts';
 import { AUTHORIZATION_SCOPES } from '~/src/lib/scopes.svelte.ts';
-import { landAt } from '~/src/routes/chat/pages.test-support.ts';
 import { installSettingsBureau, servedSettings } from '../settings-fixtures.test-support.ts';
 import type { OpenApiDocumentLike } from './api-operations.ts';
 

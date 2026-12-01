@@ -9,9 +9,9 @@ import { afterEach, describe, expect, test } from 'bun:test';
 
 import { explainAnswers, FAILED_RUN_EXPLANATION } from '~/src/lib/bureau-fixtures.test-support.ts';
 import { StubFault } from '~/src/lib/bureau-stub.test-support.ts';
+import QueryPage from '~/src/lib/query-page.test-harness.svelte';
+import { bureau, landAt } from '~/src/lib/route-component.test-support.ts';
 import { failureExplanationPath, router } from '~/src/lib/router.svelte.ts';
-import { bureau, landAt } from '~/src/routes/chat/pages.test-support.ts';
-import QueryPage from '~/src/routes/chat/query-page.test-harness.svelte';
 import RunFailureExplanation from './run-failure-explanation.svelte';
 
 /** The section below a query client, as the Run page shows it. */

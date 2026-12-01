@@ -16,8 +16,8 @@ import { goalAttemptFixture, goalFixture } from '~/src/lib/bureau-fixtures.test-
 import type { Goal } from '~/src/lib/bureau-goals.ts';
 import { installBureauStub, type BureauStub } from '~/src/lib/bureau-stub.test-support.ts';
 import { installFetchImplementation } from '~/src/lib/live-source/fetch.test-support.ts';
-import { landAt } from '~/src/routes/chat/pages.test-support.ts';
-import QueryPage from '~/src/routes/chat/query-page.test-harness.svelte';
+import QueryPage from '~/src/lib/query-page.test-harness.svelte';
+import { landAt } from '~/src/lib/route-component.test-support.ts';
 import GoalDetail from './goal-detail.svelte';
 
 const copy = GOALS_COPY.detail;

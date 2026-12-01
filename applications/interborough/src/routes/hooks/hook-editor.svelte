@@ -87,9 +87,7 @@
   import { routerSelectionLocationFor } from '~/src/lib/router-selection-location.ts';
   import { router } from '~/src/lib/router.svelte.ts';
   import { listWorkflowFiles } from '~/src/lib/workflow-files.ts';
-  import SecretDialog, {
-    type SecretTarget,
-  } from '~/src/routes/settings/plugins/secret-dialog.svelte';
+  import SecretDialog, { type SecretTarget } from '~/src/lib/secret-dialog.svelte';
   import HookConfiguration from './hook-configuration.svelte';
   import { HOOKS_COPY } from './hook-copy.ts';
   import HookEditorHeader from './hook-editor-header.svelte';

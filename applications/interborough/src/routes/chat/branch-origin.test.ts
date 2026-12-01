@@ -13,9 +13,9 @@ import {
   StubFault,
   type BureauStub,
 } from '~/src/lib/bureau-stub.test-support.ts';
+import QueryPage from '~/src/lib/query-page.test-harness.svelte';
 import { router } from '~/src/lib/router.svelte.ts';
 import BranchOrigin from './branch-origin.svelte';
-import QueryPage from './query-page.test-harness.svelte';
 
 let stub: BureauStub | undefined;
 

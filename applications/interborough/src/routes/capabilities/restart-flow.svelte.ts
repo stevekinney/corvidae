@@ -2,7 +2,7 @@
  * The restart Capabilities › Sources offers once a source is saved: ask the host to restart
  * (`POST /host/restart`, answered `202` before it stops), then watch the host until it answers
  * again with nothing left waiting for a restart. It is the sibling of the plugins page's flow
- * (`settings/plugins/restart-flow.svelte.ts`, on the shell's `application/restart/host-restart-flow.svelte.ts`), which reads the plugins and writes before it asks;
+ * (`application/restart/restart-flow.svelte.ts`, on the shell's `application/restart/host-restart-flow.svelte.ts`), which reads the plugins and writes before it asks;
  * this one only asks and reads the tool sources, and both share one timing (`restartProbing`) so a
  * test shortens the wait once.
  *

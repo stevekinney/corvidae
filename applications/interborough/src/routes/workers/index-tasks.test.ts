@@ -13,6 +13,11 @@ import { Window } from 'happy-dom';
 import { createQueryClient } from '~/src/lib/query.ts';
 import { router } from '~/src/lib/router.svelte.ts';
 import {
+  parseJsonObject,
+  realClient,
+  ScriptedFetch,
+} from '~/src/lib/workers-route.test-support.ts';
+import {
   EMPTY_DIAGNOSTICS_SUMMARY,
   queue,
   routeHappyPaths,
@@ -21,11 +26,6 @@ import {
 import WorkersRoute from './index.svelte';
 import type { QueueTask } from './queue-tasks-data.ts';
 import WorkersRouteTestHarness from './workers-route-test-harness.test-harness.svelte';
-import {
-  parseJsonObject,
-  realClient,
-  ScriptedFetch,
-} from './workers-route-test-support.test-support.ts';
 
 let scripted: ScriptedFetch | undefined;
 

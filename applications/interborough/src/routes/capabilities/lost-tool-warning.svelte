@@ -18,7 +18,7 @@
   import { showToast } from '~/src/application/toast-host.svelte';
   import { queryKeys } from '~/src/lib/query.ts';
   import { router } from '~/src/lib/router.svelte.ts';
-  import { RestartFlow } from '~/src/routes/settings/plugins/restart-flow.svelte.ts';
+  import { RestartFlow } from '~/src/application/restart/restart-flow.svelte.ts';
   import { lostToolWarning, type LostCause } from './capability-presentation.ts';
 
   interface Props {

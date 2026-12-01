@@ -15,15 +15,15 @@ import { SETTINGS_COPY } from '~/src/application/copy/settings.ts';
 import { restartProbing } from '~/src/application/restart/host-restart-flow.svelte.ts';
 import RouteOutletHarness from '~/src/application/shell/route-outlet.test-harness.svelte';
 import type { BureauStub } from '~/src/lib/bureau-stub.test-support.ts';
-import { AUTHORIZATION_SCOPES } from '~/src/lib/scopes.svelte.ts';
-import { landAt } from '~/src/routes/chat/pages.test-support.ts';
-import { installSettingsBureau, servedSettings } from '../settings-fixtures.test-support.ts';
 import {
   contribution,
   installFakePluginHost,
   type FakePluginHost,
   type PluginFixture,
-} from './plugins-host.test-support.ts';
+} from '~/src/lib/plugins-host.test-support.ts';
+import { landAt } from '~/src/lib/route-component.test-support.ts';
+import { AUTHORIZATION_SCOPES } from '~/src/lib/scopes.svelte.ts';
+import { installSettingsBureau, servedSettings } from '../settings-fixtures.test-support.ts';
 
 const SECRET = 'tsk-live-0123456789-never-print-this';
 const BANNER = SETTINGS_COPY.general.restartBanner;

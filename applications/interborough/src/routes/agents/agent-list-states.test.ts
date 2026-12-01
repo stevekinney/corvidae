@@ -14,9 +14,9 @@ import { AGENTS_COPY } from '~/src/application/copy/agents.ts';
 import { VIEW_COPY } from '~/src/application/copy/view-pages.ts';
 import { StubFault } from '~/src/lib/bureau-stub.test-support.ts';
 import { installFetchImplementation } from '~/src/lib/live-source/fetch.test-support.ts';
+import QueryPage from '~/src/lib/query-page.test-harness.svelte';
 import { createQueryClient, queryKeys } from '~/src/lib/query.ts';
-import { AGENT, bureau, landAt } from '~/src/routes/chat/pages.test-support.ts';
-import QueryPage from '~/src/routes/chat/query-page.test-harness.svelte';
+import { AGENT, bureau, landAt } from '~/src/lib/route-component.test-support.ts';
 import AgentList from './agent-list.svelte';
 
 let restore: (() => void) | undefined;

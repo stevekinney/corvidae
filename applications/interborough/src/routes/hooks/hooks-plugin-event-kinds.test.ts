@@ -11,13 +11,13 @@ import { afterEach, describe, expect, test } from 'bun:test';
 
 import RouteOutletHarness from '~/src/application/shell/route-outlet.test-harness.svelte';
 import { installBureauStub, type BureauStub } from '~/src/lib/bureau-stub.test-support.ts';
-import { AUTHORIZATION_SCOPES } from '~/src/lib/scopes.svelte.ts';
-import { landAt } from '~/src/routes/chat/pages.test-support.ts';
 import {
   installFakePluginHost,
   type FakePluginHost,
   type PluginFixture,
-} from '~/src/routes/settings/plugins/plugins-host.test-support.ts';
+} from '~/src/lib/plugins-host.test-support.ts';
+import { landAt } from '~/src/lib/route-component.test-support.ts';
+import { AUTHORIZATION_SCOPES } from '~/src/lib/scopes.svelte.ts';
 import { chooseFilterOption } from '~/tests/dom.test-support.ts';
 import { HOOKS_COPY } from './hook-copy.ts';
 

@@ -30,9 +30,9 @@ import {
 } from '~/src/lib/bureau-fixtures.test-support.ts';
 import { StubFault } from '~/src/lib/bureau-stub.test-support.ts';
 import { emptyBureauWorld } from '~/src/lib/bureau-world.test-support.ts';
+import { chooseOption, shownLabel } from '~/src/lib/listbox.test-support.ts';
 import { router } from '~/src/lib/router.svelte.ts';
 import { AUTHORIZATION_SCOPES } from '~/src/lib/scopes.svelte.ts';
-import { chooseOption, shownLabel } from '~/src/routes/chat/listbox.test-support.ts';
 import { takeFirstMessage } from '~/src/routes/chat/new-chat-handoff.ts';
 import HomeHarness from './home-test-harness.test-harness.svelte';
 import {

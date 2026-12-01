@@ -678,7 +678,7 @@ function review(issue, where, base, briefPath, previous) {
 // Opus for design-heavy interface work, Sonnet otherwise. Every other agent takes its model from
 // its frontmatter (the reviewer) or is the untyped Haiku shell agent.
 const INTERFACE_PATH =
-  /^(applications\/interborough\/src\/(app|routes|views|styles)\/|components\/[^/]+\/src\/)/;
+  /^(applications\/interborough\/src\/(application|routes|styles)\/|components\/[^/]+\/src\/)/;
 
 function chooseModel(issue, paths) {
   if (args && args.models && Object.hasOwn(args.models, issue) && args.models[issue] === 'opus')

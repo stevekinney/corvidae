@@ -13,8 +13,13 @@ import type { QueryClient } from '@tanstack/svelte-query';
 import { getContext } from '~/src/lib/bureau-client.ts';
 import { listInFlightTasks, type TaskView } from '~/src/lib/bureau-tasks.ts';
 import type { PluginStanding } from '~/src/lib/host-plugins.ts';
+import {
+  identifierOf,
+  NAMED_RUNS,
+  NO_RUNS,
+  type InFlightRuns,
+} from '~/src/lib/plugin-presentation.ts';
 import { queryKeys } from '~/src/lib/query.ts';
-import { identifierOf, NAMED_RUNS, NO_RUNS, type InFlightRuns } from './plugin-presentation.ts';
 
 /** The agents the plugin adds, by the identifier a run names them by. */
 export function agentsOf(plugin: PluginStanding): ReadonlySet<string> {

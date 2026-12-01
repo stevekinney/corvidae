@@ -8,9 +8,9 @@ import { afterEach, describe, expect, test } from 'bun:test';
 
 import { CHAT_COPY } from '~/src/application/copy/chat.ts';
 import { COST_COPY } from '~/src/application/copy/cost.ts';
+import QueryPage from '~/src/lib/query-page.test-harness.svelte';
 import { createQueryClient } from '~/src/lib/query.ts';
-import { bureau } from './pages.test-support.ts';
-import QueryPage from './query-page.test-harness.svelte';
+import { bureau } from '~/src/lib/route-component.test-support.ts';
 import ReplyDetails from './reply-details.svelte';
 import type { RunUsage } from './run-wiring.ts';
 

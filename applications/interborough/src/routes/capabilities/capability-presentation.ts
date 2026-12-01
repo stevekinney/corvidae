@@ -15,9 +15,9 @@ import {
   type ToolSourceStanding,
   type ToolSourceTool,
 } from '~/src/lib/host-tool-sources.ts';
+import { humanizeName } from '~/src/lib/plugin-presentation.ts';
 import { API_KEY_CREDENTIAL, BEARER_CREDENTIAL } from '~/src/lib/tool-source-form.ts';
 import { standingOf, type ToolStanding } from '~/src/lib/tool-standing.ts';
-import { humanizeName } from '~/src/routes/settings/plugins/plugin-presentation.ts';
 
 /** One tool as the catalog lists it. */
 export type CatalogTool = AgentCatalog['tools'][number];

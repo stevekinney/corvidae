@@ -29,9 +29,9 @@ import {
   type BureauWorldStub,
 } from '~/src/lib/bureau-world.test-support.ts';
 import { queryKeys } from '~/src/lib/query.ts';
+import { landAt } from '~/src/lib/route-component.test-support.ts';
 import { router } from '~/src/lib/router.svelte.ts';
 import { AUTHORIZATION_SCOPES, type AuthorizationScope } from '~/src/lib/scopes.svelte.ts';
-import { landAt } from '~/src/routes/chat/pages.test-support.ts';
 
 type FrameMessage = { jsonrpc?: string; id?: number; method?: string; result?: unknown } & Record<
   string,

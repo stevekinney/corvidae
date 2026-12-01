@@ -16,10 +16,10 @@ import {
   PATH_ALLOWED_SELECTOR,
   visibleTextOutsideCopyControls,
 } from '~/src/lib/visible-text-rules.ts';
+import { realClient, ScriptedFetch } from '~/src/lib/workers-route.test-support.ts';
 import { routeHappyPaths, worker } from './index-actions.test-support.ts';
 import WorkersRoute from './index.svelte';
 import WorkersRouteTestHarness from './workers-route-test-harness.test-harness.svelte';
-import { realClient, ScriptedFetch } from './workers-route-test-support.test-support.ts';
 
 const HOME = '/tmp/interborough-e2e-m21o32/home';
 

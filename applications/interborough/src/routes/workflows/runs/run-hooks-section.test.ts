@@ -22,8 +22,8 @@ import {
   installBureauWorld,
   type BureauWorldStub,
 } from '~/src/lib/bureau-world.test-support.ts';
+import { landAt } from '~/src/lib/route-component.test-support.ts';
 import { AUTHORIZATION_SCOPES } from '~/src/lib/scopes.svelte.ts';
-import { landAt } from '~/src/routes/chat/pages.test-support.ts';
 import RunHooksHarness from './run-hooks.test-harness.svelte';
 
 const copy = RUN_DETAIL_COPY.hooks;

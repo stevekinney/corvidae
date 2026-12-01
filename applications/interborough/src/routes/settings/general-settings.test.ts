@@ -25,13 +25,13 @@ import {
   StubFault,
   type BureauStub,
 } from '~/src/lib/bureau-stub.test-support.ts';
+import { landAt } from '~/src/lib/route-component.test-support.ts';
 import { AUTHORIZATION_SCOPES } from '~/src/lib/scopes.svelte.ts';
 import {
   forbiddenVisibleText,
   PATH_ALLOWED_SELECTOR,
   visibleTextOutsideCopyControls,
 } from '~/src/lib/visible-text-rules.ts';
-import { landAt } from '~/src/routes/chat/pages.test-support.ts';
 import {
   installSettingsBureau,
   PUBLISHED_SCHEMA,

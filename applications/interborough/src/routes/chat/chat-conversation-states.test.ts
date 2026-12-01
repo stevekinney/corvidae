@@ -25,13 +25,13 @@ import {
 import { CHAT_COPY } from '~/src/application/copy/chat.ts';
 import { StubFault } from '~/src/lib/bureau-stub.test-support.ts';
 import type { ProvidersSnapshot } from '~/src/lib/host-providers.ts';
+import QueryPage from '~/src/lib/query-page.test-harness.svelte';
 import { createQueryClient, queryKeys } from '~/src/lib/query.ts';
+import { AGENT, bureau, CONTEXT, landAt } from '~/src/lib/route-component.test-support.ts';
+import ChatToasts from '~/src/lib/toast-page.test-harness.svelte';
 import ChatConversation from './chat-conversation.svelte';
 import SessionSwitch from './chat-session-switch.test-harness.svelte';
-import ChatToasts from './chat-toasts.test-harness.svelte';
 import Chats from './chats.svelte';
-import { AGENT, bureau, CONTEXT, landAt } from './pages.test-support.ts';
-import QueryPage from './query-page.test-harness.svelte';
 
 let restore: (() => void) | undefined;
 afterEach(() => {

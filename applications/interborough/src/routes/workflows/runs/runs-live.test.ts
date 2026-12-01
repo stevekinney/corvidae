@@ -26,9 +26,9 @@ import {
 } from '~/src/lib/bureau-world.test-support.ts';
 import { until } from '~/src/lib/fake-timers.test-support.ts';
 import { createLiveFeeds, type LiveFeeds } from '~/src/lib/live-source/live-feeds.test-support.ts';
+import { landAt } from '~/src/lib/route-component.test-support.ts';
 import { router } from '~/src/lib/router.svelte.ts';
 import { AUTHORIZATION_SCOPES } from '~/src/lib/scopes.svelte.ts';
-import { landAt } from '~/src/routes/chat/pages.test-support.ts';
 import { REVIEW_POLL_MILLISECONDS } from '~/src/routes/reviews/reviews-data.ts';
 
 let stub: BureauWorldStub | undefined;

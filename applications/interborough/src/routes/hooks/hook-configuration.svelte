@@ -17,9 +17,7 @@
   import { queryKeys } from '~/src/lib/query.ts';
   import { routerSelectionLocationFor } from '~/src/lib/router-selection-location.ts';
   import { router } from '~/src/lib/router.svelte.ts';
-  import SecretDialog, {
-    type SecretTarget,
-  } from '~/src/routes/settings/plugins/secret-dialog.svelte';
+  import SecretDialog, { type SecretTarget } from '~/src/lib/secret-dialog.svelte';
   import { HOOKS_COPY } from './hook-copy.ts';
 
   interface Props {

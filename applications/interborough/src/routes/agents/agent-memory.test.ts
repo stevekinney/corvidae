@@ -25,8 +25,8 @@ import {
   type BureauHandler,
   type BureauStub,
 } from '~/src/lib/bureau-stub.test-support.ts';
+import { AGENT, CONTEXT, landAt } from '~/src/lib/route-component.test-support.ts';
 import { router } from '~/src/lib/router.svelte.ts';
-import { AGENT, CONTEXT, landAt } from '~/src/routes/chat/pages.test-support.ts';
 import AgentDetail from './agent-detail.svelte';
 import FramedMemory from './agent-memory-frame.test-harness.svelte';
 import MemoryToasts from './agent-memory-toasts.test-harness.svelte';

@@ -26,12 +26,12 @@ import {
   type AgentVersion,
   type Effort,
 } from '~/src/lib/agent-definitions.ts';
+import { humanizeName } from '~/src/lib/plugin-presentation.ts';
 import { parseLimit } from '~/src/routes/agent-editor/agent-editor-state.svelte.ts';
 import {
   modelDisplayName,
   providerDisplayName,
 } from '~/src/routes/settings/models/format-model.ts';
-import { humanizeName } from '~/src/routes/settings/plugins/plugin-presentation.ts';
 
 /** The settings of one agent, each already worded or `null` when the file sets none. */
 export interface AgentSettingsView {

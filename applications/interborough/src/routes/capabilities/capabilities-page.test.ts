@@ -10,14 +10,14 @@ import { flushSync, tick } from 'svelte';
 import { breadcrumbTrail } from '~/src/application/breadcrumbs.svelte.ts';
 import { CAPABILITIES_COPY } from '~/src/application/copy/capabilities.ts';
 import { installFetchImplementation } from '~/src/lib/live-source/fetch.test-support.ts';
+import QueryPage from '~/src/lib/query-page.test-harness.svelte';
+import { AGENT, bureau, landAt } from '~/src/lib/route-component.test-support.ts';
 import { router } from '~/src/lib/router.svelte.ts';
 import {
   forbiddenVisibleText,
   PATH_ALLOWED_SELECTOR,
   visibleTextOutsideCopyControls,
 } from '~/src/lib/visible-text-rules.ts';
-import { AGENT, bureau, landAt } from '~/src/routes/chat/pages.test-support.ts';
-import QueryPage from '~/src/routes/chat/query-page.test-harness.svelte';
 import CapabilitiesPage from './index.svelte';
 
 let restore: (() => void) | undefined;

@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/sv
 import { afterEach, expect, test } from 'bun:test';
 
 import { installBureauStub } from '~/src/lib/bureau-stub.test-support.ts';
-import QueryPage from '~/src/routes/chat/query-page.test-harness.svelte';
+import QueryPage from '~/src/lib/query-page.test-harness.svelte';
 import AgentDeleteDialog from './agent-delete-dialog.svelte';
 
 let restore: (() => void) | undefined;

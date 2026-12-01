@@ -11,6 +11,11 @@ import { RETRY_LABEL } from '~/src/application/copy/views.ts';
 import { createQueryClient, queryKeys } from '~/src/lib/query.ts';
 import { router } from '~/src/lib/router.svelte.ts';
 import {
+  realClient,
+  ScriptedFetch,
+  taskLedgerDetailFixture,
+} from '~/src/lib/workers-route.test-support.ts';
+import {
   diagnosticItem,
   EMPTY_DIAGNOSTICS_SUMMARY,
   routeHappyPaths,
@@ -18,11 +23,6 @@ import {
 } from './index-actions.test-support.ts';
 import WorkersRoute from './index.svelte';
 import WorkersRouteTestHarness from './workers-route-test-harness.test-harness.svelte';
-import {
-  realClient,
-  ScriptedFetch,
-  taskLedgerDetailFixture,
-} from './workers-route-test-support.test-support.ts';
 
 let scripted: ScriptedFetch | undefined;
 

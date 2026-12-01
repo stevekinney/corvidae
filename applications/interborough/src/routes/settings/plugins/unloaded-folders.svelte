@@ -9,7 +9,7 @@
   import { PLUGINS_COPY } from '~/src/application/copy/plugins.ts';
   import type { UnloadedPlugin } from '~/src/lib/host-plugins.ts';
   import { keyedByOccurrence } from '~/src/lib/list-keys.ts';
-  import { sourceWord } from './plugin-presentation.ts';
+  import { sourceWord } from '~/src/lib/plugin-presentation.ts';
   import PluginProblemCard from './plugin-problem-card.svelte';
 
   interface Props {

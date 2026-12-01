@@ -20,10 +20,10 @@ import {
   type ListedHook,
 } from '~/src/lib/bureau-hooks.ts';
 import { isNetworkFailure } from '~/src/lib/faults.ts';
+import { humanizeName } from '~/src/lib/plugin-presentation.ts';
 import { scheduleDetailPath, workflowDetailPath } from '~/src/lib/router.svelte.ts';
 import type { StatusWord } from '~/src/lib/status.ts';
 import { activityTime } from '~/src/routes/health/health-times.ts';
-import { humanizeName } from '~/src/routes/settings/plugins/plugin-presentation.ts';
 import { HOOKS_COPY } from './hook-copy.ts';
 
 const COPY = HOOKS_COPY.editor;

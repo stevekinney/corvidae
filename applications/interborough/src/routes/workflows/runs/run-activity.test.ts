@@ -4,7 +4,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { quietFor } from '@lostgradient/testing/wait-until';
 
 import { taskFixture, toolApprovalFixture } from '~/src/lib/bureau-fixtures.test-support.ts';
-import { bureau, landAt } from '~/src/routes/chat/pages.test-support.ts';
+import { bureau, landAt } from '~/src/lib/route-component.test-support.ts';
 import Harness from './run-activity.test-harness.svelte';
 import { threadIdForTask } from './run-activity.ts';
 

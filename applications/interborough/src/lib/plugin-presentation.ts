@@ -10,14 +10,14 @@ import { PLUGINS_COPY } from '~/src/application/copy/plugins.ts';
 import { RESTART_COPY } from '~/src/application/copy/restart.ts';
 import { nameList } from '~/src/application/copy/shared.ts';
 import type { RestartIntent } from '~/src/application/restart/host-restart-flow.svelte.ts';
-import type { AgentListing } from '~/src/lib/agent-definitions.ts';
-import { agentLabel } from '~/src/lib/agent-label.ts';
+import type { AgentListing } from './agent-definitions.ts';
+import { agentLabel } from './agent-label.ts';
 import type {
   PluginContribution,
   PluginProblem,
   PluginsSnapshot,
   PluginStanding,
-} from '~/src/lib/host-plugins.ts';
+} from './host-plugins.ts';
 
 /** How many runs the disable question names before it says "and N more". */
 export const NAMED_RUNS = 5;

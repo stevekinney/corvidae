@@ -13,13 +13,13 @@ import { PLUGINS_COPY } from '~/src/application/copy/plugins.ts';
 import RouteOutletHarness from '~/src/application/shell/route-outlet.test-harness.svelte';
 import type { BureauStub } from '~/src/lib/bureau-stub.test-support.ts';
 import { installFetchImplementation } from '~/src/lib/live-source/fetch.test-support.ts';
-import { AUTHORIZATION_SCOPES } from '~/src/lib/scopes.svelte.ts';
-import { landAt } from '~/src/routes/chat/pages.test-support.ts';
 import {
   installFakePluginHost,
   type FakePluginHost,
   type PluginFixture,
-} from '../plugins/plugins-host.test-support.ts';
+} from '~/src/lib/plugins-host.test-support.ts';
+import { landAt } from '~/src/lib/route-component.test-support.ts';
+import { AUTHORIZATION_SCOPES } from '~/src/lib/scopes.svelte.ts';
 import { installSettingsBureau, servedSettings } from '../settings-fixtures.test-support.ts';
 import { installFakeHost, model, type FakeHost } from './models-host.test-support.ts';
 

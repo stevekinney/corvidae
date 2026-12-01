@@ -12,12 +12,12 @@ import { ConnectionMonitor } from '~/src/application/connection.svelte.ts';
 import { CHAT_COPY } from '~/src/application/copy/chat.ts';
 import { restartProbing } from '~/src/application/restart/host-restart-flow.svelte.ts';
 import type { ProvidersSnapshot } from '~/src/lib/host-providers.ts';
+import { installFakePluginHost } from '~/src/lib/plugins-host.test-support.ts';
+import QueryPage from '~/src/lib/query-page.test-harness.svelte';
 import { createQueryClient } from '~/src/lib/query.ts';
+import { AGENT, bureau, CONTEXT, landAt } from '~/src/lib/route-component.test-support.ts';
 import { router } from '~/src/lib/router.svelte.ts';
-import { installFakePluginHost } from '~/src/routes/settings/plugins/plugins-host.test-support.ts';
 import ChatConversation from './chat-conversation.svelte';
-import { AGENT, bureau, CONTEXT, landAt } from './pages.test-support.ts';
-import QueryPage from './query-page.test-harness.svelte';
 
 let restore: (() => void) | undefined;
 afterEach(() => {

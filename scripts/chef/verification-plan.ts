@@ -8,7 +8,7 @@ import {
 import { computedPathSpecs, computedPathTests } from '../computed-path-tests.ts';
 
 const INTERFACE_PATH =
-  /^(?:applications\/interborough\/src\/(?:app|routes|views|styles)\/|components\/[^/]+\/src\/)/;
+  /^(?:applications\/interborough\/src\/(?:application|routes|styles)\/|components\/[^/]+\/src\/)/;
 const NOT_INTERFACE = /\.(?:test|test-support|spec|playwright|bench)\.[cm]?[jt]sx?$|\.md$/;
 
 /** Whether the path owns user interface behavior that requires review. */
@@ -928,7 +928,7 @@ export function computeVisualEvidencePlan(
     if (!path.startsWith('applications/interborough/src/application/') || TEST_FILE.test(path))
       return false;
     if (path === VIEWS_FILE && viewLoadingRoutes !== undefined) return false;
-    const copy = /^applications\/interborough\/src\/app\/copy\/([\w-]+)\.ts$/.exec(path)?.[1];
+    const copy = /^applications\/interborough\/src\/application\/copy\/([\w-]+)\.ts$/.exec(path)?.[1];
     if (copy === undefined) return true;
 
     const added = addedCopyString(context.readPrevious?.(path), context.read(path));

@@ -18,8 +18,8 @@ import type {
   HookScopeKind,
 } from '~/src/lib/bureau-hooks.ts';
 import { faultTreatment, isNetworkFailure } from '~/src/lib/faults.ts';
+import { humanizeName } from '~/src/lib/plugin-presentation.ts';
 import { clockTime, dayLabel } from '~/src/routes/health/health-times.ts';
-import { humanizeName } from '~/src/routes/settings/plugins/plugin-presentation.ts';
 import { HOOKS_COPY } from './hook-copy.ts';
 import {
   eventClauses,

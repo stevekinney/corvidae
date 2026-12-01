@@ -667,7 +667,7 @@ The interface enables controls according to the principal's scopes. The Weft ser
 
 - `src/host`: the host, its relay, and `dev.ts`.
 - `src/application`: the shell, the router's route table, the view frame, and the sidebar.
-- `src/lib`, `src/routes`, `src/views`, `src/styles`: the console's client, query helpers, live sources, router, area routes, and styles.
+- `src/lib`, `src/routes`, `src/styles`: the console's client, query helpers, live sources, router, area routes, and styles.
 - Imports across areas use the `~/` alias, which names this directory (`~/src/lib/format/clock.ts`), set in `tsconfig.json` and `tsconfig.browser.json`; an import inside one area, or one feature of `src/routes`, stays relative. The host, `scripts` and other tools that read import text resolve `~/` too.
 - `fixtures`: the deterministic demo workflows the console's tests and Playwright suite run against. They are append-only.
 - `tests`: the DOM preload, the deployment-mode tests, and the Playwright suite in `tests/e2e`.

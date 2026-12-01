@@ -13,8 +13,8 @@ import {
   installBureauWorld,
   type BureauWorldStub,
 } from '~/src/lib/bureau-world.test-support.ts';
+import QueryPage from '~/src/lib/query-page.test-harness.svelte';
 import { router } from '~/src/lib/router.svelte.ts';
-import QueryPage from './query-page.test-harness.svelte';
 import SessionTasks from './session-tasks.svelte';
 
 let stub: BureauWorldStub | undefined;

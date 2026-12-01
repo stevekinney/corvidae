@@ -2,7 +2,8 @@
 import { describe, expect, test } from 'bun:test';
 
 import { PLUGINS_COPY } from '~/src/application/copy/plugins.ts';
-import type { PluginStanding } from '~/src/lib/host-plugins.ts';
+import { problemView } from '~/src/routes/settings/plugins/plugin-problems.ts';
+import type { PluginStanding } from './host-plugins.ts';
 import {
   contributionGroups,
   disableImpacts,
@@ -19,7 +20,6 @@ import {
   statusOf,
   unavailableAfterDisable,
 } from './plugin-presentation.ts';
-import { problemView } from './plugin-problems.ts';
 import { contribution, installFakePluginHost, snapshotOf } from './plugins-host.test-support.ts';
 
 function standing(fixture: Parameters<typeof installFakePluginHost>[0][number]): PluginStanding {

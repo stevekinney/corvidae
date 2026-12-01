@@ -25,9 +25,9 @@ import {
 } from '~/src/lib/bureau-world.test-support.ts';
 import { settle, until } from '~/src/lib/fake-timers.test-support.ts';
 import { viewerTimeZone } from '~/src/lib/format/clock.ts';
+import { landAt } from '~/src/lib/route-component.test-support.ts';
 import { router } from '~/src/lib/router.svelte.ts';
 import { AUTHORIZATION_SCOPES } from '~/src/lib/scopes.svelte.ts';
-import { landAt } from '~/src/routes/chat/pages.test-support.ts';
 import RunListOfflineHarness from './run-list-offline.test-harness.svelte';
 import {
   RUN_LIST_LOADING_DELAY_MILLISECONDS,

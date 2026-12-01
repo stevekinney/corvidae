@@ -110,7 +110,7 @@ Run a critique on a proposed design before anyone builds it, so problems are cau
 
 ## Implementation review
 
-Any change to `applications/interborough/src/{app,routes,views,styles}` or `components/*/src` needs this review before its pull request is ready for review. The implementer, whether the primary agent or a worker, runs it on its own change; anyone can run it on someone else's pull request.
+Any change to `applications/interborough/src/{application,routes,styles}` or `components/*/src` needs this review before its pull request is ready for review. The implementer, whether the primary agent or a worker, runs it on its own change; anyone can run it on someone else's pull request.
 
 - For another author's pull request, check its head out in a fresh worktree (`git worktree add ~/.agent-worktrees/claude/<name> <head>`, then `bun install --frozen-lockfile`), and read its linked COR issue for the agreed design and acceptance criteria.
 - An issue with design rows has `tmp/chef/briefs/<ID>/rows.resolved.json`, which `brief.ts` requires (written by the pre-build critique, `bun scripts/chef/design-critique.ts`): each row's declared states (first-run and empty are kinds of their own) and each conflict with the issue's literal criteria settled as a decision or a deferral. Turn it into the capture plan with `bun scripts/design-review-rows.ts --manifest <rows.resolved.json> --out <expected.json>`: every declared route, state, theme and width, 1920 first, then 1280, then the phones. Capture on a Sprite with `--expect <expected.json>`: the run exits 1, naming each missing route, state and width, until the plan is covered, and a review of an incomplete capture is not a review.

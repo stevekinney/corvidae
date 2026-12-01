@@ -13,7 +13,7 @@ import {
   installBureauWorld,
   type BureauWorldStub,
 } from '~/src/lib/bureau-world.test-support.ts';
-import QueryPage from './query-page.test-harness.svelte';
+import QueryPage from '~/src/lib/query-page.test-harness.svelte';
 import ReplyDetails from './reply-details.svelte';
 import type { RunUsage } from './run-wiring.ts';
 

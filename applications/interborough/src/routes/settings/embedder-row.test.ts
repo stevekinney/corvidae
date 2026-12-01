@@ -3,7 +3,7 @@
  * the embedders memory can use, the confirmation before a switch, the line of a running, canceled
  * or failed switch with its cancel and its retry, and what the row says while the embedder in use
  * has a problem. The Bureau is a stub (`settings-fixtures.test-support.ts`) and the host's plugins
- * a stand-in (`plugins/plugins-host.test-support.ts`); the real ones are the Playwright suite's
+ * a stand-in (`lib/plugins-host.test-support.ts`); the real ones are the Playwright suite's
  * (`tests/e2e/settings-general.spec.ts`).
  */
 import { HttpClient } from '@lostgradient/weft';
@@ -20,14 +20,14 @@ import type { EmbeddingStatus } from '~/src/lib/bureau-embedding.ts';
 import { StubFault, type BureauStub } from '~/src/lib/bureau-stub.test-support.ts';
 import { settle, until } from '~/src/lib/fake-timers.test-support.ts';
 import { installFetchImplementation } from '~/src/lib/live-source/fetch.test-support.ts';
-import { AUTHORIZATION_SCOPES } from '~/src/lib/scopes.svelte.ts';
-import { landAt } from '~/src/routes/chat/pages.test-support.ts';
 import {
   contribution,
   installFakePluginHost,
   type FakePluginHost,
   type PluginFixture,
-} from './plugins/plugins-host.test-support.ts';
+} from '~/src/lib/plugins-host.test-support.ts';
+import { landAt } from '~/src/lib/route-component.test-support.ts';
+import { AUTHORIZATION_SCOPES } from '~/src/lib/scopes.svelte.ts';
 import {
   installSettingsBureau,
   servedSettings,

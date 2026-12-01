@@ -14,8 +14,8 @@
 
   import { PLUGINS_COPY } from '~/src/application/copy/plugins.ts';
   import { showToast } from '~/src/application/toast-host.svelte';
-  import { HostPluginError, savePluginSecret } from '~/src/lib/host-plugins.ts';
-  import { queryKeys } from '~/src/lib/query.ts';
+  import { HostPluginError, savePluginSecret } from './host-plugins.ts';
+  import { queryKeys } from './query.ts';
 
   /** The plugin and the secret the dialog is for. */
   export interface SecretTarget {

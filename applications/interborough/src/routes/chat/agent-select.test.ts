@@ -6,9 +6,9 @@ import { cleanup, fireEvent, render } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 
 import type { AgentSummary } from '~/src/lib/bureau-client.ts';
+import { openListbox } from '~/src/lib/listbox.test-support.ts';
+import { AGENT } from '~/src/lib/route-component.test-support.ts';
 import AgentSelect from './agent-select.svelte';
-import { openListbox } from './listbox.test-support.ts';
-import { AGENT } from './pages.test-support.ts';
 
 afterEach(cleanup);
 

@@ -33,9 +33,9 @@ import {
   statusElement,
   type BureauWorldStub,
 } from '~/src/lib/bureau-world.test-support.ts';
+import { landAt } from '~/src/lib/route-component.test-support.ts';
 import { router } from '~/src/lib/router.svelte.ts';
 import { AUTHORIZATION_SCOPES, type AuthorizationScope } from '~/src/lib/scopes.svelte.ts';
-import { landAt } from '~/src/routes/chat/pages.test-support.ts';
 import RunDetailEngineHarness from './run-detail-engine.test-harness.svelte';
 import RunInputOutputHarness from './run-input-output.test-harness.svelte';
 import { durationWords } from './run-rows.ts';

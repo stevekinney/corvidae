@@ -14,7 +14,7 @@ import {
   installBureauWorld,
   type BureauWorldStub,
 } from '~/src/lib/bureau-world.test-support.ts';
-import { landAt } from '~/src/routes/chat/pages.test-support.ts';
+import { landAt } from '~/src/lib/route-component.test-support.ts';
 
 let stub: BureauWorldStub | undefined;
 afterEach(() => {

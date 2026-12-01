@@ -9,10 +9,10 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { ConnectionMonitor } from '~/src/application/connection.svelte.ts';
 import { CHAT_COPY } from '~/src/application/copy/chat.ts';
 import { toolApprovalFixture } from '~/src/lib/bureau-fixtures.test-support.ts';
+import QueryPage from '~/src/lib/query-page.test-harness.svelte';
+import { bureau, CONTEXT, landAt, loadedComposer } from '~/src/lib/route-component.test-support.ts';
+import ChatToasts from '~/src/lib/toast-page.test-harness.svelte';
 import ChatConversation from './chat-conversation.svelte';
-import ChatToasts from './chat-toasts.test-harness.svelte';
-import { bureau, CONTEXT, landAt, loadedComposer } from './pages.test-support.ts';
-import QueryPage from './query-page.test-harness.svelte';
 
 let restore: (() => void) | undefined;
 afterEach(() => {

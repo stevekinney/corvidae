@@ -23,9 +23,9 @@ import {
   StubFault,
   type BureauStub,
 } from '~/src/lib/bureau-stub.test-support.ts';
+import { landAt } from '~/src/lib/route-component.test-support.ts';
 import { router } from '~/src/lib/router.svelte.ts';
 import { AUTHORIZATION_SCOPES } from '~/src/lib/scopes.svelte.ts';
-import { landAt } from '~/src/routes/chat/pages.test-support.ts';
 
 let stub: BureauStub | undefined;
 afterEach(() => {

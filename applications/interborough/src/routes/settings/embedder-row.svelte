@@ -60,7 +60,7 @@
     switchLine,
   } from './embedder-model.ts';
   import { settingLabel } from './settings-controls.ts';
-  import SecretDialog, { type SecretTarget } from './plugins/secret-dialog.svelte';
+  import SecretDialog, { type SecretTarget } from '~/src/lib/secret-dialog.svelte';
 
   interface Props {
     /** The setting's key, `memory.embedder`. */

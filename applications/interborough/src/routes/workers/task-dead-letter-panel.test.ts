@@ -4,15 +4,15 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { RETRY_LABEL } from '~/src/application/copy/views.ts';
 import { createQueryClient } from '~/src/lib/query.ts';
 import type { AuthorizationScope } from '~/src/lib/scopes.svelte.ts';
-import type { DeadLetterTarget } from './dead-letter-guard.ts';
-import TaskDeadLetterPanel from './task-dead-letter-panel.svelte';
-import TaskEvidenceHarness from './task-evidence-harness.test-harness.svelte';
-import type { TaskLedgerDetail } from './worker-catalog-types.ts';
 import {
   parseJsonObject,
   realClient,
   ScriptedFetch,
-} from './workers-route-test-support.test-support.ts';
+} from '~/src/lib/workers-route.test-support.ts';
+import type { DeadLetterTarget } from './dead-letter-guard.ts';
+import TaskDeadLetterPanel from './task-dead-letter-panel.svelte';
+import TaskEvidenceHarness from './task-evidence-harness.test-harness.svelte';
+import type { TaskLedgerDetail } from './worker-catalog-types.ts';
 
 let scripted: ScriptedFetch | undefined;
 afterEach(() => {

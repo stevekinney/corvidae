@@ -1,5 +1,5 @@
 /**
- * The restart Settings › Plugins asks for: write the changed plugins, ask the host to restart, then
+ * The restart Settings › Plugins asks for (and Capabilities, Chat and Agents, to enable a plugin): write the changed plugins, ask the host to restart, then
  * watch the host until it answers again with the new plugins loaded. The restart and the watch are
  * the shell's (`application/restart/host-restart-flow.svelte.ts`); this adds the writes before them and
  * what to read afterwards (`GET /host/plugins`).
@@ -14,18 +14,15 @@
  * neither a plugin nor a setting waits for a restart any more. Reading the plugins alone would call
  * the host back on the first answer, before it had stopped.
  */
-import {
-  HostRestartFlow,
-  type RestartIntent,
-} from '~/src/application/restart/host-restart-flow.svelte.ts';
 import { getSettings, type SettingsSnapshot } from '~/src/lib/bureau-settings.ts';
 import {
   getPlugins,
   HostPluginError,
   updatePlugin,
   type PluginsSnapshot,
+  type PluginWrite,
 } from '~/src/lib/host-plugins.ts';
-import type { PluginWrite } from './plugin-drafts.svelte.ts';
+import { HostRestartFlow, type RestartIntent } from './host-restart-flow.svelte.ts';
 
 /** A write the host rejected: which plugin, the field it named and its message. */
 export type WriteRejection = {

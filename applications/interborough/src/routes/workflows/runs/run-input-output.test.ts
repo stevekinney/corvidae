@@ -18,7 +18,7 @@ import {
   taskFixture,
 } from '~/src/lib/bureau-fixtures.test-support.ts';
 import { SCHEDULER_ACTOR } from '~/src/lib/bureau-tasks.ts';
-import { bureau, landAt } from '~/src/routes/chat/pages.test-support.ts';
+import { bureau, landAt } from '~/src/lib/route-component.test-support.ts';
 import Harness from './run-input-output.test-harness.svelte';
 import { payloadViewPreference } from './run-payload-view.svelte.ts';
 

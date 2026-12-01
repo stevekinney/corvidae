@@ -11,8 +11,8 @@ import { quietFor, waitUntil } from '@lostgradient/testing/wait-until';
 import { cleanup, render, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import { bureau } from '~/src/routes/chat/pages.test-support.ts';
-import QueryPage from '~/src/routes/chat/query-page.test-harness.svelte';
+import QueryPage from '~/src/lib/query-page.test-harness.svelte';
+import { bureau } from '~/src/lib/route-component.test-support.ts';
 import RunPanels from './run-panels.svelte';
 
 let restore: (() => void) | undefined;

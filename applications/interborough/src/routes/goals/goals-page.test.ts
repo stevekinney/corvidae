@@ -25,15 +25,15 @@ import {
   type BureauHandler,
   type BureauStub,
 } from '~/src/lib/bureau-stub.test-support.ts';
-import { router } from '~/src/lib/router.svelte.ts';
-import { AUTHORIZATION_SCOPES } from '~/src/lib/scopes.svelte.ts';
 import {
   chooseOption,
   listboxTrigger,
   optionLabels,
   shownChoice,
-} from '~/src/routes/chat/listbox.test-support.ts';
-import { landAt } from '~/src/routes/chat/pages.test-support.ts';
+} from '~/src/lib/listbox.test-support.ts';
+import { landAt } from '~/src/lib/route-component.test-support.ts';
+import { router } from '~/src/lib/router.svelte.ts';
+import { AUTHORIZATION_SCOPES } from '~/src/lib/scopes.svelte.ts';
 import { GOAL_FIELD_IDS } from './goal-form-state.svelte.ts';
 
 let stub: BureauStub | undefined;

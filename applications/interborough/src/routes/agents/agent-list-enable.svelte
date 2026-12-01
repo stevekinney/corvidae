@@ -26,7 +26,7 @@
   import { queryKeys } from '~/src/lib/query.ts';
   import type { RestartRefusal } from '~/src/application/restart/host-restart-flow.svelte.ts';
   import { usePendingReviewsCount } from '~/src/routes/reviews/pending-reviews-count.svelte.ts';
-  import { RestartFlow } from '~/src/routes/settings/plugins/restart-flow.svelte.ts';
+  import { RestartFlow } from '~/src/application/restart/restart-flow.svelte.ts';
 
   interface Props {
     /** Whether the question is showing. Bindable: the page opens it, and the dialog closes it. */

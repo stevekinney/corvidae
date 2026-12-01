@@ -9,10 +9,10 @@ import { QueryClient } from '@tanstack/svelte-query';
 import { cleanup, render, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 
+import QueryPage from '~/src/lib/query-page.test-harness.svelte';
 import { createQueryClient } from '~/src/lib/query.ts';
 import { invalidateReviewQueries } from '~/src/lib/review-queries.ts';
-import { bureau, landAt } from '~/src/routes/chat/pages.test-support.ts';
-import QueryPage from '~/src/routes/chat/query-page.test-harness.svelte';
+import { bureau, landAt } from '~/src/lib/route-component.test-support.ts';
 import FeedHarness from './notification-feed.test-harness.svelte';
 import { memoryStore } from './notification-store.test-support.ts';
 

@@ -8,16 +8,13 @@ import { waitUntil } from '@lostgradient/testing/wait-until';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 
 import type { BureauStub } from '~/src/lib/bureau-stub.test-support.ts';
-import {
-  installFakePluginHost,
-  type FakePluginHost,
-} from '~/src/routes/settings/plugins/plugins-host.test-support.ts';
-import { RestartFlow } from '~/src/routes/settings/plugins/restart-flow.svelte.ts';
+import { installFakePluginHost, type FakePluginHost } from '~/src/lib/plugins-host.test-support.ts';
 import {
   installSettingsBureau,
   servedSettings,
 } from '~/src/routes/settings/settings-fixtures.test-support.ts';
 import { restartActivity, restartProbing } from './host-restart-flow.svelte.ts';
+import { RestartFlow } from './restart-flow.svelte.ts';
 
 let host: FakePluginHost | undefined;
 let bureau: BureauStub | undefined;

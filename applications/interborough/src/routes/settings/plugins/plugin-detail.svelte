@@ -30,7 +30,7 @@
     providerOf,
     sourceKind,
     statusOf,
-  } from './plugin-presentation.ts';
+  } from '~/src/lib/plugin-presentation.ts';
 
   interface Props {
     plugin: PluginStanding;

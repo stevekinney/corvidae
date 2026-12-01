@@ -10,7 +10,7 @@
  */
 import { HttpClient } from '@lostgradient/weft';
 
-import { installFetchImplementation } from '~/src/lib/live-source/fetch.test-support.ts';
+import { installFetchImplementation } from './live-source/fetch.test-support.ts';
 
 export interface FetchCall {
   readonly url: string;

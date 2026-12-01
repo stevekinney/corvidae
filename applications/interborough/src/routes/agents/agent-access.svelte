@@ -71,7 +71,7 @@
   import { queryKeys } from '~/src/lib/query.ts';
   import { router } from '~/src/lib/router.svelte.ts';
   import { LIMIT_BOUNDS } from '~/src/routes/agent-editor/agent-editor-state.svelte.ts';
-  import { humanizeName } from '~/src/routes/settings/plugins/plugin-presentation.ts';
+  import { humanizeName } from '~/src/lib/plugin-presentation.ts';
   import AgentAccessGroupRow from './agent-access-group-row.svelte';
   import AgentAccessSkills from './agent-access-skills.svelte';
   import {

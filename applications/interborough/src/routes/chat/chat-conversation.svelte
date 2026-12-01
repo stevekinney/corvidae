@@ -184,7 +184,7 @@
   import ContextMeter from './context-meter.svelte';
   import SettingSelect from './setting-select.svelte';
   import RestartDialog from '~/src/application/restart/restart-dialog.svelte';
-  import { RestartFlow } from '~/src/routes/settings/plugins/restart-flow.svelte.ts';
+  import { RestartFlow } from '~/src/application/restart/restart-flow.svelte.ts';
   import { withTypedAnswers } from './answer-rows.ts';
   import { assetsOf, hasContent, messageAssetsOf, withoutAssetParts } from './chat-assets.ts';
   import { chatSessions, openChatSession } from './chat-session-registry.svelte.ts';

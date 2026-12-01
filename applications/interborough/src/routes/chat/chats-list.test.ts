@@ -9,9 +9,9 @@ import { afterEach, describe, expect, test } from 'bun:test';
 
 import { dateLine, viewerTimeZone, zoneLabel } from '~/src/lib/format/clock.ts';
 import { installFetchImplementation } from '~/src/lib/live-source/fetch.test-support.ts';
+import QueryPage from '~/src/lib/query-page.test-harness.svelte';
+import { AGENT, bureau, CONTEXT, landAt } from '~/src/lib/route-component.test-support.ts';
 import Chats from './chats.svelte';
-import { AGENT, bureau, CONTEXT, landAt } from './pages.test-support.ts';
-import QueryPage from './query-page.test-harness.svelte';
 
 let restore: (() => void) | undefined;
 afterEach(() => {

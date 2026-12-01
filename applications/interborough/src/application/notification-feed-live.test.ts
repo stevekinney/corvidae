@@ -10,9 +10,9 @@ import { afterEach, beforeEach, describe, expect, jest, test } from 'bun:test';
 
 import { until } from '~/src/lib/fake-timers.test-support.ts';
 import { createLiveFeeds, type LiveFeeds } from '~/src/lib/live-source/live-feeds.test-support.ts';
+import QueryPage from '~/src/lib/query-page.test-harness.svelte';
 import { createQueryClient } from '~/src/lib/query.ts';
-import { bureau, landAt } from '~/src/routes/chat/pages.test-support.ts';
-import QueryPage from '~/src/routes/chat/query-page.test-harness.svelte';
+import { bureau, landAt } from '~/src/lib/route-component.test-support.ts';
 import { REVIEW_POLL_MILLISECONDS } from '~/src/routes/reviews/reviews-data.ts';
 import FeedHarness from './notification-feed.test-harness.svelte';
 import { memoryStore } from './notification-store.test-support.ts';

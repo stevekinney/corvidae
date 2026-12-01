@@ -7,9 +7,9 @@
 import { cleanup, render, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 
+import QueryPage from '~/src/lib/query-page.test-harness.svelte';
+import { AGENT, bureau, landAt } from '~/src/lib/route-component.test-support.ts';
 import Chats from './chats.svelte';
-import { AGENT, bureau, landAt } from './pages.test-support.ts';
-import QueryPage from './query-page.test-harness.svelte';
 
 let restore: (() => void) | undefined;
 afterEach(() => {

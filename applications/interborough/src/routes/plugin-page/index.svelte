@@ -31,9 +31,7 @@
   import { findPluginPage } from '~/src/lib/plugin-pages.ts';
   import { queryKeys } from '~/src/lib/query.ts';
   import { router } from '~/src/lib/router.svelte.ts';
-  import SecretDialog, {
-    type SecretTarget,
-  } from '~/src/routes/settings/plugins/secret-dialog.svelte';
+  import SecretDialog, { type SecretTarget } from '~/src/lib/secret-dialog.svelte';
 
   const plugin = $derived(router.current.params['plugin'] ?? '');
   const path = $derived(router.current.params['*'] ?? '');

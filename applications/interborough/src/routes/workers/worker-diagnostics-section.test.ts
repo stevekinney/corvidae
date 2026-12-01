@@ -7,14 +7,14 @@ import { fireEvent, render } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 
 import { RETRY_LABEL } from '~/src/application/copy/views.ts';
-import { diagnosticItem, EMPTY_DIAGNOSTICS_SUMMARY } from './index-actions.test-support.ts';
-import TaskEvidenceHarness from './task-evidence-harness.test-harness.svelte';
-import WorkerDiagnosticsSection from './worker-diagnostics-section.svelte';
 import {
   parseJsonObject,
   realClient,
   ScriptedFetch,
-} from './workers-route-test-support.test-support.ts';
+} from '~/src/lib/workers-route.test-support.ts';
+import { diagnosticItem, EMPTY_DIAGNOSTICS_SUMMARY } from './index-actions.test-support.ts';
+import TaskEvidenceHarness from './task-evidence-harness.test-harness.svelte';
+import WorkerDiagnosticsSection from './worker-diagnostics-section.svelte';
 
 let scripted: ScriptedFetch | undefined;
 afterEach(() => {

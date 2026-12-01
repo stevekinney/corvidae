@@ -12,10 +12,10 @@ import { afterEach, describe, expect, test } from 'bun:test';
 
 import { restartProbing } from '~/src/application/restart/host-restart-flow.svelte.ts';
 import { taskFixture, toolApprovalFixture } from '~/src/lib/bureau-fixtures.test-support.ts';
+import { installFakePluginHost } from '~/src/lib/plugins-host.test-support.ts';
+import QueryPage from '~/src/lib/query-page.test-harness.svelte';
+import { AGENT, bureau, landAt } from '~/src/lib/route-component.test-support.ts';
 import { router } from '~/src/lib/router.svelte.ts';
-import { AGENT, bureau, landAt } from '~/src/routes/chat/pages.test-support.ts';
-import QueryPage from '~/src/routes/chat/query-page.test-harness.svelte';
-import { installFakePluginHost } from '~/src/routes/settings/plugins/plugins-host.test-support.ts';
 import AgentList from './agent-list.svelte';
 
 let restore: (() => void) | undefined;

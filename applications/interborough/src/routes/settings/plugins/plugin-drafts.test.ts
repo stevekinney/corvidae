@@ -2,8 +2,8 @@
 import { describe, expect, test } from 'bun:test';
 
 import type { PluginStanding, PluginsSnapshot } from '~/src/lib/host-plugins.ts';
+import { installFakePluginHost, snapshotOf } from '~/src/lib/plugins-host.test-support.ts';
 import { PluginDrafts } from './plugin-drafts.svelte.ts';
-import { installFakePluginHost, snapshotOf } from './plugins-host.test-support.ts';
 
 function snapshot(): PluginsSnapshot {
   const host = installFakePluginHost([

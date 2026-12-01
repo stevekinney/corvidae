@@ -24,6 +24,7 @@ import {
 import { timesShowIn } from '~/src/lib/format/clock.ts';
 import { FleetEventSource } from '~/src/lib/live-source/fleet-event-source.svelte.ts';
 import { queryKeys } from '~/src/lib/query.ts';
+import { landAt } from '~/src/lib/route-component.test-support.ts';
 import { AUTHORIZATION_SCOPES } from '~/src/lib/scopes.svelte.ts';
 import {
   forbiddenVisibleText,
@@ -36,7 +37,6 @@ import {
   runFixture,
   type WorkflowStub,
 } from '~/src/lib/workflow-world.test-support.ts';
-import { landAt } from '~/src/routes/chat/pages.test-support.ts';
 import HealthCountsRow from './health-counts-row.svelte';
 
 let stub: BureauStub | undefined;

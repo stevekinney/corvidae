@@ -13,24 +13,24 @@ import { CHAT_COPY } from '~/src/application/copy/chat.ts';
 import { toolApprovalFixture } from '~/src/lib/bureau-fixtures.test-support.ts';
 import { readyAgent, StubFault } from '~/src/lib/bureau-stub.test-support.ts';
 import { settle, until } from '~/src/lib/fake-timers.test-support.ts';
+import { chooseOption, optionLabels } from '~/src/lib/listbox.test-support.ts';
 import { BureauEventSource } from '~/src/lib/live-source/bureau-event-source.svelte.ts';
 import {
   envelopeChunk,
   EventStreamHub,
   REPLAY_COMPLETE_CHUNK,
 } from '~/src/lib/live-source/event-stream-hub.test-support.ts';
-import { router } from '~/src/lib/router.svelte.ts';
-import ChatConversation from './chat-conversation.svelte';
-import { chooseOption, optionLabels } from './listbox.test-support.ts';
-import { handOffFirstMessage, takeFirstMessage } from './new-chat-handoff.ts';
+import QueryPage from '~/src/lib/query-page.test-harness.svelte';
 import {
   AGENT,
   bureau as bureauOf,
   CONTEXT,
   landAt,
   loadedComposer,
-} from './pages.test-support.ts';
-import QueryPage from './query-page.test-harness.svelte';
+} from '~/src/lib/route-component.test-support.ts';
+import { router } from '~/src/lib/router.svelte.ts';
+import ChatConversation from './chat-conversation.svelte';
+import { handOffFirstMessage, takeFirstMessage } from './new-chat-handoff.ts';
 
 /**
  * The most times any test here lets the page read a session's title. The page reads it when it

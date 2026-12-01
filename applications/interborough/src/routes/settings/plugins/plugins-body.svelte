@@ -6,7 +6,7 @@
    * with the settings that do, and Revert and Restart now act on both.
    *
    * A plugin's switch is a draft the page holds (`plugin-drafts.svelte.ts`); Restart now writes each
-   * switched plugin and restarts the host (`restart-flow.svelte.ts`), then waits for the host to
+   * switched plugin and restarts the host (`application/restart/restart-flow.svelte.ts`), then waits for the host to
    * answer again. A plugin's configuration is saved by its own Save and waits for a restart. A
    * secret is saved at once, because it needs no restart. The page reads `GET /host/plugins`; whether
    * the host may be changed at all is the host's to say (`lockReason`).
@@ -68,11 +68,11 @@
     statusOf,
     unavailableAfterDisable,
     type InFlightRuns,
-  } from './plugin-presentation.ts';
+  } from '~/src/lib/plugin-presentation.ts';
   import { revertPlugins } from './plugin-revert.ts';
   import { readInFlightRuns } from './plugin-runs.ts';
-  import { RestartFlow } from './restart-flow.svelte.ts';
-  import SecretDialog, { type SecretTarget } from './secret-dialog.svelte';
+  import { RestartFlow } from '~/src/application/restart/restart-flow.svelte.ts';
+  import SecretDialog, { type SecretTarget } from '~/src/lib/secret-dialog.svelte';
   import UnloadedFolders from './unloaded-folders.svelte';
 
   interface Props {

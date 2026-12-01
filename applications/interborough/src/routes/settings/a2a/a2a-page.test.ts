@@ -13,8 +13,8 @@ import { A2A_COPY } from '~/src/application/copy/a2a.ts';
 import { SETTINGS_COPY } from '~/src/application/copy/settings.ts';
 import RouteOutletHarness from '~/src/application/shell/route-outlet.test-harness.svelte';
 import { STUB_A2A_DIRECTORY_URL, type BureauStub } from '~/src/lib/bureau-stub.test-support.ts';
+import { AGENT, landAt } from '~/src/lib/route-component.test-support.ts';
 import { AUTHORIZATION_SCOPES } from '~/src/lib/scopes.svelte.ts';
-import { AGENT, landAt } from '~/src/routes/chat/pages.test-support.ts';
 import { installSettingsBureau, servedSettings } from '../settings-fixtures.test-support.ts';
 
 let stub: BureauStub | undefined;

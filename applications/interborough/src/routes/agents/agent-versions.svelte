@@ -44,7 +44,7 @@
   import { rowTime } from '~/src/lib/format/clock.ts';
   import { keyedByOccurrence } from '~/src/lib/list-keys.ts';
   import { queryKeys } from '~/src/lib/query.ts';
-  import { humanizeName } from '~/src/routes/settings/plugins/plugin-presentation.ts';
+  import { humanizeName } from '~/src/lib/plugin-presentation.ts';
   import { restoredSummary, versionSummary } from './agent-settings.ts';
 
   interface Props {

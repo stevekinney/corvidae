@@ -17,10 +17,10 @@ import { toolApprovalFixture } from '~/src/lib/bureau-fixtures.test-support.ts';
 import type { BureauStub } from '~/src/lib/bureau-stub.test-support.ts';
 import type { BureauWorldStub } from '~/src/lib/bureau-world.test-support.ts';
 import { emptyBureauWorld, installBureauWorld } from '~/src/lib/bureau-world.test-support.ts';
+import { landAt } from '~/src/lib/route-component.test-support.ts';
 import { router } from '~/src/lib/router.svelte.ts';
 import { AUTHORIZATION_SCOPES } from '~/src/lib/scopes.svelte.ts';
 import { ShortcutRegistry, shortcuts, type ShortcutDescriptor } from '~/src/lib/shortcuts.ts';
-import { landAt } from '~/src/routes/chat/pages.test-support.ts';
 import Reviews from '~/src/routes/reviews/reviews-shell.test-harness.svelte';
 import {
   installSettingsBureau,

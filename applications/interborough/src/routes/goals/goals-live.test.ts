@@ -14,8 +14,8 @@ import type { Goal } from '~/src/lib/bureau-goals.ts';
 import { installBureauStub, type BureauStub } from '~/src/lib/bureau-stub.test-support.ts';
 import { until } from '~/src/lib/fake-timers.test-support.ts';
 import { createLiveFeeds, type LiveFeeds } from '~/src/lib/live-source/live-feeds.test-support.ts';
+import { landAt } from '~/src/lib/route-component.test-support.ts';
 import { AUTHORIZATION_SCOPES } from '~/src/lib/scopes.svelte.ts';
-import { landAt } from '~/src/routes/chat/pages.test-support.ts';
 
 /** How often the page reads again while a goal runs and the feed is not live (`goal-list.svelte`). */
 const GOAL_POLL_MILLISECONDS = 1_500;

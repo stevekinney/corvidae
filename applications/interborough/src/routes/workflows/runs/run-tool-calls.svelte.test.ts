@@ -13,9 +13,9 @@ import {
   taskFixture,
   toolApprovalFixture,
 } from '~/src/lib/bureau-fixtures.test-support.ts';
+import QueryPage from '~/src/lib/query-page.test-harness.svelte';
 import { createQueryClient } from '~/src/lib/query.ts';
-import { bureau, landAt } from '~/src/routes/chat/pages.test-support.ts';
-import QueryPage from '~/src/routes/chat/query-page.test-harness.svelte';
+import { bureau, landAt } from '~/src/lib/route-component.test-support.ts';
 import RunToolCalls from './run-tool-calls.svelte';
 import Harness from './run-tool-calls.test-harness.svelte';
 

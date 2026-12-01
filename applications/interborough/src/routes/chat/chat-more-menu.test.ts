@@ -10,7 +10,9 @@ import { afterEach, describe, expect, test } from 'bun:test';
 
 import { CHAT_COPY } from '~/src/application/copy/chat.ts';
 import { StubFault } from '~/src/lib/bureau-stub.test-support.ts';
+import { CONTEXT } from '~/src/lib/route-component.test-support.ts';
 import { router } from '~/src/lib/router.svelte.ts';
+import ChatToasts from '~/src/lib/toast-page.test-harness.svelte';
 import ChatConversation from './chat-conversation.svelte';
 import {
   callsTo,
@@ -21,8 +23,6 @@ import {
   serve,
   TURNS,
 } from './chat-more-menu.test-support.ts';
-import ChatToasts from './chat-toasts.test-harness.svelte';
-import { CONTEXT } from './pages.test-support.ts';
 
 afterEach(() => {
   cleanup();

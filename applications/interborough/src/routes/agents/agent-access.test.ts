@@ -19,10 +19,10 @@ import {
   readyAgent,
   StubFault,
 } from '~/src/lib/bureau-stub.test-support.ts';
+import QueryPage from '~/src/lib/query-page.test-harness.svelte';
 import { createQueryClient, queryKeys } from '~/src/lib/query.ts';
+import { AGENT, bureau, landAt } from '~/src/lib/route-component.test-support.ts';
 import { LIMIT_BOUNDS } from '~/src/routes/agent-editor/agent-editor-state.svelte.ts';
-import { AGENT, bureau, landAt } from '~/src/routes/chat/pages.test-support.ts';
-import QueryPage from '~/src/routes/chat/query-page.test-harness.svelte';
 import {
   AgentAccessState,
   groupAccessRows,

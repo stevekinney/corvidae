@@ -24,6 +24,8 @@ async function aliasedSpecifiersIn(directory: string): Promise<Map<string, strin
   for await (const path of new Glob('**/*.{ts,svelte}').scan({
     cwd: join(APPLICATION_ROOT, directory),
   })) {
+    // A test names synthetic sources in its strings; the files that ship are the ones to read.
+    if (/\.test\./.test(path)) continue;
     const file = join(APPLICATION_ROOT, directory, path);
     const specifiers = [...readFileSync(file, 'utf8').matchAll(SPECIFIER)].map(
       (match) => match[2]!,

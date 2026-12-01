@@ -20,7 +20,7 @@ import {
   optionLabels,
   shownLabel,
   shownPrefix,
-} from './listbox.test-support.ts';
+} from '~/src/lib/listbox.test-support.ts';
 import SettingSelect from './setting-select.svelte';
 
 let stub: BureauStub | undefined;

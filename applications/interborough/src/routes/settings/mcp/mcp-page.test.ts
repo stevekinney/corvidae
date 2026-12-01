@@ -13,8 +13,8 @@ import SharedShellHarness from '~/src/application/shell/shared-shell.test-harnes
 import type { BureauStub } from '~/src/lib/bureau-stub.test-support.ts';
 import { installFetchImplementation } from '~/src/lib/live-source/fetch.test-support.ts';
 import { claudeCodeAddCommand } from '~/src/lib/mcp-connection.ts';
+import { landAt } from '~/src/lib/route-component.test-support.ts';
 import { AUTHORIZATION_SCOPES } from '~/src/lib/scopes.svelte.ts';
-import { landAt } from '~/src/routes/chat/pages.test-support.ts';
 import { installSettingsBureau, servedSettings } from '../settings-fixtures.test-support.ts';
 
 let stub: BureauStub | undefined;

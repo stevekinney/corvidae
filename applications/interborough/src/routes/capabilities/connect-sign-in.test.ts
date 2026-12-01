@@ -10,8 +10,8 @@ import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { tick } from 'svelte';
 
 import { CAPABILITIES_COPY } from '~/src/application/copy/capabilities.ts';
-import QueryPage from '~/src/routes/chat/chat-toasts.test-harness.svelte';
-import { bureau, landAt } from '~/src/routes/chat/pages.test-support.ts';
+import { bureau, landAt } from '~/src/lib/route-component.test-support.ts';
+import QueryPage from '~/src/lib/toast-page.test-harness.svelte';
 import ConnectTools from './connect-tools.svelte';
 import { fakeToolSources, sourceTool } from './sources-host.test-support.ts';
 

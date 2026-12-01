@@ -139,11 +139,11 @@ describe('deriveInputs', () => {
 describe('unit lanes', () => {
   test('an Interborough UI test runs under bunfig.ui.toml, a host test under the default', () => {
     expect(
-      deriveInputs(['applications/interborough/src/views/standalone-view.test.ts']).unitLanes,
+      deriveInputs(['applications/interborough/src/application/view-frame.test.ts']).unitLanes,
     ).toEqual([
       {
         workspace: 'applications/interborough',
-        paths: ['src/views/standalone-view.test.ts'],
+        paths: ['src/application/view-frame.test.ts'],
         config: './bunfig.ui.toml',
       },
     ]);
@@ -162,14 +162,14 @@ describe('unit lanes', () => {
     const { inputs, undispatchable } = inputsFromPlan(
       planOf([
         'applications/interborough/src/host/a.test.ts',
-        'applications/interborough/src/views/b.test.ts',
+        'applications/interborough/src/application/b.test.ts',
         'applications/interborough/src/routes/c.test.ts',
       ]),
     );
     expect(inputs.unitLanes).toEqual([
       {
         workspace: 'applications/interborough',
-        paths: ['src/routes/c.test.ts', 'src/views/b.test.ts'],
+        paths: ['src/application/b.test.ts', 'src/routes/c.test.ts'],
         config: './bunfig.ui.toml',
       },
       { workspace: 'applications/interborough', paths: ['src/host/a.test.ts'], config: '' },
@@ -328,14 +328,14 @@ describe('run', () => {
   test('a plan with root, Interborough and Cinder lanes dispatches all of them whole, with a digest', () => {
     const changed = [
       'scripts/chef/a.test.ts',
-      'applications/interborough/src/views/b.test.ts',
+      'applications/interborough/src/application/b.test.ts',
       'components/cinder/src/components/table/table.test.ts',
     ];
     const { dependencies } = fake(changed, [
       'scripts/chef/a.test.ts',
       'applications/interborough/package.json',
       'applications/interborough/./bunfig.ui.toml',
-      'applications/interborough/src/views/b.test.ts',
+      'applications/interborough/src/application/b.test.ts',
       'components/cinder/package.json',
       'components/cinder/src/components/table/table.test.ts',
     ]);

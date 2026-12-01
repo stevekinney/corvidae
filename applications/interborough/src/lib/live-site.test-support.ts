@@ -11,9 +11,9 @@ import { QueryClient, type QueryKey } from '@tanstack/svelte-query';
 import { cleanup, render } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, jest, test } from 'bun:test';
 
-import { until } from '~/src/lib/fake-timers.test-support.ts';
-import { createLiveFeeds, type LiveFeeds } from '~/src/lib/live-source/live-feeds.test-support.ts';
-import LiveFeedPage from './live-feed-page.test-harness.svelte';
+import LiveFeedPage from '~/src/routes/live-feeds/live-feed-page.test-harness.svelte';
+import { until } from './fake-timers.test-support.ts';
+import { createLiveFeeds, type LiveFeeds } from './live-source/live-feeds.test-support.ts';
 
 /** The part of what Testing Library rendered that a test of what the page shows reads. */
 export interface LiveView {

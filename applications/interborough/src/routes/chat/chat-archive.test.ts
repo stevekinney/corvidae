@@ -12,6 +12,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { CHAT_COPY } from '~/src/application/copy/chat.ts';
 import { toolApprovalFixture } from '~/src/lib/bureau-fixtures.test-support.ts';
 import { StubFault } from '~/src/lib/bureau-stub.test-support.ts';
+import { CONTEXT } from '~/src/lib/route-component.test-support.ts';
 import {
   callsTo,
   describedBy,
@@ -22,7 +23,6 @@ import {
   TURNS,
   type Mounted,
 } from './chat-more-menu.test-support.ts';
-import { CONTEXT } from './pages.test-support.ts';
 
 afterEach(() => {
   cleanup();

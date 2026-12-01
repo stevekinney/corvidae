@@ -22,7 +22,7 @@ import type { StatusDotWord } from '@lostgradient/cinder';
 import type { HookDeclaredBy, ListedHook } from '~/src/lib/bureau-hooks.ts';
 import type { ContributedHookActionKind } from '~/src/lib/bureau-plugin-kinds.ts';
 import type { PluginsSnapshot } from '~/src/lib/host-plugins.ts';
-import { humanizeName } from '~/src/routes/settings/plugins/plugin-presentation.ts';
+import { humanizeName } from '~/src/lib/plugin-presentation.ts';
 import { HOOKS_COPY } from './hook-copy.ts';
 import { hookStatusWord } from './hook-presentation.ts';
 
