@@ -334,11 +334,24 @@ for (const pointer of [
                 const found = document.elementFromPoint(x, y);
                 return found !== null && control.contains(found);
               };
+              const touchTargets =
+                kind === 'segments'
+                  ? [...control.querySelectorAll<HTMLElement>('button:not(:disabled)')]
+                  : [control];
               return [
                 {
                   kind,
                   height: box.height,
-                  tallEnough: reaches(centerX, centerY - 21) && reaches(centerX, centerY + 21),
+                  tallEnough:
+                    touchTargets.length > 0 &&
+                    touchTargets.every((target) => {
+                      const targetBox = target.getBoundingClientRect();
+                      const x = targetBox.left + targetBox.width / 2;
+                      const y = targetBox.top + targetBox.height / 2;
+                      const top = document.elementFromPoint(x, y - 21.5);
+                      const bottom = document.elementFromPoint(x, y + 21.5);
+                      return target.contains(top) && target.contains(bottom);
+                    }),
                   wideEnough:
                     box.width >= 44 ||
                     (reaches(centerX - 21, centerY) && reaches(centerX + 21, centerY)),
