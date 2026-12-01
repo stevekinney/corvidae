@@ -257,17 +257,18 @@
           />
         {/if}
       </div>
-      {#if !collapsed && (tool.label !== undefined || !tool.irreversible || hasSourceLine)}
+      {#if !collapsed}
         <p class="cinder-approval-card__line">
           <span class="cinder-approval-card__line-tool">
             <span class="cinder-approval-card__line-facts"
               >{#if tool.label !== undefined}<span
                   class="cinder-approval-card__keep cinder-approval-card__line-tool-name"
                   ><span class="cinder-approval-card__tool-label">{tool.label}</span></span
-                >{#if !tool.irreversible}{' '}{/if}{/if}{#if !tool.irreversible}<span
-                  class="cinder-approval-card__keep"
-                  ><span class="cinder-approval-card__risk-word">{riskWord}</span></span
-                >{/if}</span
+                >{' '}{/if}<span class="cinder-approval-card__keep"
+                ><code class="cinder-approval-card__tool-identifier">{tool.name}</code></span
+              >{' '}<span class="cinder-approval-card__keep"
+                ><span class="cinder-approval-card__risk-word">{riskWord}</span></span
+              ></span
             >
           </span>
           {#if hasSourceLine}
