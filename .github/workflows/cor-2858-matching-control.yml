@@ -19,6 +19,7 @@ jobs:
         with:
           bun-version-file: package.json
       - name: Verify exact unchanged product source and test-only overlay
+        shell: bash
         run: |
           set -euo pipefail
           git config --global --add safe.directory "$PWD"
