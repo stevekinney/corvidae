@@ -772,6 +772,8 @@ describe('the comparison intent: a control and an expected fixture change (COR-2
     resized?: boolean;
     sameRevision?: boolean;
     corruptReceipt?: boolean;
+    /** The candidate also changed an interface path. */
+    interfaceChanged?: boolean;
   }) {
     const root = await mkdtemp(join(tmpdir(), 'design-review-intent-'));
     const before = join(root, 'base');
@@ -781,7 +783,9 @@ describe('the comparison intent: a control and an expected fixture change (COR-2
     const plannedScope = {
       ...scope,
       afterSha,
-      changedInterfacePaths: [],
+      changedInterfacePaths: options.interfaceChanged
+        ? ['applications/interborough/src/app/a.ts']
+        : [],
       ...(options.intent === undefined ? {} : { comparisonIntent: options.intent }),
     };
     const diagnostics: string[] = [];
@@ -832,7 +836,7 @@ describe('the comparison intent: a control and an expected fixture change (COR-2
           return runDesignCaptureDiff(args, (message) => diagnostics.push(message));
         },
         plannedScope,
-        'false',
+        String(options.interfaceChanged === true),
         before,
         after,
         out,
@@ -888,6 +892,34 @@ describe('the comparison intent: a control and an expected fixture change (COR-2
         .digest('hex'),
     });
     expect(result.recordedScope).toHaveProperty('renders');
+  });
+
+  test('a declared change is enforced and recorded even when an interface path also changed', async () => {
+    const shown = await compareFixtureChange({
+      intent: 'expected-fixture-change',
+      interfaceChanged: true,
+      changed: [summary],
+    });
+    expect(shown.status).toBe(0);
+    expect(shown.report).toMatchObject({ comparisonIntent: 'expected-fixture-change' });
+    expect(shown.review).toMatchObject({ comparisonIntent: 'expected-fixture-change' });
+    for (const rejected of [
+      { changed: [] },
+      { changed: [summary], added: ['screens/extra.png'] },
+      { changed: [summary], resized: true },
+    ]) {
+      const result = await compareFixtureChange({
+        intent: 'expected-fixture-change',
+        interfaceChanged: true,
+        ...rejected,
+      });
+      expect(result.status).toBe(1);
+      expect(result.report).toMatchObject({ comparisonIntent: 'expected-fixture-change' });
+    }
+    // Without the declaration an interface change still only reviews.
+    const review = await compareFixtureChange({ interfaceChanged: true, changed: [summary] });
+    expect(review.status).toBe(0);
+    expect(review.report).toMatchObject({ comparisonIntent: 'review' });
   });
 
   test('without the declaration the same candidate still fails strict equality', async () => {

@@ -301,8 +301,10 @@ jobs:
               throw new Error(`Unknown comparison intent ${declared}`);
             }
             const expectChange = declared === 'expected-fixture-change' && beforeSha !== afterSha;
-            const intentArgs = interfaceChanged === 'true' ? []
-              : expectChange ? ['--expect-change'] : ['--require-identical'];
+            // A declared change is enforced even when an interface path changed too; an interface
+            // change alone only lifts the strict-equality requirement.
+            const intentArgs = expectChange ? ['--expect-change']
+              : interfaceChanged === 'true' ? [] : ['--require-identical'];
             const status = await run([...args, ...intentArgs]);
             const report = `${out}/diff-report.json`;
             if (!(await Bun.file(report).exists())) {
