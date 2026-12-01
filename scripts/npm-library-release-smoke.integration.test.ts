@@ -11,6 +11,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { spawnWithHangGuard } from '../testing/testing/src/hang-guard.ts';
+import { rootScriptEnvironment } from './environment-configuration.ts';
 import { registrySmokeRuntimeOf } from './registry-smoke-runtime.ts';
 
 const repositoryRoot = join(import.meta.dir, '..');
@@ -138,7 +139,11 @@ fi
       cwd: root,
       stdout: 'pipe',
       stderr: 'pipe',
-      env: { ...process.env, PATH: `${bin}:${process.env['PATH'] ?? ''}`, package: 'x@1.0.0' },
+      env: {
+        ...process.env,
+        PATH: `${bin}:${rootScriptEnvironment()['PATH'] ?? ''}`,
+        package: 'x@1.0.0',
+      },
     },
   );
   const [, , exitCode] = await Promise.all([
