@@ -33,13 +33,13 @@ export interface AgentIdRenameRecord {
 }
 
 /** A schedule registration which has passed admission but has not committed its engine record. */
-export interface AgentIdRenameScheduleWrite {
+interface AgentIdRenameScheduleWrite {
   readonly agentName: string;
   readonly scheduleId: string;
 }
 
 /** The linearizable loser outcome when a schedule registration owns an old identifier. */
-export class AgentIdRenameScheduleWriteConflict extends Error {
+class AgentIdRenameScheduleWriteConflict extends Error {
   constructor(readonly write: AgentIdRenameScheduleWrite) {
     super(`A schedule is registering agent "${write.agentName}".`);
     this.name = 'AgentIdRenameScheduleWriteConflict';
@@ -61,7 +61,7 @@ const recordSchema = z.object({
   phase: z.enum(agentIdRenamePhases),
 });
 
-export function agentIdRenameKey(id: string): string {
+function agentIdRenameKey(id: string): string {
   return `${AGENT_ID_RENAME_KEY_PREFIX}${encodeURIComponent(id)}`;
 }
 

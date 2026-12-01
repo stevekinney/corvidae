@@ -2,11 +2,7 @@ import { describe, expect, it } from 'bun:test';
 import { MemoryStorage, textValueStore } from '@lostgradient/storage';
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 
-import {
-  AgentIdRenameScheduleWriteConflict,
-  agentIdRenameKey,
-  createAgentIdRenameStore,
-} from './agent-id-rename-store.ts';
+import { createAgentIdRenameStore } from './agent-id-rename-store.ts';
 
 const HASH = 'a'.repeat(64);
 
@@ -21,8 +17,8 @@ describe('the saved-agent identifier rename fence', () => {
     expect(await second.get('new-id')).toEqual(reserved);
     expect(
       await rejectionOf(second.reserve({ from: 'other', to: 'new-id', sourceHash: HASH })),
-    ).toThrow('already reserves');
-    expect(agentIdRenameKey('new-id')).toBe('bureau-agent-id-rename:v1:new-id');
+    ).toMatchObject({ message: expect.stringContaining('already reserves') });
+    expect(await storage.get('bureau-agent-id-rename:v1:new-id')).toContain('"to":"new-id"');
   });
 
   it('advances and clears only the exact durable intent', async () => {
@@ -52,7 +48,10 @@ describe('the saved-agent identifier rename fence', () => {
     await store.beginSourceWrite(write);
     expect(
       await rejectionOf(store.reserve({ from: 'old-id', to: 'new-id', sourceHash: HASH })),
-    ).toBeInstanceOf(AgentIdRenameScheduleWriteConflict);
+    ).toMatchObject({
+      name: 'AgentIdRenameScheduleWriteConflict',
+      message: 'A schedule is registering agent "old-id".',
+    });
     expect(await store.finishSourceWrite(write)).toBe(true);
     expect(await store.reserve({ from: 'old-id', to: 'new-id', sourceHash: HASH })).toMatchObject({
       phase: 'prepared',
@@ -67,6 +66,6 @@ describe('the saved-agent identifier rename fence', () => {
       await rejectionOf(
         store.beginScheduleWrite({ agentName: 'old-id', scheduleId: 'schedule-1' }),
       ),
-    ).toThrow('identifier change reserves');
+    ).toMatchObject({ message: expect.stringContaining('identifier change reserves') });
   });
 });
