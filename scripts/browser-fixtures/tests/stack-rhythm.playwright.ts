@@ -41,6 +41,11 @@ test.describe('Stack page rhythm', () => {
           });
           await dialog.evaluate((element) => element.remove());
           expect(await measureSteps()).toEqual(steps);
+
+          const overlaySection = stack.locator(':scope > .cinder-section').nth(1);
+          await expect(overlaySection).toHaveCSS('margin-block-start', '32px');
+          await overlaySection.evaluate((element) => element.setAttribute('role', 'dialog'));
+          await expect(overlaySection).toHaveCSS('margin-block-start', '0px');
         });
       });
     }
