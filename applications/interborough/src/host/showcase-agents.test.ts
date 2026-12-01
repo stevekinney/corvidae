@@ -213,6 +213,14 @@ describe('the showcase built-in agents', () => {
     expect(author.content).toBe(SHOWCASE_WORKFLOW_AUTHOR_REPLY);
   });
 
+  test('Assistant answers the Daily summary schedule with its sample report', async () => {
+    const bureau = await start();
+    const answer = await run(bureau, 'assistant', 'Summarize yesterday’s chats and open reviews.');
+    expect(answer.content).toBe(
+      'Yesterday there were no chats and no open reviews. Nothing is waiting on you.',
+    );
+  });
+
   test('Tool runner looks the order up, then waits on a person to approve its whole total', async () => {
     const bureau = await start();
     const result = await run(
