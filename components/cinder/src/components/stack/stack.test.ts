@@ -82,13 +82,14 @@ describe('Stack', () => {
   test('applies page steps to siblings and excludes overlays', () => {
     const css = readFileSync(new URL('./stack.css', import.meta.url), 'utf8');
     const stack = ".cinder-stack[data-cinder-rhythm='page']";
-    const pageBlock = `${stack} > * + :not(dialog, [popover], [role='dialog'], .cinder-drawer)`;
+    const flow = ":not(dialog, [popover], [role='dialog'], .cinder-drawer)";
+    const pageBlock = `${stack} > ${flow} ~ ${flow}`;
     expect(declarationsFor(css, stack).get('gap')).toBe('0');
     expect(declarationsFor(css, pageBlock).get('margin-block-start')).toBe('var(--cinder-space-6)');
     expect(
       declarationsFor(
         css,
-        `${stack} > :is(dialog, [popover], [role='dialog'], .cinder-drawer)`,
+        `${stack} > .cinder-section + section.cinder-section:is([popover], [role='dialog'], .cinder-drawer)`,
       ).get('margin-block-start'),
     ).toBe('0');
     expect(
