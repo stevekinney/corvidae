@@ -20,6 +20,8 @@ const tableCss = await Bun.file(new URL('./table.css', import.meta.url)).text();
 const dataTableCss = await Bun.file(
   new URL('../data-table/data-table.css', import.meta.url),
 ).text();
+const regularWeightSelector =
+  ".cinder-table:not([data-cinder-stack-card]) .cinder-table__cell[data-cinder-weight='regular']";
 
 describe('Table stacked forms in CSS', () => {
   test('table.css holds exactly the rules table-stack-rules.ts generates', () => {
@@ -32,10 +34,25 @@ describe('Table stacked forms in CSS', () => {
     for (const css of [tableCss, dataTableCss]) {
       const gated: string[] = [];
       parse(css).walkRules((rule) => {
+        // The card's own CSS sets its title weight on first paint. Only the table-form
+        // weight can use this hook.
+        if (
+          css === tableCss &&
+          rule.selector.replace(/\s+/g, ' ') === regularWeightSelector &&
+          rule.nodes.every((node) => node.type === 'decl' && node.prop === 'font-weight')
+        ) {
+          return;
+        }
         if (/\[data-cinder-(stacked|stack-card)\]/.test(rule.selector)) gated.push(rule.selector);
       });
       expect(gated).toEqual([]);
     }
+  });
+
+  test('applies regular cell weight only outside the stacked card', () => {
+    expect(declarationsFor(tableCss, regularWeightSelector).get('font-weight')).toBe(
+      'var(--cinder-font-normal)',
+    );
   });
 
   test('the size container is the table container, for a table that can stack', () => {

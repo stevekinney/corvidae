@@ -6,7 +6,8 @@
   "tags": ["table", "cell"],
   "useWhen": [
     "Rendering a single value inside a body row of a table.",
-    "Aligning numeric or trailing-action columns via the align prop."
+    "Aligning numeric or trailing-action columns via the align prop.",
+    "Rendering a row header such as an identifier at regular weight in the table form via the weight prop."
   ],
   "avoidWhen": [{ "reason": "Rendering a column header — use table-header-cell instead." }],
   "related": ["table-row", "table-header-cell"],
