@@ -455,6 +455,11 @@
     grid-area: 1 / 1;
   }
 
+  .cinder-skeleton-group[data-cinder-variant='row'] > .cinder-skeleton[data-cinder-holds] {
+    grid-area: 1 / 1;
+    align-self: start;
+  }
+
   .cinder-skeleton-group:is(
       [data-cinder-variant='row'],
       [data-cinder-variant='card'],
@@ -470,6 +475,8 @@
     padding: calc(var(--cinder-density-pad-card) + 1px);
   }
 
+  .cinder-skeleton-group[data-cinder-variant='row']:has(> .cinder-skeleton-status:not(:empty))
+    > .cinder-skeleton[data-cinder-holds],
   .cinder-skeleton-group:is(
       [data-cinder-variant='row'],
       [data-cinder-variant='card'],

@@ -359,7 +359,9 @@ describe('Skeleton loading timing', () => {
         rule.each((node) => {
           if (node.type === 'decl') declarations.set(node.prop, node.value);
         });
-        found.push([rule.selector.replace(/\s+/g, ' '), declarations]);
+        for (const selector of rule.selectors) {
+          found.push([selector.replace(/\s+/g, ' '), declarations]);
+        }
       });
       return found;
     })();
@@ -408,6 +410,35 @@ describe('Skeleton loading timing', () => {
         cleanup();
       });
     }
+
+    test('a timed single bar keeps its held caption when the status appears', () => {
+      const holds = createRawSnippet(() => ({ render: () => '<span>Pending activity</span>' }));
+      const { container, getByRole } = mountUnderFakeTimers({ holds, stillLoadingAfter: 10_000 });
+      const bar = container.querySelector<HTMLElement>('.cinder-skeleton[data-cinder-holds]');
+      expect(bar?.textContent).toBe('Pending activity');
+      expect(bar?.style.height).toBe('');
+
+      const status = getByRole('status');
+      advance(9_999);
+      expect(status.textContent?.trim()).toBe('');
+      advance(1);
+      expect(status.textContent).toContain('Still loading.');
+      expect(container.querySelector('.cinder-skeleton[data-cinder-holds]')).toBe(bar);
+      expect(bar?.textContent).toBe('Pending activity');
+      expect(bar?.parentElement).toBe(status.parentElement);
+
+      const heldBar = '> .cinder-skeleton[data-cinder-holds]';
+      expect(
+        forVariant('row', heldBar).some(
+          (rule) => rule.get('grid-area') === '1 / 1' && rule.get('align-self') === 'start',
+        ),
+      ).toBe(true);
+      expect(
+        forVariant('row', `:has(> .cinder-skeleton-status:not(:empty)) ${heldBar}`).some(
+          (rule) => rule.get('visibility') === 'hidden' && !rule.has('display'),
+        ),
+      ).toBe(true);
+    });
 
     test('a card keeps its surface, with the line inside its padding and border', () => {
       const line = declarationsFor(

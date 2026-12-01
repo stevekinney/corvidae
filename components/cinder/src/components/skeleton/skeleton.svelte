@@ -187,9 +187,9 @@
   {/if}
 {/snippet}
 
-{#snippet singleBar()}
+{#snippet singleBar(barClass: string | undefined)}
   <div
-    class={classNames('cinder-skeleton', className)}
+    class={classNames('cinder-skeleton', barClass)}
     data-cinder-holds={holds ? '' : undefined}
     aria-hidden="true"
     {style}
@@ -388,6 +388,8 @@
             </Table>
           {/key}
         </div>
+      {:else if shape === 'row' && lineCount === 1 && holds}
+        {@render singleBar(undefined)}
       {:else}
         <div class="cinder-skeleton-lines" aria-hidden="true">
           {#if shape === 'card'}
@@ -419,9 +421,9 @@
       style={height === undefined ? undefined : `block-size: ${height}`}
     >
       {@render statusHolder.line()}
-      {@render singleBar()}
+      {@render singleBar(className)}
     </div>
   {:else}
-    {@render singleBar()}
+    {@render singleBar(className)}
   {/if}
 {/if}
