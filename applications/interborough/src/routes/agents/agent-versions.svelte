@@ -127,11 +127,9 @@
       const fault = agentFaultOf(error);
       if (fault.kind === 'stale') {
         problem = AGENT_RESTORE_COPY.stale;
-        await Promise.all([
-          queryClient.invalidateQueries({ queryKey: queryKeys.agents.versions(id) }),
-          queryClient.invalidateQueries({ queryKey: queryKeys.agents.overrides(id) }),
-          queryClient.invalidateQueries({ queryKey: queryKeys.agents.definition(id) }),
-        ]);
+        await queryClient.invalidateQueries({ queryKey: queryKeys.agents.versions(id) });
+        await queryClient.invalidateQueries({ queryKey: queryKeys.agents.overrides(id) });
+        await queryClient.invalidateQueries({ queryKey: queryKeys.agents.definition(id) });
       } else if (fault.kind === 'rejected' && newest !== undefined) {
         problem = `${AGENT_RESTORE_COPY.unchanged(newest)} ${fault.message}`;
       } else {
