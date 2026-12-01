@@ -147,6 +147,14 @@
   let reverting = $state(false);
 
   const snapshot = $derived(plugins.data);
+  const showVersions = $derived(
+    snapshot?.plugins.some(
+      (plugin) => plugin.descriptor.version !== snapshot.plugins[0]?.descriptor.version,
+    ) ?? false,
+  );
+  const showSourceKinds = $derived(
+    snapshot?.plugins.some((plugin) => plugin.source !== snapshot.plugins[0]?.source) ?? false,
+  );
   const loading = $derived(snapshot === undefined && !plugins.isError && !canceled);
   const locked = $derived(snapshot?.lockReason !== undefined);
   /** The plugins that wait for a restart: the switches the page holds and the choices the host stores. */
@@ -452,13 +460,17 @@
               {#snippet title()}
                 <span class="ib-plugins__row-line">
                   <span class="ib-plugins__row-name">{plugin.descriptor.title}</span>
-                  <span class="ib-plugins__row-version">{plugin.descriptor.version}</span>
+                  {#if showVersions}
+                    <span class="ib-plugins__row-version">{plugin.descriptor.version}</span>
+                  {/if}
                 </span>
               {/snippet}
               {#snippet description()}
                 <span class="ib-plugins__row-line">
                   <Badge variant={status.variant} size="sm">{status.label}</Badge>
-                  <span class="ib-plugins__row-kind">{sourceWord(plugin.source)}</span>
+                  {#if showSourceKinds}
+                    <span class="ib-plugins__row-kind">{sourceWord(plugin.source)}</span>
+                  {/if}
                 </span>
               {/snippet}
             </SelectableRow>
