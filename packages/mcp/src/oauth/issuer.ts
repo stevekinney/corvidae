@@ -33,6 +33,8 @@ type Options = {
     }): Promise<{ delegableScopes: string[] } | null>;
   };
   notifyGrantRevoked?: (grantId: string) => Promise<void>;
+  /** Clock for recording grant use, in epoch milliseconds. Defaults to `Date.now`. */
+  now?: () => number;
   /**
    * Dependencies for resolving and fetching a URL-form client ID metadata document.
    * Under workerd the default is `createDnsOverHttpsLookup()`, which resolves the complete A and
@@ -42,6 +44,7 @@ type Options = {
    */
   clientMetadataDocumentFetch?: ClientMetadataDocumentFetchDependencies;
 };
+const lastUseWindow = 60_000;
 const random = () => randomBytes(32).toString('base64url');
 const digest = (value: string) => sha256HexSync(value);
 const escape = (value: string) =>
@@ -119,6 +122,7 @@ type HostedProfileOptions<T extends { delegableScopes: string[] }> = {
   defaultScopes: string[];
   scopeDescriptions: Record<string, string>;
   notifyGrantRevoked?: (grantId: string) => Promise<void>;
+  now?: () => number;
   clientMetadataDocumentFetch?: ClientMetadataDocumentFetchDependencies;
   subscribeGrantRevocation?: (grantId: string, listener: () => void) => () => void;
 };
@@ -155,6 +159,7 @@ export function hostedOAuth<T extends { delegableScopes: string[] }>(
     ...(configuration.subscribeGrantRevocation === undefined
       ? {}
       : { subscribeGrantRevocation: configuration.subscribeGrantRevocation.bind(configuration) }),
+    ...(configuration.now === undefined ? {} : { now: configuration.now }),
     identity: {
       ...(configuration.identity.assertStore === undefined
         ? {}
@@ -193,6 +198,7 @@ export function hostedOAuth<T extends { delegableScopes: string[] }>(
         ...(profile.notifyGrantRevoked === undefined
           ? {}
           : { notifyGrantRevoked: profile.notifyGrantRevoked }),
+        ...(profile.now === undefined ? {} : { now: profile.now }),
       });
       return {
         ...issuer,
@@ -578,6 +584,17 @@ function createHostedOAuth(configuration: Options) {
       return error('server_error', 500);
     }
   };
+  const clock = options.now ?? (() => Date.now());
+  /** Records last use at most once per grant per minute. A failure never rejects the token. */
+  const recordUse = async (grantId: string, lastUsedAt: number | null) => {
+    try {
+      const now = clock();
+      if (lastUsedAt !== null && now - lastUsedAt < lastUseWindow) return;
+      await options.store.recordGrantUse(grantId, now, lastUseWindow);
+    } catch {
+      // Recording last use is best effort.
+    }
+  };
   const verifyAccessToken = async (credential: string) => {
     const grant = await options.store.getAccess(credential);
     if (!grant || grant.issuer !== options.issuer) return null;
@@ -598,6 +615,7 @@ function createHostedOAuth(configuration: Options) {
       current.scopes.some((scope, index) => scope !== grant.scopes[index])
     )
       return null;
+    await recordUse(current.grantId, current.lastUsedAt);
     return {
       issuer: options.issuer,
       audience: grant.resource,
@@ -624,6 +642,7 @@ function createHostedOAuth(configuration: Options) {
             client?.name && isValidClientName(client.name) ? client.name : 'Unknown Client',
           resource: grant.resource,
           approvedAt: grant.approvedAt,
+          lastUsedAt: grant.lastUsedAt === null ? null : new Date(grant.lastUsedAt).toISOString(),
           permissions: grant.scopes.map((scope) => ({
             scope,
             description: Object.hasOwn(options.scopeDescriptions, scope)
