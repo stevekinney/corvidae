@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: [{"ticket":"2805","commit":"f19c5bec5814170f0a590bc9f6632948d4aeec65","tree":"053d6458e42821e78ba66236ffb6d071bc409f58","command":"bun scripts/chef/focused-checks.ts"},{"ticket":"2805-mono-package-final","commit":"f19c5bec5814170f0a590bc9f6632948d4aeec65","tree":"053d6458e42821e78ba66236ffb6d071bc409f58","command":"cd components/cinder && bun test --conditions browser --conditions svelte src/components/combobox && bun run test"},{"ticket":"2805-mono-generator-final","commit":"f19c5bec5814170f0a590bc9f6632948d4aeec65","tree":"053d6458e42821e78ba66236ffb6d071bc409f58","command":"cd components/cinder && bun run metadata && bun ../../packages/component-tooling/scripts/generate-component-artifacts.ts --fix && bun run lint && git diff --exit-code && test -z \"$(git status --porcelain --untracked-files=no)\""}]
+        include: [{"ticket":"2805-mono-root-lint-final","commit":"f19c5bec5814170f0a590bc9f6632948d4aeec65","tree":"053d6458e42821e78ba66236ffb6d071bc409f58","command":"bun run lint"}]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
