@@ -80,7 +80,7 @@ Giving `onPrevious` or `onNext` enables callback mode, which serves offset and c
 
 ### Narrow containers
 
-Under a container 30rem wide, the numbered page list gives way to the same "Page N of M" label, so a phone still shows where the person is. Under a coarse pointer, each step button keeps its painted face and answers a press over at least 44 by 44 px.
+Under a container 30rem wide, the numbered page list gives way to the same "Page N of M" label, so a phone still shows where the person is. Without `totalPages` the label reads "Page N", since the page count is unknown. Under a coarse pointer, each step button keeps its painted face and answers a press over at least 44 by 44 px.
 
 ### Custom count text
 
