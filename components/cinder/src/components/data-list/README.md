@@ -53,7 +53,9 @@ Pass `groupBy` to put consecutive rows under a header band: it returns `{ key, l
 </DataList>
 ```
 
-`statusColumn` keeps the 128px status column for rows that have no status, so titles line up down the whole list.
+`statusColumn` keeps the 128px status column for rows that have no status, so titles line up down the whole list. A status word is never cut: one longer than the column wraps onto a second line inside it, with a 12px gap before the title.
+
+A quiet hairline separates the rows of a list, inset to the row's text. The last row of a list, or of a group, draws none, so rows are separated only between each other. Timeline items and Skeleton rows, which also use StackedListItem, draw none.
 
 `statusTrack` widens that status column for every two-line row in a list when its status words carry a qualifier. For example, a goal's "Running, checking the result" uses `statusTrack="12rem"` so it remains separate from the row title; omit it to retain Cinder's 128px default.
 
