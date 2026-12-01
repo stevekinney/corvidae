@@ -196,6 +196,13 @@ for (const width of WIDTHS) {
         state: 'release notes saved versions',
         source: SOURCE,
       });
+      await page.goto(`${path}/runs/${encodeURIComponent(world.runs.failed)}`);
+      await expect(page.locator('[data-run-header]').getByRole('heading', { level: 1 })).toBeVisible();
+      await captureForDesignReview(page, {
+        route: '/workflows/:workflow/runs/:run',
+        state: 'release notes saved run',
+        source: SOURCE,
+      });
     });
 
     if (CAPTURING) {
