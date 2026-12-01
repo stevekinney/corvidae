@@ -113,7 +113,12 @@
     chatAttachmentErrorMessage,
     createAttachmentUpload,
   } from '../../lib/chat-attachments.ts';
-  import { enableAgent, getAgentCatalog, getAgentDefinition } from '../../lib/agent-definitions.ts';
+  import {
+    enableAgent,
+    getAgentCatalog,
+    getAgentDefinition,
+    listAgentDefinitions,
+  } from '../../lib/agent-definitions.ts';
   import { agentLabel } from '../../lib/agent-label.ts';
   import { agentPath } from '../../lib/agent-paths.ts';
   import { chatCodeHighlighter } from '../../lib/code-highlighter.ts';
@@ -379,6 +384,22 @@
     }),
     undefined,
   );
+  // `bureau.agents.list` deliberately omits the code agents of disabled plugins because no chat
+  // can start with them. The definitions list is the matching source for the picker’s disabled
+  // “Unavailable” group. A caller without access receives an empty list, rather than an invented
+  // unavailable state.
+  const agentDefinitions = createQuery(
+    () => ({
+      queryKey: queryKeys.agents.definitions(),
+      queryFn: ({ signal }) => listAgentDefinitions({ signal }),
+      enabled: choosing,
+      retry: false,
+    }),
+    undefined,
+  );
+  const unavailableAgents = $derived(
+    (agentDefinitions.data ?? []).filter((entry) => entry.state === 'unavailable'),
+  );
   // What the selected agent's model lets a person attach. An agent the Bureau has not listed yet,
   // or one that names no model, takes no attachment.
   const settings = $derived(
@@ -578,7 +599,7 @@
     () => ({
       queryKey: queryKeys.hostPlugins(),
       queryFn: ({ signal }) => getPlugins({ signal }),
-      enabled: agentUnavailable,
+      enabled: agentUnavailable || unavailableAgents.length > 0,
       retry: false,
     }),
     undefined,
@@ -589,8 +610,31 @@
       /^Plugin (.+) is disabled$/.exec(definition.data?.unavailable?.message ?? '')?.[1] ??
       pluginName,
   );
+  // A locked host cannot apply the footer’s action. Keep the unavailable rows readable, but do
+  // not offer an action which the existing restart flow cannot perform.
+  const mayEnableUnavailablePlugin = $derived(
+    plugins.data !== undefined && plugins.data.lockReason === undefined,
+  );
   const restart = new RestartFlow();
   let confirmingEnable = $state(false);
+  let pluginToEnable = $state<string | undefined>(undefined);
+  const enablingPlugin = $derived(pluginToEnable ?? pluginName);
+  const enablingPluginTitle = $derived(
+    plugins.data?.plugins.find((entry) => entry.descriptor.name === enablingPlugin)?.descriptor
+      .title ??
+      (enablingPlugin === pluginName ? pluginTitle : agentLabel(enablingPlugin, undefined)),
+  );
+  /** Keeps the existing selected-agent recovery action available while plugin settings load. */
+  function openCurrentPluginEnable(): void {
+    pluginToEnable = pluginName;
+    confirmingEnable = true;
+  }
+  /** The picker footer names a new action, so it appears only once its target can be changed. */
+  function openUnavailablePluginEnable(plugin: string): void {
+    if (!mayEnableUnavailablePlugin) return;
+    pluginToEnable = plugin;
+    confirmingEnable = true;
+  }
   // Once the host answers again the plugin is on, so the agent is available and the chat reads the
   // host again.
   $effect(() => {
@@ -682,7 +726,7 @@
         ? {
             agent: unavailableName,
             plugin: pluginTitle,
-            enable: () => (confirmingEnable = true),
+            enable: openCurrentPluginEnable,
           }
         : undefined,
       disabledAgent: agentDisabled
@@ -3125,8 +3169,10 @@
         {#if agent === ''}
           <AgentSelect
             agents={agents.data ?? []}
+            {unavailableAgents}
             value={undefined}
             providerConnected={providers.data?.providers.some((provider) => provider.connected)}
+            {...mayEnableUnavailablePlugin ? { onEnablePlugin: openUnavailablePluginEnable } : {}}
             onChange={chooseAgent}
           />
         {/if}
@@ -3157,20 +3203,22 @@
     {#snippet newChatHeader()}
       <AgentSelect
         agents={agents.data ?? []}
+        {unavailableAgents}
         value={agent}
         providerConnected={providers.data?.providers.some((provider) => provider.connected)}
         disabled={startingFirstMessage}
+        {...mayEnableUnavailablePlugin ? { onEnablePlugin: openUnavailablePluginEnable } : {}}
         onChange={chooseAgent}
       />
     {/snippet}
     <ConfirmDialog
       bind:open={confirmingEnable}
-      title={CHAT_COPY.composer.enableDialog.title(pluginTitle)}
+      title={CHAT_COPY.composer.enableDialog.title(enablingPluginTitle)}
       description={CHAT_COPY.composer.enableDialog.description}
       confirmLabel={CHAT_COPY.composer.enableDialog.confirm}
       onConfirm={() =>
-        void restart.run([{ name: pluginName, enabled: true }], false, {
-          changes: [pluginTitle],
+        void restart.run([{ name: enablingPlugin, enabled: true }], false, {
+          changes: [enablingPluginTitle],
         })}
     />
     <RestartDialog flow={restart} failedOnly />

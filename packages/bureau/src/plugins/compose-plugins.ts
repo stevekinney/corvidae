@@ -1337,11 +1337,12 @@ async function agentsOfDisabledPlugin(
     const returned: PluginSetupResult = (await descriptor.setup(context as never)) ?? {};
     const message = `Plugin ${descriptor.title ?? descriptor.name} is disabled`;
     return {
-      agents: (returned.agents ?? []).map(({ name, agent }) => ({
+      agents: (returned.agents ?? []).map(({ name, agent, visibility }) => ({
         id: formatToolId({ namespace: descriptor.name, name }),
         plugin: descriptor.name,
         agent,
         unavailable: { code: 'plugin-disabled' as const, message },
+        ...(visibility === 'hidden' ? { visibility: 'hidden' as const } : {}),
       })),
       tools: (returned.tools ?? []).map(({ name }) =>
         formatToolId({ namespace: descriptor.name, name }),

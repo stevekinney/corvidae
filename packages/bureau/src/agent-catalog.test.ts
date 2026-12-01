@@ -323,6 +323,7 @@ describe('a disabled plugin’s code agents (COR-2009)', () => {
             plugin: 'demo',
             agent: agent('release-helper'),
             unavailable,
+            visibility: 'hidden',
           },
           { id: 'demo:echo', plugin: 'demo', agent: agent('echo'), unavailable },
         ],
@@ -333,7 +334,13 @@ describe('a disabled plugin’s code agents (COR-2009)', () => {
       ['demo:echo', 'ready'],
       ['demo:release-helper', 'unavailable'],
     ]);
-    expect(catalog.list()[2]).toMatchObject({ plugin: 'demo', unavailable, a2a: false });
+    expect(catalog.list()[2]).toMatchObject({
+      plugin: 'demo',
+      unavailable,
+      visibility: 'hidden',
+      a2a: false,
+    });
+    expect(catalog.list()[0]).not.toHaveProperty('visibility');
     expect(catalog.find('demo:release-helper')).toBeUndefined();
     expect(catalog.models('demo:release-helper')).toBeUndefined();
   });

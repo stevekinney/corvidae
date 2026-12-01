@@ -1910,6 +1910,21 @@ describe('the hooks a descriptor declares (COR-2180)', () => {
     expect(kit?.hooks).toBeUndefined();
   });
 
+  it('keeps a disabled plugin agent hidden where its plugin declared it (COR-2233)', async () => {
+    const { unavailableAgents } = await composePlugins<ComposableOptions>({
+      plugins: [
+        pluginEntry('demo', () => ({
+          agents: [{ name: 'internal', visibility: 'hidden', agent: agent() }],
+        })),
+      ],
+      pluginConfiguration: { demo: { enabled: false } },
+    });
+
+    expect(unavailableAgents).toEqual([
+      expect.objectContaining({ id: 'demo:internal', visibility: 'hidden' }),
+    ]);
+  });
+
   it('skips a repeated name alone and keeps the first', async () => {
     const { records } = await composePlugins<ComposableOptions>({
       plugins: [

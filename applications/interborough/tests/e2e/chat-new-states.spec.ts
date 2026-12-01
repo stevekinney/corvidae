@@ -17,6 +17,8 @@ import {
 } from '../../fixtures/sample-now.ts';
 import { designReviewCaptureDirectory } from '../../scripts/environment-configuration.ts';
 import type { AgentSummary } from '../../src/lib/bureau-client.ts';
+import type { PluginsSnapshot } from '../../src/lib/host-plugins.ts';
+import { rewriteBureauAnswer } from './bureau-answer-support.ts';
 import { connectProviderWithModels } from './chat-states-support.ts';
 import { expectComposerSelects } from './chat-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
@@ -292,6 +294,123 @@ test('New chat skips a hidden Assistant when choosing its default agent', async 
       source: SOURCE,
     });
   }
+});
+
+test('New chat shows disabled Demo agents without selecting them, and asks before enabling the plugin (COR-2023 rows 23v–w)', async ({
+  page,
+}) => {
+  await rewriteBureauAnswer(page, 'bureau.agents.definitions.list', (result) => ({
+    ...result,
+    agents: [
+      {
+        id: 'demo:release-helper',
+        source: 'code',
+        state: 'unavailable',
+        unavailable: { code: 'plugin-disabled', message: 'Plugin Demo is disabled' },
+        name: 'release-helper',
+        description: 'Drafts release notes.',
+        a2a: false,
+        hash: null,
+        problem: null,
+      },
+      {
+        id: 'demo:changelog-writer',
+        source: 'code',
+        state: 'unavailable',
+        unavailable: { code: 'plugin-disabled', message: 'Plugin Demo is disabled' },
+        name: 'changelog-writer',
+        description: 'Writes customer changelogs.',
+        a2a: false,
+        hash: null,
+        problem: null,
+      },
+      {
+        id: 'demo:internal',
+        source: 'code',
+        state: 'unavailable',
+        unavailable: { code: 'plugin-disabled', message: 'Plugin Demo is disabled' },
+        visibility: 'hidden',
+        name: 'internal',
+        description: 'Runs only from a workflow.',
+        a2a: false,
+        hash: null,
+        problem: null,
+      },
+    ],
+    nextOffset: null,
+  }));
+  await page.route('**/host/plugins', async (route) => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    const response = await route.fetch();
+    const snapshot = (await response.json()) as PluginsSnapshot;
+    const demo = snapshot.plugins.find((plugin) => plugin.descriptor.name === 'demo');
+    if (demo === undefined) throw new Error('The showcase host must list the Demo plugin.');
+    await route.fulfill({
+      response,
+      json: {
+        ...snapshot,
+        plugins: snapshot.plugins.map((plugin) =>
+          plugin === demo
+            ? {
+                ...plugin,
+                status: 'disabled' as const,
+                enabled: false,
+                running: { ...plugin.running, enabled: false },
+              }
+            : plugin,
+        ),
+      },
+    });
+  });
+  await connectProviderWithModels(page);
+  await page.clock.setFixedTime(SAMPLE_NOW);
+  await resizeAndSettle(page, { width: 1440, height: 900 });
+  await page.goto('/chats/new');
+
+  const picker = page.getByRole('combobox', { name: 'Agent' });
+  await expect(picker).toBeVisible();
+  const selectedText = await picker.innerText();
+  await picker.click();
+  const listbox = page.getByRole('listbox');
+  const unavailable = page.getByRole('group', { name: 'Unavailable' });
+  await expect(unavailable).toBeVisible();
+  const unavailableId = await unavailable.getAttribute('id');
+  expect(unavailableId).not.toBeNull();
+  await expect(listbox).toHaveAttribute(
+    'aria-owns',
+    new RegExp(`(?:^|\\s)${unavailableId}(?:\\s|$)`),
+  );
+  const releaseHelper = unavailable.getByRole('option', { name: /Release helper/ });
+  const changelogWriter = unavailable.getByRole('option', { name: /Changelog writer/ });
+  await expect(releaseHelper).toHaveAttribute('aria-disabled', 'true');
+  await expect(changelogWriter).toHaveAttribute('aria-disabled', 'true');
+  await expect(unavailable).toContainText('Plugin Demo is disabled');
+  await expect(unavailable.getByRole('option', { name: /Internal/ })).toHaveCount(0);
+
+  // The cursor may read a disabled reason but neither pointer nor Enter can commit it.
+  await releaseHelper.click({ force: true });
+  await expect(picker).toHaveText(selectedText);
+  await picker.press('End');
+  await picker.press('ArrowUp');
+  await picker.press('Enter');
+  await expect(picker).toHaveText(selectedText);
+  await expect(picker).toHaveAttribute('aria-expanded', 'true');
+  await expect(unavailable).toBeVisible();
+
+  const enable = page.getByRole('link', { name: 'Enable the Demo plugin and restart' });
+  await expect(enable).toBeVisible();
+  await captureForDesignReview(page, {
+    route: '/chats/new',
+    state: 'disabled Demo agents',
+    source: SOURCE,
+  });
+  await picker.press('Tab');
+  await expect(enable).toBeFocused();
+  await enable.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Enable the Demo plugin and restart?' });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).toHaveCount(0);
 });
 
 test.describe('New chat when the first message cannot be sent (24c, 24r, 24s)', () => {
