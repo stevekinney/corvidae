@@ -489,6 +489,10 @@
           "types": "./dist/index.d.ts",
           "default": "./dist/index.js"
         },
+        "./stdio": {
+          "types": "./dist/stdio.d.ts",
+          "default": "./dist/stdio.js"
+        },
         "./velveteen": {
           "types": "./dist/velveteen.d.ts",
           "default": "./dist/velveteen.js"

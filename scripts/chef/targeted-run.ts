@@ -135,10 +135,13 @@ function bindingProblem(binding: VerificationBinding): string | undefined {
 
 /**
  * The full sharded run. A plan that requires one dispatches this, never `targeted-checks.yml`. With
- * a binding it carries the three inputs a delivery request pins (`main.yml` `on.workflow_dispatch`).
+ * a binding it carries the three inputs a delivery request pins (`main.yml` `on.workflow_dispatch`)
+ * and leaves the nightly-only suites to the nightly (owner decision, 2026-12-01). Without one it is
+ * the run a one-way door or whole-suite plan asked for, so it sets `heavy_suites` and runs them.
  */
 export function buildFullRunCommand(ref: string, binding?: VerificationBinding): string[] {
   const command = ['gh', 'workflow', 'run', 'main.yml', '--ref', ref];
+  if (binding === undefined) command.push('-f', 'heavy_suites=true');
   if (binding !== undefined)
     command.push(
       '-f',
