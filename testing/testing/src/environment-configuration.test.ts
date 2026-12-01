@@ -19,15 +19,15 @@ afterEach(() => {
 
 describe('environmentConfiguration', () => {
   test('resolves the selected environment names on every call', () => {
-    setEnvironment('CINDER_VISUAL_DIFF', 'report');
-    expect(environmentConfiguration().cinderVisualDiff).toBe('report');
+    setEnvironment('CINDER_VISUAL_DIFF', 'off');
+    expect(environmentConfiguration().cinderVisualDiff).toBe('off');
 
-    setEnvironment('CINDER_VISUAL_DIFF', 'block');
-    expect(environmentConfiguration().cinderVisualDiff).toBe('block');
+    setEnvironment('CINDER_VISUAL_DIFF', 'capture');
+    expect(environmentConfiguration().cinderVisualDiff).toBe('capture');
   });
 
   test('ignores undeclared environment names that normalize to another key', () => {
-    setEnvironment('CINDER_VISUAL_DIFF_EXTRA', 'block');
+    setEnvironment('CINDER_VISUAL_DIFF_EXTRA', 'capture');
     setEnvironment('CINDER_VISUAL_DIFF', undefined);
 
     expect(environmentConfiguration().cinderVisualDiff).toBeUndefined();

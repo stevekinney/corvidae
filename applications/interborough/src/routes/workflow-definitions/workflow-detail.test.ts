@@ -1464,6 +1464,36 @@ describe('the "not applied yet" banner', () => {
   });
 });
 
+describe('a workflow that does not exist (row 63h)', () => {
+  test('is a neutral not-found state in the page’s own words, with the way back to the list', async () => {
+    const { container, findByRole } = open('/workflows/does-not-exist');
+
+    await findByRole('heading', { level: 1, name: WORKFLOW_COPY.page.notFound.title });
+    expect(
+      container.querySelector('.cinder-error-state[data-cinder-tone="neutral"]'),
+    ).not.toBeNull();
+    const back = within(
+      container.querySelector<HTMLElement>('.cinder-error-state') as HTMLElement,
+    ).getByRole('link', { name: 'Back to workflows' });
+    expect(back.getAttribute('href')).toBe('/workflows');
+  });
+});
+
+describe('a file’s schedule on its header (row 62b)', () => {
+  test('names the schedule that starts it as a link on the schedule line', async () => {
+    const { container } = open('/workflows/digest', {
+      schedules: [scheduleFixture('every-6', 'digest')],
+    });
+    const root = await ready(container);
+
+    await waitFor(() =>
+      expect(testId(root, 'workflow-line-schedule')?.querySelector('a')?.textContent).toContain(
+        'every-6',
+      ),
+    );
+  });
+});
+
 describe('the links on a type’s page', () => {
   test('open the runs, the editor, and a schedule, and leave a modified click to the browser', async () => {
     const { container } = open('/workflows/digest', {

@@ -5,7 +5,6 @@ import { dirname, join } from 'node:path';
 
 import { localDockerRoutingViolations } from './check-local-docker-routing';
 
-const visual = 'bun run test:browser:visual:docker';
 const update = 'bun run test:browser:update:docker';
 
 function checkFixture(files: Record<string, string>): string[] {
@@ -36,32 +35,32 @@ test('allows CI guidance, the two fallback sections and Chef test fixtures', () 
         '```',
         '## The review report',
       ].join('\n'),
-      'testing/testing/README.md': ['### Local Docker fallback', visual].join('\n'),
-      'scripts/chef/focused-checks.test.ts': visual,
+      'testing/testing/README.md': ['### Local Docker fallback', update].join('\n'),
+      'scripts/chef/focused-checks.test.ts': update,
     }),
   ).toEqual([]);
 });
 
-test('rejects both commands throughout the scan, outside the two fallback sections', () => {
+test('rejects the refresh command throughout the scan, outside the two fallback sections', () => {
   expect(
     checkFixture({
-      '.agents/skills/example/SKILL.md': visual,
+      '.agents/skills/example/SKILL.md': update,
       '.claude/agents/example.md': update,
-      '.claude/skills/example/SKILL.md': visual,
+      '.claude/skills/example/SKILL.md': update,
       'AGENTS.md': update,
-      'documentation/repository/browser.md': ['## Local Docker fallback', visual].join('\n'),
+      'documentation/repository/browser.md': ['## Local Docker fallback', update].join('\n'),
       'scripts/chef/example.ts': update,
       'scripts/browser-fixtures/visual-baselines.md': [
         '```md',
         '## Local Docker fallback',
-        visual,
+        update,
         '```',
         '## Local Docker fallback',
         update,
         '## Review',
-        visual,
+        update,
       ].join('\n'),
-      'testing/testing/README.md': [update, '### Local Docker fallback', visual].join('\n'),
+      'testing/testing/README.md': [update, '### Local Docker fallback', update].join('\n'),
     }),
   ).toEqual([
     '.agents/skills/example/SKILL.md:1',
@@ -81,7 +80,7 @@ test('rejects the command in a new Setext heading outside the fallback', () => {
     checkFixture({
       'testing/testing/README.md': [
         '## Local Docker fallback',
-        visual,
+        update,
         '',
         'Review instructions',
         update,

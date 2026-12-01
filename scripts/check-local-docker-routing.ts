@@ -1,4 +1,4 @@
-/** Keep local Docker browser commands inside the two documented fallback sections. */
+/** Keep the local Docker refresh command inside the documented fallback sections. */
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -23,7 +23,7 @@ const fallbackGuides = new Set([
   'testing/testing/README.md',
 ]);
 const fallbackHeading = 'Local Docker fallback';
-const localDockerCommand = /test:browser:(?:visual|update):docker/u;
+const localDockerCommand = /test:browser:update:docker/u;
 
 const markdown = unified().use(remarkParse);
 

@@ -1,13 +1,5 @@
-import {
-  type FullConfig,
-  type Locator,
-  type Page,
-  type PageAssertionsToHaveScreenshotOptions,
-  type TestInfo,
-} from '@playwright/test';
-import { createHash } from 'node:crypto';
-import { existsSync } from 'node:fs';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { type Locator, type Page } from '@playwright/test';
+import { mkdir } from 'node:fs/promises';
 import { dirname, resolve as resolvePath } from 'node:path';
 import { environmentConfiguration } from '../environment-configuration.ts';
 import type { MaskRule } from '../visual-fixtures.ts';
@@ -20,14 +12,9 @@ import { loadManifest } from './manifest.ts';
 // ---------------------------------------------------------------------------
 
 /** The operating modes for fixture screenshots. */
-export type VisualDiffMode = 'off' | 'report' | 'block' | 'capture';
+export type VisualDiffMode = 'off' | 'capture';
 
-const VALID_MODES: ReadonlySet<VisualDiffMode> = new Set<VisualDiffMode>([
-  'off',
-  'report',
-  'block',
-  'capture',
-]);
+const VALID_MODES: ReadonlySet<VisualDiffMode> = new Set<VisualDiffMode>(['off', 'capture']);
 
 /** Type guard narrowing an arbitrary string to a {@link VisualDiffMode}. */
 function isVisualDiffMode(value: string): value is VisualDiffMode {
@@ -50,7 +37,7 @@ export function resolveVisualDiffMode(): VisualDiffMode {
   }
 
   process.emitWarning(
-    `[cinder/testing] CINDER_VISUAL_DIFF="${raw}" is not a valid mode (off | report | block | capture). Falling back to 'off'.`,
+    `[cinder/testing] CINDER_VISUAL_DIFF="${raw}" is not a valid mode (off | capture). Falling back to 'off'.`,
   );
   return 'off';
 }
@@ -85,164 +72,6 @@ async function waitForStableLayout(page: Page): Promise<void> {
   });
 }
 
-// ---------------------------------------------------------------------------
-// toHaveScreenshot options (shared between block and report modes)
-// ---------------------------------------------------------------------------
-
-/**
- * Options passed to Playwright's `toHaveScreenshot`. Uses the exported interface
- * directly from `@playwright/test` to stay in sync with the installed version.
- */
-type ToHaveScreenshotOptions = PageAssertionsToHaveScreenshotOptions;
-
-/**
- * The pixel-comparison tolerance block mode (and report mode) hand to
- * Playwright's `toHaveScreenshot`. Exported so the block-mode comparison
- * contract test consumes the exact same `threshold`/`maxDiffPixels` the gate
- * uses, instead of duplicating literals that could silently drift. Mirrored in
- * `playwright.config.ts`.
- */
-export const SNAPSHOT_DIFF_OPTIONS: ToHaveScreenshotOptions = {
-  maxDiffPixels: 2,
-  threshold: 0.1,
-  animations: 'disabled',
-  caret: 'hide',
-};
-
-// ---------------------------------------------------------------------------
-// Block-mode missing-baseline guard
-// ---------------------------------------------------------------------------
-
-/**
- * Playwright's `config.updateSnapshots` value, narrowed to what block mode
- * cares about. `'none'` means we are validating against committed baselines.
- * The other values (`'all'`, `'missing'`, `'changed'`) only count as authoring
- * when the application's update script also set `CINDER_UPDATE_SNAPSHOTS=1`; Playwright
- * can otherwise default local runs to `'missing'`, and block mode must still
- * fail with the project-specific update-baselines message.
- *
- * Aliased from Playwright's own `FullConfig['updateSnapshots']` (the type of
- * `test.info().config.updateSnapshots`) so the `'none'` sentinel below stays
- * pinned to the installed Playwright union and breaks the build if that union
- * ever changes, rather than silently accepting any string.
- */
-export type UpdateSnapshotsState = FullConfig['updateSnapshots'];
-
-/**
- * The result of {@link blockBaselineGuard}. When `ok` is `false`, `message`
- * carries an actionable instruction the caller should `throw` to fail the
- * Playwright test with project-specific guidance rather than Playwright's
- * generic "A snapshot doesn't exist" wording.
- */
-export type BlockBaselineGuardResult = { ok: true } | { ok: false; message: string };
-
-/**
- * Whether Playwright is in the application's baseline-authoring state, in which a
- * missing baseline is expected and must NOT trigger the guard.
- *
- * Written as an exhaustive switch over every {@link UpdateSnapshotsState}
- * literal rather than `!== 'none'`: the `never`-typed default makes any literal
- * Playwright adds to its `updateSnapshots` union a compile-time error here,
- * forcing a deliberate validate-vs-author decision instead of silently treating
- * the new mode as authoring and suppressing the missing-baseline guard.
- */
-function isAuthoringState(
-  updateSnapshots: UpdateSnapshotsState,
-  explicitUpdateRun: boolean,
-): boolean {
-  switch (updateSnapshots) {
-    case 'none':
-      // Validating against committed baselines — the guard may fire.
-      return false;
-    case 'all':
-    case 'changed':
-    case 'missing':
-      // Playwright defaults to writing missing snapshots in local runs. The application
-      // only treats this as baseline authoring when the update script has set
-      // the explicit repo-owned marker.
-      return explicitUpdateRun;
-    default: {
-      const exhaustive: never = updateSnapshots;
-      return exhaustive;
-    }
-  }
-}
-
-/**
- * Decides whether a block-mode capture should fail fast with an actionable
- * "update baselines" message instead of delegating to `toHaveScreenshot`.
- *
- * In block mode a missing baseline is a hard error: there is no committed
- * golden image to compare against, so the only safe outcomes are (a) the
- * developer authors a baseline via the documented application workflow, or (b) the
- * run is explicitly an update run. Playwright's default missing-snapshot
- * message reports that a snapshot is absent but not how this repo expects you
- * to produce one, so we substitute a message that names the update command.
- *
- * Stays silent (returns `{ ok: true }`) when Playwright is in an update state,
- * or when the baseline exists and the comparison is running inside the
- * application workflow.
- *
- * @param baselinePath - Absolute path to the expected committed baseline PNG.
- * @param baselineExists - Whether that file is present on disk.
- * @param updateSnapshots - Playwright's `config.updateSnapshots` value.
- * @param explicitUpdateRun - Whether the application's update script is intentionally authoring baselines.
- */
-export function blockBaselineGuard(
-  baselinePath: string,
-  baselineExists: boolean,
-  updateSnapshots: UpdateSnapshotsState,
-  explicitUpdateRun = environmentConfiguration().cinderUpdateSnapshots,
-): BlockBaselineGuardResult {
-  if (isAuthoringState(updateSnapshots, explicitUpdateRun)) {
-    return { ok: true };
-  }
-
-  if (baselineExists) {
-    return { ok: true };
-  }
-
-  const message = [
-    'Visual-regression baseline missing (CINDER_VISUAL_DIFF=block):',
-    `  ${baselinePath}`,
-    '',
-    'Block mode compares against committed baselines, but none exists for this case.',
-    `The rendered image is saved beside this test's output as ${missingBaselineActualName(baselinePath)},`,
-    "so a CI run's playwright-fixtures artifact carries it. Look at it, then copy it to its",
-    'baseline from that run (the run must have built the current HEAD):',
-    '',
-    `  ${BASELINES_FROM_RUN_COMMAND}`,
-    '',
-    'Or author it in the renderer image. Commit, then run:',
-    '',
-    '  bun run test:browser:update:docker',
-    '',
-    'Then verify the commit with the root visual regression command:',
-    '',
-    '  bun run test:browser:visual:docker',
-    '',
-    'See scripts/browser-fixtures/visual-baselines.md.',
-  ].join('\n');
-
-  return { ok: false, message };
-}
-
-/** The command that copies a run's actual images over their baselines. */
-export const BASELINES_FROM_RUN_COMMAND =
-  'bun scripts/browser-fixtures/scripts/baselines-from-run.ts <run-id> --write';
-
-/**
- * The `<component>/<name>-actual.png` path, relative to the test's output directory, under which a
- * block-mode capture with no baseline saves what it rendered: the same shape Playwright gives the
- * actual of a changed baseline, so `baselines-from-run.ts` maps it to the baseline it would add.
- */
-export function missingBaselineActualName(baselinePath: string): string {
-  const segments = baselinePath.split(/[\\/]/);
-  const fileName = segments.at(-1) ?? '';
-  const component = segments.at(-2) ?? '';
-  return `${component}/${fileName.replace(/\.png$/, '')}-actual.png`;
-}
-
 /** Returns whether a screenshot path belongs to the requested component scope. */
 export function isScreenshotInComponentScope(
   slug: string,
@@ -264,31 +93,6 @@ function manifestSlugSet(): ReadonlySet<string> {
 }
 
 // ---------------------------------------------------------------------------
-// Report-mode helpers
-// ---------------------------------------------------------------------------
-
-/**
- * Deterministic worker-safe path for a report fragment.
- * Uses a sha256 of the testId so filenames stay filesystem-safe.
- */
-function reportFragmentPath(testId: string, key: ArtifactKey): string {
-  const hash = createHash('sha256')
-    .update(JSON.stringify([testId, key.slug, key.theme, key.viewport, key.fixture]))
-    .digest('hex');
-  const workerId = environmentConfiguration().testWorkerIndex ?? '0';
-  return `test-results/visual-report/${workerId}/${hash}.json`;
-}
-
-type ReportFragment = {
-  testId: string;
-  slug: string;
-  theme: string;
-  viewport: string;
-  fixture: string;
-  diffPixels: number;
-};
-
-// ---------------------------------------------------------------------------
 // Mask helper
 // ---------------------------------------------------------------------------
 
@@ -303,21 +107,22 @@ function screenshotName(key: ArtifactKey): [string, string] {
   return [key.slug, `${key.theme}-${key.viewport}-${key.fixture}.png`];
 }
 
-function screenshotBaselinePath(key: ArtifactKey, testInfo: TestInfo): string {
-  return testInfo.snapshotPath(...screenshotName(key));
-}
-
-function screenshotOptions(
+function captureOptions(
   page: Page,
   options: CaptureScreenshotOptions | undefined,
-): ToHaveScreenshotOptions {
-  const snapshotOptions: ToHaveScreenshotOptions = { ...SNAPSHOT_DIFF_OPTIONS };
+): Parameters<Page['screenshot']>[0] {
+  const capture: Parameters<Page['screenshot']>[0] = {
+    fullPage: false,
+    scale: 'css',
+    animations: 'disabled',
+    caret: 'hide',
+  };
 
   if (options?.masks !== undefined && options.masks.length > 0) {
-    snapshotOptions.mask = masksToLocators(page, options.masks);
+    capture.mask = masksToLocators(page, options.masks);
   }
 
-  return snapshotOptions;
+  return capture;
 }
 
 // ---------------------------------------------------------------------------
@@ -331,12 +136,7 @@ function screenshotOptions(
  * - `'off'` (default): writes a PNG to `screenshots/<slug>/` for manual review.
  *   No pixel comparison is performed.
  * - `'capture'`: writes a PNG under `CINDER_VISUAL_CAPTURE_DIRECTORY` using the
- *   baseline's relative filename. No baseline lookup or comparison is performed.
- * - `'block'`: calls `expect(page).toHaveScreenshot(...)` against the committed
- *   baseline. The test fails immediately when pixels differ beyond tolerance.
- * - `'report'`: non-blocking comparison. When a baseline exists, the diff is
- *   measured and written as a JSON fragment plus an attached diff PNG. The test
- *   never throws in this mode.
+ *   capture's relative filename. No baseline lookup or comparison is performed.
  *
  * The ANIMATION_KILL_CSS preamble and `document.fonts.ready` wait are applied
  * in all modes to ensure deterministic rendering before capture.
@@ -371,22 +171,11 @@ export async function captureScreenshot(
 
     const path = resolvePath(directory, ...screenshotName(key));
     await mkdir(dirname(path), { recursive: true });
-    await page.screenshot(missingBaselineCaptureOptions(screenshotOptions(page, options), path));
+    await page.screenshot({ ...captureOptions(page, options), path });
     return;
   }
 
-  if (mode === 'off') {
-    await captureOffMode(page, key);
-    return;
-  }
-
-  if (mode === 'block') {
-    await captureBlockMode(page, key, options);
-    return;
-  }
-
-  // mode === 'report'
-  await captureReportMode(page, key, options);
+  await captureOffMode(page, key);
 }
 
 // ---------------------------------------------------------------------------
@@ -402,116 +191,4 @@ async function captureOffMode(page: Page, key: ArtifactKey): Promise<void> {
     animations: 'disabled',
     caret: 'hide',
   });
-}
-
-async function captureBlockMode(
-  page: Page,
-  key: ArtifactKey,
-  options: CaptureScreenshotOptions | undefined,
-): Promise<void> {
-  const { expect, test } = await import('@playwright/test');
-  const testInfo = test.info();
-  // Fail fast with an actionable message when the committed baseline is absent
-  // and we are validating (not authoring). Playwright's default missing-snapshot
-  // error does not point at the application's update workflow.
-  const baseline = screenshotBaselinePath(key, testInfo);
-  const guard = blockBaselineGuard(baseline, existsSync(baseline), testInfo.config.updateSnapshots);
-  if (!guard.ok) {
-    // Save what the page renders, with the comparison's own options, where Playwright saves the
-    // actual of a changed baseline, so the run's artifact carries the image the missing baseline
-    // would hold. The test still fails: a missing baseline never passes.
-    await saveMissingBaselineActual(page, testInfo, baseline, screenshotOptions(page, options));
-    throw new Error(guard.message);
-  }
-
-  // Pass [slug, filename] so the app's snapshotPathTemplate resolves the
-  // baseline under snapshots/<projectName>/<platform>/<slug>/filename.
-  await expect(page).toHaveScreenshot(screenshotName(key), screenshotOptions(page, options));
-}
-
-/**
- * The `page.screenshot` options that render what `toHaveScreenshot` with `snapshotOptions` would
- * compare: the viewport at CSS scale, animations and caret settled, and the same masks.
- */
-export function missingBaselineCaptureOptions(
-  snapshotOptions: ToHaveScreenshotOptions,
-  path: string,
-): Parameters<Page['screenshot']>[0] {
-  return {
-    path,
-    fullPage: snapshotOptions.fullPage ?? false,
-    scale: snapshotOptions.scale ?? 'css',
-    animations: snapshotOptions.animations ?? 'disabled',
-    caret: snapshotOptions.caret ?? 'hide',
-    ...(snapshotOptions.mask === undefined ? {} : { mask: snapshotOptions.mask }),
-  };
-}
-
-async function saveMissingBaselineActual(
-  page: Page,
-  testInfo: TestInfo,
-  baseline: string,
-  snapshotOptions: ToHaveScreenshotOptions,
-): Promise<void> {
-  const actual = testInfo.outputPath(...missingBaselineActualName(baseline).split('/'));
-  await mkdir(dirname(actual), { recursive: true });
-  await page.screenshot(missingBaselineCaptureOptions(snapshotOptions, actual));
-  await testInfo.attach('actual', { path: actual, contentType: 'image/png' });
-}
-
-function diffPixelsFromError(error: unknown): number {
-  const message = error instanceof Error ? error.message : String(error);
-  const diffMatch = /(\d+) pixels?/.exec(message);
-  const pixelString = diffMatch?.[1];
-  return pixelString !== undefined ? parseInt(pixelString, 10) : -1;
-}
-
-async function attachDiffIfPresent(testInfo: TestInfo, attachmentsBefore: number): Promise<void> {
-  const diffAttachment = testInfo.attachments
-    .slice(attachmentsBefore)
-    .find((attachment) => attachment.name === 'diff' && attachment.path !== undefined);
-  if (diffAttachment?.path === undefined) return;
-
-  await testInfo.attach('visual-diff', {
-    path: diffAttachment.path,
-    contentType: 'image/png',
-  });
-}
-
-async function captureReportMode(
-  page: Page,
-  key: ArtifactKey,
-  options: CaptureScreenshotOptions | undefined,
-): Promise<void> {
-  const { expect, test } = await import('@playwright/test');
-  const testInfo = test.info();
-  const baseline = screenshotBaselinePath(key, testInfo);
-
-  // Report mode is optional diagnostics: skip silently when no baseline is
-  // committed. Block mode remains the validation gate for missing baselines.
-  if (!existsSync(baseline)) {
-    return;
-  }
-
-  const attachmentsBefore = testInfo.attachments.length;
-
-  try {
-    await expect(page).toHaveScreenshot(screenshotName(key), screenshotOptions(page, options));
-  } catch (error) {
-    const fragment: ReportFragment = {
-      testId: testInfo.testId,
-      slug: key.slug,
-      theme: key.theme,
-      viewport: key.viewport,
-      fixture: key.fixture,
-      diffPixels: diffPixelsFromError(error),
-    };
-
-    const fragmentPath = reportFragmentPath(testInfo.testId, key);
-    await mkdir(dirname(fragmentPath), { recursive: true });
-    await writeFile(fragmentPath, JSON.stringify(fragment, null, 2));
-
-    await attachDiffIfPresent(testInfo, attachmentsBefore);
-    // Never throw in report mode — the fragment records the mismatch.
-  }
 }

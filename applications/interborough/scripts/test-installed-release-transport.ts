@@ -1,4 +1,7 @@
 import type { Subprocess } from 'bun';
+import { once } from 'node:events';
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import { arrayBuffer } from 'node:stream/consumers';
 
 export type InstalledFetch = (...arguments_: Parameters<typeof fetch>) => ReturnType<typeof fetch>;
 
@@ -197,51 +200,69 @@ export async function verifyStaleInstalledWorkflow(
 }
 
 /** Forward requests, but drop an agent-create response only after consuming its committed response. */
-export function createResponseDroppingProxy(upstream: URL) {
+export async function createResponseDroppingProxy(upstream: URL) {
   const droppedMutationRequests: string[] = [];
   let droppedUpstreamStatus: number | undefined;
-  const server = Bun.serve({
-    hostname: '127.0.0.1',
-    port: 0,
-    async fetch(request) {
-      const target = new URL(request.url);
-      target.protocol = upstream.protocol;
-      target.hostname = upstream.hostname;
-      target.port = upstream.port;
-      const body =
-        request.method === 'GET' || request.method === 'HEAD'
-          ? undefined
-          : await request.arrayBuffer();
-      const headers = new Headers(request.headers);
-      headers.set('host', target.host);
-      const forwarded = await fetch(target, {
-        method: request.method,
-        headers,
-        ...(body === undefined ? {} : { body }),
-      });
-      if (
-        (target.pathname === '/bureau/jsonrpc' || target.pathname === '/jsonrpc') &&
-        request.method === 'POST'
-      ) {
-        const forwardedBody = body === undefined ? '' : new TextDecoder().decode(body);
-        if (forwardedBody.includes('bureau.agents.definitions.create')) {
-          droppedMutationRequests.push(forwardedBody);
-          droppedUpstreamStatus = forwarded.status;
-          await forwarded.text();
-          const stream = new TransformStream<Uint8Array, Uint8Array>();
-          void stream.writable.abort(new Error('downstream response dropped'));
-          return new Response(stream.readable);
-        }
+  async function forward(request: IncomingMessage, response: ServerResponse): Promise<void> {
+    const incoming = new URL(request.url ?? '/', upstream);
+    const target = new URL(upstream);
+    target.pathname = incoming.pathname;
+    target.search = incoming.search;
+    const method = request.method ?? 'GET';
+    const body = method === 'GET' || method === 'HEAD' ? undefined : await arrayBuffer(request);
+    const headers = new Headers();
+    for (let i = 0; i < request.rawHeaders.length; i += 2) {
+      headers.append(request.rawHeaders[i]!, request.rawHeaders[i + 1]!);
+    }
+    headers.set('host', target.host);
+    const forwarded = await fetch(target, {
+      method,
+      headers,
+      ...(body === undefined ? {} : { body }),
+    });
+    if (
+      method === 'POST' &&
+      body !== undefined &&
+      (target.pathname === '/bureau/jsonrpc' || target.pathname === '/jsonrpc')
+    ) {
+      const forwardedBody = new TextDecoder().decode(body);
+      if (forwardedBody.includes('bureau.agents.definitions.create')) {
+        await forwarded.arrayBuffer();
+        droppedMutationRequests.push(forwardedBody);
+        droppedUpstreamStatus = forwarded.status;
+        // Close the transport before sending headers. An errored Web stream makes Bun's
+        // HTTP host report the deliberately injected failure as an unhandled exception.
+        request.socket.destroy();
+        return;
       }
-      return new Response(forwarded.body, {
-        status: forwarded.status,
-        headers: forwarded.headers,
-      });
-    },
+    }
+    response.writeHead(forwarded.status, Object.fromEntries(forwarded.headers));
+    response.end(Buffer.from(await forwarded.arrayBuffer()));
+  }
+
+  const server = createServer((request, response) => {
+    void forward(request, response).catch((error: unknown) => {
+      if (response.headersSent || response.destroyed) {
+        response.destroy();
+        return;
+      }
+      response.writeHead(502).end(String(error));
+    });
   });
+  const listening = once(server, 'listening');
+  server.listen(0, '127.0.0.1');
+  await listening;
+  const address = server.address();
+  if (address === null || typeof address === 'string') throw new Error('Proxy address missing');
 
   return {
-    server,
+    url: new URL(`http://127.0.0.1:${address.port}`),
+    async stop(): Promise<void> {
+      const closed = once(server, 'close');
+      server.close();
+      server.closeAllConnections();
+      await closed;
+    },
     requests: droppedMutationRequests,
     get upstreamStatus() {
       return droppedUpstreamStatus;

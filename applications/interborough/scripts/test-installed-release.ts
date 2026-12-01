@@ -936,10 +936,9 @@ export async function runInstalled(
           throw new Error(
             `Could not read agents before dropped-response probe: ${beforeMutation.stderr}`,
           );
-        const responseProxy = createResponseDroppingProxy(
+        const responseProxy = await createResponseDroppingProxy(
           new URL(`http://127.0.0.1:${listening.port}`),
         );
-        const mutationProxy = responseProxy.server;
         const droppedMutationRequests = responseProxy.requests;
         try {
           const droppedMutation = await runInstalledCliCommand(
@@ -951,7 +950,7 @@ export async function runInstalled(
               '--file',
               mutationDefinitionFile,
               '--url',
-              `http://127.0.0.1:${mutationProxy.port}`,
+              responseProxy.url.href,
               '--output',
               'json',
             ],
@@ -1009,7 +1008,7 @@ export async function runInstalled(
             },
           );
         } finally {
-          void mutationProxy.stop(true);
+          await responseProxy.stop();
         }
 
         const beforeSigint = await runInstalledCliCommand(

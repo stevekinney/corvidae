@@ -2,11 +2,9 @@
 # candidate dispatch), never on a pull request or a push (owner decision, 2026-11-29: pre-1.0
 # software runs its heavy suites nightly). A failing case fails the job.
 #
-# The Chromium fixture suite (`scripts/browser-fixtures`) compares screenshots (`CINDER_VISUAL_DIFF=block`)
-# against the committed Linux baselines, which reproduce only on the renderer that wrote them: native
-# linux/arm64 in `mcr.microsoft.com/playwright:v<version>-jammy` (`scripts/browser-fixtures/visual-baselines.md`).
-# So its shards run in that image on an arm64 runner, where Playwright's own Chromium and the image's
-# fonts are the baseline renderer's; an x64 runner with `playwright install` rasterizes differently.
+# The Chromium fixture suite runs in native linux/arm64 in
+# `mcr.microsoft.com/playwright:v<version>-jammy`, where Playwright's Chromium and the image's
+# fonts agree. It saves screenshots for review; focused visual comparisons run separately against main.
 # `scripts/browser-fixtures/scripts/browser-suites-workflow.test.ts` keeps the image tag equal to the Playwright that `bun.lock`
 # resolves. Interborough's end-to-end suite compares no screenshots, but its layout checks measure text,
 # and Cinder's font stack is the system's: a bare runner's default sans (DejaVu Sans) is wider than the
@@ -91,7 +89,8 @@ jobs:
       matrix:
         shard: [1, 2, 3, 4]
     env:
-      CINDER_VISUAL_DIFF: block
+      CINDER_VISUAL_DIFF: capture
+      CINDER_VISUAL_CAPTURE_DIRECTORY: scripts/browser-fixtures/test-results/fixture-screenshots
       # The task's hash holds the shard and the image, so a shard replays only a run of the same
       # slice on the same renderer (`//#ci:browser-fixtures` in `turbo.json`).
       PLAYWRIGHT_BASE_IMAGE: mcr.microsoft.com/playwright:v1.63.0-jammy
@@ -131,6 +130,15 @@ jobs:
           TURBO_ENV_MODE: strict
           CI_REPLAY_IMAGE: mcr.microsoft.com/playwright:v1.63.0-jammy
           CI_REPLAY_SELECTION: shard=${{ matrix.shard }}
+      # Keep the fixture captures on successful runs and retain available captures on failure.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        with:
+          name: fixture-captures-${{ matrix.shard }}
+          path: scripts/browser-fixtures/test-results/fixture-screenshots/**/*.png
+          retention-days: 14
+          if-no-files-found: ignore
       # A failed report upload must not fail the suite's job.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ failure() }}
@@ -173,8 +181,7 @@ jobs:
   # The packages' own browser suites (COR-2080): the cached `test:browser` task of every package
   # `turbo.json` gives one (chat, editor and terminal, moved out of the fixture suite above), which
   # `validate:batch` runs.
-  # Same image, architecture and block mode as the fixture shards, since the terminal suite compares
-  # the baselines moved with it. A second, filtered run must come from the cache.
+  # Same image and architecture as the fixture shards. A second, filtered run must come from cache.
   packages:
     name: Package browser suites
     if: ${{ inputs.fixtures }}
@@ -183,7 +190,8 @@ jobs:
     container:
       image: mcr.microsoft.com/playwright:v1.63.0-jammy
     env:
-      CINDER_VISUAL_DIFF: block
+      CINDER_VISUAL_DIFF: capture
+      CINDER_VISUAL_CAPTURE_DIRECTORY: browser/test-results/fixture-screenshots
     steps:
       # The image has neither Git (which `actions/checkout` needs for a repository rather than a
       # tarball) nor `unzip` (which `setup-bun` needs), nor `make`, `g++` and `python3` (which `node-gyp`
@@ -215,6 +223,15 @@ jobs:
       - run: bun scripts/chef/ci-replay.ts run -- bunx turbo run test:browser --filter=@lostgradient/terminal
         env:
           CI_REPLAY_TOKEN: ${{ github.token }}
+      # Keep the Terminal captures on successful runs and retain available captures on failure.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        with:
+          name: terminal-captures
+          path: components/terminal/browser/test-results/fixture-screenshots/**/*.png
+          retention-days: 14
+          if-no-files-found: ignore
       # A failed report upload must not fail the suite's job.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ failure() }}

@@ -229,7 +229,7 @@ describe('lockfile pins', () => {
   });
 });
 
-// List through the same scoped arguments both Docker modes pass to Playwright. No browser starts.
+// List through the same scoped arguments the Docker update command passes to Playwright. No browser starts.
 const screenshotSelection = await outcomeOf(async () => {
   const directory = mkdtempSync(join(tmpdir(), 'renderer-selection-'));
   try {
@@ -240,13 +240,11 @@ const screenshotSelection = await outcomeOf(async () => {
     expect(prepared.exitCode, prepared.stderr.toString()).toBe(0);
     for (const scope of ['collapsible', 'popover,mega-menu,tooltip']) {
       const listName = 'component-screenshots.txt';
-      for (const mode of ['update', 'visual'] as const) {
-        expect(
-          containerCommand(mode, [], { componentScope: scope, outputDirectory: directory }),
-        ).toContain(
-          `bun run test:browser:${mode} -- '--reporter=line,json' '--test-list' '/out/${listName}'`,
-        );
-      }
+      expect(
+        containerCommand('update', [], { componentScope: scope, outputDirectory: directory }),
+      ).toContain(
+        `bun run test:browser:update -- '--reporter=line,json' '--test-list' '/out/${listName}'`,
+      );
       const discovery = await runWithHangGuard(
         [
           'bun',
@@ -294,8 +292,8 @@ const screenshotSelection = await outcomeOf(async () => {
       expect(discovery.stdout.toString()).toContain(`Total: ${titles.length} tests`);
     }
     expect(
-      containerCommand('visual', [], { componentScope: ' , ', outputDirectory: directory }),
-    ).toBe(containerCommand('visual', []));
+      containerCommand('update', [], { componentScope: ' , ', outputDirectory: directory }),
+    ).toBe(containerCommand('update', []));
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
@@ -318,13 +316,6 @@ describe('container command and run arguments', () => {
     expect(command).toContain('/out/manifest.json');
     expect(command).toContain('chown -R "$BASELINE_HOST_UID:$BASELINE_HOST_GID" /out');
     expect(command).toEndWith('exit $status');
-    // Regression (COR-1512): a matching baseline is never rewritten in place, so an
-    // update must start from no baselines or unchanged ones look like orphans.
-    expect(containerCommand('visual', [])).not.toContain('-delete');
-    expect(containerCommand('visual', [])).toContain(preparation);
-    expect(containerCommand('visual', [])).toContain(
-      "bun run test:browser:visual -- '--reporter=line,json'; status=$?",
-    );
   });
 
   it('runs the capture suite inside the authoritative renderer without touching baselines', () => {
@@ -429,20 +420,12 @@ describe('container command and run arguments', () => {
     ).toEqual({
       source: 'abc',
       acceptBehaviouralFailures: true,
-      applyBelowThreshold: false,
       forwarded: ['--grep', 'x'],
-    });
-    expect(parseWrapperArguments(['--apply-below-threshold', '--shard=1/6'])).toEqual({
-      source: 'HEAD',
-      acceptBehaviouralFailures: false,
-      applyBelowThreshold: true,
-      forwarded: ['--shard=1/6'],
     });
     expect(parseWrapperArguments(['--source=def']).source).toBe('def');
     expect(parseWrapperArguments([])).toEqual({
       source: 'HEAD',
       acceptBehaviouralFailures: false,
-      applyBelowThreshold: false,
       forwarded: [],
     });
   });
