@@ -95,6 +95,16 @@ Segment values must not be empty, and a segment's `count` is part of its accessi
 
 A bar that draws segments names them with `segmentsLabel`, which is required whenever `segments` is passed (an empty array included) and has no default. The label is the radio group's accessible name and the prefix of the collapsed select ("Show: All 19"). Pass `"Status"` when the segments are run or record states, and a label that says what they choose otherwise. A bar with no segments takes no label. The types make the two props a pair, so a value typed `readonly FilterSegment[] | undefined` has to be narrowed, or both props passed conditionally, and an untyped caller that passes segments without a name gets `FilterBar requires a non-empty segmentsLabel when segments are passed.`
 
+### Applied filters first
+
+By default (`appliedPlacement="trailing"`, design row 53i) the chips still waiting for a value come first and an applied choice chip follows them, so a facet's place does not depend on whether it has a value. Pass `appliedPlacement="leading"` for a row that reads in the order the query was built. The row's children are then, in this order, in the DOM and not by CSS `order`:
+
+- every applied filter that is drawn as a chip (an applied choice chip, an applied toggle chip, an applied filter no facet draws, an applied `menuOnly` facet), in `appliedFilters` order, so a filter that is newly applied lands where `appliedFilters` puts it;
+- the add chips still waiting for a value (choice and toggle), in `facets` order;
+- the select and custom facets, in `facets` order. A select or custom facet keeps its value on its own control, so it is not an applied chip. List a custom "Add filter" control last in `facets` to keep it last in the row.
+
+The root carries `data-cinder-applied-placement="leading"` in that case. The Filter menu button keeps its place, folding is unchanged (an applied chip never folds), and a chip that gains a value moves to its place without remounting, so its open popover stays with it.
+
 ### Search position
 
 A bar with segments, chips or toggles puts its search field at the end of the row. A bar of selects alone starts with it. Pass `searchPosition` to choose.
@@ -138,6 +148,7 @@ Use `type: 'custom'` with a `control` snippet for any facet that cannot be expre
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
+| `appliedPlacement` | `"trailing"` \| `"leading"` | no | — | Where the applied filters are drawn in the row. `trailing` (the default) is design row 53i of the agreed canvas: the chips still waiting for a value come first, then each applied choice chip, so a facet's place does not depend on whether it has a value. `leading` reads in the order a person built the query: every applied filter drawn as a chip (an applied choice or toggle chip, an applied filter no facet draws, an applied `menuOnly` facet) first, in the order of `appliedFilters`; then the add chips still waiting for a value (choice and toggle), in `facets` order; then the select and custom facets, in `facets` order. A select or custom facet keeps its value on its own control, so it is not an applied chip. The Filter menu button keeps its place, and folding is unchanged. The narrow form's Filter menu lists the applied rows first in the same order. Carried on the root as `data-cinder-applied-placement` only when `leading`. |
 | `aria-label` | `string` | no | — | Defines a string value that labels the current element. |
 | `class` | `string` | no | — | Additional CSS classes applied to the root element. |
 | `disabled` | `boolean` | no | — | When true, all filter controls and chips are disabled. |

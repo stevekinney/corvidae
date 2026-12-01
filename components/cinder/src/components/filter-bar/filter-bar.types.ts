@@ -218,6 +218,20 @@ export type FilterBarProps = Omit<HTMLAttributes<HTMLDivElement>, 'class' | 'chi
      */
     appliedFilters?: readonly AppliedFilter[];
     /**
+     * Where the applied filters are drawn in the row. `trailing` (the default) is design row 53i of
+     * the agreed canvas: the chips still waiting for a value come first, then each applied choice
+     * chip, so a facet's place does not depend on whether it has a value. `leading` reads in the
+     * order a person built the query: every applied filter drawn as a chip (an applied choice or
+     * toggle chip, an applied filter no facet draws, an applied `menuOnly` facet) first, in the
+     * order of `appliedFilters`; then the add chips still waiting for a value (choice and toggle),
+     * in `facets` order; then the select and custom facets, in `facets` order. A select or custom
+     * facet keeps its value on its own control, so it is not an applied chip. The Filter menu
+     * button keeps its place, and folding is unchanged. The narrow form's Filter menu lists the
+     * applied rows first in the same order. Carried on the root as `data-cinder-applied-placement`
+     * only when `leading`.
+     */
+    appliedPlacement?: 'trailing' | 'leading';
+    /**
      * The keys of the choice and toggle facets, least used first, in the order their chips move into
      * a Filter menu when the medium form cannot hold them. A chip with an applied filter never moves,
      * so a filter that is on stays visible and removable; the bar folds to `narrow` only once every
