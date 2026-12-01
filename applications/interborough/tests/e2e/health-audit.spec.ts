@@ -23,6 +23,7 @@ import {
 } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
+import { readBoxes } from './read-boxes.ts';
 
 test.use({ baseURL: E2E_SHOWCASE_URL, timezoneId: SAMPLE_TIME_ZONE });
 
@@ -683,9 +684,11 @@ test.describe('Health › Audit log on the sample world', () => {
         .evaluate((element) => getComputedStyle(element).borderTopWidth),
     ).toBe('0px');
     // A group's label starts on the edge of the rows it heads.
-    const label = await frame.locator('.cinder-data-table__group-cell').first().boundingBox();
-    const firstRow = await rows(page).first().boundingBox();
-    expect(Math.abs((label?.x ?? 0) - (firstRow?.x ?? 0))).toBeLessThanOrEqual(1);
+    const { label, firstRow } = await readBoxes(page, {
+      label: frame.locator('.cinder-data-table__group-cell').first(),
+      firstRow: rows(page).first(),
+    });
+    expect(Math.abs(label.x - firstRow.x)).toBeLessThanOrEqual(1);
     await rows(page).nth(1).click();
     await expect(main.getByTestId('audit-detail')).toBeVisible();
     expect(await frame.evaluate((element) => getComputedStyle(element).borderTopWidth)).toBe('1px');

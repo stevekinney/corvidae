@@ -21,6 +21,7 @@ import { chooseAuditFilter } from './audit-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, loggedFailedResponse, pressRecorder, test } from './fixtures.ts';
+import { readBoxes } from './read-boxes.ts';
 
 test.use({ baseURL: E2E_SHOWCASE_URL, timezoneId: SAMPLE_TIME_ZONE });
 
@@ -404,11 +405,13 @@ test.describe('Health › Audit log states at 768 pixels', () => {
     const banner = main.getByRole('region', { name: 'Refresh problem' });
     await expect(banner).toContainText('Couldn’t refresh this page.');
     await expect(rows(page)).toHaveCount(count);
-    const search = await main.getByRole('search').boundingBox();
-    const bannerBox = await banner.boundingBox();
-    const table = await main.locator('table').boundingBox();
-    expect(Math.abs((bannerBox?.x ?? 0) - (search?.x ?? 0))).toBeLessThanOrEqual(1);
-    expect((table?.x ?? 0) + (table?.width ?? 0)).toBeLessThanOrEqual(768 + 1);
+    const { search, bannerBox, table } = await readBoxes(page, {
+      search: main.getByRole('search'),
+      bannerBox: banner,
+      table: main.locator('table'),
+    });
+    expect(Math.abs(bannerBox.x - search.x)).toBeLessThanOrEqual(1);
+    expect(table.x + table.width).toBeLessThanOrEqual(768 + 1);
     await captureForDesignReview(page, {
       route: '/health/audit',
       state: 'refresh-failed at 768px',

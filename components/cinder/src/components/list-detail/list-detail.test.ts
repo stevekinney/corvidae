@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import { afterAll, afterEach, describe, expect, jest, mock, test } from 'bun:test';
 
-import { setupHappyDom } from '@lostgradient/testing';
+import { setupHappyDom, stubPrototypeMethod } from '@lostgradient/testing';
 
 setupHappyDom();
 
@@ -1123,10 +1123,13 @@ describe('ListDetail', () => {
 
   test('opening an item with the detail under the list scrolls the detail into view and focuses it', async () => {
     const scrolled: { element: Element; options: unknown }[] = [];
-    const original = HTMLElement.prototype.scrollIntoView;
-    HTMLElement.prototype.scrollIntoView = function (this: HTMLElement, options?: unknown) {
-      scrolled.push({ element: this, options });
-    };
+    const restore = stubPrototypeMethod(
+      Element.prototype,
+      'scrollIntoView',
+      function (this: Element, options?: boolean | ScrollIntoViewOptions) {
+        scrolled.push({ element: this, options });
+      },
+    );
     try {
       const { container } = render(ListDetailFixture, {
         props: { selectionLocation: memoryLocation(), stackBelow: 900 },
@@ -1150,7 +1153,7 @@ describe('ListDetail', () => {
         expect(call.options).toMatchObject({ block: 'start' });
       }
     } finally {
-      HTMLElement.prototype.scrollIntoView = original;
+      restore();
     }
   });
 

@@ -16,6 +16,7 @@
   import { tick, untrack } from 'svelte';
 
   import { classNames } from '../../utilities/class-names.ts';
+  import { useReducedMotion } from '../../utilities/use-reduced-motion.svelte.ts';
   import { useResizeObserver } from '../../utilities/use-resize-observer.svelte.ts';
   import { Button } from '../button/index.ts';
   import { DataList } from '../data-list/index.ts';
@@ -112,6 +113,7 @@
     return null;
   }
 
+  const reducedMotion = useReducedMotion();
   let rootElement: HTMLDivElement | undefined = $state();
   let rootWidth = $state(0);
   let activeKey = $state<string | null>(null);
@@ -329,9 +331,10 @@
       await tick();
       const detailRegion = rootElement?.querySelector<HTMLElement>('.cinder-list-detail__detail');
       detailRegion?.focus({ preventScroll: true });
-      const reduced =
-        typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-      detailRegion?.scrollIntoView?.({ block: 'start', behavior: reduced ? 'auto' : 'smooth' });
+      detailRegion?.scrollIntoView?.({
+        block: 'start',
+        behavior: reducedMotion.current ? 'auto' : 'smooth',
+      });
       return;
     }
     if (!narrow) {
