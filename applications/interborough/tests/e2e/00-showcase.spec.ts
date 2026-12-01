@@ -25,7 +25,8 @@ import { routes } from '../../src/app/routes.ts';
 import { connectProviderWithModels } from './chat-states-support.ts';
 import {
   captureForDesignReview,
-  captureForDesignReviewWithPhone,
+  DESIGN_REVIEW_PHONE,
+  type DesignReviewCapture,
 } from './design-review-capture.ts';
 import { E2E_BASE_URL, E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expandToolCalls } from './expand-tool-calls.ts';
@@ -412,6 +413,7 @@ test.describe('/agents retained offline list (COR-2023 15a)', () => {
     // captioned 10:44 AM CST rather than the older generic capture's incidental timestamp.
     await page.clock.install({ time: SAMPLE_NOW_MILLISECONDS - 2 * 60_000 });
     await resizeAndSettle(page, { width: 1280, height: HEIGHT });
+    const originalViewport = page.viewportSize();
     await page.goto(`${E2E_SHOWCASE_URL}/agents`);
 
     const frame = page.locator('[data-view="agents"]');
@@ -504,10 +506,11 @@ test.describe('/agents retained offline list (COR-2023 15a)', () => {
       await expectRetainedList(page);
 
       // A paused fake clock owns animation frames. Let it make one ordinary frame for the capture
-      // without allowing the eight-second probe to elapse, then the helper proves 1280/1920 and
-      // 375/320 under both capture schemes.
+      // without allowing the eight-second probe to elapse. Capture desktop and phone separately:
+      // the combined helper's final desktop-ready callback runs after its phone touch session
+      // detaches, which gives the real offline browser time to become merely unreachable.
       await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 500);
-      await captureForDesignReviewWithPhone(page, {
+      const offlineCapture: DesignReviewCapture = {
         route: '/agents',
         state: 'offline retained list, retrying in 8 seconds',
         source: '00-showcase.spec.ts',
@@ -516,7 +519,10 @@ test.describe('/agents retained offline list (COR-2023 15a)', () => {
           await expect(captureBanner).toContainText('Retrying in 8 s.');
           await expectRetainedList(capturePage);
         },
-      });
+      };
+      await captureForDesignReview(page, offlineCapture);
+      await resizeAndSettle(page, DESIGN_REVIEW_PHONE);
+      await captureForDesignReview(page, offlineCapture);
 
       await page.clock.resume();
       await context.setOffline(false);
@@ -527,6 +533,7 @@ test.describe('/agents retained offline list (COR-2023 15a)', () => {
       await expect(banner).toHaveCount(0);
       await expect(frame).toHaveAttribute('data-state', 'ready');
       await expectRetainedList(page);
+      if (originalViewport !== null) await resizeAndSettle(page, originalViewport);
     } finally {
       await context.setOffline(false).catch(() => undefined);
       await page.clock.resume().catch(() => undefined);
