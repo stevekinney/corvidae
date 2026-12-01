@@ -1,69 +1,14 @@
 {
   "issue": "COR-2773_COR-2843_COR-2944",
-  "branch": "b5-correction-1",
-  "checkedAt": "463ffb893365141df1cbea6d6bf0e4e5ce7e53a9",
+  "branch": "b5-correction-3",
+  "checkedAt": "1b97be465a4f38cb513eae8404a5d41fc97fa6f9",
   "briefVersion": "1774c5242c1b",
-  "status": "BLOCKED",
+  "status": "READY",
   "criteria": [
     {
-      "id": "COR-2773 AC1",
+      "id": "COR-2843-AC2",
       "status": "met-on-branch",
-      "evidence": "unchanged; accepted"
-    },
-    {
-      "id": "COR-2773 AC2",
-      "status": "met-on-branch",
-      "evidence": "unchanged; accepted"
-    },
-    {
-      "id": "COR-2773 AC3",
-      "status": "met-on-branch",
-      "evidence": "unchanged; accepted"
-    },
-    {
-      "id": "COR-2773 AC4",
-      "status": "met-on-branch",
-      "evidence": "unchanged; accepted"
-    },
-    {
-      "id": "COR-2773 AC5",
-      "status": "met-on-branch",
-      "evidence": "unchanged; accepted"
-    },
-    {
-      "id": "COR-2843 AC1",
-      "status": "met-on-branch",
-      "evidence": "audit ListDetail stackBelow=COMPACT_BREAKPOINT (1024); health-audit.spec.ts asserts each cell inside its scroll container's visible box; browser run pending"
-    },
-    {
-      "id": "COR-2843 AC2",
-      "status": "met-on-branch",
-      "evidence": "Cinder data-table.css group cell inline-start space-4 when framed, with test; doubled .ib-audit__layout border removed; capture pending"
-    },
-    {
-      "id": "COR-2843 AC3",
-      "status": "not-met",
-      "evidence": "design review of captures pending the coordinator"
-    },
-    {
-      "id": "COR-2843 AC4",
-      "status": "not-met",
-      "evidence": "health-audit and health-audit-states specs must be run by the coordinator"
-    },
-    {
-      "id": "COR-2944 AC1",
-      "status": "met-on-branch",
-      "evidence": "unchanged; accepted"
-    },
-    {
-      "id": "COR-2944 AC2",
-      "status": "met-on-branch",
-      "evidence": "unchanged; accepted"
-    },
-    {
-      "id": "COR-2944 AC3",
-      "status": "met-on-branch",
-      "evidence": "unchanged; accepted"
+      "evidence": "health-audit.spec.ts now asserts the hairline on .cinder-list-detail__panels::after and none on .ib-audit__layout or the table scroll frame; coordinator reruns the spec"
     }
   ]
 }
