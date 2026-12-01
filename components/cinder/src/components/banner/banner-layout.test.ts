@@ -54,26 +54,22 @@ describe('Banner layout', () => {
     expect(content.get('text-wrap')).toBe('pretty');
   });
 
-  test('beside a wide action the message is centred in the row and the glyph takes the space above it', () => {
+  test('beside a wide action the glyph and text are centered as one group', () => {
+    const group = atRuleDeclarations(
+      'supports',
+      '(grid-template-columns: subgrid)',
+      '.cinder-banner__message',
+    );
+    expect(group.get('grid-template-columns')).toBe('subgrid');
+    expect(group.get('grid-column')).toBe('1 / 3');
     const beside =
-      ".cinder-banner:not([data-cinder-variant='feature']):has(> .cinder-banner__actions):not( :has(> .cinder-banner__actions[data-cinder-stacked='true']) )";
-    const content = atRuleDeclarations(
+      ".cinder-banner:has(> .cinder-banner__actions):not( :has(> .cinder-banner__actions[data-cinder-stacked='true']) )";
+    const inline = atRuleDeclarations(
       'container',
       'cinder-banner (min-width: 35rem)',
-      `${beside} > .cinder-banner__content`,
+      `${beside} > .cinder-banner__message`,
     );
-    // Centred in a row as tall as the action: a one-line message sits on the action's centre, and a
-    // taller message fills the row, so the content takes no padding that would move its ink.
-    expect(content.get('align-self')).toBe('center');
-    expect(content.get('padding-block-start')).toBeUndefined();
-    const icon = atRuleDeclarations(
-      'container',
-      'cinder-banner (min-width: 35rem)',
-      `${beside} > .cinder-banner__icon`,
-    );
-    expect(icon.get('padding-block-start')).toBe(
-      'max(0px, round(calc((var(--_cinder-painted-height-sm) - 1lh) / 2), 1px))',
-    );
+    expect(inline.get('align-self')).toBe('center');
   });
 
   test('the banner is its own inline-size container, with a track for the trailing actions', () => {

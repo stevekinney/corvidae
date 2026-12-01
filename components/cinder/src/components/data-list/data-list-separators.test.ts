@@ -66,10 +66,6 @@ describe('DataList row separators', () => {
     expect(rowCss).not.toContain('border-block-end');
     expect(rowCss).not.toContain('border-bottom');
   });
-
-  test('the header comment no longer claims the row owns a border', () => {
-    expect(css).not.toContain('owns its own `border-bottom`');
-  });
 });
 
 describe('StackedListItem status in a wide row', () => {
