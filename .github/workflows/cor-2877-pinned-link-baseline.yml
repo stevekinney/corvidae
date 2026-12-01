@@ -1,0 +1,44 @@
+name: COR-2877 exact pinned inline link baseline
+on:
+  push:
+    branches: [yes-chef/cor-2877-baseline-4949405669]
+permissions:
+  contents: read
+jobs:
+  baseline:
+    runs-on: ubuntu-24.04-arm
+    container: mcr.microsoft.com/playwright:v1.63.0-jammy
+    timeout-minutes: 20
+    steps:
+      - run: apt-get update && apt-get install -y --no-install-recommends git unzip make g++ python3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 4949405669b8feff746bb3ace24ce1e86b52065f
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - run: bunx turbo run metadata && bun scripts/browser-fixtures/scripts/prepare-manifest.ts
+      - name: Measure the fine-pointer inline link on unchanged product
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config --global --add safe.directory "$PWD"
+          test "$(git rev-parse HEAD)" = 4949405669b8feff746bb3ace24ce1e86b52065f
+          test -z "$(git status --porcelain)"
+          printf '%s' 'ZGlmZiAtLWdpdCBhL3NjcmlwdHMvYnJvd3Nlci1maXh0dXJlcy90ZXN0cy9saW5rLXRvdWNoLXRhcmdldC5wbGF5d3JpZ2h0LnRzIGIvc2NyaXB0cy9icm93c2VyLWZpeHR1cmVzL3Rlc3RzL2xpbmstdG91Y2gtdGFyZ2V0LnBsYXl3cmlnaHQudHMKaW5kZXggOGMwZGJiNzkzNi4uMTYzZTE1ZjcwNSAxMDA2NDQKLS0tIGEvc2NyaXB0cy9icm93c2VyLWZpeHR1cmVzL3Rlc3RzL2xpbmstdG91Y2gtdGFyZ2V0LnBsYXl3cmlnaHQudHMKKysrIGIvc2NyaXB0cy9icm93c2VyLWZpeHR1cmVzL3Rlc3RzL2xpbmstdG91Y2gtdGFyZ2V0LnBsYXl3cmlnaHQudHMKQEAgLTUwLDYgKzUwLDcwIEBAIGZvciAoY29uc3Qgd2lkdGggb2YgWzMyMCwgMzc1LCA3NjgsIDEyODBdKSB7CiAgICAgICBkZXZpY2VTY2FsZUZhY3RvcjogMSwKICAgICB9KTsKIAorICAgIGlmICh3aWR0aCA9PT0gMTI4MCkgeworICAgICAgdGVzdCgnbWVhc3VyZXMgdGhlIGlubGluZSBkb2N1bWVudGF0aW9uIGxpbmsnLCBhc3luYyAoeyBwYWdlIH0sIHRlc3RJbmZvKSA9PiB7CisgICAgICAgIGF3YWl0IHBhZ2UuZ290byhmaXh0dXJlUm91dGUoJ2xpbmsnKSk7CisgICAgICAgIGNvbnN0IGxpbmsgPSBwYWdlLmdldEJ5Um9sZSgnbGluaycsIHsgbmFtZTogJ2RvY3VtZW50YXRpb24nLCBleGFjdDogdHJ1ZSB9KTsKKyAgICAgICAgYXdhaXQgZXhwZWN0KGxpbmspLnRvSGF2ZUF0dHJpYnV0ZSgnaHJlZicsICcvZG9jcycpOworICAgICAgICBhd2FpdCBwYWdlLmV2YWx1YXRlKCgpID0+IGRvY3VtZW50LmZvbnRzLnJlYWR5LnRoZW4oKCkgPT4gdW5kZWZpbmVkKSk7CisgICAgICAgIGF3YWl0IGxpbmsuc2Nyb2xsSW50b1ZpZXdJZk5lZWRlZCgpOworCisgICAgICAgIGNvbnN0IG1lYXN1cmVtZW50ID0gYXdhaXQgbGluay5ldmFsdWF0ZSgoZWxlbWVudCkgPT4geworICAgICAgICAgIGNvbnN0IHBhcmFncmFwaCA9IGVsZW1lbnQuY2xvc2VzdCgncCcpOworICAgICAgICAgIGlmICghcGFyYWdyYXBoKSB0aHJvdyBuZXcgRXJyb3IoJ0V4cGVjdGVkIGEgbGluayBpbiBhIHBhcmFncmFwaCcpOworICAgICAgICAgIGNvbnN0IHJlY3RhbmdsZSA9ICh7IHgsIHksIHdpZHRoLCBoZWlnaHQgfTogRE9NUmVjdCkgPT4gKHsgeCwgeSwgd2lkdGgsIGhlaWdodCB9KTsKKyAgICAgICAgICBjb25zdCByYW5nZSA9IGRvY3VtZW50LmNyZWF0ZVJhbmdlKCk7CisgICAgICAgICAgY29uc3Qgd2Fsa2VyID0gZG9jdW1lbnQuY3JlYXRlVHJlZVdhbGtlcihwYXJhZ3JhcGgsIE5vZGVGaWx0ZXIuU0hPV19URVhUKTsKKyAgICAgICAgICBjb25zdCB0ZXh0RnJhZ21lbnRzID0gW107CisgICAgICAgICAgd2hpbGUgKHdhbGtlci5uZXh0Tm9kZSgpKSB7CisgICAgICAgICAgICByYW5nZS5zZWxlY3ROb2RlQ29udGVudHMod2Fsa2VyLmN1cnJlbnROb2RlKTsKKyAgICAgICAgICAgIHRleHRGcmFnbWVudHMucHVzaCguLi5BcnJheS5mcm9tKHJhbmdlLmdldENsaWVudFJlY3RzKCksIHJlY3RhbmdsZSkpOworICAgICAgICAgIH0KKworICAgICAgICAgIGNvbnN0IGxpbmtSZWN0YW5nbGUgPSByZWN0YW5nbGUoZWxlbWVudC5nZXRCb3VuZGluZ0NsaWVudFJlY3QoKSk7CisgICAgICAgICAgY29uc3QgY2VudGVyID0geworICAgICAgICAgICAgeDogbGlua1JlY3RhbmdsZS54ICsgbGlua1JlY3RhbmdsZS53aWR0aCAvIDIsCisgICAgICAgICAgICB5OiBsaW5rUmVjdGFuZ2xlLnkgKyBsaW5rUmVjdGFuZ2xlLmhlaWdodCAvIDIsCisgICAgICAgICAgfTsKKyAgICAgICAgICBjb25zdCBoaXRzID0gWy0xMiwgMCwgMTJdLm1hcCgob2Zmc2V0KSA9PiAoeworICAgICAgICAgICAgb2Zmc2V0LAorICAgICAgICAgICAgaGl0c0xpbms6IGVsZW1lbnQuY29udGFpbnMoZG9jdW1lbnQuZWxlbWVudEZyb21Qb2ludChjZW50ZXIueCwgY2VudGVyLnkgKyBvZmZzZXQpKSwKKyAgICAgICAgICB9KSk7CisgICAgICAgICAgcmV0dXJuIHsKKyAgICAgICAgICAgIHZpZXdwb3J0OiB7IHdpZHRoOiBpbm5lcldpZHRoLCBoZWlnaHQ6IGlubmVySGVpZ2h0LCBkZXZpY2VQaXhlbFJhdGlvIH0sCisgICAgICAgICAgICBmaW5lUG9pbnRlcjogbWF0Y2hNZWRpYSgnKHBvaW50ZXI6IGZpbmUpJykubWF0Y2hlcywKKyAgICAgICAgICAgIGNvYXJzZVBvaW50ZXI6IG1hdGNoTWVkaWEoJyhhbnktcG9pbnRlcjogY29hcnNlKScpLm1hdGNoZXMsCisgICAgICAgICAgICB0ZXh0OiBwYXJhZ3JhcGgudGV4dENvbnRlbnQsCisgICAgICAgICAgICBwYXJhZ3JhcGhGb250OiBnZXRDb21wdXRlZFN0eWxlKHBhcmFncmFwaCkuZm9udCwKKyAgICAgICAgICAgIGxpbmtGb250OiBnZXRDb21wdXRlZFN0eWxlKGVsZW1lbnQpLmZvbnQsCisgICAgICAgICAgICBwYXJhZ3JhcGhSZWN0YW5nbGU6IHJlY3RhbmdsZShwYXJhZ3JhcGguZ2V0Qm91bmRpbmdDbGllbnRSZWN0KCkpLAorICAgICAgICAgICAgdGV4dEZyYWdtZW50czogdGV4dEZyYWdtZW50cy5maWx0ZXIoKHsgd2lkdGgsIGhlaWdodCB9KSA9PiB3aWR0aCA+IDAgJiYgaGVpZ2h0ID4gMCksCisgICAgICAgICAgICBsaW5rUmVjdGFuZ2xlLAorICAgICAgICAgICAgY2VudGVyLAorICAgICAgICAgICAgaGl0cywKKyAgICAgICAgICB9OworICAgICAgICB9KTsKKyAgICAgICAgYXdhaXQgdGVzdEluZm8uYXR0YWNoKCdpbmxpbmUtbGluay1tZWFzdXJlbWVudCcsIHsKKyAgICAgICAgICBib2R5OiBKU09OLnN0cmluZ2lmeShtZWFzdXJlbWVudCwgbnVsbCwgMiksCisgICAgICAgICAgY29udGVudFR5cGU6ICdhcHBsaWNhdGlvbi9qc29uJywKKyAgICAgICAgfSk7CisgICAgICAgIGF3YWl0IHRlc3RJbmZvLmF0dGFjaCgnaW5saW5lLWxpbmstcGFyYWdyYXBoJywgeworICAgICAgICAgIGJvZHk6IGF3YWl0IHBhZ2UubG9jYXRvcigncCcpLmZpbHRlcih7IGhhczogbGluayB9KS5zY3JlZW5zaG90KCksCisgICAgICAgICAgY29udGVudFR5cGU6ICdpbWFnZS9wbmcnLAorICAgICAgICB9KTsKKworICAgICAgICBleHBlY3QobWVhc3VyZW1lbnQudmlld3BvcnQpLnRvRXF1YWwoeyB3aWR0aDogMTI4MCwgaGVpZ2h0OiA4MDAsIGRldmljZVBpeGVsUmF0aW86IDEgfSk7CisgICAgICAgIGV4cGVjdChtZWFzdXJlbWVudC5maW5lUG9pbnRlcikudG9CZSh0cnVlKTsKKyAgICAgICAgZXhwZWN0KG1lYXN1cmVtZW50LmNvYXJzZVBvaW50ZXIpLnRvQmUoZmFsc2UpOworICAgICAgICBleHBlY3QobWVhc3VyZW1lbnQudGV4dEZyYWdtZW50cy5sZW5ndGgpLnRvQmVHcmVhdGVyVGhhbigwKTsKKyAgICAgICAgZXhwZWN0KG1lYXN1cmVtZW50LmhpdHMpLnRvQ29udGFpbkVxdWFsKHsgb2Zmc2V0OiAwLCBoaXRzTGluazogdHJ1ZSB9KTsKKyAgICAgICAgYXdhaXQgUHJvbWlzZS5hbGwoWworICAgICAgICAgIHBhZ2Uud2FpdEZvclVSTCgnKiovZG9jcycsIHsgd2FpdFVudGlsOiAnY29tbWl0JyB9KSwKKyAgICAgICAgICBwYWdlLm1vdXNlLmNsaWNrKG1lYXN1cmVtZW50LmNlbnRlci54LCBtZWFzdXJlbWVudC5jZW50ZXIueSksCisgICAgICAgIF0pOworICAgICAgfSk7CisgICAgfQorCiAgICAgaWYgKHdpZHRoICE9PSA3NjgpIHsKICAgICAgIHRlc3QoJ2V4cGFuZHMgdGhlIG9wdGVkLWluIGxpbmsgd2l0aG91dCBtb3ZpbmcgaXRzIGxpbmUnLCBhc3luYyAoeyBwYWdlIH0pID0+IHsKICAgICAgICAgYXdhaXQgcGFnZS5nb3RvKGAke2ZpeHR1cmVSb3V0ZSgnbGluaycpfSZ0b3VjaFRhcmdldD0xYCk7Cg==' | base64 -d | git apply -
+          test "$(git diff --name-only)" = scripts/browser-fixtures/tests/link-touch-target.playwright.ts
+          mkdir -p "$RUNNER_TEMP/cor-2877-baseline"
+          printf '%s\n' 4949405669b8feff746bb3ace24ce1e86b52065f > "$RUNNER_TEMP/cor-2877-baseline/product-revision.txt"
+          export PLAYWRIGHT_JSON_OUTPUT_FILE="$RUNNER_TEMP/cor-2877-baseline/report.json"
+          bun --bun playwright test --config scripts/browser-fixtures/playwright.config.ts \
+            --project=chromium --workers=1 --reporter=line,json scripts/browser-fixtures/tests/link-touch-target.playwright.ts \
+            --grep 'measures the inline documentation link'
+          jq -e '[..|objects|select(.name? == "inline-link-measurement")]|length == 1' "$PLAYWRIGHT_JSON_OUTPUT_FILE"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: COR-2877-fine-pointer-inline-link-baseline
+          path: ${{ runner.temp }}/cor-2877-baseline
+          if-no-files-found: error
