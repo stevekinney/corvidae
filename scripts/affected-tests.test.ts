@@ -29,6 +29,7 @@ import {
   planInvocations,
   shouldRunIsolatedTests,
   sourceAnalysisCache,
+  touchesChef,
 } from './affected-tests.ts';
 import { computedPathRules } from './computed-path-tests.ts';
 
@@ -753,6 +754,34 @@ describe('invocation plan and manifest', () => {
       extra: [],
     });
     expect(steps.some((step) => step.tasks.includes('test:self:slow'))).toBe(true);
+  });
+
+  test('--isolated-chef adds only the root isolated lane, and only for a change under scripts/chef/', () => {
+    expect(touchesChef(['scripts/chef/landing-comparison.ts'])).toBe(true);
+    expect(touchesChef(['scripts/affected-tests.ts', 'packages/alpha/src/extra.ts'])).toBe(false);
+    const files = {
+      ...baseFiles,
+      'scripts/chef/rule.ts': 'export const rule = 1;\n',
+      'scripts/chef/rule.integration.test.ts': "import { rule } from './rule.ts';\nvoid rule;\n",
+      'scripts/chef/rule.test.ts': "import { rule } from './rule.ts';\nvoid rule;\n",
+    };
+    const steps = planInvocations(select(files, ['scripts/chef/rule.ts']).selection, {
+      isolatedRoot: true,
+    });
+    expect(steps.at(-1)).toEqual({
+      tasks: ['test:self:slow'],
+      filters: ['--filter=//'],
+      narrowed: true,
+      extra: ['--concurrency=1'],
+    });
+    expect(steps.flatMap((step) => step.tasks)).not.toContain('test:slow');
+    const unselected = planInvocations(
+      select(baseFiles, ['packages/alpha/src/extra.ts']).selection,
+      {
+        isolatedRoot: true,
+      },
+    );
+    expect(unselected.flatMap((step) => step.tasks)).not.toContain('test:self:slow');
   });
 
   test('the manifest lists each non-empty workspace relative to where its lane runs', () => {
