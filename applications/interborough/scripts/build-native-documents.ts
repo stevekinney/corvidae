@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 import { routes, velveteenRouteId } from '../src/app/routes.ts';
 import { UNOWNED_DOCUMENT_ROUTE } from '../src/host/native-document-path.ts';
-import { curatedShikiPlugin, wasmPlugin } from './browser-build.ts';
+import { EXPLICIT_CODE_HIGHLIGHTER_CONDITION, wasmPlugin } from './browser-build.ts';
 
 const projectDirectory = fileURLToPath(new URL('..', import.meta.url));
 
@@ -38,8 +38,9 @@ export async function buildNativeDocuments(
       routesDirectory,
       outputDirectory,
       ...options,
-      browserConditions: ['unwasm'],
-      browserPlugins: [wasmPlugin, curatedShikiPlugin],
+      browserConditions: ['unwasm', EXPLICIT_CODE_HIGHLIGHTER_CONDITION],
+      serverConditions: [EXPLICIT_CODE_HIGHLIGHTER_CONDITION],
+      browserPlugins: [wasmPlugin],
     });
   } finally {
     await rm(routesDirectory, { force: true, recursive: true });

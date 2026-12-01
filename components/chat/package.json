@@ -2,6 +2,12 @@
   "name": "@lostgradient/chat",
   "private": true,
   "type": "module",
+  "imports": {
+    "#default-code-highlighter": {
+      "explicit-code-highlighter": "./src/lib/components/chat/explicit-code-highlighter.ts",
+      "default": "./src/lib/components/chat/default-code-highlighter.ts"
+    }
+  },
   "exports": {
     ".": {
       "types": "./.types/src/index.d.ts",

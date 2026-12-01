@@ -43,6 +43,8 @@ export async function buildProduction(options: {
   browserPlugins?: readonly Bun.BunPlugin[];
   /** Extra Bun export conditions for application browser inputs. */
   browserConditions?: readonly string[];
+  /** Extra Bun export conditions for the server graph that renders those routes. */
+  serverConditions?: readonly string[];
   /** Optionally observe the browser and server dependencies before publishing. */
   onBuildMetadata?: (
     metadata: ProductionGraphResult["metadata"],
@@ -96,6 +98,7 @@ export async function buildProduction(options: {
       transportModule,
       browserPlugins: options.browserPlugins,
       browserConditions,
+      serverConditions: [...(options.serverConditions ?? [])],
     });
     await onBuildMetadata?.(result.metadata);
     return await publishProductionGeneration({

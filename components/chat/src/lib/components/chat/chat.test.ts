@@ -678,6 +678,28 @@ describe('Chat — code highlighting', () => {
     expect(highlighted?.textContent).toBe('echo approval');
     expect(highlighted?.querySelectorAll('span[style]').length).toBeGreaterThan(0);
   });
+
+  test('draws code beneath it with the highlighter its consumer configures, not the default', async () => {
+    let conversation = createConversation({ id: 'conversation-configured-highlighter' });
+    conversation = appendActionRequiredMessage(conversation, 'Run the command?');
+    const requested: string[] = [];
+    const codeHighlighter = (code: string, language: string): string => {
+      requested.push(language);
+      return `<pre class="configured"><code>${code}</code></pre>`;
+    };
+
+    const { container } = render(Chat, {
+      props: { id: 'chat-configured-highlighter', conversation, codeHighlighter },
+    });
+
+    await waitFor(() => {
+      expect(
+        container.querySelector('.cinder-approval-card .cinder-code-block__highlighted pre.configured'),
+      ).not.toBeNull();
+    });
+    expect(requested).toEqual(['shell']);
+    expect(container.querySelector('.cinder-approval-card pre.shiki')).toBeNull();
+  });
 });
 
 describe('Chat — message rendering', () => {
