@@ -32,8 +32,7 @@
 
   const count = $derived(GOALS_COPY.attempts(row.made, row.allowed));
   const check = $derived(GOALS_COPY.checkLine(row.check));
-  // What the attempts cost together (COR-2525): the sum of those with a cost, "At least" it when one
-  // has none, and nothing at all for a goal none of whose attempts has one.
+  // The formatter identifies a partial cost and omits it when every attempt is unpriced.
   const cost = $derived(formatAttemptsCost(row.cost));
   // Line two as plain text, for the tooltip that carries it whole when it is cut.
   const lineTwoText = $derived(
@@ -115,6 +114,10 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  .ib-goal-row__line--desktop .ib-goal-row__cost {
+    max-inline-size: 50%;
   }
 
   .ib-goal-row__line--desktop .ib-goal-row__attempts {

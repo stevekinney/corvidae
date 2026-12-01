@@ -796,7 +796,14 @@ test('/runs: a server that stops answering over the list keeps it at full contra
   await resizeAndSettle(page, { width: 1280, height: 900 });
   await page.goto('/runs');
   const main = page.locator('main');
-  await expect(main.locator('li[data-run]').first()).toBeVisible();
+  const rows = main.locator('li[data-run]:visible');
+  const loadMore = main.getByRole('button', { name: 'Load more', exact: true });
+  const visibleRunIds = () =>
+    rows.evaluateAll((items) => items.map((row) => row.getAttribute('data-run')));
+  await expect(rows.first()).toBeVisible();
+  await expect(loadMore).toBeVisible();
+  await expect(loadMore).toBeEnabled();
+  const savedRunIds = await visibleRunIds();
   await expect(headerCreate(page)).not.toHaveAttribute('aria-disabled', 'true');
 
   await page.route(HOST_REQUESTS, (route) => route.abort('connectionrefused'));
@@ -807,17 +814,27 @@ test('/runs: a server that stops answering over the list keeps it at full contra
   await expect(banner).toBeVisible();
   await expect(banner).toContainText('Can’t reach the Interborough server.');
   await expect(headerCreate(page)).toHaveAttribute('aria-disabled', 'true');
-  await expect(main.locator('li[data-run]').first()).toBeVisible();
-  await expect(main.locator('li[data-run]').first()).toHaveCSS('opacity', '1');
+  await expect(loadMore).toBeVisible();
+  await expect(loadMore).toBeDisabled();
+  await expect.poll(visibleRunIds).toEqual(savedRunIds);
+  await expect(rows.first()).toHaveCSS('opacity', '1');
   await expectSegmentCounts(main);
   await captureForDesignReview(page, { route: '/runs', state: 'stale', source: SOURCE });
-  // Reading controls stay live: a segment narrows the list.
-  await main.getByRole('radio', { name: /^Failed\s*,\s*1$/ }).click();
-  await expect(page).toHaveURL(/status=failed/);
+  // The filter can still open while the saved list stays on the same page.
+  const originFilter = filterBar(page).getByRole('button', { name: 'Started by', exact: true });
+  const originChoices = page.getByRole('dialog', { name: 'Started by' });
+  await originFilter.click();
+  await expect(originChoices).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(originChoices).toBeHidden();
 
   await page.unroute(HOST_REQUESTS);
   await expect(banner).toHaveCount(0);
   await expect(headerCreate(page)).not.toHaveAttribute('aria-disabled', 'true');
+  await expect(loadMore).toBeEnabled();
+  await expect.poll(visibleRunIds).toEqual(savedRunIds);
+  await loadMore.click();
+  await expect.poll(() => rows.count()).toBeGreaterThan(savedRunIds.length);
 
   const reason = 'the test took the page’s network away on purpose';
   if (requests > 0) {
