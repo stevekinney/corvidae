@@ -28,6 +28,59 @@ afterEach(() => {
   resetEscapeStack();
 });
 describe('Drawer', () => {
+  const title = createRawSnippet(() => ({
+    render: () => '<span>Event <code>12</code></span>',
+  }));
+
+  test('renders one visible heading with a snippet title and uses its plain text for the name', () => {
+    const { getByRole } = render(Drawer, {
+      props: { open: true, title, titleText: 'Event twelve', children: emptySnippet },
+    });
+    const dialog = getByRole('dialog', { name: 'Event twelve' });
+    expect(dialog.querySelectorAll('h2')).toHaveLength(1);
+    expect(dialog.querySelector('h2.cinder-drawer__title code')?.textContent).toBe('12');
+  });
+
+  test('uses the snippet title’s plain text in the hidden heading with a custom header', () => {
+    const { getByRole } = render(Drawer, {
+      props: {
+        open: true,
+        title,
+        titleText: 'Event 12',
+        header: emptySnippet,
+        children: emptySnippet,
+      },
+    });
+    const dialog = getByRole('dialog', { name: 'Event 12' });
+    expect(dialog.querySelectorAll('h2')).toHaveLength(1);
+    expect(dialog.querySelector('h2.cinder-sr-only')?.textContent).toBe('Event 12');
+    expect(dialog.querySelector('code')).toBeNull();
+  });
+
+  test('uses the snippet title’s plain text in the bottom sheet peek bar', () => {
+    const { container } = render(Drawer, {
+      props: {
+        open: true,
+        placement: 'bottom',
+        detents: ['peek', 'medium'],
+        title,
+        titleText: 'Event 12',
+        children: emptySnippet,
+      },
+    });
+    const peekTitle = container.querySelector('.cinder-drawer__peek-title');
+    expect(peekTitle?.textContent).toBe('Event 12');
+    expect(peekTitle?.querySelector('code')).toBeNull();
+  });
+
+  test('uses the string title as the default heading and dialog name', () => {
+    const { getByRole } = render(Drawer, {
+      props: { open: true, title: 'Event 12', children: emptySnippet },
+    });
+    const dialog = getByRole('dialog', { name: 'Event 12' });
+    expect(dialog.querySelector('h2.cinder-drawer__title')?.innerHTML).toBe('Event 12');
+  });
+
   test('data-testid pass-through reaches the dialog element', () => {
     const { container } = render(Drawer, {
       props: {
