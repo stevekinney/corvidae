@@ -1,11 +1,15 @@
 name: COR-2712 Chromium geometry integration
 on:
   push:
-    branches: [yes-chef/cor-2712-transparent-integration-d938055d7fbb]
+    branches: [yes-chef/cor-2712-open-row-integration-38254177ebdf]
 permissions:
   contents: read
 jobs:
   capture:
+    strategy:
+      fail-fast: false
+      matrix:
+        arm: [candidate, pre-fix-control]
     runs-on: ubuntu-24.04-arm
     container: mcr.microsoft.com/playwright:v1.63.0-jammy
     timeout-minutes: 20
@@ -13,8 +17,9 @@ jobs:
       - run: apt-get update && apt-get install -y --no-install-recommends git unzip make g++ python3
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: d938055d7fbb732fa65a12ab083124d724f93fbe
+          ref: 38254177ebdf244bc955933dbdbceab79d24dfb3
           persist-credentials: false
+          fetch-depth: 2
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
           bun-version-file: package.json
@@ -22,9 +27,16 @@ jobs:
 
       - name: Run the named browser integration
         shell: bash
+        env:
+          ARM: ${{ matrix.arm }}
         run: |
           set -euo pipefail
           git config --global --add safe.directory "$PWD"
-          test "$(git rev-parse HEAD)" = d938055d7fbb732fa65a12ab083124d724f93fbe
+          test "$(git rev-parse HEAD)" = 38254177ebdf244bc955933dbdbceab79d24dfb3
           test -z "$(git status --porcelain)"
+          test "$(git rev-parse HEAD^1)" = d938055d7fbb732fa65a12ab083124d724f93fbe
+          if [[ "$ARM" = pre-fix-control ]]; then
+            git restore --source=d938055d7fbb732fa65a12ab083124d724f93fbe -- testing/testing/src/design-review-geometry-probe.ts testing/testing/src/design-review-geometry.ts
+            test "$(git diff --name-only d938055d7fbb732fa65a12ab083124d724f93fbe)" = testing/testing/src/design-review-geometry-probe.integration.test.ts
+          fi
           bun scripts/bun-test.ts testing/testing/src/design-review-geometry-probe.integration.test.ts
