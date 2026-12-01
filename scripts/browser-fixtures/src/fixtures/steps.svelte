@@ -60,7 +60,7 @@
   }
 
   .unknown-fixtures > div {
-    inline-size: 343px;
+    inline-size: calc(var(--cinder-space-1) * 85.75);
     max-inline-size: 100%;
     min-inline-size: 0;
   }

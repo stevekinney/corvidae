@@ -5,12 +5,10 @@
   "purpose": "Progress indicator for wizards, checklists, and status lists. The skipped state is stepper-only.",
   "tags": ["navigation", "progress"],
   "useWhen": [
-    "Walking the user through a multi-step wizard or checkout flow with strict ordering.",
-    "Showing how far the user has advanced through a known number of stages.",
-    "Showing a first-run checklist whose steps complete in any order, each with its own action, with the checklist variant.",
-    "Reporting the progress of a short job, such as a restart, as a list of what is done, running and waiting, with the status variant.",
-    "Showing an unknown outcome in a checklist or status list with a neutral dashed ring and an accessible `unknownLabel` prefix.",
-    "When the first unfinished step is unknown, the list has no current step or spinner."
+    "Guide a wizard or checkout through ordered stages.",
+    "Show a first-run checklist with independent actions.",
+    "Report a short job’s progress or completion by step.",
+    "Show an unknown status or checklist outcome with a dashed ring and unknownLabel. An unknown first unfinished step stops the spinner."
   ],
   "avoidWhen": [
     { "reason": "Switching between independent peer views with no order — use tabs instead." },
