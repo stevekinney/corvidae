@@ -1,19 +1,19 @@
 {
   "issue": "COR-3008",
   "branch": "codex/cor-3008-denied-refund-receipt",
-  "checkedAt": "6ea0c0909b4cf365aa93bad9308627f3b24ad5fa",
+  "checkedAt": "83bf51f1fe1671ea23e5f7cd2ff5b195e840b383",
   "briefVersion": "cff16dbef63f",
   "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "The named mounted Chat fixture now asserts order 4398, the denied-by-you receipt at 10:40 AM, the entered reason, and the neutral Ban glyph; the shared Chat host regression passes locally."
+      "evidence": "The named mounted Chat fixture now asserts order 4398, the denied-by-you receipt at 10:40 AM, the entered reason, a visible refusal outcome, and the neutral Ban glyph; the shared Chat host regression passes locally."
     },
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "deniedApprovalOutcome states no refund only for the persisted denied issue-refund action; its route unit test rejects generic and approved calls. The shared host regression proves the recorded duration and distinct glyph."
+      "evidence": "deniedApprovalOutcome requires the persisted denied raw issue-refund call and recorded refund prompt; its route unit test rejects generic, approved and promptless calls. The mounted Chat receipt and Cinder decision regressions prove the truthful outcome is visible once, while the shared host regression proves the neutral badge, recorded duration and distinct glyph."
     },
     {
       "id": "AC3",
