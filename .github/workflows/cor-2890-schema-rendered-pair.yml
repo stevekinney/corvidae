@@ -1,0 +1,17 @@
+name: COR-2890 paired schema rendered evidence
+on:
+  push:
+    branches: [yes-chef/cor-2890-schema-rendered-pair-db5a40d3cf]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  render:
+    uses: ./.github/workflows/design-review-capture.yml
+    with:
+      base_ref: f2cfa7796b9ab5d0e64441562513f01638356fa4
+      ref: db5a40d3cf5d550da146e089acccf15a18bcbc9b
+      archived_source: true
+      specification: workflow-detail-states.spec.ts
+      scheme: both
+      data: showcase
