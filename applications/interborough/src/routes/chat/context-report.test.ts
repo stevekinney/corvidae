@@ -1,0 +1,150 @@
+/**
+ * The chat's one context meter (COR-2438, COR-2726): the bar and its breakdown are Chat's
+ * (`ChatContextMeter`); the page gives it the Bureau's report (`bureau.contexts.window`) with each
+ * part named in the page's words, and the words the meter prints. The page's own tests
+ * (`chat-conversation-settings.test.ts`) pin the meter on the real route.
+ */
+import { ChatContextMeter } from '@lostgradient/chat';
+import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
+import { afterEach, describe, expect, test } from 'bun:test';
+
+import { CHAT_COPY } from '../../app/copy/chat.ts';
+import type { ContextWindow } from '../../lib/bureau-client.ts';
+import { CONTEXT_METER_LABELS, contextReportOf } from './context-report.ts';
+
+afterEach(cleanup);
+
+const COPY = CHAT_COPY.contextWindow;
+
+const REPORT: ContextWindow = {
+  maxTokens: 200_000,
+  usedEstimated: 84_000,
+  usedReported: 80_500,
+  categories: [
+    { name: 'system', tokens: 4_000 },
+    { name: 'tools', tokens: 10_000 },
+    { name: 'messages', tokens: 60_000 },
+    { name: 'memory', tokens: 6_000 },
+    { name: 'attachments', tokens: 4_000 },
+  ],
+};
+
+function mount(report: ContextWindow | undefined, failed = false) {
+  return render(ChatContextMeter, {
+    props: {
+      report: report === undefined ? undefined : contextReportOf(report),
+      failed,
+      labels: CONTEXT_METER_LABELS,
+    },
+  });
+}
+
+function trigger(container: HTMLElement): HTMLElement {
+  const found = container.querySelector<HTMLElement>('button.cinder-chat-context-meter');
+  if (found === null) throw new Error('The meter did not render.');
+  return found;
+}
+
+describe('the context report', () => {
+  test('is the Bureau’s estimate over its window, with each part named in the page’s words', () => {
+    expect(contextReportOf(REPORT)).toEqual({
+      usedTokens: 84_000,
+      maxTokens: 200_000,
+      reportedTokens: 80_500,
+      categories: [
+        { id: 'system', label: 'Instructions', tokens: 4_000 },
+        { id: 'tools', label: 'Tools', tokens: 10_000 },
+        { id: 'messages', label: 'Messages', tokens: 60_000 },
+        { id: 'memory', label: 'Memory', tokens: 6_000 },
+        { id: 'attachments', label: 'Attachments', tokens: 4_000 },
+      ],
+    });
+  });
+
+  test('keeps a window the model does not have, and a count the provider has not given, as null', () => {
+    expect(
+      contextReportOf({ ...REPORT, maxTokens: null, usedReported: null }),
+    ).toMatchObject({ maxTokens: null, reportedTokens: null });
+  });
+});
+
+describe('the context meter in the page’s words', () => {
+  test('reads the share of the window as a percentage, and names it in full on its button', () => {
+    const { container } = mount(REPORT);
+
+    expect(container.querySelector('.cinder-chat-context-meter__reading')?.textContent).toBe(
+      '42%',
+    );
+    expect(trigger(container).getAttribute('aria-label')).toBe(
+      COPY.trigger(42, '84,000', '200,000'),
+    );
+  });
+
+  test('says the tokens behind the percentage on focus, never as its reading', async () => {
+    const { container } = mount(REPORT);
+
+    await fireEvent.focus(trigger(container));
+    await waitFor(() => expect(document.body.textContent).toContain('84K of 200K tokens'));
+    expect(
+      container.querySelector('.cinder-chat-context-meter__reading')?.textContent,
+    ).not.toContain('tokens');
+  });
+
+  test('reads the token count, with an empty bar, when the model’s window is not known', () => {
+    const { container } = mount({ ...REPORT, maxTokens: null });
+
+    expect(container.querySelector('.cinder-chat-context-meter__reading')?.textContent).toBe(
+      '84K tokens',
+    );
+    expect(trigger(container).getAttribute('aria-label')).toBe(COPY.trigger(null, '84,000', null));
+  });
+
+  test('opens to what fills the window, one meter for each, in the Bureau’s order', async () => {
+    const { container, findByTestId } = mount(REPORT);
+
+    await fireEvent.click(trigger(container));
+
+    const panel = await findByTestId('context-window');
+    expect(panel.textContent).toContain(COPY.summary('84,000', '200,000'));
+    expect(
+      [...panel.querySelectorAll('[data-category]')].map((row) => row.getAttribute('data-category')),
+    ).toEqual(['system', 'tools', 'messages', 'memory', 'attachments']);
+    expect(
+      [...panel.querySelectorAll('[role="meter"]')].map((meter) => meter.getAttribute('aria-label')),
+    ).toEqual([
+      COPY.category('Instructions', '4,000'),
+      COPY.category('Tools', '10,000'),
+      COPY.category('Messages', '60,000'),
+      COPY.category('Memory', '6,000'),
+      COPY.category('Attachments', '4,000'),
+    ]);
+    expect(panel.textContent).toContain(COPY.reported('80,500'));
+  });
+
+  test('draws its track with the contrast rule, so an empty window still reads as a meter in both themes (18c)', async () => {
+    const css = await Bun.file(
+      new URL(
+        '../../../../../components/chat/src/lib/components/chat/usage/chat-usage.css',
+        import.meta.url,
+      ),
+    ).text();
+    const start = css.indexOf('.cinder-chat-context-meter__bar {');
+    expect(start).toBeGreaterThanOrEqual(0);
+    expect(css.slice(start, css.indexOf('}', start))).toContain(
+      'outline: 1px solid var(--cinder-border-contrast);',
+    );
+    const tokens = await Bun.file(
+      new URL('../../../../../components/cinder/src/styles/tokens-base.css', import.meta.url),
+    ).text();
+    expect(tokens).toContain('--cinder-border-contrast:');
+  });
+
+  test('says the window is unavailable when the report could not be read, and shows nothing while it is being read', () => {
+    const failed = mount(undefined, true);
+    expect(failed.container.textContent).toContain(COPY.unavailable);
+    cleanup();
+
+    const pending = mount(undefined);
+    expect(pending.container.textContent?.trim()).toBe('');
+  });
+});

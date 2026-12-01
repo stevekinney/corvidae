@@ -64,7 +64,9 @@
     approvalPlacementShift,
     Chat,
     CHAT_OVERLAY_INSET_START_PROPERTY,
+    ChatBranchAction,
     ChatComposerSettings,
+    ChatContextMeter,
     ChatMessageAssets,
     ChatQuestion,
     classifyQuestion,
@@ -94,7 +96,7 @@
     type ToolResult,
   } from '@lostgradient/chat';
   import { parseStepRowIdentifier } from '@lostgradient/operative/message-identifiers';
-  import { ChevronDown, CircleHelp, GitBranch, Workflow } from '@lucide/svelte';
+  import { ChevronDown, CircleHelp, Workflow } from '@lucide/svelte';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 
   import { useChatReadiness } from '../../app/chat-readiness.svelte.ts';
@@ -176,7 +178,7 @@
   import { examplePrompts } from './new-chat.ts';
   import { takeFirstMessage } from './new-chat-handoff.ts';
   import AgentSelect from './agent-select.svelte';
-  import ContextMeter from './context-meter.svelte';
+  import { CONTEXT_METER_LABELS, contextReportOf } from './context-report.ts';
   import SettingSelect from './setting-select.svelte';
   import RestartDialog from '../../app/restart/restart-dialog.svelte';
   import { RestartFlow } from '../settings/plugins/restart-flow.svelte.ts';
@@ -3043,7 +3045,13 @@
           {/snippet}
           {#snippet composerActions()}
             {#if !choosing && usesModel}
-              <ContextMeter report={contextWindow.data} failed={contextWindow.isError} />
+              <ChatContextMeter
+                report={contextWindow.data === undefined
+                  ? undefined
+                  : contextReportOf(contextWindow.data)}
+                failed={contextWindow.isError}
+                labels={CONTEXT_METER_LABELS}
+              />
             {/if}
           {/snippet}
           {#snippet messageActions({ message })}
@@ -3061,21 +3069,16 @@
               />
             {/if}
             {#if !readOnly && branchAt !== undefined}
-              <Button
+              <ChatBranchAction
                 data-changes
-                type="button"
-                class="chat-message-action-button"
-                size="xs"
-                variant="ghost"
-                aria-label={message.role === 'user'
+                messageId={branchAt.messageId}
+                label={CHAT_COPY.branch.short}
+                ariaLabel={message.role === 'user'
                   ? CHAT_COPY.branch.before
                   : CHAT_COPY.branch.action}
                 disabled={branching}
-                onclick={() => void branchThrough(branchAt.messageId)}
-              >
-                <GitBranch class="cinder-icon-xs" />
-                {CHAT_COPY.branch.short}
-              </Button>
+                onBranch={(messageId) => void branchThrough(messageId)}
+              />
             {/if}
           {/snippet}
           {#snippet noteAction(note: MessageNoteInfo)}
