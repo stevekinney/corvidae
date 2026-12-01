@@ -103,6 +103,7 @@ export const CONTRACT: Record<string, ComponentContract> = {
       class: { optional: true, type_kind: 'TSStringKeyword', default: L(undefined) },
     },
     snippets: {
+      meta: s0(true),
       children: s0(false),
     },
   },
