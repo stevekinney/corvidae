@@ -147,6 +147,19 @@ async function openFilterMenuOn(page: Page, row: string): Promise<void> {
   await expect(menuRow).toHaveAttribute('aria-expanded', 'true');
 }
 
+/** Opens the Filter menu, where Retrying can be toggled directly. */
+async function openRetryingMenu(page: Page) {
+  const checkbox = page.getByRole('checkbox', { name: 'Retrying' });
+  if (!(await checkbox.isVisible())) {
+    await filterBar(page)
+      .getByRole('button', { name: /^Filter/ })
+      .first()
+      .click();
+  }
+  await expect(checkbox).toBeVisible();
+  return checkbox;
+}
+
 /**
  * The newest first page of the page's read of every run: a page of 100, with no status (the status
  * segments are applied in the browser). The read of the failed tasks that offers step names names
@@ -192,8 +205,8 @@ test.describe('/runs: the Retrying and Failed at step filters (COR-2535)', () =>
     expect(newestRunsRead(requests)).not.toHaveProperty('retrying');
     expect(newestRunsRead(requests)).not.toHaveProperty('failedStep');
 
-    await openFilterMenuOn(page, 'Retrying');
-    await page.getByRole('checkbox', { name: 'Retrying' }).check();
+    const retrying = await openRetryingMenu(page);
+    await retrying.check();
     await expect(page).toHaveURL(/[?&]retrying=true/);
     await expect(listedRuns(page)).toHaveCount(1);
     const row = page.locator('main li[data-run="failure-filters-retrying"]');
@@ -298,8 +311,8 @@ test.describe('/runs: the Retrying and Failed at step filters (COR-2535)', () =>
     await expect.poll(() => newestRunsRead(requests)).toMatchObject({ failedStep: 'charge-card' });
 
     // A run that retries a step has not failed at one: the pair lists nothing.
-    await openFilterMenuOn(page, 'Retrying');
-    await page.getByRole('checkbox', { name: 'Retrying' }).check();
+    const retrying = await openRetryingMenu(page);
+    await retrying.check();
     await expect(page).toHaveURL(/[?&]retrying=true/);
     await expect(page).toHaveURL(/[?&]failedStep=charge-card/);
     await expect(page).toHaveURL(/[?&]status=failed/);
@@ -371,13 +384,15 @@ for (const width of [1280, 375] as const) {
       ready: (target) => openFilterMenuOn(target, 'Failed at step'),
     });
 
-    await openFilterMenuOn(page, 'Retrying');
-    await expect(page.getByRole('checkbox', { name: 'Retrying' })).toBeVisible();
+    await page.locator('.cinder-filter-bar__menu-row', { hasText: 'Failed at step' }).click();
+    await openRetryingMenu(page);
     await captureForDesignReview(page, {
       route: '/runs',
       state: 'filter menu with retrying',
       source: SOURCE,
-      ready: (target) => openFilterMenuOn(target, 'Retrying'),
+      ready: async (target) => {
+        await openRetryingMenu(target);
+      },
     });
   });
 }
