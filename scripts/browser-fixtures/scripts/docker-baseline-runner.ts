@@ -52,7 +52,7 @@ export function dockerfilePath(root = REPOSITORY_ROOT): string {
  * lockfile-native dependencies buildable before the archived `bun install`.
  */
 export function dockerfileWithNativeBuildTools(archivedDockerfile: string): string {
-  return `${archivedDockerfile.trimEnd()}\n\n# Trusted renderer wrapper: native Bun dependencies need these before install.\nUSER root\nRUN apt-get update \\\n+    && apt-get install -y --no-install-recommends build-essential python3 \\\n+    && rm -rf /var/lib/apt/lists/*\n`;
+  return `${archivedDockerfile.trimEnd()}\n\n# Trusted renderer wrapper: native Bun dependencies need these before install.\nUSER root\nRUN apt-get update && apt-get install -y --no-install-recommends build-essential python3 && rm -rf /var/lib/apt/lists/*\n`;
 }
 
 // ---------------------------------------------------------------------------

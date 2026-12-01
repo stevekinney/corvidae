@@ -238,13 +238,8 @@ describe('lockfile pins', () => {
     ].join('\n');
     const renderer = dockerfileWithNativeBuildTools(archived);
 
-    expect(renderer).toStartWith(archived);
-    expect(renderer).toContain('USER root');
-    expect(renderer).toContain(
-      'apt-get install -y --no-install-recommends build-essential python3',
-    );
-    expect(renderer.indexOf('build-essential')).toBeGreaterThan(
-      renderer.indexOf('ENTRYPOINT ["/bin/bash", "-lc"]'),
+    expect(renderer).toBe(
+      `${archived.trimEnd()}\n\n# Trusted renderer wrapper: native Bun dependencies need these before install.\nUSER root\nRUN apt-get update && apt-get install -y --no-install-recommends build-essential python3 && rm -rf /var/lib/apt/lists/*\n`,
     );
   });
 });
