@@ -5,11 +5,13 @@
   "purpose": "Composite root that establishes table semantics, density, and sort context for nested header, body, row, and cell parts.",
   "tags": ["table", "grid"],
   "useWhen": [
-    "Comparing rows of structured records across consistent columns.",
-    "Coordinating column sort state across header cells via the sort prop.",
-    "Fitting a records table to its container, with short columns sized to their content by sizing on their header cells.",
-    "Putting a link or button in a cut cell: its clips keep the touch reach.",
-    "Stacking on a phone from the first server-rendered paint: CSS picks the form, labels come from header cells."
+    "Comparing structured records.",
+    "Coordinating sort state via sort.",
+    "Fitting records tables to containers; size short columns to headers.",
+    "Putting links/buttons in cut cells; clipping preserves touch reach.",
+    "Stacking on first paint; CSS chooses form and header cells provide labels.",
+    "Naming stacked titles with labels via labelStackedTitle (opt-in).",
+    "Selecting stacked cards with a trailing touch target."
   ],
   "avoidWhen": [
     { "reason": "Rendering a responsive card grid — use grid-list instead." },
