@@ -26,6 +26,12 @@
       "title": "Media running to the card's edges",
       "description": "mediaBleed runs the image slot to the card's left, right and top edges, with the card's radius on its top corners. Title and subtitle keep the card's padding.",
       "code": "<script lang=\"ts\">\n  import { GridList } from '@lostgradient/cinder';\n</script>\n\n<GridList minColumnWidth=\"14rem\" aria-label=\"Photos\">\n  <GridList.Item mediaBleed>\n    {#snippet image()}\n      <img src=\"/photos/sunrise.jpg\" alt=\"A sunrise over the harbor\" />\n    {/snippet}\n    {#snippet title()}\n      <strong>Sunrise</strong>\n    {/snippet}\n    {#snippet subtitle()}\n      <span>Taken at 6:12</span>\n    {/snippet}\n  </GridList.Item>\n</GridList>\n"
+    },
+    {
+      "id": "subtitle-lines",
+      "title": "Clamped subtitle",
+      "description": "subtitleLines clamps the subtitle to a set number of lines with an ellipsis, so cards in one row keep one height. The full text stays in the DOM.",
+      "code": "<script lang=\"ts\">\n  import { GridList } from '@lostgradient/cinder';\n</script>\n\n<GridList minColumnWidth=\"12rem\" aria-label=\"Videos\">\n  <GridList.Item subtitleLines={1}>\n    {#snippet title()}\n      <strong>Harbor at dusk</strong>\n    {/snippet}\n    {#snippet subtitle()}\n      <span>Uploaded three days ago by the harbor team</span>\n    {/snippet}\n  </GridList.Item>\n</GridList>\n"
     }
   ]
 }

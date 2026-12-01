@@ -290,6 +290,43 @@ describe('GridListItem media bleed', () => {
   });
 });
 
+describe('GridListItem subtitle clamp', () => {
+  function subtitleOf(container: HTMLElement): HTMLElement {
+    return requiredInstance(container.querySelector('.cinder-grid-list__subtitle'), HTMLElement);
+  }
+
+  test('subtitleLines sets the attribute and the custom property on the subtitle wrapper', () => {
+    const { container } = render(GridListItem, {
+      props: { subtitleLines: 2, subtitle: textSnippet('Uploaded three days ago') },
+    });
+    const subtitle = subtitleOf(container);
+    expect(subtitle.getAttribute('data-cinder-subtitle-lines')).toBe('2');
+    expect(subtitle.style.getPropertyValue('--cinder-grid-list-subtitle-lines')).toBe('2');
+    expect(subtitle.textContent).toContain('Uploaded three days ago');
+  });
+
+  test('with subtitleLines unset neither the attribute nor the property renders', () => {
+    const { container } = render(GridListItem, {
+      props: { subtitle: textSnippet('1,204 views') },
+    });
+    const subtitle = subtitleOf(container);
+    expect(subtitle.hasAttribute('data-cinder-subtitle-lines')).toBe(false);
+    expect(subtitle.style.getPropertyValue('--cinder-grid-list-subtitle-lines')).toBe('');
+  });
+
+  test.each([0, -1, 1.5, Number.NaN])(
+    'subtitleLines %p is not a positive integer: no clamp',
+    (lines) => {
+      const { container } = render(GridListItem, {
+        props: { subtitleLines: lines, subtitle: textSnippet('1,204 views') },
+      });
+      const subtitle = subtitleOf(container);
+      expect(subtitle.hasAttribute('data-cinder-subtitle-lines')).toBe(false);
+      expect(subtitle.style.getPropertyValue('--cinder-grid-list-subtitle-lines')).toBe('');
+    },
+  );
+});
+
 describe('GridListItem selection', () => {
   function checkboxOf(container: HTMLElement, index = 0): HTMLInputElement {
     const boxes = container.querySelectorAll('input[type="checkbox"]');

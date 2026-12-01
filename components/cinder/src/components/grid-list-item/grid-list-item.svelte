@@ -19,6 +19,7 @@
     onSelectedChange,
     highlighted = false,
     mediaBleed = false,
+    subtitleLines,
     image,
     title,
     subtitle,
@@ -47,6 +48,12 @@
   const titleId = `${generatedId}-title`;
   const gridList = getGridListContext();
   const isSelected = $derived(selectable && selected);
+  // A clamp needs a positive whole number of lines; anything else leaves the subtitle unclamped.
+  const clampedLines = $derived(
+    subtitleLines !== undefined && Number.isInteger(subtitleLines) && subtitleLines >= 1
+      ? subtitleLines
+      : undefined,
+  );
 
   // Tell the list while this item is selected, so it can show every checkbox.
   $effect(() => {
@@ -97,7 +104,11 @@
     </div>
   {/if}
   {#if subtitle}
-    <div class="cinder-grid-list__subtitle">
+    <div
+      class="cinder-grid-list__subtitle"
+      data-cinder-subtitle-lines={clampedLines}
+      style:--cinder-grid-list-subtitle-lines={clampedLines}
+    >
       {@render subtitle()}
     </div>
   {/if}

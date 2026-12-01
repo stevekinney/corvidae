@@ -37,6 +37,14 @@ type GridListItemBase = Omit<
    * @default false
    */
   mediaBleed?: boolean;
+  /**
+   * Clamps the `subtitle` to this many lines (a positive integer) and ends it with an ellipsis, so
+   * cards in one row keep one height. Sets `data-cinder-subtitle-lines` and
+   * `--cinder-grid-list-subtitle-lines` on the subtitle wrapper. The full text stays in the DOM,
+   * so assistive technology reads all of it. Unset, or anything but a positive integer, leaves
+   * the subtitle unclamped.
+   */
+  subtitleLines?: number;
   /** Optional image region (avatar, thumbnail). */
   image?: Snippet;
   /** Primary label. Provides the accessible name for the stretched link when `href` is set. */

@@ -79,6 +79,16 @@
     color: var(--cinder-text-muted);
   }
 
+  /* Under `subtitleLines` the subtitle ends in an ellipsis after that many lines. The text stays
+     in the DOM, so assistive technology still reads all of it. */
+  .cinder-grid-list__subtitle[data-cinder-subtitle-lines] {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: var(--cinder-grid-list-subtitle-lines);
+    line-clamp: var(--cinder-grid-list-subtitle-lines);
+    overflow: hidden;
+  }
+
   .cinder-grid-list__meta {
     font-size: var(--cinder-text-sm);
     color: var(--cinder-text-subtle);

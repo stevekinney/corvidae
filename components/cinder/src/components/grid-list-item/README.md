@@ -72,6 +72,25 @@ By default the `image` slot sits inside the card's padding, which makes a card w
 
 `mediaBleed` applies to the `image` slot only. Title, subtitle, meta and actions keep the card's padding, and the focus ring and the stretched-link overlay still cover the whole card.
 
+## Subtitle lines
+
+A subtitle wraps freely, so cards in one row can end up different heights when a subtitle wraps at a narrow width. Pass `subtitleLines` (a positive integer) to clamp the subtitle to that many lines with an ellipsis. It sets `data-cinder-subtitle-lines` and a `--cinder-grid-list-subtitle-lines` custom property on the subtitle wrapper, and the stylesheet clamps with `line-clamp` and `-webkit-line-clamp`.
+
+```svelte
+<script lang="ts">
+  import { GridList } from '@lostgradient/cinder';
+</script>
+
+<GridList aria-label="Videos">
+  <GridList.Item subtitleLines={1}>
+    {#snippet title()}Harbor at dusk{/snippet}
+    {#snippet subtitle()}Uploaded three days ago by the harbor team{/snippet}
+  </GridList.Item>
+</GridList>
+```
+
+The clamp is CSS only: the full text stays in the DOM, so assistive technology reads all of it. Unset, or anything that is not a positive integer, leaves the subtitle unclamped.
+
 ## Interactive content on a linked item
 
 A linked item's title is a stretched link: its `::after` overlay covers the whole card, so a press anywhere on the card follows `href`. Only the `actions` slot and descendants marked with `data-cinder-stretched-link-escape` sit above the overlay and stay clickable.
@@ -108,6 +127,7 @@ The attribute lifts the element above the overlay with `position: relative; z-in
 | `rel` | `string` \| `null` | no | — | `rel` attribute forwarded to the stretched-link anchor; `noopener noreferrer` is merged automatically when `target="_blank"`. |
 | `selectable` | `boolean` | no | `false` | Draws a checkbox in the card's corner, named by the `title`, so the item can be selected. A press on the checkbox toggles selection and never follows `href`. The checkbox shows on hover, on focus, under a coarse pointer, and on every item while any item in the list is selected. |
 | `selected` | `boolean` | no | `false` | Bindable selection state. Applies only when `selectable`. A selected item sets `data-cinder-selected` and draws its outline. |
+| `subtitleLines` | `number` | no | — | Clamps the `subtitle` to this many lines (a positive integer) and ends it with an ellipsis, so cards in one row keep one height. Sets `data-cinder-subtitle-lines` and `--cinder-grid-list-subtitle-lines` on the subtitle wrapper. The full text stays in the DOM, so assistive technology reads all of it. Unset, or anything but a positive integer, leaves the subtitle unclamped. |
 | `actions` | `(opaque)` | no | — | Action buttons. This wrapper is lifted above the stretched-link overlay via `position: relative; z-index: 1` so buttons remain clickable. Not expressible in JSON Schema; see the component types for the signature. |
 | `image` | `(opaque)` | no | — | Optional image region (avatar, thumbnail). Not expressible in JSON Schema; see the component types for the signature. |
 | `meta` | `(opaque)` | no | — | Tertiary metadata (badges, supplementary text). Not expressible in JSON Schema; see the component types for the signature. |
