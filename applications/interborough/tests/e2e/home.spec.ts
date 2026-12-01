@@ -441,7 +441,7 @@ test.describe('Home on the sample world, with something waiting on you', () => {
     // A chat that waits on an approval says what the agent said, and one that waits on a question
     // says the question.
     await expect(rows.nth(0)).toContainText(
-      'I found order 4471 ($42.00). I need your approval to refund it.',
+      'Order 4471 is $42.00, delivered Monday, and the carrier flagged it as damaged. It is inside the 30-day window, so I can refund the full amount to the original card.',
     );
     await expect(rows.nth(0)).toContainText('10:42 AM');
     // The 4472 refund is a chat of its own, done once it was approved at 10:33 AM, so it is the

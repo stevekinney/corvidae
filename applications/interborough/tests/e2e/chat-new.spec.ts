@@ -259,7 +259,7 @@ test.describe('New chat on the sample world (23a, 23b, 23c, 23e, 23g, 23j)', () 
     await expect(refund).toContainText('10:42 AM');
     await expect(refund).toContainText('Waiting on you');
     await expect(refund).toContainText(
-      'I found order 4471 ($42.00). I need your approval to refund it.',
+      'Order 4471 is $42.00, delivered Monday, and the carrier flagged it as damaged. It is inside the 30-day window, so I can refund the full amount to the original card.',
     );
     const release = row('Ship the release notes fix.');
     await expect(release).toContainText('9:46 AM');

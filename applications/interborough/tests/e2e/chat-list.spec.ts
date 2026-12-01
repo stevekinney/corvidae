@@ -104,7 +104,7 @@ test.describe('the chat list on the sample world', () => {
     // Line two is the agent's own last words, which is what it needs from you (16f); a chat that
     // waits on a question says the question instead.
     await expect(refund).toContainText(
-      'I found order 4471 ($42.00). I need your approval to refund it.',
+      'Order 4471 is $42.00, delivered Monday, and the carrier flagged it as damaged. It is inside the 30-day window, so I can refund the full amount to the original card.',
     );
     const release = row(page, 'Ship the release notes fix.');
     await expect(release).toContainText('9:46 AM');
@@ -472,7 +472,9 @@ test.describe('the chat list at other widths', () => {
     await expect(list(page).locator('.cinder-data-list-group__header').first()).toHaveText(
       /^Today, Monday, Nov 2\s*Central time$/,
     );
-    await expect(row(page, 'Refund order 4471')).toContainText(/Tool runner\W+I found order 4471/);
+    await expect(row(page, 'Refund order 4471')).toContainText(
+      /Tool runner\W+Order 4471 is \$42\.00, delivered Monday/,
+    );
     await expect(row(page, 'Ship the release notes fix.')).toContainText(
       /Request human input\W+Which environment should the release go to\?/,
     );
