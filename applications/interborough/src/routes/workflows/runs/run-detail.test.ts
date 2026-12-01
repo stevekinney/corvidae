@@ -597,6 +597,36 @@ describe('a goal’s attempt', () => {
     expect(canceledRail.textContent).not.toContain('aborted');
   });
 
+  test('keeps the activity and session available without showing Input and output on a canceled goal attempt (55g)', async () => {
+    const view = open('/runs/goal-1-a0', {
+      tasks: [
+        taskFixture({
+          id: 'goal-1-a0',
+          contextId: 'goal-1-a0',
+          kind: 'catalog',
+          status: 'canceled',
+          origin: { kind: 'goal', goalRunId: 'goal-1', attemptId: 'goal-1:a0' },
+        }),
+      ],
+      goals: [attempt('aborted')],
+      scopes: BUREAU_ONLY,
+    });
+    stub?.on('bureau.contexts.get', (params) => ({
+      ...contextDetailFixture(String(params['contextId'])),
+      origin: 'goal',
+    }));
+
+    await view.findByRole('heading', { name: 'What happened' });
+    await view.findByRole('link', { name: TASK_COPY.openSession });
+    expect(view.queryByRole('heading', { name: 'Input and output' })).toBeNull();
+    expect(
+      view.getByText('This run was canceled before it finished, so there’s no reply to show.'),
+    ).not.toBeNull();
+    expect(
+      view.getByRole('list', { name: RUN_DETAIL_COPY.happened.listLabel }).textContent,
+    ).toContain('Canceled');
+  });
+
   test('names the goal by its own name in the rail and in Started by, never by its identifier (rows 55f, 55h)', async () => {
     const goalRunId = '16e7c79642a7c4e1-sample-goal-summarize-open-refunds';
     const goal = goalFixture(goalRunId, {

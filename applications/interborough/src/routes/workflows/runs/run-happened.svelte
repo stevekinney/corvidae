@@ -32,12 +32,20 @@
     startedAt: number;
     /** How many elements the run's stream has reported; the thread is read again when it grows. */
     events?: number;
+    /** A recorded run-level explanation for this activity sequence, when one applies. */
+    description?: string | undefined;
   }
 
   /** How long a burst of stream elements waits before the thread is read once for all of them. */
   const EVENT_REREAD_MILLISECONDS = 300;
 
-  let { task, threadId = undefined, startedAt, events = 0 }: RunHappenedProps = $props();
+  let {
+    task,
+    threadId = undefined,
+    startedAt,
+    events = 0,
+    description = undefined,
+  }: RunHappenedProps = $props();
   // A child of another run has a handle for its `contextId`, not a thread: it has none to read.
   const taskThreadId = $derived(threadIdForTask(task, threadId));
   const threadToRead = $derived(taskThreadId === undefined ? task.contextId : taskThreadId);
@@ -103,7 +111,11 @@
   );
 </script>
 
-<Section title={RUN_DETAIL_COPY.happened.heading} data-section="what-happened">
+<Section
+  title={RUN_DETAIL_COPY.happened.heading}
+  description={description ?? ''}
+  data-section="what-happened"
+>
   <ol class="ib-run-happened" aria-label={RUN_DETAIL_COPY.happened.listLabel}>
     {#each entries as entry (entry.key)}
       <li class="ib-run-happened__entry" data-state={entry.state}>
