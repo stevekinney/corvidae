@@ -9,7 +9,8 @@
     "Showing how far the user has advanced through a known number of stages.",
     "Showing a first-run checklist whose steps complete in any order, each with its own action, with the checklist variant.",
     "Reporting the progress of a short job, such as a restart, as a list of what is done, running and waiting, with the status variant.",
-    "Showing an unknown outcome in a checklist or status list with a neutral dashed ring and an accessible unknownLabel prefix. When the first unfinished step is unknown, the list has no current step or spinner."
+    "Showing an unknown outcome in a checklist or status list with a neutral dashed ring and an accessible `unknownLabel` prefix.",
+    "When the first unfinished step is unknown, the list has no current step or spinner."
   ],
   "avoidWhen": [
     { "reason": "Switching between independent peer views with no order — use tabs instead." },
