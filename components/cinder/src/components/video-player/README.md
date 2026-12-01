@@ -43,7 +43,7 @@ The seek slider runs the full width under the video, and the buttons wrap in a r
 | `markers` | { badge: `string`; label: `string`; time: `number` }[] | no | — | Moments drawn as buttons on the seek track once the length is known. Each seeks to its `time`; close markers overlap, and the tab order reaches them in ascending `time`. |
 | `playbackRates` | `number`[] | no | `[0.5,1,1.5,2]` | Rates the playback speed menu offers. |
 | `poster` | `string` | no | — | Image shown before playback starts. |
-| `posterTime` | `number` | no | — | Second of the video to show before playback starts, once its length is known, so the first frame is not blank. It moves only what is shown: `currentTime`, the seek track, and the first play still start from `currentTime`. Ignored when `poster` is set. A negative, `NaN` or infinite value is ignored too: the player does not seek and behaves as if it were unset. A value past the end of the video shows the last frame. |
+| `posterTime` | `number` | no | — | Second of the video to show before playback starts, once its length is known, so the first frame is not blank. It moves only what is shown: `currentTime`, the seek track, and the first play still start from `currentTime`. Ignored when `poster` is set. A negative, `NaN` or infinite value is ignored too: the player does not seek. A value past the end of the video shows the last frame. |
 | `src` | `string` | yes | — | Media source. Only `https:`, `http:`, and `blob:` URLs load; any other scheme renders the unavailable state. |
 | `actions` | `(opaque)` | no | — | Content drawn last in the controls row, given the current position. Not expressible in JSON Schema; see the component types for the signature. |
 

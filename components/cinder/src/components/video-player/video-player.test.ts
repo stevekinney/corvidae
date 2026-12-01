@@ -849,6 +849,22 @@ describe('VideoPlayer posterTime', () => {
       expect(positions).toEqual([8]);
     });
 
+    test('back 5 seconds from the default position stays at the start, in step with the track', async () => {
+      const bound: number[] = [];
+      const { container, getByRole } = render(VideoPlayer, boundProps(bound, 0, { posterTime: 3 }));
+      const media = mediaElement(container);
+      const positions = recordPlayPositions(media);
+      await loadDuration(media, 48, 0);
+      expect(media.currentTime).toBe(3);
+      await fireEvent.click(getByRole('button', { name: 'Back 5 seconds' }));
+      expect(media.currentTime).toBe(0);
+      expect(bound.at(-1)).toBe(0);
+      expect(trackPosition(container)).toBe(0);
+      expect(timeText(container)).toBe('0:00 / 0:48');
+      await fireEvent.click(primaryButton(container));
+      expect(positions).toEqual([0]);
+    });
+
     test('a marker press moves to the marker, and the bound value and track follow', async () => {
       const bound: number[] = [];
       const { container, getByRole } = render(
@@ -866,22 +882,21 @@ describe('VideoPlayer posterTime', () => {
     });
 
     test('writing the bound value moves there, and the track and the element agree', async () => {
-      const { container, rerender } = render(VideoPlayer, {
-        src: SOURCE,
-        label: LABEL,
-        posterTime: 3,
-      });
+      const bound: number[] = [];
+      const { container, rerender } = render(VideoPlayer, boundProps(bound, 0, { posterTime: 3 }));
       const media = mediaElement(container);
       const positions = recordPlayPositions(media);
       await loadDuration(media, 48, 0);
       expect(media.currentTime).toBe(3);
       await rerender({ currentTime: 20 });
       expect(media.currentTime).toBe(20);
+      expect(bound.at(-1)).toBe(20);
       expect(trackPosition(container)).toBeCloseTo(20 / 48);
       expect(timeText(container)).toBe('0:20 / 0:48');
       // Parked no longer: the element's position moves the bound value again.
       media.currentTime = 21;
       await fireEvent(media, new Event('timeupdate'));
+      expect(bound.at(-1)).toBe(21);
       expect(timeText(container)).toBe('0:21 / 0:48');
       await fireEvent.click(primaryButton(container));
       expect(positions).toEqual([21]);
