@@ -1,0 +1,78 @@
+name: COR-2888 paired partial goal captures
+on:
+  push:
+    branches: [yes-chef/cor-2888-goals-pair-8900435d7b]
+permissions:
+  contents: read
+jobs:
+  goals:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arm: baseline
+          - arm: candidate
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.63.0-jammy
+    timeout-minutes: 20
+    steps:
+      - run: apt-get update && apt-get install -y --no-install-recommends git unzip make g++ python3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 8900435d7bc7148fa69f16936778ee0d858d2023
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          test "$(git rev-parse HEAD)" = "$EXPECTED"
+          bun install --frozen-lockfile
+          bunx turbo run metadata
+        env:
+          EXPECTED: 8900435d7bc7148fa69f16936778ee0d858d2023
+      - name: Capture the same seeded partial goal in both revisions
+        env:
+          CONTROL_ARM: ${{ matrix.arm }}
+        run: |
+          spec=applications/interborough/tests/e2e/goals-list-states.spec.ts
+          base=315f42205b90e5df2def0db6b868ec26b8ab9186
+          test "$(git rev-parse HEAD^1)" = "$base"
+          test -z "$(git status --porcelain)"
+          if [[ "$CONTROL_ARM" = baseline ]]; then
+            git diff --name-only -z "$base" HEAD -- . ":(exclude)$spec" | git restore --source="$base" --pathspec-from-file=- --pathspec-file-nul
+            test "$(git diff --name-only "$base")" = "$spec"
+          fi
+          export CAPTURE_DIRECTORY="$RUNNER_TEMP/goal-captures"
+          mkdir -p "$CAPTURE_DIRECTORY"
+          python3 - "$spec" <<'PYTHON'
+          import os, re, sys
+          from pathlib import Path
+          p=Path(sys.argv[1]); text=p.read_text()
+          start=text.index("test('/goals identifies a partial sub-cent subtotal")
+          end=text.index('\n});',start)+4
+          case=text[start:end]
+          expected='Known costs total less than $0.01'
+          assert case.count(expected)==2
+          if os.environ['CONTROL_ARM']=='baseline':
+              case=case.replace(expected,'At least < $0.01')
+          capture='''
+            for (const scheme of ['light', 'dark'] as const) {
+              await page.emulateMedia({ colorScheme: scheme });
+              const stem = process.env.CAPTURE_DIRECTORY + '/' + scheme + '-' + page.viewportSize()?.width;
+              await page.screenshot({path: stem + '.png'});
+              await Bun.write(stem + '.txt', await page.locator('main').ariaSnapshot());
+            }
+          '''
+          case,count=re.subn(r'  await captureForDesignReview\(page, \{[\s\S]*?  \}\);',lambda _:capture,case)
+          assert count==2
+          p.write_text(text[:start]+case+text[end:])
+          PYTHON
+          bun applications/interborough/scripts/run-gated-browser-suite.ts tests/e2e/goals-list-states.spec.ts --grep 'identifies a partial sub-cent subtotal' --reporter=line
+          test "$(find "$CAPTURE_DIRECTORY" -type f | wc -l)" -eq 8
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: cor-2888-goal-${{ matrix.arm }}
+          path: ${{ runner.temp }}/goal-captures
+          if-no-files-found: error
