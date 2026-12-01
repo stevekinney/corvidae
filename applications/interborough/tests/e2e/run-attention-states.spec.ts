@@ -410,7 +410,7 @@ test.describe('/runs: badges and the Needs attention chip (COR-2528)', () => {
           bar.getByRole('button', { name: new RegExp(`^${RUN_ATTENTION_COPY.filter}`) }),
         ).toHaveCount(0);
         await bar.getByRole('button', { name: 'Filter', exact: true }).click();
-        const menu = bar.locator('.cinder-filter-bar__menu');
+        const menu = page.getByRole('dialog', { name: 'Filter', exact: true });
         const attention = menu.getByRole('checkbox', {
           name: new RegExp(`^${RUN_ATTENTION_COPY.filter}(?: \\d+)?$`),
         });
