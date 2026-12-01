@@ -685,6 +685,39 @@ for (const width of REVIEW_STATUS_WIDTHS) {
           state: 'restore question',
           source: SOURCE,
         });
+        let refuse = true;
+        await standIn(page, 'bureau.agents.versions.restore', async (route, call) => {
+          if (!refuse) {
+            await route.fallback();
+            return;
+          }
+          refuse = false;
+          await route.fulfill({
+            json: {
+              jsonrpc: '2.0',
+              id: call.id,
+              error: {
+                code: -32000,
+                message: 'The model is unavailable.',
+                data: { httpStatus: 422, weftCode: 'Unprocessable' },
+              },
+            },
+          });
+        });
+        const dialog = page.getByRole('dialog', { name: 'Restore Version 1?' });
+        const restore = dialog.getByRole('button', { name: 'Restore Version 1' });
+        await restore.click();
+        const failure = dialog.getByRole('alert');
+        await expect(failure).toContainText('Nothing changed; Version 2 is still current.');
+        await expect(restore).toBeEnabled();
+        await captureForDesignReview(page, {
+          route: '/agents/:agent/settings',
+          state: 'restore failure',
+          source: SOURCE,
+        });
+        await restore.click();
+        await expect(dialog).toBeHidden();
+        await expect(versions.locator('[data-revision]')).toHaveCount(3);
       } finally {
         await removeAgent(request, id);
       }

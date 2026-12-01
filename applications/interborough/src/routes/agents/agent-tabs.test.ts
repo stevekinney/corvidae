@@ -707,13 +707,15 @@ describe('the Settings tab', () => {
       },
       withSettings(),
     );
-    const { findByRole, findByText } = mount();
+    const { findByRole } = mount();
 
     await fireEvent.click(await findByRole('button', { name: 'Restore Version 1' }));
     const dialog = await findByRole('dialog', { name: 'Restore Version 1?' });
     await fireEvent.click(within(dialog).getByRole('button', { name: 'Restore Version 1' }));
 
-    await findByText(/The model is gone/, { selector: '[role="alert"] p' });
+    const failure = within(dialog);
+    await failure.findByText(/The model is gone/);
+    expect(failure.getByRole('alert').textContent).toContain('The model is gone.');
   });
 
   test('names a first version and a later save that changed nothing apart', async () => {
