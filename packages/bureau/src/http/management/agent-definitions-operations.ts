@@ -424,6 +424,19 @@ function definitionOf(input: z.infer<typeof definitionInputSchema>): AgentFileDe
 
 const writeResultSchema = z.object({ id: z.string(), hash: z.string() });
 
+const referenceDocumentInputSchema = z
+  .object({
+    path: z.string().min(1),
+    text: z.string(),
+  })
+  .strict()
+  .describe('One UTF-8 reference document staged beside the agent file.');
+
+const referenceDocumentsInput = z
+  .array(referenceDocumentInputSchema)
+  .optional()
+  .describe('UTF-8 reference documents to publish only if this definition write succeeds.');
+
 /** COR-2231 — a duplicate also names what the copy loses; empty for a copy of a file agent. */
 const duplicateResultSchema = writeResultSchema.extend({
   dropped: z.array(z.enum(DROPPED_CODE_AGENT_BEHAVIORS)),
@@ -789,7 +802,14 @@ const addReferenceInput = z.object({
 });
 const addReferenceResultSchema = writeResultSchema.extend({ path: z.string() });
 
-const renameInput = z.object({ id: agentIdentifier, to: agentIdentifier, expectedHash: hash });
+const renameInput = z.object({
+  id: agentIdentifier,
+  to: agentIdentifier,
+  expectedHash: hash,
+  /** The form Save payload, frozen into the durable identifier-change receipt. */
+  definition: definitionInputSchema.optional(),
+  referenceDocuments: referenceDocumentsInput.optional(),
+});
 const renameResultSchema = z.object({
   from: z.string(),
   to: z.string(),
@@ -808,7 +828,7 @@ const agentDefinitionsRenameOperation = defineOperation<
   mcpExposable: false,
   summary: 'Change a saved agent identifier',
   description:
-    'Changes a saved file agent identifier if it still has expectedHash. Schedules, workflow agent references and agent-scoped hooks move with the saved file. Code and plugin agents cannot be changed this way.',
+    'Changes a saved file agent identifier if it still has expectedHash. Supplying definition saves those staged edits and reference documents in the same durable operation. Schedules, workflow agent references and agent-scoped hooks move to the new identifier from the caller perspective; retained schedule chats keep their existing chat. Code and plugin agents cannot be changed this way.',
   destructive: true,
   tags: ['Agents'],
   inputSchema: renameInput,
@@ -821,7 +841,13 @@ const agentDefinitionsRenameOperation = defineOperation<
   invoke: async ({ input, host, principal }) => {
     const definitions = requireWritableAgent(host, principal, input.id);
     try {
-      return await definitions.agents.rename(input.id, input.to, { expectedHash: input.expectedHash });
+      return await definitions.agents.rename(input.id, input.to, {
+        expectedHash: input.expectedHash,
+        ...(input.definition === undefined ? {} : { definition: definitionOf(input.definition) }),
+        ...(input.referenceDocuments === undefined
+          ? {}
+          : { referenceDocuments: input.referenceDocuments }),
+      });
     } catch (error) {
       return faultOf(error, input.id, input.expectedHash);
     }

@@ -27,6 +27,15 @@ describe('bureau.agents.definitions.rename', () => {
       id: 'researcher',
       to: 'investigator',
       expectedHash: served.hashOf('researcher'),
+      definition: {
+        name: 'Investigator',
+        description: null,
+        model: 'test/model',
+        tools: ['lookup-order'],
+        card: [],
+        a2a: false,
+        instructions: 'Investigate carefully.\n',
+      },
     });
 
     expect(renamed.error).toBeUndefined();
@@ -40,7 +49,10 @@ describe('bureau.agents.definitions.rename', () => {
     ).toMatchObject({ data: { weftCode: 'NotFound' } });
     expect(
       (await callAs(served.local, 'bureau.agents.definitions.get', { id: 'investigator' })).result,
-    ).toMatchObject({ id: 'investigator' });
+    ).toMatchObject({
+      id: 'investigator',
+      definition: { name: 'Investigator', instructions: 'Investigate carefully.\n' },
+    });
   });
 
   it('resumes one durable rename after restart without duplicating its agent or losing its live references', async () => {
