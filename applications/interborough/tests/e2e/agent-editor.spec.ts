@@ -33,7 +33,12 @@ import { taskOfSession } from './task-support.ts';
 
 const copy = AGENT_EDITOR_COPY.model;
 const WIDTHS = [375, 1280] as const;
-const PICKER_WIDTHS = [320, 375, 1280, 1920] as const;
+const PICKER_VIEWPORTS = [
+  { width: 320, height: 640 },
+  { width: 375, height: 900 },
+  { width: 1280, height: 900 },
+  { width: 1920, height: 1080 },
+] as const;
 const LONG_SAVED_SOURCE_TOOL = 'e2e-petstore__list-everything-the-petstore-knows-about';
 /** A real `bureau.skills.list` response shape with distinct scoped skill sources. */
 const RELEASE_NOTES_SKILL = RELEASE_NOTES_SKILLS.skills[0];
@@ -192,13 +197,13 @@ for (const width of WIDTHS) {
   });
 }
 
-for (const width of PICKER_WIDTHS) {
-  test(`/agents/new captures the open tool and skill picker at ${width} pixels`, async ({
+for (const viewport of PICKER_VIEWPORTS) {
+  test(`/agents/new captures the open tool and skill picker at ${viewport.width} pixels`, async ({
     page,
     request,
   }) => {
     await answerOperation(page, 'bureau.skills.list', PICKER_SKILLS);
-    await resizeAndSettle(page, { width, height: 900 });
+    await resizeAndSettle(page, viewport);
     await page.goto('/agents/new');
     await expect(page.locator('[data-view="agent-editor"]')).toHaveAttribute('data-state', 'ready');
     const catalog = await readCatalog(request);
@@ -226,20 +231,22 @@ for (const width of PICKER_WIDTHS) {
       );
     }
     await expect(picker.locator('[data-group="skills"]').getByRole('checkbox')).toHaveCount(0);
-    await captureForDesignReview(page, {
-      route: '/agents/new',
-      state: 'tool and skill picker open',
-      source: 'agent-editor.spec.ts',
-      ready: async (current) =>
-        expect(
-          current.getByRole('dialog', { name: AGENT_EDITOR_TOOL_PICKER_COPY.title }),
-        ).toBeVisible(),
-    });
+    if (viewport.width === 375 || viewport.width === 1280) {
+      await captureForDesignReview(page, {
+        route: '/agents/new',
+        state: 'tool and skill picker open',
+        source: 'agent-editor.spec.ts',
+        ready: async (current) =>
+          expect(
+            current.getByRole('dialog', { name: AGENT_EDITOR_TOOL_PICKER_COPY.title }),
+          ).toBeVisible(),
+      });
+    }
   });
 }
 
-for (const width of PICKER_WIDTHS) {
-  test(`/agents/new captures the pending and visible skill picker states at ${width} pixels`, async ({
+for (const viewport of PICKER_VIEWPORTS) {
+  test(`/agents/new captures the pending and visible skill picker states at ${viewport.width} pixels`, async ({
     page,
   }) => {
     const release = Promise.withResolvers<void>();
@@ -252,7 +259,7 @@ for (const width of PICKER_WIDTHS) {
       await route.fulfill({ json: { jsonrpc: '2.0', id: request.id, result: PICKER_SKILLS } });
     });
     try {
-      await resizeAndSettle(page, { width, height: 900 });
+      await resizeAndSettle(page, viewport);
       await page.goto('/agents/new');
       await expect(page.locator('[data-view="agent-editor"]')).toHaveAttribute(
         'data-state',
@@ -272,26 +279,28 @@ for (const width of PICKER_WIDTHS) {
       await expect(placeholders).toHaveCount(3);
       await expectInViewport(placeholders.first());
       await expectInViewport(placeholders.last());
-      await captureForDesignReview(page, {
-        route: '/agents/new',
-        state: 'tool and skill picker loading',
-        source: 'agent-editor.spec.ts',
-        ready: async (current) => {
-          const currentPicker = current.getByRole('dialog', {
-            name: AGENT_EDITOR_TOOL_PICKER_COPY.title,
-          });
-          const currentSearch = currentPicker.getByRole('searchbox', {
-            name: AGENT_EDITOR_TOOL_PICKER_COPY.searchLabel,
-          });
-          const currentPlaceholders = currentPicker.locator(
-            '.cinder-skeleton-list .cinder-skeleton-row',
-          );
-          await expect(currentSearch).toHaveValue('release-notes');
-          await expect(currentPlaceholders).toHaveCount(3);
-          await expectInViewport(currentPlaceholders.first());
-          await expectInViewport(currentPlaceholders.last());
-        },
-      });
+      if (viewport.width === 375 || viewport.width === 1280) {
+        await captureForDesignReview(page, {
+          route: '/agents/new',
+          state: 'tool and skill picker loading',
+          source: 'agent-editor.spec.ts',
+          ready: async (current) => {
+            const currentPicker = current.getByRole('dialog', {
+              name: AGENT_EDITOR_TOOL_PICKER_COPY.title,
+            });
+            const currentSearch = currentPicker.getByRole('searchbox', {
+              name: AGENT_EDITOR_TOOL_PICKER_COPY.searchLabel,
+            });
+            const currentPlaceholders = currentPicker.locator(
+              '.cinder-skeleton-list .cinder-skeleton-row',
+            );
+            await expect(currentSearch).toHaveValue('release-notes');
+            await expect(currentPlaceholders).toHaveCount(3);
+            await expectInViewport(currentPlaceholders.first());
+            await expectInViewport(currentPlaceholders.last());
+          },
+        });
+      }
 
       release.resolve();
       await expect(picker.locator('[data-skill="personal/release-notes"]')).toBeVisible();
@@ -319,19 +328,21 @@ for (const width of PICKER_WIDTHS) {
       expect(
         Math.abs(checkboxBox.y + checkboxBox.height / 2 - (labelBox.y + labelLineHeight / 2)),
       ).toBeLessThanOrEqual(1);
-      await captureForDesignReview(page, {
-        route: '/agents/new',
-        state: 'tool picker saved source',
-        source: 'agent-editor.spec.ts',
-        ready: async (current) => {
-          const currentSavedTools = current
-            .getByRole('dialog', { name: AGENT_EDITOR_TOOL_PICKER_COPY.title })
-            .locator('fieldset[data-group^="saved:"]')
-            .first();
-          await currentSavedTools.scrollIntoViewIfNeeded();
-          await expectInViewport(currentSavedTools.locator('legend'));
-        },
-      });
+      if (viewport.width === 375 || viewport.width === 1280) {
+        await captureForDesignReview(page, {
+          route: '/agents/new',
+          state: 'tool picker saved source',
+          source: 'agent-editor.spec.ts',
+          ready: async (current) => {
+            const currentSavedTools = current
+              .getByRole('dialog', { name: AGENT_EDITOR_TOOL_PICKER_COPY.title })
+              .locator('fieldset[data-group^="saved:"]')
+              .first();
+            await currentSavedTools.scrollIntoViewIfNeeded();
+            await expectInViewport(currentSavedTools.locator('legend'));
+          },
+        });
+      }
 
       const skills = picker.locator('[data-group="skills"]');
       await skills.scrollIntoViewIfNeeded();
@@ -342,18 +353,20 @@ for (const width of PICKER_WIDTHS) {
       await expectInViewport(skills.locator('[data-skill="personal/release-notes"]'));
       await expectInViewport(skills.locator('[data-skill="workspace/writing-style"]'));
       await expect(skills.getByRole('checkbox')).toHaveCount(0);
-      await captureForDesignReview(page, {
-        route: '/agents/new',
-        state: 'tool and skill picker skills visible',
-        source: 'agent-editor.spec.ts',
-        ready: async (current) => {
-          const visibleSkills = current.locator('[data-group="skills"]');
-          await visibleSkills.scrollIntoViewIfNeeded();
-          await expectInViewport(visibleSkills.locator('[data-skill="personal/release-notes"]'));
-          await expectInViewport(visibleSkills.locator('[data-skill="workspace/writing-style"]'));
-          await expect(visibleSkills.getByRole('checkbox')).toHaveCount(0);
-        },
-      });
+      if (viewport.width === 375 || viewport.width === 1280) {
+        await captureForDesignReview(page, {
+          route: '/agents/new',
+          state: 'tool and skill picker skills visible',
+          source: 'agent-editor.spec.ts',
+          ready: async (current) => {
+            const visibleSkills = current.locator('[data-group="skills"]');
+            await visibleSkills.scrollIntoViewIfNeeded();
+            await expectInViewport(visibleSkills.locator('[data-skill="personal/release-notes"]'));
+            await expectInViewport(visibleSkills.locator('[data-skill="workspace/writing-style"]'));
+            await expect(visibleSkills.getByRole('checkbox')).toHaveCount(0);
+          },
+        });
+      }
     } finally {
       release.resolve();
       await page.unroute('**/jsonrpc');
