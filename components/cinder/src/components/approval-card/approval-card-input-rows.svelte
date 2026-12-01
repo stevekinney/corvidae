@@ -58,19 +58,13 @@
 <div class="cinder-approval-card__input">
   <DisclosureTrigger
     class="cinder-approval-card__input-toggle"
-    open={open}
+    {open}
     controls={id}
     onclick={() => (open = !open)}
   >
     <span class="cinder-approval-card__input-word">{label}</span>
   </DisclosureTrigger>
-  <div
-    {id}
-    class="cinder-approval-card__input-list"
-    role="group"
-    aria-label={label}
-    hidden={!open}
-  >
+  <div {id} class="cinder-approval-card__input-list" role="group" aria-label={label} hidden={!open}>
     <DescriptionList items={summaryItems} variant="grid" class="cinder-approval-card__input-rows" />
     {#if restItems.length > 0}
       <DescriptionList

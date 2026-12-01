@@ -150,7 +150,10 @@
 
   /** The registry's readable name for a guardrail identifier. */
   function guardrailName(identifier: string): string {
-    const name = identifier.slice(identifier.indexOf(':') + 1).replaceAll(/[-_]+/g, ' ').trim();
+    const name = identifier
+      .slice(identifier.indexOf(':') + 1)
+      .replaceAll(/[-_]+/g, ' ')
+      .trim();
     return name === '' ? identifier : `${name.charAt(0).toUpperCase()}${name.slice(1)}`;
   }
 

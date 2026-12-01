@@ -1113,9 +1113,12 @@ test.describe('an open chat whose approval is answered in Reviews (18i, 18j)', (
       });
     await expect(
       conversationArea(page)
-        .getByText('Order 4471 is $42.00, delivered Monday, and the carrier flagged it as damaged.', {
-          exact: false,
-        })
+        .getByText(
+          'Order 4471 is $42.00, delivered Monday, and the carrier flagged it as damaged.',
+          {
+            exact: false,
+          },
+        )
         .first(),
     ).toBeInViewport();
     for (const state of ['approved in Reviews', 'running after Reviews']) {

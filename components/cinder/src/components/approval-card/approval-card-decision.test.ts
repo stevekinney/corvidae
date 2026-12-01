@@ -766,9 +766,9 @@ describe('ApprovalCard decision layout: the retained receipt', () => {
     expect(container.querySelector('.cinder-approval-card__row-input')).toBeNull();
     expect(input.querySelectorAll('.cinder-description-list__row').length).toBeGreaterThan(0);
     // The group sits in its disclosure after the facts, not inside the trigger or another box.
-    expect(input.parentElement?.parentElement?.classList.contains('cinder-approval-card--decision')).toBe(
-      true,
-    );
+    expect(
+      input.parentElement?.parentElement?.classList.contains('cinder-approval-card--decision'),
+    ).toBe(true);
     await fireEvent.click(inputToggle);
     expect(inputToggle).toHaveAttribute('aria-expanded', 'true');
     expect(input.hidden).toBe(false);
