@@ -6,7 +6,7 @@ The accordion implementation follows the [WAI-ARIA Accordion pattern](https://ww
 
 ### AccordionItem header button
 
-- Uses a native `<button type="button">` inside an `<h3>` heading element. The heading level communicates the item's place in the page outline; consumers who nest accordions inside other heading contexts should note this and adjust via CSS if the heading level needs to change semantically (a future prop can address this).
+- Uses a native `<button type="button">` inside a heading element. Set `headingLevel` on the accordion to place item headings within the page outline. The group defaults to level 3, and an item can override its inherited level with its own `headingLevel`.
 - `aria-expanded="true|false"` — reflects whether the associated panel is currently visible. Screen readers announce "expanded" or "collapsed" alongside the button label.
 - `aria-controls="<generated-panel-id>"` — links the header button to its controlled panel by ID, allowing assistive technologies to navigate directly to the panel content. `AccordionItem` always emits this attribute because the panel shell remains in the DOM with a stable, generated ID. While collapsed, the panel shell is marked `hidden` and its children are not rendered, so the content stays out of the accessibility tree until expansion.
 - `id="<generated-header-id>"` — provides a stable ID for the header button itself. DOM IDs are generated per component instance, not derived from the public `id` prop, so the same item `id` can safely appear in separate accordions.

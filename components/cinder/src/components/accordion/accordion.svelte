@@ -10,6 +10,7 @@
 
   let {
     multiple = false,
+    headingLevel = 3,
     expandedIds = $bindable([]),
     class: className,
     children,
@@ -34,6 +35,9 @@
   }
 
   setAccordionContext({
+    get headingLevel() {
+      return headingLevel;
+    },
     get expandedIds() {
       return expandedIds;
     },

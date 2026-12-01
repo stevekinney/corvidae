@@ -5,9 +5,11 @@ import { createRawSnippet, mount, unmount } from 'svelte';
 import { readComponentVariables } from '@lostgradient/component-tooling/scripts/lib/metadata-files.ts';
 import { requiredInstance, setupHappyDom } from '@lostgradient/testing';
 
+import type { AccordionItemProps } from './accordion-item.types.ts';
+
 setupHappyDom();
 
-const { render, fireEvent } = await import('@testing-library/svelte');
+const { render, fireEvent, within } = await import('@testing-library/svelte');
 const { default: Accordion } = await import('../accordion/accordion.svelte');
 const { default: AccordionItem } = await import('./accordion-item.svelte');
 const accordionItemVariables = readComponentVariables('accordion-item');
@@ -23,16 +25,18 @@ function textSnippet(text: string) {
   }));
 }
 
-/**
- * Render a single AccordionItem inside an Accordion so the Svelte context is
- * established before AccordionItem calls `getAccordionContext`.
- *
- * `createRawSnippet` render must return a single-root element; we use a
- * wrapper div and mount AccordionItem into it via Svelte's `mount`.
- *
- * Returns the @testing-library/svelte container (the Accordion root div),
- * which includes the rendered AccordionItem in its subtree.
- */
+function itemsSnippet(...items: AccordionItemProps[]) {
+  return createRawSnippet(() => ({
+    render: () => '<div class="item-wrapper"></div>',
+    setup: (node: Element) => {
+      const instances = items.map((props) => mount(AccordionItem, { target: node, props }));
+      return () => {
+        for (const instance of instances) unmount(instance);
+      };
+    },
+  }));
+}
+
 function renderItem(options: {
   id: string;
   title: string;
@@ -66,24 +70,13 @@ function renderItem(options: {
         expandedIds = value;
         onExpandedChange?.(value);
       },
-      children: createRawSnippet(() => ({
-        render: () => `<div class="item-wrapper"></div>`,
-        setup: (node: Element) => {
-          const instance = mount(AccordionItem, {
-            target: node,
-            props: {
-              id,
-              title,
-              disabled,
-              ...(style ? { style } : {}),
-              children: textSnippet(content),
-            },
-          });
-          return () => {
-            unmount(instance);
-          };
-        },
-      })),
+      children: itemsSnippet({
+        id,
+        title,
+        disabled,
+        ...(style ? { style } : {}),
+        children: textSnippet(content),
+      }),
     },
   });
 }
@@ -109,6 +102,67 @@ test('throws if rendered outside an Accordion', () => {
 });
 
 describe('AccordionItem', () => {
+  test('the default level 3 heading contains a named button that toggles its panel', async () => {
+    const { getByRole, queryByText } = render(Accordion, {
+      props: {
+        expandedIds: [],
+        children: itemsSnippet({
+          id: 'overview',
+          title: 'Overview',
+          children: textSnippet('Details'),
+        }),
+      },
+    });
+
+    const heading = getByRole('heading', { level: 3, name: 'Overview' });
+    expect(heading.localName).toBe('h3');
+    const button = within(heading).getByRole('button', { name: 'Overview' });
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+    expect(queryByText('Details')).toBeNull();
+
+    await fireEvent.click(button);
+    expect(button.getAttribute('aria-expanded')).toBe('true');
+    expect(queryByText('Details')).not.toBeNull();
+
+    await fireEvent.click(button);
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+    expect(queryByText('Details')).toBeNull();
+  });
+
+  test('an item can override the group heading level independently of its sibling', () => {
+    const { getByRole, getByText } = render(Accordion, {
+      props: {
+        headingLevel: 4,
+        multiple: true,
+        expandedIds: ['inherited', 'overridden'],
+        children: itemsSnippet(
+          {
+            id: 'overridden',
+            title: 'Overridden',
+            headingLevel: 5,
+            children: textSnippet('Override panel'),
+          },
+          { id: 'inherited', title: 'Inherited', children: textSnippet('Inherited panel') },
+        ),
+      },
+    });
+
+    const inheritedHeading = getByRole('heading', { level: 4, name: 'Inherited' });
+    const overriddenHeading = getByRole('heading', { level: 5, name: 'Overridden' });
+    expect(inheritedHeading.localName).toBe('h4');
+    expect(overriddenHeading.localName).toBe('h5');
+
+    const inheritedButton = within(inheritedHeading).getByRole('button', { name: 'Inherited' });
+    const overriddenButton = within(overriddenHeading).getByRole('button', { name: 'Overridden' });
+    const inheritedPanel = getByText('Inherited panel').closest('.cinder-accordion-item__panel');
+    const overriddenPanel = getByText('Override panel').closest('.cinder-accordion-item__panel');
+    if (!inheritedPanel?.id || !overriddenPanel?.id) {
+      throw new Error('Both accordion panels must have IDs');
+    }
+    expect(inheritedButton.getAttribute('aria-controls')).toBe(inheritedPanel.id);
+    expect(overriddenButton.getAttribute('aria-controls')).toBe(overriddenPanel.id);
+  });
+
   test('header button has aria-expanded="false" and a stable panel reference when id is not in expandedIds', () => {
     const { container } = renderItem({
       id: 'item-a',
