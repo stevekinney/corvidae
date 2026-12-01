@@ -70,6 +70,7 @@
     > .cinder-segmented-control-container
     .cinder-segmented-control {
     flex-wrap: wrap;
+    max-inline-size: 100%;
   }
 
   .cinder-filter-bar:not([data-cinder-measured])
