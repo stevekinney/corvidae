@@ -1,0 +1,26 @@
+@layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
+@layer cinder.components {
+  /* The header's rows are the host's column (a list pane's header), so the wrapper adds no box of
+   * its own: the title row, then the search and the status segments, each starting on one edge. */
+  .cinder-chat-conversation-list-header {
+    display: contents;
+  }
+
+  /* The way back out of a view sits above the title, its chevron lined up with the title's start. */
+  .cinder-chat-conversation-list-header__before {
+    display: flex;
+    margin-inline-start: calc(-1 * var(--cinder-space-2));
+  }
+
+  /* The title row is measured for the width the segments need. */
+  .cinder-chat-conversation-list-header__title {
+    min-inline-size: 0;
+  }
+
+  /* The compact action's touch area extends below the title line. Keep it clear of phone search. */
+  @media (max-width: 639.98px) and (any-pointer: coarse) {
+    .cinder-chat-conversation-list-header__title:has(+ .cinder-chat-conversation-list-header__search) {
+      padding-block-end: var(--cinder-space-1);
+    }
+  }
+}

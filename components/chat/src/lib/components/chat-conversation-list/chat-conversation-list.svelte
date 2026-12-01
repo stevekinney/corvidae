@@ -11,6 +11,7 @@
 <script lang="ts">
   import { LoadMore, StatusDot } from '@lostgradient/cinder';
   import { classNames } from '../../utilities/class-names.ts';
+  import ChatConversationListStacked from './chat-conversation-list-stacked.svelte';
   import type { ChatConversationListProps } from './chat-conversation-list.types.ts';
   import { conversationSummaryTimestamp } from './conversation-summary.ts';
 
@@ -26,13 +27,27 @@
     loading = false,
     buttonLabel,
     onError,
+    presentation = 'compact',
+    order = 'recent',
+    groupBy,
+    formatTime,
+    showAgent,
+    titleLines,
+    status,
+    loadingLabel,
+    failure,
+    empty,
+    entry,
+    endOfListMessage,
     ...rest
   }: ChatConversationListProps = $props();
 
   const sortedConversations = $derived.by(() =>
-    conversations
-      .slice()
-      .sort((a, b) => conversationSummaryTimestamp(b) - conversationSummaryTimestamp(a)),
+    order === 'given'
+      ? conversations.slice()
+      : conversations
+          .slice()
+          .sort((a, b) => conversationSummaryTimestamp(b) - conversationSummaryTimestamp(a)),
   );
 
   function preview(summary: (typeof sortedConversations)[number]): string {
@@ -96,6 +111,37 @@
   {/if}
 {/snippet}
 
+{#if presentation === 'stacked'}
+  <!-- The host draws the landmark and scrolls the list, so this is a plain block. -->
+  <div
+    {...rest}
+    class={classNames('cinder-chat-conversation-list', 'cinder-chat-conversation-list--stacked', className)}
+    data-cinder-conversation-list-stacked=""
+  >
+    <ChatConversationListStacked
+      conversations={sortedConversations}
+      {activeConversationId}
+      ariaLabel={resolvedAriaLabel ?? 'Conversations'}
+      {emptyText}
+      {onSelectConversation}
+      {onLoadMore}
+      {hasMore}
+      {loading}
+      {buttonLabel}
+      {onError}
+      {endOfListMessage}
+      {groupBy}
+      {formatTime}
+      {showAgent}
+      {titleLines}
+      {status}
+      {loadingLabel}
+      {failure}
+      {empty}
+      {entry}
+    />
+  </div>
+{:else}
 <nav
   bind:this={listElement}
   {...rest}
@@ -141,3 +187,4 @@
     <LoadMore {onLoadMore} {hasMore} {loading} root={listElement} {...loadMoreOptions} />
   {/if}
 </nav>
+{/if}
