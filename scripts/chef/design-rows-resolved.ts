@@ -48,6 +48,9 @@ export const STATE_KINDS = [
 
 export type StateKind = (typeof STATE_KINDS)[number];
 
+const REQUIRED_ROUTE_STATE_KINDS = ['loading', 'empty', 'error', 'many'] as const;
+type RequiredRouteStateKind = (typeof REQUIRED_ROUTE_STATE_KINDS)[number];
+
 /** One named physical viewport a state must prove before its broad review can begin. */
 export interface ViewportWitnessProfile {
   readonly name: string;
@@ -88,7 +91,7 @@ export type ResolvedState = {
   readonly state: string;
 } & (
   | { readonly kind: Exclude<StateKind, 'many'>; readonly witness: ViewportWitness }
-  | { readonly kind: 'many'; readonly witness?: ViewportWitness }
+  | { readonly kind: 'many'; readonly witness?: never }
 );
 
 export interface ResolvedRow {
@@ -121,7 +124,7 @@ export interface ResolvedRows {
   /** Why a required state does not apply to a declared route. */
   readonly waivers?: readonly {
     readonly route: string;
-    readonly kind: StateKind;
+    readonly kind: RequiredRouteStateKind;
     readonly reason: string;
   }[];
 }
@@ -190,8 +193,9 @@ function stateProblems(
       if (!nonEmpty(state['state'])) problems.push(`${label} needs a state name`);
       if (!(STATE_KINDS as readonly unknown[]).includes(state['kind']))
         problems.push(`${label} kind must be one of ${STATE_KINDS.join(', ')}`);
-      if (state['kind'] !== 'many' || state['witness'] !== undefined)
-        problems.push(...witnessProblems(label, state['witness']));
+      if (state['kind'] !== 'many') problems.push(...witnessProblems(label, state['witness']));
+      else if (Object.hasOwn(state, 'witness'))
+        problems.push(`${label} must omit its viewport witness for kind many`);
     }
   }
   return problems;
@@ -347,11 +351,12 @@ function routeProblems(
   kindsByRoute: ReadonlyMap<string, Set<unknown>>,
   waivers: unknown,
 ): string[] {
-  const missing = new Map<string, Set<string>>();
+  const missing = new Map<string, Set<RequiredRouteStateKind>>();
   for (const [route, kinds] of kindsByRoute) {
-    const required = ['loading', 'empty', 'error'];
-    if (kinds.has('empty')) required.push('many');
-    missing.set(route, new Set(required.filter((kind) => !kinds.has(kind))));
+    const missingKinds = REQUIRED_ROUTE_STATE_KINDS.filter(
+      (kind) => !kinds.has(kind) && (kind !== 'many' || kinds.has('empty')),
+    );
+    missing.set(route, new Set(missingKinds));
   }
   const problems: string[] = [];
   if (waivers !== undefined && !Array.isArray(waivers)) problems.push('waivers must be an array');
@@ -368,10 +373,12 @@ function routeProblems(
         : `waiver ${index + 1}`;
     const missingKinds = typeof route === 'string' ? missing.get(route) : undefined;
     const knownKind = STATE_KINDS.find((candidate) => candidate === kind);
+    const requiredKind = REQUIRED_ROUTE_STATE_KINDS.find((candidate) => candidate === kind);
     if (missingKinds === undefined) problems.push(`${label} names an undeclared route`);
     if (knownKind === undefined) problems.push(`${label} names an unknown state kind`);
+    else if (requiredKind === undefined) problems.push(`${label} names a non-required state kind`);
     if (!nonEmpty(reason)) problems.push(`${label} needs a reason`);
-    else if (knownKind !== undefined) missingKinds?.delete(knownKind);
+    else if (requiredKind !== undefined) missingKinds?.delete(requiredKind);
   }
   for (const [route, kinds] of missing)
     for (const kind of kinds) problems.push(`route ${route} is missing state kind ${kind}`);

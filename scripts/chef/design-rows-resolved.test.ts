@@ -83,6 +83,18 @@ describe('validateResolved', () => {
     expect(DEFAULT_WIDTHS[0]).toBe(1920);
   });
 
+  test('rejects a valid viewport witness attached to many', () => {
+    const base = resolved();
+    const witness = state('/runs', '100 runs', 'ready').witness;
+    const rows = base.rows.map((row) => ({
+      ...row,
+      states: row.states.map((entry) => (entry.kind === 'many' ? { ...entry, witness } : entry)),
+    }));
+    expect(validateResolved({ ...base, rows }, expected)).toEqual([
+      'row 11a state 3 must omit its viewport witness for kind many',
+    ]);
+  });
+
   test.each(['loading', 'empty', 'error', 'many'] as const)(
     'requires %s across rows for a listing route',
     (missingKind) => {
@@ -115,6 +127,17 @@ describe('validateResolved', () => {
     );
     expect(problems.join('\n')).toContain(problem);
   });
+
+  test.each(['ready', 'first-run', 'forbidden', 'other'])(
+    'rejects a waiver for non-required kind %s in an otherwise valid file',
+    (kind) => {
+      const base = resolved();
+      const waiver = { route: '/runs', kind, reason: 'This state does not apply.' };
+      expect(
+        validateResolved({ ...base, waivers: [...(base.waivers ?? []), waiver] }, expected),
+      ).toEqual([`waiver for route /runs, kind ${kind} names a non-required state kind`]);
+    },
+  );
 
   test('refuses a file that is not an object of the right issue and version', () => {
     expect(validateResolved('nope', expected)).toEqual(['rows.resolved.json is not an object']);

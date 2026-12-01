@@ -47,49 +47,62 @@ const CRITIQUE_SCHEMA = {
           states: {
             type: 'array',
             items: {
-              type: 'object',
-              properties: {
-                route: { type: 'string' },
-                state: { type: 'string' },
-                kind: {
-                  type: 'string',
-                  enum: [
-                    'ready',
-                    'loading',
-                    'empty',
-                    'many',
-                    'first-run',
-                    'error',
-                    'forbidden',
-                    'other',
-                  ],
-                },
-                witness: {
+              anyOf: [
+                {
                   type: 'object',
                   properties: {
-                    specification: { type: 'string' },
-                    title: { type: 'string' },
-                    world: { type: 'string' },
-                    profiles: {
-                      type: 'array',
-                      items: {
-                        type: 'object',
-                        properties: {
-                          name: { type: 'string' },
-                          width: { type: 'integer' },
-                          theme: { type: 'string', enum: ['light', 'dark'] },
-                          targets: { type: 'array', items: { type: 'string' } },
-                          visible: { type: 'string' },
-                          scrolling: { type: 'string', enum: ['none', 'outlet'] },
+                    route: { type: 'string' },
+                    state: { type: 'string' },
+                    kind: {
+                      type: 'string',
+                      enum: [
+                        'ready',
+                        'loading',
+                        'empty',
+                        'first-run',
+                        'error',
+                        'forbidden',
+                        'other',
+                      ],
+                    },
+                    witness: {
+                      type: 'object',
+                      properties: {
+                        specification: { type: 'string' },
+                        title: { type: 'string' },
+                        world: { type: 'string' },
+                        profiles: {
+                          type: 'array',
+                          items: {
+                            type: 'object',
+                            properties: {
+                              name: { type: 'string' },
+                              width: { type: 'integer' },
+                              theme: { type: 'string', enum: ['light', 'dark'] },
+                              targets: { type: 'array', items: { type: 'string' } },
+                              visible: { type: 'string' },
+                              scrolling: { type: 'string', enum: ['none', 'outlet'] },
+                            },
+                            required: ['name', 'width', 'theme', 'targets', 'visible', 'scrolling'],
+                          },
                         },
-                        required: ['name', 'width', 'theme', 'targets', 'visible', 'scrolling'],
                       },
+                      required: ['specification', 'title', 'world', 'profiles'],
                     },
                   },
-                  required: ['specification', 'title', 'world', 'profiles'],
+                  required: ['route', 'state', 'kind', 'witness'],
                 },
-              },
-              required: ['route', 'state', 'kind'],
+                {
+                  type: 'object',
+                  properties: {
+                    route: { type: 'string' },
+                    state: { type: 'string' },
+                    kind: { type: 'string', enum: ['many'] },
+                  },
+                  required: ['route', 'state', 'kind'],
+                  additionalProperties: false,
+                },
+              ],
             },
           },
           widths: { type: 'array', items: { type: 'integer' } },
