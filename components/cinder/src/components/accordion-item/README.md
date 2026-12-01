@@ -8,6 +8,8 @@ A single expandable panel inside an `Accordion`. Reads the accordion context to 
 
 `AccordionItem` throws if used outside an `Accordion` — the context lookup is required.
 
+Use the optional `meta` snippet for status and count badges beside the required string `title`. The trigger's accessible name includes the title followed by the metadata text. Keep interactive actions outside the trigger, such as in the expanded panel.
+
 ## Props
 
 <!-- generated:props:start -->
@@ -20,6 +22,7 @@ A single expandable panel inside an `Accordion`. Reads the accordion context to 
 | `style` | `string` | no | — | Inline style string applied to the `.cinder-accordion-item` root. |
 | `title` | `string` | yes | — | Visible header label for the item. |
 | `children` | `(opaque)` | yes | — | Panel content rendered when the item is expanded. Not expressible in JSON Schema; see the component types for the signature. |
+| `meta` | `(opaque)` | no | — | Optional non-interactive content rendered after the title in the trigger. Not expressible in JSON Schema; see the component types for the signature. |
 
 <!-- generated:props:end -->
 
