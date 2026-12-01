@@ -2,9 +2,9 @@
   /**
    * One result on `/checks`, as the status-first two-line row every list shares (Cinder's
    * `StackedListItem`): the outcome's status word leads in its fixed column, then the check in words
-   * (two lines at most, the whole name as its tooltip) and the time it was decided on line one, and
-   * line two says what kind of result it is, which agent it judged, a scorer's score and the check's
-   * version (`checkLineTwo`). The whole row is one link, to the goal when it has one and to the run
+   * (two lines at most, the whole name as its tooltip) and the time it was decided at the trailing
+   * edge. The second line says what kind of result it is, which agent it judged, a scorer's score
+   * and the check's version (`checkLineTwo`). The whole row links to the goal when it has one and to the run
    * otherwise; the document router follows its link. The outcome is said once,
    * by the `StatusDot` alone; no badge, tint or second word repeats it, and no raw id is shown.
    */
@@ -43,22 +43,15 @@
 >
   {#snippet status()}<StatusDot {word} />{/snippet}
   {#snippet title()}
-    <span class="ib-checks-row__heading">
-      <span class="ib-checks-row__name">{name}</span>
-      <time class="ib-checks-row__time" datetime={row.timestamp}>{clockTime(at, zone)}</time>
-    </span>
+    <span class="ib-checks-row__name">{name}</span>
+  {/snippet}
+  {#snippet time()}
+    <time class="ib-checks-row__time" datetime={row.timestamp}>{clockTime(at, zone)}</time>
   {/snippet}
   {#snippet meta()}{lineTwo}{/snippet}
 </StackedListItem>
 
 <style>
-  .ib-checks-row__heading {
-    display: inline-flex;
-    align-items: baseline;
-    gap: var(--cinder-space-3);
-    max-inline-size: 100%;
-  }
-
   .ib-checks-row__name {
     display: -webkit-box;
     -webkit-box-orient: vertical;
@@ -67,14 +60,5 @@
     min-inline-size: 0;
     overflow: hidden;
     overflow-wrap: anywhere;
-  }
-
-  .ib-checks-row__time {
-    flex: none;
-    color: var(--cinder-text-subtle);
-    font-size: var(--cinder-text-xs);
-    font-weight: normal;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
   }
 </style>
