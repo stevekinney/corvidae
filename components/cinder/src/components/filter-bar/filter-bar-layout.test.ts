@@ -131,7 +131,7 @@ afterAll(() => {
   if (ownRect) Object.defineProperty(Element.prototype, 'getBoundingClientRect', ownRect);
 });
 
-const { cleanup, render } = await import('@testing-library/svelte');
+const { cleanup, fireEvent, render } = await import('@testing-library/svelte');
 const { flushSync } = await import('svelte');
 const { default: FilterBar } = await import('./filter-bar.svelte');
 const { declarationsFor } = await import('@lostgradient/component-tooling/test/css.ts');
@@ -421,6 +421,33 @@ describe('FilterBar layout by its measured width', () => {
     ).toEqual(['Workflow']);
   });
 
+  test('a folded toggle stays available to uncheck while the medium menu is open', async () => {
+    setViewport(768);
+    needs = { wide: 1100, medium: 657, 'medium:1': 596, narrow: 300 };
+    const changes: string[] = [];
+    const { container, rerender } = render(FilterBar, {
+      segments: SEGMENTS,
+      segmentsLabel: 'Status',
+      facets: [{ type: 'toggle', key: 'missed', label: 'Missed runs' }, ...FACETS],
+      foldOrder: ['missed'],
+      onFacetChange: (_key: string, value: string) => changes.push(value),
+    });
+    setBarWidth(644);
+    expect(layoutOf(container)).toBe('medium');
+    await fireEvent.click(container.querySelector('.cinder-filter-bar__menu-button')!);
+    const checkbox = document.querySelector<HTMLInputElement>(
+      '.cinder-filter-bar__menu input[type="checkbox"]',
+    )!;
+    await fireEvent.click(checkbox);
+    expect(changes).toEqual(['true']);
+    await rerender({ appliedFilters: [{ key: 'missed', value: 'true', label: 'Missed runs' }] });
+    expect(layoutOf(container)).toBe('medium');
+    expect(checkbox.isConnected).toBe(true);
+    expect(checkbox.checked).toBe(true);
+    await fireEvent.click(checkbox);
+    expect(changes).toEqual(['true', '']);
+  });
+
   test('a tablet bar folds to narrow only once every unapplied chip is in the menu', () => {
     setViewport(768);
     needs = { wide: 1100, medium: 700, 'medium:1': 680, 'medium:2': 660, narrow: 300 };
@@ -476,4 +503,19 @@ describe('FilterBar first paint (COR-2772)', () => {
     expect(field.get('flex')).toBe('1 1 11rem');
     expect(field.get('min-inline-size')).toBe('0');
   });
+});
+
+test('the menu remove button shares the chip hit area only under a coarse pointer', () => {
+  const css = readFileSync(new URL('./filter-bar.css', import.meta.url), 'utf8');
+  const selector = '.cinder-filter-bar__chip-remove';
+  const withoutCoarseRules = css.replace(
+    /@media \(any-pointer: coarse\) \{(?:[^{}]|\{[^{}]*\})*\}/g,
+    '',
+  );
+  const hitArea = declarationsFor(css, `${selector}::before`);
+  expect(hitArea.get('content')).toBe("''");
+  expect(hitArea.get('position')).toBe('absolute');
+  expect(hitArea.get('inset-block')).toContain('var(--cinder-touch-target-min)');
+  expect(declarationsFor(withoutCoarseRules, `${selector}::before`).size).toBe(0);
+  expect(declarationsFor(withoutCoarseRules, `button${selector}::before`).size).toBe(0);
 });

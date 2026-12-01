@@ -10,6 +10,10 @@
 
   const choiceContainment =
     new URLSearchParams(globalThis.location.search).get('choice-containment') === '1';
+  const menuRows = new URLSearchParams(globalThis.location.search).has('menuRows');
+  const menuRowsDefaultOrder = new URLSearchParams(globalThis.location.search).has(
+    'menuRowsDefaultOrder',
+  );
   const appliedFirst = new URLSearchParams(globalThis.location.search).has('appliedFirst');
 
   const segments = [
@@ -142,6 +146,42 @@
   ];
   let wideApplied = $state<AppliedFilter[]>(appliedFirstInitial());
   let columnApplied = $state<AppliedFilter[]>(appliedFirstInitial());
+  const missedRuns = { type: 'toggle', key: 'missed', label: 'Missed runs' } as const;
+  const narrowMenuFacets = (control: CustomFacet['control']): FacetDefinition[] => [
+    {
+      type: 'choice',
+      key: 'status',
+      label: 'Status',
+      multiple: false,
+      options: [{ value: 'failed', label: 'Failed' }],
+    },
+    {
+      type: 'choice',
+      key: 'type',
+      label: 'Type',
+      options: [{ value: 'scheduled', label: 'Scheduled' }],
+    },
+    {
+      type: 'select',
+      key: 'region',
+      label: 'Region',
+      options: [{ value: 'west', label: 'West' }],
+    },
+    missedRuns,
+    { type: 'custom', key: 'workflowId', label: 'Workflow ID', control },
+  ];
+  let narrowMenuApplied = $state<AppliedFilter[]>([
+    { key: 'workflowId', value: 'daily-report', label: 'Workflow ID' },
+    { key: 'status', value: 'failed', label: 'Status' },
+    { key: 'updated', value: 'Last 24 hours', label: 'Updated' },
+    { key: 'region', value: 'west', label: 'Region' },
+    { key: 'missed', value: 'true', label: 'Missed runs' },
+  ]);
+  const mediumMenuFacets = [...facets, missedRuns];
+  let mediumMenuApplied = $state<AppliedFilter[]>([
+    { key: 'startedBy', value: 'chats', label: 'Started by' },
+    { key: 'agent', value: 'tool-runner', label: 'Agent' },
+  ]);
 </script>
 
 {#snippet wideWorkflowId(control: {
@@ -160,7 +200,56 @@
   <WorkflowIdControl {...control} testId="applied-first-column-workflow-id" />
 {/snippet}
 
-{#if !appliedFirst}
+{#snippet menuWorkflowId(control: {
+  value: string;
+  onValueChange: (value: string) => void;
+  disabled: boolean;
+})}
+  <WorkflowIdControl {...control} testId="menu-rows-workflow-id" />
+{/snippet}
+
+{#if menuRows}
+  {@const narrowFacets = narrowMenuFacets(menuWorkflowId)}
+  <FilterBar
+    aria-label="Narrow menu rows"
+    layout="narrow"
+    facets={narrowFacets}
+    appliedPlacement={menuRowsDefaultOrder ? 'trailing' : 'leading'}
+    appliedFilters={narrowMenuApplied}
+    onFilterRemove={(key) =>
+      (narrowMenuApplied = narrowMenuApplied.filter((filter) => filter.key !== key))}
+    onFacetChange={(key, value) =>
+      (narrowMenuApplied = withFilter(
+        narrowMenuApplied,
+        narrowFacets,
+        key,
+        value === '' ? [] : [value],
+      ))}
+    onFacetValuesChange={(key, values) =>
+      (narrowMenuApplied = withFilter(narrowMenuApplied, narrowFacets, key, values))}
+  />
+
+  <div class="filter-bar-fold-order-layout filter-bar-menu-rows-column margin-block-start-8">
+    <FilterBar
+      aria-label="Medium menu rows"
+      {segments}
+      segmentsLabel="Status"
+      facets={mediumMenuFacets}
+      foldOrder={['missed', 'agent', 'startedBy']}
+      searchPlaceholder="Search runs"
+      appliedFilters={mediumMenuApplied}
+      onFilterRemove={(key) =>
+        (mediumMenuApplied = mediumMenuApplied.filter((filter) => filter.key !== key))}
+      onFacetChange={(key, value) =>
+        (mediumMenuApplied = withFilter(
+          mediumMenuApplied,
+          mediumMenuFacets,
+          key,
+          value === '' ? [] : [value],
+        ))}
+    />
+  </div>
+{:else if !appliedFirst}
   <FilterBar
     aria-label="Workflow filters"
     {segments}
@@ -324,6 +413,10 @@
 
   .filter-bar-search-folded-layout {
     inline-size: 880px;
+  }
+
+  .filter-bar-menu-rows-column {
+    max-inline-size: 100%;
   }
 
   .filter-bar-fold-order-layout {

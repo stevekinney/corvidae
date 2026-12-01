@@ -7,7 +7,26 @@
     { id: 'review', label: 'Review', description: 'Review your choices', href: '#review' },
   ];
 
-  const showUnknown = new URLSearchParams(globalThis.location.search).has('unknown');
+  const parameters = new URLSearchParams(globalThis.location.search);
+  const showUnknown = parameters.has('unknown');
+  const showWrapped = parameters.has('wrapped');
+  const rolloutSteps: StepItem[] = [
+    { id: 'plan', label: 'Plan' },
+    { id: 'prepare', label: 'Prepare' },
+    {
+      id: 'ramp',
+      label: 'Ramp traffic in stages',
+      description: 'Increase traffic in small batches to limit impact.',
+    },
+    {
+      id: 'watch',
+      label: 'Watch the rollout closely',
+      description: 'Check error rates and latency as more users join.',
+    },
+    { id: 'promote', label: 'Promote' },
+    { id: 'finish', label: 'Finish' },
+  ];
+  const interactiveRolloutSteps = rolloutSteps.map((step) => ({ ...step, href: `#${step.id}` }));
   const saved: StepItem = { id: 'saved', label: 'Saved your choice', done: true };
   const submitted: StepItem = { id: 'submitted', label: 'Sent request', done: true };
   const confirmation: StepItem = { id: 'confirmation', label: 'Confirm outcome' };
@@ -15,9 +34,21 @@
   const refresh: StepItem = { id: 'refresh', label: 'Refresh results' };
 </script>
 
-<div class="steps-fixture">
-  <Steps {steps} currentStep={0} label="Checkout progress" />
-</div>
+{#if showWrapped}
+  <div class="wrapped-steps-fixture">
+    <Steps
+      steps={interactiveRolloutSteps}
+      orientation="horizontal"
+      currentStep={2}
+      label="Interactive rollout"
+    />
+    <Steps steps={rolloutSteps} orientation="horizontal" currentStep={2} label="Rollout progress" />
+  </div>
+{:else}
+  <div class="steps-fixture">
+    <Steps {steps} currentStep={0} label="Checkout progress" />
+  </div>
+{/if}
 
 {#if showUnknown}
   <section class="unknown-fixtures" aria-label="Unknown step examples">
@@ -52,6 +83,12 @@
 {/snippet}
 
 <style>
+  .wrapped-steps-fixture {
+    display: grid;
+    gap: var(--cinder-space-6);
+    inline-size: min(calc(var(--cinder-space-6) * 22.5), 100%);
+  }
+
   .unknown-fixtures {
     display: flex;
     flex-wrap: wrap;

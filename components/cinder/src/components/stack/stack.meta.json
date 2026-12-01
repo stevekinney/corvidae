@@ -6,7 +6,8 @@
   "tags": ["layout", "stack", "flex"],
   "useWhen": [
     "Arranging related controls, form rows, or panel sections along one axis.",
-    "You need lightweight spacing and alignment without two-dimensional grid placement."
+    "You need lightweight spacing and alignment without two-dimensional grid placement.",
+    "Use rhythm=\"page\" to lay out page blocks so a Section takes its step from the Stack."
   ],
   "avoidWhen": [{ "reason": "You need explicit rows and columns — use grid." }],
   "related": ["grid"]
