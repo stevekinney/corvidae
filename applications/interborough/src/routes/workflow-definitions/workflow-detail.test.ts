@@ -31,6 +31,7 @@ import {
   type World,
 } from '../../lib/workflow-world.test-support.ts';
 import RouteOutletHarness from './area-harness.test-harness.svelte';
+import { WORKFLOW_OVERVIEW_COPY } from './workflow-overview-copy.ts';
 
 let stub: WorkflowStub | undefined;
 
@@ -178,12 +179,12 @@ describe('a code-defined type', () => {
     expect(root.querySelector('pre')).toBeNull();
     expect(
       within(root).getByRole('button', {
-        name: WORKFLOW_COPY.page.viewSchemaLabel(WORKFLOW_COPY.page.overview.inputLabel),
+        name: WORKFLOW_OVERVIEW_COPY.viewSchemaLabel(WORKFLOW_COPY.page.overview.inputLabel),
       }),
     ).toBeTruthy();
     expect(
       within(root).getByRole('button', {
-        name: WORKFLOW_COPY.page.viewSchemaLabel(WORKFLOW_COPY.page.overview.outputLabel),
+        name: WORKFLOW_OVERVIEW_COPY.viewSchemaLabel(WORKFLOW_COPY.page.overview.outputLabel),
       }),
     ).toBeTruthy();
     const definition = testId(root, 'workflow-definition');
@@ -200,18 +201,18 @@ describe('a code-defined type', () => {
       [WORKFLOW_COPY.page.overview.outputLabel, 'shipped'],
     ] as const) {
       const trigger = within(root).getByRole('button', {
-        name: WORKFLOW_COPY.page.viewSchemaLabel(label),
+        name: WORKFLOW_OVERVIEW_COPY.viewSchemaLabel(label),
       });
       await fireEvent.click(trigger);
       const dialog = await view.findByRole('dialog', {
-        name: WORKFLOW_COPY.page.schemaDialogTitle(label),
+        name: WORKFLOW_OVERVIEW_COPY.schemaDialogTitle(label),
       });
       expect(dialog.textContent).toContain(`"${property}"`);
       // The native dialog's cancel event is the platform event Escape sends to this overlay.
       await fireEvent(dialog, new window.Event('cancel', { cancelable: true }));
       await waitFor(() =>
         expect(
-          view.queryByRole('dialog', { name: WORKFLOW_COPY.page.schemaDialogTitle(label) })
+          view.queryByRole('dialog', { name: WORKFLOW_OVERVIEW_COPY.schemaDialogTitle(label) })
             ?.outerHTML ?? null,
         ).toBeNull(),
       );

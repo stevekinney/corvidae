@@ -24,6 +24,7 @@
   import { formatRelativeTime } from '../../lib/format/index.ts';
   import { router, scheduleDetailPath } from '../../lib/router.svelte.ts';
   import { stepRows, type WorkflowStepSource } from './workflow-page-presentation.ts';
+  import { WORKFLOW_OVERVIEW_COPY } from './workflow-overview-copy.ts';
   import WorkflowDetails from './workflow-details.svelte';
   import WorkflowSteps from './workflow-steps.svelte';
   import {
@@ -120,7 +121,7 @@
           <Button
             size="sm"
             variant="secondary"
-            aria-label={copy.page.viewSchemaLabel(label)}
+            aria-label={WORKFLOW_OVERVIEW_COPY.viewSchemaLabel(label)}
             onclick={(event) => showSchema(label, schema, event)}>{copy.page.schemaRawLabel}</Button
           >
         {/snippet}
@@ -204,7 +205,7 @@
 {#if selectedSchema !== null}
   <Modal
     bind:open={schemaDialogOpen}
-    title={copy.page.schemaDialogTitle(selectedSchema.label)}
+    title={WORKFLOW_OVERVIEW_COPY.schemaDialogTitle(selectedSchema.label)}
     triggerRef={selectedSchema.trigger}
   >
     <div data-testid="workflow-schema-dialog-code">
@@ -212,7 +213,7 @@
         code={schemaDialogCode}
         language="json"
         copyable
-        copyLabel={copy.page.copySchemaLabel(selectedSchema.label)}
+        copyLabel={WORKFLOW_OVERVIEW_COPY.copySchemaLabel(selectedSchema.label)}
         lineNumbers
         wrap
       />

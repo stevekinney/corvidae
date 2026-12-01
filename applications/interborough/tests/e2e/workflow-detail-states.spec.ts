@@ -7,6 +7,7 @@ import { readSampleWorldRecords } from '../../fixtures/sample-world-records.ts';
 import { designReviewCaptureDirectory } from '../../scripts/environment-configuration.ts';
 import { TASK_COPY } from '../../src/app/copy/tasks.ts';
 import { WORKFLOW_COPY } from '../../src/app/copy/workflows.ts';
+import { WORKFLOW_OVERVIEW_COPY } from '../../src/routes/workflow-definitions/workflow-overview-copy.ts';
 import { assertedWidths } from './asserted-widths.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
@@ -162,11 +163,11 @@ for (const width of WIDTHS) {
           WORKFLOW_COPY.page.overview.outputLabel,
         ]) {
           const trigger = root.getByRole('button', {
-            name: WORKFLOW_COPY.page.viewSchemaLabel(label),
+            name: WORKFLOW_OVERVIEW_COPY.viewSchemaLabel(label),
           });
           await trigger.click();
           const dialog = page.getByRole('dialog', {
-            name: WORKFLOW_COPY.page.schemaDialogTitle(label),
+            name: WORKFLOW_OVERVIEW_COPY.schemaDialogTitle(label),
           });
           await expect(dialog).toBeVisible();
           await expect(dialog.getByTestId('workflow-schema-dialog-code')).toBeVisible();
