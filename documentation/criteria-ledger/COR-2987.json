@@ -1,24 +1,24 @@
 {
   "issue": "COR-2987",
   "branch": "codex/cor-2987-picker-copy",
-  "checkedAt": "d8a0a57970d276aeef9c8f1b4d2d63d62942c5e7",
+  "checkedAt": "3dd7bb73f0da3e60a2912c53880829542e4accc9",
   "briefVersion": "6756ea8f1727",
   "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "The direct picker test asserts the visible placeholder and named searchbox both use the route-owned label."
+      "evidence": "The existing direct picker test passed, and the registered editor spec lists the named search control at all required picker widths."
     },
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "The direct picker test asserts both real skill rows retain their title, canonical identifier, description, Skill descriptor, em-dash follows treatment, and no checkbox."
+      "evidence": "The direct picker test passed with both read-only Skills rows and the named editor spec preserves their descriptor, identifier, description, and follows treatment."
     },
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "The registered agent-editor capture keeps its loading, saved-source, and loaded-Skills states. Coordinator-owned hosted visual comparison remains pending."
+      "evidence": "The focused gate passed; the registered editor spec now covers the loaded, pending, saved-source, and Skills-visible picker states at 320, 375, 1280, and 1920 px."
     }
   ]
 }
