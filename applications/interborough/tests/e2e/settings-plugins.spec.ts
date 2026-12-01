@@ -997,3 +997,57 @@ test.describe('Settings › Plugins', () => {
     await captureAtEveryWidth(page, 'problems');
   });
 });
+
+test('COR-2877 measures the real Plugins help link and its painted neighbors', async ({ page }) => {
+  await resizeAndSettle(page, { width: 1280, height: 900 });
+  await page.goto(`${E2E_SHOWCASE_URL}${ROUTE}`);
+  const link = page.getByRole('link', { name: PLUGINS_COPY.listHeader.howToAdd });
+  await expect(link).toBeVisible();
+  await expect(link).toHaveAttribute('href', PLUGINS_COPY.listHeader.howToAddHref);
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  const geometry = await link.evaluate((element) => {
+    const rectangle = (box: DOMRect) => ({
+      x: box.x,
+      y: box.y,
+      width: box.width,
+      height: box.height,
+    });
+    const rect = element.getBoundingClientRect();
+    const x = rect.x + rect.width / 2;
+    const y = rect.y + rect.height / 2;
+    const heading = element.parentElement?.querySelector('h2');
+    const row = document.querySelector('[data-plugin-row]');
+    if (!heading || !row) throw new Error('Expected the Plugins heading and first plugin row');
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    const headingBox = heading.getBoundingClientRect();
+    const firstRowBox = row.getBoundingClientRect();
+    return {
+      width: innerWidth,
+      fine: matchMedia('(pointer: fine)').matches,
+      link: rectangle(rect),
+      text: Array.from(range.getClientRects(), rectangle),
+      heading: rectangle(headingBox),
+      firstRow: rectangle(firstRowBox),
+      hits: [-12, 0, 12].map((offset) =>
+        element.contains(document.elementFromPoint(x, y + offset)),
+      ),
+      headingOwnsCenter: heading.contains(
+        document.elementFromPoint(
+          headingBox.x + headingBox.width / 2,
+          headingBox.y + headingBox.height / 2,
+        ),
+      ),
+      rowOwnsCenter: row.contains(
+        document.elementFromPoint(
+          firstRowBox.x + firstRowBox.width / 2,
+          firstRowBox.y + firstRowBox.height / 2,
+        ),
+      ),
+    };
+  });
+  expect(geometry.width).toBe(1280);
+  expect(geometry.fine).toBe(true);
+  expect(geometry.hits[1]).toBe(true);
+  console.log('COR-2877 Pins ' + JSON.stringify(geometry));
+});
