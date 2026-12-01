@@ -11,6 +11,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { spawnWithHangGuard } from '../testing/testing/src/hang-guard.ts';
+import { registrySmokeRuntimeOf } from './registry-smoke-runtime.ts';
 
 const repositoryRoot = join(import.meta.dir, '..');
 const packageName = '@lostgradient/workerd-testing';
@@ -45,7 +46,11 @@ function consumer(entry: string): string {
 
 async function runSmoke(root: string): Promise<number> {
   const child = spawnWithHangGuard(
-    ['bash', '-c', `smoke_runtime=bun\n${smokeEval ?? ''}\n${smoke ?? 'exit 99'}`],
+    [
+      'bash',
+      '-c',
+      `smoke_runtime=${registrySmokeRuntimeOf(repositoryRoot, packageName)}\n${smokeEval ?? ''}\n${smoke ?? 'exit 99'}`,
+    ],
     {
       cwd: root,
       stdout: 'pipe',
@@ -133,7 +138,7 @@ fi
       cwd: root,
       stdout: 'pipe',
       stderr: 'pipe',
-      env: { ...process.env, PATH: `${bin}:${process.env['PATH']}`, package: 'x@1.0.0' },
+      env: { ...process.env, PATH: `${bin}:${process.env['PATH'] ?? ''}`, package: 'x@1.0.0' },
     },
   );
   const [, , exitCode] = await Promise.all([

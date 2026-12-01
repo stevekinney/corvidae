@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { workspaceParentDirectories } from './workspace-directories.ts';
 
@@ -50,7 +51,8 @@ export function registrySmokeRuntimeOf(root: string, name: string): RegistrySmok
   return registrySmokeRuntime(match.manifest);
 }
 
-if (import.meta.main) {
+// The release workflow runs this file under Node, so the entry check must not depend on Bun.
+if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [root, name] = process.argv.slice(2);
   if (!root || !name) throw new Error('Usage: registry-smoke-runtime.ts <root> <name>');
   console.log(registrySmokeRuntimeOf(root, name));
