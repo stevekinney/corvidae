@@ -1,0 +1,111 @@
+name: COR-2878 and COR-2879 pinned pre-edit measurements
+on:
+  push:
+    branches: [yes-chef/cor-2878-2879-preedit-315f42205b]
+permissions:
+  contents: read
+jobs:
+  measurements:
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.63.0-jammy
+    timeout-minutes: 20
+    steps:
+      - run: apt-get update && apt-get install -y --no-install-recommends git unzip make g++ python3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 315f42205b90e5df2def0db6b868ec26b8ab9186
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          test "$(git rev-parse HEAD)" = "$EXPECTED"
+          bun install --frozen-lockfile
+          bunx turbo run metadata
+        env:
+          EXPECTED: 315f42205b90e5df2def0db6b868ec26b8ab9186
+      - name: Measure the existing schedule and run fixtures
+        run: |
+          cat >> applications/interborough/tests/e2e/schedules-detail.spec.ts <<'TYPESCRIPT'
+
+          test('/schedules/:schedule measure Daily summary date and duration before COR-2878 edits', async ({ page }) => {
+            await resizeAndSettle(page, { width: 1280, height: 1000 });
+            await openSchedule(page, 'Daily summary');
+            const list = runsList(page);
+            const upcoming = list.locator('li[data-cinder-tone="pending"]');
+            const past = list.locator('li[data-cinder-kind="run"]');
+            await expect(upcoming).toHaveCount(3);
+            await expect(past).toHaveCount(1);
+            await expect(past.getByRole('link')).toHaveAttribute('href', /\/runs\/.+/);
+            await expect(list.getByRole('button', { name: /^Skip / })).toHaveCount(3);
+            const subjects = ['Thu Nov 5, 3:00 AM', 'Wed Nov 4, 3:00 AM', 'Thu Oct 29, 4:00 AM', '14 s'];
+            for (const subject of subjects) await expect(list.getByText(subject, {exact: true})).toBeVisible();
+            const measurements = await list.evaluate((root, texts) => {
+              const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+              const matches: Record<string, {left: number; center: number; width: number}> = {};
+              for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+                const body = node.textContent ?? '';
+                const text = body.trim();
+                if (!texts.includes(text) || matches[text]) continue;
+                const range = document.createRange();
+                const start = body.indexOf(text);
+                range.setStart(node, start);
+                range.setEnd(node, start + text.length);
+                const rect = range.getBoundingClientRect();
+                matches[text] = {left: rect.left, center: rect.top + rect.height / 2, width: rect.width};
+              }
+              return matches;
+            }, subjects);
+            expect(Object.keys(measurements).sort()).toEqual([...subjects].sort());
+            for (const measurement of Object.values(measurements)) expect(measurement.width).toBeGreaterThan(0);
+            console.log('COR-2878_PINNED_MEASUREMENTS ' + JSON.stringify(measurements));
+          });
+          TYPESCRIPT
+          cat >> applications/interborough/tests/e2e/run-failure-explanation.spec.ts <<'TYPESCRIPT'
+
+          for (const width of [1920, 375]) {
+            test.describe(`/workflows/:workflow/runs/:run pinned COR-2879 measure at ${width}px`, () => {
+              test.use({hasTouch: width === 375, isMobile: width === 375});
+              test('measures the action text against the first painted failure summary line', async ({page}) => {
+                const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
+                await page.clock.setFixedTime(SAMPLE_NOW_MILLISECONDS);
+                await resizeAndSettle(page, {width, height: 900});
+                await page.goto(`/workflows/${encodeURIComponent(world.workflows.releaseNotes)}/runs/${encodeURIComponent(world.runs.failed)}`);
+                const card = page.getByTestId('run-step-failure');
+                const button = card.getByRole('button', {name: 'Open step 2', exact: true});
+                const summary = card.locator('[data-explanation="summary"]');
+                await expect(summary).toContainText('GitHub returned HTTP 503');
+                await expect(button).toBeVisible();
+                await button.scrollIntoViewIfNeeded();
+                await button.focus();
+                await expect(button).toBeFocused();
+                const facts = await card.evaluate((root) => {
+                  const firstText = (element: Element) => {
+                    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+                    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+                      if (!node.textContent?.trim()) continue;
+                      const range = document.createRange();
+                      range.selectNodeContents(node);
+                      const rect = [...range.getClientRects()].find((box) => box.width > 0 && box.height > 0);
+                      if (rect) return rect.left;
+                    }
+                    throw new Error('Visible text missing in ' + element.tagName);
+                  };
+                  const button = root.querySelector('button');
+                  const summary = root.querySelector('[data-explanation="summary"]');
+                  if (!button || !summary) throw new Error('Failure action or summary is missing');
+                  const style = getComputedStyle(button);
+                  const box = button.getBoundingClientRect();
+                  const centerX = box.x + box.width / 2;
+                  const centerY = box.y + box.height / 2;
+                  const hits = (offsetX: number, offsetY: number) => button.contains(document.elementFromPoint(centerX + offsetX, centerY + offsetY));
+                  return {actionLeft: firstText(button), summaryLeft: firstText(summary), width: box.width, height: box.height, coarse: matchMedia('(any-pointer: coarse)').matches, hits: [[-21.5,0],[21.5,0],[0,-21.5],[0,21.5]].map(([x,y]) => hits(x!,y!)), outline: style.outline, shadow: style.boxShadow};
+                });
+                expect(Number.isFinite(facts.summaryLeft) && Number.isFinite(facts.actionLeft)).toBe(true);
+                console.log('COR-2879_PINNED_MEASUREMENTS ' + JSON.stringify({width,...facts}));
+              });
+            });
+          }
+          TYPESCRIPT
+          bun applications/interborough/scripts/run-gated-browser-suite.ts tests/e2e/schedules-detail.spec.ts tests/e2e/run-failure-explanation.spec.ts --grep 'measure Daily summary|measures the action text' --reporter=line
