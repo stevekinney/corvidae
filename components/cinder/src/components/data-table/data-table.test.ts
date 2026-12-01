@@ -1418,6 +1418,13 @@ describe('DataTable — cells, row messages, groups and footer', () => {
     );
   });
 
+  test('a framed table insets a group label to the edge its header and first cells use', () => {
+    const css = readFileSync(new URL('./data-table.css', import.meta.url), 'utf8');
+    expect(css).toMatch(
+      /\.cinder-table:not\(\[data-cinder-frameless\]\) \.cinder-data-table__group-cell\s*\{[^}]*padding-inline-start: var\(--cinder-space-4\)/s,
+    );
+  });
+
   test('a row message is its own full-width row under the row it belongs to', () => {
     const { container } = render(SnippetsFixture, {
       columns: toolColumns,
