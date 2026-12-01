@@ -72,6 +72,9 @@
     onCancel: () => void;
     /** Asks to delete the agent. Only an agent that exists has the control. */
     onDelete: () => void;
+    /** Opens the saved identifier change confirmation. This only stages a new id. */
+    onChangeId?: (() => void) | undefined;
+    pendingIdentifier?: string | undefined;
     /** The catalog is being read again after the model field's Try again (row 42v). */
     retryingModels?: boolean;
     /** Reads the catalog again, from the model field's Try again (row 42v). */
@@ -94,6 +97,8 @@
     onSave,
     onCancel,
     onDelete,
+    onChangeId,
+    pendingIdentifier,
     retryingModels = false,
     onRetryModels,
     savedRevision,
@@ -169,7 +174,16 @@
       <p class="weft-agent-form__identifier" data-testid="agent-identifier">
         <span>{copy.edit.idLabel}</span>
         <code class="weft-agent-form__identifier-value">{editor.identifier}</code>
+        <Button type="button" variant="ghost-accent" size="sm" disabled={busy} onclick={onChangeId}
+          >Change ID</Button
+        >
       </p>
+      {#if pendingIdentifier !== undefined}
+        <p class="weft-agent-form__identifier" data-testid="agent-pending-identifier">
+          <span>New ID</span><code class="weft-agent-form__identifier-value">{pendingIdentifier}</code>
+          <span>Will change when you save.</span>
+        </p>
+      {/if}
     {:else if editor.identifierFollowsName}
       <p class="weft-agent-form__identifier" data-testid="agent-identifier">
         {#if editor.identifier !== ''}
