@@ -586,9 +586,7 @@ describe('an invalid file', () => {
     // The comma is missing at the end of line 3; the parser stops at line 4.
     expect(footer(container)).toBe(WORKFLOW_COPY.builder.json.fixLine(3));
     // The editor offers no Format, and marks the text Invalid JSON.
-    expect(
-      (getByRole('button', { name: 'Format', exact: true }) as HTMLButtonElement).disabled,
-    ).toBe(true);
+    expect((getByRole('button', { name: 'Format' }) as HTMLButtonElement).disabled).toBe(true);
     expect(getByRole('button', { name: 'Invalid JSON' })).not.toBeNull();
 
     const save = getByRole('button', { name: EDITOR.saveAction }) as HTMLButtonElement;

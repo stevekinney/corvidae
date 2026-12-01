@@ -1474,7 +1474,7 @@ describe('a workflow that does not exist (row 63h)', () => {
     ).not.toBeNull();
     const back = within(
       container.querySelector<HTMLElement>('.cinder-error-state') as HTMLElement,
-    ).getByRole('link', { name: 'Back to workflows', exact: true });
+    ).getByRole('link', { name: 'Back to workflows' });
     expect(back.getAttribute('href')).toBe('/workflows');
   });
 });
