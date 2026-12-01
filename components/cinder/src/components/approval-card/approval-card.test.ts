@@ -1429,10 +1429,10 @@ describe('ApprovalCard card layout anatomy', () => {
 
 describe('ApprovalCard row layout', () => {
   // COR-2438: the owner's approval of a read-only tool with no arguments, from "Smoke tester",
-  // read "Discover agents bureau__discover-agents", then Reads, Approval from Smoke tester and
-  // 12 min ago with a middle dot between each, over "Input  Text Empty".
+  // reads its human name, identifier, risk, source and age, without punctuation used as a separator
+  // or an invented empty Input group.
   for (const argsPreview of [{}, '', undefined]) {
-    test(`a call with no arguments (${JSON.stringify(argsPreview) ?? 'undefined'}) draws no Input, no dot and no raw identifier`, () => {
+    test(`a call with no arguments (${JSON.stringify(argsPreview) ?? 'undefined'}) draws no Input or dot and retains its identifier`, () => {
       const { container, queryByRole } = render(ApprovalCard, {
         props: approvalCardProps({
           layout: 'row',
@@ -1449,10 +1449,10 @@ describe('ApprovalCard row layout', () => {
       const text = container.textContent ?? '';
       expect(text).not.toContain(String.fromCodePoint(0xb7));
       expect(text).not.toContain('Empty');
-      expect(text).not.toContain('bureau__discover-agents');
-      expect(container.querySelector('code')).toBeNull();
+      expect(text).toContain('bureau__discover-agents');
+      expect(container.querySelector('code')?.textContent).toBe('bureau__discover-agents');
       expect(squash(container.querySelector('.cinder-approval-card__line')?.textContent)).toBe(
-        'Discover agents Reads Approval from Smoke tester 12 min ago',
+        'Discover agents bureau__discover-agents Reads Approval from Smoke tester 12 min ago',
       );
     });
   }
@@ -1496,7 +1496,7 @@ describe('ApprovalCard row layout', () => {
       squash(container.querySelector('.cinder-approval-card__irreversible')?.textContent),
     ).toBe("Can't be undone");
     expect(squash(container.querySelector('.cinder-approval-card__line')?.textContent)).toBe(
-      'Issue refund Approval from Tool runner 4 min ago',
+      'Issue refund issue-refund Dangerous Approval from Tool runner 4 min ago',
     );
     expect(container.querySelector('.cinder-approval-card__consequence')?.textContent).toBe(
       'Sends $42.00 back to the original card',
@@ -1584,11 +1584,15 @@ describe('ApprovalCard row layout', () => {
     ).toEqual(['Command refund-order --id 4471', 'Order ID 4471']);
   });
 
-  test('writes the identifier small and keeps the irreversible marker in the title', () => {
+  test('writes the identifier and risk in the row while keeping the irreversible marker in the title', () => {
     const { container } = render(ApprovalCard, { props: refundRow() });
 
-    // The row carries no separate tool-id line: the identifier repeats the label.
-    expect(container.querySelector('.cinder-approval-card__tool-identifier')).toBeNull();
+    expect(container.querySelector('.cinder-approval-card__tool-identifier')?.textContent).toBe(
+      'issue-refund',
+    );
+    expect(container.querySelector('.cinder-approval-card__risk-word')?.textContent).toBe(
+      'Dangerous',
+    );
     expect(container.querySelector('.cinder-approval-card__irreversible')?.textContent).toBe(
       "Can't be undone",
     );
@@ -1608,7 +1612,7 @@ describe('ApprovalCard row layout', () => {
     });
 
     expect(squash(container.querySelector('.cinder-approval-card__line')?.textContent)).toBe(
-      'Dangerous Approval from the agent 2 min ago',
+      'issue-refund Dangerous Approval from the agent 2 min ago',
     );
     expect(container.querySelector('.cinder-approval-card__undone')).toBeNull();
     expect(container.querySelector('.cinder-approval-card__tool-label')).toBeNull();
@@ -2022,7 +2026,7 @@ describe('ApprovalCard row layout', () => {
       'Unavailable',
     );
     expect(squash(container.querySelector('.cinder-approval-card__line')?.textContent)).toBe(
-      'Publish notes Changes things Approval from Release helper 12 min ago',
+      'Publish notes publish-notes Changes things Approval from Release helper 12 min ago',
     );
     // The input is the waiting card's grid, at the content edge, with no "Input" word.
     expect(
@@ -2740,19 +2744,19 @@ describe('ApprovalCard line wrapping', () => {
     expect(css).not.toContain('time-separator');
   });
 
-  test('keeps each piece of the facts line whole with the comma that follows it', () => {
+  test('keeps each fact on the row whole without punctuation separators', () => {
     const { container } = render(ApprovalCard, {
       props: refundRow({ tool: { name: 'issue-refund', risk: 'high', irreversible: false } }),
     });
 
     expect(squash(container.querySelector('.cinder-approval-card__line-facts')?.textContent)).toBe(
-      'Dangerous',
+      'issue-refund Dangerous',
     );
     expect(
       [
         ...container.querySelectorAll('.cinder-approval-card__line .cinder-approval-card__keep'),
       ].map((piece) => squash(piece.textContent)),
-    ).toEqual(['Dangerous']);
+    ).toEqual(['issue-refund', 'Dangerous']);
     expect(container.querySelector('.cinder-approval-card__line time')?.textContent).toBe(
       '4 min ago',
     );
@@ -2802,7 +2806,7 @@ describe('ApprovalCard source line', () => {
     );
     // No comma ends the tool line: the source that follows is told apart by a space.
     expect(squash(container.querySelector('.cinder-approval-card__line-tool')?.textContent)).toBe(
-      'Issue refund',
+      'Issue refund issue-refund Dangerous',
     );
   });
 

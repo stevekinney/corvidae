@@ -1243,19 +1243,40 @@ if (CAPTURING) {
       });
     });
 
-    test('two approvals waiting in one run read as two cards, each with its own Deny and Approve (A3)', async ({
+    test('two approvals waiting in one run are one named group with two live approval rows (A3)', async ({
       page,
       request,
     }) => {
       await connectProvider(page);
-      await openStatesChat(page, request, 'two-approvals');
-      const approvals = page.locator('[data-chat-approval-open]');
-      await expect(approvals).toHaveCount(2);
-      await expect(approvals.first().getByRole('button', { name: 'Deny' })).toBeVisible();
-      await captureForDesignReview(page, {
+      await openStatesChat(page, request, 'two-approvals', undefined, {}, false);
+      const expectApprovalGroup = async (shown: Page): Promise<void> => {
+        const group = shown.locator('.cinder-approval-group');
+        await expect(group.getByRole('heading', { name: '2 approvals waiting' })).toBeVisible();
+        const approvals = group.locator('[data-chat-approval-open]');
+        await expect(approvals).toHaveCount(2);
+        const refundActions = ['Refund $42.00', 'Refund $18.50'];
+        const approvalRows = await approvals.all();
+        for (const [index, approval] of approvalRows.entries()) {
+          await expect(approval).toHaveAttribute('data-cinder-layout', 'row');
+          await expect(approval.getByRole('button', { name: 'Deny' })).toBeVisible();
+          await expect(approval.getByRole('button', { name: refundActions[index]! })).toBeVisible();
+          await expect(approval.locator('.cinder-approval-card__tool-identifier')).toHaveText(
+            'issue-refund',
+          );
+          await expect(approval.locator('.cinder-approval-card__risk-word')).toHaveText(
+            'Changes things',
+          );
+          await expect(approval.locator('.cinder-approval-card__irreversible')).toHaveText(
+            "Can't be undone",
+          );
+        }
+      };
+      await expectApprovalGroup(page);
+      await captureForDesignReviewWithPhone(page, {
         route: '/chats/:chat',
         state: 'two approvals waiting in one run',
         source: SOURCE,
+        ready: expectApprovalGroup,
       });
     });
 
