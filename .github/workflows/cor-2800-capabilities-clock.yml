@@ -1,0 +1,92 @@
+name: COR-2800 paired Capabilities slow-state geometry
+on:
+  push:
+    branches: [yes-chef/cor-2800-capabilities-clock]
+permissions:
+  contents: read
+jobs:
+  capabilities:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arm: baseline
+            revision: 032bf854a38ee7f21c6d8b95a3053bd667b6cf8a
+          - arm: candidate
+            revision: ce06bdad56f028b79a6c416e150932704ae3da1d
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.63.0-jammy
+    timeout-minutes: 20
+    steps:
+      - run: apt-get update && apt-get install -y --no-install-recommends git unzip make g++ python3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ matrix.revision }}
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          test "$(git rev-parse HEAD)" = "$EXPECTED"
+          bun install --frozen-lockfile
+          bunx turbo run metadata
+        env:
+          EXPECTED: ${{ matrix.revision }}
+      - name: Run the plain loading route probe
+        run: |
+          cat > applications/interborough/tests/e2e/capabilities-candidate-control.spec.ts <<'TYPESCRIPT'
+          import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
+          import { expect, test } from './fixtures.ts';
+
+          test.use({ baseURL: E2E_SHOWCASE_URL, viewport: { width: 1280, height: 900 } });
+
+          test('records the slow Capabilities status-to-placeholder gap', async ({ page }, testInfo) => {
+            let release = () => {};
+            const held = new Promise<void>((resolve) => { release = resolve; });
+            let markRequested = () => {};
+            const requested = new Promise<void>((resolve) => { markRequested = resolve; });
+            const now = Date.parse('2026-11-20T18:00:00Z');
+            await page.clock.install({ time: now - 1_000 });
+            await page.clock.pauseAt(now);
+            await page.route('**/jsonrpc', async route => {
+              const request = JSON.parse(route.request().postData() ?? '{}') as { method?: string };
+              if (request.method !== 'bureau.agents.catalog') return route.fallback();
+              console.log('Held JSON-RPC method:', request.method);
+              markRequested();
+              await held;
+              await route.fallback().catch(() => undefined);
+            });
+            try {
+              await page.goto('/capabilities', { waitUntil: 'domcontentloaded' });
+              const loading = page.getByTestId('capabilities-loading');
+              const status = loading.locator('.cinder-skeleton-status');
+              await expect(loading).toBeAttached();
+              await requested;
+              await page.clock.runFor(300);
+              await expect(loading.locator('.ib-capabilities__loading')).toBeVisible();
+              await expect(status).toHaveText('');
+              await page.clock.runFor(9_700);
+              await expect(status).toHaveText('Still loading. This is taking longer than usual.');
+              const measurement = await loading.evaluate(element => {
+                const status = element.querySelector('.cinder-skeleton-status');
+                const placeholders = element.querySelector('.ib-capabilities__loading');
+                if (!status || !placeholders) throw new Error('Missing the actual slow status or placeholder');
+                const gap = placeholders.getBoundingClientRect().top - status.getBoundingClientRect().bottom;
+                const token = document.createElement('span');
+                token.style.inlineSize = 'var(--cinder-space-3)';
+                token.style.display = 'block';
+                token.style.position = 'absolute';
+                element.appendChild(token);
+                const minimumGap = token.getBoundingClientRect().width;
+                token.remove();
+                return {gap, minimumGap, status: status.textContent, placeholderHeight: placeholders.getBoundingClientRect().height};
+              });
+              expect(measurement.minimumGap).toBeGreaterThan(0);
+              expect(measurement.gap).toBeCloseTo(measurement.minimumGap, 1);
+              console.log(JSON.stringify(measurement));
+              await testInfo.attach('capabilities-geometry', { body: JSON.stringify(measurement), contentType: 'application/json'});
+            } finally { release(); }
+          });
+          TYPESCRIPT
+          bun applications/interborough/scripts/run-gated-browser-suite.ts tests/e2e/capabilities-candidate-control.spec.ts --reporter=line
