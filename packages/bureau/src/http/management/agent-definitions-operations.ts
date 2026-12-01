@@ -591,7 +591,7 @@ export function requireAccess(
  * definition is code, its A2A opt-in is the allowlist's, and no file is read, written, or
  * removed on its behalf, whether or not a same-named file lies in the directory.
  */
-function requireWritableAgent(
+export function requireWritableAgent(
   host: BureauAgentDefinitionsOperationHost,
   principal: Principal,
   identifier: string,

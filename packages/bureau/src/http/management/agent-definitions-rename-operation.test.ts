@@ -19,6 +19,21 @@ import { callAs, disposeServed, seed, serve } from './agent-definitions-fixtures
 afterEach(disposeServed);
 
 describe('bureau.agents.definitions.rename', () => {
+  it('previews the authorized dependent rewrites without changing the saved agent', async () => {
+    const served = await serve();
+    await seed(served);
+
+    const impact = await callAs(served.local, 'bureau.agents.definitions.renameimpact', {
+      id: 'researcher',
+      to: 'investigator',
+    });
+
+    expect(impact).toMatchObject({ result: { rewrites: {}, blocked: [] } });
+    expect(
+      (await callAs(served.local, 'bureau.agents.definitions.get', { id: 'researcher' })).result,
+    ).toMatchObject({ id: 'researcher' });
+  });
+
   it('changes a saved agent through the normal authorized endpoint', async () => {
     const served = await serve();
     await seed(served);
