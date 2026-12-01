@@ -48,6 +48,19 @@ Review the handoff before discretionary CI. Run `bun scripts/chef/targeted-run.t
 
 A completed `bun scripts/chef/focused-checks.ts` saves its result under the checkout's git-ignored `tmp/chef/focused-checks/<commit>.json` (COR-2972), whether or not anyone kept its output; an attempt in flight leaves `<commit>.running.json`, which names its pid. Before you authorize a repeat run, or run one yourself, read `bun scripts/chef/focused-checks.ts --saved-result [--head <full SHA>]` in the worker's worktree. Exit 0 is a clean pass at exactly that commit; exit 1 prints one of `failed` (with the failed steps), `running`, `interrupted`, `unclean`, `mismatch`, `unreadable` or `none`. Only `none` and `interrupted` justify a new run: a `running` attempt is waited on, and a `failed` one goes back as a correction. A lost command output never needs a rerun to be recovered.
 
+## Recover from on-demand Git objects
+
+On macOS a loose object under the main checkout's `.git/objects` can be marked `dataless` (on-demand storage, COR-2939). A read of it stalls in `mmap` with no network operation, and every linked worktree shares that store, so `git show`, `git status` and `land-queue.ts` all hang. `worktree.ts create` refuses to start while such an object exists, and `land-queue.ts` fails a blocked local read after `OBJECT_READ_DEADLINE_MILLISECONDS` naming the step and the full candidate SHA; its saved result under `tmp/chef/focused-checks/` is untouched, so read it with `focused-checks.ts --saved-result` before anything is rerun.
+
+Recover into a separately hydrated clone, which keeps tracked work and leaves everything else behind (`recoverIntoHydratedClone` in `scripts/chef/candidate-preflight.ts` runs exactly these commands):
+
+- `git clone --no-hardlinks <remote> <clone>`: a store of its own, fetched from the remote.
+- `git checkout -b <branch> <base>` in the clone, where `<base>` is the commit the candidate was taken from.
+- `git diff --binary --full-index <base> --` in the damaged worktree, piped to `git apply --index --binary` in the clone: every tracked change since `<base>`, committed or not, and nothing else. `.env*`, `node_modules/`, untracked and ignored files never travel, and no other worktree is touched.
+- `git status --porcelain` in the clone lists exactly the tracked changed files; compare it with the damaged worktree's `git diff --name-only <base>` before continuing there.
+
+## Preflights
+
 Before every correction dispatch or delivery, read `gh pr view <number> --json state,headRefOid,mergedAt,url` for a pull request, `bun scripts/chef/linear.ts read <ID> --json`, and the worktree's `git status --porcelain` and `git rev-parse HEAD`, and compare them with the note. If the change merged, the issue closed, or the head moved, stop the stale dispatch and reconcile. Read threads with `bun scripts/chef/review-threads.ts list --pr <number>` and a gate verdict with `bun scripts/chef/gate-run.ts read <log> --json`.
 
 Move an issue to Done only when its boundary is proven (publication, deployment, and adoption verified against the real artifact), with the comment shapes and read-back rule in [the Linear policy](linear-policy.md). Close a requested project only when every required child passes, never when only some of its issues were requested.

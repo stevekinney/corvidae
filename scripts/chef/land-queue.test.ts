@@ -6,6 +6,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { OBJECT_READ_DEADLINE_MILLISECONDS } from './candidate-preflight.ts';
 import {
   fetchRemoteRef,
   formatVerdict,
@@ -256,6 +257,36 @@ describe('land-queue command', () => {
         expect(readFileSync(join(savedResultDirectory(root), `${EVIDENCE}.json`), 'utf8')).toBe(
           before,
         );
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
+    });
+
+    test('a local object read that never completes fails at the object deadline naming the step and candidate, with the receipt unchanged (COR-2939)', async () => {
+      const root = mkdtempSync(join(tmpdir(), 'land-queue-blocked-'));
+      try {
+        saveCompleted(root, EVIDENCE, { ok: true, clean: true, code: 0, steps: [] });
+        const path = join(savedResultDirectory(root), `${EVIDENCE}.json`);
+        const before = readFileSync(path, 'utf8');
+        const answering = repository().runner;
+        const blocked: Runner = (command, options) => {
+          if (command[1] === 'merge-base') {
+            if (options?.timeoutMilliseconds !== OBJECT_READ_DEADLINE_MILLISECONDS)
+              throw new Error('a local read was started without a deadline and would never return');
+            return { code: 143, stdout: '', stderr: '', timedOut: true };
+          }
+          return answering(command, options);
+        };
+        const failure = await rejectionOf(
+          run(['--evidence', EVIDENCE], { ...dependencies(), runner: blocked }),
+        );
+        expect(failure).toBeInstanceOf(UsageError);
+        const message = (failure as Error).message;
+        expect(message).toContain('git merge-base');
+        expect(message).toContain(EVIDENCE);
+        expect(message).toContain(`${OBJECT_READ_DEADLINE_MILLISECONDS} ms`);
+        expect(readFileSync(path, 'utf8')).toBe(before);
+        expect(lookupSavedResult(root, EVIDENCE).status).toBe('passed');
       } finally {
         rmSync(root, { recursive: true, force: true });
       }

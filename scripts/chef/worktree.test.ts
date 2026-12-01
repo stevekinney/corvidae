@@ -254,6 +254,33 @@ describe('createWorktree --install-log', () => {
       rmSync(caller, { recursive: true, force: true });
     }
   });
+
+  test('refuses before fetching or adding when the object store holds on-demand objects (COR-2939)', () => {
+    const calls: string[][] = [];
+    const runner: Runner = (command) => {
+      calls.push(command);
+      if (command[0] === 'find')
+        return { code: 0, stdout: '/home/dev/corvidae/.git/objects/ab/cdef\n', stderr: '' };
+      if (command.includes('--git-common-dir'))
+        return { code: 0, stdout: '/home/dev/corvidae/.git\n', stderr: '' };
+      return { code: 0, stdout: listing, stderr: '' };
+    };
+    withConfiguration((configPath) => {
+      const attempt = (platform: NodeJS.Platform) => () =>
+        createWorktree(
+          { configPath, provider: 'claude', name: 'alpha', branch: 'feature/alpha' },
+          { runner, checkout: '/home/dev/corvidae', platform },
+        );
+      expect(attempt('darwin')).toThrow('on-demand Git objects: /home/dev/corvidae/.git');
+      expect(calls.some((command) => command[1] === 'fetch' || command.includes('add'))).toBe(
+        false,
+      );
+      // Another platform never reports it, so its existing behavior is untouched.
+      calls.length = 0;
+      expect(attempt('linux')).not.toThrow('on-demand');
+      expect(calls.some((command) => command[0] === 'find')).toBe(false);
+    });
+  });
 });
 
 describe('removeWorktree delivery guard with a fake runner', () => {

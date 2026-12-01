@@ -2,7 +2,13 @@ import { describe, expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { candidatePreflight, PREFLIGHT_DEADLINE_MILLISECONDS } from './candidate-preflight.ts';
+import {
+  candidatePreflight,
+  OBJECT_READ_DEADLINE_MILLISECONDS,
+  ON_DEMAND_RECOVERY_DOCUMENT,
+  onDemandObjectReport,
+  PREFLIGHT_DEADLINE_MILLISECONDS,
+} from './candidate-preflight.ts';
 import type { Runner } from './process-runner.ts';
 
 const head = 'a'.repeat(40);
@@ -163,6 +169,64 @@ describe('hosted candidate preflight', () => {
         rmSync(fixture.state, { recursive: true, force: true });
       }
     }
+  });
+  describe('on-demand Git objects (COR-2939)', () => {
+    const common = '/checkout/.git';
+    const sample = `${common}/objects/ab/cdef`;
+    /** A runner whose object store holds one file with the `dataless` flag, and whose reads stall. */
+    const dataless = (stalls = true) => {
+      const calls: { command: string[]; timeout: number | undefined }[] = [];
+      const runner: Runner = (command, options) => {
+        calls.push({ command, timeout: options?.timeoutMilliseconds });
+        if (command.join(' ') === 'git rev-parse --git-common-dir')
+          return { code: 0, stdout: `${common}\n`, stderr: '' };
+        if (command[0] === 'find')
+          return command.includes('+dataless')
+            ? { code: 0, stdout: `${sample}\n`, stderr: '' }
+            : { code: 0, stdout: '', stderr: '' };
+        if (command[1] === 'cat-file')
+          return stalls
+            ? { code: 143, stdout: '', stderr: '', timedOut: true }
+            : { code: 0, stdout: '', stderr: '' };
+        return { code: 1, stdout: '', stderr: 'unexpected' };
+      };
+      return { runner, calls };
+    };
+
+    test('on macOS the report names the common directory and a bounded read that did not return', () => {
+      const { runner, calls } = dataless();
+      const report = onDemandObjectReport({ runner, root: '/checkout', platform: 'darwin' });
+      expect(report).toContain(common);
+      expect(report).toContain(sample);
+      expect(report).toContain(`did not return within ${OBJECT_READ_DEADLINE_MILLISECONDS} ms`);
+      expect(report).toContain(ON_DEMAND_RECOVERY_DOCUMENT);
+      expect(calls.every((call) => call.timeout === OBJECT_READ_DEADLINE_MILLISECONDS)).toBe(true);
+    });
+
+    test('a readable store with a dataless object says the read returned', () => {
+      const { runner } = dataless(false);
+      expect(onDemandObjectReport({ runner, root: '/checkout', platform: 'darwin' })).toContain(
+        'a local object read returned',
+      );
+    });
+
+    test('on linux the same runner produces no report and is never called', () => {
+      const { runner, calls } = dataless();
+      expect(
+        onDemandObjectReport({ runner, root: '/checkout', platform: 'linux' }),
+      ).toBeUndefined();
+      expect(calls).toEqual([]);
+    });
+
+    test('a store with no dataless object produces no report', () => {
+      const runner: Runner = (command) =>
+        command[1] === 'rev-parse'
+          ? { code: 0, stdout: `${common}\n`, stderr: '' }
+          : { code: 0, stdout: '', stderr: '' };
+      expect(
+        onDemandObjectReport({ runner, root: '/checkout', platform: 'darwin' }),
+      ).toBeUndefined();
+    });
   });
   test('a stalled resolver fails the preflight at its deadline, naming the candidate, and dispatches nothing (COR-2929)', () => {
     const commands: string[][] = [];

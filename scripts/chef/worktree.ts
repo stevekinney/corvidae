@@ -77,6 +77,7 @@ import {
   readProcessPaths,
 } from '../process-paths.ts';
 import { ancestorsOf } from '../process-table.ts';
+import { onDemandObjectReport } from './candidate-preflight.ts';
 import { readLedgerHeads } from './delivery-ledger.ts';
 import { findWorktreeProcesses, ProbeError } from './leftovers.ts';
 import {
@@ -88,6 +89,7 @@ import {
   shellQuote,
   UsageError,
 } from './process-runner.ts';
+import { remoteGit } from './remote-git.ts';
 import {
   DEFAULT_CONFIGURATION_PATH,
   loadRepositoryConfig,
@@ -177,6 +179,8 @@ export interface WorktreeDependencies {
   now?: () => number;
   /** The process listing; tests substitute a fixed one so they never read the real host. */
   readProcessPaths?: ProcessPathsReader;
+  /** The host platform for the on-demand object check; `process.platform` when absent. */
+  platform?: NodeJS.Platform;
 }
 
 /** An Agent-locked worktree used within this long is kept: its agent may be between tool calls. */
@@ -198,7 +202,7 @@ export const DISPOSABLE_IGNORED_DIRECTORIES: readonly string[] = [
 
 function resolveDependencies(
   partial: Partial<WorktreeDependencies>,
-): Required<Omit<WorktreeDependencies, 'endProcesses'>> {
+): Required<Omit<WorktreeDependencies, 'endProcesses' | 'platform'>> {
   const runner = partial.runner ?? defaultRunner;
   return {
     runner,
@@ -294,6 +298,10 @@ export function createWorktree(
     );
   }
   if (existsSync(path)) throw new Refusal(`${path} already exists.`);
+  // Every worktree shares the main checkout's object store: on macOS one on-demand (dataless)
+  // object stalls reads in all of them, so a new worktree would only inherit the stall (COR-2939).
+  const onDemand = onDemandObjectReport({ runner, root: checkout, platform: partial.platform });
+  if (onDemand !== undefined) throw new Refusal(`${onDemand} Nothing was created.`);
 
   // A relative --install-log is the caller's path, not the worktree's: the install runs inside the
   // worktree, where a relative log would land (or fail to) somewhere the caller never looks.
@@ -312,7 +320,7 @@ export function createWorktree(
     );
   }
 
-  const fetch = git(runner, checkout, 'fetch', 'origin', config.defaultBranch);
+  const fetch = remoteGit(runner, checkout)('fetch', 'origin', config.defaultBranch);
   if (fetch.code !== 0) throw failure(`git fetch origin ${config.defaultBranch}`, fetch);
   const add = git(runner, checkout, 'worktree', 'add', '-b', branch, path, base);
   if (add.code !== 0) throw failure('git worktree add', add);
