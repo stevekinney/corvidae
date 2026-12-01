@@ -153,6 +153,35 @@ for (const scheme of ['light', 'dark'] as const) {
       expect(panelSurface).toBe(await colorFromToken(panel, '--cinder-surface-raised'));
       expect(tooltipSurface).not.toBe(panelSurface);
 
+      const panelElement = await panel.elementHandle();
+      if (panelElement === null) throw new Error('Quick settings panel did not mount');
+      const paint = await tooltip.evaluate((tooltip, panel) => {
+        const tooltipBounds = tooltip.getBoundingClientRect();
+        const panelBounds = panel.getBoundingClientRect();
+        const left = Math.max(tooltipBounds.left, panelBounds.left);
+        const right = Math.min(tooltipBounds.right, panelBounds.right);
+        const top = Math.max(tooltipBounds.top, panelBounds.top);
+        const bottom = Math.min(tooltipBounds.bottom, panelBounds.bottom);
+        if (left >= right || top >= bottom) return { overlaps: false, tooltipOnTop: false };
+
+        const previousPointerEvents = tooltip.style.pointerEvents;
+        tooltip.style.pointerEvents = 'auto';
+        try {
+          const topmost = tooltip.ownerDocument.elementFromPoint(
+            left + (right - left) / 2,
+            top + (bottom - top) / 2,
+          );
+          return {
+            overlaps: true,
+            tooltipOnTop: topmost === tooltip || tooltip.contains(topmost),
+          };
+        } finally {
+          tooltip.style.pointerEvents = previousPointerEvents;
+        }
+      }, panelElement);
+      expect(paint.overlaps).toBe(true);
+      expect(paint.tooltipOnTop).toBe(true);
+
       if (scheme === (designReviewColorScheme() ?? 'light')) {
         await captureForDesignReview(page, {
           route: '/',
