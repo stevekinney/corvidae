@@ -251,7 +251,7 @@
         aria-hidden="true"
       >
         {#if dayBandLabel?.trim()}
-          <div class="cinder-skeleton-day-band" data-cinder-day-band-text="">
+          <div class="cinder-skeleton-day-band cinder-group-label" data-cinder-day-band-text="">
             <span class="cinder-skeleton-day-label">{dayBandLabel}</span>
             {#if dayBandDetail?.trim()}
               <span class="cinder-skeleton-day-detail">{dayBandDetail}</span>

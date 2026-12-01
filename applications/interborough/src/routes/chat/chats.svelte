@@ -33,23 +33,20 @@
   import { MediaQuery } from 'svelte/reactivity';
 
   import {
+    ChatConversationList,
+    ChatConversationListHeader,
+    type ConversationSummary,
+  } from '@lostgradient/chat';
+  import {
     Button,
-    DataList,
     EmptyState,
-    ErrorState,
     ListDetail,
-    LoadMore,
     PageHeader,
-    SearchField,
-    SectionHeading,
-    Segment,
-    SegmentedControl,
     Skeleton,
-    StackedListItem,
-    StatusDot,
+    type DataListGroup,
     type ListDetailSelectionChange,
   } from '@lostgradient/cinder';
-  import { Archive, ChevronLeft, ChevronRight, MessageSquare, Plus } from '@lucide/svelte';
+  import { Archive, ChevronLeft, MessageSquare, Plus } from '@lucide/svelte';
   import { createInfiniteQuery, createQuery } from '@tanstack/svelte-query';
 
   import { useChatReadiness } from '../../app/chat-readiness.svelte.ts';
@@ -92,8 +89,6 @@
   /** The query parameter that names the list's view, and its value for the archived chats. */
   const VIEW_PARAMETER = 'view';
   const ARCHIVED_VIEW = 'archived';
-  /** The one item of the list that holds the Archived chats row. */
-  const ARCHIVED_ENTRY = 'archived-chats';
 
   // The outlet mounts a new route for each page, so the draft is named once. A new chat has no
   // session until its first run: the client names the thread now, and its row stands for it until
@@ -392,7 +387,7 @@
     await tick();
     const target = archivedView
       ? listPane?.querySelector<HTMLElement>('[data-chats-view-back]')
-      : listPane?.querySelector<HTMLElement>('[data-chats-archived-entry] a[href]');
+      : listPane?.querySelector<HTMLElement>('[data-cinder-conversation-entry] a[href]');
     target?.focus();
   }
 
@@ -410,22 +405,53 @@
     router.navigate(query === '' ? '/chats' : `/chats?${query}`, options);
   }
 
-  /**
-   * A row is a link, so it can be opened in another tab, and a plain click opens it without
-   * leaving the application. Cinder's row draws the link itself, so the click is read where it
-   * lands, and a modified click is left to the browser.
-   */
-  function follow(event: MouseEvent, openRow: (key: string) => void): void {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
-      return;
-    }
-    const target = event.target instanceof Element ? event.target : null;
-    if (target?.closest('a[href]') === null || target === null) return;
-    const key = target.closest('[data-cinder-row-id]')?.getAttribute('data-cinder-row-id');
-    if (key === null || key === undefined) return;
-    event.preventDefault();
-    openRow(key);
+  /** A chat as the shared list draws it (a link, its status word, its latest message or question). */
+  function summaryOf(row: SessionRow): ConversationSummary {
+    const stamp = row.updatedAt === null ? '' : new Date(row.updatedAt).toISOString();
+    return {
+      id: row.id,
+      title: row.title,
+      status: 'active',
+      messageCount: 0,
+      unreadCount: 0,
+      createdAt: stamp,
+      updatedAt: stamp,
+      participantNames: [],
+      lastMessageText: row.snippet,
+      agent: { id: row.agentName, name: agentName(row) },
+      href: router.href(chatPath(row.id)),
+      statusWord: row.status,
+    };
   }
+  const summaries = $derived(visible.map(summaryOf));
+
+  /** The time a row last changed, as the viewer's clock says it; none for a time the Bureau gave unreadably. */
+  function rowTime(summary: ConversationSummary): string | undefined {
+    const changed = Date.parse(summary.updatedAt);
+    return Number.isNaN(changed) ? undefined : clockTime(changed, zone);
+  }
+
+  /** The day band a row is listed under, the viewer's day, with the zone on the first band. */
+  function rowGroup(summary: ConversationSummary, context: { first: boolean }): DataListGroup {
+    const changed = Date.parse(summary.updatedAt);
+    return chatDayGroup(
+      { updatedAt: Number.isNaN(changed) ? null : changed },
+      clock(),
+      zone,
+      wide,
+      phone.current,
+      context.first,
+    );
+  }
+
+  /** The segments the header's status control draws, each with how many chats the search leaves in it. */
+  const segmentOptions = $derived(
+    CHAT_SEGMENTS.map((option) => ({
+      value: option,
+      label: CHAT_COPY.list.segments[option],
+      count: sessions.data === undefined ? ('pending' as const) : counts[option],
+    })),
+  );
 </script>
 
 {#snippet newChatButton()}
@@ -456,75 +482,27 @@
   />
 {/snippet}
 
-{#snippet loadMore()}
-  {#if shownList.hasNextPage || shownList.isFetchingNextPage}
-    <LoadMore
-      hasMore={shownList.hasNextPage}
-      loading={shownList.isFetchingNextPage}
-      onLoadMore={async () => {
-        await shownList.fetchNextPage();
-      }}
-      buttonLabel={CHAT_COPY.loadMore}
-      endOfListMessage=""
-    />
-  {/if}
+<!-- The archived view's way back to the chats, above its title. Its label says where it goes, so it
+     needs no tooltip, which would open on the focus it is given on arrival. -->
+{#snippet backToChats()}
+  <Button
+    data-chats-view-back
+    href={router.href(viewPath(false))}
+    variant="ghost"
+    size="sm"
+    onclick={(event: MouseEvent) => void switchView(event, false)}
+  >
+    <ChevronLeft aria-hidden="true" size={16} />
+    {CHAT_COPY.sessionsTitle}
+  </Button>
 {/snippet}
 
-{#snippet rowsOfList(openRow: (key: string) => void)}
-  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-  <div class="ib-chats__rows" onclick={(event) => follow(event, openRow)}>
-    <DataList
-      items={visible}
-      key={(row: SessionRow) => row.id}
-      aria-label={CHAT_COPY.sessionsTitle}
-      groupBy={(row: SessionRow) =>
-        chatDayGroup(row, clock(), zone, wide, phone.current, row.id === visible[0]?.id)}
-    >
-      {#snippet children(row: SessionRow)}
-        {@const agent = agentName(row)}
-        <StackedListItem
-          data-cinder-row-id={row.id}
-          data-chat={row.id}
-          href={router.href(chatPath(row.id))}
-          selected={row.id === openId}
-          statusPlacement="line-two"
-          titleLines={phone.current ? 2 : 1}
-          tooltip={row.title}
-          metaTooltip={`${agent}, ${row.snippet}`}
-        >
-          {#snippet status()}<StatusDot word={row.status} />{/snippet}
-          {#snippet title()}{row.title}{/snippet}
-          {#snippet time()}
-            {#if row.updatedAt !== null}
-              <time datetime={new Date(row.updatedAt).toISOString()}>
-                {clockTime(row.updatedAt, zone)}
-              </time>
-            {/if}
-          {/snippet}
-          {#snippet meta()}
-            {#if wide}<span class="ib-chat-row__agent">{`${agent}, `}</span>{/if}{row.snippet}
-          {/snippet}
-        </StackedListItem>
-      {/snippet}
-    </DataList>
-    {@render loadMore()}
-  </div>
-{/snippet}
+{#snippet archivedIcon()}<Archive aria-hidden="true" size={16} />{/snippet}
 
-{#snippet listBody(context: { open: (key: string) => void })}
-  {#if listState === 'rows'}
-    {@render rowsOfList(context.open)}
-  {:else if listState === 'loading'}
-    <Skeleton variant="list" rows={4} dayBand delay={300} label={CHAT_COPY.loadingSessions} />
-  {:else if listState === 'failed'}
-    <ErrorState
-      size="compact"
-      headingLevel={3}
-      title={CHAT_COPY.list.failedTitle}
-      description={CHAT_COPY.list.failedDescription}
-      {...faultErrorStateAdvice(shownList.error, () => void shownList.refetch())}
-    />
-  {:else if listState === 'first-use' && isNew}
+<!-- What the list says when it holds no chat: first use, none archived, a search with no match, an
+     empty archive, or a segment with none. Loading and failing are the list's own states. -->
+{#snippet emptyState()}
+  {#if listState === 'first-use' && isNew}
     <!-- The first chat is being started beside it: the new chat's pane is the one thing to say
          (its greeting, or why a chat cannot work yet), never a second empty state here (COR-2438). -->
   {:else if listState === 'first-use'}
@@ -589,39 +567,54 @@
       {/snippet}
     </EmptyState>
   {/if}
-  <!-- Chats not loaded yet may hold the one the search or the segment is for. -->
-  {#if listState === 'no-match' || listState === 'none'}
-    {@render loadMore()}
-  {/if}
-  <!-- The way to the archived chats is one row at the end of the list, under the last chat or the
-       state that stands for none, drawn only while a chat is archived (COR-2285 V5). -->
-  {#if !showingArchived && hasArchived && listState !== 'loading' && listState !== 'failed'}
-    <!-- Cinder's row draws the link, so its click is read where it lands, as a chat row's is. -->
-    <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-    <div
-      class="ib-chats__archived-entry"
-      data-chats-archived-entry
-      onclick={(event) => {
-        if (event.target instanceof Element && event.target.closest('a[href]') !== null) {
-          void switchView(event, true);
+{/snippet}
+
+<!-- The list is Chat's (COR-2726): the rows as links under their day bands, the loading and failing
+     states, the paging, and the way to the archived chats at the end of the list, which is drawn
+     only while a chat is archived (COR-2285 V5). Chats not loaded yet may hold the one a search or
+     a segment is for, so the pages load under an empty list too, but not under first use. -->
+{#snippet listBody(context: { open: (key: string) => void })}
+  {@const pages = listState === 'rows' || listState === 'no-match' || listState === 'none'}
+  <ChatConversationList
+    presentation="stacked"
+    order="given"
+    conversations={summaries}
+    activeConversationId={openId}
+    ariaLabel={CHAT_COPY.sessionsTitle}
+    onSelectConversation={context.open}
+    groupBy={rowGroup}
+    formatTime={rowTime}
+    agentVisible={wide}
+    titleLines={phone.current ? 2 : 1}
+    status={listState === 'loading' ? 'loading' : listState === 'failed' ? 'failed' : 'ready'}
+    loadingLabel={CHAT_COPY.loadingSessions}
+    failure={{
+      title: CHAT_COPY.list.failedTitle,
+      description: CHAT_COPY.list.failedDescription,
+      props:
+        listState === 'failed'
+          ? faultErrorStateAdvice(shownList.error, () => void shownList.refetch())
+          : {},
+    }}
+    empty={emptyState}
+    hasMore={pages && shownList.hasNextPage}
+    loading={pages && shownList.isFetchingNextPage}
+    onLoadMore={async () => {
+      await shownList.fetchNextPage();
+    }}
+    buttonLabel={CHAT_COPY.loadMore}
+    endOfListMessage=""
+    {...!showingArchived && hasArchived
+      ? {
+          entry: {
+            label: CHAT_COPY.list.archivedTitle,
+            href: router.href(viewPath(true)),
+            icon: archivedIcon,
+            onSelect: (event: MouseEvent) => void switchView(event, true),
+          },
         }
-      }}
-    >
-      <DataList
-        items={[ARCHIVED_ENTRY]}
-        key={(entry: string) => entry}
-        aria-label={CHAT_COPY.list.archivedTitle}
-      >
-        {#snippet children()}
-          <StackedListItem href={router.href(viewPath(true))} trailingGlyph>
-            {#snippet leading()}<Archive aria-hidden="true" size={16} />{/snippet}
-            {#snippet title()}{CHAT_COPY.list.archivedTitle}{/snippet}
-            {#snippet trailing()}<ChevronRight aria-hidden="true" size={16} />{/snippet}
-          </StackedListItem>
-        {/snippet}
-      </DataList>
-    </div>
-  {/if}
+      : {}}
+  />
 {/snippet}
 
 <!-- On a phone the top bar's Chat link is the way back to the list. -->
@@ -655,66 +648,27 @@
       {#snippet header()}
         <!-- The header's rows are ListDetail's own column (the title row, then the search and the
            status segments), each starting on one edge: the list toggle is a handle on the divider. -->
-        {#if showingArchived}
-          <!-- The archived view's way back to the chats, above its title. Its label says where it
-               goes, so it needs no tooltip, which would open on the focus it is given on arrival. -->
-          <div class="ib-chats__back-row">
-            <Button
-              data-chats-view-back
-              href={router.href(viewPath(false))}
-              variant="ghost"
-              size="sm"
-              onclick={(event: MouseEvent) => void switchView(event, false)}
-            >
-              <ChevronLeft aria-hidden="true" size={16} />
-              {CHAT_COPY.sessionsTitle}
-            </Button>
-          </div>
-        {/if}
-        <div class="ib-chats__title" bind:clientWidth={paneWidth}>
-          <SectionHeading
-            level={openId === null ? 1 : 2}
-            title={showingArchived
-              ? CHAT_COPY.list.archivedTitle
-              : phone.current
-                ? CHAT_COPY.sessionsTitlePhone
-                : CHAT_COPY.sessionsTitle}
-          >
-            {#snippet actions()}
-              <!-- The hide-list control is on the divider. -->
-              {@render newChatButton()}
-            {/snippet}
-          </SectionHeading>
-        </div>
         <!-- No search or segments over nothing: they come with the first chat (owner report, 2026-11-19). -->
-        {#if searchAvailable && listState !== 'first-use'}
-          <SearchField
-            class="ib-chats__search"
-            size="md"
-            aria-label={CHAT_COPY.list.searchLabel}
-            placeholder={CHAT_COPY.list.searchPlaceholder}
-            bind:value={typed}
-          />
-          {#if segmentsFit && !showingArchived}
-            <SegmentedControl
-              id="chat-status"
-              label={CHAT_COPY.list.segmentsLabel}
-              labelVisible={false}
-              size="sm"
-              value={segment}
-              onValueChange={(next: ChatSegment) => (chosen = next)}
-            >
-              {#each CHAT_SEGMENTS as option (option)}
-                <Segment
-                  value={option}
-                  count={sessions.data === undefined ? 'pending' : counts[option]}
-                >
-                  {CHAT_COPY.list.segments[option]}
-                </Segment>
-              {/each}
-            </SegmentedControl>
-          {/if}
-        {/if}
+        <ChatConversationListHeader
+          title={showingArchived
+            ? CHAT_COPY.list.archivedTitle
+            : phone.current
+              ? CHAT_COPY.sessionsTitlePhone
+              : CHAT_COPY.sessionsTitle}
+          headingLevel={openId === null ? 1 : 2}
+          actions={newChatButton}
+          {...showingArchived ? { before: backToChats } : {}}
+          bind:titleWidth={paneWidth}
+          searchVisible={searchAvailable && listState !== 'first-use'}
+          searchLabel={CHAT_COPY.list.searchLabel}
+          searchPlaceholder={CHAT_COPY.list.searchPlaceholder}
+          bind:search={typed}
+          segments={segmentOptions}
+          segmentsVisible={segmentsFit && !showingArchived}
+          segmentsLabel={CHAT_COPY.list.segmentsLabel}
+          {segment}
+          onSegmentChange={(next: string) => (chosen = next as ChatSegment)}
+        />
       {/snippet}
       {#snippet detail(row)}
         {#if row.id === openId}

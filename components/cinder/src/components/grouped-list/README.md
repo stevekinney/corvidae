@@ -6,6 +6,8 @@
 
 The header, the footer and the `more` link sit outside the surface, so their text starts on the surface's own edge, which is the page edge in a normal column, not on the rows' 16px inset. Text that is not inside a surface shares the page edge; only text inside a surface takes its inset.
 
+The headings follow Cinder’s [group label pattern](../../../documentation/interface-guide.md#group-labels).
+
 ## Usage
 
 ```svelte

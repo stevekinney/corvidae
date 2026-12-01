@@ -4,6 +4,8 @@ Modal search overlay for keyboard-first commands, destinations, and record jumpe
 
 CommandPalette intentionally uses a native modal `<dialog>` for top-layer, backdrop, focus-trap, and `aria-modal` semantics. See the [native dialog contract](https://github.com/stevekinney/cinder/blob/main/docs/decisions/command-palette-native-dialog.md). For a non-modal single-value picker, use [Combobox](../combobox/README.md).
 
+The headings follow Cinder’s [group label pattern](../../../documentation/interface-guide.md#group-labels).
+
 ## Bottom sheet, key hints and prefixes
 
 - **Sheet**: below `sheetBelow` (default `640px`; `false` keeps the centred panel) the palette opens as a bottom sheet: docked to the bottom edge with a grabber, a bordered search field with a Close button (`closeLabel`), and 44px rows. It rides above the on-screen keyboard, clears the bottom safe area, and its list scrolls inside the sheet. Under reduced motion it cross-fades instead of sliding. At wider widths it is the centred panel.
@@ -80,7 +82,7 @@ Command items register with the palette by DOM node, so grouped results can use 
 <CommandPalette bind:open label="Command palette">
   {#snippet items()}
     <li role="presentation" class="cinder-command-group">
-      <span class="cinder-command-group__label">Recent files</span>
+      <span class="cinder-command-group__label cinder-group-label">Recent files</span>
       <ul role="group" aria-label="Recent files">
         <CommandItem value="roadmap" onSelect={() => openRoadmap()}>Roadmap</CommandItem>
         <CommandItem value="settings" onSelect={() => openSettings()}>Settings</CommandItem>
