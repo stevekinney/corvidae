@@ -1,0 +1,128 @@
+@layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
+@layer cinder.components {
+  /* The chat's one context meter: a ghost button on the composer's control row beside Send,
+   * holding a short bar and its percentage, which opens the breakdown. */
+  button.cinder-button.cinder-chat-context-meter {
+    gap: var(--cinder-space-2);
+    color: var(--cinder-text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* The bar carries Cinder's contrast rule (`border.contrast`, the edge of an indicator with no
+   * other boundary) as an outline around the Meter, so its edge clears the 3:1 a graphic needs
+   * against the composer in both themes and an empty window still reads as a meter: the inset fill
+   * alone was a near-black bar on a near-black ground in the dark theme. */
+  .cinder-chat-context-meter__bar {
+    display: flex;
+    inline-size: 2.25rem;
+    border-radius: var(--cinder-radius-full);
+    outline: 1px solid var(--cinder-border-contrast);
+  }
+
+  .cinder-chat-context-meter__unavailable {
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-xs);
+  }
+
+  .cinder-chat-context-window {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cinder-space-2);
+    min-inline-size: min(20rem, 100%);
+  }
+
+  .cinder-chat-context-window__summary,
+  .cinder-chat-context-window__note {
+    margin: 0;
+  }
+
+  .cinder-chat-context-window__note {
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-sm);
+  }
+
+  .cinder-chat-context-window__categories {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cinder-space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .cinder-chat-context-window__category {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: var(--cinder-space-1) var(--cinder-space-3);
+    font-size: var(--cinder-text-sm);
+  }
+
+  .cinder-chat-context-window__category > :last-child {
+    grid-column: 1 / -1;
+  }
+
+  /* The popover on an agent's reply: why this model, what it saw, the run's tokens. */
+  .cinder-chat-reply-details {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cinder-space-3);
+    min-inline-size: min(20rem, 100%);
+    max-inline-size: min(28rem, 100%);
+    overflow-wrap: anywhere;
+  }
+
+  .cinder-chat-reply-details__part {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cinder-space-1);
+  }
+
+  .cinder-chat-reply-details__heading,
+  .cinder-chat-reply-details__subheading,
+  .cinder-chat-reply-details__lead,
+  .cinder-chat-reply-details__note {
+    margin: 0;
+  }
+
+  .cinder-chat-reply-details__heading {
+    font-size: var(--cinder-text-sm);
+    font-weight: 600;
+  }
+
+  .cinder-chat-reply-details__subheading {
+    margin-block-start: var(--cinder-space-1);
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-xs);
+    font-weight: 600;
+  }
+
+  .cinder-chat-reply-details__note {
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-sm);
+  }
+
+  .cinder-chat-reply-details__list {
+    margin: 0;
+    padding-inline-start: var(--cinder-space-4);
+    font-size: var(--cinder-text-sm);
+  }
+
+  .cinder-chat-reply-details__usage {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: var(--cinder-space-1) var(--cinder-space-3);
+    margin: 0;
+    font-size: var(--cinder-text-sm);
+  }
+
+  .cinder-chat-reply-details__usage dd {
+    margin: 0;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* "Reply details" is a link-like disclosure in the line under a reply. */
+  button.cinder-button.cinder-chat-reply-details__trigger {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+}

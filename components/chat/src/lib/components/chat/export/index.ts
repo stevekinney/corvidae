@@ -7,3 +7,12 @@
  */
 
 export { default as ConversationExportActions } from './conversation-export-actions.svelte';
+export {
+  DEFAULT_TRANSCRIPT_EXPORT_LABELS,
+  TRANSCRIPT_EXPORT_TYPE,
+  downloadTranscript,
+  hasTranscriptText,
+  transcriptFilename,
+  transcriptMarkdown,
+} from './transcript-export.ts';
+export type { TranscriptExportLabels } from './transcript-export.ts';
