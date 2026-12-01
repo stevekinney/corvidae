@@ -411,9 +411,16 @@ test.describe('/runs: badges and the Needs attention chip (COR-2528)', () => {
         ).toHaveCount(0);
         await bar.getByRole('button', { name: 'Filter', exact: true }).click();
         // The menu row is the checkbox itself: it toggles the filter directly.
-        await page
-          .getByRole('checkbox', { name: new RegExp(`^${RUN_ATTENTION_COPY.filter}`) })
-          .check();
+        const menu = page.getByRole('dialog', { name: 'Filter', exact: true });
+        const attention = menu.getByRole('checkbox', {
+          name: new RegExp(`^${RUN_ATTENTION_COPY.filter}(?: \\d+)?$`),
+        });
+        const retrying = menu.getByRole('checkbox', { name: 'Retrying', exact: true });
+        await expect(retrying).toBeVisible();
+        await expect(retrying).not.toBeChecked();
+        await attention.check();
+        await expect(attention).toBeChecked();
+        await expect(retrying).not.toBeChecked();
         await expect(page).toHaveURL(/[?&]attention=1(&|$)/);
         // While it is on, the row shows it as a removable chip.
         await expect(
