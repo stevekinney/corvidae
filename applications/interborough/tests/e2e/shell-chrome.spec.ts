@@ -549,10 +549,15 @@ test.describe('on a phone', () => {
   test('below a section root the bar shows a back button labelled with the parent (04f)', async ({
     page,
   }) => {
-    await open(page, '/agents/demo:assistant/memory', 375, 812, false);
+    // The showcase host lists no `demo:assistant` (the base host's agent), and an agent the Bureau
+    // does not list renders no page header, so there would be no `main h1` to align with. The
+    // built-in `tool-runner` is on this host.
+    await open(page, '/agents/tool-runner/memory', 375, 812, false);
     const trail = page.getByRole('banner').getByRole('navigation', { name: 'Breadcrumb' });
     const back = trail.getByRole('link', { name: /Back to/ });
     await expect(back).toBeVisible();
+    // The trail is the shell's and shows at once; the page's own title waits for the agent's listing.
+    await expect(page.locator('main h1')).toBeVisible();
     // The leaf truncates first (04f): the parent's label is cut only when the current page is cut
     // too, never while the current page still shows whole.
     const cut = (locator: Locator) =>
