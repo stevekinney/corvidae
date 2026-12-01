@@ -7,6 +7,13 @@
   .cinder-dropdown {
     position: relative;
     display: inline-block;
+    max-inline-size: 100%;
+    min-inline-size: 0;
+  }
+
+  .cinder-dropdown-trigger {
+    max-inline-size: 100%;
+    min-inline-size: 0;
   }
 
   /* The trigger's own bordered face. A trigger drawn as a Button (`variant`, `size`, or inside a
@@ -134,6 +141,8 @@
 
   .cinder-dropdown__trigger {
     display: inline-block;
+    max-inline-size: 100%;
+    min-inline-size: 0;
   }
 
   /* ----------------------------------------

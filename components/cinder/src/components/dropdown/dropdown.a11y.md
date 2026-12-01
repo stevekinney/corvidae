@@ -16,6 +16,8 @@ Dropdown ships two composition modes that share one context (`dropdown.context.t
 - **Compound API items** get their role from `DropdownItem`'s `itemRole` prop, which defaults to `"menuitem"` and also accepts `"menuitemcheckbox"`/`"menuitemradio"` (`dropdown-item.svelte:34`, applied at `dropdown-item.svelte:137,156`); `aria-checked` is set only for the checkbox/radio roles, and it carries the state: the check mark a checked checkbox or radio item draws (COR-2664) sits in an `aria-hidden` `.cinder-dropdown-item__check` slot, so it never joins the item's name. Every checkbox or radio item keeps that slot, checked or not, so a group's labels start at one edge; `dropdown-item.test.ts` "DropdownItem check mark" and `scripts/browser-fixtures/tests/dropdown-item-check.playwright.ts` assert the slot, the mark and the shared edge, anchored and in the docked sheet, in both themes. `dropdown.test.ts` "compound menu renders labels, separators, and items" asserts 3 `[role="menuitem"]` items and 2 `[role="group"]` regions with `aria-labelledby` pointing at rendered `DropdownLabel` text ("grouped menu exposes aria-labelledby boundaries").
 - **Legacy API children** render raw consumer markup inside the menu; Dropdown does not assign item roles for this path; the consumer is responsible for `role="menuitem"`/`"menuitemcheckbox"`/`"menuitemradio"` on each interactive child. This is unchanged from the prior revision of this record.
 
+The trigger shrinks to fit its container. Put a long label in an element that truncates itself with CSS so the full label remains available as the button's accessible name.
+
 ## Keyboard interactions
 
 | Key | Behavior |

@@ -27,6 +27,8 @@ The menu reads as a modern menu (COR-2681). A row is 32px on a fine pointer and 
 
 The leaves are also named exports of `@lostgradient/cinder`.
 
+The trigger shrinks to fit its container. For a long trigger label, wrap the text in an element that truncates itself with `min-inline-size: 0`, `overflow: hidden`, `text-overflow: ellipsis` and `white-space: nowrap`.
+
 `Dropdown` supports two mutually exclusive APIs: the compound `Dropdown.Trigger`/`Dropdown.Menu` composition shown above, and a legacy `trigger`/`open` snippet-prop API. Do not mix the two on the same instance.
 
 ## Props
