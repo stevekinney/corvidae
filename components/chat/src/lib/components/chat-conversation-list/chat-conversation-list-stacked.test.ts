@@ -96,11 +96,19 @@ describe('ChatConversationList, stacked', () => {
   test('keeps the order the host gives, where the default sorts newest first', () => {
     const oldestFirst = [...ROWS].reverse();
     const given = stacked({ conversations: oldestFirst });
-    expect([...given.container.querySelectorAll('[data-chat]')].map((row) => row.getAttribute('data-chat'))).toEqual(['hello', 'refund']);
+    expect(
+      [...given.container.querySelectorAll('[data-chat]')].map((row) =>
+        row.getAttribute('data-chat'),
+      ),
+    ).toEqual(['hello', 'refund']);
     cleanup();
 
     const sorted = stacked({ conversations: oldestFirst, order: 'recent' });
-    expect([...sorted.container.querySelectorAll('[data-chat]')].map((row) => row.getAttribute('data-chat'))).toEqual(['refund', 'hello']);
+    expect(
+      [...sorted.container.querySelectorAll('[data-chat]')].map((row) =>
+        row.getAttribute('data-chat'),
+      ),
+    ).toEqual(['refund', 'hello']);
   });
 
   test('names the agent before the latest message in a list wide enough for it', () => {

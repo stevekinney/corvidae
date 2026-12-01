@@ -1,0 +1,13 @@
+{
+  "$schema": "../../schemas/examples.schema.json",
+  "component": "chat-conversation-list-header",
+  "import": "@lostgradient/chat",
+  "examples": [
+    {
+      "id": "basic",
+      "title": "List header with search and status segments",
+      "description": "The title, a search field the host reads through its binding, and the status segments with their counts.",
+      "code": "<script lang=\"ts\">\n  import { ChatConversationListHeader } from '@lostgradient/chat';\n\n  let search = $state('');\n  let segment = $state('all');\n</script>\n\n<ChatConversationListHeader\n  title=\"Chats\"\n  headingLevel={1}\n  searchLabel=\"Search chats\"\n  bind:search\n  segments={[\n    { value: 'all', label: 'All', count: 4 },\n    { value: 'waiting', label: 'Waiting on you', count: 2 },\n    { value: 'done', label: 'Done', count: 1 },\n  ]}\n  {segment}\n  onSegmentChange={(next) => (segment = next)}\n/>\n"
+    }
+  ]
+}

@@ -99,9 +99,9 @@ for (const viewport of VIEWPORTS) {
     await open(page, request, 'demo:model-switcher');
 
     // One meter, by Send in the composer, reading a percentage (COR-2438); the header has none.
-    await expect(page.locator('[data-testid="chat-header"] .cinder-chat-context-meter')).toHaveCount(
-      0,
-    );
+    await expect(
+      page.locator('[data-testid="chat-header"] .cinder-chat-context-meter'),
+    ).toHaveCount(0);
     const meter = page.locator('.chat-input-footer-right .cinder-chat-context-meter');
     await expect(meter).toBeVisible();
     await expect(meter).toHaveAttribute('aria-label', /^Context window: .* Opens the breakdown$/);
@@ -339,9 +339,9 @@ for (const width of [1280, 1920, 900, 768, 375]) {
     expect(Math.abs(measured.rule!.left)).toBeLessThanOrEqual(0.5);
     expect(Math.abs(measured.rule!.right)).toBeLessThanOrEqual(0.5);
     // 18d and 19: one meter, by Send, reading a percentage.
-    await expect(header(page).locator('.cinder-chat-context-meter, .weft-context-ring')).toHaveCount(
-      0,
-    );
+    await expect(
+      header(page).locator('.cinder-chat-context-meter, .weft-context-ring'),
+    ).toHaveCount(0);
     await expect(page.locator('.chat-input-footer-right .cinder-chat-context-meter')).toHaveCount(
       1,
     );

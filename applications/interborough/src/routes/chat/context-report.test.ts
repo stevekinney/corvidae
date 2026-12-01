@@ -62,9 +62,10 @@ describe('the context report', () => {
   });
 
   test('keeps a window the model does not have, and a count the provider has not given, as null', () => {
-    expect(
-      contextReportOf({ ...REPORT, maxTokens: null, usedReported: null }),
-    ).toMatchObject({ maxTokens: null, reportedTokens: null });
+    expect(contextReportOf({ ...REPORT, maxTokens: null, usedReported: null })).toMatchObject({
+      maxTokens: null,
+      reportedTokens: null,
+    });
   });
 });
 
@@ -72,9 +73,7 @@ describe('the context meter in the page’s words', () => {
   test('reads the share of the window as a percentage, and names it in full on its button', () => {
     const { container } = mount(REPORT);
 
-    expect(container.querySelector('.cinder-chat-context-meter__reading')?.textContent).toBe(
-      '42%',
-    );
+    expect(container.querySelector('.cinder-chat-context-meter__reading')?.textContent).toBe('42%');
     expect(trigger(container).getAttribute('aria-label')).toBe(
       COPY.trigger(42, '84,000', '200,000'),
     );
@@ -107,10 +106,14 @@ describe('the context meter in the page’s words', () => {
     const panel = await findByTestId('context-window');
     expect(panel.textContent).toContain(COPY.summary('84,000', '200,000'));
     expect(
-      [...panel.querySelectorAll('[data-category]')].map((row) => row.getAttribute('data-category')),
+      [...panel.querySelectorAll('[data-category]')].map((row) =>
+        row.getAttribute('data-category'),
+      ),
     ).toEqual(['system', 'tools', 'messages', 'memory', 'attachments']);
     expect(
-      [...panel.querySelectorAll('[role="meter"]')].map((meter) => meter.getAttribute('aria-label')),
+      [...panel.querySelectorAll('[role="meter"]')].map((meter) =>
+        meter.getAttribute('aria-label'),
+      ),
     ).toEqual([
       COPY.category('Instructions', '4,000'),
       COPY.category('Tools', '10,000'),

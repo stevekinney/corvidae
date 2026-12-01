@@ -13,9 +13,8 @@ import { setupHappyDom } from '@lostgradient/testing';
 setupHappyDom();
 
 const { render, fireEvent, cleanup } = await import('@testing-library/svelte');
-const { default: ChatConversationListHeader } = await import(
-  './chat-conversation-list-header.svelte'
-);
+const { default: ChatConversationListHeader } =
+  await import('./chat-conversation-list-header.svelte');
 
 afterEach(() => {
   cleanup();
@@ -30,7 +29,13 @@ const SEGMENTS = [
 
 function mount(props: Record<string, unknown> = {}) {
   return render(ChatConversationListHeader, {
-    props: { title: 'Chats', headingLevel: 1, searchLabel: 'Search chats', segments: SEGMENTS, ...props },
+    props: {
+      title: 'Chats',
+      headingLevel: 1,
+      searchLabel: 'Search chats',
+      segments: SEGMENTS,
+      ...props,
+    },
   });
 }
 

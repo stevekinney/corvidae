@@ -104,8 +104,11 @@
     windowUse,
   } from './context-window.ts';
 
-  let { report, failed = false, labels = DEFAULT_CONTEXT_METER_LABELS }: ChatContextMeterProps =
-    $props();
+  let {
+    report,
+    failed = false,
+    labels = DEFAULT_CONTEXT_METER_LABELS,
+  }: ChatContextMeterProps = $props();
 
   let open = $state(false);
 </script>

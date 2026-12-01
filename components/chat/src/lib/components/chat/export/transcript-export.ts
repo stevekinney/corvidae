@@ -102,7 +102,7 @@ export function transcriptFilename(
 }
 
 /** Saves `text` as a file named `filename`: a DOM side effect, kept apart from what the file holds. */
-export function downloadTranscriptText(
+function downloadTranscriptText(
   text: string,
   filename: string,
   type: string = TRANSCRIPT_EXPORT_TYPE,

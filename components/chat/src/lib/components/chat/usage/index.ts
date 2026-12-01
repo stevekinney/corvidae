@@ -8,7 +8,10 @@ import './chat-usage.css';
 
 export { default as ChatBranchAction } from './chat-branch-action.svelte';
 export type { ChatBranchActionProps } from './chat-branch-action.svelte';
-export { default as ChatContextMeter, DEFAULT_CONTEXT_METER_LABELS } from './chat-context-meter.svelte';
+export {
+  default as ChatContextMeter,
+  DEFAULT_CONTEXT_METER_LABELS,
+} from './chat-context-meter.svelte';
 export type {
   ChatContextCategory,
   ChatContextMeterLabels,
@@ -26,10 +29,10 @@ export type {
   ChatReplyDetailsProps,
 } from './chat-reply-details.svelte';
 export {
-  formatCompactTokens,
-  formatTokens,
   WINDOW_DANGER_FRACTION,
   WINDOW_WARNING_FRACTION,
+  formatCompactTokens,
+  formatTokens,
   windowUse,
 } from './context-window.ts';
 export type { ChatWindowTone, ChatWindowUse } from './context-window.ts';

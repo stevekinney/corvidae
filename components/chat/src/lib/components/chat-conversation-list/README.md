@@ -50,9 +50,21 @@ Passing `onLoadMore` while `hasMore` is `true` renders Cinder's `LoadMore` after
 | `buttonLabel` | `string` | no | — | Visible label for the load-more button. Default `"Load more"`. |
 | `class` | `string` | no | — | Additional class name merged with `.cinder-chat-conversation-list`. |
 | `emptyText` | `string` | no | — | Empty state text when no conversations are present. Default `"No conversations"`. |
+| `endOfListMessage` | `string` | no | — | What the load-more control says at the end of the list; an empty string says nothing. `stacked` only. |
 | `hasMore` | `boolean` | no | — | Whether more conversations are available. The load-more control renders only while this is `true`. Default `false`. |
 | `loading` | `boolean` | no | — | Whether a page is loading. Disables the load-more button and marks it busy. Default `false`. |
-| `conversations` | `(opaque)` | yes | — | Conversation summaries to render. Sorts by latest message/update time descending. Not expressible in JSON Schema; see the component types for the signature. |
+| `loadingLabel` | `string` | no | — | The accessible name of the loading skeleton. `stacked` only. |
+| `order` | `"recent"` \| `"given"` | no | — | The order of the rows. `recent` (the default) sorts by the latest message or update, newest first. `given` keeps the order the host passes, for a list whose day bands and first row depend on it. |
+| `presentation` | `"compact"` \| `"stacked"` | no | — | How the list is drawn. `compact` (the default) is Chat's own list of buttons. `stacked` is the list a host draws beside an open conversation: Cinder's `DataList` of `StackedListItem` rows, each a link (`ConversationSummary.href`) with its status word and time, under day bands, which the host scrolls itself. The props below apply to `stacked`. |
+| `showAgent` | `boolean` | no | — | Whether line two names the agent before the latest message, as a list dragged wide does. Default `false`. `stacked` only. |
+| `status` | `"ready"` \| `"loading"` \| `"failed"` | no | — | What the list is doing: `ready` shows the rows, `loading` shows skeleton rows in their shape (after 300 milliseconds, so a fast read never flickers), and `failed` shows `failure`. Default `ready`. `stacked` only. |
+| `titleLines` | `1` \| `2` | no | — | How many lines a row's title may take. Default `1`. `stacked` only. |
+| `conversations` | `(opaque)` | yes | — | Conversation summaries to render. Sorts by latest message/update time descending unless `order` is `given`. Not expressible in JSON Schema; see the component types for the signature. |
+| `empty` | `(opaque)` | no | — | Drawn in place of `emptyText` when there are no conversations, such as a first-use or no-match state. `stacked` only. Not expressible in JSON Schema; see the component types for the signature. |
+| `entry` | `(opaque)` | no | — | One more row after the rows and the load-more control, which leads somewhere else rather than to a conversation: the way to the archived conversations. It is not drawn while the list loads or has failed. `stacked` only. Not expressible in JSON Schema; see the component types for the signature. |
+| `failure` | `(opaque)` | no | — | What the list says while `status` is `failed`. `stacked` only. Not expressible in JSON Schema; see the component types for the signature. |
+| `formatTime` | `(opaque)` | no | — | The time a row shows at the end of its first line, as the person reads it; `undefined` shows none. `stacked` only. Not expressible in JSON Schema; see the component types for the signature. |
+| `groupBy` | `(opaque)` | no | — | Group consecutive rows under a header band, such as the day they last changed. `first` is `true` for the first row, which can carry the time zone. `stacked` only. Not expressible in JSON Schema; see the component types for the signature. |
 | `onError` | `(opaque)` | no | — | Called when `onLoadMore` throws or rejects. Not expressible in JSON Schema; see the component types for the signature. |
 | `onLoadMore` | `(opaque)` | no | — | Called when the next page of conversations should load, which is when the user scrolls to the end of the list or activates the load-more button. Providing it, with `hasMore`, renders Cinder's `LoadMore` after the last row. The host supplies the rows and flips `hasMore` and `loading`. Not expressible in JSON Schema; see the component types for the signature. |
 | `onSelectConversation` | `(opaque)` | no | — | Called when a conversation is selected. Not expressible in JSON Schema; see the component types for the signature. |

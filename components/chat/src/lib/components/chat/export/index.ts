@@ -9,9 +9,9 @@
 export { default as ConversationExportActions } from './conversation-export-actions.svelte';
 export {
   DEFAULT_TRANSCRIPT_EXPORT_LABELS,
+  TRANSCRIPT_EXPORT_TYPE,
   downloadTranscript,
   hasTranscriptText,
-  TRANSCRIPT_EXPORT_TYPE,
   transcriptFilename,
   transcriptMarkdown,
 } from './transcript-export.ts';

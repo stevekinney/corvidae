@@ -59,7 +59,10 @@
         onValueChange={(next: string) => onSegmentChange?.(next)}
       >
         {#each segments as option (option.value)}
-          <Segment value={option.value} {...option.count === undefined ? {} : { count: option.count }}>
+          <Segment
+            value={option.value}
+            {...option.count === undefined ? {} : { count: option.count }}
+          >
             {option.label}
           </Segment>
         {/each}

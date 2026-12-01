@@ -10,12 +10,12 @@ import { createMockGenerate } from '@lostgradient/operative/testing';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { afterEach, describe, expect, test } from 'bun:test';
 
+import { transcriptMarkdown } from '@lostgradient/chat';
 import {
   openBureau,
   OWNER,
   type OpenedBureau,
 } from '../../../../packages/bureau/src/http/management/management-fixtures.test-support.ts';
-import { transcriptMarkdown } from '@lostgradient/chat';
 import type { CliClientDependencies } from './cli-client.ts';
 import { executeCliWithDispatchAssertions as executeCli } from './cli-dispatch.test-support.ts';
 

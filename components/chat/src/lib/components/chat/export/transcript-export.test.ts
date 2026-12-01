@@ -3,8 +3,8 @@ import { describe, expect, test } from 'bun:test';
 
 import { appendMessages, createConversationHistory } from '../builders.ts';
 import type { ConversationHistory } from '../conversation-model.ts';
-import { messagesToMarkdown } from '../utilities/index.ts';
 import { getMessages } from '../utilities/conversation.ts';
+import { messagesToMarkdown } from '../utilities/index.ts';
 import {
   DEFAULT_TRANSCRIPT_EXPORT_LABELS,
   downloadTranscript,
@@ -75,7 +75,12 @@ describe('transcriptMarkdown', () => {
         title: 'Aritmética',
         agent: 'asistente',
         conversation,
-        labels: { ...DEFAULT_TRANSCRIPT_EXPORT_LABELS, user: 'Tú', assistant: 'Asistente', agent: 'Agente' },
+        labels: {
+          ...DEFAULT_TRANSCRIPT_EXPORT_LABELS,
+          user: 'Tú',
+          assistant: 'Asistente',
+          agent: 'Agente',
+        },
       }),
     ).toBe(
       '# Aritmética\n\nAgente: `asistente`\n\n## Tú\n\nWhat is 2 + 2?\n\n## Asistente\n\nFour.\n',
@@ -93,9 +98,7 @@ describe('transcriptMarkdown', () => {
       expect(exported).not.toContain(secret);
     }
     expect(exported).not.toContain('lookup');
-    expect(exported).toBe(
-      transcriptMarkdown({ title: 'Work', agent: 'assistant', conversation }),
-    );
+    expect(exported).toBe(transcriptMarkdown({ title: 'Work', agent: 'assistant', conversation }));
   });
 });
 

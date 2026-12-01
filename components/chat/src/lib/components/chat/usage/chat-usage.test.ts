@@ -84,9 +84,7 @@ describe('ChatContextMeter', () => {
   test('reads the share of the window, and names it in full on its button', () => {
     const { container } = render(ChatContextMeter, { props: { report: REPORT } });
 
-    expect(container.querySelector('.cinder-chat-context-meter__reading')?.textContent).toBe(
-      '42%',
-    );
+    expect(container.querySelector('.cinder-chat-context-meter__reading')?.textContent).toBe('42%');
     expect(meterButton(container).getAttribute('aria-label')).toBe(
       DEFAULT_CONTEXT_METER_LABELS.trigger(42, '84,000', '200,000'),
     );
@@ -121,18 +119,16 @@ describe('ChatContextMeter', () => {
     await fireEvent.click(meterButton(container));
 
     const panel = await findByTestId('context-window');
-    expect(panel.textContent).toContain(
-      DEFAULT_CONTEXT_METER_LABELS.summary('84,000', '200,000'),
-    );
-    expect([...panel.querySelectorAll('[data-category]')].map((row) => row.getAttribute('data-category'))).toEqual([
-      'system',
-      'tools',
-      'messages',
-      'memory',
-      'attachments',
-    ]);
+    expect(panel.textContent).toContain(DEFAULT_CONTEXT_METER_LABELS.summary('84,000', '200,000'));
     expect(
-      [...panel.querySelectorAll('[role="meter"]')].map((meter) => meter.getAttribute('aria-label')),
+      [...panel.querySelectorAll('[data-category]')].map((row) =>
+        row.getAttribute('data-category'),
+      ),
+    ).toEqual(['system', 'tools', 'messages', 'memory', 'attachments']);
+    expect(
+      [...panel.querySelectorAll('[role="meter"]')].map((meter) =>
+        meter.getAttribute('aria-label'),
+      ),
     ).toEqual([
       'Instructions: 4,000 tokens',
       'Tools: 10,000 tokens',

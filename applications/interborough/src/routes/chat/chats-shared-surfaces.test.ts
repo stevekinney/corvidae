@@ -71,7 +71,9 @@ describe('the chat list pane is Chat’s list and header', () => {
     const header = container.querySelector('.cinder-chat-conversation-list-header');
     expect(header).not.toBeNull();
     expect(
-      container.querySelector('.cinder-chat-conversation-list-header__title h1')?.textContent?.trim(),
+      container
+        .querySelector('.cinder-chat-conversation-list-header__title h1')
+        ?.textContent?.trim(),
     ).toBe('Chats');
     const pane = container.querySelector('header') as HTMLElement;
     expect(within(pane).getByRole('link', { name: 'New chat' }).getAttribute('href')).toBe(

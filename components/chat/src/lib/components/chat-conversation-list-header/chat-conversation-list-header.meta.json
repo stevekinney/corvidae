@@ -1,0 +1,18 @@
+{
+  "$schema": "../../../../../../packages/component-tooling/src/schemas/component-meta.schema.json",
+  "category": "domain",
+  "status": "domain-suite",
+  "purpose": "Header of the conversation list beside an open Chat: the title with the host's action, a search field and status segments with counts.",
+  "tags": ["chat", "conversation", "list", "header", "search"],
+  "useWhen": [
+    "Heading a list of conversations drawn beside an open Chat, with a New action, a search field and status segments.",
+    "Composing the list pane of a list-detail layout with chat-conversation-list in its stacked presentation."
+  ],
+  "avoidWhen": [
+    {
+      "reason": "Heading the active conversation itself — use chat-conversation-header."
+    },
+    { "reason": "Rendering the rows of the list — use chat-conversation-list." }
+  ],
+  "related": ["chat-conversation-list", "chat-conversation-header", "chat"]
+}

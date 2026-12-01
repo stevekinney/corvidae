@@ -19,7 +19,9 @@
 
   /* The compact action's touch area extends below the title line. Keep it clear of phone search. */
   @media (max-width: 639.98px) and (any-pointer: coarse) {
-    .cinder-chat-conversation-list-header__title:has(+ .cinder-chat-conversation-list-header__search) {
+    .cinder-chat-conversation-list-header__title:has(
+      + .cinder-chat-conversation-list-header__search
+    ) {
       padding-block-end: var(--cinder-space-1);
     }
   }

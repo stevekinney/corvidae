@@ -115,7 +115,11 @@
   <!-- The host draws the landmark and scrolls the list, so this is a plain block. -->
   <div
     {...rest}
-    class={classNames('cinder-chat-conversation-list', 'cinder-chat-conversation-list--stacked', className)}
+    class={classNames(
+      'cinder-chat-conversation-list',
+      'cinder-chat-conversation-list--stacked',
+      className,
+    )}
     data-cinder-conversation-list-stacked=""
   >
     <ChatConversationListStacked
@@ -142,49 +146,49 @@
     />
   </div>
 {:else}
-<nav
-  bind:this={listElement}
-  {...rest}
-  class={classNames('cinder-chat-conversation-list', className)}
-  aria-label={resolvedAriaLabel}
-  data-cinder-conversation-list-scrolls={onLoadMore === undefined ? undefined : ''}
->
-  {#if sortedConversations.length === 0}
-    <p class="cinder-chat-conversation-list__empty" role="status">{emptyText}</p>
-  {:else}
-    <ul class="cinder-chat-conversation-list__items">
-      {#each sortedConversations as conversation (conversation.id)}
-        {@const isActive = conversation.id === activeConversationId}
-        <li class="cinder-chat-conversation-list__item">
-          {#if onSelectConversation}
-            <button
-              type="button"
-              class="cinder-chat-conversation-list__button"
-              aria-current={isActive ? 'page' : undefined}
-              data-cinder-conversation-item
-              data-cinder-conversation-interactive
-              data-cinder-conversation-selected={isActive ? '' : undefined}
-              onclick={() => onSelectConversation(conversation.id)}
-            >
-              {@render rowContent(conversation)}
-            </button>
-          {:else}
-            <div
-              class="cinder-chat-conversation-list__button"
-              aria-current={isActive ? 'page' : undefined}
-              data-cinder-conversation-item
-              data-cinder-conversation-static
-              data-cinder-conversation-selected={isActive ? '' : undefined}
-            >
-              {@render rowContent(conversation)}
-            </div>
-          {/if}
-        </li>
-      {/each}
-    </ul>
-  {/if}
-  {#if onLoadMore && listElement}
-    <LoadMore {onLoadMore} {hasMore} {loading} root={listElement} {...loadMoreOptions} />
-  {/if}
-</nav>
+  <nav
+    bind:this={listElement}
+    {...rest}
+    class={classNames('cinder-chat-conversation-list', className)}
+    aria-label={resolvedAriaLabel}
+    data-cinder-conversation-list-scrolls={onLoadMore === undefined ? undefined : ''}
+  >
+    {#if sortedConversations.length === 0}
+      <p class="cinder-chat-conversation-list__empty" role="status">{emptyText}</p>
+    {:else}
+      <ul class="cinder-chat-conversation-list__items">
+        {#each sortedConversations as conversation (conversation.id)}
+          {@const isActive = conversation.id === activeConversationId}
+          <li class="cinder-chat-conversation-list__item">
+            {#if onSelectConversation}
+              <button
+                type="button"
+                class="cinder-chat-conversation-list__button"
+                aria-current={isActive ? 'page' : undefined}
+                data-cinder-conversation-item
+                data-cinder-conversation-interactive
+                data-cinder-conversation-selected={isActive ? '' : undefined}
+                onclick={() => onSelectConversation(conversation.id)}
+              >
+                {@render rowContent(conversation)}
+              </button>
+            {:else}
+              <div
+                class="cinder-chat-conversation-list__button"
+                aria-current={isActive ? 'page' : undefined}
+                data-cinder-conversation-item
+                data-cinder-conversation-static
+                data-cinder-conversation-selected={isActive ? '' : undefined}
+              >
+                {@render rowContent(conversation)}
+              </div>
+            {/if}
+          </li>
+        {/each}
+      </ul>
+    {/if}
+    {#if onLoadMore && listElement}
+      <LoadMore {onLoadMore} {hasMore} {loading} root={listElement} {...loadMoreOptions} />
+    {/if}
+  </nav>
 {/if}
