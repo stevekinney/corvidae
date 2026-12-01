@@ -15,6 +15,7 @@
   import {
     Brain,
     Check,
+    Badge,
     CircleAlert,
     CircleDot,
     Globe,
@@ -142,18 +143,24 @@
   // messages say, its word wins.
   const readToolCallHost = useToolCallHost();
   const toolCallHost = $derived(readToolCallHost());
+  const restrained = $derived(toolCallHost?.restrained === true);
   const rows = $derived(
     pairs.map((pair, index) => {
       const presentation = describeToolCall?.(pair);
       const facts = toolCallHost?.facts?.(pair.call.id);
+      const questionAnswered = questionStore?.answers.has(pair.call.id) ?? false;
+      // The host may say a question still waits (its result looks like a plain success); once the
+      // person has answered it here, it is answered, as for any other question.
       const status =
-        facts?.status ??
-        toolCallRowStatus(
-          pair,
-          approvalStates?.get(pair.call.id),
-          currentTime,
-          questionStore?.answers.has(pair.call.id) ?? false,
-        );
+        facts?.status === 'waiting-input' && questionAnswered
+          ? ('answered' as const)
+          : (facts?.status ??
+            toolCallRowStatus(
+              pair,
+              approvalStates?.get(pair.call.id),
+              currentTime,
+              questionAnswered,
+            ));
       // A call nobody has answered, or that waits on a person, ran for no time worth saying: its
       // duration is the host's word, or the time its answer took once it has one.
       const answered =
@@ -173,6 +180,8 @@
         presentation,
         prose: presentation ? formatToolCallProse(presentation) : undefined,
         status,
+        // The host worded this call's state itself (a receipt it draws says the rest).
+        hostSaid: facts?.status !== undefined,
         deniedApproval: status === 'denied' && pair.result?.action?.type === 'approval',
         active,
         keyArgument: toolCallKeyArgument(pair.call.arguments),
@@ -322,6 +331,23 @@
   const showDescription = $derived(
     failedCount > 0 || countText === `${pairs.length} ${pairs.length === 1 ? 'step' : 'steps'}`,
   );
+  // A one-step group folded keeps what it found on its header line, so the outcome is read without
+  // opening it; open, the row says it, and the header says it once (the count and the time).
+  const foldedResult = $derived(
+    pairs.length === 1 && rows[0]?.status === 'succeeded' && rows[0].resultHref === undefined
+      ? rows[0].resultLine
+      : undefined,
+  );
+  // Why a status reads the way it does, as a badge: the tone a Badge draws it in.
+  function statusTone(
+    status: ToolCallRowStatus,
+  ): 'warning' | 'danger' | 'success' | 'neutral' | 'info' {
+    if (status === 'waiting' || status === 'waiting-input') return 'warning';
+    if (status === 'failed' || status === 'denied') return 'danger';
+    if (status === 'approved' || status === 'answered') return 'success';
+    if (status === 'expired' || status === 'interrupted') return 'neutral';
+    return 'info';
+  }
 
   // Failures and denials start open; the reader's own toggle wins after that.
   let groupOverride = $state<boolean | undefined>(undefined);
@@ -502,7 +528,8 @@
             class="chat-tool-call-failure-action"
           />
         </Tooltip>
-        {#if onRetryStep && toolCallHost?.facts?.(pair.call.id)?.retry !== false}
+        <!-- A call the host opens in a panel offers its retry there: one pattern, not two. -->
+        {#if onRetryStep && toolCallHost?.facts?.(pair.call.id)?.retry !== false && !rows.find((row) => row.pair.call.id === pair.call.id)?.inspects}
           <RetryButton
             class="chat-tool-call-failure-action"
             label={words.retryStep}
@@ -534,6 +561,7 @@
   id={`message-${navigationMessageId}`}
   class="chat-tool-call-timeline chat-navigation-row"
   data-cinder-tool-call-count={pairs.length}
+  data-restrained={restrained ? 'true' : undefined}
   data-has-summary-tools={summary.tools && !hasProblem && !hasHumanAction ? 'true' : 'false'}
   data-has-repeated-summary={hasRepeatedSummary && summary.tools && !hasProblem && !hasHumanAction
     ? 'true'
@@ -592,8 +620,11 @@
                   : 'muted'}>{problem}</span
             >
           {/each}
-          {#if summary.description && showDescription}
+          {#if summary.description && showDescription && !(restrained && groupOpen && failedCount === 0)}
             <span class="chat-tool-call-summary-description" dir="auto">{summary.description}</span>
+          {/if}
+          {#if restrained && !groupOpen && foldedResult}
+            <span class="chat-tool-call-summary-result" dir="auto">→ {foldedResult}</span>
           {/if}
           <!-- The tool name is run machinery: the collapsed summary shows it only as the repeated
                rollup's identity ("lookup_order ×20"); the expanded row keeps the name. -->
@@ -621,7 +652,11 @@
         {@const step = entry.step}
         {#if step.kind === 'single'}
           {@const row = step.row}
-          {@const open = isStepOpen(row.key, isProblemStatus(row.status))}
+          <!-- A failure opens in its row unless the host opens it in a panel; a denial says it on
+               the receipt (the card's note and result), so its row stays a line. -->
+          {@const startsOpen =
+            row.status === 'failed' || (row.status === 'denied' && !row.hostSaid)}
+          {@const open = isStepOpen(row.key, startsOpen)}
           <li
             class="chat-tool-call-item"
             data-cinder-tool-call-status={row.status}
@@ -631,7 +666,11 @@
               <div class="chat-tool-call-row chat-tool-call-row-summary">
                 {@render statusIcon(row.status, false)}
                 <code class="chat-tool-call-name">{row.pair.call.name}</code>
-                <span class="chat-tool-call-status">{words.toolStatus(row.status)}</span>
+                <span class="chat-tool-call-status"
+                  >{#if restrained}<Badge variant={statusTone(row.status)} size="sm"
+                      >{words.toolStatus(row.status)}</Badge
+                    >{:else}{words.toolStatus(row.status)}{/if}</span
+                >
               </div>
             {:else}
               <button
@@ -646,12 +685,18 @@
                 onclick={() =>
                   row.inspects
                     ? toolCallHost?.onInspect?.(row.pair.call.id)
-                    : toggleStep(row.key, isProblemStatus(row.status))}
+                    : toggleStep(row.key, startsOpen)}
               >
                 {@render statusIcon(row.status, row.active)}
                 {#if row.presentation}
+                  <!-- The sentence names the tool for a person: its connector slug is run
+                       machinery, kept for the title and the accessible name only. -->
                   <span class="chat-tool-call-label">{row.prose}</span>
-                  <code class="chat-tool-call-name">{row.pair.call.name}</code>
+                  <!-- A restrained timeline names the tool once, in the sentence: the connector's
+                       own name stays in the row for a screen reader and a search, never drawn. -->
+                  <code class="chat-tool-call-name" class:cinder-sr-only={restrained}
+                    >{row.pair.call.name}</code
+                  >
                 {:else}
                   <code class="chat-tool-call-name">{row.pair.call.name}</code>
                   {#if row.keyArgument}<span>{row.keyArgument}</span>{/if}
@@ -660,15 +705,24 @@
                   {#if row.status !== 'failed' && row.resultLine && row.resultHref === undefined}→ {row.resultLine}{/if}
                 </span>
                 {#if row.status !== 'succeeded' && row.status !== 'failed'}
-                  <span class="chat-tool-call-status">{words.toolStatus(row.status)}</span>
+                  <span class="chat-tool-call-status"
+                    >{#if restrained}<Badge variant={statusTone(row.status)} size="sm"
+                        >{words.toolStatus(row.status)}</Badge
+                      >{:else}{words.toolStatus(row.status)}{/if}</span
+                  >
                 {/if}
-                {#if row.duration !== undefined}
+                <!-- One step in an open group: the header says its time, the row does not. -->
+                {#if row.duration !== undefined && !(restrained && rows.length === 1 && summaryDuration)}
                   <span class="chat-tool-call-duration">{writeDuration(row.duration)}</span>
                 {/if}
               </button>
               <div id={row.detailsId} class="chat-tool-call-details" hidden={!open}>
                 {#if open}
-                  {@render payload(words.input, row.pair.call.arguments)}
+                  <!-- A call the host opens in a panel shows its input there: the row keeps only
+                       what went wrong, so the input is not drawn twice. -->
+                  {#if !row.inspects}
+                    {@render payload(words.input, row.pair.call.arguments)}
+                  {/if}
                   {@render output(row.pair, row.status)}
                 {/if}
               </div>
@@ -743,6 +797,9 @@
     font-size: 12.5px;
     line-height: 1.4;
     color: var(--cinder-text-muted);
+    /* A group is its own block above the answer, one spacing step clear of it, never a bold first
+     * line of the answer. */
+    margin-block-end: var(--cinder-space-3);
   }
 
   @container (min-width: 22rem) {
@@ -871,6 +928,25 @@
     text-overflow: ellipsis;
   }
 
+  /* What a folded one-step group found: muted, on the same line, cut first when the line is full. */
+  .chat-tool-call-summary-result {
+    flex: 1 1 0;
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* The count and the time are plain muted facts beside the sentence, not a bold run of it. */
+  .chat-tool-call-summary-count,
+  .chat-tool-call-summary-duration {
+    font-weight: var(--cinder-font-normal, 400);
+  }
+
+  .chat-tool-call-summary-duration {
+    color: var(--cinder-text-muted);
+  }
+
   .chat-tool-call-summary-segment,
   .chat-tool-call-summary-duration {
     font-variant-numeric: tabular-nums;
@@ -971,13 +1047,26 @@
       grid-column: 3;
       grid-row: 2;
     }
+
+    /* With no tool name drawn, the result is the second line under the title, never a third with
+     * an empty one between; the time stays beside the status on the title's line. */
+    [data-restrained='true'] .chat-tool-call-result {
+      grid-row: 2;
+    }
+
+    [data-restrained='true'] .chat-tool-call-duration {
+      grid-row: 1;
+    }
   }
 
+  /* A step is the group's child: it starts one step in from the header, so the two never read as the
+   * same line twice. */
   .chat-tool-call-list {
     display: flex;
     flex-direction: column;
     margin: 0;
     padding: 0;
+    padding-inline-start: var(--cinder-space-4);
     list-style: none;
   }
 

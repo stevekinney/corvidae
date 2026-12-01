@@ -279,10 +279,12 @@ test.describe('the long turn beside the chat list (21o, 21p, 21q)', () => {
     await expect(rowOf(page, 'search-orders').first()).toBeVisible();
     const failed = rowOf(page, 'send-email');
     await expect(failed).toContainText('Failed');
-    // The failed step opens on what went wrong, with Retry this step and Copy error.
+    // The failed step opens on what went wrong, with Copy error; its input and its retry are in the
+    // panel its row opens, said once.
     const failure = rail(page).locator('.chat-tool-call-failure');
     await expect(failure).toContainText('No reply from mail.example.com after 10s');
-    await expect(failure.getByRole('button', { name: 'Retry this step' })).toBeVisible();
+    await expect(failure.getByRole('button', { name: 'Copy error' })).toBeVisible();
+    await expect(failure.getByRole('button', { name: 'Retry this step' })).toHaveCount(0);
     const waiting = railRows(page).filter({ hasText: 'Waiting for approval' });
     await expect(waiting).toHaveCount(1);
     // The approval is the waiting row's content, with Deny and Approve at its right.
@@ -295,6 +297,14 @@ test.describe('the long turn beside the chat list (21o, 21p, 21q)', () => {
     await captureForDesignReview(page, {
       route: '/chats/:chat',
       state: 'thirty tool calls, whole conversation',
+      source: SOURCE,
+    });
+    // The top of the turn: the group's header, its first steps and the folded run of identical
+    // calls with its total time, which the capture of the whole conversation scrolls past.
+    await rail(page).first().scrollIntoViewIfNeeded();
+    await captureForDesignReview(page, {
+      route: '/chats/:chat',
+      state: 'thirty tool calls, top of the turn',
       source: SOURCE,
     });
   });

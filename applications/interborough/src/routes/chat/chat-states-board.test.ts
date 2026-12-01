@@ -128,6 +128,12 @@ const railRow = (container: HTMLElement, tool: string): HTMLElement =>
   [...container.querySelectorAll<HTMLElement>('.chat-tool-call-row')]
     .filter((row) => row.textContent?.includes(tool))
     .at(-1)!;
+/** The time a one-step group says once, in its header, for the row inside it. */
+const groupTime = (row: HTMLElement): string | undefined =>
+  row
+    .closest('.chat-tool-call-timeline')
+    ?.querySelector('.chat-tool-call-summary-duration')
+    ?.textContent?.trim();
 /**
  * Opens every closed group of tool calls, as a person does: Chat draws a turn's steps under one
  * header and opens it on a failure, a denial, a link or a call that waits, so a step in any other
@@ -373,7 +379,7 @@ describe('a chat waiting on its person, with no provider connected (19e, 19f, 19
     expect(lookup.textContent).toContain('4471');
     // Lookup order says what it found in words, as the board draws it, and took 0.4s.
     expect(lookup.textContent).toContain('$42.00, delivered Monday, flagged damaged');
-    expect(lookup.textContent).toContain('0.4s');
+    expect(groupTime(lookup)).toBe('0.4s');
     // The reply is stamped with when it was written and, after Copy and Quote, the model.
     const details = [
       ...view.container.querySelectorAll('[role="group"][aria-label="Message details"]'),
@@ -545,7 +551,7 @@ describe('a reply that failed partway (19p)', () => {
     await openToolCalls(view.container);
     const lookup = railRow(view.container, 'Lookup order');
     expect(lookup.textContent).toContain('4471');
-    expect(lookup.textContent).toContain('0.4s');
+    expect(groupTime(lookup)).toBe('0.4s');
   });
 
   test('says why under the partial text, with Retry and the link to the run’s explanation, and keeps the composer live (19p, COR-2533)', async () => {
@@ -598,7 +604,7 @@ describe('a turn that ends on a tool call (20h, now R6)', () => {
     const lookup = railRow(view.container, 'Lookup order');
     expect(lookup.textContent).toContain('4471');
     expect(lookup.textContent).toContain('→ $42.00, delivered Monday, flagged damaged');
-    expect(lookup.textContent).toContain('0.4s');
+    expect(groupTime(lookup)).toBe('0.4s');
     expect(transcript(view.container).querySelectorAll('[data-role="assistant"]')).toHaveLength(0);
     expect(transcript(view.container).querySelectorAll('.chat-note')).toHaveLength(0);
   });

@@ -467,3 +467,123 @@ describe('Chat — a host’s row and the groups of tool calls', () => {
     expect(container.querySelector('[data-testid="host-row"]')).not.toBeNull();
   });
 });
+
+describe('Chat — a restrained host draws the timeline for a reader (COR-2723)', () => {
+  test('a waiting step names the tool once: no connector slug, and its status is a badge', async () => {
+    const { container } = render(Chat, {
+      id: 'restrained-waiting',
+      conversation: waiting('restrained-waiting'),
+      adapter: {
+        ...quiet,
+        resolveToolApproval: async () => undefined,
+        describeToolCall: () => ({ verb: 'Using', detail: 'Issue refund 4471', tense: 'present' }),
+      },
+      toolCallHost: { restrained: true },
+    });
+    await tick();
+    const row = container.querySelector<HTMLElement>('.chat-tool-call-row');
+
+    // The connector's name stays in the row for a screen reader, never drawn.
+    expect(row?.querySelector('code.chat-tool-call-name')?.classList.contains('cinder-sr-only')).toBe(
+      true,
+    );
+    expect(row?.querySelector('.chat-tool-call-status .cinder-badge')).not.toBeNull();
+    expect(textOf(row?.querySelector('.chat-tool-call-status'))).toBe('Waiting for approval');
+  });
+
+  test('an open one-step group says its step once: the header holds the count and time, the row the words', async () => {
+    const { container } = render(Chat, {
+      id: 'restrained-open',
+      conversation: answered('restrained-open'),
+      adapter: quiet,
+      toolCallHost: {
+        restrained: true,
+        facts: () => ({ durationMilliseconds: 800, pinned: true }),
+      },
+    });
+    await tick();
+    const header = textOf(container.querySelector('.chat-tool-call-toggle'));
+    const row = container.querySelector<HTMLElement>('.chat-tool-call-row');
+
+    expect(container.querySelector('.chat-tool-call-list')?.hasAttribute('hidden')).toBe(false);
+    expect(header).toContain('1 step');
+    expect(header).toContain('800ms');
+    expect(textOf(row)).not.toContain('800ms');
+    expect(row?.querySelector('.chat-tool-call-duration')).toBeNull();
+  });
+
+  test('a folded one-step group keeps what the step found on its header line', async () => {
+    const { container } = render(Chat, {
+      id: 'restrained-folded',
+      conversation: answered('restrained-folded'),
+      adapter: quiet,
+      toolCallHost: {
+        restrained: true,
+        facts: () => ({ resultLine: '$42.00, delivered Monday' }),
+      },
+    });
+    await tick();
+
+    expect(container.querySelector('.chat-tool-call-list')?.hasAttribute('hidden')).toBe(true);
+    expect(textOf(container.querySelector('.chat-tool-call-summary-result'))).toBe(
+      '→ $42.00, delivered Monday',
+    );
+  });
+
+  test('a failed call the host opens in a panel keeps only what went wrong in its row: no input, no second retry', async () => {
+    const failed = appendToolResult(
+      appendToolCall(
+        appendUserMessage(createConversationHistory({ id: 'restrained-failed' }), 'go'),
+        {
+          id: 'call-1',
+          name: 'send_email',
+          arguments: { to: 'maya@example.com' },
+        },
+      ),
+      {
+        callId: 'call-1',
+        outcome: 'error',
+        content: 'No reply after 10s',
+        error: {
+          message: 'No reply after 10s',
+          code: 'timeout',
+          category: 'timeout',
+          retryable: true,
+        },
+      },
+    );
+    const { container } = render(Chat, {
+      id: 'restrained-failed',
+      conversation: failed,
+      adapter: { ...quiet, retryToolCall: async () => undefined },
+      onRetryStep: () => undefined,
+      toolCallHost: {
+        restrained: true,
+        onInspect: () => undefined,
+        facts: () => ({ inspect: true, retry: true }),
+      },
+    });
+    await tick();
+
+    expect(container.querySelector('.chat-tool-call-failure-summary')?.textContent).toContain(
+      'No reply after 10s',
+    );
+    expect(container.querySelector('.chat-tool-call-payload')).toBeNull();
+    expect(
+      container.querySelector('.chat-tool-call-failure button[aria-label="Retry this step"]'),
+    ).toBeNull();
+  });
+
+  test('a host that says a question waits keeps its group open until the person answers', async () => {
+    const { container } = render(Chat, {
+      id: 'restrained-question',
+      conversation: answered('restrained-question'),
+      adapter: quiet,
+      toolCallHost: { restrained: true, facts: () => ({ status: 'waiting-input' }) },
+    });
+    await tick();
+
+    expect(container.querySelector('.chat-tool-call-list')?.hasAttribute('hidden')).toBe(false);
+    expect(textOf(container.querySelector('.chat-tool-call-status'))).toBe('Waiting for input');
+  });
+});

@@ -491,6 +491,31 @@ test.describe('Chat on a phone (04y, 06l, 06m)', () => {
     await expect(page.locator('[data-chat]')).toHaveCount(6);
   });
 
+  test('at 390 the waiting approval says it can’t be undone and names its action, and a first press arms it (COR-2723 P1, A1)', async ({
+    page,
+  }) => {
+    await open(page, 390, `/chats/${SAMPLE_WORLD_THREADS.refund}`, 844);
+    const approval = page.locator('[data-chat-approval-open]');
+    await expect(approval.getByRole('button', { name: 'Refund $42.00' })).toBeVisible();
+    await expect(approval).toContainText("Can't be undone");
+    await captureForDesignReview(page, {
+      route: '/chats/:chat',
+      state: 'waiting approval at 390',
+      source: SOURCE,
+    });
+    // One press arms the irreversible action and decides nothing; Escape puts it away.
+    await approval.getByRole('button', { name: 'Refund $42.00' }).click();
+    await expect(approval.getByRole('button', { name: /^Press again to/ })).toBeVisible();
+    await expect(approval).toContainText('Reverts in 3 seconds');
+    await captureForDesignReview(page, {
+      route: '/chats/:chat',
+      state: 'tool approval armed after the first press',
+      source: SOURCE,
+    });
+    await page.keyboard.press('Escape');
+    await expect(approval.getByRole('button', { name: 'Refund $42.00' })).toBeVisible();
+  });
+
   test('opens on the approval with its question in view, not only its buttons', async ({
     page,
   }) => {

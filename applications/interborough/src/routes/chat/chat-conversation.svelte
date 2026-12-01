@@ -185,7 +185,11 @@
   import { chatSessions, openChatSession } from './chat-session-registry.svelte.ts';
   import type { GrantNotLoosened, HumanRequest } from './run-wiring.ts';
   import { decidedKey, SeenReviews } from './decided-elsewhere.ts';
-  import { decidedPlace, type DecisionContext } from './approval-decision-words.ts';
+  import {
+    continuesAfterDecision,
+    decidedPlace,
+    type DecisionContext,
+  } from './approval-decision-words.ts';
   import { editForkPoint, lastBranchPoint } from './edit-fork.ts';
   import { composerStatusOf } from './composer-state.ts';
   import { draftTime, forgetChatDraft, readChatDraft, writeChatDraft } from './chat-drafts.ts';
@@ -209,7 +213,13 @@
     toolInfoByName,
     type ToolCallEntry,
   } from './tool-activity.ts';
-  import { approvalNaming, describeToolCall, toolCallFacts } from './tool-call-host-facts.ts';
+  import {
+    approvalIrreversible,
+    approvalNaming,
+    describeToolCall,
+    toolCallFacts,
+    withoutNamedAmount,
+  } from './tool-call-host-facts.ts';
   import { stoppedRunIdOf } from './event-notes.ts';
   import { failedStopNoteId, withEndedLine, withStopLine } from './stop-line.ts';
   import { settledStatusWord } from './session-groups.ts';
@@ -1889,19 +1899,26 @@
   );
   /** The call's sentence on the timeline, in the tense the call is in. */
   function describeCall(call: ToolCall, result?: ToolResult): ToolCallPresentation {
-    return describeToolCall(call, result, entriesByCall.get(call.id), toolInfo);
+    const entry = entriesByCall.get(call.id);
+    return describeToolCall(
+      call,
+      result,
+      entry,
+      toolInfo,
+      entry !== undefined && continuesAfterDecision(entry, decisionContext),
+    );
   }
   /** What the page knows of an approval that its action does not carry: whether it can be undone, and why the agent asks. */
   function describeAsked(callId: string): ChatApprovalDetails | undefined {
     const disclosure = approvalsByCall.get(callId)?.action as ApprovalDisclosure | undefined;
     // An action the Bureau marks irreversible and whose arguments name its amount is named on the
     // primary and its facts listed; any other keeps plain Approve and the input rows.
+    const entry = entriesByCall.get(callId);
+    const irreversible = approvalIrreversible(disclosure?.irreversible, entry);
     const named =
-      disclosure?.irreversible === true
-        ? approvalNaming(entriesByCall.get(callId))
-        : { approveLabel: undefined, facts: [] };
+      irreversible === true ? approvalNaming(entry) : { approveLabel: undefined, facts: [] };
     return {
-      ...(disclosure?.irreversible === undefined ? {} : { irreversible: disclosure.irreversible }),
+      ...(irreversible === undefined ? {} : { irreversible }),
       ...(disclosure?.why === undefined ? {} : { why: disclosure.why }),
       // The action's own name on the primary and the facts a person weighs it by.
       ...(named.approveLabel === undefined ? {} : { approveLabel: named.approveLabel }),
@@ -1948,9 +1965,12 @@
         ? undefined
         : {
             ...(askedOperation ?? { kind: 'other' }),
-            argsPreview:
+            // What the card lists as facts (an amount in dollars) is not also read as raw input.
+            argsPreview: withoutNamedAmount(
               (askedOperation as { argsPreview?: unknown } | undefined)?.argsPreview ??
-              entry.arguments,
+                entry.arguments,
+              describeAsked(callId)?.facts !== undefined,
+            ),
           }
     ) as ApprovalOperation | undefined;
     return {
@@ -2033,6 +2053,8 @@
     onInspect: inspectCall,
     inspectedId: selectedCallId,
     formatDuration: formatCallDuration,
+    // The page is read by people: no connector slugs, statuses as badges, each fact said once.
+    restrained: true,
     decisionReview: reviewInDeck,
     // The time a turn's calls were under way: calls that ran together count once (row 21q).
     groupDuration: (callIds) =>

@@ -97,6 +97,12 @@ export type ToolCallHost = {
   /** How the host words a time in milliseconds on the rows and the group's header. Default Cinder's: "1s", "400ms". */
   formatDuration?: ((milliseconds: number) => string) | undefined;
   /**
+   * Draws the timeline for a reader rather than an operator: a step's connector slug is left out
+   * of its row (the sentence names the tool), a status is a badge, an open group's header says
+   * only its count and time (its steps say the rest), and a one-step group's time is said once.
+   */
+  restrained?: boolean | undefined;
+  /**
    * The review control the host puts at the inline end of an approval card's decision controls
    * (a labelled "Review in deck", say): the id of the call, the commit that sends the chosen
    * decision, and whether the controls are off.

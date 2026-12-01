@@ -171,7 +171,10 @@ describe('Main.dc.html M2: contiguous steps share one group', () => {
     expect(first.querySelector('.chat-tool-call-status-icon svg')).not.toBeNull();
     // The sentence is the tool's name for a person with its key input, in the past tense.
     expect(textOf(first.querySelector('.chat-tool-call-label'))).toBe('Used Lookup order 4471');
-    expect(textOf(first.querySelector('code.chat-tool-call-name'))).toBe('lookup-order');
+    // The sentence names the tool: its connector slug is in the row but not drawn beside it.
+    expect(
+      textOf(first.querySelector('code.chat-tool-call-name.cinder-sr-only')),
+    ).toBe('lookup-order');
   });
 });
 

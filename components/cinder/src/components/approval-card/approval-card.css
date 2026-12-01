@@ -1173,6 +1173,16 @@
     align-self: flex-start;
   }
 
+  /* The receipt ends on its Details line. Under a touch screen the line is 44px tall for the
+   * finger, and its words sit in the middle of that: without this the card's bottom padding is the
+   * card's top padding plus half the target's spare height, a visibly deeper foot. The spare half
+   * is given back where nothing sits under the line. */
+  @media (any-pointer: coarse) {
+    .cinder-approval-card__receipt .cinder-approval-card__input-toggle {
+      margin-block-end: calc((1lh - var(--cinder-touch-target-min)) / 2);
+    }
+  }
+
   .cinder-approval-card__pause {
     margin: 0;
     color: var(--cinder-text-muted);

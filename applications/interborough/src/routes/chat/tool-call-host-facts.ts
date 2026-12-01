@@ -11,6 +11,7 @@ import type {
   ToolResult,
 } from '@lostgradient/chat';
 import type { ApprovalFact } from '@lostgradient/cinder';
+import { parkedHumanWait } from '@lostgradient/operative/human-wait-parks';
 
 import { CHAT_COPY } from '../../app/copy/chat.ts';
 import { continuesAfterDecision, type DecisionContext } from './approval-decision-words.ts';
@@ -61,9 +62,10 @@ export function toolCallFacts(
       facts.resultLine = interruptedWords(entry);
       break;
     case 'denied':
-      // A refusal the run reported as an error result is a denial, not a failure.
+      // A refusal the run reported as an error result is a denial, not a failure. The reason is
+      // the receipt's to say (the card's note and result), never also the row's: said once.
       facts.status = 'denied';
-      facts.resultLine = entry.summary || CHAT_COPY.tools.denied;
+      facts.resultLine = '';
       break;
     case 'failed':
       facts.retry = context.retryable === true;
@@ -78,9 +80,17 @@ export function toolCallFacts(
       if (entry.summary !== '') facts.resultLine = entry.summary;
       // A call whose answer is a page keeps its answer on the row, as a link.
       if (entry.resultHref !== undefined) facts.resultHref = entry.resultHref;
-      // A call decided in Reviews whose continuing run is going reads as approved and resuming.
+      // A question the run parked on is still waiting on the person: Chat reads it answered once
+      // the person has answered here.
+      if (parkedHumanWait({ toolName: entry.name, result: entry.result }) !== undefined) {
+        facts.status = 'waiting-input';
+        delete facts.resultLine;
+      }
+      // A call decided in Reviews whose continuing run is going reads as approved and resuming:
+      // it has not finished, so it has no time to say.
       if (entry.decision !== undefined && continuesAfterDecision(entry, context.decisions)) {
         facts.status = 'approved';
+        delete facts.durationMilliseconds;
       }
       break;
     default:
@@ -88,6 +98,38 @@ export function toolCallFacts(
   }
   return facts;
 }
+
+/**
+ * Whether an approval's action cannot be undone: the Bureau's word where it gave one, and
+ * otherwise what the tool's own class says, as the card said before it was Chat's. A tool the
+ * Bureau classes dangerous is irreversible; any other tool, with no word, is not known to be.
+ */
+export function approvalIrreversible(
+  said: boolean | undefined,
+  entry: ToolCallEntry | undefined,
+): boolean | undefined {
+  if (said !== undefined) return said;
+  return entry?.tier === 'dangerous' ? true : undefined;
+}
+
+/**
+ * The input a card lists as raw rows, once its facts say the amount in dollars: the cents the
+ * amount was made from are the same fact twice, so they are left out.
+ */
+export function withoutNamedAmount(argumentsValue: unknown, amountIsNamed: boolean): unknown {
+  if (
+    !amountIsNamed ||
+    typeof argumentsValue !== 'object' ||
+    argumentsValue === null ||
+    Array.isArray(argumentsValue) ||
+    !Object.hasOwn(argumentsValue, 'cents')
+  ) {
+    return argumentsValue;
+  }
+  return Object.fromEntries(Object.entries(argumentsValue).filter(([key]) => key !== 'cents'));
+}
+
+const UUID_PATTERN = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
 
 const dollars = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 
@@ -138,20 +180,37 @@ export function describeToolCall(
   result: ToolResult | undefined,
   entry: ToolCallEntry | undefined,
   tools: ReadonlyMap<string, ToolInfo>,
+  /** Whether the call was approved elsewhere and its run is resuming: it has not finished. */
+  resuming = false,
 ): ToolCallPresentation {
   const name = entry?.title ?? toolDisplayName(call.name, tools.get(call.name)?.title);
-  const subject =
-    entry?.input === undefined || entry.input === '' ? name : `${name} ${entry.input}`;
+  // A long identifier is the row's to shorten, never to print whole: its first group says which.
+  const input = entry?.input?.replaceAll(UUID_PATTERN, (id) => id.slice(0, 8));
+  const subject = input === undefined || input === '' ? name : `${name} ${input}`;
   if (entry?.state === 'failed') {
     return { verb: CHAT_COPY.tools.use, detail: subject, tense: 'failed' };
   }
-  // A call under way, or waiting on a person, is worded in the present tense; one that ended any
-  // other way (done, denied, expired, interrupted) in the past.
+  // A call under way, waiting on a person, or approved and resuming is worded in the present
+  // tense. A call nobody can answer any more, refused, expired or interrupted never ran: it is
+  // "asked for", not "used". Anything else that ended is in the past.
+  const lapsed = entry?.state === 'needs-you' && entry.lapsed === true;
   const underway =
     entry === undefined
       ? result === undefined
-      : entry.state === 'running' || entry.state === 'needs-you';
-  return underway
-    ? { verb: CHAT_COPY.tools.using, detail: subject, tense: 'present' }
-    : { verb: CHAT_COPY.tools.used, detail: subject, tense: 'past' };
+      : !lapsed &&
+        (entry.state === 'running' ||
+          entry.state === 'needs-you' ||
+          resuming ||
+          parkedHumanWait({ toolName: entry.name, result: entry.result }) !== undefined);
+  if (underway) return { verb: CHAT_COPY.tools.using, detail: subject, tense: 'present' };
+  const neverRan =
+    lapsed ||
+    entry?.state === 'denied' ||
+    entry?.state === 'expired' ||
+    entry?.state === 'interrupted';
+  return {
+    verb: neverRan ? CHAT_COPY.tools.askedFor : CHAT_COPY.tools.used,
+    detail: subject,
+    tense: 'past',
+  };
 }

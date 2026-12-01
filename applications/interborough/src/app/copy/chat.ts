@@ -201,6 +201,8 @@ export const CHAT_COPY = {
     /** The verb of a call's sentence on the timeline: running, finished, and, after "Failed to", failed. */
     using: 'Using',
     used: 'Used',
+    /** The verb of a call that never ran: refused, expired, interrupted, or nobody can answer it. */
+    askedFor: 'Asked to use',
     use: 'use',
     /**
      * A call the run ended on. A tool that only reads can say it did not finish; one that changes

@@ -5,7 +5,13 @@
 import { describe, expect, test } from 'bun:test';
 
 import type { ToolCallEntry, ToolInfo } from './tool-activity.ts';
-import { approvalNaming, describeToolCall, toolCallFacts } from './tool-call-host-facts.ts';
+import {
+  approvalIrreversible,
+  approvalNaming,
+  describeToolCall,
+  toolCallFacts,
+  withoutNamedAmount,
+} from './tool-call-host-facts.ts';
 
 const entry = (overrides: Partial<ToolCallEntry> = {}): ToolCallEntry => ({
   callId: 'call-1',
@@ -136,7 +142,8 @@ describe('what the page says of a call beyond its messages', () => {
   test('reads a refusal the run reported as an error as denied, never failed', () => {
     expect(toolCallFacts(entry({ state: 'denied', summary: '' }), { decisions })).toMatchObject({
       status: 'denied',
-      resultLine: 'Denied',
+      // The reason is the receipt's to say; the row says nothing of it, so it is said once.
+      resultLine: '',
     });
   });
 
@@ -154,5 +161,76 @@ describe('what the page says of a call beyond its messages', () => {
         decisions,
       }),
     ).toMatchObject({ resultHref: '/workflows/morning', resultLine: 'Morning briefing' });
+  });
+
+  test('reads a question the run parked on as waiting on the person, with no time to say', () => {
+    const parked = entry({
+      name: 'requestHumanInput',
+      title: 'Request human input',
+      input: '',
+      summary: 'Question asked',
+      durationMilliseconds: 0,
+      result: { parked: true, signalName: 'signal-1', prompt: 'Which one?' },
+    });
+    expect(toolCallFacts(parked, { decisions })).toMatchObject({ status: 'waiting-input' });
+    expect(toolCallFacts(parked, { decisions })).not.toHaveProperty('resultLine');
+    expect(
+      describeToolCall(
+        { id: 'call-1', name: 'requestHumanInput', arguments: {} },
+        undefined,
+        parked,
+        NO_TOOLS,
+      ),
+    ).toMatchObject({ verb: 'Using', tense: 'present' });
+  });
+});
+
+describe('the words of a call that never ran, and of one resuming (COR-2723 review)', () => {
+  test('a call nobody can answer, a refused one, an expired one and an interrupted one are asked for, never used', () => {
+    for (const overrides of [
+      { state: 'needs-you', lapsed: true },
+      { state: 'denied' },
+      { state: 'expired' },
+      { state: 'interrupted' },
+    ] as const) {
+      expect(describeToolCall(CALL, undefined, entry(overrides), NO_TOOLS)).toMatchObject({
+        verb: 'Asked to use',
+        tense: 'past',
+      });
+    }
+  });
+
+  test('a call approved elsewhere whose run resumes is in the present tense, not used', () => {
+    expect(
+      describeToolCall(CALL, undefined, entry({ state: 'done' }), NO_TOOLS, true),
+    ).toMatchObject({ verb: 'Using', tense: 'present' });
+  });
+
+  test('a long identifier in the sentence is shortened to its first group', () => {
+    expect(
+      describeToolCall(
+        CALL,
+        undefined,
+        entry({ input: '4a28f00c-d67a-4dd0-b220-77abfa2d88c4' }),
+        NO_TOOLS,
+      ).detail,
+    ).toBe('Lookup order 4a28f00c');
+  });
+});
+
+describe('what an approval says of its action', () => {
+  test('the Bureau’s word wins; otherwise a dangerous tool cannot be undone', () => {
+    expect(approvalIrreversible(false, entry({ tier: 'dangerous' }))).toBe(false);
+    expect(approvalIrreversible(true, undefined)).toBe(true);
+    expect(approvalIrreversible(undefined, entry({ tier: 'dangerous' }))).toBe(true);
+    expect(approvalIrreversible(undefined, entry({ tier: 'mutating' }))).toBeUndefined();
+    expect(approvalIrreversible(undefined, undefined)).toBeUndefined();
+  });
+
+  test('the cents an amount fact was made from are not read again as raw input', () => {
+    const input = { orderId: '4471', cents: 4200 };
+    expect(withoutNamedAmount(input, true)).toEqual({ orderId: '4471' });
+    expect(withoutNamedAmount(input, false)).toBe(input);
+    expect(withoutNamedAmount('text', true)).toBe('text');
   });
 });
