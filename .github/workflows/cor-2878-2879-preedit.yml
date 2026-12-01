@@ -80,7 +80,7 @@ jobs:
                 await button.scrollIntoViewIfNeeded();
                 await button.focus();
                 await expect(button).toBeFocused();
-                const facts = await card.evaluate((root) => {
+                const facts = await button.evaluate((button) => {
                   const firstText = (element: Element) => {
                     const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
                     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
@@ -92,9 +92,9 @@ jobs:
                     }
                     throw new Error('Visible text missing in ' + element.tagName);
                   };
-                  const button = root.querySelector('button');
-                  const summary = root.querySelector('[data-explanation="summary"]');
-                  if (!button || !summary) throw new Error('Failure action or summary is missing');
+                  const card = button.closest('[data-testid="run-step-failure"]');
+                  const summary = card?.querySelector('[data-explanation="summary"]');
+                  if (!summary) throw new Error('Failure summary is missing');
                   const style = getComputedStyle(button);
                   const box = button.getBoundingClientRect();
                   const centerX = box.x + box.width / 2;
@@ -103,9 +103,9 @@ jobs:
                   return {actionLeft: firstText(button), summaryLeft: firstText(summary), width: box.width, height: box.height, coarse: matchMedia('(any-pointer: coarse)').matches, hits: [[-21.5,0],[21.5,0],[0,-21.5],[0,21.5]].map(([x,y]) => hits(x!,y!)), outline: style.outline, shadow: style.boxShadow};
                 });
                 expect(Number.isFinite(facts.summaryLeft) && Number.isFinite(facts.actionLeft)).toBe(true);
-                console.log('COR-2879_PINNED_MEASUREMENTS ' + JSON.stringify({width,...facts}));
+                console.log('COR-2879_PINNED_MEASUREMENTS ' + JSON.stringify({viewportWidth: width,...facts}));
               });
             });
           }
           TYPESCRIPT
-          bun applications/interborough/scripts/run-gated-browser-suite.ts tests/e2e/schedules-detail.spec.ts tests/e2e/run-failure-explanation.spec.ts --grep 'measure Daily summary|measures the action text' --reporter=line
+          bun applications/interborough/scripts/run-gated-browser-suite.ts tests/e2e/run-failure-explanation.spec.ts --grep 'measures the action text' --reporter=line
