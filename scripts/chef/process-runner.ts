@@ -10,6 +10,7 @@
 // This module is a library; it has no command line.
 
 import { constants as osConstants } from 'node:os';
+import { join } from 'node:path';
 import { rootScriptEnvironment } from '../environment-configuration.ts';
 
 export class UsageError extends Error {}
@@ -33,6 +34,11 @@ export interface RunnerResult {
   /** The command was ended because it outlived `timeoutMilliseconds`. */
   timedOut?: boolean;
 }
+
+/** How long a command that was sent SIGTERM at its deadline has to leave before SIGKILL. */
+export const DEADLINE_GRACE_MILLISECONDS = 1_000;
+
+const DEADLINE_SUPERVISOR = join(import.meta.dir, 'process-deadline.ts');
 
 export type Runner = (command: string[], options?: RunnerOptions) => RunnerResult;
 
@@ -71,8 +77,24 @@ function exitStatus(result: {
  * rather than thrown, so callers have one failure path.
  */
 export const defaultRunner: Runner = (command, options = {}) => {
+  // A command with a deadline runs under `process-deadline.ts`, which ends its whole process group
+  // at the deadline and returns at the deadline plus `DEADLINE_GRACE_MILLISECONDS` whatever the
+  // command does; the `timeout` below is only the backstop for a supervisor that itself hangs.
+  const marker = `chef-deadline-${crypto.randomUUID()}`;
+  const supervised =
+    options.timeoutMilliseconds === undefined
+      ? command
+      : [
+          process.execPath,
+          DEADLINE_SUPERVISOR,
+          String(options.timeoutMilliseconds),
+          String(DEADLINE_GRACE_MILLISECONDS),
+          marker,
+          '--',
+          ...command,
+        ];
   try {
-    const result = Bun.spawnSync(command, {
+    const result = Bun.spawnSync(supervised, {
       ...(options.cwd === undefined ? {} : { cwd: options.cwd }),
       ...(options.env === undefined
         ? {}
@@ -82,14 +104,17 @@ export const defaultRunner: Runner = (command, options = {}) => {
       stderr: 'pipe',
       ...(options.timeoutMilliseconds === undefined
         ? {}
-        : { timeout: options.timeoutMilliseconds, killSignal: 'SIGTERM' as const }),
+        : {
+            timeout: options.timeoutMilliseconds + DEADLINE_GRACE_MILLISECONDS + 5_000,
+            killSignal: 'SIGKILL' as const,
+          }),
     });
     const status = exitStatus(result);
-    const timedOut = result.exitedDueToTimeout === true;
+    const timedOut = result.exitedDueToTimeout === true || status.stderr.includes(marker);
     return {
       ...status,
       stderr: timedOut
-        ? `${status.stderr}timed out after ${options.timeoutMilliseconds ?? 0} ms\n`
+        ? `${status.stderr.replace(`${marker}\n`, '')}timed out after ${options.timeoutMilliseconds ?? 0} ms\n`
         : status.stderr,
       stdout: result.stdout.toString(),
       pid: result.pid,
