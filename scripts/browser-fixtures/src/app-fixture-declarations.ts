@@ -198,6 +198,7 @@ export const appFixtureDeclarations = {
   spinner: ['assertion'],
   spotlight: ['assertion'],
   'stacked-list-item': ['assertion'],
+  'select-width': ['assertion'],
   'statistic-group': ['assertion'],
   'statistic-group-nested': ['assertion'],
   'statistic-group-six-cell': ['assertion'],

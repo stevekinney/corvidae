@@ -983,6 +983,7 @@ export type {
   SelectProps,
   SelectTone,
   SelectVariant,
+  SelectWidth,
 } from './components/select/index.ts';
 
 export { default as SelectableRow } from './components/selectable-row/index.ts';
