@@ -4,6 +4,17 @@ import type { BureauSchedules } from './bureau-types/schedules.ts';
 
 const PAGE_SIZE = 100;
 
+interface SavedAgentRenameSchedules {
+  readonly list: BureauSchedules['list'];
+  readonly agentName: BureauSchedules['agentName'];
+  /** Internal cutover capability; the public schedule facade cannot retain a mismatched chat. */
+  readonly rewriteRenamedAgentSchedule: (
+    scheduleId: string,
+    update: Parameters<BureauSchedules['update']>[1],
+    expectedRevision: number,
+  ) => Promise<true | undefined>;
+}
+
 function specOf(schedule: {
   readonly cronExpression?: string;
   readonly intervalMs?: number;
@@ -18,7 +29,7 @@ function specOf(schedule: {
  * the revision listed with it, so a concurrent schedule edit is never lost.
  */
 export async function rewriteSavedAgentScheduleReferences(
-  schedules: Pick<BureauSchedules, 'list' | 'agentName' | 'update'>,
+  schedules: SavedAgentRenameSchedules,
   from: string,
   to: string,
 ): Promise<void> {
@@ -27,10 +38,10 @@ export async function rewriteSavedAgentScheduleReferences(
     if (page === undefined || page.items.length === 0) return;
     for (const schedule of page.items) {
       if ((await schedules.agentName(schedule.id)) !== from) continue;
-      await schedules.update(
+      await schedules.rewriteRenamedAgentSchedule(
         schedule.id,
         { spec: specOf(schedule), agentName: to },
-        { expectedRevision: schedule.revision, allowRetainedSessionAgentMismatch: true },
+        schedule.revision,
       );
     }
     offset += page.items.length;

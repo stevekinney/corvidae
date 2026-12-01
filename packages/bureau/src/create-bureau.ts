@@ -2495,6 +2495,7 @@ async function constructBureau<const D extends AgentDefinitions>(
     runScheduleNow,
     listScheduleMissed,
     updateSchedule,
+    rewriteRenamedAgentSchedule,
   } = createScheduleOperations<D>(core, peers);
   const {
     deliverHumanWaitDecision,
@@ -5062,7 +5063,15 @@ async function constructBureau<const D extends AgentDefinitions>(
         });
       },
       rewriteDependents: async (record) => {
-        await rewriteSavedAgentScheduleReferences(schedules, record.from, record.to);
+        await rewriteSavedAgentScheduleReferences(
+          {
+            list: listSchedules,
+            agentName: getScheduleAgentName,
+            rewriteRenamedAgentSchedule,
+          },
+          record.from,
+          record.to,
+        );
         const workflows = workflowRuntime?.workflows;
         if (workflows !== undefined) {
           for (const listed of workflows.list()) {
