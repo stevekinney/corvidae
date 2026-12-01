@@ -331,8 +331,8 @@ export function cropImages(before: PNG, after: PNG, box: BoundingBox): [PNG, PNG
  * data a showcase shows: only changed screens are accepted, and they go to independent review.
  * `review` is an interface change a reviewer judges, with nothing asserted about it.
  */
-export const comparisonIntents = ['identical', 'expected-fixture-change', 'review'] as const;
-export type ComparisonIntent = (typeof comparisonIntents)[number];
+const comparisonIntents = ['identical', 'expected-fixture-change', 'review'] as const;
+type ComparisonIntent = (typeof comparisonIntents)[number];
 
 async function writeReviewInput(
   reportPath: string,

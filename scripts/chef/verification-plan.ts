@@ -1191,8 +1191,10 @@ export function computeVisualEvidencePlan(
     }
     const copied = copyDirectories.get(path);
     const directories = path.startsWith(INTERBOROUGH_ROUTES)
-      ? [path.slice(INTERBOROUGH_ROUTES.length).split('/')[0]]
-      : (copied ?? [/^applications\/interborough\/src\/styles\/([\w-]+)\.css$/.exec(path)?.[1]]);
+      ? [path.slice(INTERBOROUGH_ROUTES.length).split('/')[0] ?? '']
+      : (copied ?? [
+          /^applications\/interborough\/src\/styles\/([\w-]+)\.css$/.exec(path)?.[1] ?? '',
+        ]);
     // A route file edit reaches the routes that load it inline. Copy read by a folder's sources
     // reaches every route that renders any of them, including through a named shared loader.
     const patterns = entries
