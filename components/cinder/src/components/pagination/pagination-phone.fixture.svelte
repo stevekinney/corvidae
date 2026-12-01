@@ -29,6 +29,6 @@
      below the lower step buttons, which is a fixture artefact and not a defect of the target. */
   .phone-stack {
     display: grid;
-    gap: 1rem;
+    gap: var(--cinder-space-4);
   }
 </style>
