@@ -56,6 +56,78 @@ const row = (page: Page, name: string) => page.locator(`[data-plugin-row="${name
 const detail = (page: Page, name: string) => page.locator(`[data-plugin-detail="${name}"]`);
 
 test.describe('Settings › Plugins', () => {
+  test.describe('on a touch phone', () => {
+    test.use({ hasTouch: true, isMobile: true });
+
+    test('matches the Checks select and names the section once (COR-2885)', async ({ page }) => {
+      await resizeAndSettle(page, { width: 375, height: 900 });
+      await page.goto(`${E2E_SHOWCASE_URL}/checks`);
+      const kind = page
+        .getByRole('search', { name: 'Filter checks' })
+        .getByRole('combobox', { name: 'Kind', exact: true });
+      await expect(kind).toContainText('All');
+      await expect(kind).toHaveCSS('box-sizing', 'border-box');
+      const checksFaceHeight = await kind.evaluate((control) =>
+        Number.parseFloat(getComputedStyle(control).height),
+      );
+
+      await page.goto(`${E2E_SHOWCASE_URL}${ROUTE}`);
+      const section = page.getByRole('combobox', { name: 'Section', exact: true });
+      await expect(section).toBeVisible();
+      await expect(page.getByTestId('plugins-count')).toBeVisible();
+      const target = await section.evaluate((control) => {
+        const { x, y, width, height } = control.getBoundingClientRect();
+        const centerX = x + width / 2;
+        const centerY = y + height / 2;
+        // Probe the actual hit area along the centerline, including outside the painted border.
+        const offsets = Array.from({ length: 44 }, (_, index) => index - 21.5);
+        return {
+          height,
+          coarse: matchMedia('(any-pointer: coarse)').matches,
+          hitSamples: offsets.filter((offset) =>
+            control.contains(document.elementFromPoint(centerX, centerY + offset)),
+          ).length,
+        };
+      });
+      await test.info().attach('phone select geometry', {
+        contentType: 'application/json',
+        body: JSON.stringify({
+          checksFaceHeight,
+          settingsFaceHeight: target.height,
+          coarse: target.coarse,
+          hitSamples: target.hitSamples,
+        }),
+      });
+      expect(target.coarse).toBe(true);
+      expect(Math.abs(target.height - checksFaceHeight)).toBeLessThanOrEqual(0.5);
+      expect(target.hitSamples).toBe(44);
+
+      await expect(section).toHaveText('Plugins');
+      await expect(section).toHaveAttribute('aria-expanded', 'false');
+      await expect(
+        page.getByRole('heading', { level: 1, name: 'Plugins', exact: true }),
+      ).toBeAttached();
+      await expect(
+        page
+          .getByRole('navigation', { name: 'Breadcrumb' })
+          .getByText('Settings', { exact: true })
+          .filter({ visible: true }),
+      ).toHaveCount(1);
+      const visibleSectionLabels = page
+        .locator('.weft-shell-topbar__trail, .weft-settings__nav, .weft-settings__title-area')
+        .getByText('Plugins', { exact: true })
+        .filter({ visible: true })
+        .and(page.locator(':not(.cinder-sr-only)'));
+      await expect(visibleSectionLabels).toHaveCount(1);
+      await expect(section.getByText('Plugins', { exact: true })).toBeVisible();
+
+      await section.tap();
+      await page.getByRole('option', { name: 'General', exact: true }).tap();
+      await expect(page).toHaveURL(/\/settings$/);
+      await expect(section).toHaveText('General');
+    });
+  });
+
   test('list and detail: the plugins by name with version, status and kind, and the open one with what it adds, its configuration form, and what uses it', async ({
     page,
     checkA11y,
@@ -206,15 +278,12 @@ test.describe('Settings › Plugins', () => {
       expect(overflow, `nothing overflows horizontally at ${width}px`).toBe(0);
       if (width === 320) {
         const boxes = await readBoxes(page, {
-          pageHeading: page.getByRole('heading', {
-            level: 1,
-            name: SETTINGS_COPY.general.narrowTitle,
-          }),
+          sectionSelect: page.getByRole('combobox', { name: SETTINGS_COPY.sectionSelect }),
           pluginName: opened.getByRole('heading', { level: 3, name: 'Guardrails' }),
         });
         expect(
-          Math.abs(boxes.pluginName.x - boxes.pageHeading.x),
-          'the plugin text starts at the page heading’s edge at 320px',
+          Math.abs(boxes.pluginName.x - boxes.sectionSelect.x),
+          'the plugin text starts at the section select’s edge at 320px',
         ).toBeLessThanOrEqual(2);
       }
     }

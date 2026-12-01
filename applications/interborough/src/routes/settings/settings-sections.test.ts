@@ -64,15 +64,21 @@ describe('the section navigation', () => {
     if (!(window instanceof Window)) throw new Error('expected a happy-dom window');
     window.happyDOM.setViewport({ width: 375, height: 800 });
     try {
-      const { getByRole, queryByRole } = render(SettingsSectionNav);
+      const { getByRole, getByText, queryByRole } = render(SettingsSectionNav);
       expect(queryByRole('navigation')).toBeNull();
-      const select = getByRole('combobox', { name: 'Section' }) as HTMLSelectElement;
+      const select = getByRole('combobox', { name: 'Section' });
       // The label shows above the select (boards ResponsiveAndDark, "Phone", rows 06s and 06t).
       const label = document.querySelector<HTMLElement>('label[for="weft-settings-section"]');
       expect(label?.textContent?.trim()).toBe('Section');
       expect(label?.className).not.toContain('visually-hidden');
-      expect(select.value).toBe('/settings/data-and-retention');
-      expect([...select.options].map((option) => option.textContent?.trim())).toEqual([
+      expect(select.textContent?.trim()).toBe('Data and retention');
+      await fireEvent.click(select);
+      // Happy DOM does not position the portal. Chromium verifies that it becomes accessible.
+      expect(select.getAttribute('aria-expanded')).toBe('true');
+      const listbox = getByRole('listbox', { hidden: true });
+      expect(listbox.id).toBe(select.getAttribute('aria-controls'));
+      const options = [...listbox.querySelectorAll('[role="option"]')];
+      expect(options.map((option) => option.textContent?.trim())).toEqual([
         'General',
         'Models',
         'Allowed models',
@@ -84,7 +90,7 @@ describe('the section navigation', () => {
         'Data and retention',
         'API reference',
       ]);
-      await fireEvent.change(select, { target: { value: '/settings/a2a' } });
+      await fireEvent.click(getByText('A2A', { exact: true }));
       expect(router.pathname).toBe('/settings/a2a');
     } finally {
       window.happyDOM.setViewport({ width: 1024, height: 768 });
