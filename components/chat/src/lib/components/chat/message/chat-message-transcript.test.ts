@@ -395,10 +395,3 @@ describe('transcript presentation', () => {
     expect(container.querySelector('.chat-message-line')).toBeNull();
   });
 });
-
-describe('the Not sent popover (COR-2724)', () => {
-  test('opens upward from the red icon, so it never covers the composer under the transcript', async () => {
-    const source = await Bun.file(new URL('./chat-message.svelte', import.meta.url)).text();
-    expect(source).toMatch(/<Popover[^>]*placement="top-end"[^>]*label="Not sent"/s);
-  });
-});

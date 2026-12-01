@@ -1564,6 +1564,17 @@
     })),
   );
 
+  /** How many files the rows before `messageId` carry, so each tile names its own position. */
+  function filesBefore(messageId: string): number {
+    let count = 0;
+    for (const id of session.conversation.ids) {
+      if (id === messageId) break;
+      const earlier = session.conversation.messages[id];
+      if (earlier !== undefined) count += assetsOf(earlier).length;
+    }
+    return count;
+  }
+
   async function uploadQuestionFile(file: File, signal: AbortSignal): Promise<string> {
     const asset = await uploadAsset(file, { signal });
     return asset.assetId;
@@ -2941,6 +2952,7 @@
             {/if}
             <ChatMessageAssets
               assets={messageAssetsOf(assets)}
+              firstPosition={filesBefore(message.id) + 1}
               role={message.role === 'user' ? 'user' : 'assistant'}
               labels={CHAT_COPY.assets}
             />

@@ -8,6 +8,11 @@
     role: 'user' | 'assistant';
     /** The words that name the files; any of them can be replaced. */
     labels?: Partial<ChatMessageAssetLabels> | undefined;
+    /**
+     * The position of the first file among every file in the transcript, so each tile names its
+     * own (`Image 3`) rather than every row starting at 1. Default `1`.
+     */
+    firstPosition?: number | undefined;
   }
 </script>
 
@@ -21,7 +26,7 @@
     type ChatMessageAssetKind,
   } from './chat-message-assets.ts';
 
-  let { assets, role, labels }: ChatMessageAssetsProps = $props();
+  let { assets, role, labels, firstPosition = 1 }: ChatMessageAssetsProps = $props();
 
   const words = $derived({ ...DEFAULT_CHAT_MESSAGE_ASSET_LABELS, ...labels });
   const kinds = $derived(
@@ -34,7 +39,7 @@
       type: 'image',
       source: { kind: 'remote-url', url: asset.url },
       mimeType: asset.mediaType,
-      alt: words.image(index + 1),
+      alt: words.image(firstPosition + index),
     };
   }
 </script>
@@ -48,9 +53,9 @@
           <!-- The grid owns the failed image's placeholder, Retry and the lightbox. -->
           <MessageAttachments images={[imageOf(asset, index)]} loading="eager" />
         {:else if kind === 'audio'}
-          <AudioPlayer src={asset.url} label={words.audio(index + 1)} />
+          <AudioPlayer src={asset.url} label={words.audio(firstPosition + index)} />
         {:else if kind === 'video'}
-          <VideoPlayer src={asset.url} label={words.video(index + 1)} />
+          <VideoPlayer src={asset.url} label={words.video(firstPosition + index)} />
         {:else}
           <Link href={asset.url} download>{words.download(asset.name, asset.size)}</Link>
         {/if}

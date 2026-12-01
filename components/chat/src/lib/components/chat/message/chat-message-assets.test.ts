@@ -100,6 +100,23 @@ describe('files drawn from addresses the host supplies (X5, COR-2724)', () => {
     await waitFor(() => expect(container.querySelector('img')).not.toBeNull());
   });
 
+  test('numbers each tile from the position the host gives, so two rows never both read Image 1 (X5)', async () => {
+    const { container } = render(ChatMessageAssets, {
+      props: {
+        role: 'user',
+        firstPosition: 2,
+        assets: [{ url: '/files/second.png', mediaType: 'image/png' }],
+      },
+    });
+    await fireEvent.error(container.querySelector('img')!);
+    await waitFor(() =>
+      expect(container.querySelector('.message-attachment-retry')).not.toBeNull(),
+    );
+    expect(container.querySelector('.message-attachment-unavailable-text')?.textContent).toMatch(
+      /Image 2\s+didn't load/,
+    );
+  });
+
   test('says its words in the host’s voice when it replaces them', () => {
     const { container } = render(ChatMessageAssets, {
       props: {

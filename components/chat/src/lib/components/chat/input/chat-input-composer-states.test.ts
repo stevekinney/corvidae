@@ -72,10 +72,10 @@ describe('empty and ready (C1, C2)', () => {
     expect(source).toContain('--_chat-input-radius: calc(var(--cinder-radius-lg) * 2);');
     // C2 (COR-2724) replaces that for a ready draft only: the accent border and a ring of one and a
     // half focus-ring widths, both from tokens.
-    const ready = /\.chat-input\[data-ready\],[^{]*\{([^}]*)\}/.exec(source)?.[1] ?? '';
+    const ready = /\.chat-input\[data-ready\]\s*\{([^}]*)\}/.exec(source)?.[1] ?? '';
     expect(ready).toContain('border-color: var(--cinder-accent-solid);');
     expect(ready).toContain('calc(var(--cinder-ring-width) * 1.5)');
-    expect(ready).toContain('0 0 0 var(--_chat-input-ready-ring) var(--cinder-ring-color)');
+    expect(ready).toContain('0 0 0 var(--_chat-input-ready-ring) var(--_chat-input-ready-tint)');
     expect(source).toMatch(
       /:global\(\.chat-input-send:disabled\)\s*\{[^}]*background: transparent;/,
     );

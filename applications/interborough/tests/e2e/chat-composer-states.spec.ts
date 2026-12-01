@@ -156,11 +156,12 @@ test.describe('files in a new chat’s composer', () => {
   }) => {
     // The small file's upload is cut on purpose, which is the failure that can be retried.
     const reason = 'the spec cuts the small file’s upload request so it fails and can be retried';
-    pageErrors.expect({
+    // The files are added again whenever the page remounts for a narrower width, so the cut repeats.
+    pageErrors.expectEvery({
       pattern: /^request failed: POST \S+\/jsonrpc \(net::ERR_FAILED\)$/,
       reason,
     });
-    pageErrors.expect({
+    pageErrors.expectEvery({
       pattern: /^console error: Failed to load resource: net::ERR_FAILED \(\S+\/jsonrpc:0\)$/,
       reason,
     });
@@ -182,17 +183,17 @@ test.describe('files in a new chat’s composer', () => {
           await route.abort('failed');
           return;
         }
-        const uploadId = `upload-${size}`;
-        sizes.set(uploadId, size);
+        const uploadId = `upload-${size}-${sizes.size}`;
+        sizes.set(uploadId, 0);
         await route.fulfill({ json: { jsonrpc: '2.0', id: body.id, result: { uploadId } } });
         return;
       }
       if (body.method === 'bureau.assets.uploads.append') {
-        const appended = (sizes.get(body.params?.uploadId ?? '') ?? 0) > 0;
-        // The first chunk is taken, so the ring reads a third; the next is never answered.
-        const calls = (sizes.get('appends') ?? 0) + 1;
-        sizes.set('appends', calls);
-        if (appended && calls === 1) {
+        // Each upload's first chunk is taken, so its ring reads a third; the next is never answered.
+        const uploadId = body.params?.uploadId ?? '';
+        const calls = (sizes.get(uploadId) ?? 0) + 1;
+        sizes.set(uploadId, calls);
+        if (calls === 1) {
           await route.fulfill({ json: { jsonrpc: '2.0', id: body.id, result: {} } });
         }
         return;
@@ -202,22 +203,33 @@ test.describe('files in a new chat’s composer', () => {
     await page.goto(`/chats/new?agent=${IMAGE_ECHO_AGENT_NAME}`);
     await expect(page.locator('[data-view="chat"]')).toHaveAttribute('data-state', 'ready');
 
-    await page.locator('input[type="file"]').setInputFiles([
-      { name: 'quarterly-report-final-v2.png', mimeType: 'image/png', buffer: Buffer.alloc(BIG) },
-      { name: 'receipt.png', mimeType: 'image/png', buffer: Buffer.alloc(SMALL) },
-      { name: 'installer.exe', mimeType: 'application/x-msdownload', buffer: Buffer.alloc(64) },
-    ]);
-
-    const files = page.locator('.chat-attachment-preview');
-    await expect(files).toHaveCount(3);
-    await expect(files.nth(1)).toHaveAttribute('data-state', 'error');
-    await expect(files.nth(2)).toHaveAttribute('data-state', 'error');
-    await expect(page.locator('.chat-input-attachment-reason')).toBeVisible();
-    await expect(page.locator('[data-chat-send]')).toBeDisabled();
+    // The page remounts when the width drops to the stacked layout and loses its files, so the
+    // files are added again at each width, after the viewport is set.
+    const addFiles = async (shown: Page): Promise<void> => {
+      const files = shown.locator('.chat-attachment-preview');
+      if ((await files.count()) !== 3) {
+        await shown.locator('input[type="file"]').setInputFiles([
+          {
+            name: 'quarterly-report-final-v2.png',
+            mimeType: 'image/png',
+            buffer: Buffer.alloc(BIG),
+          },
+          { name: 'receipt.png', mimeType: 'image/png', buffer: Buffer.alloc(SMALL) },
+          { name: 'installer.exe', mimeType: 'application/x-msdownload', buffer: Buffer.alloc(64) },
+        ]);
+      }
+      await expect(files).toHaveCount(3);
+      await expect(files.nth(1)).toHaveAttribute('data-state', 'error');
+      await expect(files.nth(2)).toHaveAttribute('data-state', 'error');
+      await expect(shown.locator('.chat-input-attachment-reason')).toBeVisible();
+      await expect(shown.locator('[data-chat-send]')).toBeDisabled();
+    };
+    await addFiles(page);
     await captureForDesignReviewWithPhone(page, {
       route: '/chats/new',
       state: 'files uploading, failed and not taken',
       source: SOURCE,
+      ready: addFiles,
     });
   });
 });
