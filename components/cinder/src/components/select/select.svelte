@@ -171,6 +171,7 @@
       {valuePrefix}
       {size}
       {variant}
+      {width}
       appearance={resolvedAppearance}
       {quietBorder}
       disabled={field.disabled}

@@ -509,7 +509,8 @@
 
   /* A ghost or inline trigger hugs its content, so the list is not held to that narrow width. */
   .cinder-select__panel.cinder-popover:has(> .cinder-select__content.select-variant-ghost),
-  .cinder-select__panel.cinder-popover:has(> .cinder-select__content.select-variant-inline) {
+  .cinder-select__panel.cinder-popover:has(> .cinder-select__content.select-variant-inline),
+  .cinder-select__panel.cinder-popover:has(> .cinder-select__content[data-cinder-width='auto']) {
     min-inline-size: min(16rem, calc(100vw - var(--cinder-space-4)));
   }
 
