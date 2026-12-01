@@ -108,7 +108,7 @@ export function prepareStartWorkflow(
       ? skipAdmissionIdCheck
         ? coerceReplayWorkflowId(options.id, 'options.id')
         : coerceStartWorkflowId(options.id, 'options.id')
-      : crypto.randomUUID();
+      : (internals.options.generateWorkflowId?.() ?? crypto.randomUUID());
 
   // Capture and clear pending parent headers immediately, before any async
   // work, to prevent a concurrent child-workflow start from overwriting them.

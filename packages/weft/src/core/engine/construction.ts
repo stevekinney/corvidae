@@ -309,6 +309,7 @@ export function resolveEngineOptions(
   return {
     storage,
     getNow,
+    generateWorkflowId: options?.generateWorkflowId,
     resolveWorkflowServices: options?.resolveWorkflowServices ?? null,
     onLog: options?.onLog ?? null,
     workflowLogs: options?.workflowLogs ?? null,

@@ -95,8 +95,16 @@ export async function sendChatMessage(
     headers: { 'content-type': 'application/json', accept: 'text/event-stream' },
     body: JSON.stringify({
       threadId,
-      runId: `run-${crypto.randomUUID()}`,
-      messages: [{ id: `user-${crypto.randomUUID()}`, role: 'user', content: message }],
+      // Named by the chat and the message, so the run's id, which its page shows, is the same each
+      // time the sample world is seeded (COR-2952).
+      runId: `run-${threadId}-${Bun.hash(message).toString(36)}`,
+      messages: [
+        {
+          id: `user-${threadId}-${Bun.hash(message).toString(36)}`,
+          role: 'user',
+          content: message,
+        },
+      ],
       tools: [],
       context: [],
       state: {},

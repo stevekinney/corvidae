@@ -636,6 +636,13 @@ export type HostOptions = {
    */
   readonly runtime?: RuntimeServices;
   /**
+   * Where a run gets its id when its start names none, passed through as
+   * `BureauOptions.generateWorkflowId` (COR-2952). The showcase's sample world gives its workflow
+   * runs ids it derives from its story, so the Run ID the run page shows is the same each time it
+   * is seeded. Omitted, each is a random UUID.
+   */
+  readonly generateWorkflowId?: () => string;
+  /**
    * The HTTP client hook deliveries send with, passed through as `BureauOptions.webhooks.fetch`
    * (COR-2009). The showcase answers every delivery itself, so its sample hooks keep delivery
    * records without ever posting to the real addresses they name. Omitted, the global `fetch`.
@@ -1490,6 +1497,9 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
       workspace,
       id: bungalow.workspaceId,
       ...(options.runtime === undefined ? {} : { runtime: options.runtime }),
+      ...(options.generateWorkflowId === undefined
+        ? {}
+        : { generateWorkflowId: options.generateWorkflowId }),
       agents: { ...options.extraAgents?.agents, ...options.reviewedOperations?.agents },
       ...(options.reviewedOperations === undefined
         ? {}

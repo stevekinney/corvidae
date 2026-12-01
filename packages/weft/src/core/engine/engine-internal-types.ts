@@ -141,6 +141,8 @@ export interface ResolvedOptions {
   /** Per-workflow claim renewal interval (ms) when `ownershipMode` is `'workflow-lease'`. */
   workflowClaimRenewIntervalMs: number;
   getNow: () => number;
+  /** The id source for a run whose start names no id; `undefined` means `crypto.randomUUID()`. */
+  generateWorkflowId?: (() => string) | undefined;
   /**
    * Re-provides the non-serialized per-run `services` value on recovery; `null`
    * when the engine was created without `resolveWorkflowServices`.
@@ -180,6 +182,13 @@ export interface WorkflowResultWaiter {
 
 export type EngineConstructorOptions<TServices = unknown> = Partial<EngineOptions<TServices>> & {
   getNow?: () => number;
+  /**
+   * Where a run gets its id when its start names none: a plain start, and every schedule run
+   * (cadence, queued, replacing). A host that wants run ids it can predict, such as a fixture
+   * world that is seeded again and again, supplies one; the default is `crypto.randomUUID()`.
+   * It must return an id no run of this engine has had.
+   */
+  generateWorkflowId?: () => string;
 };
 
 export type ExecutionStrategyBundle = {

@@ -74,7 +74,8 @@ export async function startScheduledRun(
   callbacks: Pick<ScheduleCallbacks, 'startWorkflow' | 'failWorkflow' | 'handleCleanupError'>,
   options: ScheduledRunStartOptions = {},
 ): Promise<string> {
-  const workflowId = options.workflowId ?? crypto.randomUUID();
+  const workflowId =
+    options.workflowId ?? internals.options.generateWorkflowId?.() ?? crypto.randomUUID();
   const occurrence = options.occurrence;
   const manual = options.manual;
   // Whether the occurrence resolves services is known without resolving them, and the marker that
