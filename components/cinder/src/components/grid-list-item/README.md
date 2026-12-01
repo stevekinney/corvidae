@@ -32,6 +32,29 @@ Pass `selectable` to draw a [`Checkbox`](../checkbox/README.md) in the card's co
 
 `selected` has no effect without `selectable`. `GridList` does not hold a selection set: bind each item's `selected` to your own state.
 
+## Interactive content on a linked item
+
+A linked item's title is a stretched link: its `::after` overlay covers the whole card, so a press anywhere on the card follows `href`. Only the `actions` slot and descendants marked with `data-cinder-stretched-link-escape` sit above the overlay and stay clickable.
+
+`data-cinder-stretched-link-escape` is stable public API. Put it on any interactive element that lives outside `actions`, such as a link in `meta` or a control you place yourself:
+
+```svelte
+<script lang="ts">
+  import { GridList } from '@lostgradient/cinder';
+</script>
+
+<GridList aria-label="People">
+  <GridList.Item href="/people/jane">
+    {#snippet title()}Jane Cooper{/snippet}
+    {#snippet meta()}
+      <a href="/teams/design" data-cinder-stretched-link-escape>Design team</a>
+    {/snippet}
+  </GridList.Item>
+</GridList>
+```
+
+The attribute lifts the element above the overlay with `position: relative; z-index: 1`, so give it no `position` of your own. The selection checkbox of a [selectable item](#selection) uses it. The contract is the test `escape attribute renders inside a non-actions wrapper` in `grid-list-item.test.ts`.
+
 ## Props
 
 <!-- generated:props:start -->
