@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: [{"ticket":"2789","commit":"6cb6f31bb94673d7ab08f065c6c4c1644ac0ec65","tree":"ab7754b9bff1fedf2665d70cd3c3c8b16a71a80b","command":"bun scripts/chef/focused-checks.ts"},{"ticket":"2789-generator","commit":"6cb6f31bb94673d7ab08f065c6c4c1644ac0ec65","tree":"ab7754b9bff1fedf2665d70cd3c3c8b16a71a80b","command":"cd components/cinder && bun run metadata && bun ../../packages/component-tooling/scripts/generate-component-artifacts.ts --fix && bun run lint && git diff --exit-code && test -z \"$(git status --porcelain --untracked-files=no)\""},{"ticket":"2789-table-package","commit":"6cb6f31bb94673d7ab08f065c6c4c1644ac0ec65","tree":"ab7754b9bff1fedf2665d70cd3c3c8b16a71a80b","command":"cd components/cinder && bun test --conditions browser --conditions svelte src/components/table src/components/table-header-cell src/components/data-table"}]
+        include: [{"ticket":"2797-native-modal-label","commit":"a13b4ba9464db8b5e1c75b7c450ede332ca10c13","tree":"9deeea83c5cb6879326a33bc851eeb7e339dff81","command":"bun scripts/chef/focused-checks.ts"},{"ticket":"2797-native-modal-label-units","commit":"a13b4ba9464db8b5e1c75b7c450ede332ca10c13","tree":"9deeea83c5cb6879326a33bc851eeb7e339dff81","command":"cd components/cinder && bun test --conditions browser --conditions svelte src/components/stack src/components/section"},{"ticket":"2791-named-drawer-units","commit":"6ef1eea16637c091de56b9d9a0eec16941c5949b","tree":"e0e109d4d35b6674950739a8d0fa8033640fe217","command":"cd components/cinder && bun test --conditions browser --conditions svelte src/components/drawer"}]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
