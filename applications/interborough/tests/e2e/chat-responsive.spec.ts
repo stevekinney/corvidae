@@ -349,6 +349,9 @@ test.describe('Chat on a phone (04y, 06l, 06m)', () => {
     await page.keyboard.press('Escape');
     await expect(deck).toHaveCount(0);
     await expect(approval.getByRole('button', { name: 'Review in deck' })).toBeFocused();
+    // Escape closed the deck and decided nothing: the shared sample-world approval still waits for
+    // the tests after this one.
+    await expect(approval.getByRole('button', { name: 'Approve', exact: true })).toBeVisible();
   });
 
   test('keeps stacked composer drawers within 40 percent of a 640px phone (COR-2452)', async ({

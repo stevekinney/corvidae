@@ -297,6 +297,26 @@ describe('ToolApprovalPart', () => {
     });
   });
 
+  test('Escape inside a dialog the card hosts (the decision deck) closes the dialog, never cancels the approval', async () => {
+    const onApprovalResolve = mock(() => undefined);
+    const { container } = render(ToolApprovalPart, {
+      props: { part: pendingPart(), onApprovalResolve },
+    });
+
+    const card = container.querySelector('[data-cinder-tool-approval]');
+    if (!(card instanceof HTMLElement)) throw new Error('Missing approval card');
+    const dialog = document.createElement('div');
+    dialog.setAttribute('role', 'dialog');
+    const later = document.createElement('button');
+    dialog.append(later);
+    card.append(dialog);
+
+    await fireEvent.keyDown(later, { key: 'Escape' });
+    flushSync();
+
+    expect(onApprovalResolve).not.toHaveBeenCalled();
+  });
+
   test('hides default Chat actions while the resolution is in flight', async () => {
     const onApprovalResolve = mock(() => undefined);
     const { container, queryByRole } = render(ToolApprovalPart, {
