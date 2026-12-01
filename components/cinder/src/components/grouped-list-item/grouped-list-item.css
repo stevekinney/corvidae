@@ -359,8 +359,10 @@
     }
   }
 
-  /* The action column has a fixed width, the size of a touch target, so a badge or a longer value
-     in the row never moves the click target. */
+  /* The action column is the size of a touch target at least, so a badge or a longer value in the
+     row never moves the click target. It is a minimum, not a fixed width, so a text button put in
+     this slot widens the column instead of being clipped to its first letter (COR-2917); text
+     buttons belong in `actions`. */
   .cinder-grouped-list-item__action {
     position: relative;
     z-index: 1;
@@ -368,7 +370,7 @@
     flex: none;
     align-items: center;
     justify-content: center;
-    inline-size: 2.75rem;
+    min-inline-size: 2.75rem;
     margin-block: calc(var(--cinder-space-2-5) * -1);
   }
 

@@ -47,8 +47,6 @@ export const MODELS_COPY = {
     connected: 'Connected',
     connect: 'Connect',
     manage: 'Manage',
-    connectLabel: (name: string): string => `Connect ${name}`,
-    manageLabel: (name: string): string => `Manage ${name}`,
   },
   /** Connect (board SettingsShell, "Connect, empty", "testing", "invalid key" and "connected"). */
   connectDialog: {

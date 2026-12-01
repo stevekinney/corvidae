@@ -227,7 +227,10 @@ describe('GroupedListItem', () => {
     const css = readFileSync(new URL('./grouped-list-item.css', import.meta.url), 'utf8');
     expect(css).toMatch(/\.cinder-grouped-list-item__content \{[^}]*border-block-end/);
     expect(css).not.toMatch(/\.cinder-grouped-list-item \{[^}]*border/);
-    expect(css).toMatch(/\.cinder-grouped-list-item__action \{[^}]*inline-size: 2\.75rem/);
+    // COR-2917: the action column is a minimum, so a text button widens it instead of clipping.
+    const action = /\.cinder-grouped-list-item__action \{([^}]*)\}/.exec(css)?.[1] ?? '';
+    expect(action).toContain('min-inline-size: 2.75rem;');
+    expect(action).not.toMatch(/(?<!min-)inline-size:/);
     expect(css).toMatch(/\.cinder-grouped-list-item__lead \{[^}]*inline-size: 5rem/);
     expect(css).not.toMatch(/\.cinder-grouped-list-item[\w-]*\s+(span|p|div|a|li)\b/);
   });

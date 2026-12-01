@@ -12,7 +12,6 @@
    */
   import {
     Alert,
-    Button,
     FormSection,
     GroupedList,
     GroupedListItem,
@@ -86,35 +85,24 @@
           {/if}
           {tagline}
         {/snippet}
+        <!-- The text action goes in `actions`, not the fixed icon column of `action`, which clipped
+             "Connect" and "Manage" to their first letter (COR-2917). A keyless provider has no key
+             to manage: Manage is there only for its settings. -->
+        {@const rowActions = provider.connected
+          ? provider.hasKey || hasSettingsToShow(configurations.get(provider.name))
+            ? [{ label: copy.manage, onclick: () => (managing = provider.name) }]
+            : []
+          : [{ label: copy.connect, onclick: () => (connecting = provider.name) }]}
         <GroupedListItem
           data-provider={provider.name}
           {...provider.connected || tagline !== undefined ? { subtitle } : {}}
+          actions={rowActions.map((item) => ({
+            ...item,
+            disabled: locked,
+            ...(locked ? { disabledReason: MODELS_COPY.locked } : {}),
+          }))}
         >
           {#snippet title()}{name}{/snippet}
-          {#snippet action()}
-            {#if provider.connected}
-              <!-- A keyless provider has no key to manage: Manage is there only for its settings. -->
-              {#if provider.hasKey || hasSettingsToShow(configurations.get(provider.name))}
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  disabled={locked}
-                  aria-label={copy.manageLabel(name)}
-                  onclick={() => (managing = provider.name)}
-                  label={copy.manage}
-                />
-              {/if}
-            {:else}
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={locked}
-                aria-label={copy.connectLabel(name)}
-                onclick={() => (connecting = provider.name)}
-                label={copy.connect}
-              />
-            {/if}
-          {/snippet}
         </GroupedListItem>
       {/each}
     </GroupedList>
