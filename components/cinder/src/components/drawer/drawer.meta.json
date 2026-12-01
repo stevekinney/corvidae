@@ -9,7 +9,8 @@
     "Presenting a side panel without leaving the current view.",
     "For a non-modal drawer, keep surface=\"inset\" for a page region or choose surface=\"default\" for a detail panel beside a master list.",
     "Modal drawers ignore surface.",
-    "Laying out a custom header with its own accessible close button using showClose={false}, or keeping a footer next to short content with fitContent.",
+    "Laying out a custom header with its own accessible close button using `showClose={false}`.",
+    "Keeping a footer next to short drawer content with `fitContent`.",
     "Presenting a focused task or set of actions that slides up from the bottom of the viewport on touch surfaces — use `placement=\"bottom\"`."
   ],
   "avoidWhen": [
