@@ -52,7 +52,7 @@ describe('Drawer header and footer rules (COR-2448 AC4)', () => {
 
   // COR-2448 review B: the same 12px under the title and 12px above the body as the Modal, drawn
   // whether or not the rule is, and never following `data-cinder-scrollable`.
-  test('the title sits 12px above the body padding and 12px below the top, unconditionally', () => {
+  test('the header and body keep 12px of padding on either side of the scroll rule', () => {
     expect(declared('.cinder-drawer__header', 'padding')).toBe(
       'var(--cinder-space-3) var(--cinder-space-5)',
     );
