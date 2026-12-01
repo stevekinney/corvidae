@@ -18,11 +18,18 @@
 import type { Page } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import {
+  SAMPLE_NOW_MILLISECONDS,
+  SAMPLE_TIME_ZONE,
+} from '../../fixtures/sample-now.ts';
 import { readSampleWorldRecords } from '../../fixtures/sample-world-records.ts';
 import { designReviewCaptureDirectory } from '../../scripts/environment-configuration.ts';
 import { routes } from '../../src/app/routes.ts';
 import { connectProviderWithModels } from './chat-states-support.ts';
-import { captureForDesignReview } from './design-review-capture.ts';
+import {
+  captureForDesignReview,
+  captureForDesignReviewWithPhone,
+} from './design-review-capture.ts';
 import { E2E_BASE_URL, E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expandToolCalls } from './expand-tool-calls.ts';
 import { expect, goOffline, test } from './fixtures.ts';
@@ -395,6 +402,100 @@ for (const name of OFFLINE_ROUTES) {
     }
   });
 }
+
+test.describe('the retained offline Agents list (COR-2023 15a)', () => {
+  test.use({ timezoneId: SAMPLE_TIME_ZONE });
+
+  test('[agents-offline-15a] keeps the sample list and reaches its eight-second offline retry', async ({
+    page,
+    context,
+    pageErrors,
+  }) => {
+    // The list arrives two minutes before the sample clock, so the banner's zoned age is the
+    // captioned 10:44 AM CST rather than the older generic capture's incidental timestamp.
+    await page.clock.install({ time: SAMPLE_NOW_MILLISECONDS - 2 * 60_000 });
+    await resizeAndSettle(page, { width: 1280, height: HEIGHT });
+    await page.goto(`${E2E_SHOWCASE_URL}/agents`);
+
+    const frame = page.locator('[data-view="agents"]');
+    const banner = page.getByRole('region', { name: 'Connection problem' });
+    const all = page.getByRole('radio', { name: /^All\s*,\s*8$/ });
+    const available = page.getByRole('radio', { name: /^Available\s*,\s*6$/ });
+    const retainedRows = page.locator('[data-page="agents"] [data-agent]');
+    const retainedAvailableRows = page.getByTestId('agents-available').locator('[data-agent]');
+
+    const expectRetainedList = async (shown: Page) => {
+      await expect(shown.locator('[data-page="agents"] [data-agent]')).toHaveCount(8);
+      await expect(shown.getByTestId('agents-available').locator('[data-agent]')).toHaveCount(6);
+      if ((shown.viewportSize()?.width ?? 0) < 640) {
+        await expect(shown.getByRole('combobox', { name: 'Status', exact: true })).toContainText(
+          'All 8',
+        );
+      } else {
+        await expect(shown.getByRole('radio', { name: /^All\s*,\s*8$/ })).toBeVisible();
+        await expect(shown.getByRole('radio', { name: /^Available\s*,\s*6$/ })).toBeVisible();
+      }
+    };
+
+    await expect(frame).toHaveAttribute('data-state', 'ready');
+    await expect(all).toBeVisible();
+    await expect(available).toBeVisible();
+    await expect(retainedRows).toHaveCount(8);
+    await expect(retainedAvailableRows).toHaveCount(6);
+
+    // From here the monitor advances only when this case advances its virtual clock. The real
+    // browser-offline event keeps the banner's offline wording while its probes wait 1, 2, 4, 8.
+    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 500);
+    await goOffline(context, pageErrors);
+    try {
+      await page.evaluate(() => {
+        window.dispatchEvent(new Event('offline'));
+        window.dispatchEvent(new Event('visibilitychange'));
+      });
+      await expect(banner).toContainText('You’re offline.');
+      await expect(banner).toContainText('Showing what loaded as of 10:44 AM CST.');
+      await expect(banner).toContainText('Changes are off until you’re back.');
+      await expect(banner).toContainText('Retrying in 1 s.');
+      await expect(banner.getByRole('button', { name: 'Try again' })).toBeVisible();
+
+      await page.clock.runFor(1_000);
+      await expect(banner).toContainText('Retrying in 2 s.');
+      await page.clock.runFor(2_000);
+      await expect(banner).toContainText('Retrying in 4 s.');
+      await page.clock.runFor(4_000);
+      await expect(banner).toContainText('Retrying in 8 s.');
+      await expectRetainedList(page);
+
+      // A paused fake clock owns animation frames. Let it make one ordinary frame for the capture
+      // without allowing the eight-second probe to elapse, then the helper proves 1280/1920 and
+      // 375/320 under both capture schemes.
+      await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 500);
+      await captureForDesignReviewWithPhone(page, {
+        route: '/agents',
+        state: 'offline retained list, retrying in 8 seconds',
+        source: '00-showcase.spec.ts',
+        ready: async (capturePage) => {
+          const captureBanner = capturePage.getByRole('region', { name: 'Connection problem' });
+          await expect(captureBanner).toContainText('Retrying in 8 s.');
+          await expectRetainedList(capturePage);
+        },
+      });
+
+      await page.clock.resume();
+      await context.setOffline(false);
+      await page.evaluate(() => {
+        window.dispatchEvent(new Event('online'));
+        window.dispatchEvent(new Event('visibilitychange'));
+      });
+      await expect(banner).toHaveCount(0);
+      await expect(frame).toHaveAttribute('data-state', 'ready');
+      await expectRetainedList(page);
+    } finally {
+      await context.setOffline(false).catch(() => undefined);
+      await page.clock.resume().catch(() => undefined);
+    }
+  });
+});
 
 /** The offline banner, over a page that stays as it was, on the sample world. */
 async function expectOfflineBanner(page: Page, label: string) {
