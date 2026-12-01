@@ -1,7 +1,7 @@
 {
   "issue": "COR-2724",
   "branch": "chef/cor-2724",
-  "checkedAt": "ee0584f2c10ea5b556dac7171287600a4c015faf",
+  "checkedAt": "12fa6b87361febd7fb2a726391efe53a73b8586f",
   "briefVersion": "c29d0a2aab93",
   "status": "READY",
   "criteria": [
@@ -32,13 +32,13 @@
     },
     {
       "id": "AC6",
-      "status": "met-on-main",
-      "evidence": "chat-input-composer-states.test.ts 'empty and ready (C1, C2)': accent border and filled accent Send. The 3 px ring is a browser measurement, not verified here."
+      "status": "met-on-branch",
+      "evidence": "Review round 1: the ready box had no accent edge or ring (COR-2327 AC2, 9298a67147, owner 2026-11-13, said the box's edge says nothing of a ready draft). Built as the row says anyway: chat-input.svelte draws .chat-input[data-ready] with an accent border and a ring of 1.5 focus-ring widths (3 px from --cinder-ring-width), pinned by chat-input-composer-states.test.ts 'the elevated box and the quiet empty Send'. This departs from the COR-2327 decision on the coordinator's instruction. Pixels not verified here."
     },
     {
       "id": "AC7",
       "status": "met-on-main",
-      "evidence": "chat-follow-up-queue.test.ts 'Chat queued follow-ups (COR-2284, row C3)': Up next, ghosts, Edit, named remove, Send now instead, discard drawer with Restore."
+      "evidence": "Deferred in part. chat-follow-up-queue.test.ts 'Chat queued follow-ups (COR-2284, row C3)': Up next, N queued, dashed indexed ghosts, Edit, named remove, Send now instead, discard drawer with Restore. The drawer's explained summary reads '1 queued, sends after this run', not the row's 'sends when this run finishes': COR-2289 4c2e5340ba (owner audit 2026-11-13) set that copy and its test pins it. The ghosts, Send now instead and the discard drawer were not in a capture; round 1 added chat-composer-states.spec.ts for the run in progress; a capture of the queue drawer itself was not added."
     },
     {
       "id": "AC8",
