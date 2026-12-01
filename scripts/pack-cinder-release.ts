@@ -25,6 +25,7 @@ import {
   sourceConditionViolations,
   type ExportTarget,
 } from './cinder-release-library.ts';
+import publishedSurfaces from './published-exports.json';
 
 const repositoryRoot = resolve(import.meta.dir, '..');
 const metadataSchema = z.object({
