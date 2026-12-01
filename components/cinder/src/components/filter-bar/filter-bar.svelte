@@ -81,6 +81,7 @@
     appliedFilters = [],
     appliedPlacement = 'trailing',
     foldOrder = [],
+    menuLabel,
     layout: forcedLayout = 'auto',
     disabled = false,
     class: className,
@@ -171,6 +172,7 @@
       ]),
       appliedFilters.map((filter) => [filter.key, filter.label, appliedValues(filter)]),
       foldOrder,
+      menuLabel,
       searchVisible,
       searchAtStart,
     ]),
@@ -621,25 +623,25 @@
   })}
 {/snippet}
 
-<!-- The Filter menu. The narrow form's holds every facet, the filters no facet draws and the
-     search (`whole`); the medium form's holds only the chips it folded, behind an icon button, so
-     the row keeps the room the chips gave up. -->
+<!-- The narrow menu includes all facets, unmatched filters and search. The other menu defaults to
+     an icon button to save room. -->
 {#snippet filterMenu(menuFacets: readonly FacetDefinition[], whole: boolean)}
   <Popover bind:open={() => menuOpen, setMenuOpen} label="Filter" placement="bottom-start">
     {#snippet trigger()}
-      {#if whole}
+      {#if whole || menuLabel !== undefined}
+        {@const label = menuLabel ?? 'Filter'}
         <Button
           type="button"
           variant="secondary"
           class="cinder-filter-bar__menu-button"
           {disabled}
-          aria-label={appliedCount === 0 ? 'Filter' : `Filter, ${appliedCount} applied`}
+          aria-label={appliedCount === 0 ? label : `${label}, ${appliedCount} applied`}
           aria-haspopup="dialog"
           aria-expanded={menuOpen}
           onclick={() => setMenuOpen(!menuOpen)}
         >
           {#snippet leadingIcon()}<Funnel class="cinder-icon-xs" />{/snippet}
-          Filter
+          {label}
           {#if appliedCount > 0}
             <span class="cinder-filter-bar__menu-count" aria-hidden="true">{appliedCount}</span>
           {/if}
