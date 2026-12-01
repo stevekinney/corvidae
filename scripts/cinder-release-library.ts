@@ -22,8 +22,10 @@ const libraryDirectory = './lib/';
  *
  * A TypeScript module resolves for the `browser` and `svelte` conditions to the library output,
  * which a Svelte-aware bundler compiles without any consumer configuration, and for every other
- * condition to the Node server build in `dist`. A stylesheet and a data file resolve to themselves.
- * No condition other than `types` resolves to a TypeScript file.
+ * condition to the Node server build in `dist`. A stylesheet under `src` resolves to its copy in the
+ * library, the file the library's own imports reach, so a consumer that imports the package root
+ * and a stylesheet export loads each stylesheet once. A data file resolves to itself. No condition
+ * other than `types` resolves to a TypeScript file.
  */
 export function releaseExportTarget(path: string): ExportTarget {
   if (path.endsWith('.ts')) {
@@ -36,13 +38,51 @@ export function releaseExportTarget(path: string): ExportTarget {
       default: path.replace('./src/', './dist/').replace(/\.ts$/, '.js'),
     };
   }
-  if (path.endsWith('.css')) return { types: './dist/stylesheet.d.ts', default: path };
+  if (path.endsWith('.css')) {
+    const file = path.startsWith('./src/') ? path.replace('./src/', libraryDirectory) : path;
+    return { types: './dist/stylesheet.d.ts', default: file };
+  }
   return path;
 }
 
 /** The library path of a source module: `./src/a/b.svelte.ts` becomes `./lib/a/b.svelte.js`. */
 function libraryModulePath(sourcePath: string): string {
   return sourcePath.replace('./src/', libraryDirectory).replace(/\.ts$/, '.js');
+}
+
+/**
+ * The workspace source a published `svelte` or `browser` target was built from: `./lib/a/b.js`
+ * names `./src/a/b.ts`. A target of the earlier shape, which already names `./src`, is unchanged.
+ */
+export function publishedSourcePath(target: string): string {
+  if (!target.startsWith(libraryDirectory)) return target;
+  return target.replace(libraryDirectory, './src/').replace(/\.js$/, '.ts');
+}
+
+/** An export or import target must stay inside the package and name a file there. */
+export function assertPackagePath(subject: string, path: string): void {
+  if (!path.startsWith('./') || path.split('/').includes('..')) {
+    throw new Error(`Invalid ${subject}: ${path}`);
+  }
+}
+
+/**
+ * The editor's workspace entries, read from its published exports snapshot. A source-bearing entry
+ * names its `svelte` target and any other its `default`; each resolves to the workspace source
+ * whether the snapshot holds the earlier `./src` targets or the packed `./lib` ones.
+ */
+export function editorEntries(
+  published: Record<string, string | Record<string, string | undefined>>,
+): Map<string, string> {
+  const result = new Map<string, string>();
+  for (const [key, value] of Object.entries(published)) {
+    if (typeof value === 'string') continue;
+    const target = value['svelte'] ?? value['default']?.replace('./dist/', './src/lib/');
+    if (target === undefined) throw new Error(`Published editor export ${key} has no target`);
+    result.set(key, publishedSourcePath(target));
+  }
+  result.set('.', './src/index.ts');
+  return result;
 }
 
 /** Returns every file an exports map resolves to, with the condition that resolves to it. */
@@ -65,7 +105,7 @@ export function sourceConditionViolations(exports: Iterable<[string, ExportTarge
   return violations;
 }
 
-/** Maps a `sideEffects` or `imports` path of a workspace manifest to the file it names in the library. */
+/** Maps a `sideEffects` pattern of a workspace manifest to the file it names in the library. */
 export function librarySideEffect(pattern: string): string {
   return /^(?:\.\/)?src\/.*\.ts$/.test(pattern)
     ? pattern.replace(/^(\.\/)?src\//, '$1lib/').replace(/\.ts$/, '.js')
@@ -76,16 +116,56 @@ export function librarySideEffect(pattern: string): string {
 export type ImportsMap = { [specifier: string]: string | ImportsMap };
 
 /**
- * Points the private `#name` imports of a workspace manifest at the library, so a component that
- * imports one resolves it from the packed package. Without this map the specifier resolves to nothing.
+ * Maps one `imports` target of a workspace manifest to the file it names in the library: a module
+ * under `src` becomes its JavaScript, any other file under `src` its copy. A target outside the
+ * package, and a TypeScript file outside `src`, are refused.
  */
-export function libraryImports(imports: ImportsMap): ImportsMap {
+function libraryImportTarget(key: string, path: string): string {
+  assertPackagePath(`import ${key}`, path);
+  if (path.endsWith('.ts')) {
+    if (!path.startsWith('./src/')) {
+      throw new Error(`Expected a source module for import ${key}: ${path}`);
+    }
+    return libraryModulePath(path);
+  }
+  return path.startsWith('./src/') ? path.replace('./src/', libraryDirectory) : path;
+}
+
+/**
+ * Points the private `#name` imports of a workspace manifest at the library, so a component that
+ * imports one resolves it from the packed package. Without this map the specifier resolves to
+ * nothing. Each target gets the checks an export target gets.
+ */
+export function libraryImports(imports: ImportsMap, trail = ''): ImportsMap {
   return Object.fromEntries(
     Object.entries(imports).map(([key, value]) => [
       key,
-      typeof value === 'string' ? librarySideEffect(value) : libraryImports(value),
+      typeof value === 'string'
+        ? libraryImportTarget(`${trail}${key}`, value)
+        : libraryImports(value, `${trail}${key} `),
     ]),
   );
+}
+
+/** Lists every file an `imports` map resolves to, with the specifier and conditions that reach it. */
+export function importTargets(imports: ImportsMap, trail = ''): [label: string, path: string][] {
+  return Object.entries(imports).flatMap(([key, value]) =>
+    typeof value === 'string'
+      ? [[`${trail}${key}`, value] as [string, string]]
+      : importTargets(value, `${trail}${key} `),
+  );
+}
+
+/** Returns each `label: path` of a target that names no file in the staged package. */
+export async function missingTargets(
+  stage: string,
+  targets: Iterable<readonly [label: string, path: string]>,
+): Promise<string[]> {
+  const missing: string[] = [];
+  for (const [label, path] of targets) {
+    if (!(await Bun.file(join(stage, path)).exists())) missing.push(`${label}: ${path}`);
+  }
+  return missing;
 }
 
 function rewriteTarget(specifier: string, importer: string): string {

@@ -114,17 +114,25 @@ const SOURCE_TARGET_PATTERN = /^\.\/src\/.+\.ts$/;
  * Finds the source file behind one published export, or returns `undefined` for an export that is
  * not a TypeScript module, such as `./package.json`, a JSON manifest, a stylesheet or a Svelte
  * component. A source
- * condition (`bun`, `svelte`, `browser`) that names a `./src/**.ts` file wins; otherwise the
- * `types` target `./dist/<tail>.d.ts` maps to `src/<tail>.ts` or `src/<tail>/index.ts`, or the same
- * under `src/lib/` for a Svelte package.
+ * condition (`bun`, `svelte`, `browser`) that names a `./src/**.ts` file, or the `./lib/**.js` file
+ * a packed release builds from it, wins; otherwise the `types` target `./dist/<tail>.d.ts` or
+ * `./.types/src/<tail>.d.ts` maps to `src/<tail>.ts` or `src/<tail>/index.ts`, or the same under
+ * `src/lib/` for a Svelte package.
  */
 function publishedSource(packageRoot: string, target: ExportTarget): string | false | undefined {
   if (target !== null && typeof target === 'object') {
     for (const condition of SOURCE_CONDITIONS) {
       const source = target[condition];
-      if (typeof source === 'string' && SOURCE_TARGET_PATTERN.test(source)) {
-        return join(packageRoot, source);
-      }
+      if (typeof source !== 'string') continue;
+      // A packed release builds `./lib/<tail>.js` from `./src/<tail>.ts`.
+      const workspaceSource = source.startsWith('./lib/')
+        ? source.replace('./lib/', './src/').replace(/\.js$/, '.ts')
+        : source;
+      if (SOURCE_TARGET_PATTERN.test(workspaceSource)) return join(packageRoot, workspaceSource);
+    }
+    // A packed stylesheet resolves to itself and declares nothing but a placeholder.
+    if (typeof target['default'] === 'string' && target['default'].endsWith('.css')) {
+      return undefined;
     }
   }
   // A package that publishes its TypeScript source exports the `./src/**.ts` file itself.
@@ -136,8 +144,9 @@ function publishedSource(packageRoot: string, target: ExportTarget): string | fa
   if (!types.endsWith('.d.ts')) return types.endsWith('.json') ? undefined : false;
   // A stylesheet or a Svelte component has a declaration but no TypeScript module behind it.
   if (types.endsWith('.css.d.ts') || types.endsWith('.svelte.d.ts')) return undefined;
-  if (!types.startsWith('./dist/')) return false;
-  const tail = types.slice('./dist/'.length, -'.d.ts'.length);
+  const declarationRoot = ['./dist/', './.types/src/'].find((root) => types.startsWith(root));
+  if (!declarationRoot) return false;
+  const tail = types.slice(declarationRoot.length, -'.d.ts'.length);
   const source = [
     `src/${tail}.ts`,
     `src/${tail}/index.ts`,

@@ -13,15 +13,18 @@ import editorManifest from '../components/editor/package.json';
 import repositoryManifest from '../package.json';
 import { sveltePlugin } from '../testing/testing/src/svelte-plugin.ts';
 import {
+  assertPackagePath,
+  editorEntries,
   emitLibrary,
   exportConditionTargets,
+  importTargets,
   libraryImports,
   librarySideEffect,
+  missingTargets,
   releaseExportTarget,
   sourceConditionViolations,
   type ExportTarget,
 } from './cinder-release-library.ts';
-import publishedSurfaces from './published-exports.json';
 
 const repositoryRoot = resolve(import.meta.dir, '..');
 const metadataSchema = z.object({
@@ -71,21 +74,6 @@ const cinderEntries = {
   './tokens/resolved/dark-reduced-motion': './src/tokens/resolved/dark-reduced-motion.json',
   './tokens/resolved/light-reduced-motion': './src/tokens/resolved/light-reduced-motion.json',
 };
-
-function editorEntries(): Map<string, string> {
-  const result = new Map<string, string>();
-  for (const [key, value] of Object.entries(
-    publishedSurfaces.packages['@lostgradient/editor'].exports,
-  )) {
-    if (typeof value === 'string') continue;
-    result.set(
-      key,
-      'svelte' in value ? value.svelte : value.default.replace('./dist/', './src/lib/'),
-    );
-  }
-  result.set('.', './src/index.ts');
-  return result;
-}
 
 function addComponentEntries(
   entries: Map<string, string>,
@@ -310,7 +298,7 @@ const entries =
     ? chatEntries(metadata)
     : isCinder
       ? new Map(Object.entries(cinderEntries))
-      : editorEntries();
+      : editorEntries(publishedSurfaces.packages['@lostgradient/editor'].exports);
 entries.set('./package.json', './package.json');
 entries.set('./manifest', './.metadata/components.json');
 if (name !== 'chat') await addComponentEntries(entries, workspaceRoot, metadata, isCinder);
@@ -348,14 +336,20 @@ try {
   const exports = new Map<string, ExportTarget>();
   const modules = new Set<string>();
   for (const [entry, path] of entries) {
-    if (!path.startsWith('./') || path.split('/').includes('..'))
-      throw new Error(`Invalid export ${entry}: ${path}`);
+    assertPackagePath(`export ${entry}`, path);
     if (path.endsWith('.ts')) modules.add(join(workspaceRoot, path));
     exports.set(entry, releaseExportTarget(path));
   }
   const sourceConditions = sourceConditionViolations(exports);
   if (sourceConditions.length > 0) {
     throw new Error(`Exports resolve to TypeScript source:\n${sourceConditions.join('\n')}`);
+  }
+  // The private `#name` imports are published too, so they get the checks the exports get.
+  const imports = 'imports' in sourceManifest ? libraryImports(sourceManifest.imports) : undefined;
+  const importFiles = imports ? importTargets(imports) : [];
+  const sourceImports = sourceConditionViolations(importFiles);
+  if (sourceImports.length > 0) {
+    throw new Error(`Imports resolve to TypeScript source:\n${sourceImports.join('\n')}`);
   }
 
   if (name === 'chat') await addChatMetadataModules(stage, exports);
@@ -416,17 +410,18 @@ try {
       ),
       dependencies: Object.fromEntries(dependencies),
       peerDependencies: Object.fromEntries(peerDependencies),
-      ...('imports' in sourceManifest ? { imports: libraryImports(sourceManifest.imports) } : {}),
+      ...(imports ? { imports } : {}),
       sideEffects: sourceManifest.sideEffects.map(librarySideEffect),
       publishConfig: { access: 'public' },
     }),
   );
-  for (const [entry, target] of exports) {
-    for (const [, path] of exportConditionTargets(target)) {
-      if (!(await Bun.file(join(stage, path)).exists()))
-        throw new Error(`${entry} is missing ${path}`);
-    }
-  }
+  const missing = await missingTargets(stage, [
+    ...[...exports].flatMap(([entry, target]) =>
+      exportConditionTargets(target).map(([, path]) => [entry, path] as const),
+    ),
+    ...importFiles,
+  ]);
+  if (missing.length > 0) throw new Error(`The package is missing files:\n${missing.join('\n')}`);
   await mkdir(outputDirectory, { recursive: true });
   await $`npm pack --ignore-scripts --json --pack-destination ${outputDirectory}`.cwd(stage);
 } finally {

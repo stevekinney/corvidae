@@ -4,9 +4,13 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { rejectionOf } from '../testing/testing/src/helpers/promise-outcome.ts';
 import {
+  editorEntries,
   emitLibrary,
+  importTargets,
   libraryImports,
   librarySideEffect,
+  missingTargets,
+  publishedSourcePath,
   releaseExportTarget,
   rewriteModuleSpecifiers,
   sourceConditionViolations,
@@ -43,12 +47,13 @@ describe('the exports map of a packed release', () => {
     });
   });
 
-  test('keeps a stylesheet and a data file as themselves', () => {
+  test('resolves a stylesheet to the library copy its own modules import and keeps a data file', () => {
     expect(releaseExportTarget('./src/styles/index.css')).toEqual({
       types: './dist/stylesheet.d.ts',
-      default: './src/styles/index.css',
+      default: './lib/styles/index.css',
     });
     expect(releaseExportTarget('./src/tokens/index.json')).toBe('./src/tokens/index.json');
+    expect(releaseExportTarget('./.metadata/components.json')).toBe('./.metadata/components.json');
   });
 
   test('refuses a TypeScript module outside the source directory', () => {
@@ -113,6 +118,84 @@ describe('the exports map of a packed release', () => {
       },
       '#plain': './lib/plain.js',
     });
+  });
+
+  test('refuses a private import that leaves the package or names TypeScript outside the source', () => {
+    expect(() => libraryImports({ '#escape': './../outside/a.ts' })).toThrow(
+      'Invalid import #escape',
+    );
+    expect(() => libraryImports({ '#bare': 'src/a.ts' })).toThrow('Invalid import #bare');
+    expect(() => libraryImports({ '#nested': { default: '../a.js' } })).toThrow(
+      'Invalid import #nested default',
+    );
+    expect(() => libraryImports({ '#script': './scripts/build.ts' })).toThrow(
+      'Expected a source module for import #script',
+    );
+  });
+
+  test('moves a private import of a stylesheet to its library copy', () => {
+    expect(libraryImports({ '#styles': './src/a.css', '#metadata': './.metadata/a.json' })).toEqual(
+      { '#styles': './lib/a.css', '#metadata': './.metadata/a.json' },
+    );
+  });
+
+  test('lists each file a private import reaches, and names the ones the package lacks', async () => {
+    const imports = libraryImports({
+      '#highlighter': { 'explicit-code-highlighter': './src/a.ts', default: './src/b.ts' },
+    });
+    expect(importTargets(imports)).toEqual([
+      ['#highlighter explicit-code-highlighter', './lib/a.js'],
+      ['#highlighter default', './lib/b.js'],
+    ]);
+    const root = await stage({ 'lib/a.js': '' });
+    expect(await missingTargets(root, importTargets(imports))).toEqual([
+      '#highlighter default: ./lib/b.js',
+    ]);
+    expect(sourceConditionViolations(importTargets({ '#tsx': './lib/c.tsx' }))).toEqual([
+      '#tsx (default): ./lib/c.tsx',
+    ]);
+  });
+});
+
+describe('the editor entries of a packed release', () => {
+  const oldShape = {
+    '.': { types: './dist/index.d.ts', bun: './src/lib/index.ts', svelte: './src/lib/index.ts' },
+    './package.json': './package.json',
+    './anchoring': { types: './dist/anchoring.d.ts', svelte: './src/lib/anchoring.ts' },
+    './review-editor/styles': {
+      types: './dist/components/review-editor/review-editor.css.d.ts',
+      default: './dist/components/review-editor/review-editor.css',
+    },
+  };
+  // What a hand update of the published snapshot to a packed map would hold.
+  const newShape = {
+    '.': { types: './.types/src/index.d.ts', svelte: './lib/index.js', default: './dist/index.js' },
+    './package.json': './package.json',
+    './anchoring': {
+      types: './.types/src/lib/anchoring.d.ts',
+      browser: './lib/lib/anchoring.js',
+      svelte: './lib/lib/anchoring.js',
+      default: './dist/lib/anchoring.js',
+    },
+    './review-editor/styles': {
+      types: './dist/stylesheet.d.ts',
+      default: './lib/lib/components/review-editor/review-editor.css',
+    },
+  };
+
+  test('derives the same workspace source from the earlier and the packed shape', () => {
+    const expected = [
+      ['.', './src/index.ts'],
+      ['./anchoring', './src/lib/anchoring.ts'],
+      ['./review-editor/styles', './src/lib/components/review-editor/review-editor.css'],
+    ];
+    expect([...editorEntries(oldShape)].toSorted()).toEqual(expected);
+    expect([...editorEntries(newShape)].toSorted()).toEqual(expected);
+  });
+
+  test('names the workspace source of a packed target', () => {
+    expect(publishedSourcePath('./lib/lib/a.svelte.js')).toBe('./src/lib/a.svelte.ts');
+    expect(publishedSourcePath('./src/lib/a.ts')).toBe('./src/lib/a.ts');
   });
 });
 

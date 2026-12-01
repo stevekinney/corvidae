@@ -22,14 +22,15 @@ try {
   await $`node ${consumer} ${name}`.cwd(scratch);
   if (name === 'markdown') await $`bun ${consumer} ${name}`.cwd(scratch);
   if (name === 'cinder' || name === 'editor' || name === 'chat') {
+    // The package root, so the whole library graph resolves, with the stylesheet export a consumer
+    // adds beside it. The root graph holds the CommonJS dependencies Vite cannot pre-bundle for it.
     const entry = join(scratch, 'browser.ts');
     await Bun.write(
       entry,
       {
-        cinder:
-          'export { default as Button } from "@lostgradient/cinder/button"; import "@lostgradient/cinder/styles";',
-        editor: 'export { default as MarkdownEditor } from "@lostgradient/editor/markdown-editor";',
-        chat: 'export { default as Chat } from "@lostgradient/chat"; import "@lostgradient/chat/styles";',
+        cinder: 'export * from "@lostgradient/cinder"; import "@lostgradient/cinder/styles";',
+        editor: 'export * from "@lostgradient/editor";',
+        chat: 'export * from "@lostgradient/chat"; import "@lostgradient/chat/styles";',
       }[name],
     );
     const installed: { exports: Record<string, ExportTarget> } = await Bun.file(
@@ -56,14 +57,23 @@ try {
     const inputs = Object.keys(result.metafile?.inputs ?? {}).filter((input) =>
       input.includes(`node_modules/@lostgradient/${name}/`),
     );
-    // Stylesheets still resolve from `src`; code resolves from `lib` and from nowhere else.
-    const code = inputs.filter((input) => /\.(?:[cm]?[jt]s|svelte)$/.test(input));
+    // Every file of the package resolves from `lib`, stylesheets included: a stylesheet export that
+    // named `src` would load the base CSS a second time beside the copy the root module imports.
     if (
-      !code.some((input) => input.includes(`/${name}/lib/`)) ||
-      code.some((input) => !input.includes(`/${name}/lib/`))
+      !inputs.some((input) => input.includes(`/${name}/lib/`)) ||
+      inputs.some((input) => !input.includes(`/${name}/lib/`))
     ) {
       throw new Error(
-        `Browser build of ${name} did not resolve the library output: ${inputs.slice(0, 5).join(', ')}`,
+        `Browser build of ${name} did not resolve the library output only: ${inputs
+          .filter((input) => !input.includes(`/${name}/lib/`))
+          .slice(0, 5)
+          .join(', ')}`,
+      );
+    }
+    const stylesheets = inputs.filter((input) => input.endsWith('/styles/index.css'));
+    if (name === 'cinder' && stylesheets.length !== 1) {
+      throw new Error(
+        `Browser build of ${name} loaded the base stylesheet from ${stylesheets.length} files: ${stylesheets.join(', ')}`,
       );
     }
   }
