@@ -1,0 +1,86 @@
+name: COR-2875 matched Missed runs geometry
+on:
+  push:
+    branches: [yes-chef/cor-2875-matched-geometry-19743bc921]
+permissions:
+  contents: read
+jobs:
+  measurements:
+    name: Geometry at ${{ matrix.subject }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - subject: base
+            revision: bfefed29d66f36c5116a1be4de71c84d5abebc2e
+          - subject: candidate
+            revision: 19743bc921e16e2a43fb032af142890e302a3ea2
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.63.0-jammy
+    timeout-minutes: 20
+    steps:
+      - run: apt-get update && apt-get install -y --no-install-recommends git unzip make g++ python3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ matrix.revision }}
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          test "$(git rev-parse HEAD)" = "$EXPECTED"
+          bun install --frozen-lockfile
+          bunx turbo run metadata
+        env:
+          EXPECTED: ${{ matrix.revision }}
+      - name: Measure both exact widths
+        run: |
+          cat >> applications/interborough/tests/e2e/runs-states.spec.ts <<'TYPESCRIPT'
+
+          for (const width of [1280, 375]) {
+            test.describe(`COR-2875 pinned Runs at ${width}`, () => {
+              test.use({ hasTouch: width === 375, isMobile: width === 375, deviceScaleFactor: 1 });
+              test('measure the real Missed runs disclosure and date', async ({ page }) => {
+                await openRuns(page, width);
+                const row = page.locator('main li[data-missed-schedule]');
+                const time = row.locator('.cinder-stacked-list-item__time');
+                const button = time.getByRole('button', { name: 'Show', exact: true });
+                await expect(button).toBeVisible();
+                await expect(time).toContainText('Oct 30');
+                await button.scrollIntoViewIfNeeded();
+                await page.evaluate(() => document.fonts.ready);
+                const result = await row.evaluate((row) => {
+                  const button = row.querySelector('button[aria-expanded]');
+                  const time = row.querySelector('.cinder-stacked-list-item__time');
+                  if (!button || !time) throw new Error('Missing disclosure or adjacent time');
+                  const date = document.createTreeWalker(time, NodeFilter.SHOW_TEXT);
+                  let dateRect: DOMRect | undefined;
+                  for (let node = date.nextNode(); node; node = date.nextNode()) {
+                    const content = node.textContent ?? '';
+                    const at = content.indexOf('Oct 30');
+                    if (at < 0) continue;
+                    const range = document.createRange();
+                    range.setStart(node, at);
+                    range.setEnd(node, at + 'Oct 30'.length);
+                    dateRect = range.getBoundingClientRect();
+                    break;
+                  }
+                  if (!dateRect || dateRect.width === 0) throw new Error('Adjacent date must paint');
+                  const face = button.getBoundingClientRect();
+                  const coarse = matchMedia('(pointer: coarse)').matches;
+                  const extent = coarse ? 22 : 12;
+                  const hits = [-extent, 0, extent].map(offset =>
+                    button.contains(document.elementFromPoint(face.x + face.width / 2, face.y + face.height / 2 + offset)));
+                  return {width: innerWidth, coarse, row: row.getBoundingClientRect(), button: face, date: dateRect, hits};
+                });
+                expect(result.width).toBe(width);
+                expect(result.coarse).toBe(width === 375);
+                expect(result.hits[1]).toBe(true);
+                console.log('COR-2875_PINNED_MEASUREMENTS ' + JSON.stringify(result));
+              });
+            });
+          }
+          TYPESCRIPT
+          test "$(git diff --name-only)" = applications/interborough/tests/e2e/runs-states.spec.ts
+          bun applications/interborough/scripts/run-gated-browser-suite.ts tests/e2e/runs-states.spec.ts --grep 'measure the real Missed runs' --reporter=line
