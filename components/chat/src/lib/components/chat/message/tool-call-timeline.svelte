@@ -831,10 +831,12 @@
     font-size: 12.5px;
     line-height: 1.4;
     color: var(--cinder-text-muted);
-    /* A group, folded or open, is its own block above the answer, a clear band of its own above it
-     * (a line and a half of this text, the 24px step), never a bold first line of the answer. It is
-     * padding, inside the group's box, so the row the transcript measures carries it. */
-    padding-block-end: var(--cinder-space-6);
+    /* A group, folded or open, is its own block above the answer, a band of its own above it (the
+     * 16px step: with the line itself, about 36px to the reply), never a bold first line of the
+     * answer. It is padding, inside the group's box, so the row the transcript measures carries
+     * it, and a turn with two groups (a step and its receipt) pays it twice, inside the visual
+     * system's 400px of transcript. */
+    padding-block-end: var(--cinder-space-4);
   }
 
   @container (min-width: 22rem) {
