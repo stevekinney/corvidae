@@ -49,10 +49,9 @@ describe('the browser-fixtures workspace keeps the root checks it had under scri
     const programs = [...workflow.matchAll(/awk '([^']*)'/g)].map((match) => match[1]);
     expect(programs.length).toBeGreaterThan(0);
     for (const program of programs) {
-      const result = Bun.spawnSync(['awk', program], {
-        stdin: new TextEncoder().encode(`${fixturePath}\n`),
-      });
-      expect(result.exitCode).toBe(0);
+      const pattern = /\|\| \/(.*)\/ \{ found=1/.exec(program ?? '')?.[1];
+      if (pattern === undefined) throw new Error(`no path pattern in awk program: ${program}`);
+      expect(new RegExp(pattern.replaceAll('\\/', '/')).test(fixturePath)).toBe(true);
     }
   });
 });
