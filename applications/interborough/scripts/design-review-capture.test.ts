@@ -18,6 +18,7 @@ import {
   designReviewWorld,
   drawnColorScheme,
   nextFrame,
+  ownsCapturePass,
   proveWitnessFrame,
   withPointerCleanup,
 } from '../tests/e2e/design-review-capture.ts';
@@ -1788,6 +1789,58 @@ describe('hostEnvironment', () => {
     } finally {
       await rm(directory, { recursive: true, force: true });
     }
+  });
+});
+
+// COR-2943: a specification that loops over both themes ran in both hosted scheme passes, and each
+// pass published the other pass's explicitly themed screens under the same file names.
+describe('explicitly themed cases and the capture pass', () => {
+  const specificationsDirectory = join(import.meta.dir, '..', 'tests', 'e2e');
+
+  function withScheme(scheme: string | undefined, run: () => void): void {
+    const previous = process.env['INTERBOROUGH_DESIGN_REVIEW_COLOR_SCHEME'];
+    if (scheme === undefined) delete process.env['INTERBOROUGH_DESIGN_REVIEW_COLOR_SCHEME'];
+    else process.env['INTERBOROUGH_DESIGN_REVIEW_COLOR_SCHEME'] = scheme;
+    try {
+      run();
+    } finally {
+      if (previous === undefined) delete process.env['INTERBOROUGH_DESIGN_REVIEW_COLOR_SCHEME'];
+      else process.env['INTERBOROUGH_DESIGN_REVIEW_COLOR_SCHEME'] = previous;
+    }
+  }
+
+  test('a case owns the screens of the pass whose scheme is its theme, and only that one', () => {
+    withScheme('light', () => {
+      expect([ownsCapturePass('light'), ownsCapturePass('dark')]).toEqual([true, false]);
+    });
+    withScheme('dark', () => {
+      expect([ownsCapturePass('light'), ownsCapturePass('dark')]).toEqual([false, true]);
+    });
+    // An unset scheme is the light pass, as the capture names its screens.
+    withScheme(undefined, () => {
+      expect([ownsCapturePass('light'), ownsCapturePass('dark')]).toEqual([true, false]);
+    });
+  });
+
+  test('a specification that loops over both themes names no state by its theme and guards its capture', async () => {
+    const problems: string[] = [];
+    for await (const name of new Bun.Glob('*.spec.ts').scan(specificationsDirectory)) {
+      const whole = await readFile(join(specificationsDirectory, name), 'utf8');
+      const loopsOverThemes = /for \(const (\w+) of \['light', 'dark'\]/.exec(whole);
+      if (loopsOverThemes === null) continue;
+      // Only what the loop contains and follows: a helper above it captures in every pass by design.
+      const source = whole.slice(loopsOverThemes.index);
+      if (!source.includes('captureForDesignReview(')) continue;
+      const variable = loopsOverThemes[1] ?? 'theme';
+      // A state named by its theme is a different identity in each pass, so the pair never lines up.
+      for (const line of source.split('\n')) {
+        if (/^\s*(state|tab):/.test(line) && line.includes(`\${${variable}}`))
+          problems.push(`${name}: ${line.trim()} names its state by the theme`);
+      }
+      if (!source.includes('ownsCapturePass(') && !source.includes('designReviewColorScheme()'))
+        problems.push(`${name} loops over both themes and captures in both capture passes`);
+    }
+    expect(problems).toEqual([]);
   });
 });
 

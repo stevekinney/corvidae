@@ -16,7 +16,7 @@ import {
   SAMPLE_TIME_ZONE,
 } from '../../fixtures/sample-now.ts';
 import { SAMPLE_WORLD_THREADS } from '../../fixtures/sample-world-records.ts';
-import { captureForDesignReview } from './design-review-capture.ts';
+import { captureForDesignReview, ownsCapturePass } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expandToolCalls } from './expand-tool-calls.ts';
 import { expect, loggedFailedResponse, test } from './fixtures.ts';
@@ -816,11 +816,13 @@ test.describe('the states of the chat list', () => {
           await expect(list(page)).toHaveCount(0);
           await expect(page.locator('main .cinder-empty-state')).toHaveCount(1);
           await checkA11y(`chat first use with ${setup.name} at ${width}px (${theme})`);
-          await captureForDesignReview(page, {
-            route: '/chats',
-            state: `first use with ${setup.name} at ${width} (${theme})`,
-            source: SOURCE,
-          });
+          if (ownsCapturePass(theme)) {
+            await captureForDesignReview(page, {
+              route: '/chats',
+              state: `first use with ${setup.name} at ${width}`,
+              source: SOURCE,
+            });
+          }
         });
       }
     }

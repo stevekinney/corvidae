@@ -310,6 +310,18 @@ export async function waitForMarkdownPaint(page: Page): Promise<void> {
   await nextFrame(page);
 }
 
+/**
+ * Whether a case that sets its own theme (`localStorage` `weft-ui-theme`, `emulateMedia`) owns its
+ * design-review screens in this capture pass. A both-scheme comparison runs every specification
+ * once per scheme, so a loop over `['light', 'dark']` would publish each explicitly themed screen
+ * in both passes and the merge would find two producers for one file (COR-2943). The case whose
+ * theme is the pass's scheme captures; the other still runs its behavioral checks. Name the state
+ * without the theme: the file name already carries the scheme the page draws.
+ */
+export function ownsCapturePass(theme: 'light' | 'dark'): boolean {
+  return theme === (designReviewColorScheme() ?? 'light');
+}
+
 /** Screenshots the page for the design review when a capture directory is set; otherwise nothing. */
 export async function captureForDesignReview(
   page: Page,
