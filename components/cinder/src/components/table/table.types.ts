@@ -54,7 +54,7 @@ export type TableContext = {
   readonly sortable?: boolean;
   /**
    * Called by a sortable header cell with its column position, sort `column` key and `label`, and
-   * again with `undefined` when it leaves that position or stops sorting, as `setColumnSizing` is.
+   * again with `undefined` when it leaves that position or stops sorting, as `setColumnPresentation` is.
    * The stacked sort control offers one option per direction of each registered column.
    */
   setSortColumn?: (
@@ -64,15 +64,18 @@ export type TableContext = {
     owner: object,
   ) => void;
   /**
-   * Called by a header cell with its column position and `sizing`, and again with `undefined` when
-   * it leaves that position; `owner` identifies the cell, so it withdraws only its own entry. Body
-   * cells in the same column read it with `columnSizing`.
+   * Registers a header's sizing and visibility by column position. When a header moves,
+   * its owner token lets it withdraw only its own entry.
    */
-  setColumnSizing?: (column: number, sizing: TableColumnSizing | undefined, owner: object) => void;
-  /** The `sizing` a header cell declared for the column at `column`, if any. */
-  columnSizing?: (column: number) => TableColumnSizing | undefined;
+  setColumnPresentation?: (
+    column: number,
+    presentation: TableColumnPresentation | undefined,
+    owner: object,
+  ) => void;
+  /** The sizing and visibility a header cell declared for this column, if any. */
+  columnPresentation?: (column: number) => TableColumnPresentation | undefined;
   /**
-   * Called by a header cell with its column position and `label`, as `setColumnSizing` is. Body
+   * Called by a header cell with its column position and `label`, as `setColumnPresentation` is. Body
    * cells in the same column print it beside their value while stacked (COR-2771).
    */
   setColumnLabel?: (column: number, label: string | undefined, owner: object) => void;
@@ -86,6 +89,13 @@ export type TableContext = {
  * columns leave and wraps (prose).
  */
 export type TableColumnSizing = 'content' | 'fill';
+
+/** Presentation shared by a header and the body cells aligned with it. @internal */
+export type TableColumnPresentation = {
+  sizing: TableColumnSizing | undefined;
+  hideBelow: 'sm' | 'md' | 'lg' | undefined;
+  showOnly: 'table' | 'stacked' | undefined;
+};
 
 /**
  * Provided by TableRow: each Cinder cell in the row claims the next column position as it is

@@ -37,6 +37,7 @@
     label,
     'aria-label': ariaLabel,
     placeholder,
+    monospace = false,
     filter,
     description,
     error,
@@ -845,6 +846,7 @@
   <div
     bind:this={contentElement}
     class="cinder-combobox__content"
+    data-cinder-monospace={monospace ? '' : undefined}
     data-cinder-presentation={presentation}
     onkeydown={handlePanelKeydown}
     onmousedown={handlePanelMousedown}
@@ -1060,6 +1062,7 @@
   required={resolvedRequired}
   disabled={resolvedDisabled}
   class={classNames('cinder-combobox', className)}
+  data-cinder-monospace={monospace ? '' : undefined}
   labelClass="cinder-combobox__label"
   descriptionClass="cinder-combobox__description"
   errorClass="cinder-combobox__error"

@@ -9,6 +9,32 @@
     min-width: 0;
   }
 
+  .cinder-stack[data-cinder-rhythm='page'] {
+    gap: 0;
+  }
+
+  .cinder-stack[data-cinder-rhythm='page']
+    > :not(dialog, [popover], [role='dialog'], .cinder-drawer)
+    ~ :not(dialog, [popover], [role='dialog'], .cinder-drawer) {
+    margin-block-start: var(--cinder-space-6);
+  }
+
+  .cinder-stack[data-cinder-rhythm='page']
+    > :not(dialog, [popover], [role='dialog'], .cinder-drawer)
+    ~ :not(dialog, [popover], [role='dialog'], .cinder-drawer):is(
+      .cinder-section,
+      :has(> .cinder-section:first-child)
+    ) {
+    margin-block-start: var(--cinder-space-8);
+  }
+
+  /* Clear the adjacent Section step on actual overlay Sections. */
+  .cinder-stack[data-cinder-rhythm='page']
+    > .cinder-section
+    + section.cinder-section:is([popover], [role='dialog'], .cinder-drawer) {
+    margin-block-start: 0;
+  }
+
   .cinder-stack[data-cinder-direction='row'] {
     flex-direction: row;
   }

@@ -127,12 +127,14 @@ test.describe('Settings › Allowed models, no provider connected', () => {
   test('carries the restart banner of the sample world, with Revert and Restart now', async ({
     page,
   }) => {
-    await open(page, E2E_SHOWCASE_URL);
+    await open(page, E2E_SHOWCASE_URL, 768);
     const banner = page.getByTestId('settings-restart-summary');
     await expect(banner).toContainText('1 change waits for a restart');
     await expect(banner).toContainText('Workflow claim renew interval');
     await expect(banner.getByRole('button', { name: 'Revert 1 change' })).toBeVisible();
-    await expect(banner.getByRole('button', { name: 'Restart now' })).toBeVisible();
+    const restartButton = banner.getByRole('button', { name: 'Restart now' });
+    await expect(restartButton).toBeVisible();
+    await expect(restartButton).toContainClass('button-variant-secondary');
     // A persistent notice has no dismiss.
     await expect(banner.getByRole('button', { name: 'Dismiss banner' })).toHaveCount(0);
   });

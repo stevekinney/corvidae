@@ -88,8 +88,14 @@
   .cinder-steps[data-cinder-orientation='horizontal'] .cinder-steps__body {
     text-align: center;
     align-items: center;
-    /* Keep long labels from colliding with adjacent steps; they wrap instead. */
     max-width: 100%;
+  }
+
+  @container cinder-steps (width > 32rem) {
+    .cinder-steps[data-cinder-orientation='horizontal'] .cinder-steps__body {
+      /* Inset the text inside each column so the marker and connector track stays intact. */
+      padding-inline: calc(var(--cinder-space-3) / 2);
+    }
   }
 
   /* Focus-state geometry for the interactive body in the WIDE horizontal layout.

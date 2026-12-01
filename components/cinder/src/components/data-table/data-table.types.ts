@@ -72,6 +72,10 @@ export type DataTableColumn<Row extends DataTableRow = DataTableRow> = {
    * columns of a `fit` table share its width equally.
    */
   sizing?: TableColumnSizing;
+  /** Hide the column in the table form below 40rem (`sm`), 56rem (`md`) or 72rem (`lg`) of its container. Stacked rows keep the field. */
+  hideBelow?: 'sm' | 'md' | 'lg';
+  /** Show the column in only this form, with its label in stacked rows. Leaves stack breakpoints unchanged. */
+  showOnly?: 'table' | 'stacked';
   /** The column's starting width in pixels, for a resizable table. */
   width?: number;
   /** The narrowest a resizable column can be dragged to, in pixels. */
