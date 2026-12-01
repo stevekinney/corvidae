@@ -19,6 +19,7 @@
   let {
     width,
     height,
+    holds,
     radius,
     class: className,
     lines = 1,
@@ -184,6 +185,21 @@
       {/if}
     </div>
   {/if}
+{/snippet}
+
+{#snippet singleBar()}
+  <div
+    class={classNames('cinder-skeleton', className)}
+    data-cinder-holds={holds ? '' : undefined}
+    aria-hidden="true"
+    {style}
+  >
+    {#if holds}
+      <div class="cinder-skeleton-held-content" aria-hidden="true" inert>
+        {@render holds()}
+      </div>
+    {/if}
+  </div>
 {/snippet}
 
 {#if shape === 'list' || shape === 'grouped'}
@@ -403,9 +419,9 @@
       style={height === undefined ? undefined : `block-size: ${height}`}
     >
       {@render statusHolder.line()}
-      <div class={classNames('cinder-skeleton', className)} aria-hidden="true" {style}></div>
+      {@render singleBar()}
     </div>
   {:else}
-    <div class={classNames('cinder-skeleton', className)} aria-hidden="true" {style}></div>
+    {@render singleBar()}
   {/if}
 {/if}
