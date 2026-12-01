@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: [{"ticket":"2815-root-mode-control","commit":"cddb7443642a84696ae13c7c4f099ab7097a1b22","tree":"748c02abfb0b981d050c89a35b21558391d0f062","command":"bun scripts/bun-test.ts components/cinder/src/components/filter-bar"},{"ticket":"2815-package-mode-unit","commit":"a414ceeb2b122724bd235c2625bb3d2bad7ac13b","tree":"80576fce593d90d395348b14ccc35e996c913967","command":"bunx turbo run metadata && cd components/cinder && bun ../../scripts/bun-test.ts --conditions browser --conditions svelte src/components/filter-bar && bun run test"},{"ticket":"2818-package-mode-unit","commit":"61435d4adfa148713834be3cc21badefd695e292","tree":"6041509e9e1a479214b2e0591fb9029b907a5a7a","command":"bunx turbo run metadata && cd components/cinder && bun ../../scripts/bun-test.ts --conditions browser --conditions svelte src/components/link && bun run test"}]
+        include: [{"ticket":"2799-resolved","commit":"2e6ca53a7833d6c9d75205209dc5a35eb3f8c7a2","tree":"79423fd017d6b469af79523d136a86348cc5da3d","command":"bun scripts/chef/focused-checks.ts"},{"ticket":"2799-resolved-generator","commit":"2e6ca53a7833d6c9d75205209dc5a35eb3f8c7a2","tree":"79423fd017d6b469af79523d136a86348cc5da3d","command":"bunx turbo run metadata && cd components/cinder && bun ../../packages/component-tooling/scripts/generate-component-artifacts.ts --fix && bun run lint && git diff --exit-code && test -z \"$(git status --porcelain --untracked-files=no)\""}]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
