@@ -20,6 +20,7 @@ import {
   nextFrame,
   ownsCapturePass,
   proveWitnessFrame,
+  settleForCapture,
   withPointerCleanup,
 } from '../tests/e2e/design-review-capture.ts';
 import { E2E_FIRST_RUN_PORT, E2E_PORT, E2E_SHOWCASE_PORT } from '../tests/e2e/e2e-constants.ts';
@@ -1789,6 +1790,69 @@ describe('hostEnvironment', () => {
     } finally {
       await rm(directory, { recursive: true, force: true });
     }
+  });
+});
+
+// COR-2952: the same revision, captured twice, differed from itself because a capture photographed
+// the page as soon as its specification's assertions held, before the page's data had arrived.
+describe('settling a page before it is photographed', () => {
+  type Look = {
+    layout?: number;
+    skeletons?: number;
+    fontsLoaded?: boolean;
+    imagesPending?: number;
+  };
+
+  /** A page that answers each look from `looks` in turn, then keeps answering the last one. */
+  function pageShowing(looks: readonly Look[]) {
+    let taken = 0;
+    return {
+      get looksTaken() {
+        return taken;
+      },
+      async evaluate(work: () => unknown) {
+        if (String(work).includes('ResizeObserver')) return undefined;
+        const look = looks[Math.min(taken, looks.length - 1)];
+        taken += 1;
+        return look;
+      },
+    };
+  }
+  const settled: Look = { layout: 7, skeletons: 0, fontsLoaded: true, imagesPending: 0 };
+  const capture = { route: '/agents/:agent', state: 'access', source: 'x.spec.ts' };
+
+  test('waits out a loading page until its placeholders are gone and its layout holds still', async () => {
+    const page = pageShowing([
+      { ...settled, skeletons: 3 },
+      { ...settled, skeletons: 1, layout: 8 },
+      // The table arrives: the layout changes once more before it holds.
+      { ...settled, layout: 9 },
+      settled,
+      settled,
+      settled,
+    ]);
+    await settleForCapture(page as never, capture);
+    expect(page.looksTaken).toBe(6);
+  });
+
+  test('waits out a dialog that is still opening, and a font or image still arriving', async () => {
+    const page = pageShowing([
+      { ...settled, layout: 1 },
+      { ...settled, layout: 2 },
+      { ...settled, layout: 3, fontsLoaded: false },
+      { ...settled, layout: 3, imagesPending: 1 },
+      { ...settled, layout: 3 },
+      { ...settled, layout: 3 },
+      { ...settled, layout: 3 },
+    ]);
+    await settleForCapture(page as never, { ...capture, state: 'delete confirmation' });
+    expect(page.looksTaken).toBe(7);
+  });
+
+  test('does not wait out the placeholders of a state that is a loading one', async () => {
+    const page = pageShowing([{ ...settled, skeletons: 4 }]);
+    await settleForCapture(page as never, { ...capture, state: 'list loading' });
+    expect(page.looksTaken).toBe(3);
   });
 });
 

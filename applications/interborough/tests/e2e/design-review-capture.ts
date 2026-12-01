@@ -322,6 +322,75 @@ export function ownsCapturePass(theme: 'light' | 'dark'): boolean {
   return theme === (designReviewColorScheme() ?? 'light');
 }
 
+/** A state that names itself a loading one holds its placeholders on purpose, so a capture of it never waits them out. */
+const LOADING_STATE = /load|skelet|pending|busy/i;
+
+/** How many frames in a row the page must lay out identically before it counts as settled. */
+const SETTLED_FRAMES = 3;
+
+/** What one look at the page found; {@link settleForCapture} compares looks frame to frame. */
+interface PageLook {
+  /** A hash of every element's laid-out box and scroll offsets, which transforms never move. */
+  readonly layout?: number;
+  /** Cinder skeleton placeholders on screen: the data a page is still waiting for. */
+  readonly skeletons?: number;
+  readonly fontsLoaded?: boolean;
+  readonly imagesPending?: number;
+}
+
+/**
+ * Waits until the page a capture is about to photograph has stopped changing. A capture used to
+ * photograph the page the moment its specification's own assertions held, and an assertion that
+ * the page's frame is up says nothing of the data inside it: the same revision, captured twice,
+ * came out with a placeholder where the second had its table, a split pane a few pixels narrower
+ * while a resize was still being laid out, and a list scrolled to a different row (COR-2952).
+ * Settled means, all at once and with no clock involved: web fonts and images loaded, no Cinder
+ * skeleton on screen unless the state is a loading one, and every element's box and scroll offset
+ * unchanged for {@link SETTLED_FRAMES} frames in a row. The wait has no limit of its own, as no
+ * wait in a specification has: a page that never settles ends at the test's deadline.
+ */
+export async function settleForCapture(page: Page, capture: DesignReviewCapture): Promise<void> {
+  const waitsOutPlaceholders = !LOADING_STATE.test(`${capture.state} ${capture.tab ?? ''}`);
+  let previous: string | undefined;
+  let steady = 0;
+  for (;;) {
+    const look = (await page.evaluate((): PageLook => {
+      let layout = 2166136261;
+      const mix = (value: number): void => {
+        layout = Math.imul(layout ^ (Math.round(value) | 0), 16777619) >>> 0;
+      };
+      for (const element of document.body.querySelectorAll('*')) {
+        if (!(element instanceof HTMLElement)) continue;
+        mix(element.offsetLeft);
+        mix(element.offsetTop);
+        mix(element.offsetWidth);
+        mix(element.offsetHeight);
+        mix(element.scrollTop);
+        mix(element.scrollLeft);
+      }
+      mix(window.scrollY);
+      return {
+        layout,
+        skeletons: [
+          ...document.querySelectorAll('.cinder-skeleton, .cinder-skeleton-group'),
+        ].filter((element) => element instanceof HTMLElement && element.offsetParent !== null)
+          .length,
+        fontsLoaded: document.fonts.status === 'loaded',
+        imagesPending: [...document.images].filter((image) => !image.complete).length,
+      };
+    })) as PageLook | undefined;
+    const waiting =
+      look?.fontsLoaded === false ||
+      (look?.imagesPending ?? 0) > 0 ||
+      (waitsOutPlaceholders && (look?.skeletons ?? 0) > 0);
+    const signature = JSON.stringify(look);
+    steady = !waiting && signature === previous ? steady + 1 : 0;
+    previous = signature;
+    if (steady >= SETTLED_FRAMES - 1) return;
+    await nextFrame(page);
+  }
+}
+
 /** Screenshots the page for the design review when a capture directory is set; otherwise nothing. */
 export async function captureForDesignReview(
   page: Page,
@@ -477,6 +546,7 @@ async function captureViewport(
 
   await capture.ready?.(page);
   await waitForMarkdownPaint(page);
+  await settleForCapture(page, capture);
 
   const configuredWitnesses = viewportWitnesses();
   const title = configuredWitnesses.length === 0 ? undefined : physicalWitnessTitle();
@@ -546,6 +616,7 @@ async function captureViewport(
     await resizeAndSettle(page, { width: viewportSize.width, height });
     await capture.ready?.(page);
     await waitForMarkdownPaint(page);
+    await settleForCapture(page, capture);
     await page.screenshot({ path: join(directory, full), animations: 'disabled', caret: 'hide' });
     await resizeAndSettle(page, viewportSize);
     await nextFrame(page);
