@@ -53,7 +53,7 @@
     {
       "id": "AC10",
       "status": "met-on-branch",
-      "evidence": "scripts/move-browser-pilot.ts deleted as a no-op; lint:root passes"
+      "evidence": "scripts/move-browser-pilot.ts retained and pointed at testing/browser-fixtures: as of 2026-12-01, 18 unmerged remote branches with a commit in the last 30 days still change the paths it moves (list in the pull request, AC10 evidence); retirement condition is in the script header"
     },
     {
       "id": "AC11",
