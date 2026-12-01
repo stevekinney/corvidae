@@ -57,7 +57,7 @@ export async function revealSettings(
   const settings = page.locator('.chat-composer-settings');
   // An open chat on a model reads how full its context window is on its own, and the reading takes
   // room beside Send, so the fold is settled only once it has arrived (or said it is unavailable).
-  const meter = page.locator('.weft-context-meter, .weft-context-meter__unavailable');
+  const meter = page.locator('.cinder-chat-context-meter, .cinder-chat-context-meter__unavailable');
   const openChatOnModel = !new URL(page.url()).pathname.endsWith('/chats/new');
   await expect(async () => {
     const folded = (await composer.getAttribute('data-controls-folded')) !== null;

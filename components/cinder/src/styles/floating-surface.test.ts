@@ -17,8 +17,10 @@ describe('floating surface shared recipe', () => {
     expect(css).toMatch(
       /--_cinder-sheet-bottom:\s*min\(\s*var\(--_cinder-docked-action-bar-height, 0px\),\s*max\(10dvh, calc\(100dvh - var\(--_cinder-sheet-min-height\)\)\)\s*\);/,
     );
+    // COR-2922: the cap counts from the top of the viewport, so a lifted sheet leaves 10dvh of
+    // the page (its app bar) above it, and the 16rem floor wins only on a very short viewport.
     expect(css).toMatch(
-      /--_cinder-sheet-max-height:\s*min\(90dvh, max\(0px, 100dvh - var\(--_cinder-sheet-bottom\)\)\);/,
+      /--_cinder-sheet-max-height:\s*max\(\s*min\(var\(--_cinder-sheet-min-height\), calc\(100dvh - var\(--_cinder-sheet-bottom\)\)\),\s*min\(90dvh, calc\(100dvh - var\(--_cinder-sheet-bottom\) - 10dvh\)\)\s*\);/,
     );
   });
 });

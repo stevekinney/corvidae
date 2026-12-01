@@ -78,7 +78,7 @@ test('Warning indicator in Chat', async ({ page }) => {
   await resizeAndSettle(page, { width: 1280, height: 800 });
   await page.goto(`/chats/${SAMPLE_WORLD_THREADS.refund}`);
 
-  const meter = page.locator('.weft-context-meter');
+  const meter = page.locator('.cinder-chat-context-meter');
   await expect(meter).toHaveAttribute('data-tone', 'warning');
   await expect(meter).toHaveAccessibleName(/80%/);
   await expect(meter.locator('[role="meter"]')).toHaveAttribute('data-cinder-state', 'low');

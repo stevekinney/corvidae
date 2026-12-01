@@ -22,6 +22,12 @@ Keyboard behavior follows the rendered native elements and any ARIA pattern docu
 
 Keep focus indicators visible. If you wrap or restyle ChatConversationList, verify the focused element remains visually apparent in default and forced-colors modes.
 
+## The stacked presentation and its header
+
+In the `stacked` presentation each row is a native link, so Enter follows it, a modified click opens it elsewhere, and the open row carries `aria-current`. The host draws the landmark around the list, and the list is named by `ariaLabel`. Day bands are nested lists named by their header, so a screen reader announces the day. A status word is drawn as text with its dot, never a colour alone; the time is a `time` element. The loading skeleton and the load-more control announce their state, and the list adds no motion of its own.
+
+`ChatConversationListHeader` titles the list with a heading of the level the host chooses, and gives the search box and the status segments the names the host passes (`searchLabel`, `segmentsLabel`). Both use logical properties, so they mirror on a right-to-left page.
+
 ## Names, roles, and state
 
 Use the public props and documented examples to provide accessible names, descriptions, current state, disabled state, selection state, or value text. Do not rely on color, icon shape, placeholder text, or layout position as the only way to communicate meaning.

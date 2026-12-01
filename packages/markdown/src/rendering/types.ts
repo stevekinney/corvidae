@@ -45,6 +45,15 @@ export interface RenderOptions {
    * @default false
    */
   nodePlaceholders?: boolean;
+
+  /**
+   * Render remote images as their plain-text alt text.
+   * When true, inline and reference-style images whose destination is an HTTP,
+   * HTTPS or protocol-relative URL produce no `<img>` and no request URL. Relative
+   * images, data images admitted by `allowDataImages`, and links are unaffected.
+   * @default false
+   */
+  suppressRemoteImages?: boolean;
 }
 
 /**
