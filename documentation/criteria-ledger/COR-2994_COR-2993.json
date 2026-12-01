@@ -1,7 +1,7 @@
 {
   "issue": "COR-2994_COR-2993",
   "branch": "chef/cinder-video",
-  "checkedAt": "4a0be7df1d5ff870d0649a15badf62f5b4d8d247",
+  "checkedAt": "35dbb3ecf97aeefdf62fc897461472554e3f172e",
   "briefVersion": "40959fa01775",
   "status": "READY",
   "criteria": [
@@ -53,7 +53,7 @@
     {
       "id": "COR-2993 AC6",
       "status": "met-on-branch",
-      "evidence": "README, examples, manifest entry exist; focused-checks exit 0 at 4a0be7df1d including cinder lint:checks (components:check and the inventory check) and lint:root; a browser fixture and focused spec are added (not run on this host)"
+      "evidence": "README, examples, manifest entry exist; focused-checks exit 0 at 4a0be7df1d including cinder lint:checks (components:check and the inventory check) and lint:root; a browser fixture and focused spec are added (not run on this host); round 3: focused-checks exit 0 at 35dbb3ecf9"
     }
   ]
 }
