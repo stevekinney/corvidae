@@ -327,6 +327,7 @@
         aria-label={GOALS_COPY.filtersLabel}
         searchVisible={false}
         {segments}
+        segmentsLabel={GOALS_COPY.statusLabel}
         segmentValue={filters.status}
         {facets}
         {appliedFilters}

@@ -358,6 +358,7 @@
     aria-label={SCHEDULE_COPY.filtersLabel}
     searchVisible={false}
     {segments}
+    segmentsLabel={SCHEDULE_COPY.statusLabel}
     segmentValue={filters.status}
     {facets}
     {appliedFilters}

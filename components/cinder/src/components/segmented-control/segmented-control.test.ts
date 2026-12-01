@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { tick } from 'svelte';
 import { SvelteSet } from 'svelte/reactivity';
 
+import { declarationsFor } from '@lostgradient/component-tooling/test/css.ts';
 import { setupHappyDom, trackTimers } from '@lostgradient/testing';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 
@@ -1370,6 +1371,80 @@ describe('SegmentedControl — on a coarse pointer', () => {
     expect(coarse.slice(0, coarse.indexOf('{', coarse.indexOf('::after')))).toContain(
       '.cinder-segmented-control-option:not([data-cinder-selected])::after',
     );
+  });
+});
+
+// ── Compact spacing (COR-2794) ──────────────────────────────────────────────
+
+describe('SegmentedControl — spacing', () => {
+  const css = readFileSync(new URL('./segmented-control.css', import.meta.url), 'utf8');
+  const tabs: readonly Option[] = [
+    { value: 'now', label: 'Now' },
+    { value: 'history', label: 'History' },
+  ];
+  const attachedHorizontal = (spacing: string, size: string) =>
+    `.cinder-segmented-control[data-cinder-spacing='${spacing}']:not( [data-cinder-detached] )[data-cinder-orientation='horizontal'][data-cinder-size='${size}'] .cinder-segmented-control-option`;
+
+  test('the default is carried as data-cinder-spacing="default"', () => {
+    const { container } = render(Fixture, {
+      props: { id: 'tabs', label: 'Tabs', options: tabs },
+    });
+    expect(
+      container.querySelector('.cinder-segmented-control')?.getAttribute('data-cinder-spacing'),
+    ).toBe('default');
+  });
+
+  test('spacing="compact" is carried as data-cinder-spacing="compact" on a radiogroup and a navigation', () => {
+    const radio = render(Fixture, {
+      props: { id: 'radio', label: 'Radio', options: tabs, spacing: 'compact' },
+    });
+    expect(
+      radio.container
+        .querySelector('.cinder-segmented-control')
+        ?.getAttribute('data-cinder-spacing'),
+    ).toBe('compact');
+    radio.unmount();
+    const navigation = render(Fixture, {
+      props: {
+        id: 'navigation',
+        label: 'Navigation',
+        variant: 'navigation',
+        density: 'toolbar',
+        spacing: 'compact',
+        options: [
+          { href: '/now', label: 'Now', current: true },
+          { href: '/history', label: 'History' },
+        ],
+      },
+    });
+    const root = navigation.container.querySelector('nav.cinder-segmented-control');
+    expect(root?.getAttribute('data-cinder-spacing')).toBe('compact');
+    expect(root?.getAttribute('data-cinder-density')).toBe('toolbar');
+  });
+
+  test('the default keeps 12px inline padding on attached horizontal sm and md options', () => {
+    const attached = (size: string) =>
+      `.cinder-segmented-control:not( [data-cinder-detached] )[data-cinder-orientation='horizontal'][data-cinder-size='${size}'] .cinder-segmented-control-option`;
+    for (const size of ['sm', 'md']) {
+      expect(declarationsFor(css, attached(size)).get('padding-inline')).toBe(
+        'var(--cinder-space-3, 0.75rem)',
+      );
+    }
+  });
+
+  test('compact pads --cinder-space-2 inline on attached horizontal sm and md options', () => {
+    for (const size of ['sm', 'md']) {
+      expect(declarationsFor(css, attachedHorizontal('compact', size)).get('padding-inline')).toBe(
+        'var(--cinder-space-2)',
+      );
+    }
+  });
+
+  test('compact leaves detached, vertical and lg options on their own padding', () => {
+    // Only the two attached horizontal sm and md rules name the spacing attribute, so no rule
+    // reaches a detached, vertical or lg option.
+    expect(css.match(/data-cinder-spacing/g)).toHaveLength(2);
+    expect(declarationsFor(css, attachedHorizontal('compact', 'lg')).size).toBe(0);
   });
 });
 

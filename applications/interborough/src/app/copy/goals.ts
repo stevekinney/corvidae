@@ -13,6 +13,8 @@ export const GOALS_COPY = {
   filtersLabel: 'Filter goals',
   /** The accessible name of the list of goals. */
   rowsLabel: 'Goals',
+  /** What the segments choose, and the prefix of the narrow form's select: "Status: Running". */
+  statusLabel: 'Status',
   /** The status segments, in the order the filter bar draws them. */
   segments: {
     all: 'All',
