@@ -25,6 +25,7 @@ import {
   captureOpenMenuForDesignReview,
 } from './design-review-capture.ts';
 import { expect, test } from './fixtures.ts';
+import { readBoxes } from './read-boxes.ts';
 import { TEXT_ECHO_AGENT_NAME, TEXT_ECHO_SOLO_AGENT_NAME } from './text-echo-agent.ts';
 
 const WIDTHS = assertedWidths([375, 1280] as const);
@@ -111,10 +112,8 @@ test.describe('the memory page /agents/:agent/memory', () => {
         const tabs = shown.getByRole('navigation', { name: 'Main tabs' });
         await expect(firstRow).toBeInViewport({ ratio: 1 });
         await expect(tabs).toBeVisible();
-        const [rowBox, tabsBox] = await Promise.all([firstRow.boundingBox(), tabs.boundingBox()]);
-        expect(rowBox).not.toBeNull();
-        expect(tabsBox).not.toBeNull();
-        expect(rowBox!.y + rowBox!.height).toBeLessThanOrEqual(tabsBox!.y);
+        const { rowBox, tabsBox } = await readBoxes(shown, { rowBox: firstRow, tabsBox: tabs });
+        expect(rowBox.y + rowBox.height).toBeLessThanOrEqual(tabsBox.y);
       };
 
       // The app's header and current tab remain usable while this pane is pending.
