@@ -12,7 +12,7 @@ declare module 'cloudflare:workers' {
   }
 }
 
-declare module 'workerd-testing-fixture-dependency' {
+declare module 'virtual:workerd-testing-fixture-dependency' {
   /** The original dependency. A test replaces it through `modules`, so the original never loads. */
   export const label: string;
 }

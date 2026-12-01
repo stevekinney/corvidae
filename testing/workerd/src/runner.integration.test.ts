@@ -46,7 +46,9 @@ await runSuiteInWorkerd({
   suite: fixture('main.workerd-suite.ts'),
   durableObjects: { COUNTER: 'Counter' },
   durableObjectClasses: { Counter: fixture('counter-durable-object.ts') },
-  modules: { 'workerd-testing-fixture-dependency': fixture('fixture-dependency-substitute.ts') },
+  modules: {
+    'virtual:workerd-testing-fixture-dependency': fixture('fixture-dependency-substitute.ts'),
+  },
 });
 
 // A child `bun test` is the behavior under test for these two, so each runs at module scope.

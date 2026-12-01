@@ -1,6 +1,7 @@
 import { writeFileSync } from 'node:fs';
 
 import { runSuiteInWorkerd } from '../runner.ts';
+import { workerdProcessRecordFile } from './environment-configuration.ts';
 
 await runSuiteInWorkerd({ suite: new URL('./hung.workerd-suite.ts', import.meta.url).pathname });
 
@@ -12,7 +13,7 @@ const workerdIdentifiers = processes.split('\n').flatMap((line) => {
     ? [match[1]!]
     : [];
 });
-const pidFile = process.env['WORKERD_TESTING_PID_FILE'];
+const pidFile = workerdProcessRecordFile();
 if (workerdIdentifiers.length !== 1 || pidFile === undefined) {
   throw new Error('The fixture could not find its one workerd process or its record file');
 }

@@ -10,7 +10,7 @@ import {
   test,
 } from 'bun:test';
 import { env } from 'cloudflare:workers';
-import { label } from 'workerd-testing-fixture-dependency';
+import { label } from 'virtual:workerd-testing-fixture-dependency';
 
 type CounterNamespace = {
   idFromName(name: string): unknown;
