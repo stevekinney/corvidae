@@ -30,6 +30,8 @@ export type ToolCallHostFacts = {
    * with a `resultHref` is always pinned.
    */
   pinned?: boolean;
+  /** The host's own words for how the step stands, drawn in the place of the status word ("No longer waiting"). */
+  statusLabel?: string;
   /** Whether choosing the call's row opens it through {@link ToolCallHost.onInspect}, in the host's own panel, in place of its row. */
   inspect?: boolean;
 };
@@ -78,6 +80,8 @@ export type ToolApprovalAppearance = Partial<
   unavailable?: boolean;
   /** Draws no card for the approval, pending or decided, as for a reader who may not see the decision. */
   hidden?: boolean;
+  /** The tool's name for a person, which the card's words use in place of its connector name ("Allow Update ticket for …"). */
+  toolLabel?: string;
 };
 
 /** The host's hooks into Chat's tool timeline and approvals. */

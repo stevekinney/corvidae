@@ -355,6 +355,22 @@ describe('Chat — what the host sets on an approval', () => {
     expect(card.hasAttribute('data-chat-approval-open')).toBe(true);
   });
 
+  test('the grant names the tool as a person does, never by its connector name (COR-2723 R7)', async () => {
+    const { container } = render(Chat, {
+      id: 'host-tool-label',
+      conversation: waiting('host-tool-label'),
+      adapter: { ...quiet, resolveToolApproval: async () => undefined },
+      toolCallHost: {
+        approval: () => ({ rememberScope: 'the rest of this chat', toolLabel: 'Issue refund' }),
+      },
+    });
+    await tick();
+    const card = container.querySelector<HTMLElement>('.cinder-approval-card')!;
+
+    expect(textOf(card)).toContain('Allow Issue refund for the rest of this chat');
+    expect(textOf(card)).not.toContain('Allow issue-refund');
+  });
+
   test('an approval the host says nobody can answer reads Unavailable with its reason and no decision', async () => {
     const { container } = render(Chat, {
       id: 'host-unavailable',
@@ -576,6 +592,74 @@ describe('Chat — a restrained host draws the timeline for a reader (COR-2723)'
     expect(
       container.querySelector('.chat-tool-call-failure button[aria-label="Retry this step"]'),
     ).toBeNull();
+  });
+
+  test('a group with a step waiting names its count only: the waiting is the row’s badge, and no time is claimed yet (R8)', async () => {
+    const { container } = render(Chat, {
+      id: 'restrained-waiting-header',
+      conversation: waiting('restrained-waiting-header'),
+      adapter: { ...quiet, resolveToolApproval: async () => undefined },
+      toolCallHost: { restrained: true, facts: () => ({ durationMilliseconds: 0 }) },
+    });
+    await tick();
+    const header = container.querySelector('.chat-tool-call-summary');
+
+    expect(textOf(header)).toBe('1 step');
+    expect(header?.querySelector('[data-problem]')).toBeNull();
+    expect(textOf(container.querySelector('.chat-tool-call-status'))).toBe('Waiting for approval');
+  });
+
+  test('a denial the host draws as a receipt does not open its group (R9)', async () => {
+    const { container } = render(Chat, {
+      id: 'restrained-denied',
+      conversation: answered('restrained-denied'),
+      adapter: quiet,
+      toolCallHost: { restrained: true, facts: () => ({ status: 'denied', resultLine: '' }) },
+    });
+    await tick();
+
+    expect(container.querySelector('.chat-tool-call-list')?.hasAttribute('hidden')).toBe(true);
+  });
+
+  test('a step the host words as no longer waiting carries that as its badge, folded or open (R12)', async () => {
+    const { container } = render(Chat, {
+      id: 'restrained-lapsed',
+      conversation: answered('restrained-lapsed'),
+      adapter: quiet,
+      toolCallHost: {
+        restrained: true,
+        facts: () => ({ status: 'expired', statusLabel: 'No longer waiting', resultLine: '' }),
+      },
+    });
+    await tick();
+
+    expect(textOf(container.querySelector('.chat-tool-call-status .cinder-badge'))).toBe(
+      'No longer waiting',
+    );
+    expect(textOf(container.querySelector('.chat-tool-call-toggle'))).toContain(
+      'No longer waiting',
+    );
+  });
+
+  test('a step under way turns, with no Pending badge beside it saying the opposite (R4)', async () => {
+    const running = appendToolCall(
+      appendUserMessage(createConversationHistory({ id: 'restrained-running' }), 'go'),
+      { id: 'call-1', name: 'lookup_order', arguments: { orderId: '4471' } },
+    );
+    const { container } = render(Chat, {
+      id: 'restrained-running',
+      conversation: running,
+      adapter: {
+        ...quiet,
+        describeToolCall: () => ({ verb: 'Using', detail: 'Lookup order 4471', tense: 'present' }),
+      },
+      streaming: true,
+      toolCallHost: { restrained: true, facts: () => ({ startedAt: Date.now() - 3_000 }) },
+    });
+    await tick();
+
+    expect(container.querySelector('.chat-tool-call-row-spinner')).not.toBeNull();
+    expect(container.querySelector('.chat-tool-call-row .chat-tool-call-status')).toBeNull();
   });
 
   test('a host that says a question waits keeps its group open until the person answers', async () => {

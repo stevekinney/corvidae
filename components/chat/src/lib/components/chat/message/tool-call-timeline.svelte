@@ -172,7 +172,11 @@
       const duration =
         facts?.durationMilliseconds ?? (answered ? durations?.get(pair.call.id) : undefined);
       // A call the host words in the present tense and that has no answer yet is the one running.
-      const active = activityActive && presentation?.tense === 'present' && !pair.result;
+      // A call approved elsewhere whose run is resuming is still being made: it turns too.
+      const active =
+        activityActive &&
+        presentation?.tense === 'present' &&
+        (!pair.result || (status === 'approved' && facts?.status === 'approved'));
       return {
         key: `${index}:${pair.call.id}`,
         detailsId: `${navigationMessageId}-${index}-${pair.call.id}-details`,
@@ -182,6 +186,8 @@
         status,
         // The host worded this call's state itself (a receipt it draws says the rest).
         hostSaid: facts?.status !== undefined,
+        // The host's own word for how the step stands, drawn as its status ("No longer waiting").
+        statusLabel: facts?.statusLabel,
         deniedApproval: status === 'denied' && pair.result?.action?.type === 'approval',
         active,
         keyArgument: toolCallKeyArgument(pair.call.arguments),
@@ -278,7 +284,13 @@
     runningStart === undefined ? undefined : Math.max(0, elapsedClock - runningStart),
   );
   const hasProblem = $derived(
-    rows.some((row) => !row.deniedApproval && isProblemStatus(row.status)),
+    rows.some(
+      (row) =>
+        !row.deniedApproval &&
+        isProblemStatus(row.status) &&
+        // A denial the host draws as a receipt is no problem that opens its group.
+        !(restrained && row.status === 'denied'),
+    ),
   );
   // Waiting and input-request rows have a human-facing action title/status. Their raw connector
   // names are implementation details in a collapsed header; expanded rows still show the exact
@@ -338,6 +350,11 @@
       ? rows[0].resultLine
       : undefined,
   );
+  const waitingStatuses = new Set<string>(['waiting', 'waiting-input']);
+  // A group with a step still waiting has no total time worth saying yet.
+  const anyWaiting = $derived(rows.some((row) => waitingStatuses.has(row.status)));
+  // A one-step group folded says how its step ended when the host worded it ("No longer waiting").
+  const foldedStatus = $derived(pairs.length === 1 ? rows[0]?.statusLabel : undefined);
   // Why a status reads the way it does, as a badge: the tone a Badge draws it in.
   function statusTone(
     status: ToolCallRowStatus,
@@ -592,9 +609,15 @@
           {:else if runningRow.icon}
             {@render runningRow.icon()}
           {/if}
-          <span class="chat-tool-call-running" dir="auto"
-            >{runningLive ? runningStepTitle(runningRow.prose ?? '') : runningRow.prose}</span
-          >
+          {#if restrained && groupOpen}
+            <!-- Open, the row says what is running: the header holds the count, where the step
+                 falls and how long it has run, never the same sentence twice. -->
+            <span class="chat-tool-call-summary-count">{countText}</span>
+          {:else}
+            <span class="chat-tool-call-running" dir="auto"
+              >{runningLive ? runningStepTitle(runningRow.prose ?? '') : runningRow.prose}</span
+            >
+          {/if}
           {#if runningLive}
             <span class="chat-tool-call-summary-segment" data-step-position
               >{words.stepPosition(runningPosition, pairs.length)}</span
@@ -610,15 +633,19 @@
                space without punctuation that makes the status look like part of the count. -->
           <span class="chat-tool-call-summary-count">{countText}</span>
           {#each summary.problems as problem, problemIndex (problem)}
-            <span
-              class="chat-tool-call-summary-segment"
-              data-problem
-              data-tone={pendingStatuses.has(summary.problemStatuses[problemIndex]!)
-                ? 'warning'
-                : summary.problemStatuses[problemIndex] === 'failed'
-                  ? undefined
-                  : 'muted'}>{problem}</span
-            >
+            <!-- A step that waits on the person says so as the badge on its row; the header's
+                 words are the count, what did not work, and the time. -->
+            {#if !(restrained && waitingStatuses.has(summary.problemStatuses[problemIndex]!))}
+              <span
+                class="chat-tool-call-summary-segment"
+                data-problem
+                data-tone={pendingStatuses.has(summary.problemStatuses[problemIndex]!)
+                  ? 'warning'
+                  : summary.problemStatuses[problemIndex] === 'failed'
+                    ? undefined
+                    : 'muted'}>{problem}</span
+              >
+            {/if}
           {/each}
           {#if summary.description && showDescription && !(restrained && groupOpen && failedCount === 0)}
             <span class="chat-tool-call-summary-description" dir="auto">{summary.description}</span>
@@ -631,7 +658,10 @@
           {#if summary.tools && !hasProblem && !hasHumanAction && hasRepeatedSummary}
             <span class="chat-tool-call-summary-tools">{summary.tools}</span>
           {/if}
-          {#if summaryDuration}
+          {#if restrained && !groupOpen && foldedStatus}
+            <Badge variant="neutral" size="sm">{foldedStatus}</Badge>
+          {/if}
+          {#if summaryDuration && !(restrained && anyWaiting)}
             <span class="chat-tool-call-summary-duration"
               >{whollyRepeatedSummary ? repeatedSummaryDuration : summaryDuration}</span
             >
@@ -707,10 +737,11 @@
                 <span class="chat-tool-call-result">
                   {#if row.status !== 'failed' && row.resultLine && row.resultHref === undefined}→ {row.resultLine}{/if}
                 </span>
-                {#if row.status !== 'succeeded' && row.status !== 'failed'}
+                <!-- A step under way turns; a "Pending" badge beside that would say the opposite. -->
+                {#if row.status !== 'succeeded' && row.status !== 'failed' && !(restrained && row.active && row.status === 'pending')}
                   <span class="chat-tool-call-status"
                     >{#if restrained}<Badge variant={statusTone(row.status)} size="sm"
-                        >{words.toolStatus(row.status)}</Badge
+                        >{row.statusLabel ?? words.toolStatus(row.status)}</Badge
                       >{:else}{words.toolStatus(row.status)}{/if}</span
                   >
                 {/if}
@@ -800,9 +831,10 @@
     font-size: 12.5px;
     line-height: 1.4;
     color: var(--cinder-text-muted);
-    /* A group is its own block above the answer, one spacing step clear of it, never a bold first
-     * line of the answer. */
-    margin-block-end: var(--cinder-space-3);
+    /* A group, folded or open, is its own block above the answer, a clear band of its own above it
+     * (a line and a half of this text, the 24px step), never a bold first line of the answer. It is
+     * padding, inside the group's box, so the row the transcript measures carries it. */
+    padding-block-end: var(--cinder-space-6);
   }
 
   @container (min-width: 22rem) {
@@ -938,6 +970,21 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  /* The sentence and what it found are muted, regular text: only the reply is body ink. */
+  .chat-tool-call-summary-description,
+  .chat-tool-call-summary-result {
+    color: var(--cinder-text-muted);
+    font-weight: var(--cinder-font-normal, 400);
+  }
+
+  /* On a phone column nothing of the result fits beside the sentence, and a bare "→…" says
+   * nothing: it is left out, and the open row says it. */
+  @container (max-width: 18.99rem) {
+    .chat-tool-call-summary-result {
+      display: none;
+    }
   }
 
   /* The count and the time are plain muted facts beside the sentence, not a bold run of it. */
@@ -1145,10 +1192,22 @@
     font-variant-numeric: tabular-nums;
   }
 
+  /* A restrained row keeps its badge beside the row's words, not at the far end of a wide column:
+   * the result takes only what it needs, and the time alone goes to the end. */
+  [data-restrained='true'] .chat-tool-call-result {
+    flex: 0 1 auto;
+  }
+
+  [data-restrained='true'] .chat-tool-call-duration {
+    margin-inline-start: auto;
+  }
+
   /* The answer's page, on its own line under the row and on the row's text edge. */
   .chat-tool-call-result-link {
     display: block;
     min-inline-size: 0;
+    /* On the row's text edge: past its status icon and the gap after it, as the narration is. */
+    margin-inline-start: calc(12px + var(--cinder-space-2));
     overflow-wrap: anywhere;
     color: var(--cinder-accent-text);
   }

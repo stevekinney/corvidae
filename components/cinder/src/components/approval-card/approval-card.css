@@ -1196,8 +1196,18 @@
    * card's top padding plus half the target's spare height, a visibly deeper foot. The spare half
    * is given back where nothing sits under the line. */
   @media (any-pointer: coarse) {
+    /* The line paints at its text height, so the foot is the card's padding at every pointer; the
+     * 44px the finger needs is a reach around it, not height the card carries. */
     .cinder-approval-card__receipt .cinder-approval-card__input-toggle {
-      margin-block-end: calc((1lh - var(--cinder-touch-target-min)) / 2);
+      position: relative;
+      min-block-size: auto;
+    }
+
+    .cinder-approval-card__receipt .cinder-approval-card__input-toggle::after {
+      content: '';
+      position: absolute;
+      inset-inline: 0;
+      inset-block: calc((1lh - var(--cinder-touch-target-min)) / 2);
     }
   }
 

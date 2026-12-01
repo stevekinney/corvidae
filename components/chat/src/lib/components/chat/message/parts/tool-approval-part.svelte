@@ -142,8 +142,9 @@
     // The host's own review control at the inline end of the decision controls (COR-2723).
     if (readToolCallHost()?.decisionReview !== undefined) props.decisionReview = hostReview;
     if (hostAppearance !== undefined) {
-      const { unavailable, ...card } = hostAppearance;
+      const { unavailable, toolLabel, ...card } = hostAppearance;
       Object.assign(props, card);
+      if (toolLabel !== undefined) props.tool = { ...props.tool, label: toolLabel };
       // Only a call that still waits can be one nobody can answer; a decision stays a receipt.
       if (unavailable === true && part.state === 'pending') props.state = 'unavailable';
     }

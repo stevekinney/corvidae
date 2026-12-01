@@ -50,7 +50,9 @@ export function toolCallFacts(
       // An approval nothing waits on any more keeps its row in view, without a Waiting word.
       if (entry.lapsed === true) {
         facts.status = 'expired';
-        facts.resultLine = CHAT_COPY.tools.noLongerWaiting;
+        // Said once, as the step's end state: its badge, never also its line.
+        facts.statusLabel = CHAT_COPY.tools.noLongerWaiting;
+        facts.resultLine = '';
       }
       break;
     case 'expired':
@@ -146,11 +148,20 @@ export function withoutNamedFacts(argumentsValue: unknown, factsAreNamed: boolea
   ) {
     return argumentsValue;
   }
-  const named = new Set(['cents', 'orderId', 'reason']);
+  const named = new Set(['cents', 'amount', 'orderId', 'reason']);
   return Object.fromEntries(Object.entries(argumentsValue).filter(([key]) => !named.has(key)));
 }
 
-const UUID_PATTERN = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
+/** A run's identifier, whole or as the cut its first group leaves. */
+const IDENTIFIER_PATTERN = /^[0-9a-f]{8}(-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?$/i;
+
+/** What a call acted on, in words a person reads: its key input, unless that is an identifier. */
+export function humanSubject(entry: ToolCallEntry | undefined): string | undefined {
+  if (entry === undefined) return undefined;
+  const input = entry.input?.trim();
+  if (input !== undefined && input !== '' && !IDENTIFIER_PATTERN.test(input)) return input;
+  return argumentText(entry.arguments, 'orderId');
+}
 
 const dollars = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 
@@ -171,21 +182,32 @@ export function approvalNaming(entry: ToolCallEntry | undefined): {
     Object.hasOwn(entry.arguments, 'cents')
       ? Reflect.get(entry.arguments, 'cents')
       : undefined;
+  // The amount is the cents made into dollars, or a dollar amount the call was given as text
+  // ("$27.25"), whichever shape the tool's arguments take.
+  const written = argumentText(entry.arguments, 'amount');
   const amount =
     typeof cents === 'number' && Number.isSafeInteger(cents) && cents > 0
       ? dollars.format(cents / 100)
-      : undefined;
+      : written !== undefined && /^\$?\d[\d,]*(\.\d{1,2})?$/.test(written)
+        ? dollars.format(Number(written.replace(/[$,]/g, '')))
+        : undefined;
   // An action the page cannot name lists no facts: its input rows say what it was given.
   if (amount === undefined) return { facts: [] };
-  // The target is what the call acted on, by the tool's own argument for it (the order), and
-  // otherwise the call's key input.
+  // The target is what the call acted on, by the tool's own argument for it (the order), said as
+  // a person reads it ("order 4471"), and otherwise the call's key input.
   const order = argumentText(entry.arguments, 'orderId');
-  // (The key input is never the amount itself: the cents are the Amount fact, not a target.)
+  // (The key input is never the amount itself: that is the Amount fact, not a target.)
   const target =
-    order ??
-    (entry.input === undefined || entry.input === '' || entry.input === String(cents)
-      ? undefined
-      : entry.input);
+    order !== undefined
+      ? /^order\b/i.test(order)
+        ? order
+        : `order ${order}`
+      : entry.input === undefined ||
+          entry.input === '' ||
+          entry.input === String(cents) ||
+          entry.input === written
+        ? undefined
+        : entry.input;
   const facts: ApprovalFact[] = [
     { label: 'Tool', value: entry.title ?? entry.name },
     ...(target === undefined ? [] : [{ label: 'Target', value: target }]),
@@ -212,9 +234,10 @@ export function describeToolCall(
   resuming = false,
 ): ToolCallPresentation {
   const name = entry?.title ?? toolDisplayName(call.name, tools.get(call.name)?.title);
-  // A long identifier is the row's to shorten, never to print whole: its first group says which.
-  const input = entry?.input?.replaceAll(UUID_PATTERN, (id) => id.slice(0, 8));
-  const subject = input === undefined || input === '' ? name : `${name} ${input}`;
+  // An identifier is never a person's subject, whole or cut: the call's own order stands in its
+  // place, and with none the tool's name stands alone.
+  const input = humanSubject(entry);
+  const subject = input === undefined ? name : `${name} ${input}`;
   if (entry?.state === 'failed') {
     return { verb: CHAT_COPY.tools.use, detail: subject, tense: 'failed' };
   }

@@ -1990,6 +1990,8 @@
     ) as ApprovalOperation | undefined;
     return {
       source: agentShown,
+      // The tool's name for a person, in the card's own words ("Allow Update ticket for …").
+      ...(entry?.title === undefined ? {} : { toolLabel: entry.title }),
       // A reader who may not decide sees no card, whether it waits or was decided.
       ...(readOnly ? { hidden: true } : {}),
       ...(operation === undefined ? {} : { operation }),

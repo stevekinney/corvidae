@@ -693,7 +693,7 @@ describe('ApprovalCard decision layout: the retained receipt', () => {
     expect(getByRole('article', { name: 'Denied: Issue refund, order 4471' })).toBeTruthy();
   });
 
-  test('with neither a named action nor a target, a decided card keeps its question', () => {
+  test('with neither a named action nor a target, a decided card keeps its question, settled: no question mark', () => {
     const { container } = render(ApprovalCard, {
       props: decisionCard({
         state: 'denied',
@@ -706,7 +706,7 @@ describe('ApprovalCard decision layout: the retained receipt', () => {
 
     expect(
       squash(container.querySelector('.cinder-approval-card__decision-title')?.textContent),
-    ).toBe('Denied: Refund order 4471 for $42.00?');
+    ).toBe('Denied: Refund order 4471 for $42.00');
   });
 
   test('an unavailable approval still asks its question, with the state word beside it', () => {

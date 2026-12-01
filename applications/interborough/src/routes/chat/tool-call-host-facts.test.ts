@@ -92,10 +92,28 @@ describe('the action an approval asks for', () => {
       approveLabel: 'Refund $42.00',
       facts: [
         { label: 'Tool', value: 'Issue refund' },
-        { label: 'Target', value: '4471' },
+        { label: 'Target', value: 'order 4471' },
         { label: 'Amount', value: '$42.00' },
       ],
     });
+  });
+
+  test('names a refund whose amount is written as dollars, as the cents one is', () => {
+    const written = entry({
+      name: 'issue-refund',
+      title: 'Issue refund',
+      input: '4480',
+      arguments: { orderId: '4480', amount: '$27.25', reason: 'Arrived damaged' },
+    });
+    expect(approvalNaming(written)).toEqual({
+      approveLabel: 'Refund $27.25',
+      facts: [
+        { label: 'Tool', value: 'Issue refund' },
+        { label: 'Target', value: 'order 4480' },
+        { label: 'Amount', value: '$27.25' },
+      ],
+    });
+    expect(withoutNamedFacts(written.arguments, true)).toEqual({});
   });
 
   test('is not named when its arguments name no amount: plain Approve stays the fallback', () => {
@@ -208,15 +226,23 @@ describe('the words of a call that never ran, and of one resuming (COR-2723 revi
     ).toMatchObject({ verb: 'Using', tense: 'present' });
   });
 
-  test('a long identifier in the sentence is shortened to its first group', () => {
+  test('an identifier is never the subject, whole or cut: the order stands in, and with none the tool alone', () => {
+    const id = '4a28f00c-d67a-4dd0-b220-77abfa2d88c4';
+    expect(
+      describeToolCall(CALL, undefined, entry({ input: id, arguments: {} }), NO_TOOLS).detail,
+    ).toBe('Lookup order');
+    expect(
+      describeToolCall(CALL, undefined, entry({ input: '4a28f00c', arguments: {} }), NO_TOOLS)
+        .detail,
+    ).toBe('Lookup order');
     expect(
       describeToolCall(
         CALL,
         undefined,
-        entry({ input: '4a28f00c-d67a-4dd0-b220-77abfa2d88c4' }),
+        entry({ input: id, arguments: { orderId: 'order-1001' } }),
         NO_TOOLS,
       ).detail,
-    ).toBe('Lookup order 4a28f00c');
+    ).toBe('Lookup order order-1001');
   });
 });
 
@@ -245,7 +271,7 @@ describe('what an approval says of its action', () => {
     });
     expect(approvalNaming(refund).facts).toEqual([
       { label: 'Tool', value: 'Issue refund' },
-      { label: 'Target', value: '4471' },
+      { label: 'Target', value: 'order 4471' },
       { label: 'Amount', value: '$42.00' },
     ]);
     expect(approvalReason(refund)).toBe('Arrived damaged');
