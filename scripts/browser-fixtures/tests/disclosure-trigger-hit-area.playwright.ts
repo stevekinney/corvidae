@@ -18,8 +18,8 @@ async function target(page: Page) {
     return {
       face: { width: box.width, height: box.height },
       // The target grows toward block and inline start, never toward the adjacent Edit action.
-      fineEdge: { x: box.right - 1, y: box.top - 4 },
-      coarseEdge: { x: box.right - 1, y: box.top - 20 },
+      fineEdge: { x: box.right - 24 + 1, y: box.bottom - 24 + 1 },
+      coarseEdge: { x: box.right - 44 + 1, y: box.bottom - 44 + 1 },
     };
   });
 }
@@ -34,6 +34,8 @@ test('keeps its compact face while a fine-pointer edge press reaches the 24px ta
   await page.mouse.click(geometry.fineEdge.x, geometry.fineEdge.y);
   await expect(page.locator(TRIGGER)).toHaveAttribute('aria-expanded', 'true');
   await expect(page.getByTestId('fixture-input-schema')).toBeVisible();
+  await page.getByRole('button', { name: 'Edit input' }).click();
+  await expect(page.getByTestId('fixture-input-edited')).toHaveText('edited');
 });
 
 test('keeps the 44px coarse target away from the adjacent action', async ({ browser }) => {
@@ -52,6 +54,8 @@ test('keeps the 44px coarse target away from the adjacent action', async ({ brow
     await expect(page.locator(TRIGGER)).toHaveAttribute('aria-expanded', 'true');
     await expect(page.getByTestId('fixture-input-schema')).toBeVisible();
     await expect(page.getByTestId('fixture-input-edited')).toHaveText('not edited');
+    await page.getByRole('button', { name: 'Edit input' }).tap();
+    await expect(page.getByTestId('fixture-input-edited')).toHaveText('edited');
   } finally {
     await context.close();
   }

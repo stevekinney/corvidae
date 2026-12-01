@@ -13,7 +13,7 @@
         open={inputOpen}
         controls="fixture-input-schema"
         aria-label="View Input JSON Schema"
-        onclick={() => (inputOpen = !inputOpen)}>View JSON Schema</DisclosureTrigger
+        onclick={() => (inputOpen = !inputOpen)}>I</DisclosureTrigger
       >
       <Button size="sm" variant="secondary" label="Edit input" onclick={() => (edited = true)} />
     {/snippet}

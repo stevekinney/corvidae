@@ -3,6 +3,11 @@
     /* The control's face stays on its text line. Its press target grows through ::before, toward
        the safe block and inline starts, so it never claims a following action or detail. */
     --_cinder-disclosure-hit-target: 1.5rem;
+    --_cinder-disclosure-hit-block-end: 0px;
+    --_cinder-disclosure-hit-block-start: min(
+      0px,
+      calc(1lh - var(--_cinder-disclosure-hit-target))
+    );
 
     display: inline-flex;
     position: relative;
@@ -26,8 +31,8 @@
   .cinder-disclosure-trigger::before {
     content: '';
     position: absolute;
-    inset-block-end: 0;
-    inset-block-start: min(0px, calc(1lh - var(--_cinder-disclosure-hit-target)));
+    inset-block-end: var(--_cinder-disclosure-hit-block-end);
+    inset-block-start: var(--_cinder-disclosure-hit-block-start);
     inset-inline-end: 0;
     inset-inline-start: min(0px, calc(100% - var(--_cinder-disclosure-hit-target)));
   }
