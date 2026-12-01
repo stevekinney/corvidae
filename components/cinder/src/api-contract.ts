@@ -538,6 +538,7 @@ export const CONTRACT: Record<string, ComponentContract> = {
       variant: { optional: true, type_kind: 'TSTypeReference', default: L('inline') },
       external: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
       disabled: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
+      touchTarget: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
       target: { optional: true, type_kind: 'TSIndexedAccessType', default: NO_DEFAULT },
       rel: { optional: true, type_kind: 'TSIndexedAccessType', default: NO_DEFAULT },
       class: { optional: true, type_kind: 'TSStringKeyword', default: L(undefined) },

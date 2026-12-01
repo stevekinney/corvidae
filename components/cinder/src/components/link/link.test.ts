@@ -1,6 +1,10 @@
 /// <reference lib="dom" />
 import { describe, expect, test } from 'bun:test';
 
+import {
+  atRuleDeclarationsFor,
+  declarationsFor,
+} from '@lostgradient/component-tooling/test/css.ts';
 import { setupHappyDom } from '@lostgradient/testing';
 
 // setupHappyDom() MUST run before any `@testing-library/svelte` import. testing-library
@@ -179,6 +183,78 @@ describe('Link variant prop (COR-2329)', () => {
     expect(fine).toMatch(/\.cinder-link\[data-variant='more'\] \{[^}]*z-index: 1;/);
     expect(coarse).toMatch(/--_cinder-link-hit: var\(--cinder-touch-target-min\);/);
   });
+});
+
+describe('Link touchTarget prop', () => {
+  test('opts an inline link into a larger target only when true', () => {
+    for (const disabled of [false, true]) {
+      for (const [props, expected] of [
+        [{ touchTarget: true }, true],
+        [{ touchTarget: false }, false],
+        [{}, false],
+        [{ variant: 'more', touchTarget: true }, false],
+      ] as const) {
+        const { container, unmount } = render(Link, {
+          props: { href: '/reviews', children: textSnippet('Open Reviews'), disabled, ...props },
+        });
+        expect(
+          container.querySelector('.cinder-link')?.hasAttribute('data-cinder-touch-target'),
+        ).toBe(expected);
+        unmount();
+      }
+    }
+  });
+
+  test('extends only opted-in links and uses the coarse-pointer target token', async () => {
+    const css = await Bun.file(new URL('./link.css', import.meta.url)).text();
+    const selector = '.cinder-link[data-cinder-touch-target]';
+    const rule = declarationsFor(css, selector);
+    const pseudo = declarationsFor(css, `${selector}::before`);
+    expect(rule.get('position')).toBe('relative');
+    expect(rule.has('z-index')).toBe(false);
+    expect(rule.get('--_cinder-link-hit')).toBe('1.5rem');
+    expect(pseudo.get('content')).toBe("''");
+    expect(pseudo.get('position')).toBe('absolute');
+    expect(pseudo.get('block-size')).toBe('max(100%, var(--_cinder-link-hit))');
+    expect(pseudo.get('inset-block-start')).toBe(
+      'calc(50% - max(100%, var(--_cinder-link-hit)) / 2)',
+    );
+    expect(pseudo.get('inset-inline')).toBe('min(0px, calc((100% - var(--_cinder-link-hit)) / 2))');
+    expect(declarationsFor(css, '.cinder-link::before').size).toBe(0);
+    expect(
+      atRuleDeclarationsFor(
+        css,
+        'media',
+        '(any-pointer: coarse)',
+        `${selector}, .cinder-link[data-variant='more']`,
+      ).get('--_cinder-link-hit'),
+    ).toBe('var(--cinder-touch-target-min)');
+  });
+});
+
+test('only the more form places inline content inside a single label before its chevron', () => {
+  const children = createRawSnippet(() => ({
+    render: () => '<span>Event <code>12</code> failed</span>',
+  }));
+  for (const disabled of [false, true]) {
+    for (const variant of ['inline', 'more'] as const) {
+      const { container, unmount } = render(Link, {
+        props: { href: '/events', children, variant, disabled },
+      });
+      const root = container.querySelector('.cinder-link');
+      const label = root?.querySelector('span.cinder-link__label');
+      if (variant === 'more') {
+        expect(root?.firstElementChild).toBe(label);
+        expect(label?.nextElementSibling?.matches('svg.cinder-link__chevron')).toBe(true);
+        expect(label?.querySelector('code')?.textContent).toBe('12');
+        expect(label?.textContent).toBe('Event 12 failed');
+        expect(root?.textContent).toBe(label?.textContent);
+      } else {
+        expect(label).toBeNull();
+      }
+      unmount();
+    }
+  }
 });
 
 describe('Link color prop', () => {
