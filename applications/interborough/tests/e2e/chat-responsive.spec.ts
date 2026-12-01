@@ -228,30 +228,46 @@ async function expectApprovalTitleInView(page: Page): Promise<void> {
 }
 
 /**
- * Chat's arrival placement of the waiting approval has settled: the row that labels it rests on or
- * below the header's line (the transcript's reading box starts there, under the header laid over its
- * start), not under the header.
+ * Chat's arrival placement of the waiting approval has settled. Where the waiting step's row and the
+ * card fit between the reading line (the transcript's reading box starts there, under the header
+ * laid over its start) and the end-fade line, the row rests on or below the line. Where they do not
+ * fit, as at 320 by 640 on touch (a 44px row and a 290px card against about 324px of room),
+ * `approvalArrivalRestShift`'s "does not fit" branch keeps the decision row whole above the end
+ * fade and lets the label pass under the header, because scrolling up off the end would bring Jump
+ * to latest back: the card is whole above the fade line, and the row stays in the page.
  */
 async function expectApprovalPlaced(page: Page): Promise<void> {
-  // The card's label is the waiting step's row: its group opens on the call that waits, so the
-  // row is drawn above the card and is what Chat places with it (the header and the steps before
-  // it may rest above the line).
   const row = page.locator('.chat-tool-call-row').filter({ hasText: 'Issue refund' });
+  const card = page.locator('[data-chat-approval-open]').first();
   const transcript = page.locator('.chat-timeline').first();
+  // Chat's `APPROVAL_END_FADE_CLEARANCE`.
+  const endFadeClearance = 32;
   await expect
     .poll(async () => {
       // A poll that throws would not retry, so a missing element is "not yet", as above.
-      const boxes = await readBoxes(page, { rowBox: row.first(), transcriptBox: transcript }).catch(
-        () => null,
-      );
+      const boxes = await readBoxes(page, {
+        rowBox: row.first(),
+        cardBox: card,
+        transcriptBox: transcript,
+      }).catch(() => null);
       if (boxes === null) return false;
       const padding = await transcript.evaluate((element) =>
         Number.parseFloat(getComputedStyle(element).scrollPaddingTop),
       );
       const line = boxes.transcriptBox.y + (Number.isFinite(padding) ? padding : 0);
-      return boxes.rowBox.y >= line - 1;
+      const fadeLine = boxes.transcriptBox.y + boxes.transcriptBox.height - endFadeClearance;
+      const unitHeight = boxes.cardBox.y + boxes.cardBox.height - boxes.rowBox.y;
+      if (unitHeight <= fadeLine - line) return boxes.rowBox.y >= line - 1;
+      return boxes.cardBox.y + boxes.cardBox.height <= fadeLine + 1;
     })
     .toBe(true);
+  await expect(row.first().getByText('Waiting for approval')).toBeAttached();
+  await expect(card.getByRole('button', { name: 'Deny', exact: true })).toBeInViewport({
+    ratio: 1,
+  });
+  await expect(card.getByRole('button', { name: 'Approve', exact: true })).toBeInViewport({
+    ratio: 1,
+  });
 }
 
 test.describe('Chat on a phone (04y, 06l, 06m)', () => {
