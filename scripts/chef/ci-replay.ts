@@ -138,6 +138,7 @@ export function replayParameters(environment: Readonly<Record<string, string | u
     'LANG',
     'CI',
     'CINDER_VISUAL_DIFF',
+    'CINDER_VISUAL_CAPTURE_DIRECTORY',
     'CI_REPLAY_NO_CREDENTIALS',
     'CI_REPLAY_CREDENTIAL_BOUNDARY',
     'TURBO_ENV_MODE',

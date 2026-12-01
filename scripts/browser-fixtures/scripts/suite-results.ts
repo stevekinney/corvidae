@@ -236,28 +236,23 @@ function terminalScopeGuardReason(componentScope: readonly string[]): string {
   return `The run was scoped to ${componentScope.join(', ')}, and its one failure is the terminal scope guard, which fails by design when the scope leaves the terminal out.`;
 }
 
-export type VisualExitDecision = { exitCode: number; reason: string | undefined };
+export type RendererExitDecision = { exitCode: number; reason: string | undefined };
 
 /**
- * The exit code of a visual run (`test:browser:visual:docker`):
- * - a run without a report, or whose report shows it did not complete normally
- *   (`incompleteRunReasons`), never exits 0;
- * - a scoped run whose only failure is the terminal scope guard
- *   (`onlyTerminalScopeGuardFailed`) exits 0, the rule `decideApply` follows;
- * - anything else exits with the suite's status, so a full run, or the guard
- *   next to any other failure, still fails.
+ * Refuse an incomplete renderer result and exempt the terminal scope guard only
+ * when a scoped run selected no Terminal fixture.
  */
-export function decideVisualExit(
+export function decideRendererExit(
   exitCode: number,
   results: SuiteResults | undefined,
   componentScope: 'all' | readonly string[],
-): VisualExitDecision {
+): RendererExitDecision {
   const incomplete =
     results === undefined ? ['Playwright wrote no JSON report.'] : incompleteRunReasons(results);
   if (incomplete.length > 0) {
     return {
       exitCode: exitCode === 0 ? 1 : exitCode,
-      reason: `The visual run did not complete normally. ${incomplete.join(' ')}`,
+      reason: `The renderer run did not complete normally. ${incomplete.join(' ')}`,
     };
   }
   if (exitCode === 1 && results && onlyTerminalScopeGuardFailed(results, componentScope)) {
