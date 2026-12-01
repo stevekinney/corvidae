@@ -405,7 +405,11 @@ test.describe('After the agent created it (24k, 24m)', () => {
       .filter({ has: page.getByRole('link', { name: CREATED_WORKFLOW.name }) });
     await expect(item).toBeVisible();
     await expect(item).toContainText(CREATED_WORKFLOW.name);
-    await expect(item).toContainText('0.8s');
+    // A one-step group says its time once, on its header line, not again on the row.
+    const group = page.locator('.chat-tool-call-timeline').filter({ has: item });
+    await expect(group.locator('.chat-tool-call-toggle')).toContainText('0.8s');
+    await expect(group.getByText('0.8s')).toHaveCount(1);
+    await expect(item).not.toContainText('0.8s');
     const link = item.getByRole('link', { name: CREATED_WORKFLOW.name });
     await expect(link).toHaveAttribute('href', `/workflows/${CREATED_WORKFLOW.id}`);
     await expect(page.getByRole('region', { name: 'Chat conversation' })).toContainText(
