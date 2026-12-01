@@ -98,7 +98,13 @@ describe('an approval in the chat', () => {
     await askForApproval(container);
 
     expect(container.querySelectorAll('[data-chat-approval-open]')).toHaveLength(1);
-    expect(await findByRole('group', { name: 'Input' })).not.toBeNull();
+    // What the call was given is its facts (Tool and Amount in dollars), not raw keys.
+    const facts = container.querySelector('.cinder-approval-card__facts');
+    expect(facts?.textContent).toContain('Amount');
+    expect(facts?.textContent).toContain('$42.00');
+    expect(container.querySelector('[data-chat-approval-open]')?.textContent).not.toContain(
+      'Cents',
+    );
     for (const name of ['Add note', 'Deny', 'Approve']) {
       expect(await findByRole('button', { name: new RegExp(`^${name}`) })).not.toBeNull();
     }
@@ -235,18 +241,19 @@ describe('an approval in the chat', () => {
     });
   });
 
-  test('shows what the call was given in the open, as the rows of the Input group', async () => {
+  test('shows what the call was given in the open, as its facts: the amount in dollars, never the raw cents', async () => {
     restore = bureau(
       { 'bureau.contexts.get': () => CONTEXT, 'bureau.reviews.list': () => ({ reviews: [] }) },
       approvalRun,
     ).restore;
     landAt('/chats/session-1');
-    const { container, findByRole, queryByRole } = mount();
+    const { container, queryByRole } = mount();
     await askForApproval(container);
-    const input = await findByRole('group', { name: 'Input' });
+    const facts = container.querySelector('.cinder-approval-card__facts');
 
-    expect(input.closest('[data-chat-approval-open]')).not.toBeNull();
-    expect(input.textContent).toContain('4200');
+    expect(facts?.closest('[data-chat-approval-open]')).not.toBeNull();
+    expect(facts?.textContent).toContain('$42.00');
+    expect(facts?.textContent).not.toContain('4200');
     // A short input has no disclosure and no Show all.
     expect(queryByRole('button', { name: /^Input/ })).toBeNull();
     expect(queryByRole('button', { name: /^Show all/ })).toBeNull();
@@ -423,9 +430,9 @@ describe('an approval while Interborough cannot be reached (design rows 16y, 16z
         CHAT_COPY.approval.unreachable,
       );
       // What does not change anything stays available, and nothing is dimmed.
-      const input = await findByRole('group', { name: 'Input' });
+      const facts = container.querySelector('.cinder-approval-card__facts');
       const note = await findByRole('button', { name: 'Add note' });
-      expect(input.textContent).toContain('4200');
+      expect(facts?.textContent).toContain('$42.00');
       expect(note.hasAttribute('aria-disabled')).toBe(false);
       expect(container.querySelector('[style*="opacity"]')).toBeNull();
     } finally {

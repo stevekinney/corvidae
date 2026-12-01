@@ -216,9 +216,10 @@
   import {
     approvalIrreversible,
     approvalNaming,
+    approvalReason,
     describeToolCall,
     toolCallFacts,
-    withoutNamedAmount,
+    withoutNamedFacts,
   } from './tool-call-host-facts.ts';
   import { stoppedRunIdOf } from './event-notes.ts';
   import { failedStopNoteId, withEndedLine, withStopLine } from './stop-line.ts';
@@ -1915,13 +1916,17 @@
     // primary and its facts listed; any other keeps plain Approve and the input rows.
     const entry = entriesByCall.get(callId);
     const irreversible = approvalIrreversible(disclosure?.irreversible, entry);
-    const named =
-      irreversible === true ? approvalNaming(entry) : { approveLabel: undefined, facts: [] };
+    const named = approvalNaming(entry);
+    // The agent's own reason in its arguments is why it asks, when the Bureau recorded none.
+    const why = disclosure?.why ?? (named.facts.length === 0 ? undefined : approvalReason(entry));
     return {
       ...(irreversible === undefined ? {} : { irreversible }),
-      ...(disclosure?.why === undefined ? {} : { why: disclosure.why }),
-      // The action's own name on the primary and the facts a person weighs it by.
-      ...(named.approveLabel === undefined ? {} : { approveLabel: named.approveLabel }),
+      ...(why === undefined ? {} : { why }),
+      // The facts a person weighs the action by (Tool, Target, Amount), and, for one that cannot be
+      // undone, its own name on the primary.
+      ...(named.approveLabel === undefined || irreversible !== true
+        ? {}
+        : { approveLabel: named.approveLabel }),
       ...(named.facts.length === 0 ? {} : { facts: named.facts }),
     };
   }
@@ -1965,8 +1970,9 @@
         ? undefined
         : {
             ...(askedOperation ?? { kind: 'other' }),
-            // What the card lists as facts (an amount in dollars) is not also read as raw input.
-            argsPreview: withoutNamedAmount(
+            // What the card lists as facts (the order, the amount in dollars) and as why is not
+            // also read as raw input.
+            argsPreview: withoutNamedFacts(
               (askedOperation as { argsPreview?: unknown } | undefined)?.argsPreview ??
                 entry.arguments,
               describeAsked(callId)?.facts !== undefined,

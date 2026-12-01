@@ -112,21 +112,41 @@ export function approvalIrreversible(
   return entry?.tier === 'dangerous' ? true : undefined;
 }
 
-/**
- * The input a card lists as raw rows, once its facts say the amount in dollars: the cents the
- * amount was made from are the same fact twice, so they are left out.
- */
-export function withoutNamedAmount(argumentsValue: unknown, amountIsNamed: boolean): unknown {
+/** A string or number argument of a call, as text, or `undefined` when it has none under that key. */
+function argumentText(argumentsValue: unknown, key: string): string | undefined {
   if (
-    !amountIsNamed ||
     typeof argumentsValue !== 'object' ||
     argumentsValue === null ||
-    Array.isArray(argumentsValue) ||
-    !Object.hasOwn(argumentsValue, 'cents')
+    !Object.hasOwn(argumentsValue, key)
+  ) {
+    return undefined;
+  }
+  const value: unknown = Reflect.get(argumentsValue, key);
+  if (typeof value === 'number') return String(value);
+  return typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined;
+}
+
+/** The reason the agent gave in its arguments, which the card offers as why it asks. */
+export function approvalReason(entry: ToolCallEntry | undefined): string | undefined {
+  return argumentText(entry?.arguments, 'reason');
+}
+
+/**
+ * The input a card lists as raw rows, once its facts name the target and the amount in dollars:
+ * the order, the cents the amount was made from, and the reason (offered as why) are the same
+ * facts again, so they are left out of the rows.
+ */
+export function withoutNamedFacts(argumentsValue: unknown, factsAreNamed: boolean): unknown {
+  if (
+    !factsAreNamed ||
+    typeof argumentsValue !== 'object' ||
+    argumentsValue === null ||
+    Array.isArray(argumentsValue)
   ) {
     return argumentsValue;
   }
-  return Object.fromEntries(Object.entries(argumentsValue).filter(([key]) => key !== 'cents'));
+  const named = new Set(['cents', 'orderId', 'reason']);
+  return Object.fromEntries(Object.entries(argumentsValue).filter(([key]) => !named.has(key)));
 }
 
 const UUID_PATTERN = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
@@ -156,12 +176,19 @@ export function approvalNaming(entry: ToolCallEntry | undefined): {
       : undefined;
   // An action the page cannot name lists no facts: its input rows say what it was given.
   if (amount === undefined) return { facts: [] };
+  // The target is what the call acted on, by the tool's own argument for it (the order), and
+  // otherwise the call's key input.
+  const order = argumentText(entry.arguments, 'orderId');
+  // (The key input is never the amount itself: the cents are the Amount fact, not a target.)
+  const target =
+    order ??
+    (entry.input === undefined || entry.input === '' || entry.input === String(cents)
+      ? undefined
+      : entry.input);
   const facts: ApprovalFact[] = [
     { label: 'Tool', value: entry.title ?? entry.name },
-    ...(entry.input === undefined || entry.input === ''
-      ? []
-      : [{ label: 'Target', value: entry.input }]),
-    ...(amount === undefined ? [] : [{ label: 'Amount', value: amount }]),
+    ...(target === undefined ? [] : [{ label: 'Target', value: target }]),
+    { label: 'Amount', value: amount },
   ];
   return {
     facts,

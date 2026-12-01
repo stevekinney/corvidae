@@ -213,7 +213,14 @@
   // The note, the result and the command are what a receipt has beyond its one line, in one
   // disclosure.
   const hasNote = $derived(decisionNote !== undefined && decisionNote !== '');
-  const hasReceiptDetails = $derived(hasNote || result !== undefined || command !== undefined);
+  // A denial's reason is the receipt's point, so it is quoted in the body, once, and Details holds
+  // only what the body does not say. An approval's note stays one disclosure away.
+  const quotesReason = $derived(hasNote && approvalState === 'denied');
+  const hasDetailsNote = $derived(hasNote && !quotesReason);
+  const hasDetailsResult = $derived(
+    result !== undefined && !(quotesReason && result === decisionNote),
+  );
+  const hasReceiptDetails = $derived(hasDetailsNote || hasDetailsResult || command !== undefined);
 
   function decide(decision: 'approve' | 'deny'): void {
     if (!canAnswer || actionsOff) return;
@@ -277,6 +284,13 @@
               >{:else}{decidedIn}{/if}{/if}{/if}{#if decidedTime !== undefined}, {decidedTime}{/if}
       {/snippet}
     </ApprovalCardSettled>
+    {#if quotesReason}
+      <!-- The person's own words are a denial's reason: quoted once, in the body, where the
+           decision is read, never behind Details. -->
+      <blockquote class="cinder-approval-card__decision-quote" dir="auto">
+        <p>{decisionNote}</p>
+      </blockquote>
+    {/if}
     {#if hasReceiptDetails}
       <div class="cinder-approval-card__input">
         <DisclosureTrigger
@@ -288,13 +302,13 @@
           <span class="cinder-approval-card__input-word">Details</span>
         </DisclosureTrigger>
         <dl id={detailsId} class="cinder-approval-card__receipt-details" hidden={!detailsOpen}>
-          {#if hasNote}
+          {#if hasDetailsNote}
             <div class="cinder-approval-card__decision-note">
               <dt>Your note</dt>
               <dd dir="auto">{decisionNote}</dd>
             </div>
           {/if}
-          {#if result !== undefined}
+          {#if hasDetailsResult}
             <div class="cinder-approval-card__result">
               <dt>Result</dt>
               <dd>{result}</dd>

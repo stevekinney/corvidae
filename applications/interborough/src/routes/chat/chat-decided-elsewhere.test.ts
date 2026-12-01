@@ -158,7 +158,8 @@ describe('an approval decided on another page', () => {
 
     await until(() => expect(container.querySelector('[data-chat-approval-open]')).toBeNull());
     const row = container.querySelector('.cinder-approval-card--decision');
-    expect(row?.querySelector('h4')?.textContent).toContain('Refund order 4471 for $42.00');
+    // The receipt names the action that was approved, as its facts say it.
+    expect(row?.querySelector('h4')?.textContent).toContain('Issue refund');
     expect(
       row?.querySelector('.cinder-approval-card__settled-note')?.textContent?.replace(/\s+/g, ' '),
     ).toMatch(/^\s*Approved by you in Reviews, 4:46 PM\s*$/);
@@ -207,7 +208,8 @@ describe('an approval decided on another page', () => {
     );
     const row = container.querySelector('.cinder-approval-card--decision');
     expect(row?.textContent).toContain('Denied by you in Reviews');
-    expect(row?.querySelector('.cinder-approval-card__decision-note')?.textContent).toContain(
+    // The reason is quoted once, in the body, not behind Details.
+    expect(row?.querySelector('.cinder-approval-card__decision-quote')?.textContent).toContain(
       'Check the carrier’s claim first.',
     );
   });

@@ -483,7 +483,11 @@ describe('Chat — a restrained host draws the timeline for a reader (COR-2723)'
     await tick();
     const row = container.querySelector<HTMLElement>('.chat-tool-call-row');
 
-    // The connector's name stays in the row for a screen reader, never drawn.
+    // The connector's name stays in the row's text, never drawn and never read: it is hidden
+    // from the accessible name, which is the human sentence alone.
+    expect(row?.querySelector('code.chat-tool-call-name')?.getAttribute('aria-hidden')).toBe(
+      'true',
+    );
     expect(
       row?.querySelector('code.chat-tool-call-name')?.classList.contains('cinder-sr-only'),
     ).toBe(true);

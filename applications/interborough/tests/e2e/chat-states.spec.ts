@@ -1218,3 +1218,59 @@ test.describe('A chat turn of only tool calls and how it ended (COR-2725)', () =
     release();
   });
 });
+
+// The design review's rows that no capture showed (COR-2723 A2, A3, R1). They feed the capture;
+// what they assert of the words is read in-process by the route's design-row tests.
+if (CAPTURING) {
+  test.describe('The review’s missing states (A2, A3, R1)', () => {
+    test('a reversible approval offers why the agent asks, in a disclosure closed until chosen (A2)', async ({
+      page,
+      request,
+    }) => {
+      await connectProvider(page);
+      await openStatesChat(page, request, 'reversible-with-why');
+      const approval = page.locator('[data-chat-approval-open]');
+      await expect(approval).toBeVisible();
+      await expect(approval).not.toContainText("Can't be undone");
+      const why = approval.getByRole('button', { name: /Why the agent wants to do this/ });
+      await expect(why).toHaveAttribute('aria-expanded', 'false');
+      await why.click();
+      await expect(why).toHaveAttribute('aria-expanded', 'true');
+      await captureForDesignReview(page, {
+        route: '/chats/:chat',
+        state: 'reversible approval with why disclosed',
+        source: SOURCE,
+      });
+    });
+
+    test('two approvals waiting in one run read as two cards, each with its own Deny and Approve (A3)', async ({
+      page,
+      request,
+    }) => {
+      await connectProvider(page);
+      await openStatesChat(page, request, 'two-approvals');
+      const approvals = page.locator('[data-chat-approval-open]');
+      await expect(approvals).toHaveCount(2);
+      await expect(approvals.first().getByRole('button', { name: 'Deny' })).toBeVisible();
+      await captureForDesignReview(page, {
+        route: '/chats/:chat',
+        state: 'two approvals waiting in one run',
+        source: SOURCE,
+      });
+    });
+
+    test('a step still running shows its spinner, its place among the steps and how long it has run (R1)', async ({
+      page,
+      request,
+    }) => {
+      await connectProvider(page);
+      await openStatesChat(page, request, 'running-step');
+      await expect(page.locator('.chat-tool-call-timeline').first()).toBeVisible();
+      await captureForDesignReview(page, {
+        route: '/chats/:chat',
+        state: 'a step under way',
+        source: SOURCE,
+      });
+    });
+  });
+}

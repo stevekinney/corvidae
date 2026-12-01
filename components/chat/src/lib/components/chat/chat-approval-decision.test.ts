@@ -231,7 +231,8 @@ describe('Chat composer drawer for a waiting approval', () => {
     const source = await Bun.file(
       new URL('./container/chat-approval-drawer.svelte', import.meta.url),
     ).text();
-    const narrow = /@container \(inline-size < 30rem\) \{([\s\S]*?)\n {2}\}\n/u.exec(source)?.[1];
+    // Only a 320px phone's column is narrow enough; a 375 phone reads the whole name.
+    const narrow = /@container \(inline-size < 20rem\) \{([\s\S]*?)\n {2}\}\n/u.exec(source)?.[1];
     expect(narrow).toMatch(/\.chat-approval-drawer-action-full \{\s*display: none;/u);
     expect(narrow).toMatch(/\.chat-approval-drawer-action-short \{\s*display: inline;/u);
   });

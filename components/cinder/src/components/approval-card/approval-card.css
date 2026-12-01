@@ -1171,6 +1171,24 @@
 
   .cinder-approval-card__receipt .cinder-approval-card__input-toggle {
     align-self: flex-start;
+    /* The receipt's last line sits at the card's padding, as its first does: the trigger's own
+     * breathing room is the card's, not a second helping under the words. */
+    padding-block: 0;
+  }
+
+  /* The person's own reason, quoted once under the decision, in the body. */
+  .cinder-approval-card__decision-quote {
+    margin: 0;
+    padding-inline-start: var(--cinder-space-3);
+    border-inline-start: 2px solid var(--cinder-border);
+    color: var(--cinder-text-default);
+    font-size: var(--cinder-text-sm);
+    line-height: var(--cinder-leading-normal);
+    overflow-wrap: anywhere;
+  }
+
+  .cinder-approval-card__decision-quote > p {
+    margin: 0;
   }
 
   /* The receipt ends on its Details line. Under a touch screen the line is 44px tall for the

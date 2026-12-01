@@ -693,9 +693,12 @@
                        machinery, kept for the title and the accessible name only. -->
                   <span class="chat-tool-call-label">{row.prose}</span>
                   <!-- A restrained timeline names the tool once, in the sentence: the connector's
-                       own name stays in the row for a screen reader and a search, never drawn. -->
-                  <code class="chat-tool-call-name" class:cinder-sr-only={restrained}
-                    >{row.pair.call.name}</code
+                       own name stays in the row's text for a search, never drawn and never read,
+                       so the row's accessible name is the human sentence alone. -->
+                  <code
+                    class="chat-tool-call-name"
+                    class:cinder-sr-only={restrained}
+                    aria-hidden={restrained ? 'true' : undefined}>{row.pair.call.name}</code
                   >
                 {:else}
                   <code class="chat-tool-call-name">{row.pair.call.name}</code>

@@ -8,9 +8,10 @@ import type { ToolCallEntry, ToolInfo } from './tool-activity.ts';
 import {
   approvalIrreversible,
   approvalNaming,
+  approvalReason,
   describeToolCall,
   toolCallFacts,
-  withoutNamedAmount,
+  withoutNamedFacts,
 } from './tool-call-host-facts.ts';
 
 const entry = (overrides: Partial<ToolCallEntry> = {}): ToolCallEntry => ({
@@ -228,9 +229,25 @@ describe('what an approval says of its action', () => {
   });
 
   test('the cents an amount fact was made from are not read again as raw input', () => {
-    const input = { orderId: '4471', cents: 4200 };
-    expect(withoutNamedAmount(input, true)).toEqual({ orderId: '4471' });
-    expect(withoutNamedAmount(input, false)).toBe(input);
-    expect(withoutNamedAmount('text', true)).toBe('text');
+    const input = { orderId: '4471', cents: 4200, reason: 'Arrived damaged', note: 'x' };
+    expect(withoutNamedFacts(input, true)).toEqual({ note: 'x' });
+    expect(withoutNamedFacts(input, false)).toBe(input);
+    expect(withoutNamedFacts('text', true)).toBe('text');
+  });
+
+  test('the refund’s arguments become its Target (the order) and Amount, and its reason is why', () => {
+    const refund = entry({
+      name: 'issue-refund',
+      title: 'Issue refund',
+      input: 'Arrived damaged',
+      arguments: { reason: 'Arrived damaged', cents: 4200, orderId: '4471' },
+    });
+    expect(approvalNaming(refund).facts).toEqual([
+      { label: 'Tool', value: 'Issue refund' },
+      { label: 'Target', value: '4471' },
+      { label: 'Amount', value: '$42.00' },
+    ]);
+    expect(approvalReason(refund)).toBe('Arrived damaged');
+    expect(approvalReason(entry())).toBeUndefined();
   });
 });
