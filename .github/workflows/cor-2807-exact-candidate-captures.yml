@@ -1,0 +1,113 @@
+name: COR-2807 SegmentedControl compact touch reach captures and generator
+on:
+  push:
+    branches: [yes-chef/cor-2807-captures-7e4dce5033]
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-24.04-arm
+    container: mcr.microsoft.com/playwright:v1.63.0-jammy
+    timeout-minutes: 20
+    steps:
+      - run: apt-get update && apt-get install -y --no-install-recommends git unzip make g++ python3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 7e4dce50338f9c0fde2f12bf7f591c37edc1a0f0
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - run: bunx turbo run metadata && bun scripts/browser-fixtures/scripts/prepare-manifest.ts
+      - name: Capture compact SegmentedControl at both widths
+        shell: bash
+        env:
+          EXPECTED_COMMIT: 7e4dce50338f9c0fde2f12bf7f591c37edc1a0f0
+        run: |
+          set -euo pipefail
+          git config --global --add safe.directory "$PWD"
+          test "$(git rev-parse HEAD)" = "$EXPECTED_COMMIT"
+          test -z "$(git status --porcelain)"
+          export BROWSER_FIXTURE_MANIFEST="$PWD/scripts/browser-fixtures/.playwright/manifest.json"
+          export CAPTURE_OUTPUT="$RUNNER_TEMP/cor-2807-captures"
+          mkdir -p "$CAPTURE_OUTPUT"
+          cd scripts/browser-fixtures
+          bun scripts/serve.ts --port 4189 > "$CAPTURE_OUTPUT/server.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 45); do
+            if curl -fsS http://127.0.0.1:4189/ready >/dev/null 2>&1; then break; fi
+            kill -0 "$server"
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:4189/ready >/dev/null
+          cat > .yes-chef-capture.ts <<'TYPESCRIPT'
+          import { chromium } from '@playwright/test';
+          import { join } from 'node:path';
+          import { fixtureRoute } from './tests/layout-fixture.ts';
+
+          const browser = await chromium.launch();
+          const output = Bun.env.CAPTURE_OUTPUT!;
+          const captures = [];
+          try {
+            for (const theme of ['light', 'dark'] as const) {
+              for (const width of [1280, 375] as const) {
+                const touch = width === 375;
+                const height = 900;
+                const context = await browser.newContext({
+                  viewport: { width, height }, deviceScaleFactor: 1, colorScheme: theme,
+                  hasTouch: touch, isMobile: touch, reducedMotion: 'reduce',
+                });
+                await context.addInitScript(value => localStorage.setItem('browser-fixture-theme', value), theme);
+                const page = await context.newPage();
+                const route = fixtureRoute('segmented-control') + '&touchReach=1';
+                await page.goto('http://127.0.0.1:4189' + route, { waitUntil: 'load' });
+                const controlFixture = page.getByTestId('touch-reach');
+                await controlFixture.waitFor({ state: 'visible' });
+                await page.evaluate(() => document.fonts.ready);
+                const key = 'touch-reach-' + theme + '-' + width;
+                await page.screenshot({ path: join(output, key + '.png'), animations: 'disabled', fullPage: true });
+                await Bun.write(join(output, key + '.txt'), await controlFixture.ariaSnapshot());
+                const optionHeights = await controlFixture.evaluate(element =>
+                  ['attached-sm', 'attached-md'].map(size =>
+                    Array.from(element.querySelectorAll('#reach-' + size + ' .cinder-segmented-control-option'),
+                      option => option.getBoundingClientRect().height)));
+                if (optionHeights.some((heights, index) => heights.length !== 3 || heights.some(height => height !== [26,30][index])))
+                  throw new Error('Compact painted geometry did not match the chosen design: ' + JSON.stringify(optionHeights));
+                captures.push({ key, route, theme, viewport: { width, height }, touch, optionHeights });
+                await context.close();
+              }
+            }
+          } finally { await browser.close(); }
+          await Bun.write(join(output, 'capture.json'), JSON.stringify({ commit: Bun.env.EXPECTED_COMMIT, captures }, null, 2));
+          TYPESCRIPT
+          bun .yes-chef-capture.ts
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: COR-2807-touch-reach-captures
+          path: ${{ runner.temp }}/cor-2807-captures
+          if-no-files-found: error
+
+  generator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 7e4dce50338f9c0fde2f12bf7f591c37edc1a0f0
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - run: |
+          test "$(git rev-parse HEAD)" = 7e4dce50338f9c0fde2f12bf7f591c37edc1a0f0
+          bun install --frozen-lockfile
+          bunx turbo run metadata
+      - name: Run the named generator and Cinder lint
+        working-directory: components/cinder
+        run: |
+          bun ../../packages/component-tooling/scripts/generate-component-artifacts.ts --fix
+          git diff --exit-code
+          bun run lint
