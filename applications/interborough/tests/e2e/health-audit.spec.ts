@@ -200,9 +200,22 @@ test.describe('Health › Audit log on the sample world', () => {
     );
     expect(Math.max(...heights)).toBeLessThan(44);
     const layout = main.locator('.ib-audit__layout');
+    // The log's frame is drawn exactly once (COR-2843): ListDetail's panels draw the hairline on
+    // their overlay, and neither the page's layout wrapper nor the table inside draws a second.
     expect(await layout.evaluate((element) => getComputedStyle(element).borderTopWidth)).toBe(
-      '1px',
+      '0px',
     );
+    expect(
+      await layout
+        .locator('.cinder-list-detail__panels')
+        .evaluate((element) => getComputedStyle(element, '::after').borderTopWidth),
+    ).toBe('1px');
+    expect(
+      await layout
+        .locator('.cinder-table-scroll')
+        .first()
+        .evaluate((element) => getComputedStyle(element).borderTopWidth),
+    ).toBe('0px');
     const tableBox = await main.locator('table').boundingBox();
     const paneBox = await main.getByTestId('audit-detail').boundingBox();
     expect((paneBox?.x ?? 0) >= (tableBox?.x ?? 0) + (tableBox?.width ?? 0) - 1).toBe(true);
