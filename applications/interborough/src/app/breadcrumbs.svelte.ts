@@ -18,7 +18,7 @@ const pageLabels = new SvelteMap<string, string>();
 const pageDetails = new SvelteMap<string, Snippet>();
 
 /** The leaves pages supply for an item they hold open under their own path, by that path. */
-const pageLeaves = new SvelteMap<string, string>();
+const pageLeaves = new SvelteMap<string, string | null>();
 
 /**
  * The trail for `pathname`: one item for each leading part of the path whose first matching route
@@ -36,7 +36,7 @@ export function breadcrumbTrail(
   table: readonly RouteDefinition[] = routes,
   leaf = true,
   details: ReadonlyMap<string, Snippet> = pageDetails,
-  leaves: ReadonlyMap<string, string> = pageLeaves,
+  leaves: ReadonlyMap<string, string | null> = pageLeaves,
 ): BreadcrumbItem[] {
   const segments = pathname.split('/').filter((segment) => segment.length > 0);
   const items: { label: string; path: string }[] = [];
@@ -58,16 +58,19 @@ export function breadcrumbTrail(
     if (label !== undefined) items.push({ label, path });
   }
   const own = table.find((route) => route.pattern === matchRoute(pathname, table)?.pattern);
-  if (own?.leafCrumb !== undefined && items.at(-1)?.path === pathname) {
-    items.push({ label: own.leafCrumb, path: pathname });
-  }
-  const open = leaves.get(pathname);
-  if (open !== undefined && items.at(-1)?.path === pathname) {
-    items.push({ label: open, path: pathname });
-  }
+  const pageLeaf = leaves.get(pathname);
   // A page that belongs under another one whose address its own does not contain is led by it.
   if (own?.parent !== undefined && items.at(-1)?.path === pathname) {
     items.unshift({ label: own.parent.label, path: own.parent.path });
+  }
+  if (items.at(-1)?.path === pathname) {
+    if (pageLeaf === null) {
+      // With a separate leaf crumb, the current trail already ends at the parent.
+      if (own?.leafCrumb === undefined) items.pop();
+    } else {
+      if (own?.leafCrumb !== undefined) items.push({ label: own.leafCrumb, path: pathname });
+      if (pageLeaf !== undefined) items.push({ label: pageLeaf, path: pathname });
+    }
   }
   return items.map((item, index) => {
     if (!leaf || index !== items.length - 1) return { label: item.label, href: item.path };
@@ -96,9 +99,10 @@ export function usePageLabel(read: () => { path: string; label: string | undefin
  * Supplies the entry that follows the page's own while the calling component is mounted: the item
  * the page keeps open in its address (a tool in `/capabilities?tool=`), such as "Discover agents",
  * or "Not found" for one that is missing. The label is read reactively, and `undefined` adds none.
- * The page's own entry then links back to the page without the item.
+ * The page's own entry then links back to the page without the item. A null label ends the trail
+ * at the parent when the page supplies its own visible section label.
  */
-export function usePageLeaf(read: () => { path: string; label: string | undefined }): void {
+export function usePageLeaf(read: () => { path: string; label: string | null | undefined }): void {
   $effect(() => {
     const { path, label } = read();
     if (label === undefined) return undefined;

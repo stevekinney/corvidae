@@ -10,6 +10,8 @@ export const COST_COPY = {
   column: 'Cost',
   /** What an amount under one cent says. */
   underOneCent: '< $0.01',
+  /** What a goal says when only some attempts have costs and their subtotal is under one cent. */
+  partialUnderOneCent: 'Known costs total less than $0.01',
   /**
    * A goal's cost when at least one of its attempts has none: the sum of the attempts that do, said
    * as a floor, so it is never read as the whole goal's cost.

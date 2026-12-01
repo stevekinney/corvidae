@@ -147,65 +147,8 @@ describe('parseArguments', () => {
   });
 });
 
-/**
- * The showcase specifications whose titles do not yet name every route they capture, so a route
- * filter can skip their captures. This list only shrinks: a specification leaves it once its
- * titles name its routes, and none may join it.
- */
-const TITLES_WITHOUT_ROUTES: readonly string[] = [
-  'tests/e2e/shell-chrome.spec.ts',
-  'tests/e2e/shell-search.spec.ts',
-  'tests/e2e/schedules-list.spec.ts',
-  'tests/e2e/schedules-states.spec.ts',
-  'tests/e2e/schedules-edit.spec.ts',
-  'tests/e2e/schedules-detail.spec.ts',
-  'tests/e2e/health-overview.spec.ts',
-  'tests/e2e/health-states.spec.ts',
-  'tests/e2e/health-workers-states.spec.ts',
-  'tests/e2e/health-storage.spec.ts',
-  'tests/e2e/health-audit.spec.ts',
-  'tests/e2e/health-audit-states.spec.ts',
-  'tests/e2e/settings-allowed-models.spec.ts',
-  'tests/e2e/first-run.spec.ts',
-  'tests/e2e/home.spec.ts',
-  'tests/e2e/chat-list.spec.ts',
-  'tests/e2e/chat-page.spec.ts',
-  'tests/e2e/chat-responsive.spec.ts',
-  'tests/e2e/chat-tool-call-turn.spec.ts',
-  'tests/e2e/chat-states.spec.ts',
-  'tests/e2e/chat-composer-states.spec.ts',
-  'tests/e2e/chat-new.spec.ts',
-  'tests/e2e/chat-new-states.spec.ts',
-  'tests/e2e/chat-new-workflows.spec.ts',
-  'tests/e2e/agent-duplicate.spec.ts',
-  'tests/e2e/agent-plugin-editing.spec.ts',
-  'tests/e2e/chat-availability.spec.ts',
-  'tests/e2e/chat-archive.spec.ts',
-  'tests/e2e/workflow-builder-cards.spec.ts',
-];
-
 describe('the showcase specifications’ titles', () => {
-  const applicationDirectory = join(import.meta.dir, '..');
-
-  test('name, in the test or the describe around it, every route the test captures', async () => {
-    const missing: string[] = [];
-    for (const specification of SHOWCASE_SPECIFICATION_PATHS) {
-      if (TITLES_WITHOUT_ROUTES.includes(specification)) continue;
-      const source = await readFile(join(applicationDirectory, specification), 'utf8');
-      for (const { title, route } of routesMissingFromTitles(source)) {
-        missing.push(`${specification}: "${title}" captures ${route}`);
-      }
-    }
-    expect(missing).toEqual([]);
-  });
-
-  test('the allowance only shrinks: every specification on it still misses a route', async () => {
-    for (const specification of TITLES_WITHOUT_ROUTES) {
-      const source = await readFile(join(applicationDirectory, specification), 'utf8');
-      expect(routesMissingFromTitles(source).length, specification).toBeGreaterThan(0);
-    }
-  });
-
+  // The scan over every real specification runs from `scripts/check-capture-titles.ts`.
   test('find a capture whose route neither its test nor its describe names', () => {
     const source = [
       "test.describe('/runs at 375 pixels', () => {",

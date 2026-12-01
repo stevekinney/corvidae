@@ -23,6 +23,7 @@ The coordinator is thin: it reads compact verdicts, and it reserves an agent for
 
 - After any coordinator restart or resume, first run `bun scripts/chef/workers.ts <run log>` (read-only); silence is not proof a worker runs ([why](../../../../documentation/repository/orphaned-background-agents.md)).
 - Record each live worker in the run log at dispatch and mark it ended on return ([format](execution-record.md#worker-entries)).
+- In a headless run (`claude -p`), Claude Code stops background agents 10 minutes after the coordinator's last turn unless `CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0` is set; its stderr names the limit. In the Workshop Booking model study (2026-12-01), a coordinator dispatched its implementer in the background, ended its turn, and lost the worker mid-change. Set the variable at launch, or end the coordinator's turn only on a worker's return. A scheduled wakeup also keeps the run alive, but idles until it fires.
 
 By default a worker pushes a branch, and the coordinator verifies and squash-merges it with `deliver.ts --branch`. A worker opens a pull request only when its brief asks, for what AGENTS.md "Workflow" names: CI workflows, the lock and concurrency infrastructure, and one-way doors. Either way the worker does not merge.
 
