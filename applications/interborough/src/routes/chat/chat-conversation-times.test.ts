@@ -195,9 +195,7 @@ describe('a chat read from the Bureau', () => {
       },
     );
     await waitFor(() =>
-      expect(
-        container.querySelector('.chat-tool-call-summary-duration')?.textContent,
-      ).toBe('1.2s'),
+      expect(container.querySelector('.chat-tool-call-summary-duration')?.textContent).toBe('1.2s'),
     );
   });
 });

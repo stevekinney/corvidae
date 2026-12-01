@@ -484,9 +484,9 @@ describe('Chat — a restrained host draws the timeline for a reader (COR-2723)'
     const row = container.querySelector<HTMLElement>('.chat-tool-call-row');
 
     // The connector's name stays in the row for a screen reader, never drawn.
-    expect(row?.querySelector('code.chat-tool-call-name')?.classList.contains('cinder-sr-only')).toBe(
-      true,
-    );
+    expect(
+      row?.querySelector('code.chat-tool-call-name')?.classList.contains('cinder-sr-only'),
+    ).toBe(true);
     expect(row?.querySelector('.chat-tool-call-status .cinder-badge')).not.toBeNull();
     expect(textOf(row?.querySelector('.chat-tool-call-status'))).toBe('Waiting for approval');
   });
@@ -555,7 +555,7 @@ describe('Chat — a restrained host draws the timeline for a reader (COR-2723)'
     const { container } = render(Chat, {
       id: 'restrained-failed',
       conversation: failed,
-      adapter: { ...quiet, retryToolCall: async () => undefined },
+      adapter: quiet,
       onRetryStep: () => undefined,
       toolCallHost: {
         restrained: true,
