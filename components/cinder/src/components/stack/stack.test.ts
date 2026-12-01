@@ -88,6 +88,12 @@ describe('Stack', () => {
     expect(
       declarationsFor(
         css,
+        `${stack} > :is(dialog, [popover], [role='dialog'], .cinder-drawer)`,
+      ).get('margin-block-start'),
+    ).toBe('0');
+    expect(
+      declarationsFor(
+        css,
         `${pageBlock}:is( .cinder-section, :has(> .cinder-section:first-child) )`,
       ).get('margin-block-start'),
     ).toBe('var(--cinder-space-8)');
