@@ -1,7 +1,7 @@
 <script lang="ts" module>
   export const title = 'Day groups with a shared status column';
   export const description =
-    'groupBy puts consecutive rows under a header band that names a nested list, and statusColumn keeps the status column for rows with nothing to report so titles line up.';
+    'groupBy puts consecutive rows under a group header that names a nested list, and statusColumn keeps the status column for rows with nothing to report so titles line up.';
 </script>
 
 <script lang="ts">

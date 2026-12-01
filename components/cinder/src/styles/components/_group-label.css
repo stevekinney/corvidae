@@ -1,0 +1,11 @@
+@layer cinder.components {
+  .cinder-group-label {
+    font-size: var(--cinder-text-xs);
+    font-weight: var(--cinder-font-semibold);
+    color: var(--cinder-text-muted);
+  }
+
+  .cinder-group-label--ruled {
+    border-block-end: var(--cinder-border-width) solid var(--cinder-border-muted);
+  }
+}

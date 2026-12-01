@@ -528,7 +528,7 @@ describe('Skeleton list variant', () => {
     expect(count(Number.NaN)).toBe(3);
   });
 
-  test('dayBand adds a tinted band with one bar above the rows', () => {
+  test('dayBand adds a ruled placeholder with one bar above the rows', () => {
     const plain = render(Skeleton, { props: { variant: 'list' } });
     expect(plain.container.querySelector('.cinder-skeleton-day-band')).toBeNull();
     cleanup();
@@ -548,6 +548,7 @@ describe('Skeleton list variant', () => {
       },
     });
     const band = container.querySelector('.cinder-skeleton-day-band');
+    expect(band?.classList.contains('cinder-group-label')).toBe(true);
     expect(band?.querySelector('.cinder-skeleton-day-label')?.textContent).toBe(
       'Today, Monday, Nov 2',
     );

@@ -25,10 +25,7 @@
   .cinder-approval-group__heading {
     margin: 0;
     padding: var(--cinder-space-3) var(--cinder-space-3) 0;
-    font-size: var(--cinder-text-sm);
-    font-weight: var(--cinder-font-semibold);
     line-height: var(--cinder-leading-normal);
-    color: var(--cinder-text-default);
   }
 
   .cinder-approval-group__rows {

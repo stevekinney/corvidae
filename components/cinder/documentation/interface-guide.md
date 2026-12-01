@@ -25,6 +25,12 @@ There are eight archetypes. Each names its components and its focal element; the
 
 Two choices recur across them. History and audit lists are a `Timeline`, not a hand-drawn list; a recent-activity summary on an overview page is a `GroupedList` of `GroupedListItem` rows with `StatusDot` words, and its full history stays a `Timeline`. Prototype text entry is a `MarkdownEditor`, not a textarea.
 
+## Group labels
+
+Use `cinder-group-label` on the element that names a group of rows. It gives the label extra-small semibold text in the muted text color and lets the surface show through. Add `cinder-group-label--ruled` for one hairline below the label when the rows sit directly on that surface. A bordered group already provides its own edge.
+
+A sticky heading uses the ruled modifier and matches the scroll container’s surface so rows disappear behind it as they scroll. The label’s type stays the same in either layout.
+
 ## Operational surfaces
 
 Use [`ApprovalCard`](../src/components/approval-card/README.md) for a pending operation that needs a human decision. It is controlled and deliberately has no execution authority: the host records the resolution and performs the operation.

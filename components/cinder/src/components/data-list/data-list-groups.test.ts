@@ -1,6 +1,7 @@
 /// <reference lib="dom" />
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
+import { expectSharedGroupLabelTypography } from '../../test/group-label-typography.test-support';
 
 import { setupHappyDom } from '@lostgradient/testing';
 
@@ -17,10 +18,9 @@ const { captureScrollAnchor, findScrollContainer } =
 const stylesheet = readFileSync(new URL('./data-list.css', import.meta.url), 'utf8');
 
 describe('a group header beside a ListDetail handle', () => {
-  test('keeps its trailing label as far from the end as the rows keep their text, and the band its width', () => {
+  test('keeps its trailing label as far from the end as the rows keep their text', () => {
     // The rows keep their text `--_cinder-list-detail-handle-inset` further from their end; the
     // label (`Central time`) takes the same inset, so times and label share one trailing edge.
-    // Only the inline-end padding moves, so the band's own surface is as wide as it was.
     const header =
       stylesheet.match(/\.cinder-data-list-group__header \{([^}]*)\}/)?.[1]?.replace(/\s+/g, ' ') ??
       '';
@@ -40,7 +40,7 @@ const row = (id: string, day: string, title = id): StatusListRow => ({
 });
 
 describe('DataList day groups', () => {
-  test('consecutive rows with one key share a header band that names a nested list', () => {
+  test('consecutive rows with one key share a ruled header that names a nested list', () => {
     const { container } = render(StatusListFixture, {
       props: {
         grouped: true,
@@ -53,6 +53,8 @@ describe('DataList day groups', () => {
     expect(groups[1]?.querySelectorAll('.cinder-stacked-list-item')).toHaveLength(1);
 
     const header = groups[0]?.querySelector('.cinder-data-list-group__header');
+    expect(header?.matches('.cinder-group-label.cinder-group-label--ruled')).toBe(true);
+    expectSharedGroupLabelTypography(stylesheet, 'cinder-data-list-group__header');
     expect(header?.querySelector('.cinder-data-list-group__label')?.textContent).toBe('Today');
     expect(header?.querySelector('.cinder-data-list-group__detail')?.textContent).toBe(
       'Central time',
@@ -89,7 +91,6 @@ describe('DataList day groups', () => {
   test('the list wraps unbroken values anywhere by default and a group draws its own divider', () => {
     expect(stylesheet).toMatch(/\.cinder-data-list \{[^}]*overflow-wrap:\s*anywhere/s);
     expect(stylesheet).toMatch(/__items > :last-child\s*\{\s*border-block-end:\s*0/);
-    expect(stylesheet).toMatch(/__header \{[^}]*background:\s*var\(--cinder-surface-inset\)/s);
   });
 });
 
