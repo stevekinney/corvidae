@@ -296,6 +296,7 @@ export const SETTINGS_COPY = {
 /** The words of the quick settings popover in the top bar: personal preferences for this browser. */
 export const QUICK_SETTINGS_COPY = {
   trigger: 'Quick settings',
+  triggerHelp: 'Theme and sidebar',
   theme: 'Theme',
   /** The name of the theme switch's radiogroup (its positions are Light, System and Dark). */
   themeLabel: 'Color theme',
