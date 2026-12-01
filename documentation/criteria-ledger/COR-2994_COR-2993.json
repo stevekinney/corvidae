@@ -1,19 +1,19 @@
 {
   "issue": "COR-2994_COR-2993",
-  "branch": "b2-correction",
-  "checkedAt": "cdf2d1e03cec6bc13911eb81d9b21aaf68229055",
+  "branch": "chef/cinder-video",
+  "checkedAt": "4a0be7df1d5ff870d0649a15badf62f5b4d8d247",
   "briefVersion": "40959fa01775",
   "status": "READY",
   "criteria": [
     {
       "id": "COR-2994 AC1",
       "status": "met-on-branch",
-      "evidence": "video-player.test.ts 'seeks to the poster time once the metadata loads, with no poster image' and 'clamps the poster time to the length'; invalid values now ignored and tested (a negative, NaN, positive infinite and negative infinite poster time)"
+      "evidence": "video-player.test.ts 'seeks to the poster time once the metadata loads, with no poster image' and 'clamps the poster time to the length'; invalid values ignored and tested. Fixture case video-player-poster-time added in round 2."
     },
     {
       "id": "COR-2994 AC2",
       "status": "met-on-branch",
-      "evidence": "video-player.test.ts 'the first play starts at the bound position, not at the poster time' and '... at a bound position other than zero'; plus back 5 seconds, marker press and bound write while parked ('while parked on the poster frame' tests), each red with seekTo's flag clear removed"
+      "evidence": "video-player.test.ts 'the first play starts at the bound position, not at the poster time' and '... at a bound position other than zero'; plus the parked-frame tests"
     },
     {
       "id": "COR-2994 AC3",
@@ -23,12 +23,12 @@
     {
       "id": "COR-2994 AC4",
       "status": "met-on-branch",
-      "evidence": "video-player/README.md props table (generated from the JSDoc, generate-component-artifacts --fix) documents posterTime beside poster and currentTime, now including invalid and past-the-end values"
+      "evidence": "video-player/README.md props table (generated from the JSDoc) documents posterTime beside poster and currentTime"
     },
     {
       "id": "COR-2993 AC1",
       "status": "met-on-branch",
-      "evidence": "video-thumbnail.test.ts 'renders a muted, control-free video that loads only its metadata' and 'ratio and fit map onto the wrapper like Image'"
+      "evidence": "video-thumbnail.test.ts 'renders a muted, control-free video that loads only its metadata' and 'ratio and fit map onto the wrapper like Image'; round 2 'the wrapper is the image: role img named by the label, with the video hidden'"
     },
     {
       "id": "COR-2993 AC2",
@@ -38,7 +38,7 @@
     {
       "id": "COR-2993 AC3",
       "status": "met-on-branch",
-      "evidence": "video-thumbnail.test.ts own-root and grid-item host tests, pausing seeks back, and (2026-12-01 revision) 'a focusout whose new target is inside <host> keeps playing; one leaving it pauses' for both hosts; red with the relatedTarget containment check removed"
+      "evidence": "video-thumbnail.test.ts own-root and grid-item host tests, pausing seeks back, 'a focusout whose new target is inside <host> keeps playing; one leaving it pauses' (2026-12-01 revision); round 2: 'inside a link/button the link or button is the host', 'an anchor without an href is not a host', 'pointer and focus together' (stop only when neither holds), touch tests. Finding 4 widens the host from the grid item to grid item, else the closest link or button, else the root"
     },
     {
       "id": "COR-2993 AC4",
@@ -48,12 +48,12 @@
     {
       "id": "COR-2993 AC5",
       "status": "met-on-branch",
-      "evidence": "video-thumbnail.test.ts test.each 'never loads %p' over five schemes (javascript: renders no src) and the loads-https/http/blob cases"
+      "evidence": "video-thumbnail.test.ts test.each 'never loads %p' over five schemes (no video element and no src attribute anywhere) and the loads-https/http/blob cases; the unavailable state tests draw the glyph or the fallback snippet"
     },
     {
       "id": "COR-2993 AC6",
       "status": "met-on-branch",
-      "evidence": "README, examples, manifest entry exist; focused-checks exit 0 at cdf2d1e0 including cinder lint:checks (components:check and the inventory check)"
+      "evidence": "README, examples, manifest entry exist; focused-checks exit 0 at 4a0be7df1d including cinder lint:checks (components:check and the inventory check) and lint:root; a browser fixture and focused spec are added (not run on this host)"
     }
   ]
 }
