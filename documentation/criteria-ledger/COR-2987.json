@@ -1,0 +1,24 @@
+{
+  "issue": "COR-2987",
+  "branch": "codex/cor-2987-picker-copy",
+  "checkedAt": "3f0ab1a2d89b7671f66f7aaf437f8d1cb300d823",
+  "briefVersion": "6756ea8f1727",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "The direct picker test asserts the visible placeholder and named searchbox both use the route-owned label."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "The direct picker test asserts both real skill rows retain their title, canonical identifier, description, Skill descriptor, em-dash follows treatment, and no checkbox."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "The registered agent-editor capture keeps its loading, saved-source, and loaded-Skills states. Coordinator-owned hosted visual comparison remains pending."
+    }
+  ]
+}
