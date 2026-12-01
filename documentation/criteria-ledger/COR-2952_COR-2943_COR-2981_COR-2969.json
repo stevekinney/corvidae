@@ -1,0 +1,74 @@
+{
+  "issue": "COR-2952_COR-2943_COR-2981_COR-2969",
+  "branch": "chef/bug-bash-capture-fidelity",
+  "checkedAt": "3cae2feec34c75a8b114899a54e23e8ace2fb813",
+  "briefVersion": "bfd731645561",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "COR-2952 AC1 (four specs, merge base vs itself, twice, 0 changed)",
+      "status": "not-met",
+      "evidence": "Hosted proof not run (eight control dispatches are the coordinator's). Causes fixed from 5 control artifacts: random memory/agent labels, capture before skeleton/layout/scroll settled. Run IDs in run-page-states (57 of 85 changed screens in 46680485553, the 93x9 Run ID cell) are random engine UUIDs and remain."
+    },
+    {
+      "id": "COR-2952 AC2 (capture waits for data to settle; test for a loading page and a dialog)",
+      "status": "met-on-branch",
+      "evidence": "settleForCapture in tests/e2e/design-review-capture.ts before every viewport and full-page shot; design-review-capture.test.ts 'settling a page before it is photographed' covers a loading page, a dialog opening, fonts and images, and a loading-named state."
+    },
+    {
+      "id": "COR-2952 AC3 (no tolerance change)",
+      "status": "met-on-branch",
+      "evidence": "git diff origin/main...HEAD touches no comparison tool (scripts/chef/design-capture-diff.ts untouched)."
+    },
+    {
+      "id": "COR-2943 AC1 (both themes keep behavioral checks; one light and one dark render with the same state identity)",
+      "status": "met-on-branch",
+      "evidence": "chat-list.spec.ts loop keeps all behavioral checks in both themes; capture guarded by ownsCapturePass(theme) with state 'first use with <setup> at <width>' for both. Browser run of chat-list.spec.ts not run on this host."
+    },
+    {
+      "id": "COR-2943 AC2 (centralized guard and focused regression)",
+      "status": "met-on-branch",
+      "evidence": "ownsCapturePass in design-review-capture.ts; design-review-capture.test.ts scans every e2e spec that loops over both themes and captures: names no state by theme and requires the guard. Also applied to chat-approval-wide.spec.ts, the same defect."
+    },
+    {
+      "id": "COR-2943 AC3 (hosted both-scheme Chat list comparison, merged receipts clean)",
+      "status": "not-met",
+      "evidence": "Hosted; coordinator dispatches. A baseline ref without the guard still fails Merge, so the base must be a revision that contains it, or the comparison uses this branch for both sides."
+    },
+    {
+      "id": "COR-2943 AC4 (genuine duplicates still fail naming the path)",
+      "status": "met-on-branch",
+      "evidence": "design-review-merge.test.ts 'names the screen and the geometry file two producers both wrote'; mergeShards unchanged."
+    },
+    {
+      "id": "COR-2981 AC1 (3.5:1 interactive edge: light finding, dark none)",
+      "status": "met-on-main",
+      "evidence": "5c48cb2143; design-review-geometry.test.ts line 467; 195 tests pass with the file."
+    },
+    {
+      "id": "COR-2981 AC2 (dark threshold, structural rule in both themes, thick border in both)",
+      "status": "met-on-main",
+      "evidence": "design-review-geometry.test.ts lines 475 to 499; auditBorders applies capture.colorScheme."
+    },
+    {
+      "id": "COR-2981 AC3 (report wording states threshold and issue per theme; rubric-checked)",
+      "status": "met-on-main",
+      "evidence": "design-review-geometry.test.ts line 778 'reports a dark control edge against the dark floor the Craft rubric states'."
+    },
+    {
+      "id": "COR-2969 AC1 (curated test in the PR inventory on its real path, dev and prod)",
+      "status": "met-on-branch",
+      "evidence": "verify-curated-build.ts writes scripts/browser-fixtures/test-output/junit/curated-highlighter-{development,production}.xml, test named fixtures/curated-highlighter/artifacts.test.ts so the receipt joins it to scripts/browser-fixtures/fixtures/...; turbo.json outputs list the reports; task-cache.integration.test.ts passes."
+    },
+    {
+      "id": "COR-2969 AC2 (failed, missing, skipped insufficient; regression)",
+      "status": "met-on-branch",
+      "evidence": "verify-curated-build.test.ts (failure of either build throws; stale reports removed first so a missing build leaves none); ci-evidence-workflow.test.ts (passing pair lists the path, skipped lists nothing, failure refuses the receipt)."
+    },
+    {
+      "id": "COR-2969 AC3 (scoped PR binds a passing complete receipt without fallback full CI)",
+      "status": "not-met",
+      "evidence": "Needs a scoped pull request run after this lands; coordinator validates ci-evidence-receipt-1 and records the reused run on the issue."
+    }
+  ]
+}
