@@ -14,6 +14,12 @@
     padding-inline: var(--cinder-ring-width);
   }
 
+  /* The stacked list fills the pane the host scrolls, so a state that centres itself in a region of
+     known height (the failed list's error) shares one centre line with the pane beside it. */
+  .cinder-chat-conversation-list--stacked {
+    block-size: 100%;
+  }
+
   .cinder-chat-conversation-list__items {
     display: flex;
     flex-direction: column;
@@ -115,6 +121,12 @@
     font-weight: var(--cinder-font-medium);
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  /* The agent that line two of a stacked row names in a list wide enough for it keeps the muted
+   * line's colour. */
+  .cinder-chat-conversation-list__agent-name {
+    color: var(--cinder-text-muted);
   }
 
   .cinder-chat-conversation-list__badge {

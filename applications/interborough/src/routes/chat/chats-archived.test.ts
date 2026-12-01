@@ -63,7 +63,7 @@ function rowIds(region: HTMLElement): (string | null)[] {
 }
 
 function archivedEntry(region: HTMLElement): HTMLAnchorElement | null {
-  return region.querySelector<HTMLAnchorElement>('[data-chats-archived-entry] a[href]');
+  return region.querySelector<HTMLAnchorElement>('[data-cinder-conversation-entry] a[href]');
 }
 
 async function openList(path = '/chats') {
@@ -104,9 +104,9 @@ describe('the chat list and archived chats', () => {
     // It is the last thing in the list: after the last chat's row.
     const lastChat = region.querySelector('[data-chat="current-2"]')!;
     expect(lastChat.compareDocumentPosition(entry) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(region.querySelector('[data-chats-archived-entry] svg')).not.toBeNull();
+    expect(region.querySelector('[data-cinder-conversation-entry] svg')).not.toBeNull();
     // No grey chip and no count: whole words.
-    expect(region.querySelector('[data-chats-archived-entry] .cinder-badge')).toBeNull();
+    expect(region.querySelector('[data-cinder-conversation-entry] .cinder-badge')).toBeNull();
   });
 
   test('draws no Archived chats row when no chat is archived', async () => {
