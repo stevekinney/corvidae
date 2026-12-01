@@ -35,7 +35,7 @@
     placement = 'right',
     size = 'md',
     closeIconLabel = 'Close drawer',
-    showClose = true,
+    closeButtonVisible = true,
     fitContent = false,
     modal = true,
     surface = 'inset',
@@ -478,7 +478,7 @@
     {:else}
       <h2 id={titleId} class="cinder-drawer__title">{title}</h2>
     {/if}
-    {#if showClose}
+    {#if closeButtonVisible}
       {@render closeControl()}
     {/if}
     {#if action && headerBar}

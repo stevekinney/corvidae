@@ -22,7 +22,7 @@ A bottom drawer is a sheet, and every sheet follows the same rules (design rows 
 
 ## Footer bar and header bar
 
-Side drawer headers use the same padding at the top and inline edges. Set `showClose={false}` when a custom header provides its own accessible close button. Escape and backdrop dismissal still work in a modal drawer.
+Side drawer headers use the same padding at the top and inline edges. Set `closeButtonVisible={false}` when a custom header provides its own accessible close button. Escape and backdrop dismissal still work in a modal drawer.
 
 Set `fitContent` to place the footer directly below a short body. Long content still scrolls above a footer pinned to the bottom of the panel. Keep the body's keyboard focus ring so users who tab to the scrolling region can see where focus landed.
 
@@ -104,7 +104,7 @@ Set `fitContent` to place the footer directly below a short body. Long content s
 | `modal` | `boolean` | no | `true` | Whether the drawer is modal. Modal drawers use the native dialog top layer, backdrop, body scroll lock, and focus trap. Non-modal drawers render as an aside and leave the page interactive. |
 | `open` | `boolean` | no | — | Whether the drawer is open. Bindable via `bind:open`. |
 | `placement` | `"left"` \| `"right"` \| `"bottom"` | no | `"right"` | Edge the drawer slides in from. |
-| `showClose` | `boolean` | no | `true` | Whether to render the built-in close control. A header that sets this to false must offer its own accessible close control. |
+| `closeButtonVisible` | `boolean` | no | `true` | Whether to render the built-in close control. A header that sets this to false must offer its own accessible close control. |
 | `size` | `"xs"` \| `"sm"` \| `"md"` \| `"lg"` \| `"xl"` | no | `"md"` | Drawer width token for `left`/`right` placements. Ignored for `placement="bottom"`, which always spans the full viewport width and caps its height at 90dvh. `xs` is 280px, the width of a navigation drawer; `sm` is 360px, `md` 448px, `lg` 576px and `xl` 768px. |
 | `surface` | `"inset"` \| `"default"` | no | `"inset"` | Non-modal panel surface. Use `inset` for a region of the page or `default` for a detail panel beside a master list. Modal drawers ignore this prop. |
 | `title` | `string` | yes | — | Accessible name for the drawer. Required for screen-reader labelling. Rendered as a visible `<h2>` in the default header. When a custom `header` snippet is provided without `ariaLabelledby`, this text is rendered in a visually-hidden `<h2>` as the accessible name fallback. |

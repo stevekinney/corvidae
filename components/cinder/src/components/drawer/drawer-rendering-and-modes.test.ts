@@ -34,20 +34,20 @@ describe('Drawer', () => {
 
   for (const header of [undefined, customHeader]) {
     test.each([true, false, undefined])(
-      `showClose=%s controls the built-in button with a ${header ? 'custom' : 'default'} header`,
-      (showClose) => {
+      `closeButtonVisible=%s controls the built-in button with a ${header ? 'custom' : 'default'} header`,
+      (closeButtonVisible) => {
         const { container } = render(Drawer, {
           props: {
             open: true,
             title: 'Test',
             children: emptySnippet,
             ...(header && { header }),
-            ...(showClose !== undefined && { showClose }),
+            ...(closeButtonVisible !== undefined && { closeButtonVisible }),
           },
         });
 
         expect(container.querySelectorAll('.cinder-drawer__close')).toHaveLength(
-          showClose === false ? 0 : 1,
+          closeButtonVisible === false ? 0 : 1,
         );
       },
     );
@@ -66,7 +66,7 @@ describe('Drawer', () => {
             openValue = value;
           },
           title: 'Test',
-          showClose: false,
+          closeButtonVisible: false,
           children: emptySnippet,
         },
       });

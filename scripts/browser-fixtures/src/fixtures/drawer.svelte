@@ -91,7 +91,7 @@
     />
   </div>
 
-  <Drawer bind:open={reviewOpen} title="Review plan" showClose={false} fitContent>
+  <Drawer bind:open={reviewOpen} title="Review plan" closeButtonVisible={false} fitContent>
     {#each longReview ? steps : steps.slice(0, 1) as step (step)}
       <p>{step}</p>
     {/each}

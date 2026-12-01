@@ -6,8 +6,8 @@
     {
       "id": "review-details",
       "title": "Review details beside a master list",
-      "description": "The default surface=\"inset\" suits a region of the page. Use surface=\"default\" for a non-modal detail panel beside a master list. Modal drawers ignore surface. With showClose={false}, the custom header supplies the close button, and fitContent keeps the footer next to the short body.",
-      "code": "<script lang=\"ts\">\n  import { Button, Drawer } from '@lostgradient/cinder';\n\n  let open = $state(false);\n</script>\n\n<Button label=\"Review order\" onclick={() => (open = true)} />\n\n<Drawer\n  bind:open\n  title=\"Order details\"\n  ariaLabelledby=\"order-details-title\"\n  modal={false}\n  surface=\"default\"\n  showClose={false}\n  fitContent\n>\n  {#snippet header()}\n    <h2 id=\"order-details-title\">Order details</h2>\n    <Button label=\"Close order details\" onclick={() => (open = false)} />\n  {/snippet}\n\n  <p>The order is ready to review.</p>\n\n  {#snippet footer()}\n    <Button label=\"Done\" onclick={() => (open = false)} />\n  {/snippet}\n</Drawer>\n"
+      "description": "The default surface=\"inset\" suits a region of the page. Use surface=\"default\" for a non-modal detail panel beside a master list. Modal drawers ignore surface. With closeButtonVisible={false}, the custom header supplies the close button, and fitContent keeps the footer next to the short body.",
+      "code": "<script lang=\"ts\">\n  import { Button, Drawer } from '@lostgradient/cinder';\n\n  let open = $state(false);\n</script>\n\n<Button label=\"Review order\" onclick={() => (open = true)} />\n\n<Drawer\n  bind:open\n  title=\"Order details\"\n  ariaLabelledby=\"order-details-title\"\n  modal={false}\n  surface=\"default\"\n  closeButtonVisible={false}\n  fitContent\n>\n  {#snippet header()}\n    <h2 id=\"order-details-title\">Order details</h2>\n    <Button label=\"Close order details\" onclick={() => (open = false)} />\n  {/snippet}\n\n  <p>The order is ready to review.</p>\n\n  {#snippet footer()}\n    <Button label=\"Done\" onclick={() => (open = false)} />\n  {/snippet}\n</Drawer>\n"
     },
     {
       "id": "basic",

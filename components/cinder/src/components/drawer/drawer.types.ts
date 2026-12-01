@@ -36,7 +36,7 @@ export type DrawerProps = {
    * its own accessible close control.
    * @default true
    */
-  showClose?: boolean;
+  closeButtonVisible?: boolean;
   /**
    * Size the body to its content so the footer follows short content. A long body still scrolls
    * above the footer.
