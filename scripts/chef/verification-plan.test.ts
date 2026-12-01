@@ -713,20 +713,28 @@ test('requires a review witness for a registered route with an unresolved captur
   });
 });
 
-test('requires review witnesses for non-Cinder component interfaces only', () => {
+test('requires review witnesses for component interfaces only', () => {
   const chat = 'components/chat/src/lib/components/chat/chat.css';
   const editor = 'components/editor/src/editor.svelte';
+  const cinder = 'components/cinder/src/components/button/button.svelte';
   const chatTest = 'components/chat/src/lib/components/chat/chat.test.ts';
   const document = 'components/chat/src/README.md';
+  const cinderTest = 'components/cinder/src/components/button/button.test.ts';
+  const cinderDocument = 'components/cinder/src/README.md';
   const context: EvidenceContext = {
     paths: new Set(),
     knownSlugs: new Set(),
     read: () => undefined,
     selectUnitTests: () => [],
   };
-  expect(computeVisualEvidencePlan([chat, editor, chatTest, document], context)).toEqual({
+  expect(
+    computeVisualEvidencePlan(
+      [chat, editor, cinder, chatTest, document, cinderTest, cinderDocument],
+      context,
+    ),
+  ).toEqual({
     comparisons: [],
-    review_paths: [chat, editor],
+    review_paths: [chat, cinder, editor],
   });
 });
 

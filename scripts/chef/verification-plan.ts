@@ -739,10 +739,7 @@ export function computeVisualEvidencePlan(
   const specification = (path: string) => path.slice('applications/interborough/'.length);
   const selected = new Map<string, VisualComparison['reason']>();
   const reviewPaths = new Set(
-    changed.filter(
-      (path) =>
-        path.startsWith(CINDER_SOURCE) || (path.startsWith('components/') && isInterfacePath(path)),
-    ),
+    changed.filter((path) => path.startsWith('components/') && isInterfacePath(path)),
   );
   const interboroughPaths = changed.filter((path) => path.startsWith('applications/interborough/'));
   const whole = wholeSuiteMatches(interboroughPaths).some(({ rule }) =>
