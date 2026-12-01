@@ -67,6 +67,25 @@ async function openRefundChat(page: Page, viewport = { width: 1280, height: 900 
 const trail = (page: Page) => page.getByRole('navigation', { name: 'Breadcrumb' });
 
 test.describe('an open chat on the sample world', () => {
+  test('explains why the full refund is available and keeps reply actions available (16k)', async ({
+    page,
+  }) => {
+    await openRefundChat(page);
+    const explanation =
+      'Order 4471 is $42.00, delivered Monday, and the carrier flagged it as damaged. It is inside the 30-day window, so I can refund the full amount to the original card.';
+    const reply = conversationArea(page).getByText(explanation, { exact: true });
+    await expect(reply).toBeVisible();
+    const replyRow = reply.locator('xpath=ancestor::article[1]');
+    const details = replyRow.getByRole('group', { name: 'Message details' });
+    await expect(details.getByRole('button', { name: 'Copy' })).toBeVisible();
+    await expect(details.getByRole('button', { name: 'Quote message' })).toBeVisible();
+    await captureForDesignReview(page, {
+      route: '/chats/:chat',
+      state: 'refund eligibility reply',
+      source: SOURCE,
+    });
+  });
+
   test('reads Chat, then a button naming the chat with a chevron (16a)', async ({ page }) => {
     await openRefundChat(page);
     await expect(trail(page).getByRole('link', { name: 'Chat' })).toBeVisible();
@@ -672,8 +691,17 @@ test.describe('an open chat whose message send fails while it remains online (17
     await expect(conversation.getByRole('status').filter({ hasText: 'Not sent' })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Connection problem' })).toHaveCount(0);
     const detailsButton = conversation.getByRole('button', { name: 'Not sent: details' });
+    const failedRow = message.locator('xpath=ancestor::article[1]');
+    await expect(failedRow).toContainText('10:45 AM');
+    await expect(failedRow.getByRole('button', { name: 'Copy' })).toBeVisible();
+    await expect(detailsButton).toBeVisible();
     await detailsButton.focus();
     await expect(detailsButton).toBeFocused();
+    await captureForDesignReview(page, {
+      route: '/chats/:chat',
+      state: 'online failed message',
+      source: SOURCE,
+    });
     await detailsButton.click();
     const details = page
       .getByRole('dialog')
@@ -1084,7 +1112,11 @@ test.describe('an open chat whose approval is answered in Reviews (18i, 18j)', (
         }
       });
     await expect(
-      conversationArea(page).getByText('I found order 4471 ($42.00).', { exact: false }).first(),
+      conversationArea(page)
+        .getByText('Order 4471 is $42.00, delivered Monday, and the carrier flagged it as damaged.', {
+          exact: false,
+        })
+        .first(),
     ).toBeInViewport();
     for (const state of ['approved in Reviews', 'running after Reviews']) {
       await captureForDesignReview(page, { route: '/chats/:chat', state, source: SOURCE });

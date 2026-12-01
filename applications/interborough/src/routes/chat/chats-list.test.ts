@@ -33,7 +33,8 @@ const CHATS = [
     id: 'refund',
     title: 'Please refund order 4471, it arrived damaged.',
     agentName: 'tool-runner',
-    lastMessagePreview: 'I found order 4471 ($42.00). I need your approval to refund it.',
+    lastMessagePreview:
+      'Order 4471 is $42.00, delivered Monday, and the carrier flagged it as damaged. It is inside the 30-day window, so I can refund the full amount to the original card.',
     activity: 'awaiting-input',
     updatedAt: at(0),
   },
@@ -156,7 +157,7 @@ describe('the rows (16f, 16g, 11h)', () => {
     const row = (id: string) => region.querySelector(`[data-chat="${id}"]`)?.textContent ?? '';
     expect(row('refund')).toContain('Waiting on you');
     expect(row('refund')).toContain(
-      'I found order 4471 ($42.00). I need your approval to refund it.',
+      'Order 4471 is $42.00, delivered Monday, and the carrier flagged it as damaged. It is inside the 30-day window, so I can refund the full amount to the original card.',
     );
     expect(row('release')).toContain('Waiting on you');
     expect(row('hello')).toContain('Done');

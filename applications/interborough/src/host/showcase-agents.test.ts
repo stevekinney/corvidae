@@ -245,10 +245,10 @@ describe('the showcase built-in agents', () => {
       'Please refund order 4471, it arrived damaged.',
     );
     expect(result.steps.at(-1)?.content).toBe(
-      'I found order 4471 ($42.00). I need your approval to refund it.',
+      'Order 4471 is $42.00, delivered Monday, and the carrier flagged it as damaged. It is inside the 30-day window, so I can refund the full amount to the original card.',
     );
     expect(result.steps.at(-1)?.content).toBe(
-      toolRunnerRefundAsk('4471', SHOWCASE_ORDERS['4471']?.totalCents ?? 0),
+      toolRunnerRefundAsk('4471', SHOWCASE_ORDERS['4471'] ?? { totalCents: 0, delivered: '' }),
     );
     expect(moments.map(({ step, orderId }) => [step, orderId])).toEqual([
       ['lookup', '4471'],
