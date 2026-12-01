@@ -626,4 +626,146 @@ describe('hosted OAuth issuer', () => {
     expect(unregistered.status).toBe(400);
     expect(unregistered.headers.get('content-security-policy')).toBeNull();
   });
+  describe('last use of a grant', () => {
+    const verifierText = 'a'.repeat(43);
+    async function connectedIssuer(now: () => number) {
+      const storage = new MemoryStorage();
+      const store = new OAuthStore(storage);
+      const issuer = hostedOAuth({
+        issuer: 'https://issuer.test',
+        resource: 'https://issuer.test/mcp',
+        scopes: ['read'],
+        startingScopes: ['read'],
+        scopeDescriptions: { read: 'Read' },
+        store,
+        now,
+        identity: {
+          session: async () => null,
+          signIn: async () => new Response(null, { status: 401 }),
+          principalForGrant: async () => ({ delegableScopes: ['read'] }),
+        },
+      });
+      const consent = {
+        issuer: 'https://issuer.test',
+        tenant: 'tenant',
+        resource: 'https://issuer.test/mcp',
+        scopes: ['read'],
+        state: '',
+        client: 'client',
+        redirect: 'https://client.test/callback',
+        csrf: 'csrf',
+        binding: 'binding',
+        subject: 'subject',
+        challenge: createHash('sha256').update(verifierText).digest('base64url'),
+        expiresAt: 4_102_444_800_000,
+      };
+      const binding = {
+        issuer: consent.issuer,
+        client: 'client',
+        csrf: 'csrf',
+        binding: 'binding',
+        subject: 'subject',
+      };
+      await store.createConsent('transaction', consent);
+      await store.approveConsent('transaction', binding, {
+        grantId: 'grant',
+        code: 'code',
+        tenant: 'tenant',
+        subject: 'subject',
+        resource: consent.resource,
+        scopes: ['read'],
+      });
+      await store.exchange({
+        issuer: consent.issuer,
+        code: 'code',
+        client: 'client',
+        redirect: consent.redirect,
+        resource: consent.resource,
+        verifier: verifierText,
+        access: 'access',
+        refresh: 'refresh',
+        accessExpiresAt: Date.now() + 3_600_000,
+        refreshExpiresAt: Date.now() + 7_200_000,
+      });
+      return { storage, store, issuer };
+    }
+    const lastUsed = async (issuer: Awaited<ReturnType<typeof connectedIssuer>>['issuer']) => {
+      const apps = await issuer.listConnectedApps({ subject: 'subject', tenant: 'tenant' });
+      return apps[0]?.lastUsedAt;
+    };
+
+    test('records a use, coalesces within a minute, and records again after it', async () => {
+      let time = Date.parse('2026-01-01T00:00:00.000Z');
+      const { storage, issuer } = await connectedIssuer(() => time);
+      expect(await lastUsed(issuer)).toBeNull();
+      const write = spyOn(storage, 'conditionalBatch');
+      expect(await issuer.verifyAccessToken('access')).not.toBeNull();
+      expect(write).toHaveBeenCalledTimes(1);
+      expect(await lastUsed(issuer)).toBe('2026-01-01T00:00:00.000Z');
+      time += 59_000;
+      expect(await issuer.verifyAccessToken('access')).not.toBeNull();
+      expect(write).toHaveBeenCalledTimes(1);
+      expect(await lastUsed(issuer)).toBe('2026-01-01T00:00:00.000Z');
+      time += 2_000;
+      expect(await issuer.verifyAccessToken('access')).not.toBeNull();
+      expect(write).toHaveBeenCalledTimes(2);
+      expect(await lastUsed(issuer)).toBe('2026-01-01T00:01:01.000Z');
+      storage[Symbol.dispose]();
+    });
+
+    test('a failed last-use write still accepts the token', async () => {
+      const { storage, store, issuer } = await connectedIssuer(() => 1_000);
+      const failing = spyOn(store, 'recordGrantUse').mockRejectedValue(new Error('unavailable'));
+      const verified = await issuer.verifyAccessToken('access');
+      expect(verified).toEqual(expect.objectContaining({ grantId: 'grant' }));
+      expect(failing).toHaveBeenCalledTimes(1);
+      storage[Symbol.dispose]();
+    });
+
+    test('an unavailable last-use read never rejects a token, a rotation or the inventory', async () => {
+      const { storage, store, issuer } = await connectedIssuer(() => 1_000);
+      const get = storage.get.bind(storage);
+      spyOn(storage, 'get').mockImplementation(async (name: string) => {
+        if (name.startsWith('oauth:grant-use:')) throw new Error('unavailable');
+        return get(name);
+      });
+      const verified = await issuer.verifyAccessToken('access');
+      expect(verified).toEqual(expect.objectContaining({ grantId: 'grant' }));
+      expect(await lastUsed(issuer)).toBeNull();
+      const rotated = await store.rotate({
+        issuer: 'https://issuer.test',
+        refresh: 'refresh',
+        client: 'client',
+        resource: 'https://issuer.test/mcp',
+        access: 'next-access',
+        nextRefresh: 'next-refresh',
+        accessExpiresAt: Date.now() + 60_000,
+        refreshExpiresAt: Date.now() + 60_000,
+        scopes: ['read'],
+      });
+      expect(rotated).toBe('rotated');
+      storage[Symbol.dispose]();
+    });
+
+    test('a use never resurrects a revoked grant', async () => {
+      const { storage, store, issuer } = await connectedIssuer(() => 1_000);
+      await store.revokeGrant('grant');
+      expect(await issuer.verifyAccessToken('access')).toBeNull();
+      expect(await store.recordGrantUse('grant', 5_000, 60_000)).toBe(false);
+      const stored = await store.getGrant('grant');
+      expect(stored?.active).toBe(false);
+      storage[Symbol.dispose]();
+    });
+
+    test('a grant stored without lastUsedAt reads as null', async () => {
+      const { storage, issuer } = await connectedIssuer(() => 1_000);
+      for await (const [key, bytes] of storage.scan('oauth:grant:')) {
+        const old = JSON.parse(new TextDecoder().decode(bytes));
+        delete old.lastUsedAt;
+        await storage.put(key, new TextEncoder().encode(JSON.stringify(old)));
+      }
+      expect(await lastUsed(issuer)).toBeNull();
+      storage[Symbol.dispose]();
+    });
+  });
 });

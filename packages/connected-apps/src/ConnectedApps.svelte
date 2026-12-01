@@ -78,6 +78,11 @@
                   ? 'Time unavailable'
                   : new Date(grant.approvedAt).toLocaleString()}
               </p>
+              <p>
+                Last used: {grant.lastUsedAt == null
+                  ? 'Never used'
+                  : new Date(grant.lastUsedAt).toLocaleString()}
+              </p>
               {#if duplicateNames.has(grant.clientName)}
                 <p class="grant-reference">Grant reference <code>{grant.grantId}</code></p>
               {/if}

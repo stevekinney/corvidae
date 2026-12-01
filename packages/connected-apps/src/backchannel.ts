@@ -15,6 +15,7 @@ const grant = z.object({
   resource: z.string(),
   workspace: z.string().optional(),
   approvedAt: z.number().nullable(),
+  lastUsedAt: z.string().nullable().optional(),
   permissions: z.array(permission),
 });
 const listOutput = z.object({

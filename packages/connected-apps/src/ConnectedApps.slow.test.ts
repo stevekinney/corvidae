@@ -28,6 +28,7 @@ test('shows approval details and asks before disconnecting', async () => {
     await waitUntil(() => target.textContent?.includes('Claude') ?? false);
     expect(target.textContent).toContain('Read assets');
     expect(target.textContent).toContain('Time unavailable');
+    expect(target.textContent).toMatch(/Last used: .*2026/);
     click('Disconnect');
     await waitUntil(
       () =>
