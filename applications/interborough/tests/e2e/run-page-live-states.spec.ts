@@ -225,6 +225,8 @@ async function openRun(
 for (const width of WIDTHS) {
   // The route leads the title, so a design review's route filter (`--grep '/runs/:run'`) runs these.
   test.describe(`/runs/:run at ${String(width)} pixels`, () => {
+    if (width <= 600) test.use({ hasTouch: true, isMobile: true });
+
     if (CAPTURING) {
       test('a Release notes run you started, still going, says when it started and its step, and offers no Run again (54l, 54p)', async ({
         page,
