@@ -782,7 +782,7 @@
                 onClear={() => (typed = '')}
               />
             </div>
-            <div class="ib-memory__filters">
+            <div class={['ib-memory__filters', { 'ib-memory__filters-pending': framePending }]}>
               <Select
                 id="ib-memory-kind"
                 aria-label={MEMORY_COPY.filter.kindLabel}
@@ -935,6 +935,15 @@
   .ib-memory__filters > :global(*) {
     flex: 1 1 8rem;
     min-inline-size: 0;
+  }
+
+  /* Until the first read answers, filters have nothing to filter. At the smallest phone width,
+     letting their two full touch targets stack would hide the feedback they are waiting on. Search
+     remains available, and the normal controls return unchanged when the list has loaded. */
+  @media (max-width: 20rem) {
+    .ib-memory__filters-pending {
+      display: none;
+    }
   }
 
   .ib-memory__count {
