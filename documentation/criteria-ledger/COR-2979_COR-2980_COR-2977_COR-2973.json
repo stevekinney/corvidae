@@ -1,69 +1,19 @@
 {
   "issue": "COR-2979_COR-2980_COR-2977_COR-2973",
-  "branch": "b2-correction-1",
-  "checkedAt": "f349115aa7da25fc4e90cf634763d6536ffdf192",
+  "branch": "b2-correction-2",
+  "checkedAt": "7cf00ee402ec444ea4785a9d5fd15a50ee96893a",
   "briefVersion": "02dd1b28469c",
   "status": "READY",
   "criteria": [
     {
-      "id": "COR-2979 AC1",
+      "id": "COR-2973 AC1 (compare job runs design-capture-diff.ts from the dispatching revision)",
       "status": "met-on-branch",
-      "evidence": "verification-plan.test.ts 'narrows the pinned picker replacement'; fails on the base planner; pinned candidate 332ca71c: 89 comparisons before, 6 after"
+      "evidence": "219ec41980: sparse tooling checkout in design-review-compare.yml, script path tooling/scripts/chef/design-capture-diff.ts, workflow test asserts it"
     },
     {
-      "id": "COR-2979 AC2",
+      "id": "thread PRRT_kwDOUg4Lwc6-Iwxy (spread copy consumer)",
       "status": "met-on-branch",
-      "evidence": "tests: several routes retained; shell consumer, computed access, destructure, namespace import, self-reference and non-literal change stay shared"
-    },
-    {
-      "id": "COR-2979 AC3",
-      "status": "met-on-branch",
-      "evidence": "plan output test lists spec (reason); behavioral e2e plan and full audit scope unchanged"
-    },
-    {
-      "id": "COR-2980 AC1",
-      "status": "met-on-branch",
-      "evidence": "verification-plan.test.ts registry describe: registered owner planned, unregistered 24-define-agents stays in e2e_specs"
-    },
-    {
-      "id": "COR-2980 AC2",
-      "status": "met-on-branch",
-      "evidence": "missing_captures with route and data; targeted-run.test.ts shows the dispatcher JSON field and note before any hosted request"
-    },
-    {
-      "id": "COR-2980 AC3",
-      "status": "met-on-branch",
-      "evidence": "design-review-selection.test.ts reads the real registry against parseArguments for showcase and stress; shared coverage test"
-    },
-    {
-      "id": "COR-2977 AC1",
-      "status": "met-on-branch",
-      "evidence": "landing-evidence.integration.test.ts carry test and landing-comparison.test.ts receipt test: both commits, checked paths, approver"
-    },
-    {
-      "id": "COR-2977 AC2",
-      "status": "met-on-branch",
-      "evidence": "each rejected class tested in landing-comparison.test.ts and the landing flow; the real successor of 9abe1675 is not published, so the archived commit is modeled with its published receipts and a fake Git runner"
-    },
-    {
-      "id": "COR-2977 AC3",
-      "status": "met-on-branch",
-      "evidence": "landing-evidence.integration.test.ts: a head with a carry receipt and its own failing .verdicts is refused (failing rows); approved head evidence still verified unmodified"
-    },
-    {
-      "id": "COR-2973 AC1",
-      "status": "met-on-branch",
-      "evidence": "design-review-compare-workflow.test.ts fixture-only candidate with a changed screen; hosted run not dispatched"
-    },
-    {
-      "id": "COR-2973 AC2",
-      "status": "met-on-branch",
-      "evidence": "workflow test: a declared expected-fixture-change with a changed interface path reaches --expect-change, is recorded in diff-report.json and review-input.json, and rejects unchanged/added/resized; fails on 2dcc266d; hosted runs not dispatched"
-    },
-    {
-      "id": "COR-2973 AC3",
-      "status": "met-on-branch",
-      "evidence": "same test: declared intent is recorded and enforced in the interface-changed case; undeclared interface change still records review"
+      "evidence": "7cf00ee402 fixes the binding lookbehind with a regression test; thread answered"
     }
   ]
 }
