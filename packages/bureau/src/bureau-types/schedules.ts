@@ -297,11 +297,6 @@ export interface BureauSchedules {
 export interface ScheduleRevisionGuard {
   readonly expectedRevision?: number | undefined;
   /**
-   * Internal saved-agent cutover only: a retained schedule chat stays bound
-   * to the historical agent identity while future fires use its new ID.
-   */
-  readonly allowRetainedSessionAgentMismatch?: boolean | undefined;
-  /**
    * Who asks, for the audit trail (COR-2545): a pause, resume, or update with an actor records the
    * actor's principal and panel on its entry.
    */
