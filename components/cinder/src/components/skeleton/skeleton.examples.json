@@ -16,6 +16,12 @@
       "code": "<script lang=\"ts\">\n  import { Skeleton } from '@lostgradient/cinder';\n</script>\n\n<div style=\"display: grid; gap: 1.5rem; max-inline-size: 24rem;\">\n  <Skeleton lines={4} />\n  <Skeleton variant=\"card\" lines={3} />\n</div>\n"
     },
     {
+      "id": "held-content",
+      "title": "Content held under a bar",
+      "description": "A single bar sizes to the hidden, inert holds snippet. A custom group adds no gap between its children, so the inner layout sets the spacing.",
+      "code": "<script lang=\"ts\">\n  import { Skeleton, Stack, Text } from '@lostgradient/cinder';\n</script>\n\n<Skeleton>\n  <Stack gap=\"var(--cinder-space-3)\">\n    <Skeleton>\n      {#snippet holds()}\n        <Text variant=\"caption\">Waiting for the next delivery attempt.</Text>\n      {/snippet}\n    </Skeleton>\n    <Skeleton width=\"8rem\" />\n  </Stack>\n</Skeleton>\n"
+    },
+    {
       "id": "loading-rules",
       "title": "Loading rules",
       "description": "Nothing for 300 ms, the skeleton until 10 seconds, then Still loading with Cancel.",
