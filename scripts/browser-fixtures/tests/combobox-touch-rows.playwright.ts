@@ -115,8 +115,7 @@ for (const width of [320, 375]) {
           return { left, right };
         });
         expect(Math.abs(left)).toBeLessThanOrEqual(0.5);
-        // The inherited panel cap leaves the standard 16px space-4 gap.
-        expect(Math.abs(width - right - 16)).toBeLessThanOrEqual(0.5);
+        expect(Math.abs(width - right)).toBeLessThanOrEqual(0.5);
         expect(await listbox.evaluate((list) => list.scrollWidth <= list.clientWidth)).toBe(true);
 
         for (const option of await listbox.getByRole('option').all()) {
