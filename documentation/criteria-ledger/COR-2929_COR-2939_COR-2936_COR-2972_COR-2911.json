@@ -1,0 +1,84 @@
+{
+  "issue": "COR-2929_COR-2939_COR-2936_COR-2972_COR-2911",
+  "branch": "chef/bug-bash-chef-git",
+  "checkedAt": "8479929dbd8722a5c91c79a447b71e6b596fdd54",
+  "briefVersion": "a0a66051d479",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "COR-2929 AC1",
+      "status": "met-on-branch",
+      "evidence": "land-queue.test.ts: stalled fetch fails at LAND_QUEUE_FETCH_DEADLINE_MILLISECONDS naming fetch, origin and the full SHA; a later call lands; only git commands ran, none a check"
+    },
+    {
+      "id": "COR-2929 AC2",
+      "status": "met-on-branch",
+      "evidence": "stalled resolver: land-queue.test.ts and candidate-preflight.test.ts; successful fetch SHA: land-queue.test.ts; ls-remote before any push: land-queue.test.ts (reading) and direct-merge.integration.test.ts (order)"
+    },
+    {
+      "id": "COR-2929 AC3",
+      "status": "met-on-branch",
+      "evidence": "merge-gate, delivery-request, delivery-recovery integration tests pass with no assertion edits; land-queue.test.ts reads the saved receipt with fetch stalled"
+    },
+    {
+      "id": "COR-2939 AC1",
+      "status": "met-on-branch",
+      "evidence": "candidate-preflight.test.ts dataless report on darwin; linux no report and no calls"
+    },
+    {
+      "id": "COR-2939 AC2",
+      "status": "met-on-branch",
+      "evidence": "land-queue.test.ts: blocked merge-base fails at OBJECT_READ_DEADLINE_MILLISECONDS naming step and SHA; saved receipt bytes unchanged"
+    },
+    {
+      "id": "COR-2939 AC3",
+      "status": "met-on-branch",
+      "evidence": "candidate-preflight.integration.test.ts recovers into a hydrated clone; document names the commands"
+    },
+    {
+      "id": "COR-2936 AC1",
+      "status": "met-on-branch",
+      "evidence": "agent-process-audit.test.ts reports the aged self-matching waiter; interactive shell and ancestors excluded"
+    },
+    {
+      "id": "COR-2936 AC2",
+      "status": "met-on-branch",
+      "evidence": "fixture separates the waiter from an active focused-check process; parented waiters report-only"
+    },
+    {
+      "id": "COR-2936 AC3",
+      "status": "met-on-branch",
+      "evidence": "review-and-deliver.md Saved check results: exit-file handle and --saved-result recovery"
+    },
+    {
+      "id": "COR-2972 AC1",
+      "status": "met-on-branch",
+      "evidence": "focused-checks.test.ts and saved-focused-result.test.ts: passing run and failure after a passed stage are saved"
+    },
+    {
+      "id": "COR-2972 AC2",
+      "status": "met-on-branch",
+      "evidence": "saved-focused-result.test.ts: other revision, interrupted and running attempts never read as passed"
+    },
+    {
+      "id": "COR-2972 AC3",
+      "status": "met-on-branch",
+      "evidence": "exit status and --json shape unchanged (test); guidance in review-and-deliver.md; --saved-result read passed at the final head"
+    },
+    {
+      "id": "COR-2911 AC1",
+      "status": "met-on-branch",
+      "evidence": "design-delivery.test.ts and integration test: approved local candidate is ready-for-delivery, not shipped"
+    },
+    {
+      "id": "COR-2911 AC2",
+      "status": "met-on-branch",
+      "evidence": "design-delivery.integration.test.ts through the CLI: squash accepted, unrelated main revision and stale head refused"
+    },
+    {
+      "id": "COR-2911 AC3",
+      "status": "met-on-branch",
+      "evidence": "report lists ready entries with ticket, head and blocker beside a shipped neighbor"
+    }
+  ]
+}
