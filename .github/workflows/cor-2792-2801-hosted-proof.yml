@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: [{"ticket": 2788, "commit": "df4e6a8f0bcce8bd7db526329f77f42042f836ef", "tree": "f6c4d671ceced9da0a83a2189e19e8f091e97bb5", "command": "bun scripts/chef/focused-checks.ts"}, {"ticket": 2798, "commit": "b1c9f275df15b97844fecaba630181d7f9e74456", "tree": "f653aca8d34ba4f830ed6467d7407f5506d4e513", "command": "bun scripts/chef/focused-checks.ts"}, {"ticket": 2850, "commit": "1a0b46cd840abd55f8a26b1cf72e4abed2529777", "tree": "2c56772bc82fc3258bdd6d896a974578a3c23a06", "command": "bun scripts/chef/focused-checks.ts"}, {"ticket": 2805, "commit": "5312d30491e23e6f8202ca0d572ecc109e950f36", "tree": "1d1a524ab3de4708016c55ce5f88d7ad91aad93e", "command": "bun scripts/chef/focused-checks.ts"}, {"ticket": 2797, "commit": "22b5afd932e922fc7ff138f8d23d0d31ad393ef6", "tree": "40de3348b382b805c83ff1f520ae146e62be2015", "command": "bun scripts/chef/focused-checks.ts"}]
+        include: [{"ticket":2791,"commit":"82ca37a27ef09659ffd65998a169e1fcf58082a9","tree":"2f47e509a406121ace1d1ca2d25d50aae0302a96","command":"bun scripts/chef/focused-checks.ts"}]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
