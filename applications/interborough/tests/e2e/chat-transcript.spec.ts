@@ -76,13 +76,16 @@ test.describe('an approval in the chat', () => {
     ).toHaveCount(0);
     await checkA11y('a chat waiting on an approval');
 
-    // The input is in the open, one pair per line, with no disclosure to open first.
+    // Input begins closed, so the action facts stay above the optional details.
+    const inputToggle = approval.getByRole('button', { name: 'Input' });
+    await expect(inputToggle).toHaveAttribute('aria-expanded', 'false');
+    await inputToggle.click();
     const input = approval.getByRole('group', { name: 'Input' });
     await expect(input).toBeVisible();
     // What the card lists as facts (the order is its Target) is not read again as a raw row.
     await expect(approval.locator('.cinder-approval-card__facts')).toContainText('Target');
     await expect(input).not.toContainText('Order ID');
-    await expect(approval.getByRole('button', { name: /^Input/ })).toHaveCount(0);
+    await expect(inputToggle).toHaveAttribute('aria-expanded', 'true');
   });
 
   test('resumes the run with remember when allowed for the rest of the chat, and the call is settled', async ({

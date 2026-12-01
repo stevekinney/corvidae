@@ -1475,7 +1475,7 @@ describe('ApprovalCard row layout', () => {
     ]);
   });
 
-  test('renders the shared approval row: question, irreversible marker, command, Input, note, Deny and Approve', () => {
+  test('renders the shared approval row: question, irreversible marker, command, closed Input, note, Deny and Approve', async () => {
     const { container, getByRole, queryByRole } = render(ApprovalCard, {
       props: refundRow({
         operation: {
@@ -1501,9 +1501,14 @@ describe('ApprovalCard row layout', () => {
     expect(container.querySelector('.cinder-approval-card__consequence')?.textContent).toBe(
       'Sends $42.00 back to the original card',
     );
-    // The input is in the open: one pair per line, in a group named Input, with no disclosure.
-    expect(container.querySelector('.cinder-approval-card__input-toggle')).toBeNull();
-    const input = getByRole('group', { name: 'Input' });
+    // Input begins closed, then opens to the same short, labelled facts the person signs off on.
+    const inputToggle = getByRole('button', { name: 'Input' });
+    expect(inputToggle).toHaveAttribute('aria-expanded', 'false');
+    const input = getByRole('group', { name: 'Input', hidden: true });
+    expect(input).toHaveAttribute('hidden');
+    await fireEvent.click(inputToggle);
+    expect(inputToggle).toHaveAttribute('aria-expanded', 'true');
+    expect(input.hidden).toBe(false);
     expect(
       [...input.querySelectorAll('.cinder-description-list__row')].map((row) =>
         squash(row.textContent),
@@ -1579,7 +1584,7 @@ describe('ApprovalCard row layout', () => {
     expect(container.querySelector('.cinder-approval-card__command')).not.toBeNull();
     expect(
       [
-        ...getByRole('group', { name: 'Input' }).querySelectorAll('.cinder-description-list__row'),
+        ...getByRole('group', { name: 'Input', hidden: true }).querySelectorAll('.cinder-description-list__row'),
       ].map((row) => squash(row.textContent)),
     ).toEqual(['Command refund-order --id 4471', 'Order ID 4471']);
   });
@@ -1673,7 +1678,7 @@ describe('ApprovalCard row layout', () => {
     ]);
   });
 
-  test('shows the input in the open as label and value rows, with no disclosure', () => {
+  test('keeps Input as a closed disclosure of label and value rows', () => {
     const { container, getByRole } = render(ApprovalCard, {
       props: refundRow({
         id: 'refund-row',
@@ -1684,7 +1689,7 @@ describe('ApprovalCard row layout', () => {
         },
       }),
     });
-    const input = getByRole('group', { name: 'Input' });
+    const input = getByRole('group', { name: 'Input', hidden: true });
 
     expect(input.id).toBe('refund-row-input');
     expect(input.closest('button')).toBeNull();
@@ -1726,7 +1731,7 @@ describe('ApprovalCard row layout', () => {
       }),
     });
     const rows = [
-      ...getByRole('group', { name: 'Input' }).querySelectorAll('.cinder-description-list__row'),
+      ...getByRole('group', { name: 'Input', hidden: true }).querySelectorAll('.cinder-description-list__row'),
     ];
 
     expect(rows.map((row) => row.hasAttribute('data-cinder-wide'))).toEqual([
@@ -1746,7 +1751,9 @@ describe('ApprovalCard row layout', () => {
         },
       }),
     });
-    const values = [...getByRole('group', { name: 'Input' }).querySelectorAll<HTMLElement>('dd')];
+    const values = [
+      ...getByRole('group', { name: 'Input', hidden: true }).querySelectorAll<HTMLElement>('dd'),
+    ];
 
     const code = values[0]?.querySelector('.cinder-description-list__code');
     expect(code?.tagName).toBe('CODE');
@@ -1761,7 +1768,8 @@ describe('ApprovalCard row layout', () => {
     const { getByRole } = render(ApprovalCard, {
       props: refundRow({ id: 'long-row', operation: { kind: 'other', argsPreview } }),
     });
-    const input = getByRole('group', { name: 'Input' });
+    const input = getByRole('group', { name: 'Input', hidden: true });
+    await fireEvent.click(getByRole('button', { name: 'Input' }));
     const toggle = getByRole('button', { name: 'Show all 9' });
     const rest = requiredInstance(input.querySelector('#long-row-input-rest'), HTMLElement);
 
@@ -1808,7 +1816,7 @@ describe('ApprovalCard row layout', () => {
       props: refundRow({ operation: { kind: 'other', argsPreview: 'refund order 4471' } }),
     });
 
-    expect(squash(getByRole('group', { name: 'Input' }).textContent)).toBe(
+    expect(squash(getByRole('group', { name: 'Input', hidden: true }).textContent)).toBe(
       'Value refund order 4471',
     );
   });
@@ -2004,7 +2012,7 @@ describe('ApprovalCard row layout', () => {
     }
     expect(onResolve).not.toHaveBeenCalled();
     expect(getByRole('button', { name: 'Add note' })).not.toBeNull();
-    expect(getByRole('group', { name: 'Input' })).not.toBeNull();
+    expect(getByRole('group', { name: 'Input', hidden: true })).not.toBeNull();
   });
 
   test('an unavailable approval shows the neutral word, its input and the reason, with no decision buttons', () => {
@@ -2257,7 +2265,7 @@ describe('ApprovalCard answers in flight, failed and read-only', () => {
       expect(glyph?.querySelector('svg')?.classList.contains('lucide-ban')).toBe(true);
     });
 
-    test('a row decided here keeps its tool line, its input in the waiting card’s grid and the dot', () => {
+    test('a row decided here keeps its tool line, its closed Input disclosure and the dot', () => {
       const { container, getByRole } = render(ApprovalCard, {
         props: refundRow({
           state: 'approved',
@@ -2266,10 +2274,10 @@ describe('ApprovalCard answers in flight, failed and read-only', () => {
         }),
       });
       expect(container.querySelector('.cinder-approval-card__line')).not.toBeNull();
-      // One pattern for the input: the same grid as a waiting card, no "Input" word, no indent.
-      const input = getByRole('group', { name: 'Input' });
+      // The settled row retains the same closed disclosure as a waiting card.
+      const input = getByRole('group', { name: 'Input', hidden: true });
       expect(input.querySelector('dl')?.getAttribute('data-cinder-variant')).toBe('grid');
-      expect(container.querySelector('.cinder-approval-card__input-word')).toBeNull();
+      expect(container.querySelector('.cinder-approval-card__input-word')?.textContent).toBe('Input');
       expect(container.querySelector('.cinder-approval-card__decided-input')).toBeNull();
       expect(container.querySelector('.cinder-approval-card__outcome-dot')).not.toBeNull();
       expect(container.querySelector('.cinder-approval-card__decided-glyph')).toBeNull();
@@ -2692,7 +2700,7 @@ describe('ApprovalCard outcome', () => {
 
     expect(
       [
-        ...getByRole('group', { name: 'Input' }).querySelectorAll('.cinder-description-list__row'),
+        ...getByRole('group', { name: 'Input', hidden: true }).querySelectorAll('.cinder-description-list__row'),
       ].map((row) => squash(row.textContent)),
     ).toEqual(['Order ID 4471', 'Amount $42.00', 'Reason Arrived damaged']);
   });
@@ -2780,7 +2788,7 @@ describe('ApprovalCard view', () => {
         props: refundRow({ layout, view: 'json' }),
       });
       expect(container.querySelector('.cinder-payload-inspector')).toBeNull();
-      expect(getByRole('group', { name: 'Input' })).not.toBeNull();
+      expect(getByRole('group', { name: 'Input', hidden: true })).not.toBeNull();
       cleanup();
     }
   });
