@@ -18,7 +18,7 @@ On/off switch input for binary settings, presented as a sliding pill control.
 
 ## Alignment with a wrapping label
 
-The switch sits beside the first line of its label, never the middle of a label that wraps: the field aligns its items to the start, and the label (and an inline description) take the top padding that centres their first line on the switch's hit area. A one-line label is centred as it always was. With `descriptionPlacement="below"` the label and its description stack as one block, and the label's first line meets the switch's centre.
+The switch sits beside the first line of its label, never the middle of a label that wraps: the field aligns its items to the start, and the label (and an inline description) take the top padding that centres their first line on the switch's hit area. A one-line label is centred as it always was. With `descriptionPlacement="below"`, the description sits 4px (`--cinder-space-1`) below the label, and the label's first line meets the switch's centre.
 
 ## Off track contrast
 
