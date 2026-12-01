@@ -14,6 +14,12 @@
     padding-inline: var(--cinder-ring-width);
   }
 
+  /* The stacked list fills the pane the host scrolls, so a state that centres itself in a region of
+     known height (the failed list's error) shares one centre line with the pane beside it. */
+  .cinder-chat-conversation-list--stacked {
+    block-size: 100%;
+  }
+
   .cinder-chat-conversation-list__items {
     display: flex;
     flex-direction: column;

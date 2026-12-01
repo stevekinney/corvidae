@@ -46,23 +46,27 @@
       bind:value={search}
     />
     {#if segments !== undefined && segmentsVisible}
-      <SegmentedControl
-        id="chat-conversation-list-status"
-        label={segmentsLabel}
-        labelVisible={false}
-        size="sm"
-        value={segment ?? segments[0]?.value ?? ''}
-        onValueChange={(next: string) => onSegmentChange?.(next)}
-      >
-        {#each segments as option (option.value)}
-          <Segment
-            value={option.value}
-            {...option.count === undefined ? {} : { count: option.count }}
-          >
-            {option.label}
-          </Segment>
-        {/each}
-      </SegmentedControl>
+      <!-- A block of its own: the control reads its room from its parent, and the header's root
+           draws no box. -->
+      <div class="cinder-chat-conversation-list-header__segments">
+        <SegmentedControl
+          id="chat-conversation-list-status"
+          label={segmentsLabel}
+          labelVisible={false}
+          size="sm"
+          value={segment ?? segments[0]?.value ?? ''}
+          onValueChange={(next: string) => onSegmentChange?.(next)}
+        >
+          {#each segments as option (option.value)}
+            <Segment
+              value={option.value}
+              {...option.count === undefined ? {} : { count: option.count }}
+            >
+              {option.label}
+            </Segment>
+          {/each}
+        </SegmentedControl>
+      </div>
     {/if}
   {/if}
 </div>

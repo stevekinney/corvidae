@@ -67,7 +67,13 @@ export const DEFAULT_CONTEXT_METER_LABELS: ChatContextMeterLabels = {
   unavailable: 'Context window unavailable',
   barLabel: (percent, used) =>
     percent === null ? `Context ${used} tokens` : `Context ${String(percent)}%`,
-  reading: (percent, used) => (percent === null ? `${used} tokens` : `${String(percent)}%`),
+  // Some tokens in a large window round to 0%, which would read as an empty chat: say "<1%".
+  reading: (percent, used) =>
+    percent === null
+      ? `${used} tokens`
+      : percent === 0 && used !== '0'
+        ? '<1%'
+        : `${String(percent)}%`,
   tooltip: (used, max) => (max === null ? `About ${used} tokens` : `${used} of ${max} tokens`),
 };
 

@@ -12,6 +12,13 @@
     margin-inline-start: calc(-1 * var(--cinder-space-2));
   }
 
+  /* The segments' control stacks when its options overflow the room its parent has, so the parent
+   * is a block with the header column's width, not the box-less root. */
+  .cinder-chat-conversation-list-header__segments {
+    display: block;
+    min-inline-size: 0;
+  }
+
   /* The title row is measured for the width the segments need. */
   .cinder-chat-conversation-list-header__title {
     min-inline-size: 0;

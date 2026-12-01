@@ -64,6 +64,17 @@ describe('ChatConversationListHeader', () => {
     );
   });
 
+  test('puts the segments in a block of their own, so the control reads its room from a parent with a box', () => {
+    const { container } = mount();
+
+    const control = container.querySelector('.cinder-segmented-control-container');
+    const parent = control?.parentElement;
+    expect(parent?.classList.contains('cinder-chat-conversation-list-header__segments')).toBe(true);
+    expect(parent?.parentElement?.classList.contains('cinder-chat-conversation-list-header')).toBe(
+      true,
+    );
+  });
+
   test('tells the host which segment was chosen', async () => {
     const chosen: string[] = [];
     const { container } = mount({ onSegmentChange: (value: string) => chosen.push(value) });

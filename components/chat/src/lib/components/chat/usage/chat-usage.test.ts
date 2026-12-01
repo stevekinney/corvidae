@@ -90,6 +90,36 @@ describe('ChatContextMeter', () => {
     expect(container.querySelector('[role="meter"]')?.getAttribute('aria-valuenow')).toBe('42');
   });
 
+  test('reads "<1%" for some tokens in a huge window, and scales the parts to the estimate in use', async () => {
+    const { container, findByTestId } = render(ChatContextMeter, {
+      props: {
+        report: {
+          usedTokens: 1_877,
+          maxTokens: 1_000_000,
+          reportedTokens: null,
+          categories: [
+            { id: 'system', label: 'Instructions', tokens: 1_500 },
+            { id: 'messages', label: 'Messages', tokens: 377 },
+          ],
+        },
+      },
+    });
+
+    expect(container.querySelector('.cinder-chat-context-meter__reading')?.textContent).toBe('<1%');
+    await fireEvent.click(meterButton(container));
+    const panel = await findByTestId('context-window');
+    const first = panel.querySelector('[data-category="system"] [role="meter"]');
+    expect(first?.getAttribute('aria-valuemax')).toBe('1877');
+  });
+
+  test('reads 0% only for an empty window', () => {
+    const { container } = render(ChatContextMeter, {
+      props: { report: { ...REPORT, usedTokens: 0 } },
+    });
+
+    expect(container.querySelector('.cinder-chat-context-meter__reading')?.textContent).toBe('0%');
+  });
+
   test('changes its tone as the window fills', async () => {
     const { container, rerender } = render(ChatContextMeter, { props: { report: REPORT } });
 

@@ -38,8 +38,9 @@
   {@const max = use.max === null ? null : formatTokens(use.max)}
   {@const shortUsed = formatCompactTokens(use.used)}
   {@const shortMax = use.max === null ? null : formatCompactTokens(use.max)}
-  <!-- A category's meter is drawn over the window, or over the estimate when the window is unknown. -->
-  {@const scale = Math.max(use.max ?? 0, use.used, 1)}
+  <!-- A category's meter is drawn over the estimate in use, so the parts read against each other
+       even when the window is far larger than the chat. -->
+  {@const scale = Math.max(use.used, 1)}
   <Popover bind:open placement="top-end" label={labels.window} focusManagement="preserve">
     {#snippet trigger()}
       <Tooltip text={labels.tooltip(shortUsed, shortMax)} describe={false}>
