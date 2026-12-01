@@ -20,6 +20,7 @@
     Button,
     formatCompactAge,
     formatDateTime,
+    Link,
     ListDetail,
     LoadMore,
     SelectableRow,
@@ -90,6 +91,10 @@
     readonly phase: 'loading' | 'failed' | 'ready';
     /** Another owner-visible waiting item is rendered above this panel. */
     readonly hasSupplementalWaiting?: boolean;
+    /** The existing Done route, when that list has already produced a past decision. */
+    readonly pastDecisionsHref?: string | undefined;
+    /** Routes an ordinary activation of the past-decisions link through the current Reviews navigation. */
+    readonly onSeePastDecisions?: ((event: MouseEvent) => void) | undefined;
     /** Whether a decision or an answer on one of the Bureau's reviews is being sent. */
     readonly resolving: boolean;
     /** Whether a decision on one of the workflow reviews is being sent. */
@@ -128,6 +133,8 @@
     items,
     phase,
     hasSupplementalWaiting = false,
+    pastDecisionsHref,
+    onSeePastDecisions,
     resolving,
     submitting,
     submitGate,
@@ -559,7 +566,15 @@
       kind="done"
       title={REVIEWS_COPY.allCaughtUp}
       description={REVIEWS_COPY.nothingWaiting}
-    />
+    >
+      {#snippet children()}
+        {#if pastDecisionsHref !== undefined}
+          <Link variant="more" href={pastDecisionsHref} onclick={onSeePastDecisions}
+            >{REVIEWS_COPY.pastDecisions}</Link
+          >
+        {/if}
+      {/snippet}
+    </ListPageEmpty>
   {:else}
     <ListPageEmpty
       view="reviews"
