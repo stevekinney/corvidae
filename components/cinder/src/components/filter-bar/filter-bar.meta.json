@@ -6,7 +6,8 @@
   "tags": ["form", "filter"],
   "useWhen": [
     "Filtering a list or table by several dimensions at once, such as status, who started it, and which agent ran it.",
-    "Showing applied filters as tinted chips that read \"Agent: Tool runner\" and can be removed in place."
+    "Showing applied filters as tinted chips that read \"Agent: Tool runner\" and can be removed in place.",
+    "Drawing the applied chips first, in the order of the query, then the add chips: set appliedPlacement=\"leading\"."
   ],
   "avoidWhen": [
     {

@@ -1,8 +1,16 @@
 <script lang="ts">
-  import { type AppliedFilter, type FacetDefinition, FilterBar } from '@lostgradient/cinder';
+  import {
+    type AppliedFilter,
+    type CustomFacet,
+    type FacetDefinition,
+    FilterBar,
+  } from '@lostgradient/cinder';
+
+  import WorkflowIdControl from './filter-bar/workflow-id-control.svelte';
 
   const choiceContainment =
     new URLSearchParams(globalThis.location.search).get('choice-containment') === '1';
+  const appliedFirst = new URLSearchParams(globalThis.location.search).has('appliedFirst');
 
   const segments = [
     { value: 'all', label: 'All', count: 19 },
@@ -65,35 +73,96 @@
         ? rest
         : [...rest, { key, value: values.join(','), label: facet?.label ?? key, values }];
   }
+
+  /**
+   * The list with one filter set or, with no values, removed. A filter that is already applied
+   * keeps its place in the list, and a new one goes last, which is where the leading placement
+   * draws it.
+   */
+  function withFilter(
+    list: readonly AppliedFilter[],
+    known: readonly FacetDefinition[],
+    key: string,
+    values: readonly string[],
+  ): AppliedFilter[] {
+    if (values.length === 0) return list.filter((filter) => filter.key !== key);
+    const next = {
+      key,
+      value: values.join(','),
+      label: known.find((candidate) => candidate.key === key)?.label ?? key,
+      values,
+    };
+    return list.some((filter) => filter.key === key)
+      ? list.map((filter) => (filter.key === key ? next : filter))
+      : [...list, next];
+  }
+
+  // The applied-first section (COR-2815): Status and Type are choices, Kind a multiple choice with
+  // no filter, Started a toggle and Workflow ID a custom facet. Type is applied, then Status, so the
+  // leading row reads Type, Status, Kind, Started, Workflow ID.
+  function appliedFirstFacets(control: CustomFacet['control']): FacetDefinition[] {
+    return [
+      {
+        type: 'choice',
+        key: 'status',
+        label: 'Status',
+        multiple: false,
+        options: [
+          { value: 'failed', label: 'Failed' },
+          { value: 'running', label: 'Running' },
+        ],
+      },
+      {
+        type: 'choice',
+        key: 'type',
+        label: 'Type',
+        multiple: false,
+        options: [
+          { value: 'chat', label: 'Chat' },
+          { value: 'goal', label: 'Goal' },
+        ],
+      },
+      {
+        type: 'choice',
+        key: 'kind',
+        label: 'Kind',
+        options: [
+          { value: 'fact', label: 'Fact' },
+          { value: 'how-to', label: 'How-to' },
+        ],
+      },
+      { type: 'toggle', key: 'started', label: 'Started' },
+      { type: 'custom', key: 'workflowId', label: 'Workflow ID', control },
+    ];
+  }
+
+  const appliedFirstInitial = (): AppliedFilter[] => [
+    { key: 'type', value: 'chat', label: 'Type' },
+    { key: 'status', value: 'failed', label: 'Status' },
+  ];
+  let wideApplied = $state<AppliedFilter[]>(appliedFirstInitial());
+  let columnApplied = $state<AppliedFilter[]>(appliedFirstInitial());
 </script>
 
-<FilterBar
-  aria-label="Workflow filters"
-  {segments}
-  segmentsLabel="Status"
-  {segmentValue}
-  {facets}
-  {appliedFilters}
-  {searchQuery}
-  searchPlaceholder="Search runs"
-  onSegmentChange={(value) => (segmentValue = value)}
-  onSearchChange={(query) => (searchQuery = query)}
-  onFacetChange={(key, value) => setFilter(key, value === '' ? [] : [value])}
-  onFacetValuesChange={setFilter}
-  onFilterRemove={(key) => setFilter(key, [])}
-/>
+{#snippet wideWorkflowId(control: {
+  value: string;
+  onValueChange: (value: string) => void;
+  disabled: boolean;
+})}
+  <WorkflowIdControl {...control} testId="applied-first-wide-workflow-id" />
+{/snippet}
 
-<!-- The same bar in a column too narrow for the wide form and wide enough to keep its segments
-     (COR-2449): the search folds into an icon button first. The wide form of this content needs
-     about 945px (the controls run about 760px, a gap, then the search field at its 11rem basis);
-     with the search as a 32px icon button it needs about 800px. 880px sits in the middle of the
-     two, so a font that measures a little wider or narrower leaves the bar in the same form. -->
-<div
-  data-testid="filter-bar-search-folded"
-  class="filter-bar-search-folded-layout margin-block-start-8"
->
+{#snippet columnWorkflowId(control: {
+  value: string;
+  onValueChange: (value: string) => void;
+  disabled: boolean;
+})}
+  <WorkflowIdControl {...control} testId="applied-first-column-workflow-id" />
+{/snippet}
+
+{#if !appliedFirst}
   <FilterBar
-    aria-label="Run filters in a narrower column"
+    aria-label="Workflow filters"
     {segments}
     segmentsLabel="Status"
     {segmentValue}
@@ -107,54 +176,152 @@
     onFacetValuesChange={setFilter}
     onFilterRemove={(key) => setFilter(key, [])}
   />
-</div>
 
-{#if choiceContainment}
-  <FilterBar
-    aria-label="Choice facet containment"
-    facets={[longFacet, facets[1] as FacetDefinition]}
-    {appliedFilters}
-    onFacetChange={(key, value) => setFilter(key, value === '' ? [] : [value])}
-    onFilterRemove={(key) => setFilter(key, [])}
-  />
-{/if}
+  <!-- The same bar in a column too narrow for the wide form and wide enough to keep its segments
+     (COR-2449): the search folds into an icon button first. The wide form of this content needs
+     about 945px (the controls run about 760px, a gap, then the search field at its 11rem basis);
+     with the search as a 32px icon button it needs about 800px. 880px sits in the middle of the
+     two, so a font that measures a little wider or narrower leaves the bar in the same form. -->
+  <div
+    data-testid="filter-bar-search-folded"
+    class="filter-bar-search-folded-layout margin-block-start-8"
+  >
+    <FilterBar
+      aria-label="Run filters in a narrower column"
+      {segments}
+      segmentsLabel="Status"
+      {segmentValue}
+      {facets}
+      {appliedFilters}
+      {searchQuery}
+      searchPlaceholder="Search runs"
+      onSegmentChange={(value) => (segmentValue = value)}
+      onSearchChange={(query) => (searchQuery = query)}
+      onFacetChange={(key, value) => setFilter(key, value === '' ? [] : [value])}
+      onFacetValuesChange={setFilter}
+      onFilterRemove={(key) => setFilter(key, [])}
+    />
+  </div>
 
-<!-- The tablet form of the Runs page (row 52x): three chips, two of them applied, in a column the
+  {#if choiceContainment}
+    <FilterBar
+      aria-label="Choice facet containment"
+      facets={[longFacet, facets[1] as FacetDefinition]}
+      {appliedFilters}
+      onFacetChange={(key, value) => setFilter(key, value === '' ? [] : [value])}
+      onFilterRemove={(key) => setFilter(key, [])}
+    />
+  {/if}
+
+  <!-- The tablet form of the Runs page (row 52x): three chips, two of them applied, in a column the
      medium form cannot hold (its controls need about 640px with every chip in the row, and about
      580px with Workflow folded). The unapplied Workflow chip moves into the Filter menu
      (`foldOrder`, least used first) and the applied Started by and Agent chips stay in the row,
      removable. -->
-<div data-testid="filter-bar-fold-order" class="filter-bar-fold-order-layout margin-block-start-8">
-  <FilterBar
-    aria-label="Run filters with chips folded in order"
-    {segments}
-    segmentsLabel="Status"
-    segmentValue="all"
-    facets={[
-      facets[0] as FacetDefinition,
-      {
-        type: 'choice',
-        key: 'workflow',
-        label: 'Workflow',
-        multiple: false,
-        options: [{ value: 'release-notes', label: 'Release notes' }],
-      },
-      facets[1] as FacetDefinition,
-    ]}
-    appliedFilters={[
-      { key: 'startedBy', value: 'chats', label: 'Started by' },
-      { key: 'agent', value: 'tool-runner', label: 'Agent' },
-    ]}
-    foldOrder={['workflow', 'agent', 'startedBy']}
-    searchPlaceholder="Search runs"
-    onSegmentChange={() => undefined}
-    onSearchChange={() => undefined}
-    onFacetChange={() => undefined}
-    onFilterRemove={() => undefined}
-  />
-</div>
+  <div
+    data-testid="filter-bar-fold-order"
+    class="filter-bar-fold-order-layout margin-block-start-8"
+  >
+    <FilterBar
+      aria-label="Run filters with chips folded in order"
+      {segments}
+      segmentsLabel="Status"
+      segmentValue="all"
+      facets={[
+        facets[0] as FacetDefinition,
+        {
+          type: 'choice',
+          key: 'workflow',
+          label: 'Workflow',
+          multiple: false,
+          options: [{ value: 'release-notes', label: 'Release notes' }],
+        },
+        facets[1] as FacetDefinition,
+      ]}
+      appliedFilters={[
+        { key: 'startedBy', value: 'chats', label: 'Started by' },
+        { key: 'agent', value: 'tool-runner', label: 'Agent' },
+      ]}
+      foldOrder={['workflow', 'agent', 'startedBy']}
+      searchPlaceholder="Search runs"
+      onSegmentChange={() => undefined}
+      onSearchChange={() => undefined}
+      onFacetChange={() => undefined}
+      onFilterRemove={() => undefined}
+    />
+  </div>
+{/if}
+
+<!-- COR-2815: the applied filters lead, in the order of the query (`?appliedFirst=1`). The first bar
+     is wide (1100px holds every control). The second sits in a 600px column whose `foldOrder` puts
+     Started first, so at 768px it is the medium form with Started in the Filter menu. -->
+{#if appliedFirst}
+  <div
+    data-testid="filter-bar-applied-first-wide"
+    class="filter-bar-applied-first-wide margin-block-start-8"
+  >
+    <FilterBar
+      aria-label="Applied filters first, wide"
+      appliedPlacement="leading"
+      facets={appliedFirstFacets(wideWorkflowId)}
+      appliedFilters={wideApplied}
+      searchPlaceholder="Search runs"
+      onFacetChange={(key, value) =>
+        (wideApplied = withFilter(
+          wideApplied,
+          appliedFirstFacets(wideWorkflowId),
+          key,
+          value === '' ? [] : [value],
+        ))}
+      onFacetValuesChange={(key, values) =>
+        (wideApplied = withFilter(wideApplied, appliedFirstFacets(wideWorkflowId), key, values))}
+      onFilterRemove={(key) =>
+        (wideApplied = withFilter(wideApplied, appliedFirstFacets(wideWorkflowId), key, []))}
+    />
+  </div>
+  <div
+    data-testid="filter-bar-applied-first-column"
+    class="filter-bar-applied-first-column margin-block-start-8"
+  >
+    <FilterBar
+      aria-label="Applied filters first, in a column"
+      appliedPlacement="leading"
+      facets={appliedFirstFacets(columnWorkflowId)}
+      appliedFilters={columnApplied}
+      foldOrder={['started', 'kind', 'status', 'type']}
+      searchPlaceholder="Search runs"
+      onFacetChange={(key, value) =>
+        (columnApplied = withFilter(
+          columnApplied,
+          appliedFirstFacets(columnWorkflowId),
+          key,
+          value === '' ? [] : [value],
+        ))}
+      onFacetValuesChange={(key, values) =>
+        (columnApplied = withFilter(
+          columnApplied,
+          appliedFirstFacets(columnWorkflowId),
+          key,
+          values,
+        ))}
+      onFilterRemove={(key) =>
+        (columnApplied = withFilter(columnApplied, appliedFirstFacets(columnWorkflowId), key, []))}
+    />
+  </div>
+{/if}
 
 <style>
+  .filter-bar-applied-first-wide {
+    inline-size: var(--filter-bar-fixture-wide-column, 1100px);
+    max-inline-size: 100%;
+  }
+
+  .filter-bar-applied-first-column {
+    --filter-bar-fixture-field: calc(var(--cinder-space-4) * 12);
+    inline-size: var(--filter-bar-fixture-column, 600px);
+    max-inline-size: 100%;
+  }
+
   .filter-bar-search-folded-layout {
     inline-size: 880px;
   }
