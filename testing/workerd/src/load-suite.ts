@@ -50,7 +50,10 @@ function entrySource(options: RunSuiteOptions): string {
     ([className, modulePath]) => `export { ${className} } from ${JSON.stringify(modulePath)};`,
   );
   return [
-    `import ${JSON.stringify(options.suite)};`,
+    // A namespace import that is used, not a bare one: a suite inside a package that declares
+    // `"sideEffects": false` would otherwise be tree-shaken away and register no cases.
+    `import * as suiteModule from ${JSON.stringify(options.suite)};`,
+    'globalThis.__workerdTestingSuite = suiteModule;',
     `export { ${RUNNER_CLASS_NAME} } from ${JSON.stringify(runnerPath)};`,
     ...classExports,
     'export default {',
