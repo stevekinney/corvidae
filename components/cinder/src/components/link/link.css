@@ -78,6 +78,23 @@
     inset-inline: min(0px, calc((100% - var(--_cinder-link-hit)) / 2));
   }
 
+  /* Keep an inline link in its text flow. The extra pixel keeps both 12px
+   * edge samples inside the hit box, including the exclusive ending edge. */
+  @media (pointer: fine) {
+    a.cinder-link:not([data-cinder-touch-target], [data-variant='more']) {
+      position: relative;
+    }
+
+    a.cinder-link:not([data-cinder-touch-target], [data-variant='more'])::before {
+      content: '';
+      position: absolute;
+      block-size: max(100%, calc(1.5rem + 1px));
+      inset-block-start: 50%;
+      inset-inline: 0;
+      transform: translateY(-50%);
+    }
+  }
+
   @media (any-pointer: coarse) {
     .cinder-link[data-cinder-touch-target],
     .cinder-link[data-variant='more'] {

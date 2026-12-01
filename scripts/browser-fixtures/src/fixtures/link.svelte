@@ -104,6 +104,8 @@
 
   .ul {
     list-style: none;
+    /* Leave room at the section boundary for the paragraph and list hit areas. */
+    margin-block-start: var(--cinder-space-1);
     padding: 0;
     display: flex;
     flex-direction: column;
