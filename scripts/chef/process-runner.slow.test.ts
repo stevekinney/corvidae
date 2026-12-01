@@ -46,11 +46,16 @@ scenarios.scenario(
 scenarios.scenario(
   'defaultRunner returns at the deadline plus its grace from a command that ignores SIGTERM, and leaves nothing running (COR-2929)',
   () => {
-    const result = defaultRunner(['sh', '-c', 'trap "" TERM; sleep 60 & echo $!; wait'], {
+    // The shell and its `sleep` both ignore SIGTERM. Only a SIGKILL ends them before `sleep 30`
+    // finishes and the shell prints `survived`, so that word's absence proves the kill without a
+    // clock; a runner that waited for the command would return it.
+    const result = defaultRunner(['sh', '-c', 'trap "" TERM; echo $$; sleep 30; echo survived'], {
       timeoutMilliseconds: 300,
     });
-    const child = Number(result.stdout.trim());
+    const child = Number(result.stdout.split('\n')[0]);
     expect(result.timedOut).toBe(true);
+    expect(result.stdout).not.toContain('survived');
+    expect(Number.isInteger(child) && child > 1).toBe(true);
     expect(alive(child)).toBe(false);
   },
 );

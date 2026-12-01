@@ -15,6 +15,7 @@
 import { constants as osConstants } from 'node:os';
 
 const POLL_MILLISECONDS = 25;
+const KILL_SETTLE_MILLISECONDS = 500;
 
 const [deadlineText, graceText, marker, separator, ...command] = process.argv.slice(2);
 if (
@@ -67,6 +68,10 @@ const timer = setTimeout(() => {
     const until = Date.now() + graceMilliseconds;
     while (Date.now() < until && signalGroup(group, 0)) await Bun.sleep(POLL_MILLISECONDS);
     signalGroup(group, 'SIGKILL');
+    // SIGKILL is delivered at once but the processes leave a moment later: wait, briefly, until the
+    // group is gone so the caller never sees a process that is still being torn down.
+    const gone = Date.now() + KILL_SETTLE_MILLISECONDS;
+    while (Date.now() < gone && signalGroup(group, 0)) await Bun.sleep(POLL_MILLISECONDS);
     process.stderr.write(`${marker}\n`);
     process.exit(143);
   })();

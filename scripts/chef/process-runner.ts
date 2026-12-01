@@ -36,7 +36,7 @@ export interface RunnerResult {
 }
 
 /** How long a command that was sent SIGTERM at its deadline has to leave before SIGKILL. */
-export const DEADLINE_GRACE_MILLISECONDS = 1_000;
+const DEADLINE_GRACE_MILLISECONDS = 1_000;
 
 const DEADLINE_SUPERVISOR = join(import.meta.dir, 'process-deadline.ts');
 
@@ -105,6 +105,7 @@ export const defaultRunner: Runner = (command, options = {}) => {
       ...(options.timeoutMilliseconds === undefined
         ? {}
         : {
+            // Deadline, grace, the supervisor's kill settle time, and room to start the supervisor.
             timeout: options.timeoutMilliseconds + DEADLINE_GRACE_MILLISECONDS + 5_000,
             killSignal: 'SIGKILL' as const,
           }),
