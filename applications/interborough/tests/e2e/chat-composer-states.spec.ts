@@ -15,7 +15,7 @@ import { connectProviderWithModels, openStatesChat } from './chat-states-support
 import { captureForDesignReviewWithPhone } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { IMAGE_ECHO_AGENT_NAME } from './echo-agent.ts';
-import { expect, test } from './fixtures.ts';
+import { expect, loggedFailedResponse, test } from './fixtures.ts';
 
 const SOURCE = 'chat-composer-states.spec.ts';
 
@@ -29,8 +29,10 @@ test.describe('the composer on a chat the sample world holds', () => {
     request,
   }) => {
     await connectProviderWithModels(page);
-    // The run the page starts is accepted and never finishes, as a run that is still going.
-    await page.addInitScript(() => {
+    // A chat whose run is going: the Bureau says it is running, and the page's attach to the thread
+    // is answered with a run that has started and never ends, as a live run's stream is held open.
+    const thread = threadOf('workflow-created');
+    await page.addInitScript((threadId: string) => {
       const original = window.fetch.bind(window);
       const holding = async (
         input: Parameters<typeof fetch>[0],
@@ -38,17 +40,14 @@ test.describe('the composer on a chat the sample world holds', () => {
       ): Promise<Response> => {
         const url =
           typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
-        const method = (init?.method ?? 'GET').toUpperCase();
-        if (method !== 'POST' || !url.includes('/ag-ui/') || url.includes('/threads/')) {
-          return original(input, init);
-        }
+        if (!url.includes(`/ag-ui/threads/${threadId}/run`)) return original(input, init);
         const encoder = new TextEncoder();
         return new Response(
           new ReadableStream({
             start(controller) {
               controller.enqueue(
                 encoder.encode(
-                  `data: ${JSON.stringify({ type: 'RUN_STARTED', threadId: 'held', runId: 'held-run' })}\n\n`,
+                  `data: ${JSON.stringify({ type: 'RUN_STARTED', threadId, runId: 'held-run' })}\n\n`,
                 ),
               );
             },
@@ -57,11 +56,8 @@ test.describe('the composer on a chat the sample world holds', () => {
         );
       };
       window.fetch = Object.assign(holding, { preconnect: window.fetch.preconnect });
-    });
-    await openStatesChat(page, request, 'workflow-created');
-
-    await composerBox(page).fill('Also check the carrier’s other orders.');
-    await composerBox(page).press('Enter');
+    }, thread);
+    await openStatesChat(page, request, 'workflow-created', undefined, { activity: 'running' });
 
     await expect(page.getByRole('button', { name: 'Stop generating' })).toBeVisible();
     await expect(page.getByRole('textbox', { name: /^Message/ })).toHaveAttribute(
@@ -99,7 +95,15 @@ test.describe('the composer on a chat the sample world holds', () => {
   test('an image that does not load keeps its place and says so, as an image-only message does too (X5)', async ({
     page,
     request,
+    pageErrors,
   }) => {
+    // The two files the page is told of are not served, which is what makes the image break.
+    for (const asset of ['missing-receipt', 'missing-photo']) {
+      pageErrors.expect({
+        pattern: loggedFailedResponse(404, new RegExp(`/bureau/assets/${asset}/content`)),
+        reason: 'the spec answers the file with a 404 so the image does not load',
+      });
+    }
     await connectProviderWithModels(page);
     await openStatesChat(page, request, 'workflow-created');
     const thread = threadOf('workflow-created');
@@ -141,7 +145,18 @@ test.describe('the composer on a chat the sample world holds', () => {
 test.describe('files in a new chat’s composer', () => {
   test('an upload under way, a failure that can be retried and a file that is not taken (C6, P2)', async ({
     page,
+    pageErrors,
   }) => {
+    // The small file's upload is cut on purpose, which is the failure that can be retried.
+    const reason = 'the spec cuts the small file’s upload request so it fails and can be retried';
+    pageErrors.expect({
+      pattern: /^request failed: POST \S+\/jsonrpc \(net::ERR_FAILED\)$/,
+      reason,
+    });
+    pageErrors.expect({
+      pattern: /^console error: Failed to load resource: net::ERR_FAILED \(\S+\/jsonrpc:0\)$/,
+      reason,
+    });
     await resizeAndSettle(page, { width: 1280, height: 900 });
     // Told apart by size: the big file uploads (its second chunk never answers, so it rests at a
     // third), the small one cannot reach the Bureau, and the Bureau answers nothing else.
