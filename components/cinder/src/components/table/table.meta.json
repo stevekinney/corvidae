@@ -9,7 +9,8 @@
     "Coordinating column sort state across header cells via the sort prop.",
     "Fitting a records table to its container, with short columns sized to their content by sizing on their header cells.",
     "Putting a link or button in a cut cell: its clips keep the touch reach.",
-    "Stacking on a phone from the first server-rendered paint: CSS picks the form, labels come from header cells."
+    "Stacking on a phone from the first server-rendered paint: CSS picks the form, labels come from header cells.",
+    "Hiding columns by container width with hideBelow or by form with showOnly. Table stacks at its usual breakpoint."
   ],
   "avoidWhen": [
     { "reason": "Rendering a responsive card grid — use grid-list instead." },

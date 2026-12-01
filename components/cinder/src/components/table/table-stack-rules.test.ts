@@ -27,7 +27,9 @@ describe('Table stacked forms in CSS', () => {
   test('table.css holds exactly the rules table-stack-rules.ts generates', () => {
     const generated = containerRules(stylesheetStackRules());
     expect(generated.length).toBeGreaterThan(40);
-    expect(containerRules(tableCss)).toEqual(generated);
+    expect(containerRules(tableCss).filter(([query]) => query.startsWith('cinder-table '))).toEqual(
+      generated,
+    );
   });
 
   test('no layout declaration waits on the attributes script sets', () => {
@@ -64,7 +66,11 @@ describe('Table stacked forms in CSS', () => {
   });
 
   test('the defaults stay 26rem for flat rows and 640px for the control layout', () => {
-    const queries = new Set(containerRules(tableCss).map(([query]) => query));
+    const queries = new Set(
+      containerRules(tableCss)
+        .map(([query]) => query)
+        .filter((query) => query.startsWith('cinder-table ')),
+    );
     expect(queries).toEqual(new Set([DEFAULT_QUERIES.card, DEFAULT_QUERIES.control]));
     // The card form hides the header and draws flat rows; the control layout stacks the controls.
     expect(stackDeclarations(tableCss, 'card', ' > .cinder-table__header').get('clip-path')).toBe(

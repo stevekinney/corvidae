@@ -683,6 +683,46 @@
     container: cinder-table / inline-size;
   }
 
+  /* Use the scroll box's content width for visibility. Keep the separate outer container for
+   * stacking, which also styles the scroll box itself. With scrolling off, measure the outer
+   * wrapper instead (including DataTable's display: contents wrapper). */
+  .cinder-table-scroll:has(> .cinder-table > .cinder-table__header [data-cinder-hide-below]) {
+    container: cinder-table-columns / inline-size;
+  }
+
+  .cinder-table-container:has(
+    > .cinder-table > .cinder-table__header [data-cinder-hide-below],
+    > .cinder-data-table:not(.cinder-table-scroll)
+      > .cinder-table
+      > .cinder-table__header
+      [data-cinder-hide-below]
+  ) {
+    container: cinder-table cinder-table-columns / inline-size;
+  }
+
+  /* Low specificity lets the stacked rules supply each cell's usual display. */
+  :where(.cinder-table > :is(thead, tbody) > tr > [data-cinder-show-only='stacked']) {
+    display: none;
+  }
+
+  @container cinder-table-columns not (min-width: 40rem) {
+    :where(.cinder-table > :is(thead, tbody) > tr > [data-cinder-hide-below='sm']) {
+      display: none;
+    }
+  }
+
+  @container cinder-table-columns not (min-width: 56rem) {
+    :where(.cinder-table > :is(thead, tbody) > tr > [data-cinder-hide-below='md']) {
+      display: none;
+    }
+  }
+
+  @container cinder-table-columns not (min-width: 72rem) {
+    :where(.cinder-table > :is(thead, tbody) > tr > [data-cinder-hide-below='lg']) {
+      display: none;
+    }
+  }
+
   /* The sort control sits above the rows, at the inline end, as compact as its field allows. It is
      in the HTML of every sortable `fit` table, and drawn only in the card form (the generated rules
      below set its `display`). */
@@ -818,6 +858,42 @@
       )
       > .cinder-table__body {
       display: block;
+    }
+    .cinder-table:not([data-cinder-stack-below]):is(
+        [data-cinder-stack-form='control'],
+        :where(:not([data-cinder-stack-form])):is(
+          [data-cinder-fit]:has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          ),
+          :not([data-cinder-fit]):has(
+            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+          )
+        )
+      )
+      > .cinder-table__header
+      > .cinder-table__row
+      > :is([data-cinder-hide-below], [data-cinder-show-only='stacked']) {
+      display: table-cell;
+    }
+    .cinder-table:not([data-cinder-stack-below]):is(
+        [data-cinder-stack-form='control'],
+        :where(:not([data-cinder-stack-form])):is(
+          [data-cinder-fit]:has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          ),
+          :not([data-cinder-fit]):has(
+            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+          )
+        )
+      )
+      > :is(thead, tbody)
+      > tr
+      > [data-cinder-show-only='table'] {
+      display: none !important;
     }
     .cinder-table:not([data-cinder-stack-below]):is(
         [data-cinder-stack-form='control'],
@@ -1277,6 +1353,36 @@
       )
       > .cinder-table__body {
       display: block;
+    }
+    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
+        )
+      )
+      > .cinder-table__header
+      > .cinder-table__row
+      > :is([data-cinder-hide-below], [data-cinder-show-only='stacked']) {
+      display: table-cell;
+    }
+    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
+        )
+      )
+      > :is(thead, tbody)
+      > tr
+      > [data-cinder-show-only='table'] {
+      display: none !important;
     }
     .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
         [data-cinder-stack-form='card'],
@@ -2362,6 +2468,42 @@
           )
         )
       )
+      > .cinder-table__header
+      > .cinder-table__row
+      > :is([data-cinder-hide-below], [data-cinder-show-only='stacked']) {
+      display: table-cell;
+    }
+    .cinder-table[data-cinder-stack-below='640px']:is(
+        [data-cinder-stack-form='control'],
+        :where(:not([data-cinder-stack-form])):is(
+          [data-cinder-fit]:has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          ),
+          :not([data-cinder-fit]):has(
+            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+          )
+        )
+      )
+      > :is(thead, tbody)
+      > tr
+      > [data-cinder-show-only='table'] {
+      display: none !important;
+    }
+    .cinder-table[data-cinder-stack-below='640px']:is(
+        [data-cinder-stack-form='control'],
+        :where(:not([data-cinder-stack-form])):is(
+          [data-cinder-fit]:has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          ),
+          :not([data-cinder-fit]):has(
+            > .cinder-table__body > .cinder-table__row > .cinder-table__cell[data-cinder-controls]
+          )
+        )
+      )
       > .cinder-table__header {
       position: absolute;
       width: 1px;
@@ -2807,6 +2949,36 @@
       )
       > .cinder-table__body {
       display: block;
+    }
+    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
+        )
+      )
+      > .cinder-table__header
+      > .cinder-table__row
+      > :is([data-cinder-hide-below], [data-cinder-show-only='stacked']) {
+      display: table-cell;
+    }
+    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
+        )
+      )
+      > :is(thead, tbody)
+      > tr
+      > [data-cinder-show-only='table'] {
+      display: none !important;
     }
     .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
         [data-cinder-stack-form='card'],

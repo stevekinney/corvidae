@@ -656,6 +656,8 @@
               label={column.label}
               {...column.sortable ? { column: column.key } : {}}
               {...column.sizing ? { sizing: column.sizing } : {}}
+              {...column.hideBelow ? { hideBelow: column.hideBelow } : {}}
+              {...column.showOnly ? { showOnly: column.showOnly } : {}}
               sortable={column.sortable ?? false}
               align={mapAlign(column.align) ?? 'left'}
               style={cellStyle(column)}
@@ -683,6 +685,8 @@
               label={column.label}
               {...column.sortable ? { column: column.key } : {}}
               {...column.sizing ? { sizing: column.sizing } : {}}
+              {...column.hideBelow ? { hideBelow: column.hideBelow } : {}}
+              {...column.showOnly ? { showOnly: column.showOnly } : {}}
               sortable={column.sortable ?? false}
               align={mapAlign(column.align) ?? 'left'}
               style={cellStyle(column)}

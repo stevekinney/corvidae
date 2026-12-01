@@ -207,3 +207,26 @@ test('a stacked truncating value fills the line beside its label', async ({ page
   expect(measured.text).toBeGreaterThan(measured.cell - measured.label - 24);
   expect(measured.text).toBeLessThanOrEqual(measured.cell);
 });
+
+for (const width of [1280, 1024]) {
+  test(`keeps the action label whole in a content column at ${width}px`, async ({
+    page,
+  }, testInfo) => {
+    await resizeAndSettle(page, { width, height: 900 });
+    await page.goto(`${fixtureRoute('table')}&fitButton=1`, { waitUntil: 'load' });
+    const fixture = page.getByTestId('fit-button');
+    const button = fixture.getByRole('button', { name: 'Retry workflow check' });
+    const label = button.locator('.cinder-button__label');
+    await expect(label).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const { scrollWidth, clientWidth } = await label.evaluate((element) => ({
+      scrollWidth: element.scrollWidth,
+      clientWidth: element.clientWidth,
+    }));
+    expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
+    await testInfo.attach(`table-fit-button-${width}`, {
+      body: await fixture.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+}

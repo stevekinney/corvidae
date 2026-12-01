@@ -1,6 +1,6 @@
 /**
  * The column a cell starts in: the sum of the spans of the cells before it in its row. A header
- * cell and the body cells under it agree on this, so it carries a column's `sizing` from one to the
+ * cell and the body cells under it agree on this, so it carries the column's presentation from one to the
  * other. `cellIndex` counts cells, not columns, so a `colspan` before a cell would misplace it.
  */
 export function columnOf(cell: Element): number {
