@@ -34,6 +34,7 @@ import {
   captureForDesignReviewWithPhone,
 } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
+import { expandToolCalls } from './expand-tool-calls.ts';
 import { expect, test } from './fixtures.ts';
 import { readBoxes } from './read-boxes.ts';
 
@@ -77,9 +78,9 @@ const trail = (page: Page) => page.getByRole('navigation', { name: 'Breadcrumb' 
 const header = (page: Page) => page.getByTestId('chat-header');
 const transcript = (page: Page) => page.getByRole('region', { name: 'Chat conversation' });
 const blockedRow = (page: Page) => page.locator('[data-chat-composer-status="blocked"]');
-const rail = (page: Page) => page.locator('.cinder-tool-call-rail');
+const rail = (page: Page) => page.locator('.chat-tool-call-timeline');
 const railRow = (page: Page, tool: string): Locator =>
-  rail(page).locator('[data-cinder-tool-call-row]').filter({ hasText: tool });
+  rail(page).locator('.chat-tool-call-row').filter({ hasText: tool });
 
 /**
  * The status word beside a chat's title, and the tone of the Badge it is drawn as (COR-2438: a
@@ -212,12 +213,12 @@ if (CAPTURING) {
       // The refund chat that was only waiting on a review is not ended by the restart: its review
       // stays waiting and answerable (frame i draws it held back by a plugin instead).
       await page.goto(`/chats/${SAMPLE_WORLD_THREADS.refund}`);
-      const approval = page.locator('[data-approval-decision]');
+      const approval = page.locator('[data-chat-approval-open]');
       await expect(approval.getByRole('button', { name: 'Approve', exact: true })).toBeEnabled();
       await expect(header(page)).not.toContainText('Waiting on you');
       const waiting = transcript(page)
-        .getByText('Waiting on you', { exact: true })
-        .filter({ visible: true });
+        .locator('.chat-tool-call-status')
+        .filter({ hasText: 'Waiting for approval' });
       await expect(waiting).toHaveCount(1);
     });
   });
@@ -251,11 +252,11 @@ test('shows one waiting status in the refund conversation on a phone (COR-2451)'
   await page.clock.setFixedTime(SAMPLE_NOW_MILLISECONDS);
   await resizeAndSettle(page, { width: 320, height: 640 });
   await page.goto(`/chats/${SAMPLE_WORLD_THREADS.refund}`);
-  await expect(page.locator('[data-approval-decision]')).toBeVisible();
+  await expect(page.locator('[data-chat-approval-open]')).toBeVisible();
 
   const status = transcript(page)
-    .getByText('Waiting on you', { exact: true })
-    .filter({ visible: true });
+    .locator('.chat-tool-call-status')
+    .filter({ hasText: 'Waiting for approval', visible: true });
   for (const width of [320, 375]) {
     await resizeAndSettle(page, { width, height: 640 });
     await expect(status).toHaveCount(1);
@@ -274,13 +275,13 @@ if (CAPTURING) {
       page,
     }) => {
       await open(page, `/chats/${SAMPLE_WORLD_THREADS.refund}`);
-      await expect(page.locator('[data-approval-decision]')).toBeVisible();
+      await expect(page.locator('[data-chat-approval-open]')).toBeVisible();
 
       await expectTopBar(page);
       await expect(trail(page).getByRole('button', { name: /^Refund order 4471/ })).toBeVisible();
       const waitingStatus = transcript(page)
-        .getByText('Waiting on you', { exact: true })
-        .filter({ visible: true });
+        .locator('.chat-tool-call-status')
+        .filter({ hasText: 'Waiting for approval' });
       await expect(waitingStatus).toHaveCount(1);
       await expect(waitingStatus).toBeVisible();
 
@@ -320,7 +321,7 @@ if (CAPTURING) {
       page,
     }) => {
       await open(page, `/chats/${SAMPLE_WORLD_THREADS.refund}`);
-      const approval = page.locator('[data-approval-decision]');
+      const approval = page.locator('[data-chat-approval-open]');
       await expect(approval).toBeVisible();
       for (const name of ['Approve', 'Deny']) {
         const button = approval.getByRole('button', { name });
@@ -332,7 +333,7 @@ if (CAPTURING) {
       await expect(page.locator('[data-chat-composer-status="blocked"]')).toContainText(
         'Connect a model provider',
       );
-      await expect(page.locator('.weft-chat-approval__provider-note')).toHaveCount(0);
+      await expect(page.locator('.cinder-approval-card__footnote')).toHaveCount(0);
       // Nothing pretends to be pending: no queued message, no "Sending" line.
       await expect(page.getByText(/^Queued/)).toHaveCount(0);
       await expect(page.getByText(/Sending…|Sending resumes/)).toHaveCount(0);
@@ -704,6 +705,7 @@ if (CAPTURING) {
     }) => {
       await connectProvider(page);
       await openStatesChat(page, request, 'ended-on-tool-call');
+      await expandToolCalls(page);
       await expect(railRow(page, 'Lookup order')).toBeVisible();
 
       await expectTopBar(page);
@@ -1216,3 +1218,59 @@ test.describe('A chat turn of only tool calls and how it ended (COR-2725)', () =
     release();
   });
 });
+
+// The design review's rows that no capture showed (COR-2723 A2, A3, R1). They feed the capture;
+// what they assert of the words is read in-process by the route's design-row tests.
+if (CAPTURING) {
+  test.describe('The review’s missing states (A2, A3, R1)', () => {
+    test('a reversible approval offers why the agent asks, in a disclosure closed until chosen (A2)', async ({
+      page,
+      request,
+    }) => {
+      await connectProvider(page);
+      await openStatesChat(page, request, 'reversible-with-why');
+      const approval = page.locator('[data-chat-approval-open]');
+      await expect(approval).toBeVisible();
+      await expect(approval).not.toContainText("Can't be undone");
+      const why = approval.getByRole('button', { name: /Why the agent wants to do this/ });
+      await expect(why).toHaveAttribute('aria-expanded', 'false');
+      await why.click();
+      await expect(why).toHaveAttribute('aria-expanded', 'true');
+      await captureForDesignReview(page, {
+        route: '/chats/:chat',
+        state: 'reversible approval with why disclosed',
+        source: SOURCE,
+      });
+    });
+
+    test('two approvals waiting in one run read as two cards, each with its own Deny and Approve (A3)', async ({
+      page,
+      request,
+    }) => {
+      await connectProvider(page);
+      await openStatesChat(page, request, 'two-approvals');
+      const approvals = page.locator('[data-chat-approval-open]');
+      await expect(approvals).toHaveCount(2);
+      await expect(approvals.first().getByRole('button', { name: 'Deny' })).toBeVisible();
+      await captureForDesignReview(page, {
+        route: '/chats/:chat',
+        state: 'two approvals waiting in one run',
+        source: SOURCE,
+      });
+    });
+
+    test('a step still running shows its spinner, its place among the steps and how long it has run (R1)', async ({
+      page,
+      request,
+    }) => {
+      await connectProvider(page);
+      await openStatesChat(page, request, 'running-step');
+      await expect(page.locator('.chat-tool-call-timeline').first()).toBeVisible();
+      await captureForDesignReview(page, {
+        route: '/chats/:chat',
+        state: 'a step under way',
+        source: SOURCE,
+      });
+    });
+  });
+}

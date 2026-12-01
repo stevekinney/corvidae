@@ -1006,7 +1006,7 @@ describe('a run that waits on a tool approval', () => {
     // The approval is one flat row with the question it asks, which is the approval's own message
     // here. No run identifier and no policy string reaches the page.
     await waitFor(() =>
-      expect(container.querySelector('[data-approval-decision] h4')?.textContent).toBe(
+      expect(container.querySelector('[data-chat-approval-open] h4')?.textContent).toBe(
         'Refund order-1001?',
       ),
     );
@@ -1018,13 +1018,15 @@ describe('a run that waits on a tool approval', () => {
     try {
       for (const width of [320, 375]) {
         phoneCapture(width);
-        const approval = container.querySelector('[data-approval-decision]')?.textContent ?? '';
+        const approval = container.querySelector('[data-chat-approval-open]')?.textContent ?? '';
         const chrome = container.querySelector('[data-testid="chat-header"]')?.textContent ?? '';
-        const tool = container.querySelector('[data-cinder-tool-call-row]')?.textContent ?? '';
+        const tool = container.querySelector('.chat-tool-call-row')?.textContent ?? '';
         expect(approval).toContain('Refund order-1001?');
         expect(chrome).not.toContain('Waiting on you');
-        expect(tool).toContain('Waiting on you');
-        expect(`${approval}\n${chrome}\n${tool}`.match(/Waiting on you/g)).toHaveLength(1);
+        expect(tool).toContain('Waiting for approval');
+        expect(
+          `${approval}\n${chrome}\n${tool}`.match(/Waiting (?:on you|for approval)/g),
+        ).toHaveLength(1);
       }
     } finally {
       phoneCapture(1024);
@@ -1101,8 +1103,10 @@ describe('a run that waits on a tool approval', () => {
     });
     await sendMessage(container, 'Refund it');
     await until(() => {
-      expect(container.querySelector('[data-approval-decision]')).not.toBeNull();
-      expect(container.textContent?.match(/Waiting on you/g)).toHaveLength(1);
+      expect(container.querySelector('[data-chat-approval-open]')).not.toBeNull();
+      expect(
+        container.querySelector('.chat-tool-call-row')?.textContent?.match(/Waiting for approval/g),
+      ).toHaveLength(1);
       expect(container.querySelector('[data-testid="chat-header"]')?.textContent).not.toContain(
         'Waiting on you',
       );
@@ -1112,7 +1116,7 @@ describe('a run that waits on a tool approval', () => {
     await settle();
     await until(() =>
       expect(
-        container.querySelector('[data-approval-decision]')?.getAttribute('data-cinder-state'),
+        container.querySelector('[data-chat-approval-open]')?.getAttribute('data-cinder-state'),
       ).toBe('expired'),
     );
     expect(container.querySelectorAll('.weft-chat-question')).toHaveLength(0);
@@ -1247,7 +1251,7 @@ describe('a decision made somewhere else', () => {
       agentName: 'assistant',
     });
     await sendMessage(container, 'Refund it');
-    await until(() => expect(container.querySelector('[data-approval-decision]')).not.toBeNull());
+    await until(() => expect(container.querySelector('[data-chat-approval-open]')).not.toBeNull());
     expect(messageReads).toBe(1);
 
     // The poll finds the review gone and the read fails; the next poll reads the thread again.
@@ -1431,18 +1435,22 @@ describe('a decision made somewhere else, while the Bureau’s feed is live', ()
       const box = await loadedComposer(container);
       await fireEvent.input(box, { target: { value: 'Refund it' } });
       await fireEvent.keyDown(box, { key: 'Enter' });
-      await until(() => expect(container.querySelector('[data-approval-decision]')).not.toBeNull());
+      await until(() =>
+        expect(container.querySelector('[data-chat-approval-open]')).not.toBeNull(),
+      );
       await until(() =>
         expect(
-          container.querySelector('[data-approval-decision]')?.getAttribute('data-cinder-state'),
+          container.querySelector('[data-chat-approval-open]')?.getAttribute('data-cinder-state'),
         ).toBe('pending'),
       );
       await until(() =>
-        expect(container.querySelector('[data-cinder-tool-call-row]')).toHaveTextContent(
-          'Waiting on you',
+        expect(container.querySelector('.chat-tool-call-row')).toHaveTextContent(
+          'Waiting for approval',
         ),
       );
-      expect(container.textContent?.match(/Waiting on you/g)).toHaveLength(1);
+      expect(
+        container.querySelector('.chat-tool-call-row')?.textContent?.match(/Waiting for approval/g),
+      ).toHaveLength(1);
       expect(container.querySelector('[data-testid="chat-header"]')?.textContent).not.toContain(
         'Waiting on you',
       );
@@ -1460,11 +1468,11 @@ describe('a decision made somewhere else, while the Bureau’s feed is live', ()
       await until(() => expect(messageReads).toBeGreaterThanOrEqual(2));
       await until(() =>
         expect(
-          container.querySelector('[data-approval-decision]')?.getAttribute('data-cinder-state'),
+          container.querySelector('[data-chat-approval-open]')?.getAttribute('data-cinder-state'),
         ).toBe('expired'),
       );
       await until(() =>
-        expect(container.querySelector('[data-cinder-tool-call-row]')).toHaveTextContent('Expired'),
+        expect(container.querySelector('.chat-tool-call-row')).toHaveTextContent('Expired'),
       );
       expect(container.querySelector('[data-testid="chat-header"]')?.textContent).not.toContain(
         'Waiting on you',
@@ -1517,7 +1525,9 @@ describe('a decision made somewhere else, while the Bureau’s feed is live', ()
       const box = await loadedComposer(container);
       await fireEvent.input(box, { target: { value: 'Refund it' } });
       await fireEvent.keyDown(box, { key: 'Enter' });
-      await until(() => expect(container.querySelector('[data-approval-decision]')).not.toBeNull());
+      await until(() =>
+        expect(container.querySelector('[data-chat-approval-open]')).not.toBeNull(),
+      );
       await until(() => expect(listReads).toBe(1));
       expect(messageReads).toBe(1);
 
@@ -2079,6 +2089,11 @@ describe('the files on a row', () => {
       const frame = container.querySelector('iframe[title="Review workflow revision"]');
       expect(frame?.getAttribute('srcdoc')).toContain('workflow review');
     });
+    // The panel is drawn, not folded away with its steps in a closed group.
+    expect(
+      container.querySelector('iframe[title="Review workflow revision"]')?.closest('[hidden]') ??
+        null,
+    ).toBeNull();
   });
 
   test('mounts the panel a second fixture agent tool names, not only the workflow proposal (COR-2214)', async () => {
@@ -2248,9 +2263,7 @@ describe('the files on a row', () => {
     ]);
 
     await findByText('Done.');
-    expect(container.querySelector('[data-cinder-tool-call-row]')?.textContent).toContain(
-      'Lookup order',
-    );
+    expect(container.querySelector('.chat-tool-call-row')?.textContent).toContain('Lookup order');
   });
 
   test('shows only the files of a message that is only files, with no empty bubble', async () => {
@@ -2298,9 +2311,7 @@ describe('the files on a row', () => {
         container.querySelector('img[src="/bureau/assets/step-image/content"]'),
       ).not.toBeNull(),
     );
-    expect(container.querySelector('[data-cinder-tool-call-row]')?.textContent).toContain(
-      'Lookup order',
-    );
+    expect(container.querySelector('.chat-tool-call-row')?.textContent).toContain('Lookup order');
   });
 
   test('shows an asset a step with tool calls and no text returned, live, and keeps the tool call', async () => {
@@ -2362,9 +2373,7 @@ describe('the files on a row', () => {
         container.querySelector('img[src="/bureau/assets/step-image/content"]'),
       ).not.toBeNull(),
     );
-    expect(container.querySelector('[data-cinder-tool-call-row]')?.textContent).toContain(
-      'Lookup order',
-    );
+    expect(container.querySelector('.chat-tool-call-row')?.textContent).toContain('Lookup order');
   });
 
   /** A session of `seer` whose run announces an image in a reply, then ends as `ending`. */

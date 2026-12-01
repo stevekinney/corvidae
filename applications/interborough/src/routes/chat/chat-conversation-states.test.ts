@@ -188,16 +188,18 @@ describe('a chat whose approval nothing waits on any more', () => {
     expect(await findByText(CHAT_COPY.approval.lapsed)).not.toBeNull();
     expect(queryByRole('button', { name: 'Approve' })).toBeNull();
     expect(queryByRole('button', { name: 'Deny' })).toBeNull();
-    const rows = [...container.querySelectorAll('[data-cinder-tool-call-row]')];
+    const rows = [...container.querySelectorAll('.chat-tool-call-row')];
     expect(rows.some((row) => row.textContent?.includes(CHAT_COPY.tools.noLongerWaiting))).toBe(
       true,
     );
-    // No warning Waiting badge: the row's Badge after the name is the neutral "No longer waiting".
-    const badges = [...container.querySelectorAll('.cinder-tool-call-rail__name > .cinder-badge')];
-    expect(badges.map((badge) => badge.textContent?.trim())).toEqual([
-      CHAT_COPY.tools.noLongerWaiting,
-    ]);
-    expect(badges.map((badge) => badge.getAttribute('data-cinder-variant'))).toEqual(['neutral']);
+    // No Waiting word on the row: it reads Expired, as the approval nobody can answer is.
+    expect(rows.some((row) => row.textContent?.includes('Waiting'))).toBe(false);
+    expect(
+      rows
+        .find((row) => row.textContent?.includes(CHAT_COPY.tools.noLongerWaiting))
+        ?.closest('.chat-tool-call-item')
+        ?.getAttribute('data-cinder-tool-call-status'),
+    ).toBe('expired');
     // Chat is told too, so no reminder rises over the composer for an approval nobody can answer.
     expect(container.querySelector('[data-chat-approval-drawer]')).toBeNull();
   });
@@ -225,7 +227,7 @@ describe('a chat waiting on an approval with no provider connected (19h)', () =>
         container.querySelector('[data-chat-composer-status="blocked"]')?.textContent,
       ).toContain('Connect a model provider'),
     );
-    expect(container.querySelector('.weft-chat-approval__provider-note')).toBeNull();
+    expect(container.querySelector('.cinder-approval-card__footnote')).toBeNull();
     expect(container.textContent).not.toContain('continues once a provider is connected');
   });
 
@@ -234,7 +236,7 @@ describe('a chat waiting on an approval with no provider connected (19h)', () =>
     const { container, findByRole } = mount();
 
     await findByRole('button', { name: 'Approve' });
-    expect(container.querySelector('.weft-chat-approval__provider-note')).toBeNull();
+    expect(container.querySelector('.cinder-approval-card__footnote')).toBeNull();
   });
 });
 
@@ -288,7 +290,7 @@ describe('an approval of an agent a disabled plugin holds back (19k, 20f)', () =
     const { container, findByText } = mount('demo:release-helper');
 
     await findByText(HELD_BY_PLUGIN_REASON);
-    expect(container.querySelector('.weft-chat-approval__provider-note')).toBeNull();
+    expect(container.querySelector('.cinder-approval-card__footnote')).toBeNull();
   });
 });
 
@@ -1205,7 +1207,7 @@ describe('the last turn’s outcome and its recovery commands (COR-2725)', () =>
     expect(container.textContent).not.toContain('Run finished, no reply');
     expect(container.querySelectorAll('.chat-turn-outcome')).toHaveLength(1);
     // The turn reads as its text, its steps, then how it ended.
-    const rail = container.querySelector('[data-tool-group]');
+    const rail = container.querySelector('.chat-tool-call-timeline');
     expect(rail).not.toBeNull();
     expect(
       Boolean(rail!.compareDocumentPosition(outcome!) & Node.DOCUMENT_POSITION_FOLLOWING),

@@ -24,8 +24,8 @@ import { routes } from '../../src/app/routes.ts';
 import { connectProviderWithModels } from './chat-states-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_BASE_URL, E2E_SHOWCASE_URL } from './e2e-constants.ts';
+import { expandToolCalls } from './expand-tool-calls.ts';
 import { expect, goOffline, test } from './fixtures.ts';
-import { tooltipIsOverRow } from './list-edges.ts';
 import { readBoxes } from './read-boxes.ts';
 import { listEngineReviews } from './review-support.ts';
 import {
@@ -105,11 +105,8 @@ async function isCompactPhoneViewport(page: Page): Promise<boolean> {
 
 function blockedRefundApprovalIsReady(): boolean {
   const transcript = document.querySelector<HTMLElement>('.chat-timeline');
-  const approval = document.querySelector<HTMLElement>('[data-approval-decision]');
-  const tool =
-    approval
-      ?.closest<HTMLElement>('.cinder-tool-call-rail__item')
-      ?.querySelector<HTMLElement>('[data-cinder-tool-call-row]') ?? null;
+  const approval = document.querySelector<HTMLElement>('[data-chat-approval-open]');
+  const tool = document.querySelector<HTMLElement>('.chat-tool-call-row');
   const question =
     approval?.querySelector<HTMLElement>(
       '.cinder-approval-card__row-question, .cinder-approval-card__decision-title',
@@ -179,34 +176,21 @@ test('gives every shared-showcase route an address', () => {
 });
 
 /**
- * Focuses the question-waiting tool row and, when the row cuts its name off ("Request human in…"),
- * waits for the tooltip that gives the whole name: the state the design review reads (COR-2725).
+ * Focuses the question-waiting tool row, so the capture reads the state a keyboard reader sees: the
+ * step on Chat's one timeline, whose sentence and tool name wrap rather than cut (COR-2723).
  */
 async function showCutNameTooltip(page: Page): Promise<void> {
-  const row = page
-    .locator('[data-cinder-tool-call-row]')
-    .filter({ hasText: 'Request human input' });
+  await expandToolCalls(page);
+  const row = page.locator('.chat-tool-call-row').filter({ hasText: 'Request human input' });
   await expect(row).toBeVisible();
   await page.mouse.move(0, 0);
-  // Open it again at this size: the capture helper resizes the page between its views, and a
-  // tooltip opened at the earlier size is not guaranteed to have moved by the time it is shot.
+  // Focus it again at this size: the capture helper resizes the page between its views.
   await row.blur();
   await row.focus();
-  const cut = await row
-    .locator('.cinder-tool-call-rail__name-text')
-    .evaluate((name) => name.scrollWidth - name.clientWidth > 1);
-  if (cut) {
-    await expect(
-      page
-        .locator('[role="tooltip"][data-cinder-visible]')
-        .filter({ hasText: 'Request human input' }),
-    ).toBeVisible();
-    // And beside its own row, not where the row was at another width.
-    await expect.poll(() => tooltipIsOverRow(page, row, 'Request human input')).toBe(true);
-  }
+  await expect(row).toBeFocused();
 }
 
-test('/chats/:chat (question waiting): the tool row that cuts its name off shows the whole name in a tooltip', async ({
+test('/chats/:chat (question waiting): the focused tool row keeps its whole name on the timeline', async ({
   page,
 }) => {
   for (const width of widthsFor([1280, 1920], [NIGHTLY_WIDTH])) {
@@ -279,10 +263,13 @@ for (const { name, widths } of SHOWCASE_CASES) {
         name === '/chats/:chat (question waiting)' &&
         (width === 320 || width === 375 || width === 1280)
       ) {
-        const toolRow = page.locator('[data-cinder-tool-call-row]').filter({
+        const toolRow = page.locator('.chat-tool-call-row').filter({
           hasText: 'Request human input',
         });
-        await expect(toolRow).toContainText('Question asked');
+        // A question that was asked and waits on the person says so: waiting for input, with none
+        // of the park's own record on the row.
+        await expect(toolRow).toContainText('Waiting for input');
+        await expect(toolRow).not.toContainText('parked');
         await expect(toolRow).not.toContainText('Signal name');
         const staging = page.getByRole('radio', { name: /^Staging\b/, exact: false });
         await expect(staging).toBeVisible();

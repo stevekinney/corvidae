@@ -57,13 +57,13 @@
     Stack,
     ToolCallPanel,
     VisuallyHidden,
+    type ApprovalOperation,
     type ApprovalResolution,
   } from '@lostgradient/cinder';
   import {
     approvalPlacementShift,
     Chat,
     CHAT_OVERLAY_INSET_START_PROPERTY,
-    ChatNote,
     ChatComposerSettings,
     ChatMessageAssets,
     ChatQuestion,
@@ -72,16 +72,24 @@
     DEFAULT_TURN_LABELS,
     holdApprovalPlacement,
     McpApp,
-    resolveMessageNotes,
     resolveTurnOutcome,
     turnStateOf as turnStateFromOutcome,
+    type ChatApprovalDetails,
     type ChatAvailability,
     type ChatRowContext,
+    type ChatToolApprovalResolution,
     type ChatTurnLabels,
     type ChatTurnState,
     type QuestionKind,
     type MessageNoteInfo,
     type Message,
+    type ToolApprovalAppearance,
+    type ToolCall,
+    type ToolCallHost,
+    type ToolCallHostFacts,
+    type ToolCallPair,
+    type ToolCallPresentation,
+    type ToolResult,
   } from '@lostgradient/chat';
   import { parseStepRowIdentifier } from '@lostgradient/operative/message-identifiers';
   import { ChevronDown, CircleHelp, GitBranch, Workflow } from '@lucide/svelte';
@@ -156,7 +164,6 @@
   import { modelInUse } from './agent-model.ts';
   import { createApprovalPlacement } from './approval-placement.ts';
   import BranchOrigin from './branch-origin.svelte';
-  import ChatApproval from './chat-approval.svelte';
   import { branchPointIds } from './branch-points.ts';
   import { choiceButtons, pickChoice } from '../reviews/choice-buttons.ts';
   import { inboxKey } from '../reviews/review-items.ts';
@@ -183,7 +190,11 @@
   import { chatSessions, openChatSession } from './chat-session-registry.svelte.ts';
   import type { GrantNotLoosened, HumanRequest } from './run-wiring.ts';
   import { decidedKey, SeenReviews } from './decided-elsewhere.ts';
-  import type { DecisionContext } from './approval-decision-words.ts';
+  import {
+    continuesAfterDecision,
+    decidedPlace,
+    type DecisionContext,
+  } from './approval-decision-words.ts';
   import { editForkPoint, lastBranchPoint } from './edit-fork.ts';
   import { composerStatusOf } from './composer-state.ts';
   import { draftTime, forgetChatDraft, readChatDraft, writeChatDraft } from './chat-drafts.ts';
@@ -196,20 +207,28 @@
   import ReplyDetails from './reply-details.svelte';
   import { replyModelLabel, replyModelOf } from './reply-model.ts';
   import { replyStepOf } from './reply-details.ts';
+  import ChatApprovalDeck from './chat-approval-deck.svelte';
   import {
     formatCallDuration,
-    lastTurnStart,
     railCall,
+    lastTurnStart,
     toolGroups,
     approvalLapsed,
     toolDisplayName,
     toolInfoByName,
     type ToolCallEntry,
   } from './tool-activity.ts';
+  import {
+    approvalIrreversible,
+    approvalNaming,
+    approvalReason,
+    describeToolCall,
+    toolCallFacts,
+    withoutNamedFacts,
+  } from './tool-call-host-facts.ts';
   import { stoppedRunIdOf } from './event-notes.ts';
   import { failedStopNoteId, withEndedLine, withStopLine } from './stop-line.ts';
   import { settledStatusWord } from './session-groups.ts';
-  import ToolCalls from './tool-calls.svelte';
   import { lapsedChats } from './lapsed-chats.svelte.ts';
   import SessionTasks from './session-tasks.svelte';
 
@@ -361,6 +380,14 @@
         else forgetDraft();
         return adapter.sendMessage(...input);
       },
+      // The words of a call on Chat's timeline, and what an approval adds to its action: Chat draws
+      // both, and the page says what it knows (COR-2723).
+      describeToolCall: (call: ToolCall, result?: ToolResult) => describeCall(call, result),
+      describeApproval: (call: { id: string; name: string }) => describeAsked(call.id),
+      // A decision sent from the card is bookkept here: the page watches which approvals it
+      // decided itself, and what came of the send.
+      resolveToolApproval: (toolCallId: string, resolution: ApprovalResolution) =>
+        resolveApproval(toolCallId, resolution),
     };
   });
 
@@ -1077,7 +1104,7 @@
     let approvalOwnedFocus = false;
     for (let frame = 0; frame < ARRIVAL_FRAMES; frame += 1) {
       await tick();
-      const row = route?.querySelector<HTMLElement>('[data-approval-decision]');
+      const row = route?.querySelector<HTMLElement>('[data-chat-approval-open]');
       if (row !== null && row !== undefined) {
         // The row is drawn again when its state or deadline arrives with the joined run, which
         // drops the focus it held. Chat then parks the focus on the transcript (its scroller holds
@@ -1295,6 +1322,30 @@
   /** Replaces the latest completed answer through the host-owned Bureau operation. */
   function regenerateAnswer(messageId: string): Promise<void> {
     return session.regenerateAnswer(messageId);
+  }
+
+  /** Where an approval decided in Reviews can be read: its review, in the Done tab. */
+  function reviewHrefOf(callId: string): string | undefined {
+    const reviewId = entriesByCall.get(callId)?.reviewId;
+    return reviewId === undefined
+      ? undefined
+      : router.href(
+          `/reviews?tab=done&review=${encodeURIComponent(inboxKey({ source: 'bureau', id: reviewId }))}`,
+        );
+  }
+
+  /** Ask again on an expired approval of the call. */
+  function askAgainOf(callId: string): void {
+    const entry = entriesByCall.get(callId);
+    if (entry !== undefined) void askAgain(entry);
+  }
+
+  /** Retry this step on a failed call, of the turn it is in. */
+  function retryStepOf(callId: string): void {
+    const group = [...activity.groups.values()].find((candidate) =>
+      candidate.entries.some((entry) => entry.callId === callId),
+    );
+    if (group !== undefined) void retryFailedStep(group.entries, callId);
   }
 
   /** Replays the exact interrupted turn only when its approval deadline has elapsed. */
@@ -1892,6 +1943,187 @@
         .map((entry) => entry.callId),
     ),
   );
+  /** Every call of the transcript as the page reads it, by id: what Chat's one timeline and card are told (COR-2723). */
+  const entriesByCall = $derived(
+    new Map(
+      [...activity.groups.values()].flatMap((group) =>
+        group.entries.map((entry) => [entry.callId, displayEntry(entry)] as const),
+      ),
+    ),
+  );
+  /** The call's sentence on the timeline, in the tense the call is in. */
+  function describeCall(call: ToolCall, result?: ToolResult): ToolCallPresentation {
+    const entry = entriesByCall.get(call.id);
+    return describeToolCall(
+      call,
+      result,
+      entry,
+      toolInfo,
+      entry !== undefined && continuesAfterDecision(entry, decisionContext),
+    );
+  }
+  /** What the page knows of an approval that its action does not carry: whether it can be undone, and why the agent asks. */
+  function describeAsked(callId: string): ChatApprovalDetails | undefined {
+    const disclosure = approvalsByCall.get(callId)?.action as ApprovalDisclosure | undefined;
+    // An action the Bureau marks irreversible and whose arguments name its amount is named on the
+    // primary and its facts listed; any other keeps plain Approve and the input rows.
+    const entry = entriesByCall.get(callId);
+    const irreversible = approvalIrreversible(disclosure?.irreversible, entry);
+    const named = approvalNaming(entry);
+    // The agent's own reason in its arguments is why it asks, when the Bureau recorded none.
+    const why = disclosure?.why ?? (named.facts.length === 0 ? undefined : approvalReason(entry));
+    return {
+      ...(irreversible === undefined ? {} : { irreversible }),
+      ...(why === undefined ? {} : { why }),
+      // The facts a person weighs the action by (Tool, Target, Amount), and, for one that cannot be
+      // undone, its own name on the primary.
+      ...(named.approveLabel === undefined || irreversible !== true
+        ? {}
+        : { approveLabel: named.approveLabel }),
+      ...(named.facts.length === 0 ? {} : { facts: named.facts }),
+    };
+  }
+  /** What the page knows of one call beyond its messages: where the page reads it differently, the clock its time ran on, and where its answer lives. */
+  function factsOf(callId: string): ToolCallHostFacts | undefined {
+    const entry = entriesByCall.get(callId);
+    if (entry === undefined) return undefined;
+    const group =
+      entry.state === 'failed'
+        ? [...activity.groups.values()].find((candidate) =>
+            candidate.entries.some((candidateEntry) => candidateEntry.callId === callId),
+          )
+        : undefined;
+    return toolCallFacts(entry, {
+      decisions: decisionContext,
+      opensPanel:
+        chatToolPanelFor(entry) !== undefined && structuredResultText(entry) !== undefined,
+      startedAt: session.callStarts.get(callId),
+      retryable:
+        group !== undefined && retryMessageForFailedStep(group.entries, callId) !== undefined,
+    });
+  }
+  /** What the page sets on an approval's card: who asked, why nobody can answer it, the grant it offers, and what is true of the connection. */
+  function approvalAppearanceOf(callId: string): ToolApprovalAppearance | undefined {
+    const entry = entriesByCall.get(callId);
+    const asked = approvalsByCall.get(callId);
+    if (entry === undefined && asked === undefined) return undefined;
+    const disclosure = asked?.action as ApprovalDisclosure | undefined;
+    const unavailableReason = agentUnavailable
+      ? CHAT_COPY.approval.unavailable(unavailableName, pluginTitle)
+      : entry?.lapsed === true
+        ? CHAT_COPY.approval.lapsed
+        : undefined;
+    // A decision made on another page while this one was open is a receipt that names the place.
+    const decidedIn = entry === undefined ? undefined : decidedPlace(entry, decisionContext);
+    const decidedInHref = reviewHrefOf(callId);
+    // What the call was given is read in the open, whatever else the action says of the operation.
+    const askedOperation = asked?.action?.operation;
+    const operation = (
+      entry === undefined
+        ? undefined
+        : {
+            ...(askedOperation ?? { kind: 'other' }),
+            // What the card lists as facts (the order, the amount in dollars) and as why is not
+            // also read as raw input.
+            argsPreview: withoutNamedFacts(
+              (askedOperation as { argsPreview?: unknown } | undefined)?.argsPreview ??
+                entry.arguments,
+              describeAsked(callId)?.facts !== undefined,
+            ),
+          }
+    ) as ApprovalOperation | undefined;
+    return {
+      source: agentShown,
+      // The tool's name for a person, in the card's own words ("Allow Update ticket for …").
+      ...(entry?.title === undefined ? {} : { toolLabel: entry.title }),
+      // A reader who may not decide sees no card, whether it waits or was decided.
+      ...(readOnly ? { hidden: true } : {}),
+      ...(operation === undefined ? {} : { operation }),
+      ...(decidedIn === undefined
+        ? {}
+        : { decidedIn, ...(decidedInHref === undefined ? {} : { decidedInHref }) }),
+      ...(asked?.question === undefined ? {} : { question: asked.question }),
+      ...(asked?.requestedAt === undefined ? {} : { requestedAt: asked.requestedAt }),
+      ...(disclosure?.consequence === undefined ? {} : { consequence: disclosure.consequence }),
+      ...(entry?.approvalExpiresAt === undefined
+        ? {}
+        : { expiresAt: new Date(entry.approvalExpiresAt).toISOString() }),
+      ...(unavailableReason === undefined
+        ? {
+            ...(asked?.alwaysAsks === true
+              ? {}
+              : { rememberScope: CHAT_COPY.approval.rememberScope }),
+            ...(connection.unreachable ? { disabledReason: CHAT_COPY.approval.unreachable } : {}),
+            ...(noProvider && availability?.kind !== 'unconfigured'
+              ? { footnote: CHAT_COPY.approval.continuesOnProvider(agentShown) }
+              : {}),
+            ...(deciding || session.streaming ? { resolving: decidingAs ?? 'approve' } : {}),
+          }
+        : { unavailable: true, unavailableReason }),
+    };
+  }
+  /** The page's facts for Chat's timeline and approval cards, and the plugin panel under a finished call. */
+  // The call whose panel is open beside the conversation, with where it falls in its turn. A call
+  // that is gone (the page moved to another chat, or the turn was read again without it) has none.
+  let selectedCallId = $state<string | undefined>();
+  const selectedCall = $derived.by(() => {
+    if (selectedCallId === undefined) return undefined;
+    for (const group of activity.groups.values()) {
+      const index = group.entries.findIndex((entry) => entry.callId === selectedCallId);
+      const entry = group.entries[index];
+      if (entry !== undefined) {
+        const retryMessage = retryMessageForFailedStep(group.entries, entry.callId);
+        return {
+          entry: displayEntry(entry),
+          number: index + 1,
+          total: group.entries.length,
+          retryMessage,
+          retry: () => void retryFailedStep(group.entries, entry.callId),
+        };
+      }
+    }
+    return undefined;
+  });
+  const selectedCallRetry = $derived.by(() => {
+    const selected = selectedCall;
+    if (selected?.retryMessage === undefined) return undefined;
+    return { retryMessage: selected.retryMessage, onRetry: selected.retry };
+  });
+  function inspectCall(callId: string): void {
+    selectedCallId = selectedCallId === callId ? undefined : callId;
+  }
+  // Closing the panel hands focus back to the row that opened it.
+  async function focusCallRow(callId: string): Promise<void> {
+    await tick();
+    for (const row of route?.querySelectorAll<HTMLElement>('[data-cinder-tool-call-row]') ?? []) {
+      if (row.dataset['cinderToolCallRow'] === callId) {
+        row.focus();
+        return;
+      }
+    }
+  }
+  function closeCallPanel(): void {
+    const callId = selectedCallId;
+    selectedCallId = undefined;
+    if (callId !== undefined) void focusCallRow(callId);
+  }
+  const toolCallHost = $derived<ToolCallHost>({
+    facts: factsOf,
+    // A failed call, and a call with a plugin panel, open in the call's panel beside the
+    // conversation; the page keeps the times to the tenth of a second.
+    onInspect: inspectCall,
+    inspectedId: selectedCallId,
+    formatDuration: formatCallDuration,
+    // The page is read by people: no connector slugs, statuses as badges, each fact said once.
+    restrained: true,
+    decisionReview: reviewInDeck,
+    // The time a turn's calls were under way: calls that ran together count once (row 21q).
+    groupDuration: (callIds) =>
+      [...activity.groups.values()].find((group) => group.entries[0]?.callId === callIds[0])
+        ?.durationMilliseconds,
+    approval: approvalAppearanceOf,
+    panel: resultPanel,
+  });
   const parkedOnLapsed = $derived(
     lapsedCalls.size > 0 &&
       !approvalWaits &&
@@ -1945,35 +2177,6 @@
     if (runGoing) return 'running';
     return undefined;
   });
-  // The call whose panel is open, with where it falls in its turn. A call that is gone (the page
-  // moved to another chat, or the turn was read again without it) has no panel.
-  let selectedCallId = $state<string | undefined>();
-  const selectedCall = $derived.by(() => {
-    if (selectedCallId === undefined) return undefined;
-    for (const group of activity.groups.values()) {
-      const index = group.entries.findIndex(
-        (entry) => (displayEntry(entry).railId ?? entry.callId) === selectedCallId,
-      );
-      const entry = group.entries[index];
-      if (entry !== undefined) {
-        const retryMessage = retryMessageForFailedStep(group.entries, entry.callId);
-        return {
-          entry,
-          number: index + 1,
-          total: group.entries.length,
-          retryMessage,
-          retry: () => void retryFailedStep(group.entries, entry.callId),
-        };
-      }
-    }
-    return undefined;
-  });
-  const selectedCallRetry = $derived.by(() => {
-    const selected = selectedCall;
-    if (selected?.retryMessage === undefined) return undefined;
-    return { retryMessage: selected.retryMessage, onRetry: selected.retry };
-  });
-
   $effect(() => {
     // Re-read the canonical review when the pending-review poll changes status or round.
     void pendingReviews.data;
@@ -2074,24 +2277,6 @@
       }
     };
   });
-  function selectCall(callId: string): void {
-    selectedCallId = selectedCallId === callId ? undefined : callId;
-  }
-  // Closing the panel hands focus back to the row that opened it.
-  async function focusCallRow(callId: string): Promise<void> {
-    await tick();
-    for (const row of route?.querySelectorAll<HTMLElement>('[data-cinder-tool-call-row]') ?? []) {
-      if (row.dataset['cinderToolCallRow'] === callId) {
-        row.focus();
-        return;
-      }
-    }
-  }
-  function closeCallPanel(): void {
-    const callId = selectedCallId;
-    selectedCallId = undefined;
-    if (callId !== undefined) void focusCallRow(callId);
-  }
   const callRunning = $derived(
     [...activity.groups.values()].some((group) =>
       group.entries.some((entry) => entry.state === 'running'),
@@ -2423,13 +2608,13 @@
   async function resolveApproval(
     toolCallId: string,
     resolution: ApprovalResolution,
-  ): Promise<void> {
+  ): Promise<ChatToolApprovalResolution | void> {
     deciding = true;
     decidingAs = resolution.decision === 'deny' ? 'deny' : 'approve';
     decidedHere.add(toolCallId);
     ownDecisionUnread = true;
     try {
-      await session.controller.adapter.resolveToolApproval?.(toolCallId, resolution);
+      return await session.controller.adapter.resolveToolApproval?.(toolCallId, resolution);
     } catch {
       // The controller reported it, and the approval is still pending for another try, or nothing
       // waits on it any more and the chat is read again: so is its record, whose activity says
@@ -2439,6 +2624,7 @@
         lapsedChats.add(sessionId);
       }
       void queryClient.invalidateQueries({ queryKey: queryKeys.contexts.detail(sessionId) });
+      return 'pending';
     } finally {
       deciding = false;
       // Whether it took effect or not, the approval is not what `/reviews` last listed, so the
@@ -2490,6 +2676,52 @@
     };
   });
 </script>
+
+{#snippet reviewInDeck(
+  callId: string,
+  commit: (decision: 'approve' | 'deny') => void,
+  disabled: boolean,
+)}
+  <!-- "Review in deck" at the inline end of Chat's approval card, which sends what it confirms. -->
+  {@const entry = entriesByCall.get(callId)}
+  {@const asked = approvalsByCall.get(callId)}
+  {#if entry !== undefined}
+    <ChatApprovalDeck
+      {entry}
+      question={asked?.question ?? ''}
+      source={agentShown}
+      irreversible={(asked?.action as ApprovalDisclosure | undefined)?.irreversible ??
+        entry.tier === 'dangerous'}
+      {commit}
+      {disabled}
+    />
+  {/if}
+{/snippet}
+
+{#snippet resultPanel(pair: ToolCallPair)}
+  <!-- A plugin's panel under the finished call it is placed on, with the page's own callbacks to
+       load the plugin's app and to call its tools. -->
+  {@const entry = entriesByCall.get(pair.call.id)}
+  {@const panel = entry === undefined ? undefined : chatToolPanelFor(entry)}
+  {@const resultText = entry === undefined ? undefined : structuredResultText(entry)}
+  {#if entry !== undefined && panel !== undefined && entry.state === 'done' && resultText !== undefined}
+    {@const loadResource = () => loadPluginApp(panel.plugin, panel.app)}
+    {@const onToolCall = pluginToolCaller(panel.plugin, panel.app)}
+    <McpApp
+      resourceUri={panel.uri}
+      title={panel.title}
+      {loadResource}
+      {onToolCall}
+      hostContext={mcpHostContext}
+      maxHeight={560}
+      toolInput={{ arguments: entry.arguments as Record<string, unknown> }}
+      toolResult={{
+        content: [],
+        structuredContent: resultText,
+      }}
+    />
+  {/if}
+{/snippet}
 
 {#snippet details()}
   {#if context.data?.parentContextId}
@@ -2725,6 +2957,13 @@
           streaming={session.streaming && !choosing}
           trailingAskPending={!session.streaming && session.humanRequests.length > 0}
           lapsedApprovals={lapsedCalls}
+          keepToolCallGroups
+          toolCallOwnContent={(row) => assetsOf(row).length > 0}
+          {toolCallHost}
+          currentPrincipal={context.data?.owner ?? undefined}
+          approvalReceiptHref={reviewHrefOf}
+          {...readOnly ? {} : { onApprovalRequestAgain: askAgainOf }}
+          {...readOnly ? {} : { onRetryStep: retryStepOf }}
           surfaceMode="transparent"
           scrollFadeVisible
           variant="transcript"
@@ -2883,117 +3122,10 @@
             {/if}
           {/snippet}
           {#snippet row({ message }, renderDefault)}
-            {@const group = activity.groups.get(message.id)}
             {@const assets = assetsOf(session.conversation.messages[message.id] ?? message)}
-            {#if group !== undefined}
-              <!-- ToolCalls is never keyed on its entries' states: a remount on each step would drop the
-              focus on the row a person is using and the panel's return target. -->
-              <ToolCalls
-                id={`tools-${message.id}`}
-                entries={group.entries.map(displayEntry)}
-                decided={decisionContext}
-                selectedId={selectedCallId}
-                onSelect={selectCall}
-                {...group.entries.some(
-                  (entry) => retryMessageForFailedStep(group.entries, entry.callId) !== undefined,
-                )
-                  ? { onRetryStep: (callId: string) => void retryFailedStep(group.entries, callId) }
-                  : {}}
-                opensPanel={(entry) =>
-                  chatToolPanelFor(entry) !== undefined &&
-                  structuredResultText(entry) !== undefined}
-                duration={group.durationMilliseconds === undefined
-                  ? undefined
-                  : formatCallDuration(group.durationMilliseconds)}
-              >
-                {#snippet decision(entry)}
-                  {@const asked = approvalsByCall.get(entry.callId)}
-                  {@const askedAction = asked?.action as ApprovalDisclosure | undefined}
-                  {@const expired =
-                    entry.state === 'expired' ||
-                    (entry.approvalExpiresAt !== undefined &&
-                      session.clock.now() >= entry.approvalExpiresAt)}
-                  {#if !readOnly && (entry.decision !== undefined || asked !== undefined)}
-                    {#key `${entry.state}:${entry.approvalExpiresAt ?? ''}`}
-                      <ChatApproval
-                        id={`tools-${message.id}-${entry.callId}`}
-                        {entry}
-                        question={asked?.question ?? ''}
-                        source={agentShown}
-                        unavailableReason={agentUnavailable
-                          ? CHAT_COPY.approval.unavailable(unavailableName, pluginTitle)
-                          : entry.lapsed === true
-                            ? CHAT_COPY.approval.lapsed
-                            : undefined}
-                        providerNote={noProvider && availability?.kind !== 'unconfigured'
-                          ? CHAT_COPY.approval.continuesOnProvider(agentShown)
-                          : undefined}
-                        requestedAt={asked?.requestedAt}
-                        alwaysAsks={asked?.alwaysAsks}
-                        irreversible={askedAction?.irreversible}
-                        consequence={askedAction?.consequence}
-                        why={askedAction?.why}
-                        decidedInHref={entry.reviewId === undefined
-                          ? undefined
-                          : router.href(
-                              `/reviews?tab=done&review=${encodeURIComponent(inboxKey({ source: 'bureau', id: entry.reviewId }))}`,
-                            )}
-                        {...asked?.action?.expiresAt === undefined
-                          ? {}
-                          : { expiresAt: asked.action.expiresAt }}
-                        {...entry.approvalExpiresAt === undefined
-                          ? {}
-                          : { expiresAt: new Date(entry.approvalExpiresAt).toISOString() }}
-                        context={decisionContext}
-                        unreachable={connection.unreachable}
-                        onAskAgain={expired ? () => void askAgain(entry) : undefined}
-                        resolving={deciding || session.streaming
-                          ? (decidingAs ?? 'approve')
-                          : undefined}
-                        onResolve={(resolution) => void resolveApproval(entry.callId, resolution)}
-                      />
-                    {/key}
-                  {/if}
-                {/snippet}
-                {#snippet mcpApp(entry)}
-                  {@const panel = chatToolPanelFor(entry)}
-                  {@const resultText = structuredResultText(entry)}
-                  {#if panel !== undefined && entry.state === 'done' && resultText !== undefined}
-                    {@const loadResource = () => loadPluginApp(panel.plugin, panel.app)}
-                    {@const onToolCall = pluginToolCaller(panel.plugin, panel.app)}
-                    <McpApp
-                      resourceUri={panel.uri}
-                      title={panel.title}
-                      {loadResource}
-                      {onToolCall}
-                      hostContext={mcpHostContext}
-                      maxHeight={560}
-                      toolInput={{ arguments: entry.arguments as Record<string, unknown> }}
-                      toolResult={{
-                        content: [],
-                        structuredContent: resultText,
-                      }}
-                    />
-                  {/if}
-                {/snippet}
-              </ToolCalls>
-              <!-- A group stands in for its rows, so the lines a run left on them are shown with it. -->
-              {#each group.messageIds as rowId (rowId)}
-                {@const held = shown.messages[rowId]}
-                {@const notes = held === undefined ? [] : (resolveMessageNotes(held) ?? [])}
-                {#each notes as note (note.id)}
-                  <ChatNote
-                    {note}
-                    action={note.kind === 'stopped' &&
-                    (note.id === retryNoteId || note.failed === true)
-                      ? noteAction
-                      : undefined}
-                  />
-                {/each}
-              {/each}
-            {:else if !activity.absorbed.has(message.id) && (assets.length === 0 || hasContent(message))}
-              <!-- A message of only files has no bubble to show. A row with no file is Chat's own. A
-               later call of a run of tool rows is shown with the first (`tool-activity.ts`). -->
+            {#if assets.length === 0 || hasContent(message)}
+              <!-- A message of only files has no bubble to show. A row with no file is Chat's own;
+               Chat draws the calls of a turn in one group, with their approvals. -->
               {@render renderDefault()}
             {/if}
             <ChatMessageAssets
@@ -3002,11 +3134,6 @@
               role={message.role === 'user' ? 'user' : 'assistant'}
               labels={CHAT_COPY.assets}
             />
-          {/snippet}
-          {#snippet messagePart(part, renderDefault)}
-            {#if part.type !== 'tool-approval'}
-              {@render renderDefault(part)}
-            {/if}
           {/snippet}
         </Chat>
       </div>

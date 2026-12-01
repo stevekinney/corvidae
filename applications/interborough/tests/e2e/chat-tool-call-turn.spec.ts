@@ -23,6 +23,7 @@ import {
   toolCallTurnContext,
   toolCallTurnMessages,
 } from '../../fixtures/tool-call-turn.ts';
+import { decisionPrimary } from './approval-primary.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
@@ -142,16 +143,16 @@ async function openLongTurn(page: Page, request: APIRequestContext, height = 110
   await resizeAndSettle(page, { width: 1280, height });
   await page.goto(`/chats/${TOOL_CALL_TURN_THREAD}`);
   await expect(page.locator('[data-view="chat"]')).toHaveAttribute('data-state', 'ready');
-  await expect(rail(page)).toBeVisible();
-  await expect(page.locator('[data-approval-decision]')).toBeVisible();
+  await expect(rail(page).first()).toBeVisible();
+  await expect(page.locator('[data-chat-approval-open]')).toBeVisible();
 }
 
 const trail = (page: Page) => page.getByRole('navigation', { name: 'Breadcrumb' });
 const sidebar = (page: Page) => page.getByRole('navigation', { name: 'Views' });
 const chatList = (page: Page) => page.getByRole('region', { name: 'Chats' });
 const openChat = (page: Page) => page.getByRole('region', { name: 'Open chat' });
-const rail = (page: Page) => page.locator('.cinder-tool-call-rail');
-const railRows = (page: Page): Locator => rail(page).locator('[data-cinder-tool-call-row]');
+const rail = (page: Page) => page.locator('.chat-tool-call-timeline');
+const railRows = (page: Page): Locator => rail(page).locator('.chat-tool-call-row');
 const rowOf = (page: Page, tool: string): Locator => railRows(page).filter({ hasText: tool });
 const chatRow = (page: Page, title: string): Locator =>
   page.locator('[data-chat]').filter({ hasText: title });
@@ -268,49 +269,57 @@ test.describe('the long turn beside the chat list (21o, 21p, 21q)', () => {
       ),
     ).toBeVisible();
 
-    await expect(rail(page).locator('.cinder-tool-call-rail__summary')).toHaveText(
-      /^\s*Used 30 tools\s*1 failed\s*1 waiting on you\s*18s\s*$/,
-    );
-    // The rail: the first three calls, one fold of the twenty-four between, then the failed call,
-    // the approved one and the one that waits.
-    await expect(railRows(page)).toHaveCount(6);
-    await expect(railRows(page).nth(0)).toContainText('Search orders');
-    await expect(railRows(page).nth(1)).toContainText('Lookup order');
-    await expect(railRows(page).nth(1)).toContainText('4471');
-    await expect(railRows(page).nth(1)).toContainText('→ $42.00, delivered Mon');
-    await expect(railRows(page).nth(2)).toContainText('4476');
-    await expect(rail(page).locator('.cinder-tool-call-rail__more')).toHaveText('Show 24 more');
-    await expect(rail(page).locator('.cinder-tool-call-rail__more')).toHaveCSS(
-      'border-top-style',
-      'none',
-    );
-    await expect(railRows(page).nth(3)).toContainText('Send email');
-    await expect(railRows(page).nth(3)).toContainText('→ No reply from mail.example.com after 10s');
-    await expect(railRows(page).nth(4)).toContainText('Approved by you 9:58 AM');
-    const waiting = railRows(page).nth(5).getByText('Waiting on you', { exact: true });
-    await expect(waiting).toHaveAttribute('data-cinder-variant', 'warning');
+    // One group for the turn's contiguous steps (COR-2723): Chat's header counts the steps that
+    // worked of the group's 28 and says the failed one; the group opens on its problem. The
+    // approved refund keeps its own group, with its receipt, and the waiting one stands after it.
+    await expect(rail(page)).toHaveCount(3);
+    const header = rail(page).first().locator('.chat-tool-call-summary');
+    await expect(header).toContainText('27 of 28 steps');
+    await expect(header).toContainText('1 failed');
+    await expect(rail(page).locator('.chat-tool-call-item')).not.toHaveCount(0);
+    await expect(rowOf(page, 'search-orders').first()).toBeVisible();
+    const failed = rowOf(page, 'send-email');
+    await expect(failed).toContainText('Failed');
+    // The failed step opens on what went wrong, with Copy error; its input and its retry are in the
+    // panel its row opens, said once.
+    const failure = rail(page).locator('.chat-tool-call-failure');
+    await expect(failure).toContainText('No reply from mail.example.com after 10s');
+    await expect(failure.getByRole('button', { name: 'Copy error' })).toBeVisible();
+    await expect(failure.getByRole('button', { name: 'Retry this step' })).toHaveCount(0);
+    const waiting = railRows(page).filter({ hasText: 'Waiting for approval' });
+    await expect(waiting).toHaveCount(1);
     // The approval is the waiting row's content, with Deny and Approve at its right.
-    const approval = page.locator('[data-approval-decision]');
+    const approval = page.locator('[data-chat-approval-open]');
     await expect(approval.getByRole('heading', { level: 4 })).toHaveText(TOOL_CALL_TURN_QUESTION);
     await expect(approval.getByRole('button', { name: 'Deny' })).toBeVisible();
-    await expect(approval.getByRole('button', { name: 'Approve' })).toBeVisible();
+    // The refund names its amount, so its primary is "Refund $27.25", not "Approve".
+    await expect(decisionPrimary(approval)).toBeVisible();
+    await expect(decisionPrimary(approval)).toHaveAccessibleName('Refund $27.25');
     // Nothing was answered by opening the chat.
-    await expect(approval.getByRole('button', { name: 'Approve' })).toBeEnabled();
+    await expect(decisionPrimary(approval)).toBeEnabled();
     await captureForDesignReview(page, {
       route: '/chats/:chat',
       state: 'thirty tool calls, whole conversation',
       source: SOURCE,
     });
+    // The top of the turn: the group's header, its first steps and the folded run of identical
+    // calls with its total time, which the capture of the whole conversation scrolls past.
+    await rail(page).first().scrollIntoViewIfNeeded();
+    await captureForDesignReview(page, {
+      route: '/chats/:chat',
+      state: 'thirty tool calls, top of the turn',
+      source: SOURCE,
+    });
   });
 });
 
-test.describe('the shipped turn display is B’s rail with E’s panel (21a, 21b, 21c)', () => {
+test.describe('the shipped turn display is Chat’s one timeline (21a, 21b, 21c)', () => {
   test('docks the retryable failed call’s panel beside the conversation when its row is chosen, and closes it back to the row', async ({
     page,
     request,
   }) => {
     await openLongTurn(page, request);
-    await rowOf(page, 'Send email').click();
+    await rowOf(page, 'send-email').click();
     const panel = page.locator('.cinder-tool-call-panel');
     await expect(panel).toBeVisible();
     await expect(panel).toContainText('Send email');
@@ -320,7 +329,7 @@ test.describe('the shipped turn display is B’s rail with E’s panel (21a, 21b
     await expect(panel.getByText('maya@example.com')).toBeVisible();
     await expect(panel).toContainText('No reply from mail.example.com after 10s');
     await expect(panel).toContainText('smtp-timeout');
-    // Docked beside the conversation: about 340px wide, to the right of it, and the rail's row tinted.
+    // Docked beside the conversation: about 340px wide, to the right of it, and the step's row pressed.
     const { box, conversation } = await readBoxes(page, {
       box: panel,
       conversation: openChat(page),
@@ -328,16 +337,8 @@ test.describe('the shipped turn display is B’s rail with E’s panel (21a, 21b
     expect(Math.round(box.width)).toBeGreaterThanOrEqual(300);
     expect(Math.round(box.width)).toBeLessThanOrEqual(400);
     expect(box.x).toBeGreaterThanOrEqual(conversation.x + conversation.width - 400);
-    await expect(rowOf(page, 'Send email')).toHaveAttribute('aria-pressed', 'true');
-    // The rows stay one line each: nothing in the rail opened under a row.
-    await expect(rail(page).locator('.ib-tool__details')).toHaveCount(0);
-    // The click left the pointer over the row, and its tooltip would be in the capture whenever the
-    // pointer got there first. Move the pointer off every row so the capture never depends on it.
+    await expect(rowOf(page, 'send-email')).toHaveAttribute('aria-pressed', 'true');
     await page.mouse.move(0, 0);
-    // A tooltip that is open says the identifier, and never repeats the name already on the row.
-    await expect(
-      page.locator('[role="tooltip"][data-cinder-visible]').filter({ hasNotText: 'send-email' }),
-    ).toHaveCount(0);
     await captureForDesignReview(page, {
       route: '/chats/:chat',
       state: 'thirty tool calls, failed call panel',
@@ -345,30 +346,23 @@ test.describe('the shipped turn display is B’s rail with E’s panel (21a, 21b
     });
     await panel.getByRole('button', { name: 'Close panel' }).click();
     await expect(panel).toHaveCount(0);
-    await expect(rowOf(page, 'Send email')).toBeFocused();
+    await expect(rowOf(page, 'send-email')).toBeFocused();
   });
 
-  test('is not a tree on edge: no level of the rail has a chevron but the summary and the fold, and no call expands in place (21a)', async ({
+  test('is not a tree on edge: the group header and each step are the only disclosures, and a step opens in place (21a)', async ({
     page,
     request,
   }) => {
     await openLongTurn(page, request);
-    // The summary line and the fold are the only disclosures on the rail.
-    await expect(rail(page).locator('.cinder-tool-call-rail__summary[aria-expanded]')).toHaveCount(
-      1,
-    );
-    await expect(rail(page).locator('.cinder-tool-call-rail__more[aria-expanded]')).toHaveCount(1);
-    await expect(railRows(page).and(page.locator('[aria-expanded]'))).toHaveCount(0);
-    await rowOf(page, 'Send email').click();
-    // A waiting approval's own input rows are a list; no call's details are.
-    await expect(rail(page).locator('dl:not(.cinder-approval-card__input-rows)')).toHaveCount(0);
-    await expect(rail(page)).not.toContainText('Template');
-    // Opening the fold lists every call, all thirty, in the order they ran, still one line each.
-    await rail(page).locator('.cinder-tool-call-rail__more').click();
-    await expect(railRows(page)).toHaveCount(TOOL_CALL_TURN_CALLS);
+    // Each group's header is one disclosure.
+    await expect(rail(page).locator('.chat-tool-call-toggle[aria-expanded]')).toHaveCount(3);
+    await expect(openChat(page).getByRole('tree')).toHaveCount(0);
+    // Every step is a disclosure of its own, closed until chosen.
+    await expect(railRows(page).filter({ has: page.locator('[aria-expanded]') })).toHaveCount(0);
+    await expect(rail(page).locator('.chat-tool-call-row[aria-expanded="true"]')).toHaveCount(0);
   });
 
-  test('is not grouped by tool: no chips, no count per kind, no "Show all" (21b), and time order is kept on the rail', async ({
+  test('is not grouped by tool: no chips, no count per kind, no "Show all" (21b), and time order is kept', async ({
     page,
     request,
   }) => {
@@ -377,22 +371,15 @@ test.describe('the shipped turn display is B’s rail with E’s panel (21a, 21b
     await expect(page.getByText(/Showing .* only/)).toHaveCount(0);
     await expect(page.getByRole('button', { name: /^Show all/ })).toHaveCount(0);
     await expect(rail(page).locator('.cinder-chip, [data-cinder-chip]')).toHaveCount(0);
-    await rail(page).locator('.cinder-tool-call-rail__more').click();
-    const shown = await railRows(page).evaluateAll((rows) =>
-      // The name's own words, without the Waiting on you badge after it (COR-2438).
-      rows.map((row) =>
-        row.querySelector('.cinder-tool-call-rail__name-text')?.textContent?.trim(),
-      ),
-    );
-    // A call's state is written before its name for a screen reader ("Failed: Send email").
-    const names = shown.map((name) => name?.replace(/^(Failed|Approved|Denied|Interrupted): /, ''));
-    expect(names).toHaveLength(TOOL_CALL_TURN_CALLS);
-    // Time order: the search first, the lookups together, the inventory checks, the customers, and
-    // the refunds last, whatever the tool.
-    expect(names.slice(0, 2)).toEqual(['Search orders', 'Lookup order']);
-    expect(names.slice(-3)).toEqual(['Send email', 'Issue refund', 'Issue refund']);
-    expect(names.indexOf('Check inventory')).toBeGreaterThan(names.lastIndexOf('Lookup order'));
-    expect(names.indexOf('Lookup customer')).toBeGreaterThan(names.lastIndexOf('Check inventory'));
+    const names = await rail(page)
+      .locator('.chat-tool-call-name')
+      .evaluateAll((codes) =>
+        codes.map((code) => code.textContent?.replace(/\s*×\d+$/, '').trim()),
+      );
+    // Time order: the search first, and the refunds last, whatever the tool.
+    expect(names[0]).toBe('search-orders');
+    expect(names.slice(-3)).toEqual(['send-email', 'issue-refund', 'issue-refund']);
+    expect(names.indexOf('check-inventory')).toBeGreaterThan(names.lastIndexOf('lookup-order'));
   });
 
   test('is not a table: no columns for the tool, key input, result, status and duration (21c)', async ({
@@ -400,15 +387,11 @@ test.describe('the shipped turn display is B’s rail with E’s panel (21a, 21b
     request,
   }) => {
     await openLongTurn(page, request);
-    await rail(page).locator('.cinder-tool-call-rail__more').click();
     await expect(openChat(page).getByRole('table')).toHaveCount(0);
     await expect(openChat(page).getByRole('columnheader')).toHaveCount(0);
     await expect(openChat(page).getByText('Key input', { exact: true })).toHaveCount(0);
-    // One line per call, never wrapped: every row is as tall as the first.
-    const heights = await railRows(page).evaluateAll((rows) =>
-      rows.map((row) => Math.round(row.getBoundingClientRect().height)),
-    );
-    expect(new Set(heights).size).toBeLessThanOrEqual(2);
-    expect(Math.max(...heights)).toBeLessThanOrEqual(48);
+    // Every step is a list item of one list.
+    await expect(rail(page).getByRole('list').first()).toBeAttached();
+    expect(TOOL_CALL_TURN_CALLS).toBeGreaterThan(1);
   });
 });

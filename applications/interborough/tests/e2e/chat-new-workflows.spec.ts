@@ -407,20 +407,24 @@ test.describe('After the agent created it (24k, 24m)', () => {
     await connectProvider(page);
     await openStatesChat(page, request, 'workflow-created');
 
-    const row = page
-      .locator('.cinder-tool-call-rail__row[data-cinder-linked]')
-      .filter({ hasText: 'Create workflow' });
-    await expect(row).toBeVisible();
-    await expect(row).toContainText(CREATED_WORKFLOW.name);
-    await expect(row).toContainText('0.8s');
-    const link = row.getByRole('link', { name: `→ ${CREATED_WORKFLOW.name}` });
+    const item = page
+      .locator('.chat-tool-call-item')
+      .filter({ has: page.getByRole('link', { name: CREATED_WORKFLOW.name }) });
+    await expect(item).toBeVisible();
+    await expect(item).toContainText(CREATED_WORKFLOW.name);
+    // A one-step group says its time once, on its header line, not again on the row.
+    const group = page.locator('.chat-tool-call-timeline').filter({ has: item });
+    await expect(group.locator('.chat-tool-call-toggle')).toContainText('0.8s');
+    await expect(group.getByText('0.8s')).toHaveCount(1);
+    await expect(item).not.toContainText('0.8s');
+    const link = item.getByRole('link', { name: CREATED_WORKFLOW.name });
     await expect(link).toHaveAttribute('href', `/workflows/${CREATED_WORKFLOW.id}`);
     await expect(page.getByRole('region', { name: 'Chat conversation' })).toContainText(
       WORKFLOW_CREATED_REPLY,
     );
-    // A click on the link goes to the page, and a click anywhere else on the row opens the call.
-    await row.locator('.cinder-tool-call-rail__hit').click({ position: { x: 12, y: 8 } });
-    await expect(page.locator('.ib-chat-panel')).toBeVisible();
+    // A click on the row opens the call in place, and a click on the link goes to the page.
+    await item.locator('.chat-tool-call-row').click();
+    await expect(item.locator('.chat-tool-call-row')).toHaveAttribute('aria-expanded', 'true');
     await expect(page).toHaveURL(/\/chats\/sample-chat-workflow-created$/);
     await link.click();
     await expect(page).toHaveURL(new RegExp(`/workflows/${CREATED_WORKFLOW.id}$`));

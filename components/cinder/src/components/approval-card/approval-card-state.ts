@@ -116,7 +116,9 @@ export function describeDecidedAction(
 ): string {
   const target = facts.find((fact) => fact.label.trim().toLowerCase() === 'target')?.value.trim();
   const hasTarget = target !== undefined && target !== '';
-  if (approveLabel === undefined && !hasTarget) return question;
+  // One settled form for every receipt: the action, and its subject when it has one, with no
+  // question mark, since nothing is asked any more.
+  if (approveLabel === undefined && !hasTarget) return question.replace(/[?？]\s*$/u, '').trimEnd();
   const action =
     approveLabel ?? tool.label ?? humanizeIdentifier(tool.name, { casing: 'sentence' });
   return hasTarget ? `${action}, ${target}` : action;

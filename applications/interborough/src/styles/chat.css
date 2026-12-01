@@ -12,8 +12,9 @@
   min-width: 0;
 }
 
-/* The conversation and, when a tool call is opened, its panel docked beside it (from 1280px; below
- * that Cinder opens the panel over the page). */
+/* The conversation and, when a failed call or a call with a plugin panel is opened, its panel docked
+ * beside it (from 1280px; below that Cinder opens the panel over the page). An ordinary step opens
+ * its payload in its row on Chat's own timeline (COR-2723). */
 .ib-chat-frame {
   display: flex;
   gap: var(--cinder-space-3);
@@ -272,12 +273,6 @@
   margin: 0;
 }
 
-.weft-chat-approval__provider-note {
-  margin: var(--cinder-space-2) 0 0;
-  color: var(--cinder-text-muted);
-  font-size: var(--cinder-text-sm);
-}
-
 .weft-chat-question {
   display: flex;
   flex-direction: column;
@@ -319,12 +314,6 @@
   .weft-chat-question__hint {
     display: none;
   }
-}
-
-.weft-chat-approval__actions {
-  display: flex;
-  gap: var(--cinder-space-2);
-  margin-block-start: var(--cinder-space-2);
 }
 
 .weft-chat-tasks {

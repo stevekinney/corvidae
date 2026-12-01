@@ -10,6 +10,7 @@ import type { Page } from '@playwright/test';
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { conversation, deleteChats, newThreadId, runToEnd } from './chat-support.ts';
 import { E2E_BARRIER_URL, E2E_BUREAU_URL } from './e2e-constants.ts';
+import { expandToolCalls } from './expand-tool-calls.ts';
 import { expect, test } from './fixtures.ts';
 import { REMEMBER_APPROVAL_AGENT } from './regeneration-proof-agent.ts';
 
@@ -64,7 +65,7 @@ test.describe('an approval in the chat', () => {
     await resizeAndSettle(page, { width: 1600, height: 900 });
     await page.goto(`/chats/${threadId}`);
 
-    const approval = page.locator('[data-approval-decision]');
+    const approval = page.locator('[data-chat-approval-open]');
     await expect(approval).toBeVisible();
     // Refunds always require per-call approval, so there is no remembered grant.
     for (const name of ['Add note', 'Deny', 'Approve']) {
@@ -78,7 +79,9 @@ test.describe('an approval in the chat', () => {
     // The input is in the open, one pair per line, with no disclosure to open first.
     const input = approval.getByRole('group', { name: 'Input' });
     await expect(input).toBeVisible();
-    await expect(input).toContainText('Order ID');
+    // What the card lists as facts (the order is its Target) is not read again as a raw row.
+    await expect(approval.locator('.cinder-approval-card__facts')).toContainText('Target');
+    await expect(input).not.toContainText('Order ID');
     await expect(approval.getByRole('button', { name: /^Input/ })).toHaveCount(0);
   });
 
@@ -91,7 +94,7 @@ test.describe('an approval in the chat', () => {
     const resumes = recordResumes(page);
     const resolutions = recordResolutions(page);
     await page.goto(`/chats/${threadId}`);
-    const approval = page.locator('[data-approval-decision]');
+    const approval = page.locator('[data-chat-approval-open]');
     const allow = approval.getByRole('checkbox', { name: /^Allow .* for the rest of this chat$/ });
     await expect(allow).toBeEnabled();
 
@@ -123,9 +126,12 @@ test.describe('an approval in the chat', () => {
     const resumes = recordResumes(page);
     await page.goto(`/chats/${threadId}`);
 
-    await page.locator('[data-approval-decision]').getByRole('button', { name: 'Approve' }).click();
+    await page
+      .locator('[data-chat-approval-open]')
+      .getByRole('button', { name: 'Approve' })
+      .click();
 
-    await expect(page.locator('[data-approval-decision]')).toHaveCount(0);
+    await expect(page.locator('[data-chat-approval-open]')).toHaveCount(0);
     expect(resumes).toHaveLength(1);
     expect(resumes[0]?.[0]?.payload).toEqual({ decision: 'approve', decisionSurface: 'chat' });
   });
@@ -139,14 +145,16 @@ test.describe('a denied call', () => {
     const threadId = await waitingSession(request);
     await page.goto(`/chats/${threadId}`);
 
-    await page.locator('[data-approval-decision]').getByRole('button', { name: 'Deny' }).click();
+    await page.locator('[data-chat-approval-open]').getByRole('button', { name: 'Deny' }).click();
 
-    await expect(page.locator('[data-approval-decision]')).toHaveCount(0);
+    await expect(page.locator('[data-chat-approval-open]')).toHaveCount(0);
+    // A denial is no problem that opens its group: a person opens it to read the step.
+    await expandToolCalls(page);
     await expect(
-      conversation(page).locator('.cinder-tool-call-rail__item[data-cinder-status="denied"]'),
+      conversation(page).locator('.chat-tool-call-item[data-cinder-tool-call-status="denied"]'),
     ).toBeVisible();
     await expect(
-      conversation(page).locator('.cinder-tool-call-rail__item[data-cinder-status="failed"]'),
+      conversation(page).locator('.chat-tool-call-item[data-cinder-tool-call-status="failed"]'),
     ).toHaveCount(0);
     await expect(conversation(page).getByText(/failed/i)).toHaveCount(0);
   });
@@ -159,7 +167,7 @@ test.describe('the transcript', () => {
   }) => {
     const threadId = await waitingSession(request);
     await page.goto(`/chats/${threadId}`);
-    await expect(page.locator('[data-approval-decision]')).toBeVisible();
+    await expect(page.locator('[data-chat-approval-open]')).toBeVisible();
 
     const backgrounds = await page.evaluate(() => {
       const paint = (selector: string): string | undefined => {

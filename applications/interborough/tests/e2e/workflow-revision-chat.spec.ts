@@ -2,6 +2,7 @@ import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-set
 import { bureau } from './agent-support.ts';
 import { deleteChats, newThreadId, runToEnd } from './chat-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
+import { expandToolCalls } from './expand-tool-calls.ts';
 import { expect, loggedFailedResponse, test } from './fixtures.ts';
 import { createWorkflowFile, readWorkflow, removeWorkflow } from './workflow-support.ts';
 
@@ -68,7 +69,7 @@ test.describe('workflow revision review in Chat', () => {
     ).toBe(true);
     await expect(
       page
-        .getByRole('region', { name: 'Tool calls' })
+        .locator('.chat-tool-call-timeline')
         .getByRole('listitem')
         .filter({ has: page.locator('iframe[title="Review workflow revision"]') }),
     ).toHaveCount(1);
@@ -378,15 +379,22 @@ test.describe('workflow revision review in Chat', () => {
       `invalid proposal for ${WORKFLOW_ID}`,
     );
     await page.goto(`/chats/${invalidThread}`);
+    await expandToolCalls(page);
     const invalidTool = page
-      .locator('[data-cinder-tool-call-row]')
+      .locator('.chat-tool-call-row')
       .filter({ hasText: /propose/i })
       .first();
     await expect(invalidTool).toBeVisible();
-    // Choosing the row opens what the call was given and answered in its panel.
+    // Choosing the row opens what the call was given and answered in the row itself.
     await invalidTool.click();
-    await expect(page.getByRole('complementary').filter({ hasText: /propose/i })).toContainText(
-      'Expected hash',
+    // The step shows its payload as it is (Input, with the hash it was given, and Output, with why
+    // the proposal is invalid), where the old panel labelled the key "Expected hash".
+    const details = page.locator('.chat-tool-call-details:not([hidden])');
+    await expect(details).toContainText('"expectedHash"');
+    // The reason is drawn inside the Output's JSON, so its quotes are escaped.
+    await expect(details).toContainText('"path": "trigger.kind"');
+    await expect(details).toContainText(
+      '"message": "trigger kind \\"webhook\\" is not registered"',
     );
     await expect(page.locator('iframe[title="Review workflow revision"]')).toHaveCount(0);
     await captureForDesignReview(page, {
@@ -490,16 +498,15 @@ test.describe('workflow revision review in Chat', () => {
     );
     await page.goto(`/chats/${staleThread}`);
     await expect(page.locator('iframe[title="Review workflow revision"]')).toHaveCount(0);
-    // The call is a row of the rail, and choosing it names the tool in its panel.
+    // The call is a step of the timeline, and it names the tool beside its sentence.
+    await expandToolCalls(page);
     await page
-      .locator('[data-cinder-tool-call-row]')
+      .locator('.chat-tool-call-row')
       .filter({ hasText: /propose/i })
       .first()
       .click();
     await expect(
-      page
-        .getByRole('complementary')
-        .getByText('bureau__workflows-propose-update', { exact: true }),
+      page.locator('.chat-tool-call-name').filter({ hasText: 'bureau__workflows-propose-update' }),
     ).toBeVisible();
   });
 

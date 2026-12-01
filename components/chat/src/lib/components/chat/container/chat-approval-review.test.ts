@@ -357,7 +357,7 @@ describe('the box an arriving approval is placed against (COR-2327)', () => {
     const message = document.createElement('article');
     message.setAttribute('data-message-id', 'm1');
     const label = document.createElement('button');
-    label.className = 'cinder-tool-call-rail__row';
+    label.className = 'chat-tool-call-row';
     const card = document.createElement('div');
     message.append(label, card);
     transcript.append(message);
@@ -383,18 +383,18 @@ describe('the box an arriving approval is placed against (COR-2327)', () => {
   });
 
   test('at 320 by 640 the decision row rests whole above the end fade and the reminder is not shown, in the page’s real markup', () => {
-    // Interborough's shape: a rail item holding the row and, in `nested`, the card, no article.
-    // The transcript ends at 476, the header's bottom is 167 and the padding 12 (line 179); the unit
-    // is 300px (row 52, card 243 under a 5px gap), too tall for the 297px between the line and the end.
+    // Chat's shape for a card with calls: a group holding the step's row and, in a slot, the card,
+    // no article. The transcript ends at 476, the header's bottom is 167 and the padding 12 (line
+    // 179); the unit is 300px (row 52, card 243 under a 5px gap), too tall for the 297px between
+    // the line and the end.
     const timeline = document.createElement('div');
     const rail = document.createElement('div');
-    rail.className = 'cinder-tool-call-rail';
     const item = document.createElement('div');
-    item.className = 'cinder-tool-call-rail__item';
+    item.className = 'chat-tool-call-group';
     const label = document.createElement('button');
-    label.className = 'cinder-tool-call-rail__row';
+    label.className = 'chat-tool-call-row';
     const nested = document.createElement('div');
-    nested.className = 'cinder-tool-call-rail__nested';
+    nested.className = 'chat-approval-group-rows';
     const card = document.createElement('div');
     const actionRow = document.createElement('div');
     actionRow.className = 'cinder-approval-card__action-row';
@@ -432,9 +432,9 @@ describe('the box an arriving approval is placed against (COR-2327)', () => {
   test('a trailing deck trigger does not leave the tool row under the header after a phone resize', () => {
     const timeline = document.createElement('div');
     const item = document.createElement('div');
-    item.className = 'cinder-tool-call-rail__item';
+    item.className = 'chat-tool-call-group';
     const label = document.createElement('button');
-    label.className = 'cinder-tool-call-rail__row';
+    label.className = 'chat-tool-call-row';
     const card = document.createElement('div');
     const actions = document.createElement('div');
     actions.className = 'cinder-approval-card__row-actions';
@@ -463,9 +463,9 @@ describe('the box an arriving approval is placed against (COR-2327)', () => {
   test('a trailing deck trigger keeps the full labeled unit at the transcript end when it fits', () => {
     const timeline = document.createElement('div');
     const item = document.createElement('div');
-    item.className = 'cinder-tool-call-rail__item';
+    item.className = 'chat-tool-call-group';
     const label = document.createElement('button');
-    label.className = 'cinder-tool-call-rail__row';
+    label.className = 'chat-tool-call-row';
     const card = document.createElement('div');
     const actions = document.createElement('div');
     actions.className = 'cinder-approval-card__row-actions';
@@ -491,26 +491,24 @@ describe('the box an arriving approval is placed against (COR-2327)', () => {
     timeline.remove();
   });
 
-  test('the labelling row is found in the real Interborough shape: a rail item holding the row and the card, with no message article', () => {
-    // Interborough draws its messages through its own `row` snippet: a ToolCallRail whose item holds
-    // the call's row and, in `.cinder-tool-call-rail__nested`, the approval card. There is no
-    // `article[data-message-id]` around them.
+  test('the labelling row is found in Chat’s group of tool calls: the step’s row and the card, with no message article', () => {
+    // Chat draws a turn's calls as one group: each step's row, and under them the approval card.
+    // There is no `article[data-message-id]` around them.
     const timeline = document.createElement('div');
     timeline.className = 'chat-timeline';
     const wrapper = document.createElement('div');
     const rail = document.createElement('div');
-    rail.className = 'cinder-tool-call-rail';
     const earlierItem = document.createElement('div');
-    earlierItem.className = 'cinder-tool-call-rail__item';
+    earlierItem.className = 'chat-tool-call-group';
     const earlier = document.createElement('button');
-    earlier.className = 'cinder-tool-call-rail__row';
+    earlier.className = 'chat-tool-call-row';
     earlierItem.append(earlier);
     const item = document.createElement('div');
-    item.className = 'cinder-tool-call-rail__item';
+    item.className = 'chat-tool-call-group';
     const label = document.createElement('button');
-    label.className = 'cinder-tool-call-rail__row';
+    label.className = 'chat-tool-call-row';
     const nested = document.createElement('div');
-    nested.className = 'cinder-tool-call-rail__nested';
+    nested.className = 'chat-approval-group-rows';
     const card = document.createElement('div');
     nested.append(card);
     item.append(label, nested);
@@ -532,9 +530,9 @@ describe('the box an arriving approval is placed against (COR-2327)', () => {
     const message = document.createElement('article');
     message.setAttribute('data-message-id', 'm1');
     const earlier = document.createElement('div');
-    earlier.className = 'cinder-tool-call-rail__row';
+    earlier.className = 'chat-tool-call-row';
     const label = document.createElement('button');
-    label.className = 'cinder-tool-call-rail__row';
+    label.className = 'chat-tool-call-row';
     const card = document.createElement('div');
     message.append(earlier, label, card);
     document.body.append(message);
@@ -545,6 +543,28 @@ describe('the box an arriving approval is placed against (COR-2327)', () => {
     // The nearest row before the card labels it, so its top, not the card's, leads the unit.
     expect(approvalUnitBox(card)).toEqual({ top: 159, bottom: 400 });
     message.remove();
+  });
+
+  test('a closed group’s steps take no room, so its header labels the card, not a step it hides', () => {
+    const group = document.createElement('div');
+    group.className = 'chat-tool-call-group';
+    const heading = document.createElement('h3');
+    heading.className = 'chat-tool-call-heading';
+    const list = document.createElement('ol');
+    list.hidden = true;
+    const hiddenRow = document.createElement('button');
+    hiddenRow.className = 'chat-tool-call-row';
+    list.append(hiddenRow);
+    const card = document.createElement('div');
+    group.append(heading, list, card);
+    document.body.append(group);
+    stubBox(heading, 170, 190);
+    // A step in a closed list has no box at all.
+    stubBox(hiddenRow, 0, 0);
+    stubBox(card, 196, 420);
+
+    expect(approvalUnitBox(card)).toEqual({ top: 170, bottom: 420 });
+    group.remove();
   });
 });
 

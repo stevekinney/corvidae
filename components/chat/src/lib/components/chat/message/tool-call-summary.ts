@@ -18,7 +18,8 @@ export type ToolCallRowStatus =
   | 'waiting'
   | 'waiting-input'
   | 'approved'
-  | 'answered';
+  | 'answered'
+  | 'interrupted';
 
 const STATUS_TEXT: Record<ToolCallRowStatus, string> = {
   pending: 'Pending',
@@ -30,6 +31,7 @@ const STATUS_TEXT: Record<ToolCallRowStatus, string> = {
   'waiting-input': 'Waiting for input',
   approved: 'Approved, resuming',
   answered: 'Answered',
+  interrupted: 'Interrupted',
 };
 
 /**
@@ -75,7 +77,8 @@ const ONE_LINE_LIMIT = 80;
  * An approval nobody settled reads `expired` from its deadline on, measured
  * against `now` (COR-2280); a state the host settled wins over the deadline.
  * An approval the person approved reads `approved`, and a question they
- * `answered` reads `answered`, until the run reports what happened next.
+ * `answered` reads `answered`, until the run reports what happened next. `interrupted` is a call
+ * the run that made it stopped before it was answered, which only the host knows (COR-2723).
  */
 export function toolCallRowStatus(
   pair: ToolCallPair,
@@ -326,6 +329,7 @@ function defaultProblemText(count: number, status: ToolCallRowStatus): string {
     'waiting-input': 'waiting for input',
     approved: 'approved, resuming',
     answered: 'answered',
+    interrupted: 'interrupted',
   };
   return `${count} ${phrase[status]}`;
 }

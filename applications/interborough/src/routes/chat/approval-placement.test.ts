@@ -30,13 +30,13 @@ afterEach(() => {
   nodes = [];
 });
 
-/** The 320 by 640 layout: transcript 52 to 487, the rail row 123 to 175 and the card 180 to 425. */
+/** The 320 by 640 layout: transcript 52 to 487, the step's row 123 to 175 and the card 180 to 425. */
 function layout(): { transcript: HTMLElement; card: HTMLElement } {
   const transcript = document.createElement('div');
   const message = document.createElement('article');
   message.setAttribute('data-message-id', 'm1');
   const label = document.createElement('button');
-  label.className = 'cinder-tool-call-rail__row';
+  label.className = 'chat-tool-call-row';
   const card = document.createElement('div');
   message.append(label, card);
   transcript.append(message);

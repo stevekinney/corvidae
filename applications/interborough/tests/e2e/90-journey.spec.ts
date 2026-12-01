@@ -26,6 +26,7 @@ import { addTools, bureau, readAgent, removeAgent } from './agent-support.ts';
 import { conversation, untilChatLoaded } from './chat-support.ts';
 import { E2E_BARRIER_URL, E2E_JOURNEY_URL } from './e2e-constants.ts';
 import { IMAGE_ECHO_AGENT_NAME } from './echo-agent.ts';
+import { expandToolCalls } from './expand-tool-calls.ts';
 import { expect, test } from './fixtures.ts';
 import {
   JOURNEY_AUTHOR_REPLY,
@@ -298,10 +299,11 @@ test('defines an agent in the editor with the workflow tool, and chats with it u
   await send(page, `${JOURNEY_MARKER} Write me a digest that runs on a schedule.`);
 
   await expect(conversation(page).getByText(JOURNEY_AUTHOR_REPLY)).toBeVisible();
-  // The tool rail names the workflow action in words.
+  // The tool timeline names the workflow action in words.
+  await expandToolCalls(page);
   await expect(
     conversation(page)
-      .locator('[data-cinder-tool-call-row]')
+      .locator('.chat-tool-call-row')
       .filter({ hasText: /Create workflow|Workflows create/i })
       .first(),
   ).toBeVisible();

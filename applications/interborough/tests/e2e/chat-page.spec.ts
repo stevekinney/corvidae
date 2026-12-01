@@ -18,6 +18,7 @@ import {
 } from '../../fixtures/sample-now.ts';
 import { SAMPLE_WORLD_THREADS } from '../../fixtures/sample-world-records.ts';
 import { CHAT_COPY } from '../../src/app/copy/chat.ts';
+import { REFUND_DECISIONS, refundPrimary } from './approval-primary.ts';
 import { hideModelPicker, revealSettings } from './chat-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
@@ -60,7 +61,7 @@ async function openRefundChat(page: Page, viewport = { width: 1280, height: 900 
   await resizeAndSettle(page, viewport);
   await page.goto(`/chats/${SAMPLE_WORLD_THREADS.refund}`);
   await expect(page.locator('[data-view="chat"]')).toHaveAttribute('data-state', 'ready');
-  await expect(page.locator('[data-approval-decision]')).toBeVisible();
+  await expect(page.locator('[data-chat-approval-open]')).toBeVisible();
 }
 
 const trail = (page: Page) => page.getByRole('navigation', { name: 'Breadcrumb' });
@@ -79,11 +80,11 @@ test.describe('an open chat on the sample world', () => {
     page,
   }) => {
     await openRefundChat(page);
-    const row = page.locator('[data-approval-decision]');
+    const row = page.locator('[data-chat-approval-open]');
     await expect(row).toBeFocused();
     await expect(row).toBeInViewport();
     // Nothing was answered: the approval is still waiting, with both choices enabled.
-    await expect(row.getByRole('button', { name: 'Approve' })).toBeEnabled();
+    await expect(refundPrimary(row)).toBeEnabled();
     await expect(row.getByRole('button', { name: 'Deny' })).toBeEnabled();
     // Issue refund is set to Always, which asks on every call, so allowing it for the rest of the
     // chat is not offered (decision 86).
@@ -343,7 +344,7 @@ test.describe('an open chat while it loads (17j, 17y)', () => {
     await expect(open.getByRole('button', { name: 'Loading…' })).toBeDisabled();
 
     release();
-    await expect(open.locator('[data-approval-decision]')).toBeVisible();
+    await expect(open.locator('[data-chat-approval-open]')).toBeVisible();
     await expect(open.locator('[data-chat-availability="loading"]')).toHaveCount(0);
   });
 
@@ -502,7 +503,7 @@ test.describe('an open chat while the server does not answer (16y, 18e)', () => 
     await page.clock.setSystemTime(loadedAt);
     await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto(`/chats/${SAMPLE_WORLD_THREADS.refund}`);
-    await expect(page.locator('[data-approval-decision]')).toBeVisible();
+    await expect(page.locator('[data-chat-approval-open]')).toBeVisible();
     // The connection drops as the message goes out, so it is the transport that fails and the row
     // says "Not sent" (the page names a transport failure there, not in an alert of its own).
     await page.route('**/jsonrpc', async (route) => {
@@ -545,14 +546,14 @@ test.describe('an open chat while the server does not answer (16y, 18e)', () => 
         }),
       ),
     ).toBe(1);
-    const approval = page.locator('[data-approval-decision]');
+    const approval = page.locator('[data-chat-approval-open]');
     expect(await opacityOf(approval.getByRole('heading', { level: 4 }))).toBe(1);
 
     // Only controls that change things are inert: aria-disabled, still focusable, each with its
     // reason as its description.
     const reason = 'Approving is off until Interborough is reachable';
     await expect(approval).toContainText(reason);
-    for (const name of ['Deny', 'Approve']) {
+    for (const name of REFUND_DECISIONS) {
       const button = approval.getByRole('button', { name });
       await expect(button).toHaveAttribute('aria-disabled', 'true');
       await expect(button).not.toHaveAttribute('disabled', /.*/);
@@ -587,8 +588,10 @@ test.describe('an open chat while the server does not answer (16y, 18e)', () => 
     await expect(newChat).toHaveAttribute('aria-disabled', 'true');
     await newChat.focus();
     await expect(newChat).toBeFocused();
-    // What changes nothing stays live: the input in the open, a note, the list's search and links.
-    await expect(approval.getByRole('group', { name: 'Input' })).toBeVisible();
+    // What changes nothing stays live: the facts in the open (Tool, Target, Amount), a note, the
+    // list's search and links.
+    await expect(approval.locator('.cinder-approval-card__facts')).toContainText('Amount');
+    await expect(approval.locator('.cinder-approval-card__facts')).toContainText('$42.00');
     await expect(approval.getByRole('button', { name: 'Add note' })).toBeEnabled();
     await expect(page.getByRole('searchbox', { name: 'Search chats' })).toBeEnabled();
     // The shell's banner says the app's one word for asking again (COR-2489).
@@ -631,7 +634,7 @@ test.describe('an open chat whose message send fails while it remains online (17
     });
     await page.goto(`/chats/${SAMPLE_WORLD_THREADS.refund}`);
 
-    const approval = page.locator('[data-approval-decision]');
+    const approval = page.locator('[data-chat-approval-open]');
     await expect(approval).toBeVisible();
     const followUp = 'Also look up order 4398, the same carrier.';
     const composerBox = page.getByRole('textbox', { name: /^Message/ });
@@ -718,7 +721,7 @@ test.describe('an open chat whose approval is answered in Reviews (18i, 18j)', (
     await page.clock.setFixedTime(SAMPLE_NOW);
     await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto(`/chats/${SAMPLE_WORLD_THREADS.refund}`);
-    const waiting = page.locator('[data-approval-decision]');
+    const waiting = page.locator('[data-chat-approval-open]');
     await expect(waiting).toBeVisible();
     const asked = await waiting.getByRole('heading', { level: 4 }).innerText();
     const question = asked.trim();
@@ -882,7 +885,9 @@ test.describe('an open chat whose approval is answered in Reviews (18i, 18j)', (
     // stable across the receipt's initial arrival and the subsequent transcript refresh.
     const decided = page
       .locator('[data-cinder-layout="decision"][data-cinder-state="approved"]')
-      .filter({ hasText: question });
+      // A receipt names what was approved, with the order it was for, not the question it asked
+      // (Approvals A4).
+      .filter({ hasText: '4471' });
     await expect(decided).toBeVisible();
     await expect(decided.locator('.cinder-approval-card__settled-note')).toContainText(
       'Approved by you in Reviews',
@@ -894,22 +899,25 @@ test.describe('an open chat whose approval is answered in Reviews (18i, 18j)', (
     );
     await expect(decided.getByRole('button', { name: 'Deny' })).toHaveCount(0);
     await expect(decided.getByRole('button', { name: 'Approve' })).toHaveCount(0);
-    await expect(page.locator('[data-approval-decision]')).toHaveCount(0);
+    await expect(page.locator('[data-chat-approval-open]')).toHaveCount(0);
     // The receipt is one settled title and status line: no pending tool input or controls remain.
     await expect(
-      decided.getByRole('heading', { name: 'Approved: Refund order 4471 for $42.00?' }),
+      // The settled form: the action and its subject, with no question mark.
+      decided.getByRole('heading', {
+        name: /^Approved: (Refund \$42\.00|Issue refund), order 4471$/,
+      }),
     ).toBeVisible();
     await expect(decided.locator('.cinder-approval-card__settled-row')).toHaveAttribute(
       'data-cinder-tone',
       'success',
     );
-    // The rail row says the same in its own words, as the run the decision continues: from the
-    // moment it is told, the Bureau is starting that run.
+    // The step says the same as the run the decision continues: approved, and resuming, from the
+    // moment it is told, since the Bureau is starting that run.
     await expect(
       conversationArea(page)
-        .locator('.cinder-tool-call-rail__item[data-cinder-status="running"]')
+        .locator('.chat-tool-call-item[data-cinder-tool-call-status="approved"]')
         .filter({ hasText: '4471' }),
-    ).toContainText(/Approved by you in Reviews 10:46 AM, running…/);
+    ).toContainText('Approved, resuming');
     // A polite live region says it once.
     const live = page.getByTestId('chat-decision-announcement');
     await expect(live).toHaveAttribute('aria-live', 'polite');
@@ -957,13 +965,13 @@ test.describe('an open chat whose approval is answered in Reviews (18i, 18j)', (
       page.locator('[data-cinder-layout="decision"][data-cinder-state="approved"]'),
     ).toHaveCount(1);
     await expect(live).toHaveText('Approved in Reviews. Refund order 4471 for $42.00.');
-    // While the continuing run is going the rail row says so in place of the result (18i), and
-    // the chat's status and its row in the list say Running too.
+    // While the continuing run is going the step says approved and resuming in place of the
+    // result (18i), and the chat's status and its row in the list say Running too.
     await expect(
       conversationArea(page)
-        .locator('.cinder-tool-call-rail__item[data-cinder-status="running"]')
+        .locator('.chat-tool-call-item[data-cinder-tool-call-status="approved"]')
         .filter({ hasText: '4471' }),
-    ).toContainText(/Approved by you in Reviews 10:46 AM, running…/);
+    ).toContainText('Approved, resuming');
     await expect(conversationArea(page).getByTestId('chat-header')).toContainText('Running');
     // The transcript rests at the top of the chat, so its first reply is read whole and not from
     // its last line. (The 4472 refund, approved at 10:33 AM, is a chat of its own.)
@@ -1144,7 +1152,8 @@ test.describe('an open chat whose approval was denied with a note (18h)', () => 
 
     const denied = page
       .locator('[data-cinder-layout="decision"][data-cinder-state="denied"]')
-      .filter({ hasText: 'Refund order 4398' });
+      // The receipt names the action and its order, not the question it asked.
+      .filter({ hasText: '4398' });
     await expect(denied).toBeVisible();
     await expect(denied.locator('.cinder-approval-card__settled-note')).toContainText(
       'Denied by you, 10:40 AM',
@@ -1152,11 +1161,11 @@ test.describe('an open chat whose approval was denied with a note (18h)', () => 
     await expect(
       denied.locator('xpath=following-sibling::*[1][contains(@class, "chat-approval-time")]'),
     ).toHaveCount(0);
-    await denied.getByRole('button', { name: 'Details' }).click();
-    await expect(denied.locator('.cinder-approval-card__decision-note')).toContainText(NOTE);
+    // The reason is quoted once, in the receipt's body, with no Details to open first.
+    await expect(denied.locator('.cinder-approval-card__decision-quote')).toContainText(NOTE);
     await expect(
-      conversationArea(page).locator('.cinder-tool-call-rail__item[data-cinder-status="denied"]'),
-    ).toContainText('Denied by you 10:40 AM');
+      conversationArea(page).locator('.chat-tool-call-item[data-cinder-tool-call-status="denied"]'),
+    ).toContainText('Denied');
     await expect(
       conversationArea(page).getByText(
         `You denied this refund and said: “${NOTE}” I haven’t issued it, and I’ll wait for the claim before trying again.`,

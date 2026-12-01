@@ -518,8 +518,8 @@ describe('ApprovalCard decision layout: the retained receipt', () => {
     ).toBe('Approved by Priya Raman in Reviews, 10:46 AM');
   });
 
-  test('a denial is the same pattern in a neutral tone, with its reason in the one disclosure', async () => {
-    const { container, getByRole } = render(ApprovalCard, {
+  test('a denial is the same pattern in a neutral tone, with its reason quoted once in the body', () => {
+    const { container } = render(ApprovalCard, {
       props: decisionCard({
         state: 'denied',
         decidedBy: 'you',
@@ -533,14 +533,21 @@ describe('ApprovalCard decision layout: the retained receipt', () => {
     expect(squash(row?.querySelector('.cinder-approval-card__settled-note')?.textContent)).toBe(
       'Denied by you, 10:40 AM',
     );
-    // The reason is not a second line on the card: it is in the disclosure, with the note's label.
-    expect(container.querySelector('.cinder-approval-card__receipt-quote')).toBeNull();
-    const details = container.querySelector('.cinder-approval-card__receipt-details');
-    expect(details?.hasAttribute('hidden')).toBe(true);
-    await fireEvent.click(getByRole('button', { name: 'Details' }));
-    expect(squash(details?.textContent)).toContain(
-      'Your note Refund it through the original card instead',
-    );
+    // The reason is quoted once, in the body: not behind Details, and not said again there.
+    expect(
+      squash(container.querySelector('.cinder-approval-card__decision-quote')?.textContent),
+    ).toBe('Refund it through the original card instead');
+    expect(
+      container.querySelector('.cinder-approval-card__receipt-details')?.textContent,
+    ).not.toContain('Refund it through');
+    expect(
+      container.querySelector(
+        '.cinder-approval-card__receipt-details .cinder-approval-card__decision-note',
+      ),
+    ).toBeNull();
+    expect(
+      container.textContent?.split('Refund it through the original card instead'),
+    ).toHaveLength(2);
   });
 
   test('approved, denied and expired share one structure and differ only in tone and words', () => {
@@ -686,7 +693,7 @@ describe('ApprovalCard decision layout: the retained receipt', () => {
     expect(getByRole('article', { name: 'Denied: Issue refund, order 4471' })).toBeTruthy();
   });
 
-  test('with neither a named action nor a target, a decided card keeps its question', () => {
+  test('with neither a named action nor a target, a decided card keeps its question, settled: no question mark', () => {
     const { container } = render(ApprovalCard, {
       props: decisionCard({
         state: 'denied',
@@ -699,7 +706,7 @@ describe('ApprovalCard decision layout: the retained receipt', () => {
 
     expect(
       squash(container.querySelector('.cinder-approval-card__decision-title')?.textContent),
-    ).toBe('Denied: Refund order 4471 for $42.00?');
+    ).toBe('Denied: Refund order 4471 for $42.00');
   });
 
   test('an unavailable approval still asks its question, with the state word beside it', () => {

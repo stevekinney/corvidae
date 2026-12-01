@@ -83,7 +83,7 @@ async function askForApproval(container: HTMLElement): Promise<void> {
   const box = await loadedComposer(container);
   await fireEvent.input(box, { target: { value: 'Refund it' } });
   await fireEvent.keyDown(box, { key: 'Enter' });
-  await waitFor(() => expect(container.querySelector('[data-approval-decision]')).not.toBeNull());
+  await waitFor(() => expect(container.querySelector('[data-chat-approval-open]')).not.toBeNull());
 }
 
 describe('an approval in the chat', () => {
@@ -97,8 +97,14 @@ describe('an approval in the chat', () => {
 
     await askForApproval(container);
 
-    expect(container.querySelectorAll('[data-approval-decision]')).toHaveLength(1);
-    expect(await findByRole('group', { name: 'Input' })).not.toBeNull();
+    expect(container.querySelectorAll('[data-chat-approval-open]')).toHaveLength(1);
+    // What the call was given is its facts (Tool and Amount in dollars), not raw keys.
+    const facts = container.querySelector('.cinder-approval-card__facts');
+    expect(facts?.textContent).toContain('Amount');
+    expect(facts?.textContent).toContain('$42.00');
+    expect(container.querySelector('[data-chat-approval-open]')?.textContent).not.toContain(
+      'Cents',
+    );
     for (const name of ['Add note', 'Deny', 'Approve']) {
       expect(await findByRole('button', { name: new RegExp(`^${name}`) })).not.toBeNull();
     }
@@ -132,7 +138,7 @@ describe('an approval in the chat', () => {
 
     const heading = await findByRole('heading', { name: /\?$/, level: 4 });
     expect(heading.textContent?.trim()).toBe('Run Issue refund with cents 4200?');
-    expect(container.querySelector('[data-approval-decision]')?.textContent).not.toContain(
+    expect(container.querySelector('[data-chat-approval-open]')?.textContent).not.toContain(
       'requires approval',
     );
     expect(queryByRole('checkbox', { name: /for the rest of this chat$/ })).toBeNull();
@@ -235,18 +241,19 @@ describe('an approval in the chat', () => {
     });
   });
 
-  test('shows what the call was given in the open, as the rows of the Input group', async () => {
+  test('shows what the call was given in the open, as its facts: the amount in dollars, never the raw cents', async () => {
     restore = bureau(
       { 'bureau.contexts.get': () => CONTEXT, 'bureau.reviews.list': () => ({ reviews: [] }) },
       approvalRun,
     ).restore;
     landAt('/chats/session-1');
-    const { container, findByRole, queryByRole } = mount();
+    const { container, queryByRole } = mount();
     await askForApproval(container);
-    const input = await findByRole('group', { name: 'Input' });
+    const facts = container.querySelector('.cinder-approval-card__facts');
 
-    expect(input.closest('[data-approval-decision]')).not.toBeNull();
-    expect(input.textContent).toContain('4200');
+    expect(facts?.closest('[data-chat-approval-open]')).not.toBeNull();
+    expect(facts?.textContent).toContain('$42.00');
+    expect(facts?.textContent).not.toContain('4200');
     // A short input has no disclosure and no Show all.
     expect(queryByRole('button', { name: /^Input/ })).toBeNull();
     expect(queryByRole('button', { name: /^Show all/ })).toBeNull();
@@ -366,10 +373,12 @@ describe('an approval raised after the person answered a question', () => {
     await waitFor(() => expect(container.textContent).toContain('Which environment?'));
     await fireEvent.input(box, { target: { value: 'staging' } });
     await fireEvent.keyDown(box, { key: 'Enter' });
-    await waitFor(() => expect(container.querySelector('[data-approval-decision]')).not.toBeNull());
+    await waitFor(() =>
+      expect(container.querySelector('[data-chat-approval-open]')).not.toBeNull(),
+    );
 
     const approve = [
-      ...(container.querySelector('[data-approval-decision]')?.querySelectorAll('button') ?? []),
+      ...(container.querySelector('[data-chat-approval-open]')?.querySelectorAll('button') ?? []),
     ].find((button) => button.textContent?.trim() === 'Approve');
     if (approve === undefined) throw new Error('The approval has no Approve.');
     await fireEvent.click(approve);
@@ -417,13 +426,13 @@ describe('an approval while Interborough cannot be reached (design rows 16y, 16z
         const reason = document.getElementById(button.getAttribute('aria-describedby') ?? '');
         expect(reason?.textContent).toContain(CHAT_COPY.approval.unreachable);
       }
-      expect(container.querySelector('[data-approval-decision]')?.textContent).toContain(
+      expect(container.querySelector('[data-chat-approval-open]')?.textContent).toContain(
         CHAT_COPY.approval.unreachable,
       );
       // What does not change anything stays available, and nothing is dimmed.
-      const input = await findByRole('group', { name: 'Input' });
+      const facts = container.querySelector('.cinder-approval-card__facts');
       const note = await findByRole('button', { name: 'Add note' });
-      expect(input.textContent).toContain('4200');
+      expect(facts?.textContent).toContain('$42.00');
       expect(note.hasAttribute('aria-disabled')).toBe(false);
       expect(container.querySelector('[style*="opacity"]')).toBeNull();
     } finally {

@@ -50,8 +50,8 @@ test('joins a run that finishes without asking, and leaves focus where the perso
   } as never);
 
   expect(await findByText(/Order 4471 is \$42\.00\./)).not.toBeNull();
-  expect(container.querySelector('[data-approval-decision]')).toBeNull();
-  expect(document.activeElement?.closest('[data-approval-decision]') ?? null).toBeNull();
+  expect(container.querySelector('[data-chat-approval-open]')).toBeNull();
+  expect(document.activeElement?.closest('[data-chat-approval-open]') ?? null).toBeNull();
 });
 
 test('a revoked shared projection replaces the read-only chat with its retry state and refreshes route access', async () => {

@@ -71,9 +71,10 @@
     display: none;
   }
 
-  /* The Callout is its own inline-size container: under 30rem the button reads Review, so the
-     words and the button fit one row. */
-  @container (inline-size < 30rem) {
+  /* The Callout is its own inline-size container: only under 20rem (a 320px phone's column) does
+     the button read Review, so the words and the button fit one row; a 375 phone and wider read
+     Review approval, as the row says. */
+  @container (inline-size < 20rem) {
     .chat-approval-drawer-action-full {
       display: none;
     }

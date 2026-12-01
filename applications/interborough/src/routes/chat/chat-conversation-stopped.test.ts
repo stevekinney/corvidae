@@ -256,7 +256,7 @@ describe('a chat whose run failed on a call', () => {
     expect(line.textContent?.toLowerCase()).not.toContain('nothing was changed');
     await waitFor(() =>
       expect(
-        container.querySelector('.cinder-tool-call-rail__item[data-cinder-status="interrupted"]')
+        container.querySelector('.chat-tool-call-item[data-cinder-tool-call-status="interrupted"]')
           ?.textContent,
       ).toContain('Interrupted, may have run'),
     );
@@ -304,7 +304,7 @@ describe('a chat whose run failed on a call', () => {
     expect(line.textContent).toContain('Issue refund didn’t finish and nothing was changed.');
     await waitFor(() =>
       expect(
-        container.querySelector('.cinder-tool-call-rail__item[data-cinder-status="interrupted"]')
+        container.querySelector('.chat-tool-call-item[data-cinder-tool-call-status="interrupted"]')
           ?.textContent,
       ).toContain('Interrupted, didn’t finish'),
     );
@@ -330,7 +330,7 @@ describe('a chat whose run failed on a call', () => {
     const line = await findByText(/The reply stopped while Issue refund was running/);
     expect(line.textContent).toContain('Issue refund may have run.');
     expect(
-      container.querySelectorAll('.cinder-tool-call-rail__item[data-cinder-status="interrupted"]')
+      container.querySelectorAll('.chat-tool-call-item[data-cinder-tool-call-status="interrupted"]')
         .length,
     ).toBe(1);
     const labels = [...container.querySelectorAll('button')].map((button) =>

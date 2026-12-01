@@ -147,6 +147,7 @@ export const DEFAULT_TURN_LABELS: ChatTurnLabels = {
       'waiting-input': 'Waiting for input',
       approved: 'Approved, resuming',
       answered: 'Answered',
+      interrupted: 'Interrupted',
     };
     return labels[status];
   },
@@ -161,6 +162,7 @@ export const DEFAULT_TURN_LABELS: ChatTurnLabels = {
       'waiting-input': 'waiting for input',
       approved: 'approved, resuming',
       answered: 'answered',
+      interrupted: 'interrupted',
     };
     return `${count} ${labels[status]}`;
   },

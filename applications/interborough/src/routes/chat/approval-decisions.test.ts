@@ -6,7 +6,7 @@
 import type { ConversationHistory } from '@lostgradient/chat';
 import { describe, expect, test } from 'bun:test';
 
-import { decidedByLabel, decidedLine } from './approval-decision-words.ts';
+import { decidedLine } from './approval-decision-words.ts';
 import {
   APPROVAL_DECISION_METADATA_KEY,
   railCall,
@@ -201,12 +201,11 @@ describe('a call whose approval a person decided', () => {
 
   test('names a decider that is not the chat’s person', () => {
     const entry = entryDecided({ ...APPROVED, decidedBy: 'api-key:ci' });
-    expect(decidedByLabel(entry.decision!, 'anonymous:local')).toBe('api-key:ci');
-    // A chat that has no owner of record names the principal too, since "you" would be a guess.
-    expect(decidedByLabel(entry.decision!, null)).toBe('api-key:ci');
     expect(decidedLine(entry, { owner: 'anonymous:local', zone: 'America/Chicago' })).toContain(
       'by api-key:ci',
     );
+    // A chat that has no owner of record names the principal too, since "you" would be a guess.
+    expect(decidedLine(entry, { owner: null, zone: 'America/Chicago' })).toContain('by api-key:ci');
   });
 
   test('says Reviews after a reload when the Bureau recorded the decision there (COR-2292)', () => {
