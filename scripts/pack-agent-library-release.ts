@@ -242,6 +242,20 @@ function moduleReferences(file: ts.SourceFile): ts.StringLiteralLike[] {
         throw new Error(`Nonliteral dynamic import in ${file.fileName}`);
       }
     }
+    // `new URL('./module.ts', import.meta.url)` names a module the package loads by path, such as
+    // the in-isolate files the workerd-testing runner hands to a bundler. Ship it and rewrite it
+    // like an import.
+    if (
+      ts.isNewExpression(node) &&
+      ts.isIdentifier(node.expression) &&
+      node.expression.text === 'URL' &&
+      node.arguments?.[1]?.getText() === 'import.meta.url'
+    ) {
+      const reference = node.arguments[0];
+      if (reference && ts.isStringLiteralLike(reference) && reference.text.startsWith('.')) {
+        result.push(reference);
+      }
+    }
     if (target && ts.isStringLiteralLike(target)) result.push(target);
     ts.forEachChild(node, visit);
   }

@@ -48,6 +48,7 @@ export const environmentBoundaries = [
       'packages/weft/scripts/benchmarks/environment-configuration.ts',
       'packages/weft/src/core/realm/node-runtime-test-environment.ts',
       'packages/velveteen/tests/environment-configuration.ts',
+      'testing/workerd/src/fixtures/environment-configuration.ts',
     ]),
   },
 ] satisfies readonly {

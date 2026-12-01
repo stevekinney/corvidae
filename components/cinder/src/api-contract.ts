@@ -183,6 +183,7 @@ export const CONTRACT: Record<string, ComponentContract> = {
       variant: { optional: true, type_kind: 'TSTypeReference', default: L('soft') },
       size: { optional: true, type_kind: 'TSTypeReference', default: L('md') },
       fullWidth: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
+      touchFace: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
       loading: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
       loadingStatus: { optional: true, type_kind: 'TSStringKeyword', default: NO_DEFAULT },
       loadingWidth: { optional: true, type_kind: 'TSUnionType', default: L('hold') },

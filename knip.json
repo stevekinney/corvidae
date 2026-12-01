@@ -509,6 +509,13 @@
         "**/*.slow.test.ts",
         "src/fixture-worker.ts",
         "src/fixtures/runtime-modules-worker.ts",
+        "src/fixtures/*.workerd-suite.ts",
+        "src/fixtures/*.workerd-host.ts",
+        "src/fixtures/counter-durable-object.ts",
+        "src/fixtures/fixture-dependency-substitute.ts",
+        "src/fixtures/environment-configuration.ts",
+        "src/in-isolate/bun-test-standin.ts!",
+        "src/in-isolate/runner-durable-object.ts!",
         "scripts/test-consumer.ts!"
       ],
       "project": ["src/**/*.ts!", "!src/**/*.test.ts!", "scripts/**/*.ts"]
