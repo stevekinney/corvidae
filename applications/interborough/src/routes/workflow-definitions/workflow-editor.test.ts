@@ -585,12 +585,22 @@ describe('an invalid file', () => {
     );
     // The comma is missing at the end of line 3; the parser stops at line 4.
     expect(footer(container)).toBe(WORKFLOW_COPY.builder.json.fixLine(3));
+    // The editor offers no Format, and marks the text Invalid JSON.
+    expect((getByRole('button', { name: 'Format' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(getByRole('button', { name: 'Invalid JSON' })).not.toBeNull();
 
     const save = getByRole('button', { name: EDITOR.saveAction }) as HTMLButtonElement;
     expect(save.disabled).toBe(false);
     await fireEvent.click(save);
     expect(stub?.callsTo('bureau.workflows.update')).toEqual([]);
     expect(footer(container)).toBe(WORKFLOW_COPY.builder.json.fixLine(3));
+    // Save takes the person to the line to fix, and the editor says at that line what is wrong.
+    expect(container.querySelector('.cinder-json-editor')?.contains(document.activeElement)).toBe(
+      true,
+    );
+    expect(container.querySelector('.cinder-json-editor__problem')?.textContent).toBe(
+      'Missing comma at the end of this line. The parser stopped at line 4.',
+    );
   });
 
   test('can be fixed and saved, and then shows no problem', async () => {
