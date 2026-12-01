@@ -11,6 +11,7 @@
  * it measured, so a failure names the numbers instead of loosening them.
  */
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test, type Page } from '@playwright/test';
 
 import { fixtureRoute } from './layout-fixture.ts';
@@ -27,7 +28,7 @@ type StripMeasure = {
 };
 
 async function openCompact(page: Page, width: number): Promise<void> {
-  await page.setViewportSize({ width, height: 800 });
+  await resizeAndSettle(page, { width, height: 800 });
   await page.goto(`${fixtureRoute('segmented-control')}&compact=1`, { waitUntil: 'load' });
   await page.getByTestId('compact-column').waitFor({ state: 'visible' });
 }
