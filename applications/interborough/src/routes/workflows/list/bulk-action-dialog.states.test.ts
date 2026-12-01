@@ -125,6 +125,7 @@ describe('the footer is present in every phase', () => {
     await waitFor(() => {
       expect(view.getByText(/keeps running on the server/)).not.toBeNull();
     });
+    expect(view.getByRole('progressbar')).not.toBeNull();
     expect(footerCount()).toBe(1);
     expect(footerNames()).toEqual(['Cancel', 'Signal 47 workflows']);
     expect(
