@@ -8,7 +8,7 @@ export type DrawerSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
  * height, 90% of the viewport.
  */
 export type DrawerDetent = 'peek' | 'medium' | 'large';
-export type DrawerProps = {
+type DrawerComponentProps = {
   /** Whether the drawer is open. Bindable via `bind:open`. */
   open?: boolean;
   /**
@@ -38,13 +38,8 @@ export type DrawerProps = {
    * @default true
    */
   modal?: boolean;
-  /**
-   * Accessible name for the drawer. Required for screen-reader labelling.
-   * Rendered as a visible `<h2>` in the default header. When a custom
-   * `header` snippet is provided without `ariaLabelledby`, this text is
-   * rendered in a visually-hidden `<h2>` as the accessible name fallback.
-   */
-  title: string;
+  /** Plain text for a snippet title. Names the drawer and is shown in the hidden heading and sheet peek bar. */
+  titleText?: string;
   /** Additional class names merged with `.cinder-drawer`. */
   class?: string;
   /**
@@ -116,15 +111,33 @@ export type DrawerProps = {
    * the exit transition plays before the instance is destroyed.
    */
   onExitComplete?: () => void;
-} & Omit<
-  HTMLDialogAttributes,
-  | 'open'
-  | 'class'
-  | 'children'
-  | 'aria-labelledby'
-  | 'aria-modal'
-  | 'role'
-  | 'onclose'
-  | 'oncancel'
-  | 'onclick'
->;
+};
+
+/** JSON-expressible component props. The runtime also accepts a title snippet. */
+export type DrawerSchemaProps = DrawerComponentProps & {
+  /** Title rendered in the default heading. In Svelte, a title snippet must emit phrasing content and requires `titleText`. */
+  title: string;
+};
+
+export type DrawerProps = DrawerComponentProps &
+  (
+    | { title: string }
+    | {
+        /** Title rendered in the default heading. The snippet must emit phrasing content. */
+        title: Snippet;
+        titleText: string;
+      }
+  ) &
+  Omit<
+    HTMLDialogAttributes,
+    | 'open'
+    | 'class'
+    | 'title'
+    | 'children'
+    | 'aria-labelledby'
+    | 'aria-modal'
+    | 'role'
+    | 'onclose'
+    | 'oncancel'
+    | 'onclick'
+  >;
