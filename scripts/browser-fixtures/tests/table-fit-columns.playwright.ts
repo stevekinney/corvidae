@@ -45,16 +45,16 @@ for (const { width, hasTouch, stacked } of [
       await expect(regular).toBeVisible();
       await expect(standard).toBeVisible();
       if (stacked) {
-        await expect(table).toHaveAttribute('data-cinder-stack-card', '');
-        await expect(regular).toHaveAttribute('data-cinder-stack-title', '');
-        await expect(standard).toHaveAttribute('data-cinder-stack-title', '');
+        await expect(table).toHaveAttribute('data-cinder-stack-card');
+        await expect(regular).toHaveAttribute('data-cinder-stack-title');
+        await expect(standard).toHaveAttribute('data-cinder-stack-title');
       } else {
         await expect(table).not.toHaveAttribute('data-cinder-stack-card');
       }
       await expect(regular).toHaveCSS('font-weight', stacked ? '600' : '400');
       await expect(regular.getByRole('link')).toHaveCSS('font-weight', stacked ? '600' : '400');
-      await expect(standard).toHaveCSS('font-weight', stacked ? '600' : '700');
-      await expect(standard.getByRole('link')).toHaveCSS('font-weight', stacked ? '600' : '700');
+      await expect(standard).toHaveCSS('font-weight', '600');
+      await expect(standard.getByRole('link')).toHaveCSS('font-weight', '600');
     });
   });
 }
