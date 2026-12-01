@@ -249,6 +249,19 @@
   gap: var(--cinder-space-5) var(--cinder-space-6);
 }
 
+/* Steps and the schema table have the same border and row padding. The step number
+ * and its gap take 10px more than the schema fold slot and its gap. */
+.ib-workflow__schemas .cinder-schema-view__field {
+  margin-inline-start: var(--cinder-space-2-5);
+}
+
+@container (max-inline-size: 30rem) {
+  /* SchemaView aligns the stacked description with the field name. */
+  .ib-workflow__schemas .cinder-schema-view__about {
+    margin-inline-start: var(--cinder-space-2-5);
+  }
+}
+
 @media (max-width: 640px) {
   .ib-workflow__schemas {
     grid-template-columns: minmax(0, 1fr);
