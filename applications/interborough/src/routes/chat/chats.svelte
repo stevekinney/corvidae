@@ -584,7 +584,7 @@
     onSelectConversation={context.open}
     groupBy={rowGroup}
     formatTime={rowTime}
-    showAgent={wide}
+    agentVisible={wide}
     titleLines={phone.current ? 2 : 1}
     status={listState === 'loading' ? 'loading' : listState === 'failed' ? 'failed' : 'ready'}
     loadingLabel={CHAT_COPY.loadingSessions}

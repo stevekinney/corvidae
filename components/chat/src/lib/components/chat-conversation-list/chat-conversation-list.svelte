@@ -31,7 +31,7 @@
     order = 'recent',
     groupBy,
     formatTime,
-    showAgent,
+    agentVisible,
     titleLines,
     status,
     loadingLabel,
@@ -136,7 +136,7 @@
       {endOfListMessage}
       {groupBy}
       {formatTime}
-      {showAgent}
+      {agentVisible}
       {titleLines}
       {status}
       {loadingLabel}

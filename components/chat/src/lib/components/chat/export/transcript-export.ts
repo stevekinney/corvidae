@@ -42,7 +42,9 @@ export const DEFAULT_TRANSCRIPT_EXPORT_LABELS: TranscriptExportLabels = {
 /** The sections of the export: what each message the person sent or the agent replied with said. */
 function sectionsOf(conversation: ConversationHistory, labels: TranscriptExportLabels): string[] {
   return conversation.ids.flatMap((id) => {
-    const message = conversation.messages[id];
+    const message = Object.hasOwn(conversation.messages, id)
+      ? conversation.messages[id]
+      : undefined;
     if (message === undefined || message.hidden) return [];
     const speaker =
       message.role === 'user'

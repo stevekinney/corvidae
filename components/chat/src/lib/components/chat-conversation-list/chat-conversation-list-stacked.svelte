@@ -20,8 +20,8 @@
   import type { ChatConversationListProps } from './chat-conversation-list.types.ts';
   import type { ConversationSummary } from './conversation-summary.ts';
 
-  type Props = Pick<
-    ChatConversationListProps,
+  /** The list's own props as the parent hands them on, each of which may be passed as `undefined`. */
+  type StackedKey =
     | 'activeConversationId'
     | 'ariaLabel'
     | 'emptyText'
@@ -34,14 +34,16 @@
     | 'endOfListMessage'
     | 'groupBy'
     | 'formatTime'
-    | 'showAgent'
+    | 'agentVisible'
     | 'titleLines'
     | 'status'
     | 'loadingLabel'
     | 'failure'
     | 'empty'
-    | 'entry'
-  > & { conversations: readonly ConversationSummary[] };
+    | 'entry';
+  type Props = { [Key in StackedKey]?: ChatConversationListProps[Key] | undefined } & {
+    conversations: readonly ConversationSummary[];
+  };
 
   let {
     conversations,
@@ -57,7 +59,7 @@
     endOfListMessage,
     groupBy,
     formatTime,
-    showAgent = false,
+    agentVisible = false,
     titleLines = 1,
     status = 'ready',
     loadingLabel = 'Loading conversations',
@@ -155,7 +157,7 @@
               {/if}
             {/snippet}
             {#snippet meta()}
-              {#if showAgent && agent !== undefined}<span
+              {#if agentVisible && agent !== undefined}<span
                   class="cinder-chat-conversation-list__agent-name">{`${agent}, `}</span
                 >{/if}{text}
             {/snippet}

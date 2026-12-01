@@ -75,7 +75,7 @@ export type ChatConversationListProps = Omit<HTMLAttributes<HTMLElement>, 'class
   /** The time a row shows at the end of its first line, as the person reads it; `undefined` shows none. `stacked` only. */
   formatTime?: (summary: ConversationSummary) => string | undefined;
   /** Whether line two names the agent before the latest message, as a list dragged wide does. Default `false`. `stacked` only. */
-  showAgent?: boolean;
+  agentVisible?: boolean;
   /** How many lines a row's title may take. Default `1`. `stacked` only. */
   titleLines?: 1 | 2;
   /**

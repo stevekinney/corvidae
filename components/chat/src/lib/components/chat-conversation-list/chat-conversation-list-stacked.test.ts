@@ -112,7 +112,7 @@ describe('ChatConversationList, stacked', () => {
   });
 
   test('names the agent before the latest message in a list wide enough for it', () => {
-    const { container } = stacked({ showAgent: true });
+    const { container } = stacked({ agentVisible: true });
 
     expect(container.querySelector('[data-chat="refund"]')?.textContent).toContain(
       'Tool runner, I need your approval to refund it.',

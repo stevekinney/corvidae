@@ -65,6 +65,7 @@ The list owns its loading (`status="loading"`, skeleton rows after 300 milliseco
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `activeConversationId` | `string` \| `null` | no | — | Currently active conversation id. |
+| `agentVisible` | `boolean` | no | — | Whether line two names the agent before the latest message, as a list dragged wide does. Default `false`. `stacked` only. |
 | `ariaLabel` | `string` | no | — | Accessible name for the conversations navigation landmark. Default `"Conversations"`. |
 | `buttonLabel` | `string` | no | — | Visible label for the load-more button. Default `"Load more"`. |
 | `class` | `string` | no | — | Additional class name merged with `.cinder-chat-conversation-list`. |
@@ -75,7 +76,6 @@ The list owns its loading (`status="loading"`, skeleton rows after 300 milliseco
 | `loadingLabel` | `string` | no | — | The accessible name of the loading skeleton. `stacked` only. |
 | `order` | `"recent"` \| `"given"` | no | — | The order of the rows. `recent` (the default) sorts by the latest message or update, newest first. `given` keeps the order the host passes, for a list whose day bands and first row depend on it. |
 | `presentation` | `"compact"` \| `"stacked"` | no | — | How the list is drawn. `compact` (the default) is Chat's own list of buttons. `stacked` is the list a host draws beside an open conversation: Cinder's `DataList` of `StackedListItem` rows, each a link (`ConversationSummary.href`) with its status word and time, under day bands, which the host scrolls itself. The props below apply to `stacked`. |
-| `showAgent` | `boolean` | no | — | Whether line two names the agent before the latest message, as a list dragged wide does. Default `false`. `stacked` only. |
 | `status` | `"ready"` \| `"loading"` \| `"failed"` | no | — | What the list is doing: `ready` shows the rows, `loading` shows skeleton rows in their shape (after 300 milliseconds, so a fast read never flickers), and `failed` shows `failure`. Default `ready`. `stacked` only. |
 | `titleLines` | `1` \| `2` | no | — | How many lines a row's title may take. Default `1`. `stacked` only. |
 | `conversations` | `(opaque)` | yes | — | Conversation summaries to render. Sorts by latest message/update time descending unless `order` is `given`. Not expressible in JSON Schema; see the component types for the signature. |
