@@ -186,7 +186,8 @@ export type EngineConstructorOptions<TServices = unknown> = Partial<EngineOption
    * Where a run gets its id when its start names none: a plain start, and every schedule run
    * (cadence, queued, replacing). A host that wants run ids it can predict, such as a fixture
    * world that is seeded again and again, supplies one; the default is `crypto.randomUUID()`.
-   * It must return an id no run of this engine has had.
+   * It must return an id no run of this engine has had. Forked runs and default child-workflow
+   * ids keep random ids.
    */
   generateWorkflowId?: () => string;
 };

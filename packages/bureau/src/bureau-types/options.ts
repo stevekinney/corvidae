@@ -1108,7 +1108,8 @@ export interface BureauOptions<D extends AgentDefinitions = AgentDefinitions> {
    * Where a durable run gets its id when its start names none, and where every schedule run gets its
    * id: a workflow file's manual, trigger and signal starts, and the runs a schedule starts. Omit it
    * and each is `crypto.randomUUID()`. A fixture world that is seeded again and again supplies one so
-   * its runs keep the same ids each time; it must return an id no run has had.
+   * its runs keep the same ids each time; it must return an id no run has had. Forked runs and
+   * default child-workflow ids keep random ids.
    */
   generateWorkflowId?: () => string;
 }
