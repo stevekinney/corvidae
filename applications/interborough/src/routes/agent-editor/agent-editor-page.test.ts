@@ -27,8 +27,8 @@ import {
   unkeyedModelFixtures,
   type BureauStub,
 } from '../../lib/bureau-stub.test-support.ts';
-import { router } from '../../lib/router.svelte.ts';
 import { queryKeys } from '../../lib/query.ts';
+import { router } from '../../lib/router.svelte.ts';
 import { shortcuts } from '../../lib/shortcuts.ts';
 import {
   chooseModel,
@@ -110,15 +110,12 @@ function bureau(
 }
 
 function mountEditor(id?: string, onQueryClient?: (queryClient: QueryClient) => void) {
-  return render(
-    Harness,
-    {
-      props: {
-        ...(id === undefined ? {} : { id }),
-        ...(onQueryClient === undefined ? {} : { onQueryClient }),
-      },
-    } as never,
-  );
+  return render(Harness, {
+    props: {
+      ...(id === undefined ? {} : { id }),
+      ...(onQueryClient === undefined ? {} : { onQueryClient }),
+    },
+  } as never);
 }
 
 type EditorQueries = ReturnType<typeof mountEditor>;
