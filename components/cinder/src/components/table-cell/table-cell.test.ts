@@ -79,6 +79,17 @@ describe('TableCell', () => {
     });
     const cell = container.querySelector('tbody th');
     expect(cell?.getAttribute('scope')).toBe('row');
+    expect(cell?.hasAttribute('data-cinder-weight')).toBe(false);
+  });
+
+  test('marks a row header with regular weight when requested', () => {
+    const { container } = render(Wrapper, {
+      columns,
+      rows,
+      cellProps: { as: 'th', weight: 'regular' },
+    });
+    const cell = container.querySelector('tbody th[scope="row"]');
+    expect(cell?.getAttribute('data-cinder-weight')).toBe('regular');
   });
 });
 
