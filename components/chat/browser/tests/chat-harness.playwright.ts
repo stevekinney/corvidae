@@ -2261,7 +2261,12 @@ test.describe('chat harness — tool calls', () => {
         await expectContainerThreshold(activity, width);
 
         const toggle = activity.locator('.chat-tool-call-toggle');
-        await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+        // A group holding a call that waits on the person opens, so the actionable row and its
+        // status are drawn (COR-2723).
+        await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+        await expect(
+          activity.locator('.chat-tool-call-status', { hasText: 'Waiting for approval' }),
+        ).toBeVisible();
         // The approval card owns the waiting state, so the summary counts both steps and leaves the
         // status word to the card.
         await expect(toggle).toContainText('2 steps');
@@ -2302,10 +2307,7 @@ test.describe('chat harness — tool calls', () => {
         });
         expect(Math.abs(alignment.chevronMiddle - alignment.countMiddle)).toBeLessThanOrEqual(2);
 
-        // Opening the group by keyboard shows each call with its full tool name.
-        await toggle.focus();
-        await page.keyboard.press('Enter');
-        await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+        // The open group shows each call with its full tool name.
         await expect(activity.locator('.chat-tool-call-name')).toHaveText([
           'lookup_order',
           'issue_refund',
@@ -2316,6 +2318,11 @@ test.describe('chat harness — tool calls', () => {
           .evaluateAll((names) => names.map((name) => name.scrollWidth - name.clientWidth));
         for (const overflow of clipped) expect(overflow).toBeLessThanOrEqual(0);
         await expectNoPageOverflow(page);
+        // The header closes by keyboard, and the names leave the header with it.
+        await toggle.focus();
+        await page.keyboard.press('Enter');
+        await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+        await expect(toggle).not.toContainText('issue_refund');
       } finally {
         await dispose();
       }

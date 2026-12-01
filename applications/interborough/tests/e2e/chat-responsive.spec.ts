@@ -233,8 +233,10 @@ async function expectApprovalTitleInView(page: Page): Promise<void> {
  * start), not under the header.
  */
 async function expectApprovalPlaced(page: Page): Promise<void> {
-  // The card's label is the header of its group of steps, which is closed while an approval waits.
-  const row = page.locator('.chat-tool-call-heading').filter({ hasText: 'Issue refund' });
+  // The card's label is the waiting step's row: its group opens on the call that waits, so the
+  // row is drawn above the card and is what Chat places with it (the header and the steps before
+  // it may rest above the line).
+  const row = page.locator('.chat-tool-call-row').filter({ hasText: 'Issue refund' });
   const transcript = page.locator('.chat-timeline').first();
   await expect
     .poll(async () => {
