@@ -184,7 +184,7 @@ describe('the editor entries of a packed release', () => {
   };
 
   test('derives the same workspace source from the earlier and the packed shape', () => {
-    const expected = [
+    const expected: [string, string][] = [
       ['.', './src/index.ts'],
       ['./anchoring', './src/lib/anchoring.ts'],
       ['./review-editor/styles', './src/lib/components/review-editor/review-editor.css'],
