@@ -5,6 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
+import { declarationsFor } from '@lostgradient/component-tooling/test/css.ts';
 import { describe, expect, test } from 'bun:test';
 import { parse, type Rule } from 'postcss';
 
@@ -34,5 +35,25 @@ describe('dropdown item reason', () => {
     expect(declaration(ruleFor('.cinder-dropdown-item[data-disabled]'), 'color')).toBe(
       'var(--cinder-text-disabled)',
     );
+  });
+});
+
+describe('dropdown trigger sizing', () => {
+  test.each(['.cinder-dropdown', '.cinder-dropdown__trigger', '.cinder-dropdown-trigger'])(
+    '%s can shrink to its container',
+    (selector) => {
+      const declarations = declarationsFor(dropdownCss, selector);
+      expect(declarations.get('max-inline-size')).toBe('100%');
+      expect(declarations.get('min-inline-size')).toBe('0');
+    },
+  );
+
+  test('an icon-only trigger keeps its square face and minimum width', () => {
+    const declarations = declarationsFor(
+      dropdownCss,
+      '.cinder-dropdown-trigger:not(.cinder-button)[data-cinder-icon-only]',
+    );
+    expect(declarations.get('aspect-ratio')).toBe('1');
+    expect(declarations.get('min-inline-size')).toBe('var(--cinder-button-height-md)');
   });
 });
