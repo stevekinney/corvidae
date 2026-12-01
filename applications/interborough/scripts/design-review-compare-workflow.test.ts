@@ -757,3 +757,209 @@ describe('filtered capture evidence', () => {
     }
   });
 });
+
+describe('the comparison intent: a control and an expected fixture change (COR-2973)', () => {
+  const home = 'screens/home.png';
+  const summary = 'screens/summary.png';
+  type Intent = 'identical' | 'expected-fixture-change';
+
+  /** Capture both revisions of a fixture-only candidate and run the workflow's comparison step. */
+  async function compareFixtureChange(options: {
+    intent?: Intent | undefined;
+    changed?: readonly string[];
+    /** Screens only the candidate holds. */
+    added?: readonly string[];
+    resized?: boolean;
+    sameRevision?: boolean;
+    corruptReceipt?: boolean;
+  }) {
+    const root = await mkdtemp(join(tmpdir(), 'design-review-intent-'));
+    const before = join(root, 'base');
+    const after = join(root, 'head');
+    const out = join(root, 'report');
+    const afterSha = options.sameRevision ? scope.beforeSha : scope.afterSha;
+    const plannedScope = {
+      ...scope,
+      afterSha,
+      changedInterfacePaths: [],
+      ...(options.intent === undefined ? {} : { comparisonIntent: options.intent }),
+    };
+    const diagnostics: string[] = [];
+    try {
+      for (const [directory, sha] of [
+        [before, scope.beforeSha],
+        [after, afterSha],
+      ] as const) {
+        const screens = [home, summary, ...(directory === after ? (options.added ?? []) : [])];
+        for (const viewport of screens) {
+          const side = directory === after;
+          const size = side && options.resized && viewport === home ? 2 : 1;
+          const png = new PNG({ width: size, height: size });
+          png.data.fill(side && (options.changed ?? []).includes(viewport) ? 255 : 0);
+          await Bun.write(join(directory, viewport), PNG.sync.write(png));
+        }
+        await Bun.write(
+          join(directory, 'manifest.jsonl'),
+          screens
+            .map((viewport) =>
+              JSON.stringify({
+                viewport,
+                width: 1,
+                colorScheme: 'light',
+                source: 'schedules-list.spec.ts',
+              }),
+            )
+            .join('\n'),
+        );
+        await Bun.write(
+          join(directory, 'capture-source.json'),
+          JSON.stringify([
+            {
+              sha: directory === after && options.corruptReceipt ? scope.beforeSha : sha,
+              sourceMode: scope.sourceMode,
+              specification: scope.selectedSpecifications[0],
+              scheme: scope.scheme,
+              data: scope.data,
+              chromiumRasterizationFlag: '--disable-gpu-rasterization',
+            },
+          ]),
+        );
+      }
+      let diffRuns = 0;
+      const status = await diffAndCrop(
+        async (args) => {
+          if (args[0] !== 'crop') diffRuns += 1;
+          return runDesignCaptureDiff(args, (message) => diagnostics.push(message));
+        },
+        plannedScope,
+        'false',
+        before,
+        after,
+        out,
+      ).catch((error: unknown) => (error instanceof Error ? error : new Error(String(error))));
+      const read = async (name: string) => {
+        const file = Bun.file(join(out, name));
+        return (await file.exists()) ? await file.json() : undefined;
+      };
+      return {
+        status,
+        diffRuns,
+        diagnostics: diagnostics.join(''),
+        report: await read('diff-report.json'),
+        review: await read('review-input.json'),
+        recordedScope: await read('scope.json'),
+        reportBytes: (await Bun.file(join(out, 'diff-report.json')).exists())
+          ? await Bun.file(join(out, 'diff-report.json')).bytes()
+          : undefined,
+      };
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  }
+
+  test('a fixture-only candidate with a changed screen publishes it for independent review', async () => {
+    const result = await compareFixtureChange({
+      intent: 'expected-fixture-change',
+      changed: [summary],
+    });
+    expect(result.status).toBe(0);
+    expect(result.report).toMatchObject({
+      beforeSha: scope.beforeSha,
+      afterSha: scope.afterSha,
+      comparisonIntent: 'expected-fixture-change',
+      counts: { unchanged: 1, changed: 1, added: 0, removed: 0, resized: 0 },
+    });
+    // The review input carries the screens, the exact commits and the intent, and is not an auto pass.
+    expect(result.review).toMatchObject({
+      beforeSha: scope.beforeSha,
+      afterSha: scope.afterSha,
+      comparisonIntent: 'expected-fixture-change',
+      autoPass: false,
+      screens: [{ viewport: summary, status: 'changed' }],
+    });
+    // The scope keeps the intent and binds the verdicts to this exact report.
+    expect(result.recordedScope).toMatchObject({
+      beforeSha: scope.beforeSha,
+      afterSha: scope.afterSha,
+      comparisonIntent: 'expected-fixture-change',
+      selectedSpecifications: scope.selectedSpecifications,
+      reportDigest: createHash('sha256')
+        .update(result.reportBytes ?? new Uint8Array())
+        .digest('hex'),
+    });
+    expect(result.recordedScope).toHaveProperty('renders');
+  });
+
+  test('without the declaration the same candidate still fails strict equality', async () => {
+    for (const intent of [undefined, 'identical' as const]) {
+      const result = await compareFixtureChange({ intent, changed: [summary] });
+      expect(result.status).toBe(1);
+      expect(result.diagnostics).toContain('nondeterminism');
+      expect(result.diagnostics).toContain(summary);
+      expect(result.report).toMatchObject({ comparisonIntent: 'identical' });
+      // The report and review input are still published for the failed control.
+      expect(result.review).toBeDefined();
+    }
+  });
+
+  test('a same-revision control fails on any pixel difference even when a change is declared', async () => {
+    const result = await compareFixtureChange({
+      intent: 'expected-fixture-change',
+      changed: [summary],
+      sameRevision: true,
+    });
+    expect(result.status).toBe(1);
+    expect(result.diagnostics).toContain('nondeterminism');
+    expect(result.report).toMatchObject({ comparisonIntent: 'identical' });
+  });
+
+  test('a declared change that is not shown, or that adds or resizes a screen, is not usable evidence', async () => {
+    const unchanged = await compareFixtureChange({ intent: 'expected-fixture-change' });
+    expect(unchanged.status).toBe(1);
+    expect(unchanged.diagnostics).toContain('every screen is identical');
+    const missing = await compareFixtureChange({
+      intent: 'expected-fixture-change',
+      changed: [summary],
+      added: ['screens/extra.png'],
+    });
+    expect(missing.status).toBe(1);
+    expect(missing.diagnostics).toContain('screens/extra.png (added)');
+    const resized = await compareFixtureChange({
+      intent: 'expected-fixture-change',
+      changed: [summary],
+      resized: true,
+    });
+    expect(resized.status).toBe(1);
+    expect(resized.diagnostics).toContain('screens/home.png (resized)');
+  });
+
+  test('a failed capture receipt or an unknown intent stops before any pixel is compared', async () => {
+    const corrupt = await compareFixtureChange({
+      intent: 'expected-fixture-change',
+      changed: [summary],
+      corruptReceipt: true,
+    });
+    expect(String(corrupt.status)).toContain('capture receipt does not match sha');
+    expect(corrupt.diffRuns).toBe(0);
+    expect(corrupt.report).toBeUndefined();
+    const unknown = await compareFixtureChange({
+      intent: 'anything-goes' as Intent,
+      changed: [summary],
+    });
+    expect(String(unknown.status)).toContain('Unknown comparison intent');
+    expect(unknown.diffRuns).toBe(0);
+  });
+
+  test('the workflow declares the intent for dispatch and for callers, and Plan validates it', () => {
+    for (const trigger of ['workflow_dispatch', 'workflow_call']) {
+      expect(compare.on[trigger]?.inputs?.['intent']).toMatchObject({ default: 'identical' });
+    }
+    const planned = compare.jobs['plan']?.steps?.find((step) => step.run?.includes('INTENT'));
+    expect(planned?.env).toMatchObject({ INTENT: '${{ inputs.intent }}' });
+    expect(planned?.run).toContain('intent must be identical or expected-fixture-change');
+    expect(planned?.run).toContain('showcase data only');
+    const resolve = compare.jobs['plan']?.steps?.find((step) => step.id === 'revisions');
+    expect(resolve?.run).toContain('--arg comparisonIntent "$INTENT"');
+    expect(resolve?.run).toContain('needs a candidate that differs from its merge base');
+  });
+});

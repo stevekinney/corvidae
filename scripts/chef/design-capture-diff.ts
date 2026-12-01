@@ -325,6 +325,15 @@ export function cropImages(before: PNG, after: PNG, box: BoundingBox): [PNG, PNG
   return [beforeCrop, afterCrop, diff];
 }
 
+/**
+ * What a comparison expects of its screens. `identical` is a control that should draw the same
+ * pixels, so any difference fails. `expected-fixture-change` declares an intended change to the
+ * data a showcase shows: only changed screens are accepted, and they go to independent review.
+ * `review` is an interface change a reviewer judges, with nothing asserted about it.
+ */
+export const comparisonIntents = ['identical', 'expected-fixture-change', 'review'] as const;
+export type ComparisonIntent = (typeof comparisonIntents)[number];
+
 async function writeReviewInput(
   reportPath: string,
   beforeDirectory: string,
@@ -415,7 +424,17 @@ async function writeReviewInput(
         if (screen.after) await copyFile(afterPath, join(outputDirectory, screen.after));
       }
     }
-    const input = { beforeSha, afterSha, screens, autoPass: screens.length === 0 };
+    // The comparison's own intent travels with the screens a reviewer judges.
+    const comparisonIntent = comparisonIntents.find(
+      (intent) => intent === report['comparisonIntent'],
+    );
+    const input = {
+      beforeSha,
+      afterSha,
+      ...(comparisonIntent === undefined ? {} : { comparisonIntent }),
+      screens,
+      autoPass: screens.length === 0,
+    };
     await writeFile(reviewPath, `${JSON.stringify(input, null, 2)}\n`, { flag: 'wx' });
   } catch (error) {
     if (screens.length > 0) await rm(changedDirectory, { recursive: true, force: true });
@@ -440,10 +459,14 @@ export async function runDesignCaptureDiff(
         out: { type: 'string' },
         report: { type: 'string' },
         'require-identical': { type: 'boolean' },
+        'expect-change': { type: 'boolean' },
       },
     });
     if (crop && values['require-identical'])
       throw new Error('--require-identical applies to comparison');
+    if (crop && values['expect-change']) throw new Error('--expect-change applies to comparison');
+    if (values['require-identical'] && values['expect-change'])
+      throw new Error('--require-identical and --expect-change cannot be combined');
     if (!crop && values.report !== undefined) throw new Error('--report requires the crop command');
     const outputDirectory = values.out;
     if (!outputDirectory) {
@@ -477,10 +500,35 @@ export async function runDesignCaptureDiff(
     ]);
     checkManifestFields(before, after);
     const difference = await diffCaptures(before, after);
-    const report = { beforeSha, afterSha, ...difference };
+    const comparisonIntent: ComparisonIntent =
+      values['require-identical'] === true
+        ? 'identical'
+        : values['expect-change'] === true
+          ? 'expected-fixture-change'
+          : 'review';
+    const report = { beforeSha, afterSha, comparisonIntent, ...difference };
     await mkdir(outputDirectory, { recursive: true });
     await writeFile(reportPath, `${JSON.stringify(report, null, 2)}\n`);
 
+    if (comparisonIntent === 'expected-fixture-change') {
+      // Only a changed screen can be the expected data change; a screen present in one revision
+      // alone is a missing capture, and an unchanged run did not show the change at all.
+      const unusable = report.screens.filter(
+        (screen) => screen.status !== 'unchanged' && screen.status !== 'changed',
+      );
+      if (unusable.length > 0) {
+        standardError(
+          `an expected fixture change cannot account for added, removed or resized screens: missing or unusable capture\n${unusable.map((screen) => `${screen.viewport} (${screen.status})`).join('\n')}\n`,
+        );
+        return 1;
+      }
+      if (!report.screens.some((screen) => screen.status === 'changed')) {
+        standardError(
+          'an expected fixture change was declared, but every screen is identical: the change is not shown\n',
+        );
+        return 1;
+      }
+    }
     if (values['require-identical'] === true) {
       const differing = report.screens.filter((screen) => screen.status !== 'unchanged');
       if (differing.length > 0) {
