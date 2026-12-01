@@ -6,3 +6,5 @@ export type {
   WorkerBindings,
   WorkerOptions,
 } from './workerd.ts';
+export { runSuiteInWorkerd } from './runner.ts';
+export type { RunSuiteOptions } from './runner.ts';
