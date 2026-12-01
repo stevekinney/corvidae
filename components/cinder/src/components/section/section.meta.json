@@ -2,7 +2,7 @@
   "$schema": "../../../../../packages/component-tooling/src/schemas/component-meta.schema.json",
   "category": "layout",
   "status": "beta",
-  "purpose": "Heading, optional description and action, and content, separated from neighbouring sections by space instead of a box.",
+  "purpose": "Groups optional content under a heading, description and action. Levels 2 and 3 use --cinder-text-lg. A Section ends at its header when the children snippet is absent or renders nothing.",
   "tags": ["section", "heading", "layout"],
   "useWhen": [
     "Grouping content under a heading on a page or in a panel without drawing a boxed surface around it.",
