@@ -2160,6 +2160,11 @@ for (const width of WIDTHS) {
       'Any agent / workflow / schedule',
     );
     await expect(goalFailure.locator('.cinder-combobox__option-meta')).toHaveText('Any agent');
+    await captureForDesignReview(page, {
+      route: '/hooks/new',
+      state: 'new-hook-event-scope-meta-fail',
+      source: SOURCE,
+    });
 
     await picker.fill('run.error');
     await picker.press('ArrowDown');
