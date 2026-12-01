@@ -56,7 +56,7 @@
     display: flex;
     flex-direction: column;
     gap: var(--cinder-space-3);
-    padding: var(--cinder-space-4);
+    padding: var(--cinder-space-4) var(--cinder-list-detail-list-padding-inline, var(--cinder-space-4));
     border-block-end: 1px solid var(--cinder-border-muted);
   }
 
@@ -229,9 +229,9 @@
   .cinder-list-detail__row {
     /* Sets the row's own padding variable for this placement; not a theming API of ListDetail. */
     /* @runtime-state */
-    --cinder-selectable-row-padding-inline: var(--cinder-space-2);
+    --cinder-selectable-row-padding-inline: var(--cinder-list-detail-list-padding-inline, var(--cinder-space-2));
     margin: 0;
-    padding: var(--cinder-space-0-5) var(--cinder-space-2);
+    padding: var(--cinder-space-0-5) var(--cinder-list-detail-list-padding-inline, var(--cinder-space-2));
     list-style: none;
   }
 
