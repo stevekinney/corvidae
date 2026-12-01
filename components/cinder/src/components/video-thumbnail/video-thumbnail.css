@@ -1,0 +1,33 @@
+@layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
+@layer cinder.components {
+  .cinder-video-thumbnail {
+    display: block;
+    position: relative;
+    overflow: hidden;
+    max-width: 100%;
+    background-color: var(--cinder-surface-inset);
+  }
+
+  .cinder-video-thumbnail__media {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .cinder-video-thumbnail[data-cinder-fit='contain'] .cinder-video-thumbnail__media {
+    object-fit: contain;
+  }
+
+  .cinder-video-thumbnail[data-cinder-fit='fill'] .cinder-video-thumbnail__media {
+    object-fit: fill;
+  }
+
+  .cinder-video-thumbnail[data-cinder-fit='none'] .cinder-video-thumbnail__media {
+    object-fit: none;
+  }
+
+  .cinder-video-thumbnail[data-cinder-fit='scale-down'] .cinder-video-thumbnail__media {
+    object-fit: scale-down;
+  }
+}

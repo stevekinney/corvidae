@@ -1373,6 +1373,9 @@ export type {
   VideoPlayerProps,
 } from './components/video-player/index.ts';
 
+export { default as VideoThumbnail } from './components/video-thumbnail/index.ts';
+export type { VideoThumbnailProps } from './components/video-thumbnail/index.ts';
+
 export { default as VisuallyHidden } from './components/visually-hidden/index.ts';
 export type {
   VisuallyHiddenElement,

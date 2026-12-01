@@ -1,0 +1,318 @@
+/// <reference lib="dom" />
+import { afterEach, describe, expect, test } from 'bun:test';
+
+import { requiredInstance, setupHappyDom } from '@lostgradient/testing';
+
+setupHappyDom();
+
+const { cleanup, fireEvent, render } = await import('@testing-library/svelte');
+const { default: VideoThumbnail } = await import('./video-thumbnail.svelte');
+const { default: GridListItem } = await import('../grid-list-item/grid-list-item.svelte');
+const { createRawSnippet, flushSync, mount, unmount } = await import('svelte');
+const { applyReducedMotionPreference } =
+  await import('../../utilities/use-reduced-motion.svelte.ts');
+
+/** Thumbnails mounted by hand into a grid item, which `cleanup` does not know about. */
+const mounted: Array<ReturnType<typeof mount>> = [];
+
+afterEach(() => {
+  for (const instance of mounted.splice(0)) void unmount(instance);
+  cleanup();
+  applyReducedMotionPreference(document.documentElement, 'system');
+});
+
+const SOURCE = 'https://example.com/media/clip.mp4';
+const LABEL = 'Clip preview';
+
+function videoOf(container: HTMLElement): HTMLVideoElement {
+  return requiredInstance(container.querySelector('video'), HTMLVideoElement);
+}
+
+/** Replaces `play`, `pause` and the position of a video with recorders. */
+function recordPlayback(media: HTMLVideoElement, duration = 48) {
+  const calls: string[] = [];
+  media.play = () => {
+    calls.push('play');
+    return Promise.resolve();
+  };
+  media.pause = () => {
+    calls.push('pause');
+  };
+  Object.defineProperty(media, 'duration', { configurable: true, value: duration });
+  Object.defineProperty(media, 'currentTime', { configurable: true, writable: true, value: 0 });
+  return calls;
+}
+
+async function loadMetadata(media: HTMLVideoElement, duration: number) {
+  Object.defineProperty(media, 'duration', { configurable: true, value: duration });
+  Object.defineProperty(media, 'currentTime', { configurable: true, writable: true, value: 0 });
+  await fireEvent(media, new Event('loadedmetadata'));
+}
+
+describe('VideoThumbnail', () => {
+  test('renders a muted, control-free video that loads only its metadata', () => {
+    const { container } = render(VideoThumbnail, { src: SOURCE, label: LABEL });
+    const media = videoOf(container);
+    expect(media.muted).toBe(true);
+    expect(media.hasAttribute('playsinline')).toBe(true);
+    expect(media.hasAttribute('controls')).toBe(false);
+    expect(media.getAttribute('preload')).toBe('metadata');
+    expect(media.getAttribute('src')).toBe(SOURCE);
+    expect(media.getAttribute('aria-label')).toBe(LABEL);
+  });
+
+  test('ratio and fit map onto the wrapper like Image', () => {
+    const { container } = render(VideoThumbnail, {
+      src: SOURCE,
+      label: LABEL,
+      ratio: '16 / 9',
+      fit: 'contain',
+    });
+    const wrapper = requiredInstance(
+      container.querySelector('.cinder-video-thumbnail'),
+      HTMLElement,
+    );
+    expect(wrapper.style.aspectRatio).toBe('16 / 9');
+    expect(wrapper.getAttribute('data-cinder-fit')).toBe('contain');
+  });
+
+  test('an empty label makes the thumbnail decorative', () => {
+    const { container } = render(VideoThumbnail, { src: SOURCE, label: '' });
+    const media = videoOf(container);
+    expect(media.hasAttribute('aria-label')).toBe(false);
+    expect(media.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  test('merges a custom class and passes other attributes to the wrapper', () => {
+    const { container } = render(VideoThumbnail, {
+      src: SOURCE,
+      label: LABEL,
+      class: 'my-class',
+      'data-probe': 'yes',
+    });
+    const wrapper = requiredInstance(
+      container.querySelector('.cinder-video-thumbnail'),
+      HTMLElement,
+    );
+    expect(wrapper.classList.contains('my-class')).toBe(true);
+    expect(wrapper.getAttribute('data-probe')).toBe('yes');
+  });
+});
+
+describe('VideoThumbnail poster', () => {
+  test('poster sets the poster attribute and no seek happens', async () => {
+    const { container } = render(VideoThumbnail, {
+      src: SOURCE,
+      label: LABEL,
+      poster: 'https://example.com/p.jpg',
+      posterTime: 3,
+    });
+    const media = videoOf(container);
+    await loadMetadata(media, 48);
+    expect(media.getAttribute('poster')).toBe('https://example.com/p.jpg');
+    expect(media.currentTime).toBe(0);
+  });
+
+  test('posterTime seeks once the metadata loads, and the source carries no fragment', async () => {
+    const { container } = render(VideoThumbnail, { src: SOURCE, label: LABEL, posterTime: 3 });
+    const media = videoOf(container);
+    expect(media.currentTime).toBe(0);
+    await loadMetadata(media, 48);
+    expect(media.currentTime).toBe(3);
+    expect(media.getAttribute('src')).toBe(SOURCE);
+    expect(media.getAttribute('src')).not.toContain('#t=');
+  });
+
+  test('posterTime is clamped to the length', async () => {
+    const { container } = render(VideoThumbnail, { src: SOURCE, label: LABEL, posterTime: 99 });
+    const media = videoOf(container);
+    await loadMetadata(media, 48);
+    expect(media.currentTime).toBe(48);
+  });
+
+  test('without posterTime or poster nothing seeks', async () => {
+    const { container } = render(VideoThumbnail, { src: SOURCE, label: LABEL });
+    const media = videoOf(container);
+    await loadMetadata(media, 48);
+    expect(media.currentTime).toBe(0);
+  });
+});
+
+describe('VideoThumbnail source', () => {
+  test.each([
+    'javascript:alert(1)',
+    'data:text/html,unsupported',
+    'file:///etc/passwd',
+    'ftp://example.com/clip',
+    '',
+  ])('never loads %p', (src) => {
+    const { container } = render(VideoThumbnail, { src, label: LABEL });
+    expect(videoOf(container).hasAttribute('src')).toBe(false);
+    expect(container.querySelector('[data-cinder-unavailable]')).not.toBeNull();
+  });
+
+  test.each(['https://example.com/clip', 'http://example.com/clip', 'blob:https://example.com/id'])(
+    'loads %s',
+    (src) => {
+      const { container } = render(VideoThumbnail, { src, label: LABEL });
+      expect(videoOf(container).getAttribute('src')).toBe(src);
+      expect(container.querySelector('[data-cinder-unavailable]')).toBeNull();
+    },
+  );
+
+  test('a load error marks the thumbnail unavailable', async () => {
+    const { container } = render(VideoThumbnail, { src: SOURCE, label: LABEL });
+    await fireEvent(videoOf(container), new Event('error'));
+    expect(container.querySelector('[data-cinder-unavailable]')).not.toBeNull();
+  });
+});
+
+describe('VideoThumbnail previewOnHover', () => {
+  function renderStandalone(props: Record<string, unknown>) {
+    return render(VideoThumbnail, { src: SOURCE, label: LABEL, ...props });
+  }
+
+  /** A grid item holding the thumbnail in its `image` slot, as a gallery card does. */
+  function renderInItem(props: Record<string, unknown>) {
+    const { container } = render(GridListItem, {
+      image: createRawSnippet(() => ({ render: () => '<div id="slot"></div>' })),
+    });
+    const slot = requiredInstance(container.querySelector('#slot'), HTMLElement);
+    const instance = mount(VideoThumbnail, {
+      target: slot,
+      props: { src: SOURCE, label: LABEL, ...props },
+    });
+    mounted.push(instance);
+    flushSync();
+    const item = requiredInstance(container.querySelector('.cinder-grid-list__item'), HTMLElement);
+    return { item, media: videoOf(container) };
+  }
+
+  test('pointerenter and focusin on its own root play; pointerleave and focusout pause', async () => {
+    const { container } = renderStandalone({ previewOnHover: true });
+    const media = videoOf(container);
+    const calls = recordPlayback(media);
+    const root = requiredInstance(container.querySelector('.cinder-video-thumbnail'), HTMLElement);
+    await fireEvent(root, new Event('pointerenter'));
+    await fireEvent(root, new Event('pointerleave'));
+    await fireEvent(root, new Event('focusin'));
+    await fireEvent(root, new Event('focusout'));
+    expect(calls).toEqual(['play', 'pause', 'play', 'pause']);
+  });
+
+  test('inside a grid item the item is the host, not the thumbnail', async () => {
+    const { item, media } = renderInItem({ previewOnHover: true });
+    const calls = recordPlayback(media);
+    const thumbnail = requiredInstance(item.querySelector('.cinder-video-thumbnail'), HTMLElement);
+    // The stretched link takes the pointer over the thumbnail, so the thumbnail hears nothing.
+    await fireEvent(thumbnail, new Event('pointerenter'));
+    expect(calls).toEqual([]);
+    await fireEvent(item, new Event('pointerenter'));
+    await fireEvent(item, new Event('pointerleave'));
+    await fireEvent(item, new Event('focusin'));
+    await fireEvent(item, new Event('focusout'));
+    expect(calls).toEqual(['play', 'pause', 'play', 'pause']);
+  });
+
+  test('pausing seeks back to posterTime, or to the start without one', async () => {
+    const withTime = renderStandalone({ previewOnHover: true, posterTime: 3 });
+    const media = videoOf(withTime.container);
+    recordPlayback(media);
+    const root = requiredInstance(
+      withTime.container.querySelector('.cinder-video-thumbnail'),
+      HTMLElement,
+    );
+    await fireEvent(root, new Event('pointerenter'));
+    media.currentTime = 20;
+    await fireEvent(root, new Event('pointerleave'));
+    expect(media.currentTime).toBe(3);
+
+    cleanup();
+    const withoutTime = renderStandalone({ previewOnHover: true });
+    const other = videoOf(withoutTime.container);
+    recordPlayback(other);
+    const otherRoot = requiredInstance(
+      withoutTime.container.querySelector('.cinder-video-thumbnail'),
+      HTMLElement,
+    );
+    await fireEvent(otherRoot, new Event('pointerenter'));
+    other.currentTime = 20;
+    await fireEvent(otherRoot, new Event('pointerleave'));
+    expect(other.currentTime).toBe(0);
+  });
+
+  test('focus moving inside the host keeps the preview playing', async () => {
+    const { item, media } = renderInItem({ previewOnHover: true });
+    const calls = recordPlayback(media);
+    const inside = document.createElement('button');
+    item.append(inside);
+    await fireEvent(item, new Event('focusin'));
+    await fireEvent(item, new FocusEvent('focusout', { relatedTarget: inside }));
+    expect(calls).toEqual(['play']);
+    await fireEvent(item, new FocusEvent('focusout', { relatedTarget: document.body }));
+    expect(calls).toEqual(['play', 'pause']);
+  });
+
+  test('without previewOnHover the thumbnail never plays', async () => {
+    const { container } = renderStandalone({});
+    const media = videoOf(container);
+    const calls = recordPlayback(media);
+    const root = requiredInstance(container.querySelector('.cinder-video-thumbnail'), HTMLElement);
+    await fireEvent(root, new Event('pointerenter'));
+    await fireEvent(root, new Event('focusin'));
+    expect(calls).toEqual([]);
+  });
+
+  test('an unavailable source never plays', async () => {
+    const { container } = renderStandalone({ previewOnHover: true, src: 'javascript:alert(1)' });
+    const media = videoOf(container);
+    const calls = recordPlayback(media);
+    const root = requiredInstance(container.querySelector('.cinder-video-thumbnail'), HTMLElement);
+    await fireEvent(root, new Event('pointerenter'));
+    expect(calls).toEqual([]);
+  });
+
+  test('under reduced motion it never calls play', async () => {
+    applyReducedMotionPreference(document.documentElement, 'on');
+    const { container } = renderStandalone({ previewOnHover: true });
+    const media = videoOf(container);
+    const calls = recordPlayback(media);
+    const root = requiredInstance(container.querySelector('.cinder-video-thumbnail'), HTMLElement);
+    await fireEvent(root, new Event('pointerenter'));
+    await fireEvent(root, new Event('focusin'));
+    expect(calls).toEqual([]);
+  });
+
+  test('under the system reduced-motion query it never calls play', async () => {
+    const original = window.matchMedia;
+    const list = original.call(window, '');
+    Object.defineProperties(list, {
+      matches: { get: () => true },
+      media: { get: () => '(prefers-reduced-motion: reduce)' },
+    });
+    window.matchMedia = () => list;
+    try {
+      const { container } = renderStandalone({ previewOnHover: true });
+      const media = videoOf(container);
+      const calls = recordPlayback(media);
+      const root = requiredInstance(
+        container.querySelector('.cinder-video-thumbnail'),
+        HTMLElement,
+      );
+      await fireEvent(root, new Event('pointerenter'));
+      expect(calls).toEqual([]);
+    } finally {
+      window.matchMedia = original;
+    }
+  });
+
+  test('a rejected play call does not throw', async () => {
+    const { container } = renderStandalone({ previewOnHover: true });
+    const media = videoOf(container);
+    recordPlayback(media);
+    media.play = () => Promise.reject(new Error('blocked'));
+    const root = requiredInstance(container.querySelector('.cinder-video-thumbnail'), HTMLElement);
+    await fireEvent(root, new Event('pointerenter'));
+    expect(media.paused).toBe(true);
+  });
+});

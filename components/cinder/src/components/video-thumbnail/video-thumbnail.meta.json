@@ -1,0 +1,17 @@
+{
+  "$schema": "../../../../../packages/component-tooling/src/schemas/component-meta.schema.json",
+  "category": "data-display",
+  "status": "alpha",
+  "purpose": "Muted, control-free video that stands in for an image: it shows a chosen frame and can play a preview while the pointer or focus is on it.",
+  "tags": ["media", "video", "thumbnail"],
+  "useWhen": [
+    "Showing a video's frame in a card or gallery where an image would sit.",
+    "Previewing a video on hover or focus without controls, inside a GridListItem."
+  ],
+  "avoidWhen": [
+    { "reason": "The viewer needs to play, pause, or seek — use video-player instead." },
+    { "reason": "The thumbnail is a still picture — use image instead." }
+  ],
+  "related": ["image", "video-player", "grid-list"],
+  "rationale": "Nearest alternative: Image, which handles stills only. VideoPlayer carries controls and sound, which a thumbnail in a linked card must not."
+}
