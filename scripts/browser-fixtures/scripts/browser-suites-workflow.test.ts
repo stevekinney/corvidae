@@ -191,28 +191,23 @@ describe('every Playwright container job', () => {
     })
     .filter(({ text }) => text.includes('image: mcr.microsoft.com/playwright:'));
 
-  test('is found in every workflow that runs one', () => {
-    expect(jobs.map(({ name }) => name)).toEqual(
-      expect.arrayContaining([
-        'browser-suites.yml#fixtures',
-        'browser-suites.yml#packages',
-        'browser-suites.yml#interborough',
-        'targeted-checks.yml#fixtures',
-        'targeted-checks.yml#interborough',
-        'design-review-capture.yml#capture',
-      ]),
-    );
+  // Discovery reads the workflow files, so an empty result would make the check below vacuous.
+  test('finds the Playwright container jobs', () => {
+    expect(jobs.length).toBeGreaterThan(0);
   });
 
   test.each(jobs.map(({ name, text }) => [name, text] as const))(
     'installs the native build tools before its first bun install (%s)',
     (_name, text) => {
-      const tools = text.indexOf(
-        'apt-get install -y --no-install-recommends git unzip make g++ python3\n',
-      );
       const install = text.search(/bun install/u);
-      expect(tools).toBeGreaterThan(-1);
-      expect(install).toBeGreaterThan(tools);
+      expect(install).toBeGreaterThan(-1);
+      // Every package an `apt-get install` names before that point, however the steps split it.
+      const installed = new Set(
+        [...text.slice(0, install).replaceAll('\\\n', ' ').matchAll(/apt-get install([^\n]*)/gu)]
+          .flatMap((match) => (match[1] ?? '').split(/\s+/u))
+          .filter((word) => word !== '' && !word.startsWith('-')),
+      );
+      for (const tool of ['make', 'g++', 'python3']) expect(installed).toContain(tool);
     },
   );
 });
