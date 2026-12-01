@@ -41,3 +41,9 @@ describe('tooltip text wrapping', () => {
     expect(block).not.toContain('nowrap');
   });
 });
+
+test('an open-popover tooltip rises only one step above that popover', async () => {
+  const css = await Bun.file(new URL('./tooltip.css', import.meta.url)).text();
+  const block = css.match(/\.cinder-tooltip\[data-cinder-over-popover\]\s*\{[^}]*\}/)?.[0] ?? '';
+  expect(block).toContain('z-index: calc(var(--cinder-z-popover) + 1)');
+});

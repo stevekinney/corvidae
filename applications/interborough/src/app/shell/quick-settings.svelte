@@ -17,6 +17,7 @@
     Segment,
     SegmentedControl,
     ThemeSwitch,
+    Tooltip,
   } from '@lostgradient/cinder';
   import { ChevronRight, Settings, SlidersHorizontal } from '@lucide/svelte';
 
@@ -51,17 +52,18 @@
   class="weft-quick-settings-popover"
 >
   {#snippet trigger()}
-    <Button
-      variant="ghost"
-      iconOnly
-      quiet
-      class="weft-shell-topbar-control"
-      aria-label={QUICK_SETTINGS_COPY.trigger}
-      title={QUICK_SETTINGS_COPY.trigger}
-      onclick={() => (open = !open)}
-    >
-      <SlidersHorizontal aria-hidden="true" size={16} />
-    </Button>
+    <Tooltip text={QUICK_SETTINGS_COPY.triggerHelp}>
+      <Button
+        variant="ghost"
+        iconOnly
+        quiet
+        class="weft-shell-topbar-control"
+        aria-label={QUICK_SETTINGS_COPY.trigger}
+        onclick={() => (open = !open)}
+      >
+        <SlidersHorizontal aria-hidden="true" size={16} />
+      </Button>
+    </Tooltip>
   {/snippet}
   <div class="weft-quick-settings">
     <h2 class="weft-quick-settings__title">{QUICK_SETTINGS_COPY.trigger}</h2>
