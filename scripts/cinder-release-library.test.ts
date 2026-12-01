@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import {
   emitLibrary,
+  libraryImports,
   librarySideEffect,
   releaseExportTarget,
   rewriteModuleSpecifiers,
@@ -93,6 +94,24 @@ describe('the exports map of a packed release', () => {
       'lib/lib/components/*/index.js',
     );
     expect(librarySideEffect('**/*.css')).toBe('**/*.css');
+  });
+
+  test('points a private import at the library, whatever its conditions', () => {
+    expect(
+      libraryImports({
+        '#highlighter': {
+          'explicit-code-highlighter': './src/lib/explicit.ts',
+          default: './src/lib/default.ts',
+        },
+        '#plain': './src/plain.ts',
+      }),
+    ).toEqual({
+      '#highlighter': {
+        'explicit-code-highlighter': './lib/lib/explicit.js',
+        default: './lib/lib/default.js',
+      },
+      '#plain': './lib/plain.js',
+    });
   });
 });
 

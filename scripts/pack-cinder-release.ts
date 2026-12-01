@@ -15,6 +15,7 @@ import { sveltePlugin } from '../testing/testing/src/svelte-plugin.ts';
 import {
   emitLibrary,
   exportConditionTargets,
+  libraryImports,
   librarySideEffect,
   releaseExportTarget,
   sourceConditionViolations,
@@ -415,6 +416,7 @@ try {
       ),
       dependencies: Object.fromEntries(dependencies),
       peerDependencies: Object.fromEntries(peerDependencies),
+      ...('imports' in sourceManifest ? { imports: libraryImports(sourceManifest.imports) } : {}),
       sideEffects: sourceManifest.sideEffects.map(librarySideEffect),
       publishConfig: { access: 'public' },
     }),

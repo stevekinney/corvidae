@@ -65,11 +65,27 @@ export function sourceConditionViolations(exports: Iterable<[string, ExportTarge
   return violations;
 }
 
-/** Maps a `sideEffects` entry of a workspace manifest to the file it names in the library. */
+/** Maps a `sideEffects` or `imports` path of a workspace manifest to the file it names in the library. */
 export function librarySideEffect(pattern: string): string {
   return /^(?:\.\/)?src\/.*\.ts$/.test(pattern)
     ? pattern.replace(/^(\.\/)?src\//, '$1lib/').replace(/\.ts$/, '.js')
     : pattern;
+}
+
+/** A manifest `imports` map: each `#name` resolves to a file, or to conditions that do. */
+export type ImportsMap = { [specifier: string]: string | ImportsMap };
+
+/**
+ * Points the private `#name` imports of a workspace manifest at the library, so a component that
+ * imports one resolves it from the packed package. Without this map the specifier resolves to nothing.
+ */
+export function libraryImports(imports: ImportsMap): ImportsMap {
+  return Object.fromEntries(
+    Object.entries(imports).map(([key, value]) => [
+      key,
+      typeof value === 'string' ? librarySideEffect(value) : libraryImports(value),
+    ]),
+  );
 }
 
 function rewriteTarget(specifier: string, importer: string): string {
