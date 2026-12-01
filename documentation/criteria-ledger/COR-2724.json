@@ -1,7 +1,7 @@
 {
   "issue": "COR-2724",
   "branch": "chef/cor-2724",
-  "checkedAt": "673aafce2133d1285c9965d611152ed78a43ab47",
+  "checkedAt": "d12bab9344629578cfe521c00ba188894a098a64",
   "briefVersion": "c29d0a2aab93",
   "status": "READY",
   "criteria": [
@@ -33,7 +33,7 @@
     {
       "id": "AC6",
       "status": "met-on-branch",
-      "evidence": "Review round 1: the ready box had no accent edge or ring (COR-2327 AC2, 9298a67147, owner 2026-11-13, said the box's edge says nothing of a ready draft). Built as the row says anyway: chat-input.svelte draws .chat-input[data-ready] with an accent border and a ring of 1.5 focus-ring widths (3 px from --cinder-ring-width), pinned by chat-input-composer-states.test.ts 'the elevated box and the quiet empty Send'. This departs from the COR-2327 decision on the coordinator's instruction. Pixels not verified here."
+      "evidence": "Review round 1: the ready box had no accent edge or ring (COR-2327 AC2, 9298a67147, owner 2026-11-13, said the box's edge says nothing of a ready draft). Built as the row says anyway: chat-input.svelte draws .chat-input[data-ready] with an accent border and a tinted accent ring of 1.5 focus-ring widths (3 px from --cinder-ring-width); focused, the solid focus ring stays innermost and the tint surrounds it, so the two stay distinct, and the forced-colours outline is unchanged (focus-ring-recipe.test.ts reconciled). Pinned by chat-input-composer-states.test.ts 'the elevated box and the quiet empty Send'. This departs from the COR-2327 decision on the coordinator's instruction. Pixels not verified here."
     },
     {
       "id": "AC7",
@@ -53,7 +53,7 @@
     {
       "id": "AC10",
       "status": "met-on-main",
-      "evidence": "Deferred in part. Shipped: attachments are a horizontal strip of one-height chips (glyph, middle-shortened name keeping its extension, progress ring, one Remove) with one failure line under the strip carrying Retry or Remove and Send's aria-describedby (COR-2289 4c2e5340ba, owner audit 2026-11-13; COR-2406 248d371e55, owner comments 2026-11-15), which replaced COR-2277's count line, type badges and size column (1e385ce122). The board's Files count, attention summary and type badge are therefore not drawn. Covered by chat-input-upload.test.ts and chat-attachment-preview.test.ts: retryable failure with Retry and remove, unsupported with reason and remove only, upload percentage, disabled Send reason, consistent remove. Chat README prose still describes the older tiles and is left as found."
+      "evidence": "Deferred in part. Shipped: attachments are a horizontal strip of one-height chips (glyph, middle-shortened name keeping its extension, progress ring, one Remove) with one failure line under the strip carrying Retry or Remove and Send's aria-describedby (COR-2289 4c2e5340ba, owner audit 2026-11-13; COR-2406 248d371e55, owner comments 2026-11-15), which replaced COR-2277's count line, type badges and size column (1e385ce122). The board's Files count, attention summary and type badge are therefore not drawn. Covered by chat-input-upload.test.ts and chat-attachment-preview.test.ts: retryable failure with Retry and remove, unsupported with reason and remove only, disabled Send reason, consistent remove. Round 2: the uploading chip now draws the percentage beside its ring (chat-attachment-preview.test.ts 'says the percentage it has reached'). Chat README prose still describes the older tiles and is left as found."
     },
     {
       "id": "AC11",
@@ -63,7 +63,7 @@
     {
       "id": "AC12",
       "status": "met-on-branch",
-      "evidence": "Deferred in part. Chat's image grid shows image-off, the name and 'didn't load', and Retry (message-attachments.test.ts 'a failed image keeps a balanced status footprint'; chat-message-assets.test.ts 'a broken image keeps its place ... retries on Retry'); the route now draws images through that grid (chat-conversation-assets.test.ts), not Cinder Image, so the route meets the row too. An image-only message has no Copy (on main). The board's dashed border is not drawn: COR-2289 4c2e5340ba (owner audit) made the failed image a compact status row, not a frame, and its test forbids a bordered frame."
+      "evidence": "Deferred in part. Chat's image grid shows image-off, the name and 'didn't load', and Retry (message-attachments.test.ts 'a failed image keeps a balanced status footprint'; chat-message-assets.test.ts 'a broken image keeps its place ... retries on Retry'); the route now draws images through that grid (chat-conversation-assets.test.ts), not Cinder Image, so the route meets the row too. Round 2: each tile names its own position through ChatMessageAssets.firstPosition (the route counts the files in earlier rows), so two broken tiles no longer both read Image 1 (chat-message-assets.test.ts). An image-only message has no Copy (on main). The board's dashed border is not drawn: COR-2289 4c2e5340ba (owner audit) made the failed image a compact status row, not a frame, and its test forbids a bordered frame."
     },
     {
       "id": "AC13",
