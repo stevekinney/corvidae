@@ -70,14 +70,13 @@ export interface LandingRoute {
 const FULL_WORKFLOW = '.github/workflows/main.yml';
 const PULL_REQUEST_WORKFLOW = '.github/workflows/pull-request.yml';
 const TARGETED_WORKFLOW = '.github/workflows/targeted-checks.yml';
-const FULL_RECEIPT_JOBS = [
-  'root',
-  'workspaces',
-  'tests',
-  'tests-slow',
-  'browser',
-  'test-durations',
-] as const;
+const FULL_RECEIPT_JOBS = ['root', 'workspaces', 'tests', 'test-durations'] as const;
+/**
+ * The nightly-only suites (owner decision, 2026-12-01): a delivery dispatch skips them unless it sets
+ * `heavy_suites`, and `main.yml` then records them as not applicable. Either answer completes a
+ * receipt; a failure never reaches one, because the evidence job refuses to write it.
+ */
+const NIGHTLY_ONLY_RECEIPT_JOBS = ['tests-slow', 'browser'] as const;
 
 /** The workflows whose runs on a head are judged. */
 export const landingWorkflows: ReadonlySet<string> = new Set([
@@ -191,7 +190,10 @@ interface BoundRuns {
 function hasCompleteFullReceipt(
   receiptJobs: Record<string, 'success' | 'not-applicable'>,
 ): boolean {
-  return FULL_RECEIPT_JOBS.every((name) => receiptJobs[name] === 'success');
+  return (
+    FULL_RECEIPT_JOBS.every((name) => receiptJobs[name] === 'success') &&
+    NIGHTLY_ONLY_RECEIPT_JOBS.every((name) => receiptJobs[name] !== undefined)
+  );
 }
 
 function allowsPullRequestDuplicateReuse(changed: readonly string[]): boolean {
