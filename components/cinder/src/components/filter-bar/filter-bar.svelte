@@ -480,11 +480,32 @@
     if (!open) menuToggledKeys = new Set();
   }
 
-  function changeMenuToggle(facet: ToggleFacet, checked: boolean, whole: boolean): void {
-    if (!whole && !facet.menuOnly && checked) {
-      menuToggledKeys = new Set([...menuToggledKeys, facet.key]);
+  async function changeMenuToggle(
+    facet: ToggleFacet,
+    checked: boolean,
+    whole: boolean,
+  ): Promise<void> {
+    const retained = !whole && !facet.menuOnly && menuToggledKeys.has(facet.key);
+    if (!whole && !facet.menuOnly) {
+      if (checked) menuToggledKeys = new Set([...menuToggledKeys, facet.key]);
+      else if (retained) {
+        menuToggledKeys = new Set([...menuToggledKeys].filter((key) => key !== facet.key));
+        // The applied toggle was in the row. Retry the currently drawn fold count so an older
+        // count does not fold it again before the fitter can measure the cleared row.
+        if (fitted.folded > form.folded) fitted = form;
+      }
     }
     onFacetChange?.(facet.key, checked ? 'true' : '');
+    if (checked || !retained) return;
+    await tick();
+    if (
+      layout === 'medium' &&
+      foldedKeys.size === 0 &&
+      menuOnlyFacets.length === 0 &&
+      menuToggledKeys.size === 0
+    ) {
+      setMenuOpen(false);
+    }
   }
 
   function menuItems(menuFacets: readonly FacetDefinition[], whole: boolean) {
