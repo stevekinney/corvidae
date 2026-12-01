@@ -81,6 +81,7 @@
     deleteAgent,
     getAgentCatalog,
     getAgentDefinition,
+    getAgentRenameImpact,
     hasAvailableModel,
     listAgentVersions,
     renameAgent,
@@ -98,6 +99,7 @@
   import { LeaveGuard, router } from '../../lib/router.svelte.ts';
   import { restrictionsOf } from './agent-editor-models.ts';
   import { MODEL_POLICY_KEY } from '../settings/settings-controls.ts';
+  import { dependentsLine } from '../agents/agent-settings.ts';
   import {
     AgentEditorState,
     RESERVED_IDENTIFIER,
@@ -251,6 +253,64 @@
 
   /** A new agent with no copy to fill it: the form that can be built before the catalog has loaded. */
   const freshAgent = agentId === undefined && copiedFrom === null;
+
+  /** The candidate under review, distinct from the accepted ID staged for the next Save. */
+  const renameCandidate = $derived(renameTo.trim());
+  const renameCandidateValid = $derived(
+    renameCandidate !== '' &&
+      renameCandidate !== RESERVED_IDENTIFIER &&
+      renameCandidate.length <= AGENT_IDENTIFIER_MAX_LENGTH &&
+      AGENT_IDENTIFIER_PATTERN.test(renameCandidate),
+  );
+  const renameNeedsImpact = $derived(renameCandidateValid && renameCandidate !== editor?.identifier);
+  let activeRenamePreview:
+    | readonly ['agents', 'rename-impact', string, string]
+    | undefined;
+  // The preview is keyed by both IDs. A new candidate receives no prior candidate's cached impact,
+  // and the query signal aborts its read when it closes or the candidate changes.
+  const renameImpact = createQuery(() => ({
+    queryKey: ['agents', 'rename-impact', agentId ?? '', renameCandidate],
+    queryFn: ({ signal }) => getAgentRenameImpact(agentId ?? '', renameCandidate, { signal }),
+    enabled: confirmingRename && agentId !== undefined && renameNeedsImpact,
+    staleTime: 0,
+    gcTime: 0,
+    retry: false,
+  }));
+  $effect(() => {
+    const next =
+      confirmingRename && renameNeedsImpact
+        ? (['agents', 'rename-impact', agentId ?? '', renameCandidate] as const)
+        : undefined;
+    const previous = activeRenamePreview;
+    if (previous !== undefined && previous.join('\u0000') !== next?.join('\u0000')) {
+      void queryClient.cancelQueries({ queryKey: previous });
+      queryClient.removeQueries({ queryKey: previous });
+    }
+    activeRenamePreview = next;
+  });
+  const renameImpactReady = $derived(
+    renameNeedsImpact &&
+      renameImpact.data !== undefined &&
+      !renameImpact.isFetching &&
+      !renameImpact.isError,
+  );
+  const renameIsBlocked = $derived(
+    renameImpactReady && (renameImpact.data?.blocked.length ?? 0) > 0,
+  );
+  const renameCanStage = $derived(
+    renameCandidateValid &&
+      (renameCandidate === editor?.identifier || (renameImpactReady && !renameIsBlocked)),
+  );
+  const renameImpactDescription = $derived.by(() => {
+    if (!renameCandidateValid) return copy.newAgent.identifierHint;
+    if (renameCandidate === editor?.identifier) return copy.edit.pendingIdDescription;
+    if (renameImpact.isError) return copy.edit.renameImpact.unavailable;
+    if (!renameImpactReady) return copy.edit.renameImpact.loading;
+    const rewritten = dependentsLine(renameImpact.data?.rewrites);
+    return rewritten === ''
+      ? copy.edit.renameImpact.noRewrites
+      : copy.edit.renameImpact.rewrites(rewritten);
+  });
 
   // Leaving a form that differs from what it was built with asks first (rows 42o, 42p).
   const leaveGuard = new LeaveGuard(() => editor?.changed === true || stagedIdentifier !== null);
@@ -502,6 +562,7 @@
       renameError = copy.identifierInvalid;
       return;
     }
+    if (!renameCanStage) return;
     stagedIdentifier = candidate === editor?.identifier ? null : candidate;
     renameError = undefined;
     confirmingRename = false;
@@ -913,6 +974,7 @@
   title={copy.edit.changeIdTitle(savedName)}
   description={copy.edit.changeIdDescription}
   confirmLabel={copy.edit.changeIdAction}
+  confirmEnabled={renameCanStage}
   closeOnConfirm={false}
   onConfirm={stageRename}
 >
@@ -926,6 +988,15 @@
       error={renameError}
       bind:value={renameTo}
     />
+    <p data-testid="agent-rename-impact">{renameImpactDescription}</p>
+    {#if renameIsBlocked}
+      <p>{copy.edit.renameImpact.blocked}</p>
+      <ul data-testid="agent-rename-blocked">
+        {#each renameImpact.data?.blocked ?? [] as blocked (blocked.code)}
+          <li>{blocked.message}</li>
+        {/each}
+      </ul>
+    {/if}
   {/snippet}
 </ConfirmDialog>
 
