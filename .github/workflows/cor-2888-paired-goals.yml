@@ -1,7 +1,7 @@
 name: COR-2888 paired Goals rendered evidence
 on:
   push:
-    branches: [yes-chef/cor-2888-goals-pair-8900435d7b]
+    branches: [yes-chef/cor-2888-goals-archived-pair-8900435d7b]
 permissions:
   contents: read
   actions: read
