@@ -60,11 +60,7 @@
   import { queryAudit } from '../../lib/bureau-audit.ts';
   import { combinePages } from '../../lib/combine-pages.ts';
   import { faultErrorStateAdvice } from '../../lib/faults.ts';
-  import {
-    COMPACT_BREAKPOINT,
-    compactViewport,
-    phoneViewport,
-  } from '../../lib/phone-viewport.svelte.ts';
+  import { COMPACT_BREAKPOINT, compactViewport } from '../../lib/phone-viewport.svelte.ts';
   import { createBureauClient } from '../../lib/bureau-api.ts';
   import { queryKeys } from '../../lib/query.ts';
   import { router } from '../../lib/router.svelte.ts';
@@ -618,7 +614,7 @@
                 {rows}
                 caption={copy.caption}
                 density="condensed"
-                fit={phoneViewport.current}
+                fit={compactViewport.current}
                 class="ib-audit__table"
                 getRowId={(row) => row.id}
                 groupBy={(row) => dayGroupOf(row.at, now)}
@@ -794,7 +790,8 @@
     white-space: nowrap;
   }
 
-  /* Below a desktop's width the value wraps, so a fitted cell that clips what overflows it never
+  /* Below a desktop's width the table is fitted (fixed layout in the pane's width, not the width
+   * of its longest value, which widened it past the frame at 768), and the value wraps, so a fitted cell that clips what overflows it never
    * cuts the action short, and a long target breaks wherever it has to, so neither is cut. */
   .ib-audit__what[data-compact] {
     white-space: normal;
