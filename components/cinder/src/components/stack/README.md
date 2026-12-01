@@ -17,7 +17,9 @@ One-dimensional layout primitive for arranging direct children with flexbox.
 
 ## Props
 
-`Stack` supports `direction`, `gap`, `align`, `justify`, `wrap`, `as`, `class`, and `children`.
+`Stack` supports `direction`, `gap`, `rhythm`, `align`, `justify`, `wrap`, `as`, `class`, and `children`.
+
+Use `rhythm="page"` for a column of page blocks. The stack puts `--cinder-space-6` before each block after the first. A Section or a wrapper with a Section as its first child takes its step from the stack at `--cinder-space-8`. Dialogs, popovers, and drawers are excluded from this spacing. Choose either `rhythm` or `gap`.
 
 ## Accessibility
 
