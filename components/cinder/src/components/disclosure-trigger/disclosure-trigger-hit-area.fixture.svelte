@@ -26,7 +26,7 @@
 
 <style>
   .disclosure-trigger-hit-area {
-    max-inline-size: 42rem;
+    max-inline-size: var(--cinder-content-width-narrow);
     padding: var(--cinder-space-4);
   }
 </style>

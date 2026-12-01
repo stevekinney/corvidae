@@ -102,6 +102,7 @@ async function openWorkflow(page: Page, path: string, width: number): Promise<vo
 
 /** Presses the start-side edge of DisclosureTrigger's invisible pointer target. */
 async function pressSchemaDisclosureEdge(page: Page, trigger: Locator): Promise<void> {
+  await trigger.scrollIntoViewIfNeeded();
   const point = await trigger.evaluate((element) => {
     const box = element.getBoundingClientRect();
     const coarse = matchMedia('(any-pointer: coarse)').matches;
