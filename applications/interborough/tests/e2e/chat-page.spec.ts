@@ -902,7 +902,10 @@ test.describe('an open chat whose approval is answered in Reviews (18i, 18j)', (
     await expect(page.locator('[data-chat-approval-open]')).toHaveCount(0);
     // The receipt is one settled title and status line: no pending tool input or controls remain.
     await expect(
-      decided.getByRole('heading', { name: /^Approved: (Refund \$42\.00|Issue refund), 4471$/ }),
+      // The settled form: the action and its subject, with no question mark.
+      decided.getByRole('heading', {
+        name: /^Approved: (Refund \$42\.00|Issue refund), order 4471$/,
+      }),
     ).toBeVisible();
     await expect(decided.locator('.cinder-approval-card__settled-row')).toHaveAttribute(
       'data-cinder-tone',

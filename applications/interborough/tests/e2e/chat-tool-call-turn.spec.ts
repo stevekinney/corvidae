@@ -23,6 +23,7 @@ import {
   toolCallTurnContext,
   toolCallTurnMessages,
 } from '../../fixtures/tool-call-turn.ts';
+import { decisionPrimary } from './approval-primary.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
@@ -291,9 +292,11 @@ test.describe('the long turn beside the chat list (21o, 21p, 21q)', () => {
     const approval = page.locator('[data-chat-approval-open]');
     await expect(approval.getByRole('heading', { level: 4 })).toHaveText(TOOL_CALL_TURN_QUESTION);
     await expect(approval.getByRole('button', { name: 'Deny' })).toBeVisible();
-    await expect(approval.getByRole('button', { name: 'Approve' })).toBeVisible();
+    // The refund names its amount, so its primary is "Refund $27.25", not "Approve".
+    await expect(decisionPrimary(approval)).toBeVisible();
+    await expect(decisionPrimary(approval)).toHaveAccessibleName('Refund $27.25');
     // Nothing was answered by opening the chat.
-    await expect(approval.getByRole('button', { name: 'Approve' })).toBeEnabled();
+    await expect(decisionPrimary(approval)).toBeEnabled();
     await captureForDesignReview(page, {
       route: '/chats/:chat',
       state: 'thirty tool calls, whole conversation',

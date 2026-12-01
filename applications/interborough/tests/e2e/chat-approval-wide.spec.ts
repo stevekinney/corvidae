@@ -36,13 +36,13 @@ const card = (page: Page) => page.locator('.cinder-approval-card[data-chat-appro
 const toolRow = (page: Page) =>
   page.locator('.chat-tool-call-row').filter({ hasText: /Discover agents/i });
 
-/** 10: the step's Waiting word became Expired, with "No longer waiting" as what became of it. */
+/**
+ * 10: the step of an approval a stopped run left unanswered says so once, as its badge: "No longer
+ * waiting" (not "Expired", which is for a deadline that lapsed), and no Waiting word.
+ */
 async function expectNoLongerWaiting(page: Page): Promise<void> {
   const row = toolRow(page);
-  await expect(row.locator('.chat-tool-call-status')).toHaveText('Expired');
-  await expect(row.locator('.chat-tool-call-result')).toContainText(
-    CHAT_COPY.tools.noLongerWaiting,
-  );
+  await expect(row.locator('.chat-tool-call-status')).toHaveText(CHAT_COPY.tools.noLongerWaiting);
   await expect(row).not.toContainText('Waiting');
 }
 

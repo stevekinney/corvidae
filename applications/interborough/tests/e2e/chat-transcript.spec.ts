@@ -10,6 +10,7 @@ import type { Page } from '@playwright/test';
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { conversation, deleteChats, newThreadId, runToEnd } from './chat-support.ts';
 import { E2E_BARRIER_URL, E2E_BUREAU_URL } from './e2e-constants.ts';
+import { expandToolCalls } from './expand-tool-calls.ts';
 import { expect, test } from './fixtures.ts';
 import { REMEMBER_APPROVAL_AGENT } from './regeneration-proof-agent.ts';
 
@@ -147,6 +148,8 @@ test.describe('a denied call', () => {
     await page.locator('[data-chat-approval-open]').getByRole('button', { name: 'Deny' }).click();
 
     await expect(page.locator('[data-chat-approval-open]')).toHaveCount(0);
+    // A denial is no problem that opens its group: a person opens it to read the step.
+    await expandToolCalls(page);
     await expect(
       conversation(page).locator('.chat-tool-call-item[data-cinder-tool-call-status="denied"]'),
     ).toBeVisible();
