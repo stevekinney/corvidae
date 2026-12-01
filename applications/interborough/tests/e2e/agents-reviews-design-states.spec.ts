@@ -742,7 +742,7 @@ for (const width of REVIEW_STATUS_WIDTHS) {
       page,
     }) => {
       test.skip(width !== 1280 && width !== 375, 'This recovery witness covers desktop and phone.');
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       const now = await page.evaluate(() => Date.now());
       const pastDecisions = decidedApprovals(now).slice(0, 12);
       await standIn(page, 'bureau.reviews.list', async (route, call) => {
