@@ -4,6 +4,8 @@
 
 `GroupedListItem` is one row of a `GroupedList`. It has a leading slot (an icon, a 40 to 72px thumbnail, an avatar or a checkbox), a fixed `lead` column for a time or number, a title, a subtitle, a trailing photo, a trailing value, a chevron, an action and text actions. With `href` the whole row is the link, and rows have hover and selected fills. The action sits in a fixed-width column, so a badge or value never moves the click target. A status is a small dot plus a word in the subtitle.
 
+Pass the `trailing` snippet unconditionally. When it renders no text or elements, it takes no room. An empty element such as `<span></span>` still occupies the slot.
+
 ## Usage
 
 ```svelte

@@ -3,6 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { createRawSnippet } from 'svelte';
 
+import { declarationsFor } from '@lostgradient/component-tooling/test/css.ts';
 import { setupHappyDom } from '@lostgradient/testing';
 
 setupHappyDom();
@@ -12,7 +13,26 @@ const { default: GroupedListItem } = await import('./grouped-list-item.svelte');
 
 const text = (value: string) => createRawSnippet(() => ({ render: () => `<span>${value}</span>` }));
 
+const populatedTrailingRow =
+  '.cinder-grouped-list-item:where( :has(> .cinder-grouped-list-item__content > .cinder-grouped-list-item__trailing:not(:empty)) )';
+
 describe('GroupedListItem', () => {
+  test('an empty trailing slot takes no space and does not select the trailing layout', () => {
+    const css = readFileSync(new URL('./grouped-list-item.css', import.meta.url), 'utf8');
+    expect(declarationsFor(css, '.cinder-grouped-list-item__trailing:empty').get('display')).toBe(
+      'none',
+    );
+    expect(declarationsFor(css, populatedTrailingRow).get('container')).toBe(
+      'cinder-grouped-list-item / inline-size',
+    );
+    const subtitle = declarationsFor(
+      css,
+      `${populatedTrailingRow} .cinder-grouped-list-item__subtitle`,
+    );
+    expect(subtitle.get('flex')).toBe('1 0 100%');
+    expect(subtitle.get('order')).toBe('1');
+  });
+
   test('renders the title and subtitle, and no optional slot that is absent', () => {
     const { container } = render(GroupedListItem, {
       props: { title: text('Home'), subtitle: text('On') },
@@ -25,36 +45,13 @@ describe('GroupedListItem', () => {
   });
 
   // COR-2329: on a phone "Yesterday, 4:12 PM" broke across two lines and squeezed the title.
-  test('a row with a trailing value measures its own width; one without keeps its classes', () => {
-    const plain = render(GroupedListItem, { props: { title: text('Home') } });
-    expect(
-      plain.container
-        .querySelector('.cinder-grouped-list-item')
-        ?.classList.contains('cinder-grouped-list-item--trailing'),
-    ).toBe(false);
-    plain.unmount();
-    const { container } = render(GroupedListItem, {
-      props: { title: text('Say hello'), subtitle: text('Done'), trailing: text('Yesterday') },
-    });
-    expect(
-      container
-        .querySelector('.cinder-grouped-list-item')
-        ?.classList.contains('cinder-grouped-list-item--trailing'),
-    ).toBe(true);
-    const css = readFileSync(new URL('./grouped-list-item.css', import.meta.url), 'utf8')
-      .replace(/\/\*.*?\*\//gs, '')
-      .replace(/\s+/g, ' ');
-    // One line, on the title's first line; the chevron centres on the row instead (COR-2688).
-    expect(css).toMatch(/\.cinder-grouped-list-item__trailing \{[^}]*white-space: nowrap/);
-    expect(css).toMatch(/\.cinder-grouped-list-item__trailing \{[^}]*align-self: flex-start/);
-    expect(css).toMatch(/\.cinder-grouped-list-item__chevron \{[^}]*inset: 0/);
-    expect(css).toMatch(
-      /\.cinder-grouped-list-item--actions, \.cinder-grouped-list-item--trailing, \.cinder-grouped-list-item--timed \{ container: cinder-grouped-list-item \/ inline-size; \}/,
-    );
-    // Narrower than 26rem the subtitle takes the full width under the title and the value.
-    expect(css).toMatch(
-      /--trailing \.cinder-grouped-list-item__subtitle \{ flex: 1 0 100%; order: 1; \}/,
-    );
+  test('a trailing value stays on one line at the top of the row', () => {
+    const css = readFileSync(new URL('./grouped-list-item.css', import.meta.url), 'utf8');
+    const trailing = declarationsFor(css, '.cinder-grouped-list-item__trailing');
+    // The value sits on the title's first line, while the chevron centres on the row (COR-2688).
+    expect(trailing.get('white-space')).toBe('nowrap');
+    expect(trailing.get('align-self')).toBe('flex-start');
+    expect(declarationsFor(css, '.cinder-grouped-list-item__chevron').get('inset')).toBe('0');
   });
 
   test('a trailing photo reserves no space when absent and renders when given', () => {
@@ -208,8 +205,8 @@ describe('GroupedListItem', () => {
       .replace(/\/\*.*?\*\//g, '');
     expect(css).toMatch(/\.cinder-grouped-list-item__actions \{[^}]*z-index: 1/);
     // The row measures its own width (a container query), never the viewport's.
-    expect(css).toMatch(
-      /\.cinder-grouped-list-item--actions, \.cinder-grouped-list-item--trailing, \.cinder-grouped-list-item--timed \{ container: cinder-grouped-list-item \/ inline-size; \}/,
+    expect(declarationsFor(css, '.cinder-grouped-list-item--actions').get('container')).toBe(
+      'cinder-grouped-list-item / inline-size',
     );
     expect(css).not.toMatch(/@media \(width/);
     const phone =
