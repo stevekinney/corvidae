@@ -1,0 +1,294 @@
+/// <reference lib="dom" />
+import { THEME_STORAGE_KEY } from '@lostgradient/testing';
+import { expect, test, type Locator } from '@playwright/test';
+
+import { fixtureRoute } from './layout-fixture.ts';
+
+const CONTROL_IDS = [
+  'disabled-attached',
+  'disabled-detached',
+  'disabled-small',
+  'disabled-tablist',
+  'disabled-navigation',
+] as const;
+const OPTION = '.cinder-segmented-control-option';
+const TRANSPARENT = 'rgba(0, 0, 0, 0)';
+
+// COR-2853 pre-edit hosted measurement 143017813107, base 7918e05428.
+// [x, y, width, height] for each control and its three options, then the following content.
+// The attached control uses multiple selection to exercise native disabled at the measured size.
+// Historical job 143017671153 used the same fixture on 188c8d52af. Its shorter coarse-pointer
+// heights predate the pinned product's touch geometry.
+const BASE_RECTS = {
+  320: [
+    // Attached
+    [8, 35.5, 150.359375, 44],
+    [9, 36.5, 46.59375, 42],
+    [55.59375, 36.5, 46.078125, 42],
+    [101.671875, 36.5, 55.6875, 42],
+    // Detached
+    [8, 123, 138.359375, 44],
+    [8, 123, 40.59375, 44],
+    [52.59375, 123, 40.078125, 44],
+    [96.671875, 123, 49.6875, 44],
+    // Small
+    [8, 210.5, 144.5, 44],
+    [9, 211.5, 44.859375, 42],
+    [53.859375, 211.5, 44.390625, 42],
+    [98.25, 211.5, 53.25, 42],
+    // Tablist
+    [8, 298, 148.359375, 42],
+    [8, 298, 46.59375, 42],
+    [54.59375, 298, 46.078125, 42],
+    [100.671875, 298, 55.6875, 42],
+    // Navigation
+    [8, 383.5, 150.359375, 44],
+    [9, 384.5, 46.59375, 42],
+    [55.59375, 384.5, 46.078125, 42],
+    [101.671875, 384.5, 55.6875, 42],
+    // Following content
+    [8, 443.5, 343, 21],
+  ],
+  375: [
+    // Attached
+    [9.375, 36.875, 150.359375, 44],
+    [10.375, 37.875, 46.59375, 42],
+    [56.96875, 37.875, 46.078125, 42],
+    [103.046875, 37.875, 55.6875, 42],
+    // Detached
+    [9.375, 124.375, 138.359375, 44],
+    [9.375, 124.375, 40.59375, 44],
+    [53.96875, 124.375, 40.078125, 44],
+    [98.046875, 124.375, 49.6875, 44],
+    // Small
+    [9.375, 211.875, 144.5, 44],
+    [10.375, 212.875, 44.859375, 42],
+    [55.234375, 212.875, 44.390625, 42],
+    [99.625, 212.875, 53.25, 42],
+    // Tablist
+    [9.375, 299.375, 148.359375, 42],
+    [9.375, 299.375, 46.59375, 42],
+    [55.96875, 299.375, 46.078125, 42],
+    [102.046875, 299.375, 55.6875, 42],
+    // Navigation
+    [9.375, 384.875, 150.359375, 44],
+    [10.375, 385.875, 46.59375, 42],
+    [56.96875, 385.875, 46.078125, 42],
+    [103.046875, 385.875, 55.6875, 42],
+    // Following content
+    [9.375, 444.875, 343, 21],
+  ],
+  1280: [
+    // Attached
+    [24, 51.5, 150.359375, 32],
+    [25, 52.5, 46.59375, 30],
+    [71.59375, 52.5, 46.078125, 30],
+    [117.671875, 52.5, 55.6875, 30],
+    // Detached
+    [24, 127, 138.359375, 32],
+    [24, 127, 40.59375, 32],
+    [68.59375, 127, 40.078125, 32],
+    [112.671875, 127, 49.6875, 32],
+    // Small
+    [24, 202.5, 144.5, 28],
+    [25, 203.5, 44.859375, 26],
+    [69.859375, 203.5, 44.390625, 26],
+    [114.25, 203.5, 53.25, 26],
+    // Tablist
+    [24, 274, 148.359375, 30],
+    [24, 274, 46.59375, 30],
+    [70.59375, 274, 46.078125, 30],
+    [116.671875, 274, 55.6875, 30],
+    // Navigation
+    [24, 347.5, 150.359375, 32],
+    [25, 348.5, 46.59375, 30],
+    [71.59375, 348.5, 46.078125, 30],
+    [117.671875, 348.5, 55.6875, 30],
+    // Following content
+    [24, 395.5, 343, 21],
+  ],
+} as const;
+
+function readContrast(option: Locator) {
+  return option.evaluate((element) => {
+    const { color, backgroundColor } = getComputedStyle(element);
+    const canvas = document.createElement('canvas');
+    canvas.width = 1;
+    canvas.height = 1;
+    const context = canvas.getContext('2d', { willReadFrequently: true });
+    if (!context) throw new Error('Cannot sample rendered colors without a 2D canvas');
+
+    // The canvas converts computed OKLCH colors to sRGB pixels.
+    const sample = (paint: string) => {
+      context.clearRect(0, 0, 1, 1);
+      context.fillStyle = paint;
+      context.fillRect(0, 0, 1, 1);
+      const [red = 0, green = 0, blue = 0, alpha = 0] = context.getImageData(0, 0, 1, 1).data;
+      const linear = (channel: number) => {
+        const value = channel / 255;
+        return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+      };
+      return {
+        alpha,
+        luminance: 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue),
+      };
+    };
+    const fill = sample(backgroundColor);
+    const text = sample(color);
+    return {
+      backgroundColor,
+      color,
+      fillAlpha: fill.alpha,
+      textAlpha: text.alpha,
+      ratio:
+        (Math.max(fill.luminance, text.luminance) + 0.05) /
+        (Math.min(fill.luminance, text.luminance) + 0.05),
+    };
+  });
+}
+
+for (const width of [320, 375, 1280] as const) {
+  for (const theme of ['light', 'dark'] as const) {
+    test.describe(`${width}px in ${theme}`, () => {
+      test.use({
+        viewport: { width, height: 800 },
+        hasTouch: width !== 1280,
+        isMobile: width !== 1280,
+        colorScheme: theme,
+      });
+
+      test('preserves layout and shows which choices are unavailable', async ({
+        page,
+      }, testInfo) => {
+        await page.addInitScript(([key, value]) => localStorage.setItem(key, value), [
+          THEME_STORAGE_KEY,
+          theme,
+        ] as const);
+        await page.goto(`${fixtureRoute('segmented-control')}&disabled=1`, { waitUntil: 'load' });
+        await expect(page.getByTestId('disabled-column')).toBeVisible();
+        await expect(page.locator('html')).toHaveAttribute('data-cinder-theme', theme);
+        await page.evaluate(() => document.fonts.ready.then(() => undefined));
+        const pointer = width === 1280 ? 'fine' : 'coarse';
+        expect(
+          await page.evaluate((kind) => matchMedia(`(pointer: ${kind})`).matches, pointer),
+        ).toBe(true);
+
+        const geometry = await page.evaluate(
+          ({ ids, optionSelector }) => {
+            const rect = (element: Element) => {
+              const { x, y, width, height } = element.getBoundingClientRect();
+              return [x, y, width, height];
+            };
+            const controls = ids.flatMap((id) => {
+              const control = document.getElementById(id);
+              if (!control) throw new Error(`Missing control ${id}`);
+              const options = Array.from(control.querySelectorAll(optionSelector));
+              if (options.length !== 3) throw new Error(`Expected three options in ${id}`);
+              return [control, ...options].map(rect);
+            });
+            const following = document.querySelector('[data-testid="disabled-following"]');
+            if (!following) throw new Error('Missing following content');
+            return [...controls, rect(following)];
+          },
+          { ids: CONTROL_IDS, optionSelector: OPTION },
+        );
+        await testInfo.attach('geometry', {
+          body: JSON.stringify({ width, theme, geometry }),
+          contentType: 'application/json',
+        });
+        expect(geometry).toHaveLength(BASE_RECTS[width].length);
+        geometry.forEach((rect, index) => {
+          rect.forEach((coordinate, axis) => {
+            expect(
+              Math.abs(coordinate - BASE_RECTS[width][index]![axis]!),
+              `Rectangle ${index}, ${['x', 'y', 'width', 'height'][axis]}`,
+            ).toBeLessThanOrEqual(0.5);
+          });
+        });
+
+        if (width === 375 || width === 1280) {
+          const name = `segmented-control-disabled-${width}-${theme}`;
+          const path = testInfo.outputPath(`${name}.png`);
+          await page.screenshot({ path, animations: 'disabled' });
+          await testInfo.attach(name, { path, contentType: 'image/png' });
+        }
+
+        const contrasts = [];
+        for (const id of ['disabled-attached', 'disabled-detached', 'disabled-small']) {
+          const options = page.locator(`#${id} ${OPTION}`);
+          const disabled = options.nth(1);
+          const idle = options.nth(2);
+          await expect(disabled).toBeDisabled();
+          await expect(idle).toBeEnabled();
+          await expect(idle).toHaveCSS('background-color', TRANSPARENT);
+          const contrast = await readContrast(disabled);
+          contrasts.push({ id, ...contrast });
+
+          // The neighboring enabled action still owns the top, middle and bottom of its hit area.
+          expect(
+            await idle.evaluate((element) => {
+              const { left, top, width, height } = element.getBoundingClientRect();
+              return [top + 1, top + height / 2, top + height - 1].every((y) =>
+                element.contains(document.elementFromPoint(left + width / 2, y)),
+              );
+            }),
+            `${id} enabled idle hit area`,
+          ).toBe(true);
+        }
+        await testInfo.attach('disabled-text-contrast', {
+          body: JSON.stringify({ width, theme, contrasts }),
+          contentType: 'application/json',
+        });
+        for (const { id, backgroundColor, fillAlpha, textAlpha, ratio } of contrasts) {
+          expect(backgroundColor, id).not.toBe(TRANSPARENT);
+          expect(fillAlpha, id).toBe(255);
+          expect(textAlpha, id).toBe(255);
+          expect(
+            ratio,
+            `${id} ${theme} rendered contrast: ${ratio.toFixed(2)}:1`,
+          ).toBeGreaterThanOrEqual(3);
+        }
+
+        for (const id of ['disabled-tablist', 'disabled-navigation']) {
+          const excluded = page.locator(`#${id} ${OPTION}`).nth(1);
+          await expect(excluded).toHaveAttribute('aria-disabled', 'true');
+          await expect(excluded).toHaveCSS('background-color', TRANSPARENT);
+        }
+
+        const selected = page.locator(`#disabled-small ${OPTION}`).first();
+        const enabledSelected = page.locator(`#disabled-attached ${OPTION}`).first();
+        await expect(selected).toHaveAttribute('aria-disabled', 'true');
+        await expect(selected).toBeChecked();
+        const selectedBackground = await enabledSelected.evaluate(
+          (element) => getComputedStyle(element).backgroundColor,
+        );
+        await expect(selected).toHaveCSS('background-color', selectedBackground);
+        expect(selectedBackground).not.toBe(
+          contrasts.find(({ id }) => id === 'disabled-small')?.backgroundColor,
+        );
+
+        if (width === 1280) {
+          const attached = page.locator(`#disabled-attached ${OPTION}`);
+          const native = attached.nth(1);
+          await page.keyboard.press('Tab');
+          await enabledSelected.focus();
+          await expect(enabledSelected).toBeFocused();
+          await page.keyboard.press('Tab');
+          await expect(attached.nth(2)).toBeFocused();
+          await expect(native).toHaveAttribute('disabled', '');
+          await native.focus();
+          await expect(native).not.toBeFocused();
+
+          const restingShadow = await selected.evaluate(
+            (element) => getComputedStyle(element).boxShadow,
+          );
+          await selected.focus();
+          await expect(selected).toBeFocused();
+          await expect(selected).toHaveCSS('background-color', selectedBackground);
+          await expect(selected).not.toHaveCSS('box-shadow', restingShadow);
+          await expect(selected).not.toHaveCSS('box-shadow', 'none');
+        }
+      });
+    });
+  }
+}

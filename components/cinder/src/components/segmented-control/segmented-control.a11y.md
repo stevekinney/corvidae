@@ -97,6 +97,12 @@ The distinction matters for assistive technology:
 
 If you find yourself wanting selection state on a `button-group`, you want `segmented-control`. If you find yourself wanting independent actions in a `segmented-control`, you want `button-group`.
 
+## Disabled Options
+
+Keep an unavailable choice visible when people need to know it exists. Use `aria-describedby` to point to the reason it is unavailable. Native `disabled` takes an option out of the focus order. A selected option with `aria-disabled="true"` still shows selection and can receive focus.
+
+In attached and detached horizontal controls, idle disabled options pair disabled text with a flat `--cinder-fill-disabled` background. Idle disabled tabs and navigation options have transparent backgrounds.
+
 ## Spacing
 
 `spacing="compact"` changes only the inline padding of an attached horizontal option, from 12px to 8px. It adds no role, state or name, and it leaves the 44px touch target of each option under a coarse pointer as it was. Check that a compact label still reads clearly beside the separator at 200% text zoom, where the options scroll sideways rather than wrap.
