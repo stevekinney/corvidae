@@ -285,10 +285,16 @@ export class OAuthStore {
   }
 
   private async readLastUsed(grantId: string): Promise<number | null> {
-    const bytes = await this.storage.get(key('grant-use', grantId));
-    if (!bytes) return null;
-    const lastUsedAt = (JSON.parse(decoder.decode(bytes)) as { lastUsedAt?: unknown }).lastUsedAt;
-    return typeof lastUsedAt === 'number' ? lastUsedAt : null;
+    // Last use is telemetry: an unreadable or malformed record reads as never used and must not
+    // fail token verification, rotation or the inventory.
+    try {
+      const bytes = await this.storage.get(key('grant-use', grantId));
+      if (!bytes) return null;
+      const lastUsedAt = (JSON.parse(decoder.decode(bytes)) as { lastUsedAt?: unknown }).lastUsedAt;
+      return typeof lastUsedAt === 'number' ? lastUsedAt : null;
+    } catch {
+      return null;
+    }
   }
 
   /**

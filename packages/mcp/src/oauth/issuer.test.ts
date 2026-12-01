@@ -722,6 +722,31 @@ describe('hosted OAuth issuer', () => {
       storage[Symbol.dispose]();
     });
 
+    test('an unavailable last-use read never rejects a token, a rotation or the inventory', async () => {
+      const { storage, store, issuer } = await connectedIssuer(() => 1_000);
+      const get = storage.get.bind(storage);
+      spyOn(storage, 'get').mockImplementation(async (name: string) => {
+        if (name.startsWith('oauth:grant-use:')) throw new Error('unavailable');
+        return get(name);
+      });
+      const verified = await issuer.verifyAccessToken('access');
+      expect(verified).toEqual(expect.objectContaining({ grantId: 'grant' }));
+      expect(await lastUsed(issuer)).toBeNull();
+      const rotated = await store.rotate({
+        issuer: 'https://issuer.test',
+        refresh: 'refresh',
+        client: 'client',
+        resource: 'https://issuer.test/mcp',
+        access: 'next-access',
+        nextRefresh: 'next-refresh',
+        accessExpiresAt: Date.now() + 60_000,
+        refreshExpiresAt: Date.now() + 60_000,
+        scopes: ['read'],
+      });
+      expect(rotated).toBe('rotated');
+      storage[Symbol.dispose]();
+    });
+
     test('a use never resurrects a revoked grant', async () => {
       const { storage, store, issuer } = await connectedIssuer(() => 1_000);
       await store.revokeGrant('grant');
