@@ -174,6 +174,7 @@
               variant="secondary"
               size="sm"
               href={item.href}
+              aria-label={item.accessibleName}
               data-changes={item.changes ? '' : undefined}
               aria-disabled={item.disabled ? 'true' : undefined}
               aria-describedby={item.disabled && item.disabledReason ? reasonId : undefined}
@@ -186,6 +187,7 @@
             <Button
               variant="secondary"
               size="sm"
+              aria-label={item.accessibleName}
               data-changes={item.changes ? '' : undefined}
               aria-disabled={item.disabled ? 'true' : undefined}
               aria-describedby={item.disabled && item.disabledReason ? reasonId : undefined}
