@@ -28,7 +28,7 @@ export const phoneViewport: { readonly current: boolean } = {
 };
 
 /** The width, in pixels, below which a table has too little room to cut a value short. */
-export const COMPACT_BREAKPOINT = 1024;
+const COMPACT_BREAKPOINT = 1024;
 
 let compactQuery: MediaQuery | undefined;
 let compactQuerySource: typeof window.matchMedia | undefined;
