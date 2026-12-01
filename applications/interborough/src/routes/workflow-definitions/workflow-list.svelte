@@ -321,6 +321,7 @@
           searchPlaceholder={copy.searchPlaceholder}
           searchAriaLabel={copy.searchLabel}
           {segments}
+          segmentsLabel={copy.statusLabel}
           segmentValue={segment}
           {facets}
           {appliedFilters}
