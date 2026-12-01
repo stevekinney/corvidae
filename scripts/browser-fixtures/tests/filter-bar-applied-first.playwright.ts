@@ -100,11 +100,8 @@ test('at 768px the column bar folds Started into the Filter menu and keeps the a
     await expect(bar).toHaveAttribute('data-cinder-folded', /^[1-9]/u);
     await expect(bar.locator('.cinder-filter-bar__menu-button')).toBeVisible();
     await bar.locator('.cinder-filter-bar__menu-button').click();
-    await expect(
-      page.locator('.cinder-filter-bar__menu .cinder-filter-bar__menu-label', {
-        hasText: /^Started$/u,
-      }),
-    ).toBeVisible();
+    const menu = page.locator('.cinder-filter-bar__menu');
+    await expect(menu.getByRole('checkbox', { name: 'Started', exact: true })).toBeVisible();
     await expectIncreasing([chip(bar, 'Type: Chat'), chip(bar, 'Status: Failed')]);
     expect(await rowOverflow(bar)).toBeLessThanOrEqual(0);
   } finally {

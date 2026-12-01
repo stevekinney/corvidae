@@ -1,0 +1,19 @@
+{
+  "issue": "COR-3003",
+  "branch": "codex/cor-3003-filterbar-witness",
+  "checkedAt": "36220f89958e97c55a9bc9f2d8b86eabc53a0cb1",
+  "briefVersion": "b7dd5ce6225d",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "Playwright --list discovers filter-bar-applied-first.playwright.ts:92; the test scopes Started to the visible Filter menu checkbox and retains chip-order and overflow assertions."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "Playwright --list discovers run-attention-states.spec.ts:387 at 1280px; the test checks the exact counted Needs attention checkbox, URL/result, and an unchecked Retrying neighbor."
+    }
+  ]
+}
