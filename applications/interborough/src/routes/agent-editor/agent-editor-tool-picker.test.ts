@@ -69,19 +69,18 @@ const TOOLS: readonly CatalogToolFixture[] = [
 
 const SKILLS = [
   {
-    id: 'workspace:release-notes',
-    name: 'Release notes',
+    name: 'release-notes',
     description: 'Drafts release notes from a change.',
-    source: { id: 'workspace', kind: 'project', location: '/skills/workspace', plugin: null },
+    source: { id: 'personal', kind: 'user', location: '/skills/personal', plugin: null },
     trust: 'trusted',
     trustReason: 'Listed in the configuration.',
     available: true,
     unavailableReason: null,
     allowedTools: [],
+    tools: [],
   },
   {
-    id: 'workspace:writing-style',
-    name: 'Writing style',
+    name: 'writing-style',
     description: 'Applies the team writing style.',
     source: { id: 'workspace', kind: 'project', location: '/skills/workspace', plugin: null },
     trust: 'trusted',
@@ -89,6 +88,7 @@ const SKILLS = [
     available: true,
     unavailableReason: null,
     allowedTools: [],
+    tools: [],
   },
 ];
 
@@ -277,13 +277,13 @@ describe('the Add tools picker', () => {
     await waitFor(() => expect(document.querySelectorAll('[data-skill]').length).toBe(2));
     const skills = document.querySelector<HTMLElement>('[data-group="skills"]');
     expect(skills?.textContent).toContain('Release notes');
-    expect(skills?.textContent).toContain('workspace:release-notes');
+    expect(skills?.textContent).toContain('release-notes');
     expect(skills?.textContent).toContain(AGENT_PAGE_COPY.access.skillAsks);
     expect(skills?.querySelector('input')).toBeNull();
 
     await fireEvent.input(search, { target: { value: 'writing style' } });
     expect(document.querySelectorAll('[data-skill]').length).toBe(1);
-    expect(document.querySelector('[data-skill="Writing style"]')).not.toBeNull();
+    expect(document.querySelector('[data-skill="workspace/writing-style"]')).not.toBeNull();
   });
 
   test('keeps the picker searchable and its tools visible while the skill request is pending', async () => {

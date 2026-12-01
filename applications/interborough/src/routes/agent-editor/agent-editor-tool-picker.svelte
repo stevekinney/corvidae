@@ -12,8 +12,14 @@
 
   import { AGENT_EDITOR_COPY, AGENT_PAGE_COPY } from '../../app/copy/agents.ts';
   import { listSkills } from '../../lib/bureau-skills.ts';
+  import type { Skill } from '../../lib/bureau-skills.ts';
   import { queryKeys } from '../../lib/query.ts';
   import { groupByOrigin, matchesSearch, type ToolGroup } from '../../lib/tool-sources.ts';
+  import {
+    matchesSkillFilter,
+    skillHeading,
+    skillKey,
+  } from '../capabilities/capability-presentation.ts';
   import type { AgentEditorState } from './agent-editor-state.svelte.ts';
   import { AGENT_EDITOR_TOOL_PICKER_COPY } from './agent-editor-tool-picker-copy.ts';
   import AgentEditorToolRow from './agent-editor-tool-row.svelte';
@@ -44,8 +50,8 @@
     }),
     undefined,
   );
-  const matchingSkills = $derived(
-    (skills.data ?? []).filter((skill) => matchesSkill(skill, search)),
+  const matchingSkills: readonly Skill[] = $derived(
+    (skills.data ?? []).filter((skill) => matchesSkillFilter(skill, search)),
   );
 
   $effect(() => {
@@ -77,19 +83,6 @@
     return builtIn.length === 0
       ? saved
       : [{ key: 'built-in', label: 'Built in', tools: builtIn }, ...saved];
-  }
-
-  function matchesSkill(
-    skill: { readonly name: string; readonly id: string; readonly description: string },
-    typed: string,
-  ): boolean {
-    const needle = typed.trim().toLowerCase();
-    return (
-      needle === '' ||
-      [skill.name, skill.id, skill.description].some((value) =>
-        value.toLowerCase().includes(needle),
-      )
-    );
   }
 
   function selectedTool(name: string): boolean {
@@ -183,10 +176,10 @@
           <span class="weft-tool-picker__group-count">{matchingSkills.length}</span>
         </h3>
         <ul class="weft-tool-picker__list">
-          {#each matchingSkills as skill (skill.id)}
-            <li class="weft-tool-picker__skill" data-skill={skill.name}>
-              <span class="weft-tool-picker__skill-name">{skill.name}</span>
-              <code>{skill.id}</code>
+          {#each matchingSkills as skill (skillKey(skill))}
+            <li class="weft-tool-picker__skill" data-skill={skillKey(skill)}>
+              <span class="weft-tool-picker__skill-name">{skillHeading(skill)}</span>
+              <code>{skill.name}</code>
               <span class="weft-tool-picker__skill-description">{skill.description}</span>
               <span class="weft-tool-picker__skill-asks">{accessCopy.skillAsks}</span>
             </li>
