@@ -70,6 +70,8 @@
     classifyQuestion,
     createConversationHistory,
     DEFAULT_TURN_LABELS,
+    downloadTranscript,
+    hasTranscriptText,
     holdApprovalPlacement,
     McpApp,
     resolveTurnOutcome,
@@ -159,7 +161,6 @@
   import { getPrincipalStore, hasPrincipalStore } from '../../lib/scopes.svelte.ts';
   import { failureExplanationPath, router } from '../../lib/router.svelte.ts';
   import { shortcuts } from '../../lib/shortcuts.ts';
-  import { downloadText } from '../audit/audit-export.ts';
   import { useMinuteClock } from '../home/home-clock.svelte.ts';
   import { modelInUse } from './agent-model.ts';
   import { createApprovalPlacement } from './approval-placement.ts';
@@ -168,12 +169,6 @@
   import { choiceButtons, pickChoice } from '../reviews/choice-buttons.ts';
   import { inboxKey } from '../reviews/review-items.ts';
   import { setChatArchived } from './chat-archive.ts';
-  import {
-    CHAT_EXPORT_TYPE,
-    chatExportFilename,
-    chatMarkdown,
-    hasExportableText,
-  } from './chat-export.ts';
   import ChatDetails from './chat-details.svelte';
   import { approvalHoldsChat } from './chat-waiting.ts';
   import { panelResultText } from './tool-call-panel-result.ts';
@@ -1559,11 +1554,7 @@
   /** Saves the conversation as a Markdown file. */
   function exportChat(): void {
     try {
-      downloadText(
-        chatMarkdown({ title: displayTitle, agent, conversation: shown }),
-        chatExportFilename(displayTitle),
-        CHAT_EXPORT_TYPE,
-      );
+      downloadTranscript({ title: displayTitle, agent, conversation: shown });
     } catch {
       showToast(CHAT_COPY.more.exportFault, { variant: 'danger', duration: 0 });
     }
@@ -2773,7 +2764,7 @@
       {runGoing}
       branchTarget={lastBranchTarget}
       {branching}
-      canExport={hasExportableText(shown)}
+      canExport={hasTranscriptText(shown)}
       archived={archivedAt !== null}
       {archiveBlock}
       onBranch={(messageId) => void branchThrough(messageId)}

@@ -299,7 +299,16 @@ export type {
 } from './container/chat-availability.ts';
 
 // Export
-export { ConversationExportActions } from './export/index.ts';
+export {
+  ConversationExportActions,
+  DEFAULT_TRANSCRIPT_EXPORT_LABELS,
+  downloadTranscript,
+  hasTranscriptText,
+  TRANSCRIPT_EXPORT_TYPE,
+  transcriptFilename,
+  transcriptMarkdown,
+} from './export/index.ts';
+export type { TranscriptExportLabels } from './export/index.ts';
 
 // Artifact
 export { ArtifactPanel, ArtifactViewer, ChatArtifactLayout } from './artifact/index.ts';
