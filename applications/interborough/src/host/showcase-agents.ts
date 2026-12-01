@@ -43,17 +43,17 @@ import {
 
 /**
  * The identifiers of the six built-in agents, in the order the sample world lists them, which is
- * the order a new chat offers them in. Workflow author is built from the Bureau's own tools, which
- * exist only once the Bureau does, so the Bureau lists it after the agents built up front; Echo and
- * Model switcher are registered the same way, after it, to keep this order.
+ * the order a new chat offers them in. The three Bureau-tool agents have no sample activity, so
+ * their registration order makes their stable last-activity tie readable as Model switcher,
+ * Workflow author and Echo.
  */
 export const SHOWCASE_AGENT_IDENTIFIERS = [
   'assistant',
   'tool-runner',
   'request-human-input',
+  'model-switcher',
   'workflow-author',
   'echo',
-  'model-switcher',
 ] as const;
 
 /** The identifier of one of the six built-in agents of {@link SHOWCASE_AGENT_IDENTIFIERS}. */
@@ -708,15 +708,6 @@ export function showcaseBuiltInAgents(
     },
     // Listed after the agents above, in this order (`SHOWCASE_AGENT_IDENTIFIERS`).
     withBureauTools: {
-      'workflow-author': (tools) => showcaseWorkflowAuthor(tools, scripts['workflow-author']),
-      echo: () =>
-        createAgent({
-          name: 'echo',
-          description: 'Repeats the last message it was sent.',
-          examples: ['Hello echo, say this back'],
-          generate: scripts.echo,
-          stopWhen: stopWhen.noToolCalls(),
-        }),
       'model-switcher': () =>
         createAgent({
           name: 'model-switcher',
@@ -724,6 +715,15 @@ export function showcaseBuiltInAgents(
           examples: ['Which model are you?'],
           generate: scripts['model-switcher'],
           allowedCandidates: SHOWCASE_MODEL_SWITCHER_MODELS,
+          stopWhen: stopWhen.noToolCalls(),
+        }),
+      'workflow-author': (tools) => showcaseWorkflowAuthor(tools, scripts['workflow-author']),
+      echo: () =>
+        createAgent({
+          name: 'echo',
+          description: 'Repeats the last message it was sent.',
+          examples: ['Hello echo, say this back'],
+          generate: scripts.echo,
           stopWhen: stopWhen.noToolCalls(),
         }),
     },
