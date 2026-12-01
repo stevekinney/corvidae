@@ -6,6 +6,12 @@
 // Usage:
 //   bun scripts/chef/focused-checks.ts [--base <rev>] [--json] [--dry-run] [--no-tests] [--pull-request]
 //   bun scripts/chef/focused-checks.ts --check-receipt <saved --json result> --head <full SHA>
+//   bun scripts/chef/focused-checks.ts --saved-result [--head <full SHA>] [--json]
+//
+// A completed run also saves its result at `tmp/chef/focused-checks/<commit>.json` (COR-2972,
+// `saved-focused-result.ts`), so a lost command output is read back with `--saved-result`, which
+// exits 0 only for a clean pass at that exact commit and never reports an interrupted or running
+// attempt as one.
 //
 // `--no-tests` drops both test tiers and keeps the format, lint and type-check steps: the local
 // half of the `fast-track` skill, matching what the `fast-track` label leaves running in CI.
@@ -97,6 +103,12 @@ import {
   UsageError,
   type Runner,
 } from './process-runner.ts';
+import {
+  beginAttempt,
+  describeSavedResult,
+  lookupSavedResult,
+  saveCompleted,
+} from './saved-focused-result.ts';
 import { fileNames, sourceNames } from './verification-plan.ts';
 
 export { UsageError };
@@ -620,6 +632,15 @@ export interface FocusedDependencies {
   testPaths?: (root: string) => string[];
   /** Progress lines; standard error by default. */
   log?: (line: string) => void;
+  /** Saves the attempt marker and the completed result under `tmp/` (COR-2972). */
+  saved?: {
+    begin: (root: string, commit: string) => void;
+    complete: (
+      root: string,
+      commit: string,
+      result: { ok: boolean; clean: boolean; code: number } & Record<string, unknown>,
+    ) => void;
+  };
 }
 
 /** Every workspace below `root`, named by its `package.json`. The root package is not one. */
@@ -908,6 +929,17 @@ export async function runChecks(
     broader.unshift('lint:root on the pull request must pass before merging.');
   const results: StepResult[] = [];
   const started = readCheckout(runner, root);
+  const saved = dependencies.saved ?? { begin: beginAttempt, complete: saveCompleted };
+  // A run that cannot save still runs; the saved result is a convenience, never a gate.
+  const attempt = (action: () => void): void => {
+    try {
+      action();
+    } catch (error) {
+      log(`focused-checks: could not save the result (${describeError(error)})`);
+    }
+  };
+  const saving = !options.dryRun && started.commit !== '';
+  if (saving) attempt(() => saved.begin(root, started.commit));
   for (const step of steps) {
     const command = step.command.join(' ');
     if (options.dryRun) {
@@ -937,18 +969,19 @@ export async function runChecks(
   const ok = failed.length + killed.length + hung.length === 0;
   // A signal or a hang means a step gave no verdict, so it outranks a failure that did.
   const code = killed.length > 0 ? 3 : hung.length > 0 ? 4 : failed.length > 0 ? 1 : 0;
-  if (options.json)
-    return {
-      code,
-      output: JSON.stringify({
-        ok,
-        steps: results,
-        warnings,
-        receipt,
-        directTests: directPaths,
-        broaderObligations: broader,
-      }),
-    };
+  const payload = {
+    ok,
+    steps: results,
+    warnings,
+    receipt,
+    directTests: directPaths,
+    broaderObligations: broader,
+  };
+  // Saved under the commit the run started at, with whether the tree held, so the result survives
+  // a command whose output was lost.
+  if (saving && receipt.commit !== '')
+    attempt(() => saved.complete(root, receipt.commit, { ...payload, code, clean: receipt.clean }));
+  if (options.json) return { code, output: JSON.stringify(payload) };
   const named = (group: StepResult[]) => group.map((step) => step.name).join(', ');
   const summary = options.dryRun
     ? `focused-checks: dry run, ${results.length} steps planned`
@@ -1021,12 +1054,29 @@ export async function run(
 ): Promise<FocusedResult> {
   const parsed = parseOptions(argv, {
     values: ['base', 'check-receipt', 'head'],
-    flags: ['json', 'dry-run', 'no-tests', 'pull-request'],
+    flags: ['json', 'dry-run', 'no-tests', 'pull-request', 'saved-result'],
   });
   if (parsed.positionals.length > 0)
     throw new UsageError(
-      'Usage: focused-checks.ts [--base <rev>] [--json] [--dry-run] [--no-tests] [--pull-request]\n       focused-checks.ts --check-receipt <result.json> --head <full SHA>',
+      'Usage: focused-checks.ts [--base <rev>] [--json] [--dry-run] [--no-tests] [--pull-request]\n       focused-checks.ts --check-receipt <result.json> --head <full SHA>\n       focused-checks.ts --saved-result [--head <full SHA>]',
     );
+  if (parsed.flags.has('saved-result')) {
+    const checkout = root ?? worktreeRoot(dependencies.runner ?? defaultRunner);
+    const head =
+      parsed.values['head'] ??
+      (dependencies.runner ?? defaultRunner)(['git', 'rev-parse', 'HEAD'], {
+        cwd: checkout,
+      }).stdout.trim();
+    if (!/^[0-9a-f]{40}([0-9a-f]{24})?$/.test(head))
+      throw new UsageError('--saved-result needs a full commit SHA (--head, or a readable HEAD).');
+    const found = lookupSavedResult(checkout, head);
+    return {
+      code: found.status === 'passed' ? 0 : 1,
+      output: parsed.flags.has('json')
+        ? JSON.stringify({ commit: head, ...found })
+        : describeSavedResult(head, found),
+    };
+  }
   const receiptFile = parsed.values['check-receipt'];
   if (receiptFile !== undefined) {
     const head = parsed.values['head'];

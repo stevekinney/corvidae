@@ -44,7 +44,9 @@ For anything ambiguous (a task several changes touched, a failure in a file none
 
 Review the handoff before discretionary CI. Run `bun scripts/chef/targeted-run.ts --dry-run --json` on the candidate and follow the [dispatch decision procedure](../../../../documentation/repository/test-lanes-and-checks.md#discretionary-dispatch). Record the decision and run ID with the handoff.
 
-## Preflights
+## Saved check results
+
+A completed `bun scripts/chef/focused-checks.ts` saves its result under the checkout's git-ignored `tmp/chef/focused-checks/<commit>.json` (COR-2972), whether or not anyone kept its output; an attempt in flight leaves `<commit>.running.json`, which names its pid. Before you authorize a repeat run, or run one yourself, read `bun scripts/chef/focused-checks.ts --saved-result [--head <full SHA>]` in the worker's worktree. Exit 0 is a clean pass at exactly that commit; exit 1 prints one of `failed` (with the failed steps), `running`, `interrupted`, `unclean`, `mismatch`, `unreadable` or `none`. Only `none` and `interrupted` justify a new run: a `running` attempt is waited on, and a `failed` one goes back as a correction. A lost command output never needs a rerun to be recovered.
 
 Before every correction dispatch or delivery, read `gh pr view <number> --json state,headRefOid,mergedAt,url` for a pull request, `bun scripts/chef/linear.ts read <ID> --json`, and the worktree's `git status --porcelain` and `git rev-parse HEAD`, and compare them with the note. If the change merged, the issue closed, or the head moved, stop the stale dispatch and reconcile. Read threads with `bun scripts/chef/review-threads.ts list --pr <number>` and a gate verdict with `bun scripts/chef/gate-run.ts read <log> --json`.
 

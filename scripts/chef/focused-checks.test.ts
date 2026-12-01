@@ -657,6 +657,8 @@ function dependencies(
     scriptTests: () => new Map(),
     testPaths: () => [],
     log: () => {},
+    // The fake root `/repo` has no `tmp/`; the saved-result tests below use the real writer.
+    saved: { begin: () => {}, complete: () => {} },
   };
 }
 
@@ -1256,5 +1258,117 @@ describe('prettierReadable', () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
+  });
+});
+
+describe('the saved result (COR-2972)', () => {
+  const head = 'c'.repeat(40);
+  const withRoot = async (action: (root: string) => Promise<void>) => {
+    const root = mkdtempSync(join(tmpdir(), 'focused-saved-'));
+    try {
+      await action(root);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  };
+  const realSaving = (runner: Runner, exitCodes: Record<string, number> = {}) => {
+    const { saved: _fake, ...rest } = dependencies(runner, exitCodes);
+    return rest;
+  };
+
+  test('a passing run is saved for its commit and looked up as passed, with stdout discarded', async () => {
+    await withRoot(async (root) => {
+      const { runner } = fakeRunner({ changed: ['packages/weft/src/a.ts'] });
+      const result = await runChecks(
+        root,
+        { base: 'origin/main', json: false, dryRun: false },
+        realSaving(runner),
+      );
+      expect(result.code).toBe(0);
+      const looked = await run(['--saved-result', '--head', head], {}, root);
+      expect(looked.code).toBe(0);
+      expect(looked.output).toContain('passed');
+      const saved = JSON.parse(
+        readFileSync(join(root, 'tmp/chef/focused-checks', `${head}.json`), 'utf8'),
+      );
+      expect(saved).toMatchObject({ ok: true, code: 0, clean: true, commit: head, checkout: root });
+      expect(existsSync(join(root, 'tmp/chef/focused-checks', `${head}.running.json`))).toBe(false);
+    });
+  });
+
+  test('a run that fails after passing an earlier stage is saved as failed, naming the stage', async () => {
+    await withRoot(async (root) => {
+      const { runner } = fakeRunner({ changed: ['packages/weft/src/a.ts'] });
+      const result = await runChecks(
+        root,
+        { base: 'origin/main', json: false, dryRun: false },
+        realSaving(runner, { 'turbo run lint typecheck': 1 }),
+      );
+      expect(result.code).toBe(1);
+      const saved = JSON.parse(
+        readFileSync(join(root, 'tmp/chef/focused-checks', `${head}.json`), 'utf8'),
+      );
+      expect(saved.ok).toBe(false);
+      expect(saved.steps[0]).toMatchObject({ name: 'prettier', exitCode: 0 });
+      const looked = await run(['--saved-result', '--head', head], {}, root);
+      expect(looked.code).toBe(1);
+      expect(looked.output).toContain('failed');
+      expect(looked.output).toContain('turbo');
+    });
+  });
+
+  test('a dry run saves nothing, and a passing run on a dirty tree vouches for nothing', async () => {
+    await withRoot(async (root) => {
+      const clean = fakeRunner({ changed: ['packages/weft/src/a.ts'] }).runner;
+      await runChecks(root, { base: 'origin/main', json: false, dryRun: true }, realSaving(clean));
+      expect(existsSync(join(root, 'tmp'))).toBe(false);
+      const dirty = fakeRunner({ changed: ['packages/weft/src/a.ts'], dirty: true }).runner;
+      await runChecks(root, { base: 'origin/main', json: false, dryRun: false }, realSaving(dirty));
+      const looked = await run(['--saved-result', '--head', head], {}, root);
+      expect(looked.code).toBe(1);
+      expect(looked.output).toContain('not clean');
+    });
+  });
+
+  test('the saved result stays out of git, and --json output keeps its shape', async () => {
+    await withRoot(async (root) => {
+      const { runner } = fakeRunner({ changed: ['packages/weft/src/a.ts'] });
+      const result = await runChecks(
+        root,
+        { base: 'origin/main', json: true, dryRun: false },
+        realSaving(runner),
+      );
+      expect(Object.keys(JSON.parse(result.output)).toSorted()).toEqual([
+        'broaderObligations',
+        'directTests',
+        'ok',
+        'receipt',
+        'steps',
+        'warnings',
+      ]);
+    });
+    const ignored = Bun.spawnSync(['git', 'check-ignore', `tmp/chef/focused-checks/${head}.json`], {
+      cwd: join(import.meta.dir, '../..'),
+    });
+    expect(ignored.exitCode).toBe(0);
+  });
+
+  test('a run that cannot save still returns its result and says so', async () => {
+    const { runner } = fakeRunner({ changed: ['packages/weft/src/a.ts'] });
+    const lines: string[] = [];
+    const failing = () => {
+      throw new Error('read-only');
+    };
+    const result = await runChecks(
+      '/repo',
+      { base: 'origin/main', json: false, dryRun: false },
+      {
+        ...dependencies(runner),
+        log: (line) => lines.push(line),
+        saved: { begin: failing, complete: failing },
+      },
+    );
+    expect(result.code).toBe(0);
+    expect(lines.filter((line) => line.includes('could not save the result'))).toHaveLength(2);
   });
 });
