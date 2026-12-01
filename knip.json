@@ -520,7 +520,7 @@
       ],
       "project": ["src/**/*.ts!", "!src/**/*.test.ts!", "scripts/**/*.ts"]
     },
-    "scripts/browser-fixtures": {
+    "testing/browser-fixtures": {
       "entry": [
         "tests/**/*.playwright.ts",
         "scripts/**/*.slow.test.ts",

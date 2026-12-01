@@ -14,7 +14,7 @@ import { dirname, join } from 'node:path';
 
 import { PNG } from 'pngjs';
 
-import { diffReport } from '../../chef/design-verdict.ts';
+import { diffReport } from '../../../scripts/chef/design-verdict.ts';
 import { planFixtureComparison } from './visual-diff-selection.ts';
 import { runVisualDiff } from './visual-diff.ts';
 
@@ -280,7 +280,7 @@ test.each([
 
 const changing = 'segmented-control';
 const componentPath = (name: string) => `components/cinder/src/components/${name}/${name}.svelte`;
-const declarations = 'scripts/browser-fixtures/src/app-fixture-declarations.ts';
+const declarations = 'testing/browser-fixtures/src/app-fixture-declarations.ts';
 const packageDeclarations = 'components/chat/browser/fixture-declarations.ts';
 
 const fixturePath = componentPath(changing).replace('.svelte', '-fixtures.ts');
@@ -317,7 +317,7 @@ function planStructuralChange(
             packageDeclarations,
             ...(absentSource === undefined ? [] : [fixturePath]),
             ...['button', 'accordion', 'unregistered', changing].map(
-              (slug) => `scripts/browser-fixtures/src/fixtures/${slug}.svelte`,
+              (slug) => `testing/browser-fixtures/src/fixtures/${slug}.svelte`,
             ),
           ].join('\0');
           break;

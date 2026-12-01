@@ -202,7 +202,7 @@ async function readWorkspaceSources(directory: string, sourceDirectory = directo
   return sources;
 }
 
-const browserFixturesDirectory = 'scripts/browser-fixtures';
+const browserFixturesDirectory = 'testing/browser-fixtures';
 
 describe('workspace imports', () => {
   test('a nested directory with its own package.json is not its workspace source', async () => {
@@ -285,7 +285,7 @@ describe('workspace imports', () => {
   });
   test.each([
     './package.json',
-    'scripts/browser-fixtures/package.json',
+    'testing/browser-fixtures/package.json',
     'scripts/groom/package.json',
     ...standaloneFixtures.map((fixture) => `${fixture}/package.json`),
     ...new Bun.Glob(`${directoryGlob(workspaceParentDirectories)}/*/package.json`).scanSync({

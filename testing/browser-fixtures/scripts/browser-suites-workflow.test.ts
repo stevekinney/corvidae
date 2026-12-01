@@ -95,7 +95,7 @@ describe('the browser suites workflow', () => {
   });
 
   test.each([
-    ['fixtures', '//#ci:browser-fixtures', '', 'scripts/browser-fixtures/test-results'],
+    ['fixtures', '//#ci:browser-fixtures', '', 'testing/browser-fixtures/test-results'],
     [
       'packages',
       '@lostgradient/terminal#test:browser',
@@ -222,7 +222,7 @@ describe('Playwright native build prerequisites', () => {
   });
 
   const dockerfile = readFileSync(
-    resolve(REPOSITORY_ROOT, 'scripts/browser-fixtures/Dockerfile'),
+    resolve(REPOSITORY_ROOT, 'testing/browser-fixtures/Dockerfile'),
     'utf8',
   );
   const containers = [

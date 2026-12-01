@@ -4,14 +4,14 @@ import { posix } from 'node:path';
 import { parseFixtureFileStatic } from '@lostgradient/testing';
 import ts from 'typescript';
 
-import { interfacePaths } from '../../chef/landing-plan.ts';
-import { defaultRunner, type Runner } from '../../chef/process-runner.ts';
-import { concreteFixtureSlugs, type EvidencePlan } from '../../chef/verification-plan.ts';
+import { interfacePaths } from '../../../scripts/chef/landing-plan.ts';
+import { defaultRunner, type Runner } from '../../../scripts/chef/process-runner.ts';
+import { concreteFixtureSlugs, type EvidencePlan } from '../../../scripts/chef/verification-plan.ts';
 import { componentSlug } from './visual-diff.ts';
 
-const applicationFixtures = 'scripts/browser-fixtures/src/app-fixture-declarations.ts';
+const applicationFixtures = 'testing/browser-fixtures/src/app-fixture-declarations.ts';
 const applicationFixturePath =
-  /^(?:scripts\/browser-fixtures\/src\/fixtures\/|components\/(?:chat|editor|terminal)\/browser\/fixtures\/)([\w-]+)\.svelte$/;
+  /^(?:testing\/browser-fixtures\/src\/fixtures\/|components\/(?:chat|editor|terminal)\/browser\/fixtures\/)([\w-]+)\.svelte$/;
 const componentFixturePath =
   /^components\/(?:cinder\/src\/components|chat\/src\/lib\/components)\/([\w-]+)\/\1-fixtures\.ts$/;
 

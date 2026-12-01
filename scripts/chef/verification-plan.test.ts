@@ -370,7 +370,7 @@ describe('evidence plan: a Playwright specification is never a unit test file', 
   const specifications = [
     `${interborough}/tests/e2e/confirm-dialog-states.spec.ts`,
     `${interborough}/tests/panels/schedule-editor.spec.ts`,
-    'scripts/browser-fixtures/tests/smoke.spec.ts',
+    'testing/browser-fixtures/tests/smoke.spec.ts',
   ];
 
   test('a spec-only change names no specification in any unit lane, and keeps the unit tests', () => {
@@ -405,7 +405,7 @@ describe('evidence plan: a Playwright specification is never a unit test file', 
       standIn({
         selected: [
           {
-            directory: 'scripts/browser-fixtures',
+            directory: 'testing/browser-fixtures',
             mode: 'partial',
             tests: [specifications[2] ?? ''],
           },
@@ -435,7 +435,7 @@ describe('evidence plan: a Playwright specification is never a unit test file', 
 });
 
 describe('evidence plan: the PageHeader landing whose density and mounts specs broke (72ea00e80)', () => {
-  const tests = 'scripts/browser-fixtures/tests';
+  const tests = 'testing/browser-fixtures/tests';
   const files = {
     [`${tests}/density.playwright.ts`]:
       "test('PageHeader title', () => page.goto(fixtureRoute('page-header')));",

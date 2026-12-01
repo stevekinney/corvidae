@@ -38,11 +38,11 @@ export const JUSTIFIED_WORKFLOW_TESTS: Readonly<Record<string, string>> = {
     'the workflow’s shard list matches the planner’s SHARD_COUNT',
   'applications/interborough/scripts/package-release.integration.test.ts':
     'runs the release jobs’ own shell, and the package, publish and verify jobs agree on one artifact',
-  'scripts/browser-fixtures/scripts/browser-suites-workflow.test.ts':
+  'testing/browser-fixtures/scripts/browser-suites-workflow.test.ts':
     'the Playwright image matches bun.lock, checkout is verified before launch, and no producer task sees a CI token',
-  'scripts/browser-fixtures/scripts/visual-diff-workflow.test.ts':
+  'testing/browser-fixtures/scripts/visual-diff-workflow.test.ts':
     'both comparison arms match the reusable renderer input contract, the prerequisite gate reads both results, every action is pinned and only scheduled main calls the full render',
-  'scripts/browser-fixtures/scripts/visual-render-workflow.test.ts':
+  'testing/browser-fixtures/scripts/visual-render-workflow.test.ts':
     'read-only permissions, full-SHA pins, and credential-free renderer checkouts',
   'scripts/chef/candidate-preflight.integration.test.ts':
     'runs the preflight step and proves the workflow command paths are stripped',

@@ -50,12 +50,12 @@ scenarios.scenario(
       const tools = join(directory, 'tools');
       const witness = join(directory, 'witness');
       mkdirSync(join(candidate, 'applications/interborough/tests/e2e'), { recursive: true });
-      mkdirSync(join(candidate, 'scripts/browser-fixtures/.playwright'), { recursive: true });
+      mkdirSync(join(candidate, 'testing/browser-fixtures/.playwright'), { recursive: true });
       mkdirSync(tools);
       writeFileSync(join(candidate, '.env'), 'CHEF_CANDIDATE_ENV_SENTINEL=loaded\n');
       writeFileSync(join(candidate, 'applications/interborough/tests/e2e/example.spec.ts'), '');
       writeFileSync(
-        join(candidate, 'scripts/browser-fixtures/.playwright/manifest.json'),
+        join(candidate, 'testing/browser-fixtures/.playwright/manifest.json'),
         JSON.stringify({
           digest: 'candidate-manifest',
           entries: [

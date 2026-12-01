@@ -30,7 +30,7 @@ function fake(
 
 describe('evidence-plan', () => {
   test('reads the existing files that differ from the base, three dots', () => {
-    const { dependencies, calls } = fake(['scripts/browser-fixtures/src/fixtures/card.svelte']);
+    const { dependencies, calls } = fake(['testing/browser-fixtures/src/fixtures/card.svelte']);
     const plan = JSON.parse(run(['--json', '--base', 'origin/dev'], dependencies).output);
     expect(calls).toEqual([['git', 'diff', '--name-only', '--diff-filter=d', 'origin/dev...HEAD']]);
     expect(plan.fixture_slugs).toEqual(['card']);

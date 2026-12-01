@@ -10,7 +10,7 @@ const workflow = Bun.file(join(root, '.github/workflows/main.yml'));
 const reportPathPatterns = [
   'test-output/junit/*.xml',
   ...workspaceParentDirectories.map((directory) => `${directory}/*/test-output/junit/*.xml`),
-  'scripts/browser-fixtures/test-output/junit/*.xml',
+  'testing/browser-fixtures/test-output/junit/*.xml',
 ];
 
 function writeReport(directory: string, path: string): string {
@@ -46,7 +46,7 @@ describe('JUnit artifact paths', () => {
     try {
       const expected = [
         writeReport(fixture, 'test-output/junit/root.xml'),
-        writeReport(fixture, 'scripts/browser-fixtures/test-output/junit/fixtures.xml'),
+        writeReport(fixture, 'testing/browser-fixtures/test-output/junit/fixtures.xml'),
         ...workspaceParentDirectories.map((parent) =>
           writeReport(fixture, `${parent}/existing/test-output/junit/existing.xml`),
         ),

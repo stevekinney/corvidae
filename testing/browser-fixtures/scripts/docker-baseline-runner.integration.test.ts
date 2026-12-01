@@ -5,7 +5,7 @@ import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { outcomeOf, rethrow } from '../../module-scope-scenario.test-support.ts';
+import { outcomeOf, rethrow } from '../../../scripts/module-scope-scenario.test-support.ts';
 import {
   containerCommand,
   containerNameForRun,
@@ -212,7 +212,7 @@ const screenshotSelection = await outcomeOf(async () => {
   const directory = mkdtempSync(join(tmpdir(), 'renderer-selection-'));
   try {
     const prepared = await runWithHangGuard(
-      ['bun', 'scripts/browser-fixtures/scripts/prepare-manifest.ts'],
+      ['bun', 'testing/browser-fixtures/scripts/prepare-manifest.ts'],
       { cwd: REPOSITORY_ROOT },
     );
     expect(prepared.exitCode, prepared.stderr.toString()).toBe(0);
@@ -228,7 +228,7 @@ const screenshotSelection = await outcomeOf(async () => {
           'playwright',
           'test',
           '--config',
-          'scripts/browser-fixtures/playwright.config.ts',
+          'testing/browser-fixtures/playwright.config.ts',
           '--list',
           '--reporter=list',
           '--test-list',
@@ -286,14 +286,14 @@ describe('container command and run arguments', () => {
     );
     expect(command).toContain('checkDockerAuthenticity(collectAuthenticityEvidence())');
     expect(command).toContain(
-      "&& mkdir -p /out/capture && CINDER_VISUAL_DIFF=capture CINDER_VISUAL_CAPTURE_DIRECTORY=/out/capture bun run test:browser -- '--reporter=line,json' '--shard=2/6' '--config=scripts/browser-fixtures/.capture-playwright.config.ts'; status=$?",
+      "&& mkdir -p /out/capture && CINDER_VISUAL_DIFF=capture CINDER_VISUAL_CAPTURE_DIRECTORY=/out/capture bun run test:browser -- '--reporter=line,json' '--shard=2/6' '--config=testing/browser-fixtures/.capture-playwright.config.ts'; status=$?",
     );
     expect(command).not.toContain('-delete');
     expect(command).toContain(
-      "(cd scripts/browser-fixtures/snapshots/chromium/linux && find . -type f -name '*.png' > /out/expected-images.txt)",
+      "(cd testing/browser-fixtures/snapshots/chromium/linux && find . -type f -name '*.png' > /out/expected-images.txt)",
     );
     expect(command).toContain(
-      'bun scripts/browser-fixtures/src/capture-inventory.ts > /out/expected-images.txt',
+      'bun testing/browser-fixtures/src/capture-inventory.ts > /out/expected-images.txt',
     );
     expect(command.indexOf('> /out/expected-images.txt')).toBeLessThan(
       command.indexOf('CINDER_VISUAL_DIFF=capture'),

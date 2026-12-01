@@ -692,7 +692,6 @@ describe('internal workspace architecture', () => {
     const manifest = (await readManifest('.')) as Manifest & { workspaces?: string[] };
     expect(manifest.workspaces).toEqual([
       ...workspaceParentDirectories.map((directory) => `${directory}/*`),
-      'scripts/browser-fixtures',
       'scripts/groom',
     ]);
   });

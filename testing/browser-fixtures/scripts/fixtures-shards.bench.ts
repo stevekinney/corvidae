@@ -4,7 +4,7 @@
 // never a gate: the proposed target is 20 minutes per shard (2026-11-19, from about 40 minutes for
 // shard 1/4 while one serial file held about half the cases), and nothing here fails on a duration.
 //
-//   bun scripts/browser-fixtures/scripts/fixtures-shards.bench.ts [--run <github run id>]
+//   bun testing/browser-fixtures/scripts/fixtures-shards.bench.ts [--run <github run id>]
 //
 // Case counts come from `playwright test --list --shard=N/4`, which needs no browser. With
 // `--run`, shard durations come from `gh run view <id> --json jobs`.
@@ -21,7 +21,7 @@ async function text(command: string[]): Promise<string> {
   return output;
 }
 
-await text(['bun', 'scripts/browser-fixtures/scripts/prepare-manifest.ts']);
+await text(['bun', 'testing/browser-fixtures/scripts/prepare-manifest.ts']);
 const counts: number[] = [];
 for (let shard = 1; shard <= SHARDS; shard += 1) {
   const listing = await text([
@@ -30,7 +30,7 @@ for (let shard = 1; shard <= SHARDS; shard += 1) {
     'playwright',
     'test',
     '--config',
-    'scripts/browser-fixtures/playwright.config.ts',
+    'testing/browser-fixtures/playwright.config.ts',
     '--project=chromium',
     `--shard=${shard}/${SHARDS}`,
     '--list',

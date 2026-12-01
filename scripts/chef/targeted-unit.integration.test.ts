@@ -99,10 +99,10 @@ const workspaceLane = await runLane({
 const plainWorkspaceLane = await runLane({ workspace: 'packages/armorer', paths: ['x.test.ts'] });
 const hostLane = await runLane({ workspace: 'applications/interborough', paths: ['src/host'] });
 const uiLane = await runLane({ workspace: 'applications/interborough', paths: ['src/lib'] });
-const fixtureLane = await runLane({ workspace: 'scripts/browser-fixtures', paths: ['scripts'] });
+const fixtureLane = await runLane({ workspace: 'testing/browser-fixtures', paths: ['scripts'] });
 const failingRootLane = await runLane({ workspace: '.', paths: ['a'] }, 1);
 const failingFixtureLane = await runLane(
-  { workspace: 'scripts/browser-fixtures', paths: ['scripts'] },
+  { workspace: 'testing/browser-fixtures', paths: ['scripts'] },
   1,
 );
 
@@ -158,7 +158,7 @@ describe('targeted-unit.sh', () => {
     );
     expect(kinds).toEqual(['prepare-manifest.ts', 'test', 'verify-curated-build.ts']);
     const [call] = testCalls(fixtureLane.calls) as [Call];
-    expect(call.directory).toBe(join(repositoryRoot, 'scripts', 'browser-fixtures'));
+    expect(call.directory).toBe(join(repositoryRoot, 'testing', 'browser-fixtures'));
     expectDeadline(call);
     expect(call.argumentsList.join(' ')).toContain('--conditions browser --conditions svelte');
   });

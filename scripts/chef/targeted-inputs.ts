@@ -2,15 +2,15 @@ import { parseComponentFilter } from '../../testing/testing/src/helpers/componen
 import type { Runner } from './process-runner.ts';
 import type { EvidenceContext, EvidencePlan } from './verification-plan.ts';
 
-const FIXTURE_SPEC = /^scripts\/browser-fixtures\/tests\/[\w.-]+\.playwright\.ts$/;
+const FIXTURE_SPEC = /^testing\/browser-fixtures\/tests\/[\w.-]+\.playwright\.ts$/;
 const E2E_SPEC = /^tests\/e2e\/[\w.-]+\.spec\.ts$/;
 /**
- * Every workspace the root `package.json` lists: the globbed folders and the two named ones under
+ * Every workspace the root `package.json` lists: the globbed folders and the one named one under
  * `scripts/`. The unit job enters any of them with `cd <workspace> && bun test`; a test keeps this
  * equal to the manifest's `workspaces`.
  */
 export const WORKSPACE =
-  /^(?:(?:applications|components|packages|plugins|testing|configuration)\/[\w.-]+|scripts\/(?:browser-fixtures|groom))$/;
+  /^(?:(?:applications|components|packages|plugins|testing|configuration)\/[\w.-]+|scripts\/groom)$/;
 const SAFE_PATH = /^[\w@./-]+$/;
 /**
  * The most characters the `unit_lanes` input takes in one dispatch. GitHub caps all of a dispatch's
@@ -163,7 +163,7 @@ export function validateInputs(
   for (const spec of inputs.fixtureSpecs)
     if (!FIXTURE_SPEC.test(spec) || !dependencies.exists(spec))
       problems.push(
-        `Fixture spec '${spec}' must be an existing scripts/browser-fixtures/tests/<name>.playwright.ts.`,
+        `Fixture spec '${spec}' must be an existing testing/browser-fixtures/tests/<name>.playwright.ts.`,
       );
   for (const spec of inputs.e2eSpecs)
     if (!E2E_SPEC.test(spec) || !dependencies.exists(`applications/interborough/${spec}`))

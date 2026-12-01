@@ -3,7 +3,7 @@
  * Captures the Chat stress fixture (COR-2289): every case of `chat-stress.json` at the board's four
  * profiles, each from a fresh page load, through the real controls its steps press.
  *
- *   bun scripts/browser-fixtures/scripts/capture-chat-stress.ts [--out <directory>] [--cases 9,10,14-15]
+ *   bun testing/browser-fixtures/scripts/capture-chat-stress.ts [--out <directory>] [--cases 9,10,14-15]
  *     [--profiles 1440-light,320-dark]
  *
  * `CHAT_STRESS_SUPPLEMENTAL=1` adds the 390 dark phone profile. Before the first case it builds the

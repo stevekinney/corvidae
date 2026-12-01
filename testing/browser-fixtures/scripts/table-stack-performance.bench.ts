@@ -4,7 +4,7 @@
 // target is a `*.bench.ts`): the target is under 50 ms per appended cell, and a control that
 // should cost over 200 ms. Nothing here fails on a duration.
 //
-//   bun scripts/browser-fixtures/scripts/table-stack-performance.bench.ts
+//   bun testing/browser-fixtures/scripts/table-stack-performance.bench.ts
 //
 // The Temporal UI's History event log (about 150 rows) paid about 1.9 s of style recalculation to
 // append one cell, because the stacked form's rules asked `:has()` of the table, which restyles
@@ -25,7 +25,7 @@ const APPENDS = 3;
 const SECTIONS = ['history', 'history-custom-length', 'controls'];
 const WIDTHS = [1280, 390];
 const root = resolvePath(import.meta.dirname, '..', '..', '..');
-const browserFixtures = resolvePath(root, 'scripts', 'browser-fixtures');
+const browserFixtures = resolvePath(root, 'testing', 'browser-fixtures');
 
 type TraceEvent = { name: string; ph: string; dur?: number };
 
@@ -41,7 +41,7 @@ async function freePort(): Promise<number> {
   return port;
 }
 
-await run(['bun', 'scripts/browser-fixtures/scripts/prepare-manifest.ts']);
+await run(['bun', 'testing/browser-fixtures/scripts/prepare-manifest.ts']);
 process.env['BROWSER_FIXTURE_MANIFEST'] ??= resolvePath(
   browserFixtures,
   '.playwright',

@@ -1,8 +1,8 @@
 import { buildBrowser } from '@lostgradient/testing';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { rootScriptEnvironment } from '../../environment-configuration.ts';
-import { runBunTest } from '../../run-bun-test.ts';
+import { rootScriptEnvironment } from '../../../scripts/environment-configuration.ts';
+import { runBunTest } from '../../../scripts/run-bun-test.ts';
 import { environmentConfiguration } from '../environment-configuration.ts';
 
 const fixtureDirectory = resolve(import.meta.dirname, '../fixtures/curated-highlighter');
