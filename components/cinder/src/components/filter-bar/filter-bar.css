@@ -65,6 +65,38 @@
     max-inline-size: 100%;
   }
 
+  /* A clipped status in the unmeasured row is reachable through the same scroll box. Keep its
+   * scrollbar visible while there is no script to fold the segments into a select. */
+  .cinder-filter-bar:not([data-cinder-measured])
+    .cinder-filter-bar__row
+    > .cinder-segmented-control-container {
+    scrollbar-width: thin;
+    scrollbar-color: var(--cinder-scrollbar-thumb) var(--cinder-scrollbar-track);
+  }
+
+  @supports selector(::-webkit-scrollbar) {
+    .cinder-filter-bar:not([data-cinder-measured])
+      .cinder-filter-bar__row
+      > .cinder-segmented-control-container {
+      scrollbar-width: auto;
+      scrollbar-color: auto;
+    }
+
+    .cinder-filter-bar:not([data-cinder-measured])
+      .cinder-filter-bar__row
+      > .cinder-segmented-control-container::-webkit-scrollbar {
+      display: block;
+      block-size: var(--cinder-scrollbar-size);
+    }
+
+    .cinder-filter-bar:not([data-cinder-measured])
+      .cinder-filter-bar__row
+      > .cinder-segmented-control-container::-webkit-scrollbar-thumb {
+      background-color: var(--cinder-scrollbar-thumb);
+      border-radius: var(--cinder-radius-sm);
+    }
+  }
+
   .cinder-filter-bar:not([data-cinder-measured])
     .cinder-filter-bar__row
     > .cinder-filter-bar__search {

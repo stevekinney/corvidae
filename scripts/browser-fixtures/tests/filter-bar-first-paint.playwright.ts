@@ -77,6 +77,19 @@ test.describe('the server markup, with no script', () => {
       expect(measured.documentOverflow).toBeLessThanOrEqual(0);
       expect(measured.pastTheEdge).toEqual([]);
       expect(measured.searchWidth).toBeGreaterThanOrEqual(120);
+
+      if (width === 375) {
+        const statuses = bar.locator('.cinder-segmented-control-container');
+        await expect(statuses).toHaveCSS('overflow-x', 'auto');
+        const overflow = await statuses.evaluate((strip) => ({
+          scrollable: strip.scrollWidth > strip.clientWidth,
+          scrollbar: CSS.supports('selector(::-webkit-scrollbar)')
+            ? getComputedStyle(strip, '::-webkit-scrollbar').display
+            : getComputedStyle(strip).scrollbarWidth,
+        }));
+        expect(overflow.scrollable).toBe(true);
+        expect(overflow.scrollbar).not.toBe('none');
+      }
     });
   }
 });
