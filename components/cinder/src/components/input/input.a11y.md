@@ -45,6 +45,8 @@ When `disabled={true}` is passed, the native `disabled` attribute is set on `<in
 
 ## Addons (leading and trailing)
 
+The input has a 44px minimum touch target even inside an addon group. Over the text field, the group's top and bottom border bands also focus the input.
+
 Decorative addons (currency symbols, units, icons) render inside a wrapper that carries `aria-hidden="true"`. Screen readers skip them. The visible glyph is a visual hint; the input's `<label>` is the source of truth for meaning. If a leading "$" only signals currency, the label should already say "Amount in dollars"—do not rely on the symbol.
 
 Informational addons that convey information not in the label must be surfaced to assistive technology AND associated with the input. Dropping `aria-hidden` on the addon wrapper alone only places the addon text somewhere in the accessibility tree—it does not cause screen readers to announce it when the input receives focus.
