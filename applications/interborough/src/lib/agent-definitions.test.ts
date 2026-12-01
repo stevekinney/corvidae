@@ -59,7 +59,7 @@ describe('renaming a saved agent with staged edits', () => {
       }),
     });
 
-    await expect(getAgentRenameImpact('researcher', 'investigator')).resolves.toMatchObject({
+    expect(await getAgentRenameImpact('researcher', 'investigator')).toMatchObject({
       rewrites: { schedules: [{ id: 'daily' }] },
       blocked: [],
     });

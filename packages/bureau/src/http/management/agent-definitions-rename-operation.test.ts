@@ -29,9 +29,10 @@ describe('bureau.agents.definitions.rename', () => {
     });
 
     expect(impact).toMatchObject({ result: { rewrites: {}, blocked: [] } });
-    expect(
-      (await callAs(served.local, 'bureau.agents.definitions.get', { id: 'researcher' })).result,
-    ).toMatchObject({ id: 'researcher' });
+    const unchanged = await callAs(served.local, 'bureau.agents.definitions.get', {
+      id: 'researcher',
+    });
+    expect(unchanged.result).toMatchObject({ id: 'researcher' });
   });
 
   it('changes a saved agent through the normal authorized endpoint', async () => {
@@ -59,12 +60,14 @@ describe('bureau.agents.definitions.rename', () => {
       to: 'investigator',
       phase: 'cutover',
     });
-    expect(
-      (await callAs(served.local, 'bureau.agents.definitions.get', { id: 'researcher' })).error,
-    ).toMatchObject({ data: { weftCode: 'NotFound' } });
-    expect(
-      (await callAs(served.local, 'bureau.agents.definitions.get', { id: 'investigator' })).result,
-    ).toMatchObject({
+    const retired = await callAs(served.local, 'bureau.agents.definitions.get', {
+      id: 'researcher',
+    });
+    expect(retired.error).toMatchObject({ data: { weftCode: 'NotFound' } });
+    const published = await callAs(served.local, 'bureau.agents.definitions.get', {
+      id: 'investigator',
+    });
+    expect(published.result).toMatchObject({
       id: 'investigator',
       definition: { name: 'Investigator', instructions: 'Investigate carefully.\n' },
     });

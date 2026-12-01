@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { MemoryStorage, textValueStore } from '@lostgradient/storage';
+import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 
 import { createAgentIdRenameExecutor } from './agent-id-rename-executor.ts';
 import { createAgentIdRenameStore } from './agent-id-rename-store.ts';
@@ -25,7 +26,7 @@ describe('saved-agent identifier executor', () => {
       },
     );
 
-    await expect(executor.rename('old-id', 'new-id', HASH)).resolves.toMatchObject({
+    expect(await executor.rename('old-id', 'new-id', HASH)).toMatchObject({
       from: 'old-id',
       to: 'new-id',
       phase: 'cutover',
@@ -61,8 +62,10 @@ describe('saved-agent identifier executor', () => {
     });
 
     await executor.rename('old-id', 'new-id', HASH, TARGET);
-    await expect(
-      executor.rename('old-id', 'new-id', HASH, { ...TARGET, text: 'other target bytes' }),
-    ).rejects.toThrow('another source hash');
+    expect(
+      await rejectionOf(
+        executor.rename('old-id', 'new-id', HASH, { ...TARGET, text: 'other target bytes' }),
+      ),
+    ).toThrow('another source hash');
   });
 });
