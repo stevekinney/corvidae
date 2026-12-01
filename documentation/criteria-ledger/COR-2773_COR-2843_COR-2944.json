@@ -1,0 +1,69 @@
+{
+  "issue": "COR-2773_COR-2843_COR-2944",
+  "branch": "chef/bug-bash-interborough",
+  "checkedAt": "7f7348847e77cdb8d2a40223ac2f95807c4307ed",
+  "briefVersion": "1774c5242c1b",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "COR-2773 AC1",
+      "status": "met-on-branch",
+      "evidence": "cron-preview.ts imports getNextCronOccurrence from @lostgradient/weft/client; no cron-parser import remains"
+    },
+    {
+      "id": "COR-2773 AC2",
+      "status": "met-on-branch",
+      "evidence": "cron-preview.test.ts 'agrees with the scheduler' compares ordered instants to getNextCronOccurrence for UTC, a named zone and the DST cases over 6 results; passes"
+    },
+    {
+      "id": "COR-2773 AC3",
+      "status": "met-on-branch",
+      "evidence": "pins 30 2 * * * America/New_York from 2026-03-07T12:00Z to 2026-03-09T06:30Z, and the repeated 01:30 fall hour fires once; pass"
+    },
+    {
+      "id": "COR-2773 AC4",
+      "status": "met-on-branch",
+      "evidence": "existing cron-preview, schedule-time and schedule-cadence-text tests pass unchanged"
+    },
+    {
+      "id": "COR-2773 AC5",
+      "status": "met-on-branch",
+      "evidence": "schedule-time.ts and schedule-cadence-text.ts use getNextCronOccurrence; cron-parser removed from applications/interborough/package.json, the root catalog and bun.lock; interborough typecheck and build pass"
+    },
+    {
+      "id": "COR-2843 AC1",
+      "status": "not-met",
+      "evidence": "Implemented, not verified: target no longer truncates and What wraps below 1024px; phone gaps closed; regression added in health-audit.spec.ts; 27-audit.spec.ts first-event assertion restored. No browser run on this host; the 320 card height margin is unknown (recorded overshoot 7 to 46px)"
+    },
+    {
+      "id": "COR-2843 AC2",
+      "status": "not-met",
+      "evidence": "No mechanism found from source; the COR-2749 captures have expired and no change was made. Needs the 768px capture"
+    },
+    {
+      "id": "COR-2843 AC3",
+      "status": "not-met",
+      "evidence": "Captures and design review need the coordinator; desktop outline, type size and padding findings are not changed"
+    },
+    {
+      "id": "COR-2843 AC4",
+      "status": "not-met",
+      "evidence": "health-audit.spec.ts and health-audit-states.spec.ts must be run by the coordinator; audit-page.test.ts passes"
+    },
+    {
+      "id": "COR-2944 AC1",
+      "status": "not-met",
+      "evidence": "Implemented, not verified: spec opens tool-runner and waits for main h1; shell-chrome.spec.ts must be run by the coordinator"
+    },
+    {
+      "id": "COR-2944 AC2",
+      "status": "met-on-branch",
+      "evidence": "only applications/interborough/tests/e2e/shell-chrome.spec.ts changed for this issue; no src file"
+    },
+    {
+      "id": "COR-2944 AC3",
+      "status": "met-on-branch",
+      "evidence": "spec-only: the Back to matcher is unchanged, so grep -c count is not lower"
+    }
+  ]
+}
