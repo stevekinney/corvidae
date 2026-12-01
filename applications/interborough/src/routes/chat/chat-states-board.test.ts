@@ -125,9 +125,21 @@ const transcript = (container: HTMLElement): HTMLElement =>
 const blockedRow = (container: HTMLElement): HTMLElement | null =>
   container.querySelector<HTMLElement>('[data-chat-composer-status="blocked"]');
 const railRow = (container: HTMLElement, tool: string): HTMLElement =>
-  [...container.querySelectorAll<HTMLElement>('.cinder-tool-call-rail [data-cinder-tool-call-row]')]
+  [...container.querySelectorAll<HTMLElement>('.chat-tool-call-row')]
     .filter((row) => row.textContent?.includes(tool))
     .at(-1)!;
+/**
+ * Opens every closed group of tool calls, as a person does: Chat draws a turn's steps under one
+ * header and opens it on a failure, a denial, a link or a call that waits, so a step in any other
+ * group is drawn once its header is chosen (COR-2723).
+ */
+const openToolCalls = async (container: HTMLElement): Promise<void> => {
+  for (const toggle of container.querySelectorAll<HTMLElement>(
+    '.chat-tool-call-toggle[aria-expanded="false"]',
+  )) {
+    await fireEvent.click(toggle);
+  }
+};
 const userMessage = (container: HTMLElement): HTMLElement =>
   transcript(container).querySelector<HTMLElement>('[data-role="user"], .chat-message--user')!;
 
@@ -348,10 +360,11 @@ describe('a chat waiting on its person, with no provider connected (19e, 19f, 19
     expect(within(trail).getByRole('button', { name: /^Please refund order 4471/ })).not.toBeNull();
     // One waiting status, in the conversation, not also under the title (19e, COR-2451).
     expect(text(header(view.container))).not.toContain('Waiting on you');
-    const waiting = [...transcript(view.container).querySelectorAll('*')].filter(
-      (element) => element.children.length === 0 && text(element) === 'Waiting on you',
-    );
+    const waiting = [
+      ...transcript(view.container).querySelectorAll('.chat-tool-call-status'),
+    ].filter((element) => text(element) === 'Waiting for approval');
     expect(waiting).toHaveLength(1);
+    await openToolCalls(view.container);
     expect(transcript(view.container).textContent).toContain(REFUND_TITLE);
     expect(
       within(userMessage(view.container)).getByRole('button', { name: /Copy/ }),
@@ -466,6 +479,7 @@ describe('an approval of an agent a disabled plugin holds back (19k)', () => {
     expect(user.textContent).toContain(clockTime(Date.parse('2026-11-02T16:34:00.000Z')));
     expect(within(user).getByRole('button', { name: /Branch/ })).not.toBeNull();
     expect(within(user).getByRole('button', { name: /Copy/ })).not.toBeNull();
+    await openToolCalls(view.container);
     const row = railRow(view.container, 'List changes');
     expect(row.textContent).toContain('2.4');
     expect(row.textContent).toContain('→ 12 changes since 2.3');
@@ -503,6 +517,7 @@ describe('an approval of an agent a disabled plugin holds back (19k)', () => {
     expect(card.textContent).toContain('Changes 12');
     expect(card.textContent).toContain(HELD_BY_PLUGIN_REASON);
     expect(card.querySelectorAll('button')).toHaveLength(0);
+    await openToolCalls(view.container);
     expect(railRow(view.container, 'List changes').textContent).toContain('0.8s');
   });
 });
@@ -527,6 +542,7 @@ describe('a reply that failed partway (19p)', () => {
     const user = userMessage(view.container);
     expect(user.textContent).toContain(REFUND_TITLE);
     expect(user.textContent).toContain(clockTime(Date.parse('2026-11-02T16:41:00.000Z')));
+    await openToolCalls(view.container);
     const lookup = railRow(view.container, 'Lookup order');
     expect(lookup.textContent).toContain('4471');
     expect(lookup.textContent).toContain('0.4s');
@@ -578,6 +594,7 @@ describe('a turn that ends on a tool call (20h, now R6)', () => {
     expect(user.textContent).toContain(clockTime(Date.parse('2026-11-02T16:41:00.000Z')));
     expect(within(user).getByRole('button', { name: /Branch/ })).not.toBeNull();
     expect(within(user).getByRole('button', { name: /Copy/ })).not.toBeNull();
+    await openToolCalls(view.container);
     const lookup = railRow(view.container, 'Lookup order');
     expect(lookup.textContent).toContain('4471');
     expect(lookup.textContent).toContain('→ $42.00, delivered Monday, flagged damaged');

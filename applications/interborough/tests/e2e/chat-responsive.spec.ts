@@ -228,13 +228,14 @@ async function expectApprovalTitleInView(page: Page): Promise<void> {
 }
 
 /**
- * Chat's arrival placement of the waiting approval has settled. Where the waiting step's row and the
- * card fit between the reading line (the transcript's reading box starts there, under the header
- * laid over its start) and the end-fade line, the row rests on or below the line. Where they do not
- * fit, as at 320 by 640 on touch (a 44px row and a 290px card against about 324px of room),
+ * Chat's arrival placement of the waiting approval has settled, asserted as what both of its
+ * branches keep. Where the waiting step's row and the card fit between the reading line (the
+ * transcript's reading box starts there, under the header laid over its start) and the end-fade
+ * line, the row rests on or below the line; where they do not fit, as at 320 by 640 on touch,
  * `approvalArrivalRestShift`'s "does not fit" branch keeps the decision row whole above the end
  * fade and lets the label pass under the header, because scrolling up off the end would bring Jump
- * to latest back: the card is whole above the fade line, and the row stays in the page.
+ * to latest back. Which branch a host takes follows its font metrics, so this asserts neither from
+ * the widths: Deny and Approve whole between the line and the fade, and the waiting row attached.
  */
 async function expectApprovalPlaced(page: Page): Promise<void> {
   const row = page.locator('.chat-tool-call-row').filter({ hasText: 'Issue refund' });
@@ -246,8 +247,8 @@ async function expectApprovalPlaced(page: Page): Promise<void> {
     .poll(async () => {
       // A poll that throws would not retry, so a missing element is "not yet", as above.
       const boxes = await readBoxes(page, {
-        rowBox: row.first(),
-        cardBox: card,
+        denyBox: card.getByRole('button', { name: 'Deny', exact: true }),
+        approveBox: card.getByRole('button', { name: 'Approve', exact: true }),
         transcriptBox: transcript,
       }).catch(() => null);
       if (boxes === null) return false;
@@ -256,9 +257,13 @@ async function expectApprovalPlaced(page: Page): Promise<void> {
       );
       const line = boxes.transcriptBox.y + (Number.isFinite(padding) ? padding : 0);
       const fadeLine = boxes.transcriptBox.y + boxes.transcriptBox.height - endFadeClearance;
-      const unitHeight = boxes.cardBox.y + boxes.cardBox.height - boxes.rowBox.y;
-      if (unitHeight <= fadeLine - line) return boxes.rowBox.y >= line - 1;
-      return boxes.cardBox.y + boxes.cardBox.height <= fadeLine + 1;
+      // The invariant of both branches, whichever one the font metrics put this host in: the
+      // decision row is whole between the reading line and the end fade. The row that labels it
+      // is asserted only as present below, because whether it also rests below the line is the
+      // product's own fit decision (the card's footnote and receipt are in that unit too).
+      return [boxes.denyBox, boxes.approveBox].every(
+        (box) => box.y >= line - 1 && box.y + box.height <= fadeLine + 1,
+      );
     })
     .toBe(true);
   await expect(row.first().getByText('Waiting for approval')).toBeAttached();
