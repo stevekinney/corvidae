@@ -1,64 +1,64 @@
 {
   "issue": "COR-2733",
   "branch": "worktree-wf_3f5b7fe2-650-2",
-  "checkedAt": "9236d336b9b9d02b76aea0aa4c64f88b0fd823ee",
+  "checkedAt": "50ba7e3e612ed10bfbca43b987ae0cf0ba5626c0",
   "briefVersion": "d8517af8f30d",
   "status": "BLOCKED",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "git mv; scripts/browser-fixtures has 0 tracked files, testing/browser-fixtures has 515 (514 moved plus one file merged from main)"
+      "evidence": "testing/browser-fixtures holds the workspace; scripts/browser-fixtures has no tracked files"
     },
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "name and devDependencies unchanged, root workspaces drops the path; workspace-contract test passes; bun install --frozen-lockfile ok"
+      "evidence": "name and devDependencies unchanged; workspace-contract test passes"
     },
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "git grep for scripts/browser-fixtures prints only criteria-ledger and evidence-plan receipts"
+      "evidence": "git grep for scripts/browser-fixtures prints only receipts"
     },
     {
       "id": "AC4",
       "status": "met-on-branch",
-      "evidence": "prepare-manifest ran from the new path; check-playwright-collection passes inside lint:root"
+      "evidence": "prepare-manifest ran from the new path; lint:root passes"
     },
     {
       "id": "AC5",
       "status": "met-on-branch",
-      "evidence": "playwright --list at base and branch, path-stripped, identical: 4249 tests in 216 files"
+      "evidence": "playwright --list identical at base and branch: 4249 tests in 216 files"
     },
     {
       "id": "AC6",
       "status": "met-on-branch",
-      "evidence": "evidence-plan output for cinder, chat, fixture spec and root script changes identical after path strip apart from line order; touchesRootTypecheck extended so a workspace change still runs typecheck:root"
+      "evidence": "chef-candidate-preflight.yml awk checks, verification-plan root-scripts and staged-check oxlint now cover testing/browser-fixtures; scripts/chef/browser-fixtures-root-checks.test.ts fails on 0b3b4dcf and passes now"
     },
     {
       "id": "AC7",
       "status": "met-on-branch",
-      "evidence": "task-cache.integration and ci-browser-cache-inputs.integration pass"
+      "evidence": "task-cache.integration and ci-browser-cache-inputs.integration pass in focused-checks"
     },
     {
       "id": "AC8",
       "status": "not-met",
-      "reason": "capture:chat-stress is a browser run kept off this host; the documentation names the new path; for CI"
+      "reason": "capture:chat-stress is a browser run kept off this host; for CI"
     },
     {
       "id": "AC9",
       "status": "met-on-branch",
-      "evidence": "git diff origin/main --stat on both receipt paths is empty"
+      "evidence": "receipt paths unchanged against origin/main"
     },
     {
       "id": "AC10",
       "status": "met-on-branch",
-      "evidence": "scripts/move-browser-pilot.ts deleted: its specs already live in the chat, editor and terminal packages on main, so it is a no-op, and the knip baseline listed it unused; lint:root passes"
+      "evidence": "scripts/move-browser-pilot.ts deleted as a no-op; lint:root passes"
     },
     {
       "id": "AC11",
       "status": "not-met",
-      "reason": "test:self, typecheck:root, focused-checks pass; test:browser:chromium and capture:chat-stress are browser runs left to CI"
+      "reason": "browser runs (test:browser:chromium, capture:chat-stress) left to CI; focused-checks pass"
     }
   ]
 }
