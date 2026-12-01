@@ -103,6 +103,19 @@ test.describe('the memory page /agents/:agent/memory', () => {
       await heldRequestObserved;
       const list = page.getByRole('region', { name: MEMORY_COPY.listLabel });
       const listRows = list.locator('.cinder-list-detail__rows');
+      const assertPhoneFeedbackAboveTabs = async (shown: Page) => {
+        const firstRow = shown
+          .getByRole('region', { name: MEMORY_COPY.listLabel })
+          .locator('.cinder-skeleton-row')
+          .first();
+        const tabs = shown.getByRole('navigation', { name: 'Main tabs' });
+        await expect(firstRow).toBeInViewport({ ratio: 1 });
+        await expect(tabs).toBeVisible();
+        const [rowBox, tabsBox] = await Promise.all([firstRow.boundingBox(), tabs.boundingBox()]);
+        expect(rowBox).not.toBeNull();
+        expect(tabsBox).not.toBeNull();
+        expect(rowBox!.y + rowBox!.height).toBeLessThanOrEqual(tabsBox!.y);
+      };
 
       // The app's header and current tab remain usable while this pane is pending.
       await expect(page.getByTestId('agent-header')).toBeVisible();
@@ -116,13 +129,49 @@ test.describe('the memory page /agents/:agent/memory', () => {
       await expect(listRows).toHaveAttribute('aria-busy', 'true');
       await expect(list.locator('.cinder-skeleton-row')).toHaveCount(5);
       await expect(list.getByRole('status')).toHaveText(MEMORY_COPY.loading);
-      await expect(detailOf(page).locator('.cinder-list-detail__loading-detail')).toBeVisible();
+      const detailLoading = detailOf(page).locator('.cinder-list-detail__loading-detail');
+      await expect(detailLoading).toBeVisible();
+      await expect(detailLoading).toHaveCSS('max-width', '640px');
 
-      // Capture waits on animation frames, which the paused clock owns. The request remains held.
-      await page.clock.resume();
       await captureForDesignReviewWithPhone(page, {
         route: '/agents/:agent/memory',
         state: 'loading',
+        tab: 'Memory',
+        source: '27-agent-memory.spec.ts',
+        ready: async (capturePage) => {
+          const captureList = capturePage.getByRole('region', { name: MEMORY_COPY.listLabel });
+          await expect(captureList.locator('.cinder-skeleton-row').first()).toBeInViewport({
+            ratio: 1,
+          });
+          if (capturePage.viewportSize()?.width === 320) {
+            await expect(capturePage.getByLabel(MEMORY_COPY.filter.kindLabel)).toBeHidden();
+            await expect(capturePage.getByLabel(MEMORY_COPY.filter.writerLabel)).toBeHidden();
+            await assertPhoneFeedbackAboveTabs(capturePage);
+          }
+        },
+      });
+      await resizeAndSettle(page, { width: 320, height: 640 });
+      await expect(page.getByLabel(MEMORY_COPY.filter.kindLabel)).toBeHidden();
+      await expect(page.getByLabel(MEMORY_COPY.filter.writerLabel)).toBeHidden();
+      await assertPhoneFeedbackAboveTabs(page);
+      await resizeAndSettle(page, { width: 1280, height: 900 });
+
+      await page.clock.runFor(10_000);
+      await expect(list.getByRole('button', { name: 'Cancel' })).toBeVisible();
+      await captureForDesignReviewWithPhone(page, {
+        route: '/agents/:agent/memory',
+        state: 'still loading',
+        tab: 'Memory',
+        source: '27-agent-memory.spec.ts',
+      });
+
+      await list.getByRole('button', { name: 'Cancel' }).click();
+      await expect(
+        page.getByRole('heading', { level: 2, name: AGENT_PAGE_COPY.tabState.failedTitle }),
+      ).toBeVisible();
+      await captureForDesignReviewWithPhone(page, {
+        route: '/agents/:agent/memory',
+        state: 'loading canceled',
         tab: 'Memory',
         source: '27-agent-memory.spec.ts',
       });

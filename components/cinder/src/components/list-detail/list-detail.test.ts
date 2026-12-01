@@ -1194,6 +1194,13 @@ describe('ListDetail', () => {
   });
 
   describe('loading', () => {
+    test('caps a detail placeholder at a readable measure', async () => {
+      const css = await Bun.file(new URL('./list-detail.css', import.meta.url)).text();
+      expect(
+        declarationsFor(css, '.cinder-list-detail__loading-detail').get('max-inline-size'),
+      ).toBe('40rem');
+    });
+
     test('shows nothing for 300 ms, then five placeholder rows and a detail block, announced', () => {
       jest.useFakeTimers();
       try {
