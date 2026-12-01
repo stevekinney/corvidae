@@ -234,7 +234,7 @@ describe('Chat focus-ring recipes', () => {
       styles.input,
       '.chat-input[data-ready]:has(.chat-input-editor:focus)',
     ).find((rule) => !isUnderForcedColors(rule));
-    const focusedShadow = declarationValue(focusedReady!, 'box-shadow');
+    const focusedShadow = declarationValue(focusedReady!, 'box-shadow') ?? '';
     expect(focusedShadow.indexOf('var(--cinder-ring-color)')).toBeGreaterThan(-1);
     expect(focusedShadow.indexOf('var(--cinder-ring-color)')).toBeLessThan(
       focusedShadow.indexOf('var(--_chat-input-ready-tint)'),
