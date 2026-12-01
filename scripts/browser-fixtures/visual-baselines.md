@@ -1,17 +1,19 @@
 # Fixture screenshots
 
-Fixture and Terminal browser tests save screenshots for manual review. They no longer compare against committed images during ordinary CI. A focused comparison against `main` is the visual evidence for a UI change; the full fixture matrix runs nightly.
+Fixture and Terminal browser tests save screenshot artifacts for review. The repository does not store baseline images. Use a focused comparison against `main` for changed fixtures. The scheduled visual workflow runs the full fixture matrix.
 
-## Capture mode
+## Capture
 
-Set `CINDER_VISUAL_DIFF=capture` with `CINDER_VISUAL_CAPTURE_DIRECTORY` to write `<directory>/<component>/<theme>-<viewport>-<fixture>.png`. Capture mode does not read or compare a committed image. With no mode set, the helper writes the same screenshots under `screenshots/<component>/` for manual review.
+Set `CINDER_VISUAL_DIFF=capture` and `CINDER_VISUAL_CAPTURE_DIRECTORY` to save `<directory>/<component>/<theme>-<viewport>-<fixture>.png`. Without a capture directory, the default screenshot helper writes disposable images for manual review.
 
-`CINDER_TEST_COMPONENTS` still scopes fixture capture and targeted checks. It accepts a comma-separated component list and preserves the behavioural assertions for the selected components.
+The hosted renderer archives the requested source revision and builds its pinned Linux ARM64 renderer. It generates the fixture manifest and computes the expected screenshot paths from that revision's fixture and interaction declarations before running Playwright. For older archived revisions, the renderer uses the paths committed with the revision. Each shard uploads its inventory, Playwright report, and images. The merge step checks that the inventories agree and that their combined images cover the requested selection.
 
-## Focused comparisons
+## Focused comparison
 
-Use `bun scripts/chef/targeted-run.ts --dry-run --fixture-components <slugs> --json` to inspect the CI plan for a changed component. The coordinator dispatches the approved plan; do not run the browser suite on a development host. The comparison workflow renders the candidate and its `main` base, publishes the changed images, and requires a screen verdict for each change.
+Run `bun scripts/chef/targeted-run.ts --dry-run --fixture-components <slugs> --json` to see the CI plan. The comparison workflow renders the candidate and the selected `main` revision in the same scope and publishes the changed images, including repeated captures when it checks reproducibility. Inspect the report and the before, after, and diff images. Record the required verdicts against that report.
 
-## Retired baseline tools
+## Nightly evidence
 
-The historical Linux images and refresh commands remain temporarily for COR-2905, which removes them. They are not a normal-CI gate and should not be used as a substitute for the focused comparison evidence above.
+The scheduled `visual-nightly-release.yml` workflow renders the full fixture matrix. Release verification uses its published evidence. The browser suites still run fixture and Terminal behavioral checks.
+
+COR-2905 retired `update-snapshots`, `baselines-from-run`, and the `baseline-refresh` workflow.

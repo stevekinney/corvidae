@@ -1,5 +1,6 @@
 import { captureScreenshot, loadManifest, VIEWPORTS } from '@lostgradient/testing';
 import { expect, test } from '@lostgradient/testing/playwright/component-page-fixture';
+import { interactionCaptures } from '../src/capture-inventory.ts';
 
 const desktop = VIEWPORTS.find((viewport) => viewport.name === 'desktop');
 const mobile = VIEWPORTS.find((viewport) => viewport.name === 'mobile');
@@ -17,9 +18,7 @@ if (!mobile) {
   throw new Error('Mobile viewport fixture is missing.');
 }
 
-test('nested submenu keyboard navigation enters, traverses, and exits', async ({
-  componentPage,
-}) => {
+test(interactionCaptures.nestedMegaMenu.title, async ({ componentPage }) => {
   const page = await componentPage.open({
     entry: megaMenuEntry,
     theme: 'light',
@@ -49,12 +48,7 @@ test('nested submenu keyboard navigation enters, traverses, and exits', async ({
   const apis = page.getByRole('link', { name: 'APIs' });
   await expect(apis).toBeFocused();
 
-  await captureScreenshot(page, {
-    slug: 'mega-menu',
-    theme: 'light',
-    viewport: 'desktop',
-    fixture: 'nested-open',
-  });
+  await captureScreenshot(page, interactionCaptures.nestedMegaMenu.key);
 
   await apis.press('ArrowLeft');
   await expect(backend).toBeFocused();
@@ -135,7 +129,7 @@ test('mobile submenu layout preserves lateral navigation without overflowing', a
   expect(layout).toEqual({ panelIsLateral: true, viewportOverflows: false });
 });
 
-test('Accessibility shortcut alternatives wrap without overflowing', async ({ componentPage }) => {
+test(interactionCaptures.megaMenuAccessibility.title, async ({ componentPage }) => {
   const page = await componentPage.open({
     entry: megaMenuEntry,
     theme: 'light',
@@ -175,10 +169,5 @@ test('Accessibility shortcut alternatives wrap without overflowing', async ({ co
     overflows: false,
   });
 
-  await captureScreenshot(page, {
-    slug: 'mega-menu',
-    theme: 'light',
-    viewport: 'desktop',
-    fixture: 'accessibility',
-  });
+  await captureScreenshot(page, interactionCaptures.megaMenuAccessibility.key);
 });

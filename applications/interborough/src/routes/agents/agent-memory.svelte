@@ -43,7 +43,7 @@
     type ListDetailSelectionChange,
   } from '@lostgradient/cinder';
   import { Brain, ChevronLeft, ChevronRight, Download, Plus, ShieldAlert } from '@lucide/svelte';
-  import { createInfiniteQuery, createQuery } from '@tanstack/svelte-query';
+  import { createInfiniteQuery, createQuery, useQueryClient } from '@tanstack/svelte-query';
 
   import { AGENT_PAGE_COPY } from '../../app/copy/agents.ts';
   import { MEMORY_COPY } from '../../app/copy/memory.ts';
@@ -86,6 +86,13 @@
   /** The one item of the entry's own list, which is not an item of the memory list. */
   const QUARANTINED_ENTRY = '__quarantined-memories__';
   const agentId = untrack(() => router.current.params['agent'] ?? '');
+  const queryClient = useQueryClient();
+  type Props = {
+    /** The display name the route is already showing; the direct test harness falls back to the list. */
+    agentName?: string;
+    readOnly?: boolean;
+  };
+  let { agentName: routeAgentName, readOnly = false }: Props = $props();
   // Only the trusted host directory knows whether another eligible owner exists; an absent answer
   // is not enough to invite a share that the Bureau may refuse.
   const principal = hasPrincipalStore() ? getPrincipalStore() : undefined;
@@ -138,7 +145,7 @@
 
   // What the agent is called where the page names it: "From Tool runner", "Tool runner reads this".
   const agents = createQuery(agentsListQuery);
-  const agentName = $derived(agentLabel(agentId, agents.data));
+  const agentName = $derived(routeAgentName ?? agentLabel(agentId, agents.data));
 
   const listing = createInfiniteQuery(
     () => ({
@@ -222,14 +229,19 @@
         : applied === '' && listing.isFetchNextPageError),
   );
   const activeFault = $derived(memoryFaultOf(active.error));
+  let firstReadCanceled = $state(false);
   const activeError = $derived(
-    activeFailed && !(quarantinedView && activeFault.kind === 'forbidden')
-      ? (active.error ?? new Error(MEMORY_COPY.listFailed))
-      : null,
+    firstReadCanceled
+      ? new Error('Memory list read was canceled.')
+      : activeFailed && !(quarantinedView && activeFault.kind === 'forbidden')
+        ? (active.error ?? new Error(MEMORY_COPY.listFailed))
+        : null,
   );
   // Once the initial list has arrived, a different scope owns only the results region. Keep the
   // tab frame and its controls mounted while that request reads.
-  const framePending = $derived(active.isPending && listing.data === undefined);
+  const framePending = $derived(
+    !firstReadCanceled && active.isPending && listing.data === undefined,
+  );
   // A failed search has no result timestamp of its own. Its retained list is the data shown under
   // the stale banner, so preserve that timestamp instead.
   const activeUpdatedAt = $derived(active.dataUpdatedAt || listing.dataUpdatedAt);
@@ -369,6 +381,18 @@
     writerFilter = 'all';
   }
 
+  /** Stops the first Memory read and prevents its abandoned result from replacing the recovery state. */
+  function cancelFirstRead(): void {
+    firstReadCanceled = true;
+    void queryClient.cancelQueries({ queryKey: queryKeys.memory.all(agentId) });
+  }
+
+  /** Restarts a first read after it was canceled or failed. */
+  function readAgain(): void {
+    firstReadCanceled = false;
+    void active.refetch();
+  }
+
   /** The tab's address in the quarantined view or out of it, with the memory `id` open when one is named. */
   function viewPath(into: boolean, id?: string): string {
     return agentMemoryPath(agentId, id, into ? QUARANTINED_VIEW : undefined);
@@ -500,10 +524,10 @@
 <AgentTabState
   tab={AGENT_PAGE_COPY.tabs.memory}
   shape="rows"
-  pending={framePending}
+  pending={false}
   error={activeError}
   updatedAt={activeUpdatedAt}
-  onRetry={() => void active.refetch()}
+  onRetry={readAgain}
   forbiddenDescription={!quarantinedView &&
   applied === '' &&
   listing.data === undefined &&
@@ -566,6 +590,7 @@
       {holds}
       {hidden}
       bind:forgetPending
+      {readOnly}
       onForgotten={forgotten}
     />
     <MemoryGovernance
@@ -576,11 +601,19 @@
       bind:exporting
       bind:releasing
       bind:releaseFault
+      {readOnly}
       onQuarantined={closed}
       onReleased={(id) => void released(id)}
       onSeeQuarantined={() => void switchView(undefined, true)}
     />
-    <MemoryAdd bind:this={adding} {agentId} {agentName} onAdded={added} onUndone={closed} />
+    <MemoryAdd
+      bind:this={adding}
+      {agentId}
+      {agentName}
+      {readOnly}
+      onAdded={added}
+      onUndone={closed}
+    />
 
     <SectionHeading
       level={2}
@@ -608,7 +641,11 @@
               size="sm"
               iconOnly
               aria-label={MEMORY_COPY.add.action}
-              onclick={() => adding?.ask()}
+              aria-disabled={readOnly ? 'true' : undefined}
+              aria-describedby={readOnly ? 'agent-memory-unavailable-reason' : undefined}
+              onclick={() => {
+                if (!readOnly) adding?.ask();
+              }}
             >
               <Plus aria-hidden="true" size={16} />
             </Button>
@@ -665,16 +702,20 @@
           kind="first-use"
           headingLevel={2}
           title={MEMORY_COPY.nothing.title}
-          description={MEMORY_COPY.nothing.description}
+          description={readOnly
+            ? MEMORY_COPY.nothing.readOnlyDescription
+            : MEMORY_COPY.nothing.description}
         >
           {#snippet icon()}<Brain aria-hidden="true" />{/snippet}
           {#snippet action()}
-            <Button
-              data-changes
-              variant="primary"
-              onclick={() => adding?.ask()}
-              label={MEMORY_COPY.add.action}
-            />
+            {#if !readOnly}
+              <Button
+                data-changes
+                variant="primary"
+                onclick={() => adding?.ask()}
+                label={MEMORY_COPY.add.action}
+              />
+            {/if}
           {/snippet}
         </EmptyState>
       {/if}
@@ -714,6 +755,9 @@
     <div class="ib-memory__frame" data-shortcut-region="list-detail">
       <ListDetail
         {items}
+        loading={framePending}
+        loadingLabel={MEMORY_COPY.loading}
+        onLoadingCancel={cancelFirstRead}
         {...showEntry ? { listFooter: quarantinedEntry } : {}}
         key={(row: ListRow) => row.id}
         label={MEMORY_COPY.listLabel}
@@ -761,7 +805,7 @@
                 onClear={() => (typed = '')}
               />
             </div>
-            <div class="ib-memory__filters">
+            <div class={['ib-memory__filters', { 'ib-memory__filters-pending': framePending }]}>
               <Select
                 id="ib-memory-kind"
                 aria-label={MEMORY_COPY.filter.kindLabel}
@@ -842,6 +886,7 @@
                 {governancePending}
                 releasing={releasing === row.id}
                 fault={releaseFault?.id === row.id ? releaseFault.fault : undefined}
+                {readOnly}
                 onRelease={(memory) => governance?.releaseMemory(memory)}
                 onForget={(memory) => changes?.askToForget(memory)}
               />
@@ -859,6 +904,7 @@
                 onCorrectionFailed={correctionFailed}
                 resume={resume?.id === row.id ? resume.content : undefined}
                 {sharingAvailable}
+                {readOnly}
                 onShare={(memory) => governance?.askToShare(memory)}
                 onHold={(id, change) => governance?.changeHold(id, change)}
                 onQuarantine={(memory) => governance?.askToQuarantine(memory)}
@@ -914,6 +960,15 @@
   .ib-memory__filters > :global(*) {
     flex: 1 1 8rem;
     min-inline-size: 0;
+  }
+
+  /* Until the first read answers, filters have nothing to filter. At the smallest phone width,
+     letting their two full touch targets stack would hide the feedback they are waiting on. Search
+     remains available, and the normal controls return unchanged when the list has loaded. */
+  @media (max-width: 20rem) {
+    .ib-memory__filters-pending {
+      display: none;
+    }
   }
 
   .ib-memory__count {

@@ -830,6 +830,8 @@ export const CONTRACT: Record<string, ComponentContract> = {
       lines: { optional: true, type_kind: 'TSNumberKeyword', default: L(1) },
       variant: { optional: true, type_kind: 'TSTypeReference', default: L('row') },
       rows: { optional: true, type_kind: 'TSNumberKeyword', default: L(3) },
+      columns: { optional: true, type_kind: 'TSArrayType', default: L([]) },
+      selectable: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
       // COR-2329: a button block at the end of each `grouped` row.
       action: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
       // COR-2227: a `grouped` row's icon block and its trailing bar.

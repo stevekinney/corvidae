@@ -12,7 +12,7 @@
  */
 import { stubPrototypeMethod } from '@lostgradient/testing';
 import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/svelte';
-import { afterEach, describe, expect, mock, test } from 'bun:test';
+import { afterEach, describe, expect, jest, mock, test } from 'bun:test';
 import { flushSync, tick } from 'svelte';
 
 import { AGENT_PAGE_COPY } from '../../app/copy/agents.ts';
@@ -35,16 +35,18 @@ import { excerpt } from './memory-presentation.ts';
 
 let stub: BureauStub | undefined;
 afterEach(() => {
+  jest.useRealTimers();
   cleanup();
   stub?.restore();
   stub = undefined;
 });
 
 /** The direct page tests use an explicit eligible workspace principal, as the shell does. */
-const mount = (page: unknown) =>
+const mount = (page: unknown, pageProps: Record<string, unknown> = {}) =>
   render(MemoryToasts, {
     props: {
       page,
+      pageProps,
       principal: {
         scopes: [],
         subject: 'tester',
@@ -174,9 +176,9 @@ function bureau(answers: Answers = {}): BureauStub {
   return stub;
 }
 
-function open(path = '/agents/assistant/memory') {
+function open(path = '/agents/assistant/memory', pageProps: Record<string, unknown> = {}) {
   landAt(path);
-  return mount(AgentMemory);
+  return mount(AgentMemory, pageProps);
 }
 
 /** The list's row for a memory, found by its identifier. */
@@ -322,6 +324,21 @@ describe('the list', () => {
     expect(view.queryByRole('button', { name: /^Back to/ })).toBeNull();
   });
 
+  test('uses a supplied display name for a read-only memory route', async () => {
+    bureau();
+    const view = open('/agents/assistant/memory', {
+      agentName: 'Release helper',
+      readOnly: true,
+    });
+
+    expect(
+      await view.findByRole('heading', {
+        level: 2,
+        name: MEMORY_COPY.heading.title('Release helper'),
+      }),
+    ).not.toBeNull();
+  });
+
   test('shows the two filters as selects that read Kind: All and Written by: Anyone', async () => {
     bureau();
     const view = open();
@@ -355,6 +372,39 @@ describe('the list', () => {
     const adds = view.getAllByRole('button', { name: MEMORY_COPY.add.action });
     expect(adds).toHaveLength(1);
     expect(heading.closest('[data-cinder-kind]')?.contains(adds[0] ?? null)).toBe(true);
+  });
+
+  test('keeps a disabled plugin’s memories readable while holding add, correction and forget', async () => {
+    bureau();
+    const view = open('/agents/assistant/memory', { readOnly: true });
+
+    await view.findByText(AISLE.content);
+    const add = view.getByRole('button', { name: MEMORY_COPY.add.action });
+    expect(add.getAttribute('aria-disabled')).toBe('true');
+    await fireEvent.click(add);
+    expect(view.queryByRole('dialog', { name: ADD_LABEL })).toBeNull();
+
+    const details = await openDetails(view, AISLE.content);
+    for (const label of [MEMORY_COPY.correct.iconLabel, MEMORY_COPY.forget.iconLabel]) {
+      expect(
+        within(details).getByRole('button', { name: label }).getAttribute('aria-disabled'),
+      ).toBe('true');
+    }
+  });
+
+  test('cancels a pending Forget when its plugin becomes unavailable', async () => {
+    const served = bureau();
+    const view = open();
+    const detail = await openDetails(view, AISLE.content);
+    await fireEvent.click(
+      within(detail).getByRole('button', { name: MEMORY_COPY.forget.iconLabel }),
+    );
+    await forgetToastOf(view);
+
+    await view.rerender({ page: AgentMemory, pageProps: { readOnly: true } } as never);
+
+    await waitFor(() => expect(rowOf(view, AISLE.id)).not.toBeNull());
+    expect(served.callsTo('bureau.memory.forget')).toEqual([]);
   });
 
   test('loads the next page of a long list from its last row', async () => {
@@ -415,6 +465,9 @@ describe('the list', () => {
     // Nothing was read, so the tab's body says it could not load, under the header and the tabs.
     await findByText(AGENT_PAGE_COPY.tabState.failedTitle);
     await findByText(AGENT_PAGE_COPY.tabState.failedDescription(500));
+    expect(
+      document.querySelector('[data-testid="agent-tab-failed"] .cinder-error-state'),
+    ).toHaveAttribute('data-cinder-measure', '');
     failing = false;
     await fireEvent.click(getByRole('button', { name: RETRY_LABEL }));
 
@@ -1269,7 +1322,7 @@ describe('forgetting a memory', () => {
     await waitFor(() => expect(detail.querySelector('[data-memory-detail]')).not.toBeNull());
 
     await fireEvent.click(
-      within(detail).getByRole('button', { name: MEMORY_COPY.forget.iconLabel }),
+      await within(detail).findByRole('button', { name: MEMORY_COPY.forget.iconLabel }),
     );
 
     await waitFor(() => expect(router.search.get('selected')).toBe(AISLE.id));
@@ -1675,6 +1728,18 @@ describe('adding a memory', () => {
     await waitFor(() => expect(router.search.get('selected') ?? 'none').toBe('none'));
   });
 
+  test('keeps a memory added before its plugin is disabled when Undo is pressed', async () => {
+    const { served, view, submit } = await formWith(() => ({ outcome: 'added', memory: ADDED }));
+    await fireEvent.click(submit);
+    await view.findByText(ADDED_TOAST);
+
+    await view.rerender({ page: AgentMemory, pageProps: { readOnly: true } } as never);
+    await fireEvent.click(view.getByRole('button', { name: 'Undo' }));
+
+    await tick();
+    expect(served.callsTo('bureau.memory.forget')).toEqual([]);
+  });
+
   test('says Undo did not go through, and keeps the memory, when the server will not forget it', async () => {
     const { view, submit } = await formWith(() => ({ outcome: 'added', memory: ADDED }), TEXT, {
       'bureau.memory.forget': () => {
@@ -1847,6 +1912,19 @@ describe('adding a memory', () => {
         id: HELD_ID,
       });
       await waitFor(() => expect(view.queryByRole('dialog')?.outerHTML ?? null).toBeNull());
+    });
+
+    test('keeps a held record when its plugin becomes unavailable', async () => {
+      const { served, view, submit } = await formWith(held, TEXT, {
+        'bureau.memory.forget': () => forgotten(),
+      });
+      await fireEvent.click(submit);
+      await view.findByText(MEMORY_COPY.add.held.title);
+
+      await view.rerender({ page: AgentMemory, pageProps: { readOnly: true } } as never);
+
+      await waitFor(() => expect(view.queryByRole('dialog')?.outerHTML ?? null).toBeNull());
+      expect(served.callsTo('bureau.memory.forget')).toEqual([]);
     });
 
     test('removes the held copy before saving a reworded text, so a retry leaves one', async () => {
@@ -3136,18 +3214,36 @@ describe('exporting the memories', () => {
     });
   });
 
-  test('says when an export could not be made', async () => {
-    bureau({
+  test('keeps a dismissible export failure with a retry for the same agent', async () => {
+    let attempts = 0;
+    const served = bureau({
       'bureau.memory.export': () => {
-        throw new StubFault('Forbidden', 403, 'No scope.');
+        attempts += 1;
+        if (attempts === 1) throw new StubFault('EngineFailure', 503, 'Export unavailable.');
+        return { exportId: 'retried', fileName: 'assistant-memories.json', memories: EXPORTED };
       },
     });
-    const view = open();
-    await view.findByText(AISLE.content);
+    const words = MEMORY_COPY.govern.export;
+    await downloading(async (created) => {
+      const view = open();
+      await view.findByText(AISLE.content);
+      await fireEvent.click(view.getByRole('button', { name: words.action }));
 
-    await fireEvent.click(view.getByRole('button', { name: MEMORY_COPY.govern.export.action }));
+      const failure = await view.findByText(words.failed);
+      const toast = failure.closest<HTMLElement>('[data-cinder-toast-id]');
+      expect(toast?.getAttribute('data-cinder-variant')).toBe('danger');
+      if (toast === null) throw new Error('Expected the failure inside a toast');
+      expect(within(toast).getByRole('button', { name: `Dismiss: ${words.failed}` })).toBeVisible();
+      expect(created).toHaveLength(0);
+      await fireEvent.click(within(toast).getByRole('button', { name: words.retry }));
 
-    await view.findByText(MEMORY_COPY.govern.failed);
+      await view.findByText(words.done(2, 'assistant-memories.json'));
+      expect(served.callsTo('bureau.memory.export').map((call) => call.params)).toEqual([
+        { agentId: 'assistant' },
+        { agentId: 'assistant' },
+      ]);
+      expect(created).toHaveLength(1);
+    });
   });
 });
 
@@ -3235,6 +3331,54 @@ describe('a fault the list or search met', () => {
       expect(within(list).queryByRole('status', { name: MEMORY_COPY.loading })).not.toBeNull(),
     );
     expect(rowOf(view, AISLE.id).textContent).toContain(MEMORY_COPY.pinnedNote);
+  });
+
+  test('keeps Memory live through a delayed first list read, cancels its stale result, and can recover', async () => {
+    jest.useFakeTimers();
+    let resolveFirstList: ((value: { memories: unknown[]; nextOffset: null }) => void) | undefined;
+    let reads = 0;
+    bureau({
+      'bureau.memory.list': () => {
+        reads += 1;
+        if (reads === 1) {
+          return new Promise((resolve) => {
+            resolveFirstList = resolve;
+          });
+        }
+        return { memories: [AISLE], nextOffset: null };
+      },
+    });
+    const view = open();
+    const list = view.getByRole('region', { name: MEMORY_COPY.listLabel });
+    const detail = view.getByRole('region', { name: MEMORY_COPY.detail.heading });
+
+    // The page frame and Memory controls stay mounted, and a fast list read draws no indicator.
+    expect(
+      view.getByRole('heading', { name: MEMORY_COPY.heading.title(AGENT_NAME) }),
+    ).not.toBeNull();
+    expect(list.querySelector('.cinder-skeleton-row')).toBeNull();
+    jest.advanceTimersByTime(300);
+    flushSync();
+    expect(list.querySelectorAll('.cinder-skeleton-row')).toHaveLength(5);
+    expect(detail.querySelector('.cinder-list-detail__loading-detail')).not.toBeNull();
+    expect(list.querySelector('[role="status"]')?.textContent).toContain(MEMORY_COPY.loading);
+
+    jest.advanceTimersByTime(9_700);
+    flushSync();
+    expect(view.queryByRole('button', { name: 'Cancel' })).not.toBeNull();
+    await fireEvent.click(view.getByRole('button', { name: 'Cancel' }));
+    flushSync();
+
+    // A result from the abandoned read cannot turn the tab into a false empty state.
+    resolveFirstList?.({ memories: [], nextOffset: null });
+    await tick();
+    expect(
+      view.getByRole('heading', { level: 2, name: AGENT_PAGE_COPY.tabState.failedTitle }),
+    ).not.toBeNull();
+    expect(view.queryByText(MEMORY_COPY.nothing.title)).toBeNull();
+
+    await fireEvent.click(view.getByRole('button', { name: RETRY_LABEL }));
+    expect(await view.findByText(AISLE.content)).not.toBeNull();
   });
 
   test('says no memory matches while a memory is open, and does not count the open memory as a match', async () => {

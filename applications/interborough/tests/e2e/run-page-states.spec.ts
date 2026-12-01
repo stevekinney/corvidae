@@ -785,9 +785,15 @@ for (const width of WIDTHS) {
       await openRun(page, `/runs/${encodeURIComponent(fire!.id)}`, width);
 
       await expect(page.getByRole('link', { name: 'Open schedule' })).toBeVisible();
+      await expect(page.locator('[data-run-header]')).toContainText('took 14 s');
       const lineage = page.getByTestId('run-lineage');
       await expect(lineage).toContainText('Daily summary');
       await expect(lineage).toContainText('every day at');
+      const inputOutput = page.locator('[data-section="input-output"]');
+      await expect(inputOutput).toContainText('Summarize yesterday’s chats and open reviews.');
+      await expect(inputOutput).toContainText(
+        'Yesterday there were no chats and no open reviews. Nothing is waiting on you.',
+      );
       const rail = page.getByRole('complementary', { name: 'Details' });
       await expect(rail.getByText('Tags', { exact: true })).toHaveCount(0);
       await captureForDesignReview(page, {

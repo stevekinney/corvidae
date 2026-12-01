@@ -2,8 +2,8 @@ import { describe, expect, it } from 'bun:test';
 
 import {
   checkDockerAuthenticity,
+  collectAuthenticityEvidence,
   formatFailures,
-  readInstalledPlaywrightVersion,
   type AuthenticityEvidence,
 } from './docker-authenticity.ts';
 
@@ -70,10 +70,12 @@ describe('docker authenticity', () => {
     const message = formatFailures(result.failures);
     expect(message).toContain('process architecture');
     expect(message).toContain('expected: arm64');
-    expect(message).toContain('bun run test:browser:update:docker');
+    expect(message).toContain('focused fixture comparison in hosted CI');
   });
 
-  it('reads the installed @playwright/test version from the workspace', () => {
-    expect(readInstalledPlaywrightVersion()).toMatch(/^\d+\.\d+\.\d+$/);
+  it('collects the installed Playwright version and matching lockfile pin from the workspace', () => {
+    const evidence = collectAuthenticityEvidence();
+    expect(evidence.installedPlaywrightVersion).toMatch(/^\d+\.\d+\.\d+$/);
+    expect(evidence.installedPlaywrightVersion).toBe(evidence.lockedPlaywrightVersion);
   });
 });

@@ -15,7 +15,7 @@ import {
   REQUIRED_OS_CODENAME,
   readOsCodename,
   readRepositoryPins,
-} from './baseline-provenance.ts';
+} from './renderer-pins.ts';
 
 export type AuthenticityFailure = { check: string; expected: string; actual: string };
 
@@ -33,7 +33,7 @@ export type AuthenticityEvidence = {
 };
 
 /** The installed `@playwright/test` version, read from its own package manifest. */
-export function readInstalledPlaywrightVersion(root: string = REPOSITORY_ROOT): string | undefined {
+function readInstalledPlaywrightVersion(root: string = REPOSITORY_ROOT): string | undefined {
   try {
     const manifestPath = Bun.resolveSync('@playwright/test/package.json', root);
     const parsed: unknown = JSON.parse(readFileSync(manifestPath, 'utf8'));
@@ -60,7 +60,7 @@ export function collectAuthenticityEvidence(root: string = REPOSITORY_ROOT): Aut
 
 /**
  * Four checks, each necessary:
- * - the OS codename is jammy, the base of every committed baseline;
+ * - the OS codename is jammy, the renderer image’s base;
  * - the installed Playwright matches the lockfile;
  * - the image baked the same Playwright version and `BASELINE_DOCKER=1`, proving
  *   the container was built from this repository's Dockerfile rather than being
@@ -111,7 +111,7 @@ export function checkDockerAuthenticity(evidence: AuthenticityEvidence): Authent
 
 export function formatFailures(failures: readonly AuthenticityFailure[]): string {
   const lines = [
-    'Refusing to update visual baselines: this process is not running inside the',
+    'Refusing to capture fixture screenshots: this process is not running inside the',
     'authoritative renderer image (native linux/arm64, Playwright jammy; COR-1512).',
     '',
     'Failed checks:',
@@ -125,8 +125,7 @@ export function formatFailures(failures: readonly AuthenticityFailure[]): string
   }
   lines.push(
     '',
-    'A development host renders different pixels, so it cannot author baselines.',
-    'Run "bun run test:browser:update:docker" instead; see',
+    'Run the focused fixture comparison in hosted CI. See',
     'scripts/browser-fixtures/visual-baselines.md.',
   );
   return lines.join('\n');

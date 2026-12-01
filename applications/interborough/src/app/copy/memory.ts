@@ -8,6 +8,12 @@ export type MemoryDeletionState = 'completed' | 'pending' | 'exempt' | 'failed' 
  * view's (`VIEW_COPY.agents`).
  */
 export const MEMORY_COPY = {
+  unavailable: {
+    title: (agent: string): string => `${agent} isn't available`,
+    description: (plugin: string): string =>
+      `Its plugin, ${plugin}, is disabled. Memories stay readable and exportable; adding, correcting and forgetting wait until ${plugin} is enabled.`,
+    actionReason: 'This agent’s plugin is disabled. Enable it to change its memories.',
+  },
   /** The link on an agent's page that opens its memory. */
   link: 'Memory',
   heading: {
@@ -77,6 +83,7 @@ export const MEMORY_COPY = {
     title: 'This agent remembers nothing',
     description:
       'A memory is saved when the agent answers in a chat, and you can add one in your own words.',
+    readOnlyDescription: 'A memory is saved when the agent answers in a chat.',
   },
   /** The list is empty because a search matched nothing. */
   noMatch: {
@@ -503,6 +510,8 @@ export const MEMORY_COPY = {
     },
     export: {
       action: 'Export',
+      failed: 'Couldn’t export memories',
+      retry: 'Try again',
       /** The button while the export runs. */
       exporting: 'Exporting…',
       /**

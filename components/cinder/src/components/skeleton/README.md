@@ -25,6 +25,26 @@ Animated placeholder shape that fills content areas while data is loading.
 <Skeleton variant="card" lines={3} />
 ```
 
+### Table variant
+
+Use `variant="table"` while a `Table` with `fit` loads. Pass the loaded table's column labels in display order, the number of rows to reserve, and `selectable` when the table has a selection column. The placeholder uses Table's row and cell styles. In a narrow container, the first column's bar becomes the title and the remaining bars appear beside their column labels, including on the first paint.
+
+`label` names the loading status for assistive technology and defaults to "Loading table".
+
+```svelte
+<script lang="ts">
+  import { Skeleton } from '@lostgradient/cinder';
+</script>
+
+<Skeleton
+  variant="table"
+  columns={[{ label: 'Namespace' }, { label: 'State' }, { label: 'Runs', align: 'end' }]}
+  rows={3}
+  selectable
+  label="Loading namespaces"
+/>
+```
+
 ### Form variant
 
 `variant="form"` draws `rows` fields, each a short label bar over a full-width control bar at the control height, for the input of a form that is still loading. It takes `stillLoadingAfter`, `onCancel` and `label` like the other groups.
@@ -126,6 +146,7 @@ Both timers start when the Skeleton mounts, so render it only while the request 
 | `cancelLabel` | `string` | no | `"Cancel"` | Label of the Cancel button in the "Still loading" status. |
 | `chevronColumn` | `boolean` | no | `false` | With `trailing`, end the trailing bar before a grouped-list row's chevron column (the 16px chevron and its gap), so the bar ends where the trailing value of a row that draws a chevron, or keeps its column with `GroupedListItem`'s `chevronColumn`, ends. Ignored without `trailing` and by other variants. |
 | `class` | `string` | no | — | Additional class merged onto the root element: `.cinder-skeleton` for a single block, or `.cinder-skeleton-group` when `lines`, `variant`, or `stillLoadingAfter` render a group. |
+| `columns` | ({ align?: `"start"` \| `"end"`; label: `string` })[] | no | — | Table column labels and alignment, in display order. The first column is the stacked row's title. |
 | `dayBand` | `boolean` | no | `false` | Draw a day band (a tinted header with one bar) above the rows when `variant` is `'list'`, the placeholder for a list that groups its rows by day. Ignored by other variants. |
 | `dayBandDetail` | `string` | no | — | The text at the end of the day band, such as the zone its times are in ("Central time"). It is drawn only with `dayBandLabel`. |
 | `dayBandLabel` | `string` | no | — | The text of the day band, when the page knows the day it is about to list ("Today, Monday, Nov 2"): the band then draws it, in the type of a real day band, in place of the bar, so a placeholder under a real band does not change what it says when the rows arrive. Setting it draws the band without `dayBand`. Ignored by variants other than `'list'`. |
@@ -134,17 +155,18 @@ Both timers start when the Skeleton mounts, so render it only while the request 
 | `framed` | `boolean` | no | `false` | Draw the list's own border and rounded corners when `variant` is `'list'`. A placeholder draws a frame only when the list it stands for does, so the default is none: a status-first list sits flat on its page, and a frame that vanished when the rows arrived would be a jump. Turn it on for a list that draws its own frame. Ignored by other variants. |
 | `height` | `string` | no | — | CSS height value applied as an inline style on the skeleton block (e.g. `'1rem'`, `'48px'`). |
 | `holdsStatusLine` | `boolean` | no | `false` | For a single block inside a page's own placeholder (the `children` of a Skeleton with `stillLoadingAfter`): the group's "Still loading" line takes this block's place when it appears, in a box as tall as the block, instead of being drawn above the page. Mark the first placeholder of the page, so nothing moves when the line appears or when the data arrives. Without a group that shows the line, the block is drawn as usual. |
-| `label` | `string` | no | — | Accessible name of the loading region, announced politely once the placeholder appears (for example `'Loading agents'`). The placeholder bars stay hidden from assistive technology and no spinner is drawn. Applies to the grouped variants; omit it when the surrounding region already says what is loading. |
+| `label` | `string` | no | — | Accessible name of the loading region, announced politely once the placeholder appears (for example `'Loading agents'`). The placeholder bars stay hidden from assistive technology and no spinner is drawn. Applies to the grouped variants; omit it when the surrounding region already says what is loading. The table variant defaults to `'Loading table'`. |
 | `leading` | `boolean` | no | `false` | Draw a leading icon block in each row when `variant` is `'grouped'`, with a grouped-list row's icon slot metrics (the 28px slot, its 12px gap, and the glyph on the title's first line), so the bars start where the row's text starts, for a list whose rows lead with a glyph. Ignored by other variants. |
 | `lines` | `number` | no | `1` | Number of text bars to stack. More than one renders a group, and the last bar is shorter unless `width` is set. Clamped to between 1 and 20. |
 | `radius` | `string` | no | — | CSS border-radius value applied as an inline style, overriding the default pill shape (e.g. `'4px'`, `'50%'`). |
-| `rows` | `number` | no | `3` | Number of fields to draw when `variant` is `'form'`, of list rows when it is `'list'`, and of grouped-list rows when it is `'grouped'`. A list row keeps the 8rem status column reserved, then shows two text bars and a time bar, with no leading circle, so nothing shifts when data arrives. Clamped to between 1 and 20. Ignored by other variants. |
+| `rows` | `number` | no | `3` | Number of fields to draw when `variant` is `'form'`, of list rows when it is `'list'`, and of grouped-list rows when it is `'grouped'`, or of table rows when it is `'table'`. A list row keeps the 8rem status column reserved, then shows two text bars and a time bar, with no leading circle, so nothing shifts when data arrives. Clamped to between 1 and 20. Ignored by other variants. |
+| `selectable` | `boolean` | no | `false` | Reserve Table's leading selection column when `variant` is `'table'`. |
 | `statusColumn` | `boolean` | no | `true` | Keep the 8rem status column that every status-first list shares when `variant` is `'list'`. Turn it off for a list whose rows do not lead with a status word, such as a card of problems with a glyph and an action: the marker then sits right before the text, so the placeholder matches the row it stands for. Ignored by other variants. |
 | `statusMarker` | `"bar"` \| `"dot"` | no | `"bar"` | What fills the status column of each row when `variant` is `'list'`. `'bar'` is a short bar where the status word reads; `'dot'` is a small circle where the status dot sits. The column keeps its width either way, so nothing shifts when data arrives. Ignored by other variants. |
 | `stillLoadingAfter` | `number` | no | — | Milliseconds after mounting at which a "Still loading" status replaces silence, with a Cancel button when `onCancel` is set. Counted from mount, not from the end of `delay`. Use `10000` for the Cinder loading rule. Omit to never show the status. |
 | `stillLoadingLabel` | `string` | no | `"Still loading. This is taking longer than usual."` | Text of the "Still loading" status. Pages replace the default with their own noun, for example `'Still loading runs. This is taking longer than usual.'`. |
 | `trailing` | `boolean` | no | `false` | Draw a short bar at the inline end of each row's title line when `variant` is `'grouped'`, standing for a trailing value such as a time. It is the height of small text and stays on the title's line at every width, unlike `action`'s button block. Ignored by other variants. |
-| `variant` | `"row"` \| `"card"` \| `"list"` \| `"grouped"` \| `"form"` | no | `"row"` | Shape of the group. `'row'` stacks the bars directly; `'card'` wraps a heading bar and the `lines` bars in a bordered card; `'list'` draws `rows` status-first list rows; `'grouped'` draws `rows` grouped-list rows; `'form'` draws `rows` fields, a label bar over a control bar each. |
+| `variant` | `"row"` \| `"card"` \| `"list"` \| `"grouped"` \| `"form"` \| `"table"` | no | `"row"` | Shape of the group. `'row'` stacks the bars directly; `'card'` wraps a heading bar and the `lines` bars in a bordered card; `'list'` draws `rows` status-first list rows; `'grouped'` draws `rows` grouped-list rows; `'form'` draws `rows` fields, a label bar over a control bar each; `'table'` draws `rows` rows using Table's wide and stacked layouts. |
 | `width` | `string` | no | — | CSS width value applied as an inline style on the skeleton block (e.g. `'200px'`, `'100%'`). |
 | `children` | `(opaque)` | no | — | The page's own placeholder, drawn instead of the bars, for a loading state whose shape is a whole page (real labels and headings with placeholder values and rows). The group still owns the timing: nothing is drawn until `delay` has passed, and the "Still loading" status leads the content, above it, after `stillLoadingAfter`, or takes the place of the block marked `holdsStatusLine`. The group is marked busy while it shows. Draw each placeholder block with a `Skeleton` of its own; the content is not hidden from assistive technology, so text in it is read as written. Not expressible in JSON Schema; see the component types for the signature. |
 | `onCancel` | `(opaque)` | no | — | Called when the Cancel button in the "Still loading" status is pressed. The button renders only when this is set. Not expressible in JSON Schema; see the component types for the signature. |

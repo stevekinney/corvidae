@@ -774,6 +774,7 @@
           {#each columns as column (column.key)}
             <TableCell
               as={column.key === rowHeaderKey ? 'th' : 'td'}
+              {...column.weight === undefined ? {} : { weight: column.weight }}
               align={mapAlign(column.align) ?? 'left'}
               truncate={column.truncate ?? false}
               controls={column.controls ?? false}

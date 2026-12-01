@@ -21,6 +21,7 @@ import { isBureauCall, rewriteBureauAnswer } from './bureau-answer-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
+import { touchHeight } from './hit-area.ts';
 import { readBoxes } from './read-boxes.ts';
 
 test.use({ baseURL: E2E_SHOWCASE_URL, timezoneId: SAMPLE_TIME_ZONE });
@@ -175,7 +176,11 @@ async function answerThreadAsInFlight(
   runId: string,
   startedAt: number,
   callAfterMilliseconds: number,
+  title?: string,
 ): Promise<void> {
+  if (title !== undefined) {
+    await rewriteOperation(page, 'bureau.contexts.get', (context) => ({ ...context, title }));
+  }
   await page.route('**/ag-ui/threads/*/messages', async (route: Route) => {
     const response = await route.fetch();
     const body = (await response.json()) as JsonRecord & { messages?: JsonRecord[] };
@@ -193,11 +198,18 @@ async function answerThreadAsInFlight(
     }
     const lastUser = rows.slice(0, firstCall).findLastIndex((row) => row['role'] === 'user');
     const messages = rows.slice(0, firstCall + 1).map((row, index) => {
-      if (index === lastUser) return { ...row, createdAt: new Date(startedAt).toISOString() };
+      const captioned =
+        title === undefined
+          ? row
+          : (JSON.parse(JSON.stringify(row).replaceAll('4468', '4472')) as JsonRecord);
+      if (index === lastUser) return { ...captioned, createdAt: new Date(startedAt).toISOString() };
       if (index === firstCall) {
-        return { ...row, createdAt: new Date(startedAt + callAfterMilliseconds).toISOString() };
+        return {
+          ...captioned,
+          createdAt: new Date(startedAt + callAfterMilliseconds).toISOString(),
+        };
       }
-      return row;
+      return captioned;
     });
     await route.fulfill({ response, json: { ...body, messages } });
   });
@@ -224,6 +236,8 @@ async function openRun(
 for (const width of WIDTHS) {
   // The route leads the title, so a design review's route filter (`--grep '/runs/:run'`) runs these.
   test.describe(`/runs/:run at ${String(width)} pixels`, () => {
+    if (width <= 600) test.use({ hasTouch: true, isMobile: true });
+
     if (CAPTURING) {
       test('a Release notes run you started, still going, says when it started and its step, and offers no Run again (54l, 54p)', async ({
         page,
@@ -299,10 +313,15 @@ for (const width of WIDTHS) {
           createdAt: new Date(startedAt).toISOString(),
           updatedAt: new Date(now - 1000).toISOString(),
         }));
-        await answerThreadAsInFlight(page, world.runs.done, startedAt, 4000);
+        await answerThreadAsInFlight(page, world.runs.done, startedAt, 4000, 'Look up order 4472');
         await openRun(page, `/runs/${encodeURIComponent(world.runs.done)}`, width, now);
 
+        await expect(page.getByRole('heading', { level: 1 })).toHaveText('Look up order 4472');
         await expect(page.locator('[data-run-header]')).toContainText(/12 s so far/);
+        await expect(page.locator('[data-run-header] [data-status-word]')).toHaveAttribute(
+          'data-status-word',
+          'Running',
+        );
         // What happened says when it started to the second, and the call after the start (06b).
         const happened = page.locator('[data-section="what-happened"]');
         await expect(happened).toContainText('Started 10:45:50 AM');
@@ -311,7 +330,40 @@ for (const width of WIDTHS) {
         // The bar is docked: on the screen without scrolling, above the tab bar on a phone.
         const bar = page.getByRole('group', { name: 'Message the run' });
         await expect(bar).toBeVisible();
-        await expect(bar.getByRole('button', { name: 'Cancel run' })).toBeVisible();
+        const field = bar.getByRole('textbox', { name: 'Send a message' });
+        const submit = bar.getByRole('button', { name: 'Send a message', exact: true });
+        const cancel = bar.getByRole('button', { name: 'Cancel run' });
+        await expect(field).toHaveAttribute(
+          'placeholder',
+          'Add context the agent will see on its next step',
+        );
+        await expect(submit).toBeDisabled();
+        // Capture the empty dock before typing: it is the baseline state whose placeholder names
+        // the context a person can add on the agent's next step.
+        await captureForDesignReview(page, {
+          route: '/runs/:run',
+          state: 'live chat run',
+          source: SOURCE,
+        });
+        const hint = bar.getByTestId('run-message-hint');
+        await resizeAndSettle(page, { width: 320, height: 900 });
+        await expect(hint).toBeVisible();
+        await expect(hint).toHaveText('Add context the agent will see on its next step');
+        expect(
+          await hint.evaluate((element) => {
+            const range = document.createRange();
+            range.selectNodeContents(element);
+            return range.getClientRects().length;
+          }),
+        ).toBeGreaterThan(1);
+        await field.fill('Please include the customer’s updated address.');
+        await expect(hint).toBeHidden();
+        await resizeAndSettle(page, { width, height: 900 });
+        // These remain distinct native controls after text makes the submission available.
+        await expect(submit).toBeEnabled();
+        await expect(cancel).toBeEnabled();
+        expect(await submit.evaluate((element) => element.tagName)).toBe('BUTTON');
+        expect(await cancel.evaluate((element) => element.tagName)).toBe('BUTTON');
         if (width <= 600) {
           const { docked, tabs } = await readBoxes(page, {
             docked: bar,
@@ -320,10 +372,12 @@ for (const width of WIDTHS) {
           });
           expect(docked.y + docked.height).toBeLessThanOrEqual(tabs.y + 1);
           expect(docked.y).toBeGreaterThan(0);
+          expect(await touchHeight(submit)).toBeGreaterThanOrEqual(44);
+          expect(await touchHeight(cancel)).toBeGreaterThanOrEqual(44);
         }
         await captureForDesignReview(page, {
           route: '/runs/:run',
-          state: 'live chat run',
+          state: 'live chat run with a draft',
           source: SOURCE,
         });
       });

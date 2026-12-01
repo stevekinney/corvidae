@@ -42,6 +42,8 @@
     releasing: boolean;
     /** What refused the last release of this memory. */
     fault: MemoryFault | undefined;
+    /** A disabled plugin leaves the memory readable while holding its mutations. */
+    readOnly?: boolean;
     onRelease: (memory: Memory) => void;
     onForget: (memory: Memory) => void;
   };
@@ -54,6 +56,7 @@
     governancePending,
     releasing,
     fault,
+    readOnly = false,
     onRelease,
     onForget,
   }: Props = $props();
@@ -102,7 +105,11 @@
           iconOnly
           title={MEMORY_COPY.forget.iconLabel}
           aria-label={MEMORY_COPY.forget.iconLabel}
-          onclick={() => onForget(memory)}
+          aria-disabled={readOnly ? 'true' : undefined}
+          aria-describedby={readOnly ? 'agent-memory-unavailable-reason' : undefined}
+          onclick={() => {
+            if (!readOnly) onForget(memory);
+          }}
         >
           <Trash2 aria-hidden="true" size={16} />
         </Button>
@@ -140,7 +147,11 @@
         variant="primary"
         loading={releasing}
         disabled={governancePending && !releasing}
-        onclick={() => onRelease(memory)}>{words.action}</Button
+        aria-disabled={readOnly ? 'true' : undefined}
+        aria-describedby={readOnly ? 'agent-memory-unavailable-reason' : undefined}
+        onclick={() => {
+          if (!readOnly) onRelease(memory);
+        }}>{words.action}</Button
       >
     </div>
   {/if}

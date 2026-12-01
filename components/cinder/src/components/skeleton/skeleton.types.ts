@@ -7,9 +7,9 @@ import type { Snippet } from 'svelte';
  * surface, the shape of a list of stacked list items, `'grouped'` draws `rows` rows of a grouped
  * list (two text bars, and a button block when `action` is set) on the one rounded surface a
  * grouped list draws, and `'form'` draws `rows` fields, each a short label bar above a full-width
- * control bar, the shape of a form that is still loading.
+ * control bar, and `'table'` draws a Table with a bar in each data cell.
  */
-export type SkeletonVariant = 'row' | 'card' | 'list' | 'grouped' | 'form';
+export type SkeletonVariant = 'row' | 'card' | 'list' | 'grouped' | 'form' | 'table';
 
 /**
  * What stands in for a list row's status in the reserved status column: a short `'bar'` for a
@@ -37,18 +37,28 @@ export type SkeletonProps = {
    * Shape of the group. `'row'` stacks the bars directly; `'card'` wraps a heading bar and the
    * `lines` bars in a bordered card; `'list'` draws `rows` status-first list rows; `'grouped'`
    * draws `rows` grouped-list rows; `'form'` draws `rows` fields, a label bar over a control bar
-   * each.
+   * each; `'table'` draws `rows` rows using Table's wide and stacked layouts.
    * @default 'row'
    */
   variant?: SkeletonVariant;
   /**
    * Number of fields to draw when `variant` is `'form'`, of list rows when it is `'list'`, and of
-   * grouped-list rows when it is `'grouped'`. A list row keeps the 8rem status
+   * grouped-list rows when it is `'grouped'`, or of table rows when it is `'table'`. A list row keeps the 8rem status
    * column reserved, then shows two text bars and a time bar, with no leading circle, so
    * nothing shifts when data arrives. Clamped to between 1 and 20. Ignored by other variants.
    * @default 3
    */
   rows?: number;
+  /**
+   * Table column labels and alignment, in display order. The first column is the stacked row's title.
+   * @schemaObject
+   */
+  columns?: { label: string; align?: 'start' | 'end' }[];
+  /**
+   * Reserve Table's leading selection column when `variant` is `'table'`.
+   * @default false
+   */
+  selectable?: boolean;
   /**
    * Draw a block the size of a small button at the end of each row when `variant` is `'grouped'`,
    * for a grouped list whose rows end in text actions. In a row narrower than 26rem, as on a phone,
@@ -133,7 +143,7 @@ export type SkeletonProps = {
    * Accessible name of the loading region, announced politely once the placeholder appears
    * (for example `'Loading agents'`). The placeholder bars stay hidden from assistive
    * technology and no spinner is drawn. Applies to the grouped variants; omit it when the
-   * surrounding region already says what is loading.
+   * surrounding region already says what is loading. The table variant defaults to `'Loading table'`.
    */
   label?: string;
   /**

@@ -830,6 +830,93 @@ test.each([
   ]);
 });
 
+test('scopes a literal page loading ownership change to its registered route', () => {
+  const views = 'applications/interborough/src/app/views.ts';
+  const editor = 'applications/interborough/tests/e2e/agent-editor.spec.ts';
+  const hooks = 'applications/interborough/tests/e2e/hooks.spec.ts';
+  const routes = 'applications/interborough/src/app/routes.ts';
+  const before = `export const VIEWS = {
+    'agent-editor': { scopes: [], canBeEmpty: false },
+    hooks: { scopes: [], canBeEmpty: true },
+  };`;
+  const after = `export const VIEWS = {
+    'agent-editor': {
+      scopes: [],
+      canBeEmpty: false,
+      pageOwnsLoadingOn: ['/agents/new'],
+    },
+    hooks: { scopes: [], canBeEmpty: true },
+  };`;
+  const sources = new Map([
+    [views, after],
+    [
+      routes,
+      `{
+        pattern: '/agents/new',
+        view: 'agent-editor',
+        load: () => import('../routes/agent-editor/index.svelte'),
+      },
+      {
+        pattern: '/agents/:agent/edit',
+        view: 'agent-editor',
+        load: () => import('../routes/agent-editor/index.svelte'),
+      },`,
+    ],
+    [editor, "captureForDesignReview(page, { route: '/agents/new' })"],
+    [hooks, "captureForDesignReview(page, { route: '/hooks' })"],
+  ]);
+  const plan = (previous: string | undefined) =>
+    computeVisualEvidencePlan([views], {
+      paths: new Set(sources.keys()),
+      knownSlugs: new Set(),
+      read: (path) => sources.get(path),
+      readPrevious: (path) => (path === views ? previous : undefined),
+      selectUnitTests: () => [],
+    });
+  const broad = (): ReturnType<typeof plan> => ({
+    comparisons: [
+      { specification: 'tests/e2e/agent-editor.spec.ts', reason: 'shared-interface' },
+      { specification: 'tests/e2e/hooks.spec.ts', reason: 'shared-interface' },
+    ],
+    review_paths: [],
+  });
+
+  expect(plan(before)).toEqual({
+    comparisons: [{ specification: 'tests/e2e/agent-editor.spec.ts', reason: 'route-consumer' }],
+    review_paths: [views],
+  });
+
+  expect(plan(undefined)).toEqual(broad());
+
+  sources.set(views, after.replace("['/agents/new']", '[NEW_AGENT_ROUTE]'));
+  expect(plan(before)).toEqual(broad());
+
+  sources.set(views, after);
+  sources.set(
+    routes,
+    `{
+      pattern: '/agents/new',
+      view: 'agents',
+      load: () => import('../routes/agents/agent-list.svelte'),
+    },`,
+  );
+  expect(plan(before)).toEqual(broad());
+
+  sources.set(views, after.replace('canBeEmpty: true', 'canBeEmpty: false'));
+  expect(plan(before)).toEqual(broad());
+
+  sources.set(views, after);
+  expect(
+    computeVisualEvidencePlan([views, 'applications/interborough/src/app/view-frame.svelte'], {
+      paths: new Set(sources.keys()),
+      knownSlugs: new Set(),
+      read: (path) => sources.get(path),
+      readPrevious: (path) => (path === views ? before : undefined),
+      selectUnitTests: () => [],
+    }),
+  ).toEqual(broad());
+});
+
 test('scopes a new copy string only when shared consumers read other members', () => {
   const copy = 'applications/interborough/src/app/copy/goals.ts';
   const goals = 'applications/interborough/tests/e2e/goals.spec.ts';

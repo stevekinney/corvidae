@@ -72,6 +72,7 @@
   <div class="ib-agent-tab-state" data-testid="agent-tab-failed">
     <ErrorState
       variant="flat"
+      measure
       title={copy.failedTitle}
       description={(status === 403 || forbidden === true) && forbiddenDescription !== undefined
         ? forbiddenDescription

@@ -112,11 +112,13 @@ test.describe('one agent', () => {
     await page.goto(`/agents/${TEXT_ECHO_AGENT_NAME}`);
 
     const frame = page.locator('[data-view="agents"]');
-    await expect(frame.getByRole('heading', { level: 1 })).toHaveText(TEXT_ECHO_AGENT_NAME);
+    const header = page.getByTestId('agent-header');
+    await expect(frame.getByRole('heading', { level: 1 })).toHaveText('Echo text');
     // The name is the heading and appears nowhere else in the header: no subtitle repeats it.
-    await expect(
-      page.getByTestId('agent-header').getByText(TEXT_ECHO_AGENT_NAME, { exact: true }),
-    ).toHaveCount(1);
+    await expect(header.getByText('Echo text', { exact: true })).toHaveCount(1);
+    const identifier = header.getByTestId('agent-identifier');
+    await expect(identifier).toBeVisible();
+    await expect(identifier).toHaveText(TEXT_ECHO_AGENT_NAME);
     await expect(frame).not.toContainText('Scripted');
     await expect(frame).not.toContainText('Model');
     await expect(frame).not.toContainText('Defined in');

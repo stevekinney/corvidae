@@ -18,7 +18,7 @@
 export const CONTAINER_RESULTS_PATH = '/out/results.json';
 export const RESULTS_FILE_NAME = 'results.json';
 
-export type FailedTest = {
+type FailedTest = {
   /** `file › describe › test`, the stable identity used to compare runs. */
   title: string;
   file: string;
@@ -197,8 +197,6 @@ export function incompleteRunReasons(results: SuiteResults): string[] {
   return reasons;
 }
 
-export type ApplyDecision = { apply: boolean; reason: string };
-
 /** The spec that holds the terminal scope guard, relative to the tests directory. */
 export const TERMINAL_SCOPE_GUARD_FILE = 'terminal-visual.playwright.ts';
 /** The guard's exact title. It fails whenever `CINDER_TEST_COMPONENTS` leaves the terminal out. */
@@ -206,7 +204,7 @@ export const TERMINAL_SCOPE_GUARD_TITLE =
   'the screenshot scope includes the terminal, so every cell captures an image';
 
 /** Whether a failure is the terminal scope guard: its file and its exact, top-level title. */
-export function isTerminalScopeGuard(failure: Pick<FailedTest, 'file' | 'title'>): boolean {
+function isTerminalScopeGuard(failure: Pick<FailedTest, 'file' | 'title'>): boolean {
   return (
     failure.file === TERMINAL_SCOPE_GUARD_FILE &&
     failure.title === `${TERMINAL_SCOPE_GUARD_FILE} › ${TERMINAL_SCOPE_GUARD_TITLE}`
@@ -259,68 +257,6 @@ export function decideRendererExit(
     return { exitCode: 0, reason: terminalScopeGuardReason(componentScope) };
   }
   return { exitCode, reason: undefined };
-}
-
-/**
- * Whether an update run's baselines may be applied:
- * - a run without a report, or whose report shows it did not complete normally
- *   (`incompleteRunReasons`), is never applied, whatever its exit code or flags;
- * - a passing suite is applied;
- * - a run scoped by `CINDER_TEST_COMPONENTS` whose only failure is the terminal
- *   scope guard (`onlyTerminalScopeGuardFailed`) is applied: that guard fails by design
- *   whenever the scope leaves the terminal out (COR-1574). On a full run, or next
- *   to any other failure, it blocks like every other failure;
- * - a suite that completed with failures (exit 1 and a JSON report) is applied
- *   only with `--accept-behavioural-failures`, and never when any failure is a
- *   screenshot failure;
- * - anything else (a crash, an interrupt, a missing report) is never applied.
- */
-export function decideApply(
-  exitCode: number,
-  results: SuiteResults | undefined,
-  acceptBehaviouralFailures: boolean,
-  componentScope: 'all' | readonly string[],
-): ApplyDecision {
-  if (results === undefined) {
-    return {
-      apply: false,
-      reason: `The run exited ${exitCode} and left no Playwright report; nothing is applied or deleted.`,
-    };
-  }
-  const incomplete = incompleteRunReasons(results);
-  if (incomplete.length > 0) {
-    return {
-      apply: false,
-      reason: `The Playwright run did not complete normally; nothing is applied or deleted. ${incomplete.join(' ')}`,
-    };
-  }
-  if (exitCode === 0) return { apply: true, reason: 'The suite passed.' };
-  if (exitCode !== 1) {
-    return {
-      apply: false,
-      reason: `The run exited ${exitCode} without a completed Playwright report; nothing is applied.`,
-    };
-  }
-  if (onlyTerminalScopeGuardFailed(results, componentScope)) {
-    return { apply: true, reason: terminalScopeGuardReason(componentScope) };
-  }
-  const screenshotFailures = results.failures.filter((failure) => failure.screenshot);
-  if (screenshotFailures.length > 0) {
-    return {
-      apply: false,
-      reason: `${screenshotFailures.length} screenshot case(s) failed; a screenshot failure is never accepted.`,
-    };
-  }
-  if (!acceptBehaviouralFailures) {
-    return {
-      apply: false,
-      reason: `${results.failures.length} behavioural case(s) failed. Pass --accept-behavioural-failures to apply after confirming each also fails on an origin/main control.`,
-    };
-  }
-  return {
-    apply: true,
-    reason: `Applied with ${results.failures.length} accepted behavioural failure(s) (--accept-behavioural-failures).`,
-  };
 }
 
 export type ControlComparison = {

@@ -293,6 +293,19 @@ function runMemoryAuthority(host: Host, runId: string): MemoryAuthority {
   });
 }
 
+/** The same local-owner authority `bureau.memory.remember` gives a person's Fact. */
+function operatorMemoryAuthority(host: Host): MemoryAuthority {
+  return createMemoryAuthority({
+    principal: { kind: 'user', id: ANONYMOUS_LOCAL_OWNER },
+    tenantId: host.bureau.id,
+    ownerId: ANONYMOUS_LOCAL_OWNER,
+    purpose: 'bureau.memory',
+    capabilities: ['memory:get', 'memory:write'],
+    policyRevision: 'bureau.memory:1',
+    projection: 'bureau',
+  });
+}
+
 /**
  * Writes Tool runner's "by phone" memory from the 4472 refund run at 10:30:30 AM, then corrects it
  * from the same run at 10:31 AM, and answers both records' identifiers.
@@ -337,6 +350,30 @@ async function correctToolRunnerMemory(
     throw new Error(`Tool runner's memory was not corrected: ${corrected.status}.`);
   }
   return { original: written.recordId, corrected: correctedId };
+}
+
+/** Writes the readable record that remains when Release helper's plugin is unavailable. */
+async function writeReleaseHelperMemory(host: Host, runtime: OffsetRuntime): Promise<void> {
+  const memory = host.bureau.memory;
+  if (memory === undefined) throw new Error('The host has no governed memory.');
+  const previousTime = runtime.clock.now();
+  runtime.setTime(SAMPLE_WORLD_TIMES.lookUpBeforeAnswering);
+  try {
+    const written = await memory.write(
+      operatorMemoryAuthority(host),
+      'Release notes go out on Fridays.',
+      {
+        collection: 'demo:release-helper',
+        source: 'operator',
+        memoryClass: 'semantic',
+      },
+    );
+    if (written.recordId === undefined) {
+      throw new Error(`Release helper's memory was not written: ${written.status}.`);
+    }
+  } finally {
+    runtime.setTime(previousTime);
+  }
 }
 
 /** How long Assistant takes to say hello on Nov 1 (8 s). */
@@ -597,6 +634,7 @@ async function monday(
   await sendChatMessage(host, refundEarlier.agent, refundEarlier.threadId, refundEarlier.message);
   const refund4472 = await pendingReviewOf(host, refundEarlier.threadId);
   const memories = await correctToolRunnerMemory(host, runtime, refund4472.runId);
+  await writeReleaseHelperMemory(host, runtime);
 
   // Decided in process, as you: the Bureau writes the refund's outcome into the chat and starts no
   // run, so the 4472 refund is one row on Runs (owner decision, COR-2423, 2026-11-19: All 19, Done

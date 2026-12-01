@@ -2,6 +2,7 @@
 /* A list placeholder's rows are a StackedListItem's own layout and status dot, in their classes. */
 @import '../stacked-list-item/stacked-list-item.css';
 @import '../status-dot/status-dot.css';
+@import '../table/table.css';
 @layer cinder.components {
   /* ========================================
  * SKELETON
@@ -49,6 +50,22 @@
 
   .cinder-skeleton-group > .cinder-skeleton-lines > .cinder-skeleton[data-cinder-last] {
     width: 60%;
+  }
+
+  /* The zero-width space supplies the same line box and baseline as a cell's text.
+   * The bar paints inside that line without changing its size. */
+  .cinder-skeleton-table-line {
+    position: relative;
+    display: inline-block;
+    inline-size: min(60%, 10rem);
+  }
+
+  .cinder-skeleton-table-bar {
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline-start: 0;
+    translate: 0 -50%;
+    block-size: 0.65em;
   }
 
   /* Form variant: a short label bar over a control bar, once per field, as FormField draws them: the

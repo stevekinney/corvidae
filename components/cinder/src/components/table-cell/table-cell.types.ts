@@ -70,6 +70,8 @@ export type TableCellProps = Omit<HTMLTdAttributes, 'class' | 'align' | 'scope'>
    * @default "td"
    */
   as?: 'td' | 'th';
+  /** Renders the cell and its text links at regular weight in the table form. Stacked card titles stay semibold. */
+  weight?: 'regular';
   /** Additional class names merged with `.cinder-table__cell`. */
   class?: string;
   /**

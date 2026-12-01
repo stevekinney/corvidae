@@ -11,6 +11,7 @@ import { dirname, join, relative, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
 
 import { CAPTURE_DIRECTORY_NAME, EXPECTED_CAPTURE_IMAGES } from './docker-baseline-runner.ts';
+import { startRendererRun, terminalOutput, type Output } from './fixture-renderer.ts';
 import { FIXTURE_RASTERIZATION_FLAG, FIXTURE_RASTERIZATION_RECEIPT } from './historical-capture.ts';
 import {
   MERGED_RECORD,
@@ -20,7 +21,6 @@ import {
   type ShardRecord,
 } from './shard-merge.ts';
 import { RESULTS_FILE_NAME, incompleteRunReasons } from './suite-results.ts';
-import { startRendererRun, terminalOutput, type Output } from './update-snapshots-docker.ts';
 
 function captureScope(value: string | undefined): string {
   if (value === 'all') return value;
@@ -60,7 +60,6 @@ async function render(
   const requestedScope = captureScope(values.components);
   const sourceDirectory = values['source-directory'];
   const run = await startRun(
-    'capture',
     [`--shard=${shard}/${total}`],
     sourceDirectory === undefined ? undefined : resolve(sourceDirectory),
     requestedScope === 'all' ? '' : requestedScope,

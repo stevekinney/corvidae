@@ -2,7 +2,6 @@ import { expect, test } from '@playwright/test';
 import type {
   ComponentEntry,
   FixtureCategory,
-  InteractionStep,
   ManifestFixtureEntry,
   Theme,
   Viewport,
@@ -12,6 +11,7 @@ import {
   applyInteractions,
   captureScreenshot,
   evaluateAxeGate,
+  fixtureSweepCapturePlan,
   runAxe,
   writeScreenshotMetadata,
 } from '../index.ts';
@@ -49,10 +49,6 @@ async function uncontrolledPendingHighlightCount(
 
 function fixtureCategory(fixture: ManifestFixtureEntry): FixtureCategory {
   return fixture.category;
-}
-
-function fixtureInteractions(fixture: ManifestFixtureEntry) {
-  return fixture.interact ?? [];
 }
 
 function fixtureMasks(fixture: ManifestFixtureEntry) {
@@ -129,17 +125,11 @@ export async function runFixtureSweep(
 
   const category = fixtureCategory(fixture);
   const masks = fixtureMasks(fixture);
-  const isMobileTabsKeyboardFixture =
-    entry.slug === 'tabs' && viewport.name === 'mobile' && fixture.name === 'keyboard-next';
-  const interactionSteps: InteractionStep[] = isMobileTabsKeyboardFixture
-    ? [
-        { action: 'click', target: { role: 'combobox', name: 'Tab' } },
-        { action: 'press', target: { role: 'combobox', name: 'Tab' }, key: 'ArrowDown' },
-        { action: 'press', target: { role: 'combobox', name: 'Tab' }, key: 'Enter' },
-      ]
-    : fixtureInteractions(fixture);
+  const { restingKey, interactionSteps, isMobileTabsKeyboardFixture } = fixtureSweepCapturePlan(
+    key,
+    fixture,
+  );
   const hasInteractions = interactionSteps.length > 0;
-  const restingKey = hasInteractions ? { ...key, fixture: `${fixture.name}-resting` } : key;
 
   // Every fixture has a resting-state capture. Interaction fixtures
   // use a second key so their resulting state remains pixel-checked.

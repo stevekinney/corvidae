@@ -54,6 +54,8 @@
     hidden: SvelteSet<string>;
     /** True while a forget is being saved, for the page to hold every Forget until it settles. */
     forgetPending?: boolean;
+    /** A disabled plugin leaves existing memories readable but cannot forget one. */
+    readOnly?: boolean;
     /** Called once a memory leaves the list, so the page can open the next one in its place. */
     onForgotten: (id: string) => void;
   };
@@ -64,6 +66,7 @@
     holds,
     hidden,
     forgetPending = $bindable(false),
+    readOnly = false,
     onForgotten,
   }: Props = $props();
 
@@ -131,7 +134,7 @@
    * it came to; once the page is gone, only a forget that did not complete says so, in a toast.
    */
   function send(entry: Waiting): void {
-    if (entry.undone || entry.sent) return;
+    if (readOnly || entry.undone || entry.sent) return;
     entry.sent = true;
     if (waiting === entry) waiting = undefined;
     if (!destroyed) {
@@ -160,7 +163,7 @@
    * so only the newest has an Undo. Nothing happens while a forget is being saved.
    */
   export function askToForget(memory: Pick<Memory, 'id' | 'content'>): void {
-    if (forget.isPending || waiting?.id === memory.id) return;
+    if (readOnly || forget.isPending || waiting?.id === memory.id) return;
     const before = waiting;
     if (before !== undefined) {
       if (before.toast !== undefined) dismissToast(before.toast);
@@ -198,7 +201,7 @@
   $effect(() => {
     const pageHidden = (): void => {
       const entry = waiting;
-      if (entry === undefined || entry.undone || entry.sent) return;
+      if (readOnly || entry === undefined || entry.undone || entry.sent) return;
       entry.sent = true;
       waiting = undefined;
       void forgetMemory(entry.agentId, entry.id, {
@@ -207,6 +210,17 @@
     };
     window.addEventListener('pagehide', pageHidden);
     return () => window.removeEventListener('pagehide', pageHidden);
+  });
+
+  // A plugin can be disabled while a Forget toast still offers Undo. Restore the row and remove
+  // the toast rather than letting its close callback send a newly forbidden mutation.
+  $effect(() => {
+    if (!readOnly || waiting === undefined) return;
+    const entry = waiting;
+    entry.undone = true;
+    waiting = undefined;
+    hidden.delete(entry.id);
+    if (entry.toast !== undefined) dismissToast(entry.toast);
   });
 
   // Leaving the page closes the toast, and the forget it held back is sent.
