@@ -150,9 +150,10 @@ for (const width of [320, 375, 768, 1280]) {
             expect(Math.abs(value - expected[coordinate]!)).toBeLessThanOrEqual(0.5);
           }
         }
-        expect(measurement.hits).toEqual(
-          [-12, 0, 12].map((offset) => ({ offset, hitsLink: true })),
-        );
+        expect(
+          measurement.hits,
+          'Ownership at the lower sample: ' + JSON.stringify(hitOwnership),
+        ).toEqual([-12, 0, 12].map((offset) => ({ offset, hitsLink: true })));
         await Promise.all([
           page.waitForURL('**/docs', { waitUntil: 'commit' }),
           page.mouse.click(measurement.center.x, measurement.center.y + 12),
