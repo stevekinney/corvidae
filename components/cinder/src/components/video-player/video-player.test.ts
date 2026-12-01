@@ -630,3 +630,160 @@ describe('VideoPlayer bound currentTime', () => {
     expect(received?.().currentTime).toBe(19);
   });
 });
+
+describe('VideoPlayer posterTime', () => {
+  /** Props whose `currentTime` is bound the way `bind:currentTime` binds it: a getter and a setter. */
+  function boundProps(bound: number[], initial: number, extra: Record<string, unknown>) {
+    let value = initial;
+    return {
+      src: SOURCE,
+      label: LABEL,
+      ...extra,
+      get currentTime() {
+        return value;
+      },
+      set currentTime(next: number) {
+        value = next;
+        bound.push(next);
+      },
+    };
+  }
+
+  /** Records the element's position at each `play()` call. */
+  function recordPlayPositions(media: HTMLMediaElement): number[] {
+    const positions: number[] = [];
+    media.play = () => {
+      positions.push(media.currentTime);
+      return Promise.resolve();
+    };
+    return positions;
+  }
+
+  test('seeks to the poster time once the metadata loads, with no poster image', async () => {
+    const { container } = render(VideoPlayer, { src: SOURCE, label: LABEL, posterTime: 3 });
+    const media = mediaElement(container);
+    await loadDuration(media, 48, 0);
+    expect(media.currentTime).toBe(3);
+  });
+
+  test('clamps the poster time to the length', async () => {
+    const { container } = render(VideoPlayer, { src: SOURCE, label: LABEL, posterTime: 99 });
+    const media = mediaElement(container);
+    await loadDuration(media, 48, 0);
+    expect(media.currentTime).toBe(48);
+  });
+
+  test('the poster frame moves neither the bound value nor the seek track', async () => {
+    const bound: number[] = [];
+    const { container, getByRole } = render(VideoPlayer, boundProps(bound, 0, { posterTime: 3 }));
+    const media = mediaElement(container);
+    await loadDuration(media, 48, 0);
+    // The browser reports the seek it was asked for.
+    await fireEvent(media, new Event('timeupdate'));
+    await fireEvent(media, new Event('seeked'));
+    expect(media.currentTime).toBe(3);
+    expect(bound).toEqual([0]);
+    const slider = requiredInstance(
+      getByRole('slider', { name: `${LABEL} position` }),
+      HTMLInputElement,
+    );
+    expect(slider.valueAsNumber).toBe(0);
+    expect(container.querySelector('.cinder-media-controls__time')?.textContent).toBe(
+      '0:00 / 0:48',
+    );
+  });
+
+  test('the first play starts at the bound position, not at the poster time', async () => {
+    const { container } = render(VideoPlayer, { src: SOURCE, label: LABEL, posterTime: 3 });
+    const media = mediaElement(container);
+    const positions = recordPlayPositions(media);
+    await loadDuration(media, 48, 0);
+    expect(media.currentTime).toBe(3);
+    await fireEvent.click(primaryButton(container));
+    expect(positions).toEqual([0]);
+  });
+
+  test('the first play starts at a bound position other than zero', async () => {
+    const bound: number[] = [];
+    const { container } = render(VideoPlayer, boundProps(bound, 10, { posterTime: 3 }));
+    const media = mediaElement(container);
+    const positions = recordPlayPositions(media);
+    await loadDuration(media, 48, 0);
+    expect(media.currentTime).toBe(3);
+    await fireEvent.click(primaryButton(container));
+    expect(positions).toEqual([10]);
+  });
+
+  test('a play from outside the controls leaves the poster frame, so the position follows again', async () => {
+    const bound: number[] = [];
+    const { container } = render(VideoPlayer, boundProps(bound, 0, { posterTime: 3 }));
+    const media = mediaElement(container);
+    await loadDuration(media, 48, 0);
+    expect(media.currentTime).toBe(3);
+    // A media key or picture in picture plays the element with no click on the play button.
+    await fireEvent(media, new Event('play'));
+    expect(media.currentTime).toBe(0);
+    media.currentTime = 4;
+    await fireEvent(media, new Event('timeupdate'));
+    expect(bound.at(-1)).toBe(4);
+  });
+
+  test('a seek from the track leaves the poster frame and plays from where it lands', async () => {
+    const { container, getByRole } = render(VideoPlayer, {
+      src: SOURCE,
+      label: LABEL,
+      posterTime: 3,
+    });
+    const media = mediaElement(container);
+    const positions = recordPlayPositions(media);
+    await loadDuration(media, 48, 0);
+    const slider = requiredInstance(
+      getByRole('slider', { name: `${LABEL} position` }),
+      HTMLInputElement,
+    );
+    slider.value = '0.5';
+    await fireEvent.input(slider);
+    expect(media.currentTime).toBeCloseTo(24);
+    await fireEvent.click(primaryButton(container));
+    expect(positions).toEqual([24]);
+  });
+
+  test('the poster image wins: with both set, no seek happens', async () => {
+    const { container } = render(VideoPlayer, {
+      src: SOURCE,
+      label: LABEL,
+      poster: 'https://example.com/p.jpg',
+      posterTime: 3,
+    });
+    const media = mediaElement(container);
+    const positions = recordPlayPositions(media);
+    await loadDuration(media, 48, 0);
+    expect(media.getAttribute('poster')).toBe('https://example.com/p.jpg');
+    expect(media.currentTime).toBe(0);
+    await fireEvent.click(primaryButton(container));
+    expect(positions).toEqual([0]);
+  });
+
+  test('without a poster time the player does not seek on load', async () => {
+    const { container } = render(VideoPlayer, { src: SOURCE, label: LABEL });
+    const media = mediaElement(container);
+    await loadDuration(media, 48, 0);
+    expect(media.currentTime).toBe(0);
+  });
+
+  test('a new source shows its own poster frame once its metadata loads', async () => {
+    const { container, rerender } = render(VideoPlayer, {
+      src: SOURCE,
+      label: LABEL,
+      posterTime: 3,
+    });
+    const media = mediaElement(container);
+    await loadDuration(media, 48, 0);
+    await fireEvent.click(primaryButton(container));
+    await fireEvent(media, new Event('play'));
+    await fireEvent(media, new Event('pause'));
+    await rerender({ src: 'https://example.com/media/other' });
+    await loadDuration(media, 30, 0);
+    expect(media.currentTime).toBe(3);
+  });
+});

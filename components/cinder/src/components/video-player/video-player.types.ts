@@ -40,6 +40,12 @@ export type VideoPlayerProps = Omit<HTMLAttributes<HTMLDivElement>, 'class' | 'c
   /** Image shown before playback starts. */
   poster?: string;
   /**
+   * Second of the video to show before playback starts, once its length is known, so the first
+   * frame is not blank. It moves only what is shown: `currentTime`, the seek track, and the first
+   * play still start from `currentTime`. Ignored when `poster` is set.
+   */
+  posterTime?: number;
+  /**
    * Moments drawn as buttons on the seek track once the length is known. Each seeks to its
    * `time`; close markers overlap, and the tab order reaches them in ascending `time`.
    */
@@ -76,6 +82,12 @@ export interface VideoPlayerSchemaProps {
   label: string;
   /** Image shown before playback starts. */
   poster?: string;
+  /**
+   * Second of the video to show before playback starts, once its length is known, so the first
+   * frame is not blank. It moves only what is shown: `currentTime`, the seek track, and the first
+   * play still start from `currentTime`. Ignored when `poster` is set.
+   */
+  posterTime?: number;
   /**
    * Moments drawn as buttons on the seek track once the length is known. Each seeks to its
    * `time`; close markers overlap, and the tab order reaches them in ascending `time`.
