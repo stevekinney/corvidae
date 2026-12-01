@@ -1,0 +1,85 @@
+name: COR-2848 exact historical string-title geometry
+on:
+  push:
+    branches: [yes-chef/cor-2848-string-title-reference]
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-24.04-arm
+    container: mcr.microsoft.com/playwright:v1.63.0-jammy
+    timeout-minutes: 20
+    steps:
+      - run: apt-get update && apt-get install -y --no-install-recommends git unzip make g++ python3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 188c8d52affef6273d612e77c89915429ebbe326
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - run: bunx turbo run metadata && bun scripts/browser-fixtures/scripts/prepare-manifest.ts
+      - name: Measure historical Callout and Drawer
+        shell: bash
+        env:
+          EXPECTED_COMMIT: 188c8d52affef6273d612e77c89915429ebbe326
+        run: |
+          set -euo pipefail
+          git config --global --add safe.directory "$PWD"
+          test "$(git rev-parse HEAD)" = "$EXPECTED_COMMIT"
+          test -z "$(git status --porcelain)"
+          export BROWSER_FIXTURE_MANIFEST="$PWD/scripts/browser-fixtures/.playwright/manifest.json"
+          export CAPTURE_OUTPUT="$RUNNER_TEMP/cor-2848-captures"
+          mkdir -p "$CAPTURE_OUTPUT"
+          cd scripts/browser-fixtures
+          bun scripts/serve.ts --port 4189 > "$CAPTURE_OUTPUT/server.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 45); do
+            if curl -fsS http://127.0.0.1:4189/ready >/dev/null 2>&1; then break; fi
+            kill -0 "$server"
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:4189/ready >/dev/null
+          cat > .yes-chef-capture.ts <<'TYPESCRIPT'
+          import { chromium } from '@playwright/test';
+          import type { Locator } from '@playwright/test';
+          import { fixtureRoute } from './tests/layout-fixture.ts';
+          const browser = await chromium.launch();
+          const measurements = [];
+          const rect = (locator: Locator) => locator.evaluate(element => {
+            const {x,y,width,height} = element.getBoundingClientRect();
+            return {x,y,width,height};
+          });
+          try {
+            for (const width of [1280, 320, 375]) {
+              const touch = width !== 1280;
+              const page = await browser.newPage({ viewport: { width, height: 800 }, hasTouch: touch, isMobile: touch, colorScheme: 'light', reducedMotion: 'reduce' });
+              await page.goto('http://127.0.0.1:4189' + fixtureRoute('callout'), {waitUntil:'load'});
+              const callout = page.getByRole('complementary', { name: 'Note', exact: true });
+              await callout.waitFor();
+              await page.evaluate(() => document.fonts.ready);
+              const calloutRect = await rect(callout);
+              const calloutTitleRect = await rect(callout.locator('.cinder-callout__title'));
+              await page.goto('http://127.0.0.1:4189' + fixtureRoute('drawer'), {waitUntil:'load'});
+              await page.getByRole('button', { name:'Open drawer', exact:true }).click();
+              const dialog = page.getByRole('dialog',{name:'Drawer panel',exact:true});
+              const heading = dialog.getByRole('heading',{level:2});
+              await heading.waitFor();
+              await page.evaluate(() => document.fonts.ready);
+              const drawerRect = await rect(dialog.locator('.cinder-drawer__panel'));
+              const drawerTitleRect = await rect(heading);
+              measurements.push({width,touch,calloutRect,calloutTitleRect,drawerRect,drawerTitleRect});
+              await page.close();
+            }
+          } finally { await browser.close(); }
+          await Bun.write(Bun.env.CAPTURE_OUTPUT + '/historical-geometry.json', JSON.stringify({ commit: Bun.env.EXPECTED_COMMIT, measurements }, null, 2));
+          TYPESCRIPT
+          bun .yes-chef-capture.ts
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: COR-2848-string-title-reference
+          path: ${{ runner.temp }}/cor-2848-captures
+          if-no-files-found: error
