@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: [{"ticket":2791,"commit":"82ca37a27ef09659ffd65998a169e1fcf58082a9","tree":"2f47e509a406121ace1d1ca2d25d50aae0302a96","command":"bun scripts/chef/focused-checks.ts"}]
+        include: [{"ticket":2803,"commit":"3444b81fdca5ee1d387c7cbcae0fd8756a049cbf","tree":"7e51ef4b51d3c0e542407f703386349176ffba9f","command":"bun scripts/chef/focused-checks.ts"},{"ticket":2799,"commit":"87ddcffa7bea7acec4c6e14d8df70188fdd60e12","tree":"ab109d3e0539d2b5ede916ea88dba65be6dafa5f","command":"bun scripts/chef/focused-checks.ts"}]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
