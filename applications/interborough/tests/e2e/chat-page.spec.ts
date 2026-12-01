@@ -18,6 +18,7 @@ import {
 } from '../../fixtures/sample-now.ts';
 import { SAMPLE_WORLD_THREADS } from '../../fixtures/sample-world-records.ts';
 import { CHAT_COPY } from '../../src/app/copy/chat.ts';
+import { REFUND_DECISIONS, refundPrimary } from './approval-primary.ts';
 import { hideModelPicker, revealSettings } from './chat-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
@@ -83,7 +84,7 @@ test.describe('an open chat on the sample world', () => {
     await expect(row).toBeFocused();
     await expect(row).toBeInViewport();
     // Nothing was answered: the approval is still waiting, with both choices enabled.
-    await expect(row.getByRole('button', { name: 'Approve' })).toBeEnabled();
+    await expect(refundPrimary(row)).toBeEnabled();
     await expect(row.getByRole('button', { name: 'Deny' })).toBeEnabled();
     // Issue refund is set to Always, which asks on every call, so allowing it for the rest of the
     // chat is not offered (decision 86).
@@ -552,7 +553,7 @@ test.describe('an open chat while the server does not answer (16y, 18e)', () => 
     // reason as its description.
     const reason = 'Approving is off until Interborough is reachable';
     await expect(approval).toContainText(reason);
-    for (const name of ['Deny', 'Approve']) {
+    for (const name of REFUND_DECISIONS) {
       const button = approval.getByRole('button', { name });
       await expect(button).toHaveAttribute('aria-disabled', 'true');
       await expect(button).not.toHaveAttribute('disabled', /.*/);
@@ -882,8 +883,9 @@ test.describe('an open chat whose approval is answered in Reviews (18i, 18j)', (
     // stable across the receipt's initial arrival and the subsequent transcript refresh.
     const decided = page
       .locator('[data-cinder-layout="decision"][data-cinder-state="approved"]')
-      // A receipt names what was approved, not the question it asked (Approvals A4).
-      .filter({ hasText: question.replace(/\?$/, '') });
+      // A receipt names what was approved, with the order it was for, not the question it asked
+      // (Approvals A4).
+      .filter({ hasText: '4471' });
     await expect(decided).toBeVisible();
     await expect(decided.locator('.cinder-approval-card__settled-note')).toContainText(
       'Approved by you in Reviews',
@@ -898,7 +900,7 @@ test.describe('an open chat whose approval is answered in Reviews (18i, 18j)', (
     await expect(page.locator('[data-chat-approval-open]')).toHaveCount(0);
     // The receipt is one settled title and status line: no pending tool input or controls remain.
     await expect(
-      decided.getByRole('heading', { name: 'Approved: Refund order 4471 for $42.00' }),
+      decided.getByRole('heading', { name: /^Approved: (Refund \$42\.00|Issue refund), 4471$/ }),
     ).toBeVisible();
     await expect(decided.locator('.cinder-approval-card__settled-row')).toHaveAttribute(
       'data-cinder-tone',
@@ -1145,7 +1147,8 @@ test.describe('an open chat whose approval was denied with a note (18h)', () => 
 
     const denied = page
       .locator('[data-cinder-layout="decision"][data-cinder-state="denied"]')
-      .filter({ hasText: 'Refund order 4398' });
+      // The receipt names the action and its order, not the question it asked.
+      .filter({ hasText: '4398' });
     await expect(denied).toBeVisible();
     await expect(denied.locator('.cinder-approval-card__settled-note')).toContainText(
       'Denied by you, 10:40 AM',
@@ -1153,8 +1156,8 @@ test.describe('an open chat whose approval was denied with a note (18h)', () => 
     await expect(
       denied.locator('xpath=following-sibling::*[1][contains(@class, "chat-approval-time")]'),
     ).toHaveCount(0);
-    await denied.getByRole('button', { name: 'Details' }).click();
-    await expect(denied.locator('.cinder-approval-card__decision-note')).toContainText(NOTE);
+    // The reason is quoted once, in the receipt's body, with no Details to open first.
+    await expect(denied.locator('.cinder-approval-card__decision-quote')).toContainText(NOTE);
     await expect(
       conversationArea(page).locator('.chat-tool-call-item[data-cinder-tool-call-status="denied"]'),
     ).toContainText('Denied');

@@ -76,14 +76,14 @@ test.describe('the approval on a chat (/chats/:chat)', () => {
         const row = toolRow(page);
         await expect(row).toBeVisible();
 
-        const name = row.locator('.chat-tool-call-name');
+        const label = row.locator('.chat-tool-call-label');
         const badge = row.locator('.chat-tool-call-status');
         await expect(badge).toHaveText('Waiting for approval');
         const {
           card: cardBox,
           surface,
           row: rowBox,
-          name: nameBox,
+          label: labelBox,
           badge: badgeBox,
           marker: markerBox,
           composer: composerBox,
@@ -91,7 +91,7 @@ test.describe('the approval on a chat (/chats/:chat)', () => {
           card: approval,
           surface: page.locator('.weft-chat-surface'),
           row,
-          name,
+          label,
           badge,
           marker: row.locator('.chat-tool-call-status-icon').first(),
           composer: page.getByRole('form', { name: 'Chat message composer' }),
@@ -106,15 +106,16 @@ test.describe('the approval on a chat (/chats/:chat)', () => {
           composerBox.x + composerBox.width + 0.5,
         );
 
-        // 2. The row's marker, where its visible row starts, and the card start at one inline
-        // edge; the row's own box reaches 6px further for a selected row's tint.
-        expect(Math.abs(markerBox.x - cardBox.x)).toBeLessThanOrEqual(1);
-        expect(rowBox.x).toBeLessThanOrEqual(cardBox.x);
+        // 2. The step is the group's child: its marker, where its visible row starts, stands one
+        // step (16px) in from the card's inline edge, the group header's own edge; the row's own
+        // box reaches no further out than that.
+        expect(Math.abs(markerBox.x - (cardBox.x + 16))).toBeLessThanOrEqual(1);
+        expect(rowBox.x).toBeLessThanOrEqual(markerBox.x);
 
-        // 3. The step's status word follows the tool's name on the same line.
-        expect(badgeBox.x).toBeGreaterThanOrEqual(nameBox.x + nameBox.width - 1);
+        // 3. The step's status badge follows the sentence that names the tool, on the same line.
+        expect(badgeBox.x).toBeGreaterThanOrEqual(labelBox.x + labelBox.width - 1);
         expect(
-          Math.abs(badgeBox.y + badgeBox.height / 2 - (nameBox.y + nameBox.height / 2)),
+          Math.abs(badgeBox.y + badgeBox.height / 2 - (labelBox.y + labelBox.height / 2)),
         ).toBeLessThanOrEqual(2);
 
         // 4. No arguments, so no Input.

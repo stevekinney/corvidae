@@ -11,6 +11,7 @@
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
 import { SAMPLE_WORLD_THREADS } from '../../fixtures/sample-world-records.ts';
+import { REFUND_PRIMARY } from './approval-primary.ts';
 import { newThreadId, runToEnd } from './chat-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
@@ -150,7 +151,7 @@ test.describe('no model provider, on the sample world (V4)', () => {
       // The conversation and its waiting approval are there, and nothing stands in their place.
       const approval = page.locator('[data-chat-approval-open]');
       await expect(approval).toBeVisible();
-      for (const name of ['Approve', 'Deny']) {
+      for (const name of [REFUND_PRIMARY, 'Deny']) {
         await expect(approval.getByRole('button', { name })).toBeEnabled();
       }
       await expect(page.locator('[data-chat-availability]')).toHaveCount(0);

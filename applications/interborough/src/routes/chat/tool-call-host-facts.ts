@@ -84,7 +84,8 @@ export function toolCallFacts(
       // the person has answered here.
       if (parkedHumanWait({ toolName: entry.name, result: entry.result }) !== undefined) {
         facts.status = 'waiting-input';
-        delete facts.resultLine;
+        // Its result is the park's own record, never a line a person reads.
+        facts.resultLine = '';
       }
       // A call decided in Reviews whose continuing run is going reads as approved and resuming:
       // it has not finished, so it has no time to say.

@@ -78,7 +78,9 @@ test.describe('an approval in the chat', () => {
     // The input is in the open, one pair per line, with no disclosure to open first.
     const input = approval.getByRole('group', { name: 'Input' });
     await expect(input).toBeVisible();
-    await expect(input).toContainText('Order ID');
+    // What the card lists as facts (the order is its Target) is not read again as a raw row.
+    await expect(approval.locator('.cinder-approval-card__facts')).toContainText('Target');
+    await expect(input).not.toContainText('Order ID');
     await expect(approval.getByRole('button', { name: /^Input/ })).toHaveCount(0);
   });
 

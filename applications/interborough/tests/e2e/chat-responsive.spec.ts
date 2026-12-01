@@ -14,6 +14,7 @@ import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
 import { SAMPLE_WORLD_THREADS } from '../../fixtures/sample-world-records.ts';
 import { CHAT_COPY } from '../../src/app/copy/chat.ts';
 import { NAVIGATION_COPY } from '../../src/app/copy/shell.ts';
+import { REFUND_DECISIONS, REFUND_PRIMARY, refundPrimary } from './approval-primary.ts';
 import { rewriteBureauAnswer } from './bureau-answer-support.ts';
 import { hideModelPicker, revealSettings } from './chat-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
@@ -103,47 +104,50 @@ test('Warning indicator in Chat', async ({ page }) => {
  * reminder or the tab bar over it is a miss), and whether the reminder is drawn.
  */
 async function readApprovalPlacement(page: Page) {
-  return page.evaluate(() => {
-    const rectOf = (node: Element | null) => {
-      if (node === null) return null;
-      const { x, y, width, height } = node.getBoundingClientRect();
-      return { x, y, width, height };
-    };
-    const decision = document.querySelector('[data-chat-approval-open]');
-    const buttons = [...(decision?.querySelectorAll('button') ?? [])].filter((button) =>
-      ['Deny', 'Approve'].includes(button.textContent?.trim() ?? ''),
-    );
-    // Row approvals and the retained decision layout expose the same semantic question as their
-    // heading, with layout-specific classes. Keep both supported so geometry failures identify a
-    // missing rendered heading rather than producing an opaque null box.
-    const question =
-      decision?.querySelector(
-        '.cinder-approval-card__row-question, .cinder-approval-card__decision-title',
-      ) ?? null;
-    const questionBox = question?.getBoundingClientRect();
-    const questionHit =
-      questionBox === undefined
-        ? null
-        : document.elementFromPoint(
-            questionBox.x + questionBox.width / 2,
-            questionBox.y + questionBox.height / 2,
-          );
-    return {
-      viewport: { width: window.innerWidth, height: window.innerHeight },
-      transcript: rectOf(document.querySelector('.chat-timeline')),
-      card: rectOf(decision),
-      question: rectOf(question),
-      questionHitsItself:
-        questionHit !== null && question !== null && question.contains(questionHit),
-      reminder: document.querySelector('[data-chat-approval-drawer]') !== null,
-      blocked: rectOf(document.querySelector('[data-chat-composer-status="blocked"]')),
-      buttons: buttons.map((button) => {
-        const box = button.getBoundingClientRect();
-        const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
-        return { box: rectOf(button), hitsItself: hit !== null && button.contains(hit) };
-      }),
-    };
-  });
+  return page.evaluate(
+    (decisionNames) => {
+      const rectOf = (node: Element | null) => {
+        if (node === null) return null;
+        const { x, y, width, height } = node.getBoundingClientRect();
+        return { x, y, width, height };
+      };
+      const decision = document.querySelector('[data-chat-approval-open]');
+      const buttons = [...(decision?.querySelectorAll('button') ?? [])].filter((button) =>
+        decisionNames.includes(button.textContent?.trim() ?? ''),
+      );
+      // Row approvals and the retained decision layout expose the same semantic question as their
+      // heading, with layout-specific classes. Keep both supported so geometry failures identify a
+      // missing rendered heading rather than producing an opaque null box.
+      const question =
+        decision?.querySelector(
+          '.cinder-approval-card__row-question, .cinder-approval-card__decision-title',
+        ) ?? null;
+      const questionBox = question?.getBoundingClientRect();
+      const questionHit =
+        questionBox === undefined
+          ? null
+          : document.elementFromPoint(
+              questionBox.x + questionBox.width / 2,
+              questionBox.y + questionBox.height / 2,
+            );
+      return {
+        viewport: { width: window.innerWidth, height: window.innerHeight },
+        transcript: rectOf(document.querySelector('.chat-timeline')),
+        card: rectOf(decision),
+        question: rectOf(question),
+        questionHitsItself:
+          questionHit !== null && question !== null && question.contains(questionHit),
+        reminder: document.querySelector('[data-chat-approval-drawer]') !== null,
+        blocked: rectOf(document.querySelector('[data-chat-composer-status="blocked"]')),
+        buttons: buttons.map((button) => {
+          const box = button.getBoundingClientRect();
+          const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+          return { box: rectOf(button), hitsItself: hit !== null && button.contains(hit) };
+        }),
+      };
+    },
+    [...REFUND_DECISIONS],
+  );
 }
 
 type ApprovalPlacement = Awaited<ReturnType<typeof readApprovalPlacement>>;
@@ -248,7 +252,7 @@ async function expectApprovalPlaced(page: Page): Promise<void> {
       // A poll that throws would not retry, so a missing element is "not yet", as above.
       const boxes = await readBoxes(page, {
         denyBox: card.getByRole('button', { name: 'Deny', exact: true }),
-        approveBox: card.getByRole('button', { name: 'Approve', exact: true }),
+        approveBox: refundPrimary(card),
         transcriptBox: transcript,
       }).catch(() => null);
       if (boxes === null) return false;
@@ -270,7 +274,7 @@ async function expectApprovalPlaced(page: Page): Promise<void> {
   await expect(card.getByRole('button', { name: 'Deny', exact: true })).toBeInViewport({
     ratio: 1,
   });
-  await expect(card.getByRole('button', { name: 'Approve', exact: true })).toBeInViewport({
+  await expect(refundPrimary(card)).toBeInViewport({
     ratio: 1,
   });
 }
@@ -284,7 +288,7 @@ test.describe('Chat on a phone (04y, 06l, 06m)', () => {
   }) => {
     await open(page, 320, `/chats/${SAMPLE_WORLD_THREADS.refund}`, 640);
     const approval = page.locator('[data-chat-approval-open]');
-    await expect(approval.getByRole('button', { name: 'Approve', exact: true })).toBeVisible();
+    await expect(refundPrimary(approval)).toBeVisible();
     // The waiting row's label rests on the header's line, not under it.
     await expectApprovalPlaced(page);
     // The deck is opened as a press opens it, with the button focused and clicked, and with no
@@ -356,7 +360,7 @@ test.describe('Chat on a phone (04y, 06l, 06m)', () => {
     await expect(approval.getByRole('button', { name: 'Review in deck' })).toBeFocused();
     // Escape closed the deck and decided nothing: the shared sample-world approval still waits for
     // the tests after this one.
-    await expect(approval.getByRole('button', { name: 'Approve', exact: true })).toBeVisible();
+    await expect(refundPrimary(approval)).toBeVisible();
   });
 
   test('keeps stacked composer drawers within 40 percent of a 640px phone (COR-2452)', async ({
@@ -789,14 +793,14 @@ test.describe('Chat on a phone (04y, 06l, 06m)', () => {
     await openRefundFromList(page);
     const row = page.locator('[data-chat-approval-open]');
     const denyButton = row.getByRole('button', { name: 'Deny' });
-    const approveButton = row.getByRole('button', { name: 'Approve' });
+    const approveButton = refundPrimary(row);
     // The page has brought the person to the approval: it scrolled the row to the middle and
     // focused it, and until then it scrolls it again each frame the row is drawn anew.
     await expect(row).toBeFocused();
     // The three boxes come from one layout. Read one at a time, they can straddle a scroll: the
     // CI failure measured Deny and Approve 22px apart, which is no wrap (a wrapped Approve sits a
     // 28px button and the 12px row gap lower) but the transcript moving between two reads.
-    const { rowBox, deny, approve } = await row.evaluate((element) => {
+    const { rowBox, deny, approve } = await row.evaluate((element, primaryName) => {
       const rectOf = (node: Element) => {
         const { x, y, width, height } = node.getBoundingClientRect();
         return { x, y, width, height };
@@ -811,9 +815,9 @@ test.describe('Chat on a phone (04y, 06l, 06m)', () => {
       return {
         rowBox: rectOf(element),
         deny: rectOf(buttonNamed('Deny')),
-        approve: rectOf(buttonNamed('Approve')),
+        approve: rectOf(buttonNamed(primaryName)),
       };
-    });
+    }, REFUND_PRIMARY);
     // One row, in reading order, the primary decision last.
     expect(Math.abs(deny.y - approve.y)).toBeLessThan(1);
     expect(approve.x).toBeGreaterThanOrEqual(deny.x + deny.width - 1);

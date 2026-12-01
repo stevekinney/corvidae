@@ -174,7 +174,8 @@ describe('what the page says of a call beyond its messages', () => {
       result: { parked: true, signalName: 'signal-1', prompt: 'Which one?' },
     });
     expect(toolCallFacts(parked, { decisions })).toMatchObject({ status: 'waiting-input' });
-    expect(toolCallFacts(parked, { decisions })).not.toHaveProperty('resultLine');
+    // The park's record is no line to read: the row says nothing of it (not even `{ "parked": …`).
+    expect(toolCallFacts(parked, { decisions }).resultLine).toBe('');
     expect(
       describeToolCall(
         { id: 'call-1', name: 'requestHumanInput', arguments: {} },
