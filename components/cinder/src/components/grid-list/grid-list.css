@@ -36,6 +36,7 @@
   @media (hover: hover) {
     .cinder-grid-list__item:has(.cinder-grid-list__link:hover) {
       box-shadow: var(--cinder-shadow-md);
+      border-color: var(--cinder-border);
     }
   }
 
@@ -49,6 +50,22 @@
   .cinder-grid-list__subtitle,
   .cinder-grid-list__meta {
     min-inline-size: 0; /* Allows long content to truncate inside flex parents. */
+  }
+
+  /* ----------------------------------------
+ * Media bleed — under `mediaBleed` the image slot runs to the card's left, right and top
+ * edges. The negative margins undo the item's padding plus its border, so the image lies
+ * over the border; the image takes the item's radius on its top corners and clips to it.
+ * Title, subtitle, meta and actions keep the item's padding, and the stretched-link overlay
+ * and focus ring still cover the whole card.
+ * ---------------------------------------- */
+
+  .cinder-grid-list__item[data-cinder-media-bleed] > .cinder-grid-list__image {
+    margin-inline: calc((var(--cinder-space-4) + var(--cinder-border-width)) * -1);
+    margin-block-start: calc((var(--cinder-space-4) + var(--cinder-border-width)) * -1);
+    border-start-start-radius: var(--cinder-radius-lg);
+    border-start-end-radius: var(--cinder-radius-lg);
+    overflow: hidden;
   }
 
   .cinder-grid-list__title {
@@ -160,22 +177,24 @@
   /* ----------------------------------------
  * Highlighted — marks an item that wants attention, such as one just uploaded. It colors the
  * border from the accent and is never the only signal: pair it with text or a badge.
- * Declared before the selected rule below, so a selected item's outline wins.
+ * Declared before the selected rule below, so a selected item's outline wins. Both rules
+ * are scoped under `.cinder-grid-list` so they are as specific as the hover rule above
+ * and, coming later, keep their border color while the link is hovered.
  * ---------------------------------------- */
 
-  .cinder-grid-list__item[data-cinder-highlighted] {
+  .cinder-grid-list .cinder-grid-list__item[data-cinder-highlighted] {
     border-color: var(--cinder-accent-border);
   }
 
   /* The outline sits over the item's border, so a selected item keeps its size. */
-  .cinder-grid-list__item[data-cinder-selected] {
+  .cinder-grid-list .cinder-grid-list__item[data-cinder-selected] {
     border-color: var(--cinder-accent-solid);
     outline: var(--cinder-ring-width) solid var(--cinder-accent-solid);
     outline-offset: calc(var(--cinder-border-width) * -1);
   }
 
   @media (forced-colors: active) {
-    .cinder-grid-list__item[data-cinder-selected] {
+    .cinder-grid-list .cinder-grid-list__item[data-cinder-selected] {
       outline-color: Highlight;
     }
   }

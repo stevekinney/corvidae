@@ -30,6 +30,13 @@ type GridListItemBase = Omit<
    * @default false
    */
   highlighted?: boolean;
+  /**
+   * Runs the `image` slot to the card's left, right and top edges, with the card's radius on its
+   * top corners, instead of insetting it by the card's padding. Sets `data-cinder-media-bleed`.
+   * Title, subtitle, meta and actions keep their padding.
+   * @default false
+   */
+  mediaBleed?: boolean;
   /** Optional image region (avatar, thumbnail). */
   image?: Snippet;
   /** Primary label. Provides the accessible name for the stretched link when `href` is set. */

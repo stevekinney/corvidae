@@ -20,6 +20,12 @@
       "title": "Highlighted item",
       "description": "highlighted marks an item that wants attention, such as one just uploaded. Color is never the only signal, so the item carries a New badge.",
       "code": "<script lang=\"ts\">\n  import { Badge, GridList } from '@lostgradient/cinder';\n</script>\n\n<GridList minColumnWidth=\"12rem\" aria-label=\"Photos\">\n  <GridList.Item highlighted>\n    {#snippet title()}\n      <strong>Sunrise</strong>\n    {/snippet}\n    {#snippet meta()}\n      <Badge variant=\"accent\">New</Badge>\n    {/snippet}\n  </GridList.Item>\n  <GridList.Item>\n    {#snippet title()}\n      <strong>Harbor</strong>\n    {/snippet}\n  </GridList.Item>\n</GridList>\n"
+    },
+    {
+      "id": "media-bleed",
+      "title": "Media running to the card's edges",
+      "description": "mediaBleed runs the image slot to the card's left, right and top edges, with the card's radius on its top corners. Title and subtitle keep the card's padding.",
+      "code": "<script lang=\"ts\">\n  import { GridList } from '@lostgradient/cinder';\n</script>\n\n<GridList minColumnWidth=\"14rem\" aria-label=\"Photos\">\n  <GridList.Item mediaBleed>\n    {#snippet image()}\n      <img src=\"/photos/sunrise.jpg\" alt=\"A sunrise over the harbor\" />\n    {/snippet}\n    {#snippet title()}\n      <strong>Sunrise</strong>\n    {/snippet}\n    {#snippet subtitle()}\n      <span>Taken at 6:12</span>\n    {/snippet}\n  </GridList.Item>\n</GridList>\n"
     }
   ]
 }

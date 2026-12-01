@@ -18,6 +18,7 @@
     selected = $bindable(false),
     onSelectedChange,
     highlighted = false,
+    mediaBleed = false,
     image,
     title,
     subtitle,
@@ -67,6 +68,7 @@
   class={classNames('cinder-grid-list__item', className)}
   data-cinder-selected={isSelected ? '' : undefined}
   data-cinder-highlighted={highlighted ? '' : undefined}
+  data-cinder-media-bleed={mediaBleed ? '' : undefined}
 >
   {#if selectable}
     <!-- Above the stretched-link overlay, so a press toggles selection and does not follow the link. -->

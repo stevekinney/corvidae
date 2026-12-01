@@ -53,6 +53,25 @@ Color is never the only signal: pair the highlight with text or a [`Badge`](../b
 
 When an item is both highlighted and selected, the selected outline wins: its rule comes later in `grid-list.css`, so the selection color, not the accent border, is the one you see.
 
+## Media bleed
+
+By default the `image` slot sits inside the card's padding, which makes a card with a thumbnail taller than the padding alone suggests. Pass `mediaBleed` to run the image to the card's left, right and top edges instead. It sets `data-cinder-media-bleed` on the `<li>`; the image takes the card's radius on its top corners and clips to it.
+
+```svelte
+<script lang="ts">
+  import { GridList } from '@lostgradient/cinder';
+</script>
+
+<GridList aria-label="Photos">
+  <GridList.Item mediaBleed>
+    {#snippet image()}<img src="/photos/sunrise.jpg" alt="" />{/snippet}
+    {#snippet title()}Sunrise{/snippet}
+  </GridList.Item>
+</GridList>
+```
+
+`mediaBleed` applies to the `image` slot only. Title, subtitle, meta and actions keep the card's padding, and the focus ring and the stretched-link overlay still cover the whole card.
+
 ## Interactive content on a linked item
 
 A linked item's title is a stretched link: its `::after` overlay covers the whole card, so a press anywhere on the card follows `href`. Only the `actions` slot and descendants marked with `data-cinder-stretched-link-escape` sit above the overlay and stay clickable.
@@ -85,6 +104,7 @@ The attribute lifts the element above the overlay with `position: relative; z-in
 | `class` | `string` | no | — | Additional class merged onto the `.cinder-grid-list__item` root element. |
 | `highlighted` | `boolean` | no | `false` | Marks an item that wants attention, such as one just uploaded: sets `data-cinder-highlighted` and draws the border in the accent color. Color is never the only signal, so pair it with text or a `Badge`. A selected item's outline wins over the highlight. |
 | `href` | `string` | no | — | Destination URL. When set, the `title` snippet is rendered as a stretched `<a>` anchor covering the entire tile. |
+| `mediaBleed` | `boolean` | no | `false` | Runs the `image` slot to the card's left, right and top edges, with the card's radius on its top corners, instead of insetting it by the card's padding. Sets `data-cinder-media-bleed`. Title, subtitle, meta and actions keep their padding. |
 | `rel` | `string` \| `null` | no | — | `rel` attribute forwarded to the stretched-link anchor; `noopener noreferrer` is merged automatically when `target="_blank"`. |
 | `selectable` | `boolean` | no | `false` | Draws a checkbox in the card's corner, named by the `title`, so the item can be selected. A press on the checkbox toggles selection and never follows `href`. The checkbox shows on hover, on focus, under a coarse pointer, and on every item while any item in the list is selected. |
 | `selected` | `boolean` | no | `false` | Bindable selection state. Applies only when `selectable`. A selected item sets `data-cinder-selected` and draws its outline. |

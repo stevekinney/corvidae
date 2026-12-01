@@ -274,6 +274,22 @@ describe('GridListItem highlight', () => {
   });
 });
 
+describe('GridListItem media bleed', () => {
+  test('mediaBleed sets data-cinder-media-bleed on the <li> and keeps the image inside it', () => {
+    const { container } = render(GridListItem, {
+      props: { mediaBleed: true, image: textSnippet('IMG'), title: textSnippet('Sunrise') },
+    });
+    const item = requiredInstance(container.querySelector('li'), HTMLElement);
+    expect(item.hasAttribute('data-cinder-media-bleed')).toBe(true);
+    expect(item.querySelector(':scope > .cinder-grid-list__image')).not.toBeNull();
+  });
+
+  test('an item without mediaBleed renders no attribute', () => {
+    const { container } = render(GridListItem, { props: { image: textSnippet('IMG') } });
+    expect(container.querySelector('li')?.hasAttribute('data-cinder-media-bleed')).toBe(false);
+  });
+});
+
 describe('GridListItem selection', () => {
   function checkboxOf(container: HTMLElement, index = 0): HTMLInputElement {
     const boxes = container.querySelectorAll('input[type="checkbox"]');
