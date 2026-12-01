@@ -52,6 +52,13 @@
     transition: opacity var(--cinder-duration-fast) var(--cinder-ease-standard);
   }
 
+  /* A contextual tooltip may deliberately coexist with the popover its trigger opens. Elevate
+   * only that paired composition, leaving the default tooltip layer below every other popover and
+   * below modal backdrops. */
+  .cinder-tooltip[data-cinder-over-popover] {
+    z-index: calc(var(--cinder-z-popover) + 1);
+  }
+
   /* Steady-state hidden: removed from the a11y/paint tree only once the exit
    transition below has genuinely finished (driven by
    `createAnchoredOverlayExitState` / `waitForTransitionCompletion`), not the

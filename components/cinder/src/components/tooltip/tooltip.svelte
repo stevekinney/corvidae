@@ -400,6 +400,14 @@
   const resolvedPositionStyle = $derived(anchoredOverlay.positionStyle || lastPositionStyle);
 
   const isTooltipExposed = $derived(visible && anchoredOverlay.positionReady);
+  // A tooltip normally sits below popovers. Its trigger can itself belong to an open popover,
+  // though, where the contextual chip is deliberately shown with that panel. Keep this elevation
+  // limited to that composition so unrelated tooltips preserve the ordinary overlay ordering and
+  // modal backdrops still remain above both.
+  const isAboveOpenPopover = $derived(
+    visible &&
+      anchorElement?.closest('.cinder-popover__trigger[data-cinder-portal-owner]') !== null,
+  );
 
   onDestroy(clearPendingShow);
   onDestroy(() => {
@@ -443,6 +451,7 @@
       data-cinder-position-ready={anchoredOverlay.positionReady}
       data-cinder-visible={exitState.renderPanel ? '' : undefined}
       data-cinder-closing={exitState.isClosing ? '' : undefined}
+      data-cinder-over-popover={isAboveOpenPopover ? '' : undefined}
       style={resolvedPositionStyle}
       {@attach tooltipPortalAttachment}
     >
@@ -472,6 +481,7 @@
         data-cinder-position-ready={anchoredOverlay.positionReady}
         data-cinder-visible={exitState.renderPanel ? '' : undefined}
         data-cinder-closing={exitState.isClosing ? '' : undefined}
+        data-cinder-over-popover={isAboveOpenPopover ? '' : undefined}
         style={resolvedPositionStyle}
         {@attach tooltipPortalAttachment}
       >
