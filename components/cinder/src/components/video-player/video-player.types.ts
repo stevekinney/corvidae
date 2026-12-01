@@ -42,7 +42,9 @@ export type VideoPlayerProps = Omit<HTMLAttributes<HTMLDivElement>, 'class' | 'c
   /**
    * Second of the video to show before playback starts, once its length is known, so the first
    * frame is not blank. It moves only what is shown: `currentTime`, the seek track, and the first
-   * play still start from `currentTime`. Ignored when `poster` is set.
+   * play still start from `currentTime`. Ignored when `poster` is set. A negative, `NaN` or
+   * infinite value is ignored too: the player does not seek. A value past the end of the video
+   * shows the last frame.
    */
   posterTime?: number;
   /**
@@ -85,7 +87,9 @@ export interface VideoPlayerSchemaProps {
   /**
    * Second of the video to show before playback starts, once its length is known, so the first
    * frame is not blank. It moves only what is shown: `currentTime`, the seek track, and the first
-   * play still start from `currentTime`. Ignored when `poster` is set.
+   * play still start from `currentTime`. Ignored when `poster` is set. A negative, `NaN` or
+   * infinite value is ignored too: the player does not seek. A value past the end of the video
+   * shows the last frame.
    */
   posterTime?: number;
   /**

@@ -73,8 +73,6 @@ export class MediaPlayerState {
     onplay: () => {
       // A play that did not come through `play` (a media key, picture in picture) still starts
       // from the held position and not from the poster frame.
-      // A play that did not come through `play` (a media key, picture in picture) still starts
-      // from the held position and not from the poster frame.
       this.#leavePosterFrame();
       this.playing = true;
       this.ended = false;

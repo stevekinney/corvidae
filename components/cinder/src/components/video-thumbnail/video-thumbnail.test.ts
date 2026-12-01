@@ -136,6 +136,138 @@ describe('VideoThumbnail poster', () => {
     await loadMetadata(media, 48);
     expect(media.currentTime).toBe(0);
   });
+
+  // The thumbnail keeps no poster-frame flag of its own, so a new source that has not played shows
+  // its own frame the way the first did: from `loadedmetadata`, with nothing carried over.
+  test('a source change before any playback shows the new source at its poster time', async () => {
+    const { container, rerender } = render(VideoThumbnail, {
+      src: SOURCE,
+      label: LABEL,
+      posterTime: 3,
+    });
+    const media = videoOf(container);
+    await loadMetadata(media, 48);
+    expect(media.currentTime).toBe(3);
+
+    await rerender({ src: 'https://example.com/media/other.mp4' });
+    expect(media.getAttribute('src')).toBe('https://example.com/media/other.mp4');
+    // The browser puts a new source back at its start; nothing seeks until its length is known.
+    Object.defineProperty(media, 'currentTime', { configurable: true, writable: true, value: 0 });
+    await loadMetadata(media, 30);
+    expect(media.currentTime).toBe(3);
+  });
+
+  test('a source change clamps the poster time to the new source length', async () => {
+    const { container, rerender } = render(VideoThumbnail, {
+      src: SOURCE,
+      label: LABEL,
+      posterTime: 20,
+    });
+    const media = videoOf(container);
+    await loadMetadata(media, 48);
+    expect(media.currentTime).toBe(20);
+    await rerender({ src: 'https://example.com/media/short.mp4' });
+    await loadMetadata(media, 8);
+    expect(media.currentTime).toBe(8);
+  });
+});
+
+describe('VideoThumbnail posterTime changes after the metadata loaded', () => {
+  /** Reports the element as having its metadata, as a hydrated page's element already does. */
+  function hasMetadata(media: HTMLVideoElement, duration = 48) {
+    Object.defineProperty(media, 'readyState', { configurable: true, value: 1 });
+    Object.defineProperty(media, 'duration', { configurable: true, value: duration });
+    Object.defineProperty(media, 'currentTime', { configurable: true, writable: true, value: 0 });
+  }
+
+  test('a new posterTime moves to the new frame', async () => {
+    const { container, rerender } = render(VideoThumbnail, {
+      src: SOURCE,
+      label: LABEL,
+      posterTime: 3,
+    });
+    const media = videoOf(container);
+    hasMetadata(media);
+    await rerender({ posterTime: 8 });
+    expect(media.currentTime).toBe(8);
+    await rerender({ posterTime: 99 });
+    expect(media.currentTime).toBe(48);
+  });
+
+  test('a first posterTime applies to an element whose metadata arrived earlier', async () => {
+    const { container, rerender } = render(VideoThumbnail, { src: SOURCE, label: LABEL });
+    const media = videoOf(container);
+    hasMetadata(media);
+    await rerender({ posterTime: 5 });
+    expect(media.currentTime).toBe(5);
+  });
+
+  test('nothing moves before the metadata is there', async () => {
+    const { container, rerender } = render(VideoThumbnail, {
+      src: SOURCE,
+      label: LABEL,
+      posterTime: 3,
+    });
+    const media = videoOf(container);
+    Object.defineProperty(media, 'duration', { configurable: true, value: 48 });
+    Object.defineProperty(media, 'currentTime', { configurable: true, writable: true, value: 0 });
+    await rerender({ posterTime: 8 });
+    expect(media.currentTime).toBe(0);
+  });
+
+  test('a poster image wins: a new posterTime does not seek', async () => {
+    const { container, rerender } = render(VideoThumbnail, {
+      src: SOURCE,
+      label: LABEL,
+      poster: 'https://example.com/p.jpg',
+      posterTime: 3,
+    });
+    const media = videoOf(container);
+    hasMetadata(media);
+    await rerender({ posterTime: 8 });
+    expect(media.currentTime).toBe(0);
+  });
+
+  test('a playing preview is not pulled back by a new posterTime', async () => {
+    const { container, rerender } = render(VideoThumbnail, {
+      src: SOURCE,
+      label: LABEL,
+      posterTime: 3,
+    });
+    const media = videoOf(container);
+    hasMetadata(media);
+    Object.defineProperty(media, 'paused', { configurable: true, value: false });
+    media.currentTime = 12;
+    await rerender({ posterTime: 8 });
+    expect(media.currentTime).toBe(12);
+  });
+});
+
+// A poster time that is not a position inside the video is ignored: the element stays where it is,
+// and a preview that ends rests on the start.
+describe('VideoThumbnail with a poster time that is not a position', () => {
+  test.each([
+    ['negative', -2],
+    ['NaN', Number.NaN],
+    ['positive infinite', Number.POSITIVE_INFINITY],
+    ['negative infinite', Number.NEGATIVE_INFINITY],
+  ])('a %s poster time is ignored, and a preview rests on the start', async (_name, posterTime) => {
+    const { container } = render(VideoThumbnail, {
+      src: SOURCE,
+      label: LABEL,
+      posterTime,
+      previewOnHover: true,
+    });
+    const media = videoOf(container);
+    await loadMetadata(media, 48);
+    expect(media.currentTime).toBe(0);
+    recordPlayback(media);
+    const root = requiredInstance(container.querySelector('.cinder-video-thumbnail'), HTMLElement);
+    await fireEvent(root, new Event('pointerenter'));
+    media.currentTime = 20;
+    await fireEvent(root, new Event('pointerleave'));
+    expect(media.currentTime).toBe(0);
+  });
 });
 
 describe('VideoThumbnail source', () => {
@@ -241,17 +373,42 @@ describe('VideoThumbnail previewOnHover', () => {
     expect(other.currentTime).toBe(0);
   });
 
-  test('focus moving inside the host keeps the preview playing', async () => {
-    const { item, media } = renderInItem({ previewOnHover: true });
-    const calls = recordPlayback(media);
-    const inside = document.createElement('button');
-    item.append(inside);
-    await fireEvent(item, new Event('focusin'));
-    await fireEvent(item, new FocusEvent('focusout', { relatedTarget: inside }));
-    expect(calls).toEqual(['play']);
-    await fireEvent(item, new FocusEvent('focusout', { relatedTarget: document.body }));
-    expect(calls).toEqual(['play', 'pause']);
-  });
+  // AC3, revised 2026-12-01: only focus or the pointer leaving the host pauses the preview.
+  test.each([
+    ['its own root', undefined],
+    ['a grid item', 'item'],
+  ] as const)(
+    'a focusout whose new target is inside %s keeps playing; one leaving it pauses',
+    async (_name, hostKind) => {
+      let host: HTMLElement;
+      let media: HTMLVideoElement;
+      if (hostKind === 'item') {
+        ({ item: host, media } = renderInItem({ previewOnHover: true }));
+      } else {
+        const { container } = renderStandalone({ previewOnHover: true });
+        media = videoOf(container);
+        host = requiredInstance(container.querySelector('.cinder-video-thumbnail'), HTMLElement);
+      }
+      const calls = recordPlayback(media);
+      const inside = document.createElement('button');
+      host.append(inside);
+      const outside = document.createElement('button');
+      document.body.append(outside);
+      try {
+        await fireEvent(host, new Event('focusin'));
+        await fireEvent(host, new FocusEvent('focusout', { relatedTarget: inside }));
+        expect(calls).toEqual(['play']);
+        await fireEvent(host, new FocusEvent('focusout', { relatedTarget: outside }));
+        expect(calls).toEqual(['play', 'pause']);
+        // Focus leaving the page, with no new target, also pauses.
+        await fireEvent(host, new Event('focusin'));
+        await fireEvent(host, new FocusEvent('focusout', { relatedTarget: null }));
+        expect(calls).toEqual(['play', 'pause', 'play', 'pause']);
+      } finally {
+        outside.remove();
+      }
+    },
+  );
 
   test('without previewOnHover the thumbnail never plays', async () => {
     const { container } = renderStandalone({});

@@ -25,7 +25,9 @@ export type VideoThumbnailProps = Omit<HTMLAttributes<HTMLDivElement>, 'class' |
   poster?: string;
   /**
    * Second of the video to show, once its length is known, when no `poster` is set; also where a
-   * preview rests when hover or focus ends. Defaults to the start for the resting position.
+   * preview rests when hover or focus ends. Defaults to the start for the resting position. A
+   * negative, `NaN` or infinite value is ignored: nothing seeks and a preview rests on the start. A
+   * value past the end of the video shows the last frame.
    */
   posterTime?: number;
   /**

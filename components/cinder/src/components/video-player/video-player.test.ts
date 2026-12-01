@@ -786,4 +786,128 @@ describe('VideoPlayer posterTime', () => {
     await loadDuration(media, 30, 0);
     expect(media.currentTime).toBe(3);
   });
+
+  // The poster-frame flag is cleared by the source reset. A player still parked on the frame, with
+  // Play never pressed, must follow the element again the moment its source changes.
+  test('a source change while parked on the poster frame clears it, then rests on the new one', async () => {
+    const bound: number[] = [];
+    const { container, rerender } = render(VideoPlayer, boundProps(bound, 0, { posterTime: 3 }));
+    const media = mediaElement(container);
+    const positions = recordPlayPositions(media);
+    await loadDuration(media, 48, 0);
+    expect(media.currentTime).toBe(3);
+
+    await rerender({ src: 'https://example.com/media/other' });
+    // Before the new metadata the element reports a real position, which the player follows
+    // because it no longer rests on the old poster frame.
+    media.currentTime = 7;
+    await fireEvent(media, new Event('timeupdate'));
+    expect(bound.at(-1)).toBe(7);
+
+    // The new source brings its own poster frame, again without moving the held position.
+    bound.length = 0;
+    await loadDuration(media, 30, 0);
+    expect(media.currentTime).toBe(3);
+    await fireEvent(media, new Event('timeupdate'));
+    expect(bound).toEqual([0]);
+    await fireEvent.click(primaryButton(container));
+    expect(positions).toEqual([0]);
+  });
+
+  describe('while parked on the poster frame', () => {
+    const MARKER = { time: 20, badge: '1', label: 'Comment 1 at 0:20' };
+
+    function trackPosition(container: HTMLElement): number {
+      return requiredInstance(container.querySelector('input[type="range"]'), HTMLInputElement)
+        .valueAsNumber;
+    }
+
+    function timeText(container: HTMLElement): string | null | undefined {
+      return container.querySelector('.cinder-media-controls__time')?.textContent;
+    }
+
+    test('back 5 seconds steps back from the held position, not from the poster frame', async () => {
+      const bound: number[] = [];
+      const { container, getByRole } = render(
+        VideoPlayer,
+        boundProps(bound, 12, { posterTime: 30 }),
+      );
+      const media = mediaElement(container);
+      const positions = recordPlayPositions(media);
+      await loadDuration(media, 48, 0);
+      expect(media.currentTime).toBe(30);
+      await fireEvent.click(getByRole('button', { name: 'Back 5 seconds' }));
+      expect(media.currentTime).toBe(7);
+      expect(bound.at(-1)).toBe(7);
+      expect(trackPosition(container)).toBeCloseTo(7 / 48);
+      expect(timeText(container)).toBe('0:07 / 0:48');
+      // The player has left the poster frame, so the element's own position is followed again.
+      media.currentTime = 8;
+      await fireEvent(media, new Event('timeupdate'));
+      expect(bound.at(-1)).toBe(8);
+      await fireEvent.click(primaryButton(container));
+      expect(positions).toEqual([8]);
+    });
+
+    test('a marker press moves to the marker, and the bound value and track follow', async () => {
+      const bound: number[] = [];
+      const { container, getByRole } = render(
+        VideoPlayer,
+        boundProps(bound, 0, { posterTime: 3, markers: [MARKER] }),
+      );
+      const media = mediaElement(container);
+      await loadDuration(media, 48, 0);
+      expect(media.currentTime).toBe(3);
+      await fireEvent.click(getByRole('button', { name: MARKER.label }));
+      expect(media.currentTime).toBe(20);
+      expect(bound.at(-1)).toBe(20);
+      expect(trackPosition(container)).toBeCloseTo(20 / 48);
+      expect(timeText(container)).toBe('0:20 / 0:48');
+    });
+
+    test('writing the bound value moves there, and the track and the element agree', async () => {
+      const { container, rerender } = render(VideoPlayer, {
+        src: SOURCE,
+        label: LABEL,
+        posterTime: 3,
+      });
+      const media = mediaElement(container);
+      const positions = recordPlayPositions(media);
+      await loadDuration(media, 48, 0);
+      expect(media.currentTime).toBe(3);
+      await rerender({ currentTime: 20 });
+      expect(media.currentTime).toBe(20);
+      expect(trackPosition(container)).toBeCloseTo(20 / 48);
+      expect(timeText(container)).toBe('0:20 / 0:48');
+      // Parked no longer: the element's position moves the bound value again.
+      media.currentTime = 21;
+      await fireEvent(media, new Event('timeupdate'));
+      expect(timeText(container)).toBe('0:21 / 0:48');
+      await fireEvent.click(primaryButton(container));
+      expect(positions).toEqual([21]);
+    });
+  });
+
+  // A poster time that is not a position inside the video is ignored: the element stays where it
+  // is, and the first play starts from `currentTime` as it would without one.
+  test.each([
+    ['negative', -2],
+    ['NaN', Number.NaN],
+    ['positive infinite', Number.POSITIVE_INFINITY],
+    ['negative infinite', Number.NEGATIVE_INFINITY],
+  ])('a %s poster time is ignored', async (_name, posterTime) => {
+    const bound: number[] = [];
+    const { container } = render(VideoPlayer, boundProps(bound, 0, { posterTime }));
+    const media = mediaElement(container);
+    const positions = recordPlayPositions(media);
+    await loadDuration(media, 48, 0);
+    expect(media.currentTime).toBe(0);
+    // Not parked on a frame, so the element's reported position is followed.
+    media.currentTime = 5;
+    await fireEvent(media, new Event('timeupdate'));
+    expect(bound.at(-1)).toBe(5);
+    media.currentTime = 0;
+    await fireEvent.click(primaryButton(container));
+    expect(positions).toEqual([0]);
+  });
 });
