@@ -469,6 +469,14 @@ test('carries an approved comparison to a test-only successor and keeps the arch
       approvedBy: 'design-reviewer',
     });
     expect(await comparison.check([UI_PATH, walk], git([walk]))).toBeUndefined();
+    // A carry replaces the comparison only: the successor's own failing verdict rows still block.
+    const ownVerdicts = designVerdictPath(comparison.stateDirectory, comparison.successor);
+    writeFileSync(ownVerdicts, 'row | regressed | changed spacing\n');
+    expect(await comparison.check([UI_PATH, walk], git([walk]))).toContain(
+      'failing rows: row: regressed',
+    );
+    rmSync(ownVerdicts);
+    expect(await comparison.check([UI_PATH, walk], git([walk]))).toBeUndefined();
     // The same receipt does not cover a successor that also changed runtime source.
     expect(await comparison.check([UI_PATH, walk], git([walk, runtime]))).toContain(
       'need new captures',

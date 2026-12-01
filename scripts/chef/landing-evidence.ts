@@ -450,6 +450,18 @@ export async function validateLandingEvidence(
         read: readBytes,
       });
       if ('problem' in carried) return carried.problem;
+      // The carry replaces the comparison only; verdicts the head itself recorded still count.
+      let ownText: string | undefined;
+      try {
+        ownText = read(path);
+      } catch {
+        ownText = undefined;
+      }
+      if (ownText !== undefined) {
+        const ownFailing = failingVerdictRows(ownText);
+        if (ownFailing.length > 0)
+          return `the design verdict has failing rows: ${ownFailing.join('; ')}`;
+      }
       evidenceHead = carried.approvedHead;
       ({ path, staging, comparisonPath } = evidenceFiles(evidenceHead));
       const approvedChanges = changedPaths(runner, request.worktree, request.base, evidenceHead);
