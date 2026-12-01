@@ -25,9 +25,10 @@ Pass `selectable` to draw a [`Checkbox`](../checkbox/README.md) in the card's co
 </GridList>
 ```
 
-- The checkbox is named by the `title`, so a selectable item needs a `title`.
+- The checkbox is named "Select" and the `title`, such as "Select Sunrise", so it does not share its name with the title's link. A selectable item needs a `title`. Pass `selectLabel` to translate the word "Select".
+- With an `image`, the checkbox sits inside the image's top start corner, a step in from its edges. Without one, it sits at the content's top start corner and the title makes room for it, so the box and the title's first line share a centre line. The checkbox never covers the title.
 - A selected item sets `data-cinder-selected` on its `<li>` and draws an outline from `--cinder-accent-solid`.
-- The checkbox is hidden at rest. It shows on hover, on focus, under a coarse pointer (`@media (pointer: coarse)`), and on every item while any item in the list is selected: `GridList` sets `data-cinder-selecting` on the list for as long as one item is selected.
+- The checkbox is hidden at rest. It shows on hover, on focus, under a coarse pointer (`@media (any-pointer: coarse)`, the query Checkbox's 44px hit area uses), and on every item while any item in the list is selected: `GridList` sets `data-cinder-selecting` on the list for as long as one item is selected.
 - On a linked item the checkbox's wrapper carries `data-cinder-stretched-link-escape`, so pressing the checkbox toggles selection and does not follow `href`.
 
 `selected` has no effect without `selectable`. `GridList` does not hold a selection set: bind each item's `selected` to your own state.
@@ -70,11 +71,15 @@ By default the `image` slot sits inside the card's padding, which makes a card w
 </GridList>
 ```
 
-`mediaBleed` applies to the `image` slot only. Title, subtitle, meta and actions keep the card's padding, and the focus ring and the stretched-link overlay still cover the whole card.
+`mediaBleed` applies to the `image` slot only. Title, subtitle, meta and actions keep the card's padding, and the stretched-link overlay still covers the whole card.
+
+## Focus ring
+
+On a linked card the focus ring wraps the whole card, not just the title's text. It is drawn on the stretched link's overlay, a step outside the card's border with a gap between them. A selected card's outline sits over the border instead, so focused and selected differ by shape as well as by color.
 
 ## Subtitle lines
 
-A subtitle wraps freely, so cards in one row can end up different heights when a subtitle wraps at a narrow width. Pass `subtitleLines` (a positive integer) to clamp the subtitle to that many lines with an ellipsis. It sets `data-cinder-subtitle-lines` and a `--cinder-grid-list-subtitle-lines` custom property on the subtitle wrapper, and the stylesheet clamps with `line-clamp` and `-webkit-line-clamp`.
+A subtitle wraps freely, so a long one can stretch a card well past its neighbours at a narrow width. Pass `subtitleLines` (`1` or `2`, as on `GroupedListItem`) to cap the subtitle at that many lines, ending it in an ellipsis. It sets `data-cinder-subtitle-lines` and a `--cinder-grid-list-subtitle-lines` custom property on the subtitle wrapper, and the stylesheet clamps with `line-clamp` and `-webkit-line-clamp`.
 
 ```svelte
 <script lang="ts">
@@ -82,14 +87,16 @@ A subtitle wraps freely, so cards in one row can end up different heights when a
 </script>
 
 <GridList aria-label="Videos">
-  <GridList.Item subtitleLines={1}>
+  <GridList.Item subtitleLines={1} subtitleTooltip="Uploaded three days ago by the harbor team">
     {#snippet title()}Harbor at dusk{/snippet}
     {#snippet subtitle()}Uploaded three days ago by the harbor team{/snippet}
   </GridList.Item>
 </GridList>
 ```
 
-The clamp is CSS only: the full text stays in the DOM, so assistive technology reads all of it. Unset, or anything that is not a positive integer, leaves the subtitle unclamped.
+The clamp caps how tall a card can grow; it does not give every card one height, because a card with a shorter subtitle or no subtitle stays shorter. The clamp is CSS only: the full text stays in the DOM, so assistive technology reads all of it. Unset, the subtitle is unclamped.
+
+Pass `subtitleTooltip` with the subtitle's full text so a pointer can read what the clamp cut. It is drawn as the card's one native tooltip, on the `<li>` and not on the subtitle, so it can be read anywhere on a linked card, where the link's overlay lies over the subtitle.
 
 ## Interactive content on a linked item
 
@@ -125,9 +132,11 @@ The attribute lifts the element above the overlay with `position: relative; z-in
 | `href` | `string` | no | — | Destination URL. When set, the `title` snippet is rendered as a stretched `<a>` anchor covering the entire tile. |
 | `mediaBleed` | `boolean` | no | `false` | Runs the `image` slot to the card's left, right and top edges, with the card's radius on its top corners, instead of insetting it by the card's padding. Sets `data-cinder-media-bleed`. Title, subtitle, meta and actions keep their padding. |
 | `rel` | `string` \| `null` | no | — | `rel` attribute forwarded to the stretched-link anchor; `noopener noreferrer` is merged automatically when `target="_blank"`. |
-| `selectable` | `boolean` | no | `false` | Draws a checkbox in the card's corner, named by the `title`, so the item can be selected. A press on the checkbox toggles selection and never follows `href`. The checkbox shows on hover, on focus, under a coarse pointer, and on every item while any item in the list is selected. |
+| `selectable` | `boolean` | no | `false` | Draws a checkbox on the card, named "Select" and the `title`, so the item can be selected. It sits in the image's top corner, or beside the title when there is no image. A press on the checkbox toggles selection and never follows `href`. The checkbox shows on hover, on focus, under a coarse pointer, and on every item while any item in the list is selected. |
 | `selected` | `boolean` | no | `false` | Bindable selection state. Applies only when `selectable`. A selected item sets `data-cinder-selected` and draws its outline. |
-| `subtitleLines` | `number` | no | — | Clamps the `subtitle` to this many lines (a positive integer) and ends it with an ellipsis, so cards in one row keep one height. Sets `data-cinder-subtitle-lines` and `--cinder-grid-list-subtitle-lines` on the subtitle wrapper. The full text stays in the DOM, so assistive technology reads all of it. Unset, or anything but a positive integer, leaves the subtitle unclamped. |
+| `selectLabel` | `string` | no | `"Select"` | The word before the title in the selection checkbox's accessible name, so the box is named "Select Sunrise" and not "Sunrise", which is the link's name. Translate it for another language. |
+| `subtitleLines` | `1` \| `2` | no | — | The most lines the `subtitle` takes, at every width, before it ends in an ellipsis. It caps how tall a card can grow, so a long subtitle cannot stretch one card far past its neighbours; it does not give every card one height. Sets `data-cinder-subtitle-lines` and `--cinder-grid-list-subtitle-lines` on the subtitle wrapper. The full text stays in the DOM, so assistive technology reads all of it; pass `subtitleTooltip` so a pointer can read what the clamp cut. Left unset, the subtitle wraps unclamped. |
+| `subtitleTooltip` | `string` | no | — | The subtitle's full text, drawn as the card's one native tooltip. The tooltip is on the card rather than on the subtitle, so a pointer reads it anywhere on a linked card, where the link's cover lies over the subtitle. |
 | `actions` | `(opaque)` | no | — | Action buttons. This wrapper is lifted above the stretched-link overlay via `position: relative; z-index: 1` so buttons remain clickable. Not expressible in JSON Schema; see the component types for the signature. |
 | `image` | `(opaque)` | no | — | Optional image region (avatar, thumbnail). Not expressible in JSON Schema; see the component types for the signature. |
 | `meta` | `(opaque)` | no | — | Tertiary metadata (badges, supplementary text). Not expressible in JSON Schema; see the component types for the signature. |

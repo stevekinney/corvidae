@@ -314,17 +314,42 @@ describe('GridListItem subtitle clamp', () => {
     expect(subtitle.style.getPropertyValue('--cinder-grid-list-subtitle-lines')).toBe('');
   });
 
-  test.each([0, -1, 1.5, Number.NaN])(
-    'subtitleLines %p is not a positive integer: no clamp',
-    (lines) => {
-      const { container } = render(GridListItem, {
-        props: { subtitleLines: lines, subtitle: textSnippet('1,204 views') },
-      });
-      const subtitle = subtitleOf(container);
-      expect(subtitle.hasAttribute('data-cinder-subtitle-lines')).toBe(false);
-      expect(subtitle.style.getPropertyValue('--cinder-grid-list-subtitle-lines')).toBe('');
-    },
-  );
+  test('subtitleLines is one or two, as on GroupedListItem', () => {
+    const one: import('./grid-list-item.types.ts').GridListItemProps = { subtitleLines: 1 };
+    const two: import('./grid-list-item.types.ts').GridListItemProps = { subtitleLines: 2 };
+    const three: import('./grid-list-item.types.ts').GridListItemProps = {
+      // @ts-expect-error the clamp takes 1 or 2 lines, so 3 must be a type error
+      subtitleLines: 3,
+    };
+    void [one, two, three];
+    expect(true).toBe(true);
+  });
+
+  test('subtitleTooltip draws one native tooltip on the <li>, over a linked card too', () => {
+    const { container } = render(GridListItem, {
+      props: {
+        href: '/videos/harbor',
+        title: textSnippet('Harbor at dusk'),
+        subtitle: textSnippet('Uploaded three days ago by the harbor team'),
+        subtitleLines: 1,
+        subtitleTooltip: 'Uploaded three days ago by the harbor team, for the spring showcase',
+      },
+    });
+    const item = requiredInstance(container.querySelector('li'), HTMLElement);
+    expect(item.getAttribute('title')).toBe(
+      'Uploaded three days ago by the harbor team, for the spring showcase',
+    );
+    // The link's cover lies over the subtitle, so neither the subtitle nor the link carries one.
+    expect(subtitleOf(container).hasAttribute('title')).toBe(false);
+    expect(container.querySelector('a.cinder-grid-list__link')?.hasAttribute('title')).toBe(false);
+  });
+
+  test('without subtitleTooltip the <li> carries no title attribute', () => {
+    const { container } = render(GridListItem, {
+      props: { subtitle: textSnippet('1,204 views'), subtitleLines: 1 },
+    });
+    expect(container.querySelector('li')?.hasAttribute('title')).toBe(false);
+  });
 });
 
 describe('GridListItem selection', () => {
@@ -359,15 +384,36 @@ describe('GridListItem selection', () => {
     expect(changes).toEqual([true, false]);
   });
 
-  test('the checkbox is named by the item title', () => {
-    const { container } = render(GridListItem, {
-      props: { selectable: true, title: textSnippet('Sunrise over the harbor') },
+  test('the checkbox is named "Select" and the title, and the link keeps the title alone', () => {
+    const { getByRole } = render(GridListItem, {
+      props: {
+        selectable: true,
+        href: '/photos/sunrise',
+        title: textSnippet('Sunrise over the harbor'),
+      },
     });
-    const labelledBy = checkboxOf(container).getAttribute('aria-labelledby');
-    expect(labelledBy).toBeTruthy();
-    const namer = container.querySelector(`[id="${labelledBy}"]`);
-    expect(namer?.classList.contains('cinder-grid-list__title')).toBe(true);
-    expect(namer?.textContent?.trim()).toBe('Sunrise over the harbor');
+    // Both names are computed: the box and the stretched link are not announced the same.
+    expect(getByRole('checkbox', { name: 'Select Sunrise over the harbor' })).toBeTruthy();
+    expect(getByRole('link', { name: 'Sunrise over the harbor' })).toBeTruthy();
+  });
+
+  test('selectLabel replaces the word "Select" in the checkbox name', () => {
+    const { getByRole } = render(GridListItem, {
+      props: { selectable: true, selectLabel: 'Choisir', title: textSnippet('Lever du soleil') },
+    });
+    expect(getByRole('checkbox', { name: 'Choisir Lever du soleil' })).toBeTruthy();
+  });
+
+  test('the "Select" word is visually hidden and sits outside the title wrapper', () => {
+    const { container } = render(GridListItem, {
+      props: { selectable: true, title: textSnippet('Sunrise') },
+    });
+    const word = requiredInstance(
+      container.querySelector('.cinder-grid-list__select .cinder-sr-only'),
+      HTMLElement,
+    );
+    expect(word.textContent).toBe('Select');
+    expect(container.querySelector('.cinder-grid-list__title')?.contains(word)).toBe(false);
   });
 
   test('a selected item sets data-cinder-selected on its <li>', async () => {

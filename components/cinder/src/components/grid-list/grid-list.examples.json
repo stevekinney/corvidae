@@ -30,8 +30,8 @@
     {
       "id": "subtitle-lines",
       "title": "Clamped subtitle",
-      "description": "subtitleLines clamps the subtitle to a set number of lines with an ellipsis, so cards in one row keep one height. The full text stays in the DOM.",
-      "code": "<script lang=\"ts\">\n  import { GridList } from '@lostgradient/cinder';\n</script>\n\n<GridList minColumnWidth=\"12rem\" aria-label=\"Videos\">\n  <GridList.Item subtitleLines={1}>\n    {#snippet title()}\n      <strong>Harbor at dusk</strong>\n    {/snippet}\n    {#snippet subtitle()}\n      <span>Uploaded three days ago by the harbor team</span>\n    {/snippet}\n  </GridList.Item>\n</GridList>\n"
+      "description": "subtitleLines caps the subtitle at one or two lines with an ellipsis, so a long subtitle cannot stretch a card far past its neighbours. The full text stays in the DOM, and subtitleTooltip lets a pointer read it.",
+      "code": "<script lang=\"ts\">\n  import { GridList } from '@lostgradient/cinder';\n</script>\n\n<GridList minColumnWidth=\"12rem\" aria-label=\"Videos\">\n  <GridList.Item\n    subtitleLines={1}\n    subtitleTooltip=\"Uploaded three days ago by the harbor team\"\n  >\n    {#snippet title()}\n      <strong>Harbor at dusk</strong>\n    {/snippet}\n    {#snippet subtitle()}\n      <span>Uploaded three days ago by the harbor team</span>\n    {/snippet}\n  </GridList.Item>\n</GridList>\n"
     }
   ]
 }

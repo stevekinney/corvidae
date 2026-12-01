@@ -1,5 +1,7 @@
 import type { Snippet } from 'svelte';
 import type { HTMLAnchorAttributes, HTMLAttributes } from 'svelte/elements';
+/** The most lines a card's subtitle takes before it ends in an ellipsis. */
+export type GridListItemLines = 1 | 2;
 type LiEventAttribute = Extract<keyof HTMLAttributes<HTMLLIElement>, `on${string}`>;
 type GridListItemBase = Omit<
   HTMLAttributes<HTMLLIElement>,
@@ -8,13 +10,20 @@ type GridListItemBase = Omit<
   /** Additional class merged onto the `.cinder-grid-list__item` root element. */
   class?: string;
   /**
-   * Draws a checkbox in the card's corner, named by the `title`, so the item can be selected.
-   * A press on the checkbox toggles selection and never follows `href`. The checkbox shows on
-   * hover, on focus, under a coarse pointer, and on every item while any item in the list is
-   * selected.
+   * Draws a checkbox on the card, named "Select" and the `title`, so the item can be selected. It
+   * sits in the image's top corner, or beside the title when there is no image. A press on the
+   * checkbox toggles selection and never follows `href`. The checkbox shows on hover, on focus,
+   * under a coarse pointer, and on every item while any item in the list is selected.
    * @default false
    */
   selectable?: boolean;
+  /**
+   * The word before the title in the selection checkbox's accessible name, so the box is named
+   * "Select Sunrise" and not "Sunrise", which is the link's name. Translate it for another
+   * language.
+   * @default 'Select'
+   */
+  selectLabel?: string;
   /**
    * Bindable selection state. Applies only when `selectable`. A selected item sets
    * `data-cinder-selected` and draws its outline.
@@ -38,13 +47,20 @@ type GridListItemBase = Omit<
    */
   mediaBleed?: boolean;
   /**
-   * Clamps the `subtitle` to this many lines (a positive integer) and ends it with an ellipsis, so
-   * cards in one row keep one height. Sets `data-cinder-subtitle-lines` and
+   * The most lines the `subtitle` takes, at every width, before it ends in an ellipsis. It caps
+   * how tall a card can grow, so a long subtitle cannot stretch one card far past its neighbours;
+   * it does not give every card one height. Sets `data-cinder-subtitle-lines` and
    * `--cinder-grid-list-subtitle-lines` on the subtitle wrapper. The full text stays in the DOM,
-   * so assistive technology reads all of it. Unset, or anything but a positive integer, leaves
-   * the subtitle unclamped.
+   * so assistive technology reads all of it; pass `subtitleTooltip` so a pointer can read what the
+   * clamp cut. Left unset, the subtitle wraps unclamped.
    */
-  subtitleLines?: number;
+  subtitleLines?: GridListItemLines;
+  /**
+   * The subtitle's full text, drawn as the card's one native tooltip. The tooltip is on the card
+   * rather than on the subtitle, so a pointer reads it anywhere on a linked card, where the link's
+   * cover lies over the subtitle.
+   */
+  subtitleTooltip?: string;
   /** Optional image region (avatar, thumbnail). */
   image?: Snippet;
   /** Primary label. Provides the accessible name for the stretched link when `href` is set. */
