@@ -40,10 +40,19 @@ export type RunningWorker = WorkerBindings & {
   dispose(): Promise<void>;
 };
 
-/** Bundle an entry point and start it under workerd through Miniflare. The caller owns disposal. */
-export async function startWorker(options: WorkerOptions): Promise<RunningWorker> {
+/** What `bundleWorker` adds beyond bundling one entry file. */
+export type BundleOptions = {
+  plugins?: Bun.BunPlugin[];
+  sourcemap?: 'inline';
+};
+
+/** Bundle an entry for workerd and return the script. */
+export async function bundleWorker(
+  entry: string,
+  { plugins, sourcemap }: BundleOptions = {},
+): Promise<string> {
   const build = await Bun.build({
-    entrypoints: [options.entry],
+    entrypoints: [entry],
     target: 'browser',
     conditions: ['workerd', 'worker', 'browser'],
     format: 'esm',
@@ -54,14 +63,27 @@ export async function startWorker(options: WorkerOptions): Promise<RunningWorker
     // because this runtime does not populate import.meta.url for bundled modules.
     banner:
       'import { createRequire as __workerdCreateRequire } from "node:module"; const require = __workerdCreateRequire("/worker.js");',
+    ...(plugins === undefined ? {} : { plugins }),
+    ...(sourcemap === undefined ? {} : { sourcemap }),
   });
   if (!build.success) {
-    throw new AggregateError(build.logs, `Unable to bundle Worker entry ${options.entry}`);
+    throw new AggregateError(
+      build.logs,
+      `Unable to bundle Worker entry ${entry}: ${build.logs.map((log) => log.message).join('; ')}`,
+    );
   }
-  const script = await build.outputs[0]!.text();
+  return build.outputs[0]!.text();
+}
+
+/** Start an already bundled script under workerd through Miniflare. The caller owns disposal. */
+export function startBundledWorker(
+  options: Omit<WorkerOptions, 'entry'>,
+  moduleName: string,
+  script: string,
+): RunningWorker {
   const miniflare = new Miniflare({
     name: 'test-worker',
-    modules: [{ type: 'ESModule', path: options.entry, contents: script }],
+    modules: [{ type: 'ESModule', path: moduleName, contents: script }],
     compatibilityDate: WORKERD_COMPATIBILITY_DATE,
     compatibilityFlags: ['nodejs_compat'],
     ...(options.assets === undefined
@@ -89,6 +111,12 @@ export async function startWorker(options: WorkerOptions): Promise<RunningWorker
     outboundService: options.outboundService,
     dispose: () => miniflare.dispose(),
   };
+}
+
+/** Bundle an entry point and start it under workerd through Miniflare. The caller owns disposal. */
+export async function startWorker(options: WorkerOptions): Promise<RunningWorker> {
+  const script = await bundleWorker(options.entry);
+  return startBundledWorker(options, options.entry, script);
 }
 
 /**

@@ -244,6 +244,29 @@ try {
     `,
     );
     await $`bun ${join(import.meta.dir, 'bun-test.ts')} ${verificationFile}`;
+    // The runner loads its in-isolate files by path, so the installed package must ship them: one
+    // suite runs inside workerd and reports its case back to this host file.
+    await Bun.write(
+      join(consumer, 'installed.workerd-suite.ts'),
+      `
+      import { expect, test } from 'bun:test';
+
+      test('runs inside the installed runner', () => {
+        expect(1 + 1).toBe(2);
+      });
+    `,
+    );
+    const runnerVerificationFile = join(consumer, 'runner.integration.test.ts');
+    await Bun.write(
+      runnerVerificationFile,
+      `
+      import { runSuiteInWorkerd } from '@lostgradient/workerd-testing';
+
+      process.chdir(import.meta.dir);
+      await runSuiteInWorkerd({ suite: new URL('./installed.workerd-suite.ts', import.meta.url).pathname });
+    `,
+    );
+    await $`bun ${join(import.meta.dir, 'bun-test.ts')} ${runnerVerificationFile}`;
   } else if (library === 'backchannel') {
     // The installed layer serves an operation over JSON-RPC, the generator loads, and the browser
     // entries bundle without a Node or Bun API.
