@@ -9,6 +9,25 @@
     min-width: 0;
   }
 
+  .cinder-stack[data-cinder-rhythm='page'] {
+    gap: 0;
+  }
+
+  .cinder-stack[data-cinder-rhythm='page']
+    > *
+    + :not(dialog, [popover], [role='dialog'], .cinder-drawer) {
+    margin-block-start: var(--cinder-space-6);
+  }
+
+  .cinder-stack[data-cinder-rhythm='page']
+    > *
+    + :not(dialog, [popover], [role='dialog'], .cinder-drawer):is(
+      .cinder-section,
+      :has(> .cinder-section:first-child)
+    ) {
+    margin-block-start: var(--cinder-space-8);
+  }
+
   .cinder-stack[data-cinder-direction='row'] {
     flex-direction: row;
   }

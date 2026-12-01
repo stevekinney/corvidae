@@ -1,8 +1,11 @@
 /// <reference lib="dom" />
 import { afterEach, describe, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
 import { createRawSnippet } from 'svelte';
 
+import { declarationsFor } from '@lostgradient/component-tooling/test/css.ts';
 import { requiredInstance, setupHappyDom } from '@lostgradient/testing';
+import type { StackProps } from './stack.types.ts';
 
 setupHappyDom();
 
@@ -16,6 +19,10 @@ function textSnippet(text: string) {
     render: () => `<span>${text}</span>`,
   }));
 }
+
+// @ts-expect-error Page rhythm and a uniform gap cannot be combined.
+const conflictingSpacing: StackProps = { rhythm: 'page', gap: '1rem', children: textSnippet('') };
+void conflictingSpacing;
 
 describe('Stack', () => {
   test('renders a div by default with cinder-stack class', () => {
@@ -61,5 +68,28 @@ describe('Stack', () => {
     expect(root.getAttribute('data-cinder-justify')).toBe('between');
     expect(root.hasAttribute('data-cinder-wrap')).toBe(true);
     expect(root.style.getPropertyValue('--_cinder-stack-gap')).toBe('var(--cinder-space-3)');
+  });
+
+  test('marks the root when using page rhythm', () => {
+    const { container } = render(Stack, {
+      props: { rhythm: 'page', children: textSnippet('content') },
+    });
+
+    const root = requiredInstance(container.querySelector('.cinder-stack'), HTMLElement);
+    expect(root.getAttribute('data-cinder-rhythm')).toBe('page');
+  });
+
+  test('applies page steps to siblings and excludes overlays', () => {
+    const css = readFileSync(new URL('./stack.css', import.meta.url), 'utf8');
+    const stack = ".cinder-stack[data-cinder-rhythm='page']";
+    const pageBlock = `${stack} > * + :not(dialog, [popover], [role='dialog'], .cinder-drawer)`;
+    expect(declarationsFor(css, stack).get('gap')).toBe('0');
+    expect(declarationsFor(css, pageBlock).get('margin-block-start')).toBe('var(--cinder-space-6)');
+    expect(
+      declarationsFor(
+        css,
+        `${pageBlock}:is( .cinder-section, :has(> .cinder-section:first-child) )`,
+      ).get('margin-block-start'),
+    ).toBe('var(--cinder-space-8)');
   });
 });

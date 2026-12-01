@@ -9,6 +9,7 @@
   let {
     direction = 'column',
     gap,
+    rhythm,
     align = 'stretch',
     justify = 'start',
     wrap = false,
@@ -24,6 +25,7 @@
   {...rest}
   class={classNames('cinder-stack', customClassName)}
   data-cinder-direction={direction}
+  data-cinder-rhythm={rhythm}
   data-cinder-align={align}
   data-cinder-justify={justify}
   data-cinder-wrap={wrap ? '' : undefined}
