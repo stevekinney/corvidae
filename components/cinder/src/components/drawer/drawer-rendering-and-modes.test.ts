@@ -28,6 +28,58 @@ afterEach(() => {
   resetEscapeStack();
 });
 describe('Drawer', () => {
+  const customHeader = createRawSnippet(() => ({
+    render: () => '<button type="button">Custom close</button>',
+  }));
+
+  for (const header of [undefined, customHeader]) {
+    test.each([true, false, undefined])(
+      `showClose=%s controls the built-in button with a ${header ? 'custom' : 'default'} header`,
+      (showClose) => {
+        const { container } = render(Drawer, {
+          props: {
+            open: true,
+            title: 'Test',
+            children: emptySnippet,
+            ...(header && { header }),
+            ...(showClose !== undefined && { showClose }),
+          },
+        });
+
+        expect(container.querySelectorAll('.cinder-drawer__close')).toHaveLength(
+          showClose === false ? 0 : 1,
+        );
+      },
+    );
+  }
+
+  test.each(['Escape', 'backdrop'])(
+    'a modal without the close button dismisses via %s',
+    async (via) => {
+      let openValue = true;
+      const { container } = render(Drawer, {
+        props: {
+          get open() {
+            return openValue;
+          },
+          set open(value: boolean) {
+            openValue = value;
+          },
+          title: 'Test',
+          showClose: false,
+          children: emptySnippet,
+        },
+      });
+      const dialog = requiredInstance(container.querySelector('dialog'), HTMLDialogElement);
+      if (via === 'Escape') {
+        await fireEvent(dialog, new Event('cancel', { cancelable: true }));
+      } else {
+        await fireEvent.click(dialog);
+      }
+      expect(openValue).toBe(false);
+    },
+  );
+
   test('data-testid pass-through reaches the dialog element', () => {
     const { container } = render(Drawer, {
       props: {

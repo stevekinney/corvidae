@@ -32,12 +32,30 @@ export type DrawerProps = {
    */
   closeIconLabel?: string;
   /**
+   * Whether to render the built-in close control. A header that sets this to false must offer
+   * its own accessible close control.
+   * @default true
+   */
+  showClose?: boolean;
+  /**
+   * Size the body to its content so the footer follows short content. A long body still scrolls
+   * above the footer.
+   * @default false
+   */
+  fitContent?: boolean;
+  /**
    * Whether the drawer is modal. Modal drawers use the native dialog top layer,
    * backdrop, body scroll lock, and focus trap. Non-modal drawers render as an
    * aside and leave the page interactive.
    * @default true
    */
   modal?: boolean;
+  /**
+   * Non-modal panel surface. Use `inset` for a region of the page or `default` for a detail
+   * panel beside a master list. Modal drawers ignore this prop.
+   * @default 'inset'
+   */
+  surface?: 'inset' | 'default';
   /**
    * Accessible name for the drawer. Required for screen-reader labelling.
    * Rendered as a visible `<h2>` in the default header. When a custom

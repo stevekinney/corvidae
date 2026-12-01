@@ -1,6 +1,8 @@
 # Drawer
 
-Edge-anchored overlay panel for supplementary content without leaving the current page. The `placement` prop picks the edge: `left`, `right` (default), or `bottom` for mobile-style bottom sheets. Drawer is modal by default; set `modal={false}` for a non-modal `<aside>` that leaves the page interactive while still closing from the shared Escape stack. A non-modal drawer reads as a side panel of the page: its panel is the inset surface (`--cinder-surface-inset`), and its header, body and footer are transparent, where a modal drawer is a raised sheet.
+Edge-anchored overlay panel for supplementary content without leaving the current page. The `placement` prop picks the edge: `left`, `right` (default), or `bottom` for mobile-style bottom sheets. Drawer is modal by default. Set `modal={false}` for an `<aside>` that leaves the page interactive and closes from the shared Escape stack.
+
+For a non-modal drawer that represents a region of the page, keep `surface="inset"`, the default. Use `surface="default"` for a detail panel beside a master list. The panel paints the selected surface, the fades use the same color, and the header, body and footer are transparent. Modal drawers ignore `surface`.
 
 A bottom drawer is a sheet, and every sheet follows the same rules (design rows 05d, 05j):
 
@@ -19,6 +21,10 @@ A bottom drawer is a sheet, and every sheet follows the same rules (design rows 
 `DrawerDetent` is exported alongside `DrawerPlacement` and `DrawerSize`.
 
 ## Footer bar and header bar
+
+Side drawer headers use the same padding at the top and inline edges. Set `showClose={false}` when a custom header provides its own accessible close button. Escape and backdrop dismissal still work in a modal drawer.
+
+Set `fitContent` to place the footer directly below a short body. Long content still scrolls above a footer pinned to the bottom of the panel. Keep the body's keyboard focus ring so users who tab to the scrolling region can see where focus landed.
 
 - **Footer**: on a bottom sheet the `footer` slot is a bar on the sheet's surface rather than a strip over the content. The body scrolls under a 24px fade that ends at the bar's top edge in place of a hard rule, so the call to action never floats over a row, and the bar's bottom padding keeps clear of a bottom safe area. Side drawers keep their ruled footer.
 - **Content never shrinks**: the body is a block scroller, so a body that outgrows the sheet scrolls and its rows keep their height; a rule keeps that true if a consumer's class makes the body a flex column.
@@ -94,10 +100,13 @@ A bottom drawer is a sheet, and every sheet follows the same rules (design rows 
 | `detent` | `"peek"` \| `"medium"` \| `"large"` | no | — | The detent the sheet rests at, one of `detents`. Bindable via `bind:detent`. Left out, or not one of `detents`, the sheet rests at the smallest detent. |
 | `detents` | (`"peek"` \| `"medium"` \| `"large"`)[] | no | — | The heights a `placement="bottom"` drawer can rest at, from `peek`, `medium` and `large`. Listed in any order, they are used smallest first. With two or more, the grabber becomes a resize control: drag it, press ArrowUp and ArrowDown on it, or tap it, and the sheet snaps to the nearest detent. A single detent fixes the sheet at that height. Left out, the sheet is as tall as its content up to 90% of the viewport. Ignored for `left`/`right` placements. |
 | `dragHandleVisible` | `boolean` | no | `true` | Whether a `placement="bottom"` drawer shows the grabber, the small pill above the header that marks it as a sheet. Swipe-to-close is not implemented, so the pill is a visual affordance only, unless the drawer has `detents`: then the grabber is the resize control and always shows. Ignored for `left`/`right` placements. Named `dragHandleVisible` (not `draggable`) to avoid colliding with the native HTML `draggable` attribute on the underlying `<dialog>`. |
+| `fitContent` | `boolean` | no | `false` | Size the body to its content so the footer follows short content. A long body still scrolls above the footer. |
 | `modal` | `boolean` | no | `true` | Whether the drawer is modal. Modal drawers use the native dialog top layer, backdrop, body scroll lock, and focus trap. Non-modal drawers render as an aside and leave the page interactive. |
 | `open` | `boolean` | no | — | Whether the drawer is open. Bindable via `bind:open`. |
 | `placement` | `"left"` \| `"right"` \| `"bottom"` | no | `"right"` | Edge the drawer slides in from. |
+| `showClose` | `boolean` | no | `true` | Whether to render the built-in close control. A header that sets this to false must offer its own accessible close control. |
 | `size` | `"xs"` \| `"sm"` \| `"md"` \| `"lg"` \| `"xl"` | no | `"md"` | Drawer width token for `left`/`right` placements. Ignored for `placement="bottom"`, which always spans the full viewport width and caps its height at 90dvh. `xs` is 280px, the width of a navigation drawer; `sm` is 360px, `md` 448px, `lg` 576px and `xl` 768px. |
+| `surface` | `"inset"` \| `"default"` | no | `"inset"` | Non-modal panel surface. Use `inset` for a region of the page or `default` for a detail panel beside a master list. Modal drawers ignore this prop. |
 | `title` | `string` | yes | — | Accessible name for the drawer. Required for screen-reader labelling. Rendered as a visible `<h2>` in the default header. When a custom `header` snippet is provided without `ariaLabelledby`, this text is rendered in a visually-hidden `<h2>` as the accessible name fallback. |
 | `action` | `(opaque)` | no | — | The primary action of a bottom sheet's header, such as "Apply" or "Done", drawn at the trailing edge. With it, the sheet's default header is a three-column bar: the close control at the start (a text "Cancel" when `closeLabel` says so), the title centred as a small label, and this action at the end. Ignored for `left`/`right` placements and next to a custom `header`. Not expressible in JSON Schema; see the component types for the signature. |
 | `children` | `(opaque)` | yes | — | Drawer body content. Required. Not expressible in JSON Schema; see the component types for the signature. |
