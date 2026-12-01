@@ -1,10 +1,4 @@
-import {
-  applyComponentFilter,
-  loadManifest,
-  parseComponentFilter,
-  THEMES,
-  VIEWPORTS,
-} from '@lostgradient/testing';
+import { loadManifest, THEMES, VIEWPORTS } from '@lostgradient/testing';
 
 import {
   test,
@@ -12,6 +6,7 @@ import {
 } from '@lostgradient/testing/playwright/component-page-fixture';
 import { runFixtureSweep } from '@lostgradient/testing/playwright/component-sweep';
 import { environmentConfiguration } from '../environment-configuration.ts';
+import { screenshotSweepEntries } from '../src/capture-inventory.ts';
 
 /** The root chat fixtures render a wall-clock receipt; freeze only their browser captures. */
 const CHAT_FIXTURE_TIME = new Date('2026-11-24T15:30:00.000Z');
@@ -43,18 +38,9 @@ test.describe.configure({ mode: 'parallel' });
 // by the caller when a focused component run is useful. Empty, whitespace, or
 // unset values run the full matrix. Unknown slugs throw so a stale scope
 // selection cannot silently omit coverage.
-const allEntries = loadManifest();
-const knownSlugs = new Set(allEntries.map((entry) => entry.slug));
-const filterSlugs = parseComponentFilter(
+const entries = screenshotSweepEntries(
+  loadManifest(),
   environmentConfiguration().cinderTestComponents,
-  knownSlugs,
-);
-// The terminal's baselines belong to the terminal package's `terminal-visual.playwright.ts`
-// (`components/terminal/browser`), which owns them; sweeping the entry here as well would write each image from two tests. The Chat stress
-// fixture is served by case (`?case=NN`) and captured by `capture-chat-stress.ts`, which owns its
-// images, so this sweep leaves it out too.
-const entries = applyComponentFilter(allEntries, filterSlugs).filter(
-  (entry) => entry.slug !== 'terminal' && entry.slug !== 'chat-stress',
 );
 
 for (const entry of entries) {

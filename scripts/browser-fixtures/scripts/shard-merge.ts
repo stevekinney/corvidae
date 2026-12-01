@@ -11,7 +11,7 @@ import {
 export const SHARD_RECORD = 'shard.json';
 export const MERGED_RECORD = 'run.json';
 
-/** The metadata common to baseline refresh and visual capture shards. */
+/** The metadata recorded by each visual capture shard. */
 export type ShardRecord = {
   shard: number;
   total: number;
@@ -41,11 +41,6 @@ export function parseShardArgument(argument: string | undefined): { shard: numbe
     );
   }
   return { shard, total };
-}
-
-/** Read the shards' Playwright reports and combine them in shard order. */
-export function mergeSuiteResults(reports: readonly string[]): SuiteResults {
-  return combineSuiteResults(reports.map(summarizeShardReport));
 }
 
 function combineSuiteResults(reports: readonly SuiteResults[]): SuiteResults {

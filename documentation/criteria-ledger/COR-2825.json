@@ -43,7 +43,7 @@
     {
       "id": "AC8",
       "status": "not-met",
-      "evidence": "baselines under scripts/browser-fixtures/snapshots/chromium/linux/inline-confirm/ not regenerated: Docker Playwright runs are barred on this host and no CI run exists on the branch. Coordinator route: gh workflow run targeted-checks.yml --ref worktree-wf_c89916f9-3e7-3 -f fixture_components=inline-confirm, then bun scripts/browser-fixtures/scripts/baselines-from-run.ts <run id> --write at that head"
+      "evidence": "baselines under scripts/browser-fixtures/snapshots/chromium/linux/inline-confirm/ not regenerated: Docker Playwright runs are barred on this host and no CI run exists on the branch. Coordinator route: gh workflow run targeted-checks.yml --ref worktree-wf_c89916f9-3e7-3 -f fixture_components=inline-confirm, then use the historical artifact-to-baseline copy command against that run at the same head"
     }
   ]
 }

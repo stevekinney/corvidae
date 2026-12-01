@@ -1,9 +1,8 @@
 /**
  * Playwright JSON reports in the shapes Playwright 1.63's JSON reporter writes,
- * for the update tooling's fail-closed tests (COR-1537). No browser runs: each
+ * for the renderer's fail-closed tests (COR-1537). No browser runs: each
  * report is the text a container run would leave in `/out/results.json`.
  */
-import { TERMINAL_SCOPE_GUARD_FILE, TERMINAL_SCOPE_GUARD_TITLE } from './suite-results.ts';
 
 type FixtureResult = { status: string; errors?: { message: string }[] };
 type FixtureTest = {
@@ -74,15 +73,3 @@ export const passed = (title: string): FixtureTest => ({
   title,
   results: [{ status: 'passed' }],
 });
-
-/** The terminal scope guard as a run scoped away from the terminal reports it (COR-1574). */
-export const failedTerminalScopeGuard: FixtureTest = {
-  title: TERMINAL_SCOPE_GUARD_TITLE,
-  file: TERMINAL_SCOPE_GUARD_FILE,
-  results: [
-    {
-      status: 'failed',
-      errors: [{ message: 'Error: expect(received).toBe(expected) // Object.is equality' }],
-    },
-  ],
-};
