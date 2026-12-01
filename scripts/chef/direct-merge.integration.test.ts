@@ -427,6 +427,151 @@ const timedOutPush = await outcomeOf(async () => {
   expect(seen).toEqual(['push', 'ls-remote origin refs/heads/main']);
 });
 
+// The outcome matrix of a push to the default branch (COR-2929). Before this change the push had no
+// deadline at all: on `main` it waited indefinitely, so only the exit-code rows existed. A client
+// ended at its deadline can still land server-side, so a timed-out push whose `ls-remote` does not
+// show the candidate is never recorded `provider-refused`: it stays unreconciled, nothing else is
+// pushed in that invocation, and the next run reads `ls-remote` before it pushes.
+type TimedOutRead = 'candidate' | 'unchanged' | 'other' | 'ls-remote-fails' | 'ls-remote-timed-out';
+interface PushCase {
+  name: string;
+  /** What the push does: `lands` runs it for real, `fails` never reaches the remote. */
+  push: { code: number; timedOut: boolean; lands: boolean };
+  read?: TimedOutRead;
+  expected: 'landed' | 'provider-refused' | 'pending-unreconciled';
+}
+const pushMatrix: PushCase[] = [
+  {
+    name: 'exit 0',
+    push: { code: 0, timedOut: false, lands: true },
+    expected: 'landed',
+  },
+  {
+    name: 'non-zero, not timed out (the server refused)',
+    push: { code: 1, timedOut: false, lands: false },
+    expected: 'provider-refused',
+  },
+  {
+    name: 'timed out, ls-remote equals the candidate',
+    push: { code: 143, timedOut: true, lands: true },
+    read: 'candidate',
+    expected: 'landed',
+  },
+  {
+    name: 'timed out, ls-remote shows the previous SHA',
+    push: { code: 143, timedOut: true, lands: false },
+    read: 'unchanged',
+    expected: 'pending-unreconciled',
+  },
+  {
+    name: 'timed out, ls-remote shows some other SHA',
+    push: { code: 143, timedOut: true, lands: false },
+    read: 'other',
+    expected: 'pending-unreconciled',
+  },
+  {
+    name: 'timed out, ls-remote fails',
+    push: { code: 143, timedOut: true, lands: false },
+    read: 'ls-remote-fails',
+    expected: 'pending-unreconciled',
+  },
+  {
+    name: 'timed out, ls-remote times out',
+    push: { code: 143, timedOut: true, lands: false },
+    read: 'ls-remote-timed-out',
+    expected: 'pending-unreconciled',
+  },
+];
+
+const matrixOutcomes: { row: PushCase; outcome: unknown }[] = [];
+for (const row of pushMatrix)
+  matrixOutcomes.push({
+    row,
+    outcome: await outcomeOf(async () => {
+      const w = await world();
+      const previous = refs(w.origin, 'refs/heads/main');
+      let other: string | undefined;
+      const events: string[] = [];
+      const isMainPush = (command: string[]) =>
+        command[1] === 'push' && command.at(-1)?.endsWith(':refs/heads/main') === true;
+      const runner: Runner = (command, options) => {
+        if (isMainPush(command)) {
+          events.push('push');
+          if (row.push.lands) isolated(command, options);
+          else if (row.read === 'other') {
+            // Someone else's commit reaches `main` while this push is stalled.
+            other = commit(w.other, 'other.txt', 'other\n', 'Another landing');
+            git(w.other, 'push', '-q', 'origin', 'main');
+          }
+          return {
+            code: row.push.code,
+            stdout: '',
+            stderr: row.push.timedOut ? 'timed out\n' : 'rejected\n',
+            ...(row.push.timedOut ? { timedOut: true } : {}),
+          };
+        }
+        if (command[1] === 'ls-remote' && events.includes('push')) {
+          events.push('ls-remote');
+          if (row.read === 'ls-remote-fails') return { code: 128, stdout: '', stderr: 'down\n' };
+          if (row.read === 'ls-remote-timed-out')
+            return { code: 143, stdout: '', stderr: 'timed out\n', timedOut: true };
+        }
+        return isolated(command, options);
+      };
+      const report = await directMerge(w.options, {
+        runner,
+        verification: w.verification,
+        guards: guardsPass,
+      });
+      const observed = operationOf(w)?.observed as
+        { state: string; mergeCommit?: string } | undefined;
+      const candidate = observed?.mergeCommit ?? '';
+      // A timed-out push reads `ls-remote` exactly once, before anything else is written.
+      expect(events).toEqual(row.push.timedOut ? ['push', 'ls-remote'] : ['push']);
+      if (row.expected === 'landed') {
+        expect(report).toMatchObject({ merged: true, failedStep: null });
+        expect(observed?.state).toBe('confirmed-merge');
+        return;
+      }
+      expect(report).toMatchObject({ merged: false, failedStep: 'merge' });
+      expect(refs(w.origin, 'refs/heads/main')).toBe(row.read === 'other' ? other : previous);
+      if (row.expected === 'provider-refused') {
+        expect(observed?.state).toBe('provider-refused');
+        return;
+      }
+      expect(observed?.state).toBe('pending-unreconciled');
+      expect(operationOf(w)?.outcome).toBe('unknown');
+      expect(report.detail).toContain(candidate);
+      expect(report.detail).toContain('reconcile');
+      if (row.read === 'other') expect(report.detail).toContain(other ?? 'missing');
+
+      // The next invocation reads `ls-remote` before any push; when that read fails it pushes nothing.
+      const later: string[] = [];
+      const laterRunner: Runner = (command, options) => {
+        if (isMainPush(command)) later.push('push');
+        if (command[1] === 'ls-remote') {
+          later.push('ls-remote');
+          if (row.read === 'ls-remote-fails')
+            return { code: 128, stdout: '', stderr: 'still down\n' };
+        }
+        return isolated(command, options);
+      };
+      const relaunched = await directMerge(w.options, {
+        runner: laterRunner,
+        verification: w.verification,
+        guards: guardsPass,
+      });
+      expect(later[0]).toBe('ls-remote');
+      if (row.read === 'ls-remote-fails') {
+        expect(later).not.toContain('push');
+        expect(relaunched).toMatchObject({ merged: false, failedStep: 'recovery' });
+        expect(operationOf(w)?.observed).toMatchObject({ state: 'pending-unreconciled' });
+      } else {
+        expect(relaunched).toMatchObject({ merged: true, failedStep: null });
+      }
+    }),
+  });
+
 // The push lands but its response is lost (exit 1): the relaunch finds the prepared commit on
 // `main` and confirms it, and never pushes a second commit.
 const lostResponse = await outcomeOf(async () => {
@@ -950,6 +1095,11 @@ describe('directMerge against real Git', () => {
   test('a push that outlived its deadline is read back with ls-remote before any further push, and a landed commit is confirmed (COR-2929)', () => {
     rethrow(timedOutPush);
   });
+
+  for (const { row, outcome } of matrixOutcomes)
+    test(`push outcome matrix (COR-2929): ${row.name} is ${row.expected}`, () => {
+      rethrow(outcome);
+    });
 
   test('a branch delete the remote refuses is step delete with merged true', () => {
     rethrow(deleteDenied);

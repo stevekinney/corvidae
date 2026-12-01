@@ -43,7 +43,10 @@
 //                 find the commit on the default branch records it `provider-refused`, and a
 //                 relaunch attempts the same request again on the new base. A push whose response
 //                 was lost stays pending, and the relaunch confirms it if it landed, never pushing
-//                 it twice;
+//                 it twice. A push that outlived its deadline is read back with `ls-remote`: the
+//                 candidate there is a landing; anything else (the old ref, another SHA, a failed
+//                 read) records `pending-unreconciled`, pushes nothing more, and the next run reads
+//                 `ls-remote` before it pushes (COR-2929);
 //   6. delete     the remote branch is deleted. A failure leaves `merged` true;
 //   7. usage      optional spend record, as `merge-gate.ts` appends it, with the column that holds a
 //                 pull request number there holding `branch:<name>` here.
@@ -399,16 +402,45 @@ async function directMergeCore(
   // A push that outlived its deadline has an unknown outcome: read the remote's own answer with
   // `ls-remote` before anything else is written, and treat a prepared commit already on the
   // default branch as the success it was (COR-2929).
-  if (
-    pushed.timedOut === true &&
-    reconcileUnknownPush(runner, {
+  if (pushed.timedOut === true) {
+    const read = reconcileUnknownPush(runner, {
       remote: 'origin',
       ref: `refs/heads/${defaultBranch}`,
       commit,
       cwd: options.worktree,
-    }).state === 'landed'
-  )
-    pushed = { code: 0, stdout: '', stderr: '' };
+    });
+    if (read.state === 'landed') pushed = { code: 0, stdout: '', stderr: '' };
+    else {
+      // The ended client's push may still land server-side, so a read that does not show the
+      // candidate proves nothing: no refusal is recorded and nothing else is pushed. The record
+      // stays `unknown`, and the next run reads `ls-remote` before it pushes.
+      await recordDeliveryMergeObservation(
+        verification,
+        {
+          route: 'branch',
+          branch: options.branch,
+          reviewedHead: options.head,
+          base: attested.base,
+          integrationTree: attested.tree,
+          ...landed,
+          mergeCommit: commit,
+          state: 'pending-unreconciled',
+        },
+        'unknown',
+        partial.verification,
+      );
+      const seen =
+        read.state === 'absent'
+          ? read.sha === null
+            ? `origin/${defaultBranch} showed no ref`
+            : `origin/${defaultBranch} showed ${read.sha}`
+          : `origin/${defaultBranch} could not be read`;
+      return fail(
+        'merge',
+        `git push origin ${commit.slice(0, 12)}:refs/heads/${defaultBranch} timed out; ${seen} and the prepared commit is ${commit}. The push may still land, so no refusal was recorded and nothing more was pushed; the next run must reconcile first (it reads ls-remote before it pushes).`,
+      );
+    }
+  }
   if (pushed.code !== 0) {
     const pushFailure = `git push origin ${commit.slice(0, 12)}:refs/heads/${defaultBranch} did not confirm success (exit ${pushed.code}): ${firstLine(pushed.stderr)}.`;
     // `main` only moves forward, so a prepared commit absent from a fresh read never landed: the
@@ -576,6 +608,20 @@ async function recoverDirectMerge(
     return unconfirmed(
       'the original direct merge names no prepared commit; it will not be attempted again.',
     );
+  // A push that timed out and was never reconciled is read with `ls-remote` before anything else,
+  // and before any push; a read that fails settles nothing and leaves the record as it was.
+  if (
+    receipt.state === 'pending-unreconciled' &&
+    reconcileUnknownPush(runner, {
+      remote: 'origin',
+      ref: `refs/heads/${config.defaultBranch}`,
+      commit,
+      cwd: options.worktree,
+    }).state === 'unread'
+  )
+    return unconfirmed(
+      `could not read origin/${config.defaultBranch} with ls-remote to reconcile the timed-out push of ${commit}; nothing changed and nothing was pushed, run the delivery again.`,
+    );
   const onDefault = landedOnDefault(git, config.defaultBranch, commit);
   if (onDefault === 'unread')
     return unconfirmed(
@@ -589,7 +635,7 @@ async function recoverDirectMerge(
     operation.outcome !== 'observed' &&
     receipt.state !== 'confirmed-merge'
   ) {
-    if (receipt.state === 'pending-provider-outcome')
+    if (receipt.state === 'pending-provider-outcome' || receipt.state === 'pending-unreconciled')
       await recordDeliveryMergeObservation(
         verification,
         { ...receipt, state: 'provider-refused' },
