@@ -9,7 +9,7 @@ import type { Locator, Page } from '@playwright/test';
 export const REFUND_PRIMARY = 'Refund $42.00';
 
 /** The decision controls the refund approval offers, in reading order: Deny, then the primary. */
-export const REFUND_DECISIONS = ['Deny', REFUND_PRIMARY] as const;
+export const REFUND_DECISIONS: readonly string[] = ['Deny', REFUND_PRIMARY];
 
 /** The refund approval's primary action inside `scope` (the open approval, or the whole page). */
 export function refundPrimary(scope: Locator | Page): Locator {
