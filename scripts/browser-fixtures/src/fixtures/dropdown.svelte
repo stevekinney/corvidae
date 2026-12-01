@@ -9,8 +9,24 @@
     new URLSearchParams(globalThis.location.search).get('disabled-reason') === '1';
   // COR-2664: radio and checkbox items that draw a check mark, behind their own query parameter.
   const checkable = new URLSearchParams(globalThis.location.search).get('checkable') === '1';
+  const narrow = new URLSearchParams(globalThis.location.search).has('narrow');
   let namespace = $state('default');
 </script>
+
+{#if narrow}
+  {#each ['payments-production-us-west-billing-reconciliation-namespace', 'default'] as label, index (label)}
+    <div class="narrow-row">
+      <Dropdown id={index === 0 ? 'dropdown-narrow-long' : 'dropdown-narrow-short'}>
+        <Dropdown.Trigger variant="secondary">
+          <span class="narrow-label">{label}</span>
+        </Dropdown.Trigger>
+        <Dropdown.Menu>
+          <Dropdown.Item>Change namespace</Dropdown.Item>
+        </Dropdown.Menu>
+      </Dropdown>
+    </div>
+  {/each}
+{/if}
 
 {#if checkable}
   <div id="example-mount-checkable">
@@ -130,3 +146,17 @@
     </Dropdown.Group>
   </Dropdown.Menu>
 </Dropdown>
+
+<style>
+  .narrow-row {
+    display: flex;
+    inline-size: calc(var(--cinder-space-4) * 10);
+  }
+
+  .narrow-label {
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+</style>
