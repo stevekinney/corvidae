@@ -472,7 +472,7 @@ describe('StackedListItem on a phone', () => {
     setPhone(false);
   });
 
-  test('on a coarse pointer a group disclosure reaches 44px without reserving that height in its row (COR-2403)', () => {
+  test('a group disclosure extends the hit area without reserving touch height in its row', () => {
     const { container } = render(StackedListItem, {
       props: {
         title: textSnippet('Daily summary'),
@@ -486,14 +486,15 @@ describe('StackedListItem on a phone', () => {
       'Show',
     );
 
+    const hitArea =
+      /\.cinder-stacked-list-item__disclosure::before\s*\{([^}]*)\}/.exec(stylesheet)?.[1] ?? '';
+    expect(hitArea).toMatch(/position:\s*absolute;/);
+
     const coarse = stylesheet.slice(stylesheet.indexOf('@media (any-pointer: coarse)'));
     const compactDisclosure =
       /\.cinder-stacked-list-item__disclosure\s*\{([^}]*)\}/.exec(coarse)?.[1] ?? '';
     expect(compactDisclosure).toMatch(/min-block-size:\s*0;/);
-    const hitArea =
-      /\.cinder-stacked-list-item__disclosure::before\s*\{([^}]*)\}/.exec(coarse)?.[1] ?? '';
-    expect(hitArea).toMatch(/position:\s*absolute;/);
-    expect(hitArea).toContain('var(--cinder-touch-target-min)');
+    expect(compactDisclosure).toContain('var(--cinder-touch-target-min)');
   });
 
   test('at 200% text in a 375px container a group row lets Show drop whole under its time, never past the row', () => {

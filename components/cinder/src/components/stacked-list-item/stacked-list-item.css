@@ -1113,6 +1113,7 @@
 
   /* The control is one word and a chevron: it never shrinks or breaks, whatever its cell does. */
   .cinder-stacked-list-item__disclosure {
+    --_cinder-disclosure-target: var(--cinder-space-6);
     position: relative;
     z-index: 1;
     flex: none;
@@ -1129,6 +1130,14 @@
     font: inherit;
     font-size: var(--cinder-text-xs);
     cursor: pointer;
+  }
+
+  /* Keep the painted label compact. Give both vertical edges a pixel for hit-test rounding. */
+  .cinder-stacked-list-item__disclosure::before {
+    content: '';
+    position: absolute;
+    inset-block: min(0px, calc((100% - var(--_cinder-disclosure-target)) / 2 - 1px));
+    inset-inline: min(0px, calc((100% - var(--_cinder-disclosure-target)) / 2));
   }
 
   .cinder-stacked-list-item__disclosure:focus-visible {
@@ -1234,18 +1243,9 @@
   }
 
   @media (any-pointer: coarse) {
-    /* The disclosure's painted word stays compact in a run/schedule row. Its hit region reaches
-       44px outside normal layout, like the compact actions menu below, so it neither widens nor
-       makes the row taller. */
     .cinder-stacked-list-item__disclosure {
+      --_cinder-disclosure-target: var(--cinder-touch-target-min);
       min-block-size: 0;
-    }
-
-    .cinder-stacked-list-item__disclosure::before {
-      content: '';
-      position: absolute;
-      inset-block: min(0px, calc((100% - var(--cinder-touch-target-min)) / 2));
-      inset-inline: min(0px, calc((100% - var(--cinder-touch-target-min)) / 2));
     }
 
     .cinder-stacked-list-item .cinder-stacked-list-item__actions-trigger::before {

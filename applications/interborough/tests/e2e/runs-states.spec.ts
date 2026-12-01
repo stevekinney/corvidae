@@ -148,6 +148,74 @@ const headerCreate = (page: Page) => page.locator('main .cinder-page-header__cre
 const primaries = (page: Page) => page.locator('main .button-variant-primary');
 const filterBar = (page: Page) => page.getByRole('search', { name: 'Filter runs' });
 
+for (const { width, touch, reach } of [
+  { width: 1280, touch: false, reach: 12 },
+  { width: 375, touch: true, reach: 22 },
+]) {
+  test.describe(`/runs: Missed runs disclosure at ${width}px`, () => {
+    test.use({ hasTouch: touch });
+
+    test('hits the center and both vertical edges (COR-2875)', async ({ page }, testInfo) => {
+      await openRuns(page, width);
+      const missed = page.locator('main li[data-missed-schedule]');
+      const show = missed.getByRole('button', { name: 'Show', exact: true });
+      await expect(show).toHaveAttribute('aria-expanded', 'false');
+      await page.evaluate(() => document.fonts.ready.then(() => undefined));
+      expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(touch);
+      expect(await page.evaluate(() => matchMedia('(pointer: fine)').matches)).toBe(!touch);
+
+      const measurements = await show.evaluate((button, offset) => {
+        const row = button.closest('li[data-missed-schedule]');
+        const date = button.parentElement?.querySelector('time');
+        if (!row || !date) throw new Error('The Missed runs disclosure has no row or date');
+
+        const rectangle = (element: Element) => {
+          const { x, y, width, height } = element.getBoundingClientRect();
+          return { x, y, width, height };
+        };
+        const show = rectangle(button);
+        const centerX = show.x + show.width / 2;
+        const centerY = show.y + show.height / 2;
+        const pointAt = (delta: number) => {
+          const y = centerY + delta;
+          const hit = document.elementFromPoint(centerX, y);
+          return {
+            x: centerX,
+            y,
+            owned: button.contains(hit),
+            hit: hit?.getAttribute('class') || hit?.localName,
+          };
+        };
+        return {
+          row: rectangle(row),
+          show,
+          date: rectangle(date),
+          points: { upper: pointAt(-offset), center: pointAt(0), lower: pointAt(offset) },
+        };
+      }, reach);
+      await testInfo.attach('missed-runs-disclosure-geometry.json', {
+        body: JSON.stringify(measurements, null, 2),
+        contentType: 'application/json',
+      });
+      for (const point of Object.values(measurements.points)) {
+        expect(point.owned, `(${point.x}, ${point.y}) hit ${point.hit ?? 'nothing'}`).toBe(true);
+      }
+
+      const lowerEdge = measurements.points.lower;
+      if (touch) await page.touchscreen.tap(lowerEdge.x, lowerEdge.y);
+      else await page.mouse.click(lowerEdge.x, lowerEdge.y);
+      const hide = missed.getByRole('button', { name: 'Hide', exact: true });
+      const occurrences = missed.getByRole('list', { name: 'Missed occurrences' });
+      await expect(hide).toHaveAttribute('aria-expanded', 'true');
+      await expect(occurrences).toBeVisible();
+      if (touch) await hide.tap();
+      else await hide.click();
+      await expect(show).toHaveAttribute('aria-expanded', 'false');
+      await expect(occurrences).toBeHidden();
+    });
+  });
+}
+
 // Every title names `/runs`, so a design review's route filter (`--grep '/runs'`) runs it.
 test.describe('/runs: the list on a phone, a tablet and in the dark', () => {
   test('on a phone is two-line rows under day bands with a Status select, Filter and a labelled Start run (05t, 05v)', async ({
