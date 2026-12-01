@@ -1,7 +1,7 @@
 import type { Snippet } from 'svelte';
 import type { HTMLAnchorAttributes, HTMLAttributes } from 'svelte/elements';
 /** The most lines a card's subtitle takes before it ends in an ellipsis. */
-export type GridListItemLines = 1 | 2;
+type GridListItemLines = 1 | 2;
 type LiEventAttribute = Extract<keyof HTMLAttributes<HTMLLIElement>, `on${string}`>;
 type GridListItemBase = Omit<
   HTMLAttributes<HTMLLIElement>,
