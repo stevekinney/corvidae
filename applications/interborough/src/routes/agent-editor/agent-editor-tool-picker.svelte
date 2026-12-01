@@ -1,6 +1,13 @@
 <script lang="ts">
   /** The new agent's draft picker for the tools it may call and skills it may read about. */
-  import { Button, Checkbox, Drawer, EmptyState, SearchField } from '@lostgradient/cinder';
+  import {
+    Button,
+    Checkbox,
+    Drawer,
+    EmptyState,
+    SearchField,
+    Skeleton,
+  } from '@lostgradient/cinder';
   import { createQuery } from '@tanstack/svelte-query';
 
   import { AGENT_EDITOR_COPY, AGENT_PAGE_COPY } from '../../app/copy/agents.ts';
@@ -8,6 +15,7 @@
   import { queryKeys } from '../../lib/query.ts';
   import { groupByOrigin, matchesSearch, type ToolGroup } from '../../lib/tool-sources.ts';
   import type { AgentEditorState } from './agent-editor-state.svelte.ts';
+  import { AGENT_EDITOR_TOOL_PICKER_COPY } from './agent-editor-tool-picker-copy.ts';
   import AgentEditorToolRow from './agent-editor-tool-row.svelte';
 
   interface Props {
@@ -20,6 +28,7 @@
   const editorCopy = AGENT_EDITOR_COPY;
   const copy = editorCopy.toolPicker;
   const accessCopy = AGENT_PAGE_COPY.access;
+  const { title, searchLabel } = AGENT_EDITOR_TOOL_PICKER_COPY;
 
   let search = $state('');
   let selected = $state<readonly string[]>([]);
@@ -30,6 +39,7 @@
     () => ({
       queryKey: queryKeys.skills.list(),
       queryFn: ({ signal }) => listSkills({ signal }),
+      enabled: false,
       retry: false,
     }),
     undefined,
@@ -42,6 +52,7 @@
     if (open && !wasOpen) {
       selected = [...editor.tools];
       search = '';
+      void skills.refetch();
     }
     wasOpen = open;
   });
@@ -103,11 +114,11 @@
   }
 </script>
 
-<Drawer bind:open title={copy.title} size="md" onExitComplete={() => (search = '')}>
+<Drawer bind:open {title} size="md" onExitComplete={() => (search = '')}>
   <div class="weft-tool-picker">
     <SearchField
       id="agent-tool-search"
-      aria-label={copy.searchLabel}
+      aria-label={searchLabel}
       placeholder={copy.searchPlaceholder}
       bind:value={search}
     />
@@ -115,7 +126,7 @@
       {editorCopy.newAgent.toolCount(selected.length, editor.toolChoices.length)} tools chosen
     </p>
 
-    {#if groups.length === 0 && matchingSkills.length === 0}
+    {#if groups.length === 0 && matchingSkills.length === 0 && !skills.isPending && !skills.isFetching}
       <EmptyState
         kind="filtered"
         headingLevel={3}
@@ -152,7 +163,16 @@
       {/each}
     {/if}
 
-    {#if matchingSkills.length > 0}
+    {#if skills.isPending || skills.isFetching}
+      <section
+        class="weft-tool-picker__group"
+        data-group="skills"
+        aria-labelledby="agent-picker-skills"
+      >
+        <h3 class="weft-tool-picker__legend" id="agent-picker-skills">Skills</h3>
+        <Skeleton variant="list" rows={3} delay={300} label="Loading skills" />
+      </section>
+    {:else if matchingSkills.length > 0}
       <section
         class="weft-tool-picker__group"
         data-group="skills"

@@ -19,6 +19,7 @@ import {
 import { router } from '../../lib/router.svelte.ts';
 import { chooseModel } from './agent-editor-model-support.test-support.ts';
 import Harness from './agent-editor-test-harness.test-harness.svelte';
+import { AGENT_EDITOR_TOOL_PICKER_COPY } from './agent-editor-tool-picker-copy.ts';
 
 const copy = AGENT_EDITOR_COPY;
 let stub: BureauStub | undefined;
@@ -92,7 +93,7 @@ const SKILLS = [
 ];
 
 /** The New agent form, against a catalog of `tools`. */
-function mountEditor(tools: readonly CatalogToolFixture[] = TOOLS, skills: unknown[] = SKILLS) {
+function mountEditor(tools: readonly CatalogToolFixture[] = TOOLS, skills: unknown = SKILLS) {
   const installed = installBureauStub({
     'bureau.agents.catalog': () => catalogFixture({ tools }),
     'bureau.skills.list': () => ({ revision: 1, skills, sources: [], trustLocked: null }),
@@ -166,7 +167,7 @@ describe('the chosen tools', () => {
 describe('the Add tools picker', () => {
   async function openPicker(view: ReturnType<typeof mountEditor>['view']) {
     await fireEvent.click(await view.findByRole('button', { name: copy.addToolsAction }));
-    return view.findByRole('searchbox', { name: copy.toolPicker.searchLabel });
+    return view.findByRole('searchbox', { name: AGENT_EDITOR_TOOL_PICKER_COPY.searchLabel });
   }
 
   test('lists built-in tools together and each saved source separately', async () => {
@@ -248,7 +249,7 @@ describe('the Add tools picker', () => {
       true,
     );
     expect(chosenNames()).toEqual([]);
-    const picker = view.getByRole('dialog', { name: copy.toolPicker.title });
+    const picker = view.getByRole('dialog', { name: AGENT_EDITOR_TOOL_PICKER_COPY.title });
     const cancel = Array.from(picker.querySelectorAll('button')).find(
       (button) => button.textContent?.trim() === copy.cancelAction,
     );
@@ -258,7 +259,7 @@ describe('the Add tools picker', () => {
 
     await openPicker(view);
     await fireEvent.click(view.getByRole('checkbox', { name: 'lookup-order' }));
-    await fireEvent.click(view.getByRole('dialog', { name: copy.toolPicker.title }));
+    await fireEvent.click(view.getByRole('dialog', { name: AGENT_EDITOR_TOOL_PICKER_COPY.title }));
     expect(chosenNames()).toEqual([]);
 
     await openPicker(view);
@@ -283,6 +284,15 @@ describe('the Add tools picker', () => {
     await fireEvent.input(search, { target: { value: 'writing style' } });
     expect(document.querySelectorAll('[data-skill]').length).toBe(1);
     expect(document.querySelector('[data-skill="Writing style"]')).not.toBeNull();
+  });
+
+  test('keeps the picker searchable and its tools visible while the skill request is pending', async () => {
+    const { view } = mountEditor(TOOLS, new Promise<never>(() => {}));
+    await openPicker(view);
+    expect(view.getAllByRole('checkbox')).toHaveLength(TOOLS.length);
+    expect(
+      view.getByRole('searchbox', { name: AGENT_EDITOR_TOOL_PICKER_COPY.searchLabel }),
+    ).not.toBeNull();
   });
 });
 

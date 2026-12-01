@@ -412,10 +412,10 @@ export const AGENT_EDITOR_COPY = {
   },
   /** The tool picker (`Add tools`): a search over every tool the installation offers, grouped by source. */
   toolPicker: {
-    title: 'Add tools and skills',
+    title: 'Add tools',
     done: 'Done',
-    searchLabel: 'Search tools and skills',
-    searchPlaceholder: 'Search tools and skills',
+    searchLabel: 'Search tools',
+    searchPlaceholder: 'Search by name, description or source',
     /** Announced as the search narrows. */
     resultCount: (count: number): string => (count === 1 ? '1 tool' : `${String(count)} tools`),
     noMatchesTitle: 'No tools match',
