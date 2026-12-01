@@ -41,6 +41,7 @@ export const SPECIFICATION_WEIGHTS: Readonly<Record<string, number>> = {
   'agent-duplicate.spec.ts': 40,
   'health-overview.spec.ts': 40,
   'chat-states.spec.ts': 40,
+  'chat-composer-states.spec.ts': 40,
   'chat-availability.spec.ts': 40,
   'checks-states.spec.ts': 60,
   // Twenty-four states at four widths each, every one reached from a fresh page.

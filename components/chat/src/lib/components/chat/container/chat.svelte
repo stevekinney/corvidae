@@ -3211,7 +3211,7 @@
           participantCount={participantTypingCount}
         />
 
-        {#if trailing || inlineHostQuestions.length > 0}
+        {#if trailing || hostQuestion}
           <div class="chat-trailing">
             {#if trailing}
               {@render trailing()}

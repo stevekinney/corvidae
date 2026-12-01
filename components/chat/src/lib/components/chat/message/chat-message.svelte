@@ -923,7 +923,7 @@
     {#if isFailed}
       <Popover
         bind:open={notSentOpen}
-        placement="bottom-end"
+        placement="top-end"
         label="Not sent"
         focusManagement="panel"
       >

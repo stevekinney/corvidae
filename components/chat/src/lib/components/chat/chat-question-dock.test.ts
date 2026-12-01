@@ -1045,6 +1045,21 @@ describe('a host-owned docked question (COR-2437 AC6)', () => {
     expect(container.querySelector('.chat-trailing [data-host-question]')).toBeNull();
   });
 
+  test('keeps the end-of-transcript space under the last row while no question is asked', async () => {
+    const { container } = render(Chat, {
+      id: 'host-question-none',
+      conversation: appendUserMessage(
+        createConversationHistory({ id: 'host-question-none' }),
+        'Hi',
+      ),
+      hostQuestions: [],
+      hostQuestion,
+    });
+    await settle();
+
+    expect(container.querySelector('.chat-timeline > .chat-trailing')).not.toBeNull();
+  });
+
   test('keeps a question that is answered in the composer, and any behind the docked one, in the transcript', async () => {
     const { container } = render(Chat, {
       id: 'host-question-text',
