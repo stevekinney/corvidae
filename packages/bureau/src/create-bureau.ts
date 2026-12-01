@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 import {
   resolveWorkspaceOwner,
   runtimeWorkspaceOwnerAuthority,
@@ -88,7 +90,8 @@ import {
   type CreateAgentCatalogOptions,
 } from './agent-catalog';
 import { definitionDrift } from './agent-definition-pin';
-import { AgentSnapshotError, guardrailIdOf } from './agent-file';
+import { AgentSnapshotError, guardrailIdOf, type AgentFileDefinitionInput } from './agent-file';
+import type { AgentReferenceDocument } from './agent-file-writer';
 import { createTryAgents, isTryAgentName } from './agent-try';
 import {
   createAgentFileCatalog,
@@ -2764,6 +2767,8 @@ async function constructBureau<const D extends AgentDefinitions>(
         from: string,
         to: string,
         expectedHash: string,
+        definition?: AgentFileDefinitionInput,
+        referenceDocuments?: readonly AgentReferenceDocument[],
       ) => Promise<import('./agent-id-rename-store').AgentIdRenameRecord>)
     | undefined;
   /** COR-2429 — which agents a person disabled: the gate `agentCatalog.find` consults. */
@@ -3279,13 +3284,13 @@ async function constructBureau<const D extends AgentDefinitions>(
       selectorAvailable: true,
       addTools: addHostTools,
       files: fileAgents?.files,
-      rename: async (from, to, expectedHash) => {
+      rename: async (from, to, expectedHash, definition, referenceDocuments) => {
         if (renameSavedAgent === undefined)
           throw new BureauError(
             'Saved-agent identifier changes are unavailable during startup.',
             'CONFLICT',
           );
-        return renameSavedAgent(from, to, expectedHash);
+        return renameSavedAgent(from, to, expectedHash, definition, referenceDocuments);
       },
       snapshots: fileAgents?.snapshots,
       descriptors: () => models.catalog().descriptors,
@@ -5009,8 +5014,37 @@ async function constructBureau<const D extends AgentDefinitions>(
   // A file source and the durable stores have different commit boundaries.  The executor's journal
   // makes every retry resume these idempotent, revision-fenced steps instead of exposing a half
   // rename as success.
-  renameSavedAgent = (from, to, expectedHash) =>
-    createAgentIdRenameExecutor(agentIdRenames, {
+  renameSavedAgent = async (from, to, expectedHash, definition, referenceDocuments) => {
+    const inputHash =
+      definition === undefined
+        ? undefined
+        : createHash('sha256')
+            .update(JSON.stringify({ definition, referenceDocuments: referenceDocuments ?? [] }))
+            .digest('hex');
+    const existing = await agentIdRenames.get(from);
+    const existingTarget =
+      existing?.from === from && existing.to === to ? existing.target : undefined;
+    if (
+      inputHash !== undefined &&
+      existingTarget !== undefined &&
+      existingTarget.inputHash !== inputHash
+    ) {
+      throw new BureauError(
+        'The saved agent edits changed while its identifier change was resuming.',
+        'CONFLICT',
+      );
+    }
+    const target =
+      definition === undefined
+        ? undefined
+        : (existingTarget ??
+          (await fileAgents?.files.prepareRenameTarget(from, to, {
+            expectedHash,
+            inputHash,
+            definition,
+            referenceDocuments,
+          })));
+    return await createAgentIdRenameExecutor(agentIdRenames, {
       capture: async (id, hash) => {
         const source = await fileAgents?.files.read(id);
         if (source === undefined || source.hash !== hash)
@@ -5022,6 +5056,7 @@ async function constructBureau<const D extends AgentDefinitions>(
       publishTarget: async (record) => {
         await fileAgents?.files.publishRenameTarget(record.from, record.to, {
           expectedHash: record.sourceHash,
+          ...(record.target === undefined ? {} : { target: record.target }),
         });
       },
       rewriteDependents: async (record) => {
@@ -5054,7 +5089,8 @@ async function constructBureau<const D extends AgentDefinitions>(
           expectedHash: record.sourceHash,
         });
       },
-    }).rename(from, to, expectedHash);
+    }).rename(from, to, expectedHash, target);
+  };
   // COR-1706: the context operations stay private implementations that share the session store,
   // the live runs, the steering gates, and the durable mailbox; `events` reads the `session` owner of
   // the history the Bureau already serves.

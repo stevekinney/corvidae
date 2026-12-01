@@ -40,7 +40,11 @@ import type {
   AgentToolDescription,
   AgentUnavailability,
 } from './agent-file-catalog';
-import type { AgentFileWriter, AgentFileWriteResult } from './agent-file-writer';
+import type {
+  AgentFileWriter,
+  AgentFileWriteResult,
+  AgentReferenceDocument,
+} from './agent-file-writer';
 import { isOfferedCatalogRow } from './models/create-models';
 import type { AgentVersionRecord } from './agent-version-store';
 import type { AgentDefinitionPin } from './agent-definition-pin';
@@ -364,7 +368,11 @@ export interface BureauAgentCatalog<D extends AgentDefinitions> {
   rename(
     from: string,
     to: string,
-    options: { readonly expectedHash: string },
+    options: {
+      readonly expectedHash: string;
+      readonly definition?: AgentFileDefinitionInput | undefined;
+      readonly referenceDocuments?: readonly AgentReferenceDocument[] | undefined;
+    },
   ): Promise<AgentIdRenameRecord>;
   /**
    * COR-1873 — copy a plugin's read-only agent (`plugin:name`) into the owner's source as
@@ -460,7 +468,14 @@ export interface CreateAgentCatalogOptions {
   readonly files?: AgentFileCatalog | undefined;
   /** The Bureau-owned coordinator for a saved file-agent identifier change. */
   readonly rename?:
-    ((from: string, to: string, expectedHash: string) => Promise<AgentIdRenameRecord>) | undefined;
+    | ((
+        from: string,
+        to: string,
+        expectedHash: string,
+        definition?: AgentFileDefinitionInput,
+        referenceDocuments?: readonly AgentReferenceDocument[],
+      ) => Promise<AgentIdRenameRecord>)
+    | undefined;
   /** Where file agents' run snapshots live. */
   readonly snapshots?: AgentSnapshotStore | undefined;
   /**
@@ -897,7 +912,13 @@ export function createAgentCatalog<D extends AgentDefinitions>(
           'agent-directory-not-configured',
           'This Bureau has no saved-agent identifier change coordinator.',
         );
-      return rename(from, to, renameOptions.expectedHash);
+      return rename(
+        from,
+        to,
+        renameOptions.expectedHash,
+        renameOptions.definition,
+        renameOptions.referenceDocuments,
+      );
     },
     duplicate: async (id, writeOptions) => {
       const agent = pluginCodeAgent(id);
