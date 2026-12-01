@@ -12,6 +12,7 @@
  */
 
 import { beforeEach, describe, expect, it } from 'bun:test';
+import { REMOTE_IMAGE_FIXTURES } from './remote-images.test-support.js';
 import {
   initializeWorkerHighlighter,
   renderMarkdownAsync,
@@ -76,6 +77,18 @@ describe('renderMarkdownAsync', () => {
     expect(result.hadUnsafeContent).toBe(expected.hadUnsafeContent);
     expect(result.hadUnsafeContent).toBe(true);
   });
+
+  for (const fixture of REMOTE_IMAGE_FIXTURES) {
+    it(`suppressRemoteImages: ${fixture.name}`, async () => {
+      const result = await renderMarkdownAsync(fixture.markdown, {
+        ...fixture.options,
+        suppressRemoteImages: true,
+      });
+      expect(result.html).toBe(fixture.html);
+      expect(result.rawMarkdown).toBe(fixture.markdown);
+      expect(result.hadUnsafeContent).toBe(fixture.hadUnsafeContent ?? false);
+    });
+  }
 });
 
 describe('initializeWorkerHighlighter', () => {

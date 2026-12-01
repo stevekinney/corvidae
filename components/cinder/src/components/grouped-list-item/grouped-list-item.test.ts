@@ -163,6 +163,30 @@ describe('GroupedListItem', () => {
     }
   });
 
+  test('an action with an accessibleName carries it as its accessible name over its visible label', () => {
+    const { container } = render(GroupedListItem, {
+      props: {
+        title: text('OpenAI'),
+        actions: [
+          { label: 'Connect', accessibleName: 'Connect OpenAI', onclick: () => {} },
+          { label: 'Open', accessibleName: 'Open OpenAI', href: '/openai' },
+          { label: 'Plain', onclick: () => {} },
+        ],
+      },
+    });
+    const buttons = [...container.querySelectorAll('.cinder-grouped-list-item__actions > *')];
+    expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual([
+      'Connect OpenAI',
+      'Open OpenAI',
+      null,
+    ]);
+    expect(buttons.map((button) => button.textContent?.trim())).toEqual([
+      'Connect',
+      'Open',
+      'Plain',
+    ]);
+  });
+
   test('a row with no actions draws no actions part and no actions modifier', () => {
     const { container } = render(GroupedListItem, { props: { title: text('A'), actions: [] } });
     expect(container.querySelector('.cinder-grouped-list-item__actions')).toBeNull();
@@ -224,7 +248,10 @@ describe('GroupedListItem', () => {
     const css = readFileSync(new URL('./grouped-list-item.css', import.meta.url), 'utf8');
     expect(css).toMatch(/\.cinder-grouped-list-item__content \{[^}]*border-block-end/);
     expect(css).not.toMatch(/\.cinder-grouped-list-item \{[^}]*border/);
-    expect(css).toMatch(/\.cinder-grouped-list-item__action \{[^}]*inline-size: 2\.75rem/);
+    // COR-2917: the action column is a minimum, so a text button widens it instead of clipping.
+    const action = /\.cinder-grouped-list-item__action \{([^}]*)\}/.exec(css)?.[1] ?? '';
+    expect(action).toContain('min-inline-size: 2.75rem;');
+    expect(action).not.toMatch(/(?<!min-)inline-size:/);
     expect(css).toMatch(/\.cinder-grouped-list-item__lead \{[^}]*inline-size: 5rem/);
     expect(css).not.toMatch(/\.cinder-grouped-list-item[\w-]*\s+(span|p|div|a|li)\b/);
   });

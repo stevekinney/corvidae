@@ -31,14 +31,21 @@ Batch work that shares one repository, a cohesive change, and a delivery boundar
 
 ## Models and effort
 
-On Claude Code, Sonnet 5.5 implements (effort `high`), Opus 5.5 coordinates and is the primary reviewer (`xhigh`), Haiku 5.5 does bounded lookups and mechanically checkable volume (`low`), and Fable 5.1 is escalation only (`high`). On Codex the starting selections are:
+On Claude Code, Sonnet 5.5 implements (effort `high`), Opus 5.5 coordinates and is the primary reviewer (`xhigh`), Haiku 5.5 does bounded lookups and mechanically checkable volume (`low`), and Fable 5.1 is escalation only (`high`). Haiku never implements, under any coordinator. On Codex the starting selections are:
 
 | Work | Codex selection |
 | --- | --- |
 | Bounded lookup, inventory, deterministic verification | `gpt-6-luna`, low effort |
-| Clear implementation with known interfaces and tests | `worker` / `gpt-6-luna`, medium effort |
-| Broader investigation or integration | `gpt-6.1-terra` or `gpt-6.1-sol` where available, medium effort |
-| Architecture, concurrency, security, final high-risk review | a relevant specialist or stronger model, high effort |
+| Clear implementation with known interfaces and tests | `chef-worker` / `gpt-6.1-terra`, medium effort |
+| Broader investigation or integration | `gpt-6.2-sol`, medium effort |
+| Architecture, concurrency, security, final high-risk review | a relevant specialist or `gpt-6.2-astra`, high effort |
+
+The Workshop Booking model study (2026-12-01; one run per pairing on a new application, graded on one rubric) is the evidence for these pairings, and one run per pairing makes it a pilot:
+
+- A strong coordinator is cheap and the implementer sets the bill. Opus coordinating a Sonnet implementer scored highest of the Claude pairings; the Opus coordinator was $3–4 of each run. Sonnet coordinating an Opus implementer scored about the same and cost 55% more, which is why an Opus or Fable implementer needs a recorded reason.
+- A weak implementer under a strong coordinator costs more, not less. Opus coordinating Haiku scored lowest of the Claude runs, cost nearly four times a solo Haiku run, and took 123 minutes, because every correction round re-paid the coordinator's context. On Codex, Luna implementing under Sol or Terra also scored below Sol or Terra working alone, at equal or higher cost. Keep Luna and Haiku to lookups and deterministic checks.
+- A cheap model's behavior can outrun its proof. Solo Haiku scored within a point of solo Sonnet, but graders proved 31 of its passed rows with their own checks, and it committed no screenshots. Chef accepts on the worker's evidence without reading the diff, so evidence delivery decides the routing, not behavior alone.
+- Every run used `medium` effort and the Sonnet and Opus pairings still scored 96–100. Chef's `high` and `xhigh` defaults are untested against `medium`; compare tokens per merged change before changing them.
 
 Fable is for a one-way door (a persisted format, wire protocol, authorization rule, or published surface), irreducible ambiguity, or a defect that survived two corrections. An implementer on Opus or Fable records its reason in the note at dispatch. On Claude Code pass `model` and `effort` on every dispatch, because defaults differ by model; on Codex pass `model` and `reasoning_effort`. A fixed role definition overrides both, and a dispatch result is not proof of what ran. Every candidate gets the `stickler` contract check; the lock and concurrency infrastructure and one-way doors also get Codex on a pull request.
 
