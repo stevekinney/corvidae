@@ -106,6 +106,9 @@ test('COR-2880 pinned control desktop column and timestamp witness', async ({ pa
     await expect(page.locator(present).first()).toBeVisible();
     await record(path, column);
   }
+  console.log(
+    'COR-2880 geometry ' + JSON.stringify({ observations, timestamps: timestamps.slice(0, 5) }),
+  );
   await testInfo.attach('COR-2880-control-observations.json', {
     body: JSON.stringify({ observations, timestamps }, null, 2),
     contentType: 'application/json',
