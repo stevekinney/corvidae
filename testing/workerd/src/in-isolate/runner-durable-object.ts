@@ -6,8 +6,7 @@
 import { cases, scopeChain, type Hook, type RegisteredCase } from './registry.ts';
 
 export type CaseOutcome =
-  | { ok: true }
-  | { ok: false; name: string; message: string; stack: string };
+  { ok: true } | { ok: false; name: string; message: string; stack: string };
 
 export type CaseListing = { id: number; path: string[] }[];
 

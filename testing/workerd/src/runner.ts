@@ -47,8 +47,7 @@ export type LoadedSuite = {
 
 function entrySource(options: RunSuiteOptions): string {
   const classExports = Object.entries(options.durableObjectClasses ?? {}).map(
-    ([className, modulePath]) =>
-      `export { ${className} } from ${JSON.stringify(modulePath)};`,
+    ([className, modulePath]) => `export { ${className} } from ${JSON.stringify(modulePath)};`,
   );
   return [
     `import ${JSON.stringify(options.suite)};`,

@@ -55,7 +55,11 @@ export function currentRegistrationScope(): Scope {
 /** Names of the scopes from the outermost describe to `scope`, excluding the unnamed root. */
 export function scopePath(scope: Scope): string[] {
   const names: string[] = [];
-  for (let cursor: Scope | undefined = scope; cursor?.parent !== undefined; cursor = cursor.parent) {
+  for (
+    let cursor: Scope | undefined = scope;
+    cursor?.parent !== undefined;
+    cursor = cursor.parent
+  ) {
     names.unshift(cursor.name);
   }
   return names;

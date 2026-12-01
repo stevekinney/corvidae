@@ -88,7 +88,7 @@ describe('counter', () => {
 });
 ```
 
-`runSuiteInWorkerd` registers one host `bun:test` case for each in-isolate case, so `bun test` reports, filters and times them one by one. A case's name is its `describe` path joined by ` > `, such as `counter > counts the first request`. Two cases with the same full name fail the host file and the error names the duplicate, and a suite that registers no cases fails it with the suite's path.
+`runSuiteInWorkerd` registers one host `bun:test` case for each in-isolate case, so `bun test` reports, filters and times them one by one. A case's name is its `describe` path joined by `>`, such as `counter > counts the first request`. Two cases with the same full name fail the host file and the error names the duplicate, and a suite that registers no cases fails it with the suite's path.
 
 ### Options
 

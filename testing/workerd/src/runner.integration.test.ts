@@ -77,7 +77,11 @@ async function rejection(options: RunSuiteOptions): Promise<Error> {
 describe('reported case names', () => {
   test('joins the describe path with a greater-than sign', () => {
     expect(names.exitCode).toBe(0);
-    expect(reportedNames).toEqual(['outer &gt; inner &gt; leaf', 'outer &gt; sibling', 'root level']);
+    expect(reportedNames).toEqual([
+      'outer &gt; inner &gt; leaf',
+      'outer &gt; sibling',
+      'root level',
+    ]);
   });
 });
 
