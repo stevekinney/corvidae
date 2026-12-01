@@ -773,12 +773,17 @@
     min-inline-size: 0;
   }
 
-  /* No border here: the list and detail panels draw the box's hairline themselves, and a second
-   * one around them doubled it (COR-2843). */
+  /* Side by side the panels draw the box's hairline themselves, and a second one around them
+   * doubled it (COR-2843). Stacked (a phone) or with the detail below the list, ListDetail draws
+   * none, so the layout draws the one frame there. */
   .ib-audit__frame :global(.ib-audit__layout) {
     min-inline-size: 0;
     border-radius: var(--cinder-radius-md);
     overflow: hidden;
+  }
+
+  .ib-audit__frame :global(.ib-audit__layout:not([data-cinder-layout='split'])) {
+    border: 1px solid var(--cinder-border-muted);
   }
 
   .ib-audit__frame :global(.ib-audit__layout[data-cinder-layout='split']) {

@@ -671,8 +671,24 @@ test.describe('Health › Audit log on the sample world', () => {
     await expect(main.getByTestId('audit-detail')).toHaveCount(0);
     await captureForDesignReview(page, { route: '/health/audit', state: 'ready', source: SOURCE });
     await checkA11y('health audit log at 375px');
+    // The frame is drawn exactly once here too (COR-2843): ListDetail draws its hairline only side
+    // by side, so stacked the page's layout draws the one, and the table inside draws none.
+    const frame = main.locator('.ib-audit__layout');
+    await expect(frame).toHaveAttribute('data-cinder-layout', 'stacked');
+    expect(await frame.evaluate((element) => getComputedStyle(element).borderTopWidth)).toBe('1px');
+    expect(
+      await frame
+        .locator('.cinder-table-scroll')
+        .first()
+        .evaluate((element) => getComputedStyle(element).borderTopWidth),
+    ).toBe('0px');
+    // A group's label starts on the edge of the rows it heads.
+    const label = await frame.locator('.cinder-data-table__group-cell').first().boundingBox();
+    const firstRow = await rows(page).first().boundingBox();
+    expect(Math.abs((label?.x ?? 0) - (firstRow?.x ?? 0))).toBeLessThanOrEqual(1);
     await rows(page).nth(1).click();
     await expect(main.getByTestId('audit-detail')).toBeVisible();
+    expect(await frame.evaluate((element) => getComputedStyle(element).borderTopWidth)).toBe('1px');
     await expect(main.getByTestId('audit-detail').locator('h3')).toHaveText(
       'Tool runner asked to refund order 4471',
     );
