@@ -42,7 +42,7 @@ Roving-tabindex Toolbar semantics are intentionally NOT applied to the outer con
 
 ## Responsive behaviour
 
-The bar never wraps and never scrolls sideways. Below 1024px of viewport (or when its own width cannot hold the wide form) the segments fold into a select and the search into an icon button. Below 640px only the Status select and a Filter button remain; on a phone the Filter menu opens as a bottom sheet with 44px rows. Under `prefers-reduced-motion` the popovers cross-fade instead of sliding, as every Cinder popover does.
+After measurement, the bar prefers to fold controls to fit instead of wrapping the wide form. Before measurement, the wide controls and status options wrap to fit. Below 1024px of viewport (or when its own width cannot hold the wide form) the segments fold into a select and the search into an icon button. Below 640px only the Status select and a Filter button remain; on a phone the Filter menu opens as a bottom sheet with 44px rows. Under `prefers-reduced-motion` the popovers cross-fade instead of sliding, as every Cinder popover does.
 
 ## Hard scope caps
 
