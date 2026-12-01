@@ -64,3 +64,14 @@ void semanticNoteAccepted;
 void invalidSemanticRejected;
 void neutralAccepted;
 void invalidVariantRejected;
+
+// @ts-expect-error - a snippet title requires a source for the accessible name
+const unnamedSnippet = { children: noopChildren, title: noopChildren } satisfies CalloutProps;
+void unnamedSnippet;
+
+const snippetTitles = [
+  { children: noopChildren, title: noopChildren, titleText: 'Update 12' },
+  { children: noopChildren, title: noopChildren, 'aria-label': 'Update 12' },
+  { children: noopChildren, title: noopChildren, 'aria-labelledby': 'update-heading' },
+] satisfies CalloutProps[];
+void snippetTitles;

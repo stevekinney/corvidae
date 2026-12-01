@@ -234,6 +234,10 @@
     color: inherit;
   }
 
+  .cinder-callout__title :where(code) {
+    overflow-wrap: anywhere;
+  }
+
   /* A title with nothing under it leaves no space below, so the insets above and below the text
    * are equal. */
   .cinder-callout__title:last-child {

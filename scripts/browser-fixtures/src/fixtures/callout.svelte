@@ -1,5 +1,9 @@
 <script lang="ts">
   import { Button, Callout } from '@lostgradient/cinder';
+
+  const showTitleSnippet = new URLSearchParams(globalThis.location.search).has('titleSnippet');
+  const updateId = '7c7d308f-81ed-40d5-abfc-626c1a9e87a2';
+  const longUpdateId = 'a13f6e9c750d42beac019b53e86f247d'.repeat(4);
 </script>
 
 <Callout variant="info" title="Note">
@@ -25,6 +29,19 @@
     {/snippet}
   </Callout>
 </div>
+
+{#if showTitleSnippet}
+  <div class="callout-actions-layout gap-4 margin-block-start-4">
+    <Callout titleText={`Update ${updateId}`}>
+      {#snippet title()}Update <code>{updateId}</code>{/snippet}
+      The update is waiting for a worker.
+    </Callout>
+    <Callout variant="warning" titleText={`Update ${longUpdateId}`}>
+      {#snippet title()}Update <code>{longUpdateId}</code>{/snippet}
+      The worker stopped polling for this update.
+    </Callout>
+  </div>
+{/if}
 
 <style>
   .callout-actions-layout {
