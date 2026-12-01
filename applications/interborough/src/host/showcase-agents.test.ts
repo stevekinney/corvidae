@@ -113,8 +113,8 @@ describe('the showcase built-in agents', () => {
     expect(needsAModel).toEqual([
       'tool-runner',
       'request-human-input',
-      'workflow-author',
       'model-switcher',
+      'workflow-author',
     ]);
     for (const id of needsAModel) {
       expect(model(id), id).toContain(
@@ -136,6 +136,14 @@ describe('the showcase built-in agents', () => {
       'bureau:workflows-create': 'on-changes',
       'bureau:discover-agents': 'never',
     });
+  });
+
+  test('keeps empty-activity model, workflow and echo rows in the showcase order', () => {
+    expect(Object.keys(showcaseBuiltInAgents().withBureauTools ?? {})).toEqual([
+      'model-switcher',
+      'workflow-author',
+      'echo',
+    ]);
   });
 
   test('Lookup order answers in the words the chat rail shows (19f)', () => {
