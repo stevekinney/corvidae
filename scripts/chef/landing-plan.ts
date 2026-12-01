@@ -9,9 +9,14 @@
 
 import { createHash } from 'node:crypto';
 
-import { interfacePaths, isInterfacePath } from './interface-path.ts';
 import type { Runner } from './process-runner.ts';
-import { oneWayDoorMatches, wholeSuiteMatches, type FullRunRule } from './verification-plan.ts';
+import {
+  interfacePaths,
+  isInterfacePath,
+  oneWayDoorMatches,
+  wholeSuiteMatches,
+  type FullRunRule,
+} from './verification-plan.ts';
 
 export { interfacePaths, isInterfacePath };
 
