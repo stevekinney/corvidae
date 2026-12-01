@@ -31,6 +31,40 @@ const createButton = (page: Page) => page.getByRole('button', { name: /^Create s
 const cancelLink = (page: Page) => page.getByRole('link', { name: 'Cancel' });
 const footer = (page: Page) => page.getByTestId('new-schedule-summary');
 
+test.describe('New Schedule Workflow picker on touch', () => {
+  test.use({ viewport: { width: 375, height: 900 }, hasTouch: true, isMobile: true });
+
+  test('preserves the standard placeholder and docked panel geometry', async ({ page }) => {
+    await page.goto(ROUTE);
+    const trigger = workflowField(page);
+    await expect(trigger).toContainText('Pick a workflow');
+    await expect(trigger).not.toHaveAttribute('aria-busy', 'true');
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    const offset = await trigger.evaluate((field) => {
+      const placeholder = field.querySelector('.cinder-combobox__trigger-value');
+      const chevron = field.parentElement?.querySelector('.cinder-combobox__chevron');
+      if (!placeholder || !chevron) throw new Error('Missing Workflow picker parts');
+      const range = document.createRange();
+      range.selectNodeContents(placeholder);
+      const text = range.getBoundingClientRect();
+      const arrow = chevron.getBoundingClientRect();
+      return (text.top + text.bottom - arrow.top - arrow.bottom) / 2;
+    });
+    // The exact pinned-main touch control has a -7.5px text offset and a 359px panel.
+    expect(Math.abs(offset + 7.5)).toBeLessThanOrEqual(1);
+    await trigger.tap();
+    await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    const listId = await trigger.getAttribute('aria-controls');
+    if (!listId) throw new Error('Missing associated Workflow listbox');
+    const list = page.locator(`[id=${JSON.stringify(listId)}]`);
+    await expect(list.getByRole('option').first()).toBeVisible();
+    const panel = page.locator('.cinder-combobox__panel').filter({ has: list });
+    await expect(panel).toHaveAttribute('data-cinder-sheet', 'docked');
+    const width = await panel.evaluate((element) => element.getBoundingClientRect().width);
+    expect(Math.abs(width - 359)).toBeLessThanOrEqual(1);
+  });
+});
+
 /** Opens the Workflow picker once it has stopped loading. */
 async function openWorkflowPicker(page: Page): Promise<void> {
   await expect(workflowField(page)).not.toHaveAttribute('aria-busy', 'true');

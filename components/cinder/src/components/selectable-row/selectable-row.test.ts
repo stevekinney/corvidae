@@ -2,6 +2,7 @@
 import { describe, expect, mock, test } from 'bun:test';
 import { createRawSnippet } from 'svelte';
 
+import { declarationsFor } from '@lostgradient/component-tooling/test/css.ts';
 import { setupHappyDom } from '@lostgradient/testing';
 
 setupHappyDom();
@@ -9,6 +10,11 @@ setupHappyDom();
 const { fireEvent, render } = await import('@testing-library/svelte');
 const { default: SelectableRow } = await import('./selectable-row.svelte');
 const { default: SelectableRowFixture } = await import('./selectable-row.fixture.svelte');
+
+test('a meta snippet that draws nothing takes no space', async () => {
+  const css = await Bun.file(new URL('./selectable-row.css', import.meta.url)).text();
+  expect(declarationsFor(css, '.cinder-selectable-row__meta:empty').get('display')).toBe('none');
+});
 
 function textSnippet(text: string) {
   return createRawSnippet(() => ({
