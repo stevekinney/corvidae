@@ -80,6 +80,10 @@ A bottom drawer is a sheet, and every sheet follows the same rules (design rows 
 </Drawer>
 ```
 
+## Title
+
+Pass a string or a snippet to `title`. The default header renders it in an `<h2>`, so a snippet must emit phrasing content such as text and `<code>`. Supply `titleText` with a snippet. Drawer uses that plain text for its accessible name, the hidden heading when a custom header needs a label, and the sheet's peek bar.
+
 ## Props
 
 <!-- generated:props:start -->
@@ -98,7 +102,8 @@ A bottom drawer is a sheet, and every sheet follows the same rules (design rows 
 | `open` | `boolean` | no | — | Whether the drawer is open. Bindable via `bind:open`. |
 | `placement` | `"left"` \| `"right"` \| `"bottom"` | no | `"right"` | Edge the drawer slides in from. |
 | `size` | `"xs"` \| `"sm"` \| `"md"` \| `"lg"` \| `"xl"` | no | `"md"` | Drawer width token for `left`/`right` placements. Ignored for `placement="bottom"`, which always spans the full viewport width and caps its height at 90dvh. `xs` is 280px, the width of a navigation drawer; `sm` is 360px, `md` 448px, `lg` 576px and `xl` 768px. |
-| `title` | `string` | yes | — | Accessible name for the drawer. Required for screen-reader labelling. Rendered as a visible `<h2>` in the default header. When a custom `header` snippet is provided without `ariaLabelledby`, this text is rendered in a visually-hidden `<h2>` as the accessible name fallback. |
+| `title` | `string` | yes | — | Title rendered in the default heading. In Svelte, a title snippet must emit phrasing content and requires `titleText`. |
+| `titleText` | `string` | no | — | Plain text for a snippet title. Names the drawer and is shown in the hidden heading and sheet peek bar. |
 | `action` | `(opaque)` | no | — | The primary action of a bottom sheet's header, such as "Apply" or "Done", drawn at the trailing edge. With it, the sheet's default header is a three-column bar: the close control at the start (a text "Cancel" when `closeLabel` says so), the title centred as a small label, and this action at the end. Ignored for `left`/`right` placements and next to a custom `header`. Not expressible in JSON Schema; see the component types for the signature. |
 | `children` | `(opaque)` | yes | — | Drawer body content. Required. Not expressible in JSON Schema; see the component types for the signature. |
 | `footer` | `(opaque)` | no | — | Optional footer (e.g. action buttons). Not expressible in JSON Schema; see the component types for the signature. |
