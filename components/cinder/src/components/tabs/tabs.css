@@ -27,6 +27,13 @@
     min-block-size: 0;
   }
 
+  .cinder-tabs[data-cinder-orientation='horizontal'] {
+    /* Inline-size containment gives an auto-sized flex item no content width.
+     * Give the root a width the parent can shrink, so the list has a scrollport
+     * and overflow collapse can measure the space available. */
+    inline-size: 100%;
+  }
+
   .cinder-tabs[data-cinder-orientation='vertical'] {
     flex-direction: row;
   }
