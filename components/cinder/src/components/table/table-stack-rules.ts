@@ -355,7 +355,7 @@ const CARD_RULES: readonly StackRule[] = [
     selectors: [
       '& .cinder-table__body .cinder-table__row:is([data-cinder-open], [data-cinder-current])::after',
     ],
-    declarations: 'background: color-mix(in oklch, var(--cinder-accent-solid), transparent 92%);',
+    declarations: 'background: color-mix(in oklch, var(--cinder-accent-solid), transparent 82%);',
   },
   // Inset, inside the tint's shape: the scroll box clips at the tint's edges.
   {
