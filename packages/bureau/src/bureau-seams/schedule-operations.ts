@@ -916,6 +916,7 @@ export function createScheduleOperations<D extends AgentDefinitions>(
     scheduleId: string,
     update: DurableScheduleUpdate,
     guard?: ScheduleRevisionGuard,
+    allowRetainedSessionAgentMismatch = false,
   ): Promise<true | undefined> {
     if (!runtime.durable) return undefined;
     refuseWorkflowSchedule(scheduleId);
@@ -1032,7 +1033,7 @@ export function createScheduleOperations<D extends AgentDefinitions>(
       if (
         held !== undefined &&
         held.agentName !== nextAgent &&
-        guard?.allowRetainedSessionAgentMismatch !== true
+        !allowRetainedSessionAgentMismatch
       ) {
         throw new BureauError(
           `Schedule "${scheduleId}" would run agent "${nextAgent}" in a chat that belongs to agent "${held.agentName}". Start a new chat with the change, or keep the agent.`,
@@ -1099,6 +1100,15 @@ export function createScheduleOperations<D extends AgentDefinitions>(
     });
     await recordScheduleUpdated(scheduleId, update, actor);
     return true;
+  }
+
+  /** The saved-agent executor is the only cutover path that may retain its historical chat. */
+  async function rewriteRenamedAgentSchedule(
+    scheduleId: string,
+    update: DurableScheduleUpdate,
+    expectedRevision: number,
+  ): Promise<true | undefined> {
+    return await updateSchedule(scheduleId, update, { expectedRevision }, true);
   }
 
   /**
@@ -1205,5 +1215,6 @@ export function createScheduleOperations<D extends AgentDefinitions>(
     runScheduleNow,
     listScheduleMissed,
     updateSchedule,
+    rewriteRenamedAgentSchedule,
   };
 }
