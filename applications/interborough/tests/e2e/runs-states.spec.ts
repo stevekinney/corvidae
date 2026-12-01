@@ -835,3 +835,88 @@ test('/runs: a server that stops answering over the list keeps it at full contra
     });
   }
 });
+
+test.describe('COR-2886 pinned phone geometry', () => {
+  test.use({ viewport: { width: 320, height: 640 }, hasTouch: true, isMobile: true });
+  test('COR-2886 pinned control measures offline retained Runs at 320 by 640', async ({
+    page,
+    pageErrors,
+  }) => {
+    const refused = 'net::ERR_CONNECTION_REFUSED';
+    let requests = 0;
+    let consoles = 0;
+    page.on('requestfailed', (request) => {
+      if (request.failure()?.errorText === refused) requests += 1;
+    });
+    page.on('console', (message) => {
+      if (message.type() === 'error' && message.text().includes(refused)) consoles += 1;
+    });
+    // The clock is the browser's own here: the shell's countdown to the next try follows it.
+    await page.goto('/runs');
+    const main = page.locator('main');
+    await expect(main.locator('li[data-run]').first()).toBeVisible();
+    await expect(headerCreate(page)).not.toHaveAttribute('aria-disabled', 'true');
+
+    await page.route(HOST_REQUESTS, (route) => route.abort('connectionrefused'));
+    await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+
+    // The shell says it once, with the unreachable preset's words; the list stays on screen.
+    const banner = page.getByRole('region', { name: 'Connection problem' });
+    await expect(banner).toBeVisible();
+    await expect(banner).toContainText('Can’t reach the Interborough server.');
+    await expect(headerCreate(page)).toHaveAttribute('aria-disabled', 'true');
+    await expect(main.locator('li[data-run]').first()).toBeVisible();
+    await expect(main.locator('li[data-run]').first()).toHaveCSS('opacity', '1');
+    await expectSegmentCounts(main);
+
+    const geometry = await page.evaluate(() => {
+      const rectangle = (node: Element) => {
+        const { top, right, bottom, left, height, width } = node.getBoundingClientRect();
+        return { top, right, bottom, left, height, width };
+      };
+      const bar = document.querySelector('.weft-shell-tab-bar');
+      if (!bar) throw new Error('Bottom navigation bar was not rendered');
+      const barBox = rectangle(bar);
+      const rows = Array.from(document.querySelectorAll('main li[data-run]'))
+        .slice(0, 5)
+        .map(rectangle);
+      const notice = document.querySelector('[aria-label="Connection problem"]');
+      return {
+        viewport: [innerWidth, innerHeight],
+        coarse: matchMedia('(pointer: coarse)').matches,
+        scrollY,
+        scrollWidth: document.documentElement.scrollWidth,
+        bottomBar: barBox,
+        rows,
+        fullyVisible: rows.filter((row) => row.top >= 0 && row.bottom <= barBox.top).length,
+        notice: notice ? rectangle(notice) : null,
+      };
+    });
+    expect(geometry.viewport).toEqual([320, 640]);
+    expect(geometry.coarse).toBe(true);
+    expect(geometry.scrollY).toBe(0);
+    expect(geometry.rows).toHaveLength(5);
+    expect(geometry.bottomBar.height).toBeGreaterThan(0);
+    console.log('COR-2886 offline-runs ' + JSON.stringify(geometry));
+
+    await page.unroute(HOST_REQUESTS);
+    await expect(banner).toHaveCount(0);
+    await expect(headerCreate(page)).not.toHaveAttribute('aria-disabled', 'true');
+
+    const reason = 'the test took the page’s network away on purpose';
+    if (requests > 0) {
+      pageErrors.expect({
+        pattern: new RegExp(`^request failed: .* \\(${refused}\\)$`),
+        reason,
+        count: requests,
+      });
+    }
+    if (consoles > 0) {
+      pageErrors.expect({
+        pattern: new RegExp(`^console error: .*${refused}`),
+        reason,
+        count: consoles,
+      });
+    }
+  });
+});

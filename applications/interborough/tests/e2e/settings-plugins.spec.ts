@@ -997,3 +997,43 @@ test.describe('Settings › Plugins', () => {
     await captureAtEveryWidth(page, 'problems');
   });
 });
+
+test.describe('COR-2886 pinned phone geometry', () => {
+  test.use({ viewport: { width: 320, height: 640 }, hasTouch: true, isMobile: true });
+
+  test('COR-2886 pinned control measures first-open Plugins at 320 by 640', async ({ page }) => {
+    await page.goto(`${E2E_SHOWCASE_URL}${ROUTE}`);
+    await expect(row(page, 'inspectors')).toBeVisible();
+    await expect(page.locator('[data-plugin-detail]')).toHaveCount(0);
+
+    const geometry = await page.evaluate(() => {
+      const rectangle = (node: Element) => {
+        const { top, right, bottom, left, height, width } = node.getBoundingClientRect();
+        return { top, right, bottom, left, height, width };
+      };
+      const bar = document.querySelector('.weft-shell-tab-bar');
+      if (!bar) throw new Error('Bottom navigation bar was not rendered');
+      const barBox = rectangle(bar);
+      const rows = Array.from(document.querySelectorAll('[data-plugin-row]'))
+        .slice(0, 5)
+        .map(rectangle);
+      const notice = document.querySelector('[data-testid="settings-restart-summary"]');
+      return {
+        viewport: [innerWidth, innerHeight],
+        coarse: matchMedia('(pointer: coarse)').matches,
+        scrollY,
+        scrollWidth: document.documentElement.scrollWidth,
+        bottomBar: barBox,
+        rows,
+        fullyVisible: rows.filter((row) => row.top >= 0 && row.bottom <= barBox.top).length,
+        notice: notice ? rectangle(notice) : null,
+      };
+    });
+    expect(geometry.viewport).toEqual([320, 640]);
+    expect(geometry.coarse).toBe(true);
+    expect(geometry.scrollY).toBe(0);
+    expect(geometry.rows).toHaveLength(5);
+    expect(geometry.bottomBar.height).toBeGreaterThan(0);
+    console.log('COR-2886 ready-plugins ' + JSON.stringify(geometry));
+  });
+});
