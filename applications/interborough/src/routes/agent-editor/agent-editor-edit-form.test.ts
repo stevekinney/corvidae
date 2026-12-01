@@ -244,7 +244,9 @@ describe('what a saved agent’s form owns (rows 41s, 41u, 41v, 41w)', () => {
 
     const line = await findByTestId('agent-guardrails-summary');
     await waitFor(() =>
-      expect(line.textContent).toContain(editCopy.guardrails.summary(['acme:retired-guardrail'], null)),
+      expect(line.textContent).toContain(
+        editCopy.guardrails.summary(['acme:retired-guardrail'], null),
+      ),
     );
   });
 

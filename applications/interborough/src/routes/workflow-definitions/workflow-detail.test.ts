@@ -416,9 +416,9 @@ describe('the Release notes workflow', () => {
     for (const schema of [input, output]) {
       expect(schema.getAttribute('data-cinder-layout')).toBe('table');
       expect(schema.getAttribute('data-cinder-raw')).toBe('none');
-      expect([...schema.querySelectorAll('[role="columnheader"]')].map((cell) => cell.textContent)).toEqual(
-        ['Field', 'Type', 'Description'],
-      );
+      expect(
+        [...schema.querySelectorAll('[role="columnheader"]')].map((cell) => cell.textContent),
+      ).toEqual(['Field', 'Type', 'Description']);
     }
 
     const inputRows = [...input.querySelectorAll<HTMLElement>('[role="row"]')].slice(1);
@@ -426,10 +426,9 @@ describe('the Release notes workflow', () => {
       expect.stringContaining('Branch'),
       expect.stringContaining('Since'),
     ]);
-    expect(inputRows.map((row) => row.querySelector('.cinder-schema-view__kind')?.textContent)).toEqual([
-      'text',
-      'date',
-    ]);
+    expect(
+      inputRows.map((row) => row.querySelector('.cinder-schema-view__kind')?.textContent),
+    ).toEqual(['text', 'date']);
     expect(inputRows[0]?.textContent).toContain('The branch to release from.');
     expect(inputRows[0]?.querySelector('[role="img"][aria-label="Required"]')).not.toBeNull();
     expect(inputRows[1]?.textContent).toContain(

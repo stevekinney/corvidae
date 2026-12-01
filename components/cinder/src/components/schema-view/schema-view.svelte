@@ -13,10 +13,7 @@
   import Collapsible from '../collapsible/collapsible.svelte';
   import JsonViewer from '../json-viewer/json-viewer.svelte';
   import { classNames } from '../../utilities/class-names.ts';
-  import {
-    partitionRequiredFields,
-    readSchemaFields,
-  } from './schema-view-fields.ts';
+  import { partitionRequiredFields, readSchemaFields } from './schema-view-fields.ts';
 
   let {
     schema,

@@ -1584,7 +1584,9 @@ describe('ApprovalCard row layout', () => {
     expect(container.querySelector('.cinder-approval-card__command')).not.toBeNull();
     expect(
       [
-        ...getByRole('group', { name: 'Input', hidden: true }).querySelectorAll('.cinder-description-list__row'),
+        ...getByRole('group', { name: 'Input', hidden: true }).querySelectorAll(
+          '.cinder-description-list__row',
+        ),
       ].map((row) => squash(row.textContent)),
     ).toEqual(['Command refund-order --id 4471', 'Order ID 4471']);
   });
@@ -1731,7 +1733,9 @@ describe('ApprovalCard row layout', () => {
       }),
     });
     const rows = [
-      ...getByRole('group', { name: 'Input', hidden: true }).querySelectorAll('.cinder-description-list__row'),
+      ...getByRole('group', { name: 'Input', hidden: true }).querySelectorAll(
+        '.cinder-description-list__row',
+      ),
     ];
 
     expect(rows.map((row) => row.hasAttribute('data-cinder-wide'))).toEqual([
@@ -2277,7 +2281,9 @@ describe('ApprovalCard answers in flight, failed and read-only', () => {
       // The settled row retains the same closed disclosure as a waiting card.
       const input = getByRole('group', { name: 'Input', hidden: true });
       expect(input.querySelector('dl')?.getAttribute('data-cinder-variant')).toBe('grid');
-      expect(container.querySelector('.cinder-approval-card__input-word')?.textContent).toBe('Input');
+      expect(container.querySelector('.cinder-approval-card__input-word')?.textContent).toBe(
+        'Input',
+      );
       expect(container.querySelector('.cinder-approval-card__decided-input')).toBeNull();
       expect(container.querySelector('.cinder-approval-card__outcome-dot')).not.toBeNull();
       expect(container.querySelector('.cinder-approval-card__decided-glyph')).toBeNull();
@@ -2700,7 +2706,9 @@ describe('ApprovalCard outcome', () => {
 
     expect(
       [
-        ...getByRole('group', { name: 'Input', hidden: true }).querySelectorAll('.cinder-description-list__row'),
+        ...getByRole('group', { name: 'Input', hidden: true }).querySelectorAll(
+          '.cinder-description-list__row',
+        ),
       ].map((row) => squash(row.textContent)),
     ).toEqual(['Order ID 4471', 'Amount $42.00', 'Reason Arrived damaged']);
   });
