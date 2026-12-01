@@ -1134,4 +1134,7 @@ describe('DateRangeField', () => {
       expect(changes).toStrictEqual([{ start: '2026-06-01', end: '2026-06-01' }]);
     });
   });
+
+  // COR-2909's row spacing is geometry, which happy-dom cannot lay out: it is measured by
+  // `scripts/browser-fixtures/tests/date-range-field-spacing.playwright.ts`.
 });

@@ -62,6 +62,9 @@ components/chat/src/lib/a2ui/examples/
 # The design system's cover card is published byte for byte; its `@dsCard` marker must stay its first line.
 components/cinder/scripts/design-system/assets/cover.html
 
+# Hosted receipts the workflow published, pinned by digest in landing-comparison.test.ts.
+scripts/chef/fixtures/archived-comparison-46620687203/
+
 # Velveteen's generated conformance output and pinned checkout.
 packages/velveteen/**/.velveteen/
 packages/velveteen/tests/reference/upstream
