@@ -22,7 +22,7 @@ import { REFUND_DECISIONS, refundPrimary } from './approval-primary.ts';
 import { hideModelPicker, revealSettings } from './chat-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
-import { expect, loggedFailedResponse, test } from './fixtures.ts';
+import { expect, holdBureauFeed, loggedFailedResponse, test } from './fixtures.ts';
 import { readBoxes } from './read-boxes.ts';
 
 test.use({ baseURL: E2E_SHOWCASE_URL, timezoneId: SAMPLE_TIME_ZONE });
@@ -785,6 +785,10 @@ test.describe('an open chat whose approval is answered in Reviews (18i, 18j)', (
   }) => {
     await connectProvider(page);
     await holdContinuationStream(page, SAMPLE_WORLD_THREADS.refund);
+    // This fixture exercises the chat's supported fallback when its Bureau event feed is not live.
+    // Hold it before navigation so the continuation query keeps its polling interval instead of
+    // waiting for an event this local fixture does not publish.
+    await holdBureauFeed(page);
     await page.clock.setFixedTime(SAMPLE_NOW);
     await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto(`/chats/${SAMPLE_WORLD_THREADS.refund}`);
@@ -1006,10 +1010,9 @@ test.describe('an open chat whose approval is answered in Reviews (18i, 18j)', (
     // The decision was the last the run waited on, so the Bureau continues the chat with a run of
     // its own (`bureau.reviews.resolve`), which starts just after the decision is told. Once the
     // chat's runs show it, the page joins it: Running, Stop in Send's place, and a message steers.
-    // The held stream must be available before this fixture publishes its working task. Otherwise a
-    // poll between these two asynchronous Playwright calls asks the fallback route, which replies
-    // RUN_NOT_FOUND. Keep the readiness signal on document: PollingSource listens there, not on
-    // window.
+    // The held stream must be available before this fixture publishes its working task. The Bureau
+    // feed was held before navigation, so the chat's supported fallback asks its latest-runs query
+    // again; wait for that observed request rather than relying on a synthetic visibility event.
     await page.evaluate(
       ({ thread, messages }) => {
         const continuation = window as unknown as ContinuationWindow;
@@ -1024,13 +1027,7 @@ test.describe('an open chat whose approval is answered in Reviews (18i, 18j)', (
       { thread: SAMPLE_WORLD_THREADS.refund, messages: decidedMessages },
     );
     continuing = true;
-    await page.evaluate(() => {
-      const continuation = window as unknown as ContinuationWindow;
-      if (continuation.__continuationWitness !== undefined) {
-        continuation.__continuationWitness.phase = 'readiness-signalled';
-      }
-      document.dispatchEvent(new Event('visibilitychange'));
-    });
+    await expect.poll(() => workingTasksServed).toBeGreaterThan(0);
     const composer = page.getByRole('form', { name: 'Chat message composer' });
     try {
       await expect(composer.getByRole('button', { name: 'Stop generating' })).toBeVisible();
