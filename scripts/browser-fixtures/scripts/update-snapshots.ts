@@ -55,11 +55,15 @@ export function playwrightUpdateArguments(extraArguments: readonly string[]): st
   ];
 }
 
-/** Block mode keeps `toHaveScreenshot` active; the update flag authorizes writing baselines. */
+/** Capture mode writes the refreshed images to the Linux baseline directory. */
 export function snapshotUpdateEnvironment(
   environment: Readonly<Record<string, string | undefined>>,
 ): Record<string, string | undefined> {
-  return { ...environment, CINDER_VISUAL_DIFF: 'block', CINDER_UPDATE_SNAPSHOTS: '1' };
+  return {
+    ...environment,
+    CINDER_VISUAL_DIFF: 'capture',
+    CINDER_VISUAL_CAPTURE_DIRECTORY: resolve(REPOSITORY_ROOT, LINUX_BASELINE_DIRECTORY),
+  };
 }
 
 /** Playwright exits 0 when every case passed and 1 when the run completed with failures. */

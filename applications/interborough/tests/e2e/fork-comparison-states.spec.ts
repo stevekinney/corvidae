@@ -16,12 +16,22 @@
 import type { APIRequestContext, Locator, Page } from '@playwright/test';
 
 import { FORK_COMPARISON_RUN_ID } from '../../fixtures/fork-comparison-ids.ts';
+import { designReviewCaptureDirectory } from '../../scripts/environment-configuration.ts';
 import { CHANGED_LEAF_ROW } from '../panels/diff-rows.ts';
 import { captureForDesignReviewWithPhone } from './design-review-capture.ts';
 import { expect, test } from './fixtures.ts';
 import { openHowItRan } from './workflow-support.ts';
 
 const SOURCE = 'fork-comparison-states.spec.ts';
+
+/**
+ * The cases that only feed the design review's captures run only while it captures. What they
+ * assert of the comparison's and the dialog's words and structure is read in-process, over the
+ * same shapes, by `fork-comparison.test.ts`, `fork-dialog.test.ts` and `lineage-panel.test.ts`.
+ * Every night the cases stay that need the real server (its dry run, its refusal of a revision, a
+ * fork it makes) or a sandboxed iframe (the run panels' cards).
+ */
+const CAPTURING = designReviewCaptureDirectory() !== undefined;
 
 type JsonRpcBody = { id?: unknown; method?: string; params?: Record<string, unknown> };
 type Reply = { result: unknown } | { error: { code: number; message: string; data: object } };
@@ -138,116 +148,118 @@ async function captureLineage(page: Page, state: string, ready: () => Promise<vo
   });
 }
 
-test.describe('fork-comparison-states: /runs/:run, the comparison on a fork’s Lineage panel', () => {
-  test('the Compare with source row, closed', async ({ page, request }) => {
-    const forkId = await makeFork(request);
-    const lineage = await openLineage(page, forkId);
-    await captureLineage(page, 'compare with source row', async () => {
-      await expect(lineage.getByText('Forked from')).toBeVisible();
-      await expect(lineage.getByRole('button', { name: 'Compare with source' })).toHaveAttribute(
-        'aria-expanded',
-        'false',
-      );
+if (CAPTURING) {
+  test.describe('fork-comparison-states: /runs/:run, the comparison on a fork’s Lineage panel', () => {
+    test('the Compare with source row, closed', async ({ page, request }) => {
+      const forkId = await makeFork(request);
+      const lineage = await openLineage(page, forkId);
+      await captureLineage(page, 'compare with source row', async () => {
+        await expect(lineage.getByText('Forked from')).toBeVisible();
+        await expect(lineage.getByRole('button', { name: 'Compare with source' })).toHaveAttribute(
+          'aria-expanded',
+          'false',
+        );
+      });
     });
-  });
 
-  test('loading: the comparison is being read', async ({ page, request }) => {
-    const forkId = await makeFork(request);
-    const held = Promise.withResolvers<void>();
-    try {
+    test('loading: the comparison is being read', async ({ page, request }) => {
+      const forkId = await makeFork(request);
+      const held = Promise.withResolvers<void>();
+      try {
+        await answerWeft(page, {
+          'weft.workflows.compare': async () => {
+            await held.promise;
+            return { result: comparisonOf(forkId) };
+          },
+        });
+        const lineage = await openLineage(page, forkId);
+        await lineage.getByRole('button', { name: 'Compare with source' }).click();
+        await captureLineage(page, 'comparison loading', async () => {
+          await expect(lineage.locator('[data-section="fork-comparison"]')).toBeVisible();
+          await expect(lineage.locator('[data-compared-step]')).toHaveCount(0);
+        });
+      } finally {
+        held.resolve();
+      }
+    });
+
+    test('ready, the shared steps open, and a changed step selected', async ({ page, request }) => {
+      const forkId = await makeFork(request);
       await answerWeft(page, {
-        'weft.workflows.compare': async () => {
-          await held.promise;
-          return { result: comparisonOf(forkId) };
-        },
+        'weft.workflows.compare': () => ({ result: comparisonOf(forkId) }),
       });
       const lineage = await openLineage(page, forkId);
       await lineage.getByRole('button', { name: 'Compare with source' }).click();
-      await captureLineage(page, 'comparison loading', async () => {
-        await expect(lineage.locator('[data-section="fork-comparison"]')).toBeVisible();
-        await expect(lineage.locator('[data-compared-step]')).toHaveCount(0);
+      const comparison = lineage.locator('[data-section="fork-comparison"]');
+
+      const shared = comparison.getByRole('button', { name: '2 steps the same as the source' });
+      await captureLineage(page, 'comparison ready, every kind of step', async () => {
+        await expect(shared).toHaveAttribute('aria-expanded', 'false');
+        const kinds = ['changed', 'unchanged', 'source-only', 'fork-only'];
+        for (const [position, kind] of kinds.entries()) {
+          await expect(
+            comparison.locator(`[data-compared-step="${String(position + 2)}"]`),
+          ).toHaveAttribute('data-kind', kind);
+        }
+        await expect(comparison.getByText('Select a step')).toBeVisible();
       });
-    } finally {
-      held.resolve();
-    }
-  });
 
-  test('ready, the shared steps open, and a changed step selected', async ({ page, request }) => {
-    const forkId = await makeFork(request);
-    await answerWeft(page, {
-      'weft.workflows.compare': () => ({ result: comparisonOf(forkId) }),
-    });
-    const lineage = await openLineage(page, forkId);
-    await lineage.getByRole('button', { name: 'Compare with source' }).click();
-    const comparison = lineage.locator('[data-section="fork-comparison"]');
+      await shared.click();
+      await captureLineage(page, 'comparison shared steps open', async () => {
+        await expect(comparison.locator('[data-shared-step]')).toHaveCount(2);
+      });
 
-    const shared = comparison.getByRole('button', { name: '2 steps the same as the source' });
-    await captureLineage(page, 'comparison ready, every kind of step', async () => {
-      await expect(shared).toHaveAttribute('aria-expanded', 'false');
-      const kinds = ['changed', 'unchanged', 'source-only', 'fork-only'];
-      for (const [position, kind] of kinds.entries()) {
-        await expect(
-          comparison.locator(`[data-compared-step="${String(position + 2)}"]`),
-        ).toHaveAttribute('data-kind', kind);
-      }
-      await expect(comparison.getByText('Select a step')).toBeVisible();
+      await comparison.locator('[data-compared-step="2"]').click();
+      await captureLineage(page, 'comparison changed step selected, output diff', async () => {
+        await expect(comparison.getByText('The input is the same in both runs.')).toBeVisible();
+        const output = comparison.getByRole('group', { name: 'Output differences, step 3' });
+        await expect(output).toBeVisible();
+        // The one changed leaf row is the ticket's `id`; the row of `ticket` itself holds it.
+        const id = output.locator(CHANGED_LEAF_ROW);
+        await expect(id).toHaveCount(1);
+        await expect(id.locator('.cinder-json-diff-viewer__key')).toHaveText('id');
+        await expect(id).toContainText('1 → 2');
+      });
     });
 
-    await shared.click();
-    await captureLineage(page, 'comparison shared steps open', async () => {
-      await expect(comparison.locator('[data-shared-step]')).toHaveCount(2);
+    test('error: the comparison could not be read', async ({ page, request }) => {
+      const forkId = await makeFork(request);
+      await answerWeft(page, {
+        'weft.workflows.compare': () => ({
+          error: {
+            code: -32022,
+            message: 'Workflow is not a fork, so there is no source to compare it with.',
+            data: { httpStatus: 422, weftCode: 'Unprocessable', retryable: false },
+          },
+        }),
+      });
+      const lineage = await openLineage(page, forkId);
+      await lineage.getByRole('button', { name: 'Compare with source' }).click();
+      await captureLineage(page, 'comparison error', async () => {
+        await expect(lineage.getByText('Couldn’t load the comparison')).toBeVisible();
+        // The server said repeating the read cannot succeed (`retryable: false`), so no Retry is offered.
+        await expect(lineage.getByRole('button', { name: 'Try again' })).toHaveCount(0);
+      });
     });
 
-    await comparison.locator('[data-compared-step="2"]').click();
-    await captureLineage(page, 'comparison changed step selected, output diff', async () => {
-      await expect(comparison.getByText('The input is the same in both runs.')).toBeVisible();
-      const output = comparison.getByRole('group', { name: 'Output differences, step 3' });
-      await expect(output).toBeVisible();
-      // The one changed leaf row is the ticket's `id`; the row of `ticket` itself holds it.
-      const id = output.locator(CHANGED_LEAF_ROW);
-      await expect(id).toHaveCount(1);
-      await expect(id.locator('.cinder-json-diff-viewer__key')).toHaveText('id');
-      await expect(id).toContainText('1 → 2');
-    });
-  });
-
-  test('error: the comparison could not be read', async ({ page, request }) => {
-    const forkId = await makeFork(request);
-    await answerWeft(page, {
-      'weft.workflows.compare': () => ({
-        error: {
-          code: -32022,
-          message: 'Workflow is not a fork, so there is no source to compare it with.',
-          data: { httpStatus: 422, weftCode: 'Unprocessable', retryable: false },
-        },
-      }),
-    });
-    const lineage = await openLineage(page, forkId);
-    await lineage.getByRole('button', { name: 'Compare with source' }).click();
-    await captureLineage(page, 'comparison error', async () => {
-      await expect(lineage.getByText('Couldn’t load the comparison')).toBeVisible();
-      // The server said repeating the read cannot succeed (`retryable: false`), so no Retry is offered.
-      await expect(lineage.getByRole('button', { name: 'Try again' })).toHaveCount(0);
+    test('nothing to compare: the fork has run nothing after the fork point', async ({
+      page,
+      request,
+    }) => {
+      const forkId = await makeFork(request);
+      await answerWeft(page, {
+        'weft.workflows.compare': () => ({
+          result: { ...comparisonOf(forkId), steps: comparisonOf(forkId).steps.slice(0, 2) },
+        }),
+      });
+      const lineage = await openLineage(page, forkId);
+      await lineage.getByRole('button', { name: 'Compare with source' }).click();
+      await captureLineage(page, 'comparison nothing to compare', async () => {
+        await expect(lineage.getByRole('heading', { name: 'Nothing to compare' })).toBeVisible();
+      });
     });
   });
-
-  test('nothing to compare: the fork has run nothing after the fork point', async ({
-    page,
-    request,
-  }) => {
-    const forkId = await makeFork(request);
-    await answerWeft(page, {
-      'weft.workflows.compare': () => ({
-        result: { ...comparisonOf(forkId), steps: comparisonOf(forkId).steps.slice(0, 2) },
-      }),
-    });
-    const lineage = await openLineage(page, forkId);
-    await lineage.getByRole('button', { name: 'Compare with source' }).click();
-    await captureLineage(page, 'comparison nothing to compare', async () => {
-      await expect(lineage.getByRole('heading', { name: 'Nothing to compare' })).toBeVisible();
-    });
-  });
-});
+}
 
 /** Opens a run's Checkpoints, selects the newest checkpoint and opens its Fork panel. */
 async function openForkPanel(page: Page, runId: string): Promise<Locator> {
@@ -279,25 +291,27 @@ async function captureDialog(page: Page, state: string, ready: () => Promise<voi
 const isDryRun = (body: JsonRpcBody) => body.params?.['dryRun'] === true;
 
 test.describe('fork-comparison-states: /runs/:run, the fork dialog’s preview', () => {
-  test('loading: the dry run is being read, and Create fork waits', async ({ page }) => {
-    const held = Promise.withResolvers<void>();
-    try {
-      await answerWeft(page, {
-        'weft.workflows.fork': async (body) => {
-          if (!isDryRun(body)) return undefined;
-          await held.promise;
-          return undefined;
-        },
-      });
-      const dialog = await openForkPanel(page, FORK_COMPARISON_RUN_ID);
-      await captureDialog(page, 'fork preview loading', async () => {
-        await expect(dialog.getByText('Reading what the fork would do')).toBeVisible();
-        await expect(dialog.getByRole('button', { name: 'Create fork' })).toBeDisabled();
-      });
-    } finally {
-      held.resolve();
-    }
-  });
+  if (CAPTURING) {
+    test('loading: the dry run is being read, and Create fork waits', async ({ page }) => {
+      const held = Promise.withResolvers<void>();
+      try {
+        await answerWeft(page, {
+          'weft.workflows.fork': async (body) => {
+            if (!isDryRun(body)) return undefined;
+            await held.promise;
+            return undefined;
+          },
+        });
+        const dialog = await openForkPanel(page, FORK_COMPARISON_RUN_ID);
+        await captureDialog(page, 'fork preview loading', async () => {
+          await expect(dialog.getByText('Reading what the fork would do')).toBeVisible();
+          await expect(dialog.getByRole('button', { name: 'Create fork' })).toBeDisabled();
+        });
+      } finally {
+        held.resolve();
+      }
+    });
+  }
 
   test('ready: the steps the fork keeps and the steps it runs again', async ({ page }) => {
     const dialog = await openForkPanel(page, FORK_COMPARISON_RUN_ID);
@@ -315,40 +329,42 @@ test.describe('fork-comparison-states: /runs/:run, the fork dialog’s preview',
     });
   });
 
-  test('revision would change: the fork would run on another revision', async ({ page }) => {
-    await answerWeft(page, {
-      'weft.workflows.fork': async (body) => {
-        if (!isDryRun(body)) return undefined;
-        return {
-          result: {
-            dryRun: true,
-            workflowId: FORK_COMPARISON_RUN_ID,
-            forkPoint: 2,
-            keptSteps: [
-              { index: 0, operationType: 'activity', label: 'reserveStock', status: 'completed' },
-            ],
-            rerunSteps: [
-              { index: 1, operationType: 'activity', label: 'issueTicket', status: 'completed' },
-            ],
-            revisionWouldChange: true,
-            sourceRevision: 'sha256:5f2c0a8d91b3',
-            forkRevision: 'sha256:c41e7d02ab66',
-          },
-        };
-      },
+  if (CAPTURING) {
+    test('revision would change: the fork would run on another revision', async ({ page }) => {
+      await answerWeft(page, {
+        'weft.workflows.fork': async (body) => {
+          if (!isDryRun(body)) return undefined;
+          return {
+            result: {
+              dryRun: true,
+              workflowId: FORK_COMPARISON_RUN_ID,
+              forkPoint: 2,
+              keptSteps: [
+                { index: 0, operationType: 'activity', label: 'reserveStock', status: 'completed' },
+              ],
+              rerunSteps: [
+                { index: 1, operationType: 'activity', label: 'issueTicket', status: 'completed' },
+              ],
+              revisionWouldChange: true,
+              sourceRevision: 'sha256:5f2c0a8d91b3',
+              forkRevision: 'sha256:c41e7d02ab66',
+            },
+          };
+        },
+      });
+      const dialog = await openForkPanel(page, FORK_COMPARISON_RUN_ID);
+      await captureDialog(page, 'fork preview revision would change', async () => {
+        // A warning Callout that is the dialog's one statement of the revision, and names no revision.
+        const warning = dialog.locator('.cinder-callout[data-cinder-variant="warning"]');
+        await expect(warning).toBeVisible();
+        await expect(warning).toContainText('Runs on a different revision');
+        await expect(warning).toContainText(
+          'The fork would run on a different revision than the source run.',
+        );
+        await expect(dialog.getByText(/^Retains /)).toHaveCount(0);
+      });
     });
-    const dialog = await openForkPanel(page, FORK_COMPARISON_RUN_ID);
-    await captureDialog(page, 'fork preview revision would change', async () => {
-      // A warning Callout that is the dialog's one statement of the revision, and names no revision.
-      const warning = dialog.locator('.cinder-callout[data-cinder-variant="warning"]');
-      await expect(warning).toBeVisible();
-      await expect(warning).toContainText('Runs on a different revision');
-      await expect(warning).toContainText(
-        'The fork would run on a different revision than the source run.',
-      );
-      await expect(dialog.getByText(/^Retains /)).toHaveCount(0);
-    });
-  });
+  }
 
   test('refused: the revision is not available, and Create fork stays disabled', async ({
     page,

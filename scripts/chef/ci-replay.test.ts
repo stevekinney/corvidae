@@ -197,7 +197,8 @@ describe('failure replay evidence', () => {
       TZ: 'UTC',
       LANG: 'en_US.UTF-8',
       CI: 'true',
-      CINDER_VISUAL_DIFF: 'block',
+      CINDER_VISUAL_DIFF: 'capture',
+      CINDER_VISUAL_CAPTURE_DIRECTORY: 'browser/test-results/fixture-screenshots',
       CI_REPLAY_NO_CREDENTIALS: 'true',
       CI_REPLAY_CREDENTIAL_BOUNDARY: 'producer-scrubbed',
       TURBO_ENV_MODE: 'strict',
@@ -210,7 +211,10 @@ describe('failure replay evidence', () => {
     expect(parameters['TZ']).toBe('UTC');
     expect(parameters['LANG']).toBe('en_US.UTF-8');
     expect(parameters['CI']).toBe('true');
-    expect(parameters['CINDER_VISUAL_DIFF']).toBe('block');
+    expect(parameters['CINDER_VISUAL_DIFF']).toBe('capture');
+    expect(parameters['CINDER_VISUAL_CAPTURE_DIRECTORY']).toBe(
+      'browser/test-results/fixture-screenshots',
+    );
     expect(parameters['CI_REPLAY_NO_CREDENTIALS']).toBe('true');
     expect(parameters['CI_REPLAY_CREDENTIAL_BOUNDARY']).toBe('producer-scrubbed');
     expect(parameters['TURBO_ENV_MODE']).toBe('strict');

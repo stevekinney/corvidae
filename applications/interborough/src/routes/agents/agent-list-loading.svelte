@@ -40,6 +40,7 @@
     <FilterBar
       aria-label={AGENTS_COPY.filtersLabel}
       segments={placeholders}
+      segmentsLabel={AGENTS_COPY.statusLabel}
       {segmentValue}
       {onSegmentChange}
       searchVisible={false}

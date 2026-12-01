@@ -69,6 +69,34 @@ describe('a session whose page could not read it', () => {
     expect(container.querySelector('[aria-busy="true"]')).toBeNull();
   });
 
+  test('draws only the not-found state: no heading row, no conversation and no composer, and says why with a way on (19u)', async () => {
+    contextAnswering(() =>
+      Response.json(
+        {
+          jsonrpc: '2.0',
+          id: 1,
+          error: { code: -32004, message: 'NotFound', data: { httpStatus: 404 } },
+        },
+        { status: 404 },
+      ),
+    );
+    landAt('/chats/no-such-chat-415b1fd8');
+
+    const { findByRole, getByRole, getAllByRole, getByText, container, queryByRole } = mount();
+
+    await findByRole('heading', { level: 1, name: VIEW_COPY.chat.notFound?.title ?? '' });
+    expect(container.querySelector('[data-testid="chat-header"]')).toBeNull();
+    expect(container.querySelector('.weft-chat-surface')).toBeNull();
+    expect(queryByRole('textbox')).toBeNull();
+    expect(getByText('It may have been deleted, or the link is wrong.')).not.toBeNull();
+    expect(getAllByRole('link', { name: 'New chat' }).at(-1)?.classList).toContain(
+      'button-variant-primary',
+    );
+    const back = getByRole('link', { name: 'Back to chats' });
+    expect(back.classList).toContain('button-variant-secondary');
+    expect(back.getAttribute('href')).toMatch(/\/chats$/);
+  });
+
   test('is the forbidden page when the Bureau refuses the person the chat', async () => {
     contextAnswering(() => Response.json({ error: 'Forbidden' }, { status: 403 }));
     landAt('/chats/session-1');

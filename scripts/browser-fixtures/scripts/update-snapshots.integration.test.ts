@@ -32,14 +32,16 @@ describe('update-snapshots helpers', () => {
     ]);
   });
 
-  it('forces block mode with the update flag and keeps other variables', () => {
+  it('captures refreshed images in the baseline directory and keeps other variables', () => {
     const environment = snapshotUpdateEnvironment({
       CINDER_TEST_COMPONENTS: 'button',
       CINDER_VISUAL_DIFF: 'off',
     });
     expect(environment['CINDER_TEST_COMPONENTS']).toBe('button');
-    expect(environment['CINDER_VISUAL_DIFF']).toBe('block');
-    expect(environment['CINDER_UPDATE_SNAPSHOTS']).toBe('1');
+    expect(environment['CINDER_VISUAL_DIFF']).toBe('capture');
+    expect(environment['CINDER_VISUAL_CAPTURE_DIRECTORY']).toContain(
+      'scripts/browser-fixtures/snapshots/chromium/linux',
+    );
   });
 
   it('records a full-matrix scope unless a component scope is set', () => {

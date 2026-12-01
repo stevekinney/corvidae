@@ -68,7 +68,16 @@ export function preparedSlugs(runner: Runner): ReadonlySet<string> {
 export function repositoryContext(root: string, knownSlugs: ReadonlySet<string>): EvidenceContext {
   const workspaces = discoverWorkspaces(root);
   const tree = listTree(root);
+  let base: string | undefined;
   return {
+    readPrevious(path) {
+      base ??= defaultRunner(['git', 'merge-base', 'origin/main', 'HEAD'], {
+        cwd: root,
+      }).stdout.trim();
+      if (base === '') return undefined;
+      const source = defaultRunner(['git', 'show', `${base}:${path}`], { cwd: root });
+      return source.code === 0 ? source.stdout : undefined;
+    },
     knownSlugs,
     paths: tree.paths,
     read: (path) => tree.read(path),
@@ -104,6 +113,9 @@ export function formatPlan(plan: EvidencePlan): string {
   lines.push(`fixture slugs: ${plan.fixture_slugs.length}`);
   lines.push(`fixture specs: ${plan.fixture_specs.join(' ') || 'none'}`);
   lines.push(`e2e specs: ${plan.e2e_specs.length}`);
+  lines.push(
+    `visual comparisons: ${plan.visual_comparisons.map(({ specification, reason }) => `${specification} (${reason})`).join(' ') || 'none'}`,
+  );
   lines.push(`requires_full_run: ${plan.requires_full_run}`);
   for (const { rule, path } of plan.full_run_rules) lines.push(`  ${path}: ${rule}`);
   return lines.join('\n');

@@ -41,7 +41,6 @@ function harness(exitCode = 0, componentScope: UpdateRun['componentScope'] = 'al
     sha: SHA,
     runDirectory,
     acceptBehaviouralFailures: false,
-    applyBelowThreshold: false,
     forwarded: [],
     componentScope,
     results: undefined,
