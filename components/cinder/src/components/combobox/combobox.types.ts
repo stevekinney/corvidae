@@ -131,6 +131,13 @@ export type ComboboxProps<T extends string = string, AllowCustom extends boolean
   /** Placeholder when no value is selected. */
   placeholder?: string;
   /**
+   * Use when every option label is an identifier. Sets labels, field values, and placeholders
+   * in the monospace face. An option's `code` adds a separate identifier beside its label.
+   * Option rows have a 44px minimum height under a coarse pointer.
+   * @default false
+   */
+  monospace?: boolean;
+  /**
    * Custom synchronous filter. Receives an option and the current input
    * value; returns true to keep. Defaults to case-insensitive substring
    * match on label.
