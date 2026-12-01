@@ -1,0 +1,54 @@
+{
+  "issue": "COR-2730",
+  "branch": "worktree-wf_0b689b59-819-2",
+  "checkedAt": "6e86b06ff33ce300fef3c42c4d073da093c98a42",
+  "briefVersion": "46da3613cfc5",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "src/app renamed to src/application; git grep for src/app finds only the byte-pinned archived comparison fixture scripts/chef/fixtures/archived-comparison-46620687203/scope.json (sha256 asserted by landing-comparison.test.ts) and the historical criteria ledger documentation/criteria-ledger/COR-2547.json; typecheck 0, lint:root (knip) 0"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "RestartFlow moved to src/application/restart/restart-flow.svelte.ts beside HostRestartFlow; PluginWrite moved to src/lib/host-plugins.ts so application does not import Settings; no file outside Settings imports from src/routes/settings restart modules; src/application/restart and settings-restart tests pass in the focused test run"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "284 route-to-route edges scanned; 118 resolved by moving plugin-presentation, secret-dialog, the restart flow and seven shared test supports out of features; 166 kept and listed with justification in tmp/chef/scratch/COR-2730-6f1f3bea/delivery-listing.md; a rescan finds only the listed edges"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "src/views deleted with standalone-view.test.ts and the README mention; no consumer found outside its own test; unused-code baselines updated"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "paths {~/*: ./*} in applications/interborough tsconfig.json and tsconfig.browser.json and a root tsconfig.json entry for the root program that reaches the host; interborough typecheck (tsc -b plus three svelte-check projects) 0, root typecheck 0, oxlint 0 on 2455 files, build 0, test passes under bunfig.toml and bunfig.ui.toml; alias imports exist in src/routes and src/application"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "tests/specifier-resolution.test.ts and the changing-controls guard test fail when the resolver cannot read an aliased import (observed red with the alias branch broken: 3 specifier tests and 8 routes.test.ts tests failed) and pass with it; the catalog inventory test does not follow imports, so its inventory keys were renamed and the real import readers (route table test, changing-controls guard, playwright-spec-boundary, affected-tests graph, destructive guard, verification plan, process-spawn guard) now resolve the alias"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "bun run build exit 0 (1278 files); bun run test:slow exit 0 (417 pass, 45 pass) including build.slow.test.ts and catalog-consumer-inventory.slow.test.ts, run with no build directory present"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "4515 plus later cross-area specifiers rewritten to ~/; remaining two-or-more-level climbs are 5 same-feature routes/workflows paths and 41 imports that leave the application for other workspaces or repository scripts, all listed in the delivery listing"
+    },
+    {
+      "id": "AC9",
+      "status": "met-on-branch",
+      "evidence": "host non-test files keep relative imports inside src (only dev.ts and showcase.ts use ~/fixtures); routes.ts, views.ts and destinations edited by path only; host, routes, views and shell tests pass in the focused run"
+    }
+  ]
+}
