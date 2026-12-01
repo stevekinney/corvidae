@@ -52,6 +52,39 @@
     max-inline-size: 20rem;
   }
 
+  /* The first paint. The server has no viewport and measures nothing, so it draws the wide form;
+   * until the client sets `data-cinder-measured` (its layout effect has run) that form wraps, and
+   * the search field takes its own line when the row is full instead of shrinking to nothing, so
+   * the bar never overflows at any width. The status options wrap inside their group when they
+   * cannot fit on one line. A bar with the attribute keeps the one-row declarations above. */
+  .cinder-filter-bar:not([data-cinder-measured]) .cinder-filter-bar__row {
+    flex-wrap: wrap;
+  }
+
+  /* Keep the segmented control's focus-ring padding inside the unmeasured row. Its usual
+   * negative margins would otherwise let a full-width control extend past both edges. */
+  .cinder-filter-bar:not([data-cinder-measured])
+    .cinder-filter-bar__row
+    > .cinder-segmented-control-container {
+    margin-inline: 0;
+    max-inline-size: 100%;
+  }
+
+  .cinder-filter-bar:not([data-cinder-measured])
+    .cinder-filter-bar__row
+    > .cinder-segmented-control-container
+    .cinder-segmented-control {
+    flex-wrap: wrap;
+    max-inline-size: 100%;
+  }
+
+  .cinder-filter-bar:not([data-cinder-measured])
+    .cinder-filter-bar__row
+    > .cinder-filter-bar__search {
+    flex: 1 1 min(11rem, 100%);
+    min-inline-size: min(11rem, 100%);
+  }
+
   /* The icon button sits inside the popover's display-contents wrapper, so it is reached by
    * descent rather than as a direct child. */
   .cinder-filter-bar[data-cinder-search-position='end']
@@ -97,6 +130,15 @@
   @container cinder-filter-bar (max-inline-size: 24rem) {
     .cinder-filter-bar[data-cinder-layout='medium'] .cinder-filter-bar__row {
       flex-wrap: wrap;
+    }
+
+    /* A search field on its own first-paint line starts with the other controls. */
+    .cinder-filter-bar:not([data-cinder-measured])
+      .cinder-filter-bar__row
+      > .cinder-filter-bar__search {
+      flex-basis: 100%;
+      max-inline-size: 100%;
+      margin-inline-start: 0;
     }
   }
 
