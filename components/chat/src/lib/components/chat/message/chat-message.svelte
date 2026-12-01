@@ -921,12 +921,7 @@
     aria-label="Message details"
   >
     {#if isFailed}
-      <Popover
-        bind:open={notSentOpen}
-        placement="top-end"
-        label="Not sent"
-        focusManagement="panel"
-      >
+      <Popover bind:open={notSentOpen} placement="top-end" label="Not sent" focusManagement="panel">
         {#snippet trigger()}
           <button
             type="button"
