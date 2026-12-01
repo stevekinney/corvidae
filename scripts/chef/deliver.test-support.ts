@@ -73,8 +73,9 @@ export function branchRunner(
     [`rev-parse ${SQUASH}^{tree}`]: reply(`${TREE}\n`),
     ...greenLandingAnswers('acme/widgets', HEAD, BASE),
   };
-  const runner: Runner = (command) => {
-    const key = command.slice(1).join(' ');
+  const runner: Runner = (command, options) => {
+    // A command that reads standard input (`git cat-file --batch`) is keyed by its input too.
+    const key = command.slice(1).join(' ') + (options?.input ?? '');
     calls.push(key);
     return (
       handler(command) ??

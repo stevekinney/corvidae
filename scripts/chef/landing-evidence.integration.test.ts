@@ -11,6 +11,8 @@ import { comparisonDigest, designVerdictPath, run as recordVerdict } from './des
 import { createExecutionStateStore } from './execution-state.ts';
 import { captureInventory } from './landing-comparison.ts';
 import {
+  ACCORDION_FIXTURE,
+  BUTTON_FIXTURE,
   CAPTURE_PRODUCER,
   captureScope,
   changedAnswer,
@@ -18,11 +20,13 @@ import {
   COMPARISON_PANEL_SPEC,
   COMPARISON_SPEC,
   comparisonAnswers,
+  fixtureBatch,
   jobsAnswer,
   landingIdentity,
   mockCaptureInventory,
   runsAnswer,
   unchangedReport,
+  VALID_FIXTURE,
 } from './landing-evidence.test-support.ts';
 import { validateLandingEvidence } from './landing-evidence.ts';
 import type { Runner, RunnerResult } from './process-runner.ts';
@@ -1024,19 +1028,6 @@ test('lands the real Health plan with all selectable specs and review of its beh
   }
 });
 
-function fixtureBatch(revision: string, sources: Record<string, string>) {
-  const entries = Object.entries(sources);
-  const input = entries.map(([path]) => `${revision}:${path}\n`).join('');
-  const stdout = entries
-    .map(([, source]) => `${'0'.repeat(40)} blob ${Buffer.byteLength(source)}\n${source}\n`)
-    .join('');
-  return { [`cat-file --batch${input}`]: { code: 0, stdout, stderr: '' } };
-}
-
-const buttonFixture = 'components/cinder/src/components/button/button-fixtures.ts';
-const accordionFixture = 'components/cinder/src/components/accordion/accordion-fixtures.ts';
-const validFixture = "export default [{ name: 'primary', props: { label: 'Café' } }];";
-
 // spawn-free: the fixture supplies a Git/GitHub runner stub and an explicit verdict state directory.
 test.each([
   [SHARED_PATHS[0]!, true],
@@ -1074,7 +1065,7 @@ test.each([
       };
       const tree = {
         code: 0,
-        stdout: [path, COMPARISON_SPEC, buttonFixture, accordionFixture].join('\0'),
+        stdout: [path, COMPARISON_SPEC, BUTTON_FIXTURE, ACCORDION_FIXTURE].join('\0'),
         stderr: '',
       };
       const overrides = {
@@ -1082,10 +1073,13 @@ test.each([
         [`ls-tree -r --name-only -z ${head}`]: tree,
         [`ls-tree -r --name-only -z ${baseline}`]: tree,
         ...fixtureBatch(baseline, {
-          [buttonFixture]: validFixture,
-          [accordionFixture]: validFixture,
+          [BUTTON_FIXTURE]: VALID_FIXTURE,
+          [ACCORDION_FIXTURE]: VALID_FIXTURE,
         }),
-        ...fixtureBatch(head, { [buttonFixture]: validFixture, [accordionFixture]: validFixture }),
+        ...fixtureBatch(head, {
+          [BUTTON_FIXTURE]: VALID_FIXTURE,
+          [ACCORDION_FIXTURE]: VALID_FIXTURE,
+        }),
       };
       const review = (witnesses: Record<string, string[]>, fields: object = {}) =>
         comparison.writeJson(comparison.output('comparison-review.json'), {
@@ -1334,13 +1328,15 @@ test.each([
     };
     const tree = (hasFixtureFile: boolean) => ({
       code: 0,
-      stdout: [COMPARISON_SPEC, buttonFixture, ...(hasFixtureFile ? [fixturePath] : [])].join('\0'),
+      stdout: [COMPARISON_SPEC, BUTTON_FIXTURE, ...(hasFixtureFile ? [fixturePath] : [])].join(
+        '\0',
+      ),
       stderr: '',
     });
     const fixtureSources = (hasFixture: boolean) => ({
-      [buttonFixture]: validFixture,
+      [BUTTON_FIXTURE]: VALID_FIXTURE,
       ...(hasFixture || !mixed
-        ? { [fixturePath]: hasFixture ? validFixture : "export const helper = 'Café';" }
+        ? { [fixturePath]: hasFixture ? VALID_FIXTURE : "export const helper = 'Café';" }
         : {}),
     });
     const overrides = {

@@ -43,15 +43,15 @@ export type ProductionManifest = {
 
 /** Build into a fresh staging directory; publication is a separate, atomic operation. */
 export type ProductionGraphOptions = {
-  mode?: "development" | "production";
+  mode?: "development" | "production" | undefined;
   projectDirectory: string;
   manifest: RouteManifest;
   stagingDirectory: string;
-  staticDirectory?: string;
-  basePath?: string;
-  transportModule?: string;
-  browserPlugins?: readonly Bun.BunPlugin[];
-  browserConditions?: readonly string[];
+  staticDirectory?: string | undefined;
+  basePath?: string | undefined;
+  transportModule?: string | undefined;
+  browserPlugins?: readonly Bun.BunPlugin[] | undefined;
+  browserConditions?: readonly string[] | undefined;
 };
 export type ProductionGraphResult = {
   manifest: ProductionManifest;

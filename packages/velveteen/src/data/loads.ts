@@ -49,10 +49,12 @@ export async function resolveBranch(
         entry.role === "error"
           ? data
           : (byNode.get(`${entry.node}:${entry.role}`) ?? {});
+      const entryNode =
+        entry.node === null ? undefined : registry.nodes[entry.node];
+      if (entry.node !== null && !entryNode)
+        throw new Error("Unknown render role");
       const module =
-        entry.node === null
-          ? undefined
-          : await registry.nodes[entry.node][entry.role]!();
+        entryNode === undefined ? undefined : await entryNode[entry.role]!();
       return { ...entry, data: entryData, component: module?.default };
     }),
   );
@@ -66,9 +68,9 @@ export async function runUniversalLoads(
     fetch: Fetch;
     signal: AbortSignal;
     previous?: ResolvedPage;
-    invalidation?: Invalidation;
-    setHeaders?: (headers: Record<string, string>) => void;
-    observeLoad?: LoadObserver;
+    invalidation?: Invalidation | undefined;
+    setHeaders?: ((headers: Record<string, string>) => void) | undefined;
+    observeLoad?: LoadObserver | undefined;
   },
 ): Promise<ResolvedPage> {
   assertRegistryPayload(payload, registry);
@@ -103,8 +105,10 @@ export async function runUniversalLoads(
     async (node, index): Promise<UniversalResult> => {
       await Promise.resolve();
       options.signal.throwIfAborted();
+      const registryNode = registry.nodes[node.node];
+      if (!registryNode) throw new Error("Unknown load node");
       const loader =
-        registry.nodes[node.node][
+        registryNode[
           node.role === "layout" ? "layoutUniversal" : "pageUniversal"
         ];
       const module = await loader?.();

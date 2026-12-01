@@ -73,11 +73,12 @@ export async function createServerAssetPlugin(
       basename(asset.path).startsWith(`${basename(source, extname(source))}-`),
     );
     const matches = named.length ? named : candidates;
-    if (matches.length !== 1)
+    const [match] = matches;
+    if (matches.length !== 1 || match === undefined)
       throw new Error(
         `${matches.length ? "Ambiguous" : "Missing"} browser asset correspondence for ${source}`,
       );
-    const output = matches[0].path;
+    const output = match.path;
     const outputRelative = relative(
       resolve(options.browserDirectory),
       resolve(output),

@@ -10,7 +10,7 @@ function contains(directory: string, file: string) {
 export function createBrowserBoundary(options: {
   projectDirectory: string;
   routesDirectory: string;
-  staticDirectory?: string;
+  staticDirectory?: string | undefined;
 }): Bun.BunPlugin {
   return {
     name: "velveteen-browser-boundary",

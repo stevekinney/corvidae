@@ -24,7 +24,7 @@
  * entry says it fails at) fails this specification, so remove it; an unlisted route that overflows
  * fails it too.
  */
-import type { APIRequestContext, Page } from '@playwright/test';
+import type { APIRequestContext, Locator, Page } from '@playwright/test';
 import { rm } from 'node:fs/promises';
 
 import { SEEDED_GOAL_RUN_IDENTIFIER } from '@lostgradient/plugin-demo';
@@ -319,21 +319,87 @@ async function untilQuiet(page: Page): Promise<void> {
 }
 
 /**
+ * The address a page last loaded, and the tab its outlet had selected when it opened, so `settle`
+ * moves a route it already loaded to the next width with a resize instead of loading it again.
+ */
+const loaded = new WeakMap<Page, { readonly address: string; tab: string | undefined }>();
+
+/**
+ * What reads its width only when it mounts. Cinder's resizable panels (the list and detail of
+ * `/chats`, `/reviews`, `/capabilities`, `/health/workers`, `/health/audit`, an agent's memory)
+ * keep the pane sizes they took at the width they opened at, so after a resize the panes are not
+ * the ones a fresh load lays out there (probed on every route and variant at 375 to 768 and 768 to
+ * 1280, 2026-11-30: the list pane stayed 274px where a load gives 280px, 530px where it gives
+ * 637px). A page showing one is loaded again at each width. Every other route measured the same
+ * resized as loaded.
+ */
+const READS_WIDTH_ON_MOUNT = '.cinder-resizable-panels';
+
+/** The name of the tab the outlet has selected, if it shows tabs. */
+async function selectedTab(page: Page): Promise<string | undefined> {
+  const selected = page.locator('main.weft-shell-outlet [role="tab"][aria-selected="true"]');
+  if ((await selected.count()) === 0) return undefined;
+  return ((await selected.first().textContent()) ?? '').trim();
+}
+
+/**
  * Opens `pattern`'s address at `width` and waits until the page holds its seeded content: the
  * frame is in the state the seed gives the route, the route's marker text is there, and the outlet
  * has stopped changing.
+ *
+ * With `resizeOpenPage`, which the width loops pass, a route already open in `page` is moved to
+ * `width` with a resize, then put back on the tab it opened on and scrolled to the top, so every
+ * width starts from the page as it opened. A page showing something that reads its width only
+ * when it mounts (`READS_WIDTH_ON_MOUNT`), or a route whose address changed, is loaded again. Without it the page is always loaded afresh.
  */
-async function settle(page: Page, pattern: string, width: number, height = HEIGHT): Promise<void> {
+async function settle(
+  page: Page,
+  pattern: string,
+  width: number,
+  { height = HEIGHT, resizeOpenPage = false }: { height?: number; resizeOpenPage?: boolean } = {},
+): Promise<void> {
+  const address = (addresses[pattern] ?? variantAddresses[pattern])!;
   await resizeAndSettle(page, { width, height });
-  await page.goto((addresses[pattern] ?? variantAddresses[pattern])!);
+  const opened = loaded.get(page);
+  const resized =
+    resizeOpenPage &&
+    opened?.address === address &&
+    (await page.locator(READS_WIDTH_ON_MOUNT).count()) === 0;
+  if (!resized) {
+    await page.goto(address);
+    loaded.set(page, { address, tab: undefined });
+  }
   const outlet = page.locator('main.weft-shell-outlet');
   await expect(outlet).toBeVisible();
   const frame = outlet.locator('[data-view]').first();
   await expect(frame).toHaveAttribute('data-state', EXPECTED_STATE[pattern] ?? 'ready');
+  const state = loaded.get(page)!;
+  // The width before left the page on the last tab it measured; the marker is on the first.
+  if (resized && state.tab !== undefined) {
+    const first = outlet.getByRole('tab', { name: state.tab, exact: true }).first();
+    if ((await first.count()) > 0 && (await first.getAttribute('aria-selected')) !== 'true') {
+      await first.click();
+      await expect(first).toHaveAttribute('aria-selected', 'true');
+    }
+  }
   const marker = MARKERS[pattern];
   if (marker !== undefined) await expect(outlet).toContainText(marker);
+  // Tabs a phone folds away are recorded at the first width that shows them, before any is chosen.
+  state.tab ??= await selectedTab(page);
+  if (resized) {
+    await page.evaluate(() => {
+      window.scrollTo(0, 0);
+      document.querySelector('main.weft-shell-outlet')?.scrollTo(0, 0);
+    });
+  }
   await reveal[pattern]?.(page);
   await untilQuiet(page);
+}
+
+/** Opens a disclosure unless it is already open, so a reveal holds after a resize too. */
+async function expand(disclosure: Locator): Promise<void> {
+  if ((await disclosure.getAttribute('aria-expanded')) !== 'true') await disclosure.click();
+  await expect(disclosure).toHaveAttribute('aria-expanded', 'true');
 }
 
 /** Types into a picker and chooses the option with that text, as a person does. */
@@ -350,7 +416,8 @@ async function choosePicker(page: Page, label: RegExp, option: string): Promise<
 
 /**
  * What a page needs done before it prints a seeded value: the storage page lists keys a page at a
- * time, so it searches for the long key's start and opens the key.
+ * time, so it searches for the long key's start and opens the key. `settle` runs a reveal again at
+ * each width of a page it resized, so each one leaves a page it already revealed as it is.
  */
 const reveal: Readonly<Record<string, (page: Page) => Promise<void>>> = {
   // A record table ends a long value with an ellipsis and keeps the whole of it in the title (row 16c).
@@ -373,9 +440,7 @@ const reveal: Readonly<Record<string, (page: Page) => Promise<void>>> = {
   },
   // The test delivery's line opens to the tries, each of which got no answer from the address.
   '/hooks/:hook': async (page) => {
-    const delivery = page.getByRole('button', { name: /^Test event/ }).first();
-    await delivery.click();
-    await expect(delivery).toHaveAttribute('aria-expanded', 'true');
+    await expand(page.getByRole('button', { name: /^Test event/ }).first());
     await expect(page.getByText('No answer').first()).toBeVisible();
   },
   '/hooks': async (page) => {
@@ -388,7 +453,7 @@ const reveal: Readonly<Record<string, (page: Page) => Promise<void>>> = {
   // The whole log is closed until asked for; open it so its lines are measured too.
   '/runs/:run (steps and logs)': async (page) => {
     const logs = page.locator('[data-section="logs"]');
-    await logs.getByRole('button', { name: /^Logs/ }).click();
+    await expand(logs.getByRole('button', { name: /^Logs/ }));
     await expect(logs.getByText('finished after the last step')).toBeVisible();
     await expect(logs.getByText(/vvvvvvvvvv/)).toBeVisible();
   },
@@ -399,7 +464,9 @@ const reveal: Readonly<Record<string, (page: Page) => Promise<void>>> = {
   },
   // The built-in chat asks for an agent, a message and whether to continue one chat.
   '/schedules/new (chat)': async (page) => {
-    await choosePicker(page, /^Workflow/, SCHEDULE_COPY.create.chat.label);
+    if (!(await page.getByTestId('new-schedule-chat-input').isVisible())) {
+      await choosePicker(page, /^Workflow/, SCHEDULE_COPY.create.chat.label);
+    }
     await expect(page.getByTestId('new-schedule-chat-input')).toBeVisible();
     await expect(
       page.getByRole('switch', { name: SCHEDULE_COPY.create.continueLabel }),
@@ -407,7 +474,9 @@ const reveal: Readonly<Record<string, (page: Page) => Promise<void>>> = {
   },
   // A code-defined workflow follows with its input (this host's declares none, so it is an optional JSON field), then When and the Name.
   '/schedules/new (workflow)': async (page) => {
-    await choosePicker(page, /^Workflow/, 'Order processing');
+    if (!(await page.getByTestId('new-schedule-input').isVisible())) {
+      await choosePicker(page, /^Workflow/, 'Order processing');
+    }
     await expect(page.getByTestId('new-schedule-input')).toBeVisible();
     await expect(page.getByLabel(/^Name/)).toHaveValue('Order processing');
   },
@@ -428,11 +497,15 @@ const reveal: Readonly<Record<string, (page: Page) => Promise<void>>> = {
   // "Starts with" is a prefix read, so the long key is listed as soon as its start is typed. The
   // table cuts it short with an ellipsis, and the pane beside it holds the whole key.
   '/health/storage': async (page) => {
-    await page.getByLabel(STORAGE_COPY.searchLabel).fill('responsive-');
-    const key = page.locator(`tr[data-cinder-row-id="${LONG_STORAGE_KEY}"]`);
-    await expect(key).toBeVisible();
-    await key.click();
-    await expect(page.getByTestId('storage-key-name')).toContainText(LONG_STORAGE_KEY);
+    const name = page.getByTestId('storage-key-name');
+    const shown = (await name.isVisible()) ? await name.textContent() : null;
+    if (!shown?.includes(LONG_STORAGE_KEY)) {
+      await page.getByLabel(STORAGE_COPY.searchLabel).fill('responsive-');
+      const key = page.locator(`tr[data-cinder-row-id="${LONG_STORAGE_KEY}"]`);
+      await expect(key).toBeVisible();
+      await key.click();
+    }
+    await expect(name).toContainText(LONG_STORAGE_KEY);
   },
 };
 
@@ -441,7 +514,7 @@ const reveal: Readonly<Record<string, (page: Page) => Promise<void>>> = {
  * (and each tab a tab reveals), one at a time. A finding names the tab it was found on.
  */
 async function problemsAt(page: Page, pattern: string, width: number): Promise<string[]> {
-  await settle(page, pattern, width);
+  await settle(page, pattern, width, { resizeOpenPage: true });
   const state = CAPTURE_STATE[pattern] ?? EXPECTED_STATE[pattern] ?? 'ready';
   await captureForDesignReview(page, { route: pattern, state, source: 'responsive.spec.ts' });
   const findings = problemsOf(await overflowOf(page));
@@ -772,7 +845,7 @@ test('/agents/:agent/hooks keeps the last switch reachable above the phone tabs 
   page,
 }) => {
   const route = '/agents/:agent/hooks';
-  await settle(page, route, 320, 640);
+  await settle(page, route, 320, { height: 640 });
   const outlet = page.locator('main.weft-shell-outlet');
   const tabBar = page.getByRole('navigation', { name: 'Main tabs', exact: true });
   const toggle = page.getByTestId('agent-hooks').getByRole('switch').last();

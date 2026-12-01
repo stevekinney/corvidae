@@ -5,7 +5,7 @@ export type ServerCookie = {
   value: string;
   domain?: string;
   path?: string;
-  expires?: Date;
+  expires?: Date | undefined;
   maxAge?: number;
   httpOnly?: boolean;
   secure?: boolean;
@@ -226,7 +226,7 @@ export function serializeCookie(cookie: ServerCookie) {
   if (cookie.partitioned) attributes.push("Partitioned");
   if (cookie.sameSite)
     attributes.push(
-      `SameSite=${cookie.sameSite[0].toUpperCase()}${cookie.sameSite.slice(1)}`,
+      `SameSite=${cookie.sameSite.charAt(0).toUpperCase()}${cookie.sameSite.slice(1)}`,
     );
   return attributes.join("; ");
 }
