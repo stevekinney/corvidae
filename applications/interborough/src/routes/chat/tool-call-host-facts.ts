@@ -156,7 +156,7 @@ export function withoutNamedFacts(argumentsValue: unknown, factsAreNamed: boolea
 const IDENTIFIER_PATTERN = /^[0-9a-f]{8}(-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?$/i;
 
 /** What a call acted on, in words a person reads: its key input, unless that is an identifier. */
-export function humanSubject(entry: ToolCallEntry | undefined): string | undefined {
+function humanSubject(entry: ToolCallEntry | undefined): string | undefined {
   if (entry === undefined) return undefined;
   const input = entry.input?.trim();
   if (input !== undefined && input !== '' && !IDENTIFIER_PATTERN.test(input)) return input;
