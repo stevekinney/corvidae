@@ -43,7 +43,9 @@ test('record the existing Schedule Workflow picker with no code face', async ({ 
   await expect(picker).toHaveAttribute('aria-expanded', 'true');
   const target = await picker.getAttribute('aria-controls');
   if (!target) throw new Error('Workflow picker has no associated panel.');
-  const panel = page.locator(`[id=${JSON.stringify(target)}]`);
+  const list = page.locator(`[id=${JSON.stringify(target)}]`);
+  await expect(list).toHaveAttribute('role', 'listbox');
+  const panel = page.locator('.cinder-combobox__panel').filter({ has: list });
   await expect(panel).toBeVisible();
   const option = panel.getByRole('option').first();
   await expect(option).toBeVisible();
@@ -59,11 +61,11 @@ test('record the existing Schedule Workflow picker with no code face', async ({ 
       optionHeight: firstOption.getBoundingClientRect().height,
     };
   });
+  console.log('COR-2805 closed Schedule picker ' + JSON.stringify(closed));
+  console.log('COR-2805 open Schedule picker ' + JSON.stringify(open));
   expect(open.docked).toBe('docked');
   await info.attach('open Schedule Workflow picker', {
     body: await page.screenshot({ animations: 'disabled' }),
     contentType: 'image/png',
   });
-  console.log('COR-2805 closed Schedule picker ' + JSON.stringify(closed));
-  console.log('COR-2805 open Schedule picker ' + JSON.stringify(open));
 });
