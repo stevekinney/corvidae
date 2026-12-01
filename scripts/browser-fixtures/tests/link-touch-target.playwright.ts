@@ -50,6 +50,93 @@ for (const width of [320, 375, 768, 1280]) {
       deviceScaleFactor: 1,
     });
 
+    if (width === 1280) {
+      test('reaches the inline documentation link without shifting the paragraph', async ({
+        page,
+      }, testInfo) => {
+        await page.goto(fixtureRoute('link'));
+        const link = page.getByRole('link', { name: 'documentation', exact: true });
+        await expect(link).toHaveAttribute('href', '/docs');
+        await page.evaluate(() => document.fonts.ready.then(() => undefined));
+        await link.scrollIntoViewIfNeeded();
+
+        const measurement = await link.evaluate((element) => {
+          const paragraph = element.closest('p');
+          if (!paragraph) throw new Error('Expected a link in a paragraph');
+          const rectangle = ({ x, y, width, height }: DOMRect) => ({ x, y, width, height });
+          const range = document.createRange();
+          const walker = document.createTreeWalker(paragraph, NodeFilter.SHOW_TEXT);
+          const textFragments = [];
+          while (walker.nextNode()) {
+            range.selectNodeContents(walker.currentNode);
+            textFragments.push(...Array.from(range.getClientRects(), rectangle));
+          }
+
+          const linkRectangle = rectangle(element.getBoundingClientRect());
+          const center = {
+            x: linkRectangle.x + linkRectangle.width / 2,
+            y: linkRectangle.y + linkRectangle.height / 2,
+          };
+          const hits = [-12, 0, 12].map((offset) => ({
+            offset,
+            hitsLink: element.contains(document.elementFromPoint(center.x, center.y + offset)),
+          }));
+          return {
+            viewport: { width: innerWidth, height: innerHeight, devicePixelRatio },
+            finePointer: matchMedia('(pointer: fine)').matches,
+            coarsePointer: matchMedia('(any-pointer: coarse)').matches,
+            text: paragraph.textContent,
+            paragraphFont: getComputedStyle(paragraph).font,
+            linkFont: getComputedStyle(element).font,
+            paragraphRectangle: rectangle(paragraph.getBoundingClientRect()),
+            textFragments: textFragments.filter(({ width, height }) => width > 0 && height > 0),
+            linkRectangle,
+            center,
+            hits,
+          };
+        });
+        await testInfo.attach('inline-link-measurement', {
+          body: JSON.stringify(measurement, null, 2),
+          contentType: 'application/json',
+        });
+        await testInfo.attach('inline-link-paragraph', {
+          body: await page.locator('p').filter({ has: link }).screenshot(),
+          contentType: 'image/png',
+        });
+
+        expect(measurement.viewport).toEqual({ width: 1280, height: 800, devicePixelRatio: 1 });
+        expect(measurement.finePointer).toBe(true);
+        expect(measurement.coarsePointer).toBe(false);
+        // Exact unchanged product 4949405669b8… in the same Linux Chromium witness.
+        expect(measurement.text).toBe(
+          'Read the documentation for more details, or visit the official site.',
+        );
+        const historical = [
+          [24, 24, 1232, 21],
+          [24, 26, 59.28125, 17],
+          [83.28125, 26, 90.859375, 17],
+          [174.140625, 26, 178.09375, 17],
+          [352.234375, 26, 67.09375, 17],
+          [419.328125, 26, 4.203125, 17],
+        ];
+        const actual = [measurement.paragraphRectangle, ...measurement.textFragments];
+        expect(actual).toHaveLength(historical.length);
+        for (const [index, expected] of historical.entries()) {
+          const { x, y, width, height } = actual[index]!;
+          for (const [coordinate, value] of [x, y, width, height].entries()) {
+            expect(Math.abs(value - expected[coordinate]!)).toBeLessThanOrEqual(0.5);
+          }
+        }
+        expect(measurement.hits).toEqual(
+          [-12, 0, 12].map((offset) => ({ offset, hitsLink: true })),
+        );
+        await Promise.all([
+          page.waitForURL('**/docs', { waitUntil: 'commit' }),
+          page.mouse.click(measurement.center.x, measurement.center.y + 12),
+        ]);
+      });
+    }
+
     if (width !== 768) {
       test('expands the opted-in link without moving its line', async ({ page }) => {
         await page.goto(`${fixtureRoute('link')}&touchTarget=1`);
