@@ -291,7 +291,7 @@ export class OAuthStore {
       const bytes = await this.storage.get(key('grant-use', grantId));
       if (!bytes) return null;
       const lastUsedAt = (JSON.parse(decoder.decode(bytes)) as { lastUsedAt?: unknown }).lastUsedAt;
-      return typeof lastUsedAt === 'number' ? lastUsedAt : null;
+      return Number.isFinite(lastUsedAt) ? (lastUsedAt as number) : null;
     } catch {
       return null;
     }
@@ -300,23 +300,28 @@ export class OAuthStore {
   /**
    * Records that a grant's access token was accepted at `now`, under its own key so the grant
    * record never changes. Writes at most once per `windowMs` per grant, skips an inactive grant,
-   * and returns whether it wrote.
+   * and returns whether it wrote. The write is conditioned on the grant record too, so a
+   * revocation that lands between the read and the write leaves no record behind it.
    */
   async recordGrantUse(id: string, now: number, windowMs: number): Promise<boolean> {
-    const grantBytes = await this.storage.get(key('grant', id));
-    if (!grantBytes || !(JSON.parse(decoder.decode(grantBytes)) as StoredGrant).active)
-      return false;
+    const grantKey = key('grant', id);
     const useKey = key('grant-use', id);
     for (;;) {
+      const grantBytes = await this.storage.get(grantKey);
+      if (!grantBytes || !(JSON.parse(decoder.decode(grantBytes)) as StoredGrant).active)
+        return false;
       const value = await this.storage.get(useKey);
       const previous = value
         ? (JSON.parse(decoder.decode(value)) as { lastUsedAt?: unknown }).lastUsedAt
         : null;
-      if (typeof previous === 'number' && now - previous < windowMs) return false;
+      if (Number.isFinite(previous) && now - (previous as number) < windowMs) return false;
       if (
         await storageConditionalBatch(
           this.storage,
-          [{ key: useKey, expectedValue: value }],
+          [
+            { key: grantKey, expectedValue: grantBytes },
+            { key: useKey, expectedValue: value },
+          ],
           [{ type: 'put', key: useKey, value: encode({ lastUsedAt: now }) }],
         )
       )
