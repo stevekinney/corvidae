@@ -203,7 +203,12 @@ describe('every Playwright container job', () => {
       expect(install).toBeGreaterThan(-1);
       // Every package an `apt-get install` names before that point, however the steps split it.
       const installed = new Set(
-        [...text.slice(0, install).replaceAll('\\\n', ' ').matchAll(/apt-get install([^\n]*)/gu)]
+        [
+          ...text
+            .slice(0, install)
+            .replaceAll('\\\n', ' ')
+            .matchAll(/apt-get install([^\n]*)/gu),
+        ]
           .flatMap((match) => (match[1] ?? '').split(/\s+/u))
           .filter((word) => word !== '' && !word.startsWith('-')),
       );
