@@ -35,7 +35,11 @@ import { ciEvidenceRequestKey, type CiEvidenceProvider } from './ci-evidence.ts'
 import { batchVerificationPlanDigest } from './delivery-completion.ts';
 import type { LoadedDeliveryVerification } from './delivery-verification.ts';
 import { designStagingPath, designVerdictPath, failingVerdictRows } from './design-verdict.ts';
-import { landingComparisonProblem } from './landing-comparison.ts';
+import {
+  carriedComparisonProblem,
+  carryReceiptSuffix,
+  landingComparisonProblem,
+} from './landing-comparison.ts';
 import {
   changedPaths,
   interfacePaths,
@@ -402,39 +406,72 @@ export async function validateLandingEvidence(
   const interfaces = interfacePaths(plan.changed);
   if (interfaces.length > 0) {
     const { stateDirectory } = verification.state;
-    const path = designVerdictPath(stateDirectory, request.revision);
-    const staging = designStagingPath(stateDirectory, request.revision);
-    const comparisonPath = path.replace(/\.verdicts$/, '.comparison.json');
     const read = dependencies.readVerdicts ?? ((file: string) => readFileSync(file, 'utf8'));
-    const comparison = readComparison(comparisonPath, staging, read);
+    const readBytes: (file: string) => Buffer | undefined =
+      dependencies.readVerdicts === undefined
+        ? (file) => {
+            try {
+              return readFileSync(file);
+            } catch (error) {
+              if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+              return undefined;
+            }
+          }
+        : (file) => {
+            const contents = read(file);
+            return contents === undefined ? undefined : Buffer.from(contents);
+          };
+    // The evidence a head carries is its own, unless a carry receipt names an approved predecessor
+    // with the same capture inputs; that head's archived evidence is then verified, unmodified.
+    let evidenceHead = request.revision;
+    let evidenceInterfaces = interfaces;
+    const evidenceFiles = (head: string) => {
+      const verdictsPath = designVerdictPath(stateDirectory, head);
+      return {
+        path: verdictsPath,
+        staging: designStagingPath(stateDirectory, head),
+        comparisonPath: verdictsPath.replace(/\.verdicts$/, '.comparison.json'),
+      };
+    };
+    let { path, staging, comparisonPath } = evidenceFiles(evidenceHead);
+    let comparison = readComparison(comparisonPath, staging, read);
     if (comparison.problem !== undefined) return comparison.problem;
-    if (comparison.text === undefined)
-      return `${interfaces[0]} is an interface path and requires ${comparisonPath}`;
+    if (comparison.text === undefined) {
+      const carry = readBytes(`${path.replace(/\.verdicts$/, '')}.${carryReceiptSuffix}`)?.toString(
+        'utf8',
+      );
+      if (carry === undefined)
+        return `${interfaces[0]} is an interface path and requires ${comparisonPath}`;
+      const carried = carriedComparisonProblem(carry, {
+        successor: request.revision,
+        worktree: request.worktree,
+        runner,
+        pathPrefix: (head) => evidenceFiles(head).path.replace(/\.verdicts$/, ''),
+        read: readBytes,
+      });
+      if ('problem' in carried) return carried.problem;
+      evidenceHead = carried.approvedHead;
+      ({ path, staging, comparisonPath } = evidenceFiles(evidenceHead));
+      const approvedChanges = changedPaths(runner, request.worktree, request.base, evidenceHead);
+      if (typeof approvedChanges === 'string') return approvedChanges;
+      evidenceInterfaces = interfacePaths(landingPlan(approvedChanges).changed);
+      comparison = readComparison(comparisonPath, staging, read);
+      if (comparison.problem !== undefined) return comparison.problem;
+      if (comparison.text === undefined)
+        return `the approved head ${evidenceHead} requires ${comparisonPath}`;
+    }
     const integrationBase = route.incomingBase ?? request.base;
     if (!/^[0-9a-f]{40}$/.test(integrationBase))
       return 'the design comparison requires the integration base SHA';
     const problem = landingComparisonProblem(comparison.text, {
-      head: request.revision,
+      head: evidenceHead,
       base: integrationBase,
       worktree: request.worktree,
       pathPrefix: path.replace(/\.verdicts$/, ''),
-      interfacePaths: interfaces,
+      interfacePaths: evidenceInterfaces,
       isInterfacePath,
       runner,
-      read:
-        dependencies.readVerdicts === undefined
-          ? (file) => {
-              try {
-                return readFileSync(file);
-              } catch (error) {
-                if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
-                return undefined;
-              }
-            }
-          : (file) => {
-              const contents = read(file);
-              return contents === undefined ? undefined : Buffer.from(contents);
-            },
+      read: readBytes,
     });
     if (problem !== undefined) return problem;
     let text: string | undefined;

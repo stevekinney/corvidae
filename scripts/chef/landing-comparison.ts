@@ -1,4 +1,11 @@
 // Validate the coordinator's copied visual evidence without executing candidate code.
+//
+// A comparison binds to the exact head that was captured. A successor commit that only edits unit
+// tests has the same capture inputs, so `carry` records a receipt that names both commits and what
+// was checked, and the verifier then holds the approved head's own evidence to its existing checks.
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+
 import { z } from 'zod';
 
 import {
@@ -17,12 +24,20 @@ import {
 import {
   comparisonDigest,
   comparisonRecord,
+  designVerdictPath,
   diffReport,
   readComparisonSourceBytes,
   sourcesPass,
 } from './design-verdict.ts';
 import { fixtureComparisonProblem } from './landing-fixture-comparison.ts';
-import type { Runner } from './process-runner.ts';
+import {
+  defaultRunner,
+  emitResult,
+  parseOptions,
+  requireOption,
+  UsageError,
+  type Runner,
+} from './process-runner.ts';
 import { computeVisualEvidencePlan } from './verification-plan.ts';
 
 const captureModes = ['showcase', 'stress', 'both'] as const;
@@ -292,5 +307,227 @@ export function landingComparisonProblem(
     return fixtureComparisonProblem(fixtureReport, context);
   } catch (error) {
     return `design comparison evidence could not be read: ${error instanceof Error ? error.message : String(error)}`;
+  }
+}
+
+/** What a changed path is to the visual capture: only a unit test leaves the capture's inputs alone. */
+export type CaptureInputClass =
+  | 'unit-test'
+  | 'capture-spec'
+  | 'playwright-setup'
+  | 'fixture'
+  | 'build-config'
+  | 'lockfile'
+  | 'verifier-policy'
+  | 'runtime-source'
+  | 'unclassified';
+
+const verifierPolicy =
+  /^(?:scripts\/chef\/|\.agents\/skills\/(?:chef|design-review)\/|applications\/interborough\/scripts\/design-review-|\.github\/workflows\/design-review-)/;
+const dependencyManifest = /(?:^|\/)(?:bun\.lock|bun\.lockb|package\.json)$/;
+const captureSpecPath = /^applications\/interborough\/tests\/(?:e2e|panels)\/.*\.spec\.ts$/;
+const playwrightSetup =
+  /^applications\/interborough\/tests\/(?:e2e|panels)\/|(?:^|\/)playwright[\w.-]*\.(?:config\.)?[cm]?[jt]s$/;
+const fixturePath = /(?:^|\/)(?:fixtures?|__fixtures__)\/|-fixtures?\.[cm]?[jt]s$/;
+const buildConfiguration =
+  /(?:^|\/)(?:tsconfig[\w.-]*\.json|svelte\.config\.[cm]?[jt]s|bunfig[\w.-]*\.toml|turbo\.json|[\w-]+\.config\.[cm]?[jt]s)$|^(?:configuration|\.github)\//;
+const unitTestPath = /\.test\.[cm]?[jt]s$/;
+const runtimeSource = /^(?:applications|components|packages|plugins)\/[^/]+\/(?:src|scripts)\//;
+
+/**
+ * Classify one changed path by the capture input it could alter. The rules run most specific first
+ * and every path no rule names is `unclassified`, so a new kind of input fails closed.
+ */
+export function classifyCaptureInput(path: string): CaptureInputClass {
+  if (verifierPolicy.test(path)) return 'verifier-policy';
+  if (dependencyManifest.test(path)) return 'lockfile';
+  if (captureSpecPath.test(path)) return 'capture-spec';
+  if (playwrightSetup.test(path)) return 'playwright-setup';
+  if (fixturePath.test(path)) return 'fixture';
+  if (buildConfiguration.test(path)) return 'build-config';
+  if (unitTestPath.test(path)) return 'unit-test';
+  return runtimeSource.test(path) ? 'runtime-source' : 'unclassified';
+}
+
+const commitSha = z.string().regex(/^[0-9a-f]{40}$/);
+const digestText = z.string().regex(/^[0-9a-f]{64}$/);
+
+/** The receipt that carries an approved comparison to a successor commit: it records, never rewrites. */
+const carryReceipt = z.strictObject({
+  schema: z.literal(1),
+  approvedHead: commitSha,
+  successorHead: commitSha,
+  equivalence: z.literal('unit-tests-only'),
+  checked: z.array(z.strictObject({ path: z.string().min(1), class: z.literal('unit-test') })),
+  approvedBy: z.string().trim().min(1),
+  comparisonDigest: digestText,
+  verdictsDigest: digestText,
+});
+
+export const carryReceiptSuffix = 'comparison-carry.json';
+
+interface CarryObservation {
+  problem?: string;
+  checked: { path: string; class: 'unit-test' }[];
+}
+
+/**
+ * Whether `successor` provably has the capture inputs of `approved`: it descends from it and every
+ * path between them is a unit test. The tree diff is the evidence, read from Git's own objects.
+ */
+export function carryEquivalence(
+  runner: Runner,
+  worktree: string,
+  approved: string,
+  successor: string,
+): CarryObservation {
+  const git = (...args: string[]) => runner(['git', ...args], { cwd: worktree });
+  if (git('merge-base', '--is-ancestor', approved, successor).code !== 0)
+    return {
+      checked: [],
+      problem: `${successor} does not descend from the approved head ${approved}`,
+    };
+  const diff = git('diff', '--name-only', '-z', '--no-renames', approved, successor);
+  if (diff.code !== 0)
+    return {
+      checked: [],
+      problem: `the paths between ${approved} and ${successor} could not be read`,
+    };
+  const paths = diff.stdout.split('\0').filter(Boolean).toSorted();
+  const outside = paths
+    .map((path) => ({ path, class: classifyCaptureInput(path) }))
+    .filter((entry) => entry.class !== 'unit-test');
+  if (outside.length > 0)
+    return {
+      checked: [],
+      problem: `${successor} changes capture inputs that need new captures: ${outside
+        .slice(0, 5)
+        .map((entry) => `${entry.path} (${entry.class})`)
+        .join(', ')}`,
+    };
+  return { checked: paths.map((path) => ({ path, class: 'unit-test' as const })) };
+}
+
+/**
+ * Verify a carry receipt for `successor`: the commits are the receipt's, the equivalence holds
+ * again from Git, and the approved head's recorded comparison and verdicts are the exact bytes the
+ * receipt bound. It names the head whose archived evidence the caller must then verify unmodified.
+ */
+export function carriedComparisonProblem(
+  text: string,
+  context: {
+    successor: string;
+    worktree: string;
+    runner: Runner;
+    /** The state-directory path prefix of a head's evidence (`<state>/design-verdicts/<head>`). */
+    pathPrefix: (head: string) => string;
+    read: (path: string) => Uint8Array | undefined;
+  },
+): { problem: string } | { approvedHead: string } {
+  let parsed: ReturnType<typeof carryReceipt.safeParse>;
+  try {
+    parsed = carryReceipt.safeParse(JSON.parse(text));
+  } catch {
+    return { problem: 'invalid design comparison carry receipt' };
+  }
+  if (!parsed.success)
+    return {
+      problem: `invalid design comparison carry receipt: ${parsed.error.issues.map((issue) => issue.path.join('.')).join(', ')}`,
+    };
+  const receipt = parsed.data;
+  if (receipt.successorHead !== context.successor)
+    return { problem: 'the design comparison carry receipt names another successor commit' };
+  const observed = carryEquivalence(
+    context.runner,
+    context.worktree,
+    receipt.approvedHead,
+    context.successor,
+  );
+  if (observed.problem !== undefined) return { problem: observed.problem };
+  if (JSON.stringify(observed.checked) !== JSON.stringify(receipt.checked))
+    return { problem: 'the design comparison carry receipt does not match the commits it names' };
+  const prefix = context.pathPrefix(receipt.approvedHead);
+  const comparison = context.read(`${prefix}.comparison.json`);
+  const verdicts = context.read(`${prefix}.verdicts`);
+  if (comparison === undefined || comparisonDigest(comparison) !== receipt.comparisonDigest)
+    return { problem: 'the approved comparison is missing or differs from the carry receipt' };
+  if (verdicts === undefined || comparisonDigest(verdicts) !== receipt.verdictsDigest)
+    return { problem: 'the approved verdicts are missing or differ from the carry receipt' };
+  return { approvedHead: receipt.approvedHead };
+}
+
+/** Record the carry receipt for a successor after checking the equivalence it will be held to. */
+export function recordCarry(options: {
+  approved: string;
+  successor: string;
+  approvedBy: string;
+  stateDirectory: string;
+  worktree: string;
+  runner?: Runner;
+}): { code: number; output: string } {
+  const prefix = (head: string) =>
+    designVerdictPath(options.stateDirectory, head).replace(/\.verdicts$/, '');
+  const observed = carryEquivalence(
+    options.runner ?? defaultRunner,
+    options.worktree,
+    options.approved,
+    options.successor,
+  );
+  if (observed.problem !== undefined) return { code: 1, output: `refused: ${observed.problem}` };
+  try {
+    const comparison = readFileSync(`${prefix(options.approved)}.comparison.json`);
+    const verdicts = readFileSync(`${prefix(options.approved)}.verdicts`);
+    const receipt = carryReceipt.parse({
+      schema: 1,
+      approvedHead: options.approved,
+      successorHead: options.successor,
+      equivalence: 'unit-tests-only',
+      checked: observed.checked,
+      approvedBy: options.approvedBy,
+      comparisonDigest: comparisonDigest(comparison),
+      verdictsDigest: comparisonDigest(verdicts),
+    });
+    const destination = `${prefix(options.successor)}.${carryReceiptSuffix}`;
+    mkdirSync(dirname(destination), { recursive: true });
+    // The approved head's hosted evidence stays exactly as recorded; only this receipt is new.
+    writeFileSync(destination, `${JSON.stringify(receipt, null, 2)}\n`, { flag: 'wx' });
+    return { code: 0, output: `recorded ${destination}` };
+  } catch (error) {
+    return {
+      code: 1,
+      output: `refused: ${error instanceof Error ? error.message : String(error)}`,
+    };
+  }
+}
+
+if (import.meta.main) {
+  // Usage: landing-comparison.ts carry --from <approved sha> --head <successor sha>
+  //   --approved-by <name> --state-directory <dir> [--worktree <dir>]
+  try {
+    const argv = Bun.argv.slice(2);
+    const parsed = parseOptions(argv, {
+      values: ['from', 'head', 'approved-by', 'state-directory', 'worktree'],
+    });
+    if (parsed.positionals[0] !== 'carry' || parsed.positionals.length !== 1)
+      throw new UsageError(
+        'Usage: landing-comparison.ts carry --from <approved sha> --head <successor sha> --approved-by <name> --state-directory <dir> [--worktree <dir>]',
+      );
+    const from = requireOption(parsed, 'from');
+    const head = requireOption(parsed, 'head');
+    if (!/^[0-9a-f]{40}$/.test(from) || !/^[0-9a-f]{40}$/.test(head))
+      throw new UsageError('--from and --head must be full commit SHAs.');
+    const result = recordCarry({
+      approved: from,
+      successor: head,
+      approvedBy: requireOption(parsed, 'approved-by'),
+      stateDirectory: resolve(requireOption(parsed, 'state-directory')),
+      worktree: resolve(parsed.values['worktree'] ?? process.cwd()),
+    });
+    emitResult(argv, result);
+    process.exitCode = result.code;
+  } catch (error) {
+    if (!(error instanceof UsageError)) throw error;
+    process.stderr.write(`${error.message}\n`);
+    process.exitCode = 2;
   }
 }
