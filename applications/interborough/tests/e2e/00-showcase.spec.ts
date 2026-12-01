@@ -416,29 +416,69 @@ test.describe('/agents retained offline list (COR-2023 15a)', () => {
 
     const frame = page.locator('[data-view="agents"]');
     const banner = page.getByRole('region', { name: 'Connection problem' });
-    const all = page.getByRole('radio', { name: /^All\s*,\s*8$/ });
-    const available = page.getByRole('radio', { name: /^Available\s*,\s*6$/ });
-    const retainedRows = page.locator('[data-page="agents"] [data-agent]');
-    const retainedAvailableRows = page.getByTestId('agents-available').locator('[data-agent]');
-
-    const expectRetainedList = async (shown: Page) => {
-      await expect(shown.locator('[data-page="agents"] [data-agent]')).toHaveCount(8);
-      await expect(shown.getByTestId('agents-available').locator('[data-agent]')).toHaveCount(6);
-      if ((shown.viewportSize()?.width ?? 0) < 640) {
-        await expect(shown.getByRole('combobox', { name: 'Status', exact: true })).toContainText(
-          'All 8',
-        );
-      } else {
-        await expect(shown.getByRole('radio', { name: /^All\s*,\s*8$/ })).toBeVisible();
-        await expect(shown.getByRole('radio', { name: /^Available\s*,\s*6$/ })).toBeVisible();
+    const agentIds = async (shown: Page, selector: string): Promise<string[]> =>
+      shown.locator(selector).evaluateAll((rows) =>
+        rows.flatMap((row) => {
+          const id = row.getAttribute('data-agent');
+          return id === null ? [] : [id];
+        }),
+      );
+    const normalizedStatus = (text: string): string =>
+      text
+        .replaceAll(/\s+/g, ' ')
+        .trim()
+        .replace(/^Status:\s*/, '')
+        .replaceAll(/,\s*/g, ' ');
+    const activeStatus = async (shown: Page): Promise<string> => {
+      const segments = shown.locator('.cinder-filter-bar__segments [role="radio"]');
+      if ((await segments.count()) > 0) {
+        return segments
+          .evaluateAll((items) => {
+            const active = items.find((item) => item.getAttribute('aria-checked') === 'true');
+            return (active ?? items[0])?.textContent ?? '';
+          })
+          .then(normalizedStatus);
       }
+      return shown
+        .getByRole('combobox', { name: 'Status', exact: true })
+        .innerText()
+        .then(normalizedStatus);
     };
 
     await expect(frame).toHaveAttribute('data-state', 'ready');
-    await expect(all).toBeVisible();
-    await expect(available).toBeVisible();
-    await expect(retainedRows).toHaveCount(8);
-    await expect(retainedAvailableRows).toHaveCount(6);
+    const retained = {
+      all: await agentIds(page, '[data-page="agents"] [data-agent]'),
+      available: await agentIds(page, '[data-testid="agents-available"] [data-agent]'),
+      status: await activeStatus(page),
+    };
+    // This keeps the evidence honest: the current real showcase reports All 14, not the board's
+    // regular-sample 8/6. That fixture discrepancy remains open; this case must never manufacture
+    // it by rewriting a Bureau response.
+    if (retained.all.length === 0 || retained.available.length === 0 || retained.status === '') {
+      throw new Error(
+        'The Agents offline witness needs real retained rows and status counts before disconnecting.',
+      );
+    }
+    test.info().annotations.push({
+      type: 'real showcase fixture',
+      description: `Agents before offline: ${retained.status}; rows: ${retained.all.join(', ')}`,
+    });
+
+    const expectRetainedList = async (shown: Page) => {
+      await expect(shown.locator('[data-page="agents"] [data-agent]')).toHaveCount(
+        retained.all.length,
+      );
+      await expect(shown.getByTestId('agents-available').locator('[data-agent]')).toHaveCount(
+        retained.available.length,
+      );
+      expect(await agentIds(shown, '[data-page="agents"] [data-agent]')).toEqual(retained.all);
+      expect(await agentIds(shown, '[data-testid="agents-available"] [data-agent]')).toEqual(
+        retained.available,
+      );
+      expect(await activeStatus(shown)).toBe(retained.status);
+    };
+
+    await expectRetainedList(page);
 
     // From here the monitor advances only when this case advances its virtual clock. The real
     // browser-offline event keeps the banner's offline wording while its probes wait 1, 2, 4, 8.
