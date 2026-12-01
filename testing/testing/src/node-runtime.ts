@@ -87,7 +87,11 @@ function isWorkspacePackage(specifier: string): boolean {
   );
 }
 
-async function bundledFiles(
+/**
+ * Bundle TypeScript entrypoints, with their workspace imports, into `.mjs` files Node can run.
+ * npm packages stay external. The caller removes `directory` when it is done.
+ */
+export async function bundleForNode(
   files: readonly string[],
 ): Promise<{ directory: string; files: string[] }> {
   // Keep the temporary entrypoints below the caller's checkout so Node can resolve the external
@@ -141,7 +145,7 @@ export async function runNodeTests(
   const shimRequested = options.shim === true;
   const binary = await resolveNativeNode();
   const version = await nodeVersion(binary);
-  const bundle = bundleRequested ? await bundledFiles(selectedFiles) : undefined;
+  const bundle = bundleRequested ? await bundleForNode(selectedFiles) : undefined;
   try {
     const command = [binary, ...nodeArguments];
     if (shimRequested)
