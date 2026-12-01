@@ -38,6 +38,7 @@
  */
 
 import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test } from '@playwright/test';
 import {
   assertRingUnclipped,
@@ -48,6 +49,75 @@ import {
 } from './tabs-focus-ring-helpers.ts';
 
 const TABS_ROUTE = fixtureRoute('tabs');
+const FLEX_HEADER_ROUTE = `${TABS_ROUTE}&flex-header=1`;
+
+test.describe('Tabs in a flex header (COR-2858)', () => {
+  test('shows every trigger beside the fixed-width sibling at 1280px', async ({ page }) => {
+    await resizeAndSettle(page, { width: 1280, height: 800 });
+    await page.goto(FLEX_HEADER_ROUTE);
+    const header = page.getByRole('banner');
+    const list = header.getByRole('tablist', { name: 'Header workflow stages' });
+    const sibling = header.getByText('Signed in as', { exact: true });
+
+    await expect(header).toHaveCSS('inline-size', '768px');
+    await expect(sibling).toHaveCSS('inline-size', '192px');
+    await expect(sibling).toBeInViewport({ ratio: 1 });
+    // The hosted main control measured a 0px clientWidth and 358px scrollWidth.
+    expect(await list.evaluate((element) => element.clientWidth)).toBeGreaterThan(0);
+    for (const name of ['Design review', 'Build status', 'Review queue', 'Ship']) {
+      // Intersection includes the scrollport's clip, so this checks the whole trigger box.
+      await expect(list.getByRole('tab', { name, exact: true })).toBeInViewport({ ratio: 1 });
+    }
+  });
+
+  test('scrolls the list to show the last trigger beside the sibling at 320px', async ({
+    page,
+  }) => {
+    await resizeAndSettle(page, { width: 320, height: 800 });
+    await page.goto(FLEX_HEADER_ROUTE);
+    const header = page.getByRole('banner');
+    const list = header.getByRole('tablist', { name: 'Header workflow stages' });
+    const sibling = header.getByText('Signed in as', { exact: true });
+    const ship = list.getByRole('tab', { name: 'Ship', exact: true });
+
+    await expect(header).toHaveCSS('inline-size', '304px');
+    await expect(sibling).toHaveCSS('inline-size', '192px');
+    const { clientWidth, scrollWidth } = await list.evaluate((element) => ({
+      clientWidth: element.clientWidth,
+      scrollWidth: element.scrollWidth,
+    }));
+    expect(clientWidth).toBeGreaterThan(0);
+    expect(scrollWidth).toBeGreaterThan(clientWidth);
+
+    await list.evaluate((element) =>
+      element.scrollTo({ left: element.scrollWidth, behavior: 'instant' }),
+    );
+    expect(await list.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
+    await expect(ship).toBeInViewport({ ratio: 1 });
+    await expect(sibling).toBeInViewport({ ratio: 1 });
+    const pageOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(pageOverflow).toBe(0);
+  });
+
+  test('default overflow collapse switches to a select and restores the tabs when they fit', async ({
+    page,
+  }) => {
+    await resizeAndSettle(page, { width: 320, height: 800 });
+    await page.goto(`${FLEX_HEADER_ROUTE}&default-collapse=1`);
+    const header = page.getByRole('banner');
+    const list = header.locator('[role="tablist"]');
+    const select = header.getByRole('combobox', { name: 'Tab', exact: true });
+
+    await expect(select).toBeVisible();
+    await expect(list).toHaveAttribute('hidden', '');
+    await expect(list).toBeHidden();
+    await resizeAndSettle(page, { width: 1280, height: 800 });
+    await expect(list).toBeVisible();
+    await expect(select).toBeHidden();
+  });
+});
 
 test.describe('Tabs — focus-visible ring is complete and unclipped in the tab list', () => {
   test.beforeEach(async ({ page }) => {

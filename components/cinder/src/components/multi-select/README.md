@@ -2,6 +2,8 @@
 
 Multi-value dropdown that presents checkbox options inside an anchored floating list.
 
+Option group headings follow Cinder’s [group label pattern](../../../documentation/interface-guide.md#group-labels).
+
 ## Usage
 
 ```svelte

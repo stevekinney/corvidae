@@ -6,6 +6,7 @@
 
 @import './components/_control-item.css';
 @import './components/_field-label.css';
+@import './components/_group-label.css';
 @import './components/_floating-surface.css';
 @import './components/_translucent-surface.css';
 @import './components/_form-field-error.css';

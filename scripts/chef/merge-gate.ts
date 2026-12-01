@@ -91,6 +91,7 @@ import {
   UsageError,
   type Runner,
 } from './process-runner.ts';
+import { remoteGit } from './remote-git.ts';
 import { DEFAULT_CONFIGURATION_PATH, loadRepositoryConfig } from './repository-config.ts';
 import { listThreads, ReviewThreadsError } from './review-threads.ts';
 import { totalUsage, type UsageTotals } from './transcript-usage.ts';
@@ -236,7 +237,7 @@ async function mergeGateCore(
     failedStep: null,
     detail: null,
   };
-  const git = (...args: string[]) => runner(['git', ...args], { cwd: options.worktree });
+  const git = remoteGit(runner, options.worktree);
   const fail = (step: string, detail: string): MergeGateReport => {
     report.failedStep = step;
     report.detail = detail;
@@ -618,7 +619,7 @@ async function recoverPullRequestMerge(
   )
     return unresolved();
   const mergeCommit = view.mergeCommit.oid;
-  const git = (...args: string[]) => runner(['git', ...args], { cwd: options.worktree });
+  const git = remoteGit(runner, options.worktree);
   const fetched = git('fetch', 'origin', mergeCommit);
   const expected = git('merge-tree', '--write-tree', `${mergeCommit}^1`, receipt.reviewedHead);
   const expectedTree = expected.stdout.split('\n')[0]?.trim();

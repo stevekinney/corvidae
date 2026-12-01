@@ -6,10 +6,16 @@
 
 import { beforeEach, describe, expect, it } from 'bun:test';
 import {
+  REMOTE_HOST,
+  REMOTE_IMAGE_FIXTURES,
+  REMOTE_IMAGE_MATH_MARKDOWN,
+} from './remote-images.test-support.js';
+import {
   clearRenderCache,
   renderCacheHasEntryForTests,
   renderMarkdown,
   renderMarkdownUncached,
+  renderMarkdownWithMath,
 } from './render.js';
 
 describe('renderMarkdown', () => {
@@ -182,6 +188,43 @@ describe('renderMarkdown', () => {
     it('renders images with title', () => {
       const result = renderMarkdown('![Alt](https://example.com/img.png "Title")');
       expect(result.html).toContain('title="Title"');
+    });
+  });
+
+  describe('suppressRemoteImages', () => {
+    for (const fixture of REMOTE_IMAGE_FIXTURES) {
+      it(fixture.name, () => {
+        const result = renderMarkdown(fixture.markdown, {
+          ...fixture.options,
+          suppressRemoteImages: true,
+        });
+        expect(result.html).toBe(fixture.html);
+        expect(result.rawMarkdown).toBe(fixture.markdown);
+        expect(result.hadUnsafeContent).toBe(fixture.hadUnsafeContent ?? false);
+      });
+    }
+
+    it('renders remote images when the option is omitted or false', () => {
+      const markdown = `![alt](https://${REMOTE_HOST}/i.png)`;
+      const expected = `<p><img src="https://${REMOTE_HOST}/i.png" alt="alt"></p>`;
+      expect(renderMarkdown(markdown).html).toBe(expected);
+      expect(renderMarkdown(markdown, { suppressRemoteImages: false }).html).toBe(expected);
+    });
+
+    it('does not serve a suppressed render from the unsuppressed cache entry', () => {
+      const markdown = `![alt](https://${REMOTE_HOST}/i.png)`;
+      expect(renderMarkdown(markdown).html).toContain('<img');
+      expect(renderMarkdown(markdown, { suppressRemoteImages: true }).html).toBe('<p>alt</p>');
+    });
+
+    it('suppresses remote images on the math path', async () => {
+      const result = await renderMarkdownWithMath(REMOTE_IMAGE_MATH_MARKDOWN, {
+        suppressRemoteImages: true,
+      });
+      expect(result.html).toContain('katex');
+      expect(result.html).not.toContain('<img');
+      expect(result.html).not.toContain(REMOTE_HOST);
+      expect(result.rawMarkdown).toBe(REMOTE_IMAGE_MATH_MARKDOWN);
     });
   });
 
