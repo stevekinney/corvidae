@@ -13,6 +13,7 @@
 import type { Page } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { assertedViewports } from './asserted-widths.ts';
 import {
   E2E_CURRENT_BUILD_ID,
   E2E_LEDGER_DEPLOYMENT_NAME,
@@ -20,11 +21,11 @@ import {
 } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
 
-const VIEWPORTS = [
+const VIEWPORTS = assertedViewports([
   { width: 375, height: 812 },
   { width: 768, height: 1024 },
   { width: 1280, height: 800 },
-] as const;
+] as const);
 
 // The Deployments tab's copy: the worker that opens beside the list (COR-2445) draws its own.
 function deployment(page: Page) {

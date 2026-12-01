@@ -23,6 +23,7 @@
 import type { Page, Route } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { assertedWidths } from './asserted-widths.ts';
 import { deleteChats, newThreadId, runToEnd } from './chat-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { FAILING_AGENT_NAME } from './failure-explanation-agents.ts';
@@ -30,7 +31,7 @@ import { expect, loggedFailedResponse, test } from './fixtures.ts';
 import { tasksOfSession } from './task-support.ts';
 
 const SOURCE = 'run-explain-further.spec.ts';
-const WIDTHS = [1280, 375] as const;
+const WIDTHS = assertedWidths([1280, 375] as const);
 const BUREAU_CALLS = '**/jsonrpc';
 const HOST_PROVIDERS = '**/host/providers';
 

@@ -21,6 +21,7 @@ import {
 } from '../../fixtures/sample-now.ts';
 import { readSampleWorldRecords } from '../../fixtures/sample-world-records.ts';
 import { SIGNAL_WAIT_WORD } from '../../src/app/copy/tasks.ts';
+import { assertedWidths } from './asserted-widths.ts';
 import { rewriteBureauAnswer } from './bureau-answer-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
@@ -44,7 +45,7 @@ test('Cinder choice facet control on Runs /runs', async ({ page }) => {
     source: SOURCE,
   });
 });
-const WIDTHS = [1280, 375] as const;
+const WIDTHS = assertedWidths([1280, 375] as const);
 /** Every request the page makes of the host, which a test takes away to make the server stop answering. */
 const HOST_REQUESTS = /\/(v1|bureau|api)\/|\/jsonrpc$/;
 

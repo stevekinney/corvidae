@@ -18,6 +18,7 @@ import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-set
 import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
 import { SAMPLE_WORLD_DURATIONS } from '../../fixtures/sample-world-history.ts';
 import { readSampleWorldRecords } from '../../fixtures/sample-world-records.ts';
+import { assertedWidths } from './asserted-widths.ts';
 import { isBureauCall } from './bureau-answer-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
@@ -27,7 +28,7 @@ import { readBoxes } from './read-boxes.ts';
 test.use({ baseURL: E2E_SHOWCASE_URL, timezoneId: SAMPLE_TIME_ZONE });
 
 const SOURCE = 'goal-page-states.spec.ts';
-const WIDTHS = [1280, 1920, 375] as const;
+const WIDTHS = assertedWidths([1280, 1920, 375] as const, { phone: true });
 
 type JsonRecord = Record<string, unknown>;
 

@@ -11,6 +11,7 @@ import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-set
 import { CHAT_COPY } from '../../src/app/copy/chat.ts';
 import { TASK_COPY } from '../../src/app/copy/tasks.ts';
 import { VIEW_COPY } from '../../src/app/copy/view-pages.ts';
+import { assertedWidths } from './asserted-widths.ts';
 import {
   conversation,
   deleteChats,
@@ -47,7 +48,7 @@ function sessionOf(page: Page): string {
 
 const SEEDED_GOAL_SESSION = 'goal-seeded-goal-s0';
 const SEEDED_GOAL_RUN = 'goal-seeded-goal-a0';
-const WIDTHS = [375, 1280] as const;
+const WIDTHS = assertedWidths([375, 1280] as const);
 
 type Context = { id: string; origin: string };
 type Fire = { id: string; contextId: string; status: string };

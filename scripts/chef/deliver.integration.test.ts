@@ -27,6 +27,7 @@ import {
   changedAnswer,
   COMPARISON_SPEC,
   comparisonAnswers,
+  focusedFixtureEvidence,
   greenLandingAnswers,
   jobsAnswer,
   landingIdentity,
@@ -1756,12 +1757,18 @@ async function landBranch(landing: Landing = {}) {
         mergeMethod: 'squash',
       }),
     );
+    // A component change also needs a focused fixture comparison (`landing-comparison.ts`),
+    // recorded beside the capture the way a real landing records both.
+    const componentEvidence = landing.interfacePath?.startsWith('components/')
+      ? focusedFixtureEvidence(BASE, HEAD, landing.interfacePath)
+      : undefined;
     const world = landingRunner(
       directory,
       {
         ...(landing.interfacePath === undefined
           ? {}
           : comparisonAnswers(BASE, HEAD, [landing.interfacePath])),
+        ...componentEvidence?.answers,
         ...landing.answers,
       },
       landing.handler,
@@ -1786,6 +1793,12 @@ async function landBranch(landing: Landing = {}) {
         const report = join(controlDirectory, 'diff-report.json');
         writeFileSync(report, reportBytes);
         writeFileSync(join(controlDirectory, 'scope.json'), scope);
+        const fixtureReport = join(controlDirectory, 'fixture-diff.json');
+        const fixtureScreens = join(controlDirectory, 'fixture-screens.txt');
+        if (componentEvidence !== undefined) {
+          writeFileSync(fixtureReport, JSON.stringify(componentEvidence.report));
+          writeFileSync(fixtureScreens, '');
+        }
         expect(
           recordVerdict([
             'record',
@@ -1797,15 +1810,20 @@ async function landBranch(landing: Landing = {}) {
             fixture.binding.stateDirectory ?? '',
             '--capture-diff',
             report,
+            ...(componentEvidence === undefined
+              ? []
+              : ['--fixture-diff', fixtureReport, '--fixture-screens', fixtureScreens]),
           ]).code,
         ).toBe(0);
-        if (landing.interfacePath.startsWith('components/')) {
+        if (componentEvidence !== undefined) {
           writeFileSync(
             path.replace(/\.verdicts$/, '.comparison-review.json'),
             JSON.stringify({
               head: HEAD,
               captureScopeDigests: [comparisonDigest(Buffer.from(scope))],
               witnesses: { [landing.interfacePath]: [COMPARISON_SPEC] },
+              fixtureWitnesses: componentEvidence.witnesses,
+              fixtureReportDigest: comparisonDigest(readFileSync(fixtureReport)),
             }),
           );
         }

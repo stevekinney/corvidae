@@ -12,6 +12,7 @@ import type { APIRequestContext } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { SCHEDULE_COPY } from '../../src/app/copy/schedules.ts';
+import { assertedWidths } from './asserted-widths.ts';
 import { expect, test } from './fixtures.ts';
 
 /**
@@ -21,7 +22,7 @@ import { expect, test } from './fixtures.ts';
 let SCHEDULE_ID = '';
 let made = 0;
 const DESCRIPTION = 'Tokyo morning sync';
-const WIDTHS = [375, 768, 1280] as const;
+const WIDTHS = assertedWidths([375, 768, 1280] as const);
 
 async function createSchedule(request: APIRequestContext): Promise<void> {
   made += 1;
