@@ -189,8 +189,8 @@ describe('the editor entries of a packed release', () => {
       ['./anchoring', './src/lib/anchoring.ts'],
       ['./review-editor/styles', './src/lib/components/review-editor/review-editor.css'],
     ];
-    expect([...editorEntries(oldShape)].toSorted()).toEqual(expected);
-    expect([...editorEntries(newShape)].toSorted()).toEqual(expected);
+    expect([...editorEntries(oldShape)]).toEqual(expected);
+    expect([...editorEntries(newShape)]).toEqual(expected);
   });
 
   test('names the workspace source of a packed target', () => {
