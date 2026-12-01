@@ -251,7 +251,9 @@ export function comparisonAnswers(base: string, head: string, paths: string[]) {
     [`show ${head}:${routes}`]: reply(
       "pattern: '/schedules', load: () => import('../routes/schedules/page.svelte'),",
     ),
-    [`show ${head}:${COMPARISON_SPEC}`]: reply("page.goto('/schedules')"),
+    [`show ${head}:${COMPARISON_SPEC}`]: reply(
+      "captureForDesignReview(page, { route: '/schedules' })",
+    ),
     [`show ${head}:${COMPARISON_OTHER_SPEC}`]: reply("page.goto('/health')"),
     [`show ${head}:${COMPARISON_PANEL_SPEC}`]: reply("page.goto('/reviews')"),
     ...Object.fromEntries(
