@@ -153,6 +153,39 @@ describe('FilterBar structure', () => {
     expect(rule).toContain('flex-wrap: nowrap');
   });
 
+  // COR-2772: the server draws the wide form wrapped; the client marks the bar once its layout
+  // effect has run, so the one-row declarations take over. The server markup is proven in
+  // filter-bar.ssr.integration.test.ts.
+  test('marks the root as measured once the client has run its layout, whatever the bar holds', () => {
+    const auto = render(FilterBar, {
+      segments: RUN_SEGMENTS,
+      segmentsLabel: 'Status',
+      facets: [STARTED_BY, AGENT],
+    });
+    expect(
+      auto.container.querySelector('.cinder-filter-bar')?.getAttribute('data-cinder-measured'),
+    ).toBe('');
+    cleanup();
+
+    const forced = render(FilterBar, {
+      layout: 'narrow',
+      segments: RUN_SEGMENTS,
+      segmentsLabel: 'Status',
+      facets: [STARTED_BY],
+    });
+    expect(
+      forced.container.querySelector('.cinder-filter-bar')?.getAttribute('data-cinder-measured'),
+    ).toBe('');
+    cleanup();
+
+    const nothingToFold = render(FilterBar, { facets: [KIND] });
+    expect(
+      nothingToFold.container
+        .querySelector('.cinder-filter-bar')
+        ?.getAttribute('data-cinder-measured'),
+    ).toBe('');
+  });
+
   test('omits the search field when searchVisible is false', () => {
     const { container } = render(FilterBar, { searchVisible: false, facets: [KIND] });
     expect(container.querySelector('.cinder-search-field')).toBeNull();
@@ -1289,7 +1322,10 @@ describe('FilterBar search', () => {
 });
 
 describe('FilterBar styles', () => {
-  test('the narrow row wraps, and medium wraps only to keep an applied chip reachable on a phone', () => {
+  test('first paint and the narrow row wrap, and medium wraps to keep an applied chip reachable on a phone', () => {
+    expect(filterBarCss).toMatch(
+      /\.cinder-filter-bar:not\(\[data-cinder-measured\]\)\s+\.cinder-filter-bar__row \{\s*flex-wrap: wrap;/,
+    );
     expect(filterBarCss).toMatch(/\.cinder-filter-bar__row \{[^}]*flex-wrap: nowrap;/);
     expect(filterBarCss).toMatch(
       /@container cinder-filter-bar \(max-inline-size: 24rem\) \{\s*\.cinder-filter-bar\[data-cinder-layout='medium'\] \.cinder-filter-bar__row \{\s*flex-wrap: wrap;/,
