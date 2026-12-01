@@ -9,8 +9,10 @@
 # screenshot comparison and Interborough's end-to-end suite, in `browser` (`browser-suites.yml`,
 # COR-2411). A nightly run is the schedule below or a manual dispatch on `main`; both are named
 # `Nightly`. No push triggers this workflow (owner decision, 2026-11-29: a run per merge cost more
-# Actions time than its signal was worth). A Chef candidate dispatch on a branch (an exception
-# validate) still runs every job. The `evidence` job summarizes a red nightly for the coordinator,
+# Actions time than its signal was worth). Any other dispatch, a Chef candidate or delivery run on a
+# branch included, skips `tests-slow` and `browser` and records them as not applicable, unless it sets
+# `heavy_suites` (owner decision, 2026-12-01: landing evidence no longer waits on the nightly suites;
+# a one-way door opts in). The `evidence` job summarizes a red nightly for the coordinator,
 # who files or updates a COR Backlog issue the same day, and the release workflows refuse to publish
 # while the newest nightly is red (`scripts/chef/nightly.ts gate`).
 name: Main
@@ -34,6 +36,11 @@ on:
         description: Candidate base commit.
         required: false
         type: string
+      heavy_suites:
+        description: Also run the nightly-only suites (tests-slow and browser) on this dispatch.
+        required: false
+        type: boolean
+        default: false
   # No push trigger (owner decision, 2026-11-29): pre-1.0, a run per merge cost more Actions time
   # than its signal was worth. The nightly full run on `main`'s latest commit (owner decisions,
   # 2026-11-23 and 2026-11-29) is the only automatic run, of every suite, `tests-slow` and `browser`
@@ -247,7 +254,7 @@ jobs:
 
   tests-slow:
     name: Slow and integration tests
-    if: ${{ (inputs.chef_candidate == '' || inputs.chef_candidate == github.sha) && (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') }}
+    if: ${{ (inputs.chef_candidate == '' || inputs.chef_candidate == github.sha) && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.heavy_suites || (github.ref == 'refs/heads/main' && inputs.chef_candidate == '')))) }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
@@ -277,7 +284,7 @@ jobs:
 
   browser:
     name: Browser suites
-    if: ${{ (inputs.chef_candidate == '' || inputs.chef_candidate == github.sha) && (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') }}
+    if: ${{ (inputs.chef_candidate == '' || inputs.chef_candidate == github.sha) && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.heavy_suites || (github.ref == 'refs/heads/main' && inputs.chef_candidate == '')))) }}
     uses: ./.github/workflows/browser-suites.yml
     # The called workflow reads TURBO_TOKEN for the remote cache.
     secrets: inherit
@@ -368,7 +375,7 @@ jobs:
           VERIFICATION_PLAN: ${{ inputs.verification_plan }}
           VERIFICATION_BASE: ${{ inputs.verification_base }}
           CI_EVIDENCE_NEEDS: ${{ toJSON(needs) }}
-          CI_EVIDENCE_NOT_APPLICABLE: ${{ github.event_name != 'schedule' && '["visual-fixture-nightly"]' || '[]' }}
+          CI_EVIDENCE_NOT_APPLICABLE: ${{ github.event_name == 'schedule' && '[]' || (inputs.heavy_suites || (github.ref == 'refs/heads/main' && inputs.chef_candidate == '')) && '["visual-fixture-nightly"]' || '["visual-fixture-nightly","tests-slow","browser"]' }}
           CI_EVIDENCE_EXPECTED_JOBS: '["root","workspaces","tests","tests-slow","browser","test-durations","visual-fixture-nightly"]'
           CI_EVIDENCE_ARTIFACT_DIRECTORY: ci-evidence-artifacts
         run: bun scripts/chef/ci-evidence-workflow.ts ci-evidence-receipt.json
