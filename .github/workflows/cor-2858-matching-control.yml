@@ -1,0 +1,34 @@
+name: COR-2858 matching Tabs control
+on:
+  push:
+    branches: [yes-chef/cor-2858-matching-control-1ead35301411]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04-arm
+    container: mcr.microsoft.com/playwright:v1.63.0-jammy
+    timeout-minutes: 20
+    steps:
+      - run: apt-get update && apt-get install -y --no-install-recommends git unzip make g++ python3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 737fddb77e4ca897bb6c3ba85de1775ed79e879a
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - name: Verify exact unchanged product source and test-only overlay
+        run: |
+          set -euo pipefail
+          git config --global --add safe.directory "$PWD"
+          test "$(git rev-parse HEAD)" = 737fddb77e4ca897bb6c3ba85de1775ed79e879a
+          test "$(git rev-parse HEAD^)" = 315f42205b90e5df2def0db6b868ec26b8ab9186
+          test "$(git diff --name-only HEAD^ HEAD | tr '\n' ' ')" = 'scripts/browser-fixtures/src/fixtures/tabs.svelte scripts/browser-fixtures/tests/tabs-focus-ring.playwright.ts '
+          test -z "$(git status --porcelain)"
+      - run: bun install --frozen-lockfile
+      - run: bunx turbo run metadata && bun scripts/browser-fixtures/scripts/prepare-manifest.ts
+      - name: Run the exact candidate Tabs assertions against unchanged product source
+        env:
+          CI: "true"
+        run: bun run test:browser:chromium -- tabs-focus-ring
