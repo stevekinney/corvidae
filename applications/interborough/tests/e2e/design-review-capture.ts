@@ -143,6 +143,12 @@ export interface DesignReviewCapture {
   readonly source: string;
   /** Condition to re-prove after every helper viewport/remount change and immediately before pixels. */
   readonly ready?: ((page: Page) => Promise<void>) | undefined;
+  /**
+   * Set when the specification holds a request unanswered on purpose, so Cinder skeletons stay on
+   * screen for as long as the page is open and the capture must not wait them out. A state whose
+   * name says loading, pending or busy needs no flag; one named for what the page waits on does.
+   */
+  readonly holdsPlaceholders?: boolean | undefined;
 }
 
 /** One line of `manifest.jsonl`. */
@@ -350,7 +356,9 @@ interface PageLook {
  * wait in a specification has: a page that never settles ends at the test's deadline.
  */
 export async function settleForCapture(page: Page, capture: DesignReviewCapture): Promise<void> {
-  const waitsOutPlaceholders = !LOADING_STATE.test(`${capture.state} ${capture.tab ?? ''}`);
+  const waitsOutPlaceholders =
+    capture.holdsPlaceholders !== true &&
+    !LOADING_STATE.test(`${capture.state} ${capture.tab ?? ''}`);
   let previous: string | undefined;
   let steady = 0;
   for (;;) {
@@ -623,8 +631,9 @@ async function captureViewport(
     await capture.ready?.(page);
   }
 
+  const { holdsPlaceholders: _holdsPlaceholders, ...recorded } = capture;
   const entry: DesignReviewManifestEntry = {
-    ...capture,
+    ...recorded,
     address: new URL(page.url()).pathname + new URL(page.url()).search,
     world,
     width: viewportSize.width,
