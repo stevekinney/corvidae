@@ -34,9 +34,7 @@ import {
   writeAgentFileAtomically,
 } from './agent-support.ts';
 import { assertedWidths } from './asserted-widths.ts';
-import { RELEASE_NOTES_SKILLS } from './capabilities-states-stubs.ts';
 import { newThreadId, runToEnd } from './chat-support.ts';
-import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_FIRST_RUN_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
 
@@ -81,25 +79,6 @@ async function expectNoSidewaysScroll(page: Page, where: string): Promise<void> 
 const copy = AGENT_EDITOR_COPY;
 const pageCopy = AGENT_PAGE_COPY;
 
-/** Answers one Bureau read in this page's fixture without changing its other host data. */
-async function answerOperation(
-  page: Page,
-  method: string,
-  result: Record<string, unknown>,
-): Promise<void> {
-  await page.route('**/jsonrpc', async (route) => {
-    const body = JSON.parse(route.request().postData() ?? '{}') as {
-      method?: string;
-      id?: unknown;
-    };
-    if (body.method !== method) {
-      await route.fallback();
-      return;
-    }
-    await route.fulfill({ json: { jsonrpc: '2.0', id: body.id, result } });
-  });
-}
-
 /**
  * The providers the host can call and has no key for. The field lists each once, as a disabled
  * "<Provider> is not connected" option, and the catalog keeps their rows, `unavailable` (COR-2143).
@@ -121,13 +100,7 @@ test.describe('a new agent', () => {
     await makeAgent(request, 'e2e-child-agent-preserve', { children: ['demo:echo'] });
     await page.goto('/agents/e2e-child-agent-preserve/edit');
     await expect(editor(page)).toHaveAttribute('data-state', 'ready');
-    // The frame's `ready` is its probe; the capture is of the form the page builds after its own read.
     await expect(editor(page).locator('[data-editor="ready"]')).toBeVisible();
-    await captureForDesignReview(page, {
-      route: '/agents/:agent/edit',
-      state: 'ready',
-      source: '24-define-agents.spec.ts',
-    });
     await page.getByRole('button', { name: copy.saveAction }).click();
     await expect(page).toHaveURL(/\/agents\/e2e-child-agent-preserve$/);
 
@@ -306,38 +279,6 @@ test.describe('a new agent', () => {
       await expect(row.getByTestId('agent-tool-full')).toHaveText(created?.description ?? '');
       await expectNoSidewaysScroll(page, 'the form with a tool opened');
       await checkA11y(`new agent with a tool opened at ${width}px`);
-    });
-  }
-
-  for (const width of WIDTHS) {
-    test(`captures the tool and skill picker open at ${width} pixels`, async ({
-      page,
-      request,
-    }) => {
-      await answerOperation(page, 'bureau.skills.list', RELEASE_NOTES_SKILLS);
-      await resizeAndSettle(page, { width, height: 900 });
-      await page.goto('/agents/new');
-      await expect(editor(page)).toHaveAttribute('data-state', 'ready');
-      const catalog = await readCatalog(request);
-      await openToolPicker(page);
-      const picker = page.getByRole('dialog', { name: AGENT_EDITOR_TOOL_PICKER_COPY.title });
-      await expect(
-        picker.getByRole('searchbox', { name: AGENT_EDITOR_TOOL_PICKER_COPY.searchLabel }),
-      ).toBeVisible();
-      await expect(picker).toContainText(`0 of ${catalog.tools.length} tools chosen`);
-      await expect(picker).toContainText('Built in');
-      await expect(picker).toContainText('Skills');
-      await expect(picker).toContainText('release-notes');
-      await expect(picker).toContainText('Follows its tools');
-      await captureForDesignReview(page, {
-        route: '/agents/new',
-        state: 'tool and skill picker open',
-        source: '24-define-agents.spec.ts',
-        ready: async (current) =>
-          expect(
-            current.getByRole('dialog', { name: AGENT_EDITOR_TOOL_PICKER_COPY.title }),
-          ).toBeVisible(),
-      });
     });
   }
 

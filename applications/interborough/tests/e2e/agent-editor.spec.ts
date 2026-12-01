@@ -11,6 +11,7 @@ import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-set
 import { AGENT_EDITOR_COPY, AGENT_PAGE_COPY } from '../../src/app/copy/agents.ts';
 import { NAVIGATION_COPY } from '../../src/app/copy/shell.ts';
 import { agentDuplicatePath } from '../../src/lib/agent-paths.ts';
+import { AGENT_EDITOR_TOOL_PICKER_COPY } from '../../src/routes/agent-editor/agent-editor-tool-picker-copy.ts';
 import { providerDisplayName } from '../../src/routes/settings/models/format-model.ts';
 import { ACCESS_LOOKUP_MARKER } from './access-provider.ts';
 import {
@@ -19,10 +20,12 @@ import {
   bureau,
   createAgentFile,
   faultCodeOf,
+  openToolPicker,
   readAgent,
   readCatalog,
   removeAgent,
 } from './agent-support.ts';
+import { RELEASE_NOTES_SKILLS } from './capabilities-states-stubs.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { expect, test } from './fixtures.ts';
 import { readBoxes } from './read-boxes.ts';
@@ -35,6 +38,19 @@ Use \`lookup-order\` to find customer purchases, explain status clearly, and nev
 
 ## Rules
 Check the order first, state missing information plainly, protect private details, ask before risky actions, and offer a concise next step.`;
+
+/** Answers one Bureau read in this capture fixture without changing the editor's catalog. */
+async function answerOperation(
+  page: Page,
+  method: string,
+  result: Record<string, unknown>,
+): Promise<void> {
+  await page.route('**/jsonrpc', async (route) => {
+    const body = route.request().postDataJSON() as { method?: string; id?: unknown } | null;
+    if (body?.method !== method) return route.fallback();
+    await route.fulfill({ json: { jsonrpc: '2.0', id: body.id, result } });
+  });
+}
 
 test('/agents/:agent/edit keeps the named heading while its definition loads (43h)', async ({
   page,
@@ -120,6 +136,38 @@ for (const width of WIDTHS) {
       release.resolve();
       await page.unroute('**/jsonrpc');
     }
+  });
+}
+
+for (const width of WIDTHS) {
+  test(`/agents/new captures the open tool and skill picker at ${width} pixels`, async ({
+    page,
+    request,
+  }) => {
+    await answerOperation(page, 'bureau.skills.list', RELEASE_NOTES_SKILLS);
+    await resizeAndSettle(page, { width, height: 900 });
+    await page.goto('/agents/new');
+    await expect(page.locator('[data-view="agent-editor"]')).toHaveAttribute('data-state', 'ready');
+    const catalog = await readCatalog(request);
+    await openToolPicker(page);
+    const picker = page.getByRole('dialog', { name: AGENT_EDITOR_TOOL_PICKER_COPY.title });
+    await expect(
+      picker.getByRole('searchbox', { name: AGENT_EDITOR_TOOL_PICKER_COPY.searchLabel }),
+    ).toBeVisible();
+    await expect(picker).toContainText(`0 of ${catalog.tools.length} tools chosen`);
+    await expect(picker).toContainText('Built in');
+    await expect(picker).toContainText('Skills');
+    await expect(picker).toContainText('release-notes');
+    await expect(picker).toContainText('Follows its tools');
+    await captureForDesignReview(page, {
+      route: '/agents/new',
+      state: 'tool and skill picker open',
+      source: 'agent-editor.spec.ts',
+      ready: async (current) =>
+        expect(
+          current.getByRole('dialog', { name: AGENT_EDITOR_TOOL_PICKER_COPY.title }),
+        ).toBeVisible(),
+    });
   });
 }
 
