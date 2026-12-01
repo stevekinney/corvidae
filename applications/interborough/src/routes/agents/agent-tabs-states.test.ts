@@ -617,7 +617,7 @@ describe('the versions of an agent', () => {
     ['a file that changed', faults.stale('hash-2')],
     ['a definition that no longer loads', faults.unprocessable('The model is gone.')],
   ] as const) {
-    test(`says why a restore failed: ${name}`, async () => {
+    test(`keeps the confirmation and retries after a restore fails: ${name}`, async () => {
       landAt('/agents/researcher/settings');
       const version = (revision: number) => ({
         revision,
@@ -629,22 +629,35 @@ describe('the versions of an agent', () => {
         referenceDigests: null,
         changedKeys: ['model'],
       });
-      serve({
-        'bureau.agents.versions.list': () => ({ versions: [version(2), version(1)] }),
+      const served = serve({
+        'bureau.agents.versions.list': () => ({ versions: [version(4), version(3)] }),
         'bureau.agents.versions.restore': () => {
           throw fault;
         },
       });
-      const { findByRole, container } = mount();
+      const { findByRole } = mount();
 
-      await fireEvent.click(await findByRole('button', { name: 'Restore Version 1' }));
-      const dialog = await findByRole('dialog', { name: 'Restore Version 1?' });
-      await fireEvent.click(within(dialog).getByRole('button', { name: 'Restore Version 1' }));
+      await fireEvent.click(await findByRole('button', { name: 'Restore Version 3' }));
+      const dialog = await findByRole('dialog', { name: 'Restore Version 3?' });
+      const controls = within(dialog);
+      const confirm = controls.getByRole('button', { name: 'Restore Version 3' });
+      await fireEvent.click(confirm);
 
-      await waitFor(() => expect(container.querySelector('[role="alert"]') !== null).toBe(true));
-      await fireEvent.click(await findByRole('button', { name: /dismiss/i }));
+      await controls.findByText('Couldn’t restore.');
+      const failure = controls.getByRole('alert');
+      expect(failure.querySelector('[data-cinder-variant="danger"]')).not.toBeNull();
+      expect(failure.textContent).toContain(
+        name === 'a file that changed'
+          ? 'This agent changed after the page loaded.'
+          : 'Nothing changed; Version 4 is still current.',
+      );
+      expect(controls.queryByRole('button', { name: 'Try again' })).toBeNull();
+      await waitFor(() => expect(confirm).toBeEnabled());
+      await fireEvent.click(confirm);
       await waitFor(() =>
-        expect(container.querySelector('[role="alert"]')?.outerHTML ?? null).toBeNull(),
+        expect(
+          served.calls.filter((call) => call.method === 'bureau.agents.versions.restore'),
+        ).toHaveLength(2),
       );
     });
   }
