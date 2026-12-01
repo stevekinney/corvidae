@@ -57,6 +57,7 @@
     CodeLocation,
     ConfirmDialog,
     CopyButton,
+    Input,
     PageHeader,
     Skeleton,
     Tooltip,
@@ -74,12 +75,15 @@
   import {
     agentFaultOf,
     addAgentReference,
+    AGENT_IDENTIFIER_MAX_LENGTH,
+    AGENT_IDENTIFIER_PATTERN,
     createAgent,
     deleteAgent,
     getAgentCatalog,
     getAgentDefinition,
     hasAvailableModel,
     listAgentVersions,
+    renameAgent,
     updateAgent,
     type AgentCatalog,
     type AgentFault,
@@ -94,7 +98,11 @@
   import { LeaveGuard, router } from '../../lib/router.svelte.ts';
   import { restrictionsOf } from './agent-editor-models.ts';
   import { MODEL_POLICY_KEY } from '../settings/settings-controls.ts';
-  import { AgentEditorState, type ModelContext } from './agent-editor-state.svelte.ts';
+  import {
+    AgentEditorState,
+    RESERVED_IDENTIFIER,
+    type ModelContext,
+  } from './agent-editor-state.svelte.ts';
   import { copyIdentifierOf, copySeedOf } from './agent-copy.ts';
   import AgentEditorForm from './agent-editor-form.svelte';
   import AgentEditorLoading from './agent-editor-loading.svelte';
@@ -223,6 +231,10 @@
   /** A save had no answer within {@link SAVE_TIMEOUT_MS}, so the page stopped waiting (row 14x). */
   let timedOut = $state(false);
   let confirmingDelete = $state(false);
+  let confirmingRename = $state(false);
+  let renameTo = $state('');
+  let renameError = $state<string | undefined>();
+  let stagedIdentifier = $state<string | null>(null);
   let deleteError = $state<string | undefined>();
   let trying = $state(false);
   // Where Try it is drawn: beside the form at desktop width, else a sheet the header opens.
@@ -241,7 +253,7 @@
   const freshAgent = agentId === undefined && copiedFrom === null;
 
   // Leaving a form that differs from what it was built with asks first (rows 42o, 42p).
-  const leaveGuard = new LeaveGuard(() => editor?.changed === true);
+  const leaveGuard = new LeaveGuard(() => editor?.changed === true || stagedIdentifier !== null);
   $effect(() => leaveGuard.attach());
 
   // Builds the form once, when everything it is filled from has arrived. A reload builds it again.
@@ -381,9 +393,17 @@
       const request = new AbortController();
       saveRequest = request;
       const options = { signal: request.signal };
-      return form.mode === 'create'
-        ? createAgent(form.identifier, form.toDefinition(), options)
-        : updateAgent(form.identifier, form.hash ?? '', form.toDefinition(), options);
+      if (form.mode === 'create') return createAgent(form.identifier, form.toDefinition(), options);
+      if (stagedIdentifier !== null && stagedIdentifier !== form.identifier) {
+        return renameAgent(
+          form.identifier,
+          stagedIdentifier,
+          form.hash ?? '',
+          form.toDefinition(),
+          options,
+        ).then((result) => ({ id: result.to }));
+      }
+      return updateAgent(form.identifier, form.hash ?? '', form.toDefinition(), options);
     },
     onMutate: () => {
       failure = null;
@@ -466,6 +486,26 @@
       };
     },
   }));
+
+  /** Stages a syntactically valid saved ID. Nothing is persisted until the ordinary Save. */
+  function stageRename(): void {
+    const candidate = renameTo.trim();
+    if (candidate === RESERVED_IDENTIFIER) {
+      renameError = copy.identifierReserved;
+      return;
+    }
+    if (
+      candidate === '' ||
+      candidate.length > AGENT_IDENTIFIER_MAX_LENGTH ||
+      !AGENT_IDENTIFIER_PATTERN.test(candidate)
+    ) {
+      renameError = copy.identifierInvalid;
+      return;
+    }
+    stagedIdentifier = candidate === editor?.identifier ? null : candidate;
+    renameError = undefined;
+    confirmingRename = false;
+  }
 
   /** A save is in flight and the page is still waiting for it: Save shows its loading state. */
   const saving = $derived(save.isPending && !timedOut);
@@ -831,6 +871,13 @@
               deleteError = undefined;
               confirmingDelete = true;
             }}
+            onChangeId={() => {
+              if (editor === undefined) return;
+              renameTo = stagedIdentifier ?? editor.identifier;
+              renameError = undefined;
+              confirmingRename = true;
+            }}
+            pendingIdentifier={stagedIdentifier ?? undefined}
             retryingModels={catalog.isFetching}
             onRetryModels={() => void catalog.refetch()}
             savedRevision={latestVersion?.revision}
@@ -860,6 +907,27 @@
   error={deleteError}
   onConfirm={confirmDelete}
 />
+
+<ConfirmDialog
+  bind:open={confirmingRename}
+  title={copy.edit.changeIdTitle(savedName)}
+  description={copy.edit.changeIdDescription}
+  confirmLabel={copy.edit.changeIdAction}
+  closeOnConfirm={false}
+  onConfirm={stageRename}
+>
+  {#snippet options()}
+    <Input
+      id="agent-new-identifier"
+      label={copy.edit.newIdLabel}
+      description={copy.newAgent.identifierHint}
+      variant="code"
+      required
+      error={renameError}
+      bind:value={renameTo}
+    />
+  {/snippet}
+</ConfirmDialog>
 
 <!-- Asked before a form that differs from what was saved is left (rows 42o, 42p). -->
 <ConfirmDialog
