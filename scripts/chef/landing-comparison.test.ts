@@ -279,7 +279,9 @@ describe('the carry receipt', () => {
       problem: expect.stringContaining('another successor'),
     });
     // The receipt claims one unit test, but the commits differ by another path.
-    expect(check(text, [walk, 'applications/interborough/src/application/other.test.ts'])).toMatchObject({
+    expect(
+      check(text, [walk, 'applications/interborough/src/application/other.test.ts']),
+    ).toMatchObject({
       problem: expect.stringContaining('does not match the commits'),
     });
     expect(check(text, ['applications/interborough/src/application/views.ts'])).toMatchObject({
