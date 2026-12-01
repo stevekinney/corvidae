@@ -733,19 +733,24 @@ test.describe('Health › Audit log on the sample world', () => {
           [...row.querySelectorAll('th, td')].map((cell) => ({
             text: cell.textContent?.trim() ?? '',
             truncates: cell.hasAttribute('data-cinder-truncate'),
-            // The cell's edges sit inside the visible box of the nearest ancestor that clips or
-            // scrolls sideways: a column scrolled out of view passes the width checks below, since
-            // nothing in it is cut, but the person cannot see it (COR-2843).
+            // The cell's right edge sits inside the visible box of every ancestor that clips on
+            // either axis (hidden, clip, auto or scroll: the frame included) and of the viewport,
+            // so a cell wider than its frame, cut off at the page edge, fails here (COR-2843).
             inView: (() => {
-              let container: Element | null = cell.parentElement;
-              while (container !== null) {
-                const { overflowX } = getComputedStyle(container);
-                if (overflowX !== 'visible') break;
-                container = container.parentElement;
-              }
               const box = cell.getBoundingClientRect();
-              const view = (container ?? document.documentElement).getBoundingClientRect();
-              return box.left >= view.left - 1 && box.right <= view.right + 1;
+              const limits = [document.documentElement.clientWidth];
+              for (
+                let container = cell.parentElement;
+                container !== null;
+                container = container.parentElement
+              ) {
+                const { overflowX, overflowY } = getComputedStyle(container);
+                if ([overflowX, overflowY].some((value) => value !== 'visible')) {
+                  const view = container.getBoundingClientRect();
+                  limits.push(view.left + container.clientLeft + container.clientWidth);
+                }
+              }
+              return box.left >= -1 && limits.every((limit) => box.right <= limit + 1);
             })(),
             // The cell or anything in it (a clamped title, a one-line value) holds more than it shows.
             clipped: [cell, ...cell.querySelectorAll('*')].some(
@@ -772,6 +777,29 @@ test.describe('Health › Audit log on the sample world', () => {
         source: SOURCE,
       });
     }
+  });
+
+  test('at 768 wide, an open event’s pane stacks under a table whose cells are all in view (COR-2843)', async ({
+    page,
+  }) => {
+    await answerAuditAsDesigned(page);
+    await resizeAndSettle(page, { width: 768, height: 900 });
+    await openAudit(page);
+    await rows(page).nth(1).click();
+    const detail = page.locator('main').getByTestId('audit-detail');
+    await expect(detail).toBeVisible();
+    const widths = await page.evaluate(() => ({
+      scroll: document.documentElement.scrollWidth,
+      client: document.documentElement.clientWidth,
+    }));
+    expect(widths.scroll).toBeLessThanOrEqual(widths.client);
+    const detailBox = await detail.boundingBox();
+    expect((detailBox?.x ?? 0) + (detailBox?.width ?? 0)).toBeLessThanOrEqual(768 + 1);
+    await captureForDesignReview(page, {
+      route: '/health/audit',
+      state: 'an event open at 768px',
+      source: SOURCE,
+    });
   });
 
   test('narrows by who, action and text, holds the filters in the address, and opens the first event each filter lists', async ({
