@@ -1172,11 +1172,11 @@ const SHOWCASE_SPECIFICATIONS = ['tests/e2e/hooks.spec.ts', 'tests/panels/pendin
 
 describe('visual scope of a literal nested copy replacement (COR-2979)', () => {
   const app = 'applications/interborough/src';
-  const copy = `${app}/app/copy/agents.ts`;
-  const routesFile = `${app}/app/routes.ts`;
+  const copy = `${app}/application/copy/agents.ts`;
+  const routesFile = `${app}/application/routes.ts`;
   const picker = `${app}/routes/agent-editor/agent-editor-tool-picker.svelte`;
   const editor = `${app}/routes/agent-editor/agent-editor-page.svelte`;
-  const frame = `${app}/app/view-frame.svelte`;
+  const frame = `${app}/application/view-frame.svelte`;
   const specifications = {
     owner: 'applications/interborough/tests/e2e/24-define-agents.spec.ts',
     consumer: 'applications/interborough/tests/e2e/agent-editor.spec.ts',

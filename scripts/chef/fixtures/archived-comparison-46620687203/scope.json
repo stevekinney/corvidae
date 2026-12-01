@@ -4,8 +4,8 @@
   "scheme": "both",
   "data": "showcase",
   "changedInterfacePaths": [
-    "applications/interborough/src/application/view-frame.test.ts",
-    "applications/interborough/src/application/views.ts",
+    "applications/interborough/src/app/view-frame.test.ts",
+    "applications/interborough/src/app/views.ts",
     "applications/interborough/src/routes/agent-editor/agent-editor-model-field.test.ts",
     "applications/interborough/src/routes/agent-editor/agent-editor-model-support.test-support.ts",
     "applications/interborough/src/routes/agent-editor/agent-editor-page.svelte",
