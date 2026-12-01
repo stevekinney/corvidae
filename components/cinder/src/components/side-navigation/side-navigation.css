@@ -39,9 +39,9 @@
   .cinder-side-navigation__brand {
     display: flex;
     align-items: center;
+    min-block-size: var(--cinder-shell-header-height);
     min-inline-size: 0;
     padding-inline: var(--cinder-space-2);
-    padding-block-end: var(--cinder-space-2);
   }
 
   .cinder-side-navigation__brand > * {
@@ -51,6 +51,10 @@
 
   .cinder-side-navigation__primary-action {
     padding-block-end: var(--cinder-space-3);
+  }
+
+  .cinder-side-navigation__brand + .cinder-side-navigation__primary-action {
+    padding-block-start: var(--cinder-space-2);
   }
 
   .cinder-side-navigation__primary-action > :is(a, button) {

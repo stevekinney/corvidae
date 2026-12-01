@@ -381,7 +381,7 @@ The brand color and its derivatives. `hover` and `active` are computed from `--c
 
 ## Semantic aliases
 
-An intent layer over the raw scale. Rather than reaching for a numeric step like `--cinder-space-2-5`, components reference what the spacing or radius is _for_ — control padding, card padding, a stack gap — so the meaning of a value travels with it and a single retune of the alias re-derives every call site. Every name here maps to a raw spacing or radius token and exists as a `:root` variable in `tokens-base.css`.
+These tokens name shared layout roles such as padding, gaps, radii, and the shell header’s minimum height. The generated `tokens-base.css` declares them as `:root` variables.
 
 <!-- BEGIN GENERATED TOKEN TABLE: semantic-aliases -->
 
@@ -390,6 +390,7 @@ An intent layer over the raw scale. Rather than reaching for a numeric step like
 | `--cinder-pad-control` | `var(--cinder-space-2-5)` | Default control padding. |
 | `--cinder-pad-card` | `var(--cinder-space-4)` | Default card padding. |
 | `--cinder-pad-page` | `var(--cinder-space-6)` | Page side gutter: the inline padding a shell puts around a page of content. |
+| `--cinder-shell-header-height` | `52px` | Minimum height of a shell’s header row, shared by the top bar and the sidebar’s brand row. |
 | `--cinder-gap-stack` | `var(--cinder-space-3)` | Default vertical stack gap. |
 | `--cinder-gap-inline` | `var(--cinder-space-2)` | Default inline gap. |
 | `--cinder-radius-control` | `var(--cinder-radius-md)` | Default control corner radius alias. |
