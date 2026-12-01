@@ -12,6 +12,7 @@ import { AGENT_EDITOR_COPY, AGENT_PAGE_COPY } from '../../src/app/copy/agents.ts
 import { NAVIGATION_COPY } from '../../src/app/copy/shell.ts';
 import { agentDuplicatePath } from '../../src/lib/agent-paths.ts';
 import { AGENT_EDITOR_TOOL_PICKER_COPY } from '../../src/routes/agent-editor/agent-editor-tool-picker-copy.ts';
+import { skillHeading, skillKey } from '../../src/routes/capabilities/capability-presentation.ts';
 import { providerDisplayName } from '../../src/routes/settings/models/format-model.ts';
 import { ACCESS_LOOKUP_MARKER } from './access-provider.ts';
 import {
@@ -177,7 +178,7 @@ for (const width of WIDTHS) {
     page,
     request,
   }) => {
-    await answerOperation(page, 'bureau.skills.list', RELEASE_NOTES_SKILLS);
+    await answerOperation(page, 'bureau.skills.list', PICKER_SKILLS);
     await resizeAndSettle(page, { width, height: 900 });
     await page.goto('/agents/new');
     await expect(page.locator('[data-view="agent-editor"]')).toHaveAttribute('data-state', 'ready');
@@ -194,12 +195,20 @@ for (const width of WIDTHS) {
     await expect(
       picker.getByRole('searchbox', { name: AGENT_EDITOR_TOOL_PICKER_COPY.searchLabel }),
     ).toHaveAttribute('placeholder', AGENT_EDITOR_TOOL_PICKER_COPY.searchLabel);
-    await expect(picker.locator('[data-skill="personal/release-notes"]')).toContainText(
-      'Release notes Skill release-notes Writes release notes from merged changes. — Follows its tools',
-    );
-    await expect(picker.locator('[data-skill="workspace/writing-style"]')).toContainText(
-      'Writing style Skill writing-style Applies the team writing style. — Follows its tools',
-    );
+    for (const skill of PICKER_SKILLS.skills) {
+      const row = picker.locator(`[data-skill="${skillKey(skill)}"]`);
+      await expect(row.locator('.weft-tool-picker__skill-name')).toHaveText(
+        `${skillHeading(skill)} Skill`,
+      );
+      await expect(row.locator('code')).toHaveText(skill.name);
+      await expect(row.locator('.weft-tool-picker__skill-description')).toHaveText(
+        skill.description,
+      );
+      await expect(row.locator('.weft-tool-picker__skill-asks')).toHaveText(
+        `— ${AGENT_PAGE_COPY.access.skillAsks}`,
+      );
+    }
+    await expect(picker.locator('[data-group="skills"]').getByRole('checkbox')).toHaveCount(0);
     await captureForDesignReview(page, {
       route: '/agents/new',
       state: 'tool and skill picker open',
