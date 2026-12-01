@@ -455,6 +455,7 @@ export type BureauHandlerSource = Pick<
     | 'create'
     | 'update'
     | 'addReference'
+    | 'rename'
     | 'delete'
     | 'duplicate'
     | 'try'

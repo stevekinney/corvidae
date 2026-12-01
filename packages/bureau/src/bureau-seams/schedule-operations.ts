@@ -1030,7 +1030,11 @@ export function createScheduleOperations<D extends AgentDefinitions>(
     const nextAgent = update.agentName ?? storedInput?.agentName;
     if (allocatedChat === undefined && nextSession !== undefined && nextAgent !== undefined) {
       const held = await runtime.sessionStore?.load(nextSession);
-      if (held !== undefined && held.agentName !== nextAgent) {
+      if (
+        held !== undefined &&
+        held.agentName !== nextAgent &&
+        guard?.allowRetainedSessionAgentMismatch !== true
+      ) {
         throw new BureauError(
           `Schedule "${scheduleId}" would run agent "${nextAgent}" in a chat that belongs to agent "${held.agentName}". Start a new chat with the change, or keep the agent.`,
           'BAD_REQUEST',
