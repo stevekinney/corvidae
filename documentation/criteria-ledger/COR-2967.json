@@ -1,24 +1,24 @@
 {
   "issue": "COR-2967",
   "branch": "codex/cor-2967-chat-continuation-fixture",
-  "checkedAt": "123dd48706d9af3ad1b68892593be0183c9732f0",
+  "checkedAt": "cbbb8fa1410e79da655a5447107baa2f6d89bcb2",
   "briefVersion": "a67e35da0f6d",
   "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "The case-local continuation witness snapshots pre-continuation traffic, reports working task and attach deltas plus phase on a Stop failure, and catches an attach before frames; exact case discovery found one Chromium test."
+      "evidence": "The exact hosted failure 46747774712 recorded workingTasksServed=0 and attaches=0 after readiness-signalled, proving no latest-runs query followed the local Boolean. The fixture retains its case-local task/attach witness and stages frames before exposing the task."
     },
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "Fixture installs held frames before exposing the working task, signals document visibilitychange, and preserves the existing receipt, Stop, and queued-follow-up assertions."
+      "evidence": "The fixture holds bureau.events before navigation, exercising Chat's documented fallback query, and awaits the observed bureau.tasks.list request before asserting Stop. Existing settled receipt, announcement, capture, Stop, and queued-follow-up assertions remain unchanged."
     },
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "The fixture comment retains RUN_NOT_FOUND as the demonstrated ordering hazard without attributing the historic failure; the brief retains the exact failing and comparison run evidence. Hosted named-case execution remains coordinator-owned."
+      "evidence": "The brief retains the exact original failure and named passing control. Browser execution is prohibited locally; the final targeted-run dry plan is supplied for coordinator-owned hosted verification of this candidate."
     }
   ]
 }
