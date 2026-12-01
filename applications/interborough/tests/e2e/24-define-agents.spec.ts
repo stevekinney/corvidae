@@ -167,6 +167,15 @@ test.describe('a new agent', () => {
       await expect(toolsSection).toContainText(copy.newAgent.toolCount(0, catalog.tools.length));
       await expect(page.getByRole('checkbox')).toHaveCount(0);
       await openToolPicker(page);
+      const picker = page.getByRole('dialog', { name: copy.toolPicker.title });
+      await expect(
+        picker.getByRole('searchbox', { name: copy.toolPicker.searchLabel }),
+      ).toBeVisible();
+      await expect(picker).toContainText(
+        `${copy.newAgent.toolCount(0, catalog.tools.length)} tools chosen`,
+      );
+      await expect(picker.getByRole('button', { name: copy.cancelAction })).toBeVisible();
+      await expect(picker.getByRole('button', { name: copy.toolPicker.done })).toBeVisible();
       await expect(page.getByRole('checkbox')).toHaveCount(catalog.tools.length);
       await expect(
         page.getByRole('checkbox', { name: 'demo:lookup-order', exact: true }),

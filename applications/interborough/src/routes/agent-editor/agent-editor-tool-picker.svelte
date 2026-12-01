@@ -1,14 +1,11 @@
 <script lang="ts">
-  /**
-   * The Add tools picker: a drawer that searches every tool the installation offers and lists the
-   * matches grouped by source (Bureau's, the host's, and each saved MCP server or OpenAPI service),
-   * a checkbox on each. A tick or a clear writes straight to the editor's list, the same list the
-   * chosen tools and a save read, so there is nothing to apply: Done only closes the drawer.
-   */
+  /** The new agent's draft picker for the tools it may call and skills it may read about. */
   import { Button, Checkbox, Drawer, EmptyState, SearchField } from '@lostgradient/cinder';
+  import { createQuery } from '@tanstack/svelte-query';
 
-  import { AGENT_EDITOR_COPY } from '../../app/copy/agents.ts';
-  import { CAPABILITIES_COPY } from '../../app/copy/capabilities.ts';
+  import { AGENT_EDITOR_COPY, AGENT_PAGE_COPY } from '../../app/copy/agents.ts';
+  import { listSkills } from '../../lib/bureau-skills.ts';
+  import { queryKeys } from '../../lib/query.ts';
   import { groupByOrigin, matchesSearch, type ToolGroup } from '../../lib/tool-sources.ts';
   import type { AgentEditorState } from './agent-editor-state.svelte.ts';
   import AgentEditorToolRow from './agent-editor-tool-row.svelte';
@@ -20,21 +17,89 @@
 
   let { editor, open = $bindable() }: Props = $props();
 
-  const copy = AGENT_EDITOR_COPY.toolPicker;
-  const sourceLabels = CAPABILITIES_COPY.tool.sources;
+  const editorCopy = AGENT_EDITOR_COPY;
+  const copy = editorCopy.toolPicker;
+  const accessCopy = AGENT_PAGE_COPY.access;
 
   let search = $state('');
+  let selected = $state<readonly string[]>([]);
+  let wasOpen = false;
   const matches = $derived(editor.toolChoices.filter((tool) => matchesSearch(tool, search)));
-  const groups = $derived(groupByOrigin(matches));
+  const groups = $derived.by(() => pickerGroups(groupByOrigin(matches)));
+  const skills = createQuery(
+    () => ({
+      queryKey: queryKeys.skills.list(),
+      queryFn: ({ signal }) => listSkills({ signal }),
+      retry: false,
+    }),
+    undefined,
+  );
+  const matchingSkills = $derived(
+    (skills.data ?? []).filter((skill) => matchesSkill(skill, search)),
+  );
 
-  function labelOf(group: ToolGroup): string {
-    return group.origin.sourceId === undefined
-      ? sourceLabels[group.origin.kind === 'bureau' ? 'bureau' : 'host']
-      : copy.savedSource(group.origin.sourceId);
+  $effect(() => {
+    if (open && !wasOpen) {
+      selected = [...editor.tools];
+      search = '';
+    }
+    wasOpen = open;
+  });
+
+  type PickerGroup = {
+    readonly key: string;
+    readonly label: string;
+    readonly tools: ToolGroup['tools'];
+  };
+
+  function pickerGroups(sourceGroups: readonly ToolGroup[]): readonly PickerGroup[] {
+    const builtIn = sourceGroups
+      .filter((group) => group.origin.kind !== 'saved')
+      .flatMap((group) => group.tools);
+    const saved = sourceGroups
+      .filter((group) => group.origin.kind === 'saved')
+      .map((group) => ({
+        key: group.origin.key,
+        label: copy.savedSource(group.origin.sourceId!),
+        tools: group.tools,
+      }));
+    return builtIn.length === 0
+      ? saved
+      : [{ key: 'built-in', label: 'Built in', tools: builtIn }, ...saved];
   }
 
-  function chosenIn(group: ToolGroup): number {
-    return group.tools.filter((tool) => editor.hasTool(tool.name)).length;
+  function matchesSkill(
+    skill: { readonly name: string; readonly id: string; readonly description: string },
+    typed: string,
+  ): boolean {
+    const needle = typed.trim().toLowerCase();
+    return (
+      needle === '' ||
+      [skill.name, skill.id, skill.description].some((value) =>
+        value.toLowerCase().includes(needle),
+      )
+    );
+  }
+
+  function selectedTool(name: string): boolean {
+    return selected.includes(name);
+  }
+
+  function chooseTool(name: string, checked: boolean): void {
+    selected = checked
+      ? selected.includes(name)
+        ? selected
+        : [...selected, name]
+      : selected.filter((tool) => tool !== name);
+  }
+
+  function chosenIn(group: PickerGroup): number {
+    return group.tools.filter((tool) => selectedTool(tool.name)).length;
+  }
+
+  function done(): void {
+    editor.setTools(selected);
+    open = false;
   }
 </script>
 
@@ -47,21 +112,21 @@
       bind:value={search}
     />
     <p class="weft-tool-picker__count" role="status" data-testid="agent-tool-matches">
-      {copy.resultCount(matches.length)}
+      {editorCopy.newAgent.toolCount(selected.length, editor.toolChoices.length)} tools chosen
     </p>
 
-    {#if groups.length === 0}
+    {#if groups.length === 0 && matchingSkills.length === 0}
       <EmptyState
         kind="filtered"
         headingLevel={3}
         title={copy.noMatchesTitle}
         description={copy.noMatchesDescription(search.trim())}
       />
-    {:else}
-      {#each groups as group (group.origin.key)}
-        <fieldset class="weft-tool-picker__group" data-group={group.origin.key}>
+    {:else if groups.length > 0}
+      {#each groups as group (group.key)}
+        <fieldset class="weft-tool-picker__group" data-group={group.key}>
           <legend class="weft-tool-picker__legend">
-            <span>{labelOf(group)}</span>
+            <span>{group.label}</span>
             <span class="weft-tool-picker__group-count"
               >{copy.groupCount(chosenIn(group), group.tools.length)}</span
             >
@@ -73,8 +138,8 @@
                   <Checkbox
                     id={`agent-tool-${tool.name}`}
                     aria-label={tool.name}
-                    checked={editor.hasTool(tool.name)}
-                    onValueChange={(next) => editor.setTool(tool.name, next)}
+                    checked={selectedTool(tool.name)}
+                    onValueChange={(next) => chooseTool(tool.name, next)}
                   />
                   <label class="weft-tool-picker__label" for={`agent-tool-${tool.name}`}
                     >{tool.name}</label
@@ -86,10 +151,39 @@
         </fieldset>
       {/each}
     {/if}
+
+    {#if matchingSkills.length > 0}
+      <section
+        class="weft-tool-picker__group"
+        data-group="skills"
+        aria-labelledby="agent-picker-skills"
+      >
+        <h3 class="weft-tool-picker__legend" id="agent-picker-skills">
+          <span>Skills</span>
+          <span class="weft-tool-picker__group-count">{matchingSkills.length}</span>
+        </h3>
+        <ul class="weft-tool-picker__list">
+          {#each matchingSkills as skill (skill.id)}
+            <li class="weft-tool-picker__skill" data-skill={skill.name}>
+              <span class="weft-tool-picker__skill-name">{skill.name}</span>
+              <code>{skill.id}</code>
+              <span class="weft-tool-picker__skill-description">{skill.description}</span>
+              <span class="weft-tool-picker__skill-asks">{accessCopy.skillAsks}</span>
+            </li>
+          {/each}
+        </ul>
+      </section>
+    {/if}
   </div>
 
   {#snippet footer()}
-    <Button type="button" variant="primary" onclick={() => (open = false)} label={copy.done} />
+    <Button
+      type="button"
+      variant="secondary"
+      onclick={() => (open = false)}
+      label={editorCopy.cancelAction}
+    />
+    <Button type="button" variant="primary" onclick={done} label={copy.done} />
   {/snippet}
 </Drawer>
 
@@ -139,5 +233,21 @@
 
   .weft-tool-picker__label {
     cursor: pointer;
+  }
+
+  .weft-tool-picker__skill {
+    display: grid;
+    gap: var(--cinder-space-1);
+    min-width: 0;
+  }
+
+  .weft-tool-picker__skill-name {
+    font-weight: var(--cinder-font-medium);
+  }
+
+  .weft-tool-picker__skill-description,
+  .weft-tool-picker__skill-asks {
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-sm);
   }
 </style>
