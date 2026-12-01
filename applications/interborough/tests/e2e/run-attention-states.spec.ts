@@ -410,11 +410,16 @@ test.describe('/runs: badges and the Needs attention chip (COR-2528)', () => {
           bar.getByRole('button', { name: new RegExp(`^${RUN_ATTENTION_COPY.filter}`) }),
         ).toHaveCount(0);
         await bar.getByRole('button', { name: 'Filter', exact: true }).click();
-        await page
-          .locator('.cinder-filter-bar__menu-row')
-          .filter({ hasText: RUN_ATTENTION_COPY.filter })
-          .click();
-        await page.locator('.cinder-filter-bar__menu input[type="checkbox"]').click();
+        const menu = page.getByRole('dialog', { name: 'Filter', exact: true });
+        const attention = menu.getByRole('checkbox', {
+          name: new RegExp(`^${RUN_ATTENTION_COPY.filter}(?: \\d+)?$`),
+        });
+        const retrying = menu.getByRole('checkbox', { name: 'Retrying', exact: true });
+        await expect(retrying).toBeVisible();
+        await expect(retrying).not.toBeChecked();
+        await attention.check();
+        await expect(attention).toBeChecked();
+        await expect(retrying).not.toBeChecked();
         await expect(page).toHaveURL(/[?&]attention=1(&|$)/);
         // While it is on, the row shows it as a removable chip.
         await expect(
