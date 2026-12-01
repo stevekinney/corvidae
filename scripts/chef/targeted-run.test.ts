@@ -458,12 +458,59 @@ describe('run', () => {
     expect(Object.keys(parsed).toSorted()).toEqual([
       'command',
       'inputs',
+      'missingCaptures',
       'ref',
       'requiresFullRun',
       'visualComparisons',
     ]);
     expect(parsed.ref).toBe('chef/x');
     expect(parsed.requiresFullRun).toBe(true);
+  });
+
+  test('reports a route no registered capture renders before any hosted comparison is requested (COR-2980)', () => {
+    const route = 'applications/interborough/src/routes/agent-editor/index.svelte';
+    const unregistered = 'applications/interborough/tests/e2e/24-define-agents.spec.ts';
+    const sources = new Map([
+      [
+        'applications/interborough/src/app/routes.ts',
+        `{
+  pattern: '/agents/new',
+  load: () => import('../routes/agent-editor/index.svelte'),
+},`,
+      ],
+      [unregistered, "captureForDesignReview(page, { route: '/agents/new' })"],
+      [
+        'applications/interborough/scripts/design-review-capture.ts',
+        "const SPECIFICATIONS = { responsive: 'tests/e2e/responsive.spec.ts' } as const;\nconst SHOWCASE_SPECIFICATIONS = ['tests/e2e/hooks.spec.ts'] as const;",
+      ],
+      [
+        'applications/interborough/tests/e2e/hooks.spec.ts',
+        "captureForDesignReview(page, { route: '/hooks' })",
+      ],
+    ]);
+    const { dependencies, calls } = fake([route], [unregistered]);
+    const result = run(['--dry-run', '--json'], {
+      ...dependencies,
+      context: () => ({
+        knownSlugs: known,
+        paths: new Set(sources.keys()),
+        read: (path) => sources.get(path),
+        selectUnitTests: () => [],
+      }),
+    });
+    const parsed = JSON.parse(result.output);
+    // The unregistered test is not planned as a hosted comparison; the gap is reported instead.
+    expect(parsed.visualComparisons).toEqual([]);
+    expect(parsed.missingCaptures).toEqual([
+      {
+        route: '/agents/new',
+        data: 'showcase',
+        paths: [route],
+        unregistered: ['tests/e2e/24-define-agents.spec.ts'],
+      },
+    ]);
+    expect(result.notes.join('\n')).toContain('no registered capture renders /agents/new');
+    expect(calls.filter((call) => call[0] === 'gh')).toEqual([]);
   });
 
   test('a plan that requires a full run dispatches main.yml, and says so in text and JSON', () => {

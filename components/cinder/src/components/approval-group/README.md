@@ -4,6 +4,8 @@
 
 Two or more approvals waiting together, as one bordered group of compact rows under a heading such as "2 approvals waiting". Each row is an `ApprovalCard` in the `row` layout, which gives up its own border inside the group, so the group is the only box.
 
+The headings follow Cinder’s [group label pattern](../../../documentation/interface-guide.md#group-labels).
+
 ## Usage
 
 ```svelte

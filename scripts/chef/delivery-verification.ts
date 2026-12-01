@@ -81,8 +81,14 @@ export interface DeliveryMergeObservation {
    * `provider-refused`: a fresh read of the provider showed the pending attempt did not land (the
    * prepared commit is not on `main`, or the pull request is still open at the reviewed head), so
    * a relaunch may attempt the same request again. Recorded with outcome `unresolved`.
+   *
+   * `pending-unreconciled` (COR-2929): the push outlived its deadline and the `ls-remote` read that
+   * followed did not show the prepared commit (or failed too). A client ended at its deadline can
+   * still land server-side, so no refusal is recorded; the next run reads `ls-remote` before any
+   * push. Recorded with outcome `unknown`.
    */
-  state: 'pending-provider-outcome' | 'provider-refused' | 'confirmed-merge';
+  state:
+    'pending-provider-outcome' | 'pending-unreconciled' | 'provider-refused' | 'confirmed-merge';
   branch?: string;
   pullRequest?: number;
 }
@@ -153,6 +159,7 @@ export function validateDeliveryMergeObservation(
     value.base !== request.base ||
     value.integrationTree !== request.integrationTree ||
     (value.state !== 'pending-provider-outcome' &&
+      value.state !== 'pending-unreconciled' &&
       value.state !== 'provider-refused' &&
       value.state !== 'confirmed-merge') ||
     (value.state === 'confirmed-merge' && !isCommit(value.mergeCommit)) ||
@@ -235,6 +242,144 @@ export async function prepareDeliveryVerification(
       action: route.action,
     },
     replaces,
+  );
+}
+
+function deliveryApprovalBinding(
+  request: DeliveryRequest,
+  route: DeliveryRoute,
+  providerEvidence?: NonNullable<
+    import('./execution-state.ts').ApprovedDeliveryBinding['providerEvidence']
+  >,
+) {
+  return {
+    members: request.members.map((member) => ({
+      identifier: member.assignment.identity.identifier,
+      assignmentDigest: member.assignment.identity.digest,
+      planDigest: digest(JSON.stringify(member.plan)),
+    })),
+    requestDigest: '',
+    repository: request.repository,
+    revision: request.revision,
+    base: request.base,
+    integrationTree: request.integrationTree,
+    route: route.route,
+    action: route.action,
+    ...(providerEvidence === undefined ? {} : { providerEvidence }),
+  };
+}
+
+function sameAuthority(
+  left: DeliveryRequest['authority'],
+  right: DeliveryRequest['authority'],
+): boolean {
+  return (
+    left.runId === right.runId &&
+    left.ownerId === right.ownerId &&
+    left.resource === right.resource &&
+    left.generation === right.generation
+  );
+}
+
+function sameRerunnableRequest(original: DeliveryRequest, replacement: DeliveryRequest): boolean {
+  if (
+    original.repository !== replacement.repository ||
+    original.revision !== replacement.revision ||
+    original.base !== replacement.base ||
+    original.integrationTree !== replacement.integrationTree ||
+    original.operationId !== replacement.operationId ||
+    original.worktree !== replacement.worktree ||
+    !sameAuthority(original.authority, replacement.authority) ||
+    original.members.length !== replacement.members.length ||
+    JSON.stringify(original.ciEvidence) !== JSON.stringify(replacement.ciEvidence) ||
+    JSON.stringify(original.sharedFailures) !== JSON.stringify(replacement.sharedFailures)
+  )
+    return false;
+  return original.members.every((member, index) => {
+    const candidate = replacement.members[index];
+    if (candidate === undefined) return false;
+    const normalizeRuns = (runs: typeof member.providerRuns) =>
+      runs.map(({ attempt: _attempt, ...run }) => run);
+    return (
+      JSON.stringify(member.assignment) === JSON.stringify(candidate.assignment) &&
+      JSON.stringify(member.plan) === JSON.stringify(candidate.plan) &&
+      JSON.stringify(normalizeRuns(member.providerRuns)) ===
+        JSON.stringify(normalizeRuns(candidate.providerRuns)) &&
+      member.track === candidate.track &&
+      member.requestedClose === candidate.requestedClose &&
+      JSON.stringify(member.changes) === JSON.stringify(candidate.changes) &&
+      JSON.stringify(member.blockers) === JSON.stringify(candidate.blockers)
+    );
+  });
+}
+
+/**
+ * Explicitly replaces a pending delivery approval after the *same* authenticated workflow run was
+ * rerun on another runner. The replacement request must name that exact attempt; nothing infers a
+ * runner or promotes a newer attempt while delivery is in progress.
+ */
+export async function reapproveDeliveryVerification(
+  original: DeliveryVerification,
+  replacement: DeliveryVerification,
+  assignments: Assignment[],
+  route: DeliveryRoute,
+  partial: Partial<DeliveryVerificationDependencies> = {},
+): Promise<void> {
+  const previous = loadDeliveryVerification(original, partial);
+  const next = loadDeliveryVerification(replacement, partial);
+  if (!sameRerunnableRequest(previous.request, next.request))
+    throw new Error('delivery rerun approval does not match the original bound request');
+  const state = partial.state ?? next.state;
+  const existing = readExecutionSnapshot(state).operations[next.request.operationId]?.approval;
+  if (existing?.requestDigest === replacement.digest) return;
+  const oldApprovalProblem = validateDeliveryApproval(previous, route, partial);
+  if (oldApprovalProblem !== undefined) throw new Error(oldApprovalProblem);
+  if (assignments.length !== next.request.members.length)
+    throw new Error('delivery rerun approval does not match its accepted members');
+  for (const [index, member] of next.request.members.entries()) {
+    const assignment = assignments[index];
+    if (
+      assignment === undefined ||
+      !gateAssignment(assignment, 'held').dispatchable ||
+      JSON.stringify(assignment) !== JSON.stringify(member.assignment) ||
+      !assignment.allowedConsequentialActions.includes(route.action)
+    )
+      throw new Error('delivery rerun approval has an unaccepted assignment');
+    if (member.providerRuns.some((run) => run.attempt === undefined))
+      throw new Error('delivery rerun approval must bind an explicit provider attempt');
+  }
+  const records = collectCompletionRecords(next.request, 'pre-integration', partial.transport);
+  if (records.some((record) => record.remainingGates.length > 0))
+    throw new Error('delivery rerun approval lacks current authenticated evidence');
+  const providerEvidence = [
+    ...new Map(
+      records.flatMap((record) =>
+        record.records.map((evidence) => {
+          const provider = evidence.provider;
+          if (provider === undefined)
+            throw new Error('delivery rerun approval has no authenticated provider evidence');
+          const item = {
+            runId: provider.runId,
+            attempt: provider.attempt,
+            jobId: provider.jobId,
+            jobName: provider.jobName,
+            environment: evidence.environment,
+          };
+          return [`${item.runId}:${item.attempt}:${item.jobId}`, item] as const;
+        }),
+      ),
+    ).values(),
+  ];
+  if (providerEvidence.length === 0)
+    throw new Error('delivery rerun approval has no authenticated provider evidence');
+  const binding = deliveryApprovalBinding(next.request, route, providerEvidence);
+  binding.requestDigest = replacement.digest;
+  await registerDeliveryApproval(
+    state,
+    next.request.authority,
+    next.request.operationId,
+    binding,
+    original.digest,
   );
 }
 
