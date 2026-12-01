@@ -1,5 +1,6 @@
 <script lang="ts">
   import { Segment, SegmentedControl } from '@lostgradient/cinder';
+  import { SvelteSet } from 'svelte/reactivity';
 
   type View = 'source' | 'rendered' | 'diff';
   let smValue = $state<View>('rendered');
@@ -20,6 +21,8 @@
   // baselines stay as they are.
   const query = new URLSearchParams(globalThis.location.search);
   const showCompact = query.has('compact');
+  const showDisabled = query.has('disabled');
+  const disabledAttachedValue = new SvelteSet(['one']);
   // The run page's six tabs (COR-2794).
   const runTabs = [
     { href: '#run-now', label: 'Now' },
@@ -30,6 +33,60 @@
     { href: '#run-actions', label: 'Actions' },
   ] as const;
 </script>
+
+{#if showDisabled}
+  <div class="compact-column" data-testid="disabled-column">
+    <SegmentedControl
+      id="disabled-attached"
+      label="Attached"
+      selectionMode="multiple"
+      value={disabledAttachedValue}
+    >
+      <Segment value="one">One</Segment><Segment value="two" disabled>Two</Segment><Segment
+        value="three">Three</Segment
+      >
+    </SegmentedControl>
+    <SegmentedControl
+      id="disabled-detached"
+      label="Detached"
+      detached
+      selectionMode="single"
+      value="one"
+    >
+      <Segment value="one">One</Segment><Segment value="two" disabled>Two</Segment><Segment
+        value="three">Three</Segment
+      >
+    </SegmentedControl>
+    <SegmentedControl
+      id="disabled-small"
+      label="Small"
+      size="sm"
+      selectionMode="single"
+      value="one"
+    >
+      <Segment value="one" disabled>One</Segment><Segment value="two" disabled>Two</Segment><Segment
+        value="three">Three</Segment
+      >
+    </SegmentedControl>
+    <SegmentedControl
+      id="disabled-tablist"
+      label="Tabs"
+      variant="tablist"
+      selectionMode="single"
+      value="one"
+    >
+      <Segment value="one">One</Segment><Segment value="two" disabled>Two</Segment><Segment
+        value="three">Three</Segment
+      >
+    </SegmentedControl>
+    <SegmentedControl id="disabled-navigation" label="Navigation" variant="navigation">
+      <Segment href="#one" current>One</Segment><Segment href="#two" disabled>Two</Segment><Segment
+        href="#three">Three</Segment
+      >
+    </SegmentedControl>
+    <span data-testid="disabled-following">Following content</span>
+  </div>
+{/if}
 
 {#if showCompact}
   <!-- A 343px column: a 375px phone with 16px gutters. -->
@@ -58,7 +115,7 @@
   </div>
 {/if}
 
-{#if !showCompact}
+{#if !showCompact && !showDisabled}
   <div class="example-grid gap-4">
     <SegmentedControl
       id="segmented-sizing-sm"
