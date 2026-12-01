@@ -12,6 +12,14 @@ import { ensureCinderGenerated } from '../components/cinder/scripts/ensure-cinde
 import editorManifest from '../components/editor/package.json';
 import repositoryManifest from '../package.json';
 import { sveltePlugin } from '../testing/testing/src/svelte-plugin.ts';
+import {
+  emitLibrary,
+  exportConditionTargets,
+  librarySideEffect,
+  releaseExportTarget,
+  sourceConditionViolations,
+  type ExportTarget,
+} from './cinder-release-library.ts';
 import publishedSurfaces from './published-exports.json';
 
 const repositoryRoot = resolve(import.meta.dir, '..');
@@ -62,8 +70,6 @@ const cinderEntries = {
   './tokens/resolved/dark-reduced-motion': './src/tokens/resolved/dark-reduced-motion.json',
   './tokens/resolved/light-reduced-motion': './src/tokens/resolved/light-reduced-motion.json',
 };
-
-type ExportTarget = string | { types: string; browser?: string; svelte?: string; default: string };
 
 function editorEntries(): Map<string, string> {
   const result = new Map<string, string>();
@@ -343,21 +349,12 @@ try {
   for (const [entry, path] of entries) {
     if (!path.startsWith('./') || path.split('/').includes('..'))
       throw new Error(`Invalid export ${entry}: ${path}`);
-    if (path.endsWith('.ts')) {
-      if (!path.startsWith('./src/'))
-        throw new Error(`Expected a source module for ${entry}: ${path}`);
-      modules.add(join(workspaceRoot, path));
-      exports.set(entry, {
-        types: path.replace('./src/', './.types/src/').replace(/\.ts$/, '.d.ts'),
-        browser: path,
-        svelte: path,
-        default: path.replace('./src/', './dist/').replace(/\.ts$/, '.js'),
-      });
-    } else if (path.endsWith('.css')) {
-      exports.set(entry, { types: './dist/stylesheet.d.ts', default: path });
-    } else {
-      exports.set(entry, path);
-    }
+    if (path.endsWith('.ts')) modules.add(join(workspaceRoot, path));
+    exports.set(entry, releaseExportTarget(path));
+  }
+  const sourceConditions = sourceConditionViolations(exports);
+  if (sourceConditions.length > 0) {
+    throw new Error(`Exports resolve to TypeScript source:\n${sourceConditions.join('\n')}`);
   }
 
   if (name === 'chat') await addChatMetadataModules(stage, exports);
@@ -389,6 +386,9 @@ try {
     plugins: [serverSources, sveltePlugin({ generate: 'server', development: false })],
   });
   if (!result.success) throw new AggregateError(result.logs, `Failed to build ${name} for Node`);
+  // The `browser` and `svelte` conditions resolve here. A Svelte-aware bundler compiles it with
+  // no dependency-optimizer configuration, because nothing in it is TypeScript but the components.
+  await emitLibrary(join(stage, 'src'), join(stage, 'lib'));
   await Bun.write(join(stage, 'dist/stylesheet.d.ts'), 'export {};\n');
   await copyFile(join(repositoryRoot, 'LICENSE'), join(stage, 'LICENSE'));
   await copyFile(join(workspaceRoot, 'README.md'), join(stage, 'README.md'));
@@ -409,18 +409,18 @@ try {
         url: 'git+https://github.com/stevekinney/corvidae.git',
         directory: workspaceDirectory,
       },
-      files: ['dist', 'src', '.types', '.metadata'],
+      files: ['dist', 'lib', 'src', '.types', '.metadata'],
       exports: Object.fromEntries(
         [...exports.entries()].toSorted(([left], [right]) => left.localeCompare(right)),
       ),
       dependencies: Object.fromEntries(dependencies),
       peerDependencies: Object.fromEntries(peerDependencies),
-      sideEffects: sourceManifest.sideEffects,
+      sideEffects: sourceManifest.sideEffects.map(librarySideEffect),
       publishConfig: { access: 'public' },
     }),
   );
   for (const [entry, target] of exports) {
-    for (const path of typeof target === 'string' ? [target] : Object.values(target)) {
+    for (const [, path] of exportConditionTargets(target)) {
       if (!(await Bun.file(join(stage, path)).exists()))
         throw new Error(`${entry} is missing ${path}`);
     }
