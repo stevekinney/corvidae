@@ -1,5 +1,13 @@
 const MAX_WORKFLOW_ID_LENGTH = 128;
 
+/**
+ * The id of a run whose start names none: `generate`'s (`EngineConstructorOptions.generateWorkflowId`),
+ * or a random UUID.
+ */
+export function mintWorkflowId(generate: (() => string) | undefined): string {
+  return generate?.() ?? crypto.randomUUID();
+}
+
 function containsControlCharacter(value: string): boolean {
   for (const character of value) {
     // Iterating a string yields non-empty characters, so `charCodeAt(0)` is always a number.

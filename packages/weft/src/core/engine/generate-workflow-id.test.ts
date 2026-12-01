@@ -7,7 +7,7 @@ import { describe, expect, it } from 'bun:test';
 
 import { settleInlineLaunches } from '../../testing/inline-launch-settle.test-support.ts';
 import { Engine } from '../engine.ts';
-import { workflow as defineWorkflow, type WorkflowFunction } from '../types.ts';
+import { workflow as defineWorkflow } from '../types.ts';
 
 function engineWith(clock: { now: number }, generateWorkflowId?: () => string): Engine {
   const engine = new Engine({
@@ -17,7 +17,7 @@ function engineWith(clock: { now: number }, generateWorkflowId?: () => string): 
   });
   const definition = defineWorkflow({ name: 'echo' }).execute(async function* () {
     return 'done';
-  } as WorkflowFunction);
+  });
   (engine.register as (workflow: typeof definition) => unknown)(definition);
   return engine;
 }

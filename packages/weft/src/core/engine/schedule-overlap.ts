@@ -1,5 +1,6 @@
 import { ScheduleSkippedEvent } from '../events.ts';
 import type { ScheduleState } from '../types.ts';
+import { mintWorkflowId } from '../workflow-identifiers.ts';
 import type { EngineInternals } from './internals.ts';
 import { startUnderScheduleRead } from './schedule-conditioned-start.ts';
 import { startOccurrenceRun, type OccurrenceCommit } from './schedule-occurrence-commit.ts';
@@ -46,7 +47,7 @@ export async function applyBlockedScheduleOccurrence(
       queuedRuns: [
         ...state.queuedRuns,
         {
-          workflowId: internals.options.generateWorkflowId?.() ?? crypto.randomUUID(),
+          workflowId: mintWorkflowId(internals.options.generateWorkflowId),
           queuedAt: internals.options.getNow(),
           ...(occurrence !== undefined && { occurrence }),
           ...(manual === true && { manual }),
@@ -91,7 +92,7 @@ async function startScheduleRunInOccupiedSlot(
   manual: true | undefined,
   commit: OccurrenceCommit,
 ): Promise<ScheduleState> {
-  const workflowId = internals.options.generateWorkflowId?.() ?? crypto.randomUUID();
+  const workflowId = mintWorkflowId(internals.options.generateWorkflowId);
   const stateAfterStart: ScheduleState = { ...state, currentWorkflowId: workflowId };
   const options: ScheduledRunStartOptions = {
     workflowId,

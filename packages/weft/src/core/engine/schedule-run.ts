@@ -3,6 +3,7 @@ import { KEYS } from '../../storage/keys.ts';
 import { encode } from '../codec.ts';
 import { ScheduleFiredEvent } from '../events.ts';
 import type { ScheduleState } from '../types.ts';
+import { mintWorkflowId } from '../workflow-identifiers.ts';
 import type { EngineInternals } from './internals.ts';
 import { unavailableServicesError } from './lifecycle/recovered-services.ts';
 import { EMPTY_STORAGE_VALUE } from './lifecycle/shared.ts';
@@ -74,8 +75,7 @@ export async function startScheduledRun(
   callbacks: Pick<ScheduleCallbacks, 'startWorkflow' | 'failWorkflow' | 'handleCleanupError'>,
   options: ScheduledRunStartOptions = {},
 ): Promise<string> {
-  const workflowId =
-    options.workflowId ?? internals.options.generateWorkflowId?.() ?? crypto.randomUUID();
+  const workflowId = options.workflowId ?? mintWorkflowId(internals.options.generateWorkflowId);
   const occurrence = options.occurrence;
   const manual = options.manual;
   // Whether the occurrence resolves services is known without resolving them, and the marker that

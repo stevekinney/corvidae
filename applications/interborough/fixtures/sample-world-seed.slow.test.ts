@@ -29,7 +29,7 @@ async function idsOfASeededWorld(): Promise<{
       ownership: { root, owner: join(import.meta.dir, '../../..') },
     });
     try {
-      const records = await readSampleWorldRecords(world.host.url);
+      const records = await readSampleWorldRecords(world.host.url.href);
       const runs = await engineRuns(world.host);
       // The Bureau's record of the occurrences a schedule missed is named by the instant it found
       // them (`schedule-tick.ts`), which reads the offset clock after it has run on in real time. Its

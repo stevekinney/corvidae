@@ -8,6 +8,7 @@ import {
   coerceStartWorkflowId,
 } from '../../start-workflow-validation.ts';
 import type { StartOptions, StartWorkflowOptions, TimerEntry } from '../../types.ts';
+import { mintWorkflowId } from '../../workflow-identifiers.ts';
 import {
   releaseInFlightStart,
   resolveAndReserveExecutableRegistration,
@@ -108,7 +109,7 @@ export function prepareStartWorkflow(
       ? skipAdmissionIdCheck
         ? coerceReplayWorkflowId(options.id, 'options.id')
         : coerceStartWorkflowId(options.id, 'options.id')
-      : (internals.options.generateWorkflowId?.() ?? crypto.randomUUID());
+      : mintWorkflowId(internals.options.generateWorkflowId);
 
   // Capture and clear pending parent headers immediately, before any async
   // work, to prevent a concurrent child-workflow start from overwriting them.
