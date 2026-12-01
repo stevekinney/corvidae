@@ -99,6 +99,29 @@ for (const width of [320, 375, 768, 1280]) {
           body: JSON.stringify(measurement, null, 2),
           contentType: 'application/json',
         });
+        const hitOwnership = await link.evaluate((element) => {
+          const { x, y, width, height } = element.getBoundingClientRect();
+          const hitX = x + width / 2;
+          const hitY = y + height / 2 + 12;
+          const stack = () =>
+            document.elementsFromPoint(hitX, hitY).map((hit) => ({
+              tag: hit.tagName,
+              className: hit.getAttribute('class'),
+              position: getComputedStyle(hit).position,
+              zIndex: getComputedStyle(hit).zIndex,
+            }));
+          const before = stack();
+          const previous = element.getAttribute('style');
+          (element as HTMLElement).style.zIndex = '1';
+          const withZIndex = stack();
+          if (previous === null) element.removeAttribute('style');
+          else element.setAttribute('style', previous);
+          return { hitX, hitY, before, withZIndex };
+        });
+        await testInfo.attach('inline-link-hit-ownership', {
+          body: JSON.stringify(hitOwnership, null, 2),
+          contentType: 'application/json',
+        });
         await testInfo.attach('inline-link-paragraph', {
           body: await page.locator('p').filter({ has: link }).screenshot(),
           contentType: 'image/png',
