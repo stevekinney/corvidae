@@ -245,16 +245,32 @@
   .cinder-filter-bar__chip-trigger {
     align-self: stretch;
     padding-inline: var(--cinder-space-3);
-    border-start-start-radius: var(--cinder-radius-full);
-    border-end-start-radius: var(--cinder-radius-full);
-    border-start-end-radius: var(--cinder-radius-full);
-    border-end-end-radius: var(--cinder-radius-full);
+    border-top-left-radius: var(--cinder-radius-full);
+    border-bottom-left-radius: var(--cinder-radius-full);
+    border-top-right-radius: var(--cinder-radius-full);
+    border-bottom-right-radius: var(--cinder-radius-full);
   }
 
   .cinder-filter-bar__chip[data-cinder-applied] .cinder-filter-bar__chip-trigger {
     padding-inline-end: var(--cinder-space-1);
-    border-start-end-radius: 0;
-    border-end-end-radius: 0;
+  }
+
+  .cinder-filter-bar__chip[data-cinder-applied]
+    .cinder-filter-bar__chip-trigger:where(
+      :not([dir='rtl'], [dir='rtl'] *),
+      [dir='rtl'] [dir='ltr'],
+      [dir='rtl'] [dir='ltr'] *
+    ) {
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+
+  .cinder-filter-bar__chip[data-cinder-applied]
+    .cinder-filter-bar__chip-trigger:where(
+      :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    ) {
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
   }
 
   /* An applied filter with no facet has a label that is not a button. */
@@ -270,8 +286,22 @@
     align-self: stretch;
     justify-content: center;
     padding-inline: var(--cinder-space-2);
-    border-start-end-radius: var(--cinder-radius-full);
-    border-end-end-radius: var(--cinder-radius-full);
+  }
+
+  .cinder-filter-bar__chip-remove:where(
+    :not([dir='rtl'], [dir='rtl'] *),
+    [dir='rtl'] [dir='ltr'],
+    [dir='rtl'] [dir='ltr'] *
+  ) {
+    border-top-right-radius: var(--cinder-radius-full);
+    border-bottom-right-radius: var(--cinder-radius-full);
+  }
+
+  .cinder-filter-bar__chip-remove:where(
+    :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+  ) {
+    border-top-left-radius: var(--cinder-radius-full);
+    border-bottom-left-radius: var(--cinder-radius-full);
   }
 
   /* Choice chips keep their compact painted face on touch. Their two independent actions still
@@ -287,19 +317,18 @@
     .cinder-filter-bar__chip-remove::before {
       content: '';
       position: absolute;
+      inset-inline: 0;
       inset-block: min(0px, calc((100% - var(--cinder-touch-target-min)) / 2));
     }
 
     /* The actions abut inside one chip. Grow them only toward their respective outer edges so
      * the remove target cannot steal the visible trailing edge of the chip trigger. */
     button.cinder-filter-bar__chip-trigger::before {
-      inset-inline-start: min(0px, calc(100% - var(--cinder-touch-target-min)));
-      inset-inline-end: 0;
+      margin-inline-start: min(0px, calc(100% - var(--cinder-touch-target-min)));
     }
 
     button.cinder-filter-bar__chip-remove::before {
-      inset-inline-start: 0;
-      inset-inline-end: min(0px, calc(100% - var(--cinder-touch-target-min)));
+      margin-inline-end: min(0px, calc(100% - var(--cinder-touch-target-min)));
     }
 
     /* The horizontal scroll container clips block overflow too. Give each option's

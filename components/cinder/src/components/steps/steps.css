@@ -79,8 +79,9 @@
      This geometry is correct only when every flex item shares the same computed
      width (flex: 1 1 0 with no gap or min-width overrides). If variable-width
      steps are ever needed, revisit this calculation.
-     Logical props keep the direction correct under RTL. */
-    inset-inline-start: 50%;
+     The logical margin follows the inline start in either direction. */
+    inset-inline: 0;
+    margin-inline-start: 50%;
     width: 100%;
     z-index: 0;
   }
@@ -434,8 +435,9 @@
     content: '';
     position: absolute;
     inset-block-end: 0;
-    inset-inline: calc(var(--cinder-space-4) + var(--_marker-size) + var(--cinder-space-3)) 0;
     border-block-end: 1px solid var(--cinder-border-faint);
+    margin-inline-start: calc(var(--cinder-space-4) + var(--_marker-size) + var(--cinder-space-3));
+    inset-inline: 0;
   }
 
   .cinder-steps[data-cinder-variant='checklist'] .cinder-steps__body {
@@ -685,8 +687,8 @@
       /* Undo the wide layout's absolute, behind-the-marker connector and return
        to an in-flow vertical line beneath the marker. */
       position: static;
-      inset-inline-start: auto;
       top: auto;
+      inset-inline: auto;
       z-index: auto;
       grid-column: 1;
       grid-row: 2;
