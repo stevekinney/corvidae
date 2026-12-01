@@ -2,6 +2,7 @@ import type { LucideProps } from '@lucide/svelte';
 import type { Component } from 'svelte';
 export { default as ArrowDown } from '@lucide/svelte/icons/arrow-down';
 export { default as ArrowUp } from '@lucide/svelte/icons/arrow-up';
+export { default as Ban } from '@lucide/svelte/icons/ban';
 export { default as Bold } from '@lucide/svelte/icons/bold';
 export { default as Bookmark } from '@lucide/svelte/icons/bookmark';
 export { default as Bot } from '@lucide/svelte/icons/bot';

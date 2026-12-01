@@ -621,6 +621,38 @@ describe('Chat — a restrained host draws the timeline for a reader (COR-2723)'
     expect(container.querySelector('.chat-tool-call-list')?.hasAttribute('hidden')).toBe(true);
   });
 
+  test('a denied approval has the neutral prohibition glyph, its action and only its recorded duration', async () => {
+    const { container } = render(Chat, {
+      id: 'denied-approval-row',
+      conversation: waiting('denied-approval-row'),
+      adapter: {
+        ...quiet,
+        describeToolCall: () => ({
+          verb: 'Asked to use',
+          detail: 'Issue refund 4471',
+          tense: 'past',
+        }),
+      },
+      toolCallHost: {
+        restrained: true,
+        facts: () => ({ status: 'denied', durationMilliseconds: 1_200 }),
+        formatDuration: (milliseconds) => `${(milliseconds / 1_000).toFixed(1)}s`,
+      },
+    });
+    await tick();
+
+    const row = container.querySelector<HTMLElement>('[data-cinder-tool-call-status="denied"]');
+    expect(row?.querySelector('.lucide-ban')).not.toBeNull();
+    expect(row?.querySelector('.lucide-x')).toBeNull();
+    expect(textOf(row)).toContain('Asked to use Issue refund 4471');
+    expect(textOf(row?.querySelector('.chat-tool-call-duration'))).toBe('1.2s');
+    expect(
+      row
+        ?.querySelector('.chat-tool-call-status .cinder-badge')
+        ?.getAttribute('data-cinder-variant'),
+    ).toBe('neutral');
+  });
+
   test('a step the host words as no longer waiting carries that as its badge, folded or open (R12)', async () => {
     const { container } = render(Chat, {
       id: 'restrained-lapsed',
