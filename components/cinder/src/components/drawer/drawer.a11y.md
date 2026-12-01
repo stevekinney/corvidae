@@ -32,6 +32,12 @@ When `modal={false}`, Drawer renders an `<aside>` instead of a native dialog. Th
 
 The native `<dialog showModal()>` plus the shared focus-trap attachment provide Tab containment for modal drawers. Non-modal drawers do not trap Tab, so focus can move between the drawer and the page.
 
+When a custom header sets `showClose={false}`, give its close button an accessible name and make it keyboard operable. Escape and backdrop dismissal still work in a modal drawer.
+
+`fitContent` keeps footer actions next to short content. When long content scrolls, keep the body's keyboard focus ring visible so users can locate the region they can scroll.
+
+A non-modal side panel uses `surface="inset"` by default to mark it as a region of the page. Use `surface="default"` for a detail panel beside a master list. The surface choice changes the panel and fade colors. Modal drawers ignore the prop.
+
 ## Focus management
 
 - **Capture on open**: `captureFocus()` records the element that held focus before the drawer opened.

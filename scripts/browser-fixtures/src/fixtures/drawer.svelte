@@ -1,5 +1,12 @@
 <script lang="ts">
-  import { Button, Checkbox, Drawer, Select } from '@lostgradient/cinder';
+  import {
+    Button,
+    Checkbox,
+    Drawer,
+    GroupedList,
+    GroupedListItem,
+    Select,
+  } from '@lostgradient/cinder';
   import type { DrawerPlacement, DrawerSize } from '@lostgradient/cinder';
 
   let open = $state(false);
@@ -7,6 +14,17 @@
   let placement = $state<DrawerPlacement>('right');
   let size = $state<DrawerSize>('md');
   let useTriggerRef = $state(true);
+  let reviewOpen = $state(false);
+  let longReview = $state(false);
+  let surfaceExample = $state<(typeof surfaceExamples)[number]>();
+  const showReviewLayout = new URLSearchParams(globalThis.location.search).has('review-layout');
+  const showSurface = new URLSearchParams(globalThis.location.search).has('surface');
+  const surfaceExamples = [
+    { label: 'Open inset drawer', surface: 'inset', grouped: true },
+    { label: 'Open default drawer', surface: 'default', grouped: false },
+    { label: 'Open default drawer with groups', surface: 'default', grouped: true },
+  ] as const;
+  const steps = Array.from({ length: 50 }, (_, index) => `Review step ${index + 1}`);
 
   const placementOptions: { value: DrawerPlacement; label: string }[] = [
     { value: 'right', label: 'right' },
@@ -54,6 +72,70 @@
     </div>
   {/snippet}
 </Drawer>
+
+{#if showReviewLayout}
+  <div class="example-layout gap-4">
+    <Button
+      label="Open short review"
+      onclick={() => {
+        longReview = false;
+        reviewOpen = true;
+      }}
+    />
+    <Button
+      label="Open long review"
+      onclick={() => {
+        longReview = true;
+        reviewOpen = true;
+      }}
+    />
+  </div>
+
+  <Drawer bind:open={reviewOpen} title="Review plan" showClose={false} fitContent>
+    {#each longReview ? steps : steps.slice(0, 1) as step (step)}
+      <p>{step}</p>
+    {/each}
+    {#snippet footer()}
+      <Button label="Close review" onclick={() => (reviewOpen = false)} />
+    {/snippet}
+  </Drawer>
+{/if}
+
+{#if showSurface}
+  <div class="example-layout gap-4">
+    {#each surfaceExamples as example (example.label)}
+      <Button label={example.label} onclick={() => (surfaceExample = example)} />
+    {/each}
+  </div>
+
+  {#if surfaceExample}
+    <Drawer
+      open
+      modal={false}
+      placement="right"
+      title="Review details"
+      surface={surfaceExample.surface}
+      onExitComplete={() => (surfaceExample = undefined)}
+    >
+      {#if surfaceExample.grouped}
+        <GroupedList header="Plan steps">
+          {#each steps as step (step)}
+            <GroupedListItem>
+              {#snippet title()}{step}{/snippet}
+            </GroupedListItem>
+          {/each}
+        </GroupedList>
+      {:else}
+        {#each steps as step (step)}
+          <p>{step}</p>
+        {/each}
+      {/if}
+      {#snippet footer()}
+        <Button label="Done" onclick={() => (surfaceExample = undefined)} />
+      {/snippet}
+    </Drawer>
+  {/if}
+{/if}
 
 <style>
   .example-frame {

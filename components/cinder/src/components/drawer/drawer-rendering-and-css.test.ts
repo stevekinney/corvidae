@@ -1,4 +1,5 @@
 /// <reference lib="dom" />
+import { declarationsFor } from '@lostgradient/component-tooling/test/css.ts';
 import { setupHappyDom } from '@lostgradient/testing';
 import { afterAll, afterEach, describe, expect, test } from 'bun:test';
 import { parse } from 'postcss';
@@ -124,6 +125,40 @@ describe('Drawer', () => {
 // that one surface shows through. Modal drawers keep the raised panel and the stacked surfaces.
 describe('Drawer surfaces by mode (COR-1552)', () => {
   const NON_MODAL = ".cinder-drawer[data-cinder-modal='false']";
+  const DEFAULT_SURFACE = `${NON_MODAL}[data-cinder-surface='default']`;
+
+  test.each(['inset', 'default', undefined] as const)(
+    'surface=%s is reflected only on a non-modal drawer',
+    (surface) => {
+      const props = {
+        open: true,
+        title: 'Inspector',
+        children: emptySnippet,
+        ...(surface && { surface }),
+      };
+      const nonModal = render(Drawer, { props: { ...props, modal: false } });
+      const modal = render(Drawer, { props });
+
+      expect(nonModal.container.querySelector('aside')?.getAttribute('data-cinder-surface')).toBe(
+        surface ?? 'inset',
+      );
+      expect(modal.container.querySelector('dialog')?.hasAttribute('data-cinder-surface')).toBe(
+        false,
+      );
+    },
+  );
+
+  test('the default surface overrides the panel and both fades', () => {
+    for (const [part, property] of [
+      ['panel', 'background'],
+      ['body', '--_cinder-scroll-fade-color'],
+      ['footer', '--_cinder-drawer-footer-fade-color'],
+    ]) {
+      expect(
+        declarationsFor(drawerCss, `${DEFAULT_SURFACE} .cinder-drawer__${part}`).get(property),
+      ).toBe('var(--cinder-surface)');
+    }
+  });
 
   /** The last value any rule with this exact selector gives the property. */
   function declared(selector: string, property: string): string | undefined {
@@ -155,6 +190,11 @@ describe('Drawer surfaces by mode (COR-1552)', () => {
     expect(declared(`${NON_MODAL} .cinder-drawer__body`, '--_cinder-scroll-fade-color')).toBe(
       'var(--cinder-surface-inset)',
     );
+    expect(
+      declarationsFor(drawerCss, `${NON_MODAL} .cinder-drawer__footer`).get(
+        '--_cinder-drawer-footer-fade-color',
+      ),
+    ).toBe('var(--cinder-surface-inset)');
   });
 
   test('a modal drawer paints the raised surface throughout, as the Modal does (COR-2448 AC6)', () => {

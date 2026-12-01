@@ -2,11 +2,12 @@
   "$schema": "../../../../../packages/component-tooling/src/schemas/component-meta.schema.json",
   "category": "overlay",
   "status": "stable",
-  "purpose": "Edge-anchored modal panel built on the native dialog element; slides from the left, right, or bottom edge for secondary navigation, settings, or mobile-first sheet patterns.",
+  "purpose": "Edge-anchored modal or non-modal panel for secondary navigation, settings, and bottom sheets.",
   "tags": ["overlay", "dialog"],
   "useWhen": [
     "Showing supplementary navigation, filters, or settings that should slide in from a page edge.",
-    "Presenting long-form content that benefits from a side panel without leaving the current view.",
+    "Presenting a side panel without leaving the current view. For a non-modal panel, keep the default surface=\"inset\" for a page region or choose surface=\"default\" for a detail panel beside a master list. Modal drawers ignore surface.",
+    "Laying out a custom header with its own accessible close button using showClose={false}, or keeping a footer next to short content with fitContent.",
     "Presenting a focused task or set of actions that slides up from the bottom of the viewport on touch surfaces — use `placement=\"bottom\"`."
   ],
   "avoidWhen": [
