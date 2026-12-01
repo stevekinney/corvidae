@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
-import { defaultCodeHighlighter as explicitCodeHighlighter } from './explicit-code-highlighter.ts';
 import { defaultCodeHighlighter } from '#default-code-highlighter';
+import { defaultCodeHighlighter as explicitCodeHighlighter } from './explicit-code-highlighter.ts';
 
 describe('the default code highlighter', () => {
   test('highlights a language no curated list names, with Shiki’s complete registry', async () => {

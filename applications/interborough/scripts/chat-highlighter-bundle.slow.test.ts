@@ -9,8 +9,8 @@ import { afterAll, expect, it } from 'bun:test';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { PACKAGE_DIRECTORY } from './build.ts';
 import { wasmPlugin } from './browser-build.ts';
+import { PACKAGE_DIRECTORY } from './build.ts';
 
 const scratchRoot = join(PACKAGE_DIRECTORY, '.cache');
 await mkdir(scratchRoot, { recursive: true });

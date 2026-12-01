@@ -694,7 +694,9 @@ describe('Chat — code highlighting', () => {
 
     await waitFor(() => {
       expect(
-        container.querySelector('.cinder-approval-card .cinder-code-block__highlighted pre.configured'),
+        container.querySelector(
+          '.cinder-approval-card .cinder-code-block__highlighted pre.configured',
+        ),
       ).not.toBeNull();
     });
     expect(requested).toEqual(['shell']);
