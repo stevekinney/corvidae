@@ -34,7 +34,7 @@ console.log(result.rawMarkdown); // Unchanged source for copy and export.
 
 Rendering removes raw HTML and filters unsafe URLs. Data images are disabled by default; `allowDataImages` admits supported safe image MIME types. Use `stripLinks` when embedding rendered content inside an existing link. `nodePlaceholders` preserves code-block and table positions for a component renderer to replace.
 
-`suppressRemoteImages` is off by default. Turn it on to render a preview that requests no remote image: every inline or reference-style image whose destination is an HTTP or HTTPS URL, or a protocol-relative one (`//host/…`, including the `/\host/…` spelling browsers read the same way), renders as its plain-text alt text, and an image with empty alt text renders nothing. Relative images, data images admitted by `allowDataImages`, and links keep their usual handling, and `rawMarkdown` still returns the unchanged source.
+`suppressRemoteImages` is off by default. Turn it on to render a preview that requests no remote image: every inline or reference-style image whose destination is an HTTP or HTTPS URL, or a protocol-relative one (`//host/…`, and backslash spellings such as `/\host/…`), renders as its plain-text alt text, and an image with empty alt text renders nothing. Relative images, data images admitted by `allowDataImages`, and links keep their usual handling, and `rawMarkdown` still returns the unchanged source.
 
 ```typescript
 import { renderMarkdown } from '@lostgradient/markdown';
