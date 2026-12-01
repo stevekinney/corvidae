@@ -1,7 +1,7 @@
 {
   "issue": "COR-2987",
   "branch": "codex/cor-2987-picker-copy",
-  "checkedAt": "3dd7bb73f0da3e60a2912c53880829542e4accc9",
+  "checkedAt": "00249ec9a415f3d4a31ba8b2f02b8d2fdafe59a0",
   "briefVersion": "6756ea8f1727",
   "status": "READY",
   "criteria": [
@@ -18,7 +18,7 @@
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "The focused gate passed; the registered editor spec now covers the loaded, pending, saved-source, and Skills-visible picker states at 320, 375, 1280, and 1920 px."
+      "evidence": "The focused gate passed; explicit checks cover 320x640, 375x900, 1280x900, and 1920x1080, while each picker state captures once per derived review width."
     }
   ]
 }
