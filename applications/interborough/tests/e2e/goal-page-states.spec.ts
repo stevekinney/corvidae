@@ -18,6 +18,7 @@ import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-set
 import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
 import { SAMPLE_WORLD_DURATIONS } from '../../fixtures/sample-world-history.ts';
 import { readSampleWorldRecords } from '../../fixtures/sample-world-records.ts';
+import { assertedWidths } from './asserted-widths.ts';
 import { isBureauCall } from './bureau-answer-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
@@ -27,7 +28,7 @@ import { readBoxes } from './read-boxes.ts';
 test.use({ baseURL: E2E_SHOWCASE_URL, timezoneId: SAMPLE_TIME_ZONE });
 
 const SOURCE = 'goal-page-states.spec.ts';
-const WIDTHS = [1280, 1920, 375] as const;
+const WIDTHS = assertedWidths([1280, 1920, 375] as const, { phone: true });
 
 type JsonRecord = Record<string, unknown>;
 
@@ -118,7 +119,7 @@ for (const width of [1280, 375] as const) {
     await openGoal(page, `/goals/${encodeURIComponent(world.goals.summarizeRefunds)}`, width);
     const goal = page.locator('[data-page="goal"]');
     const heading = goal.getByRole('heading', { name: 'Summarize open refunds', exact: true });
-    const edit = goal.getByRole('link', { name: 'Edit', exact: true });
+    const edit = { name: 'Edit', exact: true };
     const stop = goal.getByRole('button', { name: 'Stop goal', exact: true });
     await expect(goal.locator('[data-attempt]')).toHaveCount(2);
     await goOffline(context, pageErrors);
@@ -130,8 +131,8 @@ for (const width of [1280, 375] as const) {
       await expect(banner.getByRole('button', { name: 'Try again', exact: true })).toBeVisible();
       await expect(reason).toHaveText('Edit and Stop goal are off until Interborough answers.');
       await expect(goal.locator('[data-attempt]')).toHaveCount(2);
-      for (const action of [edit, stop]) {
-        await expect(action).toHaveAttribute('aria-disabled', 'true');
+      for (const action of [goal.getByRole('button', edit), stop]) {
+        await expect(action).toHaveAttribute('disabled', '');
         await expect(action).toHaveAttribute(
           'aria-describedby',
           (await reason.getAttribute('id')) ?? '',
@@ -152,7 +153,7 @@ for (const width of [1280, 375] as const) {
     } finally {
       await context.setOffline(false);
     }
-    await expect(edit).toBeEnabled();
+    await expect(goal.getByRole('link', edit)).toBeEnabled();
     await expect(stop).toBeEnabled();
   });
 }

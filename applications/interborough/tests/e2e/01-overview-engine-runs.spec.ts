@@ -9,13 +9,14 @@
  * failed workflow and must stay after it.
  */
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { assertedViewports } from './asserted-widths.ts';
 import { expectAuditSettled } from './audit-support.ts';
 import { expect, test } from './fixtures.ts';
 
-const VIEWPORTS = [
+const VIEWPORTS = assertedViewports([
   { width: 375, height: 812 },
   { width: 1280, height: 800 },
-] as const;
+] as const);
 
 /** The window "Failed in 24 hours" counts over, cut on a whole minute as the page cuts it. */
 function failedListAddress(now: number): string {

@@ -10,6 +10,7 @@ test('reports the D1 primary capability profile without touching the binding', (
     scanConsistency: 'snapshot',
     atomicBatch: true,
     conditionalBatch: true,
+    conditionalBatchDeadline: true,
     boundedRangeDelete: true,
   });
 });

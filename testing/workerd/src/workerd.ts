@@ -6,10 +6,16 @@ export const WORKERD_COMPATIBILITY_DATE = '2026-08-06';
 
 export type OutboundService = (request: Request) => Response | Promise<Response>;
 
+export type DurableObjectBinding = { className: string; useSQLite?: boolean };
+
 export type WorkerOptions = {
   entry: string;
   assets?: string;
-  durableObjects?: Record<string, string>;
+  /**
+   * Durable Object bindings, keyed by binding name. A string is the class name. Use
+   * `{ className, useSQLite: true }` for a SQLite-backed class, which `ctx.storage.sql` requires.
+   */
+  durableObjects?: Record<string, string | DurableObjectBinding>;
   d1Databases?: readonly string[];
   r2Buckets?: readonly string[];
   hyperdrives?: Record<string, string>;
@@ -41,7 +47,8 @@ export async function startWorker(options: WorkerOptions): Promise<RunningWorker
     target: 'browser',
     conditions: ['workerd', 'worker', 'browser'],
     format: 'esm',
-    external: ['node:*', ...builtinModules],
+    // workerd resolves cloudflare:* modules (cloudflare:workers and so on) at runtime.
+    external: ['node:*', 'cloudflare:*', ...builtinModules],
     // Bun emits dynamic CommonJS requires for pg. workerd's nodejs_compat loader
     // supplies those builtins through createRequire; a fixed filename is necessary
     // because this runtime does not populate import.meta.url for bundled modules.

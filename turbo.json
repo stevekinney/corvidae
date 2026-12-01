@@ -248,6 +248,7 @@
       "env": [
         "PLAYWRIGHT_SHARD",
         "PLAYWRIGHT_BASE_IMAGE",
+        "CINDER_VISUAL_CAPTURE_DIRECTORY",
         "CINDER_VISUAL_DIFF",
         "CINDER_TEST_COMPONENTS",
         "CINDER_UPDATE_SNAPSHOTS",
@@ -388,7 +389,12 @@
     },
     "@lostgradient/terminal#test:browser": {
       "dependsOn": ["transit", "^metadata"],
-      "env": ["CINDER_TEST_COMPONENTS", "CINDER_UPDATE_SNAPSHOTS", "CINDER_VISUAL_DIFF"],
+      "env": [
+        "CINDER_TEST_COMPONENTS",
+        "CINDER_UPDATE_SNAPSHOTS",
+        "CINDER_VISUAL_CAPTURE_DIRECTORY",
+        "CINDER_VISUAL_DIFF"
+      ],
       "passThroughEnv": [
         "CI",
         "HOME",
@@ -402,7 +408,7 @@
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/scripts/environment-configuration.ts"
       ],
-      "outputs": []
+      "outputs": ["browser/test-results/fixture-screenshots/**"]
     },
     "@lostgradient/interborough#build": {
       "dependsOn": ["transit", "^metadata"],

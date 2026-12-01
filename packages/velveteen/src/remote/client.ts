@@ -60,7 +60,7 @@ export type RemoteClient<Definitions extends Record<string, unknown>> = {
 type Read = PromiseWithResolvers<unknown>;
 type CachedQuery = RemoteBatchEntry & {
   current?: { value: unknown };
-  read?: Read;
+  read?: Read | undefined;
   lastCommand: number;
   subscribers: Set<(value: unknown) => void>;
 };
@@ -159,11 +159,15 @@ export function createRemoteClient<Definitions extends Record<string, unknown>>(
         !ok ||
         !isRemoteBatchResponse(result) ||
         result.entries.length !== reads.length ||
-        result.entries.some(({ name }, index) => name !== reads[index][0].name)
+        result.entries.some(
+          ({ name }, index) => name !== reads[index]?.[0].name,
+        )
       )
         throw new TypeError("Malformed remote batch response");
       for (const [index, [entry, read]] of reads.entries()) {
         const answer = result.entries[index];
+        if (answer === undefined)
+          throw new TypeError("Malformed remote batch response");
         if (!answer.ok) {
           reject(entry, read, new Error(answer.error.message));
           continue;

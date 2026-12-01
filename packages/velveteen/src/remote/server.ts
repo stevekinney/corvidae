@@ -135,8 +135,10 @@ async function resolveQueries(
       continue;
     }
     try {
+      const definition = definitions[name];
+      if (definition === undefined) throw new TypeError("Unknown remote");
       group.set(key, {
-        input: definitions[name].validate(input),
+        input: definition.validate(input),
         indexes: [index],
       });
       groups.set(name, group);
@@ -153,8 +155,10 @@ async function resolveQueries(
       };
       let resolve: Resolver<unknown, unknown>;
       try {
+        const definition = definitions[name];
+        if (definition === undefined) throw new TypeError("Unknown remote");
         resolve = await createResolver(
-          definitions[name],
+          definition,
           jobs.map(({ input }) => input),
           event,
         );
@@ -206,8 +210,11 @@ async function dispatchBatch(
       !Object.hasOwn(entry, "input")
     )
       return failure(400, "Bad Request");
-    if (!known(definitions, entry.name)) return failure(404, "Not Found");
-    if (definitions[entry.name].kind !== "query")
+    const definition = known(definitions, entry.name)
+      ? definitions[entry.name]
+      : undefined;
+    if (!definition) return failure(404, "Not Found");
+    if (definition.kind !== "query")
       return failure(400, "Batch Requires Queries");
     entries.push({ name: entry.name, input: entry.input });
   }
@@ -244,7 +251,7 @@ export async function dispatchRemote(
   if (name !== remoteBatchPath && !known(definitions, name))
     return failure(404, "Not Found");
   if (
-    request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !==
+    request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !==
     remoteContentType
   )
     return failure(415, "Unsupported Media Type");
@@ -267,6 +274,7 @@ export async function dispatchRemote(
     return failure(400, "Bad Request");
 
   const definition = definitions[name];
+  if (definition === undefined) return failure(404, "Not Found");
   let input: unknown;
   try {
     input = definition.validate(envelope.input);
@@ -319,7 +327,7 @@ async function refreshQueries(
   options: Options,
 ) {
   const entries = requested.filter(({ name, input }) => {
-    if (!known(definitions, name) || definitions[name].kind !== "query")
+    if (!known(definitions, name) || definitions[name]?.kind !== "query")
       return false;
     try {
       encodeRemote(input);
@@ -330,7 +338,7 @@ async function refreshQueries(
   });
   const results = await resolveQueries(entries, definitions, event, options);
   return results.map((result, index) => ({
-    input: entries[index].input,
+    input: entries[index]?.input,
     ...result,
   }));
 }

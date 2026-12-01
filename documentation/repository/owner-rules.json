@@ -55,7 +55,7 @@
     },
     {
       "id": "one-empty-state-layout",
-      "rule": "Every empty state is Cinder's EmptyState. One inside content sits on the content's leading edge; only placement=\"page\", for a whole route or a dialog, centres. There is no layout, size or align variant.",
+      "rule": "Every empty state is Cinder's EmptyState. One inside content sits on the content's leading edge; only placement=\"page\", normally for a whole route or a dialog, centres. The approved filtered Goals and Health Storage states also use page placement to centre their message and recovery action. There is no layout, size or align variant.",
       "date": "2026-11-25",
       "source": "Owner decision 2026-11-25, Temporal UI empty-state review: start in content, centred on a full page",
       "guard": {
@@ -98,6 +98,22 @@
         "script": "scripts/check-destructive-danger-variant.ts",
         "test": "scripts/check-destructive-danger-variant.test.ts",
         "allowlist": "scripts/destructive-danger-variant-allowlist.json"
+      },
+      "scans": [
+        "applications/interborough/src",
+        "components/chat/src",
+        "applications/playground/src"
+      ]
+    },
+    {
+      "id": "action-rows-hold-only-actions",
+      "rule": "An action row holds only actions. A descriptive Badge or caption Text belongs with the field it describes.",
+      "date": "2026-11-26",
+      "source": "Temporal UI Owner Rules, Menus and controls, and Exemplar Action Row Holds Field Metadata",
+      "guard": {
+        "script": "scripts/check-action-row-metadata.ts",
+        "test": "scripts/check-action-row-metadata.test.ts",
+        "allowlist": "scripts/action-row-metadata-allowlist.json"
       },
       "scans": [
         "applications/interborough/src",

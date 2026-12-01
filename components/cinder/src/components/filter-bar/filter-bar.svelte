@@ -69,9 +69,9 @@
 
   let {
     'aria-label': ariaLabel = 'Filters',
-    segments = [],
+    segments: segmentsProp,
     segmentValue,
-    segmentsLabel = 'Status',
+    segmentsLabel: segmentsLabelProp,
     searchQuery,
     searchVisible = true,
     searchPlaceholder = 'Search…',
@@ -92,6 +92,23 @@
   }: FilterBarProps = $props();
 
   const searchId = $derived(`${generatedId}-search`);
+
+  const segments = $derived(segmentsProp ?? []);
+  // What the segments choose differs by page, so there is no default name. An untyped caller that
+  // passes segments without one fails here, on the server and the client alike, rather than
+  // naming them something wrong.
+  function requireSegmentsLabel(): string {
+    if (segmentsProp === undefined) return '';
+    const trimmed = segmentsLabelProp?.trim() ?? '';
+    if (trimmed === '') {
+      throw new Error('FilterBar requires a non-empty segmentsLabel when segments are passed.');
+    }
+    return trimmed;
+  }
+  // Checked once as the bar is created, so a bar with no segments to draw still refuses one that
+  // has no name, then again whenever the segments or the label change.
+  requireSegmentsLabel();
+  const segmentsLabel = $derived(requireSegmentsLabel());
 
   // Internal uncontrolled search value when searchQuery is not provided.
   let internalSearchQuery = $state('');
@@ -416,9 +433,10 @@
   }
 </script>
 
-{#snippet searchField(id: string)}
+{#snippet searchField(id: string, inRow: boolean = false)}
   <SearchField
     {id}
+    compactTouch={inRow}
     class="cinder-filter-bar__search"
     value={currentSearchQuery}
     placeholder={searchPlaceholder}
@@ -450,7 +468,7 @@
       id={`${generatedId}-segments`}
       class="cinder-filter-bar__segments-select"
       presentation="listbox"
-      data-cinder-compact-touch={layout === 'narrow' ? '' : undefined}
+      data-cinder-compact-touch=""
       label={segmentsLabel}
       labelVisible={false}
       valuePrefix={`${segmentsLabel}:`}
@@ -471,6 +489,7 @@
     id={triggerId(facet.key)}
     class="cinder-filter-bar__select"
     presentation="listbox"
+    data-cinder-compact-touch=""
     label={facet.label}
     labelVisible={false}
     valuePrefix={`${facet.label}:`}
@@ -752,7 +771,7 @@
 >
   <div class="cinder-filter-bar__row" bind:this={rowElement}>
     {#if searchVisible && searchAtStart && layout === 'wide'}
-      {@render searchField(searchId)}
+      {@render searchField(searchId, true)}
     {/if}
 
     {#if segments.length > 0}
@@ -765,7 +784,7 @@
       {@render facetControls()}
       {#if searchVisible && !searchAtStart}
         {#if layout === 'wide'}
-          {@render searchField(searchId)}
+          {@render searchField(searchId, true)}
         {:else}
           {@render searchButton()}
         {/if}

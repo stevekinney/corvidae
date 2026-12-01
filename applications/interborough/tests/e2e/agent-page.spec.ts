@@ -13,13 +13,14 @@ import type { APIRequestContext, Page } from '@playwright/test';
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { AGENT_PAGE_COPY } from '../../src/app/copy/agents.ts';
 import { bureau, createAgentFile, readAgent, removeAgent } from './agent-support.ts';
+import { assertedWidths } from './asserted-widths.ts';
 import { deleteChats, newThreadId, runToEnd } from './chat-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { expect, test } from './fixtures.ts';
 import { TEXT_ECHO_AGENT_NAME } from './text-echo-agent.ts';
 import { expectTabOpen } from './workflow-support.ts';
 
-const WIDTHS = [375, 1280] as const;
+const WIDTHS = assertedWidths([375, 1280] as const);
 const CHATS = AGENT_PAGE_COPY.chats;
 
 const page_ = (page: Page) => page.locator('[data-page="agent-detail"]');

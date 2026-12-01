@@ -177,12 +177,11 @@ jobs:
     container:
       image: mcr.microsoft.com/playwright:v1.63.0-jammy
     env:
-      CINDER_VISUAL_DIFF: block
       CI_REPLAY_IMAGE: mcr.microsoft.com/playwright:v1.63.0-jammy
       CINDER_TEST_COMPONENTS: ${{ inputs.fixture_components }}
       FIXTURE_SPECS: ${{ inputs.fixture_specs }}
     steps:
-      - run: apt-get update && apt-get install -y --no-install-recommends git unzip
+      - run: apt-get update && apt-get install -y --no-install-recommends git unzip make g++ python3
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
@@ -269,7 +268,7 @@ jobs:
       E2E_SPECS: ${{ inputs.e2e_specs }}
       CI_REPLAY_IMAGE: mcr.microsoft.com/playwright:v1.63.0-jammy
     steps:
-      - run: apt-get update && apt-get install -y --no-install-recommends git unzip
+      - run: apt-get update && apt-get install -y --no-install-recommends git unzip make g++ python3
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
@@ -342,7 +341,7 @@ jobs:
       QUALIFICATION_REQUEST: ${{ inputs.e2e_specs }}
       QUALIFICATION_SHA: ${{ github.sha }}
     steps:
-      - run: apt-get update && apt-get install -y --no-install-recommends git unzip
+      - run: apt-get update && apt-get install -y --no-install-recommends git unzip make g++ python3
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0

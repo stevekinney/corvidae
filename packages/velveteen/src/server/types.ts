@@ -122,20 +122,22 @@ export type FetchServiceGroup = {
   start: (this: void, basePath: string) => FetchService | Promise<FetchService>;
 };
 export type ApplicationOptions = {
-  mounts?: Readonly<
-    Record<
-      string,
-      (() => FetchService | Promise<FetchService>) | FetchServiceGroup
-    >
-  >;
+  mounts?:
+    | Readonly<
+        Record<
+          string,
+          (() => FetchService | Promise<FetchService>) | FetchServiceGroup
+        >
+      >
+    | undefined;
   prerendering?: boolean;
   remotes?: RemoteDefinitions;
   remoteForms?: RemoteForms;
   generation: ProductionGeneration;
-  registry?: ServerRegistry;
+  registry?: ServerRegistry | undefined;
   assets?: AssetSource;
-  hooks?: ServerHooks;
-  template?: string;
+  hooks?: ServerHooks | undefined;
+  template?: string | undefined;
   platform?: unknown;
   getClientAddress?: (request: Request) => string;
   filterSerializedResponseHeaders?: (name: string, value: string) => boolean;

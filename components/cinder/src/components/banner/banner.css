@@ -103,8 +103,12 @@
     grid-column: 2;
     grid-row: 1;
     min-width: 0;
-    /* A line of words stays readable: the message never runs wider than 68 characters. */
-    max-inline-size: 68ch;
+    /* A line of words stays readable: the message never runs wider than the owner's ninety-character
+     * measure, and it wraps so that its last line is never a lone word (the owner chose `pretty`
+     * over `balance`, 2026-11-29), so a wrapped banner reads as deliberate. The actions stay at the
+     * band's trailing edge in their own grid track. */
+    max-inline-size: 90ch;
+    text-wrap: pretty;
   }
 
   /* A glyph at the start, beside the first line of the message, not centred on a two-line message.
@@ -176,6 +180,31 @@
   .cinder-banner__actions button,
   .cinder-banner__actions a {
     white-space: nowrap;
+  }
+
+  .cinder-banner__message {
+    display: contents;
+  }
+
+  /* When actions sit beside the message, center the text and its glyph as one group. The glyph
+   * stays beside the first line when the message wraps. Subgrid shares the icon and text columns
+   * with the outer banner so narrow actions still align with the text. */
+  @supports (grid-template-columns: subgrid) {
+    .cinder-banner__message {
+      display: grid;
+      grid-template-columns: subgrid;
+      grid-column: 1 / 3;
+      grid-row: 1;
+    }
+
+    @container cinder-banner (min-width: 35rem) {
+      .cinder-banner:has(> .cinder-banner__actions):not(
+          :has(> .cinder-banner__actions[data-cinder-stacked='true'])
+        )
+        > .cinder-banner__message {
+        align-self: center;
+      }
+    }
   }
 
   /* Below 560px of the banner's own width, the actions drop under the message in its column, in a

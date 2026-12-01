@@ -386,16 +386,10 @@ describe('under `start`', () => {
   });
 });
 
-// Under `dev`: the real development entry, which builds into a scratch directory.
-const devRestart = await withSupervised(
-  await supervise('dev', { buildDirectory: join(await scratch(), 'build') }),
-  async (supervised) => {
-    await waitForHost(supervised);
-    const restarted = await restart(supervised);
-    const pageStatus = await statusOf(supervised, '/');
-    return { restarted, pageStatus };
-  },
-);
+// Under `dev`: the real development entry, which builds into a scratch directory on every start,
+// so each scenario below starts it once and does as much as it can with that start. A plain
+// restart is the end of the reload scenario (`devReload`); that the supervisor runs `dev.ts` with
+// no `--entry` is `hostCommand`'s, in `supervisor.integration.test.ts`.
 
 // A restart request that arrives while the development entry is still starting: the host listens
 // before the source watch has read its inputs, and the restart closes that watch. The entry holds
@@ -472,9 +466,11 @@ const devReload = await (async () => {
     // A reload keeps the process: the supervisor was not involved.
     const pidsAfterReload = supervised.pids();
 
-    // The reloaded host's exit code still reaches the supervisor.
+    // The reloaded host's exit code still reaches the supervisor, and the new process serves the
+    // application's page on the same port.
     const restarted = await restart(supervised);
-    return { pid, pidsAfterReload, restarted, edits };
+    const pageStatus = await statusOf(supervised, '/');
+    return { pid, pidsAfterReload, restarted, pageStatus, edits };
   });
 })();
 
@@ -579,14 +575,7 @@ describe('under `dev`', () => {
     ]);
   });
 
-  test('a restart request yields a new host process, here the real development entry', () => {
-    expect(devRestart.restarted.status).toBe(202);
-    expect(devRestart.restarted.after).not.toBe(devRestart.restarted.before);
-    expect(devRestart.restarted.beforeAlive).toBe(false);
-    expect(devRestart.pageStatus).toBe(200);
-  });
-
-  test('a source edit still reloads the real host in place, and a restart request after it still restarts it', () => {
+  test('a source edit still reloads the real host in place, and a restart request after it yields a new host process that serves the page', () => {
     expect(devReload.pid).toBeDefined();
     // One edit, reloaded once: a second edit during the reload would abandon it (COR-1944).
     expect(devReload.edits).toBe(1);
@@ -596,5 +585,6 @@ describe('under `dev`', () => {
     expect(devReload.restarted.after).not.toBe(devReload.pid!);
     expect(devReload.restarted.beforeAlive).toBe(false);
     expect(devReload.restarted.afterAlive).toBe(true);
+    expect(devReload.pageStatus).toBe(200);
   });
 });

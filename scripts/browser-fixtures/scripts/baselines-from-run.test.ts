@@ -3,8 +3,6 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 
-import { missingBaselineActualName } from '@lostgradient/testing';
-
 import playwrightConfiguration from '../playwright.config.ts';
 import { LINUX_BASELINE_DIRECTORY, REPOSITORY_ROOT } from './baseline-provenance.ts';
 import {
@@ -101,7 +99,7 @@ describe('baselines from a run', () => {
 
   it('adds the actual a missing baseline leaves at the path the snapshot template gives', async () => {
     // The fixture suite saves a missing baseline's render under the test's output directory as
-    // `missingBaselineActualName` names it, and fails; the run's artifact carries the image.
+    // Legacy block-mode artifacts used this stable filename shape.
     const baseline = resolve(
       import.meta.dirname,
       '../snapshots/chromium/linux/inspector/dark-tablet-wide.png',
@@ -116,7 +114,7 @@ describe('baselines from a run', () => {
     const download = mkdtempSync(join(tmpdir(), 'baselines-from-run-download-'));
     put(
       download,
-      `playwright-fixtures-targeted/test-results/case-c/${missingBaselineActualName(baseline)}`,
+      'playwright-fixtures-targeted/test-results/case-c/inspector/dark-tablet-wide-actual.png',
       'never committed',
     );
     const plan = await planBaselineCopies(download, repository);

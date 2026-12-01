@@ -7,7 +7,9 @@
  * The walk drives every list in the sidebar against an engine and a Bureau that hold nothing. The
  * state's place under the header (top-aligned, at one offset) is CSS that happy-dom does not lay
  * out: Cinder's own test holds the rule, and the browser spec `list-empty-states.spec.ts` measures
- * it. Here the walk asserts the structure that rule applies to.
+ * it, with the other things only a browser lays out (the sentence's measure, no border drawn around
+ * the state, Chat's action clear of the edge) and axe. Here the walk asserts the structure that
+ * rule applies to, which the browser spec once asserted for every page at every width.
  */
 import { HttpClient } from '@lostgradient/weft';
 import { cleanup, render, waitFor } from '@testing-library/svelte';
@@ -26,6 +28,7 @@ import {
 } from '../routes/settings/settings-fixtures.test-support.ts';
 import { STORAGE_CAPABILITIES } from '../routes/storage/storage-server.test-support.ts';
 import { EMPTY_DIAGNOSTICS_SUMMARY } from '../routes/workers/index-actions.test-support.ts';
+import { CHAT_COPY } from './copy/chat.ts';
 import { routes } from './routes.ts';
 import { DESTINATIONS, HEALTH_SHORTCUTS } from './shell/destinations.ts';
 import Harness from './shell/route-outlet.test-harness.svelte';
@@ -267,6 +270,24 @@ describe('every list page’s empty state', () => {
       expect(frame?.querySelector('.cinder-filter-bar')).toBeNull();
       expect(frame?.querySelector('.cinder-search-field')).toBeNull();
       expect(frame?.querySelector('.cinder-segmented-control')).toBeNull();
+      expect(frame?.querySelector('input[type="search"], [role="searchbox"]')).toBeNull();
+
+      // Chat says what it is in its header and puts its one action in the state: no header link to
+      // a new chat, and no open chat beside the empty list.
+      if (page.view === 'chat') {
+        const header = frame?.querySelector('.cinder-page-header');
+        expect(header?.textContent).toContain(CHAT_COPY.list.description);
+        const headerLinks = [...(header?.querySelectorAll('a') ?? [])];
+        expect(headerLinks.some((link) => link.textContent?.trim() === CHAT_COPY.newChat)).toBe(
+          false,
+        );
+        expect(frame?.querySelector('[aria-label="Open chat"]')).toBeNull();
+      }
+      // Capabilities counts nothing on its tabs over nothing.
+      if (page.view === 'capabilities') {
+        expect(frame?.querySelector('[data-testid="tab-count-tools"]')).toBeNull();
+        expect(frame?.querySelector('[data-testid="tab-count-skills"]')).toBeNull();
+      }
     });
   }
 });

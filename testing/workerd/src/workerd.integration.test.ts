@@ -86,3 +86,30 @@ test('leaves the variable unbound when no bindings are given', async () => {
     expect(await responseText(dispatchFetch('https://fixture.test/variable'))).toBe('unbound');
   });
 });
+
+const runtimeModulesEntry = new URL('./fixtures/runtime-modules-worker.ts', import.meta.url)
+  .pathname;
+
+test('runs SQL in a Durable Object declared with useSQLite', async () => {
+  await withWorker(
+    {
+      entry: runtimeModulesEntry,
+      durableObjects: { SQL_OBJECT: { className: 'SqlObject', useSQLite: true } },
+    },
+    async ({ dispatchFetch }) => {
+      expect(await responseText(dispatchFetch('https://fixture.test/sql'))).toBe('1');
+    },
+  );
+});
+
+test('bundles a Worker that imports cloudflare:workers and calls an RPC method', async () => {
+  await withWorker(
+    {
+      entry: runtimeModulesEntry,
+      durableObjects: { RPC_OBJECT: 'Calculator' },
+    },
+    async ({ dispatchFetch }) => {
+      expect(await responseText(dispatchFetch('https://fixture.test/rpc'))).toBe('5');
+    },
+  );
+});

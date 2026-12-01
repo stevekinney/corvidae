@@ -58,7 +58,7 @@ type CompressionOptions = {
 };
 
 const compressibleContentType = (contentType: string): boolean => {
-  const mediaType = contentType.split(";", 1)[0].trim().toLowerCase();
+  const mediaType = (contentType.split(";", 1)[0] ?? "").trim().toLowerCase();
   if (mediaType.startsWith("text/")) return true;
   if (mediaType === "image/svg+xml") return true;
   return [
@@ -83,7 +83,7 @@ const negotiateEncoding = (
   const preferences = new Map<string, number>();
   for (const item of (header ?? "").split(",")) {
     const [rawName, ...parameters] = item.trim().toLowerCase().split(";");
-    const name = rawName.trim();
+    const name = (rawName ?? "").trim();
     if (!name || preferences.has(name)) continue;
     const weight = parameters
       .map((parameter) => parameter.trim())
@@ -131,7 +131,10 @@ const compress = (
 
 type ByteRange = { end: number; start: number };
 
-const parseRange = (value: string | null, bytes: number): ByteRange | null | undefined => {
+const parseRange = (
+  value: string | null,
+  bytes: number,
+): ByteRange | null | undefined => {
   if (value === null) return null;
   const match = /^\s*bytes\s*=\s*(\d*)\s*-\s*(\d*)\s*$/iu.exec(value);
   if (!match) return null;
@@ -209,6 +212,7 @@ export const createProductionAssetRoutes = (
           )
         : "identity";
       const responseHeaders = { ...headers };
+      let responseEtag = etag;
       if (canCompress) responseHeaders.vary = "Accept-Encoding";
       if (encoding === null)
         return new Response(null, {
@@ -217,15 +221,13 @@ export const createProductionAssetRoutes = (
         });
       if (encoding !== "identity") {
         responseHeaders["content-encoding"] = encoding;
-        responseHeaders.etag = representationTag(etag, encoding);
+        responseEtag = representationTag(etag, encoding);
+        responseHeaders.etag = responseEtag;
       } else {
         responseHeaders["content-length"] = String(asset.bytes);
       }
       if (
-        matchesIfNoneMatch(
-          request.headers.get("if-none-match"),
-          responseHeaders.etag,
-        )
+        matchesIfNoneMatch(request.headers.get("if-none-match"), responseEtag)
       ) {
         return new Response(null, { status: 304, headers: responseHeaders });
       }
@@ -244,10 +246,14 @@ export const createProductionAssetRoutes = (
       if (range !== null) {
         responseHeaders["accept-ranges"] = "bytes";
         responseHeaders["content-length"] = String(range.end - range.start + 1);
-        responseHeaders["content-range"] = `bytes ${range.start}-${range.end}/${asset.bytes}`;
+        responseHeaders["content-range"] =
+          `bytes ${range.start}-${range.end}/${asset.bytes}`;
       }
       if (request.method === "HEAD") {
-        return new Response(null, { status: range ? 206 : 200, headers: responseHeaders });
+        return new Response(null, {
+          status: range ? 206 : 200,
+          headers: responseHeaders,
+        });
       }
       if (encoding === "identity") {
         return new Response(await streamFile(file, range ?? undefined), {

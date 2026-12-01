@@ -189,16 +189,8 @@ describe('buildBaselineDiffReport', () => {
         fixtureNamedInSpecs: false,
       },
     ]);
+    // A refresh applies every rendered image whose decoded pixels differ, but never a re-encode.
     expect(filesToApply(report)).toEqual([
-      'chip/light-desktop-changed.png',
-      'chip/light-desktop-resized.png',
-      'input/dark-mobile-assertion.png',
-      'select/light-desktop-assertion.png',
-      'tabs/light-desktop-added.png',
-    ]);
-    // Opt-in: a refresh that must render every baseline afresh also applies pixels that moved
-    // below the threshold, but never a re-encode whose pixels are identical.
-    expect(filesToApply(report, { applyBelowThreshold: true })).toEqual([
       'button/light-desktop-paler.png',
       'chip/light-desktop-changed.png',
       'chip/light-desktop-resized.png',

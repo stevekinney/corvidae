@@ -29,10 +29,10 @@ test('response-dropping proxy preserves ordinary HTTP and records the committed 
       return new Response('committed', { status: 201, headers: { 'x-fixture': 'forwarded' } });
     },
   });
-  const proxy = createResponseDroppingProxy(upstream.url);
+  const proxy = await createResponseDroppingProxy(upstream.url);
   try {
     for (const method of ['GET', 'HEAD', 'POST']) {
-      const response = await fetch(new URL('/ordinary', proxy.server.url), {
+      const response = await fetch(new URL('/ordinary', proxy.url), {
         method,
         ...(method === 'POST' ? { body: 'ordinary' } : {}),
       });
@@ -40,18 +40,14 @@ test('response-dropping proxy preserves ordinary HTTP and records the committed 
       expect(response.headers.get('x-fixture')).toBe('forwarded');
       expect(await response.text()).toBe(method === 'HEAD' ? '' : 'committed');
     }
-    const readResponse = await fetch(new URL('/bureau/jsonrpc', proxy.server.url), {
+    const readResponse = await fetch(new URL('/bureau/jsonrpc', proxy.url), {
       method: 'POST',
       body: '{"method":"bureau.agents.definitions.list"}',
     });
     expect(await readResponse.text()).toBe('committed');
     const body = '{"method":"bureau.agents.definitions.create"}';
     expect(
-      await rejectionOf(
-        fetch(new URL('/bureau/jsonrpc', proxy.server.url), { method: 'POST', body }).then(
-          (response) => response.text(),
-        ),
-      ),
+      await rejectionOf(fetch(new URL('/bureau/jsonrpc', proxy.url), { method: 'POST', body })),
     ).toBeInstanceOf(Error);
     expect(proxy.requests).toEqual([body]);
     expect(proxy.upstreamStatus).toBe(201);
@@ -59,7 +55,7 @@ test('response-dropping proxy preserves ordinary HTTP and records the committed 
     expect(received.every((request) => request.host === upstream.url.host)).toBe(true);
     expect(received[2]?.body).toBe('ordinary');
   } finally {
-    await proxy.server.stop(true);
+    await proxy.stop();
     await upstream.stop(true);
   }
 });

@@ -15,6 +15,7 @@ import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
 import { readSampleWorldRecords } from '../../fixtures/sample-world-records.ts';
 import { COST_COPY } from '../../src/app/copy/cost.ts';
 import { GOALS_COPY } from '../../src/app/copy/goals.ts';
+import { assertedWidths } from './asserted-widths.ts';
 import { isBureauCall, rewriteBureauAnswer } from './bureau-answer-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
@@ -37,7 +38,7 @@ test('Cinder choice facet control on Goals /goals', async ({ page }) => {
     source: SOURCE,
   });
 });
-const WIDTHS = [1280, 375] as const;
+const WIDTHS = assertedWidths([1280, 375] as const);
 const PHONE_GOAL_WIDTHS = [320, 375] as const;
 const LONG_CHECK =
   'waiting for approval from the accounting team before the refund can be issued to the customer and the case can be closed in the ledger';

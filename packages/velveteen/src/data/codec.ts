@@ -20,9 +20,9 @@ export const escapeJson = (value: unknown) =>
 export function encodePayload(
   value: unknown,
   options: {
-    signal?: AbortSignal;
-    onError?: (error: unknown) => PublicError;
-    transport?: Transport;
+    signal?: AbortSignal | undefined;
+    onError?: ((error: unknown) => PublicError) | undefined;
+    transport?: Transport | undefined;
   } = {},
 ) {
   const identifiers = new Map<Promise<unknown>, number>();

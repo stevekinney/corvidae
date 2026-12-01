@@ -13,6 +13,7 @@ import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/sv
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 
+import { COST_COPY } from '../../app/copy/cost.ts';
 import { SETTINGS_COPY } from '../../app/copy/settings.ts';
 import { KeyboardPreferences } from '../../app/keyboard-preferences.svelte.ts';
 import RouteOutletHarness from '../../app/shell/route-outlet.test-harness.svelte';
@@ -628,6 +629,30 @@ describe('a save', () => {
     await waitFor(() => expect(updates()).toHaveLength(1));
     expect(updates()[0]?.params['patch']).toEqual({ 'runs.spendThresholdUsd': 2.5 });
     await waitFor(() => expect(served.values['runs.spendThresholdUsd']).toBe(2.5));
+  });
+
+  test('draws the spend threshold as a number field in US dollars, and refuses 0 and a negative amount at the field, saving nothing (COR-2527)', async () => {
+    const view = open(servedSettings());
+    await view.findByRole('group', READY);
+    await openAdvanced(view.container);
+    const found = row(view.container, 'runs.spendThresholdUsd');
+    expect(found?.textContent).toContain(COST_COPY.threshold.label);
+    expect(found?.textContent).toContain(COST_COPY.threshold.unit);
+    expect(found?.querySelector('input[type="number"], [role="spinbutton"]')).not.toBeNull();
+
+    await typeAndLeave(view.container, 'runs.spendThresholdUsd', '0');
+    await waitFor(() =>
+      expect(row(view.container, 'runs.spendThresholdUsd')?.textContent).toContain(
+        'Enter more than 0.',
+      ),
+    );
+    await typeAndLeave(view.container, 'runs.spendThresholdUsd', '-5');
+    await waitFor(() =>
+      expect(row(view.container, 'runs.spendThresholdUsd')?.textContent).toContain(
+        'Enter more than 0.',
+      ),
+    );
+    expect(updates()).toHaveLength(0);
   });
 
   test('shows the Bureau’s own refusal of the spend threshold at its field, and keeps what was typed (COR-2528)', async () => {

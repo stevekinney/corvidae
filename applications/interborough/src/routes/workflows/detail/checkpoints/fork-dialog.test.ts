@@ -441,6 +441,8 @@ describe('ForkDialog fork preview (COR-2538)', () => {
     expect(getByRole('button', { name: 'Create fork' }).hasAttribute('disabled')).toBe(true);
     await waitFor(() => expect(calls).toEqual([{ workflowId: 'wf-1', fromStep: 3, dryRun: true }]));
     expect(getByRole('button', { name: 'Create fork' }).hasAttribute('disabled')).toBe(true);
+    // While the dry run is read the dialog says so, and Create fork waits.
+    expect(getByText('Reading what the fork would do')).not.toBeNull();
 
     held.resolve(
       previewAnswer({
