@@ -23,8 +23,10 @@ export async function terminateProcessGroup(processGroup: number): Promise<void>
       process.kill(-processGroup, signal);
       return true;
     } catch (error) {
-      // The group has exited; any other failure to signal our own child's group is thrown.
-      if (errorCode(error) === 'ESRCH') return false;
+      // The group has exited (ESRCH), or only a zombie leader is left that macOS refuses to signal
+      // (EPERM); any other failure to signal our own child's group is thrown.
+      const code = errorCode(error);
+      if (code === 'ESRCH' || code === 'EPERM') return false;
       throw error;
     }
   };
