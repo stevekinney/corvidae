@@ -11,6 +11,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { spawnWithHangGuard } from '../testing/testing/src/hang-guard.ts';
+import { rootScriptEnvironment } from './environment-configuration.ts';
+import { registrySmokeRuntimeOf } from './registry-smoke-runtime.ts';
 
 const repositoryRoot = join(import.meta.dir, '..');
 const packageName = '@lostgradient/workerd-testing';
@@ -25,6 +27,7 @@ const verify = workflow.jobs.verify.steps.find((step) =>
 const smoke = new RegExp(
   `"\\$NPM_NAME" == '${packageName.replace('/', '\\/')}' \\]\\]; then\\n([\\s\\S]*?)(?=\\n\\s*(?:elif|else)\\b)`,
 ).exec(verify?.run ?? '')?.[1];
+const smokeEval = /smoke_eval\(\) \{[\s\S]*?\n\}\n/u.exec(verify?.run ?? '')?.[0];
 
 function consumer(entry: string): string {
   const parent = join(repositoryRoot, 'tmp');
@@ -43,12 +46,19 @@ function consumer(entry: string): string {
 }
 
 async function runSmoke(root: string): Promise<number> {
-  const child = spawnWithHangGuard(['bash', '-c', smoke ?? 'exit 99'], {
-    cwd: root,
-    stdout: 'pipe',
-    stderr: 'pipe',
-    env: { ...process.env, NPM_NAME: packageName },
-  });
+  const child = spawnWithHangGuard(
+    [
+      'bash',
+      '-c',
+      `smoke_runtime=${registrySmokeRuntimeOf(repositoryRoot, packageName)}\n${smokeEval ?? ''}\n${smoke ?? 'exit 99'}`,
+    ],
+    {
+      cwd: root,
+      stdout: 'pipe',
+      stderr: 'pipe',
+      env: { ...process.env, NPM_NAME: packageName },
+    },
+  );
   const [, , exitCode] = await Promise.all([
     new Response(child.stdout).text(),
     new Response(child.stderr).text(),
@@ -89,4 +99,78 @@ test('the smoke loads a package whose root export imports bun:test', () => {
 
 test('the smoke fails a package missing one of its entry points', () => {
   expect(missingEntry).not.toBe(0);
+});
+
+// The consumer install runs the release's own shell against a fake `npm`, so the retry policy is
+// observed rather than read: it waits out registry propagation and nothing else.
+const installLoop = /until npm install[\s\S]*?\n\s*done\n\s*cat install\.log\n/u.exec(
+  verify?.run ?? '',
+)?.[0];
+
+async function runInstallLoop(
+  failures: string[],
+  deadline: string,
+): Promise<{ exitCode: number; calls: number }> {
+  const parent = join(repositoryRoot, 'tmp');
+  mkdirSync(parent, { recursive: true });
+  const root = mkdtempSync(join(parent, 'release-install-'));
+  roots.push(root);
+  const bin = join(root, 'bin');
+  mkdirSync(bin);
+  const counter = join(root, 'calls');
+  writeFileSync(counter, '0');
+  writeFileSync(
+    join(bin, 'npm'),
+    `#!/bin/bash
+calls=$(( $(cat "${counter}") + 1 ))
+echo "$calls" > "${counter}"
+failures=(${failures.map((line) => `'${line}'`).join(' ')})
+if (( calls <= \${#failures[@]} )); then
+  echo "\${failures[calls-1]}" >&2
+  exit 1
+fi
+`,
+    { mode: 0o755 },
+  );
+  writeFileSync(join(bin, 'sleep'), '#!/bin/bash\nexit 0\n', { mode: 0o755 });
+  const child = spawnWithHangGuard(
+    ['bash', '-c', `deadline=${deadline}\n${installLoop ?? 'exit 99'}`],
+    {
+      cwd: root,
+      stdout: 'pipe',
+      stderr: 'pipe',
+      env: {
+        ...process.env,
+        PATH: `${bin}:${rootScriptEnvironment()['PATH'] ?? ''}`,
+        package: 'x@1.0.0',
+      },
+    },
+  );
+  const [, , exitCode] = await Promise.all([
+    new Response(child.stdout).text(),
+    new Response(child.stderr).text(),
+    child.exited,
+  ]);
+  return { exitCode, calls: Number(await Bun.file(counter).text()) };
+}
+
+const farDeadline = '$((SECONDS + 900))';
+const propagating = await runInstallLoop(
+  ['npm error code E404', 'npm error notarget No matching version found for x@1.0.0.'],
+  farDeadline,
+);
+const unrelated = await runInstallLoop(['npm error code EACCES'], farDeadline);
+const expired = await runInstallLoop(['npm error code E404', 'npm error code E404'], '0');
+
+test('the consumer install retries E404 and no-matching-version until the registry serves it', () => {
+  expect(installLoop).toBeDefined();
+  expect(propagating).toEqual({ exitCode: 0, calls: 3 });
+});
+
+test('the consumer install fails at once on any other error', () => {
+  expect(unrelated).toEqual({ exitCode: 1, calls: 1 });
+});
+
+test('the consumer install stops retrying at the deadline', () => {
+  expect(expired).toEqual({ exitCode: 1, calls: 1 });
 });
