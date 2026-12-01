@@ -80,7 +80,11 @@ import {
 } from 'armorer';
 
 import type { AnyRunnableAgent, DroppedCodeAgentBehavior } from './agent-catalog';
-import type { AgentIdRenameRecord, AgentIdRenameStore } from './agent-id-rename-store';
+import {
+  agentIdRenameRetirementIntent,
+  type AgentIdRenameRecord,
+  type AgentIdRenameStore,
+} from './agent-id-rename-store';
 import { createAgentSkills } from './agent-skills';
 import {
   AGENT_COMPACTION_DEFAULT_THRESHOLD_PERCENT,

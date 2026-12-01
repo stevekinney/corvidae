@@ -26,8 +26,9 @@ function renamedStep(step: WorkflowFileStep, from: string, to: string): Workflow
   if (step['kind'] !== 'activity' || step['handler'] !== 'agent') return step;
   const input = step['input'];
   if (typeof input !== 'object' || input === null || Array.isArray(input)) return step;
-  if (input['agent'] !== from) return step;
-  return { ...step, input: { ...input, agent: to } };
+  const record = input as Record<string, unknown>;
+  if (record['agent'] !== from) return step;
+  return { ...step, input: { ...record, agent: to } };
 }
 
 /** Rewrites only executable agent references, never prose or arbitrary workflow input. */
@@ -57,7 +58,7 @@ export function hookStillNames(
   return (
     hook.id === snapshot.id &&
     hook.revision === snapshot.revision &&
-    hook.scope.kind === 'agent' &&
+    hook.scope?.kind === 'agent' &&
     hook.scope.id === from
   );
 }
