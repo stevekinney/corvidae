@@ -1,0 +1,110 @@
+name: COR-2719 ToolPicker and ApprovalGroup proof
+on:
+  push:
+    branches: [yes-chef/cor-2719-group-label-controls]
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-24.04-arm
+    container: mcr.microsoft.com/playwright:v1.63.0-jammy
+    timeout-minutes: 20
+    steps:
+      - run: apt-get update && apt-get install -y --no-install-recommends git unzip make g++ python3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 28a31395ea034540caf25feffd9992dd7131af6f
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - run: bunx turbo run metadata && bun scripts/browser-fixtures/scripts/prepare-manifest.ts
+      - name: Capture the opted-in stacked cards
+        shell: bash
+        env:
+          EXPECTED_COMMIT: 28a31395ea034540caf25feffd9992dd7131af6f
+        run: |
+          set -euo pipefail
+          git config --global --add safe.directory "$PWD"
+          test "$(git rev-parse HEAD)" = "$EXPECTED_COMMIT"
+          test -z "$(git status --porcelain)"
+          export BROWSER_FIXTURE_MANIFEST="$PWD/scripts/browser-fixtures/.playwright/manifest.json"
+          export CAPTURE_OUTPUT="$RUNNER_TEMP/cor-2719-captures"
+          mkdir -p "$CAPTURE_OUTPUT"
+          cd scripts/browser-fixtures
+          cat > src/fixtures/grouped-list.svelte <<'SVELTE'
+          <script lang="ts">
+            import { ApprovalGroup, Button, ToolPicker } from '@lostgradient/cinder';
+            let open = $state(false);
+            const groups = [{ name: 'Built in' }, { name: 'GitHub' }];
+            const items = groups.flatMap(({name}) => Array.from({length: 18}, (_, index) => ({
+              value: name + index, label: name + ' tool ' + (index + 1), group: name, description: 'Read a record',
+            })));
+          </script>
+          <main aria-label="Group label controls">
+            <ApprovalGroup heading="2 approvals waiting">
+              <p>Refund order 4471</p>
+              <p>Delete draft 12</p>
+            </ApprovalGroup>
+            <Button onclick={() => (open = true)}>Open tool picker</Button>
+            <ToolPicker bind:open {groups} {items} />
+          </main>
+          SVELTE
+          bun scripts/serve.ts --port 4189 > "$CAPTURE_OUTPUT/server.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 45); do
+            if curl -fsS http://127.0.0.1:4189/ready >/dev/null 2>&1; then break; fi
+            kill -0 "$server"
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:4189/ready >/dev/null
+          cat > .yes-chef-capture.ts <<'TYPESCRIPT'
+          import { chromium } from '@playwright/test';
+          import { fixtureRoute } from './tests/layout-fixture.ts';
+          const browser = await chromium.launch();
+          const output = Bun.env.CAPTURE_OUTPUT!;
+          try {
+            const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, colorScheme:'light', reducedMotion:'reduce' });
+            await page.goto('http://127.0.0.1:4189' + fixtureRoute('grouped-list'));
+            const group = page.getByRole('region', { name: '2 approvals waiting' });
+            await group.waitFor();
+            await page.evaluate(() => document.fonts.ready);
+            const groupStyle = await group.evaluate(el => {
+              const headings = el.querySelectorAll('.cinder-approval-group__heading');
+              const heading = headings[0]!;
+              const style = getComputedStyle(heading);
+              const token = document.createElement('span');
+              token.style.color = 'var(--cinder-text-muted)';
+              heading.append(token);
+              return {count:headings.length, fill:style.backgroundColor, text:style.color, muted:getComputedStyle(token).color};
+            });
+            if (groupStyle.count !== 1 || groupStyle.text !== groupStyle.muted || groupStyle.fill !== 'rgba(0, 0, 0, 0)') throw new Error(JSON.stringify(groupStyle));
+            await group.screenshot({path:output+'/approval-group.png'});
+            await Bun.write(output+'/approval-group.txt',await group.ariaSnapshot());
+            await page.getByRole('button',{name:'Open tool picker'}).click();
+            const list = page.locator('.cinder-tool-picker__list');
+            const heading = list.locator('.cinder-tool-picker__group-heading').first();
+            await heading.waitFor();
+            await list.evaluate(el => {el.scrollTop = 120;});
+            await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+            const picker = await heading.evaluate(el => {
+              const list = el.closest('.cinder-tool-picker__list')!;
+              const style = getComputedStyle(el);
+              return { fill:style.backgroundColor, scrollFill:getComputedStyle(list).backgroundColor, top:style.borderTopWidth, bottom:style.borderBottomWidth, position:style.position, scrollTop:list.scrollTop };
+            });
+            if (picker.fill !== picker.scrollFill || picker.top !== '0px' || picker.bottom !== '1px' || picker.position !== 'sticky' || picker.scrollTop < 80) throw new Error(JSON.stringify(picker));
+            const dialog = page.getByRole('dialog');
+            await dialog.screenshot({path:output+'/tool-picker.png'});
+            await Bun.write(output+'/tool-picker.txt',await dialog.ariaSnapshot());
+            await Bun.write(output+'/capture.json',JSON.stringify({commit:Bun.env.EXPECTED_COMMIT,viewport:{width:1280,height:900},theme:'light',groupStyle,picker},null,2));
+          } finally { await browser.close(); }
+          TYPESCRIPT
+          bun .yes-chef-capture.ts
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: COR-2719-group-label-controls
+          path: ${{ runner.temp }}/cor-2719-captures
+          if-no-files-found: error
