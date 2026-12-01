@@ -265,6 +265,10 @@ export const HOOKS_COPY = {
       label: 'Event',
       placeholder: 'Pick an event',
       description: 'Choose an event to add. The hook runs for each one it lists.',
+      scopeMeta: {
+        systemWide: 'System-wide',
+        separator: ' / ',
+      },
       /** Why a hook that has no event yet cannot be saved. */
       required: 'Pick an event.',
       tooMany: 'Choose at most 64 events.',

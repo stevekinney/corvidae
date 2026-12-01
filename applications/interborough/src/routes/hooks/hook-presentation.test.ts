@@ -31,6 +31,7 @@ import {
   eventPhrase,
   eventRefusal,
   eventsChosenLine,
+  eventScopeMeta,
   eventWords,
   failingFirst,
   hookFailing,
@@ -125,6 +126,14 @@ const attempt = (overrides: Partial<HookDelivery['attempts'][number]>) => ({
 });
 
 describe('an event in plain words', () => {
+  test('gives the picker compact catalog-derived scope metadata', () => {
+    expect(eventScopeMeta(['agent'])).toBe('Any agent');
+    expect(eventScopeMeta(['agent', 'workflow', 'schedule'])).toBe(
+      'Any agent / workflow / schedule',
+    );
+    expect(eventScopeMeta([])).toBe('System-wide');
+  });
+
   test('reads a kind as a sentence, and names a chat a chat', () => {
     expect(eventWords('goal.attempt.started')).toBe('Goal attempt started');
     expect(eventWords('run.abort-settled')).toBe('Run abort settled');
@@ -155,6 +164,7 @@ describe('an event in plain words', () => {
     expect(choices.find((choice) => choice.value === 'review.requested')).toEqual({
       value: 'review.requested',
       label: 'A review is waiting',
+      meta: 'Any agent / workflow / schedule',
       description: '',
       group: 'Reviews',
       disabled: false,
@@ -210,6 +220,7 @@ describe('the run outcome events (COR-2095, canvas row 84p)', () => {
     expect(choice).toEqual({
       value: 'run.error',
       label: 'A run fails',
+      meta: 'Any agent / workflow / schedule',
       description: '',
       group: 'Runs',
       disabled: false,
@@ -708,6 +719,7 @@ describe('a plugin’s event kinds (COR-2226)', () => {
       value: 'reports:digest-ready',
       label: 'Digest ready',
       code: 'reports:digest-ready',
+      meta: 'System-wide',
       description: '',
       group: 'Weekly reports',
       disabled: false,

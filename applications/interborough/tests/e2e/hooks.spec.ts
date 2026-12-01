@@ -13,7 +13,9 @@ import type { AddressInfo } from 'node:net';
 import type { APIRequestContext, Page } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import type { HookEventKind } from '../../src/lib/bureau-hooks.ts';
 import { HOOKS_COPY } from '../../src/routes/hooks/hook-copy.ts';
+import { eventChoices, eventMatches } from '../../src/routes/hooks/hook-presentation.ts';
 import { deleteChats, newThreadId, runToEnd } from './chat-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { expect, loggedFailedResponse, test } from './fixtures.ts';
@@ -2126,6 +2128,48 @@ for (const width of WIDTHS) {
       source: SOURCE,
     });
     await page.keyboard.press('Escape');
+  });
+
+  test(`[new-hook-event-scope-meta] /hooks/new: fail search keeps the catalog result count and scope metadata at ${width} pixels`, async ({
+    page,
+    request,
+  }) => {
+    await resizeAndSettle(page, { width, height: 900 });
+    const catalog = (await bureauCall(request, 'bureau.events.catalog', {})) as {
+      events: HookEventKind[];
+    };
+    const meanings = new Map(catalog.events.map((event) => [event.kind, event.description]));
+    const expected = eventChoices(catalog.events, 'webhook').filter((choice) =>
+      eventMatches(choice, 'fail', meanings),
+    );
+
+    await openHooks(page, '/hooks/new', []);
+    const picker = page.getByRole('combobox', { name: copy.event.label });
+    await picker.click();
+    await picker.fill('fail');
+
+    const options = page.getByRole('option');
+    await expect(options).toHaveCount(expected.length);
+    const runFailure = page.getByRole('option', {
+      name: /^A run fails, Any agent \/ workflow \/ schedule$/,
+    });
+    const goalFailure = page.getByRole('option', { name: /^A goal fails, Any agent$/ });
+    await expect(runFailure).toBeVisible();
+    await expect(goalFailure).toBeVisible();
+    await expect(runFailure.locator('.cinder-combobox__option-meta')).toHaveText(
+      'Any agent / workflow / schedule',
+    );
+    await expect(goalFailure.locator('.cinder-combobox__option-meta')).toHaveText('Any agent');
+
+    await picker.fill('run.error');
+    await picker.press('ArrowDown');
+    await picker.press('Enter');
+    await expect(page.locator('[data-event="run.error"]')).toContainText('A run fails');
+    await page.getByRole('button', { name: 'Remove A run fails' }).click();
+    await expect(page.locator('[data-event="run.error"]')).toHaveCount(0);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    ).toBe(true);
   });
 }
 
