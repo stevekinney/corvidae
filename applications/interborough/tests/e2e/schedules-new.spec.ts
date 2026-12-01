@@ -168,6 +168,18 @@ for (const width of WIDTHS) {
     await expect(main.getByLabel(/^Agent/)).toHaveValue(/assistant$/);
     await expect(main.getByText('Sent as the first message of each run.')).toBeVisible();
     await expect(main.getByRole('switch', { name: 'Continue one chat' })).not.toBeChecked();
+    const continueField = main.locator('.cinder-toggle-field[data-cinder-description="below"]').filter({
+      has: page.getByRole('switch', { name: 'Continue one chat' }),
+    });
+    const [labelBox, descriptionBox] = await Promise.all([
+      continueField.locator('.cinder-toggle-field__label').boundingBox(),
+      continueField.locator('.cinder-toggle-field__description').boundingBox(),
+    ]);
+    expect(labelBox).not.toBeNull();
+    expect(descriptionBox).not.toBeNull();
+    const gap = descriptionBox!.y - (labelBox!.y + labelBox!.height);
+    console.log(`COR-2796 schedule gap at ${width}px: ${gap}px`);
+    expect(Math.abs(gap - 4)).toBeLessThanOrEqual(1);
     // Assistant is scripted, so there is no provider notice.
     await expect(main).not.toContainText('Won’t run until a provider is connected');
     await expect(main.getByLabel(/^Name/)).toHaveValue('Assistant');
