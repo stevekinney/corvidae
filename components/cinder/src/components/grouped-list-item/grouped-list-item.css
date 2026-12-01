@@ -105,7 +105,9 @@
      or an avatar beside it) centres the text as before, and the value still sits at the top of that
      line, on the title's first line. */
   .cinder-grouped-list-item:is(
-      .cinder-grouped-list-item--trailing,
+      :where(
+        :has(> .cinder-grouped-list-item__content > .cinder-grouped-list-item__trailing:not(:empty))
+      ),
       .cinder-grouped-list-item--linked
     )
     > .cinder-grouped-list-item__content {
@@ -315,6 +317,10 @@
     white-space: nowrap;
   }
 
+  .cinder-grouped-list-item__trailing:empty {
+    display: none;
+  }
+
   /* The disclosure chevron says the whole row opens, so it centres on the row (COR-2688, owner: "Look
      at the alignment of the caret on these rows"), at every width and in every row form: it is
      placed against the row, out of the content's wrapping, and its column is reserved as the
@@ -350,10 +356,9 @@
      centring every wide row put Home's times in two places). A suggested row (COR-2441) and a
      time-led row keep their own layouts. */
   @container cinder-grouped-list-item (width >= 26rem) {
-    .cinder-grouped-list-item--actions.cinder-grouped-list-item--trailing:not(
-        .cinder-grouped-list-item--timed,
-        [data-cinder-suggested]
-      )
+    .cinder-grouped-list-item--actions.cinder-grouped-list-item:where(
+        :has(> .cinder-grouped-list-item__content > .cinder-grouped-list-item__trailing:not(:empty))
+      ):not(.cinder-grouped-list-item--timed, [data-cinder-suggested])
       :is(.cinder-grouped-list-item__trailing, .cinder-grouped-list-item__stale) {
       align-self: center;
     }
@@ -396,7 +401,9 @@
      value nor the title is squeezed into what the other leaves (COR-2329). The title keeps at least
      5rem; a value too long to fit beside that drops to a line of its own under the title. */
   .cinder-grouped-list-item--actions,
-  .cinder-grouped-list-item--trailing,
+  .cinder-grouped-list-item:where(
+    :has(> .cinder-grouped-list-item__content > .cinder-grouped-list-item__trailing:not(:empty))
+  ),
   .cinder-grouped-list-item--timed {
     container: cinder-grouped-list-item / inline-size;
   }
@@ -412,30 +419,48 @@
       justify-content: flex-start;
     }
 
-    .cinder-grouped-list-item--trailing > .cinder-grouped-list-item__content {
+    .cinder-grouped-list-item:where(
+        :has(> .cinder-grouped-list-item__content > .cinder-grouped-list-item__trailing:not(:empty))
+      )
+      > .cinder-grouped-list-item__content {
       flex-wrap: wrap;
       row-gap: var(--cinder-space-0-5);
     }
 
     /* The text column gives its lines to the row, so the subtitle can take a line of its own. */
-    .cinder-grouped-list-item--trailing .cinder-grouped-list-item__text {
+    .cinder-grouped-list-item:where(
+        :has(> .cinder-grouped-list-item__content > .cinder-grouped-list-item__trailing:not(:empty))
+      )
+      .cinder-grouped-list-item__text {
       display: contents;
     }
 
-    .cinder-grouped-list-item--trailing .cinder-grouped-list-item__suggested {
+    .cinder-grouped-list-item:where(
+        :has(> .cinder-grouped-list-item__content > .cinder-grouped-list-item__trailing:not(:empty))
+      )
+      .cinder-grouped-list-item__suggested {
       flex: 1 0 100%;
       order: -1;
     }
 
-    .cinder-grouped-list-item--trailing .cinder-grouped-list-item__title {
+    .cinder-grouped-list-item:where(
+        :has(> .cinder-grouped-list-item__content > .cinder-grouped-list-item__trailing:not(:empty))
+      )
+      .cinder-grouped-list-item__title {
       flex: 1 1 5rem;
     }
 
-    .cinder-grouped-list-item--trailing .cinder-grouped-list-item__trailing {
+    .cinder-grouped-list-item:where(
+        :has(> .cinder-grouped-list-item__content > .cinder-grouped-list-item__trailing:not(:empty))
+      )
+      .cinder-grouped-list-item__trailing {
       max-inline-size: none;
     }
 
-    .cinder-grouped-list-item--trailing .cinder-grouped-list-item__subtitle {
+    .cinder-grouped-list-item:where(
+        :has(> .cinder-grouped-list-item__content > .cinder-grouped-list-item__trailing:not(:empty))
+      )
+      .cinder-grouped-list-item__subtitle {
       flex: 1 0 100%;
       order: 1;
     }
@@ -443,7 +468,9 @@
     /* A row that only keeps the chevron's column (no chevron drawn) lets its subtitle run under
        that column to the content's inline end. A row that draws a chevron keeps the column clear,
        since its chevron centres on the row, across the subtitle's line (COR-2688). */
-    .cinder-grouped-list-item--trailing.cinder-grouped-list-item--chevron-column:not(
+    .cinder-grouped-list-item:where(
+        :has(> .cinder-grouped-list-item__content > .cinder-grouped-list-item__trailing:not(:empty))
+      ).cinder-grouped-list-item--chevron-column:not(
         .cinder-grouped-list-item--chevron,
         .cinder-grouped-list-item--timed
       )
@@ -505,7 +532,10 @@
 
     .cinder-grouped-list-item.cinder-grouped-list-item--timed
       > .cinder-grouped-list-item__content:has(> .cinder-grouped-list-item__photo):has(
-        > :is(.cinder-grouped-list-item__stale, .cinder-grouped-list-item__trailing)
+        > :is(
+          .cinder-grouped-list-item__stale,
+          .cinder-grouped-list-item__trailing:not(:where(:empty))
+        )
       )
       .cinder-grouped-list-item__subtitle {
       grid-column: 2 / span 2;
@@ -514,7 +544,7 @@
     .cinder-grouped-list-item.cinder-grouped-list-item--timed
       > .cinder-grouped-list-item__content:has(> .cinder-grouped-list-item__photo):has(
         > .cinder-grouped-list-item__stale
-      ):has(> .cinder-grouped-list-item__trailing)
+      ):has(> .cinder-grouped-list-item__trailing:not(:where(:empty)))
       .cinder-grouped-list-item__subtitle {
       grid-column: 2 / span 3;
     }
@@ -552,7 +582,10 @@
       grid-column: 2 / span 6;
     }
 
-    .cinder-grouped-list-item--trailing .cinder-grouped-list-item__actions {
+    .cinder-grouped-list-item:where(
+        :has(> .cinder-grouped-list-item__content > .cinder-grouped-list-item__trailing:not(:empty))
+      )
+      .cinder-grouped-list-item__actions {
       order: 2;
     }
   }
@@ -563,7 +596,9 @@
      a vertically centred value would sit between the word and the title and read "Suggested
      Friday". A time-led row keeps its text column. */
   .cinder-grouped-list-item[data-cinder-suggested]:not(.cinder-grouped-list-item--timed):is(
-      .cinder-grouped-list-item--trailing,
+      .cinder-grouped-list-item:where(
+        :has(> .cinder-grouped-list-item__content > .cinder-grouped-list-item__trailing:not(:empty))
+      ),
       .cinder-grouped-list-item--linked
     )
     > .cinder-grouped-list-item__content {
@@ -572,7 +607,9 @@
   }
 
   .cinder-grouped-list-item[data-cinder-suggested]:not(.cinder-grouped-list-item--timed):is(
-      .cinder-grouped-list-item--trailing,
+      .cinder-grouped-list-item:where(
+        :has(> .cinder-grouped-list-item__content > .cinder-grouped-list-item__trailing:not(:empty))
+      ),
       .cinder-grouped-list-item--linked
     )
     .cinder-grouped-list-item__text {
@@ -580,7 +617,9 @@
   }
 
   .cinder-grouped-list-item[data-cinder-suggested]:not(.cinder-grouped-list-item--timed):is(
-      .cinder-grouped-list-item--trailing,
+      .cinder-grouped-list-item:where(
+        :has(> .cinder-grouped-list-item__content > .cinder-grouped-list-item__trailing:not(:empty))
+      ),
       .cinder-grouped-list-item--linked
     )
     .cinder-grouped-list-item__suggested {
@@ -589,7 +628,9 @@
   }
 
   .cinder-grouped-list-item[data-cinder-suggested]:not(.cinder-grouped-list-item--timed):is(
-      .cinder-grouped-list-item--trailing,
+      .cinder-grouped-list-item:where(
+        :has(> .cinder-grouped-list-item__content > .cinder-grouped-list-item__trailing:not(:empty))
+      ),
       .cinder-grouped-list-item--linked
     )
     .cinder-grouped-list-item__title {
@@ -597,7 +638,9 @@
   }
 
   .cinder-grouped-list-item[data-cinder-suggested]:not(.cinder-grouped-list-item--timed):is(
-      .cinder-grouped-list-item--trailing,
+      .cinder-grouped-list-item:where(
+        :has(> .cinder-grouped-list-item__content > .cinder-grouped-list-item__trailing:not(:empty))
+      ),
       .cinder-grouped-list-item--linked
     )
     .cinder-grouped-list-item__subtitle {
