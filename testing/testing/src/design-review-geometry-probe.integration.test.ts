@@ -61,6 +61,41 @@ describe('design-review geometry probe', () => {
     }
   });
 
+  it('excludes native column headings from the body peers and keeps a row heading', async () => {
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage({ viewport: { width: 800, height: 400 } });
+      await page.setContent(`
+        <style>
+          :root { --cinder-space-6: 1.5rem; --cinder-space-8: 2rem; }
+          table { border-collapse: collapse; }
+          th, td { block-size: var(--cinder-space-6); padding: 0; }
+          thead th, .columns th, .detail td { block-size: calc(4 * var(--cinder-space-8)); }
+        </style>
+        <table>
+          <thead><tr><th colspan="2">Schedules</th></tr></thead>
+          <tbody>
+            <tr class="columns"><th>Name</th><th>Status</th></tr>
+            <tr class="row-heading"><th scope="row">First</th><td>Active</td></tr>
+            <tr><th>Second</th><td>Active</td></tr>
+            <tr><td>Third</td><td>Paused</td></tr>
+            <tr class="detail"><td colspan="2">${reviewForm}</td></tr>
+          </tbody>
+        </table>
+      `);
+      const findings = async () =>
+        auditCapture(await page.evaluate(collectGeometryFacts), capture)
+          .filter(({ rule }) => rule === 'detail-in-table')
+          .map(({ subject }) => subject);
+
+      expect(await findings()).toEqual(['tr.detail']);
+      await page.locator('.row-heading').evaluate((row) => row.remove());
+      expect(await findings()).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  });
+
   it('skips a tall stacked card with two actions at 375 pixels', async () => {
     const browser = await chromium.launch();
     try {
@@ -101,19 +136,29 @@ describe('design-review geometry probe', () => {
           .map(({ subject }) => subject);
       const styles = `
         <style>
+          :root { --cinder-space-1: 0.25rem; --cinder-space-6: 1.5rem; --cinder-space-8: 2rem; }
           .cinder-selectable-row, .tint { background: #e6f0ff; }
-          button, li, nav a { box-sizing: border-box; height: 30px; }
+          button, li, nav a {
+            box-sizing: border-box;
+            height: calc(var(--cinder-space-8) - var(--cinder-space-1) / 2);
+          }
           nav a { display: block; }
-          aside { height: 100px; }
+          aside { height: calc(3 * var(--cinder-space-8) + var(--cinder-space-1)); }
+          .short { height: var(--cinder-space-6); }
+          .hidden { visibility: hidden; }
         </style>
       `;
 
       await page.setContent(`${styles}
         <button class="cinder-selectable-row" aria-pressed="true">Review</button>
+        <aside class="short tint">Short matching box</aside>
+        <aside class="hidden tint">Hidden matching box</aside>
         <aside class="tint">${reviewForm}</aside>
+        <aside class="second tint">Another review region</aside>
       `);
       expect(findings(await page.evaluate(collectGeometryFacts))).toEqual([
         'aside.tint shares the tint of button.cinder-selectable-row',
+        'aside.second shares the tint of button.cinder-selectable-row',
       ]);
 
       await page.setContent(`${styles}

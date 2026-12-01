@@ -106,8 +106,7 @@ export function collectGeometryFacts(): GeometryFacts {
     return clipped;
   }
 
-  function isShown(element: Element): boolean {
-    const rect = element.getBoundingClientRect();
+  function isShown(element: Element, rect = element.getBoundingClientRect()): boolean {
     if (rect.width <= 1 || rect.height <= 1) return false;
     if (rect.right <= 0 || rect.left >= viewportWidth) return false;
     return element.checkVisibility({ opacityProperty: true, visibilityProperty: true });
@@ -1307,7 +1306,25 @@ export function collectGeometryFacts(): GeometryFacts {
       } else if (!row.matches('[role="row"]')) {
         continue;
       }
-      if (row.querySelector(':scope > [role="columnheader"], :scope > th[scope="col"]')) continue;
+      if (
+        row.querySelector(
+          ':scope > :is([role="columnheader"], th[scope="col" i], th[scope="colgroup" i])',
+        )
+      ) {
+        continue;
+      }
+      if (row.matches('tr')) {
+        const cells = [...row.querySelectorAll(':scope > :is(th, td)')];
+        // A native row made entirely of unscoped headings can sit in an implicit tbody.
+        if (
+          cells.length > 0 &&
+          cells.every((cell) =>
+            cell.matches('th:not([scope="row" i], [scope="rowgroup" i], [role="rowheader"])'),
+          )
+        ) {
+          continue;
+        }
+      }
       const measured = { element: row, height: row.getBoundingClientRect().height };
       const rows = tables.get(table);
       if (rows === undefined) tables.set(table, [measured]);
@@ -1337,30 +1354,47 @@ export function collectGeometryFacts(): GeometryFacts {
     const selector =
       '[aria-current="true"], [aria-selected="true"], [data-cinder-selected], [data-cinder-current]';
     const rowState = '[aria-pressed="true"], [data-cinder-open]';
-    const selected = [
-      ...document.querySelectorAll(`${selector}, ${rowState}, [class*="--selected"]`),
-    ].filter(
-      (element) =>
-        (element.matches(selector) ||
-          (element.matches(rowState) && element.matches(ROW_SELECTOR)) ||
-          [...element.classList].some((name) => name.endsWith('--selected'))) &&
-        isShown(element),
-    );
-    const regionsByBackground = new Map<string, { element: Element; height: number }[]>();
-    for (const row of selected) {
+    const selected = new Map<Element, { background: string; height: number }>();
+    const regionsByBackground = new Map<
+      string,
+      { shortestRow: number; regions: { element: Element; name: string; height: number }[] }
+    >();
+    let shortestTintedRow = Infinity;
+    for (const row of document.querySelectorAll(
+      `${selector}, ${rowState}, [class*="--selected"]`,
+    )) {
+      if (
+        !row.matches(selector) &&
+        !(row.matches(rowState) && row.matches(ROW_SELECTOR)) &&
+        ![...row.classList].some((name) => name.endsWith('--selected'))
+      ) {
+        continue;
+      }
+      const rect = row.getBoundingClientRect();
+      if (!isShown(row, rect)) continue;
       const background = getComputedStyle(row).backgroundColor;
-      // A transparent box does not paint a selection tint.
-      if (colorOf(background)[3] > 0) regionsByBackground.set(background, []);
+      selected.set(row, { background, height: rect.height });
+      // Even a transparent row participates in the sibling height comparison.
+      if (colorOf(background)[3] === 0) continue;
+      shortestTintedRow = Math.min(shortestTintedRow, rect.height);
+      const group = regionsByBackground.get(background);
+      if (group === undefined)
+        regionsByBackground.set(background, { shortestRow: rect.height, regions: [] });
+      else group.shortestRow = Math.min(group.shortestRow, rect.height);
     }
     if (regionsByBackground.size > 0) {
       for (const element of document.querySelectorAll('*')) {
-        const regions = regionsByBackground.get(getComputedStyle(element).backgroundColor);
-        if (regions !== undefined && isShown(element)) {
-          regions.push({ element, height: element.getBoundingClientRect().height });
-        }
+        const rect = element.getBoundingClientRect();
+        // Only taller boxes can fail the audit's height ratio.
+        if (rect.height <= shortestTintedRow || !isShown(element, rect)) continue;
+        const background =
+          selected.get(element)?.background ?? getComputedStyle(element).backgroundColor;
+        const group = regionsByBackground.get(background);
+        if (group === undefined || rect.height <= group.shortestRow) continue;
+        group.regions.push({ element, name: nameOf(element), height: rect.height });
       }
     }
-    return selected.map((row) => {
+    return [...selected].map(([row, { background, height }]) => {
       const siblingHeights = [...(row.parentElement?.children ?? [])]
         .filter(
           (sibling) =>
@@ -1371,14 +1405,13 @@ export function collectGeometryFacts(): GeometryFacts {
             isShown(sibling),
         )
         .map((sibling) => sibling.getBoundingClientRect().height)
-        .toSorted((left, right) => left - right);
-      const background = getComputedStyle(row).backgroundColor;
-      const regions = (regionsByBackground.get(background) ?? [])
-        .filter(({ element }) => element !== row)
-        .map(({ element, height }) => ({ name: nameOf(element), height }));
+        .sort((left, right) => left - right);
+      const regions = (regionsByBackground.get(background)?.regions ?? [])
+        .filter((region) => region.element !== row && region.height > height)
+        .map(({ name, height }) => ({ name, height }));
       return {
         name: nameOf(row),
-        height: row.getBoundingClientRect().height,
+        height,
         siblingMedian: median(siblingHeights),
         background,
         regions,
