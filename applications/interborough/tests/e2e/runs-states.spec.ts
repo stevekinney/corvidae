@@ -11,7 +11,7 @@
  * name. The timings the placeholders keep (nothing for 300 ms, a status line at 10 s) are driven with
  * the page's clock, never slept.
  */
-import type { Locator, Page, Route } from '@playwright/test';
+import type { Locator, Page, Route, TestInfo } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import {
@@ -123,6 +123,59 @@ async function expectGroupRowOnOneLine(page: Page): Promise<void> {
   expect(Math.abs(whole.middle - title.middle), 'on the title’s line').toBeLessThan(8);
 }
 
+async function expectCompactMissedRuns(
+  page: Page,
+  width: number,
+  testInfo: TestInfo,
+): Promise<void> {
+  const row = page.locator('main li[data-missed-schedule]');
+  await expect(row).toBeVisible();
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  const lineTwo = row.locator('.cinder-stacked-list-item__line-two');
+  const show = row.getByRole('button', { name: 'Show', exact: true });
+  const read = await row.evaluate((element) => {
+    const meta = element.querySelector('.cinder-stacked-list-item__meta');
+    const title = element.querySelector('.cinder-stacked-list-item__title');
+    const inline = element.querySelector('.cinder-stacked-list-item__status-inline');
+    if (!meta || !title) throw new Error('Missing seeded Missed runs text');
+    const range = document.createRange();
+    range.selectNodeContents(meta);
+    const fragments = [...range.getClientRects()]
+      .filter((rect) => rect.width > 0 && rect.height > 0)
+      .map(({ left, top, height }) => ({ left, top, middle: top + height / 2 }));
+    return {
+      viewportWidth: window.innerWidth,
+      schedule: element.getAttribute('data-missed-schedule'),
+      titleLeft: title.getBoundingClientRect().left,
+      inlineBottom: inline?.getBoundingClientRect().bottom,
+      fragmentCount: fragments.length,
+      fragments,
+    };
+  });
+  await testInfo.attach(`Missed runs geometry at ${width}px.json`, {
+    body: JSON.stringify(read, null, 2),
+    contentType: 'application/json',
+  });
+  await testInfo.attach(`Missed runs row at ${width}px.png`, {
+    body: await row.screenshot(),
+    contentType: 'image/png',
+  });
+
+  expect(read.viewportWidth).toBe(width);
+  await expect(lineTwo).toBeVisible();
+  await expect(lineTwo).toHaveText(/^\s*Missed runs,?\s*4\s*Schedule, since Oct 30\s*$/);
+  await expect(row.locator('.cinder-stacked-list-item__status-inline')).toHaveCount(1);
+  await expect(row.locator('.cinder-stacked-list-item__time')).toContainText('Oct 30');
+  await expect(show).toBeVisible();
+  await expect(show).toBeEnabled();
+  expect(read.fragmentCount).toBeGreaterThanOrEqual(1);
+  for (const [index, fragment] of read.fragments.entries()) {
+    // A first fragment below the status is itself a continuation.
+    if (index === 0 && fragment.middle <= (read.inlineBottom ?? 0)) continue;
+    expect(Math.abs(fragment.left - read.titleLeft)).toBeLessThanOrEqual(0.5);
+  }
+}
+
 /** Answers the Bureau operation `method` with `answer`, and leaves every other operation to the host. */
 async function answerOperation(
   page: Page,
@@ -153,7 +206,7 @@ test.describe('/runs: the list on a phone, a tablet and in the dark', () => {
   test('on a phone is two-line rows under day bands with a Status select, Filter and a labelled Start run (05t, 05v)', async ({
     page,
     checkA11y,
-  }) => {
+  }, testInfo) => {
     await openRuns(page, 375);
     const main = page.locator('main');
     await expect(main.getByRole('heading', { level: 1, name: 'Runs' })).toBeVisible();
@@ -174,27 +227,17 @@ test.describe('/runs: the list on a phone, a tablet and in the dark', () => {
       () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
     );
     expect(scrolls, 'the page never scrolls sideways').toBe(false);
-    // The missed runs read "Schedule, since Oct 30" on line two, led once by the status, with the
-    // date and Show on line one (05w). Line two's parts are blocks with white space between them,
-    // which a regular expression reads as written (Playwright normalizes only a string).
-    const missed = main.locator('li[data-missed-schedule]');
-    await expect(missed.locator('.cinder-stacked-list-item__line-two')).toHaveText(
-      /^\s*Missed runs,?\s*4\s*Schedule, since Oct 30\s*$/,
-    );
-    await expect(missed.locator('.cinder-stacked-list-item__status-inline')).toHaveCount(1);
-    await expect(missed.locator('.cinder-stacked-list-item__time')).toContainText('Oct 30');
-    await expect(
-      missed.locator('.cinder-stacked-list-item__time').getByRole('button', { name: /Show/ }),
-    ).toBeVisible();
+    await expectCompactMissedRuns(page, 375, testInfo);
     await expectGroupRowOnOneLine(page);
     await captureForDesignReview(page, { route: '/runs', state: 'ready', source: SOURCE });
     await checkA11y('runs on a phone');
   });
 
-  test('at 320 pixels the missed-runs row keeps its date and its Show whole, on one line', async ({
+  test('at 320 pixels the missed-runs row keeps compact meta and Show', async ({
     page,
-  }) => {
+  }, testInfo) => {
     await openRuns(page, 320);
+    await expectCompactMissedRuns(page, 320, testInfo);
     await expectGroupRowOnOneLine(page);
   });
 
