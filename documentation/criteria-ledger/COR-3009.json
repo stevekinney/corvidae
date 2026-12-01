@@ -1,19 +1,19 @@
 {
   "issue": "COR-3009",
   "branch": "codex/cor-3009-shell-overlay-witness",
-  "checkedAt": "127bd4dcc77846ac31d0787e1328d1dad155bcc3",
+  "checkedAt": "c8314b5fe4dc6eb6286fa0dce5d192152df2110b",
   "briefVersion": "a46df3ce0903",
   "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "The registry-owned scoped planner selects shell-chrome and landing verifies the exact-head reviewed receipt."
+      "evidence": "The registry-owned planner accepts only the exact Quick settings Tooltip transformation and landing binds its reviewed receipt to the exact head."
     },
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "The receipt requires the registered shell-chrome witness to attest closed and opened mounted states."
+      "evidence": "The authenticated shell-chrome report and scope require closed and active-tooltip frames in both schemes, then the receipt names those exact frames."
     },
     {
       "id": "AC3",
