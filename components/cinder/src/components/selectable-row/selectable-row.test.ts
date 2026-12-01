@@ -11,6 +11,13 @@ const { fireEvent, render } = await import('@testing-library/svelte');
 const { default: SelectableRow } = await import('./selectable-row.svelte');
 const { default: SelectableRowFixture } = await import('./selectable-row.fixture.svelte');
 
+test('the primary action uses the shared touch row minimum', async () => {
+  const css = await Bun.file(new URL('./selectable-row.css', import.meta.url)).text();
+  expect(declarationsFor(css, '.cinder-selectable-row__primary').get('min-block-size')).toBe(
+    'var(--cinder-list-row-min-height)',
+  );
+});
+
 test('a meta snippet that draws nothing takes no space', async () => {
   const css = await Bun.file(new URL('./selectable-row.css', import.meta.url)).text();
   expect(declarationsFor(css, '.cinder-selectable-row__meta:empty').get('display')).toBe('none');
