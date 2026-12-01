@@ -26,6 +26,10 @@ test.use({ baseURL: E2E_SHOWCASE_URL, timezoneId: SAMPLE_TIME_ZONE });
 
 const SOURCE = 'chat-list.spec.ts';
 
+/** The capped preview the list renders for Tool runner's longer refund explanation. */
+const REFUND_LIST_PREVIEW =
+  'Order 4471 is $42.00, delivered Monday, and the carrier flagged it as damaged. It is inside the 30-day window, so I can';
+
 /**
  * The chats the sample world holds: the 4471 refund, the 4472 refund (a chat of its own), the
  * release question, Say hello, Look up order 4468 (the chat behind Runs' Friday row) and Rename
@@ -103,9 +107,7 @@ test.describe('the chat list on the sample world', () => {
     await expect(refund).toContainText('Waiting on you');
     // Line two is the agent's own last words, which is what it needs from you (16f); a chat that
     // waits on a question says the question instead.
-    await expect(refund).toContainText(
-      'Order 4471 is $42.00, delivered Monday, and the carrier flagged it as damaged. It is inside the 30-day window, so I can refund the full amount to the original card.',
-    );
+    await expect(refund).toContainText(REFUND_LIST_PREVIEW);
     const release = row(page, 'Ship the release notes fix.');
     await expect(release).toContainText('9:46 AM');
     await expect(release).toContainText('Waiting on you');
