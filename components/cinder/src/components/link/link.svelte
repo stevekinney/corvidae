@@ -14,6 +14,7 @@
     underline = 'hover',
     color = 'primary',
     variant = 'inline',
+    touchTarget = false,
     external = false,
     disabled = false,
     target,
@@ -87,8 +88,12 @@
     data-underline={underline}
     data-color={color}
     data-variant="more"
+    data-cinder-touch-target={undefined}
     data-disabled
-    >{@render children()}<ChevronRight class="cinder-link__chevron" aria-hidden="true" /></span
+    ><span class="cinder-link__label">{@render children()}</span><ChevronRight
+      class="cinder-link__chevron"
+      aria-hidden="true"
+    /></span
   >
 {:else if more}
   <a
@@ -102,7 +107,11 @@
     data-underline={underline}
     data-color={color}
     data-variant="more"
-    >{@render children()}<ChevronRight class="cinder-link__chevron" aria-hidden="true" /></a
+    data-cinder-touch-target={undefined}
+    ><span class="cinder-link__label">{@render children()}</span><ChevronRight
+      class="cinder-link__chevron"
+      aria-hidden="true"
+    /></a
   >
 {:else if disabled}
   <!--
@@ -117,6 +126,7 @@
     data-cinder-link
     data-underline={underline}
     data-color={color}
+    data-cinder-touch-target={touchTarget === true ? '' : undefined}
     data-disabled
   >
     {@render children()}
@@ -132,6 +142,7 @@
     data-cinder-link
     data-underline={underline}
     data-color={color}
+    data-cinder-touch-target={touchTarget === true ? '' : undefined}
   >
     {@render children()}
   </a>

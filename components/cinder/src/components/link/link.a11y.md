@@ -9,10 +9,13 @@ Purpose: Inline text link with consistent focus ring and underline behavior.
 ## Use when
 
 - Embedding a navigable link inside body text or prose content.
+- Use `touchTarget` to extend the hit area of a link that stands alone on one line in a table cell or description value without padding it.
 
 ## Avoid when
 
 - Navigating between pages in a sidebar or nav bar — use NavigationItem.
+- Leave `touchTarget` off for links that can wrap in prose.
+- Use `Button variant="link"` for an action.
 
 ## Keyboard and focus
 
@@ -25,6 +28,8 @@ Keep focus indicators visible. If you wrap or restyle Link, verify the focused e
 Use the public props and documented examples to provide accessible names, descriptions, current state, disabled state, selection state, or value text. Do not rely on color, icon shape, placeholder text, or layout position as the only way to communicate meaning.
 
 When Link accepts snippets or arbitrary children, the caller owns the semantics inside those children. Prefer native elements first, and add ARIA only when it matches the rendered behavior.
+
+A `more` label can contain inline elements such as `<code>`. The label supplies the accessible name, and the chevron is hidden from assistive technology.
 
 ## Verification
 
