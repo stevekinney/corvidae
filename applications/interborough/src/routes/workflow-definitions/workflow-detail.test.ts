@@ -31,6 +31,7 @@ import {
   type World,
 } from '../../lib/workflow-world.test-support.ts';
 import RouteOutletHarness from './area-harness.test-harness.svelte';
+import { WORKFLOW_OVERVIEW_COPY } from './workflow-overview-copy.ts';
 
 let stub: WorkflowStub | undefined;
 
@@ -170,16 +171,51 @@ describe('a code-defined type', () => {
     const root = await ready(container);
     expect(tabNames(root)).toEqual([TABS.overview, TABS.code, TABS.runs, TABS.history]);
 
-    // One line per field, the name humanised, and the raw schema behind a disclosure.
+    // One line per field, with raw JSON available from the matching section heading.
     const input = testId(root, 'workflow-input-schema');
     const output = testId(root, 'workflow-output-schema');
     expect(input?.textContent).toContain('Order ID');
     expect(output?.textContent).toContain('Shipped');
     expect(root.querySelector('pre')).toBeNull();
+    expect(
+      within(root).getByRole('button', {
+        name: WORKFLOW_OVERVIEW_COPY.viewSchemaLabel(WORKFLOW_COPY.page.overview.inputLabel),
+      }),
+    ).toBeTruthy();
+    expect(
+      within(root).getByRole('button', {
+        name: WORKFLOW_OVERVIEW_COPY.viewSchemaLabel(WORKFLOW_COPY.page.overview.outputLabel),
+      }),
+    ).toBeTruthy();
     const definition = testId(root, 'workflow-definition');
     expect(definition?.textContent).toContain('pause-it');
     expect(definition?.textContent).toContain('progress');
     expect(testId(root, 'workflow-file-path')).toBeNull();
+  });
+
+  test('toggles each declared JSON Schema from its heading', async () => {
+    const view = open('/workflows/order-processing');
+    const root = await ready(view.container);
+    for (const [label, property] of [
+      [WORKFLOW_COPY.page.overview.inputLabel, 'orderId'],
+      [WORKFLOW_COPY.page.overview.outputLabel, 'shipped'],
+    ] as const) {
+      const trigger = within(root).getByRole('button', {
+        name: WORKFLOW_OVERVIEW_COPY.viewSchemaLabel(label),
+      });
+      const panelId = trigger.getAttribute('aria-controls');
+      expect(trigger.getAttribute('aria-expanded')).toBe('false');
+      expect(panelId).not.toBeNull();
+      const panel = root.querySelector<HTMLElement>(`#${panelId ?? ''}`);
+      expect(panel?.hidden).toBe(true);
+      await fireEvent.click(trigger);
+      expect(trigger.getAttribute('aria-expanded')).toBe('true');
+      expect(panel?.hidden).toBe(false);
+      expect(panel?.textContent).toContain(`"${property}"`);
+      await fireEvent.click(trigger);
+      expect(trigger.getAttribute('aria-expanded')).toBe('false');
+      expect(panel?.hidden).toBe(true);
+    }
   });
 
   test('has no row for what its contract lacks, and says it declares no schema', async () => {
@@ -202,6 +238,9 @@ describe('a code-defined type', () => {
     expect(testId(root, 'workflow-output-schema')?.textContent).toContain(
       WORKFLOW_COPY.page.overview.noSchema,
     );
+    expect(
+      within(root).queryByRole('button', { name: /View (Input|Output) JSON Schema/ }),
+    ).toBeNull();
     expect(testId(root, 'workflow-description')).toBeNull();
     expect(root.textContent).not.toMatch(/\bNone\b/);
   });
