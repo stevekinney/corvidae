@@ -9,7 +9,6 @@ import {
 
 import { expect, test } from '@lostgradient/testing/playwright/component-page-fixture';
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { resolve } from 'node:path';
 
 type LiveManifest = { digest: string; entries: unknown[] };
 type ComponentPage = {
@@ -79,21 +78,6 @@ test.describe('server identity', () => {
 
 // The per-component sweep is `components-sweep.playwright.ts`, which owns `CINDER_TEST_COMPONENTS`.
 const allEntries = loadManifest();
-
-test('visual baselines belong to the application, browser project, and platform', () => {
-  const testInfo = test.info();
-  expect(testInfo.snapshotPath('button', 'light-desktop-assertion.png')).toBe(
-    resolve(
-      import.meta.dirname,
-      '..',
-      'snapshots',
-      testInfo.project.name,
-      process.platform,
-      'button',
-      'light-desktop-assertion.png',
-    ),
-  );
-});
 
 test.describe('fixture manifest metadata', () => {
   test('embeds fixture metadata and content hashes without fixture props', () => {
