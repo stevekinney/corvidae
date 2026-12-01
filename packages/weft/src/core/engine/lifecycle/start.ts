@@ -6,9 +6,9 @@ import {
   assertValidOnTerminalConflict,
   coerceReplayWorkflowId,
   coerceStartWorkflowId,
+  mintWorkflowId,
 } from '../../start-workflow-validation.ts';
 import type { StartOptions, StartWorkflowOptions, TimerEntry } from '../../types.ts';
-import { mintWorkflowId } from '../../workflow-identifiers.ts';
 import {
   releaseInFlightStart,
   resolveAndReserveExecutableRegistration,

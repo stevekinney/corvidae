@@ -1,6 +1,6 @@
 import { ScheduleSkippedEvent } from '../events.ts';
+import { mintWorkflowId } from '../start-workflow-validation.ts';
 import type { ScheduleState } from '../types.ts';
-import { mintWorkflowId } from '../workflow-identifiers.ts';
 import type { EngineInternals } from './internals.ts';
 import { startUnderScheduleRead } from './schedule-conditioned-start.ts';
 import { startOccurrenceRun, type OccurrenceCommit } from './schedule-occurrence-commit.ts';

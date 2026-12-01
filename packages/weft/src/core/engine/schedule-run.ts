@@ -2,8 +2,8 @@ import type { BatchOperation, ConditionalBatchCondition } from '@lostgradient/st
 import { KEYS } from '../../storage/keys.ts';
 import { encode } from '../codec.ts';
 import { ScheduleFiredEvent } from '../events.ts';
+import { mintWorkflowId } from '../start-workflow-validation.ts';
 import type { ScheduleState } from '../types.ts';
-import { mintWorkflowId } from '../workflow-identifiers.ts';
 import type { EngineInternals } from './internals.ts';
 import { unavailableServicesError } from './lifecycle/recovered-services.ts';
 import { EMPTY_STORAGE_VALUE } from './lifecycle/shared.ts';

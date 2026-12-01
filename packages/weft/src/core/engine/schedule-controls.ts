@@ -5,6 +5,7 @@
 
 import { encode } from '../codec.ts';
 import { ScheduleAttemptedEvent, ScheduleSkippedEvent } from '../events.ts';
+import { mintWorkflowId } from '../start-workflow-validation.ts';
 import {
   SCHEDULE_SKIPPED_OCCURRENCE_LIMIT,
   type ScheduleSkipOptions,
@@ -12,7 +13,6 @@ import {
   type ScheduleTriggerResult,
   type ScheduleUnskipOptions,
 } from '../types.ts';
-import { mintWorkflowId } from '../workflow-identifiers.ts';
 import type { EngineInternals } from './internals.ts';
 import { startUnderScheduleRead } from './schedule-conditioned-start.ts';
 import { resolveEffectiveScheduleFireAt } from './schedule-jitter.ts';
