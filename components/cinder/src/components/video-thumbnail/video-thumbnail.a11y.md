@@ -5,7 +5,7 @@ Complete this record before merge. Automated checks can detect malformed APIs, m
 ## Design review (required)
 
 - Reviewer: Cinder maintainers
-- Review outcome: Code reviewed 2026-12-01 (approve with notes); fixture capture pending visual-diff on the new fixture.
+- Review outcome: Design review approved with notes 2026-12-01 against visual-diff run 46741355686 (fixture `video-thumbnail`, light and dark, phone, tablet and desktop).
 - Nearest neighbours: Image, VideoPlayer, GridListItem.
 - Why this component exists: A consumer gallery's video card used a raw `<video>` with a `#t=1` fragment to skip the blank first frame, plus a hand-written hover-to-play script. `Image` handles stills only, and `VideoPlayer` carries controls and sound a thumbnail in a linked card must not.
 - Findings and resolutions: `ratio` and `fit` mirror `Image`. The frame comes from `posterTime` through a seek, never a source fragment, and the seek is shared with `VideoPlayer`. The hover host is the enclosing grid item, because the item's stretched link takes the pointer over the thumbnail. The video is always muted, and a reduced-motion preference stops the preview from playing.

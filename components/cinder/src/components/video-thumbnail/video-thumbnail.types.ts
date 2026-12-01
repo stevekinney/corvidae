@@ -13,8 +13,8 @@ import type { ImageFit } from '../image/image.types.ts';
  */
 export type VideoThumbnailProps = Omit<HTMLAttributes<HTMLDivElement>, 'class' | 'children'> & {
   /**
-   * Media source. Only `https:`, `http:`, and `blob:` URLs load; any other scheme renders an
-   * empty frame. No `#t=` fragment is added: use `posterTime` to choose the frame.
+   * Media source. Only `https:`, `http:`, and `blob:` URLs load; any other scheme shows the
+   * unavailable glyph, or `fallback`. No `#t=` fragment is added: use `posterTime` to choose the frame.
    */
   src: string;
   /**
