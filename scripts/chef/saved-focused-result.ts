@@ -107,7 +107,10 @@ export function lookupSavedResult(
     const saved = readJson(completedPath(root, commit));
     if (saved === undefined) return { status: 'unreadable', reason: 'not a JSON object' };
     if (saved['commit'] !== commit)
-      return { status: 'mismatch', found: String(saved['commit'] ?? '') };
+      return {
+        status: 'mismatch',
+        found: typeof saved['commit'] === 'string' ? saved['commit'] : '',
+      };
     if (saved['complete'] !== true) return { status: 'unreadable', reason: 'not marked complete' };
     const checkout = typeof saved['checkout'] === 'string' ? saved['checkout'] : root;
     const code = typeof saved['code'] === 'number' ? saved['code'] : 1;

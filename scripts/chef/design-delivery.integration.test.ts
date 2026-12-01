@@ -6,6 +6,7 @@ import {
   applyDeliveryReceipt,
   designDeliveryReport,
   renderDesignDeliveryReport,
+  run,
 } from './design-delivery.ts';
 import { designVerdictPath } from './design-verdict.ts';
 import { defaultRunner } from './process-runner.ts';
@@ -66,36 +67,42 @@ scenarios.scenario(
       git('merge', '--squash', 'candidate');
       git('commit', '-m', 'squash candidate');
       const squash = git('rev-parse', 'HEAD');
-      const tree = git('rev-parse', `${squash}^{tree}`);
       const git2 = (args: string[]) => defaultRunner(['git', ...args], { cwd: repository });
+      const apply = (ticket: string, head: string, mergeCommit: string) =>
+        run([
+          'apply',
+          '--head',
+          head,
+          '--ticket',
+          ticket,
+          '--merge-commit',
+          mergeCommit,
+          '--state-directory',
+          state,
+          '--worktree',
+          repository,
+          '--ref',
+          'main',
+        ]);
 
-      expect(() =>
-        applyDeliveryReceipt({
-          stateDirectory: state,
-          candidate,
-          receipt: { head, mergeCommit: unrelated, tree },
-          git: git2,
-          ref: 'main',
-        }),
-      ).toThrow('does not correspond');
-      // A branch that moved after approval is a stale candidate.
+      // Through the command: an unrelated main revision is refused and records nothing.
+      expect(apply('COR-1', head, unrelated)).toMatchObject({ code: 1 });
+      expect(apply('COR-1', head, unrelated).output).toContain('does not correspond');
+      // A branch that moved after approval is a stale candidate: its approved head is not what
+      // the squash delivered.
       git('checkout', 'candidate');
       const moved = commitFile('screen.txt', 'screen v2\n', 'screen again');
-      expect(() =>
-        applyDeliveryReceipt({
-          stateDirectory: state,
-          candidate: { ticket: 'COR-1', head },
-          receipt: { head: moved, mergeCommit: squash, tree },
-          git: git2,
-          ref: 'main',
-        }),
-      ).toThrow('stale candidate');
+      approve(state, moved);
+      expect(apply('COR-3', moved, squash).code).toBe(1);
+      expect(designDeliveryReport(state, [candidate]).shipped).toEqual([]);
 
-      // The squash commit is not a descendant of the candidate, yet its tree is the delivered one.
+      // The squash commit is not a descendant of the candidate, yet it is the candidate delivered.
+      const applied = apply('COR-1', head, squash);
+      expect(applied).toEqual({ code: 0, output: `shipped: COR-1 ${head} as ${squash}` });
       const entry = applyDeliveryReceipt({
         stateDirectory: state,
         candidate,
-        receipt: { head, mergeCommit: squash, tree },
+        receipt: { mergeCommit: squash },
         git: git2,
         ref: 'main',
       });

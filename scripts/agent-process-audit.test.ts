@@ -147,7 +147,7 @@ describe('auditProcesses', () => {
       ]);
       expect(audit(table, { 10: worktree, 11: worktree })).toEqual([]);
       const aged = audit(table, { 10: worktree, 11: worktree }, old);
-      expect(aged.map((finding) => finding.pid).toSorted()).toEqual([10, 11]);
+      expect(aged.map((finding) => finding.pid).toSorted((a, b) => a - b)).toEqual([10, 11]);
       expect(aged.find((finding) => finding.pid === 11)?.reasons).toEqual(['older than 6 h']);
     });
 

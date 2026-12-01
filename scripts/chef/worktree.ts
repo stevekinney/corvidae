@@ -274,6 +274,8 @@ export interface CreateResult {
   head: string;
   installCode: number;
   installLog: string;
+  /** The on-demand Git object report, when the store holds such objects but reads still return. */
+  onDemandObjects?: string;
 }
 
 /** Create a worktree; throws `Refusal` for a refused or failed step, `UsageError` for bad input. */
@@ -301,7 +303,9 @@ export function createWorktree(
   // Every worktree shares the main checkout's object store: on macOS one on-demand (dataless)
   // object stalls reads in all of them, so a new worktree would only inherit the stall (COR-2939).
   const onDemand = onDemandObjectReport({ runner, root: checkout, platform: partial.platform });
-  if (onDemand !== undefined) throw new Refusal(`${onDemand} Nothing was created.`);
+  // A store whose reads still return is reported, not refused; one that stalls would stall the new
+  // worktree's install and checks too, so nothing is created.
+  if (onDemand?.blocked === true) throw new Refusal(`${onDemand.message} Nothing was created.`);
 
   // A relative --install-log is the caller's path, not the worktree's: the install runs inside the
   // worktree, where a relative log would land (or fail to) somewhere the caller never looks.
@@ -347,7 +351,13 @@ export function createWorktree(
     { cwd: path },
   );
 
-  return { path, head, installCode: install.code, installLog };
+  return {
+    path,
+    head,
+    installCode: install.code,
+    installLog,
+    ...(onDemand === undefined ? {} : { onDemandObjects: onDemand.message }),
+  };
 }
 
 export interface RemoveOptions {
@@ -1222,6 +1232,9 @@ export function run(
               `worktree: ${result.path}`,
               `head: ${result.head}`,
               `install: exit ${result.installCode} (log ${result.installLog})`,
+              ...(result.onDemandObjects === undefined
+                ? []
+                : [`warning: ${result.onDemandObjects}`]),
             ].join('\n'),
       };
     }

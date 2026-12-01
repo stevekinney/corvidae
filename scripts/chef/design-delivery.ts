@@ -14,13 +14,14 @@
 //
 // Usage:
 //   bun scripts/chef/design-delivery.ts apply --head <sha> --ticket <COR-n> --merge-commit <sha>
-//     --integration-tree <sha> --state-directory <dir> [--ref origin/main] [--worktree <path>]
+//     --state-directory <dir> [--ref origin/main] [--worktree <path>]
 //   bun scripts/chef/design-delivery.ts report --candidates <file> --state-directory <dir> [--json]
 // `--candidates` lists `COR-n | <full head sha> | blocker (optional)` per line. `apply` takes the
-// receipt of `deliver.ts` (its merge commit) and the integration tree of the delivery request, and
-// refuses unless the head is the approved one, the merge commit is reachable from the ref (fetched
-// by the caller) and its tree is the tree the delivery pushed: a squash merge keeps the candidate's
-// identity through that tree, so a stale head or an unrelated `main` revision fails. `report` lists
+// merge commit `deliver.ts` reported, and refuses unless the head is approved, the merge commit is
+// reachable from the ref (fetched by the caller) and merging the head onto the commit's first parent
+// gives exactly the commit's tree (the check `merge-gate.ts` makes): a squash merge keeps the
+// candidate's identity through that tree, so a stale head or an unrelated `main` revision fails.
+// `report` lists
 // every candidate with its status; a shipped one stays listed beside a ready neighbor and nothing
 // in the report holds a receipt. Exit codes: 0 done, 1 refused, 2 invalid usage.
 
@@ -57,12 +58,9 @@ export interface DesignDeliveryEntry extends DesignCandidate {
   problems: string[];
 }
 
-/** What `deliver.ts` and its request establish about one delivery. */
+/** What `deliver.ts` reports about one delivery: the commit it landed on the default branch. */
 export interface DeliveryReceipt {
-  head: string;
   mergeCommit: string;
-  /** The tree the delivery pushed: the request's integration tree, or the landed tree. */
-  tree: string;
 }
 
 export type Git = (args: string[]) => Pick<RunnerResult, 'code' | 'stdout' | 'stderr'>;
@@ -126,10 +124,12 @@ export function designDeliveryEntry(
 }
 
 /**
- * Applies a delivery receipt to an approved candidate and records the `main` revision, only after
- * checking that the receipt is for this head, that the revision is reachable from `ref`, and that
- * its tree is the one the delivery pushed. Throws a `UsageError` naming the first failed check;
- * nothing is written then.
+ * Applies the merge commit a delivery reported to an approved candidate and records it as the
+ * `main` revision, only after Git itself shows that it is reachable from `ref` and that it is the
+ * candidate delivered: merging the candidate's head onto the commit's first parent, as `merge-gate.ts`
+ * does to confirm a pull request merge, gives exactly the commit's tree. A stale head (the branch
+ * moved after approval) and an unrelated `main` revision both give another tree. Throws a
+ * `UsageError` naming the first failed check; nothing is written then.
  */
 export function applyDeliveryReceipt(options: {
   stateDirectory: string;
@@ -140,33 +140,37 @@ export function applyDeliveryReceipt(options: {
 }): DesignDeliveryEntry {
   const { stateDirectory, candidate, receipt, git } = options;
   const ref = options.ref ?? 'origin/main';
-  if (
-    ![receipt.head, receipt.mergeCommit, receipt.tree, candidate.head].every((v) => COMMIT.test(v))
-  )
+  if (!/^[A-Za-z0-9][A-Za-z0-9._/-]*$/.test(ref))
+    throw new UsageError(`${ref} is not a branch ref (it may not start with "-").`);
+  if (![receipt.mergeCommit, candidate.head].every((value) => COMMIT.test(value)))
     throw new UsageError('the receipt and the candidate must name full commit SHAs.');
   const problems = approvalProblems(stateDirectory, candidate.head);
   if (problems.length > 0)
     throw new UsageError(`${candidate.head} is not approved: ${problems.join('; ')}.`);
-  if (receipt.head !== candidate.head)
-    throw new UsageError(
-      `stale candidate: the receipt delivered ${receipt.head}, not the approved ${candidate.head}.`,
-    );
   const reachable = git(['merge-base', '--is-ancestor', receipt.mergeCommit, ref]);
   if (reachable.code !== 0)
     throw new UsageError(
       `${receipt.mergeCommit} is not reachable from ${ref} (exit ${reachable.code}); fetch it, or it has not landed.`,
     );
-  const tree = git(['rev-parse', `${receipt.mergeCommit}^{tree}`]);
-  if (tree.code !== 0 || tree.stdout.trim() !== receipt.tree)
+  const landed = git(['rev-parse', `${receipt.mergeCommit}^{tree}`]).stdout.trim();
+  const expected = git([
+    'merge-tree',
+    '--write-tree',
+    '--no-messages',
+    `${receipt.mergeCommit}^1`,
+    candidate.head,
+  ]);
+  const expectedTree = expected.stdout.split('\n')[0]?.trim() ?? '';
+  if (expected.code !== 0 || landed === '' || expectedTree !== landed)
     throw new UsageError(
-      `${receipt.mergeCommit} does not correspond to the approved change: its tree is ${tree.stdout.trim() || 'unreadable'}, not the delivered ${receipt.tree}.`,
+      `${receipt.mergeCommit} does not correspond to the approved change: merging ${candidate.head} onto its first parent gives ${expectedTree === '' ? 'no tree' : expectedTree}, not its tree ${landed || 'unreadable'}. The candidate is stale or the revision is unrelated.`,
     );
   const path = deliveredPath(stateDirectory, candidate.head);
   mkdirSync(dirname(path), { recursive: true });
   const staging = `${path}.${process.pid}.partial`;
   writeFileSync(
     staging,
-    `${JSON.stringify({ head: candidate.head, ticket: candidate.ticket, mainRevision: receipt.mergeCommit, tree: receipt.tree })}\n`,
+    `${JSON.stringify({ head: candidate.head, ticket: candidate.ticket, mainRevision: receipt.mergeCommit, tree: landed })}\n`,
   );
   renameSync(staging, path);
   return designDeliveryEntry(stateDirectory, candidate);
@@ -228,16 +232,7 @@ export function parseCandidates(text: string): DesignCandidate[] {
 
 export function run(argv: string[]): { code: number; output: string } {
   const parsed = parseOptions(argv, {
-    values: [
-      'head',
-      'ticket',
-      'merge-commit',
-      'integration-tree',
-      'state-directory',
-      'ref',
-      'worktree',
-      'candidates',
-    ],
+    values: ['head', 'ticket', 'merge-commit', 'state-directory', 'ref', 'worktree', 'candidates'],
     flags: ['json'],
   });
   const command = parsed.positionals[0];
@@ -271,11 +266,7 @@ export function run(argv: string[]): { code: number; output: string } {
     const entry = applyDeliveryReceipt({
       stateDirectory: state,
       candidate: { ticket: require('ticket'), head },
-      receipt: {
-        head,
-        mergeCommit: require('merge-commit'),
-        tree: require('integration-tree'),
-      },
+      receipt: { mergeCommit: require('merge-commit') },
       git: (args) =>
         defaultRunner(['git', ...args], worktree === undefined ? undefined : { cwd: worktree }),
       ...(parsed.values['ref'] === undefined ? {} : { ref: parsed.values['ref'] }),

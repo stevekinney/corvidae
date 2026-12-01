@@ -255,29 +255,57 @@ describe('createWorktree --install-log', () => {
     }
   });
 
-  test('refuses before fetching or adding when the object store holds on-demand objects (COR-2939)', () => {
-    const calls: string[][] = [];
-    const runner: Runner = (command) => {
-      calls.push(command);
-      if (command[0] === 'find')
-        return { code: 0, stdout: '/home/dev/corvidae/.git/objects/ab/cdef\n', stderr: '' };
-      if (command.includes('--git-common-dir'))
-        return { code: 0, stdout: '/home/dev/corvidae/.git\n', stderr: '' };
-      return { code: 0, stdout: listing, stderr: '' };
+  describe('on-demand Git objects (COR-2939)', () => {
+    const datalessStore = (stalls: boolean) => {
+      const calls: string[][] = [];
+      const runner: Runner = (command) => {
+        calls.push(command);
+        if (command[0] === 'find')
+          return { code: 0, stdout: '/home/dev/corvidae/.git/objects/ab/cdef\n', stderr: '' };
+        if (command.includes('--git-common-dir'))
+          return { code: 0, stdout: '/home/dev/corvidae/.git\n', stderr: '' };
+        if (command[1] === 'cat-file')
+          return stalls
+            ? { code: 143, stdout: '', stderr: '', timedOut: true }
+            : { code: 0, stdout: '', stderr: '' };
+        return { code: 0, stdout: listing, stderr: '' };
+      };
+      return { calls, runner };
     };
-    withConfiguration((configPath) => {
-      const attempt = (platform: NodeJS.Platform) => () =>
+    const attempt =
+      (runner: Runner, platform: NodeJS.Platform) =>
+      (configPath: string): unknown =>
         createWorktree(
           { configPath, provider: 'claude', name: 'alpha', branch: 'feature/alpha' },
           { runner, checkout: '/home/dev/corvidae', platform },
         );
-      expect(attempt('darwin')).toThrow('on-demand Git objects: /home/dev/corvidae/.git');
+
+    test('a store whose object read stalls is refused before fetching or adding anything', () => {
+      const { calls, runner } = datalessStore(true);
+      withConfiguration((configPath) => {
+        expect(() => attempt(runner, 'darwin')(configPath)).toThrow(
+          'on-demand Git objects: /home/dev/corvidae/.git',
+        );
+      });
       expect(calls.some((command) => command[1] === 'fetch' || command.includes('add'))).toBe(
         false,
       );
-      // Another platform never reports it, so its existing behavior is untouched.
-      calls.length = 0;
-      expect(attempt('linux')).not.toThrow('on-demand');
+    });
+
+    test('a store whose reads still return is reported by create, not refused', () => {
+      const { calls, runner } = datalessStore(false);
+      withConfiguration((configPath) => {
+        // The fake store has no package.json, so create stops after `worktree add`: past the check.
+        expect(() => attempt(runner, 'darwin')(configPath)).toThrow('could not read');
+      });
+      expect(calls.some((command) => command[1] === 'fetch')).toBe(true);
+    });
+
+    test('another platform is never checked, so its behavior is untouched', () => {
+      const { calls, runner } = datalessStore(true);
+      withConfiguration((configPath) => {
+        expect(() => attempt(runner, 'linux')(configPath)).not.toThrow('on-demand');
+      });
       expect(calls.some((command) => command[0] === 'find')).toBe(false);
     });
   });

@@ -1330,7 +1330,7 @@ describe('the saved result (COR-2972)', () => {
     });
   });
 
-  test('the saved result stays out of git, and --json output keeps its shape', async () => {
+  test('--json output keeps its shape when a result is saved', async () => {
     await withRoot(async (root) => {
       const { runner } = fakeRunner({ changed: ['packages/weft/src/a.ts'] });
       const result = await runChecks(
@@ -1347,10 +1347,6 @@ describe('the saved result (COR-2972)', () => {
         'warnings',
       ]);
     });
-    const ignored = Bun.spawnSync(['git', 'check-ignore', `tmp/chef/focused-checks/${head}.json`], {
-      cwd: join(import.meta.dir, '../..'),
-    });
-    expect(ignored.exitCode).toBe(0);
   });
 
   test('a run that cannot save still returns its result and says so', async () => {

@@ -32,7 +32,7 @@ export function onDemandObjectReport(options: {
   runner: Runner;
   root: string;
   platform?: NodeJS.Platform | undefined;
-}): string | undefined {
+}): OnDemandObjectReport | undefined {
   if ((options.platform ?? process.platform) !== 'darwin') return undefined;
   const { runner, root } = options;
   const bounded = { cwd: root, timeoutMilliseconds: OBJECT_READ_DEADLINE_MILLISECONDS };
@@ -50,11 +50,21 @@ export function onDemandObjectReport(options: {
   const sample = first.startsWith(`${join(commonPath, 'objects')}/`) ? first : '';
   if (scan.timedOut !== true && (scan.code !== 0 || sample === '')) return undefined;
   const read = runner(['git', 'cat-file', '-e', 'HEAD^{commit}'], bounded);
-  const diagnostic =
-    read.timedOut === true
-      ? `did not return within ${OBJECT_READ_DEADLINE_MILLISECONDS} ms`
-      : 'returned';
-  return `on-demand Git objects: ${commonPath} holds object files macOS has marked dataless${sample === '' ? ' (the scan itself timed out)' : ` (for example ${sample})`}, and a local object read ${diagnostic}. Recover into a separately hydrated clone; the steps are in ${ON_DEMAND_RECOVERY_DOCUMENT}.`;
+  const blocked = read.timedOut === true || scan.timedOut === true;
+  const diagnostic = blocked
+    ? `did not return within ${OBJECT_READ_DEADLINE_MILLISECONDS} ms`
+    : 'returned';
+  return {
+    blocked,
+    message: `on-demand Git objects: ${commonPath} holds object files macOS has marked dataless${sample === '' ? ' (the scan itself timed out)' : ` (for example ${sample})`}, and a local object read ${diagnostic}. Recover into a separately hydrated clone; the steps are in ${ON_DEMAND_RECOVERY_DOCUMENT}.`,
+  };
+}
+
+/** What `onDemandObjectReport` found: the report, and whether a local object read stalled. */
+export interface OnDemandObjectReport {
+  message: string;
+  /** The diagnostic read (or the scan) did not return within `OBJECT_READ_DEADLINE_MILLISECONDS`. */
+  blocked: boolean;
 }
 
 /**

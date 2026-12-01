@@ -292,14 +292,15 @@ describe('land-queue command', () => {
       }
     });
 
-    test('a push with an unknown outcome is answered by ls-remote of the ref, before any further push', () => {
+    // The order (push times out, then ls-remote, then no second push) is asserted against real Git
+    // in direct-merge.integration.test.ts; this reads what the remote's answer means.
+    test('the ls-remote read of an unknown push says landed, absent or unread, bounded by the deadline', () => {
       const commit = 'd'.repeat(40);
-      const seen: string[] = [];
-      const runner: Runner = (command) => {
-        seen.push(command.slice(1).join(' '));
+      const seen: { command: string; timeout: number | undefined }[] = [];
+      const runner: Runner = (command, options) => {
+        seen.push({ command: command.slice(1).join(' '), timeout: options?.timeoutMilliseconds });
         return { code: 0, stdout: `${commit}\trefs/heads/main\n`, stderr: '' };
       };
-      seen.push('push origin');
       const outcome = reconcileUnknownPush(runner, {
         remote: 'origin',
         ref: 'refs/heads/main',
@@ -307,7 +308,12 @@ describe('land-queue command', () => {
         cwd: undefined,
       });
       expect(outcome).toEqual({ state: 'landed', sha: commit });
-      expect(seen).toEqual(['push origin', 'ls-remote origin refs/heads/main']);
+      expect(seen).toEqual([
+        {
+          command: 'ls-remote origin refs/heads/main',
+          timeout: LAND_QUEUE_FETCH_DEADLINE_MILLISECONDS,
+        },
+      ]);
       expect(
         reconcileUnknownPush(() => ({ code: 0, stdout: '', stderr: '' }), {
           remote: 'origin',

@@ -195,7 +195,9 @@ describe('hosted candidate preflight', () => {
 
     test('on macOS the report names the common directory and a bounded read that did not return', () => {
       const { runner, calls } = dataless();
-      const report = onDemandObjectReport({ runner, root: '/checkout', platform: 'darwin' });
+      const found = onDemandObjectReport({ runner, root: '/checkout', platform: 'darwin' });
+      expect(found?.blocked).toBe(true);
+      const report = found?.message ?? '';
       expect(report).toContain(common);
       expect(report).toContain(sample);
       expect(report).toContain(`did not return within ${OBJECT_READ_DEADLINE_MILLISECONDS} ms`);
@@ -205,9 +207,9 @@ describe('hosted candidate preflight', () => {
 
     test('a readable store with a dataless object says the read returned', () => {
       const { runner } = dataless(false);
-      expect(onDemandObjectReport({ runner, root: '/checkout', platform: 'darwin' })).toContain(
-        'a local object read returned',
-      );
+      const found = onDemandObjectReport({ runner, root: '/checkout', platform: 'darwin' });
+      expect(found?.blocked).toBe(false);
+      expect(found?.message).toContain('a local object read returned');
     });
 
     test('on linux the same runner produces no report and is never called', () => {

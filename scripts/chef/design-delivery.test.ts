@@ -36,11 +36,25 @@ function approve(state: string, head: string, rows = 'screen-1 | matches | '): v
   writeFileSync(path, `${rows}\n`);
 }
 
-/** A repository whose `main` holds `reachable` commits and whose commits have the given trees. */
-function repository(reachable: string[], trees: Record<string, string>): Git {
+/**
+ * A repository whose `main` holds `reachable` commits, whose commits have the given trees, and
+ * whose merge of a head onto a commit's first parent gives `merged["<commit>:<head>"]`.
+ */
+function repository(
+  reachable: string[],
+  trees: Record<string, string>,
+  merged: Record<string, string> = {},
+): Git {
   return (args) => {
     if (args[0] === 'merge-base')
       return { code: reachable.includes(args[2] ?? '') ? 0 : 1, stdout: '', stderr: '' };
+    if (args[0] === 'merge-tree') {
+      const parent = (args.at(-2) ?? '').replace('^1', '');
+      const tree = merged[`${parent}:${args.at(-1)}`];
+      return tree === undefined
+        ? { code: 1, stdout: '', stderr: '' }
+        : { code: 0, stdout: `${tree}\n`, stderr: '' };
+    }
     const commit = (args[1] ?? '').replace('^{tree}', '');
     const tree = trees[commit];
     return tree === undefined
@@ -50,6 +64,8 @@ function repository(reachable: string[], trees: Record<string, string>): Git {
 }
 
 const candidate = { ticket: 'COR-1', head: HEAD };
+/** `main` holds SQUASH, whose tree is what merging HEAD onto its parent gives. */
+const squashed = () => repository([SQUASH], { [SQUASH]: TREE }, { [`${SQUASH}:${HEAD}`]: TREE });
 
 describe('design delivery status (COR-2911)', () => {
   test('an approved local candidate is ready for delivery and not shipped; an unapproved one is neither', () => {
@@ -77,8 +93,8 @@ describe('design delivery status (COR-2911)', () => {
       const entry = applyDeliveryReceipt({
         stateDirectory: state,
         candidate,
-        receipt: { head: HEAD, mergeCommit: SQUASH, tree: TREE },
-        git: repository([SQUASH], { [SQUASH]: TREE }),
+        receipt: { mergeCommit: SQUASH },
+        git: squashed(),
       });
       expect(entry).toMatchObject({ status: 'shipped', mainRevision: SQUASH });
       expect(designDeliveryEntry(state, candidate)).toMatchObject({
@@ -91,25 +107,21 @@ describe('design delivery status (COR-2911)', () => {
   test('a stale candidate, an unreachable commit and an unrelated main revision are refused and record nothing', () => {
     withState((state) => {
       approve(state, HEAD);
-      const refused =
-        (receipt: { head: string; mergeCommit: string; tree: string }, git: Git) => () =>
-          applyDeliveryReceipt({ stateDirectory: state, candidate, receipt, git });
+      const refused = (mergeCommit: string, git: Git) => () =>
+        applyDeliveryReceipt({ stateDirectory: state, candidate, receipt: { mergeCommit }, git });
+      // The squash was built from another head (the branch moved after approval): stale.
       expect(
         refused(
-          { head: NEIGHBOUR, mergeCommit: SQUASH, tree: TREE },
-          repository([SQUASH], { [SQUASH]: TREE }),
+          SQUASH,
+          repository([SQUASH], { [SQUASH]: TREE }, { [`${SQUASH}:${NEIGHBOUR}`]: TREE }),
         ),
-      ).toThrow('stale candidate');
+      ).toThrow('stale or the revision is unrelated');
+      expect(refused(SQUASH, repository([], { [SQUASH]: TREE }))).toThrow('not reachable');
+      // An unrelated commit on main: reachable, but not this candidate's merge.
       expect(
         refused(
-          { head: HEAD, mergeCommit: SQUASH, tree: TREE },
-          repository([], { [SQUASH]: TREE }),
-        ),
-      ).toThrow('not reachable');
-      expect(
-        refused(
-          { head: HEAD, mergeCommit: OTHER, tree: TREE },
-          repository([OTHER], { [OTHER]: 'f'.repeat(40) }),
+          OTHER,
+          repository([OTHER], { [OTHER]: 'f'.repeat(40) }, { [`${OTHER}:${HEAD}`]: TREE }),
         ),
       ).toThrow('does not correspond to the approved change');
       expect(designDeliveryEntry(state, candidate).status).toBe('ready-for-delivery');
@@ -123,8 +135,8 @@ describe('design delivery status (COR-2911)', () => {
         applyDeliveryReceipt({
           stateDirectory: state,
           candidate,
-          receipt: { head: HEAD, mergeCommit: SQUASH, tree: TREE },
-          git: repository([SQUASH], { [SQUASH]: TREE }),
+          receipt: { mergeCommit: SQUASH },
+          git: squashed(),
         }),
       ).toThrow(UsageError);
     });
@@ -137,8 +149,8 @@ describe('design delivery status (COR-2911)', () => {
       applyDeliveryReceipt({
         stateDirectory: state,
         candidate,
-        receipt: { head: HEAD, mergeCommit: SQUASH, tree: TREE },
-        git: repository([SQUASH], { [SQUASH]: TREE }),
+        receipt: { mergeCommit: SQUASH },
+        git: squashed(),
       });
       const report = designDeliveryReport(state, [
         candidate,
