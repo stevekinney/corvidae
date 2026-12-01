@@ -144,22 +144,30 @@
     </th>
   {/if}
   {#if selectionEnabled && section === 'body'}
-    <td
-      class="cinder-table__cell cinder-table__cell--selection"
-      class:cinder-table__cell--selection-disabled={selectionDisabled}
-    >
-      <label class="cinder-table__selection-hit">
+    {#if selectionDisabled}
+      <td
+        class="cinder-table__cell cinder-table__cell--selection cinder-table__cell--selection-disabled"
+      >
         <input
           type="checkbox"
           class="cinder-table__selection-checkbox"
-          disabled={selectionDisabled}
-          checked={selectionDisabled ? undefined : selected}
-          aria-label={selectionLabel ??
-            (selectionDisabled ? 'Selection not allowed for this row' : undefined)}
-          onchange={selectionDisabled ? undefined : handleRowChange}
+          disabled
+          aria-label={selectionLabel ?? 'Selection not allowed for this row'}
         />
-      </label>
-    </td>
+      </td>
+    {:else}
+      <td class="cinder-table__cell cinder-table__cell--selection">
+        <label class="cinder-table__selection-hit">
+          <input
+            type="checkbox"
+            class="cinder-table__selection-checkbox"
+            checked={selected}
+            aria-label={selectionLabel}
+            onchange={handleRowChange}
+          />
+        </label>
+      </td>
+    {/if}
   {/if}
   {@render children()}
 </tr>
