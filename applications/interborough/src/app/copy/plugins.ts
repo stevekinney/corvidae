@@ -69,9 +69,7 @@ export const PLUGINS_COPY = {
   },
   /** A status word. Needs setup is neutral: amber is for what waits on the person (a restart, an attention). */
   status: {
-    running: 'Running',
     needsSetup: 'Needs setup',
-    disabled: 'Disabled',
     notLoaded: 'Not loaded',
     enabledAfterRestart: 'Enabled after restart',
     disabledAfterRestart: 'Disabled after restart',

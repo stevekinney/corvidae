@@ -11,7 +11,15 @@
    * page's draft (`plugin-drafts.svelte.ts`). A secret is saved at once, because it needs no restart. A plugin
    * the host requires has no switch.
    */
-  import { Badge, Button, CopyButton, SectionHeading, Toggle } from '@lostgradient/cinder';
+  import {
+    Badge,
+    Button,
+    CopyableValue,
+    DescriptionList,
+    EmptyState,
+    SectionHeading,
+    Toggle,
+  } from '@lostgradient/cinder';
   import { createQuery } from '@tanstack/svelte-query';
 
   import { PLUGINS_COPY } from '../../../app/copy/plugins.ts';
@@ -124,9 +132,7 @@
   const secrets = $derived(plugin.secrets.filter((secret) => secret.set || !secret.generated));
   const missingSecret = $derived(secrets.some((secret) => !secret.set));
   // The status line shows beside the title when it says more than the switch does.
-  const showStatus = $derived(
-    status.label !== copy.status.running && status.label !== copy.status.disabled,
-  );
+  const showStatus = $derived(status.label !== copy.enabled && status.label !== copy.disabled);
 
   /**
    * Turning a plugin on or off is a restart, so it asks first and the switch is held where it is
@@ -198,29 +204,32 @@
     />
   {/each}
 
-  <p class="ib-plugin__source">
-    <span
-      ><span class="ib-plugin__source-term">{copy.sections.source}</span>
-      {sourceKind(plugin.source)}</span
-    >
-    <CopyButton value={plugin.location} label={copy.copyLocation} />
-  </p>
+  {#snippet sourceLocation()}
+    <CopyableValue value={plugin.location} label={copy.copyLocation} breakHints />
+  {/snippet}
+
+  <DescriptionList
+    variant="fields"
+    items={[
+      {
+        term: copy.sections.source,
+        definition: sourceLocation,
+        note: sourceKind(plugin.source),
+      },
+    ]}
+  />
 
   {#if groups.length > 0}
     <section class="ib-plugin__section" data-testid="plugin-adds">
       <SectionHeading level={4} title={copy.sections.adds} />
-      <dl class="ib-plugin__adds">
-        {#each groups as group (group.kind)}
-          {#each group.items as item, index (item.id)}
-            <div class="ib-plugin__add-row" data-contribution={item.id}>
-              <dt>{index === 0 ? group.label : ''}</dt>
-              <dd>
-                <strong class="ib-plugin__add-title">{item.title}</strong>
-              </dd>
-            </div>
-          {/each}
-        {/each}
-      </dl>
+      <DescriptionList
+        variant="fields"
+        items={groups.map((group) => ({
+          id: group.kind,
+          term: group.label,
+          definition: group.items.map((item) => item.title).join(', '),
+        }))}
+      />
     </section>
   {/if}
 
@@ -263,6 +272,8 @@
     <p class="ib-plugin__in-use" data-testid="plugin-in-use">
       {inUse}
     </p>
+  {:else if running}
+    <EmptyState headingLevel={4} title={copy.inUse.nothing(title)} data-testid="plugin-in-use" />
   {/if}
 </article>
 
@@ -329,7 +340,6 @@
 
   .ib-plugin__description,
   .ib-plugin__note,
-  .ib-plugin__source,
   .ib-plugin__holding,
   .ib-plugin__in-use {
     margin: 0;
@@ -344,16 +354,8 @@
     font-size: var(--cinder-text-sm);
   }
 
-  .ib-plugin__holding,
-  .ib-plugin__source-term {
+  .ib-plugin__holding {
     color: var(--cinder-text-muted);
-  }
-
-  .ib-plugin__source {
-    display: flex;
-    align-items: center;
-    gap: var(--cinder-space-2);
-    justify-content: space-between;
   }
 
   .ib-plugin__section {
@@ -361,32 +363,6 @@
     flex-direction: column;
     gap: var(--cinder-space-2);
     min-width: 0;
-  }
-
-  .ib-plugin__adds {
-    display: flex;
-    flex-direction: column;
-    margin: 0;
-  }
-
-  .ib-plugin__add-row {
-    display: grid;
-    grid-template-columns: minmax(5rem, 9rem) minmax(0, 1fr);
-    gap: var(--cinder-space-2);
-    padding: var(--cinder-space-2) 0;
-    border-top: 1px solid var(--cinder-border-muted);
-  }
-
-  .ib-plugin__add-row dt {
-    color: var(--cinder-text-muted);
-  }
-
-  .ib-plugin__add-row dd {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--cinder-space-2);
-    align-items: baseline;
-    margin: 0;
   }
 
   .ib-plugin__secrets {

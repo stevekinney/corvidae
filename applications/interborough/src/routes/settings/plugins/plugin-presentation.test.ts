@@ -32,12 +32,18 @@ function standing(fixture: Parameters<typeof installFakePluginHost>[0][number]):
 describe('statusOf', () => {
   test('words the loaded status', () => {
     expect(statusOf(standing({ name: 'a' }), true)).toEqual({
-      label: PLUGINS_COPY.status.running,
+      label: PLUGINS_COPY.enabled,
       variant: 'success',
     });
     // Neutral: amber is for what waits on the person, and a plugin that needs a key is not that.
-    expect(statusOf(standing({ name: 'a', status: 'needs-setup' }), true).variant).toBe('neutral');
-    expect(statusOf(standing({ name: 'a', enabled: false }), false).variant).toBe('neutral');
+    expect(statusOf(standing({ name: 'a', status: 'needs-setup' }), true)).toEqual({
+      label: PLUGINS_COPY.status.needsSetup,
+      variant: 'neutral',
+    });
+    expect(statusOf(standing({ name: 'a', enabled: false }), false)).toEqual({
+      label: PLUGINS_COPY.disabled,
+      variant: 'neutral',
+    });
     expect(statusOf(standing({ name: 'a', status: 'skipped' }), true)).toEqual({
       label: PLUGINS_COPY.status.notLoaded,
       variant: 'danger',
@@ -114,7 +120,7 @@ describe('what a plugin adds and what names it', () => {
     expect(identifierOf('web-search:search')).toBe('web-search:search');
   });
 
-  test('sums the references and says what uses a running plugin, and nothing for one that is not running', () => {
+  test('sums the references and describes usage only when a running plugin has consumers', () => {
     expect(referenceTotals(plugin)).toEqual({ agents: 3, schedules: 1, waitingRuns: 4 });
     expect(inUseSentence(plugin)).toBe('3 agents, 1 schedule and 4 waiting runs use linear.');
     expect(
@@ -122,7 +128,7 @@ describe('what a plugin adds and what names it', () => {
         standing({ name: 'a', contributions: [contribution('tool', 'a:x', { agents: 1 })] }),
       ),
     ).toBe('1 agent uses a.');
-    expect(inUseSentence(standing({ name: 'a' }))).toBe(PLUGINS_COPY.inUse.nothing('a'));
+    expect(inUseSentence(standing({ name: 'a' }))).toBeUndefined();
     expect(inUseSentence(standing({ name: 'a', enabled: false }))).toBeUndefined();
     expect(inUseSentence(standing({ name: 'a', status: 'skipped' }))).toBeUndefined();
     expect(inUseSentence(standing({ name: 'a', status: 'needs-setup' }))).toBeUndefined();

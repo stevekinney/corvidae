@@ -112,12 +112,12 @@ export function statusOf(plugin: PluginStanding, enabled: boolean): PluginStatus
   }
   switch (plugin.status) {
     case 'running':
-      return { label: words.running, variant: 'success' };
+      return { label: PLUGINS_COPY.enabled, variant: 'success' };
     case 'needs-setup':
       // Neutral: amber is for what waits on the person, and a plugin that needs a key is not that.
       return { label: words.needsSetup, variant: 'neutral' };
     case 'disabled':
-      return { label: words.disabled, variant: 'neutral' };
+      return { label: PLUGINS_COPY.disabled, variant: 'neutral' };
     case 'skipped':
       return { label: words.notLoaded, variant: 'danger' };
   }
@@ -233,8 +233,7 @@ export function referenceTotals(plugin: PluginStanding): PluginReferenceTotals {
 }
 
 /**
- * The `In use` sentence of a running plugin: what names what it adds, or that nothing does yet.
- * A plugin that is not running has none, because nothing can use it.
+ * The usage sentence for a running plugin with consumers.
  */
 export function inUseSentence(plugin: PluginStanding): string | undefined {
   if (plugin.status !== 'running') return undefined;
@@ -252,7 +251,7 @@ export function inUseSentence(plugin: PluginStanding): string | undefined {
       ? { text: PLUGINS_COPY.counts.waitingRuns(totals.waitingRuns), one: totals.waitingRuns === 1 }
       : undefined,
   ].filter((part) => part !== undefined);
-  if (counts.length === 0) return words.nothing(title);
+  if (counts.length === 0) return undefined;
   return words.some(
     title,
     counts.map((part) => part.text),
