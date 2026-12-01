@@ -274,11 +274,19 @@ describe('the Add tools picker', () => {
   test('lists real skills as read-only rows, searchable with tools', async () => {
     const { view } = mountEditor();
     const search = await openPicker(view);
+    expect(search.getAttribute('placeholder')).toBe(AGENT_EDITOR_TOOL_PICKER_COPY.searchLabel);
     await waitFor(() => expect(document.querySelectorAll('[data-skill]').length).toBe(2));
     const skills = document.querySelector<HTMLElement>('[data-group="skills"]');
-    expect(skills?.textContent).toContain('Release notes');
-    expect(skills?.textContent).toContain('release-notes');
-    expect(skills?.textContent).toContain(AGENT_PAGE_COPY.access.skillAsks);
+    for (const skill of SKILLS) {
+      const row = skills?.querySelector<HTMLElement>(`[data-skill="${skill.source.id}/${skill.name}"]`);
+      expect(row?.textContent).toContain(
+        skill.name === 'release-notes' ? 'Release notes' : 'Writing style',
+      );
+      expect(row?.querySelector('code')?.textContent).toBe(skill.name);
+      expect(row?.textContent).toContain('Skill');
+      expect(row?.textContent).toContain(skill.description);
+      expect(row?.textContent).toContain(`— ${AGENT_PAGE_COPY.access.skillAsks}`);
+    }
     expect(skills?.querySelector('input')).toBeNull();
 
     await fireEvent.input(search, { target: { value: 'writing style' } });

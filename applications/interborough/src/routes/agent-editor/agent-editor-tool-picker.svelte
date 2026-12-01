@@ -112,7 +112,7 @@
     <SearchField
       id="agent-tool-search"
       aria-label={searchLabel}
-      placeholder={copy.searchPlaceholder}
+      placeholder={searchLabel}
       bind:value={search}
     />
     <p class="weft-tool-picker__count" role="status" data-testid="agent-tool-matches">
@@ -178,10 +178,12 @@
         <ul class="weft-tool-picker__list">
           {#each matchingSkills as skill (skillKey(skill))}
             <li class="weft-tool-picker__skill" data-skill={skillKey(skill)}>
-              <span class="weft-tool-picker__skill-name">{skillHeading(skill)}</span>
+              <span class="weft-tool-picker__skill-name">
+                {skillHeading(skill)} <span class="weft-tool-picker__skill-kind">Skill</span>
+              </span>
               <code>{skill.name}</code>
               <span class="weft-tool-picker__skill-description">{skill.description}</span>
-              <span class="weft-tool-picker__skill-asks">{accessCopy.skillAsks}</span>
+              <span class="weft-tool-picker__skill-asks">— {accessCopy.skillAsks}</span>
             </li>
           {/each}
         </ul>
@@ -256,6 +258,11 @@
 
   .weft-tool-picker__skill-name {
     font-weight: var(--cinder-font-medium);
+  }
+
+  .weft-tool-picker__skill-kind {
+    font-weight: var(--cinder-font-normal);
+    color: var(--cinder-text-muted);
   }
 
   .weft-tool-picker__skill-description,

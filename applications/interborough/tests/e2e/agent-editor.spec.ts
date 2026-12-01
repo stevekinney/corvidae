@@ -191,7 +191,15 @@ for (const width of WIDTHS) {
     await expect(picker).toContainText('Built in');
     await expect(picker).toContainText('Skills');
     await expect(picker).toContainText('release-notes');
-    await expect(picker).toContainText('Follows its tools');
+    await expect(
+      picker.getByRole('searchbox', { name: AGENT_EDITOR_TOOL_PICKER_COPY.searchLabel }),
+    ).toHaveAttribute('placeholder', AGENT_EDITOR_TOOL_PICKER_COPY.searchLabel);
+    await expect(picker.locator('[data-skill="personal/release-notes"]')).toContainText(
+      'Release notes Skill release-notes Writes release notes from merged changes. — Follows its tools',
+    );
+    await expect(picker.locator('[data-skill="workspace/writing-style"]')).toContainText(
+      'Writing style Skill writing-style Applies the team writing style. — Follows its tools',
+    );
     await captureForDesignReview(page, {
       route: '/agents/new',
       state: 'tool and skill picker open',
