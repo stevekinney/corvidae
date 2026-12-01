@@ -87,6 +87,12 @@
   const QUARANTINED_ENTRY = '__quarantined-memories__';
   const agentId = untrack(() => router.current.params['agent'] ?? '');
   const queryClient = useQueryClient();
+  type Props = {
+    /** The display name the route is already showing; the direct test harness falls back to the list. */
+    agentName?: string;
+    readOnly?: boolean;
+  };
+  let { agentName: routeAgentName, readOnly = false }: Props = $props();
   // Only the trusted host directory knows whether another eligible owner exists; an absent answer
   // is not enough to invite a share that the Bureau may refuse.
   const principal = hasPrincipalStore() ? getPrincipalStore() : undefined;
@@ -139,7 +145,7 @@
 
   // What the agent is called where the page names it: "From Tool runner", "Tool runner reads this".
   const agents = createQuery(agentsListQuery);
-  const agentName = $derived(agentLabel(agentId, agents.data));
+  const agentName = $derived(routeAgentName ?? agentLabel(agentId, agents.data));
 
   const listing = createInfiniteQuery(
     () => ({
@@ -584,6 +590,7 @@
       {holds}
       {hidden}
       bind:forgetPending
+      {readOnly}
       onForgotten={forgotten}
     />
     <MemoryGovernance
@@ -594,11 +601,19 @@
       bind:exporting
       bind:releasing
       bind:releaseFault
+      {readOnly}
       onQuarantined={closed}
       onReleased={(id) => void released(id)}
       onSeeQuarantined={() => void switchView(undefined, true)}
     />
-    <MemoryAdd bind:this={adding} {agentId} {agentName} onAdded={added} onUndone={closed} />
+    <MemoryAdd
+      bind:this={adding}
+      {agentId}
+      {agentName}
+      {readOnly}
+      onAdded={added}
+      onUndone={closed}
+    />
 
     <SectionHeading
       level={2}
@@ -626,7 +641,11 @@
               size="sm"
               iconOnly
               aria-label={MEMORY_COPY.add.action}
-              onclick={() => adding?.ask()}
+              aria-disabled={readOnly ? 'true' : undefined}
+              aria-describedby={readOnly ? 'agent-memory-unavailable-reason' : undefined}
+              onclick={() => {
+                if (!readOnly) adding?.ask();
+              }}
             >
               <Plus aria-hidden="true" size={16} />
             </Button>
@@ -683,16 +702,20 @@
           kind="first-use"
           headingLevel={2}
           title={MEMORY_COPY.nothing.title}
-          description={MEMORY_COPY.nothing.description}
+          description={readOnly
+            ? MEMORY_COPY.nothing.readOnlyDescription
+            : MEMORY_COPY.nothing.description}
         >
           {#snippet icon()}<Brain aria-hidden="true" />{/snippet}
           {#snippet action()}
-            <Button
-              data-changes
-              variant="primary"
-              onclick={() => adding?.ask()}
-              label={MEMORY_COPY.add.action}
-            />
+            {#if !readOnly}
+              <Button
+                data-changes
+                variant="primary"
+                onclick={() => adding?.ask()}
+                label={MEMORY_COPY.add.action}
+              />
+            {/if}
           {/snippet}
         </EmptyState>
       {/if}
@@ -863,6 +886,7 @@
                 {governancePending}
                 releasing={releasing === row.id}
                 fault={releaseFault?.id === row.id ? releaseFault.fault : undefined}
+                {readOnly}
                 onRelease={(memory) => governance?.releaseMemory(memory)}
                 onForget={(memory) => changes?.askToForget(memory)}
               />
@@ -880,6 +904,7 @@
                 onCorrectionFailed={correctionFailed}
                 resume={resume?.id === row.id ? resume.content : undefined}
                 {sharingAvailable}
+                {readOnly}
                 onShare={(memory) => governance?.askToShare(memory)}
                 onHold={(id, change) => governance?.changeHold(id, change)}
                 onQuarantine={(memory) => governance?.askToQuarantine(memory)}

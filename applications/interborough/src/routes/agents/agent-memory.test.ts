@@ -42,10 +42,11 @@ afterEach(() => {
 });
 
 /** The direct page tests use an explicit eligible workspace principal, as the shell does. */
-const mount = (page: unknown) =>
+const mount = (page: unknown, pageProps: Record<string, unknown> = {}) =>
   render(MemoryToasts, {
     props: {
       page,
+      pageProps,
       principal: {
         scopes: [],
         subject: 'tester',
@@ -175,9 +176,9 @@ function bureau(answers: Answers = {}): BureauStub {
   return stub;
 }
 
-function open(path = '/agents/assistant/memory') {
+function open(path = '/agents/assistant/memory', pageProps: Record<string, unknown> = {}) {
   landAt(path);
-  return mount(AgentMemory);
+  return mount(AgentMemory, pageProps);
 }
 
 /** The list's row for a memory, found by its identifier. */
@@ -323,6 +324,21 @@ describe('the list', () => {
     expect(view.queryByRole('button', { name: /^Back to/ })).toBeNull();
   });
 
+  test('uses a supplied display name for a read-only memory route', async () => {
+    bureau();
+    const view = open('/agents/assistant/memory', {
+      agentName: 'Release helper',
+      readOnly: true,
+    });
+
+    expect(
+      await view.findByRole('heading', {
+        level: 2,
+        name: MEMORY_COPY.heading.title('Release helper'),
+      }),
+    ).not.toBeNull();
+  });
+
   test('shows the two filters as selects that read Kind: All and Written by: Anyone', async () => {
     bureau();
     const view = open();
@@ -356,6 +372,39 @@ describe('the list', () => {
     const adds = view.getAllByRole('button', { name: MEMORY_COPY.add.action });
     expect(adds).toHaveLength(1);
     expect(heading.closest('[data-cinder-kind]')?.contains(adds[0] ?? null)).toBe(true);
+  });
+
+  test('keeps a disabled plugin’s memories readable while holding add, correction and forget', async () => {
+    bureau();
+    const view = open('/agents/assistant/memory', { readOnly: true });
+
+    await view.findByText(AISLE.content);
+    const add = view.getByRole('button', { name: MEMORY_COPY.add.action });
+    expect(add.getAttribute('aria-disabled')).toBe('true');
+    await fireEvent.click(add);
+    expect(view.queryByRole('dialog', { name: ADD_LABEL })).toBeNull();
+
+    const details = await openDetails(view, AISLE.content);
+    for (const label of [MEMORY_COPY.correct.iconLabel, MEMORY_COPY.forget.iconLabel]) {
+      expect(
+        within(details).getByRole('button', { name: label }).getAttribute('aria-disabled'),
+      ).toBe('true');
+    }
+  });
+
+  test('cancels a pending Forget when its plugin becomes unavailable', async () => {
+    const served = bureau();
+    const view = open();
+    const detail = await openDetails(view, AISLE.content);
+    await fireEvent.click(
+      within(detail).getByRole('button', { name: MEMORY_COPY.forget.iconLabel }),
+    );
+    await forgetToastOf(view);
+
+    await view.rerender({ page: AgentMemory, pageProps: { readOnly: true } } as never);
+
+    await waitFor(() => expect(rowOf(view, AISLE.id)).not.toBeNull());
+    expect(served.callsTo('bureau.memory.forget')).toEqual([]);
   });
 
   test('loads the next page of a long list from its last row', async () => {
@@ -1679,6 +1728,18 @@ describe('adding a memory', () => {
     await waitFor(() => expect(router.search.get('selected') ?? 'none').toBe('none'));
   });
 
+  test('keeps a memory added before its plugin is disabled when Undo is pressed', async () => {
+    const { served, view, submit } = await formWith(() => ({ outcome: 'added', memory: ADDED }));
+    await fireEvent.click(submit);
+    await view.findByText(ADDED_TOAST);
+
+    await view.rerender({ page: AgentMemory, pageProps: { readOnly: true } } as never);
+    await fireEvent.click(view.getByRole('button', { name: 'Undo' }));
+
+    await tick();
+    expect(served.callsTo('bureau.memory.forget')).toEqual([]);
+  });
+
   test('says Undo did not go through, and keeps the memory, when the server will not forget it', async () => {
     const { view, submit } = await formWith(() => ({ outcome: 'added', memory: ADDED }), TEXT, {
       'bureau.memory.forget': () => {
@@ -1851,6 +1912,19 @@ describe('adding a memory', () => {
         id: HELD_ID,
       });
       await waitFor(() => expect(view.queryByRole('dialog')?.outerHTML ?? null).toBeNull());
+    });
+
+    test('keeps a held record when its plugin becomes unavailable', async () => {
+      const { served, view, submit } = await formWith(held, TEXT, {
+        'bureau.memory.forget': () => forgotten(),
+      });
+      await fireEvent.click(submit);
+      await view.findByText(MEMORY_COPY.add.held.title);
+
+      await view.rerender({ page: AgentMemory, pageProps: { readOnly: true } } as never);
+
+      await waitFor(() => expect(view.queryByRole('dialog')?.outerHTML ?? null).toBeNull());
+      expect(served.callsTo('bureau.memory.forget')).toEqual([]);
     });
 
     test('removes the held copy before saving a reworded text, so a retry leaves one', async () => {
@@ -3140,18 +3214,36 @@ describe('exporting the memories', () => {
     });
   });
 
-  test('says when an export could not be made', async () => {
-    bureau({
+  test('keeps a dismissible export failure with a retry for the same agent', async () => {
+    let attempts = 0;
+    const served = bureau({
       'bureau.memory.export': () => {
-        throw new StubFault('Forbidden', 403, 'No scope.');
+        attempts += 1;
+        if (attempts === 1) throw new StubFault('EngineFailure', 503, 'Export unavailable.');
+        return { exportId: 'retried', fileName: 'assistant-memories.json', memories: EXPORTED };
       },
     });
-    const view = open();
-    await view.findByText(AISLE.content);
+    const words = MEMORY_COPY.govern.export;
+    await downloading(async (created) => {
+      const view = open();
+      await view.findByText(AISLE.content);
+      await fireEvent.click(view.getByRole('button', { name: words.action }));
 
-    await fireEvent.click(view.getByRole('button', { name: MEMORY_COPY.govern.export.action }));
+      const failure = await view.findByText(words.failed);
+      const toast = failure.closest<HTMLElement>('[data-cinder-toast-id]');
+      expect(toast?.getAttribute('data-cinder-variant')).toBe('danger');
+      if (toast === null) throw new Error('Expected the failure inside a toast');
+      expect(within(toast).getByRole('button', { name: `Dismiss: ${words.failed}` })).toBeVisible();
+      expect(created).toHaveLength(0);
+      await fireEvent.click(within(toast).getByRole('button', { name: words.retry }));
 
-    await view.findByText(MEMORY_COPY.govern.failed);
+      await view.findByText(words.done(2, 'assistant-memories.json'));
+      expect(served.callsTo('bureau.memory.export').map((call) => call.params)).toEqual([
+        { agentId: 'assistant' },
+        { agentId: 'assistant' },
+      ]);
+      expect(created).toHaveLength(1);
+    });
   });
 });
 
