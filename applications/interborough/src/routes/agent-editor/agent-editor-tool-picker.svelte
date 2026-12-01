@@ -141,13 +141,10 @@
                 {#snippet lead()}
                   <Checkbox
                     id={`agent-tool-${tool.name}`}
-                    aria-label={tool.name}
+                    label={tool.name}
                     checked={selectedTool(tool.name)}
                     onValueChange={(next) => chooseTool(tool.name, next)}
                   />
-                  <label class="weft-tool-picker__label" for={`agent-tool-${tool.name}`}
-                    >{tool.name}</label
-                  >
                 {/snippet}
               </AgentEditorToolRow>
             {/each}
@@ -244,10 +241,6 @@
     margin: 0;
     padding: 0;
     list-style: none;
-  }
-
-  .weft-tool-picker__label {
-    cursor: pointer;
   }
 
   .weft-tool-picker__skill {

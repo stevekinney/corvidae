@@ -33,6 +33,8 @@ import { taskOfSession } from './task-support.ts';
 
 const copy = AGENT_EDITOR_COPY.model;
 const WIDTHS = [375, 1280] as const;
+const PICKER_WIDTHS = [320, 375, 1280, 1920] as const;
+const LONG_SAVED_SOURCE_TOOL = 'e2e-petstore__list-everything-the-petstore-knows-about';
 /** A real `bureau.skills.list` response shape with distinct scoped skill sources. */
 const RELEASE_NOTES_SKILL = RELEASE_NOTES_SKILLS.skills[0];
 if (RELEASE_NOTES_SKILL === undefined) throw new Error('expected the release-notes fixture skill');
@@ -190,7 +192,7 @@ for (const width of WIDTHS) {
   });
 }
 
-for (const width of WIDTHS) {
+for (const width of PICKER_WIDTHS) {
   test(`/agents/new captures the open tool and skill picker at ${width} pixels`, async ({
     page,
     request,
@@ -236,7 +238,7 @@ for (const width of WIDTHS) {
   });
 }
 
-for (const width of WIDTHS) {
+for (const width of PICKER_WIDTHS) {
   test(`/agents/new captures the pending and visible skill picker states at ${width} pixels`, async ({
     page,
   }) => {
@@ -295,9 +297,28 @@ for (const width of WIDTHS) {
       await expect(picker.locator('[data-skill="personal/release-notes"]')).toBeVisible();
       await search.fill('');
 
-      const savedTools = picker.locator('fieldset[data-group^="saved:"]').first();
+      const savedTools = picker.locator('fieldset[data-group="saved:e2e-petstore"]');
       await savedTools.scrollIntoViewIfNeeded();
       await expectInViewport(savedTools.locator('legend'));
+      const longTool = savedTools.locator(`[data-tool="${LONG_SAVED_SOURCE_TOOL}"]`);
+      const checkbox = longTool.getByRole('checkbox', { name: LONG_SAVED_SOURCE_TOOL });
+      const label = longTool.locator('.cinder-form-field__label');
+      await expect(label).toHaveText(LONG_SAVED_SOURCE_TOOL);
+      await expect(checkbox).not.toBeChecked();
+      await label.click();
+      await expect(checkbox).toBeChecked();
+      await checkbox.click();
+      await expect(checkbox).not.toBeChecked();
+      const { checkboxBox, labelBox } = await readBoxes(page, {
+        checkboxBox: checkbox,
+        labelBox: label,
+      });
+      const labelLineHeight = await label.evaluate((element) =>
+        Number.parseFloat(getComputedStyle(element).lineHeight),
+      );
+      expect(
+        Math.abs(checkboxBox.y + checkboxBox.height / 2 - (labelBox.y + labelLineHeight / 2)),
+      ).toBeLessThanOrEqual(1);
       await captureForDesignReview(page, {
         route: '/agents/new',
         state: 'tool picker saved source',
