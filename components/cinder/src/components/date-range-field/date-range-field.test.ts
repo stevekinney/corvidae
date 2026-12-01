@@ -1134,4 +1134,23 @@ describe('DateRangeField', () => {
       expect(changes).toStrictEqual([{ start: '2026-06-01', end: '2026-06-01' }]);
     });
   });
+
+  // COR-2909: happy-dom performs no layout, so the geometry is measured by
+  // `scripts/browser-fixtures/tests/date-range-field-spacing.playwright.ts`; these pin the rules
+  // that produce it.
+  describe('row spacing (COR-2909)', () => {
+    const css = readFileSync(new URL('./date-range-field.css', import.meta.url), 'utf8');
+
+    test('the row description takes back the field gap so it sits 6px under the controls', () => {
+      const rule = /\.cinder-date-range-field__description\s*\{([^}]*)\}/u.exec(css)?.[1] ?? '';
+      expect(rule).toContain('margin: calc(var(--cinder-space-1-5) - var(--cinder-space-3)) 0 0;');
+      // The column gap it offsets is the one the field declares; a different gap breaks the sum.
+      expect(css).toMatch(/\.cinder-date-range-field\s*\{[^}]*gap:\s*var\(--cinder-space-3\);/u);
+    });
+
+    test('the controls row keeps its bottom alignment so both controls and the trigger stay level', () => {
+      const rule = /\.cinder-date-range-field__inputs\s*\{([^}]*)\}/u.exec(css)?.[1] ?? '';
+      expect(rule).toContain('align-items: flex-end;');
+    });
+  });
 });
