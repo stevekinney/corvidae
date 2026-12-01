@@ -1,0 +1,199 @@
+name: COR-2800 exact Skeleton hold captures
+on:
+  push:
+    branches: [yes-chef/cor-2800-current-capture-76db72cd2a]
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-24.04-arm
+    container: mcr.microsoft.com/playwright:v1.63.0-jammy
+    timeout-minutes: 20
+    steps:
+      - run: apt-get update && apt-get install -y --no-install-recommends git unzip make g++ python3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 76db72cd2ac940c8c6197b67cf1ae8be41d8c84f
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - run: bunx turbo run metadata && bun scripts/browser-fixtures/scripts/prepare-manifest.ts
+      - name: Capture Skeleton hold states
+        shell: bash
+        env:
+          EXPECTED_COMMIT: 76db72cd2ac940c8c6197b67cf1ae8be41d8c84f
+        run: |
+          set -euo pipefail
+          git config --global --add safe.directory "$PWD"
+          test "$(git rev-parse HEAD)" = "$EXPECTED_COMMIT"
+          test -z "$(git status --porcelain)"
+          export BROWSER_FIXTURE_MANIFEST="$PWD/scripts/browser-fixtures/.playwright/manifest.json"
+          export CAPTURE_OUTPUT="$RUNNER_TEMP/cor-2800-captures"
+          mkdir -p "$CAPTURE_OUTPUT"
+          cd scripts/browser-fixtures
+          bun scripts/serve.ts --port 4189 > "$CAPTURE_OUTPUT/server.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 45); do
+            if curl -fsS http://127.0.0.1:4189/ready >/dev/null 2>&1; then break; fi
+            kill -0 "$server"
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:4189/ready >/dev/null
+          cat > .yes-chef-capture.ts <<'TYPESCRIPT'
+          import { chromium } from '@playwright/test';
+          import { fixtureRoute } from './tests/layout-fixture.ts';
+          const browser = await chromium.launch();
+          const captures = [];
+          const route = fixtureRoute('skeleton') + '&hold=1';
+          const output = Bun.env.CAPTURE_OUTPUT!;
+          try {
+            for (const width of [1280, 375]) {
+              for (const theme of ['light', 'dark'] as const) {
+                const touch = width === 375;
+                const context = await browser.newContext({ viewport: { width, height: 844 }, hasTouch: touch, isMobile: touch, colorScheme: theme, reducedMotion: 'reduce' });
+                await context.addInitScript(value => localStorage.setItem('browser-fixture-theme', value), theme);
+                const page = await context.newPage();
+                await page.goto('http://127.0.0.1:4189' + route);
+                const fixture = page.getByTestId('skeleton-hold');
+                await fixture.waitFor();
+                await page.evaluate(() => document.fonts.ready);
+                const label = theme + '-' + width;
+                await fixture.screenshot({ path: output + '/' + label + '.png', animations: 'disabled' });
+                await Bun.write(output + '/' + label + '.txt', await fixture.ariaSnapshot());
+                captures.push({ label, route, viewport: { width, height: 844 }, theme, touch });
+                await context.close();
+              }
+            }
+          } finally { await browser.close(); }
+          await Bun.write(output + '/capture.json', JSON.stringify({ commit: Bun.env.EXPECTED_COMMIT, captures }, null, 2));
+          TYPESCRIPT
+          bun .yes-chef-capture.ts
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: COR-2800-skeleton-hold-captures
+          path: ${{ runner.temp }}/cor-2800-captures
+          if-no-files-found: error
+
+  component:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 76db72cd2ac940c8c6197b67cf1ae8be41d8c84f
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - run: |
+          test "$(git rev-parse HEAD)" = 76db72cd2ac940c8c6197b67cf1ae8be41d8c84f
+          bun install --frozen-lockfile
+          bunx turbo run metadata
+      - name: Run Cinder artifact generator in fix mode
+        working-directory: components/cinder
+        run: |
+          bun ../../packages/component-tooling/scripts/generate-component-artifacts.ts --fix
+          git diff --exit-code
+          bun run lint
+      - name: Run the three component test directories
+        working-directory: components/cinder
+        run: bun ../../scripts/bun-test.ts --conditions browser --conditions svelte src/components/skeleton src/components/confirm-dialog src/components/list-detail
+
+  capabilities:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arm: baseline
+            revision: 90906c48916d4abd9ccd4d374cf8c585e8dbaedf
+          - arm: candidate
+            revision: 76db72cd2ac940c8c6197b67cf1ae8be41d8c84f
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.63.0-jammy
+    timeout-minutes: 20
+    steps:
+      - run: apt-get update && apt-get install -y --no-install-recommends git unzip make g++ python3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ matrix.revision }}
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          test "$(git rev-parse HEAD)" = "$EXPECTED"
+          bun install --frozen-lockfile
+          bunx turbo run metadata
+        env:
+          EXPECTED: ${{ matrix.revision }}
+      - name: Run the plain loading route probe
+        run: |
+          cat > applications/interborough/tests/e2e/capabilities-candidate-control.spec.ts <<'TYPESCRIPT'
+          import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
+          import { expect, test } from './fixtures.ts';
+
+          test.use({ baseURL: E2E_SHOWCASE_URL, viewport: { width: 1280, height: 900 } });
+
+          test('records the slow Capabilities status-to-placeholder gap', async ({ page }, testInfo) => {
+            let release = () => {};
+            const held = new Promise<void>((resolve) => { release = resolve; });
+            let markRequested = () => {};
+            const requested = new Promise<void>((resolve) => { markRequested = resolve; });
+            const now = Date.parse('2026-11-20T18:00:00Z');
+            await page.clock.install({ time: now - 1_000 });
+            await page.clock.pauseAt(now);
+            await page.route('**/jsonrpc', async route => {
+              const request = JSON.parse(route.request().postData() ?? '{}') as { method?: string };
+              if (request.method !== 'bureau.agents.catalog') return route.fallback();
+              const admitted = await page.evaluate(() =>
+                document.querySelector('[data-view="capabilities"][data-state="ready"]') !== null,
+              );
+              if (!admitted) {
+                console.log('Allowed shell admission catalog call');
+                return route.fallback();
+              }
+              console.log('Held catalog call after shell admission');
+              markRequested();
+              await held;
+              await route.fallback().catch(() => undefined);
+            });
+            try {
+              await page.goto('/capabilities', { waitUntil: 'domcontentloaded' });
+              const loading = page.getByTestId('capabilities-loading');
+              const status = loading.locator('.cinder-skeleton-status');
+              await expect(page.locator('[data-view="capabilities"]')).toHaveAttribute('data-state', 'ready');
+              await expect(page.getByTestId('tools-panel')).toBeAttached();
+              await expect(loading).toBeAttached();
+              await requested;
+              await page.clock.runFor(300);
+              await expect(loading.locator('.ib-capabilities__loading')).toBeVisible();
+              await expect(status).toHaveText('');
+              await page.clock.runFor(9_700);
+              await expect(status).toHaveText('Still loading. This is taking longer than usual.');
+              const measurement = await loading.evaluate(element => {
+                const status = element.querySelector('.cinder-skeleton-status');
+                const placeholders = element.querySelector('.ib-capabilities__loading');
+                if (!status || !placeholders) throw new Error('Missing the actual slow status or placeholder');
+                const gap = placeholders.getBoundingClientRect().top - status.getBoundingClientRect().bottom;
+                const token = document.createElement('span');
+                token.style.inlineSize = 'var(--cinder-space-3)';
+                token.style.display = 'block';
+                token.style.position = 'absolute';
+                element.appendChild(token);
+                const minimumGap = token.getBoundingClientRect().width;
+                token.remove();
+                return {gap, minimumGap, status: status.textContent, placeholderHeight: placeholders.getBoundingClientRect().height};
+              });
+              expect(measurement.minimumGap).toBeGreaterThan(0);
+              expect(measurement.gap).toBeCloseTo(measurement.minimumGap, 1);
+              console.log(JSON.stringify(measurement));
+              await testInfo.attach('capabilities-geometry', { body: JSON.stringify(measurement), contentType: 'application/json'});
+            } finally { release(); }
+          });
+          TYPESCRIPT
+          bun applications/interborough/scripts/run-gated-browser-suite.ts tests/e2e/capabilities-candidate-control.spec.ts --reporter=line
