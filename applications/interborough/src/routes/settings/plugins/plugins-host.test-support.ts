@@ -9,8 +9,8 @@
  * stops (its next `downFor` reads fail with a network error), and a host that comes back has loaded
  * what was stored. A host with `restartApplies: false` accepts the request and never stops.
  */
-import type { PluginStanding, PluginsSnapshot } from '../../../lib/host-plugins.ts';
-import { installFetchImplementation } from '../../../lib/live-source/fetch.test-support.ts';
+import type { PluginStanding, PluginsSnapshot } from '~/src/lib/host-plugins.ts';
+import { installFetchImplementation } from '~/src/lib/live-source/fetch.test-support.ts';
 
 /** One request the stand-in answered. */
 export type HostRequest = { method: string; path: string; body: unknown };

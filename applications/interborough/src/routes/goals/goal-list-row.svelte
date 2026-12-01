@@ -10,12 +10,12 @@
    */
   import { AttemptsIndicator, StackedListItem, StatusDot } from '@lostgradient/cinder';
 
-  import { COST_COPY } from '../../app/copy/cost.ts';
-  import { GOALS_COPY } from '../../app/copy/goals.ts';
-  import { clockTime } from '../../lib/format/clock.ts';
-  import { formatAttemptsCost } from '../../lib/format/cost.ts';
-  import { goalPath } from '../../lib/identifier-paths.ts';
-  import { router } from '../../lib/router.svelte.ts';
+  import { COST_COPY } from '~/src/application/copy/cost.ts';
+  import { GOALS_COPY } from '~/src/application/copy/goals.ts';
+  import { clockTime } from '~/src/lib/format/clock.ts';
+  import { formatAttemptsCost } from '~/src/lib/format/cost.ts';
+  import { goalPath } from '~/src/lib/identifier-paths.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
   import type { GoalRow } from './goal-rows.ts';
 
   interface Props {

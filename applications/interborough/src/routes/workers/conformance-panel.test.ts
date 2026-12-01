@@ -2,7 +2,7 @@ import { fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 
 import { QueryClient } from '@tanstack/svelte-query';
-import type { AuthorizationScope } from '../../lib/scopes.svelte.ts';
+import type { AuthorizationScope } from '~/src/lib/scopes.svelte.ts';
 import ConformancePanel from './conformance-panel.svelte';
 import TaskEvidenceHarness from './task-evidence-harness.test-harness.svelte';
 import {

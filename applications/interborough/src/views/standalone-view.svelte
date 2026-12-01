@@ -22,17 +22,20 @@
 
   import { setCodeHighlighterContext, Skeleton } from '@lostgradient/cinder';
 
-  import { getClient } from '../lib/client.ts';
-  import { codeHighlighter } from '../lib/code-highlighter.ts';
-  import { FleetEventSource } from '../lib/live-source/fleet-event-source.svelte.ts';
+  import { getClient } from '~/src/lib/client.ts';
+  import { codeHighlighter } from '~/src/lib/code-highlighter.ts';
+  import { FleetEventSource } from '~/src/lib/live-source/fleet-event-source.svelte.ts';
   import {
     hasPrincipalStore,
     providePrincipalStore,
     resolvePrincipal,
-  } from '../lib/scopes.svelte.ts';
-  import { hasFleetEventSource, provideFleetEventSource } from '../app/engine-status.svelte.ts';
-  import FaultBoundary from '../app/fault-boundary.svelte';
-  import ToastHost, { hasToastHost, provideToastHost } from '../app/toast-host.svelte';
+  } from '~/src/lib/scopes.svelte.ts';
+  import {
+    hasFleetEventSource,
+    provideFleetEventSource,
+  } from '~/src/application/engine-status.svelte.ts';
+  import FaultBoundary from '~/src/application/fault-boundary.svelte';
+  import ToastHost, { hasToastHost, provideToastHost } from '~/src/application/toast-host.svelte';
 
   interface StandaloneViewProps {
     /** The view's own route component. */

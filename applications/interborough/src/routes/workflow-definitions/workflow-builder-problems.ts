@@ -7,8 +7,8 @@
  *
  * A step name is never a problem: it is optional, and empty it falls back to the step's kind.
  */
-import { WORKFLOW_COPY } from '../../app/copy/workflows.ts';
-import { createDefinitionFromText } from '../../lib/workflow-files.ts';
+import { WORKFLOW_COPY } from '~/src/application/copy/workflows.ts';
+import { createDefinitionFromText } from '~/src/lib/workflow-files.ts';
 import {
   addControlId,
   bodyListAddress,

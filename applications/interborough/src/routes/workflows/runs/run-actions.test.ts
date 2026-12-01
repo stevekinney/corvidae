@@ -7,24 +7,24 @@ import { QueryClient } from '@tanstack/svelte-query';
 import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import { REVIEWS_COPY } from '../../../app/copy/reviews.ts';
-import { TASK_COPY } from '../../../app/copy/tasks.ts';
-import RouteOutletHarness from '../../../app/shell/route-outlet.test-harness.svelte';
+import { REVIEWS_COPY } from '~/src/application/copy/reviews.ts';
+import { TASK_COPY } from '~/src/application/copy/tasks.ts';
+import RouteOutletHarness from '~/src/application/shell/route-outlet.test-harness.svelte';
 import {
   humanWaitFixture,
   taskFixture,
   toolApprovalFixture,
-} from '../../../lib/bureau-fixtures.test-support.ts';
-import { StubFault } from '../../../lib/bureau-stub.test-support.ts';
-import type { TaskView } from '../../../lib/bureau-tasks.ts';
+} from '~/src/lib/bureau-fixtures.test-support.ts';
+import { StubFault } from '~/src/lib/bureau-stub.test-support.ts';
+import type { TaskView } from '~/src/lib/bureau-tasks.ts';
 import {
   emptyBureauWorld,
   installBureauWorld,
   type BureauWorld,
   type BureauWorldStub,
-} from '../../../lib/bureau-world.test-support.ts';
-import { AUTHORIZATION_SCOPES } from '../../../lib/scopes.svelte.ts';
-import { landAt } from '../../chat/pages.test-support.ts';
+} from '~/src/lib/bureau-world.test-support.ts';
+import { AUTHORIZATION_SCOPES } from '~/src/lib/scopes.svelte.ts';
+import { landAt } from '~/src/routes/chat/pages.test-support.ts';
 import { goalTitle } from './run-rows.ts';
 import RunWaitingHarness from './run-waiting.test-harness.svelte';
 

@@ -8,9 +8,9 @@ import { render } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 import type { Component } from 'svelte';
 
-import { STORAGE_COPY } from '../app/copy/settings.ts';
-import { installFetchImplementation } from '../lib/live-source/fetch.test-support.ts';
-import { AUTHORIZATION_SCOPES } from '../lib/scopes.svelte.ts';
+import { STORAGE_COPY } from '~/src/application/copy/settings.ts';
+import { installFetchImplementation } from '~/src/lib/live-source/fetch.test-support.ts';
+import { AUTHORIZATION_SCOPES } from '~/src/lib/scopes.svelte.ts';
 import DashboardView from './dashboard-view.svelte';
 import HostPage from './host-page.test-harness.svelte';
 import ProvidedHostPage from './provided-host-page.test-harness.svelte';

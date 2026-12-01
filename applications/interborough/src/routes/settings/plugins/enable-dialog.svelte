@@ -9,10 +9,10 @@
   import { ConfirmDialog } from '@lostgradient/cinder';
   import { createQuery } from '@tanstack/svelte-query';
 
-  import { PLUGINS_COPY } from '../../../app/copy/plugins.ts';
-  import { listAgentDefinitions } from '../../../lib/agent-definitions.ts';
-  import type { PluginStanding } from '../../../lib/host-plugins.ts';
-  import { queryKeys } from '../../../lib/query.ts';
+  import { PLUGINS_COPY } from '~/src/application/copy/plugins.ts';
+  import { listAgentDefinitions } from '~/src/lib/agent-definitions.ts';
+  import type { PluginStanding } from '~/src/lib/host-plugins.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
   import PendingWritesList from './pending-writes-list.svelte';
   import type { PluginWrite } from './plugin-drafts.svelte.ts';
   import { heldBackAgents } from './plugin-presentation.ts';

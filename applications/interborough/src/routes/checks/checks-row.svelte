@@ -10,9 +10,9 @@
    */
   import { StackedListItem, StatusDot } from '@lostgradient/cinder';
 
-  import type { CheckRow } from '../../lib/bureau-checks.ts';
-  import { clockTime } from '../../lib/format/clock.ts';
-  import { router } from '../../lib/router.svelte.ts';
+  import type { CheckRow } from '~/src/lib/bureau-checks.ts';
+  import { clockTime } from '~/src/lib/format/clock.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
   import { checkLineTwo, checkPath, checkTitle, checkWord } from './checks-rows.ts';
 
   interface Props {

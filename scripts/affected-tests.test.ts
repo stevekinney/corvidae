@@ -219,6 +219,17 @@ describe('import graph selection', () => {
     );
     expect(resolveSpecifier('x.ts', 'react', paths, everyWorkspace)).toBeNull();
   });
+
+  test('resolves the workspace-root alias against the importing file workspace', () => {
+    const paths = new Set(['packages/alpha/src/a.ts', 'packages/beta/src/a.ts']);
+    expect(resolveSpecifier('packages/alpha/src/x.ts', '~/src/a.ts', paths, everyWorkspace)).toBe(
+      'packages/alpha/src/a.ts',
+    );
+    expect(
+      resolveSpecifier('packages/beta/src/deep/x.ts', '~/src/a.ts', paths, everyWorkspace),
+    ).toBe('packages/beta/src/a.ts');
+    expect(resolveSpecifier('loose.ts', '~/src/a.ts', paths, everyWorkspace)).toBeNull();
+  });
 });
 
 describe('Svelte sources', () => {

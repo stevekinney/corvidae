@@ -17,7 +17,7 @@
  * (`versionChanges`), the changes a restore removes (`restoredChanges`), and what stops finding an
  * agent once it is deleted (`dependentsLine`).
  */
-import { AGENT_PAGE_COPY, EFFORT_LABELS } from '../../app/copy/agents.ts';
+import { AGENT_PAGE_COPY, EFFORT_LABELS } from '~/src/application/copy/agents.ts';
 import {
   EFFORTS,
   type AgentDefinitionInput,
@@ -25,10 +25,13 @@ import {
   type AgentReferences,
   type AgentVersion,
   type Effort,
-} from '../../lib/agent-definitions.ts';
-import { parseLimit } from '../agent-editor/agent-editor-state.svelte.ts';
-import { modelDisplayName, providerDisplayName } from '../settings/models/format-model.ts';
-import { humanizeName } from '../settings/plugins/plugin-presentation.ts';
+} from '~/src/lib/agent-definitions.ts';
+import { parseLimit } from '~/src/routes/agent-editor/agent-editor-state.svelte.ts';
+import {
+  modelDisplayName,
+  providerDisplayName,
+} from '~/src/routes/settings/models/format-model.ts';
+import { humanizeName } from '~/src/routes/settings/plugins/plugin-presentation.ts';
 
 /** The settings of one agent, each already worded or `null` when the file sets none. */
 export interface AgentSettingsView {

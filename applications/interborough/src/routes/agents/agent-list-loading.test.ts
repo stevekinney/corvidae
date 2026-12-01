@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, within } from '@testing-library/svelte';
 import { afterEach, describe, expect, jest, test } from 'bun:test';
 import { flushSync } from 'svelte';
 
-import { AGENTS_COPY } from '../../app/copy/agents.ts';
+import { AGENTS_COPY } from '~/src/application/copy/agents.ts';
 import AgentListLoading, {
   AGENT_LOADING_DELAY_MILLISECONDS,
   AGENT_STILL_LOADING_MILLISECONDS,

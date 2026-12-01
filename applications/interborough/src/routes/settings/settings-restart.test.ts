@@ -9,13 +9,13 @@ import { HttpClient } from '@lostgradient/weft';
 import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 
-import { RESTART_COPY } from '../../app/copy/restart.ts';
-import { restartProbing } from '../../app/restart/host-restart-flow.svelte.ts';
-import RouteOutletHarness from '../../app/shell/route-outlet.test-harness.svelte';
-import type { BureauStub } from '../../lib/bureau-stub.test-support.ts';
-import { installFetchImplementation } from '../../lib/live-source/fetch.test-support.ts';
-import { AUTHORIZATION_SCOPES } from '../../lib/scopes.svelte.ts';
-import { landAt } from '../chat/pages.test-support.ts';
+import { RESTART_COPY } from '~/src/application/copy/restart.ts';
+import { restartProbing } from '~/src/application/restart/host-restart-flow.svelte.ts';
+import RouteOutletHarness from '~/src/application/shell/route-outlet.test-harness.svelte';
+import type { BureauStub } from '~/src/lib/bureau-stub.test-support.ts';
+import { installFetchImplementation } from '~/src/lib/live-source/fetch.test-support.ts';
+import { AUTHORIZATION_SCOPES } from '~/src/lib/scopes.svelte.ts';
+import { landAt } from '~/src/routes/chat/pages.test-support.ts';
 import { settingLabel } from './settings-controls.ts';
 import {
   installSettingsBureau,

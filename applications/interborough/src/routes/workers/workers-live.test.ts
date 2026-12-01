@@ -7,14 +7,14 @@
 import { afterEach, beforeEach, expect, jest, test } from 'bun:test';
 import { Window } from 'happy-dom';
 
-import { until } from '../../lib/fake-timers.test-support.ts';
-import { queryKeys } from '../../lib/query.ts';
-import { router } from '../../lib/router.svelte.ts';
+import { until } from '~/src/lib/fake-timers.test-support.ts';
+import { queryKeys } from '~/src/lib/query.ts';
+import { router } from '~/src/lib/router.svelte.ts';
 import {
   describeLiveSite,
   mountLiveView,
   type LiveSite,
-} from '../live-feeds/live-site.test-support.ts';
+} from '~/src/routes/live-feeds/live-site.test-support.ts';
 import DeploymentsPanel from './deployments-panel.svelte';
 import { routeHappyPaths } from './index-actions.test-support.ts';
 import WorkersRoute from './index.svelte';

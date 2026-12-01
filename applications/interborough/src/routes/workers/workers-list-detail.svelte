@@ -26,9 +26,9 @@
     Text,
   } from '@lostgradient/cinder';
 
-  import { routerSelectionLocationFor } from '../../lib/router-selection-location.ts';
-  import { router } from '../../lib/router.svelte.ts';
-  import type { ScopeGate } from '../../lib/scopes.svelte.ts';
+  import { routerSelectionLocationFor } from '~/src/lib/router-selection-location.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
+  import type { ScopeGate } from '~/src/lib/scopes.svelte.ts';
   import type { WorkerSummary } from './worker-catalog-types.ts';
   import { WORKER_COPY } from './worker-copy.ts';
   import {

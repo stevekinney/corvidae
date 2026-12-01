@@ -7,18 +7,18 @@ import { HttpClient } from '@lostgradient/weft';
 import { cleanup, render, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 
-import { COST_COPY } from '../../../app/copy/cost.ts';
-import { RUN_PAGE_COPY } from '../../../app/copy/runs.ts';
-import RouteOutletHarness from '../../../app/shell/route-outlet.test-harness.svelte';
-import { taskFixture } from '../../../lib/bureau-fixtures.test-support.ts';
-import type { TaskView } from '../../../lib/bureau-tasks.ts';
+import { COST_COPY } from '~/src/application/copy/cost.ts';
+import { RUN_PAGE_COPY } from '~/src/application/copy/runs.ts';
+import RouteOutletHarness from '~/src/application/shell/route-outlet.test-harness.svelte';
+import { taskFixture } from '~/src/lib/bureau-fixtures.test-support.ts';
+import type { TaskView } from '~/src/lib/bureau-tasks.ts';
 import {
   emptyBureauWorld,
   installBureauWorld,
   type BureauWorldStub,
-} from '../../../lib/bureau-world.test-support.ts';
-import { AUTHORIZATION_SCOPES } from '../../../lib/scopes.svelte.ts';
-import { landAt } from '../../chat/pages.test-support.ts';
+} from '~/src/lib/bureau-world.test-support.ts';
+import { AUTHORIZATION_SCOPES } from '~/src/lib/scopes.svelte.ts';
+import { landAt } from '~/src/routes/chat/pages.test-support.ts';
 
 let stub: BureauWorldStub | undefined;
 

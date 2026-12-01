@@ -373,8 +373,8 @@ const CINDER_SOURCE = 'components/cinder/src/';
 const FIXTURE_TESTS = 'scripts/browser-fixtures/tests/';
 const E2E_DIRECTORY = 'applications/interborough/tests/e2e/';
 const INTERBOROUGH_ROUTES = 'applications/interborough/src/routes/';
-const ROUTES_FILE = 'applications/interborough/src/app/routes.ts';
-const VIEWS_FILE = 'applications/interborough/src/app/views.ts';
+const ROUTES_FILE = 'applications/interborough/src/application/routes.ts';
+const VIEWS_FILE = 'applications/interborough/src/application/views.ts';
 const FIXTURE_SPEC_PATH = /^scripts\/browser-fixtures\/tests\/[\w.-]+\.playwright\.ts$/;
 const ISOLATED = /\.(?:slow|integration)\.test\.ts$/;
 /**
@@ -826,7 +826,15 @@ function addedCopyString(
   return undefined;
 }
 
+/**
+ * The repository path a relative specifier, or the workspace-root alias (`~/`, the importing
+ * workspace's own tsconfig `paths`), names from `sourcePath`. A workspace sits two directories below
+ * the repository root.
+ */
 function relativeImportPath(sourcePath: string, specifier: string): string | undefined {
+  if (specifier.startsWith('~/')) {
+    return `${sourcePath.split('/').slice(0, 2).join('/')}/${specifier.slice(2)}`;
+  }
   if (!specifier.startsWith('.')) return undefined;
   const pieces = [...sourcePath.split('/').slice(0, -1), ...specifier.split('/')];
   const resolved: string[] = [];
@@ -849,7 +857,7 @@ function copyImportBinding(
   sourcePath: string,
   copy: string,
 ): CopyImport | null | undefined {
-  const target = `applications/interborough/src/app/copy/${copy}.ts`;
+  const target = `applications/interborough/src/application/copy/${copy}.ts`;
   const parsed = ts.createSourceFile(sourcePath, source, ts.ScriptTarget.Latest, true);
   for (const statement of parsed.statements) {
     if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier))
@@ -917,7 +925,7 @@ export function computeVisualEvidencePlan(
   const copyDirectories = new Map<string, string>();
   const sharedShell = changed.some((path) => {
     if (path === 'applications/interborough/src/styles/app.css') return true;
-    if (!path.startsWith('applications/interborough/src/app/') || TEST_FILE.test(path))
+    if (!path.startsWith('applications/interborough/src/application/') || TEST_FILE.test(path))
       return false;
     if (path === VIEWS_FILE && viewLoadingRoutes !== undefined) return false;
     const copy = /^applications\/interborough\/src\/app\/copy\/([\w-]+)\.ts$/.exec(path)?.[1];

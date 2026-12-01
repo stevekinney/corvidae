@@ -6,8 +6,8 @@
 import { DEFAULT_ASSET_POLICY } from '@lostgradient/bureau';
 import { describe, expect, test } from 'bun:test';
 
-import { UPLOAD_CHUNK_BYTES } from '../lib/bureau-assets.ts';
-import { DEFAULT_MAX_ATTACHMENT_BYTES } from '../lib/chat-attachments.ts';
+import { UPLOAD_CHUNK_BYTES } from '~/src/lib/bureau-assets.ts';
+import { DEFAULT_MAX_ATTACHMENT_BYTES } from '~/src/lib/chat-attachments.ts';
 
 describe('the attachment limits the page applies', () => {
   test('the ceiling without a stated limit is the Bureau’s default asset ceiling', () => {

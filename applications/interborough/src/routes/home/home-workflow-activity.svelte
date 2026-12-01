@@ -16,8 +16,11 @@
   import { Workflow } from '@lucide/svelte';
   import { untrack } from 'svelte';
 
-  import { HOME_COPY } from '../../app/copy/home.ts';
-  import { getFleetEventSource, hasFleetEventSource } from '../../app/engine-status.svelte.ts';
+  import { HOME_COPY } from '~/src/application/copy/home.ts';
+  import {
+    getFleetEventSource,
+    hasFleetEventSource,
+  } from '~/src/application/engine-status.svelte.ts';
   import {
     ActivityFeed,
     followFleetActivity,

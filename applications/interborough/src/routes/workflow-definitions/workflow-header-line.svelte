@@ -6,7 +6,7 @@
    */
   import { StatusDot } from '@lostgradient/cinder';
 
-  import { router } from '../../lib/router.svelte.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
   import type { HeaderLine } from './workflow-page-presentation.ts';
 
   interface Props {

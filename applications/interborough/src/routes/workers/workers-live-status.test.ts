@@ -1,9 +1,9 @@
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, expect, spyOn, test } from 'bun:test';
 
-import { installFetchImplementation } from '../../lib/live-source/fetch.test-support.ts';
-import { createQueryClient, queryKeys } from '../../lib/query.ts';
-import type { AuthorizationScope } from '../../lib/scopes.svelte.ts';
+import { installFetchImplementation } from '~/src/lib/live-source/fetch.test-support.ts';
+import { createQueryClient, queryKeys } from '~/src/lib/query.ts';
+import type { AuthorizationScope } from '~/src/lib/scopes.svelte.ts';
 import WorkersLiveStatus from './workers-live-status.svelte';
 import WorkersRouteTestHarness from './workers-route-test-harness.test-harness.svelte';
 import { realClient } from './workers-route-test-support.test-support.ts';

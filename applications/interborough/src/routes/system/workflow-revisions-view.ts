@@ -22,12 +22,12 @@
  * this module's own consumers (`workflow-revisions-panel.svelte`) don't need
  * to touch their import path.
  */
-import { compareCodepoint } from '../../lib/compare-codepoint.ts';
-import { formatRelativeTime, truncateId } from '../../lib/format/index.ts';
+import { compareCodepoint } from '~/src/lib/compare-codepoint.ts';
+import { formatRelativeTime, truncateId } from '~/src/lib/format/index.ts';
 import {
   isWorkflowCatalogActivePointerLike,
   type WorkflowCatalogActivePointerLike,
-} from '../../lib/workflow-revision.ts';
+} from '~/src/lib/workflow-revision.ts';
 
 export { isWorkflowCatalogActivePointerLike, type WorkflowCatalogActivePointerLike };
 

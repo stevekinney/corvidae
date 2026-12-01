@@ -14,12 +14,12 @@ import { QueryClient } from '@tanstack/svelte-query';
 import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 
-import { CAPABILITIES_COPY } from '../../app/copy/capabilities.ts';
-import { restartProbing } from '../../app/restart/host-restart-flow.svelte.ts';
-import { createQueryClient } from '../../lib/query.ts';
-import { router } from '../../lib/router.svelte.ts';
-import QueryPage from '../chat/chat-toasts.test-harness.svelte';
-import { bureau, landAt } from '../chat/pages.test-support.ts';
+import { CAPABILITIES_COPY } from '~/src/application/copy/capabilities.ts';
+import { restartProbing } from '~/src/application/restart/host-restart-flow.svelte.ts';
+import { createQueryClient } from '~/src/lib/query.ts';
+import { router } from '~/src/lib/router.svelte.ts';
+import QueryPage from '~/src/routes/chat/chat-toasts.test-harness.svelte';
+import { bureau, landAt } from '~/src/routes/chat/pages.test-support.ts';
 import ConnectTools from './connect-tools.svelte';
 import CapabilitiesPage from './index.svelte';
 import {

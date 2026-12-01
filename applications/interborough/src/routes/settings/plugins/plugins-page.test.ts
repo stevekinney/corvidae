@@ -9,14 +9,14 @@ import { HttpClient } from '@lostgradient/weft';
 import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 
-import { PLUGINS_COPY } from '../../../app/copy/plugins.ts';
-import { RESTART_COPY } from '../../../app/copy/restart.ts';
-import { SETTINGS_COPY } from '../../../app/copy/settings.ts';
-import { restartProbing } from '../../../app/restart/host-restart-flow.svelte.ts';
-import RouteOutletHarness from '../../../app/shell/route-outlet.test-harness.svelte';
-import type { BureauStub } from '../../../lib/bureau-stub.test-support.ts';
-import { AUTHORIZATION_SCOPES } from '../../../lib/scopes.svelte.ts';
-import { landAt } from '../../chat/pages.test-support.ts';
+import { PLUGINS_COPY } from '~/src/application/copy/plugins.ts';
+import { RESTART_COPY } from '~/src/application/copy/restart.ts';
+import { SETTINGS_COPY } from '~/src/application/copy/settings.ts';
+import { restartProbing } from '~/src/application/restart/host-restart-flow.svelte.ts';
+import RouteOutletHarness from '~/src/application/shell/route-outlet.test-harness.svelte';
+import type { BureauStub } from '~/src/lib/bureau-stub.test-support.ts';
+import { AUTHORIZATION_SCOPES } from '~/src/lib/scopes.svelte.ts';
+import { landAt } from '~/src/routes/chat/pages.test-support.ts';
 import { installSettingsBureau, servedSettings } from '../settings-fixtures.test-support.ts';
 import {
   contribution,

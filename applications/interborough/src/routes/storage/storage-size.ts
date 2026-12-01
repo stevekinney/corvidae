@@ -5,7 +5,7 @@
  * the Overview's Storage use card and the warning are built from, so the numbers agree; a fresh
  * installation, which has reported nothing and has no rule, falls to the backend.
  */
-import type { StorageSample } from '../health/storage-sizes.svelte.ts';
+import type { StorageSample } from '~/src/routes/health/storage-sizes.svelte.ts';
 
 /** The storage's size in bytes, or `undefined` when none of the three sources can say. */
 export function latestStorageBytes(sources: {

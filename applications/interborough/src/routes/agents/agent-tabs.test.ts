@@ -1,13 +1,13 @@
 import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/svelte';
 import { afterEach, describe, expect, setSystemTime, test } from 'bun:test';
 
-import { RETRY_LABEL } from '../../app/copy/views.ts';
-import { readyAgent, StubFault } from '../../lib/bureau-stub.test-support.ts';
-import { clockTime } from '../../lib/format/clock.ts';
-import { router } from '../../lib/router.svelte.ts';
-import { AGENT, bureau, CONTEXT, landAt } from '../chat/pages.test-support.ts';
-import QueryPage from '../chat/query-page.test-harness.svelte';
-import { HOOKS_COPY } from '../hooks/hook-copy.ts';
+import { RETRY_LABEL } from '~/src/application/copy/views.ts';
+import { readyAgent, StubFault } from '~/src/lib/bureau-stub.test-support.ts';
+import { clockTime } from '~/src/lib/format/clock.ts';
+import { router } from '~/src/lib/router.svelte.ts';
+import { AGENT, bureau, CONTEXT, landAt } from '~/src/routes/chat/pages.test-support.ts';
+import QueryPage from '~/src/routes/chat/query-page.test-harness.svelte';
+import { HOOKS_COPY } from '~/src/routes/hooks/hook-copy.ts';
 import {
   chatListRequest,
   DEFAULT_CHAT_FILTERS,

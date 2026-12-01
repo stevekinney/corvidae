@@ -2,11 +2,11 @@
 import type { Page, Route } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
-import { readSampleWorldRecords } from '../../fixtures/sample-world-records.ts';
-import { designReviewCaptureDirectory } from '../../scripts/environment-configuration.ts';
-import { TASK_COPY } from '../../src/app/copy/tasks.ts';
-import { WORKFLOW_COPY } from '../../src/app/copy/workflows.ts';
+import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '~/fixtures/sample-now.ts';
+import { readSampleWorldRecords } from '~/fixtures/sample-world-records.ts';
+import { designReviewCaptureDirectory } from '~/scripts/environment-configuration.ts';
+import { TASK_COPY } from '~/src/application/copy/tasks.ts';
+import { WORKFLOW_COPY } from '~/src/application/copy/workflows.ts';
 import { assertedWidths } from './asserted-widths.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';

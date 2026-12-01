@@ -31,7 +31,7 @@
   import { SlidersHorizontal } from '@lucide/svelte';
   import type { WorkflowStatus } from '@lostgradient/weft';
 
-  import type { WorkflowListQuery } from '../../../lib/filters.ts';
+  import type { WorkflowListQuery } from '~/src/lib/filters.ts';
   import { workflowStatusBadge, WORKFLOW_STATUS_ORDER } from './workflow-status-badge.ts';
   import {
     CREATED_DATE_PRESET_LABEL,

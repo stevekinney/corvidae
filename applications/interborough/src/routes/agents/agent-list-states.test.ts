@@ -10,13 +10,13 @@ import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/sv
 import { afterEach, describe, expect, jest, test } from 'bun:test';
 import { flushSync } from 'svelte';
 
-import { AGENTS_COPY } from '../../app/copy/agents.ts';
-import { VIEW_COPY } from '../../app/copy/view-pages.ts';
-import { StubFault } from '../../lib/bureau-stub.test-support.ts';
-import { installFetchImplementation } from '../../lib/live-source/fetch.test-support.ts';
-import { createQueryClient, queryKeys } from '../../lib/query.ts';
-import { AGENT, bureau, landAt } from '../chat/pages.test-support.ts';
-import QueryPage from '../chat/query-page.test-harness.svelte';
+import { AGENTS_COPY } from '~/src/application/copy/agents.ts';
+import { VIEW_COPY } from '~/src/application/copy/view-pages.ts';
+import { StubFault } from '~/src/lib/bureau-stub.test-support.ts';
+import { installFetchImplementation } from '~/src/lib/live-source/fetch.test-support.ts';
+import { createQueryClient, queryKeys } from '~/src/lib/query.ts';
+import { AGENT, bureau, landAt } from '~/src/routes/chat/pages.test-support.ts';
+import QueryPage from '~/src/routes/chat/query-page.test-harness.svelte';
 import AgentList from './agent-list.svelte';
 
 let restore: (() => void) | undefined;

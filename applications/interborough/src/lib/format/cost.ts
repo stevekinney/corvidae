@@ -5,7 +5,7 @@
  *
  * @module cost
  */
-import { COST_COPY } from '../../app/copy/cost.ts';
+import { COST_COPY } from '~/src/application/copy/cost.ts';
 
 /** One cent, in dollars: an amount below it is said as {@link COST_COPY.underOneCent}. */
 const ONE_CENT = 0.01;

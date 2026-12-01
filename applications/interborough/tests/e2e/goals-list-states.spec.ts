@@ -11,10 +11,10 @@
 import type { Page, Route } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
-import { readSampleWorldRecords } from '../../fixtures/sample-world-records.ts';
-import { COST_COPY } from '../../src/app/copy/cost.ts';
-import { GOALS_COPY } from '../../src/app/copy/goals.ts';
+import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '~/fixtures/sample-now.ts';
+import { readSampleWorldRecords } from '~/fixtures/sample-world-records.ts';
+import { COST_COPY } from '~/src/application/copy/cost.ts';
+import { GOALS_COPY } from '~/src/application/copy/goals.ts';
 import { assertedWidths } from './asserted-widths.ts';
 import { isBureauCall, rewriteBureauAnswer } from './bureau-answer-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';

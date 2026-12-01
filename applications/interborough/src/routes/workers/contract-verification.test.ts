@@ -1,7 +1,7 @@
 import { activityContractHash, HttpClientError } from '@lostgradient/weft';
 import { describe, expect, test } from 'bun:test';
 
-import { KNOWN_COMPATIBILITY_REASONS } from '../system/compatibility-verdict.ts';
+import { KNOWN_COMPATIBILITY_REASONS } from '~/src/routes/system/compatibility-verdict.ts';
 import {
   CHARGE_HASH,
   CHECKOUT_CONTRACT_HASH,

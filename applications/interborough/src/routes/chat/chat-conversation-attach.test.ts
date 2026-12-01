@@ -6,7 +6,7 @@
 import { cleanup, render } from '@testing-library/svelte';
 import { afterEach, expect, test } from 'bun:test';
 
-import { CHAT_COPY } from '../../app/copy/chat.ts';
+import { CHAT_COPY } from '~/src/application/copy/chat.ts';
 import ChatConversation from './chat-conversation.svelte';
 import { bureau, CONTEXT, landAt } from './pages.test-support.ts';
 import QueryPage from './query-page.test-harness.svelte';

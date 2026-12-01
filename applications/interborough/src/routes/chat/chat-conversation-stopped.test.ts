@@ -9,7 +9,7 @@ import { quietFor } from '@lostgradient/testing/wait-until';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import { router } from '../../lib/router.svelte.ts';
+import { router } from '~/src/lib/router.svelte.ts';
 import ChatConversation from './chat-conversation.svelte';
 import SessionSwitch from './chat-session-switch.test-harness.svelte';
 import ChatToasts from './chat-toasts.test-harness.svelte';

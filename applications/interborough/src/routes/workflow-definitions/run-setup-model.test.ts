@@ -5,8 +5,8 @@
 import { HttpClientError } from '@lostgradient/weft';
 import { describe, expect, test } from 'bun:test';
 
-import { WORKFLOW_COPY } from '../../app/copy/workflows.ts';
-import type { WorkflowResolution } from '../../lib/workflow-catalog.ts';
+import { WORKFLOW_COPY } from '~/src/application/copy/workflows.ts';
+import type { WorkflowResolution } from '~/src/lib/workflow-catalog.ts';
 import {
   actionOffReason,
   agentNames,

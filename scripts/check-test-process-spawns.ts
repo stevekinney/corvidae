@@ -67,7 +67,7 @@
  */
 
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import ts from 'typescript';
 import { scannedSourceDirectories } from './workspace-directories.ts';
 
@@ -192,6 +192,13 @@ function resolveFile(candidate: string): string | null {
 /** Resolves a relative or `@lostgradient/*` workspace specifier to a source file, if it can. */
 export function resolveSpecifier(fromFile: string, specifier: string): string | null {
   if (specifier.startsWith('.')) return resolveFile(resolve(dirname(fromFile), specifier));
+  if (specifier.startsWith('~/')) {
+    // The workspace-root alias in the workspace's own tsconfig `paths`.
+    const owner = [...workspacePackages().values()]
+      .filter(({ directory }) => resolve(fromFile).startsWith(`${directory}${sep}`))
+      .sort((left, right) => right.directory.length - left.directory.length)[0];
+    return owner === undefined ? null : resolveFile(join(owner.directory, specifier.slice(2)));
+  }
   const match = /^((?:@[^/]+\/)?[^/]+)(\/.*)?$/.exec(specifier);
   if (match === null) return null;
   const workspace = workspacePackages().get(match[1]!);

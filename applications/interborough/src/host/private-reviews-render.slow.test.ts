@@ -4,7 +4,7 @@ import { afterAll, expect, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { EXPLICIT_CODE_HIGHLIGHTER_CONDITION } from '../../scripts/browser-build.ts';
+import { EXPLICIT_CODE_HIGHLIGHTER_CONDITION } from '~/scripts/browser-build.ts';
 
 const scratch = await mkdtemp(join(tmpdir(), 'private-reviews-render-'));
 afterAll(() => rm(scratch, { recursive: true, force: true }));

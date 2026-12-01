@@ -7,7 +7,7 @@ import { quietFor, waitUntil } from '@lostgradient/testing/wait-until';
 import { Activity } from '@lucide/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import type { FormattedBureauEvent } from '../../lib/bureau-event-format.ts';
+import type { FormattedBureauEvent } from '~/src/lib/bureau-event-format.ts';
 import { ActivityFeed, followBureauActivity } from './home-activity-feed.svelte.ts';
 import type { ActivityEntry } from './home-activity-rows.ts';
 import {

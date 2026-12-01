@@ -8,7 +8,7 @@
    */
   import { DataList, StackedListItem, StatusDot } from '@lostgradient/cinder';
 
-  import { humanizeName } from '../settings/plugins/plugin-presentation.ts';
+  import { humanizeName } from '~/src/routes/settings/plugins/plugin-presentation.ts';
   import { HOOKS_COPY } from './hook-copy.ts';
   import { eventChosenLabel, missingEventCause } from './hook-presentation.ts';
 

@@ -6,9 +6,9 @@
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import { ConnectionMonitor } from '../../app/connection.svelte.ts';
-import { CHAT_COPY } from '../../app/copy/chat.ts';
-import { toolApprovalFixture } from '../../lib/bureau-fixtures.test-support.ts';
+import { ConnectionMonitor } from '~/src/application/connection.svelte.ts';
+import { CHAT_COPY } from '~/src/application/copy/chat.ts';
+import { toolApprovalFixture } from '~/src/lib/bureau-fixtures.test-support.ts';
 import ChatConversation from './chat-conversation.svelte';
 import ChatToasts from './chat-toasts.test-harness.svelte';
 import { bureau, CONTEXT, landAt, loadedComposer } from './pages.test-support.ts';

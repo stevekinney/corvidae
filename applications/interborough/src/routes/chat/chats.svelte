@@ -52,21 +52,21 @@
   import { Archive, ChevronLeft, ChevronRight, MessageSquare, Plus } from '@lucide/svelte';
   import { createInfiniteQuery, createQuery } from '@tanstack/svelte-query';
 
-  import { useChatReadiness } from '../../app/chat-readiness.svelte.ts';
-  import { CHAT_COPY } from '../../app/copy/chat.ts';
-  import { CHAT_READINESS_PATHS } from '../../app/first-run.ts';
-  import ListPageEmpty from '../../app/list-page-empty.svelte';
-  import { agentLabel } from '../../lib/agent-label.ts';
-  import { getContext, listAgents, listContexts } from '../../lib/bureau-client.ts';
-  import { faultErrorStateAdvice } from '../../lib/faults.ts';
-  import { listBureauReviews } from '../../lib/bureau-reviews.ts';
-  import { combinePages } from '../../lib/combine-pages.ts';
-  import { clockTime, viewerTimeZone } from '../../lib/format/clock.ts';
-  import { chatSessionPath } from '../../lib/identifier-paths.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { chatsWithFailedRun, recentTasksQuery } from '../../lib/recent-tasks.ts';
-  import { router } from '../../lib/router.svelte.ts';
-  import { useMinuteClock } from '../home/home-clock.svelte.ts';
+  import { useChatReadiness } from '~/src/application/chat-readiness.svelte.ts';
+  import { CHAT_COPY } from '~/src/application/copy/chat.ts';
+  import { CHAT_READINESS_PATHS } from '~/src/application/first-run.ts';
+  import ListPageEmpty from '~/src/application/list-page-empty.svelte';
+  import { agentLabel } from '~/src/lib/agent-label.ts';
+  import { getContext, listAgents, listContexts } from '~/src/lib/bureau-client.ts';
+  import { faultErrorStateAdvice } from '~/src/lib/faults.ts';
+  import { listBureauReviews } from '~/src/lib/bureau-reviews.ts';
+  import { combinePages } from '~/src/lib/combine-pages.ts';
+  import { clockTime, viewerTimeZone } from '~/src/lib/format/clock.ts';
+  import { chatSessionPath } from '~/src/lib/identifier-paths.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { chatsWithFailedRun, recentTasksQuery } from '~/src/lib/recent-tasks.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
+  import { useMinuteClock } from '~/src/routes/home/home-clock.svelte.ts';
   import ChatPane from './index.svelte';
   import {
     CHAT_SEGMENTS,

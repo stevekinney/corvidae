@@ -9,25 +9,25 @@ import { QueryClient } from '@tanstack/svelte-query';
 import { cleanup, render, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import { RUN_DETAIL_COPY } from '../../../app/copy/runs.ts';
-import { TASK_COPY } from '../../../app/copy/tasks.ts';
-import RouteOutletHarness from '../../../app/shell/route-outlet.test-harness.svelte';
+import { RUN_DETAIL_COPY } from '~/src/application/copy/runs.ts';
+import { TASK_COPY } from '~/src/application/copy/tasks.ts';
+import RouteOutletHarness from '~/src/application/shell/route-outlet.test-harness.svelte';
 import {
   goalAttemptFixture,
   goalFixture,
   taskFixture,
   toolApprovalFixture,
-} from '../../../lib/bureau-fixtures.test-support.ts';
-import type { Goal } from '../../../lib/bureau-goals.ts';
-import type { BureauReview } from '../../../lib/bureau-reviews.ts';
-import type { TaskView } from '../../../lib/bureau-tasks.ts';
+} from '~/src/lib/bureau-fixtures.test-support.ts';
+import type { Goal } from '~/src/lib/bureau-goals.ts';
+import type { BureauReview } from '~/src/lib/bureau-reviews.ts';
+import type { TaskView } from '~/src/lib/bureau-tasks.ts';
 import {
   emptyBureauWorld,
   installBureauWorld,
   type BureauWorldStub,
-} from '../../../lib/bureau-world.test-support.ts';
-import { AUTHORIZATION_SCOPES } from '../../../lib/scopes.svelte.ts';
-import { landAt } from '../../chat/pages.test-support.ts';
+} from '~/src/lib/bureau-world.test-support.ts';
+import { AUTHORIZATION_SCOPES } from '~/src/lib/scopes.svelte.ts';
+import { landAt } from '~/src/routes/chat/pages.test-support.ts';
 
 let stub: BureauWorldStub | undefined;
 afterEach(() => {

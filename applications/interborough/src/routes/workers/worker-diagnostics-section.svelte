@@ -7,8 +7,8 @@
    */
   import { Skeleton } from '@lostgradient/cinder';
 
-  import { getClient } from '../../lib/client.ts';
-  import QueryFaultBanner from '../system/query-fault-banner.svelte';
+  import { getClient } from '~/src/lib/client.ts';
+  import QueryFaultBanner from '~/src/routes/system/query-fault-banner.svelte';
   import DiagnosticsView from './diagnostics-view.svelte';
   import { taskDiagnosticsQuery } from './workers-data.ts';
 

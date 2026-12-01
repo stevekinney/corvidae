@@ -8,16 +8,16 @@ import { fireEvent, render, waitFor, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, jest, test } from 'bun:test';
 import { Window } from 'happy-dom';
 
-import { AGENT_EDITOR_COPY } from '../../app/copy/agents.ts';
-import type { AgentCatalog } from '../../lib/agent-definitions.ts';
+import { AGENT_EDITOR_COPY } from '~/src/application/copy/agents.ts';
+import type { AgentCatalog } from '~/src/lib/agent-definitions.ts';
 import {
   catalogFixture,
   installBureauStub,
   StubFault,
   type BureauStub,
-} from '../../lib/bureau-stub.test-support.ts';
-import { until } from '../../lib/fake-timers.test-support.ts';
-import { router } from '../../lib/router.svelte.ts';
+} from '~/src/lib/bureau-stub.test-support.ts';
+import { until } from '~/src/lib/fake-timers.test-support.ts';
+import { router } from '~/src/lib/router.svelte.ts';
 import { chooseModel, shownModel } from './agent-editor-model-support.test-support.ts';
 import { SAVE_TIMEOUT_MS } from './agent-editor-save.ts';
 import Harness from './agent-editor-test-harness.test-harness.svelte';

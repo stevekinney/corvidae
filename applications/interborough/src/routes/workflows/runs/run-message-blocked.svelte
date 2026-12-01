@@ -8,11 +8,11 @@
   import { ChatInput } from '@lostgradient/chat';
   import { createQuery } from '@tanstack/svelte-query';
 
-  import { TASK_COPY } from '../../../app/copy/tasks.ts';
-  import { isTerminalState, type TaskView } from '../../../lib/bureau-tasks.ts';
-  import { getAgentCatalog, hasAvailableModel } from '../../../lib/agent-definitions.ts';
-  import { queryKeys } from '../../../lib/query.ts';
-  import { router } from '../../../lib/router.svelte.ts';
+  import { TASK_COPY } from '~/src/application/copy/tasks.ts';
+  import { isTerminalState, type TaskView } from '~/src/lib/bureau-tasks.ts';
+  import { getAgentCatalog, hasAvailableModel } from '~/src/lib/agent-definitions.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
   import RunCancel from './run-cancel.svelte';
 
   interface RunMessageBlockedProps {

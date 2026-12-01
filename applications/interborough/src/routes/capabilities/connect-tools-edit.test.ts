@@ -9,11 +9,11 @@ import { quietFor } from '@lostgradient/testing/wait-until';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import { breadcrumbTrail } from '../../app/breadcrumbs.svelte.ts';
-import { CAPABILITIES_COPY } from '../../app/copy/capabilities.ts';
-import { router } from '../../lib/router.svelte.ts';
-import QueryPage from '../chat/chat-toasts.test-harness.svelte';
-import { bureau, landAt } from '../chat/pages.test-support.ts';
+import { breadcrumbTrail } from '~/src/application/breadcrumbs.svelte.ts';
+import { CAPABILITIES_COPY } from '~/src/application/copy/capabilities.ts';
+import { router } from '~/src/lib/router.svelte.ts';
+import QueryPage from '~/src/routes/chat/chat-toasts.test-harness.svelte';
+import { bureau, landAt } from '~/src/routes/chat/pages.test-support.ts';
 import ConnectTools from './connect-tools.svelte';
 import { fakeToolSources, source, sourceTool } from './sources-host.test-support.ts';
 

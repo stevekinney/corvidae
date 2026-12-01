@@ -35,7 +35,7 @@ import {
 } from '@lostgradient/chat';
 
 import { parseStepRowIdentifier } from '@lostgradient/operative/message-identifiers';
-import { CHAT_COPY } from '../../app/copy/chat.ts';
+import { CHAT_COPY } from '~/src/application/copy/chat.ts';
 import {
   discardContextTurn,
   forgetContextGrants,
@@ -46,9 +46,9 @@ import {
   sendContextInput,
   wireCodeOf,
   type Fetcher,
-} from '../../lib/bureau-client.ts';
-import { BureauClock } from '../../lib/bureau-clock.ts';
-import { messageWithAttachments, runFailureMessage } from '../../lib/chat-attachments.ts';
+} from '~/src/lib/bureau-client.ts';
+import { BureauClock } from '~/src/lib/bureau-clock.ts';
+import { messageWithAttachments, runFailureMessage } from '~/src/lib/chat-attachments.ts';
 import { AgUiHttpError } from './ag-ui-events.ts';
 import { questionKeyOf } from './answer-rows.ts';
 import {

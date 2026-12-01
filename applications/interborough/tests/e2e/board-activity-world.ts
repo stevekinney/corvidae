@@ -13,7 +13,7 @@
  */
 import type { Page } from '@playwright/test';
 
-import { SAMPLE_WORLD_THREADS } from '../../fixtures/sample-world-records.ts';
+import { SAMPLE_WORLD_THREADS } from '~/fixtures/sample-world-records.ts';
 
 /** One record of the audit trail, as `bureau.audit.query` answers it. */
 export interface AuditAnswerRecord {

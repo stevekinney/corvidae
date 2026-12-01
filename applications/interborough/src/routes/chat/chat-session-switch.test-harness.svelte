@@ -6,8 +6,8 @@
    */
   import type { Component } from 'svelte';
 
-  import ToastHost from '../../app/toast-host.svelte';
-  import { createQueryClient } from '../../lib/query.ts';
+  import ToastHost from '~/src/application/toast-host.svelte';
+  import { createQueryClient } from '~/src/lib/query.ts';
   import QueryPage from './query-page.test-harness.svelte';
 
   interface SessionSwitchProps {

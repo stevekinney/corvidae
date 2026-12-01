@@ -6,9 +6,9 @@
    */
   import { CopyableValue, SectionHeading } from '@lostgradient/cinder';
 
-  import { PLUGINS_COPY } from '../../../app/copy/plugins.ts';
-  import type { UnloadedPlugin } from '../../../lib/host-plugins.ts';
-  import { keyedByOccurrence } from '../../../lib/list-keys.ts';
+  import { PLUGINS_COPY } from '~/src/application/copy/plugins.ts';
+  import type { UnloadedPlugin } from '~/src/lib/host-plugins.ts';
+  import { keyedByOccurrence } from '~/src/lib/list-keys.ts';
   import { sourceWord } from './plugin-presentation.ts';
   import PluginProblemCard from './plugin-problem-card.svelte';
 

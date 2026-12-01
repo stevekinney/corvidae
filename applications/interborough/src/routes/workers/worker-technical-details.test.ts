@@ -5,7 +5,7 @@ import { createRawSnippet } from 'svelte';
 
 import { HttpClientError } from '@lostgradient/weft';
 
-import type { ScopeGate } from '../../lib/scopes.svelte.ts';
+import type { ScopeGate } from '~/src/lib/scopes.svelte.ts';
 import type { WorkerSummary } from './worker-catalog-types.ts';
 import {
   MalformedWorkerDiagnosticsError,

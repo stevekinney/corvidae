@@ -7,11 +7,11 @@
    * the timeline but not the events still has the timeline.
    */
   import { Section, Stack } from '@lostgradient/cinder';
-  import type { WorkflowReadState as WorkflowState } from '../../../lib/client.ts';
+  import type { WorkflowReadState as WorkflowState } from '~/src/lib/client.ts';
 
-  import { RUN_PAGE_COPY } from '../../../app/copy/runs.ts';
-  import { TASK_COPY } from '../../../app/copy/tasks.ts';
-  import type { TaskView } from '../../../lib/bureau-tasks.ts';
+  import { RUN_PAGE_COPY } from '~/src/application/copy/runs.ts';
+  import { TASK_COPY } from '~/src/application/copy/tasks.ts';
+  import type { TaskView } from '~/src/lib/bureau-tasks.ts';
   import RunEngineHistory from './run-engine-history.svelte';
   import RunTimeline from './run-timeline.svelte';
   import RunToolCalls from './run-tool-calls.svelte';

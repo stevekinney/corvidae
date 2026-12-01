@@ -3,7 +3,7 @@
  * the next prompt fills, and how worried to look about it. The numbers are the Bureau's; this only
  * turns them into a fraction and a tone, so the ring and its breakdown agree.
  */
-import type { ContextWindow } from '../../lib/bureau-client.ts';
+import type { ContextWindow } from '~/src/lib/bureau-client.ts';
 
 /** How full the window is, for the color of the ring. */
 export type WindowTone = 'normal' | 'warning' | 'danger' | 'unknown';

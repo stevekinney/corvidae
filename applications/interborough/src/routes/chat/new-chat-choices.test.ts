@@ -5,7 +5,7 @@
 import { cleanup, render } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 
-import type { AgentSummary } from '../../lib/bureau-client.ts';
+import type { AgentSummary } from '~/src/lib/bureau-client.ts';
 import NewChatChoices from './new-chat-choices.svelte';
 import { AGENT } from './pages.test-support.ts';
 

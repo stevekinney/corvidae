@@ -95,15 +95,15 @@
   import { ChevronDown, CircleHelp, GitBranch, Workflow } from '@lucide/svelte';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 
-  import { useChatReadiness } from '../../app/chat-readiness.svelte.ts';
-  import { CHAT_COPY } from '../../app/copy/chat.ts';
-  import { CHAT_READINESS_PATHS } from '../../app/first-run.ts';
-  import { REVIEWS_COPY } from '../../app/copy/reviews.ts';
-  import { usePageDetails, usePageLabel } from '../../app/breadcrumbs.svelte.ts';
-  import { showToast } from '../../app/toast-host.svelte';
-  import { getConnection } from '../../app/connection.svelte.ts';
-  import { useBureauEventsLive } from '../../app/live-polling.svelte.ts';
-  import { browserWorkspaceStorage } from '../../app/workspace-lifetime.ts';
+  import { useChatReadiness } from '~/src/application/chat-readiness.svelte.ts';
+  import { CHAT_COPY } from '~/src/application/copy/chat.ts';
+  import { CHAT_READINESS_PATHS } from '~/src/application/first-run.ts';
+  import { REVIEWS_COPY } from '~/src/application/copy/reviews.ts';
+  import { usePageDetails, usePageLabel } from '~/src/application/breadcrumbs.svelte.ts';
+  import { showToast } from '~/src/application/toast-host.svelte';
+  import { getConnection } from '~/src/application/connection.svelte.ts';
+  import { useBureauEventsLive } from '~/src/application/live-polling.svelte.ts';
+  import { browserWorkspaceStorage } from '~/src/application/workspace-lifetime.ts';
   import {
     forkContext,
     forkRefusalReason,
@@ -115,58 +115,58 @@
     wireCodeOf,
     type Effort,
     type PermissionMode,
-  } from '../../lib/bureau-client.ts';
+  } from '~/src/lib/bureau-client.ts';
   import {
     attachmentSettings,
     chatAttachmentErrorMessage,
     createAttachmentUpload,
-  } from '../../lib/chat-attachments.ts';
+  } from '~/src/lib/chat-attachments.ts';
   import {
     enableAgent,
     getAgentCatalog,
     getAgentDefinition,
     listAgentDefinitions,
-  } from '../../lib/agent-definitions.ts';
-  import { agentLabel } from '../../lib/agent-label.ts';
-  import { agentPath } from '../../lib/agent-paths.ts';
-  import { chatCodeHighlighter } from '../../lib/code-highlighter.ts';
-  import { getPlugins } from '../../lib/host-plugins.ts';
-  import { getProviders } from '../../lib/host-providers.ts';
-  import { answerUndoMilliseconds } from '../../lib/answer-undo.ts';
-  import { uploadAsset } from '../../lib/bureau-assets.ts';
-  import { shortDate } from '../../lib/format/clock.ts';
-  import { chatSessionPath } from '../../lib/identifier-paths.ts';
-  import { NEW_CHAT_FROM_WORKFLOWS } from '../../lib/new-chat-address.ts';
-  import { createPendingCommandKey } from '../../lib/pending-command-key.ts';
-  import { isRunning, listTasks, type TaskView } from '../../lib/bureau-tasks.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { readMcpHostContext } from '../../lib/mcp-host-context.ts';
+  } from '~/src/lib/agent-definitions.ts';
+  import { agentLabel } from '~/src/lib/agent-label.ts';
+  import { agentPath } from '~/src/lib/agent-paths.ts';
+  import { chatCodeHighlighter } from '~/src/lib/code-highlighter.ts';
+  import { getPlugins } from '~/src/lib/host-plugins.ts';
+  import { getProviders } from '~/src/lib/host-providers.ts';
+  import { answerUndoMilliseconds } from '~/src/lib/answer-undo.ts';
+  import { uploadAsset } from '~/src/lib/bureau-assets.ts';
+  import { shortDate } from '~/src/lib/format/clock.ts';
+  import { chatSessionPath } from '~/src/lib/identifier-paths.ts';
+  import { NEW_CHAT_FROM_WORKFLOWS } from '~/src/lib/new-chat-address.ts';
+  import { createPendingCommandKey } from '~/src/lib/pending-command-key.ts';
+  import { isRunning, listTasks, type TaskView } from '~/src/lib/bureau-tasks.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { readMcpHostContext } from '~/src/lib/mcp-host-context.ts';
   import {
     chatToolsOf,
     getPanels,
     loadPluginApp,
     pluginToolCaller,
-  } from '../../lib/host-panels.ts';
+  } from '~/src/lib/host-panels.ts';
   import {
     approvalQuestion,
     declaredSummary,
     policyReasonOf,
     reasonSaysAlways,
-  } from '../../lib/tool-text.ts';
-  import { getBureauReview, listBureauReviews } from '../../lib/bureau-reviews.ts';
-  import InlineMarkdown from '../../lib/inline-markdown.svelte';
-  import { invalidateReviewQueries } from '../../lib/review-queries.ts';
-  import { getPrincipalStore, hasPrincipalStore } from '../../lib/scopes.svelte.ts';
-  import { failureExplanationPath, router } from '../../lib/router.svelte.ts';
-  import { shortcuts } from '../../lib/shortcuts.ts';
-  import { downloadText } from '../audit/audit-export.ts';
-  import { useMinuteClock } from '../home/home-clock.svelte.ts';
+  } from '~/src/lib/tool-text.ts';
+  import { getBureauReview, listBureauReviews } from '~/src/lib/bureau-reviews.ts';
+  import InlineMarkdown from '~/src/lib/inline-markdown.svelte';
+  import { invalidateReviewQueries } from '~/src/lib/review-queries.ts';
+  import { getPrincipalStore, hasPrincipalStore } from '~/src/lib/scopes.svelte.ts';
+  import { failureExplanationPath, router } from '~/src/lib/router.svelte.ts';
+  import { shortcuts } from '~/src/lib/shortcuts.ts';
+  import { downloadText } from '~/src/routes/audit/audit-export.ts';
+  import { useMinuteClock } from '~/src/routes/home/home-clock.svelte.ts';
   import { modelInUse } from './agent-model.ts';
   import { createApprovalPlacement } from './approval-placement.ts';
   import BranchOrigin from './branch-origin.svelte';
   import { branchPointIds } from './branch-points.ts';
-  import { choiceButtons, pickChoice } from '../reviews/choice-buttons.ts';
-  import { inboxKey } from '../reviews/review-items.ts';
+  import { choiceButtons, pickChoice } from '~/src/routes/reviews/choice-buttons.ts';
+  import { inboxKey } from '~/src/routes/reviews/review-items.ts';
   import { setChatArchived } from './chat-archive.ts';
   import {
     CHAT_EXPORT_TYPE,
@@ -183,8 +183,8 @@
   import AgentSelect from './agent-select.svelte';
   import ContextMeter from './context-meter.svelte';
   import SettingSelect from './setting-select.svelte';
-  import RestartDialog from '../../app/restart/restart-dialog.svelte';
-  import { RestartFlow } from '../settings/plugins/restart-flow.svelte.ts';
+  import RestartDialog from '~/src/application/restart/restart-dialog.svelte';
+  import { RestartFlow } from '~/src/routes/settings/plugins/restart-flow.svelte.ts';
   import { withTypedAnswers } from './answer-rows.ts';
   import { assetsOf, hasContent, messageAssetsOf, withoutAssetParts } from './chat-assets.ts';
   import { chatSessions, openChatSession } from './chat-session-registry.svelte.ts';

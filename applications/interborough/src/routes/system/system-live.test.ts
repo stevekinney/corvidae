@@ -3,12 +3,12 @@
  * what it reads, and on its timer only while the feed is not live. The feed is the real source over
  * a stubbed stream (`../live-feeds/live-site.test-support.ts`).
  */
-import { queryKeys } from '../../lib/query.ts';
+import { queryKeys } from '~/src/lib/query.ts';
 import {
   describeLiveSite,
   mountLiveView,
   type LiveSite,
-} from '../live-feeds/live-site.test-support.ts';
+} from '~/src/routes/live-feeds/live-site.test-support.ts';
 import LeaseStatusPanel from './lease-status-panel.svelte';
 import RealmsTab from './realms-tab.svelte';
 import { ScriptedFetch } from './system-test-support.test-support.ts';

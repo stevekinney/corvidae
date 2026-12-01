@@ -8,7 +8,7 @@ import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { emptyStateUsages } from '../scripts/check-interface-rules.ts';
+import { emptyStateUsages } from '~/scripts/check-interface-rules.ts';
 
 const PACKAGE_ROOT = join(import.meta.dir, '..');
 const ISSUE = /^COR-\d+$/;

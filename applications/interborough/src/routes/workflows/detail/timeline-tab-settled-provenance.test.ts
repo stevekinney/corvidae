@@ -14,7 +14,7 @@ import {
 } from '@lostgradient/weft';
 import { QueryClient } from '@tanstack/svelte-query';
 
-import { taskLedgerDetailFixture } from '../../workers/workers-route-test-support.test-support.ts';
+import { taskLedgerDetailFixture } from '~/src/routes/workers/workers-route-test-support.test-support.ts';
 import { openStepNumber } from './steps/open-step.test-support.ts';
 import TimelineTabHarness from './timeline-tab.test-harness.svelte';
 import { WorkflowLiveObservations } from './timeline/workflow-live-observations.svelte.ts';

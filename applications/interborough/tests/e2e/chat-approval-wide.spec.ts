@@ -15,9 +15,9 @@ import {
   DISCOVER_AGENTS_ASK,
   DISCOVER_AGENTS_REASON,
   DISCOVER_AGENTS_THREAD,
-} from '../../fixtures/chat-states.ts';
-import { designReviewColorScheme } from '../../scripts/environment-configuration.ts';
-import { CHAT_COPY } from '../../src/app/copy/chat.ts';
+} from '~/fixtures/chat-states.ts';
+import { designReviewColorScheme } from '~/scripts/environment-configuration.ts';
+import { CHAT_COPY } from '~/src/application/copy/chat.ts';
 import { openStatesChat } from './chat-states-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { expandToolCalls } from './expand-tool-calls.ts';

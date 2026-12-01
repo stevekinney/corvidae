@@ -18,9 +18,9 @@
  */
 import { humanizeIdentifier, type DataListGroup } from '@lostgradient/cinder';
 
-import { SIGNAL_WAIT_WORD, TASK_COPY } from '../../../app/copy/tasks.ts';
-import type { ChatContext } from '../../../lib/bureau-client.ts';
-import type { Goal } from '../../../lib/bureau-goals.ts';
+import { SIGNAL_WAIT_WORD, TASK_COPY } from '~/src/application/copy/tasks.ts';
+import type { ChatContext } from '~/src/lib/bureau-client.ts';
+import type { Goal } from '~/src/lib/bureau-goals.ts';
 import {
   isScheduleFire,
   isTerminalState,
@@ -28,16 +28,16 @@ import {
   type TaskAttention,
   type TaskState,
   type TaskView,
-} from '../../../lib/bureau-tasks.ts';
-import { calendarDay, clockTime, dateLine, zoneLabel } from '../../../lib/format/clock.ts';
-import { attemptsCost, type AttemptsCost } from '../../../lib/format/cost.ts';
-import { chatSessionPath, goalPath } from '../../../lib/identifier-paths.ts';
-import { oneLine } from '../../../lib/one-line.ts';
-import { reasonClause } from '../../../lib/reason-clause.ts';
-import { scheduleDetailPath, workflowDetailPath } from '../../../lib/router.svelte.ts';
-import { taskStatusWord, type StatusWord } from '../../../lib/status.ts';
-import { isBuiltInWorkflow, workflowTypeName } from '../../../lib/workflow-type-name.ts';
-import { workflowTypePath } from '../../../lib/workflow-type-paths.ts';
+} from '~/src/lib/bureau-tasks.ts';
+import { calendarDay, clockTime, dateLine, zoneLabel } from '~/src/lib/format/clock.ts';
+import { attemptsCost, type AttemptsCost } from '~/src/lib/format/cost.ts';
+import { chatSessionPath, goalPath } from '~/src/lib/identifier-paths.ts';
+import { oneLine } from '~/src/lib/one-line.ts';
+import { reasonClause } from '~/src/lib/reason-clause.ts';
+import { scheduleDetailPath, workflowDetailPath } from '~/src/lib/router.svelte.ts';
+import { taskStatusWord, type StatusWord } from '~/src/lib/status.ts';
+import { isBuiltInWorkflow, workflowTypeName } from '~/src/lib/workflow-type-name.ts';
+import { workflowTypePath } from '~/src/lib/workflow-type-paths.ts';
 import type { MissedRuns } from './missed-runs.ts';
 import { STARTED_BY_KINDS, type StartedBy } from './started-by.ts';
 

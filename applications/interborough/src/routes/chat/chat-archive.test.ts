@@ -9,9 +9,9 @@
 import { cleanup, fireEvent, waitFor, within } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import { CHAT_COPY } from '../../app/copy/chat.ts';
-import { toolApprovalFixture } from '../../lib/bureau-fixtures.test-support.ts';
-import { StubFault } from '../../lib/bureau-stub.test-support.ts';
+import { CHAT_COPY } from '~/src/application/copy/chat.ts';
+import { toolApprovalFixture } from '~/src/lib/bureau-fixtures.test-support.ts';
+import { StubFault } from '~/src/lib/bureau-stub.test-support.ts';
 import {
   callsTo,
   describedBy,

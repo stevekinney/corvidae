@@ -10,8 +10,8 @@
   import { QueryClientProvider } from '@tanstack/svelte-query';
   import { untrack, type Component } from 'svelte';
 
-  import { provideClient } from '../lib/client.ts';
-  import { createQueryClient } from '../lib/query.ts';
+  import { provideClient } from '~/src/lib/client.ts';
+  import { createQueryClient } from '~/src/lib/query.ts';
 
   interface HostPageProps {
     client: HttpClient;

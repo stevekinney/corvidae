@@ -9,15 +9,15 @@ import { focusManager } from '@tanstack/svelte-query';
 import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import RouteOutletHarness from '../../app/shell/route-outlet.test-harness.svelte';
+import RouteOutletHarness from '~/src/application/shell/route-outlet.test-harness.svelte';
 import {
   StubFault,
   installBureauStub,
   type BureauStub,
-} from '../../lib/bureau-stub.test-support.ts';
-import { router } from '../../lib/router.svelte.ts';
-import { AUTHORIZATION_SCOPES } from '../../lib/scopes.svelte.ts';
-import { landAt } from '../chat/pages.test-support.ts';
+} from '~/src/lib/bureau-stub.test-support.ts';
+import { router } from '~/src/lib/router.svelte.ts';
+import { AUTHORIZATION_SCOPES } from '~/src/lib/scopes.svelte.ts';
+import { landAt } from '~/src/routes/chat/pages.test-support.ts';
 import { HOOKS_COPY } from './hook-copy.ts';
 import { eventOptionLabel } from './hook-presentation.ts';
 

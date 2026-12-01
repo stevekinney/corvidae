@@ -4,7 +4,7 @@ import { describe, expect, test } from 'bun:test';
 
 import { HttpClientError } from '@lostgradient/weft';
 
-import { taskLedgerDetailFixture } from '../../workers/workers-route-test-support.test-support.ts';
+import { taskLedgerDetailFixture } from '~/src/routes/workers/workers-route-test-support.test-support.ts';
 import RemoteActivityPanelHarness from './remote-activity-panel.test-harness.svelte';
 import { REMOTE_TASK_STATE_LABELS } from './remote-task-view.ts';
 

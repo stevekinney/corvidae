@@ -12,8 +12,8 @@
   import { Banner, Button } from '@lostgradient/cinder';
   import { useQueryClient } from '@tanstack/svelte-query';
 
-  import { AGENT_PAGE_COPY } from '../../app/copy/agents.ts';
-  import { queryKeys } from '../../lib/query.ts';
+  import { AGENT_PAGE_COPY } from '~/src/application/copy/agents.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
   import AgentListEnable from './agent-list-enable.svelte';
 
   interface Props {

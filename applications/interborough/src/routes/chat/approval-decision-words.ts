@@ -4,8 +4,8 @@
  * outcome row (`tool-activity.ts`, `recordedDecision`); where is what this page knows, because it
  * was showing the approval as waiting when someone decided it somewhere else.
  */
-import { CHAT_COPY } from '../../app/copy/chat.ts';
-import { clockTime, viewerTimeZone } from '../../lib/format/clock.ts';
+import { CHAT_COPY } from '~/src/application/copy/chat.ts';
+import { clockTime, viewerTimeZone } from '~/src/lib/format/clock.ts';
 import type { ApprovalDecision, ToolCallEntry } from './tool-activity.ts';
 
 /** What the words of a decided approval depend on besides the decision itself. */

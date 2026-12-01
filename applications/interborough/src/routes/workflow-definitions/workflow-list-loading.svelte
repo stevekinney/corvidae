@@ -19,7 +19,7 @@
     type FilterSegment,
   } from '@lostgradient/cinder';
 
-  import { WORKFLOW_COPY } from '../../app/copy/workflows.ts';
+  import { WORKFLOW_COPY } from '~/src/application/copy/workflows.ts';
 
   interface Props {
     segments: readonly FilterSegment[];

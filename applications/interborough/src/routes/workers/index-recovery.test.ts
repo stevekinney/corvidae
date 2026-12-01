@@ -7,9 +7,9 @@ import { fireEvent, render } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 
-import { RETRY_LABEL } from '../../app/copy/views.ts';
-import { createQueryClient, queryKeys } from '../../lib/query.ts';
-import { router } from '../../lib/router.svelte.ts';
+import { RETRY_LABEL } from '~/src/application/copy/views.ts';
+import { createQueryClient, queryKeys } from '~/src/lib/query.ts';
+import { router } from '~/src/lib/router.svelte.ts';
 import {
   diagnosticItem,
   EMPTY_DIAGNOSTICS_SUMMARY,

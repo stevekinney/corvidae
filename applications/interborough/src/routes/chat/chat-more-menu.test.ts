@@ -8,9 +8,9 @@ import { stubPrototypeMethod } from '@lostgradient/testing';
 import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import { CHAT_COPY } from '../../app/copy/chat.ts';
-import { StubFault } from '../../lib/bureau-stub.test-support.ts';
-import { router } from '../../lib/router.svelte.ts';
+import { CHAT_COPY } from '~/src/application/copy/chat.ts';
+import { StubFault } from '~/src/lib/bureau-stub.test-support.ts';
+import { router } from '~/src/lib/router.svelte.ts';
 import ChatConversation from './chat-conversation.svelte';
 import {
   callsTo,

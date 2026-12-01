@@ -18,15 +18,15 @@
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { onDestroy, untrack } from 'svelte';
 
-  import { AGENTS_COPY } from '../../app/copy/agents.ts';
-  import { RESTART_COPY } from '../../app/copy/restart.ts';
-  import RestartDialog from '../../app/restart/restart-dialog.svelte';
-  import { router } from '../../lib/router.svelte.ts';
-  import { listRunningTasks } from '../../lib/bureau-tasks.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import type { RestartRefusal } from '../../app/restart/host-restart-flow.svelte.ts';
-  import { usePendingReviewsCount } from '../reviews/pending-reviews-count.svelte.ts';
-  import { RestartFlow } from '../settings/plugins/restart-flow.svelte.ts';
+  import { AGENTS_COPY } from '~/src/application/copy/agents.ts';
+  import { RESTART_COPY } from '~/src/application/copy/restart.ts';
+  import RestartDialog from '~/src/application/restart/restart-dialog.svelte';
+  import { router } from '~/src/lib/router.svelte.ts';
+  import { listRunningTasks } from '~/src/lib/bureau-tasks.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import type { RestartRefusal } from '~/src/application/restart/host-restart-flow.svelte.ts';
+  import { usePendingReviewsCount } from '~/src/routes/reviews/pending-reviews-count.svelte.ts';
+  import { RestartFlow } from '~/src/routes/settings/plugins/restart-flow.svelte.ts';
 
   interface Props {
     /** Whether the question is showing. Bindable: the page opens it, and the dialog closes it. */

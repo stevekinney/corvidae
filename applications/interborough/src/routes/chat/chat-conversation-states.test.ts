@@ -21,11 +21,11 @@ import {
   HELD_BY_PLUGIN_REASON,
   heldByPluginMessages,
   tasksOf,
-} from '../../../fixtures/chat-states.ts';
-import { CHAT_COPY } from '../../app/copy/chat.ts';
-import { StubFault } from '../../lib/bureau-stub.test-support.ts';
-import type { ProvidersSnapshot } from '../../lib/host-providers.ts';
-import { createQueryClient, queryKeys } from '../../lib/query.ts';
+} from '~/fixtures/chat-states.ts';
+import { CHAT_COPY } from '~/src/application/copy/chat.ts';
+import { StubFault } from '~/src/lib/bureau-stub.test-support.ts';
+import type { ProvidersSnapshot } from '~/src/lib/host-providers.ts';
+import { createQueryClient, queryKeys } from '~/src/lib/query.ts';
 import ChatConversation from './chat-conversation.svelte';
 import SessionSwitch from './chat-session-switch.test-harness.svelte';
 import ChatToasts from './chat-toasts.test-harness.svelte';

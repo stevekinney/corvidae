@@ -13,7 +13,7 @@
    */
   import { FilterBar, Skeleton, Stack, type FilterSegment } from '@lostgradient/cinder';
 
-  import { AGENTS_COPY } from '../../app/copy/agents.ts';
+  import { AGENTS_COPY } from '~/src/application/copy/agents.ts';
 
   interface Props {
     segments: readonly FilterSegment[];

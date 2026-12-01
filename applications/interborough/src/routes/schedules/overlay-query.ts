@@ -5,8 +5,8 @@
  */
 import type { HttpClient } from '@lostgradient/weft';
 
-import { queryKeys } from '../../lib/query.ts';
-import { loadScheduleOverlay } from '../../lib/schedule-kinds.ts';
+import { queryKeys } from '~/src/lib/query.ts';
+import { loadScheduleOverlay } from '~/src/lib/schedule-kinds.ts';
 
 export function scheduleOverlayOptions(client: HttpClient) {
   return {

@@ -4,9 +4,9 @@
  */
 import { fireEvent, render } from '@testing-library/svelte';
 
-import type { ConnectionMonitor } from '../../app/connection.svelte.ts';
-import { CHAT_COPY } from '../../app/copy/chat.ts';
-import { createQueryClient } from '../../lib/query.ts';
+import type { ConnectionMonitor } from '~/src/application/connection.svelte.ts';
+import { CHAT_COPY } from '~/src/application/copy/chat.ts';
+import { createQueryClient } from '~/src/lib/query.ts';
 import ChatConversation from './chat-conversation.svelte';
 import ChatToasts from './chat-toasts.test-harness.svelte';
 import { AGENT, bureau, CONTEXT, landAt } from './pages.test-support.ts';

@@ -7,8 +7,8 @@
 import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import { dateLine, viewerTimeZone, zoneLabel } from '../../lib/format/clock.ts';
-import { installFetchImplementation } from '../../lib/live-source/fetch.test-support.ts';
+import { dateLine, viewerTimeZone, zoneLabel } from '~/src/lib/format/clock.ts';
+import { installFetchImplementation } from '~/src/lib/live-source/fetch.test-support.ts';
 import Chats from './chats.svelte';
 import { AGENT, bureau, CONTEXT, landAt } from './pages.test-support.ts';
 import QueryPage from './query-page.test-harness.svelte';

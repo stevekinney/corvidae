@@ -6,8 +6,8 @@
 import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/svelte';
 import { afterEach, describe, expect, jest, test } from 'bun:test';
 
-import { setAnswerUndoMilliseconds } from '../../lib/answer-undo.ts';
-import { shortcuts } from '../../lib/shortcuts.ts';
+import { setAnswerUndoMilliseconds } from '~/src/lib/answer-undo.ts';
+import { shortcuts } from '~/src/lib/shortcuts.ts';
 import ChatConversation from './chat-conversation.svelte';
 import { bureau, CONTEXT, landAt, loadedComposer } from './pages.test-support.ts';
 import QueryPage from './query-page.test-harness.svelte';

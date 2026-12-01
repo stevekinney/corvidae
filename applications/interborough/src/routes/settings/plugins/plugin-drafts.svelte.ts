@@ -11,7 +11,7 @@
  */
 import { SvelteMap } from 'svelte/reactivity';
 
-import type { PluginStanding, PluginsSnapshot } from '../../../lib/host-plugins.ts';
+import type { PluginStanding, PluginsSnapshot } from '~/src/lib/host-plugins.ts';
 
 /** One plugin's write: the switch a person changed. */
 export type PluginWrite = {

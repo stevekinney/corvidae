@@ -21,16 +21,16 @@
   import { RotateCw } from '@lucide/svelte';
   import { untrack } from 'svelte';
 
-  import { PLUGINS_COPY } from '../../../app/copy/plugins.ts';
-  import { showToast } from '../../../app/toast-host.svelte';
-  import ContributedConfigurationForm from '../../../lib/contributed-configuration-form.svelte';
+  import { PLUGINS_COPY } from '~/src/application/copy/plugins.ts';
+  import { showToast } from '~/src/application/toast-host.svelte';
+  import ContributedConfigurationForm from '~/src/lib/contributed-configuration-form.svelte';
   import {
     contributedFormHasFields,
     contributedFormSchema,
-  } from '../../../lib/contributed-configuration.ts';
-  import { HostPluginError, updatePlugin, type PluginStanding } from '../../../lib/host-plugins.ts';
-  import { phoneViewport } from '../../../lib/phone-viewport.svelte.ts';
-  import { queryKeys } from '../../../lib/query.ts';
+  } from '~/src/lib/contributed-configuration.ts';
+  import { HostPluginError, updatePlugin, type PluginStanding } from '~/src/lib/host-plugins.ts';
+  import { phoneViewport } from '~/src/lib/phone-viewport.svelte.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
   import {
     configurationChanges,
     configurationToSave,

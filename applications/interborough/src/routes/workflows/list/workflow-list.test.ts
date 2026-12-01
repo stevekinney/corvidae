@@ -5,8 +5,8 @@ import type { WorkflowSummary } from '@lostgradient/weft';
 import { QueryClient } from '@tanstack/svelte-query';
 import { fireEvent, render, waitFor } from '@testing-library/svelte';
 
-import { router } from '../../../lib/router.svelte.ts';
-import type { Principal } from '../../../lib/scopes.svelte.ts';
+import { router } from '~/src/lib/router.svelte.ts';
+import type { Principal } from '~/src/lib/scopes.svelte.ts';
 import WorkflowListHarness from './workflow-list.test-harness.svelte';
 import {
   parseJsonObject,

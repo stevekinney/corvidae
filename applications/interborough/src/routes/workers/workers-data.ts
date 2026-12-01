@@ -13,9 +13,9 @@
  * keys. Task detail reads its selected operation inside a reactive getter.
  *
  * The list queries follow the shell's ONE shared `FleetEventSource`
- * (`src/app/engine-status.svelte.ts`): its frames ask again for what they
+ * (`src/application/engine-status.svelte.ts`): its frames ask again for what they
  * change (`../../lib/live-source/cache-integration.ts`,
- * `../../app/task-event-queries.ts`), and a query polls every 30s (plan §5.3:
+ * `../../application/task-event-queries.ts`), and a query polls every 30s (plan §5.3:
  * "the default for low-churn surfaces … workers ~30s") only while that feed is
  * not live. A query that reads the feed's state is therefore made while a
  * component initializes (`useFleetEventsLive` reads context), like every
@@ -32,9 +32,9 @@ import {
   type QueryClient,
 } from '@tanstack/svelte-query';
 
-import { useFleetEventsLive } from '../../app/live-polling.svelte.ts';
-import { queryKeys } from '../../lib/query.ts';
-import type { RegistrySnapshotSource } from '../system/registry-view.ts';
+import { useFleetEventsLive } from '~/src/application/live-polling.svelte.ts';
+import { queryKeys } from '~/src/lib/query.ts';
+import type { RegistrySnapshotSource } from '~/src/routes/system/registry-view.ts';
 import {
   parseConformanceReport,
   parseConformanceTargets,
@@ -80,7 +80,7 @@ export function parseTaskLedgerDetail(value: unknown): TaskLedgerDetail {
 /** Reads exactly one authoritative durable ledger record. */
 export function taskLedgerDetailQuery(client: WorkersOperations, operationId: () => string) {
   // An attempt starting, failing, queueing or settling asks for the record again
-  // (`../../app/task-event-queries.ts`); the timer runs only while the fleet feed is not live.
+  // (`../../application/task-event-queries.ts`); the timer runs only while the fleet feed is not live.
   const fleetLive = useFleetEventsLive();
   return createQuery(() => {
     // Read here, not in the interval, which TanStack Query reads untracked.

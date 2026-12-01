@@ -24,10 +24,10 @@ import {
   heldByPluginMessages,
   REFUND_TITLE,
   tasksOf,
-} from '../../../fixtures/chat-states.ts';
-import { CHAT_COPY } from '../../app/copy/chat.ts';
-import { clockTime } from '../../lib/format/clock.ts';
-import type { ProvidersSnapshot } from '../../lib/host-providers.ts';
+} from '~/fixtures/chat-states.ts';
+import { CHAT_COPY } from '~/src/application/copy/chat.ts';
+import { clockTime } from '~/src/lib/format/clock.ts';
+import type { ProvidersSnapshot } from '~/src/lib/host-providers.ts';
 import Harness from './chat-page.test-harness.svelte';
 import Chats from './chats.svelte';
 import { AGENT, bureau, CONTEXT, landAt } from './pages.test-support.ts';
@@ -722,7 +722,7 @@ describe('a chat turn of only tool calls and how it ended (COR-2725)', () => {
   });
 
   test('says a refused Discard once, on the turn, in words that name no reply, and brings both controls back', async () => {
-    const { StubFault } = await import('../../lib/bureau-stub.test-support.ts');
+    const { StubFault } = await import('~/src/lib/bureau-stub.test-support.ts');
     serve(endedOnToolCallMessages(), {
       answers: {
         'bureau.tasks.list': stoppedRun('canceled'),

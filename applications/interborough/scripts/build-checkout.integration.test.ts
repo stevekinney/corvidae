@@ -8,8 +8,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { readBuildInfo, readSourceInfo, UNKNOWN_COMMIT } from '../src/host/build-info.ts';
-import { serveProblem } from '../src/host/supervisor.ts';
+import { readBuildInfo, readSourceInfo, UNKNOWN_COMMIT } from '~/src/host/build-info.ts';
+import { serveProblem } from '~/src/host/supervisor.ts';
 import { buildApplication, buildCheckoutApplication, PACKAGE_DIRECTORY } from './build.ts';
 
 const scratch = mkdtempSync(join(tmpdir(), 'build-checkout-'));

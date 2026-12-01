@@ -21,17 +21,19 @@
   import { Button, Callout, ErrorState, Link, PageHeader, Skeleton } from '@lostgradient/cinder';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 
-  import { usePageLabel } from '../../app/breadcrumbs.svelte.ts';
-  import { PLUGIN_PAGE_COPY, pluginSettingsPath } from '../../app/copy/plugin-pages.ts';
-  import NotFoundState from '../../app/not-found-state.svelte';
-  import { showToast } from '../../app/toast-host.svelte';
-  import { getPanels, loadPluginApp, pluginToolCaller } from '../../lib/host-panels.ts';
-  import { faultErrorStateAdvice } from '../../lib/faults.ts';
-  import { getPlugins } from '../../lib/host-plugins.ts';
-  import { findPluginPage } from '../../lib/plugin-pages.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { router } from '../../lib/router.svelte.ts';
-  import SecretDialog, { type SecretTarget } from '../settings/plugins/secret-dialog.svelte';
+  import { usePageLabel } from '~/src/application/breadcrumbs.svelte.ts';
+  import { PLUGIN_PAGE_COPY, pluginSettingsPath } from '~/src/application/copy/plugin-pages.ts';
+  import NotFoundState from '~/src/application/not-found-state.svelte';
+  import { showToast } from '~/src/application/toast-host.svelte';
+  import { getPanels, loadPluginApp, pluginToolCaller } from '~/src/lib/host-panels.ts';
+  import { faultErrorStateAdvice } from '~/src/lib/faults.ts';
+  import { getPlugins } from '~/src/lib/host-plugins.ts';
+  import { findPluginPage } from '~/src/lib/plugin-pages.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
+  import SecretDialog, {
+    type SecretTarget,
+  } from '~/src/routes/settings/plugins/secret-dialog.svelte';
 
   const plugin = $derived(router.current.params['plugin'] ?? '');
   const path = $derived(router.current.params['*'] ?? '');
@@ -63,7 +65,7 @@
   const settingsPath = $derived(pluginSettingsPath(plugin));
 
   // The page the host serves for the panel, which the view frame's probe reads under this key
-  // (`app/view-probes.ts`) and this page only watches: the probe is the key's one reader. A second
+  // (`application/view-probes.ts`) and this page only watches: the probe is the key's one reader. A second
   // reader here would race it. The page mounts while the probe is still reading the panels, so a
   // reader here fetches first, and when it fails the probe then reads the failed page again and
   // succeeds, taking the "Couldn’t open" state away without anyone asking. "Try again" asks through

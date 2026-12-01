@@ -1,7 +1,7 @@
 /** Tests for the pure mapping behind the remote-activity panel (COR-274). */
 import { describe, expect, test } from 'bun:test';
 
-import type { TaskLedgerDetail } from '../../workers/worker-catalog-types.ts';
+import type { TaskLedgerDetail } from '~/src/routes/workers/worker-catalog-types.ts';
 import { REMOTE_TASK_STATE_LABELS, remoteTaskFields, remoteTaskState } from './remote-task-view.ts';
 
 const NOW = 1_700_000_000_000;

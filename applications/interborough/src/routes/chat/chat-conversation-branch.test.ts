@@ -7,10 +7,10 @@ import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 import { tick } from 'svelte';
 
-import { CHAT_COPY } from '../../app/copy/chat.ts';
-import { StubFault } from '../../lib/bureau-stub.test-support.ts';
-import { createQueryClient, queryKeys } from '../../lib/query.ts';
-import { router } from '../../lib/router.svelte.ts';
+import { CHAT_COPY } from '~/src/application/copy/chat.ts';
+import { StubFault } from '~/src/lib/bureau-stub.test-support.ts';
+import { createQueryClient, queryKeys } from '~/src/lib/query.ts';
+import { router } from '~/src/lib/router.svelte.ts';
 import ChatConversation from './chat-conversation.svelte';
 import { chooseOption, listboxTrigger, shownLabel } from './listbox.test-support.ts';
 import { AGENT, bureau, CONTEXT, landAt } from './pages.test-support.ts';

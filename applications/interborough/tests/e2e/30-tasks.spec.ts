@@ -10,8 +10,8 @@
 import type { BrowserContext, Page } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { TASK_COPY } from '../../src/app/copy/tasks.ts';
-import { taskCursorKey } from '../../src/routes/workflows/runs/task-follower.svelte.ts';
+import { TASK_COPY } from '~/src/application/copy/tasks.ts';
+import { taskCursorKey } from '~/src/routes/workflows/runs/task-follower.svelte.ts';
 import { assertedWidths } from './asserted-widths.ts';
 import { expectWaiting, newThreadId, releaseBarrier, runToEnd, startRun } from './chat-support.ts';
 import { expect, goOffline, loggedFailedResponse, test, type PageErrorLog } from './fixtures.ts';

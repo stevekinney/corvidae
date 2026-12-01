@@ -294,6 +294,14 @@ export function resolveSpecifier(
   workspaces: readonly WorkspaceDescription[],
 ): string | null {
   const bare = specifier.replace(/[?#].*$/, '');
+  if (bare.startsWith('~/')) {
+    // The workspace-root alias in the workspace's own tsconfig `paths` (`~/*` is the workspace).
+    const owner = workspaces
+      .filter(({ directory }) => directory !== '' && from.startsWith(`${directory}/`))
+      .sort((left, right) => right.directory.length - left.directory.length)[0];
+    if (owner === undefined) return null;
+    return resolveFile(posix.normalize(posix.join(owner.directory, bare.slice(2))), paths);
+  }
   if (bare.startsWith('.')) {
     return resolveFile(posix.normalize(posix.join(dirname(from), bare)), paths);
   }

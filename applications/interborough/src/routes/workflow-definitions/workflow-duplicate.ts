@@ -6,13 +6,13 @@
  * own page. Its identifier is the original's with `-copy` after it, then `-copy-2` and on while
  * the Bureau answers that one is taken, cut to the Bureau's 64 characters.
  */
-import { WORKFLOW_COPY } from '../../app/copy/workflows.ts';
+import { WORKFLOW_COPY } from '~/src/application/copy/workflows.ts';
 import {
   createWorkflowFile,
   isIdentifierTaken,
   updateDefinitionFromText,
   type WorkflowWriteResult,
-} from '../../lib/workflow-files.ts';
+} from '~/src/lib/workflow-files.ts';
 
 /** The longest identifier the Bureau takes. */
 const IDENTIFIER_MAXIMUM_LENGTH = 64;

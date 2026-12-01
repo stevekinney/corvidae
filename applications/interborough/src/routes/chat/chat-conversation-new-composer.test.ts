@@ -8,9 +8,9 @@ import { stubPrototypeMethod } from '@lostgradient/testing';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 
-import { CHAT_COPY } from '../../app/copy/chat.ts';
-import type { ProvidersSnapshot } from '../../lib/host-providers.ts';
-import { createQueryClient } from '../../lib/query.ts';
+import { CHAT_COPY } from '~/src/application/copy/chat.ts';
+import type { ProvidersSnapshot } from '~/src/lib/host-providers.ts';
+import { createQueryClient } from '~/src/lib/query.ts';
 import ChatConversation from './chat-conversation.svelte';
 import { chooseOption, optionDescriptions, optionLabels } from './listbox.test-support.ts';
 import { AGENT, bureau, CONTEXT, landAt } from './pages.test-support.ts';

@@ -7,13 +7,13 @@ import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 
-import { taskFixture } from '../../lib/bureau-fixtures.test-support.ts';
+import { taskFixture } from '~/src/lib/bureau-fixtures.test-support.ts';
 import {
   emptyBureauWorld,
   installBureauWorld,
   type BureauWorldStub,
-} from '../../lib/bureau-world.test-support.ts';
-import { router } from '../../lib/router.svelte.ts';
+} from '~/src/lib/bureau-world.test-support.ts';
+import { router } from '~/src/lib/router.svelte.ts';
 import QueryPage from './query-page.test-harness.svelte';
 import SessionTasks from './session-tasks.svelte';
 

@@ -29,7 +29,7 @@ import {
   designReviewCaptureDirectory,
   designReviewColorScheme,
   viewportWitnessesJson,
-} from '../../scripts/environment-configuration.ts';
+} from '~/scripts/environment-configuration.ts';
 import {
   E2E_FIRST_RUN_PORT,
   E2E_PLUGIN_PAGES_PORT,
@@ -133,7 +133,7 @@ const MAXIMUM_FULL_HEIGHT = 8000;
 
 /** What a capture shows: the route, the state its frame is in, and the tab that is open, if any. */
 export interface DesignReviewCapture {
-  /** The route pattern from `src/app/routes.ts`, or a variant name such as `/runs (start picker)`. */
+  /** The route pattern from `src/application/routes.ts`, or a variant name such as `/runs (start picker)`. */
   readonly route: string;
   /** The frame's state: `ready`, `loading`, `empty`, `error`, `forbidden`, or a named case. */
   readonly state: string;

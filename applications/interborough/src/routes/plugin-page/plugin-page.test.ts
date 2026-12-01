@@ -20,18 +20,18 @@ import {
   test,
 } from 'bun:test';
 
-import { breadcrumbTrail } from '../../app/breadcrumbs.svelte.ts';
-import { PLUGIN_PAGE_COPY } from '../../app/copy/plugin-pages.ts';
-import RouteOutletHarness from '../../app/shell/route-outlet.test-harness.svelte';
+import { breadcrumbTrail } from '~/src/application/breadcrumbs.svelte.ts';
+import { PLUGIN_PAGE_COPY } from '~/src/application/copy/plugin-pages.ts';
+import RouteOutletHarness from '~/src/application/shell/route-outlet.test-harness.svelte';
 import {
   emptyBureauWorld,
   installBureauWorld,
   type BureauWorldStub,
-} from '../../lib/bureau-world.test-support.ts';
-import { queryKeys } from '../../lib/query.ts';
-import { router } from '../../lib/router.svelte.ts';
-import { AUTHORIZATION_SCOPES, type AuthorizationScope } from '../../lib/scopes.svelte.ts';
-import { landAt } from '../chat/pages.test-support.ts';
+} from '~/src/lib/bureau-world.test-support.ts';
+import { queryKeys } from '~/src/lib/query.ts';
+import { router } from '~/src/lib/router.svelte.ts';
+import { AUTHORIZATION_SCOPES, type AuthorizationScope } from '~/src/lib/scopes.svelte.ts';
+import { landAt } from '~/src/routes/chat/pages.test-support.ts';
 
 type FrameMessage = { jsonrpc?: string; id?: number; method?: string; result?: unknown } & Record<
   string,

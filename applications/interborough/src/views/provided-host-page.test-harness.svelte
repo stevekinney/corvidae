@@ -8,12 +8,12 @@
   import { QueryClientProvider } from '@tanstack/svelte-query';
   import { onDestroy, untrack, type Component } from 'svelte';
 
-  import { provideFleetEventSource } from '../app/engine-status.svelte.ts';
-  import { provideToastHost } from '../app/toast-host.svelte';
-  import { provideClient } from '../lib/client.ts';
-  import { FleetEventSource } from '../lib/live-source/index.ts';
-  import { createQueryClient } from '../lib/query.ts';
-  import { providePrincipalStore, type AuthorizationScope } from '../lib/scopes.svelte.ts';
+  import { provideFleetEventSource } from '~/src/application/engine-status.svelte.ts';
+  import { provideToastHost } from '~/src/application/toast-host.svelte';
+  import { provideClient } from '~/src/lib/client.ts';
+  import { FleetEventSource } from '~/src/lib/live-source/index.ts';
+  import { createQueryClient } from '~/src/lib/query.ts';
+  import { providePrincipalStore, type AuthorizationScope } from '~/src/lib/scopes.svelte.ts';
 
   interface ProvidedHostPageProps {
     client: HttpClient;

@@ -31,14 +31,14 @@
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { untrack } from 'svelte';
 
-  import { EMBEDDER_COPY } from '../../app/copy/embedder.ts';
-  import { SETTINGS_COPY } from '../../app/copy/settings.ts';
+  import { EMBEDDER_COPY } from '~/src/application/copy/embedder.ts';
+  import { SETTINGS_COPY } from '~/src/application/copy/settings.ts';
   import {
     cancelEmbeddingSwitch,
     embeddingFaultOf,
     getEmbeddingStatus,
     type EmbeddingStatus,
-  } from '../../lib/bureau-embedding.ts';
+  } from '~/src/lib/bureau-embedding.ts';
   import {
     getSettings,
     settingsFaultOf,
@@ -46,12 +46,12 @@
     type SchemaNode,
     type SettingKeyState,
     type SettingsSnapshot,
-  } from '../../lib/bureau-settings.ts';
-  import { getHostSession } from '../../lib/host-session.ts';
-  import { getPlugins } from '../../lib/host-plugins.ts';
-  import { phoneViewport } from '../../lib/phone-viewport.svelte.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { router } from '../../lib/router.svelte.ts';
+  } from '~/src/lib/bureau-settings.ts';
+  import { getHostSession } from '~/src/lib/host-session.ts';
+  import { getPlugins } from '~/src/lib/host-plugins.ts';
+  import { phoneViewport } from '~/src/lib/phone-viewport.svelte.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
   import {
     embedderName,
     embedderOptions,

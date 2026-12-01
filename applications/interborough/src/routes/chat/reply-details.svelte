@@ -11,11 +11,11 @@
   import { ChevronDown } from '@lucide/svelte';
   import { createQuery } from '@tanstack/svelte-query';
 
-  import { CHAT_COPY } from '../../app/copy/chat.ts';
-  import { COST_COPY } from '../../app/copy/cost.ts';
-  import { inspectTaskStep } from '../../lib/bureau-tasks.ts';
-  import { faultErrorStateAdvice } from '../../lib/faults.ts';
-  import { queryKeys } from '../../lib/query.ts';
+  import { CHAT_COPY } from '~/src/application/copy/chat.ts';
+  import { COST_COPY } from '~/src/application/copy/cost.ts';
+  import { inspectTaskStep } from '~/src/lib/bureau-tasks.ts';
+  import { faultErrorStateAdvice } from '~/src/lib/faults.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
   import { isEmptyDetails, replyDetailsOf } from './reply-details.ts';
   import type { RunUsage } from './run-wiring.ts';
 

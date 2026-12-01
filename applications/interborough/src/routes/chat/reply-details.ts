@@ -7,9 +7,9 @@
  * model's name is on the reply's own line, from the model the Bureau recorded on its row
  * (`reply-model.ts`).
  */
-import { CHAT_COPY } from '../../app/copy/chat.ts';
-import type { TaskStep } from '../../lib/bureau-tasks.ts';
-import { formatCost } from '../../lib/format/cost.ts';
+import { CHAT_COPY } from '~/src/application/copy/chat.ts';
+import type { TaskStep } from '~/src/lib/bureau-tasks.ts';
+import { formatCost } from '~/src/lib/format/cost.ts';
 import { formatTokens } from './context-window.ts';
 import type { RunUsage } from './run-wiring.ts';
 

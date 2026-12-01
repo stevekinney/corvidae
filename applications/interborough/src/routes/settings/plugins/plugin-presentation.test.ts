@@ -1,8 +1,8 @@
 /** What Settings › Plugins says about a plugin, from what the host reports. */
 import { describe, expect, test } from 'bun:test';
 
-import { PLUGINS_COPY } from '../../../app/copy/plugins.ts';
-import type { PluginStanding } from '../../../lib/host-plugins.ts';
+import { PLUGINS_COPY } from '~/src/application/copy/plugins.ts';
+import type { PluginStanding } from '~/src/lib/host-plugins.ts';
 import {
   contributionGroups,
   disableImpacts,

@@ -6,8 +6,8 @@
 import type { StatusDotWord } from '@lostgradient/cinder';
 import { HttpClientError } from '@lostgradient/weft/client';
 
-import { agentLabel } from '../../lib/agent-label.ts';
-import { agentPath } from '../../lib/agent-paths.ts';
+import { agentLabel } from '~/src/lib/agent-label.ts';
+import { agentPath } from '~/src/lib/agent-paths.ts';
 import {
   HOOK_SCOPE_KINDS,
   type Hook,
@@ -18,12 +18,12 @@ import {
   type HookScope,
   type HookScopeKind,
   type ListedHook,
-} from '../../lib/bureau-hooks.ts';
-import { isNetworkFailure } from '../../lib/faults.ts';
-import { scheduleDetailPath, workflowDetailPath } from '../../lib/router.svelte.ts';
-import type { StatusWord } from '../../lib/status.ts';
-import { activityTime } from '../health/health-times.ts';
-import { humanizeName } from '../settings/plugins/plugin-presentation.ts';
+} from '~/src/lib/bureau-hooks.ts';
+import { isNetworkFailure } from '~/src/lib/faults.ts';
+import { scheduleDetailPath, workflowDetailPath } from '~/src/lib/router.svelte.ts';
+import type { StatusWord } from '~/src/lib/status.ts';
+import { activityTime } from '~/src/routes/health/health-times.ts';
+import { humanizeName } from '~/src/routes/settings/plugins/plugin-presentation.ts';
 import { HOOKS_COPY } from './hook-copy.ts';
 
 const COPY = HOOKS_COPY.editor;

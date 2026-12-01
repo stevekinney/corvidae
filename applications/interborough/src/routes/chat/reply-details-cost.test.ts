@@ -6,9 +6,9 @@
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import { CHAT_COPY } from '../../app/copy/chat.ts';
-import { COST_COPY } from '../../app/copy/cost.ts';
-import { createQueryClient } from '../../lib/query.ts';
+import { CHAT_COPY } from '~/src/application/copy/chat.ts';
+import { COST_COPY } from '~/src/application/copy/cost.ts';
+import { createQueryClient } from '~/src/lib/query.ts';
 import { bureau } from './pages.test-support.ts';
 import QueryPage from './query-page.test-harness.svelte';
 import ReplyDetails from './reply-details.svelte';

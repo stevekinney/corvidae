@@ -12,7 +12,7 @@
  */
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 
-import type { SettingsSnapshot } from '../../lib/bureau-settings.ts';
+import type { SettingsSnapshot } from '~/src/lib/bureau-settings.ts';
 import { holdsForm, holdsJson, type Control } from './settings-controls.ts';
 
 function isRecord(value: unknown): value is Record<string, unknown> {

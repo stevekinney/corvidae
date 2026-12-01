@@ -22,9 +22,9 @@
   import { Button, StackedListItem, StatusDot, Tooltip } from '@lostgradient/cinder';
   import { Brain, MessageSquarePlus, Pencil } from '@lucide/svelte';
 
-  import { AGENTS_COPY } from '../../app/copy/agents.ts';
-  import { agentEditPath, agentMemoryPath, agentPath } from '../../lib/agent-paths.ts';
-  import { router } from '../../lib/router.svelte.ts';
+  import { AGENTS_COPY } from '~/src/application/copy/agents.ts';
+  import { agentEditPath, agentMemoryPath, agentPath } from '~/src/lib/agent-paths.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
   import { rowStatus, type AgentRow } from './agent-list-model.ts';
   import { chatCountText, newChatPath } from './agent-presentation.ts';
 

@@ -7,13 +7,13 @@ import { cleanup, render, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 import { tick } from 'svelte';
 
-import { CHAT_COPY } from '../../app/copy/chat.ts';
+import { CHAT_COPY } from '~/src/application/copy/chat.ts';
 import {
   installBureauStub,
   StubFault,
   type BureauStub,
-} from '../../lib/bureau-stub.test-support.ts';
-import { createQueryClient, queryKeys } from '../../lib/query.ts';
+} from '~/src/lib/bureau-stub.test-support.ts';
+import { createQueryClient, queryKeys } from '~/src/lib/query.ts';
 import {
   chooseOption,
   listboxTrigger,

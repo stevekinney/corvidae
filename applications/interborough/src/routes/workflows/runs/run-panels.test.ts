@@ -19,16 +19,16 @@ import {
   test,
 } from 'bun:test';
 
-import { RUN_DETAIL_COPY } from '../../../app/copy/runs.ts';
-import RouteOutletHarness from '../../../app/shell/route-outlet.test-harness.svelte';
-import { taskFixture } from '../../../lib/bureau-fixtures.test-support.ts';
+import { RUN_DETAIL_COPY } from '~/src/application/copy/runs.ts';
+import RouteOutletHarness from '~/src/application/shell/route-outlet.test-harness.svelte';
+import { taskFixture } from '~/src/lib/bureau-fixtures.test-support.ts';
 import {
   emptyBureauWorld,
   installBureauWorld,
   type BureauWorldStub,
-} from '../../../lib/bureau-world.test-support.ts';
-import { AUTHORIZATION_SCOPES } from '../../../lib/scopes.svelte.ts';
-import { landAt } from '../../chat/pages.test-support.ts';
+} from '~/src/lib/bureau-world.test-support.ts';
+import { AUTHORIZATION_SCOPES } from '~/src/lib/scopes.svelte.ts';
+import { landAt } from '~/src/routes/chat/pages.test-support.ts';
 import { panelHasSomethingToSay } from './run-panel-scope.ts';
 import RunPanelsHarness from './run-panels.test-harness.svelte';
 

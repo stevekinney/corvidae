@@ -559,7 +559,7 @@
         "scripts/build-native-documents.ts!",
         "scripts/build.ts!",
         "scripts/startup-process-control.ts",
-        "src/app/native-document.svelte!",
+        "src/application/native-document.svelte!",
         "src/private-routes/**/+layout.server.ts!",
         "src/private-routes/**/+layout.svelte!",
         "src/private-routes/**/+page.svelte!",

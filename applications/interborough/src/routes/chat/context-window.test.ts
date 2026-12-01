@@ -4,7 +4,7 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import type { ContextWindow } from '../../lib/bureau-client.ts';
+import type { ContextWindow } from '~/src/lib/bureau-client.ts';
 import { formatCompactTokens, formatTokens, windowUse } from './context-window.ts';
 
 function report(used: number, max: number | null): ContextWindow {

@@ -5,7 +5,7 @@
  * a memory (with its Undo toast), what forgetting answers in each of the deletion's states,
  * correcting in place (the original is kept in the history), and the governance actions (share,
  * hold, quarantine, export). The tab words its own first load and its failure in its body
- * (`agent-tab-state.svelte`); the Agents view's frame owns not-found (`app/view-frame.test.ts`).
+ * (`agent-tab-state.svelte`); the Agents view's frame owns not-found (`application/view-frame.test.ts`).
  * The real server is exercised in the Playwright suite. Row 45r forgets at once with an Undo toast,
  * and the forget is sent only once the toast closes (COR-2429), because the Bureau has no way to
  * bring a forgotten memory back.
@@ -15,18 +15,18 @@ import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/sv
 import { afterEach, describe, expect, jest, mock, test } from 'bun:test';
 import { flushSync, tick } from 'svelte';
 
-import { AGENT_PAGE_COPY } from '../../app/copy/agents.ts';
-import { MEMORY_COPY } from '../../app/copy/memory.ts';
-import { RETRY_LABEL } from '../../app/copy/views.ts';
-import { dismissToast } from '../../app/toast-host.svelte';
+import { AGENT_PAGE_COPY } from '~/src/application/copy/agents.ts';
+import { MEMORY_COPY } from '~/src/application/copy/memory.ts';
+import { RETRY_LABEL } from '~/src/application/copy/views.ts';
+import { dismissToast } from '~/src/application/toast-host.svelte';
 import {
   installBureauStub,
   StubFault,
   type BureauHandler,
   type BureauStub,
-} from '../../lib/bureau-stub.test-support.ts';
-import { router } from '../../lib/router.svelte.ts';
-import { AGENT, CONTEXT, landAt } from '../chat/pages.test-support.ts';
+} from '~/src/lib/bureau-stub.test-support.ts';
+import { router } from '~/src/lib/router.svelte.ts';
+import { AGENT, CONTEXT, landAt } from '~/src/routes/chat/pages.test-support.ts';
 import AgentDetail from './agent-detail.svelte';
 import FramedMemory from './agent-memory-frame.test-harness.svelte';
 import MemoryToasts from './agent-memory-toasts.test-harness.svelte';

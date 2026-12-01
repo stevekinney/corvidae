@@ -7,12 +7,15 @@
 
   import { QueryClientProvider } from '@tanstack/svelte-query';
 
-  import { provideConnection, type ConnectionMonitor } from '../../app/connection.svelte.ts';
-  import { subscribeBureauInvalidation } from '../../app/bureau-event-queries.ts';
-  import { provideBureauEventSource } from '../../app/live-polling.svelte.ts';
-  import type { BureauEventSource } from '../../lib/live-source/bureau-event-source.svelte.ts';
-  import { createQueryClient } from '../../lib/query.ts';
-  import { providePrincipalStore, type Principal } from '../../lib/scopes.svelte.ts';
+  import {
+    provideConnection,
+    type ConnectionMonitor,
+  } from '~/src/application/connection.svelte.ts';
+  import { subscribeBureauInvalidation } from '~/src/application/bureau-event-queries.ts';
+  import { provideBureauEventSource } from '~/src/application/live-polling.svelte.ts';
+  import type { BureauEventSource } from '~/src/lib/live-source/bureau-event-source.svelte.ts';
+  import { createQueryClient } from '~/src/lib/query.ts';
+  import { providePrincipalStore, type Principal } from '~/src/lib/scopes.svelte.ts';
   import type { QueryClient } from '@tanstack/svelte-query';
 
   interface QueryPageProps {

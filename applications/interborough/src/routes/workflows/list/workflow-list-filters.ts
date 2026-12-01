@@ -6,7 +6,7 @@
  */
 import type { WorkflowStatus } from '@lostgradient/weft';
 
-import type { TimeRange } from '../../../lib/filters.ts';
+import type { TimeRange } from '~/src/lib/filters.ts';
 
 /** Toggles one status in/out of the current multi-select set, returning a new array (never mutates). */
 export function toggleWorkflowStatus(

@@ -9,17 +9,17 @@ import { afterEach, beforeEach, describe, expect, jest, spyOn, test } from 'bun:
 import { Window } from 'happy-dom';
 
 import { quietFor } from '@lostgradient/testing/wait-until';
-import { CHAT_COPY } from '../../app/copy/chat.ts';
-import { toolApprovalFixture } from '../../lib/bureau-fixtures.test-support.ts';
-import { readyAgent, StubFault } from '../../lib/bureau-stub.test-support.ts';
-import { settle, until } from '../../lib/fake-timers.test-support.ts';
-import { BureauEventSource } from '../../lib/live-source/bureau-event-source.svelte.ts';
+import { CHAT_COPY } from '~/src/application/copy/chat.ts';
+import { toolApprovalFixture } from '~/src/lib/bureau-fixtures.test-support.ts';
+import { readyAgent, StubFault } from '~/src/lib/bureau-stub.test-support.ts';
+import { settle, until } from '~/src/lib/fake-timers.test-support.ts';
+import { BureauEventSource } from '~/src/lib/live-source/bureau-event-source.svelte.ts';
 import {
   envelopeChunk,
   EventStreamHub,
   REPLAY_COMPLETE_CHUNK,
-} from '../../lib/live-source/event-stream-hub.test-support.ts';
-import { router } from '../../lib/router.svelte.ts';
+} from '~/src/lib/live-source/event-stream-hub.test-support.ts';
+import { router } from '~/src/lib/router.svelte.ts';
 import ChatConversation from './chat-conversation.svelte';
 import { chooseOption, optionLabels } from './listbox.test-support.ts';
 import { handOffFirstMessage, takeFirstMessage } from './new-chat-handoff.ts';

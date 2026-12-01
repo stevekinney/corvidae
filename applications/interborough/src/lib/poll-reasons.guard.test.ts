@@ -138,7 +138,7 @@ describe('the poll-reason guard', () => {
   test('reads the source it is meant to guard', () => {
     const files = sourceFiles(SOURCE_ROOT).map((path) => relative(SOURCE_ROOT, path));
     expect(files).toContain('routes/workers/workers-data.ts');
-    expect(files).toContain('app/view-frame.svelte');
+    expect(files).toContain('application/view-frame.svelte');
     expect(files.some((file) => TEST_FILE.test(file))).toBe(false);
   });
 });

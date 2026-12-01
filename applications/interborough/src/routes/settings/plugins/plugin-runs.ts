@@ -10,10 +10,10 @@
  */
 import type { QueryClient } from '@tanstack/svelte-query';
 
-import { getContext } from '../../../lib/bureau-client.ts';
-import { listInFlightTasks, type TaskView } from '../../../lib/bureau-tasks.ts';
-import type { PluginStanding } from '../../../lib/host-plugins.ts';
-import { queryKeys } from '../../../lib/query.ts';
+import { getContext } from '~/src/lib/bureau-client.ts';
+import { listInFlightTasks, type TaskView } from '~/src/lib/bureau-tasks.ts';
+import type { PluginStanding } from '~/src/lib/host-plugins.ts';
+import { queryKeys } from '~/src/lib/query.ts';
 import { identifierOf, NAMED_RUNS, NO_RUNS, type InFlightRuns } from './plugin-presentation.ts';
 
 /** The agents the plugin adds, by the identifier a run names them by. */

@@ -11,17 +11,17 @@ import { focusManager } from '@tanstack/svelte-query';
 import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/svelte';
 import { afterEach, describe, expect, jest, test } from 'bun:test';
 
-import { EMBEDDER_COPY } from '../../app/copy/embedder.ts';
-import { PLUGINS_COPY } from '../../app/copy/plugins.ts';
-import { SETTINGS_COPY } from '../../app/copy/settings.ts';
-import RouteOutletHarness from '../../app/shell/route-outlet.test-harness.svelte';
-import { API_SCOPES } from '../../lib/api-scopes.ts';
-import type { EmbeddingStatus } from '../../lib/bureau-embedding.ts';
-import { StubFault, type BureauStub } from '../../lib/bureau-stub.test-support.ts';
-import { settle, until } from '../../lib/fake-timers.test-support.ts';
-import { installFetchImplementation } from '../../lib/live-source/fetch.test-support.ts';
-import { AUTHORIZATION_SCOPES } from '../../lib/scopes.svelte.ts';
-import { landAt } from '../chat/pages.test-support.ts';
+import { EMBEDDER_COPY } from '~/src/application/copy/embedder.ts';
+import { PLUGINS_COPY } from '~/src/application/copy/plugins.ts';
+import { SETTINGS_COPY } from '~/src/application/copy/settings.ts';
+import RouteOutletHarness from '~/src/application/shell/route-outlet.test-harness.svelte';
+import { API_SCOPES } from '~/src/lib/api-scopes.ts';
+import type { EmbeddingStatus } from '~/src/lib/bureau-embedding.ts';
+import { StubFault, type BureauStub } from '~/src/lib/bureau-stub.test-support.ts';
+import { settle, until } from '~/src/lib/fake-timers.test-support.ts';
+import { installFetchImplementation } from '~/src/lib/live-source/fetch.test-support.ts';
+import { AUTHORIZATION_SCOPES } from '~/src/lib/scopes.svelte.ts';
+import { landAt } from '~/src/routes/chat/pages.test-support.ts';
 import {
   contribution,
   installFakePluginHost,

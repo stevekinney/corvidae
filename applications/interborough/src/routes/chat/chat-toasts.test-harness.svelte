@@ -5,7 +5,7 @@
    */
   import type { ComponentProps } from 'svelte';
 
-  import ToastHost from '../../app/toast-host.svelte';
+  import ToastHost from '~/src/application/toast-host.svelte';
   import QueryPage from './query-page.test-harness.svelte';
 
   let props: ComponentProps<typeof QueryPage> = $props();

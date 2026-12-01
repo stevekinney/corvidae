@@ -9,15 +9,15 @@ import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/sv
 import { afterEach, describe, expect, jest, test } from 'bun:test';
 import { flushSync } from 'svelte';
 
-import { ConnectionMonitor } from '../../app/connection.svelte.ts';
-import { GOALS_COPY } from '../../app/copy/goals.ts';
-import { RETRY_LABEL } from '../../app/copy/views.ts';
-import { goalAttemptFixture, goalFixture } from '../../lib/bureau-fixtures.test-support.ts';
-import type { Goal } from '../../lib/bureau-goals.ts';
-import { installBureauStub, type BureauStub } from '../../lib/bureau-stub.test-support.ts';
-import { installFetchImplementation } from '../../lib/live-source/fetch.test-support.ts';
-import { landAt } from '../chat/pages.test-support.ts';
-import QueryPage from '../chat/query-page.test-harness.svelte';
+import { ConnectionMonitor } from '~/src/application/connection.svelte.ts';
+import { GOALS_COPY } from '~/src/application/copy/goals.ts';
+import { RETRY_LABEL } from '~/src/application/copy/views.ts';
+import { goalAttemptFixture, goalFixture } from '~/src/lib/bureau-fixtures.test-support.ts';
+import type { Goal } from '~/src/lib/bureau-goals.ts';
+import { installBureauStub, type BureauStub } from '~/src/lib/bureau-stub.test-support.ts';
+import { installFetchImplementation } from '~/src/lib/live-source/fetch.test-support.ts';
+import { landAt } from '~/src/routes/chat/pages.test-support.ts';
+import QueryPage from '~/src/routes/chat/query-page.test-harness.svelte';
 import GoalDetail from './goal-detail.svelte';
 
 const copy = GOALS_COPY.detail;

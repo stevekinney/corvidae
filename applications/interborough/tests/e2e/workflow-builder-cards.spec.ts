@@ -15,8 +15,8 @@
 import type { Page, Route } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { designReviewCaptureDirectory } from '../../scripts/environment-configuration.ts';
-import { WORKFLOW_COPY } from '../../src/app/copy/workflows.ts';
+import { designReviewCaptureDirectory } from '~/scripts/environment-configuration.ts';
+import { WORKFLOW_COPY } from '~/src/application/copy/workflows.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { expect, loggedFailedResponse, test } from './fixtures.ts';
 import { jsonEditor, replaceJsonEditorText } from './json-editor-support.ts';

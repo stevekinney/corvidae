@@ -6,8 +6,8 @@
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import { CHAT_COPY } from '../../app/copy/chat.ts';
-import type { ContextWindow } from '../../lib/bureau-client.ts';
+import { CHAT_COPY } from '~/src/application/copy/chat.ts';
+import type { ContextWindow } from '~/src/lib/bureau-client.ts';
 import ContextMeter from './context-meter.svelte';
 
 afterEach(cleanup);

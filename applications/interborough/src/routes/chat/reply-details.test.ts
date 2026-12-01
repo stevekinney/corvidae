@@ -4,7 +4,7 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import type { TaskStep } from '../../lib/bureau-tasks.ts';
+import type { TaskStep } from '~/src/lib/bureau-tasks.ts';
 import { isEmptyDetails, replyDetailsOf, replyStepOf, usageEntries } from './reply-details.ts';
 
 const STEP: TaskStep = {

@@ -5,9 +5,9 @@
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { Window } from 'happy-dom';
 
-import { StubFault } from '../../lib/bureau-stub.test-support.ts';
-import { installFetchImplementation } from '../../lib/live-source/fetch.test-support.ts';
-import { router } from '../../lib/router.svelte.ts';
+import { StubFault } from '~/src/lib/bureau-stub.test-support.ts';
+import { installFetchImplementation } from '~/src/lib/live-source/fetch.test-support.ts';
+import { router } from '~/src/lib/router.svelte.ts';
 
 export const CONTEXT = {
   id: 'session-1',

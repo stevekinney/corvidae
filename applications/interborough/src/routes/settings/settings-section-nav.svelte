@@ -8,8 +8,8 @@
   import { Select, SideNavigation } from '@lostgradient/cinder';
   import { MediaQuery } from 'svelte/reactivity';
 
-  import { SETTINGS_COPY, SETTINGS_SECTION_COPY } from '../../app/copy/settings.ts';
-  import { router } from '../../lib/router.svelte.ts';
+  import { SETTINGS_COPY, SETTINGS_SECTION_COPY } from '~/src/application/copy/settings.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
   import { SETTINGS_SECTIONS } from './settings-sections.ts';
 
   /** Whether the column fits beside the content: 640px and wider. */

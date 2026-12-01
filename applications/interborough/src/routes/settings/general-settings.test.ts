@@ -13,10 +13,10 @@ import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/sv
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 
-import { COST_COPY } from '../../app/copy/cost.ts';
-import { SETTINGS_COPY } from '../../app/copy/settings.ts';
-import { KeyboardPreferences } from '../../app/keyboard-preferences.svelte.ts';
-import RouteOutletHarness from '../../app/shell/route-outlet.test-harness.svelte';
+import { COST_COPY } from '~/src/application/copy/cost.ts';
+import { SETTINGS_COPY } from '~/src/application/copy/settings.ts';
+import { KeyboardPreferences } from '~/src/application/keyboard-preferences.svelte.ts';
+import RouteOutletHarness from '~/src/application/shell/route-outlet.test-harness.svelte';
 import {
   STUB_REMOTE_AGENT_DIRECTORY,
   STUB_REMOTE_CONFIGURATION_FILE,
@@ -24,14 +24,14 @@ import {
   STUB_REMOTE_WORKFLOW_DIRECTORY,
   StubFault,
   type BureauStub,
-} from '../../lib/bureau-stub.test-support.ts';
-import { AUTHORIZATION_SCOPES } from '../../lib/scopes.svelte.ts';
+} from '~/src/lib/bureau-stub.test-support.ts';
+import { AUTHORIZATION_SCOPES } from '~/src/lib/scopes.svelte.ts';
 import {
   forbiddenVisibleText,
   PATH_ALLOWED_SELECTOR,
   visibleTextOutsideCopyControls,
-} from '../../lib/visible-text-rules.ts';
-import { landAt } from '../chat/pages.test-support.ts';
+} from '~/src/lib/visible-text-rules.ts';
+import { landAt } from '~/src/routes/chat/pages.test-support.ts';
 import {
   installSettingsBureau,
   PUBLISHED_SCHEMA,

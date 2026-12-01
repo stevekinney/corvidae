@@ -7,8 +7,8 @@
 import { cleanup, render } from '@testing-library/svelte';
 import { afterEach, describe, expect, jest, test } from 'bun:test';
 
-import { taskFixture, toolApprovalFixture } from '../../lib/bureau-fixtures.test-support.ts';
-import { settle, until } from '../../lib/fake-timers.test-support.ts';
+import { taskFixture, toolApprovalFixture } from '~/src/lib/bureau-fixtures.test-support.ts';
+import { settle, until } from '~/src/lib/fake-timers.test-support.ts';
 import ChatConversation from './chat-conversation.svelte';
 import { bureau, CONTEXT, landAt } from './pages.test-support.ts';
 import QueryPage from './query-page.test-harness.svelte';

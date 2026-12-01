@@ -11,23 +11,23 @@ import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 import { flushSync } from 'svelte';
 
-import { CHECKS_COPY } from '../../app/copy/checks.ts';
-import { TASK_COPY } from '../../app/copy/tasks.ts';
-import { VIEW_COPY } from '../../app/copy/view-pages.ts';
-import { RETRY_LABEL } from '../../app/copy/views.ts';
-import RouteOutletHarness from '../../app/shell/route-outlet.test-harness.svelte';
-import type { CheckRow } from '../../lib/bureau-checks.ts';
-import { checkFixture } from '../../lib/bureau-fixtures.test-support.ts';
-import { StubFault } from '../../lib/bureau-stub.test-support.ts';
+import { CHECKS_COPY } from '~/src/application/copy/checks.ts';
+import { TASK_COPY } from '~/src/application/copy/tasks.ts';
+import { VIEW_COPY } from '~/src/application/copy/view-pages.ts';
+import { RETRY_LABEL } from '~/src/application/copy/views.ts';
+import RouteOutletHarness from '~/src/application/shell/route-outlet.test-harness.svelte';
+import type { CheckRow } from '~/src/lib/bureau-checks.ts';
+import { checkFixture } from '~/src/lib/bureau-fixtures.test-support.ts';
+import { StubFault } from '~/src/lib/bureau-stub.test-support.ts';
 import {
   emptyBureauWorld,
   installBureauWorld,
   type BureauWorldStub,
-} from '../../lib/bureau-world.test-support.ts';
-import { clockTime } from '../../lib/format/clock.ts';
-import { router } from '../../lib/router.svelte.ts';
-import { AUTHORIZATION_SCOPES } from '../../lib/scopes.svelte.ts';
-import { landAt } from '../chat/pages.test-support.ts';
+} from '~/src/lib/bureau-world.test-support.ts';
+import { clockTime } from '~/src/lib/format/clock.ts';
+import { router } from '~/src/lib/router.svelte.ts';
+import { AUTHORIZATION_SCOPES } from '~/src/lib/scopes.svelte.ts';
+import { landAt } from '~/src/routes/chat/pages.test-support.ts';
 
 let stub: BureauWorldStub | undefined;
 /** A read a test holds in progress, and lets go of when it is done with the page. */

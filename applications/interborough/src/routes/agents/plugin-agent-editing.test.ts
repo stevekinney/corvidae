@@ -7,19 +7,19 @@
 import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import { AGENT_PAGE_COPY } from '../../app/copy/agents.ts';
+import { AGENT_PAGE_COPY } from '~/src/application/copy/agents.ts';
 import {
   catalogFixture,
   faults,
   installBureauStub,
   readyAgent,
   type BureauStub,
-} from '../../lib/bureau-stub.test-support.ts';
-import { installFetchImplementation } from '../../lib/live-source/fetch.test-support.ts';
-import { createQueryClient } from '../../lib/query.ts';
-import { router } from '../../lib/router.svelte.ts';
-import { AGENT, landAt } from '../chat/pages.test-support.ts';
-import QueryPage from '../chat/query-page.test-harness.svelte';
+} from '~/src/lib/bureau-stub.test-support.ts';
+import { installFetchImplementation } from '~/src/lib/live-source/fetch.test-support.ts';
+import { createQueryClient } from '~/src/lib/query.ts';
+import { router } from '~/src/lib/router.svelte.ts';
+import { AGENT, landAt } from '~/src/routes/chat/pages.test-support.ts';
+import QueryPage from '~/src/routes/chat/query-page.test-harness.svelte';
 import AgentDetail from './agent-detail.svelte';
 
 const restores: (() => void)[] = [];

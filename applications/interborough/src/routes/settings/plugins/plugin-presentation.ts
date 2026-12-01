@@ -6,18 +6,18 @@
  */
 import type { BadgeVariant } from '@lostgradient/cinder';
 
-import { PLUGINS_COPY } from '../../../app/copy/plugins.ts';
-import { RESTART_COPY } from '../../../app/copy/restart.ts';
-import { nameList } from '../../../app/copy/shared.ts';
-import type { RestartIntent } from '../../../app/restart/host-restart-flow.svelte.ts';
-import type { AgentListing } from '../../../lib/agent-definitions.ts';
-import { agentLabel } from '../../../lib/agent-label.ts';
+import { PLUGINS_COPY } from '~/src/application/copy/plugins.ts';
+import { RESTART_COPY } from '~/src/application/copy/restart.ts';
+import { nameList } from '~/src/application/copy/shared.ts';
+import type { RestartIntent } from '~/src/application/restart/host-restart-flow.svelte.ts';
+import type { AgentListing } from '~/src/lib/agent-definitions.ts';
+import { agentLabel } from '~/src/lib/agent-label.ts';
 import type {
   PluginContribution,
   PluginProblem,
   PluginsSnapshot,
   PluginStanding,
-} from '../../../lib/host-plugins.ts';
+} from '~/src/lib/host-plugins.ts';
 
 /** How many runs the disable question names before it says "and N more". */
 export const NAMED_RUNS = 5;

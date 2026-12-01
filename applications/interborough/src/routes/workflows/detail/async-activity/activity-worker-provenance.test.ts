@@ -7,7 +7,7 @@ import { describe, expect, test } from 'bun:test';
 
 import { HttpClientError } from '@lostgradient/weft';
 
-import { taskLedgerDetailFixture } from '../../../workers/workers-route-test-support.test-support.ts';
+import { taskLedgerDetailFixture } from '~/src/routes/workers/workers-route-test-support.test-support.ts';
 import AsyncActivityDrawerHarness from './async-activity-drawer.test-harness.svelte';
 import type { AttachedPendingActivity } from './async-activity-matching.ts';
 

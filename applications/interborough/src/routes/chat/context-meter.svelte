@@ -15,8 +15,8 @@
    */
   import { Button, Meter, Popover, Tooltip } from '@lostgradient/cinder';
 
-  import { CHAT_COPY } from '../../app/copy/chat.ts';
-  import type { ContextWindow } from '../../lib/bureau-client.ts';
+  import { CHAT_COPY } from '~/src/application/copy/chat.ts';
+  import type { ContextWindow } from '~/src/lib/bureau-client.ts';
   import {
     formatCompactTokens,
     formatTokens,

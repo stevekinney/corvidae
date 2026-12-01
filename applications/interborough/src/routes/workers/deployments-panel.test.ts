@@ -2,8 +2,8 @@ import { QueryClient } from '@tanstack/svelte-query';
 import { fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import { queryKeys } from '../../lib/query.ts';
-import type { AuthorizationScope } from '../../lib/scopes.svelte.ts';
+import { queryKeys } from '~/src/lib/query.ts';
+import type { AuthorizationScope } from '~/src/lib/scopes.svelte.ts';
 import DeploymentsPanel from './deployments-panel.svelte';
 import { diagnosticsBody, NOW, routing, version } from './deployments-test-support.test-support.ts';
 import TaskEvidenceHarness from './task-evidence-harness.test-harness.svelte';

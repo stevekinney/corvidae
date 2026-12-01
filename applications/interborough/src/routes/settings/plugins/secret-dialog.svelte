@@ -12,10 +12,10 @@
   import { Alert, Button, Input, Modal } from '@lostgradient/cinder';
   import { useQueryClient } from '@tanstack/svelte-query';
 
-  import { PLUGINS_COPY } from '../../../app/copy/plugins.ts';
-  import { showToast } from '../../../app/toast-host.svelte';
-  import { HostPluginError, savePluginSecret } from '../../../lib/host-plugins.ts';
-  import { queryKeys } from '../../../lib/query.ts';
+  import { PLUGINS_COPY } from '~/src/application/copy/plugins.ts';
+  import { showToast } from '~/src/application/toast-host.svelte';
+  import { HostPluginError, savePluginSecret } from '~/src/lib/host-plugins.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
 
   /** The plugin and the secret the dialog is for. */
   export interface SecretTarget {

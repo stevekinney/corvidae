@@ -1,8 +1,8 @@
 import { fireEvent, render } from '@testing-library/svelte';
 import { describe, expect, test } from 'bun:test';
 
-import { RETRY_LABEL } from '../../app/copy/views.ts';
-import type { FaultTreatment } from '../../lib/faults.ts';
+import { RETRY_LABEL } from '~/src/application/copy/views.ts';
+import type { FaultTreatment } from '~/src/lib/faults.ts';
 import FaultBanner from './fault-banner.svelte';
 
 describe('FaultBanner', () => {

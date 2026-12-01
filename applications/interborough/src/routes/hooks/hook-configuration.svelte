@@ -12,12 +12,14 @@
   import type { SchemaFormSecrets } from '@lostgradient/cinder';
   import { createQuery } from '@tanstack/svelte-query';
 
-  import ContributedConfigurationForm from '../../lib/contributed-configuration-form.svelte';
-  import { getPlugins } from '../../lib/host-plugins.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { routerSelectionLocationFor } from '../../lib/router-selection-location.ts';
-  import { router } from '../../lib/router.svelte.ts';
-  import SecretDialog, { type SecretTarget } from '../settings/plugins/secret-dialog.svelte';
+  import ContributedConfigurationForm from '~/src/lib/contributed-configuration-form.svelte';
+  import { getPlugins } from '~/src/lib/host-plugins.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { routerSelectionLocationFor } from '~/src/lib/router-selection-location.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
+  import SecretDialog, {
+    type SecretTarget,
+  } from '~/src/routes/settings/plugins/secret-dialog.svelte';
   import { HOOKS_COPY } from './hook-copy.ts';
 
   interface Props {

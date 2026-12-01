@@ -6,14 +6,14 @@ import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 
-import { CHAT_COPY } from '../../app/copy/chat.ts';
-import { contextDetailFixture } from '../../lib/bureau-fixtures.test-support.ts';
+import { CHAT_COPY } from '~/src/application/copy/chat.ts';
+import { contextDetailFixture } from '~/src/lib/bureau-fixtures.test-support.ts';
 import {
   installBureauStub,
   StubFault,
   type BureauStub,
-} from '../../lib/bureau-stub.test-support.ts';
-import { router } from '../../lib/router.svelte.ts';
+} from '~/src/lib/bureau-stub.test-support.ts';
+import { router } from '~/src/lib/router.svelte.ts';
 import BranchOrigin from './branch-origin.svelte';
 import QueryPage from './query-page.test-harness.svelte';
 

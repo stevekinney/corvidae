@@ -14,11 +14,11 @@
   import { Badge, Button, CopyButton, SectionHeading, Toggle } from '@lostgradient/cinder';
   import { createQuery } from '@tanstack/svelte-query';
 
-  import { PLUGINS_COPY } from '../../../app/copy/plugins.ts';
-  import { listAgentDefinitions } from '../../../lib/agent-definitions.ts';
-  import { listSkills } from '../../../lib/bureau-skills.ts';
-  import type { PluginProblem, PluginStanding } from '../../../lib/host-plugins.ts';
-  import { queryKeys } from '../../../lib/query.ts';
+  import { PLUGINS_COPY } from '~/src/application/copy/plugins.ts';
+  import { listAgentDefinitions } from '~/src/lib/agent-definitions.ts';
+  import { listSkills } from '~/src/lib/bureau-skills.ts';
+  import type { PluginProblem, PluginStanding } from '~/src/lib/host-plugins.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
   import PluginConfiguration from './plugin-configuration.svelte';
   import type { PluginDrafts } from './plugin-drafts.svelte.ts';
   import PluginProblemCard from './plugin-problem-card.svelte';

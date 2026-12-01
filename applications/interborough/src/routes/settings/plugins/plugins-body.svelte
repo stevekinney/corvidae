@@ -25,27 +25,27 @@
   import { onDestroy, tick, untrack } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
 
-  import { PLUGINS_COPY } from '../../../app/copy/plugins.ts';
-  import { SETTINGS_COPY } from '../../../app/copy/settings.ts';
-  import type { RestartIntent } from '../../../app/restart/host-restart-flow.svelte.ts';
-  import { dismissToast, showToast } from '../../../app/toast-host.svelte';
+  import { PLUGINS_COPY } from '~/src/application/copy/plugins.ts';
+  import { SETTINGS_COPY } from '~/src/application/copy/settings.ts';
+  import type { RestartIntent } from '~/src/application/restart/host-restart-flow.svelte.ts';
+  import { dismissToast, showToast } from '~/src/application/toast-host.svelte';
   import {
     getSettings,
     updateSettings,
     type SettingKeyState,
     type SettingsSchema,
     type SettingsSnapshot,
-  } from '../../../lib/bureau-settings.ts';
+  } from '~/src/lib/bureau-settings.ts';
   import {
     didNotLoadCount,
     PluginsReadError,
     type PluginProblem,
     type PluginsSnapshot,
     type PluginStanding,
-  } from '../../../lib/host-plugins.ts';
-  import { queryKeys } from '../../../lib/query.ts';
-  import { router } from '../../../lib/router.svelte.ts';
-  import { routerSelectionLocationFor } from '../../../lib/router-selection-location.ts';
+  } from '~/src/lib/host-plugins.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
+  import { routerSelectionLocationFor } from '~/src/lib/router-selection-location.ts';
   import ConnectDialog from '../models/connect-dialog.svelte';
   import { controlFor, settingLabel, type Control } from '../settings-controls.ts';
   import { SettingsForm } from '../settings-form.svelte.ts';

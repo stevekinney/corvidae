@@ -28,9 +28,9 @@
   import { ArrowLeft } from '@lucide/svelte';
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
 
-  import { AGENT_RESTORE_COPY } from '../../app/copy/agent-restore.ts';
-  import { AGENT_PAGE_COPY } from '../../app/copy/agents.ts';
-  import { RETRY_LABEL } from '../../app/copy/views.ts';
+  import { AGENT_RESTORE_COPY } from '~/src/application/copy/agent-restore.ts';
+  import { AGENT_PAGE_COPY } from '~/src/application/copy/agents.ts';
+  import { RETRY_LABEL } from '~/src/application/copy/views.ts';
   import {
     agentFaultOf,
     guardrailEntryId,
@@ -40,11 +40,11 @@
     type AgentDetail,
     type AgentGuardrailEntry,
     type AgentVersion,
-  } from '../../lib/agent-definitions.ts';
-  import { rowTime } from '../../lib/format/clock.ts';
-  import { keyedByOccurrence } from '../../lib/list-keys.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { humanizeName } from '../settings/plugins/plugin-presentation.ts';
+  } from '~/src/lib/agent-definitions.ts';
+  import { rowTime } from '~/src/lib/format/clock.ts';
+  import { keyedByOccurrence } from '~/src/lib/list-keys.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { humanizeName } from '~/src/routes/settings/plugins/plugin-presentation.ts';
   import { restoredSummary, versionSummary } from './agent-settings.ts';
 
   interface Props {

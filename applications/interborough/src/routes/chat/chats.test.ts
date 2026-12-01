@@ -3,9 +3,9 @@ import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, spyOn, test } from 'bun:test';
 import { flushSync, tick } from 'svelte';
 
-import { discoverAgentsMessages, STATES_CONTEXT_WINDOW } from '../../../fixtures/chat-states.ts';
-import { CHAT_COPY } from '../../app/copy/chat.ts';
-import { router } from '../../lib/router.svelte.ts';
+import { discoverAgentsMessages, STATES_CONTEXT_WINDOW } from '~/fixtures/chat-states.ts';
+import { CHAT_COPY } from '~/src/application/copy/chat.ts';
+import { router } from '~/src/lib/router.svelte.ts';
 import Chats from './chats.svelte';
 import { AGENT, bureau, CONTEXT, landAt } from './pages.test-support.ts';
 import QueryPage from './query-page.test-harness.svelte';

@@ -14,7 +14,7 @@
    *
    * Owner scoping does not apply: the settings are deployment-wide, and the caller holds the scopes
    * that read and change them (`bureau.settings:read`, `:write`). Whether the Bureau is failing or
-   * refusing is the view frame's to say (`app/view-probes.ts`).
+   * refusing is the view frame's to say (`application/view-probes.ts`).
    */
   import { Alert, Banner, Button, ErrorState, PageHeader, Skeleton } from '@lostgradient/cinder';
   import { CircleCheck } from '@lucide/svelte';
@@ -22,17 +22,17 @@
   import { onMount, type Snippet } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
 
-  import { RETRY_LABEL } from '../../app/copy/views.ts';
-  import { SETTINGS_COPY } from '../../app/copy/settings.ts';
-  import { VIEW_COPY } from '../../app/copy/view-pages.ts';
+  import { RETRY_LABEL } from '~/src/application/copy/views.ts';
+  import { SETTINGS_COPY } from '~/src/application/copy/settings.ts';
+  import { VIEW_COPY } from '~/src/application/copy/view-pages.ts';
   import {
     getSettings,
     getSettingsSchema,
     type SettingsSchema,
     type SettingsSnapshot,
-  } from '../../lib/bureau-settings.ts';
-  import { faultAdvisingRetry, faultErrorStateAdvice } from '../../lib/faults.ts';
-  import { queryKeys } from '../../lib/query.ts';
+  } from '~/src/lib/bureau-settings.ts';
+  import { faultAdvisingRetry, faultErrorStateAdvice } from '~/src/lib/faults.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
   import SettingsSectionNav from './settings-section-nav.svelte';
   import { SettingsFollower } from './settings-follower.ts';
   import { SettingsReader } from './settings-reader.ts';

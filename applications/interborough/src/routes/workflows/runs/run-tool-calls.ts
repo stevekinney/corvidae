@@ -7,8 +7,8 @@
  */
 import { z } from 'zod';
 
-import { resultSummary } from '../../../lib/tool-text.ts';
-import type { ToolCallEntry, ToolCallState } from '../../chat/tool-activity.ts';
+import { resultSummary } from '~/src/lib/tool-text.ts';
+import type { ToolCallEntry, ToolCallState } from '~/src/routes/chat/tool-activity.ts';
 
 const toolCallSchema = z.object({
   id: z.string(),

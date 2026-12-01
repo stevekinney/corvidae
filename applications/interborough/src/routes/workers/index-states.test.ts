@@ -11,8 +11,8 @@ import { Window } from 'happy-dom';
 import { flushSync } from 'svelte';
 
 import { quietFor } from '@lostgradient/testing/wait-until';
-import { createQueryClient } from '../../lib/query.ts';
-import { router } from '../../lib/router.svelte.ts';
+import { createQueryClient } from '~/src/lib/query.ts';
+import { router } from '~/src/lib/router.svelte.ts';
 import {
   EMPTY_DIAGNOSTICS_SUMMARY,
   queue,
