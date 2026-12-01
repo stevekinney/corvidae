@@ -78,17 +78,20 @@ test.describe('the server markup, with no script', () => {
       expect(measured.pastTheEdge).toEqual([]);
       expect(measured.searchWidth).toBeGreaterThanOrEqual(120);
 
-      if (width === 375) {
-        const statuses = bar.locator('.cinder-segmented-control-container');
-        await expect(statuses).toHaveCSS('overflow-x', 'auto');
-        const overflow = await statuses.evaluate((strip) => ({
-          scrollable: strip.scrollWidth > strip.clientWidth,
-          scrollbar: CSS.supports('selector(::-webkit-scrollbar)')
-            ? getComputedStyle(strip, '::-webkit-scrollbar').display
-            : getComputedStyle(strip).scrollbarWidth,
-        }));
-        expect(overflow.scrollable).toBe(true);
-        expect(overflow.scrollbar).not.toBe('none');
+      const statusGeometry = await bar
+        .locator('.cinder-segmented-control-container')
+        .evaluate((strip) => {
+          const edges = strip.getBoundingClientRect();
+          const options = [...strip.querySelectorAll('[role="radio"]')];
+          return options.map((option) => {
+            const box = option.getBoundingClientRect();
+            return { before: edges.left - box.left, after: box.right - edges.right };
+          });
+        });
+      expect(statusGeometry).toHaveLength(6);
+      for (const { before, after } of statusGeometry) {
+        expect(before).toBeLessThanOrEqual(1);
+        expect(after).toBeLessThanOrEqual(1);
       }
     });
   }
