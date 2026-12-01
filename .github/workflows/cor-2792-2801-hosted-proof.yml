@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: [{"ticket": 2792, "commit": "f71c87824738d74585d6ea1fe80b80479a01b2c4", "tree": "31daddc69f73829bd148e5d7e95dadb361749072", "command": "cd components/cinder && bun run tokens:seed && bun ../../packages/component-tooling/scripts/generate-component-artifacts.ts --fix && git diff --exit-code && test -z \"$(git status --porcelain)\""}]
+        include: [{"ticket": 2801, "commit": "00236216e62ecc618e5a94e904402f41b1280ecc", "tree": "8218cd2a2880b07569cd9620bb3178a585a0eb30", "command": "cd components/cinder && bun run tokens:seed && bun ../../packages/component-tooling/scripts/generate-component-artifacts.ts --fix && git diff --exit-code && test -z \"$(git status --porcelain)\""}]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
