@@ -92,6 +92,8 @@ Command items register with the palette by DOM node, so grouped results can use 
 
 ## Props
 
+A backdrop click closes the palette only when the press starts and the click ends on the backdrop.
+
 <!-- generated:props:start -->
 
 | Prop | Type | Required | Default | Description |

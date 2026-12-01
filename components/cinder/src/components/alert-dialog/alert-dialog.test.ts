@@ -110,6 +110,7 @@ describe('AlertDialog', () => {
     const dialog = requiredInstance(container.querySelector('dialog'), HTMLDialogElement);
     const cancelEvent = new Event('cancel', { cancelable: true });
     await fireEvent(dialog, cancelEvent);
+    await fireEvent.pointerDown(dialog);
     await fireEvent.click(dialog);
     expect(cancelEvent.defaultPrevented).toBe(true);
     expect(openValue).toBe(true);
@@ -274,6 +275,7 @@ describe('AlertDialog', () => {
     });
 
     const dialog = requiredInstance(container.querySelector('dialog'), HTMLDialogElement);
+    await fireEvent.pointerDown(dialog);
     await fireEvent.click(dialog);
     expect(openValue).toBe(true);
   });

@@ -259,11 +259,8 @@ describe('CommandPalette — backdrop click', () => {
       },
     });
     const dialog = requiredInstance(container.querySelector('dialog'), HTMLDialogElement);
-    // Simulate a click where target === dialog (backdrop area).
-    const event = new MouseEvent('click', { bubbles: true });
-    Object.defineProperty(event, 'target', { value: dialog });
-    dialog.dispatchEvent(event);
-    await tick();
+    await fireEvent.pointerDown(dialog);
+    await fireEvent.click(dialog);
     expect(openValue).toBe(false);
   });
 

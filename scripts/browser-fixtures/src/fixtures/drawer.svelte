@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Button, Checkbox, Drawer, Select } from '@lostgradient/cinder';
+  import { Button, Checkbox, Combobox, Drawer, Select } from '@lostgradient/cinder';
   import type { DrawerPlacement, DrawerSize } from '@lostgradient/cinder';
 
   let open = $state(false);
@@ -7,6 +7,16 @@
   let placement = $state<DrawerPlacement>('right');
   let size = $state<DrawerSize>('md');
   let useTriggerRef = $state(true);
+  const showCombobox = new URLSearchParams(globalThis.location.search).has('comboboxInside');
+  let comboboxDrawerOpen = $state(false);
+  const attributes = [
+    { value: 'duration', label: 'Duration' },
+    { value: 'namespace', label: 'Namespace' },
+    { value: 'status', label: 'Status' },
+    { value: 'task-queue', label: 'Task queue' },
+    { value: 'workflow-id', label: 'Workflow ID' },
+    { value: 'workflow-type', label: 'Workflow type' },
+  ];
 
   const placementOptions: { value: DrawerPlacement; label: string }[] = [
     { value: 'right', label: 'right' },
@@ -54,6 +64,18 @@
     </div>
   {/snippet}
 </Drawer>
+
+{#if showCombobox}
+  <Button label="Open filter drawer" onclick={() => (comboboxDrawerOpen = true)} />
+  <Drawer
+    id="combobox-drawer"
+    bind:open={comboboxDrawerOpen}
+    placement="bottom"
+    title="Filter executions"
+  >
+    <Combobox id="drawer-attribute" label="Attribute" options={attributes} sheetBelow={false} />
+  </Drawer>
+{/if}
 
 <style>
   .example-frame {

@@ -115,6 +115,7 @@ describe('Modal', () => {
       },
     });
     const dialog = requiredInstance(container.querySelector('dialog'), HTMLDialogElement);
+    await fireEvent.pointerDown(dialog);
     await fireEvent.click(dialog);
     expect(dismissCount).toBe(1);
     expect(openValue).toBe(false);
