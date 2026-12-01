@@ -25,11 +25,19 @@ import {
 import {
   applyUpdateRun,
   manifestFixtureNames,
+  nativeBuildEnvironment,
   readSuiteResults,
   type UpdateRun,
 } from './update-snapshots-docker.ts';
 
 describe('update-snapshots-docker helpers', () => {
+  it('forces only better-sqlite3 for the hosted native build witness', () => {
+    expect(nativeBuildEnvironment(true)).toEqual({
+      npm_config_build_from_source: 'better-sqlite3',
+    });
+    expect(nativeBuildEnvironment(false)).toEqual({});
+  });
+
   it('reads fixture names per component from the rendered manifest', () => {
     const manifest = JSON.stringify({
       entries: [

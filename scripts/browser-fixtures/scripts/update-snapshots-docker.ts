@@ -60,6 +60,7 @@ import {
   dockerBuildArguments,
   dockerRunArguments,
   dockerfilePath,
+  dockerfileWithNativeBuildTools,
   extractCommitArchive,
   hostOwnershipEnvironment,
   parseWrapperArguments,
@@ -97,6 +98,11 @@ function readRendererFile(sha: string, path: string, cwd: string): string {
   return result.stdout.toString();
 }
 
+/** The explicit hosted witness builds only better-sqlite3 from source. */
+export function nativeBuildEnvironment(forceNativeBuild: boolean): Record<string, string> {
+  return forceNativeBuild ? { npm_config_build_from_source: 'better-sqlite3' } : {};
+}
+
 /**
  * Build the renderer image and start an archived container run, recording host load. The container
  * may use {@link CONTAINER_CPUS} processors, or the Docker VM's count
@@ -120,6 +126,7 @@ export async function startRendererRun(
   hostLoad: { start: HostLoadReading; end: HostLoadReading };
 }> {
   const options = parseWrapperArguments(dockerArguments);
+  const forceNativeBuild = environmentConfiguration().baselineForceNativeBuild === '1';
   const architectureProblem = dockerArchitectureProblem(readDockerArchitecture());
   if (architectureProblem !== undefined) throw new Error(architectureProblem);
 
@@ -143,8 +150,10 @@ export async function startRendererRun(
   const docker = createDockerRunner();
   const runDirectory = await createRunDirectory(`corvidae-baselines-${mode}-`);
   const archivedDockerfile = join(runDirectory, 'Dockerfile');
+  const callerDockerfile = join(runDirectory, 'renderer.Dockerfile');
   if (dockerfile !== undefined) {
     writeFileSync(archivedDockerfile, dockerfile);
+    writeFileSync(callerDockerfile, dockerfileWithNativeBuildTools(dockerfile));
     const digest = (text: string) => createHash('sha256').update(text).digest('hex');
     process.stdout.write(
       `Capture renderer provenance: ${JSON.stringify({
@@ -159,7 +168,7 @@ export async function startRendererRun(
   }
   process.stdout.write(`Building ${imageTag} (Bun ${pins.bunVersion})...\n`);
   const buildExit = await docker(dockerBuildArguments(pins, imageTag), {
-    stdin: capture ? archivedDockerfile : dockerfilePath(sourceDirectory),
+    stdin: capture ? callerDockerfile : dockerfilePath(sourceDirectory),
   });
   if (buildExit !== 0) throw new Error(`docker build exited ${buildExit}.`);
 
@@ -194,6 +203,7 @@ export async function startRendererRun(
         BASELINE_SOURCE_SHA: sha,
         PLAYWRIGHT_JSON_OUTPUT_FILE: CONTAINER_RESULTS_PATH,
         CINDER_TEST_COMPONENTS: rawComponentScope,
+        ...nativeBuildEnvironment(forceNativeBuild),
         ...hostOwnershipEnvironment(),
       },
     }),

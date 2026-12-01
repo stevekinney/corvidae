@@ -30,6 +30,7 @@ import {
   dockerBuildArguments,
   dockerRunArguments,
   dockerfilePath,
+  dockerfileWithNativeBuildTools,
   extractCommitArchive,
   normalizeDockerArchitecture,
   parseWrapperArguments,
@@ -227,6 +228,25 @@ describe('lockfile pins', () => {
     expect(dockerfile).toContain('ENV BASELINE_DOCKER=1');
     expect(dockerfile).not.toMatch(/\d+\.\d+\.\d+/);
   });
+
+  it('adds trusted native build tools after the archived renderer before its install runs', () => {
+    const archived = [
+      'FROM mcr.microsoft.com/playwright:v${PLAYWRIGHT_VERSION}-jammy',
+      'ENV BASELINE_DOCKER=1',
+      'ENTRYPOINT ["/bin/bash", "-lc"]',
+      '',
+    ].join('\n');
+    const renderer = dockerfileWithNativeBuildTools(archived);
+
+    expect(renderer).toStartWith(archived);
+    expect(renderer).toContain('USER root');
+    expect(renderer).toContain(
+      'apt-get install -y --no-install-recommends build-essential python3',
+    );
+    expect(renderer.indexOf('build-essential')).toBeGreaterThan(
+      renderer.indexOf('ENTRYPOINT ["/bin/bash", "-lc"]'),
+    );
+  });
 });
 
 // List through the same scoped arguments the Docker update command passes to Playwright. No browser starts.
@@ -308,8 +328,9 @@ describe('container command and run arguments', () => {
     const preparation =
       'bun run --filter @lostgradient/cinder metadata && bun scripts/browser-fixtures/scripts/prepare-manifest.ts';
     expect(command).toStartWith(
-      `mkdir -p /work && cd /work && tar -x && bun install --frozen-lockfile && ${preparation} && find scripts/browser-fixtures/snapshots/chromium/linux -name '*.png' -delete && touch /tmp/baseline-marker && bun run test:browser:update -- `,
+      `mkdir -p /work && cd /work && tar -x && command -v make && command -v c++ && command -v python3 && bun install --frozen-lockfile && ${preparation} && find scripts/browser-fixtures/snapshots/chromium/linux -name '*.png' -delete && touch /tmp/baseline-marker && bun run test:browser:update -- `,
     );
+    expect(command.indexOf('command -v make')).toBeLessThan(command.indexOf('bun install'));
     expect(command).toContain(`-- '--reporter=line,json' '--grep' 'it'\\''s'`);
     expect(command.indexOf('status=$?')).toBeLessThan(command.indexOf('cp -R'));
     expect(command).toContain('-newer /tmp/baseline-marker > /out/regenerated.txt');
@@ -383,6 +404,15 @@ describe('container command and run arguments', () => {
       'image:tag',
       'true',
     ]);
+    expect(
+      dockerRunArguments({
+        containerName: 'corvidae-baselines-1-2',
+        imageTag: 'image:tag',
+        outputDirectory: '/tmp/out',
+        command: 'true',
+        environment: { npm_config_build_from_source: 'better-sqlite3' },
+      }),
+    ).toContain('npm_config_build_from_source=better-sqlite3');
     expect(containerNameForRun(1, 2)).toBe('corvidae-baselines-1-2');
   });
 
@@ -412,6 +442,16 @@ describe('container command and run arguments', () => {
       'image:tag',
       'true',
     ]);
+
+    expect(
+      dockerRunArguments({
+        containerName: 'corvidae-baselines-test',
+        imageTag: 'image:tag',
+        outputDirectory: '/output',
+        command: 'echo test',
+        environment: { npm_config_build_from_source: 'better-sqlite3' },
+      }),
+    ).toContain('npm_config_build_from_source=better-sqlite3');
   });
 
   it('parses the wrapper flags and forwards the rest', () => {
