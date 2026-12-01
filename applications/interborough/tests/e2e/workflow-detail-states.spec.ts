@@ -1,5 +1,5 @@
 /** Captioned workflow detail, history, and run-list states from PageWorkflow (COR-2431). */
-import type { Page, Route } from '@playwright/test';
+import type { Locator, Page, Route } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
@@ -100,6 +100,23 @@ async function openWorkflow(page: Page, path: string, width: number): Promise<vo
   ).toBeAttached();
 }
 
+/** Presses the start-side edge of DisclosureTrigger's invisible pointer target. */
+async function pressSchemaDisclosureEdge(page: Page, trigger: Locator): Promise<void> {
+  const point = await trigger.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    const coarse = matchMedia('(any-pointer: coarse)').matches;
+    return {
+      coarse,
+      x: box.right - 1,
+      y: box.top - (coarse ? 20 : 4),
+      height: box.height,
+    };
+  });
+  expect(point.height).toBeLessThan(point.coarse ? 44 : 24);
+  if (point.coarse) await page.touchscreen.tap(point.x, point.y);
+  else await page.mouse.click(point.x, point.y);
+}
+
 /** Triage inbox as the board draws it: started by a signal, and run by an outside, paused schedule. */
 async function triageAsDrawn(page: Page, id: string): Promise<void> {
   await rewriteOperation(page, 'bureau.workflows.get', (file, params) =>
@@ -115,6 +132,8 @@ async function triageAsDrawn(page: Page, id: string): Promise<void> {
 
 for (const width of WIDTHS) {
   test.describe(`workflow detail design states on /workflows/:workflow at ${String(width)} pixels`, () => {
+    if (width === 375) test.use({ hasTouch: true, isMobile: true });
+
     if (CAPTURING) {
       test('Release notes overview and the current file (62b, 62c, 62k)', async ({ page }) => {
         const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
@@ -168,7 +187,7 @@ for (const width of WIDTHS) {
           const raw = root.getByTestId(`workflow-${label.toLowerCase()}-schema-raw`);
           await expect(trigger).toHaveAttribute('aria-expanded', 'false');
           await expect(raw).toBeHidden();
-          await trigger.click();
+          await pressSchemaDisclosureEdge(page, trigger);
           await expect(trigger).toHaveAttribute('aria-expanded', 'true');
           await expect(raw).toBeVisible();
           await expect(raw).toContainText(`"${property}"`);
