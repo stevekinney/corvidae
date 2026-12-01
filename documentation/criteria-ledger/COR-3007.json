@@ -1,7 +1,7 @@
 {
   "issue": "COR-3007",
   "branch": "codex/cor-3007-quick-settings-tooltip",
-  "checkedAt": "453d7574dd2304724c28aa22ddb9a30cda9019e9",
+  "checkedAt": "66896eb52ba1ef7bab4fa85f1147f38c9f7682d5",
   "briefVersion": "e80a69d1eb1e",
   "status": "READY",
   "criteria": [
@@ -13,7 +13,7 @@
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "Named light and dark shell-chrome witnesses use exact visible locators and own token scopes; the regression now probes the intersection point after restoring pointer events"
+      "evidence": "The named shell witness re-acquires the tooltip at each 1280/1920 capture frame, proves its own token contrast and intersection paint, and restores the same live state after resizing"
     },
     {
       "id": "AC3",
