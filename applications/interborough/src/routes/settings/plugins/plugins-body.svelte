@@ -546,6 +546,12 @@
     overflow: hidden;
   }
 
+  @media (max-width: 63.99rem) {
+    .ib-plugins__frame {
+      --cinder-list-detail-list-padding-inline: 0;
+    }
+  }
+
   /* On a phone the list and the open plugin are one pane at a time, flat on the page: the frame's
      fixed height goes, and the open plugin's pane adds no inline inset of its own (COR-2512,
      through ListDetail's `flushDetail`). The list and the open plugin are told apart by the stacked
@@ -573,7 +579,7 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--cinder-space-2);
-    padding: var(--cinder-space-2) var(--cinder-space-3);
+    padding-block: var(--cinder-space-2);
   }
 
   .ib-plugins__heading {
