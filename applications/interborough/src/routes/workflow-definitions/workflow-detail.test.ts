@@ -193,7 +193,7 @@ describe('a code-defined type', () => {
     expect(testId(root, 'workflow-file-path')).toBeNull();
   });
 
-  test('opens each declared JSON Schema from its heading and returns focus after Escape', async () => {
+  test('toggles each declared JSON Schema from its heading', async () => {
     const view = open('/workflows/order-processing');
     const root = await ready(view.container);
     for (const [label, property] of [
@@ -203,20 +203,18 @@ describe('a code-defined type', () => {
       const trigger = within(root).getByRole('button', {
         name: WORKFLOW_OVERVIEW_COPY.viewSchemaLabel(label),
       });
+      const panelId = trigger.getAttribute('aria-controls');
+      expect(trigger.getAttribute('aria-expanded')).toBe('false');
+      expect(panelId).not.toBeNull();
+      const panel = root.querySelector<HTMLElement>(`#${panelId ?? ''}`);
+      expect(panel?.hidden).toBe(true);
       await fireEvent.click(trigger);
-      const dialog = await view.findByRole('dialog', {
-        name: WORKFLOW_OVERVIEW_COPY.schemaDialogTitle(label),
-      });
-      expect(dialog.textContent).toContain(`"${property}"`);
-      // The native dialog's cancel event is the platform event Escape sends to this overlay.
-      await fireEvent(dialog, new window.Event('cancel', { cancelable: true }));
-      await waitFor(() =>
-        expect(
-          view.queryByRole('dialog', { name: WORKFLOW_OVERVIEW_COPY.schemaDialogTitle(label) })
-            ?.outerHTML ?? null,
-        ).toBeNull(),
-      );
-      expect(document.activeElement).toBe(trigger);
+      expect(trigger.getAttribute('aria-expanded')).toBe('true');
+      expect(panel?.hidden).toBe(false);
+      expect(panel?.textContent).toContain(`"${property}"`);
+      await fireEvent.click(trigger);
+      expect(trigger.getAttribute('aria-expanded')).toBe('false');
+      expect(panel?.hidden).toBe(true);
     }
   });
 

@@ -152,33 +152,34 @@ for (const width of WIDTHS) {
         });
       });
 
-      test('Release notes opens each JSON Schema from its heading (62h)', async ({ page }) => {
+      test('Release notes expands each JSON Schema from its heading (62h)', async ({ page }) => {
         const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
         const path = `/workflows/${encodeURIComponent(world.workflows.releaseNotes)}`;
         await openWorkflow(page, path, width);
         const root = detail(page);
 
-        for (const label of [
-          WORKFLOW_COPY.page.overview.inputLabel,
-          WORKFLOW_COPY.page.overview.outputLabel,
-        ]) {
+        for (const [label, property] of [
+          [WORKFLOW_COPY.page.overview.inputLabel, 'branch'],
+          [WORKFLOW_COPY.page.overview.outputLabel, 'notes'],
+        ] as const) {
           const trigger = root.getByRole('button', {
             name: WORKFLOW_OVERVIEW_COPY.viewSchemaLabel(label),
           });
+          const raw = root.getByTestId(`workflow-${label.toLowerCase()}-schema-raw`);
+          await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+          await expect(raw).toBeHidden();
           await trigger.click();
-          const dialog = page.getByRole('dialog', {
-            name: WORKFLOW_OVERVIEW_COPY.schemaDialogTitle(label),
-          });
-          await expect(dialog).toBeVisible();
-          await expect(dialog.getByTestId('workflow-schema-dialog-code')).toBeVisible();
+          await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+          await expect(raw).toBeVisible();
+          await expect(raw).toContainText(`"${property}"`);
           await captureForDesignReview(page, {
             route: '/workflows/:workflow',
-            state: `release notes ${label.toLowerCase()} JSON Schema`,
+            state: `release notes ${label.toLowerCase()} JSON Schema open`,
             source: SOURCE,
           });
-          await page.keyboard.press('Escape');
-          await expect(dialog).toHaveCount(0);
-          await expect(trigger).toBeFocused();
+          await trigger.click();
+          await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+          await expect(raw).toBeHidden();
         }
       });
     }
