@@ -9,6 +9,7 @@ function refuseWith(code: string) {
 }
 
 describe('terminateProcessGroup', () => {
+  // spawn-free: process.kill is replaced by a stub, so no process is signaled or started.
   it('returns when the signal is refused with EPERM instead of throwing', async () => {
     const refused = refuseWith('EPERM');
     try {
@@ -18,6 +19,7 @@ describe('terminateProcessGroup', () => {
     }
   });
 
+  // spawn-free: process.kill is replaced by a stub, so no process is signaled or started.
   it('still throws an unexpected failure', async () => {
     const failed = refuseWith('EINVAL');
     try {
