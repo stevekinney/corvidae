@@ -28,7 +28,7 @@ describe('app root code highlighter', () => {
         statement.specifiers.map((specifier) => specifier.local.name),
       );
     }
-    expect(imports.get('../lib/code-highlighter.ts')).toEqual(['codeHighlighter']);
+    expect(imports.get('~/src/lib/code-highlighter.ts')).toEqual(['codeHighlighter']);
     expect(imports.get('@lostgradient/cinder')).toContain('setCodeHighlighterContext');
   });
 

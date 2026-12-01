@@ -196,7 +196,7 @@ export function resolveSpecifier(fromFile: string, specifier: string): string | 
     // The workspace-root alias in the workspace's own tsconfig `paths`.
     const owner = [...workspacePackages().values()]
       .filter(({ directory }) => resolve(fromFile).startsWith(`${directory}${sep}`))
-      .sort((left, right) => right.directory.length - left.directory.length)[0];
+      .toSorted((left, right) => right.directory.length - left.directory.length)[0];
     return owner === undefined ? null : resolveFile(join(owner.directory, specifier.slice(2)));
   }
   const match = /^((?:@[^/]+\/)?[^/]+)(\/.*)?$/.exec(specifier);

@@ -111,11 +111,12 @@ describe('the route directories', () => {
       .map((entry) => entry.name);
     const unrecorded = directories.filter(
       (name) =>
-        !registry.includes(`../routes/${name}/`) && !Object.hasOwn(DIRECTORIES_WITH_NO_ROUTE, name),
+        !registry.includes(`~/src/routes/${name}/`) &&
+        !Object.hasOwn(DIRECTORIES_WITH_NO_ROUTE, name),
     );
     expect(unrecorded).toEqual([]);
     for (const name of Object.keys(DIRECTORIES_WITH_NO_ROUTE)) {
-      expect(registry.includes(`../routes/${name}/`), `${name} now has a route`).toBe(false);
+      expect(registry.includes(`~/src/routes/${name}/`), `${name} now has a route`).toBe(false);
     }
   });
 });

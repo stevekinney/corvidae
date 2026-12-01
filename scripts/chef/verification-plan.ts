@@ -928,7 +928,9 @@ export function computeVisualEvidencePlan(
     if (!path.startsWith('applications/interborough/src/application/') || TEST_FILE.test(path))
       return false;
     if (path === VIEWS_FILE && viewLoadingRoutes !== undefined) return false;
-    const copy = /^applications\/interborough\/src\/application\/copy\/([\w-]+)\.ts$/.exec(path)?.[1];
+    const copy = /^applications\/interborough\/src\/application\/copy\/([\w-]+)\.ts$/.exec(
+      path,
+    )?.[1];
     if (copy === undefined) return true;
 
     const added = addedCopyString(context.readPrevious?.(path), context.read(path));
