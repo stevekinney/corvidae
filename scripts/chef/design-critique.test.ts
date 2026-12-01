@@ -96,6 +96,11 @@ const critique = (overrides: Record<string, unknown> = {}) => ({
   ],
   checked: [{ literal: '700px', result: 'consistent' }],
   conflicts: [],
+  waivers: [
+    { route: '/runs', kind: 'loading', reason: 'The route waits for its data before rendering.' },
+    { route: '/runs', kind: 'error', reason: 'The parent route renders the error.' },
+    { route: '/runs', kind: 'many', reason: 'Each page shows at most 50 runs.' },
+  ],
   ...overrides,
 });
 
@@ -116,14 +121,33 @@ describe('design-critique rows', () => {
 });
 
 describe('design-critique write', () => {
-  test('writes rows.resolved.json for a valid critique, which brief.ts then accepts', async () => {
+  test('names every missing route and kind and rejects an invalid waiver', async () => {
+    const result = await runCritique(
+      [
+        'write',
+        'COR-7',
+        '--input',
+        input(critique({ waivers: [{ route: '/runs', kind: 'loading', reason: ' ' }] })),
+        '--out-dir',
+        sandbox,
+      ],
+      dependencies,
+    );
+    expect(result.code).toBe(1);
+    for (const kind of ['loading', 'error', 'many'])
+      expect(result.output).toContain(`route /runs is missing state kind ${kind}`);
+    expect(result.output).toContain('waiver for route /runs, kind loading needs a reason');
+    expect(existsSync(join(sandbox, 'COR-7', 'rows.resolved.json'))).toBe(false);
+  });
+
+  test('writes rows.resolved.json with the reasons from a valid critique', async () => {
     const result = await runCritique(
       ['write', 'COR-7', '--input', input(critique()), '--out-dir', sandbox],
       dependencies,
     );
     expect(result.code).toBe(0);
     const file = JSON.parse(readFileSync(join(sandbox, 'COR-7', 'rows.resolved.json'), 'utf8'));
-    expect(file).toMatchObject({ version: 2, issue: 'COR-7' });
+    expect(file).toMatchObject({ version: 2, issue: 'COR-7', waivers: critique().waivers });
   });
 
   test('refuses a critique with a row that declares no states, writing nothing', async () => {

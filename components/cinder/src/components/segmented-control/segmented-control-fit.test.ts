@@ -25,6 +25,9 @@ Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
     if (this.classList.contains(CONTAINER)) {
       return Math.min(geometry.need, geometry.room - 2 * geometry.padding);
     }
+    if (this.hasAttribute('data-test-box')) return geometry.room;
+    // A `display: contents` parent draws no box, so it has no width of its own.
+    if (this.style.display === 'contents') return 0;
     return this.querySelector(`:scope > .${CONTAINER}`) === null ? 0 : geometry.room;
   },
 });
@@ -99,6 +102,57 @@ function stacked(container: HTMLElement): boolean {
       ?.hasAttribute('data-cinder-stacked') ?? false
   );
 }
+
+describe('SegmentedControl in a parent that draws no box (COR-2726)', () => {
+  function renderInContents() {
+    const box = document.body.appendChild(document.createElement('div'));
+    box.setAttribute('data-test-box', '');
+    const wrapper = box.appendChild(document.createElement('div'));
+    wrapper.style.display = 'contents';
+    return render(Fixture, {
+      target: wrapper,
+      props: { id: 'starts', value: 'manual', label: 'Starts', options: startsOptions },
+    });
+  }
+
+  test('measures the room of the nearest ancestor with a box, so options that overflow it stack', () => {
+    geometry.room = 375;
+    geometry.need = 460;
+    const { container } = renderInContents();
+    flushSync();
+
+    expect(stacked(container)).toBe(true);
+  });
+
+  test('keeps options that fit in that room as one row', () => {
+    geometry.room = 375;
+    geometry.need = 300;
+    const { container } = renderInContents();
+    flushSync();
+
+    expect(stacked(container)).toBe(false);
+  });
+});
+
+describe('a track never overruns its column (COR-2726)', () => {
+  test('a track 3px wider than its column stacks', () => {
+    geometry.room = 375;
+    geometry.need = 378;
+    const { container } = renderStarts();
+    flushSync();
+
+    expect(stacked(container)).toBe(true);
+  });
+
+  test('a track exactly as wide as its column stays one row', () => {
+    geometry.room = 375;
+    geometry.need = 375;
+    const { container } = renderStarts();
+    flushSync();
+
+    expect(stacked(container)).toBe(false);
+  });
+});
 
 describe('SegmentedControl falls back when its options do not fit (COR-2448 AC3)', () => {
   test('options that fit at 375px stay one attached row', () => {

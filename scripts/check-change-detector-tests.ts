@@ -64,8 +64,10 @@ export const JUSTIFIED_WORKFLOW_TESTS: Readonly<Record<string, string>> = {
     'release workflow order: chromium installs after the frozen-lockfile install and before test-installed-release, and the tested-source check precedes the archive digest check (keyed on step and command text, so a rename fails it)',
   'scripts/junit-artifact-paths.test.ts':
     'main.yml’s two JUnit upload path blocks equal the report patterns built from workspaceParentDirectories',
+  'scripts/npm-library-release-smoke.integration.test.ts':
+    'runs the release workflow’s own workerd-testing registry smoke against fixture installs: it loads a package whose root export imports bun:test and fails one missing an entry point',
   'scripts/npm-library-release-workflow.test.ts':
-    'publishes only the artifact the isolated consumer tests passed, within GitHub’s 25-input limit',
+    'publishes only the artifact the isolated consumer tests passed, within GitHub’s 25-input limit, and installs Bun for every package whose registry smoke runs under Bun',
   'scripts/registry-smoke-specifier.test.ts':
     'the release workflow mentions the tested specifier script by path; a substring check, so it proves the path appears, not that a step runs it',
   'scripts/release-nightly-gate.test.ts':

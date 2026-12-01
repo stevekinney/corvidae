@@ -820,7 +820,7 @@ describe('FilterBar menu-only facets (COR-2535)', () => {
 
   function menuRows(): string[] {
     return [...document.querySelectorAll('.cinder-filter-bar__menu-row')].map((row) =>
-      textOf(row.querySelector('.cinder-filter-bar__menu-label')),
+      textOf(row.querySelector('.cinder-filter-bar__menu-label') ?? row),
     );
   }
 
@@ -1369,6 +1369,121 @@ describe('FilterBar narrow layout (rows 04l 10g)', () => {
     expect(radios[1]!.checked).toBe(true);
     await fireEvent.click(radios[0]!);
     expect(changes).toEqual([['kind', '']]);
+  });
+});
+
+describe('FilterBar menu rows (COR-2817)', () => {
+  const region = {
+    type: 'select' as const,
+    key: 'region',
+    label: 'Region',
+    options: [{ value: 'west', label: 'West' }],
+  };
+  const workflow = {
+    type: 'custom' as const,
+    key: 'workflowId',
+    label: 'Workflow ID',
+    control: createRawSnippet(() => ({ render: () => '<input />' })),
+  };
+
+  test('the remove button clears a select without opening its section', async () => {
+    const removed: string[] = [];
+    const { container, rerender } = render(FilterBar, {
+      layout: 'narrow',
+      facets: [region, AGENT],
+      appliedFilters: [{ key: 'region', value: 'west', label: 'Region' }],
+      onFilterRemove: (key: string) => removed.push(key),
+    });
+    await fireEvent.click(container.querySelector('.cinder-filter-bar__menu-button')!);
+    const section = document.querySelector('.cinder-filter-bar__menu-section')!;
+    const row = section.querySelector('button[aria-expanded]')!;
+    const remove = section.querySelector('button[aria-label="Remove filter: Region: West"]')!;
+    expect(remove.classList.contains('cinder-filter-bar__chip-remove')).toBe(true);
+    await fireEvent.click(remove);
+    expect(removed).toEqual(['region']);
+    expect(row.getAttribute('aria-expanded')).toBe('false');
+    expect(section.querySelector('.cinder-filter-bar__menu-body')).toBeNull();
+    await rerender({ appliedFilters: [] });
+    expect(section.querySelector('.cinder-filter-bar__chip-remove')).toBeNull();
+    expect(textOf(row)).toBe('Region');
+  });
+
+  test.each(['narrow', 'medium'] as const)(
+    'the %s menu checks and clears a toggle in place',
+    async (layout) => {
+      const changes: [string, string][] = [];
+      const { container, rerender } = render(FilterBar, {
+        layout,
+        facets: [AGENT, { type: 'toggle', key: 'missed', label: 'Missed runs', menuOnly: true }],
+        onFacetChange: (key: string, value: string) => changes.push([key, value]),
+      });
+      await fireEvent.click(container.querySelector('.cinder-filter-bar__menu-button')!);
+      const checkbox = document.querySelector<HTMLInputElement>(
+        '.cinder-filter-bar__menu input[type="checkbox"]',
+      )!;
+      const row = checkbox.closest('.cinder-filter-bar__menu-section')!;
+      expect(
+        row.querySelector('[aria-controls], [aria-expanded], .cinder-filter-bar__chip-remove'),
+      ).toBeNull();
+      await fireEvent.click(checkbox);
+      expect(changes).toEqual([['missed', 'true']]);
+      await rerender({ appliedFilters: [{ key: 'missed', label: 'Missed runs', value: 'true' }] });
+      expect(checkbox.checked).toBe(true);
+      await fireEvent.click(checkbox);
+      expect(changes).toEqual([
+        ['missed', 'true'],
+        ['missed', ''],
+      ]);
+      expect(
+        row.querySelector('.cinder-filter-bar__menu-body, .cinder-filter-bar__chip-remove'),
+      ).toBeNull();
+    },
+  );
+
+  test.each([
+    { key: 'workflowId', label: 'Workflow ID' },
+    { key: 'external', label: 'External ID' },
+  ])('names an applied filter with key $key once', async ({ key, label }) => {
+    const { container } = render(FilterBar, {
+      layout: 'narrow',
+      facets: [workflow, AGENT],
+      appliedFilters: [{ key, value: 'daily-report', label }],
+    });
+    await fireEvent.click(container.querySelector('.cinder-filter-bar__menu-button')!);
+    const rows = [...document.querySelectorAll('.cinder-filter-bar__menu-section')].filter((row) =>
+      textOf(row).includes(label),
+    );
+    expect(rows).toHaveLength(1);
+    expect(
+      rows[0]?.querySelector(`[aria-label="Remove filter: ${label}: daily-report"]`),
+    ).not.toBeNull();
+    expect(rows[0]?.querySelector('button[aria-expanded]') !== null).toBe(key === workflow.key);
+  });
+
+  test.each([
+    {
+      placement: undefined,
+      order: ['Agent', 'Workflow ID', 'Region', 'Updated', 'Search'],
+    } as const,
+    {
+      placement: 'leading',
+      order: ['Updated', 'Region', 'Workflow ID', 'Agent', 'Search'],
+    } as const,
+  ])('orders the narrow menu with appliedPlacement=$placement', async ({ placement, order }) => {
+    const { container } = render(FilterBar, {
+      layout: 'narrow',
+      facets: [AGENT, workflow, region],
+      ...(placement === undefined ? {} : { appliedPlacement: placement }),
+      appliedFilters: [
+        { key: 'updated', value: 'Today', label: 'Updated' },
+        { key: 'region', value: 'west', label: 'Region' },
+        { key: 'workflowId', value: 'daily-report', label: 'Workflow ID' },
+      ],
+    });
+    await fireEvent.click(container.querySelector('.cinder-filter-bar__menu-button')!);
+    expect([...document.querySelectorAll('.cinder-filter-bar__menu-label')].map(textOf)).toEqual([
+      ...order,
+    ]);
   });
 });
 

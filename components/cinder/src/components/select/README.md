@@ -2,6 +2,8 @@
 
 Dropdown select for choosing a single option from a predefined list: the platform `<select>` by default, or a drawn listbox (`presentation="listbox"`) when the options need descriptions, group headings, a check on the current one or a footer.
 
+Option group headings follow Cinder’s [group label pattern](../../../documentation/interface-guide.md#group-labels).
+
 ## Usage
 
 ```svelte

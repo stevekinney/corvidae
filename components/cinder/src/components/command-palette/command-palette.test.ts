@@ -1,6 +1,7 @@
 /// <reference lib="dom" />
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { createRawSnippet, flushSync, tick } from 'svelte';
+import { expectSharedGroupLabelTypography } from '../../test/group-label-typography.test-support';
 
 import { requiredInstance, setupHappyDom, stubPrototypeMethod } from '@lostgradient/testing';
 import { resetEscapeStack, resetScrollLock } from '../../_internal/overlay.ts';
@@ -1106,4 +1107,19 @@ describe('CommandPalette — consumer-owned filtering', () => {
     expect(options).toHaveLength(1);
     expect(options[0]?.textContent?.trim()).toBe('Open settings');
   });
+});
+
+test('the grouped palette example uses the shared label for each named group', async () => {
+  const { default: GroupedExample } =
+    await import('../../../../../applications/playground/src/examples/command-palette/grouped.example.svelte');
+  const { getByRole } = render(GroupedExample);
+  await fireEvent.click(getByRole('button', { name: 'Open palette' }));
+  const groups = getByRole('listbox').querySelectorAll('[role="group"]');
+  expect(groups).toHaveLength(2);
+  for (const group of groups) {
+    const heading = document.getElementById(group.getAttribute('aria-labelledby') ?? '');
+    expect(heading?.matches('.cinder-command-group__label.cinder-group-label')).toBe(true);
+  }
+  const css = await Bun.file(new URL('./command-palette.css', import.meta.url)).text();
+  expectSharedGroupLabelTypography(css, 'cinder-command-group__label');
 });

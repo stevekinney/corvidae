@@ -51,6 +51,7 @@
     min-block-size: 0;
     max-block-size: min(40rem, calc(100dvh - 14rem));
     overflow-y: auto;
+    background: var(--cinder-surface-raised);
     overscroll-behavior: contain;
     container-type: inline-size;
   }
@@ -100,16 +101,8 @@
     gap: var(--cinder-space-2);
     margin: 0;
     padding: var(--cinder-space-1-5) var(--cinder-space-4);
-    border-block: 1px solid var(--cinder-border-muted);
-    background: var(--cinder-surface-inset);
-    font-size: var(--cinder-text-xs);
-    font-weight: var(--cinder-font-semibold);
+    background: var(--cinder-surface-raised);
     line-height: var(--cinder-leading-normal);
-    color: var(--cinder-text-muted);
-  }
-
-  .cinder-tool-picker__group-name {
-    color: var(--cinder-text-default);
   }
 
   .cinder-tool-picker__group-count {
@@ -119,10 +112,6 @@
   /* In the plain layout the count reads as part of the name: "Built in, 6". */
   .cinder-tool-picker__list:not([data-cinder-long]) .cinder-tool-picker__group-heading {
     gap: 0;
-  }
-
-  .cinder-tool-picker__list:not([data-cinder-long]) .cinder-tool-picker__group-name {
-    color: inherit;
   }
 
   .cinder-tool-picker__list:not([data-cinder-long]) .cinder-tool-picker__group-count {
@@ -175,6 +164,9 @@
     align-items: center;
     column-gap: var(--cinder-space-3);
     padding: var(--cinder-space-2) var(--cinder-space-4);
+  }
+
+  .cinder-tool-picker__row + .cinder-tool-picker__row {
     border-block-start: 1px solid var(--cinder-border-muted);
   }
 
