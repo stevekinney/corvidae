@@ -1,14 +1,14 @@
 {
   "issue": "COR-2730",
   "branch": "worktree-wf_0b689b59-819-2",
-  "checkedAt": "6e86b06ff33ce300fef3c42c4d073da093c98a42",
+  "checkedAt": "fdc4433e44060fe507303fce8ef88b4e98d15934",
   "briefVersion": "46da3613cfc5",
-  "status": "READY",
+  "status": "BLOCKED",
   "criteria": [
     {
       "id": "AC1",
-      "status": "met-on-branch",
-      "evidence": "src/app renamed to src/application; git grep for src/app finds only the byte-pinned archived comparison fixture scripts/chef/fixtures/archived-comparison-46620687203/scope.json (sha256 asserted by landing-comparison.test.ts) and the historical criteria ledger documentation/criteria-ledger/COR-2547.json; typecheck 0, lint:root (knip) 0"
+      "status": "needs-decision",
+      "evidence": "Every synthetic and prose mention now says src/application (tests/directory-names.test.ts scans interborough src, scripts, tests, scripts/chef and documentation/repository and finds none). Remaining by design: the archived comparison bytes scripts/chef/fixtures/archived-comparison-46620687203/scope.json:7-8 and landing-comparison.test.ts:152-154 that assert their pinned sha256, plus the historical ledger documentation/criteria-ledger/COR-2547.json. Coordinator: waive these as byte-pinned history, or approve regenerating the fixture."
     },
     {
       "id": "AC2",
@@ -42,13 +42,13 @@
     },
     {
       "id": "AC8",
-      "status": "met-on-branch",
-      "evidence": "4515 plus later cross-area specifiers rewritten to ~/; remaining two-or-more-level climbs are 5 same-feature routes/workflows paths and 41 imports that leave the application for other workspaces or repository scripts, all listed in the delivery listing"
+      "status": "needs-decision",
+      "evidence": "No cross-area specifier inside src climbs two or more directories except 5 same-feature routes/workflows paths. 41 remaining imports leave the workspace for other workspaces or repository scripts (host/dev.ts, host cli-data/cli-runs integration tests, scripts/*.ts, playwright.config.ts); the application-local alias cannot name them. Coordinator: waive as cross-workspace, or direct a repository alias."
     },
     {
       "id": "AC9",
       "status": "met-on-branch",
-      "evidence": "host non-test files keep relative imports inside src (only dev.ts and showcase.ts use ~/fixtures); routes.ts, views.ts and destinations edited by path only; host, routes, views and shell tests pass in the focused run"
+      "evidence": "host non-test files now reach src/lib and src/application by the ~/ alias (tests/directory-names.test.ts fails on the 12 relative imports before and passes after); host listener, supervisor and route behavior unchanged; host and route-policy tests pass"
     }
   ]
 }
