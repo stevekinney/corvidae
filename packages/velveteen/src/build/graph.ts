@@ -286,7 +286,12 @@ export async function buildProductionGraph(
     define: {
       "process.env.NODE_ENV": JSON.stringify(options.mode ?? "production"),
     },
-    conditions: ["bun", "svelte", options.mode ?? "production"],
+    conditions: [
+      "bun",
+      "svelte",
+      options.mode ?? "production",
+      ...(options.serverConditions ?? []),
+    ],
     // Svelte uses an opaque import for its native node:crypto fallback. Browser imports remain strict.
     allowUnresolved: [""],
     metafile: true,

@@ -52,6 +52,7 @@ export type ProductionGraphOptions = {
   transportModule?: string | undefined;
   browserPlugins?: readonly Bun.BunPlugin[] | undefined;
   browserConditions?: readonly string[] | undefined;
+  serverConditions?: readonly string[] | undefined;
 };
 export type ProductionGraphResult = {
   manifest: ProductionManifest;
