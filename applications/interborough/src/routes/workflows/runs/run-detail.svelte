@@ -128,6 +128,9 @@
   const LOADING_DELAY_MILLISECONDS = 300;
   /** How long a read runs before the placeholders say it is taking longer than usual. */
   const STILL_LOADING_MILLISECONDS = 10_000;
+  /** Why this one route has no output for a canceled goal attempt. */
+  const CANCELED_GOAL_ATTEMPT_DESCRIPTION =
+    'This run was canceled before it finished, so there’s no reply to show.';
 
   interface RunDetailProps {
     runId: string;
@@ -382,6 +385,10 @@
       }
       return undefined;
     },
+  );
+
+  const canceledGoalAttempt = $derived(
+    summary?.status === 'Canceled' && (goalTask || attempt !== undefined),
   );
 
   // The goal attempt the run is, as the status line says it: which attempt, and whether its agent
@@ -1001,25 +1008,27 @@
           {#if task.data === undefined && instanceEntryList !== undefined && instanceFailed}
             {@render instanceHappened(instanceEntryList, summary.startedAt)}
           {/if}
-          <RunInputOutput
-            task={task.data}
-            threadId={goalTask ? attemptThreadId : undefined}
-            startedAt={summary.startedAt}
-            {answer}
-            answerTruncated={follower.artifact?.truncated === true}
-            followState={follower.state}
-            {workflow}
-            {record}
-            showRaw={false}
-            failureOnStep={instanceEntryList !== undefined && task.data === undefined}
-            failedAt={instanceFailed ? (progress?.at ?? undefined) : undefined}
-            onShowRaw={task.data !== undefined && (workflow !== undefined || record !== undefined)
-              ? () => {
-                  howOverride = true;
-                  howTab = 'raw';
-                }
-              : undefined}
-          />
+          {#if !canceledGoalAttempt}
+            <RunInputOutput
+              task={task.data}
+              threadId={goalTask ? attemptThreadId : undefined}
+              startedAt={summary.startedAt}
+              {answer}
+              answerTruncated={follower.artifact?.truncated === true}
+              followState={follower.state}
+              {workflow}
+              {record}
+              showRaw={false}
+              failureOnStep={instanceEntryList !== undefined && task.data === undefined}
+              failedAt={instanceFailed ? (progress?.at ?? undefined) : undefined}
+              onShowRaw={task.data !== undefined && (workflow !== undefined || record !== undefined)
+                ? () => {
+                    howOverride = true;
+                    howTab = 'raw';
+                  }
+                : undefined}
+            />
+          {/if}
           {#if task.data === undefined && instanceEntryList !== undefined && !instanceFailed}
             {@render instanceHappened(instanceEntryList, summary.startedAt)}
           {/if}
@@ -1029,6 +1038,7 @@
               threadId={goalTask ? attemptThreadId : undefined}
               startedAt={summary.startedAt}
               events={taskEvents}
+              description={canceledGoalAttempt ? CANCELED_GOAL_ATTEMPT_DESCRIPTION : undefined}
             />
             <!-- Directly after What happened and before How it ran, at every width, so a settled
                  run's failed hooks are never inside the disclosure that is closed for it. -->

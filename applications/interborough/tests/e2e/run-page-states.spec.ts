@@ -810,6 +810,11 @@ for (const width of WIDTHS) {
       await openRun(page, `/runs/${encodeURIComponent(world.runs.canceled)}`, width);
 
       await expect(page.getByRole('link', { name: 'Open goal' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'What happened', exact: true })).toBeVisible();
+      await expect(
+        page.getByText('This run was canceled before it finished, so there’s no reply to show.'),
+      ).toBeVisible();
+      await expect(page.locator('[data-section="input-output"]')).toHaveCount(0);
       // The header has Open goal and the menu only (55f); the attempt's session, which no Chats
       // list holds, is opened from the Details rail's Session row.
       const header = page.locator('[data-run-header]');
