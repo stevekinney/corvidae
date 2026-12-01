@@ -34,11 +34,12 @@ export const DEFAULT_THEMES: readonly ('light' | 'dark')[] = ['light', 'dark'];
 /** The widest a phone is: a row's widths hold at least one at or under it. */
 export const PHONE_WIDTH_MAXIMUM = 480;
 
-/** First-run and empty are kinds of their own, so a row cannot cover them by accident. */
+/** First-run and empty are distinct. Many shows at least 100 of the items the route lists. */
 export const STATE_KINDS = [
   'ready',
   'loading',
   'empty',
+  'many',
   'first-run',
   'error',
   'forbidden',
@@ -81,13 +82,14 @@ interface ViewportWitness {
   readonly profiles: readonly ViewportWitnessProfile[];
 }
 
-/** One capture a row needs: the route pattern and the state name the capture writes. */
-export interface ResolvedState {
+/** One state a row covers, identified by route pattern and state name. */
+export type ResolvedState = {
   readonly route: string;
   readonly state: string;
-  readonly kind: StateKind;
-  readonly witness: ViewportWitness;
-}
+} & (
+  | { readonly kind: Exclude<StateKind, 'many'>; readonly witness: ViewportWitness }
+  | { readonly kind: 'many'; readonly witness?: ViewportWitness }
+);
 
 export interface ResolvedRow {
   readonly id: string;
@@ -116,6 +118,12 @@ export interface ResolvedRows {
   readonly rows: readonly ResolvedRow[];
   readonly checked: readonly ResolvedCheck[];
   readonly conflicts: readonly ResolvedConflict[];
+  /** Why a required state does not apply to a declared route. */
+  readonly waivers?: readonly {
+    readonly route: string;
+    readonly kind: StateKind;
+    readonly reason: string;
+  }[];
 }
 
 /** What a file is held to: the issue it is for, its design rows and its literal criteria. */
@@ -159,7 +167,11 @@ function widthProblems(id: string, widths: unknown): string[] {
   return problems;
 }
 
-function stateProblems(id: string, states: unknown): string[] {
+function stateProblems(
+  id: string,
+  states: unknown,
+  kindsByRoute: Map<string, Set<unknown>>,
+): string[] {
   if (!Array.isArray(states) || states.length === 0) return [`row ${id} declares no states`];
   const problems: string[] = [];
   for (const [index, entry] of states.entries()) {
@@ -170,10 +182,16 @@ function stateProblems(id: string, states: unknown): string[] {
       const route = state['route'];
       if (!nonEmpty(route) || !route.startsWith('/'))
         problems.push(`${label} needs a route that starts with /`);
+      else {
+        const kinds = kindsByRoute.get(route) ?? new Set<unknown>();
+        kinds.add(state['kind']);
+        kindsByRoute.set(route, kinds);
+      }
       if (!nonEmpty(state['state'])) problems.push(`${label} needs a state name`);
       if (!(STATE_KINDS as readonly unknown[]).includes(state['kind']))
         problems.push(`${label} kind must be one of ${STATE_KINDS.join(', ')}`);
-      problems.push(...witnessProblems(label, state['witness']));
+      if (state['kind'] !== 'many' || state['witness'] !== undefined)
+        problems.push(...witnessProblems(label, state['witness']));
     }
   }
   return problems;
@@ -293,10 +311,11 @@ function witnessProblems(label: string, value: unknown): string[] {
   return problems;
 }
 
-function rowProblems(value: unknown, expected: ResolvedExpectation): string[] {
+function rowProblems(value: unknown, expected: ResolvedExpectation, waivers: unknown): string[] {
   const entries = Array.isArray(value) ? value : [];
   const problems: string[] = [];
   const seen = new Set<string>();
+  const kindsByRoute = new Map<string, Set<unknown>>();
   for (const entry of entries) {
     const row = record(entry);
     const id = row?.['id'];
@@ -308,7 +327,7 @@ function rowProblems(value: unknown, expected: ResolvedExpectation): string[] {
     seen.add(id);
     if (!expected.rowIds.includes(id)) problems.push(`row ${id} is not a row of ${expected.issue}`);
     if (!nonEmpty(row['board'])) problems.push(`row ${id} needs a board`);
-    problems.push(...stateProblems(id, row['states']));
+    problems.push(...stateProblems(id, row['states'], kindsByRoute));
     if (row['widths'] !== undefined) problems.push(...widthProblems(id, row['widths']));
     const themes = row['themes'];
     if (
@@ -321,6 +340,41 @@ function rowProblems(value: unknown, expected: ResolvedExpectation): string[] {
   }
   for (const id of expected.rowIds)
     if (!seen.has(id)) problems.push(`row ${id} has no entry; declare its states`);
+  return [...problems, ...routeProblems(kindsByRoute, waivers)];
+}
+
+function routeProblems(
+  kindsByRoute: ReadonlyMap<string, Set<unknown>>,
+  waivers: unknown,
+): string[] {
+  const missing = new Map<string, Set<string>>();
+  for (const [route, kinds] of kindsByRoute) {
+    const required = ['loading', 'empty', 'error'];
+    if (kinds.has('empty')) required.push('many');
+    missing.set(route, new Set(required.filter((kind) => !kinds.has(kind))));
+  }
+  const problems: string[] = [];
+  if (waivers !== undefined && !Array.isArray(waivers)) problems.push('waivers must be an array');
+  for (const [index, entry] of (Array.isArray(waivers) ? waivers : []).entries()) {
+    const waiver = record(entry);
+    if (waiver === undefined) {
+      problems.push(`waiver ${index + 1} is not an object`);
+      continue;
+    }
+    const { route, kind, reason } = waiver;
+    const label =
+      typeof route === 'string' && typeof kind === 'string'
+        ? `waiver for route ${route}, kind ${kind}`
+        : `waiver ${index + 1}`;
+    const missingKinds = typeof route === 'string' ? missing.get(route) : undefined;
+    const knownKind = STATE_KINDS.find((candidate) => candidate === kind);
+    if (missingKinds === undefined) problems.push(`${label} names an undeclared route`);
+    if (knownKind === undefined) problems.push(`${label} names an unknown state kind`);
+    if (!nonEmpty(reason)) problems.push(`${label} needs a reason`);
+    else if (knownKind !== undefined) missingKinds?.delete(knownKind);
+  }
+  for (const [route, kinds] of missing)
+    for (const kind of kinds) problems.push(`route ${route} is missing state kind ${kind}`);
   return problems;
 }
 
@@ -383,7 +437,7 @@ export function validateResolved(value: unknown, expected: ResolvedExpectation):
   if (file['issue'] !== expected.issue)
     problems.push(`rows.resolved.json is for ${String(file['issue'])}, not ${expected.issue}`);
   problems.push(
-    ...rowProblems(file['rows'], expected),
+    ...rowProblems(file['rows'], expected, file['waivers']),
     ...conflictProblems(file['conflicts'], expected),
     ...checkProblems(file['checked'], file['conflicts'], expected),
   );
