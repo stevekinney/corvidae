@@ -6,7 +6,8 @@
   "tags": ["form", "autocomplete"],
   "useWhen": [
     "Choosing one value from a long list where typing is faster than scrolling.",
-    "Letting users narrow options by substring while still requiring a constrained selection."
+    "Letting users narrow options by substring while still requiring a constrained selection.",
+    "Keeping options anchored to the field inside an open modal dialog, including a bottom sheet."
   ],
   "avoidWhen": [
     { "reason": "Picking from a short fixed list with no need to filter — use select instead." },

@@ -25,6 +25,7 @@
   import FormFieldFrame from '../../_internal/form-field-frame.svelte';
   import { classNames } from '../../utilities/class-names.ts';
   import { createPortalAttachment } from '../portal/index.ts';
+  import { anchorIsInModalDialog } from '../portal/portal.utilities-top-layer.svelte.ts';
   import { findNearestOpenTopLayer } from '../portal/portal.utilities.svelte.ts';
   import Tooltip from '../tooltip/tooltip.svelte';
   import type { MultiSelectItem, MultiSelectProps } from './multi-select.types.ts';
@@ -128,7 +129,7 @@
   const narrowViewport = useViewportBelow(() => sheetBreakpoint);
   // Docking is presentation only, so it follows the viewport live; the
   // filter, keyboard, and dismissal owners are the same in either form.
-  const sheet = $derived(narrowViewport.current);
+  const sheet = $derived(open && narrowViewport.current && !anchorIsInModalDialog(triggerElement));
   const anchoredOverlay = createAnchoredOverlay({
     open: () => open,
     anchor: () => triggerElement,

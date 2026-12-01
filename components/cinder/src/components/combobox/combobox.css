@@ -210,6 +210,7 @@
      the same cap, and 90dvh stays the upper bound. The sheet's border is the top edge alone and
      its bottom padding clears the safe area. */
   .cinder-combobox__panel.cinder-popover[data-cinder-sheet='docked'] {
+    max-inline-size: none;
     padding-block-end: max(var(--cinder-space-1), env(safe-area-inset-bottom));
   }
 

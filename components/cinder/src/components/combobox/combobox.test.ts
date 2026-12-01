@@ -4,7 +4,10 @@ import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { flushSync, tick } from 'svelte';
 
-import { stripCinderComponentsLayer } from '@lostgradient/component-tooling/test/css.ts';
+import {
+  declarationsFor,
+  stripCinderComponentsLayer,
+} from '@lostgradient/component-tooling/test/css.ts';
 import { requiredInstance, setupHappyDom, trackTimers } from '@lostgradient/testing';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 
@@ -965,6 +968,14 @@ describe('Combobox keyboard', () => {
       const active = container.querySelector('[role="option"][data-cinder-active]');
       expect(active?.textContent?.trim()).toBe('Apricot');
     });
+  });
+
+  test('a docked panel drops the anchored maximum width', () => {
+    const declarations = declarationsFor(
+      readComboboxStyles(),
+      ".cinder-combobox__panel.cinder-popover[data-cinder-sheet='docked']",
+    );
+    expect(declarations.get('max-inline-size')).toBe('none');
   });
 
   test('the listbox the input controls is the scrolling surface (axe scrollable-region-focusable)', () => {
