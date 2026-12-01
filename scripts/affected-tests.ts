@@ -18,7 +18,8 @@
  * `test:self:slow`), which hold the `*.slow.test.ts` and `*.integration.test.ts` files: tests that
  * start a process or an out-of-process service, and so depend on how loaded the host is. The
  * isolated lanes run, narrowed to the selection, only with `--isolated` or when a changed file is
- * itself one of those tests. Explicit `--fast-only` keeps both kinds out even when edited.
+ * itself one of those tests. Explicit `--fast-only` keeps both kinds out even when edited, apart from
+ * the root lane `--isolated-chef` adds back for a Chef change (below).
  *
  * `--isolated-chef` is the one exception pull request CI makes: when a changed file is under
  * `scripts/chef/`, it also runs the root isolated lane (`test:self:slow`), narrowed to the files the
