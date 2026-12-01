@@ -11,6 +11,72 @@ scenarios.scenario('defaultRunner captures stdout, stderr and the exit code', ()
   expect(result.pid).toEqual(expect.any(Number));
 });
 
+scenarios.scenario('defaultRunner ends a command that outlives its deadline (COR-2929)', () => {
+  const result = defaultRunner(['sleep', '60'], { timeoutMilliseconds: 100 });
+  expect(result.timedOut).toBe(true);
+  expect(result.code).not.toBe(0);
+  expect(result.stderr).toContain('timed out after 100 ms');
+  expect(defaultRunner(['true'], { timeoutMilliseconds: 10_000 }).timedOut).toBeUndefined();
+});
+
+/** Whether `pid` still names a live process (signal 0 only probes). */
+function alive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+scenarios.scenario(
+  'defaultRunner ends the whole process group of a command that outlives its deadline, so a grandchild does not survive it (COR-2929)',
+  () => {
+    // The shell starts a grandchild, prints its pid and waits on it past the deadline.
+    const result = defaultRunner(['sh', '-c', 'sleep 60 & echo $!; wait'], {
+      timeoutMilliseconds: 300,
+    });
+    const grandchild = Number(result.stdout.trim());
+    expect(result.timedOut).toBe(true);
+    expect(Number.isInteger(grandchild) && grandchild > 1).toBe(true);
+    expect(alive(grandchild)).toBe(false);
+  },
+);
+
+scenarios.scenario(
+  'defaultRunner returns at the deadline plus its grace from a command that ignores SIGTERM, and leaves nothing running (COR-2929)',
+  () => {
+    // The shell and its `sleep` both ignore SIGTERM. Only a SIGKILL ends them before `sleep 30`
+    // finishes and the shell prints `survived`, so that word's absence proves the kill without a
+    // clock; a runner that waited for the command would return it.
+    const result = defaultRunner(['sh', '-c', 'trap "" TERM; echo $$; sleep 30; echo survived'], {
+      timeoutMilliseconds: 300,
+    });
+    const child = Number(result.stdout.split('\n')[0]);
+    expect(result.timedOut).toBe(true);
+    expect(result.stdout).not.toContain('survived');
+    expect(Number.isInteger(child) && child > 1).toBe(true);
+    expect(alive(child)).toBe(false);
+  },
+);
+
+scenarios.scenario(
+  'defaultRunner under a deadline still reports output, input, exit code and a missing program as without one',
+  () => {
+    const bounded = { timeoutMilliseconds: 10_000 };
+    expect(defaultRunner(['sh', '-c', 'echo out; echo err >&2; exit 3'], bounded)).toMatchObject({
+      code: 3,
+      stdout: 'out\n',
+      stderr: 'err\n',
+    });
+    expect(defaultRunner(['cat'], { ...bounded, input: 'hello' }).stdout).toBe('hello');
+    expect(defaultRunner(['chef-plumbing-no-such-program'], bounded).code).toBe(127);
+    const killed = defaultRunner(['sh', '-c', 'kill -TERM $$'], bounded);
+    expect(killed.code).toBe(143);
+    expect(killed.timedOut).toBeUndefined();
+  },
+);
+
 scenarios.scenario('defaultRunner passes input on standard input', () => {
   expect(defaultRunner(['cat'], { input: 'hello' }).stdout).toBe('hello');
 });
