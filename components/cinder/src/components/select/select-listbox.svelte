@@ -621,7 +621,7 @@
               class="cinder-_option-group cinder-select__group"
               data-cinder-divided={section.divided || undefined}
             >
-              <div role="presentation" class="cinder-_option-group__heading">
+              <div role="presentation" class="cinder-_option-group__heading cinder-group-label">
                 <span id="{id}-group-{section.sectionIndex}" class="cinder-_option-group__label"
                   >{section.heading}</span
                 >

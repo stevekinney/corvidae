@@ -25,10 +25,10 @@
   }
 
   /* ----------------------------------------
- * Groups: a header band over a nested list of rows
+ * Groups: a label over a nested list of rows
  *
  * A group is an `<li>` holding the header and a nested list that the header names, so a screen
- * reader announces the day. The header is the inset band of the design: muted text at the left
+ * reader announces the day. The header puts muted text at the left
  * (`Today, Monday, Nov 2`) and the zone at the right (`Central time`).
  * ---------------------------------------- */
 
@@ -43,21 +43,12 @@
     gap: var(--cinder-space-3);
     padding: var(--cinder-space-2) var(--cinder-space-3-5);
     /* Beside a ListDetail's Hide handle the rows keep their text that far from their end
-       (`--_cinder-list-detail-handle-inset`); the label at the band's end keeps it too, so the
-       times and the label end on one edge. The band itself keeps its whole width. */
+       (`--_cinder-list-detail-handle-inset`); the trailing label keeps it too, so
+       times and the label end on one edge. The hairline keeps its full width. */
     padding-inline-end: calc(
       var(--cinder-space-3-5) + var(--_cinder-list-detail-handle-inset, 0px)
     );
-    border-block-end: var(--cinder-border-width) solid var(--cinder-border-muted);
-    background: var(--cinder-surface-inset);
-    color: var(--cinder-text-muted);
-    font-size: var(--cinder-text-xs);
-    font-weight: var(--cinder-font-semibold);
     line-height: var(--cinder-leading-normal);
-  }
-
-  .cinder-data-list-group:not(:first-child) > .cinder-data-list-group__header {
-    border-block-start: var(--cinder-border-width) solid var(--cinder-border-muted);
   }
 
   .cinder-data-list-group__detail {
@@ -117,9 +108,8 @@
     content: none;
   }
 
-  /* A row followed by a tinted group header, a band row or a tinted group row (a row with
-   * `details`, always tinted) draws none: the tint's own edge is the boundary, and a hairline a few
-   * pixels above it would put two edges side by side. */
+  /* A group label or group row already marks the next group's start, so omit the preceding row's
+   * divider. */
   :where(.cinder-data-list, .cinder-data-list-group__items)
     > .cinder-stacked-list-item:has(
       + :is(

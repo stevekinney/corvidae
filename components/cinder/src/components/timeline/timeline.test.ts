@@ -1,5 +1,6 @@
 /// <reference lib="dom" />
 import { describe, expect, test } from 'bun:test';
+import { expectSharedGroupLabelTypography } from '../../test/group-label-typography.test-support';
 
 import { declarationsFor } from '@lostgradient/component-tooling/test/css.ts';
 import { setupHappyDom } from '@lostgradient/testing';
@@ -69,7 +70,7 @@ describe('Timeline', () => {
     ]);
   });
 
-  test('renders grouped headers inside event list items', () => {
+  test('renders grouped headers inside event list items', async () => {
     const { container } = render(Wrapper, {
       items: [items[0], { ...items[1], id: '2', datetime: '2026-05-24T10:05:00Z' }],
       groupBy: 'day',
@@ -81,6 +82,15 @@ describe('Timeline', () => {
     );
     expect(directItems.length).toBe(2);
     expect(container.querySelectorAll('.cinder-timeline__group-header').length).toBe(2);
+    expect(
+      container.querySelectorAll(
+        '.cinder-timeline__group-header.cinder-group-label.cinder-group-label--ruled',
+      ),
+    ).toHaveLength(2);
+    expectSharedGroupLabelTypography(
+      await Bun.file(new URL('./timeline.css', import.meta.url)).text(),
+      'cinder-timeline__group-header',
+    );
     expect(
       Array.from(container.querySelectorAll('.cinder-timeline__group-header')).map((header) =>
         header.textContent?.trim(),

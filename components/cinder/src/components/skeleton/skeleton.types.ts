@@ -122,16 +122,15 @@ export type SkeletonProps = {
    */
   detailLine?: boolean;
   /**
-   * Draw a day band (a tinted header with one bar) above the rows when `variant` is `'list'`,
+   * Draw a ruled day heading with one bar above the rows when `variant` is `'list'`,
    * the placeholder for a list that groups its rows by day. Ignored by other variants.
    * @default false
    */
   dayBand?: boolean;
   /**
-   * The text of the day band, when the page knows the day it is about to list ("Today, Monday,
-   * Nov 2"): the band then draws it, in the type of a real day band, in place of the bar, so a
-   * placeholder under a real band does not change what it says when the rows arrive. Setting it
-   * draws the band without `dayBand`. Ignored by variants other than `'list'`.
+   * The text of the day heading when the page knows which day it will list ("Today, Monday, Nov
+   * 2"). The placeholder draws it in DataList’s group-label type in place of the bar. Setting it
+   * draws the heading without `dayBand`. Ignored by variants other than `'list'`.
    */
   dayBandLabel?: string | undefined;
   /**

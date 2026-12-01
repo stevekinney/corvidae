@@ -60,7 +60,9 @@
 
     {#if filteredRecentItems.length > 0}
       <li role="presentation" class="cinder-command-group">
-        <span id={recentFilesHeadingId} class="cinder-command-group__label">Recent files</span>
+        <span id={recentFilesHeadingId} class="cinder-command-group__label cinder-group-label"
+          >Recent files</span
+        >
         <ul role="group" aria-labelledby={recentFilesHeadingId}>
           {#each filteredRecentItems as item (item.id)}
             <CommandItem
@@ -77,7 +79,9 @@
 
     {#if filteredActions.length > 0}
       <li role="presentation" class="cinder-command-group">
-        <span id={actionsHeadingId} class="cinder-command-group__label">Actions</span>
+        <span id={actionsHeadingId} class="cinder-command-group__label cinder-group-label"
+          >Actions</span
+        >
         <ul role="group" aria-labelledby={actionsHeadingId}>
           {#each filteredActions as action (action.id)}
             <CommandItem
