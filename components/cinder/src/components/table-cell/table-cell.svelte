@@ -16,6 +16,7 @@
   let {
     align = 'left',
     as = 'td',
+    weight,
     truncate = false,
     clamp = true,
     controls = false,
@@ -128,6 +129,7 @@
   scope={as === 'th' ? 'row' : undefined}
   class={classNames('cinder-table__cell', className)}
   data-cinder-align={align}
+  data-cinder-weight={weight}
   data-cinder-truncate={truncate || undefined}
   data-cinder-stack={stack}
   data-cinder-controls={controls === 'fit' ? 'fit' : controls ? '' : undefined}

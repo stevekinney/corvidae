@@ -491,6 +491,10 @@
     border-bottom: var(--cinder-border-width) solid var(--cinder-border-muted);
   }
 
+  .cinder-table:not([data-cinder-stack-card]) .cinder-table__cell[data-cinder-weight='regular'] {
+    font-weight: var(--cinder-font-normal);
+  }
+
   /* The frame draws the bottom edge, so the last row adds none of its own. */
   .cinder-table__body .cinder-table__row:last-child > .cinder-table__cell {
     border-bottom: 0;

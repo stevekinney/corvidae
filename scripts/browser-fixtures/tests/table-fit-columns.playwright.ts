@@ -27,6 +27,38 @@ async function open(page: Page, width: number): Promise<void> {
   await expect(page.getByTestId('fit-columns').locator('table')).toBeVisible();
 }
 
+for (const { width, hasTouch, stacked } of [
+  { width: 1280, hasTouch: false, stacked: false },
+  { width: 1024, hasTouch: false, stacked: false },
+  { width: 320, hasTouch: false, stacked: true },
+  { width: 375, hasTouch: true, stacked: true },
+]) {
+  test.describe(`row header weight at ${width}px`, () => {
+    test.use({ hasTouch, viewport: { width, height: 900 } });
+
+    test('renders the expected weight on both linked identifiers', async ({ page }) => {
+      await page.goto(`${fixtureRoute('table')}&rowHeaderWeight=1`);
+      const table = page.getByTestId('row-header-weight').locator('table');
+      const regular = table.getByRole('rowheader', { name: 'order-1024', exact: true });
+      const standard = table.getByRole('rowheader', { name: 'order-1025', exact: true });
+
+      await expect(regular).toBeVisible();
+      await expect(standard).toBeVisible();
+      if (stacked) {
+        await expect(table).toHaveAttribute('data-cinder-stack-card', '');
+        await expect(regular).toHaveAttribute('data-cinder-stack-title', '');
+        await expect(standard).toHaveAttribute('data-cinder-stack-title', '');
+      } else {
+        await expect(table).not.toHaveAttribute('data-cinder-stack-card');
+      }
+      await expect(regular).toHaveCSS('font-weight', stacked ? '600' : '400');
+      await expect(regular.getByRole('link')).toHaveCSS('font-weight', stacked ? '600' : '400');
+      await expect(standard).toHaveCSS('font-weight', stacked ? '600' : '700');
+      await expect(standard.getByRole('link')).toHaveCSS('font-weight', stacked ? '600' : '700');
+    });
+  });
+}
+
 /** Every body row of the table in `testId`, as one measure per cell. */
 async function measureRows(page: Page, testId: string): Promise<CellMeasure[][]> {
   return page.evaluate((id) => {

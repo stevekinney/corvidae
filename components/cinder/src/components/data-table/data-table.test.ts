@@ -549,6 +549,20 @@ describe('DataTable — row header cells (scope="row")', () => {
     const firstRowHeader = bodyRows[0]?.querySelector('th[scope="row"]');
     expect(firstRowHeader?.textContent?.trim()).toBe('Ada Lovelace');
   });
+
+  test('forwards the row-header column weight to the body cell', () => {
+    const { container } = render(DataTable, {
+      columns: [
+        { key: 'name', label: 'Name' },
+        { key: 'role', label: 'Role', rowHeader: true, weight: 'regular' },
+      ],
+      rows,
+    });
+    expect(
+      container.querySelector('tbody th[scope="row"]')?.getAttribute('data-cinder-weight'),
+    ).toBe('regular');
+    expect(container.querySelector('thead [data-cinder-weight]')).toBeNull();
+  });
 });
 
 describe('DataTable — data values', () => {
