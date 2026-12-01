@@ -1,8 +1,8 @@
 import { describe, expect, spyOn, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { cp, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 
 import { spawnWithHangGuard } from '@lostgradient/testing/hang-guard';
 import { Miniflare } from 'miniflare';
@@ -150,6 +150,64 @@ describe('refused bun:test members', () => {
       expect(failure.message).toContain(modifier);
     });
   }
+});
+
+describe('scopes under a name filter', () => {
+  test("a group's afterAll runs before the next group's first case when its last case is not run", async () => {
+    const loaded = await loadSuite({ suite: fixture('filtered-scopes.workerd-suite.ts') });
+    try {
+      const byName = new Map(loaded.cases.map(({ id, name }) => [name, id]));
+      await loaded.run(byName.get('first > selected')!);
+      await loaded.run(byName.get('second > sees the first group closed')!);
+    } finally {
+      await loaded.dispose();
+    }
+  });
+});
+
+describe('refused shapes', () => {
+  test('an asynchronous describe callback fails the suite and says why', async () => {
+    const failure = await rejection({ suite: fixture('refused-async-describe.workerd-suite.ts') });
+    expect(failure.message).toContain('describe callback must be synchronous');
+  });
+
+  test('expect.assertions and expect.hasAssertions fail their case and name themselves', async () => {
+    const loaded = await loadSuite({ suite: fixture('refused-assertion-counts.workerd-suite.ts') });
+    try {
+      for (const { id, name } of loaded.cases) {
+        const failure = await loaded.run(id).then(
+          () => undefined,
+          (thrown: unknown) => thrown as Error,
+        );
+        expect(failure?.message, `${name} should be refused`).toContain(`expect.${name}`);
+      }
+    } finally {
+      await loaded.dispose();
+    }
+  });
+});
+
+describe('a package path with a space in it', () => {
+  test('bundles and runs a suite', async () => {
+    // Inside the package, so the copy resolves this package's dependencies as the original does.
+    const source = new URL('.', import.meta.url).pathname;
+    const parent = await mkdtemp(join(dirname(source), 'tmp-space-'));
+    const copy = join(parent, 'with space', 'src');
+    try {
+      await cp(source, copy, { recursive: true });
+      const copied: typeof import('./load-suite.ts') = await import(join(copy, 'load-suite.ts'));
+      const loaded = await copied.loadSuite({
+        suite: join(copy, 'fixtures', 'nested.workerd-suite.ts'),
+      });
+      try {
+        await loaded.run(0);
+      } finally {
+        await loaded.dispose();
+      }
+    } finally {
+      await rm(parent, { recursive: true, force: true });
+    }
+  });
 });
 
 describe('failing cases', () => {

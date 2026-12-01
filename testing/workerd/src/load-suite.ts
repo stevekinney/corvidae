@@ -1,5 +1,6 @@
 import { SourceMap } from 'node:module';
 import { isAbsolute, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import type { CaseListing, CaseOutcome } from './in-isolate/runner-durable-object.ts';
 import { RUNNER_BINDING_NAME } from './runtime.ts';
@@ -18,8 +19,8 @@ const ENTRY_SPECIFIER = 'workerd-testing:runner-entry';
 const ENTRY_NAMESPACE = 'workerd-testing';
 const NAME_SEPARATOR = ' > ';
 
-const standInPath = new URL('./in-isolate/bun-test-standin.ts', import.meta.url).pathname;
-const runnerPath = new URL('./in-isolate/runner-durable-object.ts', import.meta.url).pathname;
+const standInPath = fileURLToPath(new URL('./in-isolate/bun-test-standin.ts', import.meta.url));
+const runnerPath = fileURLToPath(new URL('./in-isolate/runner-durable-object.ts', import.meta.url));
 
 export type RunSuiteOptions = Omit<WorkerOptions, 'entry'> & {
   /** Absolute path to the in-isolate test module, which imports from `bun:test`. */

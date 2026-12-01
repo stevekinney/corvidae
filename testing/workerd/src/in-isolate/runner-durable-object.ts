@@ -3,7 +3,7 @@
  * requests, keeps a stub or storage handle opened in `beforeAll` usable in a later case: workerd
  * refuses to reuse I/O across requests, and this object's one isolate carries it from case to case.
  */
-import { cases, scopeChain, type Hook, type RegisteredCase } from './registry.ts';
+import { cases, scopeChain, type Hook, type RegisteredCase, type Scope } from './registry.ts';
 
 export type CaseOutcome =
   { ok: true } | { ok: false; name: string; message: string; stack: string };
@@ -21,16 +21,37 @@ async function runHooks(hooks: readonly Hook[]): Promise<void> {
   for (const hook of hooks) await hook();
 }
 
+/** Scopes whose `beforeAll` ran and whose `afterAll` has not, outermost first. */
+const openScopes: Scope[] = [];
+
+/**
+ * Finish every open scope the next case is outside of, innermost first. A scope's cases are
+ * contiguous in registration order and run in that order, so once a case outside a scope runs, no
+ * case of it is left to run, even when a name filter skipped its last ones.
+ */
+async function closeScopesOutside(
+  chain: readonly Scope[],
+  record: (thrown: unknown) => void,
+): Promise<void> {
+  for (let top = openScopes.at(-1); top !== undefined; top = openScopes.at(-1)) {
+    if (!top.ended && chain.includes(top)) return;
+    openScopes.pop();
+    await finishScope(top, record);
+  }
+}
+
 async function runCase(registered: RegisteredCase): Promise<CaseOutcome> {
   const chain = scopeChain(registered.scope);
   let failure: CaseOutcome | undefined;
   const record = (thrown: unknown): void => {
     failure ??= describeFailure(thrown);
   };
+  await closeScopesOutside(chain, record);
   try {
     for (const scope of chain) {
       if (!scope.started) {
         scope.started = true;
+        openScopes.push(scope);
         try {
           await runHooks(scope.beforeAll);
         } catch (thrown) {

@@ -36,8 +36,6 @@ jestExpect.extend(
   ),
 );
 
-export const expect = jestExpect;
-
 function refused(name: string): () => never {
   return () => {
     throw new Error(
@@ -45,6 +43,21 @@ function refused(name: string): () => never {
     );
   };
 }
+
+/** The runner never checks Jest's assertion counts, so the calls that set one are refused. */
+function refusedAssertionCount(name: string): () => never {
+  return () => {
+    throw new Error(
+      `${name} is not supported by @lostgradient/workerd-testing: nothing checks the count, so assert the outcome directly`,
+    );
+  };
+}
+
+for (const name of ['assertions', 'hasAssertions'] as const) {
+  Object.defineProperty(jestExpect, name, { value: refusedAssertionCount(`expect.${name}`) });
+}
+
+export const expect = jestExpect;
 
 function withRefusedModifiers<Target extends object>(
   target: Target,
@@ -63,7 +76,7 @@ function declareCase(name: string, body: CaseBody): void {
   registerCase(name, body);
 }
 
-function declareDescribe(name: string, body: () => void): void {
+function declareDescribe(name: string, body: () => unknown): void {
   registerScope(name, body);
 }
 

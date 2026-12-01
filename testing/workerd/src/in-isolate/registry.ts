@@ -74,14 +74,25 @@ export function scopeChain(scope: Scope): Scope[] {
   return chain;
 }
 
-export function registerScope(name: string, body: () => void): void {
+/**
+ * Register a describe scope. The body must register everything synchronously: anything it
+ * registered after an `await` would land in the parent scope, so a body that returns a promise
+ * is refused.
+ */
+export function registerScope(name: string, body: () => unknown): void {
   const scope = createScope(name, currentScope);
   const previous = currentScope;
   currentScope = scope;
+  let returned: unknown;
   try {
-    body();
+    returned = body();
   } finally {
     currentScope = previous;
+  }
+  if (typeof (returned as { then?: unknown } | undefined)?.then === 'function') {
+    throw new Error(
+      `describe("${name}"): a describe callback must be synchronous in @lostgradient/workerd-testing; register cases and hooks before any await`,
+    );
   }
 }
 
