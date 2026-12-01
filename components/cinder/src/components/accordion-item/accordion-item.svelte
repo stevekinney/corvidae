@@ -10,6 +10,7 @@
   let {
     id,
     title,
+    headingLevel,
     disabled = false,
     class: className,
     style,
@@ -20,6 +21,7 @@
   const instanceId = $props.id();
 
   const isExpanded = $derived(context.expandedIds.includes(id));
+  const headingTag = $derived(`h${headingLevel ?? context.headingLevel}`);
 
   const headerId = $derived(`${instanceId}-header`);
   const panelId = $derived(`${instanceId}-panel`);
@@ -36,7 +38,7 @@
   data-cinder-expanded={isExpanded ? '' : undefined}
   data-cinder-disabled={disabled ? '' : undefined}
 >
-  <h3 class="cinder-accordion-item__heading">
+  <svelte:element this={headingTag} class="cinder-accordion-item__heading">
     <button
       type="button"
       id={headerId}
@@ -62,7 +64,7 @@
         />
       </svg>
     </button>
-  </h3>
+  </svelte:element>
 
   <div id={panelId} class="cinder-accordion-item__panel" hidden={!isExpanded}>
     {#if isExpanded}
