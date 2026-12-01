@@ -109,9 +109,11 @@ test.describe('Choosing an agent (23s)', () => {
     await openAgentList(page);
     const options = page.getByRole('option');
     await expect(options.first()).toBeVisible();
-    await expect(options.filter({ hasText: 'Tool runner' })).toContainText(
-      'Looks an order up, then asks for approval to refund it.',
-    );
+    const availableToolRunner = options.filter({
+      hasText: 'Looks an order up, then asks for approval to refund it.',
+    });
+    await expect(availableToolRunner).toHaveCount(1);
+    await expect(availableToolRunner).not.toHaveAttribute('aria-disabled', 'true');
     await captureForDesignReview(page, {
       route: '/chats/new',
       state: 'choosing an agent',
@@ -352,7 +354,12 @@ test.describe('New chat from Workflows when no agent can create workflows (24i)'
     await expect(blockedRow(page)).toBeVisible();
 
     await openAgentList(page);
-    await page.getByRole('option', { name: /Tool runner/ }).click();
+    const availableToolRunner = page.getByRole('option').filter({
+      hasText: 'Looks an order up, then asks for approval to refund it.',
+    });
+    await expect(availableToolRunner).toHaveCount(1);
+    await expect(availableToolRunner).not.toHaveAttribute('aria-disabled', 'true');
+    await availableToolRunner.click();
 
     await expect(blockedRow(page)).toHaveCount(0);
     await expect(greeting(page)).toHaveText('What should Tool runner do?');

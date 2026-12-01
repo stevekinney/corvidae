@@ -36,6 +36,7 @@ import { createMemoryAssetStorage } from '../../assets/storage';
 import { runTask } from '../../test';
 import { MemoryStorage } from '@lostgradient/storage';
 import { createVendorCatalog } from '../../testing/vendor-catalog.test-support';
+import { versionedPlugin } from '../../testing/versioned-plugin-agent.test-support.ts';
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 
 afterEach(disposeServed);
@@ -61,6 +62,29 @@ describe('the operations list', () => {
     for (const operation of bureauAgentDefinitionsOperations) {
       expect(BUREAU_HANDLER_OPERATIONS).toContain(operation);
     }
+  });
+});
+
+describe('unavailable plugin agent visibility (COR-2023)', () => {
+  it('keeps a hidden disabled plugin agent hidden in the definitions listing', async () => {
+    const served = await serve({
+      overrides: {
+        plugins: [
+          versionedPlugin({
+            version: '1.0.0',
+            visibility: 'hidden',
+            generate: async () => ({ content: 'echoed', toolCalls: [] }),
+          }),
+        ],
+        pluginConfiguration: { p: { enabled: false } },
+      },
+    });
+    await served.bureau.plugins.ready();
+
+    const listed = await callAs(served.owner, 'bureau.agents.definitions.list', {});
+    const hidden = listOf(listed, 'agents').find((agent) => agent['id'] === 'p:echo');
+
+    expect(hidden).toMatchObject({ state: 'unavailable', visibility: 'hidden' });
   });
 });
 
@@ -357,6 +381,7 @@ describe('results', () => {
       problem: { code: 'unknown-model' },
     });
     expect(listOf(all, 'agents')[0]).toMatchObject({ hash: null, problem: null });
+    expect(listOf(all, 'agents')[0]).not.toHaveProperty('visibility');
 
     const first = await callAs(served.owner, 'bureau.agents.definitions.list', { limit: 3 });
     expect(listOf(first, 'agents').length).toBe(3);

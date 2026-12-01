@@ -53,6 +53,7 @@
   import {
     Alert,
     Button,
+    Combobox,
     CodeLocation,
     ConfirmDialog,
     CopyButton,
@@ -115,6 +116,10 @@
   let { id }: Props = $props();
 
   const copy = AGENT_EDITOR_COPY;
+  /** The cold New-agent Model control's loading label (row 42u). */
+  const MODEL_LOADING_LABEL = 'Loading models';
+  /** Cinder's standard delayed recovery affordance for a read that has not returned. */
+  const MODEL_STILL_LOADING_MILLISECONDS = 10_000;
   const queryClient = useQueryClient();
 
   // One page belongs to one agent: the outlet mounts a new page when the path changes.
@@ -762,6 +767,22 @@
     />
   {:else if loading && agentId !== undefined}
     <AgentEditorLoading onCancel={cancel} />
+  {:else if loading && freshAgent && catalog.isPending}
+    <!-- The first thing a new agent needs is its model. Keep that named control in place while its
+         catalog is read, rather than replacing it with a generic page skeleton (row 42u). -->
+    <div class="weft-agent-editor__model-loading">
+      <Combobox
+        id="agent-model"
+        label={copy.modelLabel}
+        description={copy.modelDescription}
+        options={[]}
+        presentation="picker"
+        loading
+        loadingLabel={MODEL_LOADING_LABEL}
+        stillLoadingAfter={MODEL_STILL_LOADING_MILLISECONDS}
+        onCancel={cancel}
+      />
+    </div>
   {:else if loading}
     <div role="status" aria-busy="true" aria-label={heading}>
       <Skeleton height="1.5rem" width="40%" />
@@ -876,6 +897,11 @@
 
   .weft-agent-editor__form {
     min-inline-size: 0;
+  }
+
+  /* The loading control keeps the same reading width as the settled form (row 42u). */
+  .weft-agent-editor__model-loading {
+    max-inline-size: 48rem;
   }
 
   .weft-agent-editor__path {

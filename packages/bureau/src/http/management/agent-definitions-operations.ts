@@ -204,6 +204,8 @@ const agentListingSchema = z.object({
   plugin: z.string().nullable(),
   /** Why an `unavailable` agent cannot run, such as `Plugin Demo is disabled`; `null` in every other state (COR-2009). */
   unavailable: z.object({ code: z.enum(['plugin-disabled']), message: z.string() }).nullable(),
+  /** `hidden` keeps a disabled plugin agent out of Chat's agent picker (COR-2233). */
+  visibility: z.enum(['hidden']).optional(),
 });
 
 const definitionOutputSchema = z.object({
@@ -462,6 +464,7 @@ function listingView(host: BureauAgentDefinitionsOperationHost, listing: AgentLi
     problem: listing.problem === undefined ? null : problemView(listing.problem),
     plugin: listing.plugin ?? null,
     unavailable: listing.unavailable === undefined ? null : { ...listing.unavailable },
+    ...(listing.visibility === 'hidden' ? { visibility: 'hidden' as const } : {}),
   };
 }
 
@@ -1016,7 +1019,7 @@ export const agentDefinitionsListOperation = defineOperation<
   mcpExposable: false,
   summary: 'List agent definitions',
   description:
-    'Lists every agent: the code-defined ones in definition order, then the code agents of disabled plugins as `unavailable` (each with its `plugin` and the `unavailable` reason, such as `Plugin Demo is disabled`), then the agent files by identifier, `ready` and `invalid` alike. Each file shows its `hash`, `state`, and `definitionRevision`. Pages with `limit` (1 to 100, default 50) and `offset`; `nextOffset` is `null` on the last page. A caller who does not own the deployment’s agents and lacks `bureau.agents:read` gets an empty page.',
+    'Lists every agent: the code-defined ones in definition order, then the code agents of disabled plugins as `unavailable` (each with its `plugin` and the `unavailable` reason, such as `Plugin Demo is disabled`), then the agent files by identifier, `ready` and `invalid` alike. A plugin agent whose `visibility` is `hidden` keeps that marker even while unavailable, so Chat does not offer it. Each file shows its `hash`, `state`, and `definitionRevision`. Pages with `limit` (1 to 100, default 50) and `offset`; `nextOffset` is `null` on the last page. A caller who does not own the deployment’s agents and lacks `bureau.agents:read` gets an empty page.',
   destructive: false,
   tags: ['Agents'],
   inputSchema: listInput,

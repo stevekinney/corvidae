@@ -157,8 +157,9 @@ export const VIEWS: Readonly<Record<ViewName, ViewDefinition>> = {
   // The list at `/agents` keeps its header, segments and "+" in every state, so it draws its own
   // loading, empty and failed states; an agent's page and its memory leave them to the frame.
   agents: { scopes: [], canBeEmpty: true, ownsStatesOnPatterns: ['/agents'] },
-  // `/agents/new` and `/agents/:agent/edit`. Never empty: it is where an agent is made.
-  'agent-editor': { scopes: [], canBeEmpty: false },
+  // `/agents/new` and `/agents/:agent/edit`. Never empty: it is where an agent is made. The new
+  // editor owns its cold catalog loading control, so Model is visible while the catalog arrives.
+  'agent-editor': { scopes: [], canBeEmpty: false, pageOwnsLoadingOn: ['/agents/new'] },
   // The tools and skills agents can use. Never empty as a view: each tab says its own nothing.
   capabilities: { scopes: [], canBeEmpty: false },
   // The catalog of definitions, and under it one type's page, its runs, and its editor. It can be

@@ -6,10 +6,13 @@
    * since it could not answer. The agent is chosen from here until the first message is sent; the
    * session then fixes it.
    */
-  import { Avatar, Select } from '@lostgradient/cinder';
+  import { Avatar, Link, Select } from '@lostgradient/cinder';
 
+  import { CHAT_AGENT_RECOVERY_COPY } from '../../app/copy/chat-agent-recovery.ts';
   import { CHAT_COPY } from '../../app/copy/chat.ts';
+  import type { AgentListing } from '../../lib/agent-definitions.ts';
   import { agentLabel } from '../../lib/agent-label.ts';
+  import { pluginOfAgent } from '../../lib/agent-paths.ts';
   import { isOfferedInChat } from '../../lib/agent-visibility.ts';
   import type { AgentSummary } from '../../lib/bureau-client.ts';
   import { agentAvatarName, agentTone } from './session-groups.ts';
@@ -23,15 +26,32 @@
     providerConnected: boolean | undefined;
     /** Whether the choice is closed: the first message is on its way, and the agent is fixed. */
     disabled?: boolean;
+    /** Plugin agents the Bureau says cannot run until their disabled plugin is enabled and restarted. */
+    unavailableAgents?: readonly AgentListing[];
+    /** Opens the existing confirmed enable-and-restart flow for a disabled plugin, when allowed. */
+    onEnablePlugin?: (pluginName: string) => void;
     onChange: (agentName: string) => void;
   }
 
-  let { agents, value, providerConnected, disabled = false, onChange }: AgentSelectProps = $props();
+  let {
+    agents,
+    value,
+    providerConnected,
+    disabled = false,
+    unavailableAgents = [],
+    onEnablePlugin,
+    onChange,
+  }: AgentSelectProps = $props();
+
+  const isUnavailableAgentOffered = (agent: AgentListing): boolean =>
+    isOfferedInChat(
+      agent.visibility === 'hidden' ? { name: agent.id, visibility: 'hidden' } : { name: agent.id },
+    );
 
   // A hidden agent (a plugin's `visibility: 'hidden'`) is not offered, unless the chat is already
   // with it, so the select keeps showing the agent it is with.
-  const options = $derived(
-    agents
+  const options = $derived([
+    ...agents
       .filter((agent) => isOfferedInChat(agent, value))
       .map((agent) => ({
         value: agent.name,
@@ -42,9 +62,50 @@
           ? { note: CHAT_COPY.agentSelect.needsProvider }
           : {}),
       })),
-  );
+    // Definitions are the Bureau's source of truth for disabled-plugin agents: they are not in
+    // `agents`, because no chat can start with them. Hidden agents remain governed by the normal
+    // catalog predicate above; a definition never makes an available hidden agent visible.
+    ...unavailableAgents
+      .filter((agent) => agent.state === 'unavailable' && isUnavailableAgentOffered(agent))
+      .map((agent) => ({
+        value: agent.id,
+        label: agentLabel(agent.name, undefined),
+        description: agent.unavailable?.message ?? CHAT_AGENT_RECOVERY_COPY.unavailable,
+        disabled: true,
+        group: 'unavailable',
+      })),
+  ]);
   const listed = $derived(value !== undefined && agents.some((agent) => agent.name === value));
+  const unavailablePlugins = $derived([
+    ...new Set(
+      unavailableAgents
+        .filter((agent) => agent.state === 'unavailable' && isUnavailableAgentOffered(agent))
+        .flatMap((agent) => {
+          const plugin = pluginOfAgent(agent.id);
+          return plugin === null ? [] : [plugin];
+        }),
+    ),
+  ]);
+  // A footer names one concrete action. With several unavailable plugins, keep the unavailable
+  // rows useful without guessing which one a person meant to enable.
+  const footerPlugin = $derived(
+    unavailablePlugins.length === 1 && onEnablePlugin !== undefined
+      ? unavailablePlugins[0]
+      : undefined,
+  );
 </script>
+
+{#snippet enableFooter()}
+  {#if footerPlugin !== undefined}
+    <Link
+      href="#enable-plugin"
+      onclick={(event) => {
+        event.preventDefault();
+        onEnablePlugin?.(footerPlugin);
+      }}>{CHAT_AGENT_RECOVERY_COPY.enablePlugin(agentLabel(footerPlugin, undefined))}</Link
+    >
+  {/if}
+{/snippet}
 
 <div class="ib-agent-select">
   <Select
@@ -58,6 +119,14 @@
     size="sm"
     placeholder={CHAT_COPY.agentPlaceholder}
     {options}
+    {...footerPlugin === undefined ? {} : { footer: enableFooter }}
+    {...unavailablePlugins.length > 0
+      ? {
+          groups: [
+            { name: 'unavailable', heading: CHAT_AGENT_RECOVERY_COPY.unavailable, divided: true },
+          ],
+        }
+      : {}}
     {...listed && value !== undefined ? { value } : {}}
     onValueChange={onChange}
   >

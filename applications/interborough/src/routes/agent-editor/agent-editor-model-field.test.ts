@@ -338,7 +338,7 @@ describe('a model the model policy forbids', () => {
     expect(save).not.toBeDisabled();
     await fireEvent.click(save);
     expect(await findByText(AGENT_EDITOR_COPY.newAgent.modelRequired)).not.toBeNull();
-    expect(field).toBeInvalid();
+    expect(await findByRole('combobox', { name: 'Model' })).toBeInvalid();
   });
 
   test('is not forbidden by the user’s own preferences, which bind no agent', async () => {
