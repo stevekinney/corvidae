@@ -74,6 +74,18 @@
     background: transparent;
   }
 
+  .cinder-drawer[data-cinder-modal='false'][data-cinder-surface='default'] .cinder-drawer__panel {
+    background: var(--cinder-surface);
+  }
+
+  .cinder-drawer[data-cinder-modal='false'][data-cinder-surface='default'] .cinder-drawer__body {
+    --_cinder-scroll-fade-color: var(--cinder-surface);
+  }
+
+  .cinder-drawer[data-cinder-modal='false'][data-cinder-surface='default'] .cinder-drawer__footer {
+    --_cinder-drawer-footer-fade-color: var(--cinder-surface);
+  }
+
   /* Without this, the backdrop had no FROM state to transition from on open —
    it fades out on close (via the rule above) but snapped to full opacity
    instantly on open, which read as an asymmetric "eases out, pops in". */
@@ -220,9 +232,7 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--cinder-space-4);
-    /* 12px under the title plus the body's 12px above it: the title stays close to what it
-     * introduces with no rule, and has the same room above and below it when the rule is drawn.
-     * Unconditional, so it cannot change whether the body scrolls. */
+    /* 12px under the title plus the body's 12px above it keeps the title close to its content. */
     padding: var(--cinder-space-3) var(--cinder-space-5);
     /* The rule is drawn only while the body scrolls (below); a short confirmation has nothing to
      * separate from. The border keeps its width so the header does not move when it appears. */
@@ -234,6 +244,11 @@
      * the content that follows so that part of the area still takes the tap. */
     position: relative;
     z-index: 1;
+  }
+
+  .cinder-drawer__panel:is([data-cinder-placement='left'], [data-cinder-placement='right'])
+    > .cinder-drawer__header {
+    padding-block-start: var(--cinder-space-5);
   }
 
   .cinder-drawer__title {
@@ -341,6 +356,20 @@
     overscroll-behavior: contain;
     scrollbar-gutter: auto;
     background: var(--cinder-surface-raised);
+  }
+
+  .cinder-drawer__body[data-cinder-fit-content] {
+    flex: 0 1 auto;
+  }
+
+  /* The sticky fade meets the footer after the body's end padding, so a partial row
+     cannot reappear below the gradient. */
+  .cinder-drawer[data-cinder-modal='false']
+    .cinder-drawer__panel:is([data-cinder-placement='left'], [data-cinder-placement='right'])
+    > .cinder-drawer__body.cinder-_scroll-fade::after {
+    inset-block-end: calc(-1 * var(--cinder-space-4));
+    block-size: calc(var(--cinder-scroll-fade-size) + var(--cinder-space-4));
+    margin-block-start: calc(-1 * (var(--cinder-scroll-fade-size) + var(--cinder-space-4)));
   }
 
   /* Suppress the focus ring only for programmatic (open-effect) focus — the
