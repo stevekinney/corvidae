@@ -15,8 +15,8 @@
     object-fit: cover;
   }
 
-  /* Unavailable without a fallback snippet: a muted glyph centred in the inset, sized to the
-   * box so a small thumbnail is not overrun. */
+  /* Unavailable without a fallback snippet: a muted glyph centred in the inset. The box fills the
+   * wrapper, which a `ratio` sizes; without one it is as tall as the glyph. */
   .cinder-video-thumbnail__fallback {
     display: flex;
     align-items: center;
