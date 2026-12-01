@@ -7,9 +7,13 @@
  * source is a file from the `bureau` provider. Both are read here the one way, so the transcript
  * shows a live row and a reloaded one alike.
  */
-import type { ConversationHistory } from '@lostgradient/chat';
+import type { ChatMessageAsset, ConversationHistory } from '@lostgradient/chat';
 
-import { ASSET_FILE_PROVIDER, ASSET_PARTS_METADATA_KEY } from '../../lib/bureau-assets.ts';
+import {
+  ASSET_FILE_PROVIDER,
+  ASSET_PARTS_METADATA_KEY,
+  assetContentPath,
+} from '../../lib/bureau-assets.ts';
 
 type Message = ConversationHistory['messages'][string];
 
@@ -23,23 +27,20 @@ export type ChatAsset = {
   readonly size?: number | undefined;
 };
 
-/** How a row shows an asset. */
-export type ChatAssetKind = 'image' | 'audio' | 'video' | 'file';
-
 const UNKNOWN_MEDIA_TYPE = 'application/octet-stream';
 
 /**
- * How an asset of `mediaType` is shown. An image other than SVG is an image, audio and video are
- * played, and anything else is a download. SVG can carry script, so the Bureau serves it as a
- * download and the page offers it as one.
+ * The files Chat draws under a row (`ChatMessageAssets`): each asset at the Bureau's content route.
+ * Chat owns how each kind is shown; the page owns where the bytes are served from, and never reads
+ * them.
  */
-export function kindOf(mediaType: string): ChatAssetKind {
-  const type = mediaType.split(';', 1)[0]!.trim().toLowerCase();
-  if (type === 'image/svg+xml') return 'file';
-  if (type.startsWith('image/')) return 'image';
-  if (type.startsWith('audio/')) return 'audio';
-  if (type.startsWith('video/')) return 'video';
-  return 'file';
+export function messageAssetsOf(assets: readonly ChatAsset[]): ChatMessageAsset[] {
+  return assets.map((asset) => ({
+    url: assetContentPath(asset.assetId),
+    mediaType: asset.mediaType,
+    name: asset.name,
+    size: asset.size,
+  }));
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -114,7 +115,7 @@ function isAssetPart(part: Exclude<Message['content'], string>[number]): boolean
 /**
  * The conversation as Chat should lay out, with the Bureau's files taken out of the rows' content.
  * Chat shows a media part it cannot load as a line of placeholder text, which names the asset; the
- * page shows these files itself (`chat-assets.svelte`), from the rows of the conversation it
+ * page hands these files to Chat's `ChatMessageAssets`, from the rows of the conversation it
  * keeps. A row that names no file is the very row it was, and a conversation with no such row is
  * the very conversation, so a transcript that did not change costs nothing.
  */

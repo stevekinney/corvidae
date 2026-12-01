@@ -2396,6 +2396,27 @@
       0 0 0 var(--cinder-ring-width) var(--cinder-ring-color);
   }
 
+  /* A ready draft (C2): an accent border and a ring one step wider than the focus ring, with Send
+   * filled with the accent. Offline and a running Stop never mark the box ready. */
+  .chat-input[data-ready] {
+    --_chat-input-ready-ring: calc(var(--cinder-ring-width) * 1.5);
+    --_chat-input-ready-tint: color-mix(in oklch, var(--cinder-accent-solid), transparent 70%);
+    border-color: var(--cinder-accent-solid);
+    box-shadow:
+      var(--cinder-shadow-md),
+      0 0 0 var(--_chat-input-ready-ring) var(--_chat-input-ready-tint);
+  }
+
+  /* Focused, the solid focus ring stays innermost and the ready ring surrounds it, so the two are
+   * told apart: a ring of the focus colour, then the accent tint beyond it. */
+  .chat-input[data-ready]:has(.chat-input-editor:focus) {
+    box-shadow:
+      var(--cinder-shadow-md),
+      0 0 0 var(--cinder-ring-width) var(--cinder-ring-color),
+      0 0 0 calc(var(--cinder-ring-width) + var(--_chat-input-ready-ring))
+        var(--_chat-input-ready-tint);
+  }
+
   @media (forced-colors: active) {
     .chat-input {
       border-color: CanvasText;

@@ -51,13 +51,13 @@ for (const viewport of VIEWPORTS) {
     await page.getByRole('textbox').fill('Say it back');
     await page.getByRole('textbox').press('Enter');
 
-    const echoed = 'ul.weft-chat-assets[data-role="assistant"] img';
+    const echoed = 'ul.chat-message-assets[data-role="assistant"] img';
     await expect(conversation(page).getByText('Echoed 1 image.')).toBeVisible();
     await expect(page.locator(echoed)).toHaveAttribute('src', CONTENT_ROUTE);
     await expect.poll(() => decoded(page, echoed)).toBeGreaterThan(0);
     // The composer is empty again, and the person's own image is on their row.
     await expect(attachment).toHaveCount(0);
-    const own = 'ul.weft-chat-assets[data-role="user"] img';
+    const own = 'ul.chat-message-assets[data-role="user"] img';
     await expect(page.locator(own)).toHaveAttribute('src', CONTENT_ROUTE);
     await expect.poll(() => decoded(page, own)).toBeGreaterThan(0);
     await checkA11y(`the echoed image, at ${viewport.width} pixels`);
@@ -97,9 +97,9 @@ test('draws an upload’s progress on its tile as the Bureau takes each chunk (C
   const tile = page.locator('.chat-attachment-preview');
   const bar = tile.getByRole('progressbar');
   await expect(bar).toHaveAttribute('aria-valuenow', '33');
-  // The chip shows its progress as a ring in the glyph's place, with no percentage in words, so the
-  // ring's value is what carries the fraction the Bureau acknowledged.
-  await expect(tile.getByText('33%')).toHaveCount(0);
+  // The chip shows its progress as a ring in the glyph's place and says the percentage beside it
+  // (COR-2724 C6), so both carry the fraction the Bureau acknowledged.
+  await expect(tile.getByText('33%')).toBeVisible();
 
   release?.();
   await expect(tile).toHaveAttribute('data-state', 'ready');
@@ -135,6 +135,6 @@ test('takes a text file the picker offers, and shows it as a download on the per
   await expect(page.getByRole('alert').filter({ hasText: 'The agent did not answer' })).toHaveCount(
     0,
   );
-  const download = page.locator('ul.weft-chat-assets[data-role="user"] a[download]');
+  const download = page.locator('ul.chat-message-assets[data-role="user"] a[download]');
   await expect(download).toHaveAttribute('href', CONTENT_ROUTE);
 });

@@ -24,6 +24,8 @@ export type {
   ChatAnnounceLevel,
   ChatCapabilities,
   ChatCitationClaim,
+  ChatHostQuestion,
+  ChatHostQuestionPlacement,
   ChatProps,
   ChatRowContext,
   ChatRowOverride,
@@ -241,9 +243,20 @@ export type {
 } from './input/index.ts';
 
 // Message
+export type { ChatMessageAssetsProps } from './message/chat-message-assets.svelte';
+export {
+  DEFAULT_CHAT_MESSAGE_ASSET_LABELS,
+  messageAssetKind,
+} from './message/chat-message-assets.ts';
+export type {
+  ChatMessageAsset,
+  ChatMessageAssetKind,
+  ChatMessageAssetLabels,
+} from './message/chat-message-assets.ts';
 export {
   ChatDateSeparator,
   ChatMessage,
+  ChatMessageAssets,
   MessageAttachments,
   MessageContent,
 } from './message/index.ts';

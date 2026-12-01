@@ -98,6 +98,25 @@ export type ChatRowContext = {
  */
 export type ChatRowOverride = Snippet<[context: ChatRowContext, renderDefault: Snippet]>;
 
+/** A question the host draws itself, such as the one a run parked on. */
+export interface ChatHostQuestion {
+  /** Stable identity of the question: the run's interrupt id. */
+  id: string;
+  /**
+   * Whether the question may take the composer's place. A question with choices can; one answered
+   * in the composer stays in the transcript. Default `false`.
+   */
+  dockable?: boolean | undefined;
+}
+
+/** Where Chat placed a {@link ChatHostQuestion}, and the way back to the transcript. */
+export interface ChatHostQuestionPlacement {
+  /** Whether the question is in the composer's place (`true`) or in the transcript (`false`). */
+  docked: boolean;
+  /** Gives the composer back and returns a docked question to the transcript. */
+  replyInChat: () => void;
+}
+
 /** One self-contained Markdown block with the sources for its claim. */
 export type ChatCitationClaim = {
   /** Stable among this message’s blocks, even if two claims have the same words. */
@@ -269,17 +288,16 @@ export type ChatProps = Omit<HTMLAttributes<HTMLElement>, 'class' | 'onsubmit'> 
   /** Content drawn as the last item of the transcript, after the final message and the typing indicator, such as the question a run is waiting on. It scrolls with the messages and is not part of the conversation. */
   trailing?: Snippet;
   /**
-   * A host-owned question drawn in the composer's place after Chat's own docked questions. Bind
-   * {@link ChatProps.hostQuestionDocked} to keep its transcript row visible until this dock is
-   * actually available.
+   * The questions the host asks itself, such as the one a run parked on, in the order they are
+   * asked. Chat places each exactly once: a `dockable` one takes the composer's place (behind any
+   * question Chat draws itself) while the composer stays present, and every other one, or one while
+   * the composer is replaced, drawn in a blocked, unavailable or notice state, is drawn at the end
+   * of the transcript. The host draws their content with {@link ChatProps.hostQuestion}.
    */
-  questionDock?: Snippet | undefined;
-  /**
-   * Whether Chat currently draws {@link ChatProps.questionDock}. Chat sets this bindable value
-   * false whenever the composer is replaced, so the host can retain the inline question and show
-   * it exactly once.
-   */
-  hostQuestionDocked?: boolean;
+  hostQuestions?: readonly ChatHostQuestion[] | undefined;
+  /** Draws one of {@link ChatProps.hostQuestions} where Chat placed it. */
+  hostQuestion?:
+    Snippet<[question: ChatHostQuestion, placement: ChatHostQuestionPlacement]> | undefined;
   /** Set while the `trailing` content is a pending ask of the host's own, such as the question a run parked on. The assistant text directly before it is the agent talking to the person, so it keeps its full message line instead of drawing as bare narration. Chat sees an approval or question in its own messages without this. Default `false`. */
   trailingAskPending?: boolean | undefined;
   /** The tool call ids whose approval the host knows no run waits on any more, though their result still asks (the run stopped, or the approval was decided or expired elsewhere and the history has not caught up). Chat treats each as no longer waiting: the composer draws no approval reminder for it and Send does not read Queue. Default none. */
