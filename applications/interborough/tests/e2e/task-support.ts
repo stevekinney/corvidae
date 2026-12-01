@@ -12,8 +12,9 @@ type TaskRow = { id: string; contextId: string; status: string };
 /** Approves through the visible controls, confirming irreversible calls. */
 export async function approveReview(pane: Locator): Promise<void> {
   const button = pane.getByRole('button', { name: 'Approve', exact: true });
-  const card = pane.locator('article[data-cinder-risk]');
-  const irreversible = (await card.getAttribute('data-cinder-risk')) === 'high';
+  // Risk and reversibility are separate facts. The card writes this visible irreversible fact only
+  // when the approval needs the second press, including a medium-risk irreversible operation.
+  const irreversible = await pane.locator('.cinder-approval-card__irreversible').isVisible();
   await button.click();
   if (irreversible) await pane.getByRole('button', { name: 'Press again to approve' }).click();
 }
