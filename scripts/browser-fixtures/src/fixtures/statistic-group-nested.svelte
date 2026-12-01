@@ -11,7 +11,7 @@
         id="statistic-group-inner-{name}"
         label="Usage {name}"
         variant="default"
-        columns={3}
+        columns={4}
       >
         <StatisticGroup.Statistic label="Projects" value={42} />
         <StatisticGroup.Statistic label="Members" value={18} />

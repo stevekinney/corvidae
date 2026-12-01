@@ -13,11 +13,12 @@ import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-set
  * the target content width plus 32px. The thresholds are 30rem (480px) and
  * 18rem (288px), both inclusive.
  *
- * Content-box widths: 500 -> 3 tracks, 400 -> 2 tracks, 260 -> 1 track.
+ * Content-box widths for the four-column fixtures: 500 -> 4 tracks, 400 -> 2 tracks, 260 -> 1 track.
+ * They use four columns because three columns skip the two-track step (COR-3000, covered below).
  */
 const CHROME = 32;
 const CASES = [
-  { content: 500, tracks: 3 },
+  { content: 500, tracks: 4 },
   { content: 400, tracks: 2 },
   { content: 260, tracks: 1 },
 ] as const;
@@ -97,7 +98,7 @@ async function cellBorders(root: Locator): Promise<CellBorders[]> {
 }
 
 test.describe('StatisticGroup column collapse (computed style)', () => {
-  test('standalone six-cell group collapses 3, 2, 1 tracks with shifting row-end dividers', async ({
+  test('standalone six-cell group collapses 4, 2, 1 tracks with shifting row-end dividers', async ({
     componentPage,
   }) => {
     const page = await openFixture(componentPage, 'statistic-group-six-cell');
@@ -201,5 +202,70 @@ test.describe('StatisticGroup plain variant (computed style)', () => {
       page.getByTestId('plain-group-loading').locator('.cinder-statistic__value .cinder-skeleton'),
     );
     expect(bar).toBeLessThan(loaded);
+  });
+});
+
+/**
+ * COR-3000: three statistics never lay out as 2 + 1. A fixed `columns={3}` goes from three tracks
+ * straight to one under 30rem; `columns="auto"` with exactly three statistics is one track until
+ * three 16rem tracks and their two 1rem gaps fit (50rem), then three. Four statistics keep the
+ * 2 + 2 step. Widths here are the group's outer inline size in rem; the `default` variant pads its
+ * root by 1rem on each side, so a 24rem group shares 22rem between its cells.
+ */
+test.describe('StatisticGroup three statistics (computed style)', () => {
+  async function expectTracks(page: Page, id: string, outerRem: number, tracks: number) {
+    const root = page.locator(`#${id}`);
+    const content = outerRem * 16 - CHROME;
+    await setInlineSize(root, content);
+    await expectContentWidth(root, content);
+    await expect
+      .poll(() => trackCount(root), { message: `${id} tracks at ${outerRem}rem` })
+      .toBe(tracks);
+  }
+
+  test('columns={3} is one column in a 24rem container and three in a 40rem one', async ({
+    componentPage,
+  }) => {
+    const page = await openFixture(componentPage, 'statistic-group-three');
+    await expectTracks(page, 'statistic-group-fixed-three', 24, 1);
+    // One column draws horizontal dividers between the cells, never a vertical one.
+    await expect
+      .poll(() => cellBorders(page.locator('#statistic-group-fixed-three')))
+      .toEqual([
+        { inlineEnd: '0px', blockEnd: '1px' },
+        { inlineEnd: '0px', blockEnd: '1px' },
+        { inlineEnd: '0px', blockEnd: '0px' },
+      ]);
+    await expectTracks(page, 'statistic-group-fixed-three', 40, 3);
+    await expect
+      .poll(() => cellBorders(page.locator('#statistic-group-fixed-three')))
+      .toEqual([
+        { inlineEnd: '1px', blockEnd: '0px' },
+        { inlineEnd: '1px', blockEnd: '0px' },
+        { inlineEnd: '0px', blockEnd: '0px' },
+      ]);
+  });
+
+  test('columns={4} keeps two columns (2 + 2) in a 24rem container', async ({ componentPage }) => {
+    const page = await openFixture(componentPage, 'statistic-group-three');
+    await expectTracks(page, 'statistic-group-fixed-four', 24, 2);
+  });
+
+  test('an automatic group of three is one column at 40rem and three at 60rem', async ({
+    componentPage,
+  }) => {
+    const page = await openFixture(componentPage, 'statistic-group-three');
+    await expectTracks(page, 'statistic-group-auto-three', 40, 1);
+    await expectTracks(page, 'statistic-group-auto-three', 60, 3);
+  });
+
+  test('an automatic group of four still fits as many 16rem tracks as it can', async ({
+    componentPage,
+  }) => {
+    const page = await openFixture(componentPage, 'statistic-group-three');
+    // On main this is 2 tracks at 40rem (a 38rem content box fits two 16rem tracks and a gap) and
+    // 3 at 60rem (a 58rem one fits three), so the quantity query must not reach four.
+    await expectTracks(page, 'statistic-group-auto-four', 40, 2);
+    await expectTracks(page, 'statistic-group-auto-four', 60, 3);
   });
 });

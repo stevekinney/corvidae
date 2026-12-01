@@ -20,6 +20,10 @@ Grid container that lays out multiple stat tiles with consistent spacing and ali
 
 The leaf is also a named export of `@lostgradient/cinder`.
 
+## Three statistics
+
+Three statistics never lay out as 2 + 1: they go straight to one column instead. A fixed `columns={3}` group is three columns above 30rem of content width and one column at or below it, with no two-column step between. A `columns="auto"` group with exactly three statistics is one column until three 16rem tracks and the gaps between them fit (50rem of content width), then three columns, so it never stops at two. Four statistics keep the two-column step, because 2 + 2 is even, and other counts keep `auto-fit`. The exactly-three case is a CSS quantity query on the grid's children (`:has()`), with no script, so it follows the number of statistics that render.
+
 ## Rendering and customization
 
 The root `.cinder-statistic-group` receives `class`, `style`, and every other prop, carries `data-cinder-variant` and `data-cinder-columns`, and is the container that the column-collapse queries measure — so sizing the root (`style="inline-size: 20rem"`, a `max-inline-size` class) is what makes a fixed column count collapse. The cells render inside an inner `.cinder-statistic-group__grid`, which owns `display: grid`, the column template, and the gap. Target that element for layout overrides such as `grid-template-columns`; a `gap` override on the root does not reach it, but `--cinder-statistic-group-gap` set on the root does. Cells are `.cinder-statistic` inside the grid, so a direct-child selector reads `.cinder-statistic-group > .cinder-statistic-group__grid > .cinder-statistic`. Each cell spans four of the grid's row tracks as a subgrid (label, value, caption, change), so the stats in one row share those lines: a label that wraps makes its row of labels taller, and every value stays on its neighbours' line.

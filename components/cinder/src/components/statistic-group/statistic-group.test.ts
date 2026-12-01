@@ -151,9 +151,10 @@ describe('StatisticGroup', () => {
     // The layout's collapse rules (30rem -> two tracks, 18rem -> one) fire because the
     // root, not the grid, is the query container. The dividers must describe the
     // grid that actually renders, so they mirror those exact thresholds: under 30rem a
-    // declared 3 or 4 suppresses every 2nd cell; under 18rem every fixed count flips to
-    // horizontal dividers. An earlier revision could not do this because the collapse
-    // never fired for a standalone group and the dividers were kept width-blind.
+    // declared 4 suppresses every 2nd cell and a declared 3, which goes straight to one
+    // column (COR-3000), flips to horizontal dividers; under 18rem every fixed count is
+    // horizontal. An earlier revision could not do this because the collapse never fired
+    // for a standalone group and the dividers were kept width-blind.
     const sectionStart = css.indexOf('default-variant dividers');
     const sectionEnd = css.indexOf('variant: cards');
     expect(sectionStart).toBeGreaterThan(-1);
@@ -162,12 +163,19 @@ describe('StatisticGroup', () => {
 
     expect(dividers).toContain('@container cinder-statistic-group (max-width: 30rem)');
     expect(dividers).toContain('@container cinder-statistic-group (max-width: 18rem)');
-    // Two-track band: 3 and 4 suppress every 2nd cell.
-    for (const columnCount of [3, 4]) {
-      expect(dividers).toContain(
-        `[data-cinder-columns='${columnCount}'] > .cinder-statistic-group__grid > .cinder-statistic:nth-child(2n)`,
-      );
-    }
+    // Two-track band: 4 suppresses every 2nd cell.
+    expect(dividers).toContain(
+      "[data-cinder-columns='4'] > .cinder-statistic-group__grid > .cinder-statistic:nth-child(2n)",
+    );
+    // Three goes straight to one track under 30rem, so it never has a vertical divider there.
+    const collapsed = blockAfter(dividers, '@container cinder-statistic-group (max-width: 30rem)');
+    expect(collapsed).toBeDefined();
+    expect(collapsed).not.toContain(
+      "[data-cinder-columns='3'] > .cinder-statistic-group__grid > .cinder-statistic:nth-child(2n)",
+    );
+    expect(collapsed).toMatch(
+      /\[data-cinder-columns='3'\] > \.cinder-statistic-group__grid > \.cinder-statistic:not\(:last-child\) \{ border-inline-end: none; border-block-end: 1px solid/,
+    );
     // One-track band: the inline divider is removed and a block divider takes over.
     const oneTrack = dividers.slice(dividers.indexOf('(max-width: 18rem)'));
     expect(oneTrack).toContain('border-inline-end: none');
@@ -193,8 +201,11 @@ describe('StatisticGroup', () => {
       .split('}')
       .filter((rule) => rule.includes("[data-cinder-columns='auto']"));
 
+    // The one `:nth-child` an `auto` rule may carry is the exactly-three quantity query, which
+    // sets the column template and draws no divider (COR-3000).
     for (const rule of autoRules) {
-      expect(rule).not.toContain(':nth-child(');
+      expect(rule).not.toMatch(/border/);
+      if (rule.includes(':nth-child(')) expect(rule).toContain('grid-template-columns');
     }
 
     // And no rule may select an `auto` group's cells directly -- that is the shape every
