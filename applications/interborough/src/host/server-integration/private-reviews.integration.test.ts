@@ -3,7 +3,7 @@ import { expect, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { curatedShikiPlugin } from '../../../scripts/browser-build.ts';
+import { EXPLICIT_CODE_HIGHLIGHTER_CONDITION } from '../../../scripts/browser-build.ts';
 import { buildTestDocuments } from '../build-info.test-support.ts';
 import { startHost, type Host } from '../host.ts';
 import { startSignedInRefundFixture } from './signed-in-refund.test-support.ts';
@@ -21,7 +21,8 @@ test('the listener serves private Reviews for each current member', async () => 
       routesDirectory: join(projectDirectory, 'src/private-routes'),
       outputDirectory: join(publication, 'private'),
       mode: 'development',
-      browserPlugins: [curatedShikiPlugin],
+      browserConditions: [EXPLICIT_CODE_HIGHLIGHTER_CONDITION],
+      serverConditions: [EXPLICIT_CODE_HIGHLIGHTER_CONDITION],
     });
     fixture = await startSignedInRefundFixture({ buildDirectory });
     local = await startHost({

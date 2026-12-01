@@ -20,10 +20,18 @@ import {
   SAMPLE_NOW_MILLISECONDS,
   SAMPLE_TIME_ZONE,
 } from '../../fixtures/sample-now.ts';
+import { designReviewCaptureDirectory } from '../../scripts/environment-configuration.ts';
 import { assertedWidths } from './asserted-widths.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, goOffline, loggedFailedResponse, pressRecorder, test } from './fixtures.ts';
+
+/**
+ * What an agent's hook row says (its event, sentence, status word and time) and the Can't load row of
+ * a workflow the Bureau cannot load are read in-process by `agent-tabs.test.ts` and
+ * `hooks-page.test.ts`, so those two cases run only while the design review captures.
+ */
+const CAPTURING = designReviewCaptureDirectory() !== undefined;
 
 test.describe('/hooks: the hooks list states', () => {
   test.use({ baseURL: E2E_SHOWCASE_URL, timezoneId: SAMPLE_TIME_ZONE });
@@ -414,76 +422,80 @@ test.describe('/hooks: the hooks list states', () => {
       await checkA11y(`hooks with a hook that gave up at ${width}px`);
     });
 
-    test(`/agents/:agent/hooks: an active delivered hook names its approved-review event at ${width} pixels (38t)`, async ({
-      page,
-    }) => {
-      await page.clock.setFixedTime(SAMPLE_NOW);
-      await resizeAndSettle(page, { width, height: 900 });
-      await answerList(page, [
-        listedHook({
-          id: 'hook-delivered',
-          name: 'Refund audit',
-          events: ['review.approved'],
-          action: { type: 'webhook', url: 'https://audit.example.com/refunds' },
-          scope: { kind: 'agent', id: HOOK_AGENT },
-          lastDelivery: {
-            id: 'delivery-delivered',
-            kind: 'review.approved',
-            test: false,
-            status: 'delivered',
-            lastAttempt: null,
-            createdAt: Date.UTC(2026, 10, 2, 16, 33),
-            updatedAt: Date.UTC(2026, 10, 2, 16, 33),
-          },
-        }),
-      ]);
-      await page.goto(`/agents/${encodeURIComponent(HOOK_AGENT)}/hooks`);
-      const row = page.locator('li[data-hook="hook-delivered"]');
+    if (CAPTURING) {
+      test(`/agents/:agent/hooks: an active delivered hook names its approved-review event at ${width} pixels (38t)`, async ({
+        page,
+      }) => {
+        await page.clock.setFixedTime(SAMPLE_NOW);
+        await resizeAndSettle(page, { width, height: 900 });
+        await answerList(page, [
+          listedHook({
+            id: 'hook-delivered',
+            name: 'Refund audit',
+            events: ['review.approved'],
+            action: { type: 'webhook', url: 'https://audit.example.com/refunds' },
+            scope: { kind: 'agent', id: HOOK_AGENT },
+            lastDelivery: {
+              id: 'delivery-delivered',
+              kind: 'review.approved',
+              test: false,
+              status: 'delivered',
+              lastAttempt: null,
+              createdAt: Date.UTC(2026, 10, 2, 16, 33),
+              updatedAt: Date.UTC(2026, 10, 2, 16, 33),
+            },
+          }),
+        ]);
+        await page.goto(`/agents/${encodeURIComponent(HOOK_AGENT)}/hooks`);
+        const row = page.locator('li[data-hook="hook-delivered"]');
 
-      await expect(
-        page.getByText('This is the Hooks list filtered to this agent.', { exact: false }),
-      ).toBeVisible();
-      await expect(row.locator('[data-status-word="Delivered"]')).toBeVisible();
-      await expect(row.getByRole('switch')).toHaveAttribute('aria-checked', 'true');
-      await expect(row.locator('.ib-hooks__event')).toHaveText('review.approved');
-      await expect(row).toContainText(
-        'When a review is approved, send a webhook to audit.example.com, only for Tool runner',
-      );
-      await expect(row.locator('.cinder-stacked-list-item__time')).toContainText('10:33 AM');
-      await captureForDesignReview(page, {
-        route: '/agents/:agent/hooks',
-        state: '38t delivered active hook',
-        source: SOURCE,
+        await expect(
+          page.getByText('This is the Hooks list filtered to this agent.', { exact: false }),
+        ).toBeVisible();
+        await expect(row.locator('[data-status-word="Delivered"]')).toBeVisible();
+        await expect(row.getByRole('switch')).toHaveAttribute('aria-checked', 'true');
+        await expect(row.locator('.ib-hooks__event')).toHaveText('review.approved');
+        await expect(row).toContainText(
+          'When a review is approved, send a webhook to audit.example.com, only for Tool runner',
+        );
+        await expect(row.locator('.cinder-stacked-list-item__time')).toContainText('10:33 AM');
+        await captureForDesignReview(page, {
+          route: '/agents/:agent/hooks',
+          state: '38t delivered active hook',
+          source: SOURCE,
+        });
       });
-    });
+    }
 
-    test(`a start-workflow target the Bureau cannot load reads Can't load, at ${width} pixels`, async ({
-      page,
-    }) => {
-      await resizeAndSettle(page, { width, height: 900 });
-      await answerList(page, [
-        listedHook({
-          name: 'Start Weekly cleanup after a run fails',
-          events: ['run.error'],
-          action: { type: 'start-workflow', workflowId: 'weekly-cleanup' },
-          problems: [{ code: 'workflow-unavailable' }],
-          updatedAt: Date.UTC(2026, 9, 24, 20),
-        }),
-      ]);
-      await page.goto('/hooks');
-      const row = page.locator('li[data-hook="hook-stub"]');
+    if (CAPTURING) {
+      test(`a start-workflow target the Bureau cannot load reads Can't load, at ${width} pixels`, async ({
+        page,
+      }) => {
+        await resizeAndSettle(page, { width, height: 900 });
+        await answerList(page, [
+          listedHook({
+            name: 'Start Weekly cleanup after a run fails',
+            events: ['run.error'],
+            action: { type: 'start-workflow', workflowId: 'weekly-cleanup' },
+            problems: [{ code: 'workflow-unavailable' }],
+            updatedAt: Date.UTC(2026, 9, 24, 20),
+          }),
+        ]);
+        await page.goto('/hooks');
+        const row = page.locator('li[data-hook="hook-stub"]');
 
-      await expect(row.locator('[data-status-word]')).toHaveAttribute(
-        'data-status-word',
-        "Can't load",
-      );
-      await expect(row).toContainText('When a run fails, start the Weekly cleanup workflow');
-      await captureForDesignReview(page, {
-        route: '/hooks',
-        state: 'workflow-unavailable',
-        source: SOURCE,
+        await expect(row.locator('[data-status-word]')).toHaveAttribute(
+          'data-status-word',
+          "Can't load",
+        );
+        await expect(row).toContainText('When a run fails, start the Weekly cleanup workflow');
+        await captureForDesignReview(page, {
+          route: '/hooks',
+          state: 'workflow-unavailable',
+          source: SOURCE,
+        });
       });
-    });
+    }
   }
 
   test('a very long webhook address ends line two at two lines and keeps the whole of it in the tooltip', async ({

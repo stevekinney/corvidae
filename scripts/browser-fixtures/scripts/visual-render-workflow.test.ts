@@ -22,6 +22,10 @@ const baseline = readFileSync(
   resolve(REPOSITORY_ROOT, '.github/workflows/baseline-refresh.yml'),
   'utf8',
 );
+const workflowText = readFileSync(
+  resolve(REPOSITORY_ROOT, '.github/workflows/visual-render.yml'),
+  'utf8',
+);
 
 describe('the visual render workflow', () => {
   test('has only read permissions and reuses the baseline workflow action pins', () => {
@@ -37,5 +41,11 @@ describe('the visual render workflow', () => {
       expect(checkouts.length).toBeGreaterThan(0);
       for (const checkout of checkouts) expect(checkout.with?.['persist-credentials']).toBe(false);
     }
+  });
+
+  test('offers a narrowly scoped native source-build witness to the ARM renderer', () => {
+    expect(workflowText).toContain('force_native_build:');
+    expect(workflowText).toContain('BASELINE_FORCE_NATIVE_BUILD:');
+    expect(workflowText).toContain('Force better-sqlite3 to compile from source');
   });
 });

@@ -1,7 +1,7 @@
 <script lang="ts" module>
   export const title = 'Runs filter bar';
   export const description =
-    'Status segments with counts, a multiple choice "Started by" chip that matches any selected origin, a single choice "Agent" chip, and a search field. Narrow the window to see the segments fold into a select, then into a Filter menu.';
+    'Status segments with counts, a multiple choice "Started by" chip that matches any selected origin, a single choice "Agent" chip, and a search field. Narrow the window to see the segments fold into a select, then into a Filter menu. Server-rendered, the bar is the wide form wrapped so it never overflows, until the client measures its row.';
 </script>
 
 <script lang="ts">

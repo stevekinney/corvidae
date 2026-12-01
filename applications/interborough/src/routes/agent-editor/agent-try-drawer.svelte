@@ -43,6 +43,7 @@
   import { AGENT_EDITOR_COPY } from '../../app/copy/agents.ts';
   import { CHAT_COPY } from '../../app/copy/chat.ts';
   import { getConnection } from '../../app/connection.svelte.ts';
+  import { chatCodeHighlighter } from '../../lib/code-highlighter.ts';
   import { router } from '../../lib/router.svelte.ts';
   import { approvalQuestion, declaredSummary } from '../../lib/tool-text.ts';
   import { composerStatusOf } from '../chat/composer-state.ts';
@@ -242,6 +243,7 @@
       <div class="weft-agent-try__chat" role="region" aria-label={copy.chatLabel}>
         <Chat
           id={`try-${chat.sessionId}`}
+          codeHighlighter={chatCodeHighlighter}
           conversation={answered(chat.conversation)}
           adapter={describedBy(chat.chatAdapter)}
           streaming={chat.streaming}
@@ -355,6 +357,7 @@
       <div class="weft-agent-try__chat">
         <Chat
           id="agent-try-idle"
+          codeHighlighter={chatCodeHighlighter}
           conversation={idleConversation}
           adapter={idleAdapter}
           surfaceMode="transparent"

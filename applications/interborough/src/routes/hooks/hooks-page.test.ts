@@ -438,6 +438,26 @@ describe('the hooks list', () => {
     expect(within(quiet).queryByText(HOOKS_COPY.row.on)).toBeNull();
   });
 
+  test('reads Can’t load for a start-workflow hook whose target the Bureau cannot load, with its sentence', async () => {
+    const { view } = open([
+      hook('cleanup', {
+        name: 'Start Weekly cleanup after a run fails',
+        events: ['run.error'],
+        action: { type: 'start-workflow', workflowId: 'weekly-cleanup' },
+        problems: [{ code: 'workflow-unavailable' }],
+      }),
+    ]);
+
+    await waitFor(() => expect(row(view.container, 'cleanup')).not.toBeNull());
+    const cleanup = row(view.container, 'cleanup')!;
+    await waitFor(() =>
+      expect(cleanup.querySelector('[data-status-word]')?.getAttribute('data-status-word')).toBe(
+        "Can't load",
+      ),
+    );
+    expect(cleanup.textContent).toContain('When a run fails, start the Weekly cleanup workflow');
+  });
+
   test('labels each switch On, and names the hook’s sentence after it', async () => {
     const { view } = open([hook('alpha')]);
     await waitFor(() => expect(row(view.container, 'alpha')).not.toBeNull());

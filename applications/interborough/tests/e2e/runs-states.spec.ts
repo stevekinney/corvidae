@@ -20,6 +20,7 @@ import {
   SAMPLE_TIME_ZONE,
 } from '../../fixtures/sample-now.ts';
 import { readSampleWorldRecords } from '../../fixtures/sample-world-records.ts';
+import { designReviewCaptureDirectory } from '../../scripts/environment-configuration.ts';
 import { SIGNAL_WAIT_WORD } from '../../src/app/copy/tasks.ts';
 import { assertedWidths } from './asserted-widths.ts';
 import { rewriteBureauAnswer } from './bureau-answer-support.ts';
@@ -32,6 +33,14 @@ import { textLines } from './text-lines.ts';
 test.use({ baseURL: E2E_SHOWCASE_URL, timezoneId: SAMPLE_TIME_ZONE });
 
 const SOURCE = 'runs-states.spec.ts';
+/**
+ * What the Runs list says (a missed run's cadence line, the sentence for an agent and an origin that
+ * match nothing, the Running, Waiting and Scheduled rows) is read in-process by `run-list.test.ts`,
+ * `run-list-states.test.ts`, `missed-runs.test.ts` and `run-rows-list.test.ts`, so those cases run
+ * only while the design review captures. Every night the browser keeps the list's layout, its axe
+ * passes, its loading and failing states and the outage.
+ */
+const CAPTURING = designReviewCaptureDirectory() !== undefined;
 test('Cinder choice facet control on Runs /runs', async ({ page }) => {
   await openRuns(page);
   await page
@@ -246,14 +255,16 @@ test.describe('/runs: the list on a phone, a tablet and in the dark', () => {
     });
   });
 
-  test('wide, the missed runs say the schedule’s cadence before how many runs it missed (09q)', async ({
-    page,
-  }) => {
-    await openRuns(page, 1280);
-    await expect(
-      page.locator('main li[data-missed-schedule] .cinder-stacked-list-item__line-two'),
-    ).toHaveText(/^\s*Schedule, Assistant, every day at .+, missed 4 times since Oct 30\s*$/);
-  });
+  if (CAPTURING) {
+    test('wide, the missed runs say the schedule’s cadence before how many runs it missed (09q)', async ({
+      page,
+    }) => {
+      await openRuns(page, 1280);
+      await expect(
+        page.locator('main li[data-missed-schedule] .cinder-stacked-list-item__line-two'),
+      ).toHaveText(/^\s*Schedule, Assistant, every day at .+, missed 4 times since Oct 30\s*$/);
+    });
+  }
 
   test('in the dark keeps every segment with its count, the day bands and the rows legible (07j)', async ({
     page,
@@ -369,23 +380,25 @@ for (const width of WIDTHS) {
       await expect(main.locator('li[data-run]').first()).toBeVisible();
     });
 
-    test('an agent and an origin together are named in the sentence (52x, 52y)', async ({
-      page,
-    }) => {
-      await page.clock.setFixedTime(SAMPLE_NOW);
-      await resizeAndSettle(page, { width, height: 900 });
-      await page.goto('/runs?agent=model-switcher&startedBy=goal');
-      const main = page.locator('main');
-      await expect(main).toContainText(
-        'Model switcher has no runs started by a goal. Try another agent or origin.',
-      );
-      await expect(headerCreate(page)).toBeVisible();
-      await captureForDesignReview(page, {
-        route: '/runs',
-        state: 'filtered to nothing (agent and origin)',
-        source: SOURCE,
+    if (CAPTURING) {
+      test('an agent and an origin together are named in the sentence (52x, 52y)', async ({
+        page,
+      }) => {
+        await page.clock.setFixedTime(SAMPLE_NOW);
+        await resizeAndSettle(page, { width, height: 900 });
+        await page.goto('/runs?agent=model-switcher&startedBy=goal');
+        const main = page.locator('main');
+        await expect(main).toContainText(
+          'Model switcher has no runs started by a goal. Try another agent or origin.',
+        );
+        await expect(headerCreate(page)).toBeVisible();
+        await captureForDesignReview(page, {
+          route: '/runs',
+          state: 'filtered to nothing (agent and origin)',
+          source: SOURCE,
+        });
       });
-    });
+    }
 
     test('failing is the full error state under the header, with Try again as the only primary and Check Health beside it (12u, 12v, 14s, 53b)', async ({
       page,
@@ -519,70 +532,72 @@ function stepTask(instance: ReturnType<typeof instanceTask>, agentName: string) 
 }
 
 for (const width of WIDTHS) {
-  test(`/runs: the row states the sample world lacks, a Running, a Waiting for a signal and a Scheduled row, at ${width} pixels (10h)`, async ({
-    page,
-  }) => {
-    // The sample world's own runs, with three more the Bureau would list in a busier world: a
-    // workflow running at step 2 of 4, one parked on the signal notes-approved, and one asleep until
-    // its due time (Monday, Nov 2, 11:00 AM Central, after the sample clock's 10:46 AM).
-    const instances = [
-      instanceTask('row-states-running', 'release-notes', {
-        createdAt: '2026-11-02T16:31:00.000Z',
-        status: 'working',
-        steps: { total: 4, at: 2 },
-        agentName: 'assistant',
-      }),
-      instanceTask('row-states-waiting', 'release-notes', {
-        createdAt: '2026-11-02T16:20:00.000Z',
-        status: 'working',
-        steps: { total: 4, at: 2 },
-        awaitingSignal: 'notes-approved',
-        agentName: 'assistant',
-      }),
-    ];
-    // Each instance with the task of the step it is at, which names the agent that step runs as,
-    // and the Weekly refund audit schedule's own run, due at 11:00 AM: a schedule's row, which says
-    // what holds the schedule (its Order refund file can't load, and no provider is connected).
-    const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
-    const extra = [
-      ...instances.flatMap((instance) => [instance, stepTask(instance, instance.agentName)]),
-      scheduleRunTask('row-states-scheduled', world.schedules.weeklyRefundAudit, {
-        createdAt: '2026-11-02T16:40:00.000Z',
-        wakeAt: '2026-11-02T17:00:00.000Z',
-        agentName: 'tool-runner',
-      }),
-    ];
-    await rewriteBureauAnswer(page, 'bureau.tasks.list', (listing) => {
-      const tasks = (listing['tasks'] as unknown[] | undefined) ?? [];
-      return { ...listing, tasks: [...tasks, ...extra] };
+  if (CAPTURING) {
+    test(`/runs: the row states the sample world lacks, a Running, a Waiting for a signal and a Scheduled row, at ${width} pixels (10h)`, async ({
+      page,
+    }) => {
+      // The sample world's own runs, with three more the Bureau would list in a busier world: a
+      // workflow running at step 2 of 4, one parked on the signal notes-approved, and one asleep until
+      // its due time (Monday, Nov 2, 11:00 AM Central, after the sample clock's 10:46 AM).
+      const instances = [
+        instanceTask('row-states-running', 'release-notes', {
+          createdAt: '2026-11-02T16:31:00.000Z',
+          status: 'working',
+          steps: { total: 4, at: 2 },
+          agentName: 'assistant',
+        }),
+        instanceTask('row-states-waiting', 'release-notes', {
+          createdAt: '2026-11-02T16:20:00.000Z',
+          status: 'working',
+          steps: { total: 4, at: 2 },
+          awaitingSignal: 'notes-approved',
+          agentName: 'assistant',
+        }),
+      ];
+      // Each instance with the task of the step it is at, which names the agent that step runs as,
+      // and the Weekly refund audit schedule's own run, due at 11:00 AM: a schedule's row, which says
+      // what holds the schedule (its Order refund file can't load, and no provider is connected).
+      const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
+      const extra = [
+        ...instances.flatMap((instance) => [instance, stepTask(instance, instance.agentName)]),
+        scheduleRunTask('row-states-scheduled', world.schedules.weeklyRefundAudit, {
+          createdAt: '2026-11-02T16:40:00.000Z',
+          wakeAt: '2026-11-02T17:00:00.000Z',
+          agentName: 'tool-runner',
+        }),
+      ];
+      await rewriteBureauAnswer(page, 'bureau.tasks.list', (listing) => {
+        const tasks = (listing['tasks'] as unknown[] | undefined) ?? [];
+        return { ...listing, tasks: [...tasks, ...extra] };
+      });
+      await page.clock.setFixedTime(SAMPLE_NOW);
+      await resizeAndSettle(page, { width, height: 900 });
+      await page.goto('/runs');
+      const main = page.locator('main');
+      await expect(main.locator('li[data-run="row-states-running"]')).toBeVisible();
+      await expect(main.locator('li[data-run="row-states-running"]')).toHaveAttribute(
+        'data-status',
+        'Running',
+      );
+      await expect(main.locator('li[data-run="row-states-waiting"]')).toHaveAttribute(
+        'data-status',
+        SIGNAL_WAIT_WORD,
+      );
+      const scheduled = main.locator('li[data-run="row-states-scheduled"]');
+      await expect(scheduled).toHaveAttribute('data-status', 'Scheduled');
+      // A schedule's row, as 10h draws it: named by the schedule, and what holds it before its agent.
+      await expect(scheduled.locator('.cinder-stacked-list-item__title')).toHaveText(
+        'Weekly refund audit',
+      );
+      const lineTwo = scheduled.locator('.cinder-stacked-list-item__line-two');
+      await expect(lineTwo).toContainText('Schedule');
+      await expect(lineTwo).toContainText('Order refund can’t load');
+      await expect(lineTwo).toContainText('no provider is connected');
+      await expect(lineTwo).toContainText('Tool runner');
+      await expect(lineTwo).toContainText('due today at 11:00 AM');
+      await captureForDesignReview(page, { route: '/runs', state: 'row states', source: SOURCE });
     });
-    await page.clock.setFixedTime(SAMPLE_NOW);
-    await resizeAndSettle(page, { width, height: 900 });
-    await page.goto('/runs');
-    const main = page.locator('main');
-    await expect(main.locator('li[data-run="row-states-running"]')).toBeVisible();
-    await expect(main.locator('li[data-run="row-states-running"]')).toHaveAttribute(
-      'data-status',
-      'Running',
-    );
-    await expect(main.locator('li[data-run="row-states-waiting"]')).toHaveAttribute(
-      'data-status',
-      SIGNAL_WAIT_WORD,
-    );
-    const scheduled = main.locator('li[data-run="row-states-scheduled"]');
-    await expect(scheduled).toHaveAttribute('data-status', 'Scheduled');
-    // A schedule's row, as 10h draws it: named by the schedule, and what holds it before its agent.
-    await expect(scheduled.locator('.cinder-stacked-list-item__title')).toHaveText(
-      'Weekly refund audit',
-    );
-    const lineTwo = scheduled.locator('.cinder-stacked-list-item__line-two');
-    await expect(lineTwo).toContainText('Schedule');
-    await expect(lineTwo).toContainText('Order refund can’t load');
-    await expect(lineTwo).toContainText('no provider is connected');
-    await expect(lineTwo).toContainText('Tool runner');
-    await expect(lineTwo).toContainText('due today at 11:00 AM');
-    await captureForDesignReview(page, { route: '/runs', state: 'row states', source: SOURCE });
-  });
+  }
 }
 
 test.describe('/runs: a read in progress (10k, 10l, 14m, 14n, 14p, 52z)', () => {
@@ -744,23 +759,25 @@ test.describe('/runs: a read in progress (10k, 10l, 14m, 14n, 14p, 52z)', () => 
   });
 });
 
-test('/runs: filtered to nothing on a tablet keeps the bar with the Status select and both applied chips (52x)', async ({
-  page,
-}) => {
-  await page.clock.setFixedTime(SAMPLE_NOW);
-  await resizeAndSettle(page, { width: 768, height: 900 });
-  await page.goto('/runs?agent=model-switcher&startedBy=goal');
-  const main = page.locator('main');
-  await expect(main).toContainText(
-    'Model switcher has no runs started by a goal. Try another agent or origin.',
-  );
-  await expect(filterBar(page)).toBeVisible();
-  await captureForDesignReview(page, {
-    route: '/runs',
-    state: 'filtered to nothing, tablet',
-    source: SOURCE,
+if (CAPTURING) {
+  test('/runs: filtered to nothing on a tablet keeps the bar with the Status select and both applied chips (52x)', async ({
+    page,
+  }) => {
+    await page.clock.setFixedTime(SAMPLE_NOW);
+    await resizeAndSettle(page, { width: 768, height: 900 });
+    await page.goto('/runs?agent=model-switcher&startedBy=goal');
+    const main = page.locator('main');
+    await expect(main).toContainText(
+      'Model switcher has no runs started by a goal. Try another agent or origin.',
+    );
+    await expect(filterBar(page)).toBeVisible();
+    await captureForDesignReview(page, {
+      route: '/runs',
+      state: 'filtered to nothing, tablet',
+      source: SOURCE,
+    });
   });
-});
+}
 
 test('/runs: a server that stops answering over the list keeps it at full contrast and holds the header "+" with its reason (06w, 15d)', async ({
   page,

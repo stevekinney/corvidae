@@ -45,6 +45,16 @@ export function dockerfilePath(root = REPOSITORY_ROOT): string {
   return resolve(root, DOCKERFILE_RELATIVE_PATH);
 }
 
+/**
+ * Add the native compiler prerequisites from the trusted renderer wrapper after
+ * an archived renderer Dockerfile. The archive remains the source of the
+ * renderer base, pins, and authenticity environment; this layer only makes
+ * lockfile-native dependencies buildable before the archived `bun install`.
+ */
+export function dockerfileWithNativeBuildTools(archivedDockerfile: string): string {
+  return `${archivedDockerfile.trimEnd()}\n\n# Trusted renderer wrapper: native Bun dependencies need these before install.\nUSER root\nRUN apt-get update && apt-get install -y --no-install-recommends build-essential python3 && rm -rf /var/lib/apt/lists/*\n`;
+}
+
 // ---------------------------------------------------------------------------
 // Host load record
 // ---------------------------------------------------------------------------
@@ -250,6 +260,9 @@ export function containerCommand(
   const prepareFixtures =
     'bun run --filter @lostgradient/cinder metadata && bun scripts/browser-fixtures/scripts/prepare-manifest.ts';
   const capture = mode === 'capture';
+  const checkNativeBuildTools = capture
+    ? 'command -v make && command -v c++ && command -v python3 && '
+    : '';
   const captureDirectory = `/out/${CAPTURE_DIRECTORY_NAME}`;
   const checkAuthenticity = shellQuote(
     "import { checkDockerAuthenticity, collectAuthenticityEvidence, formatFailures } from './scripts/browser-fixtures/scripts/docker-authenticity.ts'; const result = checkDockerAuthenticity(collectAuthenticityEvidence()); if (!result.ok) { console.error(formatFailures(result.failures)); process.exitCode = 1; }",
@@ -263,7 +276,7 @@ export function containerCommand(
     ? `bun -e ${checkAuthenticity}${installCaptureHelper} && ${setupCaptureConfiguration} && (cd ${LINUX_BASELINE_DIRECTORY} && ${expectedImages}) && mkdir -p ${captureDirectory} && CINDER_VISUAL_DIFF=capture CINDER_VISUAL_CAPTURE_DIRECTORY=${captureDirectory} bun run test:browser${forwarded}`
     : `touch /tmp/baseline-marker && bun run ${script}${forwarded}`;
   return [
-    `mkdir -p /work && cd /work && tar -x && bun install --frozen-lockfile && ${prepareFixtures}${intersection}${wipe} && ${runSuite}`,
+    `mkdir -p /work && cd /work && tar -x && ${checkNativeBuildTools}bun install --frozen-lockfile && ${prepareFixtures}${intersection}${wipe} && ${runSuite}`,
     'status=$?',
     ...(capture
       ? []

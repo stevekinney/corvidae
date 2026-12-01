@@ -4,7 +4,7 @@ import { afterAll, expect, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { curatedShikiPlugin } from '../../scripts/browser-build.ts';
+import { EXPLICIT_CODE_HIGHLIGHTER_CONDITION } from '../../scripts/browser-build.ts';
 
 const scratch = await mkdtemp(join(tmpdir(), 'private-reviews-render-'));
 afterAll(() => rm(scratch, { recursive: true, force: true }));
@@ -16,7 +16,8 @@ test('renders the real Reviews shell on the server using request-local data', as
     routesDirectory: join(projectDirectory, 'src/private-routes'),
     outputDirectory: join(scratch, 'generation'),
     mode: 'development',
-    browserPlugins: [curatedShikiPlugin],
+    browserConditions: [EXPLICIT_CODE_HIGHLIGHTER_CONDITION],
+    serverConditions: [EXPLICIT_CODE_HIGHLIGHTER_CONDITION],
   });
   const calls: string[] = [];
   const application = await createApplication({

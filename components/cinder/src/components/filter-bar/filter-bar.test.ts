@@ -20,6 +20,7 @@ const { cleanup, fireEvent, render, waitFor } = await import('@testing-library/s
 const { flushSync } = await import('svelte');
 const { default: FilterBar } = await import('./filter-bar.svelte');
 const { foldableFacetKeys, isCollapsible } = await import('./filter-bar.utilities.ts');
+const { declarationsFor } = await import('@lostgradient/component-tooling/test/css.ts');
 
 const filterBarCss = readFileSync(new URL('./filter-bar.css', import.meta.url), 'utf8');
 
@@ -150,6 +151,39 @@ describe('FilterBar structure', () => {
     expect(textOf(container)).not.toContain('Clear all');
     const rule = filterBarCss.match(/\.cinder-filter-bar__row \{[^}]*\}/)?.[0] ?? '';
     expect(rule).toContain('flex-wrap: nowrap');
+  });
+
+  // COR-2772: the server draws the wide form wrapped; the client marks the bar once its layout
+  // effect has run, so the one-row declarations take over. The server markup is proven in
+  // filter-bar.ssr.integration.test.ts.
+  test('marks the root as measured once the client has run its layout, whatever the bar holds', () => {
+    const auto = render(FilterBar, {
+      segments: RUN_SEGMENTS,
+      segmentsLabel: 'Status',
+      facets: [STARTED_BY, AGENT],
+    });
+    expect(
+      auto.container.querySelector('.cinder-filter-bar')?.getAttribute('data-cinder-measured'),
+    ).toBe('');
+    cleanup();
+
+    const forced = render(FilterBar, {
+      layout: 'narrow',
+      segments: RUN_SEGMENTS,
+      segmentsLabel: 'Status',
+      facets: [STARTED_BY],
+    });
+    expect(
+      forced.container.querySelector('.cinder-filter-bar')?.getAttribute('data-cinder-measured'),
+    ).toBe('');
+    cleanup();
+
+    const nothingToFold = render(FilterBar, { facets: [KIND] });
+    expect(
+      nothingToFold.container
+        .querySelector('.cinder-filter-bar')
+        ?.getAttribute('data-cinder-measured'),
+    ).toBe('');
   });
 
   test('omits the search field when searchVisible is false', () => {
@@ -939,7 +973,7 @@ describe('FilterBar medium layout (row 10f)', () => {
       container
         .querySelector('.cinder-select[role="combobox"]')
         ?.hasAttribute('data-cinder-compact-touch'),
-    ).toBe(false);
+    ).toBe(true);
     expect(textOf(container.querySelector('.cinder-select__prefix'))).toBe('Status:');
     expect(textOf(container.querySelector('.cinder-select__value'))).toBe('All 19');
     expect(
@@ -1288,7 +1322,10 @@ describe('FilterBar search', () => {
 });
 
 describe('FilterBar styles', () => {
-  test('the narrow row wraps, and medium wraps only to keep an applied chip reachable on a phone', () => {
+  test('first paint and the narrow row wrap, and medium wraps to keep an applied chip reachable on a phone', () => {
+    expect(filterBarCss).toMatch(
+      /\.cinder-filter-bar:not\(\[data-cinder-measured\]\)\s+\.cinder-filter-bar__row \{\s*flex-wrap: wrap;/,
+    );
     expect(filterBarCss).toMatch(/\.cinder-filter-bar__row \{[^}]*flex-wrap: nowrap;/);
     expect(filterBarCss).toMatch(
       /@container cinder-filter-bar \(max-inline-size: 24rem\) \{\s*\.cinder-filter-bar\[data-cinder-layout='medium'\] \.cinder-filter-bar__row \{\s*flex-wrap: wrap;/,
@@ -1297,6 +1334,44 @@ describe('FilterBar styles', () => {
       /\.cinder-filter-bar\[data-cinder-layout='narrow'\] \.cinder-filter-bar__row \{\s*flex-wrap: wrap;/,
     );
     expect(filterBarCss).toContain('.cinder-filter-bar__row > .cinder-filter-bar__search');
+  });
+
+  // COR-2714: one painted height for every control, on any pointer and in any density. The browser
+  // proof is scripts/browser-fixtures/tests/filter-bar-fit.playwright.ts.
+  test('every control in the row reads the one painted height, never a raised control-height step', () => {
+    const painted = 'var(--_cinder-filter-bar-control-height)';
+    expect(
+      declarationsFor(filterBarCss, '.cinder-filter-bar').get(
+        '--_cinder-filter-bar-control-height',
+      ),
+    ).toBe('var(--_cinder-painted-height-md)');
+    expect(declarationsFor(filterBarCss, '.cinder-filter-bar__chip').get('min-block-size')).toBe(
+      painted,
+    );
+    expect(
+      declarationsFor(
+        filterBarCss,
+        '.cinder-filter-bar .cinder-chip.cinder-filter-bar__toggle',
+      ).get('min-block-size'),
+    ).toBe(painted);
+    expect(
+      declarationsFor(
+        filterBarCss,
+        ".cinder-filter-bar .cinder-form-field .cinder-select[data-cinder-presentation='listbox'].select-size-medium",
+      ).get('min-height'),
+    ).toBe(painted);
+    // No rule of the row asks for the step a coarse pointer raises to 44px, or the Filter button
+    // would paint taller than the select beside it.
+    const row = filterBarCss.slice(0, filterBarCss.indexOf('Facet chips'));
+    expect(row).not.toContain('--cinder-control-height-md');
+  });
+
+  test('a chip button reaches the 44px touch target through a hit area that takes no layout space', () => {
+    const coarse =
+      filterBarCss.match(/@media \(any-pointer: coarse\) \{[\s\S]*?\n {2}\}/)?.[0] ?? '';
+    expect(coarse).toContain('button.cinder-filter-bar__chip-trigger::before');
+    expect(coarse).toMatch(/\.cinder-filter-bar__chip-remove::before \{[^}]*position: absolute;/);
+    expect(coarse).toContain('var(--cinder-touch-target-min)');
   });
 
   // WCAG 1.4.4: at 200% text the folded select keeps its value. It is never narrower than its

@@ -162,6 +162,14 @@ describe('a live run (C3-02, C3-05, C3-06, C3-07, C3-08, C3-09, C3-10, C3-22)', 
     ).toContain('Tool runner');
   });
 
+  test('lists a plan nothing failed in as every row with an empty status column (C3-05)', async () => {
+    const view = open(LIVE, () => ({ plan, failed: [] }));
+    await waitFor(() => expect(hookIds(view.container)).toHaveLength(3));
+
+    expect(section(view.container)!.querySelectorAll('.cinder-status-dot')).toHaveLength(0);
+    expect(section(view.container)!.querySelectorAll('time')).toHaveLength(0);
+  });
+
   test('has no link, button, retry or reason on a row (C3-10)', async () => {
     const view = open(LIVE, () => ({ plan, failed: failures }));
     await waitFor(() => expect(hookIds(view.container)).toHaveLength(3));

@@ -1,6 +1,7 @@
 import type {
   ApprovalResolution,
   CitationSource,
+  Highlighter,
   MarkdownNodeOverride,
 } from '@lostgradient/cinder';
 import type { Snippet } from 'svelte';
@@ -335,6 +336,15 @@ export type ChatProps = Omit<HTMLAttributes<HTMLElement>, 'class' | 'onsubmit'> 
   messagePart?: MessagePartOverride;
   /** Per-node override for fenced code blocks, tables, and Mermaid blocks inside markdown messages. */
   markdownNode?: MarkdownNodeOverride;
+  /**
+   * Highlights every code block in the transcript: Markdown fences, tool payloads and approval
+   * commands. Build one with Cinder's `shikiHighlighter` over the grammars and themes the
+   * application renders, so its bundle carries only those. Read when Chat mounts. Omit it and Chat
+   * highlights any language Shiki knows, which bundles every Shiki grammar and theme unless the
+   * build sets the `explicit-code-highlighter` condition; then a Chat without this prop draws plain
+   * code.
+   */
+  codeHighlighter?: Highlighter | undefined;
   viewportAttachment?: Attachment<HTMLElement>;
   /**
    * Participants who are currently typing. Out-of-band UI state — NOT stored on

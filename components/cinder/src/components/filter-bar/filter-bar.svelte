@@ -199,6 +199,11 @@
   // fit is never seen; a change of `fitted` redraws and measures again, and the remembered needs
   // stop that at the form that fits.
   $effect(() => {
+    // The client has run the bar's layout: the server's wrapped first-paint form (filter-bar.css)
+    // gives way to the measured one. It is set on the element itself, ahead of the measurement
+    // below, because the measurement reads the row as it will stay drawn, and a template attribute
+    // would not reach the DOM until after this effect. It is never in server markup.
+    untrack(() => barElement)?.setAttribute('data-cinder-measured', '');
     void measureRequest;
     const drawn = form;
     const key = contentsKey;
@@ -433,9 +438,10 @@
   }
 </script>
 
-{#snippet searchField(id: string)}
+{#snippet searchField(id: string, inRow: boolean = false)}
   <SearchField
     {id}
+    compactTouch={inRow}
     class="cinder-filter-bar__search"
     value={currentSearchQuery}
     placeholder={searchPlaceholder}
@@ -467,7 +473,7 @@
       id={`${generatedId}-segments`}
       class="cinder-filter-bar__segments-select"
       presentation="listbox"
-      data-cinder-compact-touch={layout === 'narrow' ? '' : undefined}
+      data-cinder-compact-touch=""
       label={segmentsLabel}
       labelVisible={false}
       valuePrefix={`${segmentsLabel}:`}
@@ -488,6 +494,7 @@
     id={triggerId(facet.key)}
     class="cinder-filter-bar__select"
     presentation="listbox"
+    data-cinder-compact-touch=""
     label={facet.label}
     labelVisible={false}
     valuePrefix={`${facet.label}:`}
@@ -769,7 +776,7 @@
 >
   <div class="cinder-filter-bar__row" bind:this={rowElement}>
     {#if searchVisible && searchAtStart && layout === 'wide'}
-      {@render searchField(searchId)}
+      {@render searchField(searchId, true)}
     {/if}
 
     {#if segments.length > 0}
@@ -782,7 +789,7 @@
       {@render facetControls()}
       {#if searchVisible && !searchAtStart}
         {#if layout === 'wide'}
-          {@render searchField(searchId)}
+          {@render searchField(searchId, true)}
         {:else}
           {@render searchButton()}
         {/if}

@@ -1,7 +1,5 @@
-# The authoritative renderer for the committed Linux visual baselines
-# (scripts/browser-fixtures/visual-baselines.md). Built for linux/arm64: this
-# host is Apple Silicon and corvidae has no CI, so native arm64 replaced
-# cinder's emulated x64 renderer (COR-1512).
+# The authoritative linux/arm64 fixture renderer for local and hosted visual
+# evidence (scripts/browser-fixtures/visual-baselines.md).
 #
 # Both versions arrive as build arguments that the Docker wrapper derives from
 # the repository (bun.lock and the root packageManager). Never type them here.
@@ -24,10 +22,11 @@ ENV DEBIAN_FRONTEND=noninteractive
 
 # Fail the build rather than fall back to "latest": an unpinned Bun is exactly
 # the drift this argument exists to stop.
+# Native dependencies such as better-sqlite3 compile when no prebuild is available.
 RUN test -n "${BUN_VERSION}" \
     || { echo 'BUN_VERSION build-arg is required (see readPinnedBunVersion)' >&2; exit 1; } \
     && apt-get update \
-    && apt-get install -y --no-install-recommends unzip \
+    && apt-get install -y --no-install-recommends unzip make g++ python3 \
     && rm -rf /var/lib/apt/lists/* \
     && curl -fsSL https://bun.sh/install | bash -s "bun-v${BUN_VERSION}" \
     && ln -sf /root/.bun/bin/bun /usr/local/bin/bun \

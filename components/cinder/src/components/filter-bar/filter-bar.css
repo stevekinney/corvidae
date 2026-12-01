@@ -18,6 +18,11 @@
     display: flex;
     flex-direction: column;
     min-inline-size: 0;
+    /* The one height every control in the row is painted at: a medium Button's, in any density
+     * and on any pointer. A coarse pointer raises `--cinder-control-height-*` to 44px, and the
+     * comfortable density lifts a medium Select to 48px; neither reaches the row. The 44px touch
+     * target is each control's hit area, which takes no layout space. */
+    --_cinder-filter-bar-control-height: var(--_cinder-painted-height-md);
   }
 
   /* The root is the last place focus can land when the control that held it was removed. */
@@ -47,6 +52,39 @@
     max-inline-size: 20rem;
   }
 
+  /* The first paint. The server has no viewport and measures nothing, so it draws the wide form;
+   * until the client sets `data-cinder-measured` (its layout effect has run) that form wraps, and
+   * the search field takes its own line when the row is full instead of shrinking to nothing, so
+   * the bar never overflows at any width. The status options wrap inside their group when they
+   * cannot fit on one line. A bar with the attribute keeps the one-row declarations above. */
+  .cinder-filter-bar:not([data-cinder-measured]) .cinder-filter-bar__row {
+    flex-wrap: wrap;
+  }
+
+  /* Keep the segmented control's focus-ring padding inside the unmeasured row. Its usual
+   * negative margins would otherwise let a full-width control extend past both edges. */
+  .cinder-filter-bar:not([data-cinder-measured])
+    .cinder-filter-bar__row
+    > .cinder-segmented-control-container {
+    margin-inline: 0;
+    max-inline-size: 100%;
+  }
+
+  .cinder-filter-bar:not([data-cinder-measured])
+    .cinder-filter-bar__row
+    > .cinder-segmented-control-container
+    .cinder-segmented-control {
+    flex-wrap: wrap;
+    max-inline-size: 100%;
+  }
+
+  .cinder-filter-bar:not([data-cinder-measured])
+    .cinder-filter-bar__row
+    > .cinder-filter-bar__search {
+    flex: 1 1 min(11rem, 100%);
+    min-inline-size: min(11rem, 100%);
+  }
+
   /* The icon button sits inside the popover's display-contents wrapper, so it is reached by
    * descent rather than as a direct child. */
   .cinder-filter-bar[data-cinder-search-position='end']
@@ -67,8 +105,14 @@
     min-inline-size: 11rem;
   }
 
-  .cinder-filter-bar[data-cinder-layout='narrow'] .cinder-filter-bar__menu-button {
-    min-block-size: var(--cinder-control-height-md);
+  /* Every Select the row draws, the segments' and the facets', is painted at the row's height. The
+   * density rule that lifts a medium Select to the `lg` step has fewer classes than this selector,
+   * so it loses on a fine pointer; a coarse pointer reaches the same height through the Select's
+   * own compact-touch rule, which also draws its 44px hit area. */
+  .cinder-filter-bar
+    .cinder-form-field
+    .cinder-select[data-cinder-presentation='listbox'].select-size-medium {
+    min-height: var(--_cinder-filter-bar-control-height);
   }
 
   /* In the narrow form the select shares the row with the Filter button and takes the rest. It is
@@ -86,6 +130,15 @@
   @container cinder-filter-bar (max-inline-size: 24rem) {
     .cinder-filter-bar[data-cinder-layout='medium'] .cinder-filter-bar__row {
       flex-wrap: wrap;
+    }
+
+    /* A search field on its own first-paint line starts with the other controls. */
+    .cinder-filter-bar:not([data-cinder-measured])
+      .cinder-filter-bar__row
+      > .cinder-filter-bar__search {
+      flex-basis: 100%;
+      max-inline-size: 100%;
+      margin-inline-start: 0;
     }
   }
 
@@ -152,7 +205,7 @@
     display: inline-flex;
     align-items: center;
     box-sizing: border-box;
-    min-block-size: var(--cinder-control-height-md);
+    min-block-size: var(--_cinder-filter-bar-control-height);
     border: 1px dashed var(--cinder-border-control);
     border-radius: var(--cinder-radius-full);
     background: transparent;
@@ -247,6 +300,18 @@
       inset-inline-start: 0;
       inset-inline-end: min(0px, calc(100% - var(--cinder-touch-target-min)));
     }
+
+    /* The horizontal scroll container clips block overflow too. Give each option's
+     * touch area room past the painted strip without making the row taller. */
+    .cinder-filter-bar__row
+      .cinder-segmented-control-container:has(> .cinder-filter-bar__segments) {
+      --_cinder-filter-bar-segment-touch-room: max(
+        var(--_cinder-segmented-control-ring-room),
+        calc((var(--cinder-touch-target-min) - var(--_cinder-filter-bar-control-height) + 2px) / 2)
+      );
+      padding-block: var(--_cinder-filter-bar-segment-touch-room);
+      margin-block: calc(-1 * var(--_cinder-filter-bar-segment-touch-room));
+    }
   }
 
   @media (hover: hover) {
@@ -286,9 +351,10 @@
    * ---------------------------------------- */
 
   /* The chip's own toolbar density is 28px; the bar's controls are one height, so the toggle is
-   * lifted to it. The extra classes outrank the chip's density rule. */
+   * lifted to it. The extra classes outrank the chip's density rule, and the chip draws its own
+   * 44px hit area on a coarse pointer. */
   .cinder-filter-bar .cinder-chip.cinder-filter-bar__toggle {
-    min-block-size: var(--cinder-control-height-md);
+    min-block-size: var(--_cinder-filter-bar-control-height);
     padding-inline: var(--cinder-space-3);
     font-size: var(--cinder-text-sm);
   }
