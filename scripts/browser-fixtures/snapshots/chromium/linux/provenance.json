@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "componentScope": "all",
-  "renderedSourceSha": "7af728bf44feccb6e3a716da66bc94a5dfa7eac2",
+  "renderedSourceSha": "24aeba3f29cd4ecf58c51eb9ee335047a85e53fd",
   "playwrightVersion": "1.63.0",
   "osCodename": "jammy",
   "architecture": "arm64",
