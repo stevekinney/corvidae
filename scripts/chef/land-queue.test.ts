@@ -2,7 +2,16 @@ import { describe, expect, test } from 'bun:test';
 
 import { rejectionOf } from '../../testing/testing/src/helpers/promise-outcome.ts';
 
-import { formatVerdict, landQueueVerdict, run, UsageError } from './land-queue.ts';
+import { OBJECT_READ_DEADLINE_MILLISECONDS } from './candidate-preflight.ts';
+import {
+  fetchRemoteRef,
+  formatVerdict,
+  LAND_QUEUE_FETCH_DEADLINE_MILLISECONDS,
+  landQueueVerdict,
+  reconcileUnknownPush,
+  run,
+  UsageError,
+} from './land-queue.ts';
 import type { Runner } from './process-runner.ts';
 
 const EVIDENCE = 'e'.repeat(40);
@@ -176,6 +185,128 @@ describe('land-queue command', () => {
     expect(order.indexOf('fetch origin main')).toBeLessThan(
       order.findIndex((entry) => entry.startsWith('rev-parse')),
     );
+  });
+
+  describe('a stalled remote (COR-2929)', () => {
+    const calls: string[][] = [];
+    // A synchronous fake cannot hang: it answers as the real runner does when the deadline ends the
+    // command, and a network command started without the deadline would never return, so it throws.
+    const stalledFetch = (spec: Repository = {}): Runner => {
+      const answering = repository(spec).runner;
+      return (command, options) => {
+        calls.push(command);
+        if (command[1] !== 'fetch') return answering(command, options);
+        if (options?.timeoutMilliseconds !== LAND_QUEUE_FETCH_DEADLINE_MILLISECONDS)
+          throw new Error('git fetch was started without a deadline and would never return');
+        return { code: 143, stdout: '', stderr: 'timed out\n', timedOut: true };
+      };
+    };
+
+    // The queue has no candidate-check runner to count: it only reads Git. That no check is spent
+    // after a stalled remote read is asserted where a check can start, in
+    // delivery-request.integration.test.ts (prepare dispatches nothing after a timed-out preflight).
+    test('fails at the documented deadline naming the operation, the remote and the full candidate, then a later call succeeds', async () => {
+      calls.length = 0;
+      const stalled = await rejectionOf(
+        run(['--evidence', EVIDENCE], {
+          ...dependencies(),
+          runner: stalledFetch(),
+        }),
+      );
+      expect(stalled).toBeInstanceOf(UsageError);
+      const message = (stalled as Error).message;
+      expect(message).toContain('fetch of origin main');
+      expect(message).toContain(EVIDENCE);
+      expect(message).toContain(`${LAND_QUEUE_FETCH_DEADLINE_MILLISECONDS} ms`);
+      // The stall ended the run before anything else started.
+      expect(calls).toEqual([['git', 'fetch', 'origin', 'main']]);
+      const recovered = repository();
+      const landed = await run(['--evidence', EVIDENCE], {
+        ...dependencies(),
+        runner: (command, options) => {
+          calls.push(command);
+          return recovered.runner(command, options);
+        },
+      });
+      expect(landed.code).toBe(0);
+    });
+
+    test('a successful fetch returns the SHA the remote-tracking ref holds', () => {
+      const fetched = fetchRemoteRef(repository().runner, {
+        remote: 'origin',
+        branch: 'main',
+        candidate: EVIDENCE,
+        cwd: undefined,
+      });
+      expect(fetched).toEqual({ remote: 'origin', branch: 'main', sha: MAIN_HEAD });
+    });
+
+    // The queue is handed an evidence SHA, never a saved receipt, so the receipt's bytes are not
+    // something a stall here could change; the guarantee tested is the deadline and that the queue
+    // stops at the blocked read (the runner would throw if it were started without the deadline).
+    test('a local object read that never completes fails at the object deadline naming the step and candidate, and the queue runs nothing after it (COR-2939)', async () => {
+      const calls: string[] = [];
+      const answering = repository().runner;
+      const blocked: Runner = (command, options) => {
+        calls.push(command.slice(1).join(' '));
+        if (command[1] === 'merge-base') {
+          if (options?.timeoutMilliseconds !== OBJECT_READ_DEADLINE_MILLISECONDS)
+            throw new Error('a local read was started without a deadline and would never return');
+          return { code: 143, stdout: '', stderr: '', timedOut: true };
+        }
+        return answering(command, options);
+      };
+      const failure = await rejectionOf(
+        run(['--evidence', EVIDENCE], { ...dependencies(), runner: blocked }),
+      );
+      expect(failure).toBeInstanceOf(UsageError);
+      const message = (failure as Error).message;
+      expect(message).toContain('git merge-base');
+      expect(message).toContain(EVIDENCE);
+      expect(message).toContain(`${OBJECT_READ_DEADLINE_MILLISECONDS} ms`);
+      expect(message).not.toContain('receipt');
+      expect(calls.at(-1)?.startsWith('merge-base')).toBe(true);
+    });
+
+    // The order (push times out, then ls-remote, then no second push) is asserted against real Git
+    // in direct-merge.integration.test.ts; this reads what the remote's answer means.
+    test('the ls-remote read of an unknown push says landed, absent or unread, bounded by the deadline', () => {
+      const commit = 'd'.repeat(40);
+      const seen: { command: string; timeout: number | undefined }[] = [];
+      const runner: Runner = (command, options) => {
+        seen.push({ command: command.slice(1).join(' '), timeout: options?.timeoutMilliseconds });
+        return { code: 0, stdout: `${commit}\trefs/heads/main\n`, stderr: '' };
+      };
+      const outcome = reconcileUnknownPush(runner, {
+        remote: 'origin',
+        ref: 'refs/heads/main',
+        commit,
+        cwd: undefined,
+      });
+      expect(outcome).toEqual({ state: 'landed', sha: commit });
+      expect(seen).toEqual([
+        {
+          command: 'ls-remote origin refs/heads/main',
+          timeout: LAND_QUEUE_FETCH_DEADLINE_MILLISECONDS,
+        },
+      ]);
+      expect(
+        reconcileUnknownPush(() => ({ code: 0, stdout: '', stderr: '' }), {
+          remote: 'origin',
+          ref: 'refs/heads/main',
+          commit,
+          cwd: undefined,
+        }),
+      ).toEqual({ state: 'absent', sha: null });
+      expect(
+        reconcileUnknownPush(() => ({ code: 143, stdout: '', stderr: '', timedOut: true }), {
+          remote: 'origin',
+          ref: 'refs/heads/main',
+          commit,
+          cwd: undefined,
+        }),
+      ).toEqual({ state: 'unread' });
+    });
   });
 
   test('requires --evidence and refuses a positional argument', async () => {

@@ -288,7 +288,9 @@ test.describe('the chat list hidden beside an open chat (COR-2327 AC1)', () => {
     ).toBeVisible();
     const read = await page.evaluate(() => {
       const pane = document.querySelector('.cinder-list-detail__list');
-      const title = pane?.querySelector('.ib-chats__title h1, .ib-chats__title h2');
+      const title = pane?.querySelector(
+        '.cinder-chat-conversation-list-header__title h1, .cinder-chat-conversation-list-header__title h2',
+      );
       const search = pane?.querySelector('.cinder-search-field, input[type="search"]');
       const toggle = document.querySelector('.cinder-list-detail__list-toggle');
       if (!pane || !title || !search || !toggle) return undefined;
@@ -628,7 +630,9 @@ test.describe('the chat list at other widths', () => {
         times: [...pane.querySelectorAll('[data-chat] time')].map(right),
         labels: [...pane.querySelectorAll('.cinder-data-list-group__detail')].map(right),
         chevron: right(
-          pane.querySelector('.ib-chats__archived-entry .cinder-stacked-list-item__trailing'),
+          pane.querySelector(
+            '.cinder-chat-conversation-list__entry .cinder-stacked-list-item__trailing',
+          ),
         ),
       };
     });

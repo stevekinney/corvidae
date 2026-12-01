@@ -600,7 +600,11 @@ export const CHAT_COPY = {
       percent === null ? `Context ${used} tokens` : `Context ${String(percent)}%`,
     /** The visible reading beside the bar: the percentage, or the tokens when there is no window. */
     reading: (percent: number | null, used: string) =>
-      percent === null ? `${used} tokens` : `${String(percent)}%`,
+      percent === null
+        ? `${used} tokens`
+        : percent === 0 && used !== '0'
+          ? '<1%'
+          : `${String(percent)}%`,
     /** The tooltip: tokens in use of the window, as short numbers. */
     tooltip: (used: string, max: string | null) =>
       max === null ? `About ${used} tokens` : `${used} of ${max} tokens`,

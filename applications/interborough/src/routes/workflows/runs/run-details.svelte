@@ -28,7 +28,7 @@
   import { oneLine } from '~/src/lib/one-line.ts';
   import { agentLabel } from '~/src/lib/agent-label.ts';
   import { formatCost } from '~/src/lib/format/cost.ts';
-  import { formatTokens } from '~/src/routes/chat/context-window.ts';
+  import { formatTokens } from '@lostgradient/chat';
   import { router, scheduleDetailPath, workflowDetailPath } from '~/src/lib/router.svelte.ts';
   import { getPrincipalStore, scopeGate } from '~/src/lib/scopes.svelte.ts';
   import { classifyRevisionAgainstActive } from '~/src/lib/workflow-revision.ts';

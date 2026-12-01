@@ -7,13 +7,38 @@
  * model's name is on the reply's own line, from the model the Bureau recorded on its row
  * (`reply-model.ts`).
  */
+import {
+  formatTokens,
+  type ChatReplyDetailsContent,
+  type ChatReplyDetailsLabels,
+} from '@lostgradient/chat';
+
 import { CHAT_COPY } from '~/src/application/copy/chat.ts';
+import { COST_COPY } from '~/src/application/copy/cost.ts';
 import type { TaskStep } from '~/src/lib/bureau-tasks.ts';
 import { formatCost } from '~/src/lib/format/cost.ts';
-import { formatTokens } from './context-window.ts';
 import type { RunUsage } from './run-wiring.ts';
 
 const COPY = CHAT_COPY.replyDetails;
+
+/** The words the shared reply details print, from the page's copy. */
+export const REPLY_DETAILS_LABELS: ChatReplyDetailsLabels = {
+  action: COPY.action,
+  loading: COPY.loading,
+  failedTitle: COPY.failed.title,
+  failedDescription: COPY.failed.description,
+  retry: COPY.retry,
+  emptyTitle: COPY.empty.title,
+  emptyDescription: COPY.empty.description,
+  why: COPY.why,
+  passedOver: COPY.passedOver,
+  saw: COPY.saw,
+  truncated: COPY.truncated,
+  sources: COPY.sources,
+  usage: COPY.usage,
+  usageNote: COPY.usageNote,
+  cost: COST_COPY.label,
+};
 
 /** The Bureau names the assistant row of a run's step `<runId>:step:<n>`. */
 const STEP_ROW = /^(.+):step:(\d+)$/;
@@ -29,25 +54,7 @@ export function replyStepOf(rowId: string): ReplyStep | undefined {
 }
 
 /** The reply details of one step, in the words the popover prints. Every section may be absent. */
-export type ReplyDetails = {
-  readonly why:
-    | {
-        readonly reason: string;
-        readonly detail: string;
-        readonly passedOver: readonly string[];
-      }
-    | undefined;
-  readonly saw:
-    | {
-        readonly messages: string;
-        readonly truncated: boolean;
-        readonly sources: readonly string[];
-      }
-    | undefined;
-  readonly usage: readonly { readonly kind: string; readonly tokens: string }[];
-  /** What the run cost, written as an amount; `undefined` for a run with no cost. */
-  readonly cost: string | undefined;
-};
+export type ReplyDetails = ChatReplyDetailsContent;
 
 /** The tokens a run reported, one entry for each count it carried, in the order input, output, total. */
 export function usageEntries(
@@ -115,14 +122,4 @@ export function replyDetailsOf(
     usage: usageEntries(usage),
     cost: formatCost(usage?.costUsd),
   };
-}
-
-/** Whether there is nothing to print: no plan, no context, no usage and no cost. */
-export function isEmptyDetails(details: ReplyDetails): boolean {
-  return (
-    details.why === undefined &&
-    details.saw === undefined &&
-    details.usage.length === 0 &&
-    details.cost === undefined
-  );
 }

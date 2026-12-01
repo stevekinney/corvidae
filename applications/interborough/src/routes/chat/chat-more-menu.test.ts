@@ -382,6 +382,53 @@ describe('Export', () => {
     expect(text).toContain('## Assistant\n\nSecond answer');
   });
 
+  test('leaves out what the tools were given and returned, and the rows the page holds (COR-2726)', async () => {
+    serve([
+      { id: 'u1', role: 'user', content: 'Look up 4471' },
+      {
+        id: 'assistant-call',
+        role: 'assistant',
+        toolCalls: [
+          {
+            id: 'call-1',
+            type: 'function',
+            function: { name: 'lookup-order', arguments: '{"token":"ARGUMENT-SECRET-11"}' },
+          },
+        ],
+      },
+      { id: 'tool-1', role: 'tool', toolCallId: 'call-1', content: 'RESULT-SECRET-22' },
+      { id: 'a1', role: 'assistant', content: 'Order 4471 is $42.00.' },
+    ]);
+    const saved: Blob[] = [];
+    const originalCreate = URL.createObjectURL;
+    const originalRevoke = URL.revokeObjectURL;
+    URL.createObjectURL = (blob) => {
+      saved.push(blob as Blob);
+      return 'blob:chat';
+    };
+    URL.revokeObjectURL = () => {};
+    const restoreClick = stubPrototypeMethod(HTMLAnchorElement.prototype, 'click', () => {});
+    try {
+      const view = mount();
+      await view.findByText('Order 4471 is $42.00.');
+      await fireEvent.click(await view.findByRole('button', { name: MORE.label }));
+
+      await fireEvent.click(view.getByRole('menuitem', { name: MORE.export }));
+    } finally {
+      URL.createObjectURL = originalCreate;
+      URL.revokeObjectURL = originalRevoke;
+      restoreClick();
+    }
+
+    expect(saved).toHaveLength(1);
+    const text = await saved[0]!.text();
+    expect(text).toContain('## You\n\nLook up 4471');
+    expect(text).toContain('## Assistant\n\nOrder 4471 is $42.00.');
+    expect(text).not.toContain('ARGUMENT-SECRET-11');
+    expect(text).not.toContain('RESULT-SECRET-22');
+    expect(text).not.toContain('lookup-order');
+  });
+
   test('says it could not save when the browser refuses the file, and the chat stays as it was', async () => {
     serve();
     const originalCreate = URL.createObjectURL;

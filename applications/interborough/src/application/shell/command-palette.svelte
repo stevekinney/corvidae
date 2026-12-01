@@ -218,7 +218,7 @@
 
 {#snippet section(label: string, rows: Snippet, heading: boolean = true)}
   <li role="presentation" class="cinder-command-group">
-    {#if heading}<span class="cinder-command-group__label">{label}</span>{/if}
+    {#if heading}<span class="cinder-command-group__label cinder-group-label">{label}</span>{/if}
     <ul role="group" aria-label={label}>
       {@render rows()}
     </ul>
@@ -241,7 +241,7 @@
   {#snippet items()}
     {#if shown.failed.length > 0 && hasRows}
       <li role="presentation" class="cinder-command-group">
-        <span role="status" class="cinder-command-group__label">
+        <span role="status" class="cinder-command-group__label cinder-group-label">
           {PALETTE_COPY.searchFailedDescription(shown.failed)}
         </span>
       </li>

@@ -26,6 +26,15 @@ on:
         type: choice
         options: [both, showcase, stress]
         default: showcase
+      intent:
+        description: >-
+          identical is a control that should draw the same pixels, so any difference fails.
+          expected-fixture-change declares an intended change to the showcase data: the changed
+          screens are published for independent review, and a missing, resized or unchanged
+          result fails.
+        type: choice
+        options: [identical, expected-fixture-change]
+        default: identical
   workflow_call:
     inputs:
       ref:
@@ -49,6 +58,10 @@ on:
         description: The capture data containing the named specification (showcase, stress or both).
         type: string
         default: showcase
+      intent:
+        description: identical (any pixel difference fails) or expected-fixture-change (showcase data only; changed screens go to independent review).
+        type: string
+        default: identical
 
 permissions:
   contents: read
@@ -71,7 +84,17 @@ jobs:
           HEAD_SHA: ${{ inputs.ref }}
           SPECIFICATION: ${{ inputs.specification }}
           CAPTURE_CASE: ${{ inputs.case }}
+          CAPTURE_DATA: ${{ inputs.data }}
+          INTENT: ${{ inputs.intent }}
         run: |
+          if [[ "$INTENT" != identical && "$INTENT" != expected-fixture-change ]]; then
+            echo "intent must be identical or expected-fixture-change" >&2
+            exit 1
+          fi
+          if [[ "$INTENT" == expected-fixture-change && "$CAPTURE_DATA" != showcase ]]; then
+            echo "an expected fixture change is declared for showcase data only" >&2
+            exit 1
+          fi
           if [[ ! "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]; then
             echo "ref must be a full lowercase commit SHA" >&2
             exit 1
@@ -103,9 +126,15 @@ jobs:
           CAPTURE_SCHEME: ${{ inputs.scheme }}
           CAPTURE_DATA: ${{ inputs.data }}
           CAPTURE_CASE: ${{ inputs.case }}
+          INTENT: ${{ inputs.intent }}
         run: |
           test "$(git rev-parse HEAD)" = "$HEAD_SHA"
           base_sha=$(git merge-base origin/main "$HEAD_SHA")
+          # A same-revision control has nothing that may differ, so it can declare no change.
+          if [[ "$INTENT" == expected-fixture-change && "$base_sha" == "$HEAD_SHA" ]]; then
+            echo "an expected fixture change needs a candidate that differs from its merge base" >&2
+            exit 1
+          fi
           paths=$(git diff --name-only -z --no-renames "$base_sha" "$HEAD_SHA" -- \
             applications/interborough/src/{application,routes,styles} ':(glob)components/*/src/**' |
             jq -Rsc 'split("\u0000") | map(select(length > 0)) | sort')
@@ -125,9 +154,11 @@ jobs:
             jq -c --arg beforeSha "$base_sha" --arg afterSha "$HEAD_SHA" \
             --arg specification "$specification" --arg scheme "$CAPTURE_SCHEME" \
             --arg data "$CAPTURE_DATA" --arg case "$CAPTURE_CASE" \
+            --arg comparisonIntent "$INTENT" \
             --argjson changedInterfacePaths "$paths" \
             '. as $witnesses |
-              {$beforeSha, $afterSha, $scheme, $data, $changedInterfacePaths, sourceMode: "archive",
+              {$beforeSha, $afterSha, $scheme, $data, $changedInterfacePaths, $comparisonIntent,
+              sourceMode: "archive",
               case: (if $case == "" then null else $case end),
               selectedSpecifications: [$specification], fixtureComponentSlugs: [],
               availableWitnesses: {
@@ -210,6 +241,17 @@ jobs:
         with:
           ref: ${{ needs.plan.outputs.head_sha }}
           persist-credentials: false
+      # The comparison rules run from the revision that dispatched this workflow, because the
+      # candidate may predate them. Only the captured screens and receipts come from the candidate.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: tooling
+          sparse-checkout: |
+            scripts/chef/design-capture-diff.ts
+            scripts/chef/design-rows-resolved.ts
+            applications/interborough/scripts/design-review-rows.ts
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: package.json
@@ -263,7 +305,18 @@ jobs:
             }
             const args = ['--before', before, '--after', after, '--before-sha', beforeSha,
               '--after-sha', afterSha, '--out', out];
-            const status = await run([...args, ...(interfaceChanged === 'false' ? ['--require-identical'] : [])]);
+            // The receipts above are checked first and unconditionally. Only an interface change or a
+            // declared fixture change may differ, and a same-revision control can declare nothing.
+            const declared = scope.comparisonIntent ?? 'identical';
+            if (declared !== 'identical' && declared !== 'expected-fixture-change') {
+              throw new Error(`Unknown comparison intent ${declared}`);
+            }
+            const expectChange = declared === 'expected-fixture-change' && beforeSha !== afterSha;
+            // A declared change is enforced even when an interface path changed too; an interface
+            // change alone only lifts the strict-equality requirement.
+            const intentArgs = expectChange ? ['--expect-change']
+              : interfaceChanged === 'true' ? [] : ['--require-identical'];
+            const status = await run([...args, ...intentArgs]);
             const report = `${out}/diff-report.json`;
             if (!(await Bun.file(report).exists())) {
               console.error('Comparison did not produce a diff report');
@@ -277,7 +330,7 @@ jobs:
           }
 
           if (import.meta.main) {
-            const run = (args) => Bun.spawn(['bun', 'scripts/chef/design-capture-diff.ts', ...args], {
+            const run = (args) => Bun.spawn(['bun', 'tooling/scripts/chef/design-capture-diff.ts', ...args], {
               stdout: 'inherit', stderr: 'inherit',
             }).exited;
             process.exitCode = await diffAndCrop(

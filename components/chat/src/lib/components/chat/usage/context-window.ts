@@ -1,20 +1,21 @@
 /**
- * What the context-window ring says about a `bureau.contexts.window` report: how much of the window
- * the next prompt fills, and how worried to look about it. The numbers are the Bureau's; this only
- * turns them into a fraction and a tone, so the ring and its breakdown agree.
+ * What the context meter says about a window: how much of it the next prompt fills, and how worried
+ * to look about it. The numbers are the host's; this only turns them into a fraction and a tone, so
+ * the bar and its breakdown agree.
+ *
+ * @module
  */
-import type { ContextWindow } from '~/src/lib/bureau-client.ts';
 
-/** How full the window is, for the color of the ring. */
-export type WindowTone = 'normal' | 'warning' | 'danger' | 'unknown';
+/** How full the window is, for the color of the meter. */
+export type ChatWindowTone = 'normal' | 'warning' | 'danger' | 'unknown';
 
-/** From this share of the window, the ring warns. */
+/** From this share of the window, the meter warns. */
 export const WINDOW_WARNING_FRACTION = 0.7;
-/** From this share of the window, the ring says the window is nearly full. */
+/** From this share of the window, the meter says the window is nearly full. */
 export const WINDOW_DANGER_FRACTION = 0.9;
 
-/** The share of the window the report fills. */
-export interface WindowUse {
+/** The share of the window a report fills. */
+export type ChatWindowUse = {
   /** The tokens the next prompt would send, estimated. */
   readonly used: number;
   /** The window, `null` when the model is not known. */
@@ -23,20 +24,18 @@ export interface WindowUse {
   readonly percent: number | null;
   /** The share to draw, from 0 to 1; `0` when the window is not known. */
   readonly drawn: number;
-  readonly tone: WindowTone;
-}
+  readonly tone: ChatWindowTone;
+};
 
-/** What `report` fills of its window. The estimate is used because it is what the breakdown sums to. */
-export function windowUse(report: ContextWindow): WindowUse {
-  const used = report.usedEstimated;
-  const max = report.maxTokens;
-  if (max === null || max === 0) {
-    return { used, max: null, percent: null, drawn: 0, tone: 'unknown' };
+/** What `usedTokens` fills of a window of `maxTokens`; a window of `null` or `0` is not known. */
+export function windowUse(usedTokens: number, maxTokens: number | null): ChatWindowUse {
+  if (maxTokens === null || maxTokens === 0) {
+    return { used: usedTokens, max: null, percent: null, drawn: 0, tone: 'unknown' };
   }
-  const fraction = used / max;
+  const fraction = usedTokens / maxTokens;
   return {
-    used,
-    max,
+    used: usedTokens,
+    max: maxTokens,
     percent: Math.round(fraction * 100),
     drawn: Math.min(1, fraction),
     tone:

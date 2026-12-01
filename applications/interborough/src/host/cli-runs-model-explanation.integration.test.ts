@@ -4,13 +4,12 @@
  * what it cost, and the run's chat, exported as Markdown from the messages the Bureau serves for the
  * thread, does not hold what the model wrote.
  */
-import { appendMessages, createConversationHistory } from '@lostgradient/chat';
+import { appendMessages, createConversationHistory, transcriptMarkdown } from '@lostgradient/chat';
 import { createAgent, stopWhen } from '@lostgradient/operative';
 import { createMockGenerate } from '@lostgradient/operative/testing';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import { chatMarkdown } from '~/src/routes/chat/chat-export.ts';
 import {
   openBureau,
   OWNER,
@@ -119,7 +118,7 @@ describe('interborough runs explain --model', () => {
         content: message.content ?? '',
       })),
     );
-    const exported = chatMarkdown({ title: 'A failed run', agent: 'writer', conversation });
+    const exported = transcriptMarkdown({ title: 'A failed run', agent: 'writer', conversation });
     // The export is of the chat that was said, so it holds the person's message and not the text.
     expect(exported).toContain(USER_MESSAGE);
     expect(exported).not.toContain('WRITTEN-BY-THE-MODEL');

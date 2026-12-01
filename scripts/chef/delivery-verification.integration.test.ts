@@ -2,6 +2,7 @@ import { test as bunTest, expect } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { hostname } from 'node:os';
+import { join } from 'node:path';
 import { throwingRejectionOf } from '../../testing/testing/src/helpers/promise-outcome.ts';
 import { ciEvidenceRequestKey, type CiEvidenceRequest } from './ci-evidence.ts';
 import { batchVerificationPlanDigest, type DeliveryRequest } from './delivery-completion.ts';
@@ -9,10 +10,12 @@ import { createDeliveryVerificationFixture } from './delivery-verification.test-
 import {
   loadDeliveryVerification,
   prepareDeliveryVerification,
+  reapproveDeliveryVerification,
   validateDeliveryCiEvidence,
   validateDeliveryVerification,
   type DeliveryVerification,
 } from './delivery-verification.ts';
+import { createGitHubEvidenceTransport, type RawCommandResponse } from './evidence-provider.ts';
 import { readExecutionSnapshot } from './execution-state.ts';
 import { createScenarios } from './scenario.test-support.ts';
 import { digest } from './verification-plan.ts';
@@ -102,6 +105,122 @@ scenarios.scenario('refuses approval replacement and accepts approved no-behavio
     ),
   ).toBeUndefined();
 });
+scenarios.scenario(
+  'explicitly reapproves only the authenticated rerun of the bound delivery',
+  async () => {
+    const fixture = await createDeliveryVerificationFixture();
+    const rerun: DeliveryRequest = {
+      ...structuredClone(fixture.request),
+      environment: 'rerun-linux',
+      members: fixture.request.members.map((member) => ({
+        ...structuredClone(member),
+        providerRuns: member.providerRuns.map((run) => ({ ...run, attempt: 2 })),
+      })),
+    };
+    const text = JSON.stringify(rerun);
+    const file = join(fixture.directory, 'rerun-request.json');
+    writeFileSync(file, text);
+    const replacement = {
+      file,
+      digest: createHash('sha256').update(text).digest('hex'),
+      stateDirectory: fixture.state.stateDirectory,
+    };
+    const response = (value: unknown): RawCommandResponse => ({
+      exitCode: 0,
+      stdout: new TextEncoder().encode(JSON.stringify(value)),
+      stderr: new Uint8Array(),
+    });
+    const rerunTransport = (runner = 'rerun-linux') =>
+      createGitHubEvidenceTransport(
+        'acme/widgets',
+        {
+          run(argv) {
+            const path = argv.at(-1) as string;
+            if (path.endsWith('/runs/7'))
+              return response({
+                repository: { full_name: 'acme/widgets' },
+                head_sha: rerun.revision,
+                status: 'completed',
+                conclusion: 'success',
+                name: 'Verify',
+                path: '.github/workflows/verify.yml',
+                event: 'push',
+                run_attempt: 2,
+              });
+            if (path.endsWith('/jobs?per_page=100&page=1'))
+              return { exitCode: 1, stdout: new Uint8Array(), stderr: new Uint8Array() };
+            if (path.endsWith('/attempts/2/jobs?per_page=30&page=1'))
+              return response({
+                total_count: 1,
+                jobs: [
+                  {
+                    id: 9,
+                    name: 'verify',
+                    status: 'completed',
+                    conclusion: 'success',
+                    runner_name: runner,
+                    steps: [],
+                  },
+                ],
+              });
+            throw new Error(`unexpected ${path}`);
+          },
+        },
+        fixture.directory,
+      );
+    expect(
+      await throwingRejectionOf(
+        reapproveDeliveryVerification(
+          fixture.verification,
+          replacement,
+          [fixture.assignment],
+          { route: 'fixture', action: 'merge' },
+          { state: fixture.state, transport: rerunTransport('stale-linux') },
+        ),
+      ),
+    ).toThrow('lacks current authenticated evidence');
+    await reapproveDeliveryVerification(
+      fixture.verification,
+      replacement,
+      [fixture.assignment],
+      { route: 'fixture', action: 'merge' },
+      { state: fixture.state, transport: rerunTransport() },
+    );
+    const operation = readExecutionSnapshot(fixture.state).operations[fixture.request.operationId];
+    expect(operation?.approval?.requestDigest).toBe(replacement.digest);
+    expect(operation?.approval?.providerEvidence).toEqual([
+      { runId: 7, attempt: 2, jobId: 9, jobName: 'verify', environment: 'rerun-linux' },
+    ]);
+    expect(operation?.approvalHistory?.[0]?.requestDigest).toBe(fixture.verification.digest);
+    await reapproveDeliveryVerification(
+      fixture.verification,
+      replacement,
+      [fixture.assignment],
+      { route: 'fixture', action: 'merge' },
+      { state: fixture.state, transport: rerunTransport() },
+    );
+    const otherRun = structuredClone(rerun);
+    otherRun.members[0]!.providerRuns[0]!.id = 8;
+    const otherText = JSON.stringify(otherRun);
+    const otherFile = join(fixture.directory, 'other-run-request.json');
+    writeFileSync(otherFile, otherText);
+    expect(
+      await throwingRejectionOf(
+        reapproveDeliveryVerification(
+          fixture.verification,
+          {
+            file: otherFile,
+            digest: createHash('sha256').update(otherText).digest('hex'),
+            stateDirectory: fixture.state.stateDirectory,
+          },
+          [fixture.assignment],
+          { route: 'fixture', action: 'merge' },
+          { state: fixture.state, transport: rerunTransport() },
+        ),
+      ),
+    ).toThrow('does not match the original bound request');
+  },
+);
 scenarios.scenario(
   'rejects malformed persisted approval before provider access and preserves its bytes',
   async () => {

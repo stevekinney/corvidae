@@ -246,7 +246,14 @@ export function comparisonAnswers(base: string, head: string, paths: string[]) {
     [`merge-base --is-ancestor ${base} ${base}`]: reply(),
     [`diff --name-only -z --no-renames ${base} ${head}`]: names(paths),
     [`ls-tree -r --name-only -z ${head}`]: names([
-      ...new Set([...paths, routes, COMPARISON_SPEC, COMPARISON_OTHER_SPEC, COMPARISON_PANEL_SPEC]),
+      ...new Set([
+        ...paths,
+        routes,
+        CAPTURE_PRODUCER,
+        COMPARISON_SPEC,
+        COMPARISON_OTHER_SPEC,
+        COMPARISON_PANEL_SPEC,
+      ]),
     ]),
     [`show ${head}:${routes}`]: reply(
       "pattern: '/schedules', load: () => import('../routes/schedules/page.svelte'),",
@@ -254,8 +261,12 @@ export function comparisonAnswers(base: string, head: string, paths: string[]) {
     [`show ${head}:${COMPARISON_SPEC}`]: reply(
       "captureForDesignReview(page, { route: '/schedules' })",
     ),
-    [`show ${head}:${COMPARISON_OTHER_SPEC}`]: reply("page.goto('/health')"),
-    [`show ${head}:${COMPARISON_PANEL_SPEC}`]: reply("page.goto('/reviews')"),
+    [`show ${head}:${COMPARISON_OTHER_SPEC}`]: reply(
+      "captureForDesignReview(page, { route: '/health' })",
+    ),
+    [`show ${head}:${COMPARISON_PANEL_SPEC}`]: reply(
+      "captureForDesignReview(page, { route: '/reviews' })",
+    ),
     ...Object.fromEntries(
       paths.filter((path) => path !== routes).map((path) => [`show ${head}:${path}`, reply()]),
     ),

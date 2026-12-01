@@ -13,8 +13,8 @@ import {
 describe('owner rule guard support', () => {
   test('a baseline entry follows its file across a rename, so a move raises nothing', () => {
     const baseline = followRenames(
-      { 'src/app/copy.ts': 2, 'kept.ts': 1 },
-      new Map([['src/app/copy.ts', 'src/application/copy.ts']]),
+      { 'src/before/copy.ts': 2, 'kept.ts': 1 },
+      new Map([['src/before/copy.ts', 'src/application/copy.ts']]),
     );
     expect(baseline).toEqual({ 'src/application/copy.ts': 2, 'kept.ts': 1 });
     expect(allowlistRaises({ 'src/application/copy.ts': 2 }, baseline)).toEqual([]);

@@ -93,6 +93,53 @@ async function answerWith(page: Page, checks: readonly Record<string, unknown>[]
   );
 }
 
+test.describe('Checks rows on touch phones (COR-2881)', () => {
+  test.use({ hasTouch: true, isMobile: true });
+
+  for (const width of [320, 375]) {
+    test(`titles share a leading edge with status below at ${width}px`, async ({ page }) => {
+      await openChecks(page, width);
+      const geometry = await rows(page).evaluateAll(async (items) => {
+        await document.fonts.ready;
+        return items.map((row) => {
+          const title = row.querySelector('.ib-checks-row__name')!;
+          const status = row.querySelector('.cinder-status-dot__label')!;
+          const titleBox = title.getBoundingClientRect();
+          const statusBox = status.getBoundingClientRect();
+          const rowBox = row.getBoundingClientRect();
+          return {
+            titleLeft: titleBox.left,
+            titleVisible:
+              titleBox.width > 0 &&
+              titleBox.height > 0 &&
+              title.checkVisibility({ visibilityProperty: true }),
+            statusWord: status.textContent?.trim() ?? '',
+            statusVisible:
+              statusBox.width > 0 &&
+              statusBox.height > 0 &&
+              status.checkVisibility({ visibilityProperty: true }),
+            statusBelowTitle: statusBox.top >= titleBox.bottom,
+            statusInsideRow:
+              statusBox.left >= rowBox.left &&
+              statusBox.right <= rowBox.right &&
+              statusBox.bottom <= rowBox.bottom,
+          };
+        });
+      });
+      const words = new Set(geometry.map((row) => row.statusWord).filter(Boolean));
+      expect(words.size).toBeGreaterThanOrEqual(3);
+      const titleStarts = geometry.map((row) => row.titleLeft);
+      expect(Math.max(...titleStarts) - Math.min(...titleStarts)).toBeLessThanOrEqual(0.5);
+      for (const row of geometry) {
+        expect(row.titleVisible, row.statusWord).toBe(true);
+        expect(row.statusVisible, row.statusWord).toBe(true);
+        expect(row.statusBelowTitle, row.statusWord).toBe(true);
+        expect(row.statusInsideRow, row.statusWord).toBe(true);
+      }
+    });
+  }
+});
+
 test.describe('the list (/checks) on a phone, a tablet, with scorers, a menu open and in the dark', () => {
   for (const width of [320, 375, 768, 1280, 1920]) {
     test(`COR-2736 check details and time fit at ${width}px`, async ({ page }) => {
@@ -106,7 +153,6 @@ test.describe('the list (/checks) on a phone, a tablet, with scorers, a menu ope
           const titleBox = title.getBoundingClientRect();
           const timeBox = time.getBoundingClientRect();
           const statusBox = status.getBoundingClientRect();
-          const metaBox = meta.getBoundingClientRect();
           const style = getComputedStyle(meta);
           const measure = document.createElement('div');
           measure.style.width = 'var(--cinder-space-6)';
@@ -120,19 +166,21 @@ test.describe('the list (/checks) on a phone, a tablet, with scorers, a menu ope
             metaWhiteSpace: style.whiteSpace,
             timeOverflow: time.scrollWidth - time.clientWidth,
             sameLine: Math.abs(titleBox.top - timeBox.top),
+            statusVisible: statusBox.width > 0 && statusBox.height > 0,
             statusBeforeTitle: statusBox.right <= titleBox.left,
             statusOnFirstLine: statusBox.top < titleBox.bottom && statusBox.bottom > titleBox.top,
-            metaLeadingEdge: Math.abs(metaBox.left - statusBox.left),
           };
         });
         expect(geometry.metaWhiteSpace).toBe('normal');
         expect(geometry.metaOverflow).toBeLessThanOrEqual(1);
         expect(geometry.timeOverflow).toBeLessThanOrEqual(1);
         expect(geometry.sameLine).toBeLessThan(4);
-        if (width <= 375) {
+        if (width === 1280) {
+          await expect(row.locator('.cinder-status-dot__label')).toBeVisible();
+          expect(geometry.statusVisible).toBe(true);
           expect(geometry.statusBeforeTitle).toBe(true);
           expect(geometry.statusOnFirstLine).toBe(true);
-          expect(geometry.metaLeadingEdge).toBeLessThanOrEqual(1);
+          await expect(row.getByRole('link')).toHaveAttribute('href', /^\/(goals|runs)\/[^/]+$/);
         }
         if (width >= 768) expect(geometry.gap).toBeLessThanOrEqual(geometry.maxGap);
       }

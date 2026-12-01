@@ -92,7 +92,10 @@
   data-cinder-plain={plain ? '' : undefined}
 >
   {#if groupHeader}
-    <svelte:element this={groupHeaderTag} class="cinder-timeline__group-header">
+    <svelte:element
+      this={groupHeaderTag}
+      class="cinder-timeline__group-header cinder-group-label cinder-group-label--ruled"
+    >
       {groupHeader}
     </svelte:element>
   {/if}

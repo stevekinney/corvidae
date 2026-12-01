@@ -21,6 +21,12 @@ export type GroupedListItemLines = 1 | 2;
 export type GroupedListItemAction = {
   /** The visible text of the button. */
   label: string;
+  /**
+   * The action's accessible name, when the visible `label` alone would not tell it apart from the
+   * same label on another row, such as "Connect" on every row of a list ("Connect OpenAI"). It
+   * should begin with the visible label.
+   */
+  accessibleName?: string;
   /** Destination URL. The action renders as a link drawn as a button. */
   href?: string;
   /** Called when the action is chosen. */

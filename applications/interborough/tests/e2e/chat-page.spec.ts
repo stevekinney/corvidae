@@ -234,6 +234,28 @@ async function answerOperation(
   });
 }
 
+test.describe('an open chat’s shared usage surfaces (COR-2726)', () => {
+  test('opens the composer’s context meter to what fills the window, and keeps its percentage and accessible name', async ({
+    page,
+  }) => {
+    await openRefundChat(page);
+    const meter = page.locator('.chat-input-footer-right .cinder-chat-context-meter');
+    await expect(meter).toBeVisible();
+    await expect(meter).toHaveAttribute('aria-label', /^Context window: .* Opens the breakdown$/);
+    await expect(meter.locator('.cinder-chat-context-meter__reading')).toBeVisible();
+
+    await meter.click();
+    const panel = page.getByTestId('context-window');
+    await expect(panel).toBeVisible();
+    await expect(panel.locator('[data-category]').first()).toBeVisible();
+    await captureForDesignReview(page, {
+      route: '/chats/:chat',
+      state: 'context window breakdown open',
+      source: SOURCE,
+    });
+  });
+});
+
 /** The product of the opacities from `locator` up to the page: 1 when nothing dims it. */
 const opacityOf = (locator: Locator) =>
   locator.first().evaluate((element) => {
