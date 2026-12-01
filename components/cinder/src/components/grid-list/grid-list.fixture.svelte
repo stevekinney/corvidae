@@ -2,7 +2,7 @@
   import { default as GridList } from './index.ts';
 </script>
 
-<div class="grid-list-fixture" data-testid="cards">
+<div data-testid="cards">
   <GridList minColumnWidth="12rem" aria-label="Photos">
     <GridList.Item mediaBleed data-testid="bleed">
       {#snippet image()}
@@ -20,12 +20,8 @@
 </div>
 
 <style>
-  .grid-list-fixture {
-    inline-size: 26rem;
-  }
-
   .grid-list-fixture__media {
-    block-size: 6rem;
+    aspect-ratio: 16 / 9;
     background: var(--cinder-accent-background);
   }
 </style>
