@@ -4,7 +4,7 @@
  * and the abilities of the chosen model. The host's home connects one provider (`anthropic`), so
  * the others are not connected. The editor's other fields are in `24-define-agents.spec.ts`; Try it and Duplicate are at the end of this file.
  */
-import type { APIRequestContext, Page, Route } from '@playwright/test';
+import type { APIRequestContext, Locator, Page, Route } from '@playwright/test';
 import { existsSync } from 'node:fs';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
@@ -61,6 +61,16 @@ Use \`lookup-order\` to find customer purchases, explain status clearly, and nev
 
 ## Rules
 Check the order first, state missing information plainly, protect private details, ask before risky actions, and offer a concise next step.`;
+
+/** Proves an element's pixels are inside the browser's visible frame for a capture. */
+async function expectInViewport(locator: Locator): Promise<void> {
+  await expect(locator).toBeVisible();
+  const inViewport = await locator.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    return box.top >= 0 && box.bottom <= window.innerHeight;
+  });
+  expect(inViewport).toBe(true);
+}
 
 /** Answers one Bureau read in this capture fixture without changing the editor's catalog. */
 async function answerOperation(
@@ -221,37 +231,63 @@ for (const width of WIDTHS) {
       });
       await requested.promise;
       await expect(search).toBeVisible();
+      // The search stays live while the read is pending and removes the 36 built-in rows so the
+      // three delayed placeholders, rather than offscreen rows, are what the review captures.
+      await search.fill('release-notes');
       const placeholders = picker.locator('.cinder-skeleton-list .cinder-skeleton-row');
       await expect(placeholders).toHaveCount(3);
+      await expectInViewport(placeholders.first());
+      await expectInViewport(placeholders.last());
       await captureForDesignReview(page, {
         route: '/agents/new',
         state: 'tool and skill picker loading',
         source: 'agent-editor.spec.ts',
-        ready: async (current) =>
-          expect(current.locator('.cinder-skeleton-list .cinder-skeleton-row')).toHaveCount(3),
+        ready: async (current) => {
+          const currentPicker = current.getByRole('dialog', {
+            name: AGENT_EDITOR_TOOL_PICKER_COPY.title,
+          });
+          const currentSearch = currentPicker.getByRole('searchbox', {
+            name: AGENT_EDITOR_TOOL_PICKER_COPY.searchLabel,
+          });
+          const currentPlaceholders = currentPicker.locator(
+            '.cinder-skeleton-list .cinder-skeleton-row',
+          );
+          await expect(currentSearch).toHaveValue('release-notes');
+          await expect(currentPlaceholders).toHaveCount(3);
+          await expectInViewport(currentPlaceholders.first());
+          await expectInViewport(currentPlaceholders.last());
+        },
       });
 
       release.resolve();
       await expect(picker.locator('[data-skill="personal/release-notes"]')).toBeVisible();
-      await expect(picker.locator('[data-skill="workspace/writing-style"]')).toBeVisible();
+      await search.fill('');
 
       const savedTools = picker.locator('fieldset[data-group^="saved:"]').first();
       await savedTools.scrollIntoViewIfNeeded();
-      await expect(savedTools).toBeVisible();
+      await expectInViewport(savedTools.locator('legend'));
       await captureForDesignReview(page, {
         route: '/agents/new',
         state: 'tool picker saved source',
         source: 'agent-editor.spec.ts',
-        ready: async (current) =>
-          expect(current.locator('fieldset[data-group^="saved:"]').first()).toBeVisible(),
+        ready: async (current) => {
+          const currentSavedTools = current
+            .getByRole('dialog', { name: AGENT_EDITOR_TOOL_PICKER_COPY.title })
+            .locator('fieldset[data-group^="saved:"]')
+            .first();
+          await currentSavedTools.scrollIntoViewIfNeeded();
+          await expectInViewport(currentSavedTools.locator('legend'));
+        },
       });
 
-      await search.fill('release-notes');
       const skills = picker.locator('[data-group="skills"]');
+      await skills.scrollIntoViewIfNeeded();
       await expect(skills).toContainText('Release notes');
       await expect(skills).toContainText('release-notes');
       await expect(skills).toContainText('Writes release notes from merged changes.');
       await expect(skills).toContainText(AGENT_PAGE_COPY.access.skillAsks);
+      await expectInViewport(skills.locator('[data-skill="personal/release-notes"]'));
+      await expectInViewport(skills.locator('[data-skill="workspace/writing-style"]'));
       await expect(skills.getByRole('checkbox')).toHaveCount(0);
       await captureForDesignReview(page, {
         route: '/agents/new',
@@ -259,9 +295,9 @@ for (const width of WIDTHS) {
         source: 'agent-editor.spec.ts',
         ready: async (current) => {
           const visibleSkills = current.locator('[data-group="skills"]');
-          await expect(
-            visibleSkills.locator('[data-skill="personal/release-notes"]'),
-          ).toBeVisible();
+          await visibleSkills.scrollIntoViewIfNeeded();
+          await expectInViewport(visibleSkills.locator('[data-skill="personal/release-notes"]'));
+          await expectInViewport(visibleSkills.locator('[data-skill="workspace/writing-style"]'));
           await expect(visibleSkills.getByRole('checkbox')).toHaveCount(0);
         },
       });
