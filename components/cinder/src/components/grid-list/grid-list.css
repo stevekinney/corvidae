@@ -54,15 +54,15 @@
 
   /* ----------------------------------------
  * Media bleed — under `mediaBleed` the image slot runs to the card's left, right and top
- * edges. The negative margins undo the item's padding plus its border, so the image lies
- * over the border; the image takes the item's radius on its top corners and clips to it.
- * Title, subtitle, meta and actions keep the item's padding, and the stretched-link overlay
- * and focus ring still cover the whole card.
+ * edges, inside the item's border. The negative margins equal the item's padding; the image
+ * takes the item's radius on its top corners and clips to it. Title, subtitle, meta and
+ * actions keep the item's padding, and the stretched-link overlay and focus ring still cover
+ * the whole card.
  * ---------------------------------------- */
 
   .cinder-grid-list__item[data-cinder-media-bleed] > .cinder-grid-list__image {
-    margin-inline: calc((var(--cinder-space-4) + var(--cinder-border-width)) * -1);
-    margin-block-start: calc((var(--cinder-space-4) + var(--cinder-border-width)) * -1);
+    margin-inline: calc(var(--cinder-space-4) * -1);
+    margin-block-start: calc(var(--cinder-space-4) * -1);
     border-start-start-radius: var(--cinder-radius-lg);
     border-start-end-radius: var(--cinder-radius-lg);
     overflow: hidden;

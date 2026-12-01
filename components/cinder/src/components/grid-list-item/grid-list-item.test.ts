@@ -8,7 +8,7 @@ setupHappyDom();
 const { render, fireEvent } = await import('@testing-library/svelte');
 const { default: GridListItem } = await import('./grid-list-item.svelte');
 const { default: GridListSelectableFixture } =
-  await import('../../test/fixtures/grid-list-selectable-fixture.svelte');
+  await import('../../test/fixtures/grid-list-selectable.fixture.svelte');
 const { createRawSnippet } = await import('svelte');
 
 function textSnippet(text: string) {

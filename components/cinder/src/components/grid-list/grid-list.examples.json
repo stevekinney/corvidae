@@ -25,7 +25,7 @@
       "id": "media-bleed",
       "title": "Media running to the card's edges",
       "description": "mediaBleed runs the image slot to the card's left, right and top edges, with the card's radius on its top corners. Title and subtitle keep the card's padding.",
-      "code": "<script lang=\"ts\">\n  import { GridList } from '@lostgradient/cinder';\n</script>\n\n<GridList minColumnWidth=\"14rem\" aria-label=\"Photos\">\n  <GridList.Item mediaBleed>\n    {#snippet image()}\n      <img src=\"/photos/sunrise.jpg\" alt=\"A sunrise over the harbor\" />\n    {/snippet}\n    {#snippet title()}\n      <strong>Sunrise</strong>\n    {/snippet}\n    {#snippet subtitle()}\n      <span>Taken at 6:12</span>\n    {/snippet}\n  </GridList.Item>\n</GridList>\n"
+      "code": "<script lang=\"ts\">\n  import { GridList } from '@lostgradient/cinder';\n</script>\n\n<GridList minColumnWidth=\"14rem\" aria-label=\"Photos\">\n  <GridList.Item mediaBleed>\n    {#snippet image()}\n      <!-- A real app renders the photo's <img> here; it fills the slot's width. -->\n      <div\n        role=\"img\"\n        aria-label=\"A sunrise over the harbor\"\n        style=\"block-size: 6rem; background: var(--cinder-accent-background)\"\n      ></div>\n    {/snippet}\n    {#snippet title()}\n      <strong>Sunrise</strong>\n    {/snippet}\n    {#snippet subtitle()}\n      <span>Taken at 6:12</span>\n    {/snippet}\n  </GridList.Item>\n</GridList>\n"
     },
     {
       "id": "subtitle-lines",
