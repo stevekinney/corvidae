@@ -13,9 +13,7 @@ import type { AddressInfo } from 'node:net';
 import type { APIRequestContext, Page } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import type { HookEventKind } from '../../src/lib/bureau-hooks.ts';
 import { HOOKS_COPY } from '../../src/routes/hooks/hook-copy.ts';
-import { eventChoices, eventMatches } from '../../src/routes/hooks/hook-presentation.ts';
 import { deleteChats, newThreadId, runToEnd } from './chat-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { expect, loggedFailedResponse, test } from './fixtures.ts';
@@ -33,6 +31,39 @@ const PREFIX = 'e2e-hooks';
 const copy = HOOKS_COPY.editor;
 
 type Received = { headers: Record<string, string | string[] | undefined>; body: string };
+type CatalogEvent = { kind: string; description: string; scopes: readonly string[] };
+
+/**
+ * The e2e spec stays on the copy boundary: importing hook-presentation loads the route's Svelte
+ * dependencies while Playwright is merely collecting tests. These are the event words the picker
+ * searches for `fail`, derived independently from the live catalog and the editor's declared copy.
+ */
+function catalogEventWords(kind: string): string {
+  const words = kind
+    .split(/[.\-_]/)
+    .filter((word) => word !== '')
+    .map((word) => (word === 'session' ? 'chat' : word === 'bureau' ? 'system' : word));
+  const sentence = words.join(' ');
+  return sentence === '' ? kind : `${sentence.charAt(0).toUpperCase()}${sentence.slice(1)}`;
+}
+
+/** The editor's option label differs from an event's raw words only for its readable clauses. */
+function catalogOptionLabel(kind: string): string {
+  const clause = Object.hasOwn(HOOKS_COPY.row.events, kind)
+    ? (HOOKS_COPY.row.events[kind] ?? catalogEventWords(kind))
+    : catalogEventWords(kind);
+  return `${clause.charAt(0).toUpperCase()}${clause.slice(1)}`;
+}
+
+/** The `fail` search's catalog-derived result count, independent of the mounted listbox. */
+function catalogFailResultCount(events: readonly CatalogEvent[]): number {
+  return events.filter((event) =>
+    [catalogOptionLabel(event.kind), catalogEventWords(event.kind), event.kind, event.description]
+      .join(' ')
+      .toLowerCase()
+      .includes('fail'),
+  ).length;
+}
 
 /** A receiver on the host's loopback that answers `200` and keeps what it was sent. */
 let receiver: Server;
@@ -2136,12 +2167,13 @@ for (const width of WIDTHS) {
   }) => {
     await resizeAndSettle(page, { width, height: 900 });
     const catalog = (await bureauCall(request, 'bureau.events.catalog', {})) as {
-      events: HookEventKind[];
+      events: CatalogEvent[];
     };
-    const meanings = new Map(catalog.events.map((event) => [event.kind, event.description]));
-    const expected = eventChoices(catalog.events, 'webhook').filter((choice) =>
-      eventMatches(choice, 'fail', meanings),
-    );
+    const expectedCount = catalogFailResultCount(catalog.events);
+    const runError = catalog.events.find((event) => event.kind === 'run.error');
+    const goalFailure = catalog.events.find((event) => event.kind === 'goal.failed');
+    expect(runError?.scopes).toEqual(['agent', 'workflow', 'schedule']);
+    expect(goalFailure?.scopes).toEqual(['agent']);
 
     await openHooks(page, '/hooks/new', []);
     const picker = page.getByRole('combobox', { name: copy.event.label });
@@ -2154,15 +2186,17 @@ for (const width of WIDTHS) {
     }
     const listbox = page.locator(`[role="listbox"][id="${listboxId}"]`);
     const options = listbox.getByRole('option');
-    await expect(options).toHaveCount(expected.length);
-    const runFailure = options.filter({
-      has: listbox.locator('.cinder-combobox__option-code', { hasText: 'run.error' }),
+    await expect(options).toHaveCount(expectedCount);
+    const runFailure = listbox.getByRole('option', {
+      name: 'A run fails, run.error, Any agent / workflow / schedule',
+      exact: true,
     });
-    const goalFailure = options.filter({
-      has: listbox.locator('.cinder-combobox__option-label', { hasText: 'A goal fails' }),
+    const goalFailureOption = listbox.getByRole('option', {
+      name: 'A goal fails, Any agent',
+      exact: true,
     });
     await expect(runFailure).toBeVisible();
-    await expect(goalFailure).toBeVisible();
+    await expect(goalFailureOption).toBeVisible();
     await expect(runFailure.locator('.cinder-combobox__option-label')).toHaveText('A run fails');
     await expect(runFailure.locator('.cinder-combobox__option-code')).toHaveText('run.error');
     await expect(runFailure.locator('.cinder-combobox__option-meta')).toHaveText(
@@ -2171,9 +2205,13 @@ for (const width of WIDTHS) {
     await expect(runFailure).toHaveAccessibleName(
       'A run fails, run.error, Any agent / workflow / schedule',
     );
-    await expect(goalFailure.locator('.cinder-combobox__option-label')).toHaveText('A goal fails');
-    await expect(goalFailure.locator('.cinder-combobox__option-meta')).toHaveText('Any agent');
-    await expect(goalFailure).toHaveAccessibleName('A goal fails, Any agent');
+    await expect(goalFailureOption.locator('.cinder-combobox__option-label')).toHaveText(
+      'A goal fails',
+    );
+    await expect(goalFailureOption.locator('.cinder-combobox__option-meta')).toHaveText(
+      'Any agent',
+    );
+    await expect(goalFailureOption).toHaveAccessibleName('A goal fails, Any agent');
     await captureForDesignReview(page, {
       route: '/hooks/new',
       state: 'new-hook-event-scope-meta-fail',
