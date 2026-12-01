@@ -110,6 +110,69 @@ async function triageAsDrawn(page: Page, id: string): Promise<void> {
   );
 }
 
+for (const width of [768, 1280]) {
+  test(`COR-2890 /workflows/:workflow Release notes schema field inset at ${String(width)}px`, async ({
+    page,
+  }, testInfo) => {
+    const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
+    await openWorkflow(
+      page,
+      `/workflows/${encodeURIComponent(world.workflows.releaseNotes)}`,
+      width,
+    );
+    const overview = detail(page).getByTestId('workflow-overview');
+    const selectors = {
+      steps: '[data-testid="workflow-step-title"]',
+      input:
+        '[data-testid="workflow-input-schema"] [data-cinder-depth="0"] .cinder-schema-view__label',
+      output:
+        '[data-testid="workflow-output-schema"] [data-cinder-depth="0"] .cinder-schema-view__label',
+    };
+    for (const selector of Object.values(selectors)) {
+      await expect(overview.locator(selector).first()).toBeVisible();
+    }
+
+    const measurements = await overview.evaluate((root, selectors) => {
+      const read = (selector: string) => {
+        const label = root.querySelector(selector);
+        const section = label?.closest('.ib-workflow__section');
+        if (!label || !section) throw new Error(`Missing label or section for ${selector}`);
+        return {
+          name: label.textContent,
+          inset: label.getBoundingClientRect().left - section.getBoundingClientRect().left,
+        };
+      };
+      return {
+        steps: read(selectors.steps),
+        input: read(selectors.input),
+        output: read(selectors.output),
+      };
+    }, selectors);
+    await testInfo.attach('schema-insets', {
+      body: JSON.stringify({ width, ...measurements }),
+      contentType: 'application/json',
+    });
+    await captureForDesignReview(page, {
+      route: '/workflows/:workflow',
+      state: 'release notes overview, schema field insets',
+      source: SOURCE,
+    });
+    expect(measurements.input.name).toBe('Branch');
+    expect(measurements.output.name).toBe('Notes');
+    for (const side of ['input', 'output'] as const) {
+      const schema = overview.getByTestId(`workflow-${side}-schema`);
+      const disclosure = schema.getByRole('button', { name: WORKFLOW_COPY.page.schemaRawLabel });
+      const tree = schema.getByRole('tree', { name: 'JSON tree' });
+      await expect(tree).toBeHidden();
+      await disclosure.click();
+      await expect(tree).toBeVisible();
+      await expect(tree).toContainText(side === 'input' ? 'branch' : 'notes');
+      await disclosure.click();
+      await expect(tree).toBeHidden();
+    }
+  });
+}
+
 for (const width of WIDTHS) {
   test.describe(`workflow detail design states on /workflows/:workflow at ${String(width)} pixels`, () => {
     test('Release notes overview and the current file (62b, 62c, 62k)', async ({ page }) => {
