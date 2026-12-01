@@ -5,8 +5,10 @@ import { requiredInstance, setupHappyDom } from '@lostgradient/testing';
 
 setupHappyDom();
 
-const { render } = await import('@testing-library/svelte');
+const { render, fireEvent } = await import('@testing-library/svelte');
 const { default: GridListItem } = await import('./grid-list-item.svelte');
+const { default: GridListSelectableFixture } =
+  await import('../../test/fixtures/grid-list-selectable-fixture.svelte');
 const { createRawSnippet } = await import('svelte');
 
 function textSnippet(text: string) {
@@ -246,5 +248,92 @@ describe('GridListItem', () => {
     };
     void withTabIndex;
     expect(true).toBe(true);
+  });
+});
+
+describe('GridListItem selection', () => {
+  function checkboxOf(container: HTMLElement, index = 0): HTMLInputElement {
+    const boxes = container.querySelectorAll('input[type="checkbox"]');
+    return requiredInstance(boxes[index], HTMLInputElement);
+  }
+
+  test('an item that is not selectable renders no checkbox and no selected attribute', () => {
+    const { container } = render(GridListItem, {
+      props: { title: textSnippet('Sunrise'), selected: true },
+    });
+    expect(container.querySelector('input')).toBeNull();
+    expect(container.querySelector('.cinder-grid-list__select')).toBeNull();
+    expect(container.querySelector('li')?.hasAttribute('data-cinder-selected')).toBe(false);
+  });
+
+  test('toggling the checkbox writes the bound selected state and calls onSelectedChange', async () => {
+    const changes: boolean[] = [];
+    const { container, getByTestId } = render(GridListSelectableFixture, {
+      props: { onFirstChange: (selected: boolean) => changes.push(selected) },
+    });
+    expect(getByTestId('first').textContent).toBe('false');
+
+    await fireEvent.click(checkboxOf(container));
+    expect(getByTestId('first').textContent).toBe('true');
+    expect(getByTestId('second').textContent).toBe('false');
+    expect(changes).toEqual([true]);
+
+    await fireEvent.click(checkboxOf(container));
+    expect(getByTestId('first').textContent).toBe('false');
+    expect(changes).toEqual([true, false]);
+  });
+
+  test('the checkbox is named by the item title', () => {
+    const { container } = render(GridListItem, {
+      props: { selectable: true, title: textSnippet('Sunrise over the harbor') },
+    });
+    const labelledBy = checkboxOf(container).getAttribute('aria-labelledby');
+    expect(labelledBy).toBeTruthy();
+    const namer = container.querySelector(`[id="${labelledBy}"]`);
+    expect(namer?.classList.contains('cinder-grid-list__title')).toBe(true);
+    expect(namer?.textContent?.trim()).toBe('Sunrise over the harbor');
+  });
+
+  test('a selected item sets data-cinder-selected on its <li>', async () => {
+    const { container } = render(GridListItem, {
+      props: { selectable: true, title: textSnippet('Sunrise') },
+    });
+    const item = requiredInstance(container.querySelector('li'), HTMLElement);
+    expect(item.hasAttribute('data-cinder-selected')).toBe(false);
+    await fireEvent.click(checkboxOf(container));
+    expect(item.hasAttribute('data-cinder-selected')).toBe(true);
+    await fireEvent.click(checkboxOf(container));
+    expect(item.hasAttribute('data-cinder-selected')).toBe(false);
+  });
+
+  test('on a linked item the checkbox wrapper escapes the stretched link and toggles without navigating', async () => {
+    const { container, getByTestId } = render(GridListSelectableFixture, {
+      props: { href: '/photos/sunrise' },
+    });
+    const wrapper = requiredInstance(
+      checkboxOf(container).closest('.cinder-grid-list__select'),
+      HTMLElement,
+    );
+    expect(wrapper.hasAttribute('data-cinder-stretched-link-escape')).toBe(true);
+    expect(container.querySelector('a.cinder-grid-list__link')?.contains(wrapper)).toBe(false);
+
+    await fireEvent.click(checkboxOf(container));
+    expect(getByTestId('first').textContent).toBe('true');
+  });
+
+  test('GridList sets data-cinder-selecting while any item is selected', async () => {
+    const { container } = render(GridListSelectableFixture);
+    const list = requiredInstance(container.querySelector('ul.cinder-grid-list'), HTMLElement);
+    expect(list.hasAttribute('data-cinder-selecting')).toBe(false);
+
+    await fireEvent.click(checkboxOf(container, 0));
+    expect(list.hasAttribute('data-cinder-selecting')).toBe(true);
+
+    await fireEvent.click(checkboxOf(container, 1));
+    await fireEvent.click(checkboxOf(container, 0));
+    expect(list.hasAttribute('data-cinder-selecting')).toBe(true);
+
+    await fireEvent.click(checkboxOf(container, 1));
+    expect(list.hasAttribute('data-cinder-selecting')).toBe(false);
   });
 });

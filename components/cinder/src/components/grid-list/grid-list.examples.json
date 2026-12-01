@@ -8,6 +8,12 @@
       "title": "Basic grid list",
       "description": "A responsive grid of items. Uses the GridList namespace API: GridList.Item composes inside the parent GridList.",
       "code": "<script lang=\"ts\">\n  import { GridList } from '@lostgradient/cinder';\n\n  const projects = [\n    { name: 'Phoenix', summary: 'Reactive runtime experiments.' },\n    { name: 'Atlas', summary: 'Documentation site generator.' },\n    { name: 'Beacon', summary: 'Observability dashboards.' },\n    { name: 'Cinder', summary: 'Svelte component library.' },\n  ];\n</script>\n\n<GridList minColumnWidth=\"14rem\" aria-label=\"Projects\">\n  {#each projects as project (project.name)}\n    <GridList.Item>\n      {#snippet title()}\n        <strong>{project.name}</strong>\n      {/snippet}\n      {#snippet subtitle()}\n        <span>{project.summary}</span>\n      {/snippet}\n    </GridList.Item>\n  {/each}\n</GridList>\n"
+    },
+    {
+      "id": "selectable",
+      "title": "Selectable items",
+      "description": "A selectable item draws a corner checkbox named by its title. Bind selected to read the state; onSelectedChange is called with the new state. While any item is selected the list sets data-cinder-selecting and every item shows its checkbox.",
+      "code": "<script lang=\"ts\">\n  import { GridList } from '@lostgradient/cinder';\n\n  const photos = [\n    { id: 'sunrise', name: 'Sunrise' },\n    { id: 'harbor', name: 'Harbor' },\n    { id: 'market', name: 'Market' },\n  ];\n  let selectedIds = $state<string[]>([]);\n</script>\n\n<GridList minColumnWidth=\"12rem\" aria-label=\"Photos\">\n  {#each photos as photo (photo.id)}\n    <GridList.Item\n      selectable\n      selected={selectedIds.includes(photo.id)}\n      onSelectedChange={(next) => {\n        selectedIds = next\n          ? [...selectedIds, photo.id]\n          : selectedIds.filter((id) => id !== photo.id);\n      }}\n    >\n      {#snippet title()}\n        <strong>{photo.name}</strong>\n      {/snippet}\n    </GridList.Item>\n  {/each}\n</GridList>\n"
     }
   ]
 }

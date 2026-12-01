@@ -7,6 +7,22 @@ type GridListItemBase = Omit<
 > & {
   /** Additional class merged onto the `.cinder-grid-list__item` root element. */
   class?: string;
+  /**
+   * Draws a checkbox in the card's corner, named by the `title`, so the item can be selected.
+   * A press on the checkbox toggles selection and never follows `href`. The checkbox shows on
+   * hover, on focus, under a coarse pointer, and on every item while any item in the list is
+   * selected.
+   * @default false
+   */
+  selectable?: boolean;
+  /**
+   * Bindable selection state. Applies only when `selectable`. A selected item sets
+   * `data-cinder-selected` and draws its outline.
+   * @default false
+   */
+  selected?: boolean;
+  /** Called with the new state after the checkbox toggles. */
+  onSelectedChange?: (selected: boolean) => void;
   /** Optional image region (avatar, thumbnail). */
   image?: Snippet;
   /** Primary label. Provides the accessible name for the stretched link when `href` is set. */

@@ -6,6 +6,32 @@ Keyboard-navigable cell within a grid-list layout for selectable item grids.
 
 `GridListItem` is a compose-only leaf of [`GridList`](../grid-list/README.md). The idiomatic API is `GridList.Item`, reached through the parent namespace — see the [grid-list README](../grid-list/README.md#usage) for the composed snippet. The leaf is also a named export of `@lostgradient/cinder`.
 
+## Selection
+
+Pass `selectable` to draw a [`Checkbox`](../checkbox/README.md) in the card's corner, and bind `selected` to read and write its state. `onSelectedChange` is called with the new state when the checkbox toggles.
+
+```svelte
+<script lang="ts">
+  import { GridList } from '@lostgradient/cinder';
+
+  let selected = $state(false);
+  let toggles = $state(0);
+</script>
+
+<GridList aria-label="Photos">
+  <GridList.Item selectable bind:selected onSelectedChange={() => (toggles += 1)}>
+    {#snippet title()}Sunrise{/snippet}
+  </GridList.Item>
+</GridList>
+```
+
+- The checkbox is named by the `title`, so a selectable item needs a `title`.
+- A selected item sets `data-cinder-selected` on its `<li>` and draws an outline from `--cinder-accent-solid`.
+- The checkbox is hidden at rest. It shows on hover, on focus, under a coarse pointer (`@media (pointer: coarse)`), and on every item while any item in the list is selected: `GridList` sets `data-cinder-selecting` on the list for as long as one item is selected.
+- On a linked item the checkbox's wrapper carries `data-cinder-stretched-link-escape`, so pressing the checkbox toggles selection and does not follow `href`.
+
+`selected` has no effect without `selectable`. `GridList` does not hold a selection set: bind each item's `selected` to your own state.
+
 ## Props
 
 <!-- generated:props:start -->
@@ -15,9 +41,12 @@ Keyboard-navigable cell within a grid-list layout for selectable item grids.
 | `class` | `string` | no | — | Additional class merged onto the `.cinder-grid-list__item` root element. |
 | `href` | `string` | no | — | Destination URL. When set, the `title` snippet is rendered as a stretched `<a>` anchor covering the entire tile. |
 | `rel` | `string` \| `null` | no | — | `rel` attribute forwarded to the stretched-link anchor; `noopener noreferrer` is merged automatically when `target="_blank"`. |
+| `selectable` | `boolean` | no | `false` | Draws a checkbox in the card's corner, named by the `title`, so the item can be selected. A press on the checkbox toggles selection and never follows `href`. The checkbox shows on hover, on focus, under a coarse pointer, and on every item while any item in the list is selected. |
+| `selected` | `boolean` | no | `false` | Bindable selection state. Applies only when `selectable`. A selected item sets `data-cinder-selected` and draws its outline. |
 | `actions` | `(opaque)` | no | — | Action buttons. This wrapper is lifted above the stretched-link overlay via `position: relative; z-index: 1` so buttons remain clickable. Not expressible in JSON Schema; see the component types for the signature. |
 | `image` | `(opaque)` | no | — | Optional image region (avatar, thumbnail). Not expressible in JSON Schema; see the component types for the signature. |
 | `meta` | `(opaque)` | no | — | Tertiary metadata (badges, supplementary text). Not expressible in JSON Schema; see the component types for the signature. |
+| `onSelectedChange` | `(opaque)` | no | — | Called with the new state after the checkbox toggles. Not expressible in JSON Schema; see the component types for the signature. |
 | `subtitle` | `(opaque)` | no | — | Secondary description. Not expressible in JSON Schema; see the component types for the signature. |
 | `target` | `(opaque)` | no | — | When `target` matches `"_blank"` (case-insensitive), the component automatically composes `rel="noopener noreferrer"` with any consumer-supplied `rel` tokens to prevent reverse-tabnapping. Not expressible in JSON Schema; see the component types for the signature. |
 | `title` | `(opaque)` | no | — | Primary label. Provides the accessible name for the stretched link when `href` is set. Not expressible in JSON Schema; see the component types for the signature. |
