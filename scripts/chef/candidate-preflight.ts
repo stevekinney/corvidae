@@ -2,6 +2,13 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync } from 'node:fs';
 import { isAbsolute, join, resolve } from 'node:path';
 import { defaultRunner, UsageError, type Runner } from './process-runner.ts';
+import { REMOTE_GIT_DEADLINE_MILLISECONDS } from './remote-git.ts';
+
+/**
+ * How long one preflight command (a `gh api` read of the remote) may run before the preflight
+ * fails (COR-2929): the same deadline every Chef network Git command runs under.
+ */
+export const PREFLIGHT_DEADLINE_MILLISECONDS = REMOTE_GIT_DEADLINE_MILLISECONDS;
 
 export interface Candidate {
   root: string;
@@ -26,7 +33,14 @@ interface PreflightRun {
 export function candidatePreflight(input: Candidate): void {
   const runner = input.runner ?? defaultRunner;
   const call = (command: string[]): string => {
-    const result = runner(command, { cwd: input.root });
+    const result = runner(command, {
+      cwd: input.root,
+      timeoutMilliseconds: PREFLIGHT_DEADLINE_MILLISECONDS,
+    });
+    if (result.timedOut === true)
+      throw new UsageError(
+        `preflight failed: ${command.join(' ')} timed out after ${PREFLIGHT_DEADLINE_MILLISECONDS} ms for candidate ${input.head}: the remote did not answer; nothing was dispatched, so retry once connectivity returns.`,
+      );
     if (result.code !== 0)
       throw new UsageError(`preflight failed: ${command.join(' ')}\n${result.stderr}`);
     return result.stdout.trim();

@@ -11,6 +11,14 @@ scenarios.scenario('defaultRunner captures stdout, stderr and the exit code', ()
   expect(result.pid).toEqual(expect.any(Number));
 });
 
+scenarios.scenario('defaultRunner ends a command that outlives its deadline (COR-2929)', () => {
+  const result = defaultRunner(['sleep', '60'], { timeoutMilliseconds: 100 });
+  expect(result.timedOut).toBe(true);
+  expect(result.code).not.toBe(0);
+  expect(result.stderr).toContain('timed out after 100 ms');
+  expect(defaultRunner(['true'], { timeoutMilliseconds: 10_000 }).timedOut).toBeUndefined();
+});
+
 scenarios.scenario('defaultRunner passes input on standard input', () => {
   expect(defaultRunner(['cat'], { input: 'hello' }).stdout).toBe('hello');
 });

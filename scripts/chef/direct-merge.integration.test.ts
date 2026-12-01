@@ -19,6 +19,7 @@ import {
 import { greenLanding } from './landing-evidence.test-support.ts';
 import { withMergeLock } from './merge-gate.ts';
 import { defaultRunner, type Runner } from './process-runner.ts';
+import { REMOTE_GIT_DEADLINE_MILLISECONDS } from './remote-git.ts';
 import type { GuardsResult } from './text-guards.ts';
 
 /**
@@ -397,6 +398,33 @@ const strandedReceipt = await outcomeOf(async () => {
     observed: { state: 'pending-provider-outcome' },
   });
   await expectOneCommitOnto(w, racing, counter);
+});
+
+// The push lands but outlives its deadline: the run reads `ls-remote` of the ref before it does
+// anything else, finds the prepared commit, and finishes the delivery without a second push.
+const timedOutPush = await outcomeOf(async () => {
+  const w = await world();
+  const seen: string[] = [];
+  const runner: Runner = (command, options) => {
+    // The real push runs first, so the remote holds the prepared commit as when its response is
+    // lost after the remote accepted it.
+    const result = isolated(command, options);
+    const toMain = command[1] === 'push' && command.at(-1)?.endsWith(':refs/heads/main') === true;
+    if (toMain) {
+      expect(options?.timeoutMilliseconds).toBe(REMOTE_GIT_DEADLINE_MILLISECONDS);
+      seen.push('push');
+      return { code: 143, stdout: '', stderr: 'timed out\n', timedOut: true };
+    }
+    if (command[1] === 'ls-remote') seen.push(`ls-remote ${command.slice(2).join(' ')}`);
+    return result;
+  };
+  const report = await directMerge(w.options, {
+    runner,
+    verification: w.verification,
+    guards: guardsPass,
+  });
+  expect(report).toMatchObject({ merged: true, failedStep: null });
+  expect(seen).toEqual(['push', 'ls-remote origin refs/heads/main']);
 });
 
 // The push lands but its response is lost (exit 1): the relaunch finds the prepared commit on
@@ -917,6 +945,10 @@ describe('directMerge against real Git', () => {
 
   test('a push that landed but lost its response is confirmed on relaunch without a second push', () => {
     rethrow(lostResponse);
+  });
+
+  test('a push that outlived its deadline is read back with ls-remote before any further push, and a landed commit is confirmed (COR-2929)', () => {
+    rethrow(timedOutPush);
   });
 
   test('a branch delete the remote refuses is step delete with merged true', () => {

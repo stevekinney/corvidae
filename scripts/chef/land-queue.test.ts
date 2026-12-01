@@ -2,8 +2,21 @@ import { describe, expect, test } from 'bun:test';
 
 import { rejectionOf } from '../../testing/testing/src/helpers/promise-outcome.ts';
 
-import { formatVerdict, landQueueVerdict, run, UsageError } from './land-queue.ts';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import {
+  fetchRemoteRef,
+  formatVerdict,
+  LAND_QUEUE_FETCH_DEADLINE_MILLISECONDS,
+  landQueueVerdict,
+  reconcileUnknownPush,
+  run,
+  UsageError,
+} from './land-queue.ts';
 import type { Runner } from './process-runner.ts';
+import { lookupSavedResult, saveCompleted, savedResultDirectory } from './saved-focused-result.ts';
 
 const EVIDENCE = 'e'.repeat(40);
 const MERGE_BASE = 'b'.repeat(40);
@@ -176,6 +189,111 @@ describe('land-queue command', () => {
     expect(order.indexOf('fetch origin main')).toBeLessThan(
       order.findIndex((entry) => entry.startsWith('rev-parse')),
     );
+  });
+
+  describe('a stalled remote (COR-2929)', () => {
+    const calls: string[][] = [];
+    // A synchronous fake cannot hang: it answers as the real runner does when the deadline ends the
+    // command, and a network command started without the deadline would never return, so it throws.
+    const stalledFetch = (spec: Repository = {}): Runner => {
+      const answering = repository(spec).runner;
+      return (command, options) => {
+        calls.push(command);
+        if (command[1] !== 'fetch') return answering(command, options);
+        if (options?.timeoutMilliseconds !== LAND_QUEUE_FETCH_DEADLINE_MILLISECONDS)
+          throw new Error('git fetch was started without a deadline and would never return');
+        return { code: 143, stdout: '', stderr: 'timed out\n', timedOut: true };
+      };
+    };
+
+    test('fails at the documented deadline naming the operation, the remote and the full candidate, then a later call succeeds with no check started', async () => {
+      calls.length = 0;
+      const stalled = await rejectionOf(
+        run(['--evidence', EVIDENCE], {
+          ...dependencies(),
+          runner: stalledFetch(),
+        }),
+      );
+      expect(stalled).toBeInstanceOf(UsageError);
+      const message = (stalled as Error).message;
+      expect(message).toContain('fetch of origin main');
+      expect(message).toContain(EVIDENCE);
+      expect(message).toContain(`${LAND_QUEUE_FETCH_DEADLINE_MILLISECONDS} ms`);
+      // The stall ended the run before anything else started.
+      expect(calls).toEqual([['git', 'fetch', 'origin', 'main']]);
+      const recovered = repository();
+      const landed = await run(['--evidence', EVIDENCE], {
+        ...dependencies(),
+        runner: (command, options) => {
+          calls.push(command);
+          return recovered.runner(command, options);
+        },
+      });
+      expect(landed.code).toBe(0);
+      // No candidate check (focused-checks, bun, gh) ran across both calls: only git commands.
+      expect(calls.every((command) => command[0] === 'git')).toBe(true);
+    });
+
+    test('a successful fetch returns the SHA the remote-tracking ref holds', () => {
+      const fetched = fetchRemoteRef(repository().runner, {
+        remote: 'origin',
+        branch: 'main',
+        candidate: EVIDENCE,
+        cwd: undefined,
+      });
+      expect(fetched).toEqual({ remote: 'origin', branch: 'main', sha: MAIN_HEAD });
+    });
+
+    test('a stalled fetch leaves the recorded receipt for the candidate readable', async () => {
+      const root = mkdtempSync(join(tmpdir(), 'land-queue-receipt-'));
+      try {
+        saveCompleted(root, EVIDENCE, { ok: true, clean: true, code: 0, steps: [] });
+        const before = readFileSync(join(savedResultDirectory(root), `${EVIDENCE}.json`), 'utf8');
+        await rejectionOf(
+          run(['--evidence', EVIDENCE], { ...dependencies(), runner: stalledFetch() }),
+        );
+        expect(lookupSavedResult(root, EVIDENCE).status).toBe('passed');
+        expect(readFileSync(join(savedResultDirectory(root), `${EVIDENCE}.json`), 'utf8')).toBe(
+          before,
+        );
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
+    });
+
+    test('a push with an unknown outcome is answered by ls-remote of the ref, before any further push', () => {
+      const commit = 'd'.repeat(40);
+      const seen: string[] = [];
+      const runner: Runner = (command) => {
+        seen.push(command.slice(1).join(' '));
+        return { code: 0, stdout: `${commit}\trefs/heads/main\n`, stderr: '' };
+      };
+      seen.push('push origin');
+      const outcome = reconcileUnknownPush(runner, {
+        remote: 'origin',
+        ref: 'refs/heads/main',
+        commit,
+        cwd: undefined,
+      });
+      expect(outcome).toEqual({ state: 'landed', sha: commit });
+      expect(seen).toEqual(['push origin', 'ls-remote origin refs/heads/main']);
+      expect(
+        reconcileUnknownPush(() => ({ code: 0, stdout: '', stderr: '' }), {
+          remote: 'origin',
+          ref: 'refs/heads/main',
+          commit,
+          cwd: undefined,
+        }),
+      ).toEqual({ state: 'absent', sha: null });
+      expect(
+        reconcileUnknownPush(() => ({ code: 143, stdout: '', stderr: '', timedOut: true }), {
+          remote: 'origin',
+          ref: 'refs/heads/main',
+          commit,
+          cwd: undefined,
+        }),
+      ).toEqual({ state: 'unread' });
+    });
   });
 
   test('requires --evidence and refuses a positional argument', async () => {

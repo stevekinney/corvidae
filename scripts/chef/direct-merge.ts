@@ -72,11 +72,13 @@ import {
 } from './delivery-verification.ts';
 import { readExecutionSnapshot } from './execution-state.ts';
 import { fetchWithRetry } from './fetch-retry.ts';
+import { reconcileUnknownPush } from './land-queue.ts';
 import { validateLandingEvidence } from './landing-evidence.ts';
 import { mainCiComparisonWarning, mainCiHealth, mainCiWarning } from './main-ci.ts';
 import { withMergeLock } from './merge-gate.ts';
 import { acceptMovedMain, describeConflicts, mergeHeadOnto } from './moved-base.ts';
 import { defaultRunner, UsageError, type Runner } from './process-runner.ts';
+import { remoteGit } from './remote-git.ts';
 import { loadRepositoryConfig } from './repository-config.ts';
 import { revertCheck, RevertCheckError } from './revert-check.ts';
 import {
@@ -226,7 +228,7 @@ async function directMergeCore(
     failedStep: null,
     detail: null,
   };
-  const git = (...args: string[]) => runner(['git', ...args], { cwd: options.worktree });
+  const git = remoteGit(runner, options.worktree);
   const fail = (step: string, detail: string): DirectMergeReport => {
     report.failedStep = step;
     report.detail = detail;
@@ -393,7 +395,20 @@ async function directMergeCore(
     partial.verification,
   );
 
-  const pushed = git('push', 'origin', `${commit}:refs/heads/${defaultBranch}`);
+  let pushed = git('push', 'origin', `${commit}:refs/heads/${defaultBranch}`);
+  // A push that outlived its deadline has an unknown outcome: read the remote's own answer with
+  // `ls-remote` before anything else is written, and treat a prepared commit already on the
+  // default branch as the success it was (COR-2929).
+  if (
+    pushed.timedOut === true &&
+    reconcileUnknownPush(runner, {
+      remote: 'origin',
+      ref: `refs/heads/${defaultBranch}`,
+      commit,
+      cwd: options.worktree,
+    }).state === 'landed'
+  )
+    pushed = { code: 0, stdout: '', stderr: '' };
   if (pushed.code !== 0) {
     const pushFailure = `git push origin ${commit.slice(0, 12)}:refs/heads/${defaultBranch} did not confirm success (exit ${pushed.code}): ${firstLine(pushed.stderr)}.`;
     // `main` only moves forward, so a prepared commit absent from a fresh read never landed: the
@@ -540,7 +555,7 @@ async function recoverDirectMerge(
     };
   const receipt = operation.observed;
   const runner = partial.runner ?? defaultRunner;
-  const git = (...args: string[]) => runner(['git', ...args], { cwd: options.worktree });
+  const git = remoteGit(runner, options.worktree);
   const config = loadRepositoryConfig(options.configPath);
   const report: DirectMergeReport = {
     branch: options.branch,

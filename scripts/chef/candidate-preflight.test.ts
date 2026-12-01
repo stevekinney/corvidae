@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { candidatePreflight } from './candidate-preflight.ts';
+import { candidatePreflight, PREFLIGHT_DEADLINE_MILLISECONDS } from './candidate-preflight.ts';
 import type { Runner } from './process-runner.ts';
 
 const head = 'a'.repeat(40);
@@ -163,5 +163,30 @@ describe('hosted candidate preflight', () => {
         rmSync(fixture.state, { recursive: true, force: true });
       }
     }
+  });
+  test('a stalled resolver fails the preflight at its deadline, naming the candidate, and dispatches nothing (COR-2929)', () => {
+    const commands: string[][] = [];
+    // A synchronous fake cannot hang: it answers as the real runner does at the deadline, and a
+    // command started without one would never return, so it throws.
+    const runner: Runner = (command, options) => {
+      commands.push(command);
+      if (options?.timeoutMilliseconds !== PREFLIGHT_DEADLINE_MILLISECONDS)
+        throw new Error(`${command.join(' ')} started without a deadline`);
+      return { code: 143, stdout: '', stderr: 'timed out\n', timedOut: true };
+    };
+    const stalled = () =>
+      candidatePreflight({
+        root: process.cwd(),
+        base,
+        head,
+        branch: 'candidate',
+        repository,
+        request,
+        runner,
+      });
+    expect(stalled).toThrow(`timed out after ${PREFLIGHT_DEADLINE_MILLISECONDS} ms`);
+    expect(stalled).toThrow(`candidate ${head}`);
+    expect(commands.every((command) => command[0] === 'gh' && command[1] === 'api')).toBe(true);
+    expect(commands.some((command) => command[1] === 'workflow')).toBe(false);
   });
 });

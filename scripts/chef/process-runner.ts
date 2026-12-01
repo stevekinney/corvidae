@@ -18,6 +18,11 @@ export interface RunnerOptions {
   cwd?: string | undefined;
   input?: string | undefined;
   env?: Record<string, string> | undefined;
+  /**
+   * End the command with SIGTERM once it has run this long, so a stalled network read (a DNS
+   * lookup that never answers) cannot hold the caller; the result then has `timedOut: true`.
+   */
+  timeoutMilliseconds?: number | undefined;
 }
 
 export interface RunnerResult {
@@ -25,6 +30,8 @@ export interface RunnerResult {
   stdout: string;
   stderr: string;
   pid?: number;
+  /** The command was ended because it outlived `timeoutMilliseconds`. */
+  timedOut?: boolean;
 }
 
 export type Runner = (command: string[], options?: RunnerOptions) => RunnerResult;
@@ -73,11 +80,20 @@ export const defaultRunner: Runner = (command, options = {}) => {
       stdin: options.input === undefined ? 'ignore' : Buffer.from(options.input),
       stdout: 'pipe',
       stderr: 'pipe',
+      ...(options.timeoutMilliseconds === undefined
+        ? {}
+        : { timeout: options.timeoutMilliseconds, killSignal: 'SIGTERM' as const }),
     });
+    const status = exitStatus(result);
+    const timedOut = result.exitedDueToTimeout === true;
     return {
-      ...exitStatus(result),
+      ...status,
+      stderr: timedOut
+        ? `${status.stderr}timed out after ${options.timeoutMilliseconds ?? 0} ms\n`
+        : status.stderr,
       stdout: result.stdout.toString(),
       pid: result.pid,
+      ...(timedOut ? { timedOut: true } : {}),
     };
   } catch (error) {
     // `Bun.spawnSync` can put a rejected environment value in its message, and `options.env` may
