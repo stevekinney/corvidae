@@ -30,6 +30,8 @@ An applied choice chip is drawn after the chips still waiting for a value, whate
 
 ## Filter menu
 
+Set `menuLabel="Add filter"` when you want the funnel icon accompanied by a visible action label. The label is used wherever the Filter menu appears, and the button shows its applied count when filters are active. By default, the button reads "Filter" in the narrow form and shows only the funnel icon in the medium form.
+
 Each applied choice, select, or custom facet has a Remove button beside the button that opens its controls. Remove clears the filter in one tap and keeps focus in the filter controls. Toggle facets are checkbox rows that switch on or off in one tap.
 
 Set each `AppliedFilter.key` to its facet's key so the menu shows the value on that facet's row. A filter with no matching facet has its own removable row in the narrow menu. By default the narrow menu lists facets in `facets` order, then unmatched filters, then Search. With `appliedPlacement="leading"` it lists applied filters in `appliedFilters` order, including unmatched filters, then unused facets in `facets` order, then Search.
@@ -160,6 +162,7 @@ Use `type: 'custom'` with a `control` snippet for any facet that cannot be expre
 | `disabled` | `boolean` | no | — | When true, all filter controls and chips are disabled. |
 | `foldOrder` | `string`[] | no | — | The keys of the choice and toggle facets, least used first, in the order their chips move into a Filter menu when the medium form cannot hold them. A chip with an applied filter never moves, so a filter that is on stays visible and removable; the bar folds to `narrow` only once every unapplied chip has moved. Facets left out fold after those named, from the end of the list. |
 | `layout` | `"auto"` \| `"wide"` \| `"search-folded"` \| `"medium"` \| `"narrow"` | no | — | Force a layout. By default the bar follows the viewport (phone under 640px, tablet under 1024px) and narrows further when its own width cannot hold the wider form. |
+| `menuLabel` | `string` | no | — | Visible label for the Filter menu button, such as "Add filter". Defaults to "Filter" in the narrow form and an icon-only button named "Filter" in the medium form. |
 | `searchAriaLabel` | `string` | no | — | Accessible label for the search input. Defaults to 'Search'. |
 | `searchPlaceholder` | `string` | no | — | Placeholder text shown in the search field. |
 | `searchPosition` | `"start"` \| `"end"` | no | — | Which end of the row the search field sits at. A bar with segments or chips puts it at the `end`; a bar of selects alone puts it at the `start`. |

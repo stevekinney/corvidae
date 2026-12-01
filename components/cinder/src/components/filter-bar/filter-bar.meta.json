@@ -5,10 +5,11 @@
   "purpose": "Filtering toolbar with status segments, facets, and search. On narrow screens it folds into a select and a Filter menu. Server markup wraps until the browser measures the row.",
   "tags": ["form", "filter"],
   "useWhen": [
-    "Filtering a list or table by several dimensions, such as status, initiator, and agent.",
-    "Showing applied filters as tinted chips that read \"Agent: Tool runner\" and can be removed in place.",
-    "Removing an applied filter or switching a toggle directly from the Filter menu in one tap.",
-    "Drawing the applied chips first, in the order of the query, then the add chips: set appliedPlacement=\"leading\"."
+    "Filtering by dimensions such as status, initiator, and agent.",
+    "Showing tinted, removable chips such as \"Agent: Tool runner\".",
+    "Removing a filter or switching a toggle in the menu in one tap.",
+    "Showing a custom menu label such as \"Add filter\" with menuLabel.",
+    "Drawing query-ordered applied chips first: set appliedPlacement=\"leading\"."
   ],
   "avoidWhen": [
     {
