@@ -5,7 +5,7 @@
  */
 import type { Page } from '@playwright/test';
 
-import { refundPrimary } from './approval-primary.ts';
+import { decisionPrimary } from './approval-primary.ts';
 import { newThreadId, runToEnd } from './chat-support.ts';
 import { expect, test } from './fixtures.ts';
 import { approveReview, waitingReviewOf, type WaitingReview } from './task-support.ts';
@@ -31,14 +31,10 @@ test('a Reviews decision and a chat decision each have one durable receipt after
   const viaChat = newThreadId('receipt-reload-chat');
   await runToEnd(request, 'demo:tool-runner', viaChat, 'Refund order-1002');
   await page.goto(`/chats/${viaChat}`);
-  // The refund cannot be undone and names its amount, so its primary says what it does and the
-  // first press arms it; the second decides.
-  const decision = page.locator('[data-chat-approval-open]');
-  await refundPrimary(decision).click();
-  await page
-    .locator('[data-chat-approval-open]')
-    .getByRole('button', { name: /^Press again to/ })
-    .click();
+  // This approval is a real run's, and the demo Bureau does not mark its tool irreversible: its
+  // primary is the plain "Approve" and one press decides. `decisionPrimary` takes whichever the
+  // card draws, so the spec never waits on the wrong label.
+  await decisionPrimary(page.locator('[data-chat-approval-open]')).click();
   await expect(page.locator('[data-chat-approval-open]')).toHaveCount(0);
 
   await page.goto(`/chats/${viaReviews}`);
