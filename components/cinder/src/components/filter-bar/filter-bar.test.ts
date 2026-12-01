@@ -1211,6 +1211,61 @@ describe('FilterBar medium layout (row 10f)', () => {
   });
 });
 
+describe('FilterBar menu label (COR-2819)', () => {
+  test.each([
+    { layout: 'medium', menuLabel: undefined, count: 1, name: 'Filter', text: '', badge: '' },
+    { layout: 'narrow', menuLabel: undefined, count: 0, name: 'Filter', text: 'Filter', badge: '' },
+    {
+      layout: 'narrow',
+      menuLabel: undefined,
+      count: 1,
+      name: 'Filter, 1 applied',
+      text: 'Filter',
+      badge: '1',
+    },
+    ...(['medium', 'narrow'] as const).flatMap((layout) => [
+      {
+        layout,
+        menuLabel: 'Add filter',
+        count: 0,
+        name: 'Add filter',
+        text: 'Add filter',
+        badge: '',
+      },
+      {
+        layout,
+        menuLabel: 'Add filter',
+        count: 1,
+        name: 'Add filter, 1 applied',
+        text: 'Add filter',
+        badge: '1',
+      },
+    ]),
+  ] as const)(
+    'renders the $layout trigger as "$name" ($count applied)',
+    ({ layout, menuLabel, count, name, text, badge }) => {
+      const { getByRole, container } = render(FilterBar, {
+        layout,
+        ...(menuLabel === undefined ? {} : { menuLabel }),
+        facets: [AGENT, { type: 'toggle', key: 'missed', label: 'Missed runs', menuOnly: true }],
+        appliedFilters: count > 0 ? [{ key: 'agent', value: 'tool-runner', label: 'Agent' }] : [],
+      });
+      const button = getByRole('button', { name, exact: true });
+      expect(button).toBe(container.querySelector('.cinder-filter-bar__menu-button'));
+      expect(button.hasAttribute('data-cinder-icon-only')).toBe(text === '');
+      expect(button.querySelector('.cinder-button__icon svg')).not.toBeNull();
+      const countBadge = button.querySelector('.cinder-filter-bar__menu-count');
+      expect(textOf(button)).toBe(`${text} ${badge}`.trim());
+      if (badge) {
+        expect(countBadge?.getAttribute('aria-hidden')).toBe('true');
+        expect(textOf(countBadge)).toBe(badge);
+      } else {
+        expect(countBadge).toBeNull();
+      }
+    },
+  );
+});
+
 describe('FilterBar narrow layout (rows 04l 10g)', () => {
   test('shows only the Status select and a Filter button', () => {
     const { container } = render(FilterBar, {
