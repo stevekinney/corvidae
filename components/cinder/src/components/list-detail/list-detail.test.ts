@@ -1060,11 +1060,6 @@ describe('ListDetail', () => {
     expect(css).toMatch(
       /\.cinder-list-detail__detail-body \{[^}]*padding: var\(--cinder-list-detail-detail-padding, var\(--cinder-space-4\)\);/,
     );
-    // A table detail follows its header gutter only when it is below that table. The public
-    // padding variable still wins, while split and selectable-row details keep the normal inset.
-    expect(css).toMatch(
-      /\[data-cinder-layout='below'\]\[data-cinder-list-table\]:not\(\s*\[data-cinder-flush-detail\]\s*\)[\s\S]*?padding-inline: var\(\s*--cinder-list-detail-detail-padding,\s*var\(--cinder-table-header-padding-inline, var\(--cinder-space-3\)\)\s*\);/,
-    );
   });
 
   test('draws a full-height 1px rule between the panes and shows the grip on hover or focus', async () => {

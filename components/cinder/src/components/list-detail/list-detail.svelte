@@ -520,7 +520,6 @@
   {@attach resizeAttachment}
   class={classNames('cinder-list-detail', className)}
   data-cinder-layout={narrow ? 'stacked' : below ? 'below' : 'split'}
-  data-cinder-list-table={listBody === undefined ? undefined : ''}
   data-cinder-flush-detail={flushDetail ? '' : undefined}
   data-cinder-showing={narrow ? (showsDetail ? 'detail' : 'list') : undefined}
   data-cinder-list-collapsed={collapsed ? '' : undefined}
