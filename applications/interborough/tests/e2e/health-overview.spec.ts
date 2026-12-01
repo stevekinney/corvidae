@@ -664,6 +664,22 @@ test.describe('the sample world', () => {
     const table = await main.locator('.cinder-list-detail__list').boundingBox();
     const detail = await pane.boundingBox();
     expect((detail?.y ?? 0) >= (table?.y ?? 0) + (table?.height ?? 0) - 1).toBe(true);
+    // One framed surface: the below-table summary follows the Key header's inline gutter rather
+    // than the wider split-detail prose inset (COR-2023).
+    const alignment = await main.locator('.cinder-list-detail').evaluate((element) => {
+      const header = element.querySelector('thead th');
+      const summary = element.querySelector('[data-testid="storage-key-summary"]');
+      if (header === null || summary === null) {
+        throw new Error('Expected the Key header and selected key summary');
+      }
+      const textStart = (node: Element) => {
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        return range.getBoundingClientRect().left;
+      };
+      return { header: textStart(header), summary: textStart(summary) };
+    });
+    expect(Math.abs(alignment.header - alignment.summary)).toBeLessThanOrEqual(1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,
     );

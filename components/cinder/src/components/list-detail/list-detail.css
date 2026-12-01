@@ -282,6 +282,21 @@
     padding: 0;
   }
 
+  /* A table's header and its rows share the table header's inline gutter. When that same list
+   * places its detail below the table, the detail is still one framed surface, not a new panel:
+   * start its content on that gutter too. This applies only to `listBody` tables; selectable-row
+   * lists such as fork comparison keep their normal detail inset. An explicit detail padding and
+   * `flushDetail` remain authoritative. */
+  .cinder-list-detail[data-cinder-layout='below'][data-cinder-list-table]:not(
+      [data-cinder-flush-detail]
+    )
+    .cinder-list-detail__detail-body {
+    padding-inline: var(
+      --cinder-list-detail-detail-padding,
+      var(--cinder-table-header-padding-inline, var(--cinder-space-3))
+    );
+  }
+
   /* A table in the list slot fills the pane edge to edge: the pane is its frame, so the table draws
    * no border or radius of its own. */
   .cinder-list-detail__rows .cinder-table-scroll {
