@@ -98,8 +98,9 @@ jobs:
       PLAYWRIGHT_SHARD: ${{ matrix.shard }}/4
     steps:
       # The image has neither Git (which `actions/checkout` needs for a repository rather than a
-      # tarball) nor `unzip` (which `setup-bun` needs).
-      - run: apt-get update && apt-get install -y --no-install-recommends git unzip
+      # tarball) nor `unzip` (which `setup-bun` needs), nor `make`, `g++` and `python3` (which `node-gyp`
+      # needs to build `better-sqlite3` when its prebuilt binary cannot be fetched).
+      - run: apt-get update && apt-get install -y --no-install-recommends git unzip make g++ python3
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
@@ -185,8 +186,9 @@ jobs:
       CINDER_VISUAL_DIFF: block
     steps:
       # The image has neither Git (which `actions/checkout` needs for a repository rather than a
-      # tarball) nor `unzip` (which `setup-bun` needs).
-      - run: apt-get update && apt-get install -y --no-install-recommends git unzip
+      # tarball) nor `unzip` (which `setup-bun` needs), nor `make`, `g++` and `python3` (which `node-gyp`
+      # needs to build `better-sqlite3` when its prebuilt binary cannot be fetched).
+      - run: apt-get update && apt-get install -y --no-install-recommends git unzip make g++ python3
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
@@ -299,8 +301,9 @@ jobs:
       WEFT_TEST_POSTGRES_URL: postgresql://corvidae:corvidae@postgres:5432/corvidae
     steps:
       # The image has neither Git (which `actions/checkout` needs for a repository rather than a
-      # tarball) nor `unzip` (which `setup-bun` needs).
-      - run: apt-get update && apt-get install -y --no-install-recommends git unzip
+      # tarball) nor `unzip` (which `setup-bun` needs), nor `make`, `g++` and `python3` (which `node-gyp`
+      # needs to build `better-sqlite3` when its prebuilt binary cannot be fetched).
+      - run: apt-get update && apt-get install -y --no-install-recommends git unzip make g++ python3
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
