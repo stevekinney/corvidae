@@ -132,29 +132,26 @@ for (const scheme of ['light', 'dark'] as const) {
       const tooltip = page.getByRole('tooltip', { name: 'Theme and sidebar' });
       await expect(tooltip).toBeVisible();
 
-      const surfaces = await page.evaluate(() => {
-        const probe = document.createElement('span');
-        document.body.append(probe);
-        const resolve = (token: string) => {
+      const colorFromToken = async (element: Locator, token: string) =>
+        element.evaluate((element, token) => {
+          const probe = element.ownerDocument.createElement('span');
           probe.style.backgroundColor = `var(${token})`;
-          return getComputedStyle(probe).backgroundColor;
-        };
-        const panel = document.querySelector<HTMLElement>(
-          '[role="dialog"][aria-label="Quick settings"]',
-        );
-        const tooltip = document.querySelector<HTMLElement>('[role="tooltip"]');
-        const result = {
-          inverse: resolve('--cinder-surface-inverse'),
-          raised: resolve('--cinder-surface-raised'),
-          tooltip: tooltip === null ? null : getComputedStyle(tooltip).backgroundColor,
-          panel: panel === null ? null : getComputedStyle(panel).backgroundColor,
-        };
-        probe.remove();
-        return result;
-      });
-      expect(surfaces.tooltip).toBe(surfaces.inverse);
-      expect(surfaces.panel).toBe(surfaces.raised);
-      expect(surfaces.tooltip).not.toBe(surfaces.panel);
+          probe.style.position = 'absolute';
+          probe.style.visibility = 'hidden';
+          element.append(probe);
+          const color = getComputedStyle(probe).backgroundColor;
+          probe.remove();
+          return color;
+        }, token);
+      const tooltipSurface = await tooltip.evaluate(
+        (element) => getComputedStyle(element).backgroundColor,
+      );
+      const panelSurface = await panel.evaluate(
+        (element) => getComputedStyle(element).backgroundColor,
+      );
+      expect(tooltipSurface).toBe(await colorFromToken(tooltip, '--cinder-surface-inverse'));
+      expect(panelSurface).toBe(await colorFromToken(panel, '--cinder-surface-raised'));
+      expect(tooltipSurface).not.toBe(panelSurface);
 
       if (scheme === (designReviewColorScheme() ?? 'light')) {
         await captureForDesignReview(page, {
