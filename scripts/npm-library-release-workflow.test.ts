@@ -8,6 +8,7 @@ const job = z.object({
   steps: z.array(
     z.object({
       id: z.string().optional(),
+      if: z.string().optional(),
       run: z.string().optional(),
       uses: z.string().optional(),
       with: z.record(z.string(), z.unknown()).optional(),
@@ -150,4 +151,16 @@ test('releases Velveteen and the API Keys and Connected apps packages', () => {
   ]) {
     expect(inputCheck?.run, requirement).toContain(requirement);
   }
+});
+
+test('smoke-tests workerd-testing under Bun, since its root export imports bun:test', () => {
+  const setupBun = jobs.verify.steps.find((step) => step.uses?.startsWith('oven-sh/setup-bun@'));
+  expect(setupBun?.if).toContain("inputs.package == 'workerd-testing'");
+  const verify = jobs.verify.steps.find((step) => step.run?.includes('npm audit signatures'));
+  const branch = verify?.run
+    ?.split("'@lostgradient/workerd-testing' ]]; then")[1]
+    ?.split('elif')[0];
+  expect(branch).toContain('bun -e');
+  for (const name of ['startWorker', 'withWorker', 'runSuiteInWorkerd'])
+    expect(branch).toContain(name);
 });
