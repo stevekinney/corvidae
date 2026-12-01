@@ -1255,7 +1255,8 @@ if (CAPTURING) {
         const approvals = group.locator('[data-chat-approval-open]');
         await expect(approvals).toHaveCount(2);
         const refundActions = ['Refund $42.00', 'Refund $18.50'];
-        for (const [index, approval] of (await approvals.all()).entries()) {
+        const approvalRows = await approvals.all();
+        for (const [index, approval] of approvalRows.entries()) {
           await expect(approval).toHaveAttribute('data-cinder-layout', 'row');
           await expect(approval.getByRole('button', { name: 'Deny' })).toBeVisible();
           await expect(approval.getByRole('button', { name: refundActions[index]! })).toBeVisible();
