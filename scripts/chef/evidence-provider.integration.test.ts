@@ -103,6 +103,16 @@ const incompleteError = (() => {
   const transport = createGitHubEvidenceTransport('acme/widgets', {
     run(argv) {
       const path = argv.at(-1) as string;
+      if (path.endsWith('/runs/7'))
+        return encode({
+          repository: { full_name: 'acme/widgets' },
+          head_sha: 'a'.repeat(40),
+          status: 'completed',
+          conclusion: 'success',
+          name: 'Verify',
+          event: 'push',
+          run_attempt: 1,
+        });
       if (path.endsWith('/jobs?per_page=100&page=1'))
         return encode({ total_count: 2, jobs: [{ id: 1, name: 'verify' }] });
       if (path.endsWith('/jobs?per_page=100&page=2')) return encode({ total_count: 2, jobs: [] });
@@ -120,6 +130,109 @@ const incompleteError = (() => {
 test('the raw transport refuses ambiguous or incomplete provider pages', () => {
   expect(incompleteError).toBeInstanceOf(Error);
   expect((incompleteError as Error).message).toContain('pagination is incomplete');
+});
+
+const attemptFallback = (() => {
+  const calls: string[] = [];
+  const transport = createGitHubEvidenceTransport('acme/widgets', {
+    run(argv) {
+      const path = argv.at(-1) as string;
+      calls.push(path);
+      if (path.endsWith('/runs/7'))
+        return encode({
+          repository: { full_name: 'acme/widgets' },
+          head_sha: 'a'.repeat(40),
+          status: 'completed',
+          conclusion: 'success',
+          name: 'Verify',
+          event: 'push',
+          run_attempt: 2,
+        });
+      if (path.endsWith('/jobs?per_page=100&page=1'))
+        return { exitCode: 1, stdout: new Uint8Array(), stderr: new Uint8Array() };
+      if (path.endsWith('/attempts/2/jobs?per_page=30&page=1'))
+        return encode({
+          total_count: 1,
+          jobs: [
+            {
+              id: 3,
+              name: 'verify',
+              status: 'completed',
+              conclusion: 'success',
+              runner_name: 'linux',
+              steps: [],
+            },
+          ],
+        });
+      throw new Error(`unexpected ${path}`);
+    },
+  });
+  return {
+    job: transport.job(7, 'verify'),
+    calls,
+  };
+})();
+
+test('the raw transport reads the observed attempt when the generic job inventory is unavailable', () => {
+  expect(attemptFallback.job).toMatchObject({ id: 3, runtime: 'linux' });
+  expect(attemptFallback.calls).toEqual([
+    'repos/acme/widgets/actions/runs/7',
+    'repos/acme/widgets/actions/runs/7/jobs?per_page=100&page=1',
+    'repos/acme/widgets/actions/runs/7/attempts/2/jobs?per_page=30&page=1',
+  ]);
+});
+
+const attemptInventoryErrors = (() => {
+  const responseFor = (jobs: unknown[], total = jobs.length) =>
+    createGitHubEvidenceTransport('acme/widgets', {
+      run(argv) {
+        const path = argv.at(-1) as string;
+        if (path.endsWith('/runs/7'))
+          return encode({
+            repository: { full_name: 'acme/widgets' },
+            head_sha: 'a'.repeat(40),
+            status: 'completed',
+            conclusion: 'success',
+            name: 'Verify',
+            event: 'push',
+            run_attempt: 2,
+          });
+        if (path.endsWith('/jobs?per_page=100&page=1'))
+          return { exitCode: 1, stdout: new Uint8Array(), stderr: new Uint8Array() };
+        if (path.endsWith('/attempts/2/jobs?per_page=30&page=1'))
+          return encode({ total_count: total, jobs });
+        if (path.endsWith('/attempts/2/jobs?per_page=30&page=2'))
+          return encode({ total_count: total, jobs: [] });
+        throw new Error(`unexpected ${path}`);
+      },
+    });
+  const exact = {
+    id: 3,
+    name: 'verify',
+    status: 'completed',
+    conclusion: 'success',
+    runner_name: 'linux',
+    steps: [],
+  };
+  const message = (jobs: unknown[], total?: number) => {
+    try {
+      responseFor(jobs, total).job(7, 'verify');
+    } catch (error) {
+      return error instanceof Error ? error.message : String(error);
+    }
+    return '';
+  };
+  return {
+    ambiguous: message([exact, { ...exact, id: 4 }]),
+    incomplete: message([exact], 2),
+    mismatched: message([{ ...exact, name: 'other' }]),
+  };
+})();
+
+test('the attempt inventory remains fail-closed for incomplete, ambiguous, and mismatched jobs', () => {
+  expect(attemptInventoryErrors.incomplete).toContain('pagination is incomplete');
+  expect(attemptInventoryErrors.ambiguous).toContain('ambiguous or missing');
+  expect(attemptInventoryErrors.mismatched).toContain('ambiguous or missing');
 });
 
 const proofFixture = await (async () => {

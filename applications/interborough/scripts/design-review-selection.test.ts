@@ -1,5 +1,8 @@
 import { describe, expect, test } from 'bun:test';
+import { existsSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 
+import { registeredCaptures } from '../../../scripts/chef/capture-inventory.ts';
 import { parseArguments } from './design-review-capture.ts';
 import {
   captureGrep,
@@ -225,5 +228,58 @@ describe('listing a case the way the capture names it', () => {
       INTERBOROUGH_DESIGN_REVIEW_CAPTURE: '/captures',
       INTERBOROUGH_DESIGN_REVIEW_COLOR_SCHEME: 'dark',
     });
+  });
+});
+
+describe('the planner reads the registry the hosted workflow reads (COR-2980)', () => {
+  const repositoryRoot = resolve(import.meta.dirname, '..', '..', '..');
+  const repositoryPaths = new Set(
+    specificationsFor('both')
+      .map((path) => `applications/interborough/${path}`)
+      .filter((path) => existsSync(resolve(repositoryRoot, path))),
+  );
+  const producer = readFileSync(
+    resolve(repositoryRoot, 'applications/interborough/scripts/design-review-capture.ts'),
+    'utf8',
+  );
+  const registered = registeredCaptures(producer, repositoryPaths);
+
+  test.each(['showcase', 'stress'] as const)(
+    'every %s specification the workflow can name is planned, and the workflow accepts each',
+    (data) => {
+      const listed = specificationsFor(data);
+      const selectable = listed.filter(
+        (path) =>
+          repositoryPaths.has(`applications/interborough/${path}`) &&
+          listed.filter((other) => other.split('/').at(-1) === path.split('/').at(-1)).length === 1,
+      );
+      expect(selectable.length).toBeGreaterThan(0);
+      for (const path of selectable) {
+        const selection = planNamedCapture({
+          specifications: listed,
+          specification: path.split('/').at(-1) ?? '',
+          caseTitle: '',
+          schemes: ['light'],
+          data,
+        });
+        expect(typeof selection).toBe('object');
+        expect(registered.has(`applications/interborough/${path}`)).toBe(true);
+      }
+    },
+  );
+
+  test('a test that only calls the capture helper is outside both', () => {
+    expect(registered.has('applications/interborough/tests/e2e/24-define-agents.spec.ts')).toBe(
+      false,
+    );
+    expect(
+      planNamedCapture({
+        specifications: specificationsFor('both'),
+        specification: '24-define-agents.spec.ts',
+        caseTitle: '',
+        schemes: ['light'],
+        data: 'both',
+      }),
+    ).toContain('is not registered');
   });
 });

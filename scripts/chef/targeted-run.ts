@@ -83,6 +83,7 @@ import {
 } from './targeted-inputs.ts';
 import {
   computeEvidencePlan,
+  type MissingCapture,
   oneWayDoorMatches,
   type VisualComparison,
   wholeSuiteMatches,
@@ -371,11 +372,19 @@ function runTargeted(
   const notes: string[] = [];
   let inputs = explicit;
   let visualComparisons: VisualComparison[] = [];
+  let missingCaptures: MissingCapture[] = [];
   let requiresFullRun = [...oneWayDoorMatches(allChanged), ...wholeSuiteMatches(allChanged)];
   let fullDispatch = false;
   if (!given) {
     const plan = computeEvidencePlan(changed, dependencies.context(dependencies.knownSlugs()));
     visualComparisons = plan.visual_comparisons;
+    // A comparison needs a specification the hosted capture registry lists. Say so now, before any
+    // hosted comparison is requested, rather than after the workflow rejects the name.
+    missingCaptures = plan.missing_visual_captures;
+    for (const { route, data, unregistered } of missingCaptures)
+      notes.push(
+        `no registered capture renders ${route} (data ${data}): a hosted comparison cannot be planned for it; outside the registry: ${unregistered.join(' ') || 'none'}`,
+      );
     requiresFullRun = [...requiresFullRun, ...plan.full_run_rules];
     const mapped = inputsFromPlan(plan);
     // A plan that needs a one-way-door check, the whole Interborough suite or every fixture slug
@@ -481,6 +490,7 @@ function runTargeted(
           command,
           requiresFullRun: requiresFullRun.length > 0,
           visualComparisons,
+          missingCaptures,
         })
       : text,
     notes,

@@ -4,12 +4,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { parseArguments as parseCaptureArguments } from '../../applications/interborough/scripts/design-review-capture.ts';
+import { captureInventory } from './capture-inventory.ts';
 import { ciEvidenceRequestKey, type CiEvidenceRequest } from './ci-evidence.ts';
 import { batchVerificationPlanDigest } from './delivery-completion.ts';
 import type { LoadedDeliveryVerification } from './delivery-verification.ts';
 import { comparisonDigest, designVerdictPath, run as recordVerdict } from './design-verdict.ts';
 import { createExecutionStateStore } from './execution-state.ts';
-import { captureInventory } from './landing-comparison.ts';
+import { recordCarry } from './landing-comparison.ts';
 import {
   ACCORDION_FIXTURE,
   BUTTON_FIXTURE,
@@ -305,9 +306,9 @@ test('keeps pinned, failed, incomplete, and wrong-tree evidence blocking', async
 const UI_PATH = 'applications/interborough/src/routes/schedules/page.svelte';
 const SHARED_PATHS = ['components/cinder/src/button.ts', 'components/cinder/src/input.ts'];
 
-function withComparisonArtifacts() {
+function withComparisonArtifacts(evidenceHead?: string) {
   const { request, state } = loadedVerification();
-  const prefix = designVerdictPath(state.stateDirectory, request.revision).replace(
+  const prefix = designVerdictPath(state.stateDirectory, evidenceHead ?? request.revision).replace(
     /\.verdicts$/,
     '',
   );
@@ -326,7 +327,7 @@ function withComparisonArtifacts() {
   mkdirSync(join(state.stateDirectory, 'design-verdicts'), { recursive: true });
   writeFileSync(rows, 'row | matches |\n');
   const baseline = request.base;
-  const head = request.revision;
+  const head = evidenceHead ?? request.revision;
   const unchanged = unchangedReport(baseline, head);
   const scope = captureScope(baseline, head, [UI_PATH]);
   const output = (suffix: string) => `${prefix}.${suffix}`;
@@ -369,6 +370,8 @@ function withComparisonArtifacts() {
   return {
     baseline,
     head,
+    successor: request.revision,
+    stateDirectory: state.stateDirectory,
     rows,
     directory: comparisonDirectory,
     record(options?: Parameters<typeof record>[0]) {
@@ -424,6 +427,90 @@ test('lands a scoped zero-change capture and keeps the rows and publication gate
     expect(await comparison.check()).toContain('design evidence is being published');
     rmSync(comparison.output('comparison.json'));
     expect(await comparison.check()).toContain('design evidence is being published');
+  } finally {
+    comparison.cleanup();
+  }
+});
+
+// spawn-free: the fixture supplies a Git/GitHub runner stub and an explicit verdict state directory.
+test('carries an approved comparison to a test-only successor and keeps the archived evidence unmodified', async () => {
+  const approved = 'e'.repeat(40);
+  const comparison = withComparisonArtifacts(approved);
+  const reply = (stdout = '', code = 0): RunnerResult => ({ code, stdout, stderr: '' });
+  const names = (paths: string[]) => reply(paths.map((path) => `${path}\0`).join(''));
+  const walk = 'applications/interborough/src/app/view-states-walk.test.ts';
+  const git = (between: string[]) => ({
+    ...comparisonAnswers(comparison.baseline, approved, [UI_PATH]),
+    ...changedAnswer(comparison.baseline, approved, [UI_PATH]),
+    [`merge-base --is-ancestor ${approved} ${comparison.successor}`]: reply(),
+    [`diff --name-only -z --no-renames ${approved} ${comparison.successor}`]: names(between),
+  });
+  const runnerFor =
+    (answers: Record<string, RunnerResult>): Runner =>
+    (command) =>
+      answers[command.slice(1).join(' ')] ?? reply('', 1);
+  const receiptPath = designVerdictPath(comparison.stateDirectory, comparison.successor).replace(
+    /\.verdicts$/,
+    '.comparison-carry.json',
+  );
+  const record = (between: string[]) =>
+    recordCarry({
+      approved,
+      successor: comparison.successor,
+      approvedBy: 'design-reviewer',
+      stateDirectory: comparison.stateDirectory,
+      worktree: directory,
+      runner: runnerFor(git(between)),
+    });
+  try {
+    comparison.record();
+    const archived = ['comparison.json', 'verdicts', 'capture-diff.json', 'capture-scope.json'].map(
+      (suffix) => readFileSync(comparison.output(suffix)),
+    );
+    // Without a receipt the successor has no comparison of its own.
+    expect(await comparison.check([UI_PATH, walk], git([walk]))).toContain(
+      `${comparison.successor}.comparison.json`,
+    );
+
+    // A change that reaches runtime source is refused when recording and again when verifying.
+    const runtime = 'applications/interborough/src/routes/schedules/page.svelte';
+    expect(record([runtime]).output).toContain(`${runtime} (runtime-source)`);
+    expect(existsSync(receiptPath)).toBe(false);
+
+    expect(record([walk]).code).toBe(0);
+    const receipt = JSON.parse(readFileSync(receiptPath, 'utf8'));
+    expect(receipt).toMatchObject({
+      approvedHead: approved,
+      successorHead: comparison.successor,
+      equivalence: 'unit-tests-only',
+      checked: [{ path: walk, class: 'unit-test' }],
+      approvedBy: 'design-reviewer',
+    });
+    expect(await comparison.check([UI_PATH, walk], git([walk]))).toBeUndefined();
+    // A carry replaces the comparison only: the successor's own failing verdict rows still block.
+    const ownVerdicts = designVerdictPath(comparison.stateDirectory, comparison.successor);
+    writeFileSync(ownVerdicts, 'row | regressed | changed spacing\n');
+    expect(await comparison.check([UI_PATH, walk], git([walk]))).toContain(
+      'failing rows: row: regressed',
+    );
+    rmSync(ownVerdicts);
+    expect(await comparison.check([UI_PATH, walk], git([walk]))).toBeUndefined();
+    // The same receipt does not cover a successor that also changed runtime source.
+    expect(await comparison.check([UI_PATH, walk], git([walk, runtime]))).toContain(
+      'need new captures',
+    );
+    // The verifier reads the archived evidence and never rewrites it to name the successor.
+    const after = ['comparison.json', 'verdicts', 'capture-diff.json', 'capture-scope.json'].map(
+      (suffix) => readFileSync(comparison.output(suffix)),
+    );
+    expect(after).toEqual(archived);
+    expect(JSON.parse(readFileSync(comparison.output('comparison.json'), 'utf8')).head).toBe(
+      approved,
+    );
+
+    // The approval is bound to the exact recorded bytes.
+    writeFileSync(comparison.output('verdicts'), 'row | matches | edited\n');
+    expect(await comparison.check([UI_PATH, walk], git([walk]))).toContain('carry receipt');
   } finally {
     comparison.cleanup();
   }
@@ -691,10 +778,14 @@ test('requires both single-spec capture artifacts for a health route change', as
       stdout: "pattern: '/health', load: () => import('../routes/health/index.svelte'),",
       stderr: '',
     },
-    [`show ${head}:${states}`]: { code: 0, stdout: "page.goto('/health')", stderr: '' },
+    [`show ${head}:${states}`]: {
+      code: 0,
+      stdout: "captureForDesignReview(page, { route: '/health' })",
+      stderr: '',
+    },
     [`ls-tree -r --name-only -z ${head}`]: {
       code: 0,
-      stdout: [...paths, routes, COMPARISON_OTHER_SPEC, states].join('\0') + '\0',
+      stdout: [...paths, routes, CAPTURE_PRODUCER, COMPARISON_OTHER_SPEC, states].join('\0') + '\0',
       stderr: '',
     },
   };
