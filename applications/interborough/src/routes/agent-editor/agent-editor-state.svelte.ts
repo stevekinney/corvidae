@@ -860,6 +860,14 @@ export class AgentEditorState {
       : this.tools.filter((tool) => tool !== name);
   }
 
+  /** Replaces the new agent's selected tools in one editor-draft update. */
+  setTools(names: readonly string[]): void {
+    const selected = new Set(names);
+    this.tools = this.toolChoices
+      .filter((tool) => selected.has(tool.name))
+      .map((tool) => tool.name);
+  }
+
   /**
    * The tools the agent has, in the catalog's order, which is the order a save writes them. A tool
    * the file lists and the catalog no longer offers is not here, because a save drops it.
