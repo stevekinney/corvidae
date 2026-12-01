@@ -1,0 +1,24 @@
+{
+  "issue": "COR-3007",
+  "branch": "codex/cor-3007-quick-settings-tooltip",
+  "checkedAt": "40ffb696a0614b88dc941f185fc7b93b38157277",
+  "briefVersion": "e80a69d1eb1e",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "Quick settings direct regression and focused checks"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "Named light and dark shell-chrome hosted witness compares inverse and raised surfaces"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "Existing touch checks remain and the focused direct regression passed"
+    }
+  ]
+}
