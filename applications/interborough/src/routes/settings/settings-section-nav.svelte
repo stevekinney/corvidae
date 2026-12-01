@@ -8,6 +8,7 @@
   import { Select, SideNavigation } from '@lostgradient/cinder';
   import { MediaQuery } from 'svelte/reactivity';
 
+  import { usePageLeaf } from '../../app/breadcrumbs.svelte.ts';
   import { SETTINGS_COPY, SETTINGS_SECTION_COPY } from '../../app/copy/settings.ts';
   import { router } from '../../lib/router.svelte.ts';
   import { SETTINGS_SECTIONS } from './settings-sections.ts';
@@ -35,6 +36,10 @@
       SETTINGS_SECTIONS[0]?.path ??
       '/settings',
   );
+  usePageLeaf(() => ({
+    path: pathname,
+    label: !wide.current && current === pathname ? null : undefined,
+  }));
 </script>
 
 {#if wide.current}
@@ -52,10 +57,12 @@
   <div class="weft-settings-section-select">
     <Select
       id="weft-settings-section"
+      presentation="listbox"
+      data-cinder-compact-touch=""
       label={SETTINGS_COPY.sectionSelect}
       value={current}
       options={SETTINGS_SECTIONS.map((section) => ({ value: section.path, label: section.label }))}
-      onchange={(event) => select(event.currentTarget.value)}
+      onValueChange={select}
     />
   </div>
 {/if}
@@ -63,5 +70,12 @@
 <style>
   .weft-settings-section-select {
     min-inline-size: 0;
+  }
+
+  @media (any-pointer: coarse) {
+    .weft-settings-section-select {
+      /* Leave room for the tap area above the sticky restart notice's cover. */
+      padding-block-end: var(--cinder-space-2);
+    }
   }
 </style>
