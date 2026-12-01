@@ -3,7 +3,7 @@
  * COR-2794: `SegmentedControl spacing="compact"` pads each attached option `--cinder-space-2` (8px)
  * inline instead of 12px, so the run page's six tabs (Now, History, Failure, Messages, Payloads,
  * Actions) fit one row of a phone. Measured on the `segmented-control` assertion fixture with
- * `?compact=1`, which leaves the default fixture's baselines alone: a `navigation` control with
+ * `&compact=1`, which leaves the default fixture's baselines alone: a `navigation` control with
  * `density="toolbar"` in a 343px column (a 375px viewport with 16px gutters), once compact and once
  * at the default spacing.
  *
