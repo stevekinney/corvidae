@@ -122,7 +122,7 @@ export type FacetDefinition = SelectFacet | ChoiceFacet | ToggleFacet | CustomFa
 
 /** An applied filter entry: a facet key paired with its current value and display label. */
 export type AppliedFilter = {
-  /** The facet key this filter belongs to. */
+  /** The key of the facet this filter belongs to. A filter with no matching facet draws its own row in the narrow Filter menu. */
   key: string;
   /** The current value of the filter. For a multiple choice facet it is the values joined by a comma. */
   value: string;
@@ -226,7 +226,8 @@ export type FilterBarProps = Omit<HTMLAttributes<HTMLDivElement>, 'class' | 'chi
      * order of `appliedFilters`; then the add chips still waiting for a value (choice and toggle),
      * in `facets` order; then the select and custom facets, in `facets` order. A select or custom
      * facet keeps its value on its own control, so it is not an applied chip. The Filter menu
-     * button keeps its place and the menu keeps its existing order. Carried on the root as
+     * button keeps its place. In the narrow Filter menu, leading lists applied filters in
+     * `appliedFilters` order, then unused facets in `facets` order, then Search. Carried on the root as
      * `data-cinder-applied-placement` only when `leading`.
      */
     appliedPlacement?: 'trailing' | 'leading';

@@ -509,12 +509,30 @@
     border-block-start: 1px solid var(--cinder-border-muted);
   }
 
+  .cinder-filter-bar__menu-heading {
+    display: flex;
+  }
+
+  .cinder-filter-bar__menu-heading > .cinder-filter-bar__chip-remove {
+    flex: none;
+    border-radius: var(--cinder-radius-sm);
+  }
+
+  @media (any-pointer: coarse) {
+    .cinder-filter-bar__menu-heading > .cinder-filter-bar__chip-remove {
+      /* Reserve the target's width so its hit area stays inside the popover. The shared chip
+       * pseudo-element supplies any extra height without increasing the row height. */
+      min-inline-size: var(--cinder-touch-target-min);
+    }
+  }
+
   .cinder-filter-bar__menu-row {
     appearance: none;
     display: flex;
     align-items: center;
     gap: var(--cinder-space-2);
     inline-size: 100%;
+    min-inline-size: 0;
     min-block-size: var(--cinder-control-height-md);
     padding-inline: var(--cinder-space-2);
     border: none;
@@ -528,7 +546,7 @@
   }
 
   @media (hover: hover) {
-    .cinder-filter-bar__menu-row:hover:not(:disabled) {
+    button.cinder-filter-bar__menu-row:hover:not(:disabled) {
       background: var(--cinder-surface-hover);
     }
   }
@@ -540,6 +558,16 @@
 
   .cinder-filter-bar__menu-label {
     flex: 1 1 auto;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .cinder-filter-bar__menu-row[data-cinder-static] {
+    cursor: default;
+  }
+
+  .cinder-filter-bar__menu-toggle > .cinder-checkbox-field {
+    flex: 1;
   }
 
   .cinder-filter-bar__menu-value {
