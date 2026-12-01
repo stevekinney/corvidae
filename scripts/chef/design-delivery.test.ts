@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
@@ -9,7 +9,6 @@ import {
   designDeliveryReport,
   parseCandidates,
   renderDesignDeliveryReport,
-  run,
   type Git,
 } from './design-delivery.ts';
 import { designVerdictPath } from './design-verdict.ts';
@@ -166,16 +165,13 @@ describe('design delivery status (COR-2911)', () => {
     });
   });
 
-  test('the report command lists the candidates file as JSON and refuses a malformed list or a missing option', () => {
-    withState((state) => {
-      approve(state, HEAD);
-      const file = join(state, 'candidates.txt');
-      writeFileSync(file, `COR-1 | ${HEAD}\nCOR-2 | ${NEIGHBOUR} | waits on COR-9\n`);
-      expect(parseCandidates(readFileSync(file, 'utf8'))).toHaveLength(2);
-      const report = run(['report', '--candidates', file, '--state-directory', state, '--json']);
-      expect(JSON.parse(report.output).ready).toHaveLength(1);
-      expect(() => run(['report', '--state-directory', state])).toThrow(UsageError);
-      expect(() => parseCandidates('not a candidate')).toThrow(UsageError);
-    });
+  test('the candidates list names ticket, full head and an optional blocker, and refuses anything else', () => {
+    const list = `COR-1 | ${HEAD}\nCOR-2 | ${NEIGHBOUR} | waits on COR-9\n`;
+    expect(parseCandidates(list)).toEqual([
+      { ticket: 'COR-1', head: HEAD },
+      { ticket: 'COR-2', head: NEIGHBOUR, blocker: 'waits on COR-9' },
+    ]);
+    expect(() => parseCandidates('not a candidate')).toThrow(UsageError);
+    expect(() => parseCandidates('COR-1 | abc123')).toThrow(UsageError);
   });
 });

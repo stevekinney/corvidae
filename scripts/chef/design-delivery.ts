@@ -48,7 +48,7 @@ export interface DesignCandidate {
   blocker?: string | undefined;
 }
 
-export type DesignDeliveryStatus = 'shipped' | 'ready-for-delivery' | 'not-approved';
+type DesignDeliveryStatus = 'shipped' | 'ready-for-delivery' | 'not-approved';
 
 export interface DesignDeliveryEntry extends DesignCandidate {
   status: DesignDeliveryStatus;
@@ -78,7 +78,7 @@ function readText(path: string): string | undefined {
 }
 
 /** The reasons the recorded design verdicts do not approve `head`; empty when they do. */
-export function approvalProblems(stateDirectory: string, head: string): string[] {
+function approvalProblems(stateDirectory: string, head: string): string[] {
   const verdicts = readText(designVerdictPath(stateDirectory, head));
   if (verdicts === undefined) return [`no design verdict is recorded for ${head}`];
   const problems = failingVerdictRows(verdicts).map((row) => `verdict row ${row}`);
@@ -255,18 +255,18 @@ export function run(argv: string[]): { code: number; output: string } {
         : renderDesignDeliveryReport(report),
     };
   }
-  const require = (name: string): string => {
+  const required = (name: string): string => {
     const value = parsed.values[name];
     if (value === undefined) throw new UsageError(`--${name} is required.`);
     return value;
   };
-  const head = require('head');
+  const head = required('head');
   const worktree = parsed.values['worktree'];
   try {
     const entry = applyDeliveryReceipt({
       stateDirectory: state,
-      candidate: { ticket: require('ticket'), head },
-      receipt: { mergeCommit: require('merge-commit') },
+      candidate: { ticket: required('ticket'), head },
+      receipt: { mergeCommit: required('merge-commit') },
       git: (args) =>
         defaultRunner(['git', ...args], worktree === undefined ? undefined : { cwd: worktree }),
       ...(parsed.values['ref'] === undefined ? {} : { ref: parsed.values['ref'] }),
