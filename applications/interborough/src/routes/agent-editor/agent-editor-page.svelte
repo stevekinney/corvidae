@@ -80,6 +80,7 @@
     getAgentDefinition,
     hasAvailableModel,
     listAgentVersions,
+    renameAgent,
     updateAgent,
     type AgentCatalog,
     type AgentFault,
@@ -241,7 +242,10 @@
   const freshAgent = agentId === undefined && copiedFrom === null;
 
   // Leaving a form that differs from what it was built with asks first (rows 42o, 42p).
-  const leaveGuard = new LeaveGuard(() => editor?.changed === true);
+  let confirmingRename = $state(false);
+  let renameTo = $state('');
+  let stagedIdentifier = $state<string | null>(null);
+  const leaveGuard = new LeaveGuard(() => editor?.changed === true || stagedIdentifier !== null);
   $effect(() => leaveGuard.attach());
 
   // Builds the form once, when everything it is filled from has arrived. A reload builds it again.
@@ -381,9 +385,11 @@
       const request = new AbortController();
       saveRequest = request;
       const options = { signal: request.signal };
-      return form.mode === 'create'
-        ? createAgent(form.identifier, form.toDefinition(), options)
-        : updateAgent(form.identifier, form.hash ?? '', form.toDefinition(), options);
+      if (form.mode === 'create')
+        return createAgent(form.identifier, form.toDefinition(), options);
+      if (stagedIdentifier !== null && stagedIdentifier !== form.identifier)
+        return renameAgent(form.identifier, stagedIdentifier, form.hash ?? '', options).then((result) => ({ id: result.to }));
+      return updateAgent(form.identifier, form.hash ?? '', form.toDefinition(), options);
     },
     onMutate: () => {
       failure = null;
@@ -515,6 +521,12 @@
 
   function confirmDelete(): void {
     if (currentHash !== null) removal.mutate(currentHash);
+  }
+
+  function stageRename(): void {
+    const candidate = renameTo.trim();
+    stagedIdentifier = candidate === '' || candidate === editor?.identifier ? null : candidate;
+    confirmingRename = false;
   }
 
   function cancel(): void {
@@ -831,6 +843,11 @@
               deleteError = undefined;
               confirmingDelete = true;
             }}
+            onChangeId={() => {
+              renameTo = stagedIdentifier ?? editor.identifier;
+              confirmingRename = true;
+            }}
+            pendingIdentifier={stagedIdentifier ?? undefined}
             retryingModels={catalog.isFetching}
             onRetryModels={() => void catalog.refetch()}
             savedRevision={latestVersion?.revision}
@@ -860,6 +877,20 @@
   error={deleteError}
   onConfirm={confirmDelete}
 />
+
+<ConfirmDialog
+  bind:open={confirmingRename}
+  title="Change saved agent ID"
+  description="This only stages the new ID. Save applies the identifier change and updates its references."
+  confirmLabel="Change ID"
+  closeOnConfirm={false}
+  destructive
+  onConfirm={stageRename}
+>
+  {#snippet options()}
+    <Input id="agent-new-identifier" label="New ID" bind:value={renameTo} />
+  {/snippet}
+</ConfirmDialog>
 
 <!-- Asked before a form that differs from what was saved is left (rows 42o, 42p). -->
 <ConfirmDialog

@@ -151,6 +151,7 @@ export type BureauAgentDefinitionsOperationHost = BureauOwnershipHost & {
       | 'create'
       | 'update'
       | 'addReference'
+      | 'rename'
       | 'delete'
       | 'duplicate'
       | 'try'
@@ -787,6 +788,45 @@ const addReferenceInput = z.object({
   content: z.string().describe('The UTF-8 text of the document, up to 64 KiB.'),
 });
 const addReferenceResultSchema = writeResultSchema.extend({ path: z.string() });
+
+const renameInput = z.object({ id: agentIdentifier, to: agentIdentifier, expectedHash: hash });
+const renameResultSchema = z.object({
+  from: z.string(),
+  to: z.string(),
+  sourceHash: z.string(),
+  phase: z.enum(['prepared', 'target-published', 'cutover']),
+});
+
+/** Changes a saved identifier and every supported durable reference to it. */
+const agentDefinitionsRenameOperation = defineOperation<
+  typeof renameInput,
+  typeof renameResultSchema,
+  BureauAgentDefinitionsOperationHost
+>({
+  name: 'bureau.agents.definitions.rename',
+  authorize: authorizeWorkspaceOperation('bureau.agents.definitions.rename'),
+  mcpExposable: false,
+  summary: 'Change a saved agent identifier',
+  description:
+    'Changes a saved file agent identifier if it still has expectedHash. Schedules, workflow agent references and agent-scoped hooks move with the saved file. Code and plugin agents cannot be changed this way.',
+  destructive: true,
+  tags: ['Agents'],
+  inputSchema: renameInput,
+  outputSchema: renameResultSchema,
+  producibleFaults: ['InvalidParams', 'NotFound', 'StaleRevision', 'Conflict', 'UnsupportedCapability'],
+  access: { kind: 'authenticated' },
+  discoverable: true,
+  transports,
+  unknownKeyPolicy,
+  invoke: async ({ input, host, principal }) => {
+    const definitions = requireWritableAgent(host, principal, input.id);
+    try {
+      return await definitions.agents.rename(input.id, input.to, { expectedHash: input.expectedHash });
+    } catch (error) {
+      return faultOf(error, input.id, input.expectedHash);
+    }
+  },
+});
 
 /** Adds one new UTF-8 text reference document beside an editable saved agent. */
 const agentDefinitionsAddReferenceOperation = defineOperation<
@@ -1481,6 +1521,7 @@ export const bureauAgentDefinitionsOperations = [
   agentDefinitionsCreateOperation,
   agentDefinitionsUpdateOperation,
   agentDefinitionsAddReferenceOperation,
+  agentDefinitionsRenameOperation,
   agentDefinitionsDeleteOperation,
   agentDefinitionsDuplicateOperation,
   agentDefinitionsGetOperation,

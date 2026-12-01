@@ -55,6 +55,19 @@ export interface AgentFileWriterDependencies {
   read(id: string): Promise<DefinitionEntry | undefined>;
   /** Reload the source after a write; resolves once the catalog reflects it, rejects if it cannot. */
   refresh(): Promise<void>;
+  /** Refuses a managed source write while a durable saved-ID cutover owns this identifier. */
+  assertWriteAllowed?(id: string): Promise<void>;
+  /**
+   * Takes the durable admission that fences a managed source CAS from a saved-ID reservation.
+   * External source edits do not use this path and remain ordinary source conflicts.
+   */
+  admitSourceWrite?(id: string): Promise<() => Promise<void>>;
+  /**
+   * Returns the hash of a completed rename's exact source marker when this
+   * create may atomically replace it. Any other existing file remains owned
+   * by its writer and is treated as an ordinary create conflict.
+   */
+  reclaimRetirementMarker?(id: string): Promise<string | undefined>;
   /**
    * Called before a write reaches the source, with the hash the bytes will have and who is saving
    * them (COR-1815), so the version the catalog records for that hash names the saver and not the
@@ -101,6 +114,22 @@ export interface AgentFileWriter {
   delete(
     id: string,
     options: { readonly expectedHash: string; readonly dryRun?: boolean | undefined },
+  ): Promise<AgentFileWriteResult>;
+  /**
+   * Publish the unchanged bytes of `from` at a previously absent `to`, fenced
+   * on `from` and on absence of `to`.  A saved-ID executor calls this only
+   * after its durable intent has hidden `to` from discovery; this primitive
+   * never uses the filesystem rename operation, which overwrites a target.
+   */
+  publishRenameTarget(
+    from: string,
+    to: string,
+    options: { readonly expectedHash: string; readonly savedBy?: string | undefined },
+  ): Promise<AgentFileWriteResult>;
+  /** Retire the old source after every dependent reference has cut over. */
+  retireRenameSource(
+    id: string,
+    options: { readonly expectedHash: string },
   ): Promise<AgentFileWriteResult>;
   /**
    * COR-1873 — copy the plugin agent `id` (`plugin:name`) into the owner's source as `name.md`,
@@ -196,7 +225,10 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
     expectedHash: string | null,
     savedBy: string | undefined,
     confirmed?: () => void,
+    cutoverWrite = false,
   ): Promise<AgentFileWriteResult> {
+    if (!cutoverWrite) await dependencies.assertWriteAllowed?.(id);
+    const releaseAdmission = cutoverWrite ? undefined : await dependencies.admitSourceWrite?.(id);
     // Declared before the source sees the bytes: a watcher that scans the new file in the gap
     // between the write and this call would otherwise record it as an edit made outside the writer.
     const endSave = dependencies.expectSave?.(id, hashAgentFileBytes(bytes), savedBy);
@@ -207,6 +239,7 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
       return { id, hash: written.hash };
     } finally {
       endSave?.();
+      await releaseAdmission?.();
     }
   }
 
@@ -476,6 +509,31 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
           }
           return { id, hash: expectedHash };
         }
+        await dependencies.assertWriteAllowed?.(id);
+        const releaseAdmission = await dependencies.admitSourceWrite?.(id);
+        try {
+          await throughSource(() => source.delete(id, { expectedHash }));
+          await dependencies.refresh();
+          return { id, hash: expectedHash };
+        } finally {
+          await releaseAdmission?.();
+        }
+      });
+    },
+
+    publishRenameTarget(from, to, { expectedHash, savedBy }) {
+      return exclusive(async () => {
+        checkIdentifier(from);
+        checkIdentifier(to);
+        const bytes = await readExisting(from, expectedHash);
+        await checkWritable(to, bytes);
+        return replace(to, bytes, null, savedBy, undefined, true);
+      });
+    },
+
+    retireRenameSource(id, { expectedHash }) {
+      return exclusive(async () => {
+        checkIdentifier(id);
         await throughSource(() => source.delete(id, { expectedHash }));
         await dependencies.refresh();
         return { id, hash: expectedHash };
