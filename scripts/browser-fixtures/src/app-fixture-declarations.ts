@@ -36,6 +36,7 @@ export const appFixtureDeclarations = {
   'setting-row': ['assertion'],
   'shortcut-field': ['assertion'],
   stack: ['assertion'],
+  'stack-rhythm': ['assertion'],
   'terminal-frame': ['assertion'],
   'terminal-output': ['assertion'],
   'zoom-pan-viewer': ['assertion'],

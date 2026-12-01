@@ -164,23 +164,16 @@ test('keeps encoded identifiers distinct from static segments', async ({ page, r
   }
 });
 
-test('leaves a modified Diagnostics link to the browser and navigates a plain click once', async ({
-  page,
-}) => {
+// Which clicks the router leaves to the browser (modifier keys, other buttons, `target`,
+// `download`) is decided by `routerTakesClick` and tested in `packages/velveteen`. Waiting here
+// for the browser's own new tab tested Chromium and Playwright, not this application (COR-2982).
+test('navigates a plain click on the Diagnostics link once', async ({ page }) => {
   const origin = host!.url;
   const alerts = new URL('/health?advanced=alerts', origin).href;
   const diagnostics = new URL('/health/workers?tab=diagnostics', origin).href;
   await page.goto(alerts);
   const link = page.getByRole('link', { name: 'Open Diagnostics' });
   await expect(link).toHaveAttribute('href', '/health/workers?tab=diagnostics');
-
-  const [modified] = await Promise.all([
-    page.context().waitForEvent('page'),
-    link.click({ modifiers: ['ControlOrMeta'] }),
-  ]);
-  await expect(modified).toHaveURL(diagnostics);
-  await expect(page).toHaveURL(alerts);
-  await modified.close();
 
   const dataRequests: string[] = [];
   page.on('request', (entry) => {
@@ -192,12 +185,11 @@ test('leaves a modified Diagnostics link to the browser and navigates a plain cl
   expect(dataRequests).toEqual([diagnostics]);
 });
 
-test('leaves modified, downloaded, external and consumed links with their existing owner', async ({
+test('leaves downloaded, external and consumed links with their existing owner', async ({
   page,
 }) => {
   const origin = host!.url;
   const startingAddress = new URL('/settings/mcp', origin).href;
-  const generalAddress = new URL('/settings', origin).href;
   await page.goto(startingAddress);
   await expect(page.getByRole('heading', { name: 'Endpoint address' })).toBeVisible();
 
@@ -206,27 +198,10 @@ test('leaves modified, downloaded, external and consumed links with their existi
     if (entry.headers()['accept']?.includes('application/x-velveteen-data'))
       dataRequests.push(entry.url());
   });
-  const general = page
-    .getByRole('navigation', { name: 'Settings sections' })
-    .getByRole('link', { name: 'General', exact: true });
-  const [modified] = await Promise.all([
-    page.context().waitForEvent('page'),
-    general.click({ modifiers: ['ControlOrMeta'] }),
-  ]);
-  await expect(modified).toHaveURL(generalAddress);
-  await modified.close();
-  const [middle] = await Promise.all([
-    page.context().waitForEvent('page'),
-    general.click({ button: 'middle' }),
-  ]);
-  await expect(middle).toHaveURL(generalAddress);
-  await middle.close();
-
   await page.evaluate(() => {
     const harness = document.createElement('section');
     document.querySelector('main')!.prepend(harness);
     for (const [label, href] of [
-      ['Explicit new window', '/settings'],
       ['Download document', '/settings'],
       ['Already consumed', '/settings'],
       ['Jump to fragment', '#parity-fragment'],
@@ -234,7 +209,6 @@ test('leaves modified, downloaded, external and consumed links with their existi
       const anchor = document.createElement('a');
       anchor.href = href!;
       anchor.textContent = label!;
-      if (label === 'Explicit new window') anchor.target = '_blank';
       if (label === 'Download document') anchor.download = 'settings.html';
       if (label === 'Already consumed')
         anchor.addEventListener('click', (event) => event.preventDefault());
@@ -245,12 +219,6 @@ test('leaves modified, downloaded, external and consumed links with their existi
     target.textContent = 'Fragment target';
     harness.append(target);
   });
-  const [windowPage] = await Promise.all([
-    page.context().waitForEvent('page'),
-    page.getByRole('link', { name: 'Explicit new window' }).click(),
-  ]);
-  await expect(windowPage).toHaveURL(generalAddress);
-  await windowPage.close();
   const [download] = await Promise.all([
     page.waitForEvent('download'),
     page.getByRole('link', { name: 'Download document' }).click(),
