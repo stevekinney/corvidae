@@ -22,6 +22,13 @@ export interface AgentIdRenameRecord {
   readonly from: string;
   readonly to: string;
   readonly sourceHash: string;
+  /** The immutable edited target reserved with this identifier change. */
+  readonly target?: {
+    readonly hash: string;
+    readonly inputHash: string;
+    readonly text: string;
+    readonly referenceDocuments: readonly { readonly path: string; readonly text: string }[];
+  };
   readonly phase: AgentIdRenamePhase;
 }
 
@@ -43,6 +50,14 @@ const recordSchema = z.object({
   from: z.string().min(1),
   to: z.string().min(1),
   sourceHash: z.string().regex(/^[0-9a-f]{64}$/u),
+  target: z
+    .object({
+      hash: z.string().regex(/^[0-9a-f]{64}$/u),
+      inputHash: z.string().regex(/^[0-9a-f]{64}$/u),
+      text: z.string(),
+      referenceDocuments: z.array(z.object({ path: z.string(), text: z.string() })),
+    })
+    .optional(),
   phase: z.enum(agentIdRenamePhases),
 });
 
@@ -116,7 +131,12 @@ export function createAgentIdRenameStore(store: ConditionalTextValueStore): Agen
     return JSON.stringify(record);
   }
   function sameIntent(left: AgentIdRenameRecord, right: AgentIdRenameRecord): boolean {
-    return left.from === right.from && left.to === right.to && left.sourceHash === right.sourceHash;
+    return (
+      left.from === right.from &&
+      left.to === right.to &&
+      left.sourceHash === right.sourceHash &&
+      JSON.stringify(left.target) === JSON.stringify(right.target)
+    );
   }
   function serializedScheduleWrite(write: AgentIdRenameScheduleWrite): string {
     return JSON.stringify(write);

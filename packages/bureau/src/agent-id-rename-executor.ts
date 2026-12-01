@@ -27,7 +27,12 @@ export interface AgentIdRenameExecutor {
    * returns its receipt before reading mutable stores.  A conflicting active
    * request is refused by the rename store.
    */
-  rename(from: string, to: string, expectedHash: string): Promise<AgentIdRenameRecord>;
+  rename(
+    from: string,
+    to: string,
+    expectedHash: string,
+    target?: AgentIdRenameRecord['target'],
+  ): Promise<AgentIdRenameRecord>;
 }
 
 export function createAgentIdRenameExecutor(
@@ -35,10 +40,13 @@ export function createAgentIdRenameExecutor(
   adapter: AgentIdRenameAdapter,
 ): AgentIdRenameExecutor {
   return {
-    async rename(from, to, expectedHash) {
+    async rename(from, to, expectedHash, target) {
       const completed = await store.completed(from, to);
       if (completed !== undefined) {
-        if (completed.sourceHash !== expectedHash)
+        if (
+          completed.sourceHash !== expectedHash ||
+          JSON.stringify(completed.target) !== JSON.stringify(target)
+        )
           throw new Error(
             `The completed identifier change from "${from}" has another source hash.`,
           );
@@ -46,7 +54,12 @@ export function createAgentIdRenameExecutor(
       }
 
       await adapter.capture(from, expectedHash);
-      let record = await store.reserve({ from, to, sourceHash: expectedHash });
+      let record = await store.reserve({
+        from,
+        to,
+        sourceHash: expectedHash,
+        ...(target === undefined ? {} : { target }),
+      });
       if (record.phase === 'prepared') {
         await adapter.publishTarget(record);
         record = await store.advance(record, 'target-published');
