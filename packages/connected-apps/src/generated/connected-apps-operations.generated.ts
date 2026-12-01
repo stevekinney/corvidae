@@ -11,6 +11,7 @@ export type ConnectedAppsOperationTypes = {
         readonly clientId: string;
         readonly clientName: string;
         readonly grantId: string;
+        readonly lastUsedAt?: string | null;
         readonly permissions: ReadonlyArray<{
           readonly available: boolean;
           readonly description: string;
