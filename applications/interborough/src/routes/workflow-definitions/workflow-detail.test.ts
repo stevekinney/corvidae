@@ -9,9 +9,9 @@ import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/sv
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 
+import { SHOWCASE_RELEASE_NOTES_FILE } from '../../../fixtures/showcase-content.ts';
 import { VIEW_COPY } from '../../app/copy/view-pages.ts';
 import { WORKFLOW_COPY } from '../../app/copy/workflows.ts';
-import { SHOWCASE_RELEASE_NOTES_FILE } from '../../../fixtures/showcase-content.ts';
 import { STUB_REMOTE_WORKFLOW_DIRECTORY, StubFault } from '../../lib/bureau-stub.test-support.ts';
 import { router } from '../../lib/router.svelte.ts';
 import { AUTHORIZATION_SCOPES } from '../../lib/scopes.svelte.ts';
@@ -416,11 +416,9 @@ describe('the Release notes workflow', () => {
     for (const schema of [input, output]) {
       expect(schema.getAttribute('data-cinder-layout')).toBe('table');
       expect(schema.getAttribute('data-cinder-raw')).toBe('none');
-      expect([...schema.querySelectorAll('[role="columnheader"]')].map((cell) => cell.textContent)).toEqual([
-        'Field',
-        'Type',
-        'Description',
-      ]);
+      expect([...schema.querySelectorAll('[role="columnheader"]')].map((cell) => cell.textContent)).toEqual(
+        ['Field', 'Type', 'Description'],
+      );
     }
 
     const inputRows = [...input.querySelectorAll<HTMLElement>('[role="row"]')].slice(1);
@@ -428,10 +426,12 @@ describe('the Release notes workflow', () => {
       expect.stringContaining('Branch'),
       expect.stringContaining('Since'),
     ]);
-    expect(inputRows[0]?.textContent).toContain('text');
+    expect(inputRows.map((row) => row.querySelector('.cinder-schema-view__kind')?.textContent)).toEqual([
+      'text',
+      'date',
+    ]);
     expect(inputRows[0]?.textContent).toContain('The branch to release from.');
     expect(inputRows[0]?.querySelector('[role="img"][aria-label="Required"]')).not.toBeNull();
-    expect(inputRows[1]?.textContent).toContain('date');
     expect(inputRows[1]?.textContent).toContain(
       'Only include changes merged after this date. Leave empty to start from the last release.',
     );
@@ -440,7 +440,7 @@ describe('the Release notes workflow', () => {
     const outputRows = [...output.querySelectorAll<HTMLElement>('[role="row"]')].slice(1);
     expect(outputRows).toHaveLength(1);
     expect(outputRows[0]?.textContent).toContain('Notes');
-    expect(outputRows[0]?.textContent).toContain('text');
+    expect(outputRows[0]?.querySelector('.cinder-schema-view__kind')?.textContent).toBe('text');
     expect(outputRows[0]?.textContent).toContain('The approved release notes.');
     expect(outputRows[0]?.querySelector('[role="img"][aria-label="Required"]')).not.toBeNull();
 
