@@ -278,7 +278,9 @@ describe('the Add tools picker', () => {
     await waitFor(() => expect(document.querySelectorAll('[data-skill]').length).toBe(2));
     const skills = document.querySelector<HTMLElement>('[data-group="skills"]');
     for (const skill of SKILLS) {
-      const row = skills?.querySelector<HTMLElement>(`[data-skill="${skill.source.id}/${skill.name}"]`);
+      const row = skills?.querySelector<HTMLElement>(
+        `[data-skill="${skill.source.id}/${skill.name}"]`,
+      );
       expect(row?.textContent).toContain(
         skill.name === 'release-notes' ? 'Release notes' : 'Writing style',
       );
