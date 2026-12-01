@@ -202,7 +202,7 @@ describe('the browser suites workflow', () => {
 
 // COR-2966: `better-sqlite3` compiles with node-gyp when its prebuilt binary can't be fetched, and
 // the Playwright image has no `make`, `g++` or `python3`, so a missed download failed `bun install`.
-describe('every Playwright container job', () => {
+describe('Playwright native build prerequisites', () => {
   const workflowDirectory = resolve(REPOSITORY_ROOT, '.github/workflows');
   const jobs = readdirSync(workflowDirectory)
     .filter((file) => file.endsWith('.yml'))
@@ -221,10 +221,18 @@ describe('every Playwright container job', () => {
     expect(jobs.length).toBeGreaterThan(0);
   });
 
-  test.each(jobs.map(({ name, text }) => [name, text] as const))(
-    'installs the native build tools before its first bun install (%s)',
-    (_name, text) => {
-      const install = text.search(/bun install/u);
+  const dockerfile = readFileSync(
+    resolve(REPOSITORY_ROOT, 'scripts/browser-fixtures/Dockerfile'),
+    'utf8',
+  );
+  const containers = [
+    ...jobs.map(({ name, text }) => [name, text, 'bun install'] as const),
+    ['fixture renderer Dockerfile', dockerfile, 'ENTRYPOINT'] as const,
+  ];
+  test.each(containers)(
+    'installs the native build tools before dependencies can be installed (%s)',
+    (_name, text, boundary) => {
+      const install = text.indexOf(boundary);
       expect(install).toBeGreaterThan(-1);
       // Every package an `apt-get install` names before that point, however the steps split it.
       const installed = new Set(
