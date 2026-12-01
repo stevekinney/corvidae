@@ -18,6 +18,7 @@ import { VIEW_COPY } from '../../src/app/copy/view-pages.ts';
 import { WORKFLOW_COPY } from '../../src/app/copy/workflows.ts';
 import { describeCadence } from '../../src/routes/schedules/cadence.ts';
 import { bureau } from './agent-support.ts';
+import { assertedWidths } from './asserted-widths.ts';
 import { connectProvider } from './chat-states-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_BUREAU_URL } from './e2e-constants.ts';
@@ -40,7 +41,7 @@ import {
   workflowRunStatus,
 } from './workflow-support.ts';
 
-const WIDTHS = [375, 1280] as const;
+const WIDTHS = assertedWidths([375, 1280] as const);
 /**
  * The widths a workflow is written at. Below 640 pixels the builder is read-only (board
  * ResponsiveAndDark, row 05n), so `workflow-builder.spec.ts` checks the phone width says so.

@@ -6,6 +6,7 @@ import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
 import { readSampleWorldRecords } from '../../fixtures/sample-world-records.ts';
 import { TASK_COPY } from '../../src/app/copy/tasks.ts';
 import { WORKFLOW_COPY } from '../../src/app/copy/workflows.ts';
+import { assertedWidths } from './asserted-widths.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
@@ -26,7 +27,7 @@ import {
 test.use({ baseURL: E2E_SHOWCASE_URL, timezoneId: SAMPLE_TIME_ZONE });
 
 const SOURCE = 'workflow-detail-states.spec.ts';
-const WIDTHS = [1280, 375] as const;
+const WIDTHS = assertedWidths([1280, 375] as const);
 const MENU = WORKFLOW_COPY.page.menu;
 const DELETE = WORKFLOW_COPY.deleteDialog;
 

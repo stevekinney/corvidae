@@ -9,6 +9,7 @@ import type { Page } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { UPLOAD_CHUNK_BYTES } from '../../src/lib/bureau-assets.ts';
+import { assertedViewports } from './asserted-widths.ts';
 import { conversation } from './chat-support.ts';
 import { ECHO_NOTHING_REPLY, IMAGE_ECHO_AGENT_NAME } from './echo-agent.ts';
 import { expect, test } from './fixtures.ts';
@@ -21,10 +22,10 @@ const PIXEL = Buffer.from(
 
 const CONTENT_ROUTE = /\/bureau\/assets\/[^/]+\/content$/;
 
-const VIEWPORTS = [
+const VIEWPORTS = assertedViewports([
   { width: 375, height: 812 },
   { width: 1280, height: 800 },
-] as const;
+] as const);
 
 /** Whether the image at `selector` has loaded and decoded. */
 async function decoded(page: Page, selector: string): Promise<number> {

@@ -20,6 +20,7 @@ import {
   SAMPLE_NOW_MILLISECONDS,
   SAMPLE_TIME_ZONE,
 } from '../../fixtures/sample-now.ts';
+import { assertedWidths } from './asserted-widths.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, goOffline, loggedFailedResponse, pressRecorder, test } from './fixtures.ts';
@@ -28,7 +29,7 @@ test.describe('/hooks: the hooks list states', () => {
   test.use({ baseURL: E2E_SHOWCASE_URL, timezoneId: SAMPLE_TIME_ZONE });
 
   const SOURCE = 'hooks-states.spec.ts';
-  const WIDTHS = [1280, 375] as const;
+  const WIDTHS = assertedWidths([1280, 375] as const);
   const BUREAU_CALLS = '**/jsonrpc';
   const BUREAU_LOGGED = /\/jsonrpc/;
   const HOOK_AGENT = 'tool-runner';

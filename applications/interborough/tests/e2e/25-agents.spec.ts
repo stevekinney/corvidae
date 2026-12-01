@@ -8,11 +8,12 @@ import type { Page } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { VIEW_COPY } from '../../src/app/copy/view-pages.ts';
+import { assertedWidths } from './asserted-widths.ts';
 import { newThreadId, runToEnd } from './chat-support.ts';
 import { expect, test } from './fixtures.ts';
 import { TEXT_ECHO_AGENT_NAME } from './text-echo-agent.ts';
 
-const WIDTHS = [375, 1280] as const;
+const WIDTHS = assertedWidths([375, 1280] as const);
 
 const row = (page: Page, agent: string) => page.locator(`[data-agent="${agent}"]`);
 const chatCount = (page: Page, agent: string) => row(page, agent).getByTestId('agent-chat-count');
