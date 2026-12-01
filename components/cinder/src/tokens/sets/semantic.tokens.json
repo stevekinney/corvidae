@@ -1342,6 +1342,24 @@
       }
     }
   },
+  "shell": {
+    "$type": "dimension",
+    "header-height": {
+      "$value": {
+        "value": 52,
+        "unit": "px"
+      },
+      "$description": "Minimum height of a shell’s header row, shared by the top bar and the sidebar’s brand row.",
+      "$extensions": {
+        "com.lostgradient.cinder": {
+          "cssProperty": "--cinder-shell-header-height",
+          "public": true,
+          "category": "size",
+          "cssRecipe": null
+        }
+      }
+    }
+  },
   "density": {
     "$type": "dimension",
     "$description": "Intent layer for density: how tall a list row is and how much padding a row or a card takes. The values here are the default density. A `data-density=\"compact\"` or `data-density=\"comfortable\"` ancestor remaps them (foundation.css), so one page declares its density once and every row and card inside it follows.",
