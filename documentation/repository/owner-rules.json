@@ -55,7 +55,7 @@
     },
     {
       "id": "one-empty-state-layout",
-      "rule": "Every empty state is Cinder's EmptyState. One inside content sits on the content's leading edge; only placement=\"page\", for a whole route or a dialog, centres. There is no layout, size or align variant.",
+      "rule": "Every empty state is Cinder's EmptyState. One inside content sits on the content's leading edge; only placement=\"page\", normally for a whole route or a dialog, centres. The approved filtered Goals and Health Storage states also use page placement to centre their message and recovery action. There is no layout, size or align variant.",
       "date": "2026-11-25",
       "source": "Owner decision 2026-11-25, Temporal UI empty-state review: start in content, centred on a full page",
       "guard": {
