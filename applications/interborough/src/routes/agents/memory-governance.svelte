@@ -22,7 +22,7 @@
    */
   import { Alert, Button, Input, Modal, Textarea } from '@lostgradient/cinder';
   import { createMutation, useQueryClient } from '@tanstack/svelte-query';
-  import { tick } from 'svelte';
+  import { onDestroy, tick } from 'svelte';
   import type { SvelteMap } from 'svelte/reactivity';
 
   import { MEMORY_COPY } from '../../app/copy/memory.ts';
@@ -37,7 +37,7 @@
     type MemoryFault,
   } from '../../lib/memory-client.ts';
   import { memoryListingsFilter, queryKeys } from '../../lib/query.ts';
-  import { hasToastHost, showToast } from '../../app/toast-host.svelte';
+  import { dismissToast, hasToastHost, showToast } from '../../app/toast-host.svelte';
   import { downloadJson } from '../workflows/detail/export-events.ts';
   import { excerpt, refusalWords } from './memory-presentation.ts';
 
@@ -53,6 +53,8 @@
     releasing?: string | undefined;
     /** What refused the last release, and for which memory, until the next release is started. */
     releaseFault?: { readonly id: string; readonly fault: MemoryFault } | undefined;
+    /** A disabled plugin permits export but holds every mutation. */
+    readOnly?: boolean;
     /** Called once a memory is quarantined, so the page can close its details. */
     onQuarantined: (id: string) => void;
     /** Called once a memory is released, so the page can close its details: it left the list it was in. */
@@ -68,6 +70,7 @@
     exporting = $bindable(false),
     releasing = $bindable(undefined),
     releaseFault = $bindable(undefined),
+    readOnly = false,
     onQuarantined,
     onReleased,
     onSeeQuarantined,
@@ -206,8 +209,15 @@
     onError: failed,
   }));
 
+  let exportFailureToast: string | undefined;
+  let mounted = true;
+  onDestroy(() => {
+    mounted = false;
+    if (exportFailureToast !== undefined) dismissToast(exportFailureToast);
+  });
+
   const exportation = createMutation(() => ({
-    mutationFn: () => exportMemories(agentId),
+    mutationFn: (requestedAgentId: string) => exportMemories(requestedAgentId),
     onSuccess: (result) => {
       downloadJson(result.memories, result.fileName);
       if (toasts) {
@@ -216,7 +226,22 @@
         });
       }
     },
-    onError: failed,
+    onError: (error, requestedAgentId) => {
+      if (!mounted || requestedAgentId !== agentId) return;
+      if (!toasts) {
+        failed(error);
+        return;
+      }
+      exportFailureToast = showToast(words.export.failed, {
+        variant: 'danger',
+        action: {
+          label: words.export.retry,
+          onAction: () => {
+            if (agentId === requestedAgentId) exportAll();
+          },
+        },
+      });
+    },
   }));
 
   /** Whether a change is being saved, read from the mutations themselves so a second press in the same tick is refused too. */
@@ -234,7 +259,7 @@
 
   /** Opens the question of who to share `memory` with. */
   export function askToShare(memory: Pick<Memory, 'id' | 'content'>): void {
-    if (busy()) return;
+    if (readOnly || busy()) return;
     sharing = memory;
     grantee = '';
     notice = undefined;
@@ -243,14 +268,14 @@
 
   /** Places the legal hold on the memory `id`, or lifts it. */
   export function changeHold(id: string, change: 'place' | 'release'): void {
-    if (busy()) return;
+    if (readOnly || busy()) return;
     notice = undefined;
     hold.mutate({ id, change });
   }
 
   /** Opens the question of whether, and why, to quarantine `memory`. */
   export function askToQuarantine(memory: Pick<Memory, 'id' | 'content'>): void {
-    if (busy()) return;
+    if (readOnly || busy()) return;
     quarantining = memory;
     reason = '';
     notice = undefined;
@@ -272,7 +297,7 @@
    * (`releaseFault`).
    */
   export function releaseMemory(memory: Pick<Memory, 'id' | 'content'>): void {
-    if (busy()) return;
+    if (readOnly || busy()) return;
     notice = undefined;
     release.mutate({ id: memory.id, content: memory.content });
   }
@@ -280,19 +305,24 @@
   /** Exports every memory of the agent to a file. */
   export function exportAll(): void {
     if (busy()) return;
+    if (exportFailureToast !== undefined) {
+      dismissToast(exportFailureToast);
+      exportFailureToast = undefined;
+    }
     notice = undefined;
-    exportation.mutate();
+    exportation.mutate(agentId);
   }
 
   function submitShare(change: 'granted' | 'revoked'): void {
-    if (sharing === undefined || share.isPending || grantee.trim() === '') return;
+    if (readOnly || sharing === undefined || share.isPending || grantee.trim() === '') return;
     notice = undefined;
     share.mutate({ id: sharing.id, owner: grantee.trim(), change });
   }
 
   function confirmQuarantine(event: SubmitEvent): void {
     event.preventDefault();
-    if (quarantining === undefined || quarantine.isPending || reason.trim() === '') return;
+    if (readOnly || quarantining === undefined || quarantine.isPending || reason.trim() === '')
+      return;
     notice = undefined;
     quarantine.mutate({
       id: quarantining.id,

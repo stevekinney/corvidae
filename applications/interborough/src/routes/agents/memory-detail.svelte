@@ -55,6 +55,8 @@
     governancePending: boolean;
     /** Whether this host has another workspace owner with whom a memory can be shared. */
     sharingAvailable: boolean;
+    /** A disabled plugin leaves memories readable, with mutations held until it is enabled. */
+    readOnly?: boolean;
     /** Opens another memory of the agent, such as the one this corrects. */
     onOpen: (id: string) => void;
     onForget: (memory: Memory) => void;
@@ -81,6 +83,7 @@
     forgetPending,
     governancePending,
     sharingAvailable,
+    readOnly = false,
     onOpen,
     onForget,
     onCorrected,
@@ -145,9 +148,14 @@
     editing = false;
   }
 
+  // An already open correction becomes read-only as soon as the agent's plugin is disabled.
+  $effect(() => {
+    if (readOnly) editing = false;
+  });
+
   function submitCorrection(event: SubmitEvent): void {
     event.preventDefault();
-    if (draft.trim() === '' || correct.isPending) return;
+    if (readOnly || draft.trim() === '' || correct.isPending) return;
     failure = undefined;
     correct.mutate({ id, content: draft });
   }
@@ -240,7 +248,11 @@
           aria-label={MEMORY_COPY.correct.iconLabel}
           aria-pressed={editing}
           disabled={editing}
-          onclick={() => startCorrecting(memory)}
+          aria-disabled={readOnly ? 'true' : undefined}
+          aria-describedby={readOnly ? 'agent-memory-unavailable-reason' : undefined}
+          onclick={() => {
+            if (!readOnly) startCorrecting(memory);
+          }}
         >
           <Pencil aria-hidden="true" size={16} />
         </Button>
@@ -252,7 +264,11 @@
           title={MEMORY_COPY.forget.iconLabel}
           aria-label={MEMORY_COPY.forget.iconLabel}
           disabled={forgetPending}
-          onclick={() => onForget(memory)}
+          aria-disabled={readOnly ? 'true' : undefined}
+          aria-describedby={readOnly ? 'agent-memory-unavailable-reason' : undefined}
+          onclick={() => {
+            if (!readOnly) onForget(memory);
+          }}
         >
           <Trash2 aria-hidden="true" size={16} />
         </Button>
@@ -312,7 +328,11 @@
               variant="secondary"
               size="sm"
               disabled={governancePending}
-              onclick={() => onShare(memory)}
+              aria-disabled={readOnly ? 'true' : undefined}
+              aria-describedby={readOnly ? 'agent-memory-unavailable-reason' : undefined}
+              onclick={() => {
+                if (!readOnly) onShare(memory);
+              }}
               label={MEMORY_COPY.govern.share.action}
             />
           {/if}
@@ -321,7 +341,11 @@
             variant="secondary"
             size="sm"
             disabled={governancePending}
-            onclick={() => onHold(memory.id, hold === 'held' ? 'release' : 'place')}
+            aria-disabled={readOnly ? 'true' : undefined}
+            aria-describedby={readOnly ? 'agent-memory-unavailable-reason' : undefined}
+            onclick={() => {
+              if (!readOnly) onHold(memory.id, hold === 'held' ? 'release' : 'place');
+            }}
             >{hold === 'held'
               ? MEMORY_COPY.govern.hold.release
               : MEMORY_COPY.govern.hold.place}</Button
@@ -331,7 +355,11 @@
             variant="danger"
             size="sm"
             disabled={governancePending}
-            onclick={() => onQuarantine(memory)}
+            aria-disabled={readOnly ? 'true' : undefined}
+            aria-describedby={readOnly ? 'agent-memory-unavailable-reason' : undefined}
+            onclick={() => {
+              if (!readOnly) onQuarantine(memory);
+            }}
             label={MEMORY_COPY.govern.quarantine.action}
           />
         </div>

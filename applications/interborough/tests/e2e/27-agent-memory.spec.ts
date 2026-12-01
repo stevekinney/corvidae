@@ -11,19 +11,22 @@
  * case that sends a unique label stores a memory that is its own, whatever the seeded agents' fixed
  * replies have stored in the same run.
  */
-import type { Page } from '@playwright/test';
-
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import type { Page } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
+
 import { SAMPLE_NOW, SAMPLE_NOW_MILLISECONDS } from '../../fixtures/sample-now.ts';
 import { AGENT_PAGE_COPY } from '../../src/app/copy/agents.ts';
 import { MEMORY_COPY } from '../../src/app/copy/memory.ts';
 import { VIEW_COPY } from '../../src/app/copy/view-pages.ts';
 import { assertedWidths } from './asserted-widths.ts';
+import { isBureauCall } from './bureau-answer-support.ts';
 import { newThreadId, runToEnd } from './chat-support.ts';
 import {
   captureForDesignReviewWithPhone,
   captureOpenMenuForDesignReview,
 } from './design-review-capture.ts';
+import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
 import { readBoxes } from './read-boxes.ts';
 import { TEXT_ECHO_AGENT_NAME, TEXT_ECHO_SOLO_AGENT_NAME } from './text-echo-agent.ts';
@@ -190,6 +193,139 @@ test.describe('the memory page /agents/:agent/memory', () => {
       release();
       await page.clock.resume().catch(() => undefined);
     }
+  });
+
+  test('keeps a disabled plugin memory readable while holding every write (COR-2023 46h 46i)', async ({
+    page,
+  }) => {
+    await resizeAndSettle(page, { width: 1280, height: 900 });
+    await page.goto(
+      `${E2E_SHOWCASE_URL}/agents/${encodeURIComponent('demo:release-helper')}/memory`,
+    );
+
+    const notice = page.getByTestId('agent-memory-unavailable');
+    await expect(notice).toContainText("Release helper isn't available");
+    await expect(notice).toContainText('Memories stay readable and exportable');
+    const memory = 'Release notes go out on Fridays.';
+    await expect(rowOf(page, memory)).toBeVisible();
+    await openDetails(page, memory);
+    await expect(
+      detailOf(page)
+        .locator('dt', { hasText: MEMORY_COPY.detail.fields.writtenBy })
+        .locator('xpath=following-sibling::dd[1]'),
+    ).toHaveText(MEMORY_COPY.writer.person.detail);
+    await expect(
+      detailOf(page)
+        .locator('dt', { hasText: MEMORY_COPY.detail.fields.history })
+        .locator('xpath=following-sibling::dd[1]'),
+    ).toHaveText(MEMORY_COPY.detail.history.none);
+
+    const add = page.getByRole('button', { name: MEMORY_COPY.add.action });
+    await expect(add).toHaveAttribute('aria-disabled', 'true');
+    await expect(add).toHaveAccessibleDescription(/adding.*wait until Demo is enabled/i);
+    await add.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('dialog', { name: MEMORY_COPY.add.dialog.title })).toHaveCount(0);
+
+    const detail = detailOf(page);
+    for (const name of [MEMORY_COPY.correct.iconLabel, MEMORY_COPY.forget.iconLabel]) {
+      const action = detail.getByRole('button', { name });
+      await expect(action).toHaveAttribute('aria-disabled', 'true');
+      await expect(action).toHaveAccessibleDescription(/adding.*wait until Demo is enabled/i);
+      await action.focus();
+      await page.keyboard.press('Enter');
+    }
+    await expect(detail.getByRole('textbox', { name: MEMORY_COPY.correct.edit.label })).toHaveCount(
+      0,
+    );
+    await expect(rowOf(page, memory)).toBeVisible();
+
+    const memoryHeading = page.getByRole('heading', {
+      level: 2,
+      name: MEMORY_COPY.heading.title('Release helper'),
+    });
+    await expect(memoryHeading).toBeVisible();
+    const noticeMeasure = notice.locator('xpath=..');
+    await expect(noticeMeasure).toHaveAttribute('data-cinder-max-width', 'prose');
+    await expect(noticeMeasure).not.toHaveAttribute('data-cinder-centered', '');
+    await expect(noticeMeasure).not.toHaveAttribute('data-cinder-padded', '');
+    const { notice: desktopNotice, heading: desktopHeading } = await readBoxes(page, {
+      notice,
+      heading: memoryHeading,
+    });
+    // Prose is 65ch: at desktop the note stays a readable column rather than filling Memory's pane.
+    expect(desktopNotice.width).toBeLessThanOrEqual(800);
+    expect(desktopNotice.x).toBe(desktopHeading.x);
+    await resizeAndSettle(page, { width: 320, height: 640 });
+    const { notice: phoneNotice, heading: phoneHeading } = await readBoxes(page, {
+      notice,
+      heading: memoryHeading,
+    });
+    expect(phoneNotice.x).toBe(phoneHeading.x);
+    expect(phoneNotice.x + phoneNotice.width).toBeLessThanOrEqual(320);
+    await resizeAndSettle(page, { width: 1280, height: 900 });
+    // Keep the design witness even if the measured relationship below regresses.
+    await captureForDesignReviewWithPhone(page, {
+      route: '/agents/:agent/memory',
+      state: 'disabled plugin memory',
+      source: '27-agent-memory.spec.ts',
+    });
+    const {
+      notice: noticeBox,
+      heading: headingBox,
+      add: addBox,
+    } = await readBoxes(page, {
+      notice,
+      heading: memoryHeading,
+      add,
+    });
+    // The layout itself separates blocks with space-4 (16px). The Cinder button's touch target
+    // reaches about 3px into that space, so its painted boundary must still leave a 12px gap.
+    expect(
+      Math.min(headingBox.y, addBox.y) - (noticeBox.y + noticeBox.height),
+    ).toBeGreaterThanOrEqual(12);
+
+    let refuseExport = true;
+    await page.route(isBureauCall, async (route) => {
+      const request = route.request().postDataJSON() as {
+        id?: string | number;
+        method?: string;
+      } | null;
+      if (request?.method !== 'bureau.memory.export' || !refuseExport) {
+        await route.fallback();
+        return;
+      }
+      refuseExport = false;
+      await route.fulfill({
+        json: {
+          jsonrpc: '2.0',
+          id: request.id,
+          error: {
+            code: -32000,
+            message: 'Export temporarily unavailable',
+            data: { httpStatus: 503, weftCode: 'EngineFailure' },
+          },
+        },
+      });
+    });
+    await page.getByRole('button', { name: MEMORY_COPY.govern.export.action, exact: true }).click();
+    const failure = page.getByRole('group', { name: 'Notification' }).filter({
+      hasText: MEMORY_COPY.govern.export.failed,
+    });
+    await expect(failure).toBeVisible();
+    await expect(failure).toHaveAttribute('data-cinder-variant', 'danger');
+    await captureForDesignReviewWithPhone(page, {
+      route: '/agents/:agent/memory',
+      state: 'memory export failed',
+      source: '27-agent-memory.spec.ts',
+    });
+    const download = page.waitForEvent('download');
+    await failure.getByRole('button', { name: MEMORY_COPY.govern.export.retry }).click();
+    const saved = await download;
+    const exported = JSON.parse(await readFile(await saved.path(), 'utf8')) as Array<{
+      readonly content: string;
+    }>;
+    expect(exported).toContainEqual(expect.objectContaining({ content: memory }));
   });
 
   test('lists a memory a chat stored, searches it, and shows where it came from', async ({

@@ -374,6 +374,7 @@ const FIXTURE_TESTS = 'scripts/browser-fixtures/tests/';
 const E2E_DIRECTORY = 'applications/interborough/tests/e2e/';
 const INTERBOROUGH_ROUTES = 'applications/interborough/src/routes/';
 const ROUTES_FILE = 'applications/interborough/src/app/routes.ts';
+const VIEWS_FILE = 'applications/interborough/src/app/views.ts';
 const FIXTURE_SPEC_PATH = /^scripts\/browser-fixtures\/tests\/[\w.-]+\.playwright\.ts$/;
 const ISOLATED = /\.(?:slow|integration)\.test\.ts$/;
 /**
@@ -520,6 +521,7 @@ function fixtureSpecsFor(names: ReadonlySet<string>, context: EvidenceContext): 
 interface RouteEntry {
   pattern: string;
   directory: string;
+  view: string | undefined;
 }
 
 /** The route table's patterns with the `src/routes` folder each one loads from, when it names one. */
@@ -529,9 +531,118 @@ function routeEntries(source: string): RouteEntry[] {
     const pattern = /^['"`]([^'"`]+)['"`]/.exec(chunk)?.[1];
     if (pattern === undefined) continue;
     const entry = chunk.split(/^\s*\},?$/m)[0] ?? '';
-    entries.push({ pattern, directory: /routes\/([\w-]+)\//.exec(entry)?.[1] ?? '' });
+    entries.push({
+      pattern,
+      directory: /routes\/([\w-]+)\//.exec(entry)?.[1] ?? '',
+      view: /\bview:\s*['"`]([^'"`]+)['"`]/.exec(entry)?.[1],
+    });
   }
   return entries;
+}
+
+function unwrappedExpression(expression: ts.Expression): ts.Expression {
+  if (ts.isAsExpression(expression) || ts.isSatisfiesExpression(expression))
+    return unwrappedExpression(expression.expression);
+  return ts.isParenthesizedExpression(expression)
+    ? unwrappedExpression(expression.expression)
+    : expression;
+}
+
+function objectPropertyName(property: ts.ObjectLiteralElementLike): string | undefined {
+  if (!ts.isPropertyAssignment(property)) return undefined;
+  if (ts.isIdentifier(property.name) || ts.isStringLiteral(property.name))
+    return property.name.text;
+  return undefined;
+}
+
+function viewDefinitions(source: string): Map<string, ts.ObjectLiteralExpression> | undefined {
+  const parsed = ts.createSourceFile(VIEWS_FILE, source, ts.ScriptTarget.Latest, true);
+  const declaration = parsed.statements
+    .filter(ts.isVariableStatement)
+    .flatMap((statement) => statement.declarationList.declarations)
+    .find((candidate) => ts.isIdentifier(candidate.name) && candidate.name.text === 'VIEWS');
+  if (declaration?.initializer === undefined) return undefined;
+  const initializer = unwrappedExpression(declaration.initializer);
+  if (!ts.isObjectLiteralExpression(initializer)) return undefined;
+  const definitions = new Map<string, ts.ObjectLiteralExpression>();
+  for (const property of initializer.properties) {
+    const name = objectPropertyName(property);
+    if (name === undefined || !ts.isPropertyAssignment(property)) return undefined;
+    const definition = unwrappedExpression(property.initializer);
+    if (!ts.isObjectLiteralExpression(definition) || definitions.has(name)) return undefined;
+    definitions.set(name, definition);
+  }
+  return definitions;
+}
+
+function definitionProperties(
+  definition: ts.ObjectLiteralExpression,
+): Map<string, ts.PropertyAssignment> | undefined {
+  const properties = new Map<string, ts.PropertyAssignment>();
+  for (const property of definition.properties) {
+    const name = objectPropertyName(property);
+    if (name === undefined || !ts.isPropertyAssignment(property) || properties.has(name))
+      return undefined;
+    properties.set(name, property);
+  }
+  return properties;
+}
+
+function staticStringArray(property: ts.PropertyAssignment | undefined): string[] | undefined {
+  if (property === undefined) return [];
+  const initializer = unwrappedExpression(property.initializer);
+  if (!ts.isArrayLiteralExpression(initializer)) return undefined;
+  const values: string[] = [];
+  for (const element of initializer.elements) {
+    if (!ts.isStringLiteral(element)) return undefined;
+    values.push(element.text);
+  }
+  return values;
+}
+
+/**
+ * The frame's route-owned loading declaration is the one app configuration change whose visual
+ * reach is mechanically knowable. Every other edit in `views.ts` remains a shared shell change.
+ */
+function changedPageLoadingRoutes(
+  before: string | undefined,
+  after: string | undefined,
+  routes: readonly RouteEntry[],
+): string[] | undefined {
+  if (before === undefined || after === undefined) return undefined;
+  const previous = viewDefinitions(before);
+  const current = viewDefinitions(after);
+  if (previous === undefined || current === undefined || previous.size !== current.size)
+    return undefined;
+
+  let changedView: string | undefined;
+  let changedPatterns: string[] | undefined;
+  for (const [view, previousDefinition] of previous) {
+    const currentDefinition = current.get(view);
+    if (currentDefinition === undefined) return undefined;
+    const previousProperties = definitionProperties(previousDefinition);
+    const currentProperties = definitionProperties(currentDefinition);
+    if (previousProperties === undefined || currentProperties === undefined) return undefined;
+    const propertyNames = new Set([...previousProperties.keys(), ...currentProperties.keys()]);
+    const changed = [...propertyNames].filter((name) => {
+      if (name === 'pageOwnsLoadingOn') return false;
+      return previousProperties.get(name)?.getText() !== currentProperties.get(name)?.getText();
+    });
+    if (changed.length > 0) return undefined;
+    const previousLoading = staticStringArray(previousProperties.get('pageOwnsLoadingOn'));
+    const currentLoading = staticStringArray(currentProperties.get('pageOwnsLoadingOn'));
+    if (previousLoading === undefined || currentLoading === undefined) return undefined;
+    if (previousLoading.join('\0') === currentLoading.join('\0')) continue;
+    if (changedView !== undefined) return undefined;
+    changedView = view;
+    changedPatterns = [...new Set([...previousLoading, ...currentLoading])];
+  }
+  if (changedView === undefined || changedPatterns === undefined || changedPatterns.length === 0)
+    return undefined;
+  const registered = new Set(
+    routes.filter((route) => route.view === changedView).map((route) => route.pattern),
+  );
+  return changedPatterns.every((pattern) => registered.has(pattern)) ? changedPatterns : undefined;
 }
 
 function namedRouteLoaderPaths(source: string): Set<string> {
@@ -796,11 +907,19 @@ export function computeVisualEvidencePlan(
   const routesSource = context.read(ROUTES_FILE) ?? '';
   const entries = routeEntries(routesSource);
   const namedLoaders = namedRouteLoaderPaths(routesSource);
+  const viewLoadingRoutes = changed.includes(VIEWS_FILE)
+    ? changedPageLoadingRoutes(
+        context.readPrevious?.(VIEWS_FILE),
+        context.read(VIEWS_FILE),
+        entries,
+      )
+    : undefined;
   const copyDirectories = new Map<string, string>();
   const sharedShell = changed.some((path) => {
     if (path === 'applications/interborough/src/styles/app.css') return true;
     if (!path.startsWith('applications/interborough/src/app/') || TEST_FILE.test(path))
       return false;
+    if (path === VIEWS_FILE && viewLoadingRoutes !== undefined) return false;
     const copy = /^applications\/interborough\/src\/app\/copy\/([\w-]+)\.ts$/.exec(path)?.[1];
     if (copy === undefined) return true;
 
@@ -839,6 +958,15 @@ export function computeVisualEvidencePlan(
   for (const path of changed) {
     if (!path.startsWith('applications/interborough/src/') || TEST_FILE.test(path)) continue;
     if (namedLoaders.has(path)) reviewPaths.add(path);
+    if (path === VIEWS_FILE && viewLoadingRoutes !== undefined) {
+      reviewPaths.add(path);
+      for (const pattern of viewLoadingRoutes) {
+        const files = requiredPatterns.get(pattern) ?? new Set<string>();
+        files.add(path);
+        requiredPatterns.set(pattern, files);
+      }
+      continue;
+    }
     const directory = path.startsWith(INTERBOROUGH_ROUTES)
       ? path.slice(INTERBOROUGH_ROUTES.length).split('/')[0]
       : (copyDirectories.get(path) ??

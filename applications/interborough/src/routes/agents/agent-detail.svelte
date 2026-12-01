@@ -37,6 +37,8 @@
   import {
     Alert,
     Button,
+    Callout,
+    Container,
     PageHeader,
     StaleRegion,
     StatusDot,
@@ -54,6 +56,7 @@
   import { usePageLabel } from '../../app/breadcrumbs.svelte.ts';
   import { AGENT_EDITOR_COPY, AGENT_PAGE_COPY } from '../../app/copy/agents.ts';
   import { CHAT_COPY } from '../../app/copy/chat.ts';
+  import { MEMORY_COPY } from '../../app/copy/memory.ts';
   import { chatReadiness, CHAT_READINESS_PATHS } from '../../app/first-run.ts';
   import {
     agentDuplicatePath,
@@ -663,8 +666,27 @@
           <AgentHooks {id} name={name ?? id} />
         </Tabs.Panel>
         <Tabs.Panel value="memory">
-          {@render unavailableBanner()}
-          <AgentMemory />
+          {#if unavailable && plugin !== null}
+            <Container
+              maxWidth="prose"
+              centered={false}
+              padded={false}
+              class="ib-agent__memory-unavailable"
+            >
+              <Callout
+                variant="neutral"
+                semantic="note"
+                title={MEMORY_COPY.unavailable.title(name ?? id)}
+                id="agent-memory-unavailable"
+                data-testid="agent-memory-unavailable"
+              >
+                <span id="agent-memory-unavailable-reason"
+                  >{MEMORY_COPY.unavailable.description(pluginTitle)}</span
+                >
+              </Callout>
+            </Container>
+          {/if}
+          <AgentMemory {...unavailable ? { agentName: name } : {}} readOnly={unavailable} />
         </Tabs.Panel>
         <Tabs.Panel value="settings">
           {@render unavailableBanner()}
