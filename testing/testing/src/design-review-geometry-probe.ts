@@ -1405,10 +1405,10 @@ export function collectGeometryFacts(): GeometryFacts {
             isShown(sibling),
         )
         .map((sibling) => sibling.getBoundingClientRect().height)
-        .sort((left, right) => left - right);
+        .toSorted((left, right) => left - right);
       const regions = (regionsByBackground.get(background)?.regions ?? [])
         .filter((region) => region.element !== row && region.height > height)
-        .map(({ name, height }) => ({ name, height }));
+        .map(({ name, height: regionHeight }) => ({ name, height: regionHeight }));
       return {
         name: nameOf(row),
         height,
