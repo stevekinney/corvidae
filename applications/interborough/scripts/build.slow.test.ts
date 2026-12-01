@@ -47,6 +47,9 @@ const CURATED_GRAMMARS = [
   'yaml',
 ];
 const CURATED_THEMES = ['github-dark', 'github-light'];
+/** Cinder's full-registry highlighter, and the Shiki modules that list every grammar or theme. */
+const FULL_REGISTRY_INPUT = /\/shiki\/dist\/(?:langs|themes|bundle-full|bundle-web)[^/]*\.mjs$/;
+const FULL_HIGHLIGHTER_INPUT = /highlighters\/shiki\/default\.ts$/;
 
 /** The names a metafile's `outputs[*].inputs` keys yield for `pattern`, sorted. */
 function emittedModules(metafile: Bun.BuildMetafile, pattern: RegExp): string[] {
@@ -110,10 +113,31 @@ it('publishes both native graphs and ships only manifest-listed assets', async (
   }
 });
 
-it('resolves only the curated Shiki grammars and themes in production', () => {
+it('emits only the grammars and themes Chat is configured with, and no full registry', () => {
   const { metafile } = sharedBuild();
   expect(emittedModules(metafile, GRAMMAR_MODULE)).toEqual(CURATED_GRAMMARS);
   expect(emittedModules(metafile, THEME_MODULE)).toEqual(CURATED_THEMES);
+  const everyInput = Object.keys(metafile.inputs);
+  // Shiki's lookup tables are in neither graph, and Cinder's full-registry highlighter, which its
+  // barrel re-exports, contributes no byte to any output.
+  expect(everyInput.filter((input) => FULL_REGISTRY_INPUT.test(input))).toEqual([]);
+  const fullHighlighterBytes = Object.values(metafile.outputs).flatMap((output) =>
+    Object.entries(output.inputs)
+      .filter(([input]) => FULL_HIGHLIGHTER_INPUT.test(input))
+      .map(([, { bytesInOutput }]) => bytesInOutput),
+  );
+  expect(fullHighlighterBytes.every((bytes) => bytes === 0)).toBe(true);
+  // The only resolver interception this build ever had is gone with its synthetic registries.
+  expect(everyInput.filter((input) => input.includes('curated-shiki-registries'))).toEqual([]);
+  // Chat's highlighter, and no other, comes from the application's own module.
+  expect(everyInput.some((input) => input.endsWith('src/lib/code-highlighter.ts'))).toBe(true);
+  expect(
+    Object.values(metafile.outputs).some((output) =>
+      Object.keys(output.inputs).some((input) =>
+        input.endsWith('components/chat/src/lib/components/chat/explicit-code-highlighter.ts'),
+      ),
+    ),
+  ).toBe(true);
   expect(
     Object.keys(metafile.inputs).some((input) =>
       input.endsWith('routes/workflows/detail/workflow-detail.css'),

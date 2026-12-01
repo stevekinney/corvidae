@@ -116,6 +116,7 @@
   import { enableAgent, getAgentCatalog, getAgentDefinition } from '../../lib/agent-definitions.ts';
   import { agentLabel } from '../../lib/agent-label.ts';
   import { agentPath } from '../../lib/agent-paths.ts';
+  import { chatCodeHighlighter } from '../../lib/code-highlighter.ts';
   import { getPlugins } from '../../lib/host-plugins.ts';
   import { getProviders } from '../../lib/host-providers.ts';
   import { answerUndoMilliseconds } from '../../lib/answer-undo.ts';
@@ -2667,6 +2668,7 @@
         <Chat
           bind:this={chat}
           id={`chat-${sessionId}`}
+          codeHighlighter={chatCodeHighlighter}
           conversation={choosing ? unstartedConversation : shown}
           adapter={chatAdapter}
           {...mayRegenerate ? { onRegenerate: regenerateAnswer } : {}}

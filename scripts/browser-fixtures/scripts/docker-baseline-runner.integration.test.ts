@@ -30,6 +30,7 @@ import {
   dockerBuildArguments,
   dockerRunArguments,
   dockerfilePath,
+  dockerfileWithNativeBuildTools,
   extractCommitArchive,
   normalizeDockerArchitecture,
   parseWrapperArguments,
@@ -227,9 +228,23 @@ describe('lockfile pins', () => {
     expect(dockerfile).toContain('ENV BASELINE_DOCKER=1');
     expect(dockerfile).not.toMatch(/\d+\.\d+\.\d+/);
   });
+
+  it('adds trusted native build tools after the archived renderer before its install runs', () => {
+    const archived = [
+      'FROM mcr.microsoft.com/playwright:v${PLAYWRIGHT_VERSION}-jammy',
+      'ENV BASELINE_DOCKER=1',
+      'ENTRYPOINT ["/bin/bash", "-lc"]',
+      '',
+    ].join('\n');
+    const renderer = dockerfileWithNativeBuildTools(archived);
+
+    expect(renderer).toBe(
+      `${archived.trimEnd()}\n\n# Trusted renderer wrapper: native Bun dependencies need these before install.\nUSER root\nRUN apt-get update && apt-get install -y --no-install-recommends build-essential python3 && rm -rf /var/lib/apt/lists/*\n`,
+    );
+  });
 });
 
-// List through the same scoped arguments both Docker modes pass to Playwright. No browser starts.
+// List through the same scoped arguments the Docker update command passes to Playwright. No browser starts.
 const screenshotSelection = await outcomeOf(async () => {
   const directory = mkdtempSync(join(tmpdir(), 'renderer-selection-'));
   try {
@@ -240,13 +255,11 @@ const screenshotSelection = await outcomeOf(async () => {
     expect(prepared.exitCode, prepared.stderr.toString()).toBe(0);
     for (const scope of ['collapsible', 'popover,mega-menu,tooltip']) {
       const listName = 'component-screenshots.txt';
-      for (const mode of ['update', 'visual'] as const) {
-        expect(
-          containerCommand(mode, [], { componentScope: scope, outputDirectory: directory }),
-        ).toContain(
-          `bun run test:browser:${mode} -- '--reporter=line,json' '--test-list' '/out/${listName}'`,
-        );
-      }
+      expect(
+        containerCommand('update', [], { componentScope: scope, outputDirectory: directory }),
+      ).toContain(
+        `bun run test:browser:update -- '--reporter=line,json' '--test-list' '/out/${listName}'`,
+      );
       const discovery = await runWithHangGuard(
         [
           'bun',
@@ -294,8 +307,8 @@ const screenshotSelection = await outcomeOf(async () => {
       expect(discovery.stdout.toString()).toContain(`Total: ${titles.length} tests`);
     }
     expect(
-      containerCommand('visual', [], { componentScope: ' , ', outputDirectory: directory }),
-    ).toBe(containerCommand('visual', []));
+      containerCommand('update', [], { componentScope: ' , ', outputDirectory: directory }),
+    ).toBe(containerCommand('update', []));
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
@@ -312,23 +325,20 @@ describe('container command and run arguments', () => {
     expect(command).toStartWith(
       `mkdir -p /work && cd /work && tar -x && bun install --frozen-lockfile && ${preparation} && find scripts/browser-fixtures/snapshots/chromium/linux -name '*.png' -delete && touch /tmp/baseline-marker && bun run test:browser:update -- `,
     );
+    expect(command).not.toContain('command -v make');
     expect(command).toContain(`-- '--reporter=line,json' '--grep' 'it'\\''s'`);
     expect(command.indexOf('status=$?')).toBeLessThan(command.indexOf('cp -R'));
     expect(command).toContain('-newer /tmp/baseline-marker > /out/regenerated.txt');
     expect(command).toContain('/out/manifest.json');
     expect(command).toContain('chown -R "$BASELINE_HOST_UID:$BASELINE_HOST_GID" /out');
     expect(command).toEndWith('exit $status');
-    // Regression (COR-1512): a matching baseline is never rewritten in place, so an
-    // update must start from no baselines or unchanged ones look like orphans.
-    expect(containerCommand('visual', [])).not.toContain('-delete');
-    expect(containerCommand('visual', [])).toContain(preparation);
-    expect(containerCommand('visual', [])).toContain(
-      "bun run test:browser:visual -- '--reporter=line,json'; status=$?",
-    );
   });
 
   it('runs the capture suite inside the authoritative renderer without touching baselines', () => {
     const command = containerCommand('capture', ['--shard=2/6']);
+    expect(command).toStartWith(
+      'mkdir -p /work && cd /work && tar -x && command -v make && command -v c++ && command -v python3 && bun install --frozen-lockfile',
+    );
     expect(command).toContain('checkDockerAuthenticity(collectAuthenticityEvidence())');
     expect(command).toContain(
       "&& mkdir -p /out/capture && CINDER_VISUAL_DIFF=capture CINDER_VISUAL_CAPTURE_DIRECTORY=/out/capture bun run test:browser -- '--reporter=line,json' '--shard=2/6' '--config=scripts/browser-fixtures/.capture-playwright.config.ts'; status=$?",
@@ -392,6 +402,15 @@ describe('container command and run arguments', () => {
       'image:tag',
       'true',
     ]);
+    expect(
+      dockerRunArguments({
+        containerName: 'corvidae-baselines-1-2',
+        imageTag: 'image:tag',
+        outputDirectory: '/tmp/out',
+        command: 'true',
+        environment: { npm_config_build_from_source: 'better-sqlite3' },
+      }),
+    ).toContain('npm_config_build_from_source=better-sqlite3');
     expect(containerNameForRun(1, 2)).toBe('corvidae-baselines-1-2');
   });
 
@@ -421,6 +440,16 @@ describe('container command and run arguments', () => {
       'image:tag',
       'true',
     ]);
+
+    expect(
+      dockerRunArguments({
+        containerName: 'corvidae-baselines-test',
+        imageTag: 'image:tag',
+        outputDirectory: '/output',
+        command: 'echo test',
+        environment: { npm_config_build_from_source: 'better-sqlite3' },
+      }),
+    ).toContain('npm_config_build_from_source=better-sqlite3');
   });
 
   it('parses the wrapper flags and forwards the rest', () => {
@@ -429,20 +458,12 @@ describe('container command and run arguments', () => {
     ).toEqual({
       source: 'abc',
       acceptBehaviouralFailures: true,
-      applyBelowThreshold: false,
       forwarded: ['--grep', 'x'],
-    });
-    expect(parseWrapperArguments(['--apply-below-threshold', '--shard=1/6'])).toEqual({
-      source: 'HEAD',
-      acceptBehaviouralFailures: false,
-      applyBelowThreshold: true,
-      forwarded: ['--shard=1/6'],
     });
     expect(parseWrapperArguments(['--source=def']).source).toBe('def');
     expect(parseWrapperArguments([])).toEqual({
       source: 'HEAD',
       acceptBehaviouralFailures: false,
-      applyBelowThreshold: false,
       forwarded: [],
     });
   });

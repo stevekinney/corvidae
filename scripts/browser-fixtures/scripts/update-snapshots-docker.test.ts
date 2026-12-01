@@ -25,11 +25,19 @@ import {
 import {
   applyUpdateRun,
   manifestFixtureNames,
+  nativeBuildEnvironment,
   readSuiteResults,
   type UpdateRun,
 } from './update-snapshots-docker.ts';
 
 describe('update-snapshots-docker helpers', () => {
+  it('forces only better-sqlite3 for the hosted native build witness', () => {
+    expect(nativeBuildEnvironment(true)).toEqual({
+      npm_config_build_from_source: 'better-sqlite3',
+    });
+    expect(nativeBuildEnvironment(false)).toEqual({});
+  });
+
   it('reads fixture names per component from the rendered manifest', () => {
     const manifest = JSON.stringify({
       entries: [
@@ -122,7 +130,6 @@ function fixtureRun(options: {
   exitCode: number;
   regenerated: Record<string, Buffer>;
   accept?: boolean;
-  applyBelowThreshold?: boolean;
   forwarded?: string[];
   componentScope?: string;
 }): Fixture {
@@ -170,7 +177,6 @@ function fixtureRun(options: {
       sha: SHA,
       runDirectory,
       acceptBehaviouralFailures: options.accept ?? false,
-      applyBelowThreshold: options.applyBelowThreshold ?? false,
       forwarded: options.forwarded ?? [],
       componentScope: rendered.componentScope,
       results: readSuiteResults(outputDirectory),
@@ -309,22 +315,11 @@ describe('applying an update run (COR-1537)', () => {
   });
 
   // A page that turned a shade paler moves no pixel past threshold 0.1 (COR-2697).
-  it('leaves a below-threshold render alone by default', async () => {
+  it('applies a below-threshold render', async () => {
     const fixture = fixtureRun({
       report: playwrightReport([passed('light-desktop-primary')]),
       exitCode: 0,
       regenerated: { 'chip/light-desktop-primary.png': png(250) },
-    });
-    expect(await apply(fixture)).toBe(0);
-    expect(baseline(fixture, 'chip/light-desktop-primary.png')).toEqual(png(255));
-  });
-
-  it('applies a below-threshold render with --apply-below-threshold', async () => {
-    const fixture = fixtureRun({
-      report: playwrightReport([passed('light-desktop-primary')]),
-      exitCode: 0,
-      regenerated: { 'chip/light-desktop-primary.png': png(250) },
-      applyBelowThreshold: true,
     });
     expect(await apply(fixture)).toBe(0);
     expect(baseline(fixture, 'chip/light-desktop-primary.png')).toEqual(png(250));

@@ -124,7 +124,10 @@ function stubWebAnimationsApi(happyWindow: Window): void {
 
 function setupHappyDom(): void {
   if (happyDomInstalled) return;
-  const happyWindow = new Window();
+  // Start at the address the `afterEach` below returns to. happy-dom's default `about:blank` has an
+  // origin of `null`, where `history.pushState` throws a `SecurityError`, so a file whose first test
+  // navigates passed only after another file's `afterEach` had set the address, and failed alone.
+  const happyWindow = new Window({ url: 'http://localhost/' });
   const target = globalThis as Global;
 
   for (const key of Object.getOwnPropertyNames(happyWindow)) {

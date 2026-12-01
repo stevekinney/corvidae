@@ -32,6 +32,8 @@ Not applicable; only the action controls are focusable, in document order.
 
 The section is a region named by its heading. The description is read as ordinary text.
 
+Levels 2 and 3 use `--cinder-text-lg`. A level 3 heading stays visually larger than the terms in a default DescriptionList, and its semantic level follows the page outline. A Section ends at its header when the children snippet is absent or renders nothing.
+
 ## Forced colors
 
 Text uses system colours; the section draws no surface or border.

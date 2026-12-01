@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 
 import { QueryClient } from '@tanstack/svelte-query';
-import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
+import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/svelte';
 
 import { RUN_DETAIL_COPY } from '../../../app/copy/runs.ts';
 import { TASK_COPY } from '../../../app/copy/tasks.ts';
@@ -73,12 +73,12 @@ function routeEngine(id: string, run: Record<string, unknown>): void {
   );
 }
 
-function mount(id: string) {
+function mount(id: string, principal: Principal = READER) {
   router.navigate(`/runs/${id}`, { replace: true });
   return render(RunDetailHarness, {
     props: {
       client: realClient(),
-      principal: READER,
+      principal,
       queryClient: new QueryClient({ defaultOptions: { queries: { retry: false } } }),
       runId: id,
     },
@@ -249,7 +249,11 @@ describe('an instance of a workflow file opened from the Runs list', () => {
    */
   function serveFailedReleaseNotes(
     timeline?: readonly unknown[],
-    options: { readonly explained?: boolean } = {},
+    options: {
+      readonly explained?: boolean;
+      /** Serves the run as one a person started on the current version and that has not ended. */
+      readonly running?: { readonly startedAgo: number; readonly signals?: readonly string[] };
+    } = {},
   ): void {
     if (timeline !== undefined)
       fetchScript.routeJsonRpcMethod('weft.workflows.timeline.get', timeline);
@@ -272,14 +276,14 @@ describe('an instance of a workflow file opened from the Runs list', () => {
         at('step-started', 1, 1),
         at('activity-started', 1, 1),
         at('activity-started', 1, 2),
-        at('run-terminal', null, 3),
+        ...(options.running === undefined ? [at('run-terminal', null, 3)] : []),
       ],
       truncated: false,
     });
     fetchScript.routeJsonRpcMethod('bureau.workflows.revisions', {
       revisions: [
         {
-          workflowVersion: '1.2.0',
+          workflowVersion: options.running === undefined ? '1.2.0' : '1.3.0',
           firstRunAt: '2026-10-29T09:15:00.000Z',
           lastRunAt: '2026-10-30T11:00:00.000Z',
           document: {
@@ -332,6 +336,43 @@ describe('an instance of a workflow file opened from the Runs list', () => {
       text: null,
       schedule: null,
     });
+    if (options.running !== undefined) {
+      const startedAt = Date.now() - options.running.startedAgo;
+      // The Bureau's record names the viewer as the origin and the current version as the one it runs;
+      // the engine presents the one field a person filled in, and empty, editable tags.
+      fetchScript.routeJsonRpcMethod('bureau.workflows.runs.get', {
+        id: 'release-run',
+        workflow: 'release-notes',
+        workflowVersion: '1.3.0',
+        status: 'running',
+        createdAt: new Date(startedAt).toISOString(),
+        updatedAt: new Date(Date.now() - 1_000).toISOString(),
+        trigger: {
+          kind: 'manual',
+          input: { branch: 'main' },
+          origin: { kind: 'person', principal: 'anonymous:local', surface: 'web' },
+        },
+        result: null,
+        error: null,
+        finishReason: null,
+        origin: { kind: 'person', principal: 'anonymous:local', surface: 'web' },
+      });
+      routeEngine(
+        'release-run',
+        engineRun({
+          status: 'running',
+          input: { branch: 'main' },
+          tags: [],
+          versionTuple: { workflowVersion: '1.3.0' },
+          createdAt: startedAt,
+          updatedAt: Date.now() - 1_000,
+          ...(options.running.signals === undefined
+            ? {}
+            : { waitingForSignals: options.running.signals }),
+        }),
+      );
+      return;
+    }
     routeEngine(
       'release-run',
       engineRun({
@@ -341,6 +382,66 @@ describe('an instance of a workflow file opened from the Runs list', () => {
       }),
     );
   }
+
+  test('that a person started and is still going says when it started and its step, names the person, and offers no Run again (rows 54l, 54p)', async () => {
+    serveFailedReleaseNotes(undefined, { running: { startedAgo: 40_000 } });
+
+    // The viewer is the person the Bureau's record names, so the chain says "You".
+    const view = mount('release-run', {
+      scopes: [...READER.scopes, 'tags:write'],
+      unauthenticatedAccess: null,
+      subject: 'anonymous:local',
+    });
+
+    await view.findByRole('heading', { level: 1, name: 'Release notes' });
+    const runHeader = view.container.querySelector('[data-run-header]') as HTMLElement;
+    await waitFor(() =>
+      expect(runHeader.textContent).toMatch(/Running\s*, started \d+ s ago, step 2 of 4/),
+    );
+    expect(runHeader.querySelector('a[href*="/run"], [aria-label="Run again"]')).toBeNull();
+    expect(
+      [...runHeader.querySelectorAll('a, button')].some(
+        (one) => one.textContent?.trim() === 'Run again',
+      ),
+    ).toBe(false);
+    // Started by is the person's chain, never the schedule's: You, the run they started, this run.
+    const lineage = await view.findByTestId('run-lineage');
+    expect(lineage.textContent).toContain('You');
+    expect(lineage.textContent).toContain('Release notes');
+    expect(lineage.textContent).toContain(RUN_DETAIL_COPY.lineage.thisRun);
+    expect(lineage.textContent).not.toContain('Schedule');
+    // The current version, and the branch the person gave it (54p).
+    await waitFor(() => expect(view.getByText('1.3.0, current version')).not.toBeNull());
+    const inputOutput = view.container.querySelector(
+      '[data-section="input-output"]',
+    ) as HTMLElement;
+    expect(inputOutput.textContent).toMatch(/Branch\s*main/);
+    expect(inputOutput.textContent).toContain('1 field');
+    expect(inputOutput.textContent).not.toContain('in JSON only');
+    const details = view.getByRole('complementary');
+    expect(details.textContent).toMatch(/Tags\s*None/);
+    expect(within(details).getByRole('button', { name: 'Add a tag' })).not.toBeNull();
+    expect(details.querySelector('.cinder-description-list__tag')).toBeNull();
+  });
+
+  test('that is parked on a signal reads Waiting, names the signal, and keeps its step out of the status line (row 56g)', async () => {
+    serveFailedReleaseNotes(undefined, {
+      running: { startedAgo: 56 * 60_000, signals: ['notes-approved'] },
+    });
+
+    const view = mount('release-run');
+
+    const header = await waitFor(() => {
+      const found = view.container.querySelector('[data-run-header]') as HTMLElement;
+      expect(found.textContent).toContain('notes-approved');
+      return found;
+    });
+    expect(header.textContent).toContain('Waiting');
+    expect(header.textContent).toContain('waiting for signal');
+    expect(header.textContent).not.toContain('step 2 of 4');
+    expect(within(header).getByRole('button', { name: 'Cancel run' })).not.toBeNull();
+    expect(view.container.querySelector('[data-section="waiting"]')).toBeNull();
+  });
 
   test('that failed after three tries says so in its heading, and how long the tries took (rows 14t, 55b)', async () => {
     // The engine's timeline keeps one entry for each try of step 2's activity: 3.4 s from the
@@ -390,6 +491,9 @@ describe('an instance of a workflow file opened from the Runs list', () => {
     const block = await view.findByTestId('run-step-failure');
     await waitFor(() => expect(block.querySelector('[data-explanation="summary"]')).not.toBeNull());
     expect(block.querySelector('dl')?.textContent).toMatch(/Tries\s*\d+, 3\.4 s in all/);
+    expect(block.textContent).toContain('Step 2, Collect merged changes, failed after 3 tries');
+    // The step's message is in none of the words: only the stack, behind its disclosure.
+    expect(block.textContent).not.toContain('GitHub did not answer');
     // The page's own sentence stands only while the Bureau has no answer: the duration is said once.
     expect(block.textContent).not.toContain('Interborough tried');
   });

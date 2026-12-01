@@ -4,7 +4,9 @@
 
 `Section` groups content under a heading with no box. It takes a heading, an optional description, an optional action aligned with the heading, and the content. Space, not a surface or a border, separates one section from the next. The content is a block, so its children never shrink inside a flex or scroll parent.
 
-The title steps down with its `level`, so a section inside a section reads as part of it: level 2 (the default) is the large size, level 3 is the base size, and level 4 and deeper are the small size in muted text. Pick the level from the page outline, never to make a title smaller: a level is never skipped.
+Levels 2 and 3 both use `--cinder-text-lg`, so a level 3 title sits above the base-size terms it heads. Levels 4 to 6 use the small size in muted text. Pick the heading level that follows the page outline without skipping a level.
+
+A Section ends at its header when you omit the content or the children snippet renders nothing. With content, `--cinder-space-3` separates it from the header.
 
 ## Usage
 

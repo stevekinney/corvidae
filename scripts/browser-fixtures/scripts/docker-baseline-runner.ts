@@ -1,6 +1,6 @@
 /**
  * Shared host-side machinery for the two Docker entry points
- * (`update-snapshots-docker.ts` and `run-browser-docker.ts`), COR-1512.
+ * (`update-snapshots-docker.ts`), COR-1512.
  *
  * Rewritten from cinder's mount-based wrapper for isolation: the exact commit
  * enters the container as a `git archive` on stdin, the host checkout and its
@@ -43,6 +43,16 @@ const DOCKERFILE_RELATIVE_PATH = relative(
 /** Locate the renderer Dockerfile in the source checkout. */
 export function dockerfilePath(root = REPOSITORY_ROOT): string {
   return resolve(root, DOCKERFILE_RELATIVE_PATH);
+}
+
+/**
+ * Add the native compiler prerequisites from the trusted renderer wrapper after
+ * an archived renderer Dockerfile. The archive remains the source of the
+ * renderer base, pins, and authenticity environment; this layer only makes
+ * lockfile-native dependencies buildable before the archived `bun install`.
+ */
+export function dockerfileWithNativeBuildTools(archivedDockerfile: string): string {
+  return `${archivedDockerfile.trimEnd()}\n\n# Trusted renderer wrapper: native Bun dependencies need these before install.\nUSER root\nRUN apt-get update && apt-get install -y --no-install-recommends build-essential python3 && rm -rf /var/lib/apt/lists/*\n`;
 }
 
 // ---------------------------------------------------------------------------
@@ -144,7 +154,7 @@ function shellQuote(value: string): string {
   return `'${value.replaceAll("'", "'\\''")}'`;
 }
 
-export type ContainerMode = 'update' | 'visual' | 'capture';
+export type ContainerMode = 'update' | 'capture';
 
 export const CAPTURE_DIRECTORY_NAME = 'capture';
 export const EXPECTED_CAPTURE_IMAGES = 'expected-images.txt';
@@ -231,7 +241,7 @@ export function containerCommand(
     historicalCapture?: boolean;
   },
 ): string {
-  const script = mode === 'update' ? 'test:browser:update' : 'test:browser:visual';
+  const script = 'test:browser:update';
   // The JSON reporter writes to PLAYWRIGHT_JSON_OUTPUT_FILE (/out/results.json) so the
   // host can name each failure and tell screenshot failures from behavioural ones.
   const screenshotList =
@@ -250,6 +260,9 @@ export function containerCommand(
   const prepareFixtures =
     'bun run --filter @lostgradient/cinder metadata && bun scripts/browser-fixtures/scripts/prepare-manifest.ts';
   const capture = mode === 'capture';
+  const checkNativeBuildTools = capture
+    ? 'command -v make && command -v c++ && command -v python3 && '
+    : '';
   const captureDirectory = `/out/${CAPTURE_DIRECTORY_NAME}`;
   const checkAuthenticity = shellQuote(
     "import { checkDockerAuthenticity, collectAuthenticityEvidence, formatFailures } from './scripts/browser-fixtures/scripts/docker-authenticity.ts'; const result = checkDockerAuthenticity(collectAuthenticityEvidence()); if (!result.ok) { console.error(formatFailures(result.failures)); process.exitCode = 1; }",
@@ -263,7 +276,7 @@ export function containerCommand(
     ? `bun -e ${checkAuthenticity}${installCaptureHelper} && ${setupCaptureConfiguration} && (cd ${LINUX_BASELINE_DIRECTORY} && ${expectedImages}) && mkdir -p ${captureDirectory} && CINDER_VISUAL_DIFF=capture CINDER_VISUAL_CAPTURE_DIRECTORY=${captureDirectory} bun run test:browser${forwarded}`
     : `touch /tmp/baseline-marker && bun run ${script}${forwarded}`;
   return [
-    `mkdir -p /work && cd /work && tar -x && bun install --frozen-lockfile && ${prepareFixtures}${intersection}${wipe} && ${runSuite}`,
+    `mkdir -p /work && cd /work && tar -x && ${checkNativeBuildTools}bun install --frozen-lockfile && ${prepareFixtures}${intersection}${wipe} && ${runSuite}`,
     'status=$?',
     ...(capture
       ? []
@@ -470,18 +483,14 @@ export async function applyBaselines(
 export function parseWrapperArguments(dockerArguments: readonly string[]): {
   source: string;
   acceptBehaviouralFailures: boolean;
-  /** Also apply renders whose pixels moved below the comparison threshold (COR-2697). */
-  applyBelowThreshold: boolean;
   forwarded: string[];
 } {
   let source = 'HEAD';
   let acceptBehaviouralFailures = false;
-  let applyBelowThreshold = false;
   const forwarded: string[] = [];
   for (let index = 0; index < dockerArguments.length; index += 1) {
     const argument = dockerArguments[index] ?? '';
     if (argument === '--accept-behavioural-failures') acceptBehaviouralFailures = true;
-    else if (argument === '--apply-below-threshold') applyBelowThreshold = true;
     else if (argument === '--source') {
       const value = dockerArguments[index + 1];
       if (value === undefined) throw new Error('--source needs a commit reference.');
@@ -490,5 +499,5 @@ export function parseWrapperArguments(dockerArguments: readonly string[]): {
     } else if (argument.startsWith('--source=')) source = argument.slice('--source='.length);
     else forwarded.push(argument);
   }
-  return { source, acceptBehaviouralFailures, applyBelowThreshold, forwarded };
+  return { source, acceptBehaviouralFailures, forwarded };
 }

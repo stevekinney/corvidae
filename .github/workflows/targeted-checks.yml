@@ -177,7 +177,6 @@ jobs:
     container:
       image: mcr.microsoft.com/playwright:v1.63.0-jammy
     env:
-      CINDER_VISUAL_DIFF: block
       CI_REPLAY_IMAGE: mcr.microsoft.com/playwright:v1.63.0-jammy
       CINDER_TEST_COMPONENTS: ${{ inputs.fixture_components }}
       FIXTURE_SPECS: ${{ inputs.fixture_specs }}

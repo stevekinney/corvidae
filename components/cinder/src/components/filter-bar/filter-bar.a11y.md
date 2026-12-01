@@ -4,7 +4,7 @@
 
 `FilterBar` is a composed filter surface, not a single widget. It uses the `role="search"` landmark to group the filtering controls, and every control inside follows its own pattern: a radio group of segments, listbox selects, popover dialogs for the choice facets, toggle buttons, and a search input.
 
-Roving-tabindex Toolbar semantics are intentionally NOT applied to the outer container: the search input and selects own their own arrow-key semantics (text cursor, option navigation), which conflict with the toolbar pattern's arrow-key model. Normal Tab order is used throughout. The bar has one row, and the DOM order is the visual order: an applied choice chip follows the chips still waiting for a value, and an applied filter that no facet draws follows the facets.
+Roving-tabindex Toolbar semantics are intentionally NOT applied to the outer container: the search input and selects own their own arrow-key semantics (text cursor, option navigation), which conflict with the toolbar pattern's arrow-key model. Normal Tab order is used throughout. The bar has one row, and the DOM order is the visual order: an applied choice chip follows the chips still waiting for a value, and an applied filter that no facet draws follows the facets. The server's markup is the wide form, wrapped so the bar never overflows, until the client measures the row and marks the root `data-cinder-measured`; the DOM and the reading order are the same before and after.
 
 ## Roles names states
 
@@ -42,7 +42,7 @@ Roving-tabindex Toolbar semantics are intentionally NOT applied to the outer con
 
 ## Responsive behaviour
 
-The bar never wraps and never scrolls sideways. Below 1024px of viewport (or when its own width cannot hold the wide form) the segments fold into a select and the search into an icon button. Below 640px only the Status select and a Filter button remain; on a phone the Filter menu opens as a bottom sheet with 44px rows. Under `prefers-reduced-motion` the popovers cross-fade instead of sliding, as every Cinder popover does.
+After measurement, the bar prefers to fold controls to fit instead of wrapping the wide form. Before measurement, the wide controls and status options wrap to fit. Below 1024px of viewport (or when its own width cannot hold the wide form) the segments fold into a select and the search into an icon button. Below 640px only the Status select and a Filter button remain; on a phone the Filter menu opens as a bottom sheet with 44px rows. Under `prefers-reduced-motion` the popovers cross-fade instead of sliding, as every Cinder popover does.
 
 ## Hard scope caps
 

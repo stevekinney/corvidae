@@ -6,7 +6,8 @@
   "tags": ["action", "cta"],
   "useWhen": [
     "Triggering a discrete action such as submit, save, or delete.",
-    "Rendering a link that should look and behave like a button by passing href."
+    "Rendering a link that should look and behave like a button by passing href.",
+    "Marking the current item in a set with aria-current."
   ],
   "avoidWhen": [
     { "reason": "Toggling a binary on or off state — use toggle instead." },

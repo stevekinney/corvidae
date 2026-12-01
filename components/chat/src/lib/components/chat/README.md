@@ -570,6 +570,33 @@ The class is intentionally opt-in so consumers can use their own button componen
 
 A paired `tool-result` message does not render a second visible row and does not invoke the snippets separately. Chat folds that result into the corresponding tool-call row's `toolCallPair` and resolves `cinder:artifact` metadata from the folded result into `artifact`. Metadata on the visible message takes precedence. Ordinary rows and unpaired tool-result rows resolve their own artifact metadata, so consumers do not need an external message lookup or a hand-rolled type guard. Artifact identity always comes from the source message id, so duplicate titles and duplicate content remain independent.
 
+## Code highlighting
+
+Chat highlights every code block in a transcript: Markdown fences, tool payloads and approval commands. Pass `codeHighlighter` to choose the highlighter. Build one with Cinder's `shikiHighlighter` over the grammars and themes your application renders, so its bundle carries only those:
+
+```svelte
+<script lang="ts">
+  import { shikiHighlighter } from '@lostgradient/cinder';
+  import { Chat } from '@lostgradient/chat';
+
+  const codeHighlighter = shikiHighlighter({
+    theme: { light: 'github-light', dark: 'github-dark' },
+    languageLoaders: {
+      json: () => import('@shikijs/langs/json'),
+      typescript: () => import('@shikijs/langs/typescript'),
+    },
+    themeLoaders: {
+      'github-light': () => import('@shikijs/themes/github-light'),
+      'github-dark': () => import('@shikijs/themes/github-dark'),
+    },
+  });
+</script>
+
+<Chat id="assistant-chat" {conversation} {codeHighlighter} />
+```
+
+Chat reads `codeHighlighter` when it mounts. A language outside the configured grammars renders as plain text. Without the prop, Chat highlights any language Shiki knows, which makes a bundler emit every Shiki grammar and theme. A build that configures every Chat can leave that out by setting the `explicit-code-highlighter` export condition (`conditions` in `Bun.build`): Chat then never reaches the full registry, and a Chat without `codeHighlighter` draws plain code.
+
 ## Message sources
 
 Pass `sourcesByMessageId` to show the sources behind assistant messages. It maps an existing message id to Cinder `CitationSource` entries, in the order to show them:
@@ -745,6 +772,7 @@ The output is intentionally the base64 source payload for conversationalist's pr
 | `availability` | `(opaque)` | no | — | Set while the conversation cannot be shown as it is: `{ kind: 'loading' }` draws skeleton turns and a status line that counts the seconds, keeps the editor and has Send wait for the history, and once the read is slow adds Cancel (`onCancel`); `{ kind: 'canceled', onRetry }` offers Retry; `{ kind: 'error', cause, onRetry }` replaces the transcript and the composer with Cinder's `ErrorState`, with Try again and `allConversations`; `{ kind: 'deleted', allConversations }` does the same for a conversation that no longer exists; `{ kind: 'unconfigured', onConnect }` says a model provider is missing, in place of the transcript and the composer while the conversation has no message, and with messages keeps them readable and replaces only the composer, with one blocked row and the primary Connect provider. Left out, the conversation shows as usual. Not expressible in JSON Schema; see the component types for the signature. |
 | `capabilities` | `(opaque)` | no | — | Feature-capability flags. Pass a `ChatCapabilities` object to enable or disable individual Chat features (attachments, search, copy, editing, retry, quote) as a group rather than as six separate boolean props. Not expressible in JSON Schema; see the component types for the signature. |
 | `claimSourcesByMessageId` | `(opaque)` | no | — | Citations for ordered Markdown blocks, keyed by assistant message ID. The blocks must reproduce the message's displayed text exactly. Chat falls back to `sourcesByMessageId` when the mapping is absent or stale. Claim citations are presentation-only. Not expressible in JSON Schema; see the component types for the signature. |
+| `codeHighlighter` | `(opaque)` | no | — | Highlights every code block in the transcript: Markdown fences, tool payloads and approval commands. Build one with Cinder's `shikiHighlighter` over the grammars and themes the application renders, so its bundle carries only those. Read when Chat mounts. Omit it and Chat highlights any language Shiki knows, which bundles every Shiki grammar and theme unless the build sets the `explicit-code-highlighter` condition; then a Chat without this prop draws plain code. Not expressible in JSON Schema; see the component types for the signature. |
 | `composerActions` | `(opaque)` | no | — | Controls rendered in the composer footer, beside Send. Use it for host-owned controls such as a model `Select`. The snippet takes no arguments, stays interactive while a run streams and while a tool approval is pending, and the caller owns the semantics inside it. When omitted, the composer renders as before. Not expressible in JSON Schema; see the component types for the signature. |
 | `composerControls` | `(opaque)` | no | — | Controls at the start of the composer footer, right after the attach button: the host's own selects for the model, effort and permissions. The snippet stays interactive while a run streams; the caller owns the semantics inside it. It is told whether to fold (`folded`): the composer is narrower than `COMPOSER_FOLD_WIDTH`, or the controls with their values in full do not fit beside the meter and Send, so a host can draw one Settings control in place of several selects; the footer never wraps and never cuts a value to a stub. Not expressible in JSON Schema; see the component types for the signature. |
 | `composerFooter` | `(opaque)` | no | — | Content under the composer, after its hint or status line: the host's own next steps for an empty chat, such as example prompts and other agents to start with. The snippet takes no arguments, and the caller owns the semantics inside it. Not expressible in JSON Schema; see the component types for the signature. |

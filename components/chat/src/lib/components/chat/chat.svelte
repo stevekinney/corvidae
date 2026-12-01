@@ -1,22 +1,13 @@
 <script lang="ts" module>
-  import { fullShikiHighlighter } from '@lostgradient/cinder';
-
   export type { ChatAnnounceLevel, ChatProps } from './chat.types.ts';
 
   const warnedSchemaVersions = new Set<number>();
-
-  /**
-   * Chat highlights code in whatever language a transcript carries: Markdown
-   * fences, tool payloads, and approval commands. It therefore publishes
-   * Cinder's full-registry highlighter for every `CodeBlock` beneath it. One
-   * instance is shared by every Chat, so they share one Shiki module and the
-   * grammars it has loaded.
-   */
-  const chatCodeHighlighter = fullShikiHighlighter();
 </script>
 
 <script lang="ts">
   import { setCodeHighlighterContext } from '@lostgradient/cinder';
+  import { untrack } from 'svelte';
+  import { defaultCodeHighlighter } from '#default-code-highlighter';
   import { classNames } from '../../utilities/class-names.ts';
   import ChatImplementation from './container/chat.svelte';
   import type { ChatAnnounceLevel, ChatProps } from './chat.types.ts';
@@ -24,6 +15,7 @@
 
   let {
     class: className,
+    codeHighlighter,
     conversation,
     atBottom = $bindable(true),
     unreadCount = $bindable(0),
@@ -33,7 +25,12 @@
 
   const mergedClassName = $derived(classNames(className));
 
-  setCodeHighlighterContext(chatCodeHighlighter);
+  // Chat highlights code in whatever language a transcript carries: Markdown fences, tool payloads
+  // and approval commands. The consumer chooses the highlighter when Chat mounts (`codeHighlighter`);
+  // without one, Chat uses the highlighter shared by every Chat, over every grammar Shiki ships.
+  // With neither, `CodeBlock` draws plain code.
+  const chatCodeHighlighter = untrack(() => codeHighlighter) ?? defaultCodeHighlighter;
+  if (chatCodeHighlighter !== undefined) setCodeHighlighterContext(chatCodeHighlighter);
 
   function warnForSchemaVersion(schemaVersion: number): void {
     if (schemaVersion <= CURRENT_SCHEMA_VERSION || warnedSchemaVersions.has(schemaVersion)) return;

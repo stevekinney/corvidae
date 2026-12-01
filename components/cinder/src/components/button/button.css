@@ -671,6 +671,68 @@
     }
   }
 
+  /* Current items keep their tint on hover. Pressed toggles use the filled face below. */
+  .cinder-button[aria-current='true'].button-variant-secondary:not(:disabled):not(
+      [aria-disabled='true']
+    ):not([aria-pressed='true']),
+  .cinder-button[aria-current='true'].button-variant-secondary:not(:disabled):not(
+      [aria-disabled='true']
+    ):not([aria-pressed='true']):where(:hover),
+  .cinder-button[aria-current='true'].button-variant-soft:not(:disabled):not(
+      [aria-disabled='true']
+    ):not([aria-pressed='true']),
+  .cinder-button[aria-current='true'].button-variant-soft:not(:disabled):not(
+      [aria-disabled='true']
+    ):not([aria-pressed='true']):where(:hover),
+  .cinder-button[aria-current='true'].button-variant-ghost:not(:disabled):not(
+      [aria-disabled='true']
+    ):not([aria-pressed='true']),
+  .cinder-button[aria-current='true'].button-variant-ghost:not(:disabled):not(
+      [aria-disabled='true']
+    ):not([aria-pressed='true']):where(:hover),
+  .cinder-button[aria-current='true'].button-variant-ghost-accent:not(:disabled):not(
+      [aria-disabled='true']
+    ):not([aria-pressed='true']),
+  .cinder-button[aria-current='true'].button-variant-ghost-accent:not(:disabled):not(
+      [aria-disabled='true']
+    ):not([aria-pressed='true']):where(:hover) {
+    background: var(--cinder-selected-background);
+    color: var(--cinder-text-default);
+    border-color: transparent;
+    cursor: default;
+  }
+
+  .cinder-button[aria-current='true'].button-variant-soft-danger:not(:disabled):not(
+      [aria-disabled='true']
+    ):not([aria-pressed='true']),
+  .cinder-button[aria-current='true'].button-variant-soft-danger:not(:disabled):not(
+      [aria-disabled='true']
+    ):not([aria-pressed='true']):where(:hover),
+  .cinder-button[aria-current='true'].button-variant-ghost-danger:not(:disabled):not(
+      [aria-disabled='true']
+    ):not([aria-pressed='true']),
+  .cinder-button[aria-current='true'].button-variant-ghost-danger:not(:disabled):not(
+      [aria-disabled='true']
+    ):not([aria-pressed='true']):where(:hover) {
+    background: var(--cinder-status-danger-background);
+    color: var(--cinder-status-danger-text);
+    border-color: transparent;
+    cursor: default;
+  }
+
+  @media (forced-colors: active) {
+    .cinder-button[aria-current='true']:is(
+        .button-variant-secondary,
+        .button-variant-soft,
+        .button-variant-ghost,
+        .button-variant-ghost-accent,
+        .button-variant-soft-danger,
+        .button-variant-ghost-danger
+      ):not(:disabled):not([aria-disabled='true']):not([aria-pressed='true']) {
+      border-color: ButtonBorder;
+    }
+  }
+
   /* Pressed — a toggle button that is on (`aria-pressed='true'`) takes the filled accent face,
    * the same pressed look SegmentedControl gives an option in multiple mode. Primary and danger
    * are already filled, so the state is for the outline, soft and ghost faces. Colour alone is

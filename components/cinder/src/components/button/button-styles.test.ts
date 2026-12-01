@@ -1,8 +1,10 @@
+import { declarationsFor } from '@lostgradient/component-tooling/test/css.ts';
 import { setupHappyDom } from '@lostgradient/testing';
 import { afterEach, describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { createRawSnippet } from 'svelte';
 import { CONTROL_SIZE_NAMES } from '../../_internal/control-size-names.ts';
+import type { ButtonVariant } from './button.types.ts';
 setupHappyDom();
 const { cleanup, render } = await import('@testing-library/svelte');
 const { default: Button } = await import('./button.svelte');
@@ -329,6 +331,46 @@ describe('the pressed state of a toggle button', () => {
     void rerender({ label: 'Capture', 'aria-pressed': 'false' });
     expect(getByRole('button', { name: 'Capture' }).getAttribute('aria-pressed')).toBe('false');
   });
+});
+
+describe('the current state of a button', () => {
+  const faces = {
+    primary: undefined,
+    secondary: 'selected',
+    soft: 'selected',
+    danger: undefined,
+    'soft-danger': 'danger',
+    ghost: 'selected',
+    'ghost-danger': 'danger',
+    'ghost-accent': 'selected',
+    link: undefined,
+  } satisfies Record<ButtonVariant, 'selected' | 'danger' | undefined>;
+
+  for (const [variant, face] of Object.entries(faces)) {
+    test(`${variant} has the expected current face at rest and on hover`, () => {
+      const source = readButtonSource().replace(/\(\s+/g, '(').replace(/\s+\)/g, ')');
+      const selector =
+        `.cinder-button[aria-current='true'].button-variant-${variant}` +
+        ":not(:disabled):not([aria-disabled='true']):not([aria-pressed='true'])";
+      for (const state of ['', ':where(:hover)']) {
+        const declarations = declarationsFor(source, selector + state);
+        if (face === undefined) {
+          expect(declarations.size).toBe(0);
+          continue;
+        }
+        expect(declarations.get('background')).toBe(
+          face === 'danger'
+            ? 'var(--cinder-status-danger-background)'
+            : 'var(--cinder-selected-background)',
+        );
+        expect(declarations.get('color')).toBe(
+          face === 'danger' ? 'var(--cinder-status-danger-text)' : 'var(--cinder-text-default)',
+        );
+        expect(declarations.get('border-color')).toBe('transparent');
+        expect(declarations.get('cursor')).toBe('default');
+      }
+    });
+  }
 });
 
 // COR-2489: a quiet button that starts a line under text sat 13px inside the text edge (its 12px
