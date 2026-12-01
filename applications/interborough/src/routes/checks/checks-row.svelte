@@ -1,12 +1,10 @@
 <script lang="ts">
   /**
-   * One result on `/checks`, as the status-first two-line row every list shares (Cinder's
-   * `StackedListItem`): the outcome's status word leads in its fixed column, then the check in words
-   * (two lines at most, the whole name as its tooltip) and the time it was decided on line one, and
-   * line two says what kind of result it is, which agent it judged, a scorer's score and the check's
-   * version (`checkLineTwo`). The whole row is one link, to the goal when it has one and to the run
-   * otherwise; the document router follows its link. The outcome is said once,
-   * by the `StatusDot` alone; no badge, tint or second word repeats it, and no raw id is shown.
+   * One result on `/checks`, using Cinder's `StackedListItem`. The title and time share the first
+   * line. The status leads in a fixed column on desktop and starts the metadata line on phones.
+   * The metadata says what kind of result it is, which agent it judged, a scorer's score and the
+   * check's version (`checkLineTwo`). The whole row is one link, to the goal when it has one and
+   * otherwise to the run. `StatusDot` shows the outcome once.
    */
   import { StackedListItem, StatusDot } from '@lostgradient/cinder';
 
@@ -39,7 +37,6 @@
   tooltip={name}
   metaTooltip={lineTwo}
   wrapMeta
-  statusPlacement="leading-always"
 >
   {#snippet status()}<StatusDot {word} />{/snippet}
   {#snippet title()}
