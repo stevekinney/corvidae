@@ -1,6 +1,8 @@
 /// <reference lib="dom" />
+import { declarationsFor } from '@lostgradient/component-tooling/test/css.ts';
 import { afterEach, describe, expect, jest, mock, test } from 'bun:test';
 import { flushSync } from 'svelte';
+import { expectSharedGroupLabelTypography } from '../../test/group-label-typography';
 
 import { requiredInstance, setupHappyDom } from '@lostgradient/testing';
 import type { ToolPickerGroup, ToolPickerItem } from './tool-picker.types.ts';
@@ -199,6 +201,11 @@ describe('ToolPicker', () => {
 
   test('groups the tools under headers with their counts, what is not chosen and the skills note', () => {
     renderPicker();
+    expect(
+      dialog().querySelectorAll(
+        '.cinder-tool-picker__group-heading.cinder-group-label.cinder-group-label--ruled',
+      ),
+    ).toHaveLength(3);
     expect(headings()).toEqual([
       'Built in, 6',
       'GitHub, 3, none chosen',
@@ -593,6 +600,11 @@ describe('ToolPicker with forty or more tools', () => {
   test('groups sit under sticky header buttons, the first open and the rest collapsed', () => {
     renderPicker({ items: many, groups: undefined, selected: [] });
     expect(headings()).toEqual(['Built in 6 tools', 'GitHub 21 tools', 'Payments API 15 tools']);
+    expect(
+      dialog().querySelectorAll(
+        '.cinder-tool-picker__group-heading.cinder-group-label.cinder-group-label--ruled',
+      ),
+    ).toHaveLength(3);
     expect(groupButtons().map((button) => button.getAttribute('aria-expanded'))).toEqual([
       'true',
       'false',
@@ -644,6 +656,12 @@ describe('ToolPicker with forty or more tools', () => {
 describe('ToolPicker styles', () => {
   test('group headers are sticky and the list scrolls inside the dialog', async () => {
     const css = await Bun.file(new URL('./tool-picker.css', import.meta.url)).text();
+    expectSharedGroupLabelTypography(css, 'cinder-tool-picker__group-heading');
+    const heading = declarationsFor(css, '.cinder-tool-picker__group-heading');
+    const scroller = declarationsFor(css, '.cinder-tool-picker__list');
+    expect(heading.get('background')).toBe(scroller.get('background'));
+    expect(scroller.get('background')).toBe('var(--cinder-surface-raised)');
+    expect(heading.has('border-block')).toBe(false);
     expect(css).toMatch(/\.cinder-tool-picker__group-heading \{[^}]*position: sticky/);
     expect(css).toMatch(/\.cinder-tool-picker__list \{[^}]*overflow-y: auto/);
     expect(css).toContain("@import '../modal/modal.css'");

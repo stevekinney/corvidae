@@ -25,9 +25,6 @@
   }
 
   .cinder-keyboard-shortcuts__group-label {
-    font-size: var(--cinder-text-xs);
-    font-weight: var(--cinder-font-semibold);
-    color: var(--cinder-text-muted);
     margin: 0;
   }
 

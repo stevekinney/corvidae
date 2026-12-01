@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { expectSharedGroupLabelTypography } from '../../test/group-label-typography';
 
 import { setupHappyDom } from '@lostgradient/testing';
 
@@ -37,6 +38,11 @@ describe('ApprovalGroup', () => {
     const group = getByRole('region', { name: '2 approvals waiting' });
     expect(group.classList.contains('cinder-approval-group')).toBe(true);
     const heading = group.querySelector('h3');
+    expect(heading?.classList.contains('cinder-group-label')).toBe(true);
+    expectSharedGroupLabelTypography(
+      readFileSync(new URL('./approval-group.css', import.meta.url), 'utf8'),
+      'cinder-approval-group__heading',
+    );
     expect(heading?.textContent?.trim()).toBe('2 approvals waiting');
     expect(heading?.parentElement?.classList.contains('cinder-approval-group__surface')).toBe(true);
     expect(heading?.nextElementSibling?.classList.contains('cinder-approval-group__rows')).toBe(

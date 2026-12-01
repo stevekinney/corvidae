@@ -815,7 +815,7 @@
         {/each}
       {:else}
         <li role="presentation" class="cinder-_option-group">
-          <div role="presentation" class="cinder-_option-group__heading">
+          <div role="presentation" class="cinder-_option-group__heading cinder-group-label">
             <span id="{id}-group-{section.sectionIndex}" class="cinder-_option-group__label"
               >{section.group}</span
             >

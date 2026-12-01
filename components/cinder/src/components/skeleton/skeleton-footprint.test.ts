@@ -17,6 +17,7 @@ const skeleton = await sheet('./skeleton.css');
 const table = await sheet('../table/table.css');
 const stackedListItem = await sheet('../stacked-list-item/stacked-list-item.css');
 const dataList = await sheet('../data-list/data-list.css');
+const groupLabel = await sheet('../../styles/components/_group-label.css');
 const groupedListItem = await sheet('../grouped-list-item/grouped-list-item.css');
 const formField = await sheet('../form-field/form-field.css');
 const formSection = await sheet('../form-section/form-section.css');
@@ -170,9 +171,9 @@ describe('the list placeholder is as tall as a two-line StackedListItem', () => 
       `${declared(skeleton, '.cinder-skeleton-day-band', 'padding-block')} ${declared(skeleton, '.cinder-skeleton-day-band', 'padding-inline')}`,
     ).toBe(declared(dataList, header, 'padding'));
     expect(declared(skeleton, '.cinder-skeleton-day-band', 'border-block-end')).toBe(
-      declared(dataList, header, 'border-block-end'),
+      declared(groupLabel, '.cinder-group-label--ruled', 'border-block-end'),
     );
-    const line = lineOf(dataList, header).replace(/^calc\(|\)$/g, '');
+    const line = `${declared(groupLabel, '.cinder-group-label', 'font-size')} * ${declared(dataList, header, 'line-height')}`;
     expect(declared(skeleton, '.cinder-skeleton-day-bar', 'margin-block')).toBe(
       `calc((${line} - 0.625rem) / 2)`,
     );

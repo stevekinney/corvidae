@@ -1,5 +1,6 @@
 /// <reference lib="dom" />
 import { afterEach, describe, expect, test } from 'bun:test';
+import { expectSharedGroupLabelTypography } from '../../test/group-label-typography';
 
 import { setupHappyDom } from '@lostgradient/testing';
 
@@ -40,10 +41,17 @@ describe('KeyboardShortcuts', () => {
     );
   });
 
-  test('renders all group headings', () => {
+  test('renders all group headings', async () => {
     const { container } = render(KeyboardShortcuts, { groups: sampleGroups });
     const headings = container.querySelectorAll('.cinder-keyboard-shortcuts__group-label');
     expect(headings.length).toBe(2);
+    expect(
+      Array.from(headings, (heading) => heading.classList.contains('cinder-group-label')),
+    ).toEqual([true, true]);
+    expectSharedGroupLabelTypography(
+      await Bun.file(new URL('./keyboard-shortcuts.css', import.meta.url)).text(),
+      'cinder-keyboard-shortcuts__group-label',
+    );
     expect(headings[0]?.textContent).toBe('Editing');
     expect(headings[1]?.textContent).toBe('Navigation');
   });

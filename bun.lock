@@ -20,6 +20,8 @@
         "oxlint-tsgolint": "catalog:",
         "pixelmatch": "catalog:",
         "pngjs": "catalog:",
+        "postcss": "catalog:",
+        "postcss-selector-parser": "catalog:",
         "prettier": "catalog:",
         "prettier-plugin-organize-imports": "catalog:",
         "prettier-plugin-svelte": "catalog:",

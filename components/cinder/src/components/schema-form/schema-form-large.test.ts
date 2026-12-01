@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 
 import { requiredInstance, setupHappyDom } from '@lostgradient/testing';
+import { expectSharedGroupLabelTypography } from '../../test/group-label-typography';
 
 setupHappyDom();
 
@@ -95,6 +96,11 @@ describe('SchemaForm large schemas', () => {
     const billing = screen.getByRole('button', { name: /Billing/ });
     const note = screen.getByLabelText(/Note/);
     const shipping = screen.getByRole('button', { name: /Shipping/ });
+    expect(
+      shipping.querySelector('.cinder-schema-form__group-label.cinder-group-label'),
+    ).not.toBeNull();
+    const css = await Bun.file(new URL('./schema-form.css', import.meta.url)).text();
+    expectSharedGroupLabelTypography(css, 'cinder-schema-form__group-label');
     const comment = screen.getByLabelText(/Comment/);
 
     for (const required of [orderId, quantity, billing]) {
