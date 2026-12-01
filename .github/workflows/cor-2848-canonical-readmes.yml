@@ -1,0 +1,42 @@
+name: COR-2848 canonical component README output
+on:
+  push:
+    branches: [yes-chef/cor-2848-canonical-component-readmes]
+permissions:
+  contents: read
+jobs:
+  readmes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CANDIDATE: bd5bba9463a987cd65161069962de2fd90862269
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ env.CANDIDATE }}
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - run: |
+          test "$(git rev-parse HEAD)" = "$CANDIDATE"
+          test -z "$(git status --porcelain)"
+          bun install --frozen-lockfile
+          bunx turbo run metadata
+      - name: Regenerate the component artifact inventory
+        working-directory: components/cinder
+        run: bun ../../packages/component-tooling/scripts/generate-component-artifacts.ts --fix
+      - name: Save generation evidence
+        run: |
+          set -euo pipefail
+          evidence="$RUNNER_TEMP/cor-2848-canonical"
+          mkdir -p "$evidence"
+          git diff --name-only > "$evidence/changed-paths.txt"
+          git diff -- components/cinder/src/components/callout/README.md components/cinder/src/components/drawer/README.md > "$evidence/readmes.patch"
+          git rev-parse HEAD > "$evidence/commit.txt"
+          bun --version > "$evidence/bun.txt"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: COR-2848-canonical-readmes
+          path: ${{ runner.temp }}/cor-2848-canonical
+          if-no-files-found: error
