@@ -142,7 +142,7 @@ export type EventChoice = {
 };
 
 /** Compact words for the catalog scopes that appear at a Hook Event option's trailing edge. */
-export function eventScopeMeta(scopes: readonly HookScopeKind[]): string {
+function eventScopeMeta(scopes: readonly HookScopeKind[]): string {
   if (scopes.length === 0) return COPY.event.scopeMeta.systemWide;
   const words = COPY.onlyFor;
   const labels: Readonly<Record<HookScopeKind, string>> = {

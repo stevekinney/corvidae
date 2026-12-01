@@ -31,7 +31,6 @@ import {
   eventPhrase,
   eventRefusal,
   eventsChosenLine,
-  eventScopeMeta,
   eventWords,
   failingFirst,
   hookFailing,
@@ -127,11 +126,14 @@ const attempt = (overrides: Partial<HookDelivery['attempts'][number]>) => ({
 
 describe('an event in plain words', () => {
   test('gives the picker compact catalog-derived scope metadata', () => {
-    expect(eventScopeMeta(['agent'])).toBe('Any agent');
-    expect(eventScopeMeta(['agent', 'workflow', 'schedule'])).toBe(
-      'Any agent / workflow / schedule',
+    const meta = Object.fromEntries(
+      eventChoices(KINDS, 'webhook').map((choice) => [choice.value, choice.meta]),
     );
-    expect(eventScopeMeta([])).toBe('System-wide');
+    expect(meta).toMatchObject({
+      'session.created': 'Any agent',
+      'review.requested': 'Any agent / workflow / schedule',
+      'notification.created': 'System-wide',
+    });
   });
 
   test('reads a kind as a sentence, and names a chat a chat', () => {
