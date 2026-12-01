@@ -756,6 +756,22 @@ export async function renameAgent(
   );
 }
 
+/** What Bureau will rewrite, and what currently blocks, a saved-agent ID change. */
+export type AgentRenameImpact = BureauOutput<'bureau.agents.definitions.renameimpact'>;
+
+/**
+ * Previews an authorized saved-agent identifier change. A successful reply with no `blocked`
+ * entries is the Bureau's current authorization to submit the rename; the rename itself still
+ * fences the file by its expected hash.
+ */
+export async function getAgentRenameImpact(
+  id: string,
+  to: string,
+  options?: Options,
+): Promise<AgentRenameImpact> {
+  return bureauClient['bureau.agents.definitions.renameimpact']({ id, to }, options);
+}
+
 /** Adds one UTF-8 text reference document to an editable saved agent. */
 export async function addAgentReference(
   id: string,

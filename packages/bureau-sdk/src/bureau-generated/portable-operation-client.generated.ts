@@ -35,6 +35,7 @@ const operationNames = [
   'bureau.agents.definitions.get',
   'bureau.agents.definitions.list',
   'bureau.agents.definitions.rename',
+  'bureau.agents.definitions.renameimpact',
   'bureau.agents.definitions.revisions',
   'bureau.agents.definitions.update',
   'bureau.agents.disable',
