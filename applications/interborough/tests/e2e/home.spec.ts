@@ -42,6 +42,10 @@ test.use({ baseURL: E2E_SHOWCASE_URL, timezoneId: SAMPLE_TIME_ZONE });
 
 const SOURCE = 'home.spec.ts';
 
+/** The capped preview Recent chats renders for Tool runner's longer refund explanation. */
+const REFUND_LIST_PREVIEW =
+  'Order 4471 is $42.00, delivered Monday, and the carrier flagged it as damaged. It is inside the 30-day window, so I can';
+
 /** Opens Home at `width` and waits until the cards that read the Bureau hold their rows. */
 async function openHome(page: Page, width = 1280): Promise<void> {
   await page.clock.setFixedTime(SAMPLE_NOW);
@@ -440,9 +444,7 @@ test.describe('Home on the sample world, with something waiting on you', () => {
     await expect(waiting).toHaveText('Waiting on you');
     // A chat that waits on an approval says what the agent said, and one that waits on a question
     // says the question.
-    await expect(rows.nth(0)).toContainText(
-      'Order 4471 is $42.00, delivered Monday, and the carrier flagged it as damaged. It is inside the 30-day window, so I can refund the full amount to the original card.',
-    );
+    await expect(rows.nth(0)).toContainText(REFUND_LIST_PREVIEW);
     await expect(rows.nth(0)).toContainText('10:42 AM');
     // The 4472 refund is a chat of its own, done once it was approved at 10:33 AM, so it is the
     // second chat last in, ahead of the release question (9:46 AM) and Say hello (yesterday).

@@ -21,6 +21,8 @@ test.use({ baseURL: E2E_SHOWCASE_URL, timezoneId: SAMPLE_TIME_ZONE });
 const SOURCE = 'chat-new.spec.ts';
 const ASSISTANT_SENTENCE = 'Answers every message with the same scripted reply.';
 const REASON = 'Connect a model provider';
+const REFUND_LIST_PREVIEW =
+  'Order 4471 is $42.00, delivered Monday, and the carrier flagged it as damaged. It is inside the 30-day window, so I can';
 
 /** Opens `path` at its final viewport on the sample clock, once New chat holds its greeting. */
 async function open(page: Page, path: string, width = 1440, height = 900): Promise<void> {
@@ -258,9 +260,7 @@ test.describe('New chat on the sample world (23a, 23b, 23c, 23e, 23g, 23j)', () 
     const refund = row('Refund order 4471');
     await expect(refund).toContainText('10:42 AM');
     await expect(refund).toContainText('Waiting on you');
-    await expect(refund).toContainText(
-      'Order 4471 is $42.00, delivered Monday, and the carrier flagged it as damaged. It is inside the 30-day window, so I can refund the full amount to the original card.',
-    );
+    await expect(refund).toContainText(REFUND_LIST_PREVIEW);
     const release = row('Ship the release notes fix.');
     await expect(release).toContainText('9:46 AM');
     await expect(release).toContainText('Waiting on you');
