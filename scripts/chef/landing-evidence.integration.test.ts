@@ -730,6 +730,93 @@ test('requires every shared interface path to have a named witness reviewed for 
   }
 });
 
+// spawn-free: committed sources and the registry are supplied as archived Git observations.
+test('admits the independently reviewed Quick settings overlay witness and refuses an incomplete receipt', async () => {
+  const comparison = withComparisonArtifacts();
+  const quickSettings = 'applications/interborough/src/app/shell/quick-settings.svelte';
+  const settingsCopy = 'applications/interborough/src/app/copy/settings.ts';
+  const witness = 'applications/interborough/tests/e2e/shell-chrome.spec.ts';
+  const paths = [quickSettings, settingsCopy];
+  const before = "export const QUICK_SETTINGS_COPY = { trigger: 'Quick settings' };";
+  const after =
+    "export const QUICK_SETTINGS_COPY = { trigger: 'Quick settings', triggerHelp: 'Theme and sidebar' };";
+  const names = (entries: string[]) => ({ code: 0, stdout: entries.join('\0') + '\0', stderr: '' });
+  const overrides = {
+    [`show ${comparison.baseline}:${CAPTURE_PRODUCER}`]: mockCaptureInventory([witness]),
+    [`show ${comparison.head}:${CAPTURE_PRODUCER}`]: mockCaptureInventory([witness]),
+    [`ls-tree -r --name-only -z ${comparison.baseline}`]: names([
+      settingsCopy,
+      witness,
+      CAPTURE_PRODUCER,
+    ]),
+    [`ls-tree -r --name-only -z ${comparison.head}`]: names([
+      ...paths,
+      witness,
+      CAPTURE_PRODUCER,
+    ]),
+    [`show ${comparison.baseline}:${settingsCopy}`]: { code: 0, stdout: before, stderr: '' },
+    [`show ${comparison.head}:${settingsCopy}`]: { code: 0, stdout: after, stderr: '' },
+    [`show ${comparison.head}:${quickSettings}`]: { code: 0, stdout: '<script></script>', stderr: '' },
+    [`show ${comparison.head}:${witness}`]: {
+      code: 0,
+      stdout: "captureForDesignReview(page, { route: '/' })",
+      stderr: '',
+    },
+  };
+  try {
+    comparison.record({ selected: captureScope(comparison.baseline, comparison.head, paths, witness) });
+    const receipt = {
+      head: comparison.head,
+      captureScopeDigests: [
+        comparisonDigest(readFileSync(comparison.output('capture-scope.json'))),
+      ],
+      witnesses: Object.fromEntries(paths.map((path) => [path, [witness]])),
+      mountedOverlayWitnesses: { [witness]: ['closed', 'open'] },
+    };
+    expect(await comparison.check(paths, overrides)).toContain('missing independent comparison review');
+    comparison.writeJson(comparison.output('comparison-review.json'), {
+      ...receipt,
+      mountedOverlayWitnesses: {},
+    });
+    expect(await comparison.check(paths, overrides)).toContain('closed and opened mounted overlay');
+    comparison.writeJson(comparison.output('comparison-review.json'), receipt);
+    expect(await comparison.check(paths, overrides)).toBeUndefined();
+
+    const topbar = 'applications/interborough/src/app/shell/topbar.svelte';
+    const other = 'applications/interborough/tests/e2e/hooks.spec.ts';
+    const widePaths = [...paths, topbar];
+    const wideOverrides = {
+      ...overrides,
+      [`show ${comparison.baseline}:${CAPTURE_PRODUCER}`]: mockCaptureInventory([witness, other]),
+      [`show ${comparison.head}:${CAPTURE_PRODUCER}`]: mockCaptureInventory([witness, other]),
+      [`ls-tree -r --name-only -z ${comparison.baseline}`]: names([
+        settingsCopy,
+        witness,
+        other,
+        CAPTURE_PRODUCER,
+      ]),
+      [`ls-tree -r --name-only -z ${comparison.head}`]: names([
+        ...widePaths,
+        witness,
+        other,
+        CAPTURE_PRODUCER,
+      ]),
+      [`show ${comparison.head}:${topbar}`]: { code: 0, stdout: '<header></header>', stderr: '' },
+      [`show ${comparison.head}:${other}`]: {
+        code: 0,
+        stdout: "captureForDesignReview(page, { route: '/hooks' })",
+        stderr: '',
+      },
+    };
+    comparison.record({
+      selected: captureScope(comparison.baseline, comparison.head, widePaths, witness),
+    });
+    expect(await comparison.check(widePaths, wideOverrides)).toContain('missing required capture');
+  } finally {
+    comparison.cleanup();
+  }
+});
+
 // spawn-free: the fixture supplies a Git/GitHub runner stub and an explicit verdict state directory.
 test('honors a producer-supported panel witness and then requires the fixture source', async () => {
   const comparison = withComparisonArtifacts();

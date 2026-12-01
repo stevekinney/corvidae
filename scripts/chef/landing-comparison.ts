@@ -38,7 +38,10 @@ import {
   UsageError,
   type Runner,
 } from './process-runner.ts';
-import { computeVisualEvidencePlan } from './verification-plan.ts';
+import {
+  computeVisualEvidencePlan,
+  scopedShellOverlayWitnesses,
+} from './verification-plan.ts';
 
 const captureModes = ['showcase', 'stress', 'both'] as const;
 
@@ -46,6 +49,9 @@ const reviewReceipt = z.object({
   head: z.string(),
   captureScopeDigests: z.array(z.string()),
   witnesses: z.record(z.string(), z.array(specificationPath).min(1)),
+  mountedOverlayWitnesses: z
+    .record(z.string(), z.tuple([z.literal('closed'), z.literal('open')]))
+    .default({}),
   behavioralGaps: z.unknown().default({}),
 });
 
@@ -146,6 +152,10 @@ function checkCaptureScopes(
     allPaths.filter((file) => paths.has(file) || context.isInterfacePath(file)),
     planContext,
   );
+  const scopedOverlays = scopedShellOverlayWitnesses(
+    allPaths.filter((file) => paths.has(file) || context.isInterfacePath(file)),
+    planContext,
+  );
   const required = new Set<string>();
   const reviewPaths = new Set(visualPlan.review_paths);
   for (const { specification } of visualPlan.comparisons) {
@@ -175,6 +185,19 @@ function checkCaptureScopes(
           return `independent comparison review witness ${spec} is outside the capture selection`;
         required.add(spec);
       }
+    }
+    const expectedMounted = Object.fromEntries(
+      scopedOverlays.map(({ specification }) => [
+        `${applicationPath}/${specification}`,
+        ['closed', 'open'],
+      ]),
+    );
+    if (JSON.stringify(review.data.mountedOverlayWitnesses) !== JSON.stringify(expectedMounted))
+      return 'independent comparison review must attest the closed and opened mounted overlay witness';
+    for (const overlay of scopedOverlays) {
+      const witness = `${applicationPath}/${overlay.specification}`;
+      if (overlay.paths.some((path) => !review.data.witnesses[path]?.includes(witness)))
+        return `independent comparison review must assign ${witness} to every scoped shell overlay path`;
     }
   }
   if (reviewPaths.size === 0 && !sameList([...selected].toSorted(), [...required].toSorted()))
