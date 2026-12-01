@@ -1,4 +1,4 @@
-import type { DataListGroup, ErrorStateProps } from '@lostgradient/cinder';
+import type { DataListGroup } from '@lostgradient/cinder';
 import type { Snippet } from 'svelte';
 import type { HTMLAttributes } from 'svelte/elements';
 import type { ConversationSummary } from './conversation-summary.ts';
@@ -10,7 +10,7 @@ export type ChatConversationListFailure = {
   /** The sentence under the title. */
   description: string;
   /** Further props for the error state, such as the host's own advice and its Try again action. */
-  props?: Partial<ErrorStateProps>;
+  props?: { readonly remediation?: string; readonly onRetry?: () => void };
 };
 
 /** A row at the end of the list that leads somewhere else, such as the archived conversations. */

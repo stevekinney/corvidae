@@ -1,5 +1,3 @@
-import type { ErrorStateProps } from '@lostgradient/cinder';
-
 /** The parts of what a reply's details say, already in the words a person reads. */
 export type ChatReplyDetailsContent = {
   /** Why the reply ran on its model; left out when the host recorded no plan. */
@@ -90,7 +88,7 @@ export type ChatReplyDetailsProps = {
   /** Whether the host could not read the details. Shown as an error with a retry. */
   failed?: boolean;
   /** Extra props for the error state, such as the host's own advice and retry action. */
-  failureProps?: Partial<ErrorStateProps>;
+  failureProps?: { readonly remediation?: string; readonly onRetry?: () => void };
   /** Called when the person asks to read the details again. */
   onRetry?: () => void;
   /** The words the details print. Default English. */
