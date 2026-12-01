@@ -1,0 +1,24 @@
+{
+  "issue": "COR-2975",
+  "branch": "codex/cor-2975-visual-loading-ownership",
+  "checkedAt": "679c3e75a79cc99a38abe98b39c694464a968a89",
+  "briefVersion": "7cee24e9169a",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "verification-plan.test.ts scopes literal pageOwnsLoadingOn for a registered route and retains views.ts as an independent witness."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "verification-plan.test.ts covers missing prior source, dynamic array, mismatched view route, same-file substantive edit, and view-frame co-edit fallbacks."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "focused checks passed prettier, root lint, root typecheck, and direct root test lane at 679c3e75a79cc99a38abe98b39c694464a968a89."
+    }
+  ]
+}
