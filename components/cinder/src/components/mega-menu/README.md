@@ -2,6 +2,8 @@
 
 Primary navigation with wide multi-column content panels, optional hover activation, shared viewport, indicator, and nested submenu columns.
 
+The headings follow Cinder’s [group label pattern](../../../documentation/interface-guide.md#group-labels).
+
 ## Usage
 
 ```svelte

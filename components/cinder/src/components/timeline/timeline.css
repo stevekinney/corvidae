@@ -70,9 +70,6 @@
   .cinder-timeline__group-header {
     margin: 0 0 var(--cinder-space-2)
       calc(var(--_cinder-timeline-rail-size) + var(--_cinder-timeline-column-gap));
-    color: var(--cinder-text-muted);
-    font-size: var(--cinder-text-xs);
-    font-weight: var(--cinder-font-semibold);
   }
 
   /* Connecting line between items. It is anchored to the event row, not the
