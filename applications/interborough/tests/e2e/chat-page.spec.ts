@@ -702,8 +702,41 @@ test.describe('an open chat whose message send fails while it remains online (17
 /**
  * The stream of a run that is going, held open as a live run's is: the page reads it through
  * `fetch`, so a run the sample world does not hold can be joined. Installed before the page loads,
- * it answers the thread's attach once `window.__continuationFrames` holds the frames to send.
+ * it answers the thread's attach once `window.__continuationFrames` holds the frames to send. Its
+ * small witness makes a stalled continuation distinguish a task that was never published, one that
+ * was never attached, and one that attached before its frames were ready.
  */
+type ContinuationWitness = {
+  attaches: number;
+  attachesBeforeFrames: number;
+  phase: string;
+};
+
+type ContinuationWindow = Window & {
+  __continuationFrames?: unknown[];
+  __continuationWitness?: ContinuationWitness;
+};
+
+async function continuationWitness(page: Page): Promise<ContinuationWitness> {
+  return page.evaluate(() => {
+    const witness = (window as ContinuationWindow).__continuationWitness;
+    return witness === undefined
+      ? { attaches: 0, attachesBeforeFrames: 0, phase: 'unavailable' }
+      : witness;
+  });
+}
+
+function continuationDelta(
+  before: ContinuationWitness,
+  after: ContinuationWitness,
+): ContinuationWitness {
+  return {
+    attaches: after.attaches - before.attaches,
+    attachesBeforeFrames: after.attachesBeforeFrames - before.attachesBeforeFrames,
+    phase: after.phase,
+  };
+}
+
 async function holdContinuationStream(page: Page, thread: string): Promise<void> {
   await page.addInitScript((threadId: string) => {
     const original = window.fetch.bind(window);
@@ -712,9 +745,16 @@ async function holdContinuationStream(page: Page, thread: string): Promise<void>
       init?: Parameters<typeof fetch>[1],
     ): Promise<Response> => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
-      const frames = (window as unknown as { __continuationFrames?: unknown[] })
-        .__continuationFrames;
-      if (frames === undefined || !url.includes(`/ag-ui/threads/${threadId}/run`)) {
+      const continuation = window as unknown as ContinuationWindow;
+      const isAttach = url.includes(`/ag-ui/threads/${threadId}/run`);
+      if (!isAttach) {
+        return original(input, init);
+      }
+      const witness = continuation.__continuationWitness;
+      if (witness !== undefined) witness.attaches += 1;
+      const frames = continuation.__continuationFrames;
+      if (frames === undefined) {
+        if (witness !== undefined) witness.attachesBeforeFrames += 1;
         return original(input, init);
       }
       const encoder = new TextEncoder();
@@ -728,6 +768,11 @@ async function holdContinuationStream(page: Page, thread: string): Promise<void>
         }),
         { headers: { 'content-type': 'text/event-stream' } },
       );
+    };
+    (window as unknown as ContinuationWindow).__continuationWitness = {
+      attaches: 0,
+      attachesBeforeFrames: 0,
+      phase: 'waiting-for-continuation',
     };
     window.fetch = Object.assign(holding, { preconnect: window.fetch.preconnect });
   }, thread);
@@ -766,6 +811,7 @@ test.describe('an open chat whose approval is answered in Reviews (18i, 18j)', (
     // The chat's runs: none going until the Bureau starts the run that continues the chat. Once it
     // has, the chat is running wherever the Bureau says what it is doing (`activity`).
     let continuing = false;
+    let workingTasksServed = 0;
     await page.route('**/jsonrpc', async (route) => {
       const body = JSON.parse(route.request().postData() ?? '{}') as {
         method?: string;
@@ -815,6 +861,7 @@ test.describe('an open chat whose approval is answered in Reviews (18i, 18j)', (
         return;
       }
       const at = new Date(SAMPLE_NOW_MILLISECONDS).toISOString();
+      workingTasksServed += 1;
       await route.fulfill({
         json: {
           jsonrpc: '2.0',
@@ -952,22 +999,55 @@ test.describe('an open chat whose approval is answered in Reviews (18i, 18j)', (
       source: SOURCE,
     });
 
+    // The mounted page may have attached a settled run while it loaded. Keep the diagnostic local
+    // to the continuation we advertise below, rather than treating that earlier traffic as its own.
+    const witnessBeforeContinuation = await continuationWitness(page);
+
     // The decision was the last the run waited on, so the Bureau continues the chat with a run of
     // its own (`bureau.reviews.resolve`), which starts just after the decision is told. Once the
     // chat's runs show it, the page joins it: Running, Stop in Send's place, and a message steers.
-    continuing = true;
+    // The held stream must be available before this fixture publishes its working task. Otherwise a
+    // poll between these two asynchronous Playwright calls asks the fallback route, which replies
+    // RUN_NOT_FOUND. Keep the readiness signal on document: PollingSource listens there, not on
+    // window.
     await page.evaluate(
       ({ thread, messages }) => {
-        (window as unknown as { __continuationFrames?: unknown[] }).__continuationFrames = [
+        const continuation = window as unknown as ContinuationWindow;
+        continuation.__continuationFrames = [
           { type: 'RUN_STARTED', threadId: thread, runId: 'run-refund-continued' },
           { type: 'MESSAGES_SNAPSHOT', messages },
         ];
-        window.dispatchEvent(new Event('visibilitychange'));
+        if (continuation.__continuationWitness !== undefined) {
+          continuation.__continuationWitness.phase = 'frames-installed';
+        }
       },
       { thread: SAMPLE_WORLD_THREADS.refund, messages: decidedMessages },
     );
+    continuing = true;
+    await page.evaluate(() => {
+      const continuation = window as unknown as ContinuationWindow;
+      if (continuation.__continuationWitness !== undefined) {
+        continuation.__continuationWitness.phase = 'readiness-signalled';
+      }
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
     const composer = page.getByRole('form', { name: 'Chat message composer' });
-    await expect(composer.getByRole('button', { name: 'Stop generating' })).toBeVisible();
+    try {
+      await expect(composer.getByRole('button', { name: 'Stop generating' })).toBeVisible();
+    } catch (error) {
+      const witness = continuationDelta(witnessBeforeContinuation, await continuationWitness(page));
+      throw new Error(
+        `Continuation Stop was not visible: ${JSON.stringify({
+          workingTasksServed,
+          ...witness,
+        })}\n${error instanceof Error ? error.message : String(error)}`,
+        { cause: error },
+      );
+    }
+    const witness = continuationDelta(witnessBeforeContinuation, await continuationWitness(page));
+    expect(workingTasksServed).toBeGreaterThan(0);
+    expect(witness.attaches).toBeGreaterThan(0);
+    expect(witness.attachesBeforeFrames).toBe(0);
     await expect(composer.getByRole('button', { name: 'Send message' })).toHaveCount(0);
     await expect(conversationArea(page).locator('.chat-input-status')).toHaveText(
       'A message sent now waits until this run finishes.',
