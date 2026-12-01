@@ -86,6 +86,38 @@ describe('saved focused-check results', () => {
     });
   });
 
+  test('a finished attempt does not clear the marker of an overlapping one that began after it', () => {
+    withRoot((root) => {
+      const first = beginAttempt(root, head, 1);
+      beginAttempt(root, head, 2);
+      saveCompleted(root, head, { ok: true, clean: true, code: 0 }, first);
+      // The second attempt is still the one the marker names: not a pass, and interrupted if it dies.
+      expect(lookupSavedResult(root, head, () => true)).toEqual({ status: 'running', pid: 2 });
+      expect(lookupSavedResult(root, head, () => false)).toEqual({
+        status: 'interrupted',
+        pid: 2,
+      });
+    });
+  });
+
+  test('an attempt that completes clears its own marker', () => {
+    withRoot((root) => {
+      const only = beginAttempt(root, head, 1);
+      saveCompleted(root, head, { ok: true, clean: true, code: 0 }, only);
+      expect(lookupSavedResult(root, head).status).toBe('passed');
+    });
+  });
+
+  test('a marker that names no positive pid is unreadable, never running (pid 0 probes a process group)', () => {
+    withRoot((root) => {
+      mkdirSync(savedResultDirectory(root), { recursive: true });
+      for (const marker of ['{}', '{"pid":0}', '{"pid":-3}', '{"pid":"7"}']) {
+        writeFileSync(join(savedResultDirectory(root), `${head}.running.json`), marker);
+        expect(lookupSavedResult(root, head)).toMatchObject({ status: 'unreadable' });
+      }
+    });
+  });
+
   test('refuses a name that is not a full commit SHA', () => {
     withRoot((root) => {
       expect(() => lookupSavedResult(root, '../escape')).toThrow();

@@ -25,10 +25,15 @@
 // every candidate with its status; a shipped one stays listed beside a ready neighbor and nothing
 // in the report holds a receipt. Exit codes: 0 done, 1 refused, 2 invalid usage.
 
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 
-import { comparisonRecord, designVerdictPath, failingVerdictRows } from './design-verdict.ts';
+import {
+  comparisonRecord,
+  designStagingPath,
+  designVerdictPath,
+  failingVerdictRows,
+} from './design-verdict.ts';
 import {
   defaultRunner,
   emitResult,
@@ -81,6 +86,10 @@ function readText(path: string): string | undefined {
 function approvalProblems(stateDirectory: string, head: string): string[] {
   const verdicts = readText(designVerdictPath(stateDirectory, head));
   if (verdicts === undefined) return [`no design verdict is recorded for ${head}`];
+  // `design-verdict.ts record` leaves this fence while it publishes the rows and the comparison; a
+  // reader that ignored it could approve rows with the comparison missing or from an older run.
+  if (existsSync(designStagingPath(stateDirectory, head)))
+    return ['design evidence is being published for the head'];
   const problems = failingVerdictRows(verdicts).map((row) => `verdict row ${row}`);
   const comparison = readText(
     designVerdictPath(stateDirectory, head).replace(/\.verdicts$/, '.comparison.json'),

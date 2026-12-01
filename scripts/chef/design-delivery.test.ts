@@ -11,7 +11,7 @@ import {
   renderDesignDeliveryReport,
   type Git,
 } from './design-delivery.ts';
-import { designVerdictPath } from './design-verdict.ts';
+import { designStagingPath, designVerdictPath } from './design-verdict.ts';
 import { UsageError } from './process-runner.ts';
 
 const HEAD = 'a'.repeat(40);
@@ -83,6 +83,25 @@ describe('design delivery status (COR-2911)', () => {
       expect(designDeliveryEntry(state, { ticket: 'COR-3', head: OTHER }).problems[0]).toContain(
         'no design verdict',
       );
+    });
+  });
+
+  test('a head whose design evidence is still being published is not approved, and neither is it shipped', () => {
+    withState((state) => {
+      approve(state, HEAD);
+      // `design-verdict.ts record` leaves this fence while it publishes rows and comparison.
+      mkdirSync(designStagingPath(state, HEAD), { recursive: true });
+      const entry = designDeliveryEntry(state, candidate);
+      expect(entry.status).toBe('not-approved');
+      expect(entry.problems).toEqual(['design evidence is being published for the head']);
+      expect(() =>
+        applyDeliveryReceipt({
+          stateDirectory: state,
+          candidate,
+          receipt: { mergeCommit: SQUASH },
+          git: squashed(),
+        }),
+      ).toThrow('being published');
     });
   });
 

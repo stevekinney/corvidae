@@ -1330,6 +1330,26 @@ describe('the saved result (COR-2972)', () => {
     });
   });
 
+  test('a checkout that moves during the run still ends the attempt, saved as vouching for nothing', async () => {
+    await withRoot(async (root) => {
+      const inner = fakeRunner({ changed: ['packages/weft/src/a.ts'] }).runner;
+      let reads = 0;
+      const moving: Runner = (command, options) =>
+        command.join(' ') === 'git rev-parse HEAD' && reads++ > 0
+          ? { code: 0, stdout: `${'d'.repeat(40)}\n`, stderr: '' }
+          : inner(command, options);
+      await runChecks(
+        root,
+        { base: 'origin/main', json: false, dryRun: false },
+        realSaving(moving),
+      );
+      expect(existsSync(join(root, 'tmp/chef/focused-checks', `${head}.running.json`))).toBe(false);
+      const looked = await run(['--saved-result', '--head', head], {}, root);
+      expect(looked.code).toBe(1);
+      expect(looked.output).toContain('not clean');
+    });
+  });
+
   test('--json output keeps its shape when a result is saved', async () => {
     await withRoot(async (root) => {
       const { runner } = fakeRunner({ changed: ['packages/weft/src/a.ts'] });

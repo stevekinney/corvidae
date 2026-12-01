@@ -634,11 +634,12 @@ export interface FocusedDependencies {
   log?: (line: string) => void;
   /** Saves the attempt marker and the completed result under `tmp/` (COR-2972). */
   saved?: {
-    begin: (root: string, commit: string) => void;
+    begin: (root: string, commit: string) => string | void;
     complete: (
       root: string,
       commit: string,
       result: { ok: boolean; clean: boolean; code: number } & Record<string, unknown>,
+      attempt?: string,
     ) => void;
   };
 }
@@ -939,7 +940,12 @@ export async function runChecks(
     }
   };
   const saving = !options.dryRun && started.commit !== '';
-  if (saving) attempt(() => saved.begin(root, started.commit));
+  let attemptId: string | undefined;
+  if (saving)
+    attempt(() => {
+      const begun = saved.begin(root, started.commit);
+      if (typeof begun === 'string') attemptId = begun;
+    });
   for (const step of steps) {
     const command = step.command.join(' ');
     if (options.dryRun) {
@@ -978,9 +984,13 @@ export async function runChecks(
     broaderObligations: broader,
   };
   // Saved under the commit the run started at, with whether the tree held, so the result survives
-  // a command whose output was lost.
-  if (saving && receipt.commit !== '')
-    attempt(() => saved.complete(root, receipt.commit, { ...payload, code, clean: receipt.clean }));
+  // a command whose output was lost. A checkout that moved or turned dirty has `clean: false`
+  // (and an empty receipt commit), which a lookup reads as vouching for nothing; it is still saved
+  // so the running marker never outlives the run.
+  if (saving)
+    attempt(() =>
+      saved.complete(root, started.commit, { ...payload, code, clean: receipt.clean }, attemptId),
+    );
   if (options.json) return { code, output: JSON.stringify(payload) };
   const named = (group: StepResult[]) => group.map((step) => step.name).join(', ');
   const summary = options.dryRun

@@ -34,21 +34,30 @@ function requireCommit(commit: string): void {
   if (!COMMIT.test(commit)) throw new Error(`not a full commit SHA: ${commit}`);
 }
 
-/** Records that an attempt for `commit` has started, owned by `pid`. */
-export function beginAttempt(root: string, commit: string, pid: number = process.pid): void {
+/**
+ * Records that an attempt for `commit` has started, owned by `pid`, and returns the attempt's
+ * identity. Two attempts at one commit in one checkout overwrite each other's marker, so only the
+ * attempt the marker names may remove it when it completes.
+ */
+export function beginAttempt(root: string, commit: string, pid: number = process.pid): string {
   requireCommit(commit);
   mkdirSync(savedResultDirectory(root), { recursive: true });
-  writeFileSync(runningPath(root, commit), JSON.stringify({ commit, pid, root }));
+  const attempt = crypto.randomUUID();
+  writeFileSync(runningPath(root, commit), JSON.stringify({ commit, pid, root, attempt }));
+  return attempt;
 }
 
 /**
  * Saves the completed result of an attempt. `result` is the `--json` result of the run; the saved
- * file adds the checkout, the commit and the exit code, and is written whole or not at all.
+ * file adds the checkout, the commit and the exit code, and is written whole or not at all. With
+ * `attempt` (from `beginAttempt`) the running marker is removed only when it still names that
+ * attempt, so a finished attempt never clears the marker of one that began after it.
  */
 export function saveCompleted(
   root: string,
   commit: string,
   result: { ok: boolean; clean: boolean; code: number } & Record<string, unknown>,
+  attempt?: string,
 ): void {
   requireCommit(commit);
   mkdirSync(savedResultDirectory(root), { recursive: true });
@@ -56,6 +65,13 @@ export function saveCompleted(
   const staging = `${target}.${process.pid}.partial`;
   writeFileSync(staging, JSON.stringify({ ...result, checkout: root, commit, complete: true }));
   renameSync(staging, target);
+  if (attempt !== undefined) {
+    try {
+      if (readJson(runningPath(root, commit))?.['attempt'] !== attempt) return;
+    } catch {
+      // An absent or unreadable marker has nothing of this attempt's to remove.
+    }
+  }
   rmSync(runningPath(root, commit), { force: true });
 }
 
@@ -100,7 +116,11 @@ export function lookupSavedResult(
   try {
     if (existsSync(runningPath(root, commit))) {
       const marker = readJson(runningPath(root, commit));
-      const pid = typeof marker?.['pid'] === 'number' ? marker['pid'] : 0;
+      const pid = marker?.['pid'];
+      // Signal 0 to pid 0 or a negative pid probes a process group, which always exists: only a
+      // positive integer names a process.
+      if (typeof pid !== 'number' || !Number.isInteger(pid) || pid < 1)
+        return { status: 'unreadable', reason: 'the running marker names no process' };
       return { status: alive(pid) ? 'running' : 'interrupted', pid };
     }
     if (!existsSync(completedPath(root, commit))) return { status: 'missing' };
