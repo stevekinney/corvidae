@@ -1,0 +1,35 @@
+import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
+import { expect, test } from '@playwright/test';
+import { ALIGNMENT_TOLERANCE, boxOf, firstLineOf } from './first-line-alignment.ts';
+
+for (const { width, hasTouch } of [
+  { width: 320, hasTouch: false },
+  { width: 1280, hasTouch: false },
+  { width: 375, hasTouch: true },
+]) {
+  test.describe(`Toggle description at ${width}px${hasTouch ? ' with touch' : ''}`, () => {
+    test.use({ viewport: { width, height: 844 }, hasTouch });
+
+    test('the description sits 4px below the label and the switch meets its first line', async ({
+      page,
+    }) => {
+      await page.goto(`${fixtureRoute('toggle')}&below`, { waitUntil: 'load' });
+      const field = page.locator('.cinder-toggle-field[data-cinder-description="below"]');
+      const control = field.getByRole('switch');
+      await expect(control).toBeVisible();
+
+      const label = field.locator('.cinder-toggle-field__label');
+      const description = field.locator('.cinder-toggle-field__description');
+      const gap = (await boxOf(description)).top - (await boxOf(label)).bottom;
+      expect(Math.abs(gap - 4), 'gap between the label and description boxes').toBeLessThanOrEqual(
+        1,
+      );
+
+      const switchCenter = (await boxOf(control)).center;
+      const labelLineCenter = (await firstLineOf(label)).center;
+      expect(Math.abs(switchCenter - labelLineCenter), 'first-line alignment').toBeLessThanOrEqual(
+        ALIGNMENT_TOLERANCE,
+      );
+    });
+  });
+}
