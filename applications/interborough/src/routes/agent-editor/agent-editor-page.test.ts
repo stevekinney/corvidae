@@ -91,6 +91,10 @@ function bureau(
         to: String(params['to']),
         hash: 'renamed',
       }),
+      'bureau.agents.definitions.renameimpact': () => ({
+        rewrites: { schedules: [], workflows: [], hooks: [] },
+        blocked: [],
+      }),
       'bureau.agents.definitions.delete': () => ({ id: agent.id, hash: 'deleted' }),
       ...(options.modelPolicy === undefined
         ? {}
@@ -1282,6 +1286,9 @@ describe('the Save in the sticky bar', () => {
     await type(
       within(dialog).getByRole('textbox', { name: AGENT_EDITOR_COPY.edit.newIdLabel }),
       'investigator',
+    );
+    await waitFor(() =>
+      expect(calls.callsTo('bureau.agents.definitions.renameimpact')).toHaveLength(1),
     );
     await fireEvent.click(
       within(dialog).getByRole('button', { name: AGENT_EDITOR_COPY.edit.changeIdAction }),
