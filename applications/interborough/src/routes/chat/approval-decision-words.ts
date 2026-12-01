@@ -69,6 +69,20 @@ export function decidedLine(entry: ToolCallEntry, context: DecisionContext): str
   );
 }
 
+/**
+ * The effect a refusal can state without guessing. The raw call identifier and the persisted
+ * approval prompt together identify this stopped refund; `title` is a catalog projection, so it
+ * cannot establish an action's external effect. Other refusals retain only their recorded decision
+ * because their external effect is not known here.
+ */
+export function deniedApprovalOutcome(entry: ToolCallEntry): string | undefined {
+  return entry.decision?.outcome === 'denied' &&
+    entry.name === 'issue-refund' &&
+    entry.decision.asked?.startsWith('Refund order ') === true
+    ? 'No refund issued because approval stopped this call before execution.'
+    : undefined;
+}
+
 /** Whether the call was decided away from the chat and the run its decision continues is going. */
 export function continuesAfterDecision(entry: ToolCallEntry, context: DecisionContext): boolean {
   return (

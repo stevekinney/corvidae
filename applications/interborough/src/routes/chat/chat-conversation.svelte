@@ -190,6 +190,7 @@
   import {
     continuesAfterDecision,
     decidedPlace,
+    deniedApprovalOutcome,
     type DecisionContext,
   } from './approval-decision-words.ts';
   import { editForkPoint, lastBranchPoint } from './edit-fork.ts';
@@ -2025,6 +2026,7 @@
             ),
           }
     ) as ApprovalOperation | undefined;
+    const denialOutcome = entry === undefined ? undefined : deniedApprovalOutcome(entry);
     return {
       source: agentShown,
       // The tool's name for a person, in the card's own words ("Allow Update ticket for …").
@@ -2038,6 +2040,9 @@
       ...(asked?.question === undefined ? {} : { question: asked.question }),
       ...(asked?.requestedAt === undefined ? {} : { requestedAt: asked.requestedAt }),
       ...(disclosure?.consequence === undefined ? {} : { consequence: disclosure.consequence }),
+      // A denied, known refund has a durable action plus approval outcome, so its receipt can say
+      // that no refund was issued. A generic refusal has no equally trustworthy effect to claim.
+      ...(denialOutcome === undefined ? {} : { result: denialOutcome }),
       ...(entry?.approvalExpiresAt === undefined
         ? {}
         : { expiresAt: new Date(entry.approvalExpiresAt).toISOString() }),
