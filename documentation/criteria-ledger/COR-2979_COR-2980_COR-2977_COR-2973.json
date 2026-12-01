@@ -1,0 +1,69 @@
+{
+  "issue": "COR-2979_COR-2980_COR-2977_COR-2973",
+  "branch": "chef/bug-bash-comparison-planning",
+  "checkedAt": "d9d0707952e6c12959811340c9ae0c13db8474ed",
+  "briefVersion": "02dd1b28469c",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "COR-2979 AC1",
+      "status": "met-on-branch",
+      "evidence": "verification-plan.test.ts 'narrows the pinned picker replacement'; fails on the base planner; pinned candidate 332ca71c: 89 comparisons before, 6 after"
+    },
+    {
+      "id": "COR-2979 AC2",
+      "status": "met-on-branch",
+      "evidence": "tests: several routes retained; shell consumer, computed access, destructure, namespace import, self-reference and non-literal change stay shared"
+    },
+    {
+      "id": "COR-2979 AC3",
+      "status": "met-on-branch",
+      "evidence": "plan output test lists spec (reason); behavioral e2e plan and full audit scope unchanged"
+    },
+    {
+      "id": "COR-2980 AC1",
+      "status": "met-on-branch",
+      "evidence": "verification-plan.test.ts registry describe: registered owner planned, unregistered 24-define-agents stays in e2e_specs"
+    },
+    {
+      "id": "COR-2980 AC2",
+      "status": "met-on-branch",
+      "evidence": "missing_captures with route and data; targeted-run.test.ts shows the dispatcher JSON field and note before any hosted request"
+    },
+    {
+      "id": "COR-2980 AC3",
+      "status": "met-on-branch",
+      "evidence": "design-review-selection.test.ts reads the real registry against parseArguments for showcase and stress; shared coverage test"
+    },
+    {
+      "id": "COR-2977 AC1",
+      "status": "met-on-branch",
+      "evidence": "landing-evidence.integration.test.ts carry test and landing-comparison.test.ts receipt test: both commits, checked paths, approver"
+    },
+    {
+      "id": "COR-2977 AC2",
+      "status": "met-on-branch",
+      "evidence": "each rejected class tested in landing-comparison.test.ts and the landing flow; the real successor of 9abe1675 is not published, so the archived commit is modeled with its published receipts and a fake Git runner"
+    },
+    {
+      "id": "COR-2977 AC3",
+      "status": "met-on-branch",
+      "evidence": "approved head evidence verified by the existing landingComparisonProblem unmodified; archived receipts pinned by digest; nothing rewritten to name the successor"
+    },
+    {
+      "id": "COR-2973 AC1",
+      "status": "met-on-branch",
+      "evidence": "design-review-compare-workflow.test.ts fixture-only candidate with a changed screen; hosted run not dispatched"
+    },
+    {
+      "id": "COR-2973 AC2",
+      "status": "met-on-branch",
+      "evidence": "same-revision control, unchanged, added, resized, failed receipt and unknown intent tests"
+    },
+    {
+      "id": "COR-2973 AC3",
+      "status": "met-on-branch",
+      "evidence": "scope.json, diff-report.json and review-input.json carry comparisonIntent; reportDigest binding asserted"
+    }
+  ]
+}
