@@ -867,7 +867,6 @@ test.describe('COR-2886 pinned phone geometry', () => {
     await expect(headerCreate(page)).toHaveAttribute('aria-disabled', 'true');
     await expect(main.locator('li[data-run]').first()).toBeVisible();
     await expect(main.locator('li[data-run]').first()).toHaveCSS('opacity', '1');
-    await expectSegmentCounts(main);
 
     const geometry = await page.evaluate(() => {
       const rectangle = (node: Element) => {
@@ -898,6 +897,11 @@ test.describe('COR-2886 pinned phone geometry', () => {
     expect(geometry.rows).toHaveLength(5);
     expect(geometry.bottomBar.height).toBeGreaterThan(0);
     console.log('COR-2886 offline-runs ' + JSON.stringify(geometry));
+
+    // The phone folds the desktop status radios into a single select.
+    const status = filterBar(page).getByRole('combobox', { name: 'Status' });
+    await expect(status).toBeVisible();
+    await expect(filterBar(page).getByRole('radio')).toHaveCount(0);
 
     await page.unroute(HOST_REQUESTS);
     await expect(banner).toHaveCount(0);
