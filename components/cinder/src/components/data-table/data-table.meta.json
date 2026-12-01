@@ -6,7 +6,9 @@
   "tags": ["table", "data"],
   "useWhen": [
     "Rendering a structured dataset where columns and rows are known at runtime (e.g. API responses, config-driven dashboards).",
-    "You want correct scope=col / scope=row semantics and aria-sort wiring without writing Table.Header / Table.Body manually."
+    "You want correct scope=col / scope=row semantics and aria-sort wiring without writing Table.Header / Table.Body manually.",
+    "Naming a stacked card title with its column label via labelStackedTitle.",
+    "Selecting stacked cards with a touch target at the trailing edge of the title line."
   ],
   "avoidWhen": [
     {

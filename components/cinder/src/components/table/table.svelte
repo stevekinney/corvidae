@@ -49,6 +49,7 @@
     frameless: framelessProp = false,
     framed = false,
     fit = false,
+    labelStackedTitle = false,
     sortable = false,
     scrollContainerProps,
     stackBelow,
@@ -445,6 +446,7 @@
     data-cinder-stack-card={stackCard || undefined}
     data-cinder-frameless={frameless || undefined}
     data-cinder-fit={fit || undefined}
+    data-cinder-label-title={labelStackedTitle || undefined}
     data-cinder-stack-below={stackBelowAttribute}
     style:--cinder-table-caption-height={normalizedCaption ? `${captionHeight}px` : undefined}
     {@attach keepStackFormCurrent}

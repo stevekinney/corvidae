@@ -92,6 +92,42 @@ describe('Table stacked forms in CSS', () => {
     ).toBe('attr(data-cinder-stack-label)');
   });
 
+  test('labels the card title only on request and places selection on the title track', () => {
+    const card = (suffix: string) => stackDeclarations(tableCss, 'card', suffix);
+    const title = ' .cinder-table__body .cinder-table__cell[data-cinder-stack-title]';
+    expect(card(`${title}::before`).get('content')).toBe('none');
+    const labelSuffix = `[data-cinder-label-title]${title}[data-cinder-stack-label]::before`;
+    let labelSelector = '';
+    parse(tableCss).walkRules((rule) => {
+      if (
+        rule.selector.includes(':not([data-cinder-stack-below])') &&
+        rule.selector.replace(/\s+/g, ' ').endsWith(labelSuffix)
+      ) {
+        labelSelector = rule.selector;
+      }
+    });
+    expect(labelSelector).not.toBe('');
+    const label = declarationsFor(tableCss, labelSelector);
+    expect(label.get('content')).toBe('attr(data-cinder-stack-label)');
+    expect(label.get('color')).toBe('var(--cinder-text-muted)');
+    expect(label.get('font-size')).toBe('var(--cinder-text-sm)');
+    expect(label.get('font-weight')).toBe('var(--cinder-font-normal)');
+    expect(label.get('font-family')).toBe('var(--cinder-font-sans)');
+
+    const row = ' .cinder-table__body .cinder-table__row';
+    const selection = '.cinder-table__cell--selection';
+    const cell = card(`${row} > ${selection}`);
+    expect(cell.get('grid-row')).toBe('1');
+    expect(cell.get('grid-column')).toBe('4');
+    expect(cell.get('block-size')).toBe('0');
+    expect(cell.get('align-items')).toBe('center');
+    expect(cell.get('z-index')).toBe('1');
+    expect(card(`${row}:has(> ${selection})`).get('padding-inline-end')).toBe(
+      'var(--cinder-space-4)',
+    );
+    expect(card(' > .cinder-table__header').get('pointer-events')).toBe('none');
+  });
+
   test('an explicit truncate stays clipped while an unmarked card value wraps', () => {
     const normal = stackDeclarations(
       tableCss,

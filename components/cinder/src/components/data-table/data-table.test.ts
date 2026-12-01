@@ -148,6 +148,14 @@ describe('DataTable — table structure', () => {
     expect(cells[1]?.textContent).toContain('Ada Lovelace');
   });
 
+  test('forwards the stacked title label opt-in to Table', async () => {
+    const { container, rerender } = render(DataTable, { columns, rows, fit: true });
+    const table = container.querySelector('table');
+    expect(table?.hasAttribute('data-cinder-label-title')).toBe(false);
+    await rerender({ columns, rows, fit: true, labelStackedTitle: true });
+    expect(table?.hasAttribute('data-cinder-label-title')).toBe(true);
+  });
+
   test('renders a semantic <table> element', () => {
     const { container } = render(DataTable, { columns, rows });
     expect(container.querySelector('table')).not.toBeNull();
