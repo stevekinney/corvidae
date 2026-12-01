@@ -87,8 +87,10 @@ describe('a plain request', () => {
 
   test('still reaches the original fetch of a class that has one', async () => {
     const stub = stubOf('COUNTER', 'original-fetch');
-    expect(await (await stub.fetch('https://counter.test/')).text()).toBe('1');
-    expect(await (await stub.fetch('https://counter.test/')).text()).toBe('2');
+    const first = await stub.fetch('https://counter.test/');
+    expect(await first.text()).toBe('1');
+    const second = await stub.fetch('https://counter.test/');
+    expect(await second.text()).toBe('2');
   });
 });
 

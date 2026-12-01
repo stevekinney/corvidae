@@ -76,7 +76,7 @@ export async function runInDurableObject<Instance, Result>(
   stub: DurableObjectStub,
   callback: (instance: Instance, state: DurableObjectState) => Result | Promise<Result>,
 ): Promise<Result> {
-  const { outcome, transportError } = await dispatch(stub, callback as Registered['callback']);
+  const { outcome, transportError } = await dispatch(stub, callback);
   if (outcome !== undefined) {
     if (outcome.ok) return outcome.value as Result;
     throw outcome.error;
@@ -192,14 +192,13 @@ export async function proxyIntoDurableObject<Instance, Target extends object>(
         const settled = collected.then((outcome) =>
           'items' in outcome ? outcome.items : outcome.value,
         );
-        return {
-          then: settled.then.bind(settled),
+        return Object.assign(settled, {
           async *[Symbol.asyncIterator]() {
             const outcome = await collected;
             if ('items' in outcome) yield* outcome.items;
             else yield outcome.value;
           },
-        };
+        });
       };
     },
   }) as Remote<Target>;
@@ -216,9 +215,8 @@ type DurableObjectConstructor = new (...parameters: never[]) => object;
 export function instrumentDurableObjectClass<Original extends DurableObjectConstructor>(
   original: Original,
 ): Original {
-  const Base = original as unknown as new (...parameters: unknown[]) => {
-    fetch?: (request: Request) => unknown;
-  };
+  const Base = original as unknown as new (...parameters: unknown[]) => object;
+  const inherited: unknown = Reflect.get(Base.prototype, 'fetch');
   const Instrumented = class extends Base {
     readonly #state: DurableObjectState;
 
@@ -228,15 +226,14 @@ export function instrumentDurableObjectClass<Original extends DurableObjectConst
       constructedIds.add(this.#state.id.toString());
     }
 
-    override async fetch(request: Request): Promise<Response> {
+    async fetch(request: Request): Promise<Response> {
       const token = request.headers.get(CALLBACK_HEADER);
       if (token === null) {
-        const inherited = Base.prototype.fetch;
         if (typeof inherited !== 'function') {
           // The runtime's own answer to a request that reaches a class with no fetch handler.
           throw new Error('Handler does not export a fetch() function.');
         }
-        return inherited.call(this, request) as Promise<Response>;
+        return Reflect.apply(inherited, this, [request]) as Promise<Response>;
       }
       const entry = registered.get(token);
       if (entry === undefined) {

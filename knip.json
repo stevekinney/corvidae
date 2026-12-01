@@ -512,6 +512,9 @@
         "src/fixtures/*.workerd-suite.ts",
         "src/fixtures/*.workerd-host.ts",
         "src/fixtures/counter-durable-object.ts",
+        "src/fixtures/runtime-messages.ts",
+        "src/fixtures/durable-object-fixtures.ts",
+        "src/fixtures/uninstrumented-worker.ts",
         "src/fixtures/fixture-dependency-substitute.ts",
         "src/fixtures/environment-configuration.ts",
         "src/in-isolate/bun-test-standin.ts!",
@@ -519,6 +522,9 @@
         "scripts/test-consumer.ts!"
       ],
       "project": ["src/**/*.ts!", "!src/**/*.test.ts!", "scripts/**/*.ts"]
+    },
+    "packages/storage-cloudflare": {
+      "entry": ["src/fixtures/*.workerd-suite.ts", "src/fixtures/sql-object.ts"]
     },
     "scripts/browser-fixtures": {
       "entry": [
