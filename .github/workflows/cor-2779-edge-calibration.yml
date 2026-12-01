@@ -1,0 +1,97 @@
+name: COR-2779 paired pointer edge calibration
+on:
+  push:
+    branches: [yes-chef/cor-2779-edge-calibration-21b83f1042]
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-24.04-arm
+    strategy:
+      fail-fast: false
+      matrix:
+        revision: [28819633134bc68deaab9f31372c3bd6fbe32c7a, 21b83f10424933185247b57a85cf308b14208d74]
+    container: mcr.microsoft.com/playwright:v1.63.0-jammy
+    timeout-minutes: 20
+    steps:
+      - run: apt-get update && apt-get install -y --no-install-recommends git unzip make g++ python3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ matrix.revision }}
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - run: bunx turbo run metadata && bun scripts/browser-fixtures/scripts/prepare-manifest.ts
+      - name: Measure matched pointer coordinates on the folded trail
+        shell: bash
+        env:
+          EXPECTED_COMMIT: ${{ matrix.revision }}
+        run: |
+          set -euo pipefail
+          git config --global --add safe.directory "$PWD"
+          test "$(git rev-parse HEAD)" = "$EXPECTED_COMMIT"
+          test -z "$(git status --porcelain)"
+          export BROWSER_FIXTURE_MANIFEST="$PWD/scripts/browser-fixtures/.playwright/manifest.json"
+          export CAPTURE_OUTPUT="$RUNNER_TEMP/cor-2779-hit-diagnostic"
+          mkdir -p "$CAPTURE_OUTPUT"
+          cd scripts/browser-fixtures
+          bun scripts/serve.ts --port 4189 > "$CAPTURE_OUTPUT/server.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 45); do
+            if curl -fsS http://127.0.0.1:4189/ready >/dev/null 2>&1; then break; fi
+            kill -0 "$server"
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:4189/ready >/dev/null
+          cat > .yes-chef-capture.ts <<'TYPESCRIPT'
+          import { chromium } from '@playwright/test';
+          import { fixtureRoute } from './tests/layout-fixture.ts';
+          const browser = await chromium.launch();
+          const result = [];
+          try {
+            for (const coarse of [false, true]) for (const width of [768, 1280]) {
+              const ctx = await browser.newContext({ viewport: { width, height: 844 }, colorScheme: 'light', hasTouch: coarse, isMobile: coarse });
+              for (const delta of coarse ? [-30.5, -26.5, -22.5, -21.5, 0, 21.5, 22.5, 26.5, 30.5] : [-12.5, -11.5, 0, 11.5, 12.5]) {
+                const page = await ctx.newPage();
+                await page.goto('http://127.0.0.1:4189' + fixtureRoute('breadcrumbs') + '&overflow=1');
+                const button = page.getByTestId('overflow-trail').getByRole('button', { name: 'Show earlier pages' });
+                await button.waitFor();
+                await page.evaluate(() => document.fonts.ready);
+                const geometry = await button.evaluate((element, offset) => {
+                  const owner = element.closest('nav');
+                  if (!owner) throw new Error('Missing trail owner');
+                  const original = element.getBoundingClientRect();
+                  const center = original.y + original.height / 2;
+                  owner.style.transform = `translateY(${Math.round(center - 0.5) + 0.5 - center}px)`;
+                  const box = element.getBoundingClientRect();
+                  const x = box.x + box.width / 2;
+                  const y = box.y + box.height / 2 + offset;
+                  const hit = document.elementFromPoint(x, y);
+                  const pseudo = getComputedStyle(element, '::before');
+                  window.addEventListener('pointerdown', (event) => {
+                    (window as any).observed = { x: event.clientX, y: event.clientY, type: event.pointerType, target: (event.target as Element)?.closest('button')?.className ?? null };
+                  }, { capture: true, once: true });
+                  return { x, y, centerY: box.y + box.height / 2, originalTop: original.y, top: box.y, painted: box.height, predictedButton: !!hit && element.contains(hit), height: pseudo.height, inset: pseudo.insetBlock };
+                }, delta);
+                if (coarse) await page.touchscreen.tap(geometry.x, geometry.y);
+                else await page.mouse.click(geometry.x, geometry.y);
+                const observed = await page.evaluate(() => (window as any).observed ?? null).catch(() => null);
+                const expanded = await button.getAttribute('aria-expanded').catch(() => null);
+                result.push({ coarse, width, delta, ...geometry, observed, expanded });
+                await page.close();
+              }
+              await ctx.close();
+            }
+          } finally { await browser.close(); }
+          await Bun.write(Bun.env.CAPTURE_OUTPUT + '/diagnostic.json', JSON.stringify({ commit: Bun.env.EXPECTED_COMMIT, result }, null, 2));
+          TYPESCRIPT
+          bun .yes-chef-capture.ts
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: COR-2779-edge-calibration-${{ matrix.revision }}
+          path: ${{ runner.temp }}/cor-2779-hit-diagnostic
+          if-no-files-found: error
