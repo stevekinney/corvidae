@@ -25,8 +25,9 @@ describe('DataList row separators', () => {
       css,
       `${ROW} > .cinder-stacked-list-item:not(.cinder-stacked-list-item--band)::after`,
     );
-    expect(separator.get('block-size')).toBe('var(--cinder-border-width)');
-    expect(separator.get('background')).toBe('var(--cinder-border-muted)');
+    expect(separator.get('border-block-end')).toBe(
+      'var(--cinder-border-width) solid var(--cinder-border-muted)',
+    );
     expect(separator.get('inset-block-end')).toBe('0');
     expect(separator.get('inset-inline')).toBe('var(--cinder-space-4)');
     expect(separator.get('pointer-events')).toBe('none');

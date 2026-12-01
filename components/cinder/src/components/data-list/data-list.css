@@ -82,7 +82,7 @@
  *
  * A quiet hairline between the rows of a list, the one exception to "no rules inside groups"
  * (the owner delegated it on 2026-11-25), so a reader can tell one row from the next. It is drawn
- * by a pseudo-element, not a border, so it is inset to the row's text and never touches the
+ * on a pseudo-element so it is inset to the row's text and never touches the
  * row's edges. Only rows that are direct children of a DataList or a group's list draw one:
  * Timeline items and Skeleton rows, which also use StackedListItem, are not, and a band row is a
  * group header that draws its own edge. The last row of a list, grouped or not, draws none, so
@@ -95,8 +95,7 @@
     position: absolute;
     inset-block-end: 0;
     inset-inline: var(--cinder-space-4);
-    block-size: var(--cinder-border-width);
-    background: var(--cinder-border-muted);
+    border-block-end: var(--cinder-border-width) solid var(--cinder-border-muted);
     pointer-events: none;
   }
 

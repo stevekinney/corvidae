@@ -25,12 +25,12 @@ test('DataList rows are separated only between each other', async ({ page }) => 
     const rows = page.locator(`[data-testid="${id}"] .cinder-stacked-list-item`);
     await rows.first().waitFor({ state: 'visible' });
     expect(await rows.count()).toBe(3);
-    // A separator is a generated ::after with a height; the last row's is not generated.
+    // A separator is a generated ::after with a nonzero border; the last row's is not generated.
     const drawn = await rows.evaluateAll(
       (elements) =>
         elements.filter((element) => {
           const style = getComputedStyle(element, '::after');
-          return style.content !== 'none' && Number.parseFloat(style.height) > 0;
+          return style.content !== 'none' && Number.parseFloat(style.borderBlockEndWidth) > 0;
         }).length,
     );
     expect(drawn).toBe(2);
@@ -44,7 +44,7 @@ test('the row before a tinted group row draws no hairline', async ({ page }) => 
   const drawn = await rows.evaluateAll((elements) =>
     elements.map((element) => {
       const style = getComputedStyle(element, '::after');
-      return style.content !== 'none' && Number.parseFloat(style.height) > 0;
+      return style.content !== 'none' && Number.parseFloat(style.borderBlockEndWidth) > 0;
     }),
   );
   // The first plain row is followed by a plain row: a hairline. The second is followed by the
