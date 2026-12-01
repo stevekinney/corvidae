@@ -102,7 +102,8 @@
         "src/**/*.ts!",
         "scripts/**/*.ts",
         "!src/**/*.test.ts!",
-        "!src/**/*.test-support.ts!",
+        "!src/node-runtime.test-support.ts!",
+        "!src/rendering/remote-images.test-support.ts!",
         "!src/**/*.spec.ts!",
         "!src/**/*.fixture.svelte!",
         "!src/**/*.bench.ts!"
