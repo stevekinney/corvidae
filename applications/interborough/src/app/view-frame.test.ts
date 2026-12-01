@@ -356,13 +356,21 @@ describe('every view whose probe fails the page, when its probe fails', () => {
 });
 
 describe('the New agent page while it loads', () => {
-  test('keeps its page heading above the loading state', async () => {
+  test('mounts its page while the frame probe and catalog are pending', async () => {
     restore = installFetchImplementation(() => new Promise<Response>(() => {}));
-    const { findByRole, getByRole } = mount('agent-editor', { pattern: '/agents/new' });
+    const { container, findByTestId, queryByRole } = mount('agent-editor', {
+      pattern: '/agents/new',
+    });
+
+    expect(await findByTestId('content')).not.toBeNull();
+    expect(frame(container).dataset['state']).toBe('loading');
     expect(
-      await findByRole('heading', { level: 2, name: VIEW_COPY['agent-editor'].loading.title }),
-    ).not.toBeNull();
-    expect(getByRole('heading', { level: 1, name: 'New agent' })).not.toBeNull();
+      queryByRole('heading', { level: 2, name: VIEW_COPY['agent-editor'].loading.title }),
+    ).toBeNull();
+  });
+
+  test('records that only the new route owns its cold loading state', () => {
+    expect(VIEWS['agent-editor'].pageOwnsLoadingOn).toEqual(['/agents/new']);
   });
 });
 

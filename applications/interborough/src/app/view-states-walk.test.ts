@@ -18,7 +18,7 @@ import { installFetchImplementation } from '../lib/live-source/fetch.test-suppor
 import { router } from '../lib/router.svelte.ts';
 import { AUTHORIZATION_SCOPES, type AuthorizationScope } from '../lib/scopes.svelte.ts';
 import { HEALTH_TITLE } from '../routes/health/health-copy.ts';
-import { AGENTS_COPY } from './copy/agents.ts';
+import { AGENT_EDITOR_COPY, AGENTS_COPY } from './copy/agents.ts';
 import { SETTINGS_COPY } from './copy/settings.ts';
 import { TASK_COPY } from './copy/tasks.ts';
 import { VIEW_COPY } from './copy/view-pages.ts';
@@ -258,6 +258,13 @@ function expectStateWords(
     }
     // With nothing to show, the full error state replaces the section's content.
     if (outcome === 'error') expect(levelTwo(title ?? '')).toBeTruthy();
+  } else if (view === 'agent-editor' && outcome === 'loading') {
+    // A cold New Agent page owns Model's loading state: its creation heading and the inert named
+    // control replace the frame's generic Agent editor skeleton (row 42u).
+    expect(text(onlyPageHeading(frame))).toBe('New agent');
+    const model = one(frame, '[role="combobox"]', AGENT_EDITOR_COPY.modelLabel);
+    expect(model.getAttribute('aria-busy')).toBe('true');
+    expect(text(model)).toContain('Loading models');
   } else if (pageOwnsStateOnRoute(view, outcome)) {
     // The list draws its own loading skeleton and its own error panel under its own header: the
     // view's name stays the page's heading, the skeleton says what is loading, and the failure's

@@ -20,7 +20,10 @@ export async function searchModels(text: string): Promise<void> {
 
 /** The model the field shows as chosen, or `''` while it shows its placeholder. */
 export function shownModel(field: HTMLElement): string {
-  const value = field.querySelector('.cinder-combobox__trigger-value');
+  const current = document.getElementById(field.id);
+  const value = (current instanceof HTMLElement ? current : field).querySelector(
+    '.cinder-combobox__trigger-value',
+  );
   if (value === null || value.hasAttribute('data-cinder-placeholder')) return '';
   return value.textContent?.trim() ?? '';
 }
@@ -33,7 +36,17 @@ export async function openModelOptions(
   field: HTMLElement,
   { clear = true }: { readonly clear?: boolean } = {},
 ): Promise<HTMLElement[]> {
-  if (field.getAttribute('aria-expanded') !== 'true') await fireEvent.click(field);
+  // A cold New agent keeps this same control visible while its catalog loads. Wait for the real
+  // picker before trying to open it, because the loading control is deliberately inert.
+  let activeField = field;
+  await waitFor(() => {
+    const current = document.getElementById(field.id);
+    if (!(current instanceof HTMLElement) || current.getAttribute('aria-busy') === 'true') {
+      throw new Error('Expected models to load.');
+    }
+    activeField = current;
+  });
+  if (activeField.getAttribute('aria-expanded') !== 'true') await fireEvent.click(activeField);
   const listbox = await waitFor(() => {
     const found = document.querySelector<HTMLElement>('[role="listbox"]');
     if (found === null) throw new Error('Expected the model list to be open.');
