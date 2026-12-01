@@ -139,7 +139,8 @@ describe('generateWorkflowId against a run that already holds the id', () => {
     await engine.schedule('echo', null, '0 9 * * *', { id: 'daily' });
     const error = await rejectionOf(engine.triggerSchedule('daily'));
     expect((error as Error).constructor.name).toBe('WorkflowAlreadyExistsError');
-    expect((await engine.get('taken'))?.input).toBe('first');
+    const kept = await engine.get('taken');
+    expect(kept?.input).toBe('first');
     engine[Symbol.dispose]();
   });
 });
@@ -156,7 +157,8 @@ describe('generateWorkflowId output is validated like options.id', () => {
       const engine = holdingEngine(() => value as string);
       const error = await rejectionOf(engine.start('echo', null));
       expect(error).toBeInstanceOf(StartWorkflowValidationError);
-      expect((await engine.list({})).items).toEqual([]);
+      const runs = await engine.list({});
+      expect(runs.items).toEqual([]);
       engine[Symbol.dispose]();
     });
 
@@ -167,7 +169,8 @@ describe('generateWorkflowId output is validated like options.id', () => {
       const error = await rejectionOf(engine.triggerSchedule('daily'));
       expect(error).toBeInstanceOf(StartWorkflowValidationError);
       expect(await engine.getSchedule('daily')).toEqual(before);
-      expect((await engine.list({})).items).toEqual([]);
+      const runs = await engine.list({});
+      expect(runs.items).toEqual([]);
       engine[Symbol.dispose]();
     });
   }

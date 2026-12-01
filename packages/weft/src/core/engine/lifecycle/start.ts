@@ -72,6 +72,17 @@ export async function start(
   return startWorkflow(internals, type, input, options, undefined, callbacks);
 }
 
+/**
+ * A random UUID cannot meet an existing run, so it skips the duplicate-id read. An id the caller
+ * names, or the host's `generateWorkflowId` returns (which may repeat), does not.
+ */
+function idMayCollideWithExistingRun(
+  internals: EngineInternals,
+  options: StartOptions | undefined,
+): boolean {
+  return options?.id !== undefined || internals.options.generateWorkflowId !== undefined;
+}
+
 type StartWorkflowPreparation = {
   workflowId: string;
   mayCollideWithExistingRun: boolean;
@@ -103,10 +114,7 @@ export function prepareStartWorkflow(
    */
   skipAdmissionIdCheck: boolean | 'reattach-only' | 'bulk-retry-only',
 ): StartWorkflowPreparation {
-  // A random UUID cannot meet an existing run, so it skips the duplicate-id read. An id the caller
-  // names, or the host's `generateWorkflowId` returns (which may repeat), does not.
-  const mayCollideWithExistingRun =
-    options?.id !== undefined || internals.options.generateWorkflowId !== undefined;
+  const mayCollideWithExistingRun = idMayCollideWithExistingRun(internals, options);
   const workflowId =
     options?.id !== undefined
       ? skipAdmissionIdCheck
