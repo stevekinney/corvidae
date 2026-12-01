@@ -139,12 +139,19 @@ export const SHOWCASE_ORDERS: Readonly<
       readonly shipped?: string;
       /** What the order is flagged for, when something is (the refund chat's order 4471). */
       readonly flagged?: string;
+      /** The full-refund window that makes the sample's damaged order eligible. */
+      readonly refundWindowDays?: number;
     }
   >
 > = {
   '4398': { totalCents: 2725, delivered: 'Oct 28' },
   '4468': { totalCents: 1800, shipped: 'Oct 27', delivered: 'Oct 29' },
-  '4471': { totalCents: 4200, delivered: 'Monday', flagged: 'damaged' },
+  '4471': {
+    totalCents: 4200,
+    delivered: 'Monday',
+    flagged: 'damaged',
+    refundWindowDays: 30,
+  },
   '4472': { totalCents: 1850, delivered: 'Oct 30' },
 };
 
@@ -405,7 +412,7 @@ export function showcaseToolRunnerGenerate(pacing: ShowcasePacing = {}): Generat
           { orderId, cents: order?.totalCents ?? 0, reason: SHOWCASE_REFUND_REASON },
           refundId,
         ),
-        content: order === undefined ? '' : toolRunnerRefundAsk(orderId, order.totalCents),
+        content: order === undefined ? '' : toolRunnerRefundAsk(orderId, order),
       };
     }
     await pace('lookup');
