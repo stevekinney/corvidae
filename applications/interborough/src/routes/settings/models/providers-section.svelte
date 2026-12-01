@@ -90,9 +90,21 @@
              to manage: Manage is there only for its settings. -->
         {@const rowActions = provider.connected
           ? provider.hasKey || hasSettingsToShow(configurations.get(provider.name))
-            ? [{ label: copy.manage, onclick: () => (managing = provider.name) }]
+            ? [
+                {
+                  label: copy.manage,
+                  accessibleName: copy.manageLabel(name),
+                  onclick: () => (managing = provider.name),
+                },
+              ]
             : []
-          : [{ label: copy.connect, onclick: () => (connecting = provider.name) }]}
+          : [
+              {
+                label: copy.connect,
+                accessibleName: copy.connectLabel(name),
+                onclick: () => (connecting = provider.name),
+              },
+            ]}
         <GroupedListItem
           data-provider={provider.name}
           {...provider.connected || tagline !== undefined ? { subtitle } : {}}

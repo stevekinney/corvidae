@@ -252,6 +252,24 @@ describe('the providers', () => {
     ]);
   });
 
+  test('give every row action its own accessible name, so no two buttons share one', async () => {
+    const { container } = open();
+    await loaded(container);
+
+    const buttons = [...container.querySelectorAll('[data-provider] button')];
+    expect(buttons.length).toBeGreaterThan(1);
+    const names = buttons.map((button) => button.getAttribute('aria-label') ?? button.textContent);
+    expect(new Set(names).size).toBe(names.length);
+    expect(
+      within(providerOf(container, 'openai')!).getByRole('button', { name: 'Connect OpenAI' }),
+    ).toBeDefined();
+    expect(
+      within(providerOf(container, 'anthropic')!).getByRole('button', {
+        name: /^Manage Anthropic/,
+      }),
+    ).toBeDefined();
+  });
+
   test('describe themselves by whether one is connected', async () => {
     const none = open({ keys: { anthropic: false, openai: false, gemini: false } });
     await loaded(none.container);

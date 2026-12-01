@@ -166,6 +166,30 @@ describe('GroupedListItem', () => {
     }
   });
 
+  test('an action with an accessibleName carries it as its accessible name over its visible label', () => {
+    const { container } = render(GroupedListItem, {
+      props: {
+        title: text('OpenAI'),
+        actions: [
+          { label: 'Connect', accessibleName: 'Connect OpenAI', onclick: () => {} },
+          { label: 'Open', accessibleName: 'Open OpenAI', href: '/openai' },
+          { label: 'Plain', onclick: () => {} },
+        ],
+      },
+    });
+    const buttons = [...container.querySelectorAll('.cinder-grouped-list-item__actions > *')];
+    expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual([
+      'Connect OpenAI',
+      'Open OpenAI',
+      null,
+    ]);
+    expect(buttons.map((button) => button.textContent?.trim())).toEqual([
+      'Connect',
+      'Open',
+      'Plain',
+    ]);
+  });
+
   test('a row with no actions draws no actions part and no actions modifier', () => {
     const { container } = render(GroupedListItem, { props: { title: text('A'), actions: [] } });
     expect(container.querySelector('.cinder-grouped-list-item__actions')).toBeNull();
