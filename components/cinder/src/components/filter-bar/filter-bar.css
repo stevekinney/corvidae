@@ -131,6 +131,15 @@
     .cinder-filter-bar[data-cinder-layout='medium'] .cinder-filter-bar__row {
       flex-wrap: wrap;
     }
+
+    /* A search field on its own first-paint line starts with the other controls. */
+    .cinder-filter-bar:not([data-cinder-measured])
+      .cinder-filter-bar__row
+      > .cinder-filter-bar__search {
+      flex-basis: 100%;
+      max-inline-size: 100%;
+      margin-inline-start: 0;
+    }
   }
 
   .cinder-filter-bar[data-cinder-layout='narrow']
