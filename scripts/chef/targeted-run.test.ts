@@ -408,7 +408,16 @@ describe('run', () => {
     const source = 'packages/bureau/src/http/__fixtures__/wire-golden/local.openrpc.json';
     const { dependencies } = fake([destination], [], [], [source]);
     const result = JSON.parse(run(['--dry-run', '--json'], dependencies).output);
-    expect(result.command).toEqual(['gh', 'workflow', 'run', 'main.yml', '--ref', 'chef/x']);
+    expect(result.command).toEqual([
+      'gh',
+      'workflow',
+      'run',
+      'main.yml',
+      '--ref',
+      'chef/x',
+      '-f',
+      'heavy_suites=true',
+    ]);
   });
 
   test('a deleted protected golden dispatches the full workflow with no targeted digest', () => {
@@ -422,6 +431,8 @@ describe('run', () => {
       'main.yml',
       '--ref',
       'chef/x',
+      '-f',
+      'heavy_suites=true',
     ]);
     expect(JSON.parse(command).command.join(' ')).not.toContain('plan_digest');
     expect(landingPlan(['scripts/chef/a.ts', golden]).digest).not.toBe(
@@ -474,7 +485,16 @@ describe('run', () => {
     ]) {
       const { dependencies, calls } = fake(changed);
       const json = JSON.parse(run(['--dry-run', '--json'], dependencies).output);
-      expect(json.command).toEqual(['gh', 'workflow', 'run', 'main.yml', '--ref', 'chef/x']);
+      expect(json.command).toEqual([
+        'gh',
+        'workflow',
+        'run',
+        'main.yml',
+        '--ref',
+        'chef/x',
+        '-f',
+        'heavy_suites=true',
+      ]);
       expect(json.requiresFullRun).toBe(true);
       expect(json.inputs.fixtureComponents).toEqual([]);
       const text = run(['--dry-run'], fake(changed).dependencies).output;

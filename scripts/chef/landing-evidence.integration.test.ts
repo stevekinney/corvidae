@@ -251,6 +251,24 @@ test('reuses a complete manual full receipt only for an unpinned pending pull-re
 });
 
 // spawn-free: an in-process Runner and CI provider supply all Git and GitHub observations.
+test('a delivery run that skipped the nightly-only suites still carries a complete receipt', async () => {
+  const pending = { id: 4243, status: 'in_progress', conclusion: '' };
+  const skipped = {
+    ...fullReceiptJobs,
+    'tests-slow': 'not-applicable',
+    browser: 'not-applicable',
+  } as const;
+  expect(await evidence(['a.ts'], pending, skipped)).toBeUndefined();
+  expect(await evidence(['a.ts'], pending, { ...skipped, tests: 'not-applicable' })).toContain(
+    'does not have a complete full receipt',
+  );
+  const { browser: _browser, ...withoutBrowser } = skipped;
+  expect(await evidence(['a.ts'], pending, withoutBrowser)).toContain(
+    'does not have a complete full receipt',
+  );
+});
+
+// spawn-free: an in-process Runner and CI provider supply all Git and GitHub observations.
 
 test('keeps pinned, failed, incomplete, and wrong-tree evidence blocking', async () => {
   expect(
