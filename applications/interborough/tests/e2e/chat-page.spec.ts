@@ -1185,7 +1185,9 @@ test.describe('an open chat whose approval was denied with a note (18h)', () => 
     ).toHaveCount(0);
     // The reason is quoted once, in the receipt's body, with no Details to open first.
     await expect(denied.locator('.cinder-approval-card__decision-quote')).toContainText(NOTE);
-    await expect(denied.locator('.cinder-approval-card__result')).toContainText(
+    const refusalOutcome = denied.locator('.cinder-approval-card__result');
+    await expect(refusalOutcome).toBeVisible();
+    await expect(refusalOutcome).toContainText(
       'No refund issued because approval stopped this call before execution.',
     );
     await expect(

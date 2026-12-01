@@ -646,6 +646,11 @@ describe('Chat — a restrained host draws the timeline for a reader (COR-2723)'
     expect(row?.querySelector('.lucide-x')).toBeNull();
     expect(textOf(row)).toContain('Asked to use Issue refund 4471');
     expect(textOf(row?.querySelector('.chat-tool-call-duration'))).toBe('1.2s');
+    expect(
+      row
+        ?.querySelector('.chat-tool-call-status .cinder-badge')
+        ?.getAttribute('data-cinder-variant'),
+    ).toBe('neutral');
   });
 
   test('a step the host words as no longer waiting carries that as its badge, folded or open (R12)', async () => {

@@ -70,12 +70,15 @@ export function decidedLine(entry: ToolCallEntry, context: DecisionContext): str
 }
 
 /**
- * The effect a refusal can state without guessing. The persisted action and its denied approval
- * outcome prove that this known refund call did not execute. Other refusals retain only their
- * recorded decision because their external effect is not known here.
+ * The effect a refusal can state without guessing. The raw call identifier and the persisted
+ * approval prompt together identify this stopped refund; `title` is a catalog projection, so it
+ * cannot establish an action's external effect. Other refusals retain only their recorded decision
+ * because their external effect is not known here.
  */
 export function deniedApprovalOutcome(entry: ToolCallEntry): string | undefined {
-  return entry.decision?.outcome === 'denied' && entry.name === 'issue-refund'
+  return entry.decision?.outcome === 'denied' &&
+    entry.name === 'issue-refund' &&
+    entry.decision.asked?.startsWith('Refund order ') === true
     ? 'No refund issued because approval stopped this call before execution.'
     : undefined;
 }

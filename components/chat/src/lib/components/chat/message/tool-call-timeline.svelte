@@ -361,7 +361,8 @@
     status: ToolCallRowStatus,
   ): 'warning' | 'danger' | 'success' | 'neutral' | 'info' {
     if (status === 'waiting' || status === 'waiting-input') return 'warning';
-    if (status === 'failed' || status === 'denied') return 'danger';
+    if (status === 'failed') return 'danger';
+    if (status === 'denied') return 'neutral';
     if (status === 'approved' || status === 'answered') return 'success';
     if (status === 'expired' || status === 'interrupted') return 'neutral';
     return 'info';

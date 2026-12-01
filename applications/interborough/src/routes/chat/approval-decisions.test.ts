@@ -201,7 +201,7 @@ describe('a call whose approval a person decided', () => {
 
   test('states no refund only for the recorded refund action that approval stopped', () => {
     const deniedRefund = entryDecided(
-      { ...APPROVED, decision: 'deny' },
+      { ...APPROVED, decision: 'deny', asked: 'Refund order 4471 for $42.00' },
       'error',
       'Tool call denied.',
     );
@@ -209,6 +209,15 @@ describe('a call whose approval a person decided', () => {
       'No refund issued because approval stopped this call before execution.',
     );
     expect(deniedApprovalOutcome({ ...deniedRefund, name: 'lookup-order' })).toBeUndefined();
+    expect(deniedApprovalOutcome({ ...deniedRefund, title: 'Process refund' })).toBe(
+      'No refund issued because approval stopped this call before execution.',
+    );
+    expect(
+      deniedApprovalOutcome({
+        ...deniedRefund,
+        decision: { ...deniedRefund.decision!, asked: undefined },
+      }),
+    ).toBeUndefined();
     expect(deniedApprovalOutcome(entryDecided(APPROVED))).toBeUndefined();
   });
 
