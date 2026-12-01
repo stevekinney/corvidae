@@ -38,10 +38,7 @@ import {
   UsageError,
   type Runner,
 } from './process-runner.ts';
-import {
-  computeVisualEvidencePlan,
-  scopedShellOverlayWitnesses,
-} from './verification-plan.ts';
+import { computeVisualEvidencePlan, scopedShellOverlayWitnesses } from './verification-plan.ts';
 
 const captureModes = ['showcase', 'stress', 'both'] as const;
 
@@ -71,9 +68,7 @@ function exactOverlayFrames(
   specification: string,
 ): Record<keyof typeof overlayState, Record<'light' | 'dark', string>> | undefined {
   const frames = {} as Record<keyof typeof overlayState, Record<'light' | 'dark', string>>;
-  const stem = specification
-    .slice(specification.lastIndexOf('/') + 1)
-    .replace(/\.spec\.ts$/, '');
+  const stem = specification.slice(specification.lastIndexOf('/') + 1).replace(/\.spec\.ts$/, '');
   for (const [state, slug] of Object.entries(overlayState) as [
     keyof typeof overlayState,
     string,
@@ -239,16 +234,20 @@ function checkCaptureScopes(
           )
         : undefined;
     if (
-      scopedOverlays.some(({ specification }) =>
-        !scopes.some(
-          (scope) =>
-            scope.scheme === 'both' &&
-            scope.selectedSpecifications.includes(`${applicationPath}/${specification}`),
-        ),
+      scopedOverlays.some(
+        ({ specification }) =>
+          !scopes.some(
+            (scope) =>
+              scope.scheme === 'both' &&
+              scope.selectedSpecifications.includes(`${applicationPath}/${specification}`),
+          ),
       )
     )
       return 'authenticated capture scope does not select the mounted overlay witness in both schemes';
-    if (expectedMounted !== undefined && Object.values(expectedMounted).some((frames) => frames === undefined))
+    if (
+      expectedMounted !== undefined &&
+      Object.values(expectedMounted).some((frames) => frames === undefined)
+    )
       return 'authenticated capture report does not prove both schemes of the closed and opened overlay';
     if (JSON.stringify(review.data.mountedOverlayWitnesses) !== JSON.stringify(expectedMounted))
       return 'independent comparison review must attest the closed and opened mounted overlay witness';

@@ -859,13 +859,18 @@ const QUICK_SETTINGS_TRIGGER_AFTER = `    <Tooltip text={QUICK_SETTINGS_COPY.tri
       </Button>
     </Tooltip>`;
 
-function isQuickSettingsTooltipOnly(before: string | undefined, after: string | undefined): boolean {
+function isQuickSettingsTooltipOnly(
+  before: string | undefined,
+  after: string | undefined,
+): boolean {
   if (before === undefined || after === undefined) return false;
   const withTooltipImport = before.replace(
     '    ThemeSwitch,\n',
     '    ThemeSwitch,\n    Tooltip,\n',
   );
-  return withTooltipImport.replace(QUICK_SETTINGS_TRIGGER_BEFORE, QUICK_SETTINGS_TRIGGER_AFTER) === after;
+  return (
+    withTooltipImport.replace(QUICK_SETTINGS_TRIGGER_BEFORE, QUICK_SETTINGS_TRIGGER_AFTER) === after
+  );
 }
 
 export interface ScopedShellOverlayWitness {
@@ -886,11 +891,17 @@ export function scopedShellOverlayWitnesses(
   const runtime = changed.filter(
     (path) => path.startsWith('applications/interborough/src/') && !TEST_FILE.test(path),
   );
-  if (runtime.length === 0 || runtime.some((path) => path !== QUICK_SETTINGS && path !== SETTINGS_COPY))
+  if (
+    runtime.length === 0 ||
+    runtime.some((path) => path !== QUICK_SETTINGS && path !== SETTINGS_COPY)
+  )
     return [];
   if (
     runtime.includes(QUICK_SETTINGS) &&
-    !isQuickSettingsTooltipOnly(context.readPrevious?.(QUICK_SETTINGS), context.read(QUICK_SETTINGS))
+    !isQuickSettingsTooltipOnly(
+      context.readPrevious?.(QUICK_SETTINGS),
+      context.read(QUICK_SETTINGS),
+    )
   )
     return [];
   if (runtime.includes(SETTINGS_COPY)) {
@@ -903,9 +914,7 @@ export function scopedShellOverlayWitnesses(
       members.some(
         ({ binding, members: changedMembers }) =>
           binding !== 'QUICK_SETTINGS_COPY' ||
-          changedMembers.some(
-            (member) => member.length !== 1 || member[0] !== 'triggerHelp',
-          ),
+          changedMembers.some((member) => member.length !== 1 || member[0] !== 'triggerHelp'),
       )
     )
       return [];

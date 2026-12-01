@@ -774,11 +774,7 @@ test('admits the independently reviewed Quick settings overlay witness and refus
       witness,
       CAPTURE_PRODUCER,
     ]),
-    [`ls-tree -r --name-only -z ${comparison.head}`]: names([
-      ...paths,
-      witness,
-      CAPTURE_PRODUCER,
-    ]),
+    [`ls-tree -r --name-only -z ${comparison.head}`]: names([...paths, witness, CAPTURE_PRODUCER]),
     [`show ${comparison.baseline}:${settingsCopy}`]: { code: 0, stdout: before, stderr: '' },
     [`show ${comparison.head}:${settingsCopy}`]: { code: 0, stdout: after, stderr: '' },
     [`show ${comparison.baseline}:${quickSettings}`]: { code: 0, stdout: quickBefore, stderr: '' },
@@ -798,12 +794,18 @@ test('admits the independently reviewed Quick settings overlay witness and refus
       opened: {
         light:
           'screens/shell-chrome--sample-world--root--quick-settings-tooltip-open--1280--light.png',
-        dark:
-          'screens/shell-chrome--sample-world--root--quick-settings-tooltip-open--1280--dark.png',
+        dark: 'screens/shell-chrome--sample-world--root--quick-settings-tooltip-open--1280--dark.png',
       },
     };
     comparison.record({
-      selected: captureScope(comparison.baseline, comparison.head, paths, witness, 'showcase', 'both'),
+      selected: captureScope(
+        comparison.baseline,
+        comparison.head,
+        paths,
+        witness,
+        'showcase',
+        'both',
+      ),
       captured: {
         ...comparison.unchanged,
         counts: { unchanged: 4, changed: 0, added: 0, removed: 0, resized: 0 },
@@ -850,7 +852,14 @@ test('admits the independently reviewed Quick settings overlay witness and refus
     expect(await comparison.check(paths, overrides)).toContain('both schemes');
 
     comparison.record({
-      selected: captureScope(comparison.baseline, comparison.head, paths, witness, 'showcase', 'both'),
+      selected: captureScope(
+        comparison.baseline,
+        comparison.head,
+        paths,
+        witness,
+        'showcase',
+        'both',
+      ),
       captured: {
         ...comparison.unchanged,
         counts: { unchanged: 3, changed: 0, added: 0, removed: 0, resized: 0 },

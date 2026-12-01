@@ -918,7 +918,9 @@ test('uses the registered shell witness only for the independently reviewed Quic
   };
 
   expect(computeVisualEvidencePlan([quickSettings, settingsCopy], context)).toEqual({
-    comparisons: [{ specification: 'tests/e2e/shell-chrome.spec.ts', reason: 'scoped-shell-overlay' }],
+    comparisons: [
+      { specification: 'tests/e2e/shell-chrome.spec.ts', reason: 'scoped-shell-overlay' },
+    ],
     review_paths: [settingsCopy, quickSettings],
     missing_captures: [],
   });
@@ -927,7 +929,10 @@ test('uses the registered shell witness only for the independently reviewed Quic
     { specification: 'tests/e2e/hooks.spec.ts', reason: 'shared-interface' },
     { specification: 'tests/e2e/shell-chrome.spec.ts', reason: 'shared-interface' },
   ]);
-  sources.set(quickSettings, quickAfter.replace('class="weft-shell-topbar-control"', 'class="wide"'));
+  sources.set(
+    quickSettings,
+    quickAfter.replace('class="weft-shell-topbar-control"', 'class="wide"'),
+  );
   expect(computeVisualEvidencePlan([quickSettings, settingsCopy], context).comparisons).toEqual([
     { specification: 'tests/e2e/hooks.spec.ts', reason: 'shared-interface' },
     { specification: 'tests/e2e/shell-chrome.spec.ts', reason: 'shared-interface' },
