@@ -1074,6 +1074,12 @@ describe('the builder', () => {
     // `"duration"` is on line 9 of the text as written.
     await waitFor(() => expect(summary(container)).toBe(BUILDER.json.fixLine(9)));
     expect(builderTab(container).hasAttribute('disabled')).toBe(true);
+    // Create takes the person to the line: the text has the focus.
+    await waitFor(() =>
+      expect(container.querySelector('.cinder-json-editor')?.contains(document.activeElement)).toBe(
+        true,
+      ),
+    );
     await waitFor(() =>
       expect(container.querySelector('.cinder-json-editor__problem')?.textContent).toBe(
         '"duration" must be a duration such as 15m.',
@@ -1084,6 +1090,68 @@ describe('the builder', () => {
     // Any change to the text lets the person back into the builder.
     await typeInto(container, text.replace('15m', '20m'));
     await waitFor(() => expect(builderTab(container).hasAttribute('disabled')).toBe(false));
+  });
+
+  test('reads a schedule with every field as valid JSON, and the Builder shows its When block and its title (row 65d)', async () => {
+    const { container } = open();
+    await ready(container);
+    await openJson(container);
+    await typeInto(
+      container,
+      JSON.stringify(
+        {
+          name: 'morning-briefing',
+          title: 'Morning briefing',
+          description: 'Summarizes yesterday for the team.',
+          trigger: {
+            kind: 'schedule',
+            spec: '0 9 * * 1-5',
+            timezone: 'America/Chicago',
+            overlap: 'skip',
+            catchUp: false,
+          },
+          steps: [
+            { kind: 'activity', handler: 'agent', input: { agent: 'assistant', message: 'Go.' } },
+            { kind: 'await-signal', signal: 'approve-briefing', review: true },
+            { kind: 'sleep', duration: '15m' },
+          ],
+        },
+        null,
+        2,
+      ),
+    );
+    await waitFor(() =>
+      expect(container.querySelector('.cinder-json-editor__status')?.textContent).toContain(
+        'Valid JSON',
+      ),
+    );
+    await fireEvent.click(builderTab(container));
+    await ready(container);
+    expect(container.querySelector('[data-testid="schedule-when"]')).not.toBeNull();
+    expect(field(container, 'workflow-builder-title').value).toBe('Morning briefing');
+  });
+
+  test('describes a step the builder does not model, and keeps it readable on the Builder tab (rows 66a, 66b)', async () => {
+    const { container } = open();
+    await ready(container);
+    await openJson(container);
+    await typeInto(
+      container,
+      JSON.stringify({
+        name: 'morning-briefing',
+        trigger: { kind: 'manual' },
+        steps: [
+          { kind: 'activity', handler: 'agent', input: { agent: 'assistant', message: 'Go.' } },
+          { kind: 'fan-out', over: 'teams' },
+        ],
+      }),
+    );
+    await fireEvent.click(builderTab(container));
+    await ready(container);
+    expect(container.querySelector('[data-testid="workflow-step-other"]')?.textContent).toContain(
+      BUILDER.otherStepLine,
+    );
+    expect(summary(container)).toContain(BUILDER.readBack.other);
   });
 
   test('turns the Builder tab off with the reason while the JSON is not valid, and says nothing is dropped', async () => {
@@ -1106,6 +1174,12 @@ describe('the builder', () => {
     expect(
       document.getElementById(tab.getAttribute('aria-describedby') ?? '')?.textContent,
     ).toContain(reason);
+    // The editor marks the text Invalid JSON, says what is missing at that line, and offers no Format.
+    expect(container.querySelector('.cinder-json-editor__problem')?.textContent).toContain(
+      'Missing comma at the end of this line.',
+    );
+    expect(button(container, 'Invalid JSON')).toBeDefined();
+    expect(button(container, 'Format').disabled).toBe(true);
     await fireEvent.click(tab);
     expect(textarea(container).value).toBe(broken);
     expect(container.querySelector('#workflow-builder-title')).toBeNull();

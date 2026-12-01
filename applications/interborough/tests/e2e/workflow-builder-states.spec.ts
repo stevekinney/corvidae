@@ -27,6 +27,15 @@ const SOURCE = 'workflow-builder-states.spec.ts';
 const BUILDER = WORKFLOW_COPY.builder;
 const WIDTH = 1280;
 
+/**
+ * The cases that feed the design review's captures run only while it captures. What they assert of
+ * the builder's words and structure is read in-process, over the real pages, by
+ * `workflow-creator.test.ts`, `workflow-editor.test.ts` and `run-setup.test.ts`. Every night the
+ * cases stay that only a browser can run: the schema views that write a file to the host, the
+ * hit areas a mouse press lands on, and the delayed read that a clock holds.
+ */
+const CAPTURING = designReviewCaptureDirectory() !== undefined;
+
 const morningBriefing = {
   name: 'morning-briefing',
   title: 'Morning briefing',
@@ -175,108 +184,116 @@ async function answerUnwritable(page: Page, method: string, file: string): Promi
 }
 
 test.describe('workflow builder design states for /workflows/new and /workflows/:workflow/edit', () => {
-  test('run setup uses form sections for Input and When on /workflows/:workflow/run (S52)', async ({
-    page,
-  }) => {
-    const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
-    await page.clock.setFixedTime(SAMPLE_NOW);
-    await resizeAndSettle(page, { width: WIDTH, height: 900 });
-    await page.goto(`/workflows/${encodeURIComponent(world.workflows.releaseNotes)}/run`);
-    const sections = page.locator('.cinder-form-section');
-    await expect(
-      sections.getByRole('heading', { name: WORKFLOW_COPY.runSetup.inputHeading }),
-    ).toBeVisible();
-    await expect(
-      sections.getByRole('heading', { name: WORKFLOW_COPY.runSetup.whenHeading }),
-    ).toBeVisible();
-    await capture(page, '/workflows/:workflow/run', 'input and when sections');
-  });
+  if (CAPTURING) {
+    test('run setup uses form sections for Input and When on /workflows/:workflow/run (S52)', async ({
+      page,
+    }) => {
+      const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
+      await page.clock.setFixedTime(SAMPLE_NOW);
+      await resizeAndSettle(page, { width: WIDTH, height: 900 });
+      await page.goto(`/workflows/${encodeURIComponent(world.workflows.releaseNotes)}/run`);
+      const sections = page.locator('.cinder-form-section');
+      await expect(
+        sections.getByRole('heading', { name: WORKFLOW_COPY.runSetup.inputHeading }),
+      ).toBeVisible();
+      await expect(
+        sections.getByRole('heading', { name: WORKFLOW_COPY.runSetup.whenHeading }),
+      ).toBeVisible();
+      await capture(page, '/workflows/:workflow/run', 'input and when sections');
+    });
 
-  test('an unreadable workflow opens on JSON with Builder unavailable (63g, 66f)', async ({
-    page,
-  }) => {
-    const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
-    const route = `/workflows/${encodeURIComponent(world.workflows.orderRefund)}/edit?tab=json`;
-    const root = await openBuilder(page, route);
-    const editor = await jsonEditor(root, WORKFLOW_COPY.editor.textLabel);
+    test('an unreadable workflow opens on JSON with Builder unavailable (63g, 66f)', async ({
+      page,
+    }) => {
+      const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
+      const route = `/workflows/${encodeURIComponent(world.workflows.orderRefund)}/edit?tab=json`;
+      const root = await openBuilder(page, route);
+      const editor = await jsonEditor(root, WORKFLOW_COPY.editor.textLabel);
 
-    // The showcase seed's missing comma is intentionally on line 11; do not duplicate it here.
-    await expect(page).toHaveURL(
-      new RegExp(`/workflows/${world.workflows.orderRefund}/edit\\?tab=json$`),
-    );
-    await expect.poll(() => jsonEditorSource(editor)).toBe(SHOWCASE_ORDER_REFUND_FILE.text);
-    await expect(root.getByRole('button', { name: 'Format', exact: true })).toBeDisabled();
-    await expect(root.getByRole('button', { name: 'Invalid JSON' })).toBeVisible();
-    await expect(root).toContainText(
-      'Missing comma at the end of this line. The parser stopped at line 12.',
-    );
-    await expect(root.getByTestId('workflow-builder-summary')).toHaveText(BUILDER.json.fixLine(11));
-    await expect(tabs(root).getByRole('tab', { name: BUILDER.builderTab })).toBeDisabled();
-    await root.getByRole('button', { name: WORKFLOW_COPY.editor.saveAction }).click();
-    await expect(editor).toBeFocused();
-    await capture(page, '/workflows/:workflow/edit', 'a file that cannot load', 'json');
-  });
+      // The showcase seed's missing comma is intentionally on line 11; do not duplicate it here.
+      await expect(page).toHaveURL(
+        new RegExp(`/workflows/${world.workflows.orderRefund}/edit\\?tab=json$`),
+      );
+      await expect.poll(() => jsonEditorSource(editor)).toBe(SHOWCASE_ORDER_REFUND_FILE.text);
+      await expect(root.getByRole('button', { name: 'Format', exact: true })).toBeDisabled();
+      await expect(root.getByRole('button', { name: 'Invalid JSON' })).toBeVisible();
+      await expect(root).toContainText(
+        'Missing comma at the end of this line. The parser stopped at line 12.',
+      );
+      await expect(root.getByTestId('workflow-builder-summary')).toHaveText(
+        BUILDER.json.fixLine(11),
+      );
+      await expect(tabs(root).getByRole('tab', { name: BUILDER.builderTab })).toBeDisabled();
+      await root.getByRole('button', { name: WORKFLOW_COPY.editor.saveAction }).click();
+      await expect(editor).toBeFocused();
+      await capture(page, '/workflows/:workflow/edit', 'a file that cannot load', 'json');
+    });
 
-  test('new JSON carries every schedule and step field (65d)', async ({ page }) => {
-    const root = await openBuilder(page, '/workflows/new');
-    await openJsonTab(tabs(root));
-    await replaceJsonEditorText(
-      await jsonEditor(root, WORKFLOW_COPY.creator.textLabel),
-      morningBriefingText,
-    );
-    await expect(root.locator('.cinder-json-editor__status')).toContainText('Valid JSON');
-    await capture(page, '/workflows/new', 'a schedule, every field', 'json');
-    await openTab(tabs(root), BUILDER.builderTab);
-    await expect(root.getByTestId('schedule-when')).toBeVisible();
-    await expect(root.getByRole('textbox', { name: `${BUILDER.titleLabel} Optional` })).toHaveValue(
-      'Morning briefing',
-    );
-    await capture(page, '/workflows/new', 'on a schedule, the When block');
-  });
+    test('new JSON carries every schedule and step field (65d)', async ({ page }) => {
+      const root = await openBuilder(page, '/workflows/new');
+      await openJsonTab(tabs(root));
+      await replaceJsonEditorText(
+        await jsonEditor(root, WORKFLOW_COPY.creator.textLabel),
+        morningBriefingText,
+      );
+      await expect(root.locator('.cinder-json-editor__status')).toContainText('Valid JSON');
+      await capture(page, '/workflows/new', 'a schedule, every field', 'json');
+      await openTab(tabs(root), BUILDER.builderTab);
+      await expect(root.getByTestId('schedule-when')).toBeVisible();
+      await expect(
+        root.getByRole('textbox', { name: `${BUILDER.titleLabel} Optional` }),
+      ).toHaveValue('Morning briefing');
+      await capture(page, '/workflows/new', 'on a schedule, the When block');
+    });
 
-  test('invalid JSON marks the missing comma and disables Builder (65f)', async ({ page }) => {
-    const root = await openBuilder(page, '/workflows/new');
-    await openJsonTab(tabs(root));
-    await replaceJsonEditorText(
-      await jsonEditor(root, WORKFLOW_COPY.creator.textLabel),
-      invalidMorningBriefing,
-    );
-    await expect(root.getByRole('button', { name: 'Invalid JSON' })).toBeVisible();
-    await expect(root).toContainText('Missing comma at the end of this line.');
-    await expect(tabs(root).getByRole('tab', { name: BUILDER.builderTab })).toBeDisabled();
-    await expect(root.getByRole('button', { name: 'Format', exact: true })).toBeDisabled();
-    await expect(root.getByTestId('workflow-builder-summary')).toHaveText(BUILDER.json.fixLine(8));
-    await root.locator('.cinder-json-editor__line--problem').first().scrollIntoViewIfNeeded();
-    await capture(page, '/workflows/new', 'invalid JSON', 'json');
-  });
+    test('invalid JSON marks the missing comma and disables Builder (65f)', async ({ page }) => {
+      const root = await openBuilder(page, '/workflows/new');
+      await openJsonTab(tabs(root));
+      await replaceJsonEditorText(
+        await jsonEditor(root, WORKFLOW_COPY.creator.textLabel),
+        invalidMorningBriefing,
+      );
+      await expect(root.getByRole('button', { name: 'Invalid JSON' })).toBeVisible();
+      await expect(root).toContainText('Missing comma at the end of this line.');
+      await expect(tabs(root).getByRole('tab', { name: BUILDER.builderTab })).toBeDisabled();
+      await expect(root.getByRole('button', { name: 'Format', exact: true })).toBeDisabled();
+      await expect(root.getByTestId('workflow-builder-summary')).toHaveText(
+        BUILDER.json.fixLine(8),
+      );
+      await root.locator('.cinder-json-editor__line--problem').first().scrollIntoViewIfNeeded();
+      await capture(page, '/workflows/new', 'invalid JSON', 'json');
+    });
 
-  test('valid JSON the Bureau refuses marks its document line (65z)', async ({ page }) => {
-    await refuseValidation(page);
-    const root = await openBuilder(page, '/workflows/new');
-    await openJsonTab(tabs(root));
-    const editor = await jsonEditor(root, WORKFLOW_COPY.creator.textLabel);
-    await replaceJsonEditorText(editor, unknownStepText);
-    await root.getByRole('button', { name: WORKFLOW_COPY.creator.saveAction }).click();
-    await expect(tabs(root).getByRole('tab', { name: BUILDER.builderTab })).toBeDisabled();
-    await expect(root.getByTestId('workflow-builder-summary')).toHaveText(BUILDER.json.fixLine(21));
-    await expect(editor).toBeFocused();
-    await capture(page, '/workflows/new', 'valid JSON, not a valid workflow', 'json');
-  });
+    test('valid JSON the Bureau refuses marks its document line (65z)', async ({ page }) => {
+      await refuseValidation(page);
+      const root = await openBuilder(page, '/workflows/new');
+      await openJsonTab(tabs(root));
+      const editor = await jsonEditor(root, WORKFLOW_COPY.creator.textLabel);
+      await replaceJsonEditorText(editor, unknownStepText);
+      await root.getByRole('button', { name: WORKFLOW_COPY.creator.saveAction }).click();
+      await expect(tabs(root).getByRole('tab', { name: BUILDER.builderTab })).toBeDisabled();
+      await expect(root.getByTestId('workflow-builder-summary')).toHaveText(
+        BUILDER.json.fixLine(21),
+      );
+      await expect(editor).toBeFocused();
+      await capture(page, '/workflows/new', 'valid JSON, not a valid workflow', 'json');
+    });
 
-  test('an unsupported step remains readable and is described (66a, 66b)', async ({ page }) => {
-    const root = await openBuilder(page, '/workflows/new');
-    await openJsonTab(tabs(root));
-    await replaceJsonEditorText(
-      await jsonEditor(root, WORKFLOW_COPY.creator.textLabel),
-      unknownStepText,
-    );
-    await openTab(tabs(root), BUILDER.builderTab);
-    await expect(root.getByTestId('workflow-step-other')).toContainText(BUILDER.otherStepLine);
-    await expect(root.getByTestId('workflow-builder-summary')).toContainText(
-      BUILDER.readBack.other,
-    );
-    await capture(page, '/workflows/new', 'a step the builder does not model');
-  });
+    test('an unsupported step remains readable and is described (66a, 66b)', async ({ page }) => {
+      const root = await openBuilder(page, '/workflows/new');
+      await openJsonTab(tabs(root));
+      await replaceJsonEditorText(
+        await jsonEditor(root, WORKFLOW_COPY.creator.textLabel),
+        unknownStepText,
+      );
+      await openTab(tabs(root), BUILDER.builderTab);
+      await expect(root.getByTestId('workflow-step-other')).toContainText(BUILDER.otherStepLine);
+      await expect(root.getByTestId('workflow-builder-summary')).toContainText(
+        BUILDER.readBack.other,
+      );
+      await capture(page, '/workflows/new', 'a step the builder does not model');
+    });
+  }
 
   test('new workflow keeps independent schema views and saves both schemas (64p)', async ({
     page,
@@ -378,22 +395,24 @@ test.describe('workflow builder design states for /workflows/new and /workflows/
     }
   });
 
-  test('create that the host cannot write stays at the action (65n)', async ({ page }) => {
-    await answerUnwritable(
-      page,
-      'bureau.workflows.create',
-      '~/.interborough/workflows/morning-briefing.json',
-    );
-    const root = await openBuilder(page, '/workflows/new');
-    await openJsonTab(tabs(root));
-    await replaceJsonEditorText(
-      await jsonEditor(root, WORKFLOW_COPY.creator.textLabel),
-      morningBriefingText,
-    );
-    await root.getByRole('button', { name: WORKFLOW_COPY.creator.saveAction }).click();
-    await expect(root).toContainText(WORKFLOW_COPY.creator.nothingSaved);
-    await capture(page, '/workflows/new', 'create failed');
-  });
+  if (CAPTURING) {
+    test('create that the host cannot write stays at the action (65n)', async ({ page }) => {
+      await answerUnwritable(
+        page,
+        'bureau.workflows.create',
+        '~/.interborough/workflows/morning-briefing.json',
+      );
+      const root = await openBuilder(page, '/workflows/new');
+      await openJsonTab(tabs(root));
+      await replaceJsonEditorText(
+        await jsonEditor(root, WORKFLOW_COPY.creator.textLabel),
+        morningBriefingText,
+      );
+      await root.getByRole('button', { name: WORKFLOW_COPY.creator.saveAction }).click();
+      await expect(root).toContainText(WORKFLOW_COPY.creator.nothingSaved);
+      await capture(page, '/workflows/new', 'create failed');
+    });
+  }
 
   test('edit has its JSON schedule, schema fields, write failure and dirty discard (65j, 65q, 65s, 65w, 66h)', async ({
     page,
