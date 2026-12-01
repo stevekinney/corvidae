@@ -230,6 +230,7 @@ test.describe('Settings › Plugins', () => {
         heading: page.locator('.weft-settings__title-area'),
         frame,
       });
+      if (width === 1920) console.log('COR-2887 ready Plugins notice ' + JSON.stringify(edges));
       for (const key of ['heading', 'frame'] as const) {
         expect(
           Math.abs(edges[key].x - edges.banner.x),

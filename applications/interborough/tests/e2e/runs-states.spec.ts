@@ -835,3 +835,79 @@ test('/runs: a server that stops answering over the list keeps it at full contra
     });
   }
 });
+
+test('COR-2887 pinned control records the notice and facet locations', async ({
+  page,
+  pageErrors,
+}) => {
+  const refused = 'net::ERR_CONNECTION_REFUSED';
+  let requests = 0;
+  let consoles = 0;
+  page.on('requestfailed', (request) => {
+    if (request.failure()?.errorText === refused) requests += 1;
+  });
+  page.on('console', (message) => {
+    if (message.type() === 'error' && message.text().includes(refused)) consoles += 1;
+  });
+  // The clock is the browser's own here: the shell's countdown to the next try follows it.
+  await resizeAndSettle(page, { width: 1920, height: 900 });
+  await page.goto('/runs');
+  const main = page.locator('main');
+  await expect(main.locator('li[data-run]').first()).toBeVisible();
+  await expect(headerCreate(page)).not.toHaveAttribute('aria-disabled', 'true');
+
+  const filters = page.getByRole('search', { name: 'Filter runs' });
+  const directControls = await filters.evaluate((element) =>
+    Array.from(element.querySelectorAll('button, select, input'), (control) => ({
+      name: control.getAttribute('aria-label') ?? control.textContent?.trim(),
+      title: control.getAttribute('title'),
+    })),
+  );
+  const menu = filters.getByRole('button', { name: 'Filter', exact: true });
+  await expect(menu).toBeVisible();
+  await menu.click();
+  const menuText = await page.locator('.cinder-filter-bar__menu').innerText();
+  await page.keyboard.press('Escape');
+  console.log('COR-2887 desktop facets ' + JSON.stringify({ directControls, menuText }));
+  await page.route(HOST_REQUESTS, (route) => route.abort('connectionrefused'));
+
+  await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+
+  // The shell says it once, with the unreachable preset's words; the list stays on screen.
+  const banner = page.getByRole('region', { name: 'Connection problem' });
+  await expect(banner).toBeVisible();
+  await expect(banner).toContainText('Can’t reach the Interborough server.');
+  await expect(headerCreate(page)).toHaveAttribute('aria-disabled', 'true');
+  await expect(main.locator('li[data-run]').first()).toBeVisible();
+  await expect(main.locator('li[data-run]').first()).toHaveCSS('opacity', '1');
+  await expectSegmentCounts(main);
+  const noticeCoordinates = await readBoxes(page, {
+    notice: banner,
+    content: main.locator('.ib-records[data-page="runs"]'),
+  });
+  console.log('COR-2887 offline Runs notice ' + JSON.stringify(noticeCoordinates));
+
+  // Reading controls stay live: a segment narrows the list.
+  await main.getByRole('radio', { name: /^Failed\s*,\s*1$/ }).click();
+  await expect(page).toHaveURL(/status=failed/);
+
+  await page.unroute(HOST_REQUESTS);
+  await expect(banner).toHaveCount(0);
+  await expect(headerCreate(page)).not.toHaveAttribute('aria-disabled', 'true');
+
+  const reason = 'the test took the page’s network away on purpose';
+  if (requests > 0) {
+    pageErrors.expect({
+      pattern: new RegExp(`^request failed: .* \\(${refused}\\)$`),
+      reason,
+      count: requests,
+    });
+  }
+  if (consoles > 0) {
+    pageErrors.expect({
+      pattern: new RegExp(`^console error: .*${refused}`),
+      reason,
+      count: consoles,
+    });
+  }
+});
