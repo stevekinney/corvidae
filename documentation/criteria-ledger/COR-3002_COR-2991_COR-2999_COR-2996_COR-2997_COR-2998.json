@@ -1,14 +1,14 @@
 {
   "issue": "COR-3002_COR-2991_COR-2999_COR-2996_COR-2997_COR-2998",
   "branch": "chef/cinder-grid-list-item",
-  "checkedAt": "302f1c540778eb11fd281f6326a7ce97ea994e47",
+  "checkedAt": "7fa130cd98d02231dbd1db012e755844d281a739",
   "briefVersion": "f10f4858234e",
   "status": "READY",
   "criteria": [
     {
       "id": "COR-3002 AC1",
       "status": "met-on-branch",
-      "evidence": "checkbox.test.ts 'labelVisible false hides the label visually and keeps it as the accessible name'; direct run passes. Round 1 adds the label-hidden fixture in checkbox-fixtures.ts."
+      "evidence": "checkbox.test.ts labelVisible false test passes; the label-hidden fixture now renders (Checkbox registered in the fixture host, scripts/browser-fixtures/src/main.ts); scoped Playwright checkbox light-desktop-label-hidden passes."
     },
     {
       "id": "COR-3002 AC2",
