@@ -26,7 +26,9 @@
   />
 </main>
 <DockedActionBar label="Save">
-  <Button>Save</Button>
+  {#snippet actions()}
+    <Button>Save</Button>
+  {/snippet}
 </DockedActionBar>
 
 <style>
@@ -36,7 +38,7 @@
     inset-inline: 0;
     z-index: 1;
     box-sizing: border-box;
-    block-size: 3.5rem;
+    block-size: var(--cinder-space-12);
     display: flex;
     align-items: center;
     padding-inline: var(--cinder-space-4);
