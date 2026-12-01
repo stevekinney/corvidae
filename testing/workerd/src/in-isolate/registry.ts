@@ -43,7 +43,7 @@ function createScope(name: string, parent: Scope | undefined): Scope {
   };
 }
 
-export const rootScope: Scope = createScope('', undefined);
+const rootScope: Scope = createScope('', undefined);
 export const cases: RegisteredCase[] = [];
 
 let currentScope: Scope = rootScope;
@@ -53,7 +53,7 @@ export function currentRegistrationScope(): Scope {
 }
 
 /** Names of the scopes from the outermost describe to `scope`, excluding the unnamed root. */
-export function scopePath(scope: Scope): string[] {
+function scopePath(scope: Scope): string[] {
   const names: string[] = [];
   for (
     let cursor: Scope | undefined = scope;

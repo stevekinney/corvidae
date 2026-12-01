@@ -7,7 +7,8 @@ import { join } from 'node:path';
 import { spawnWithHangGuard } from '@lostgradient/testing/hang-guard';
 import { Miniflare } from 'miniflare';
 
-import { loadSuite, runSuiteInWorkerd, type RunSuiteOptions } from './runner.ts';
+import { loadSuite, type RunSuiteOptions } from './load-suite.ts';
+import { runSuiteInWorkerd } from './runner.ts';
 
 const fixture = (name: string): string => new URL(`./fixtures/${name}`, import.meta.url).pathname;
 
