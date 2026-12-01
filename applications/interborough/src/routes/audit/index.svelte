@@ -60,7 +60,7 @@
   import { queryAudit } from '../../lib/bureau-audit.ts';
   import { combinePages } from '../../lib/combine-pages.ts';
   import { faultErrorStateAdvice } from '../../lib/faults.ts';
-  import { phoneViewport } from '../../lib/phone-viewport.svelte.ts';
+  import { compactViewport, phoneViewport } from '../../lib/phone-viewport.svelte.ts';
   import { createBureauClient } from '../../lib/bureau-api.ts';
   import { queryKeys } from '../../lib/query.ts';
   import { router } from '../../lib/router.svelte.ts';
@@ -340,12 +340,13 @@
     { key: 'who', label: copy.columns.who },
     // What is the row's header and the only semibold cell (row 82f); When is a plain time.
     { key: 'what', label: copy.columns.what, rowHeader: true },
-    // The phone's fitted list preserves the target as a wrapped card value; desktop keeps its
-    // compact one-line target, which retains Cinder's full-text tooltip.
+    // Below a desktop's width (a phone's fitted list and a tablet's table) the target is whole and
+    // wraps, so nothing of an event is cut; a desktop keeps its compact one-line target, which
+    // retains Cinder's full-text tooltip.
     {
       key: 'target',
       label: copy.columns.target,
-      truncate: !phoneViewport.current,
+      truncate: !compactViewport.current,
       maxWidth: TARGET_COLUMN_WIDTH,
     },
   ]);
@@ -624,7 +625,11 @@
               >
                 {#snippet cell({ column, value })}
                   {#if column.key === 'what'}
-                    <span class="ib-audit__what">{value}</span>
+                    <span class="ib-audit__what" data-compact={compactViewport.current || undefined}
+                      >{value}</span
+                    >
+                  {:else if column.key === 'target' && compactViewport.current}
+                    <span class="ib-audit__target">{value}</span>
                   {:else}
                     {value}
                   {/if}
@@ -728,6 +733,14 @@
 
   /* Two controls share each row on a phone, leaving the first event in view. */
   @container (max-width: 39.99rem) {
+    /* The parts sit a step closer, so the first event card is above the tab bar at 320 by 640
+     * without scrolling (`27-audit.spec.ts`). */
+    .ib-audit :global(.ib-audit__region),
+    .ib-audit__controls,
+    .ib-audit__filters {
+      gap: var(--cinder-space-2);
+    }
+
     .ib-audit__filters {
       flex-basis: 100%;
     }
@@ -773,6 +786,17 @@
   .ib-audit__what {
     font-weight: 600;
     white-space: nowrap;
+  }
+
+  /* Below a desktop's width the value wraps, so a fitted cell that clips what overflows it never
+   * cuts the action short, and a long target breaks wherever it has to, so neither is cut. */
+  .ib-audit__what[data-compact] {
+    white-space: normal;
+    overflow-wrap: break-word;
+  }
+
+  .ib-audit__target {
+    overflow-wrap: anywhere;
   }
 
   .ib-audit__footer {

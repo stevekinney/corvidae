@@ -706,6 +706,46 @@ test.describe('Health › Audit log on the sample world', () => {
     await expect(page.getByTestId('audit-detail')).toBeVisible();
   });
 
+  test('at 320, 375 and 768 wide, every event’s What and Target are whole: neither is cut short or clipped (COR-2843)', async ({
+    page,
+  }) => {
+    await answerAuditAsDesigned(page);
+    for (const width of [320, 375, 768]) {
+      await resizeAndSettle(page, { width, height: 900 });
+      await openAudit(page);
+      const cells = rows(page).first().locator('th, td');
+      await expect(cells).toHaveCount(4);
+      const measured = await rows(page).evaluateAll((all) =>
+        all.map((row) =>
+          [...row.querySelectorAll('th, td')].map((cell) => ({
+            text: cell.textContent?.trim() ?? '',
+            truncates: cell.hasAttribute('data-cinder-truncate'),
+            // The cell or anything in it (a clamped title, a one-line value) holds more than it shows.
+            clipped: [cell, ...cell.querySelectorAll('*')].some(
+              (element) =>
+                element.scrollWidth > element.clientWidth ||
+                element.scrollHeight > element.clientHeight + 1,
+            ),
+          })),
+        ),
+      );
+      expect(measured.length, `${String(width)}px lists events`).toBeGreaterThan(0);
+      for (const row of measured) {
+        for (const cell of row) {
+          expect(cell, `${String(width)}px: ${cell.text}`).toMatchObject({
+            truncates: false,
+            clipped: false,
+          });
+        }
+      }
+      await captureForDesignReview(page, {
+        route: '/health/audit',
+        state: `whole What and Target at ${String(width)}px`,
+        source: SOURCE,
+      });
+    }
+  });
+
   test('narrows by who, action and text, holds the filters in the address, and opens the first event each filter lists', async ({
     page,
   }) => {
