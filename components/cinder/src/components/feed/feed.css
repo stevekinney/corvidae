@@ -73,7 +73,7 @@
   .cinder-feed-log__resume-button {
     position: absolute;
     inset-block-end: var(--cinder-space-2);
-    inset-inline-start: 50%;
+    left: 50%;
     translate: -50% 0;
     display: inline-flex;
     align-items: center;

@@ -53,8 +53,8 @@ test('expanded trigger clears its bottom radii at the panel seam', async () => {
       /\.cinder-collapsible\[data-cinder-expanded\]\s*>\s*\.cinder-collapsible__trigger\s*\{[^}]*\}/,
     )?.[0] ?? '';
 
-  expect(expandedTriggerBlock).toContain('border-end-start-radius: 0');
-  expect(expandedTriggerBlock).toContain('border-end-end-radius: 0');
+  expect(expandedTriggerBlock).toContain('border-bottom-left-radius: 0');
+  expect(expandedTriggerBlock).toContain('border-bottom-right-radius: 0');
 });
 
 test('applies a custom class to the trigger label wrapper', () => {
@@ -95,8 +95,8 @@ test('rounded panel preserves overflow from public children', async () => {
   const panelInnerBlock = css.match(/\.cinder-collapsible__panel-inner\s*\{[^}]*\}/)?.[0] ?? '';
 
   expect(rootBlock).not.toContain('overflow: hidden');
-  expect(panelInnerBlock).toContain('border-end-start-radius: var(--cinder-radius-md)');
-  expect(panelInnerBlock).toContain('border-end-end-radius: var(--cinder-radius-md)');
+  expect(panelInnerBlock).toContain('border-bottom-left-radius: var(--cinder-radius-md)');
+  expect(panelInnerBlock).toContain('border-bottom-right-radius: var(--cinder-radius-md)');
 });
 
 function panel(container: HTMLElement): HTMLElement | null {

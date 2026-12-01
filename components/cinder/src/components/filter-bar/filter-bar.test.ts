@@ -1543,10 +1543,10 @@ describe('FilterBar styles', () => {
       'inset-block: min(0px, calc((100% - var(--cinder-touch-target-min)) / 2));',
     );
     expect(filterBarCss).toContain(
-      'inset-inline-start: min(0px, calc(100% - var(--cinder-touch-target-min)));',
+      'margin-inline-start: min(0px, calc(100% - var(--cinder-touch-target-min)));',
     );
     expect(filterBarCss).toContain(
-      'inset-inline-end: min(0px, calc(100% - var(--cinder-touch-target-min)));',
+      'margin-inline-end: min(0px, calc(100% - var(--cinder-touch-target-min)));',
     );
     expect(filterBarCss).not.toContain('min-block-size: var(--cinder-touch-target-min)');
   });

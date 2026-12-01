@@ -178,6 +178,7 @@ export const appFixtureDeclarations = {
   'qr-code': ['assertion'],
   'radio-group': ['assertion'],
   'resizable-panels': ['assertion'],
+  'rtl-logical-insets': ['assertion'],
   'run-step-timeline': ['assertion'],
   'schedule-builder': ['assertion'],
   'scroll-area': ['assertion'],

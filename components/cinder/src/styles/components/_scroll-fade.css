@@ -220,7 +220,6 @@
   .cinder-_scroll-fade-inline-end::after {
     content: '';
     position: sticky;
-    inset-inline-end: 0;
     display: block;
     inline-size: var(--cinder-scroll-fade-size);
     margin-inline-start: calc(var(--cinder-scroll-fade-size) * -1);
@@ -229,12 +228,24 @@
     opacity: 0;
   }
 
-  /* Physical gradient direction: `:dir(rtl)` flips the PAINT direction only —
-   * `scroll(nearest inline)` is already direction-correct, and the sticky
-   * `inset-inline-end` positioning is already logical. Only the two-color-stop
-   * gradient itself needs a physical flip, since no engine supports a logical
-   * gradient direction (see the file doc comment). */
-  .cinder-_scroll-fade-inline-end:dir(rtl)::after {
+  .cinder-_scroll-fade-inline-end:where(
+      :not([dir='rtl'], [dir='rtl'] *),
+      [dir='rtl'] [dir='ltr'],
+      [dir='rtl'] [dir='ltr'] *
+    )::after {
+    right: 0;
+  }
+
+  .cinder-_scroll-fade-inline-end:where(
+      :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    )::after {
+    left: 0;
+  }
+
+  /* The gradient and sticky inset both follow the explicit inline direction. */
+  .cinder-_scroll-fade-inline-end:is([dir='rtl'], [dir='rtl'] *):where(
+      :not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    )::after {
     background: linear-gradient(to left, transparent, var(--_cinder-scroll-fade-color));
   }
 
@@ -274,7 +285,6 @@
   .cinder-_scroll-fade-inline-start::before {
     content: '';
     position: sticky;
-    inset-inline-start: 0;
     display: block;
     inline-size: var(--cinder-scroll-fade-size);
     margin-inline-end: calc(var(--cinder-scroll-fade-size) * -1);
@@ -283,7 +293,23 @@
     opacity: 0;
   }
 
-  .cinder-_scroll-fade-inline-start:dir(rtl)::before {
+  .cinder-_scroll-fade-inline-start:where(
+      :not([dir='rtl'], [dir='rtl'] *),
+      [dir='rtl'] [dir='ltr'],
+      [dir='rtl'] [dir='ltr'] *
+    )::before {
+    left: 0;
+  }
+
+  .cinder-_scroll-fade-inline-start:where(
+      :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    )::before {
+    right: 0;
+  }
+
+  .cinder-_scroll-fade-inline-start:is([dir='rtl'], [dir='rtl'] *):where(
+      :not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    )::before {
     background: linear-gradient(to right, transparent, var(--_cinder-scroll-fade-color));
   }
 

@@ -2193,10 +2193,11 @@
       content: '';
       position: absolute;
       inset-block: 0;
-      inset-inline: calc(var(--cinder-space-3) * -1) 0;
       z-index: -1;
       border-radius: var(--cinder-radius-control);
       transition: background var(--cinder-duration-fast) var(--cinder-ease-standard);
+      margin-inline-start: calc(var(--cinder-space-3) * -1);
+      inset-inline: 0;
     }
     @media (hover: hover) {
       .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
@@ -3723,10 +3724,11 @@
       content: '';
       position: absolute;
       inset-block: 0;
-      inset-inline: calc(var(--cinder-space-3) * -1) 0;
       z-index: -1;
       border-radius: var(--cinder-radius-control);
       transition: background var(--cinder-duration-fast) var(--cinder-ease-standard);
+      margin-inline-start: calc(var(--cinder-space-3) * -1);
+      inset-inline: 0;
     }
     @media (hover: hover) {
       .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(

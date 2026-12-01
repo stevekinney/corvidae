@@ -762,7 +762,8 @@ describe('Table fit stacks into cards', () => {
     const tint = card(`${row}::after`);
     expect(tint.get('content')).toBe("''");
     expect(tint.get('position')).toBe('absolute');
-    expect(tint.get('inset-inline')).toBe('calc(var(--cinder-space-3) * -1) 0');
+    expect(tint.get('inset-inline')).toBe('0');
+    expect(tint.get('margin-inline-start')).toBe('calc(var(--cinder-space-3) * -1)');
     expect(tint.get('z-index')).toBe('-1');
     expect(
       card(`${row}:is([data-cinder-open], [data-cinder-current])::after`).get('background'),
