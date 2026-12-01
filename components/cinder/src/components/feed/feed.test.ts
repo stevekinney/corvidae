@@ -176,10 +176,12 @@ describe('Feed', () => {
     expect(railBlock).toContain('block-size: var(--cinder-feed-event-rail-size)');
     expect(connectorBlock).toContain('inset-block-start: var(--cinder-feed-event-rail-size)');
     expect(connectorBlock).toContain(
-      'inset-inline-start: calc(var(--cinder-feed-event-rail-size) / 2)',
+      'margin-inline: calc((var(--cinder-feed-event-rail-size) - 1px) / 2) auto',
     );
     expect(connectorBlock).not.toContain('inset-block-start: var(--cinder-space-6)');
-    expect(connectorBlock).not.toContain('inset-inline-start: calc(var(--cinder-space-6) / 2)');
+    expect(connectorBlock).not.toContain(
+      'margin-inline: calc((var(--cinder-space-6) - 1px) / 2) auto',
+    );
   });
 });
 

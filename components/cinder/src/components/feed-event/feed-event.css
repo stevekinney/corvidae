@@ -55,10 +55,10 @@
     position: absolute;
     inset-block-start: var(--cinder-feed-event-rail-size);
     inset-block-end: calc(-1 * var(--cinder-space-4));
-    inset-inline-start: calc(var(--cinder-feed-event-rail-size) / 2);
+    inset-inline: 0;
+    margin-inline: calc((var(--cinder-feed-event-rail-size) - 1px) / 2) auto;
     inline-size: 1px;
     background: var(--cinder-border-muted);
-    transform: translateX(-50%);
     pointer-events: none;
   }
 

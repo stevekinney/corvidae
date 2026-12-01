@@ -120,7 +120,10 @@
     transform: rotate(90deg);
   }
 
-  .cinder-schema-view__fold:dir(rtl)[aria-expanded='false'] > svg {
+  .cinder-schema-view__fold:is([dir='rtl'], [dir='rtl'] *):where(
+      :not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    )[aria-expanded='false']
+    > svg {
     transform: scaleX(-1);
   }
 

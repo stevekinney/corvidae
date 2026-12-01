@@ -535,6 +535,7 @@
         "src/fixtures/stacked-rows-leading-edge.svelte",
         "src/fixtures/table-first-paint.svelte",
         "src/fixtures/filter-bar-first-paint.svelte",
+        "src/fixtures/rtl-logical-insets.svelte",
         "src/fixtures/skeleton-table.svelte",
         "fixtures/workspace-web-components.ts"
       ],
