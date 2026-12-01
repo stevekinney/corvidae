@@ -344,6 +344,12 @@ export const WORKFLOW_COPY = {
     },
     /** The "View JSON Schema" link beside Input and Output. */
     schemaRawLabel: 'View JSON Schema',
+    /** Names each schema action distinctly for assistive technology. */
+    viewSchemaLabel: (label: string): string => `View ${label} JSON Schema`,
+    /** The dialog title identifies the contract whose raw JSON is open. */
+    schemaDialogTitle: (label: string): string => `${label} JSON Schema`,
+    /** The schema dialog can contain one of two copy controls. */
+    copySchemaLabel: (label: string): string => `Copy ${label} JSON Schema`,
     /** The Overview tab. */
     overview: {
       inputLabel: 'Input',

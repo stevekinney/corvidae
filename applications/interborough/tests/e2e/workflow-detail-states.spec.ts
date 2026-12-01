@@ -150,6 +150,36 @@ for (const width of WIDTHS) {
           source: SOURCE,
         });
       });
+
+      test('Release notes opens each JSON Schema from its heading (62h)', async ({ page }) => {
+        const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
+        const path = `/workflows/${encodeURIComponent(world.workflows.releaseNotes)}`;
+        await openWorkflow(page, path, width);
+        const root = detail(page);
+
+        for (const label of [
+          WORKFLOW_COPY.page.overview.inputLabel,
+          WORKFLOW_COPY.page.overview.outputLabel,
+        ]) {
+          const trigger = root.getByRole('button', {
+            name: WORKFLOW_COPY.page.viewSchemaLabel(label),
+          });
+          await trigger.click();
+          const dialog = page.getByRole('dialog', {
+            name: WORKFLOW_COPY.page.schemaDialogTitle(label),
+          });
+          await expect(dialog).toBeVisible();
+          await expect(dialog.getByTestId('workflow-schema-dialog-code')).toBeVisible();
+          await captureForDesignReview(page, {
+            route: '/workflows/:workflow',
+            state: `release notes ${label.toLowerCase()} JSON Schema`,
+            source: SOURCE,
+          });
+          await page.keyboard.press('Escape');
+          await expect(dialog).toHaveCount(0);
+          await expect(trigger).toBeFocused();
+        }
+      });
     }
 
     test('Release notes failed run and the saved version history (62n, 62o, 62p)', async ({

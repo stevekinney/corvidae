@@ -8,7 +8,16 @@
    * and where its file is are the header's lines, so the page never repeats them below. A type
    * Interborough runs itself says so here instead.
    */
-  import { Alert, Badge, EmptyState, SchemaView, SectionHeading } from '@lostgradient/cinder';
+  import {
+    Alert,
+    Badge,
+    Button,
+    CodeBlock,
+    EmptyState,
+    Modal,
+    SchemaView,
+    SectionHeading,
+  } from '@lostgradient/cinder';
 
   import { WORKFLOW_COPY } from '../../app/copy/workflows.ts';
   import { agentLabel } from '../../lib/agent-label.ts';
@@ -75,24 +84,56 @@
       : stepRows(sources, (identifier) => agentLabel(identifier, undefined)),
   );
 
+  type SchemaDialog = {
+    label: string;
+    schema: object;
+    trigger: HTMLButtonElement | null;
+  };
+
+  // Schema objects can be large and are never changed by this view, so keep the selected one raw.
+  let selectedSchema = $state.raw<SchemaDialog | null>(null);
+  let schemaDialogOpen = $state(false);
+  const schemaDialogCode = $derived(
+    selectedSchema === null ? '' : (JSON.stringify(selectedSchema.schema, null, 2) ?? ''),
+  );
+
   /** A schema the view can list: a JSON Schema object. Anything else is "declares no schema". */
-  function declares(schema: unknown): boolean {
+  function declares(schema: unknown): schema is object {
     return typeof schema === 'object' && schema !== null;
+  }
+
+  function showSchema(label: string, schema: object, event: MouseEvent): void {
+    selectedSchema = {
+      label,
+      schema,
+      trigger: event.currentTarget instanceof HTMLButtonElement ? event.currentTarget : null,
+    };
+    schemaDialogOpen = true;
   }
 </script>
 
 {#snippet schemaSection(label: string, schema: unknown, testId: string)}
   <section class="ib-workflow__section" aria-label={label}>
-    <SectionHeading level={2} title={label} />
     {#if declares(schema)}
+      <SectionHeading level={2} title={label}>
+        {#snippet actions()}
+          <Button
+            size="sm"
+            variant="secondary"
+            aria-label={copy.page.viewSchemaLabel(label)}
+            onclick={(event) => showSchema(label, schema, event)}>{copy.page.schemaRawLabel}</Button
+          >
+        {/snippet}
+      </SectionHeading>
       <SchemaView
         {schema}
         {label}
-        rawLabel={copy.page.schemaRawLabel}
+        raw="none"
         emptyLabel={copy.page.overview.noSchema}
         data-testid={testId}
       />
     {:else}
+      <SectionHeading level={2} title={label} />
       <p class="ib-workflow__muted" data-testid={testId}>{copy.page.overview.noSchema}</p>
     {/if}
   </section>
@@ -159,3 +200,22 @@
     <WorkflowDetails {details} />
   {/if}
 </div>
+
+{#if selectedSchema !== null}
+  <Modal
+    bind:open={schemaDialogOpen}
+    title={copy.page.schemaDialogTitle(selectedSchema.label)}
+    triggerRef={selectedSchema.trigger}
+  >
+    <div data-testid="workflow-schema-dialog-code">
+      <CodeBlock
+        code={schemaDialogCode}
+        language="json"
+        copyable
+        copyLabel={copy.page.copySchemaLabel(selectedSchema.label)}
+        lineNumbers
+        wrap
+      />
+    </div>
+  </Modal>
+{/if}
