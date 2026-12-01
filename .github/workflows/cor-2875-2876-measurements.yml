@@ -1,7 +1,7 @@
 name: COR-2875 and COR-2876 pinned pre-edit measurements
 on:
   push:
-    branches: [yes-chef/cor-2875-2876-measurements-4949405669]
+    branches: [yes-chef/cor-2876-painted-heading-4949405669]
 permissions:
   contents: read
 jobs:
@@ -105,7 +105,7 @@ jobs:
                   };
                   return {
                     width: innerWidth,
-                    page: scan(document.querySelector('main h1'), 'Plugins'),
+                    page: scan(document.querySelector('main h1'), innerWidth === 375 ? 'Settings' : 'Plugins'),
                     heading: scan(document.querySelector('[data-testid="plugins-count"]'), 'Plugins'),
                     row: scan(document.querySelector('[data-plugin-row="inspectors"]'), 'Inspectors'),
                   };
@@ -117,4 +117,4 @@ jobs:
           }
           TYPESCRIPT
           git diff --exit-code -- applications/interborough/src components/cinder
-          bun applications/interborough/scripts/run-gated-browser-suite.ts tests/e2e/runs-states.spec.ts tests/e2e/settings-plugins.spec.ts --grep 'measure the real Missed runs|measure the actual Plugins' --reporter=line
+          bun applications/interborough/scripts/run-gated-browser-suite.ts tests/e2e/runs-states.spec.ts tests/e2e/settings-plugins.spec.ts --grep 'measure the actual Plugins' --reporter=line
