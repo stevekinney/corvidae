@@ -33,6 +33,29 @@ import { taskOfSession } from './task-support.ts';
 
 const copy = AGENT_EDITOR_COPY.model;
 const WIDTHS = [375, 1280] as const;
+/** A real `bureau.skills.list` response shape with distinct scoped skill sources. */
+const PICKER_SKILLS = {
+  revision: 1,
+  trustLocked: null,
+  sources: [{ id: 'personal' }, { id: 'workspace' }],
+  skills: [
+    {
+      ...RELEASE_NOTES_SKILLS.skills[0],
+      source: { id: 'personal', kind: 'user', location: '/skills/personal', plugin: null },
+    },
+    {
+      name: 'writing-style',
+      description: 'Applies the team writing style.',
+      source: { id: 'workspace', kind: 'project', location: '/skills/workspace', plugin: null },
+      trust: 'trusted',
+      trustReason: 'Listed in the configuration.',
+      available: true,
+      unavailableReason: null,
+      allowedTools: [],
+      tools: [],
+    },
+  ],
+} as const;
 const MARKDOWN_INSTRUCTIONS_EXAMPLE = `## Role
 Use \`lookup-order\` to find customer purchases, explain status clearly, and never promise a refund before approval.
 
@@ -168,6 +191,84 @@ for (const width of WIDTHS) {
           current.getByRole('dialog', { name: AGENT_EDITOR_TOOL_PICKER_COPY.title }),
         ).toBeVisible(),
     });
+  });
+}
+
+for (const width of WIDTHS) {
+  test(`/agents/new captures the pending and visible skill picker states at ${width} pixels`, async ({
+    page,
+  }) => {
+    const release = Promise.withResolvers<void>();
+    const requested = Promise.withResolvers<void>();
+    await page.route('**/jsonrpc', async (route: Route) => {
+      const request = route.request().postDataJSON() as { method?: string; id?: unknown } | null;
+      if (request?.method !== 'bureau.skills.list') return route.fallback();
+      requested.resolve();
+      await release.promise;
+      await route.fulfill({ json: { jsonrpc: '2.0', id: request.id, result: PICKER_SKILLS } });
+    });
+    try {
+      await resizeAndSettle(page, { width, height: 900 });
+      await page.goto('/agents/new');
+      await expect(page.locator('[data-view="agent-editor"]')).toHaveAttribute(
+        'data-state',
+        'ready',
+      );
+      await openToolPicker(page);
+      const picker = page.getByRole('dialog', { name: AGENT_EDITOR_TOOL_PICKER_COPY.title });
+      const search = picker.getByRole('searchbox', {
+        name: AGENT_EDITOR_TOOL_PICKER_COPY.searchLabel,
+      });
+      await requested.promise;
+      await expect(search).toBeVisible();
+      const placeholders = picker.locator('.cinder-skeleton-list .cinder-skeleton-row');
+      await expect(placeholders).toHaveCount(3);
+      await captureForDesignReview(page, {
+        route: '/agents/new',
+        state: 'tool and skill picker loading',
+        source: 'agent-editor.spec.ts',
+        ready: async (current) =>
+          expect(current.locator('.cinder-skeleton-list .cinder-skeleton-row')).toHaveCount(3),
+      });
+
+      release.resolve();
+      await expect(picker.locator('[data-skill="personal/release-notes"]')).toBeVisible();
+      await expect(picker.locator('[data-skill="workspace/writing-style"]')).toBeVisible();
+
+      const savedTools = picker.locator('fieldset[data-group^="saved:"]').first();
+      await savedTools.scrollIntoViewIfNeeded();
+      await expect(savedTools).toBeVisible();
+      await captureForDesignReview(page, {
+        route: '/agents/new',
+        state: 'tool picker saved source',
+        source: 'agent-editor.spec.ts',
+        ready: async (current) =>
+          expect(current.locator('fieldset[data-group^="saved:"]').first()).toBeVisible(),
+      });
+
+      await search.fill('release-notes');
+      const skills = picker.locator('[data-group="skills"]');
+      await expect(skills).toContainText('Release notes');
+      await expect(skills).toContainText('release-notes');
+      await expect(skills).toContainText('Writes release notes from merged changes.');
+      await expect(skills).toContainText(AGENT_PAGE_COPY.access.skillAsks);
+      await expect(skills.getByRole('checkbox')).toHaveCount(0);
+      await captureForDesignReview(page, {
+        route: '/agents/new',
+        state: 'tool and skill picker skills visible',
+        source: 'agent-editor.spec.ts',
+        ready: async (current) => {
+          const visibleSkills = current.locator('[data-group="skills"]');
+          await expect(
+            visibleSkills.locator('[data-skill="personal/release-notes"]'),
+          ).toBeVisible();
+          await expect(visibleSkills.getByRole('checkbox')).toHaveCount(0);
+        },
+      });
+    } finally {
+      release.resolve();
+      await page.unroute('**/jsonrpc');
+    }
   });
 }
 
