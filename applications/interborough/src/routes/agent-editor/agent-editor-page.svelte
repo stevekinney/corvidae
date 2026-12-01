@@ -459,8 +459,8 @@
           form.identifier,
           stagedIdentifier,
           form.hash ?? '',
-          form.toDefinition(),
           options,
+          form.toDefinition(),
         ).then((result) => ({ id: result.to }));
       }
       return updateAgent(form.identifier, form.hash ?? '', form.toDefinition(), options);
