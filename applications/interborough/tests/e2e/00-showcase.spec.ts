@@ -243,7 +243,9 @@ const SHOWCASE_CASES = NAMES.flatMap((name) => {
       ]
     : name === '/health/storage'
       ? [[1280, 1920, 768], [375]]
-      : [CAPTURE_WIDTHS];
+      : name === '/agents' || name === '/agents/:agent/memory'
+        ? [[1920, 1280, 1200, 768]]
+        : [CAPTURE_WIDTHS];
   return widthGroups.map((widths) => ({ name, widths }));
 });
 
@@ -272,6 +274,22 @@ for (const { name, widths } of SHOWCASE_CASES) {
         source: '00-showcase.spec.ts',
         ...(name === '/chats/:chat' ? { ready: readyBlockedRefundApprovalCapture } : {}),
       });
+
+      if (width === 768 && (name === '/agents' || name === '/agents/:agent/memory')) {
+        await page.getByRole('button', { name: 'Open navigation' }).click();
+        const drawer = page.locator('dialog.cinder-drawer[open]');
+        await expect(drawer).toBeVisible();
+        await captureForDesignReview(page, {
+          route: name,
+          state: 'tablet navigation open',
+          source: '00-showcase.spec.ts',
+          ready: async (target) => {
+            await expect(target.locator('dialog.cinder-drawer[open]')).toBeVisible();
+          },
+        });
+        await drawer.getByRole('button', { name: 'Close navigation' }).click();
+        await expect(drawer).toHaveCount(0);
+      }
 
       // COR-2014 row 17s is a transient state: hold a choice, capture its inline Undo affordance,
       // then undo before the answer reaches the fixture host so the shared sample world is unchanged.
