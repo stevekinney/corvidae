@@ -19,6 +19,7 @@ import {
   SAMPLE_NOW_MILLISECONDS,
   SAMPLE_TIME_ZONE,
 } from '../../fixtures/sample-now.ts';
+import { readSampleWorldRecords } from '../../fixtures/sample-world-records.ts';
 import { designReviewCaptureDirectory } from '../../scripts/environment-configuration.ts';
 import { assertedWidths } from './asserted-widths.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
@@ -53,6 +54,63 @@ async function openChecks(page: Page, width = 1280, path = '/checks'): Promise<v
   await page.goto(path);
   await expect(rows(page).nth(0)).toBeVisible();
 }
+
+test('COR-2880 pinned control desktop column and timestamp witness', async ({ page }, testInfo) => {
+  const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
+  await openChecks(page, 1920);
+  const observations: unknown[] = [];
+  const record = async (name: string, selector: string): Promise<void> => {
+    const column = page.locator(selector);
+    await expect(column).toBeVisible();
+    observations.push(
+      await column.evaluate((element, route) => {
+        const box = element.getBoundingClientRect();
+        const outlet = element.closest('.weft-shell-outlet');
+        return {
+          route,
+          element: element.outerHTML.slice(0, element.outerHTML.indexOf('>') + 1),
+          width: box.width,
+          maxInlineSize: getComputedStyle(element).maxInlineSize,
+          outletWidth: outlet?.getBoundingClientRect().width,
+        };
+      }, name),
+    );
+  };
+  await record('/checks', '.ib-records[data-page="checks"]');
+  const timestamps = await rows(page)
+    .locator('time')
+    .evaluateAll((elements) =>
+      elements.map((element) => ({
+        text: element.textContent,
+        dateTime: element.getAttribute('datetime'),
+        parent: element.parentElement?.className,
+        trailing: element.closest('.cinder-stacked-list-item__time') !== null,
+      })),
+    );
+  expect(timestamps.length).toBeGreaterThan(0);
+  for (const [path, present, column] of [
+    ['/goals', 'main [data-goal]', '.ib-records[data-page="goals"]'],
+    ['/runs', 'main li[data-run]', '.ib-records[data-page="runs"]'],
+    [
+      `/runs/${encodeURIComponent(world.runs.failed)}`,
+      '[data-run-header] [data-status-word]',
+      '.ib-run__layout',
+    ],
+    [
+      `/workflows/${encodeURIComponent(world.workflows.releaseNotes)}/runs/${encodeURIComponent(world.runs.failed)}`,
+      '[data-run-header] [data-status-word]',
+      '.ib-run__layout',
+    ],
+  ] as const) {
+    await page.goto(path);
+    await expect(page.locator(present).first()).toBeVisible();
+    await record(path, column);
+  }
+  await testInfo.attach('COR-2880-control-observations.json', {
+    body: JSON.stringify({ observations, timestamps }, null, 2),
+    contentType: 'application/json',
+  });
+});
 
 /** Answers the Bureau operation `method` with `answer`, and leaves every other operation to the host. */
 async function answerOperation(
