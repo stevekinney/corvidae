@@ -22,6 +22,12 @@
       "code": "<script lang=\"ts\">\n  import { Segment } from '@lostgradient/cinder';\n  import { SegmentedControl } from '@lostgradient/cinder';\n\n  const sources = [\n    { label: 'Actual', href: '/costs?source=actual', current: true },\n    { label: 'Forecast', href: '/costs?source=forecast' },\n    { label: 'Blended', href: '/costs?source=blended' },\n  ];\n</script>\n\n<SegmentedControl id=\"cost-source-filter\" label=\"Cost source\" variant=\"navigation\">\n  {#each sources as source (source.href)}\n    <Segment href={source.href} current={source.current}>{source.label}</Segment>\n  {/each}\n</SegmentedControl>\n"
     },
     {
+      "id": "compact-spacing",
+      "title": "Compact spacing for short tabs",
+      "description": "`spacing=\"compact\"` pads each attached option 8px inline instead of 12px, so six short tabs fit one phone row in a toolbar-density navigation control.",
+      "code": "<script lang=\"ts\">\n  import { Segment } from '@lostgradient/cinder';\n  import { SegmentedControl } from '@lostgradient/cinder';\n\n  const tabs = ['Now', 'History', 'Failure', 'Messages', 'Payloads', 'Actions'];\n</script>\n\n<SegmentedControl\n  id=\"run-sections\"\n  label=\"Run sections\"\n  variant=\"navigation\"\n  density=\"toolbar\"\n  spacing=\"compact\"\n>\n  {#each tabs as tab, index (tab)}\n    <Segment href={`#${tab.toLowerCase()}`} current={index === 0}>{tab}</Segment>\n  {/each}\n</SegmentedControl>\n"
+    },
+    {
       "id": "sizing",
       "title": "Sizing — size vs. toolbar density",
       "description": "Compares the three sizes (sm/md/lg) against `density=\"toolbar\"`. Toolbar density resolves to the same compact visual size as `size=\"sm\"` and ignores any explicit `size` value, so the toolbar-with-md and toolbar-with-lg controls render identically to the toolbar-without-size control and to `size=\"sm\"`.",
