@@ -766,7 +766,7 @@ describe('Table fit stacks into cards', () => {
     expect(tint.get('z-index')).toBe('-1');
     expect(
       card(`${row}:is([data-cinder-open], [data-cinder-current])::after`).get('background'),
-    ).toBe('color-mix(in oklch, var(--cinder-accent-solid), transparent 92%)');
+    ).toBe('color-mix(in oklch, var(--cinder-accent-solid), transparent 82%)');
     expect(
       card(`${row}:has(.cinder-table__cell[data-cinder-stack-title] a:focus-visible)::after`).get(
         'box-shadow',
