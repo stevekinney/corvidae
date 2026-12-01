@@ -6,17 +6,17 @@
 
 import { beforeEach, describe, expect, it } from 'bun:test';
 import {
+  REMOTE_HOST,
+  REMOTE_IMAGE_FIXTURES,
+  REMOTE_IMAGE_MATH_MARKDOWN,
+} from './remote-images.test-support.js';
+import {
   clearRenderCache,
   renderCacheHasEntryForTests,
   renderMarkdown,
   renderMarkdownUncached,
   renderMarkdownWithMath,
 } from './render.js';
-import {
-  REMOTE_HOST,
-  REMOTE_IMAGE_FIXTURES,
-  REMOTE_IMAGE_MATH_MARKDOWN,
-} from './remote-images.test-support.js';
 
 describe('renderMarkdown', () => {
   beforeEach(() => {

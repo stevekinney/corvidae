@@ -12,12 +12,12 @@
  */
 
 import { beforeEach, describe, expect, it } from 'bun:test';
+import { REMOTE_IMAGE_FIXTURES } from './remote-images.test-support.js';
 import {
   initializeWorkerHighlighter,
   renderMarkdownAsync,
   terminateMarkdownWorker,
 } from './render-async.js';
-import { REMOTE_IMAGE_FIXTURES } from './remote-images.test-support.js';
 import { clearRenderCache, renderMarkdownWithMath } from './render.js';
 
 describe('renderMarkdownAsync', () => {

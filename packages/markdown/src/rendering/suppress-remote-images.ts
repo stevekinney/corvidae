@@ -33,7 +33,7 @@ function normalizeDestination(url: string): string {
  * HTTPS URL, or a protocol-relative one (`//host`, including the `/\host` and `\\host`
  * spellings browsers read the same way).
  */
-export function isRemoteImageUrl(url: string): boolean {
+function isRemoteImageUrl(url: string): boolean {
   const normalized = normalizeDestination(url);
   if (normalized === '') return false;
   const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(normalized)?.[1]?.toLowerCase();
