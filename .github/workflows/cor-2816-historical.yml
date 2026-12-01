@@ -1,0 +1,181 @@
+name: COR-2816 historical sheet and list geometry
+on:
+  push:
+    branches: [yes-chef/cor-2816-control-efa40afc17]
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-24.04-arm
+    container: mcr.microsoft.com/playwright:v1.63.0-jammy
+    timeout-minutes: 20
+    steps:
+      - run: apt-get update && apt-get install -y --no-install-recommends git unzip make g++ python3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: efa40afc174169002cb7e2176f156f824182b688
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - run: bunx turbo run metadata && bun scripts/browser-fixtures/scripts/prepare-manifest.ts
+      - name: Measure historical field and list rectangles
+        shell: bash
+        env:
+          EXPECTED_COMMIT: efa40afc174169002cb7e2176f156f824182b688
+        run: |
+          set -euo pipefail
+          git config --global --add safe.directory "$PWD"
+          test "$(git rev-parse HEAD)" = "$EXPECTED_COMMIT"
+          test -z "$(git status --porcelain)"
+          export BROWSER_FIXTURE_MANIFEST="$PWD/scripts/browser-fixtures/.playwright/manifest.json"
+          export CAPTURE_OUTPUT="$RUNNER_TEMP/cor-2816-geometry"
+          mkdir -p "$CAPTURE_OUTPUT"
+          cd scripts/browser-fixtures
+          cat > src/fixtures/combobox.svelte <<'SVELTE'
+          <script lang="ts">
+            import { Button, Combobox, MultiSelect, Popover, Select, Stack } from '@lostgradient/cinder';
+
+            const showInSheet = new URLSearchParams(globalThis.location.search).has('inSheet');
+            const fruits = [
+              'apple',
+              'apricot',
+              'banana',
+              'blackberry',
+              'cherry',
+              'grape',
+              'mango',
+              'peach',
+              'pineapple',
+              'raspberry',
+            ].map((value) => ({
+              value,
+              label: value.charAt(0).toUpperCase() + value.slice(1),
+              ...(value === 'apple' ? { description: 'Crisp and lightly sweet' } : {}),
+            }));
+            let selected = $state('');
+            let sheetOpen = $state(false);
+            const attributes = [
+              'Owner',
+              'Status',
+              'Priority',
+              'Project',
+              'Created',
+              'Updated',
+              'Assignee',
+            ].map((label) => ({ value: label.toLowerCase(), label }));
+            const operators = ['Is', 'Is not', 'Contains', 'Starts with'].map((label) => ({
+              value: label.toLowerCase(),
+              label,
+            }));
+            const kinds = ['Issue', 'Project', 'Task', 'Note'].map((label) => ({
+              id: label.toLowerCase(),
+              label,
+            }));
+          </script>
+
+          <section aria-label="Overview preview" data-density="comfortable">
+            <div id="overview-mount-basic" data-example-preview-ready="">
+              <Combobox
+                id="fruit"
+                label="Favorite fruit"
+                placeholder="Start typing…"
+                options={fruits}
+                appearance="filled"
+                bind:value={selected}
+              />
+            </div>
+          </section>
+
+          {#if showInSheet}
+            <section aria-label="Fields in a sheet">
+              <Popover
+                id="filter-fields"
+                bind:open={sheetOpen}
+                label="Filter fields"
+                role="dialog"
+                initialFocus={(panel) => panel.querySelector<HTMLButtonElement>('#apply-filters')}
+              >
+                {#snippet trigger()}
+                  <Button type="button" onclick={() => (sheetOpen = true)}>Open filters</Button>
+                {/snippet}
+
+                <Stack
+                  as="form"
+                  gap="var(--cinder-space-3)"
+                  onsubmit={(event) => {
+                    event.preventDefault();
+                    sheetOpen = false;
+                  }}
+                >
+                  <Combobox id="filter-attribute" label="Attribute" options={attributes} />
+                  <Select id="filter-operator" label="Operator" options={operators} presentation="listbox" />
+                  <MultiSelect id="filter-kinds" label="Kinds" items={kinds} />
+                  <Button id="apply-filters" type="submit">Apply filters</Button>
+                </Stack>
+              </Popover>
+            </section>
+          {/if}
+          SVELTE
+          bun scripts/serve.ts --port 4189 > "$CAPTURE_OUTPUT/server.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 45); do
+            if curl -fsS http://127.0.0.1:4189/ready >/dev/null 2>&1; then break; fi
+            kill -0 "$server"
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:4189/ready >/dev/null
+          cat > .yes-chef-capture.ts <<'TYPESCRIPT'
+          import { chromium } from '@playwright/test';
+          import { fixtureRoute } from './tests/layout-fixture.ts';
+
+          const output = Bun.env.CAPTURE_OUTPUT!;
+          const browser = await chromium.launch();
+          const measurements = [];
+          const fields = [
+            ['filter-attribute', '.cinder-combobox__panel'],
+            ['filter-operator', '.cinder-select__panel'],
+            ['filter-kinds', '.cinder-multi-select__panel'],
+          ] as const;
+
+          try {
+            for (const [width, height] of [[1280,900],[320,568],[375,667],[375,844]]) {
+              const touch = width < 600;
+              for (const [id, selector] of fields) {
+                const context = await browser.newContext({ viewport:{ width, height }, hasTouch:touch, isMobile:touch, reducedMotion:'reduce' });
+                const page = await context.newPage();
+                await page.goto('http://127.0.0.1:4189' + fixtureRoute('combobox') + '&inSheet=1');
+                await page.evaluate(() => document.fonts.ready);
+                const trigger = page.getByRole('button', { name:'Open filters' });
+                if (touch) await trigger.tap(); else await trigger.click();
+                const dialog = page.getByRole('dialog', { name:'Filter fields' });
+                await dialog.waitFor();
+                const field = dialog.locator('#' + id);
+                if (touch) await field.tap(); else await field.click();
+                const panel = page.locator(selector).and(page.locator('[data-cinder-position-ready="true"]'));
+                await panel.waitFor();
+                const fieldBox = await field.boundingBox();
+                const panelBox = await panel.boundingBox();
+                if (!fieldBox || !panelBox) throw Error('Visible fields and panels must have rectangles');
+                const intersects = panelBox.x < fieldBox.x + fieldBox.width && panelBox.x + panelBox.width > fieldBox.x &&
+                  panelBox.y < fieldBox.y + fieldBox.height && panelBox.y + panelBox.height > fieldBox.y;
+                const geometry = { width, height, id, field:fieldBox, panel:panelBox, intersects, sheet:await panel.getAttribute('data-cinder-sheet') };
+                console.log(JSON.stringify(geometry));
+                measurements.push(geometry);
+                await context.close();
+              }
+            }
+          } finally {
+            await browser.close();
+          }
+          await Bun.write(output + '/geometry.json', JSON.stringify({ commit:Bun.env.EXPECTED_COMMIT, measurements }, null, 2));
+          TYPESCRIPT
+          bun .yes-chef-capture.ts
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: COR-2816-historical-geometry
+          path: ${{ runner.temp }}/cor-2816-geometry
+          if-no-files-found: error
