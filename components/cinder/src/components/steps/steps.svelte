@@ -28,6 +28,7 @@
     skippedLabel = 'Skipped',
     currentLabel = 'In progress',
     pendingLabel = 'Pending',
+    unknownLabel = 'Outcome unknown',
     class: className,
     ...rest
   }: StepsProps = $props();
@@ -52,14 +53,19 @@
     steps.length === 0 ? undefined : Math.max(0, Math.min(steps.length, currentStep)),
   );
 
-  // Steps of a checklist or a status list complete in any order, so "current" is the first step
-  // that isn't done and an earlier skipped step does not exist.
-  const firstOpenIndex = $derived(steps.findIndex((step) => step.done !== true));
-  const doneCount = $derived(steps.filter((step) => step.done === true).length);
+  // The first unfinished step can be current or unknown. An unknown step leaves
+  // the list without a current step when it is the first unfinished one.
+  const firstOpenIndex = $derived(
+    steps.findIndex((step) => step.state === 'unknown' || step.done !== true),
+  );
+  const doneCount = $derived(
+    steps.filter((step) => step.state !== 'unknown' && step.done === true).length,
+  );
 
   const stepStates = $derived<StepItemState[]>(
     steps.map((step, index) => {
       if (!isStepper) {
+        if (step.state === 'unknown') return 'unknown';
         if (step.done === true) return 'complete';
         return index === firstOpenIndex ? 'current' : 'upcoming';
       }
@@ -107,11 +113,13 @@
           ? completedLabel
           : state === 'skipped'
             ? skippedLabel
-            : isStatus
-              ? isCurrent
-                ? currentLabel
-                : pendingLabel
-              : undefined}
+            : state === 'unknown'
+              ? unknownLabel
+              : isStatus
+                ? isCurrent
+                  ? currentLabel
+                  : pendingLabel
+                : undefined}
       <li
         class="cinder-steps__item"
         data-cinder-state={state}
@@ -120,6 +128,8 @@
         <span class="cinder-steps__marker" aria-hidden="true">
           {#if isComplete}
             <Check class="cinder-steps__check" />
+          {:else if state === 'unknown'}
+            <span class="cinder-steps__unknown"></span>
           {:else if isStatus}
             <span class={isCurrent ? 'cinder-steps__spinner' : 'cinder-steps__pending'}></span>
           {:else}

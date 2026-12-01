@@ -29,7 +29,7 @@ Completed steps render a visually-hidden `<span class="cinder-steps__sr-only">` 
 
 The `completedLabel` prop (default `'Completed'`) lets consuming teams localize or override this text without forking the component.
 
-Skipped steps use the same hidden-text placement with `skippedLabel` (default `'Skipped'`). They keep their numeric marker and do not render the completed checkmark or completed label, so a past-but-incomplete step is not announced as finished.
+The stepper-only `skipped` state keeps the numeric marker and uses the same hidden-text placement with `skippedLabel` (default `'Skipped'`).
 
 **Current step:** state is conveyed solely by `aria-current="step"` on the `<li>`. No additional visually-hidden text is added to avoid duplicate announcements.
 
@@ -61,7 +61,9 @@ This component is read-only — steps are not clickable or focusable. If a futur
 
 The `checklist` and `status` variants are not navigation, so they do not use `<nav>`.
 
-- `checklist` renders a `<section>` named by its heading (`aria-labelledby`), or by `label` when it has no heading. The rows stay an ordered list, `aria-current="step"` marks the first step that isn't done, and a done step announces `completedLabel` before its label. The action snippet is a sibling of the body, never inside the marker or the body, so a button in it is not part of the step's name.
-- `status` renders a `<div role="status">` named by `label`. The marks are decorative (`aria-hidden`), so every row writes its state out: `completedLabel`, `currentLabel` or `pendingLabel` is read before the label. Because the region is a polite live region with the default atomic behavior, a change to one step announces the whole list in order, which is the "progress by step" reading the design wants. The spinner is a CSS ring driven by `--cinder-duration-spin`, which the reduced-motion rules set to zero.
+- `checklist` renders a `<section>` named by its heading (`aria-labelledby`), or by `label` when it has no heading. The rows stay an ordered list, and a done step announces `completedLabel` before its label. The action snippet sits beside the body and stays outside the step's name.
+- `status` renders a `<div role="status">` named by `label`. The decorative marks are hidden from assistive technology. Each row prefixes its label with `completedLabel`, `currentLabel`, `pendingLabel`, or `unknownLabel`. Because the region is a polite live region with the default atomic behavior, a change to one step announces the whole list in order. The spinner is a CSS ring driven by `--cinder-duration-spin`, which the reduced-motion rules set to zero.
+
+In both variants, an `unknown` step shows a neutral dashed ring whose border uses `currentColor` in forced colors. Its visually hidden prefix comes from `unknownLabel` and defaults to "Outcome unknown". When the first unfinished step is unknown, the list has no spinner or `aria-current` step.
 
 State is carried by the written state, the check glyph and the marker shape, never by color alone.
