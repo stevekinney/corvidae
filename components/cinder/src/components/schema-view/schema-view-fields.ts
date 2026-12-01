@@ -44,17 +44,6 @@ export type SchemaViewField = {
 /** The kinds of value a type mark names, each with its own word and hue. */
 export type SchemaViewKind = 'text' | 'number' | 'boolean' | 'object' | 'list' | 'choice' | 'any';
 
-/** The word a type mark shows for each kind. */
-export const SCHEMA_VIEW_KIND_WORDS: Readonly<Record<SchemaViewKind, string>> = {
-  text: 'text',
-  number: 'number',
-  boolean: 'yes or no',
-  object: 'object',
-  list: 'list',
-  choice: 'choice',
-  any: 'any',
-};
-
 /**
  * One fact about a field's value, read as `label`, then `detail` in words, then `values` in the
  * code face: "Default `thorough`", "One of `quick`, `thorough`", "Format date and time".
