@@ -1,6 +1,6 @@
 {
   "issue": "COR-2990",
-  "branch": "chef/cinder-packaging-correction1",
+  "branch": "chef/cinder-packaging",
   "checkedAt": "ef20dfba9688ddedb53b6f8e63e7b38cd0b01d05",
   "briefVersion": "da254a5f7ad1",
   "status": "READY",
