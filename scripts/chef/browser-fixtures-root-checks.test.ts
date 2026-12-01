@@ -1,0 +1,58 @@
+import { describe, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
+
+import { rootOxlintTargets } from './staged-check.ts';
+import { assignmentVersion, createVerificationPlan, digest } from './verification-plan.ts';
+
+const fixturePath = 'testing/browser-fixtures/src/index.ts';
+
+describe('the browser-fixtures workspace keeps the root checks it had under scripts/', () => {
+  test('staged check lints its TypeScript with root oxlint', () => {
+    expect(rootOxlintTargets([fixturePath, 'scripts/a.ts', 'components/x/y.ts'])).toEqual([
+      fixturePath,
+      'scripts/a.ts',
+    ]);
+  });
+
+  test('an assignment that owns its paths carries the root-scripts obligation', () => {
+    const plan = createVerificationPlan({
+      assignment: {
+        version: assignmentVersion,
+        identity: {
+          identifier: 'COR-7',
+          revision: '2026-11-17',
+          repository: 'stevekinney/corvidae',
+          base: '0123456789abcdef0123456789abcdef01234567',
+          digest: digest('assignment'),
+        },
+        criteria: [{ id: 'AC1', text: 'Works.' }],
+        ownedPaths: [fixturePath],
+        exclusions: [],
+        dependencies: [],
+        sourceReferences: [],
+        designRows: [],
+        deliveryBoundary: 'push branch',
+        allowedConsequentialActions: ['commit'],
+        classification: 'behavior',
+      },
+      commands: ['bun test'],
+      policy: 'p',
+    });
+    expect(plan.risks['root-scripts']).toBe('covered');
+  });
+
+  test('the candidate preflight runs the root checks for a fixture-only change', () => {
+    const workflow = readFileSync(
+      new URL('../../.github/workflows/chef-candidate-preflight.yml', import.meta.url),
+      'utf8',
+    );
+    const programs = [...workflow.matchAll(/awk '([^']*)'/g)].map((match) => match[1]);
+    expect(programs.length).toBeGreaterThan(0);
+    for (const program of programs) {
+      const result = Bun.spawnSync(['awk', program], {
+        stdin: new TextEncoder().encode(`${fixturePath}\n`),
+      });
+      expect(result.exitCode).toBe(0);
+    }
+  });
+});

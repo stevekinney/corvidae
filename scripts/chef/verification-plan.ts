@@ -162,7 +162,7 @@ export function classifyRisks(
     }
   }
   return {
-    'root-scripts': has(/^scripts\//),
+    'root-scripts': has(/^(?:scripts|testing\/browser-fixtures)\//),
     'shared-configuration': has(/(?:^|\/)(?:package\.json|turbo\.json|.*\.(?:json|ya?ml|toml))$/),
     'transitive-consumers': has(/^packages\/|^components\//),
     'dynamic-entrypoints': has(/^applications\/|(?:^|\/)bin\//),
