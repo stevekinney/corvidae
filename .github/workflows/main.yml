@@ -131,7 +131,6 @@ jobs:
             testing/*/test-output/junit/*.xml
             configuration/*/test-output/junit/*.xml
             plugins/*/test-output/junit/*.xml
-            testing/browser-fixtures/test-output/junit/*.xml
           if-no-files-found: error
       - uses: ./.github/actions/turbo-cache/save
         if: ${{ !cancelled() }}
@@ -240,7 +239,6 @@ jobs:
             testing/*/test-output/junit/*.xml
             configuration/*/test-output/junit/*.xml
             plugins/*/test-output/junit/*.xml
-            testing/browser-fixtures/test-output/junit/*.xml
           if-no-files-found: error
       - uses: ./.github/actions/turbo-cache/save
         if: ${{ !cancelled() }}
