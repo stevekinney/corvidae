@@ -928,7 +928,7 @@ scenarios.describe('prepare', () => {
   scenarios.scenario(
     'a preflight whose remote read timed out dispatches no candidate check, and the retry dispatches one',
     async () => {
-      const stalled: Runner = (command, options) => {
+      const stalled: Runner = (_command, options) => {
         expect(options?.timeoutMilliseconds).toBe(PREFLIGHT_DEADLINE_MILLISECONDS);
         return { code: 143, stdout: '', stderr: 'timed out\n', timedOut: true };
       };
@@ -1235,6 +1235,14 @@ scenarios.describe('check', () => {
       // Only the fetch ran: no head read, merge-tree, or landing check followed it.
       expect(calls).toEqual(['fetch origin main']);
       expect(verdictReads).toBe(0);
+      // The candidate check (the dispatch the request recorded) was spent once, before the stall,
+      // and neither the stalled nor a recovered check reads it again.
+      expect(setup.dispatched).toHaveLength(1);
+      await check(
+        { file: result.file, digest: result.digest, stateDirectory: setup.state.stateDirectory },
+        checkDependencies(setup, setup.dispatched[0] ?? []),
+      );
+      expect(setup.dispatched).toHaveLength(1);
     },
   );
 

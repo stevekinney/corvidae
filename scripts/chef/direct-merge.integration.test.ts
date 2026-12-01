@@ -534,7 +534,9 @@ for (const row of pushMatrix)
         return;
       }
       expect(report).toMatchObject({ merged: false, failedStep: 'merge' });
-      expect(refs(w.origin, 'refs/heads/main')).toBe(row.read === 'other' ? other : previous);
+      expect(refs(w.origin, 'refs/heads/main')).toBe(
+        row.read === 'other' ? (other ?? '') : previous,
+      );
       if (row.expected === 'provider-refused') {
         expect(observed?.state).toBe('provider-refused');
         return;
