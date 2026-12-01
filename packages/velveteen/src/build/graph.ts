@@ -29,7 +29,7 @@ import type {
   ServerNode,
 } from "./manifest-types.ts";
 
-type Entry = { file: string; css?: string };
+type Entry = { file: string; css?: string | undefined };
 async function buildOutputs(
   result: Bun.BuildOutput,
   staging: string,

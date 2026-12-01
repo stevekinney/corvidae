@@ -12,6 +12,9 @@ type Transaction = {
 };
 type Session = { subjectId: string; workspaceId: string; expires: number; consentBinding: string };
 
+/** Why a verified sign-in produced no session: no account for the identity, or no membership. */
+export type SignInRefusal = 'account' | 'membership';
+
 export type BrowserSignInOptions = {
   publicOrigin: string;
   storage: Storage;
@@ -23,6 +26,12 @@ export type BrowserSignInOptions = {
     subjectId: string;
     workspaceId: string;
   }) => Promise<Membership | null>;
+  /**
+   * Builds the response for an identity that `resolveAccount` or `resolveMembership` refused.
+   * The transaction cookie is cleared on the result and no session is created. Every other
+   * failure keeps the generic 400.
+   */
+  onRefused?: (request: Request, reason: SignInRefusal) => Response | Promise<Response>;
 };
 
 /** Discover a trusted OIDC issuer and require ID token signature verification. */
@@ -251,6 +260,18 @@ export function createBrowserSignIn(options: BrowserSignInOptions) {
     return redirect(url.href, [header(transactionCookie(state), binding, 600, secure)]);
   }
 
+  async function refuse(request: Request, state: string, reason: SignInRefusal) {
+    if (!options.onRefused) throw new Error('No membership');
+    const custom = await options.onRefused(request, reason);
+    const headers = new Headers(custom.headers);
+    headers.append('set-cookie', header(transactionCookie(state), '', 0, secure));
+    return new Response(custom.body, {
+      status: custom.status,
+      statusText: custom.statusText,
+      headers,
+    });
+  }
+
   async function callback(request: Request) {
     const url = new URL(request.url);
     // Mounts remove their prefix; the issuer must receive the registered public callback URI.
@@ -297,11 +318,13 @@ export function createBrowserSignIn(options: BrowserSignInOptions) {
         identity = { issuer: claims.iss, subject: claims.sub };
       }
       const subjectId = await options.resolveAccount(identity);
-      const membership =
-        subjectId &&
-        (await options.resolveMembership({ subjectId, workspaceId: options.workspaceId }));
-      if (!subjectId || !membership || membership.workspaceId !== options.workspaceId)
-        throw new Error('No membership');
+      if (!subjectId) return await refuse(request, state, 'account');
+      const membership = await options.resolveMembership({
+        subjectId,
+        workspaceId: options.workspaceId,
+      });
+      if (!membership || membership.workspaceId !== options.workspaceId)
+        return await refuse(request, state, 'membership');
       const credential = token();
       const session: Session = {
         subjectId,
@@ -360,13 +383,21 @@ export function createBrowserSignIn(options: BrowserSignInOptions) {
       const resolved = await resolveSession(request);
       return resolved?.session.consentBinding ?? null;
     },
-    oauthIdentity: (
+    oauthIdentity: <Principal extends { delegableScopes: string[] }>(
       store: { usesStorage(storage: Storage): boolean },
       principalForGrant: (identity: {
         subject: string;
         tenant: string;
-      }) => Promise<{ delegableScopes: string[] } | null>,
+      }) => Promise<Principal | null>,
+      identityOptions: {
+        /**
+         * The tenant of the session that belongs to `account`, the account `resolveAccount`
+         * returned. Without it, every session's tenant is the configured `workspaceId`.
+         */
+        tenantFor?: (account: string) => string | Promise<string>;
+      } = {},
     ) => {
+      const tenantFor = identityOptions.tenantFor;
       if (!options.storage.capabilities().conditionalBatchDeadline)
         throw new TypeError('Browser consent requires transaction deadline support');
       if (!store.usesStorage(options.storage))
@@ -381,7 +412,9 @@ export function createBrowserSignIn(options: BrowserSignInOptions) {
           if (!resolved) return null;
           return {
             subject: resolved.session.subjectId,
-            tenant: resolved.session.workspaceId,
+            tenant: tenantFor
+              ? await tenantFor(resolved.session.subjectId)
+              : resolved.session.workspaceId,
             binding: resolved.session.consentBinding,
             sessionCondition: {
               key: resolved.key,

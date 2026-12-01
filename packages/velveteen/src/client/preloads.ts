@@ -36,7 +36,7 @@ export function createPreloads(
     await Promise.all([
       ...route.ancestors.flatMap((index) => {
         const node = registry.nodes[index];
-        return [node.layout?.(), node.layoutUniversal?.()];
+        return [node?.layout?.(), node?.layoutUniversal?.()];
       }),
       leaf?.page?.(),
       leaf?.pageUniversal?.(),

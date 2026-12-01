@@ -11,6 +11,7 @@ import type {
 } from "../data/contract.ts";
 import { dataMediaType } from "../data/contract.ts";
 import { runUniversalLoads, resolveBranch } from "../data/loads.ts";
+import { registryNode } from "../data/registry-node.ts";
 import {
   createErrorPayload,
   error as httpError,
@@ -83,6 +84,7 @@ export function sequence(...handlers: ServerHandle[]): ServerHandle {
       current: RequestEvent,
     ): Promise<Response> => {
       const handle = handlers[index];
+      if (handle === undefined) throw new RangeError("Unknown handler");
       return requestContext.run(current, () =>
         handle({
           event: current,
@@ -176,7 +178,7 @@ async function createGeneration(
     const contentType = request.headers
       .get("content-type")
       ?.split(";")[0]
-      .trim()
+      ?.trim()
       .toLowerCase();
     const machineForm =
       request.method === "POST" &&
@@ -453,7 +455,7 @@ async function createGeneration(
             !["GET", "HEAD"].includes(request.method) ||
             (!isData && !htmlRequest(request)))
         ) {
-          const module = await registry.nodes[route.node].endpoint!();
+          const module = await registryNode(registry, route.node).endpoint!();
           const methods = Object.keys(module).filter((name) =>
             /^(GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS)$/.test(name),
           );
@@ -496,7 +498,10 @@ async function createGeneration(
           const action = async () => {
             if (hasRemoteForm)
               return runRemoteForm(options.remoteForms ?? {}, event);
-            const module = await registry.nodes[route.leaf!].pageServer?.();
+            const module = await registryNode(
+              registry,
+              route.leaf!,
+            ).pageServer?.();
             return runAction(module?.actions, event);
           };
           const result = await (trace ? trace.action(event, action) : action());

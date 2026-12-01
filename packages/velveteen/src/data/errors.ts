@@ -41,13 +41,20 @@ export function getControl(value: unknown): Control | undefined {
     return (value as ControlError)[control];
 }
 export class LoadFailure extends Error {
+  readonly node: number;
+  readonly role: LoadRole;
+  declare readonly cause: unknown;
+  readonly partial: UniversalResult[];
   constructor(
-    readonly node: number,
-    readonly role: LoadRole,
-    override readonly cause: unknown,
-    readonly partial: UniversalResult[] = [],
+    node: number,
+    role: LoadRole,
+    cause: unknown,
+    partial: UniversalResult[] = [],
   ) {
     super(`Load failed for ${node}:${role}`, { cause });
+    this.node = node;
+    this.role = role;
+    this.partial = partial;
   }
 }
 /** Select an error outside a failed layout, preserving only the successful ancestor branch. */
@@ -74,7 +81,7 @@ export function createErrorPayload(
       index--
     ) {
       const candidate = route.errors[index];
-      if (candidate !== null) {
+      if (candidate !== null && candidate !== undefined) {
         boundary = candidate;
         boundaryPosition = index;
         break;
