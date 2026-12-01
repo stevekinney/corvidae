@@ -117,7 +117,6 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding-block: var(--cinder-space-1);
 }
 
 .weft-shell-sidebar__name {
@@ -172,6 +171,10 @@
 .weft-shell-sidebar .cinder-sidebar__nav {
   display: flex;
   flex-direction: column;
+}
+
+.weft-shell-sidebar--expanded .cinder-sidebar__nav {
+  padding-block-start: 0;
 }
 
 .weft-shell-sidebar .weft-shell-side-navigation {
@@ -235,7 +238,7 @@
   /* 52px with its rule (design row 03l). It is a minimum: at 200% text size the controls grow and
    * the bar grows with them, so nothing in it clips (design row 05i). */
   box-sizing: border-box;
-  min-block-size: 52px;
+  min-block-size: var(--cinder-shell-header-height);
   flex: none;
   display: flex;
   align-items: center;
@@ -277,7 +280,8 @@
 .weft-shell-topbar .weft-shell-search-trigger {
   margin-inline-start: auto;
   min-width: 0;
-  inline-size: 300px;
+  /* Give the label and shortcut room to grow with text size. */
+  inline-size: max(300px, 13rem);
   flex: 0 1 auto;
   /* One line always (design row 06l): the label ellipsizes, and the shortcut keeps its room. The
    * field clips sideways only: `hidden` clipped both axes and cut Button's hit area, which reaches

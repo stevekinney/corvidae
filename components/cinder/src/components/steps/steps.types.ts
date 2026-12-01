@@ -11,14 +11,14 @@ export type StepsOrientation = 'horizontal' | 'vertical';
  * - `'checklist'`: a grouped list of rows, each with a marker, a label, a description and an
  *   `action`, under an optional `heading` and a "N of M done" counter. Steps complete in any
  *   order: a step is done when its `done` is set, and the current step is the first one that
- *   isn't.
+ *   isn't, unless its outcome is unknown.
  * - `'status'`: a borderless list of progress by step, such as a restart's "Saved your choice,
- *   Stopped the server, Starting Interborough". Each row shows a check, a spinner or a hollow
- *   circle, and the list is a status live region so a change is announced.
+ *   Stopped the server, Starting Interborough". Each row shows a check, a spinner, a hollow
+ *   circle, or a dashed ring. The list is a status live region so a change is announced.
  */
 export type StepsVariant = 'stepper' | 'checklist' | 'status';
 
-export type StepItemState = 'complete' | 'current' | 'upcoming' | 'skipped';
+export type StepItemState = 'complete' | 'current' | 'upcoming' | 'skipped' | 'unknown';
 export type StepItem = {
   /** Stable identifier used as the keyed-each key. Must be unique. */
   id: string;
@@ -36,15 +36,16 @@ export type StepItem = {
    */
   description?: string | Snippet;
   /**
-   * Optional state override for this step. When omitted, state is derived from
-   * `currentStep`. Use `skipped` for a past step that was advanced past without
-   * completing.
+   * Use `skipped` for a past step in the stepper that was advanced past without
+   * completing. Use `unknown` in a checklist or status list when the outcome
+   * cannot be observed. If the first unfinished step is unknown, the list has
+   * no current step or spinner.
    */
-  state?: 'skipped';
+  state?: 'skipped' | 'unknown';
   /**
    * Marks the step finished in the `'checklist'` and `'status'` variants, where steps complete
-   * in any order instead of following `currentStep`. The current step is the first step that
-   * isn't done. Ignored by the `'stepper'` variant.
+   * in any order instead of following `currentStep`. An unknown step counts as unfinished.
+   * Ignored by the `'stepper'` variant.
    */
   done?: boolean;
   /**
@@ -113,6 +114,11 @@ export type StepsProps = Omit<HTMLAttributes<HTMLElement>, 'class'> & {
    * @default "Pending"
    */
   pendingLabel?: string;
+  /**
+   * Visually-hidden text prepended to an unknown step in a checklist or status list.
+   * @default "Outcome unknown"
+   */
+  unknownLabel?: string;
   /**
    * Accessible name for the wrapper: the nav landmark of the `'stepper'`, the status region of
    * the `'status'` variant, and the section of a `'checklist'` that has no `heading`. Defaults to

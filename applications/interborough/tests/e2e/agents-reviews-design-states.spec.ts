@@ -40,6 +40,7 @@ import { deleteChats, newThreadId, runToEnd } from './chat-support.ts';
 import { captureForDesignReview, nextFrame } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, loggedFailedResponse, test } from './fixtures.ts';
+import { touchHeight } from './hit-area.ts';
 import { SINGLE_MODEL_AGENT_NAME } from './model-agents.ts';
 import { readBoxes } from './read-boxes.ts';
 import { E2E_SKILLS } from './skills-support.ts';
@@ -735,6 +736,90 @@ for (const width of REVIEW_STATUS_WIDTHS) {
   });
 
   test.describe(`/reviews design states at ${width} pixels`, () => {
+    test.use({ hasTouch: width < 640, isMobile: width < 640 });
+
+    test(`/reviews recovers 12 past decisions from an empty Waiting list at ${width} pixels`, async ({
+      page,
+    }) => {
+      test.skip(width !== 1280 && width !== 375, 'This recovery witness covers desktop and phone.');
+      await resizeAndSettle(page, { width, height: 900 });
+      const now = await page.evaluate(() => Date.now());
+      const pastDecisions = decidedApprovals(now).slice(0, 12);
+      await standIn(page, 'bureau.reviews.list', async (route, call) => {
+        await changedAnswer(route, (result) => {
+          if (call.params?.['status'] === 'resolved') {
+            result['reviews'] = pastDecisions;
+            result['total'] = pastDecisions.length;
+            result['nextPageToken'] = null;
+            return;
+          }
+          result['reviews'] = [];
+          result['total'] = 0;
+          result['nextPageToken'] = null;
+        });
+      });
+
+      try {
+        await page.goto('/reviews');
+        if (width < 640) {
+          // At phone width FilterBar collapses the segments into its Status combobox; its current
+          // value is the visible Waiting count until the recovery link opens Done.
+          await expect(page.getByRole('combobox', { name: 'Status' })).toContainText('Waiting 0');
+        } else {
+          await expect(page.getByRole('radio', { name: /^Waiting\s*,\s*0$/ })).toBeVisible();
+          await expect(page.getByRole('radio', { name: /^Done\s*,\s*12$/ })).toBeVisible();
+        }
+        // Capture the shared Waiting-empty state before the candidate-only recovery assertion, so
+        // an absent link still leaves the comparable empty screen for the design review.
+        await captureForDesignReview(page, {
+          route: '/reviews',
+          state: 'waiting empty, with past decisions',
+          source: SOURCE,
+        });
+
+        const past = page.getByRole('link', { name: REVIEWS_COPY.pastDecisions, exact: true });
+        await expect(past).toHaveAttribute('data-underline', 'hover');
+        await expect(past).toHaveAttribute('data-variant', 'more');
+        if (await page.evaluate(() => matchMedia('(hover: hover)').matches)) {
+          await past.hover();
+          await expect(past).toHaveCSS('text-decoration-line', 'underline');
+        }
+        if (await page.evaluate(() => matchMedia('(any-pointer: coarse)').matches)) {
+          expect(await touchHeight(past)).toBeGreaterThanOrEqual(44);
+          const target = await past.evaluate((element) => {
+            const face = element.getBoundingClientRect();
+            const hit = getComputedStyle(element, '::before');
+            const extension = Number.parseFloat(hit.top);
+            const x = face.left + face.width / 2;
+            const y = face.top + extension + 1;
+            return {
+              extension,
+              x,
+              y,
+              reachesLink: element.contains(document.elementFromPoint(x, y)),
+            };
+          });
+          expect(target.extension).toBeLessThan(-1);
+          expect(target.reachesLink).toBe(true);
+          await page.touchscreen.tap(target.x, target.y);
+        } else {
+          await past.focus();
+          await past.press('Enter');
+        }
+        await expect.poll(() => new URL(page.url()).searchParams.get('tab')).toBe('done');
+        if (width < 640) {
+          await expect(page.getByRole('combobox', { name: 'Status' })).toContainText('Done 12');
+        } else {
+          await expect(
+            page.getByRole('radio', { name: /^Done\s*,\s*12$/, checked: true }),
+          ).toBeVisible();
+        }
+        await expect(page.locator('[data-review-row]')).toHaveCount(12);
+      } finally {
+        await page.unrouteAll({ behavior: 'wait' });
+      }
+    });
+
     test(`/reviews loads, and an approval resolved elsewhere leaves its row, then is Denied under Done, at ${width} pixels`, async ({
       page,
       request,

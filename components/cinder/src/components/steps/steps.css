@@ -221,6 +221,11 @@
     color: var(--cinder-text-muted);
   }
 
+  .cinder-steps__item[data-cinder-state='unknown'] > .cinder-steps__marker {
+    background: transparent;
+    color: var(--cinder-text-muted);
+  }
+
   /* ----------------------------------------
  * Check icon and step index number
  * ---------------------------------------- */
@@ -552,7 +557,7 @@
   /* ----------------------------------------
  * Status variant
  * Progress by step: no card, no numbers. A green check for what is done, a spinner for what is
- * running and a hollow circle for what is waiting, in 16px marks beside the text.
+ * running, a hollow circle for what is waiting, and a dashed ring for unknown outcomes.
  * ---------------------------------------- */
 
   .cinder-steps[data-cinder-variant='status'] {
@@ -623,6 +628,14 @@
     border-radius: var(--cinder-radius-full);
   }
 
+  .cinder-steps__unknown {
+    inline-size: 0.875rem;
+    block-size: 0.875rem;
+    box-sizing: border-box;
+    border: 1.5px dashed currentColor;
+    border-radius: var(--cinder-radius-full);
+  }
+
   @keyframes cinder-steps-spin {
     to {
       transform: rotate(360deg);
@@ -634,7 +647,9 @@
       border: 1px solid CanvasText;
     }
 
-    .cinder-steps[data-cinder-variant='checklist'] .cinder-steps__marker {
+    .cinder-steps[data-cinder-variant='checklist']
+      .cinder-steps__item:not([data-cinder-state='unknown'])
+      > .cinder-steps__marker {
       border: 1px solid CanvasText;
     }
   }

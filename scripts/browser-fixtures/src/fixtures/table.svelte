@@ -227,7 +227,10 @@
       <TableHeader
         ><TableRow><TableHeaderCell label="Name">Name</TableHeaderCell></TableRow></TableHeader
       >
-      <TableBody><TableRow current><TableCell>Ada Lovelace</TableCell></TableRow></TableBody>
+      <TableBody>
+        <TableRow current><TableCell>Ada Lovelace</TableCell></TableRow>
+        <TableRow><TableCell>Grace Hopper</TableCell></TableRow>
+      </TableBody>
     </Table>
   </div>
 {/if}

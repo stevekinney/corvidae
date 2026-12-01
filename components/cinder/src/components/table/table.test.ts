@@ -54,6 +54,13 @@ test('marks only the current row as current', () => {
   expect(sibling?.hasAttribute('data-cinder-current')).toBe(false);
 });
 
+test('open and current rows keep their accent tint on hover', () => {
+  const row = '.cinder-table .cinder-table__row:is([data-cinder-open], [data-cinder-current])';
+  const tint = 'color-mix(in oklch, var(--cinder-accent-solid), transparent 82%)';
+  expect(declarationsFor(tableCss, row).get('background')).toBe(tint);
+  expect(declarationsFor(tableCss, `${row}:hover`).get('background')).toBe(tint);
+});
+
 describe('Table frameless', () => {
   test('frameless marks the table and its scroll wrapper, and is off by default', () => {
     const framed = render(Wrapper, { columns, rows });

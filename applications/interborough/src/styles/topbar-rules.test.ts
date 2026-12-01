@@ -16,7 +16,14 @@ function ruleOf(source: string, selector: string): string {
   return source.slice(start, source.indexOf('}', start));
 }
 
-describe('the top bar’s search field', () => {
+describe('the top bar', () => {
+  test('uses the shared shell header minimum', async () => {
+    const css = await read('./foundation.css');
+    expect(ruleOf(css, '.weft-shell-topbar')).toContain(
+      'min-block-size: var(--cinder-shell-header-height);',
+    );
+  });
+
   test('gives its clipped label the trail’s 20px line, which holds the descender', async () => {
     const css = await read('./foundation.css');
     const label = ruleOf(css, '.weft-shell-search-trigger__label');
