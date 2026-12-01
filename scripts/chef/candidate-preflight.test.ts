@@ -31,15 +31,26 @@ function setup(
     empty?: boolean;
     staleWorkflow?: boolean;
     divergent?: boolean;
+    /** The host platform; `linux` by default so the result never depends on the machine. */
+    platform?: NodeJS.Platform;
+    /** The object store holds a `dataless` object whose read returns or stalls. */
+    dataless?: 'readable' | 'stalled';
   } = {},
 ) {
   const commands: string[][] = [];
+  const warnings: string[] = [];
   const state = mkdtempSync(join(scratch, 'preflight-test-'));
   let current = trusted;
   const runner: Runner = (command) => {
     commands.push(command);
     const joined = command.join(' ');
     let stdout = '';
+    if (options.dataless !== undefined && command[0] === 'find' && command.includes('+dataless'))
+      return { code: 0, stdout: `${join(state, 'objects/ab/cdef')}\n`, stderr: '' };
+    if (options.dataless !== undefined && command[1] === 'cat-file')
+      return options.dataless === 'stalled'
+        ? { code: 143, stdout: '', stderr: '', timedOut: true }
+        : { code: 0, stdout: '', stderr: '' };
     if (joined === 'git rev-parse HEAD') stdout = head;
     else if (command[0] === 'gh' && command[1] === 'api' && command[2]?.includes('/compare/'))
       stdout = JSON.stringify({
@@ -84,6 +95,7 @@ function setup(
   };
   return {
     commands,
+    warnings,
     state,
     advance: () => {
       current = 'f'.repeat(40);
@@ -97,6 +109,8 @@ function setup(
         repository,
         request,
         runner,
+        platform: options.platform ?? 'linux',
+        warn: (message) => warnings.push(message),
       }),
   };
 }
@@ -169,6 +183,50 @@ describe('hosted candidate preflight', () => {
         rmSync(fixture.state, { recursive: true, force: true });
       }
     }
+  });
+  describe('on-demand Git objects reach the preflight (COR-2939)', () => {
+    /** What a run did: every command it made, how it ended and what it said. */
+    const observe = (options: Parameters<typeof setup>[0]) => {
+      const fixture = setup(options);
+      try {
+        let ended = 'returned';
+        try {
+          fixture.run();
+        } catch (error) {
+          ended = error instanceof Error ? error.message : String(error);
+        }
+        return { commands: fixture.commands, warnings: fixture.warnings, ended };
+      } finally {
+        rmSync(fixture.state, { recursive: true, force: true });
+      }
+    };
+
+    test('on linux the preflight is byte-identical with and without a dataless store', () => {
+      const without = observe({ platform: 'linux' });
+      const withStore = observe({ platform: 'linux', dataless: 'stalled' });
+      expect(withStore.ended).toBe(without.ended);
+      expect(withStore.warnings).toEqual([]);
+      expect(without.warnings).toEqual([]);
+      // The store's own path differs per run; every other word of every command is the same.
+      const words = (commands: string[][]) =>
+        JSON.stringify(commands).replaceAll(/preflight-test-\w+/g, 'STATE');
+      expect(words(withStore.commands)).toBe(words(without.commands));
+    });
+
+    test('on macOS a readable dataless store is reported and the preflight carries on', () => {
+      const run = observe({ platform: 'darwin', dataless: 'readable' });
+      expect(run.warnings).toHaveLength(1);
+      expect(run.warnings[0]).toContain('on-demand Git objects');
+      expect(run.warnings[0]).toContain(`a local object read returned`);
+      expect(run.ended).toBe('returned');
+    });
+
+    test('on macOS a stalled dataless store stops the preflight naming the candidate before any remote read', () => {
+      const run = observe({ platform: 'darwin', dataless: 'stalled' });
+      expect(run.ended).toContain(`candidate ${head}`);
+      expect(run.ended).toContain(`did not return within ${OBJECT_READ_DEADLINE_MILLISECONDS} ms`);
+      expect(run.commands.some((command) => command[0] === 'gh')).toBe(false);
+    });
   });
   describe('on-demand Git objects (COR-2939)', () => {
     const common = '/checkout/.git';
@@ -249,6 +307,7 @@ describe('hosted candidate preflight', () => {
         repository,
         request,
         runner,
+        platform: 'linux',
       });
     expect(stalled).toThrow(`timed out after ${PREFLIGHT_DEADLINE_MILLISECONDS} ms`);
     expect(stalled).toThrow(`candidate ${head}`);

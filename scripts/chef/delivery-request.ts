@@ -856,6 +856,7 @@ export async function prepare(
               branch: options.branch,
               repository,
               request: identity.requestKey,
+              warn: (message) => process.stderr.write(`warning: ${message}\n`),
             });
             if (
               git(runner, cwd, ['rev-parse', 'HEAD']) !== options.head ||

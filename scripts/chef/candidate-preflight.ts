@@ -107,6 +107,10 @@ export interface Candidate {
   repository: string;
   request: string;
   runner?: Runner;
+  /** The host platform for the on-demand object check; `process.platform` when absent. */
+  platform?: NodeJS.Platform;
+  /** Receives the on-demand object report when the store holds such objects but reads return. */
+  warn?: (message: string) => void;
 }
 
 interface PreflightRun {
@@ -121,6 +125,13 @@ interface PreflightRun {
 /** Dispatch or reuse a credential-free preflight from the trusted default branch. */
 export function candidatePreflight(input: Candidate): void {
   const runner = input.runner ?? defaultRunner;
+  // Before any remote read or dispatch (COR-2939): a store that stalls local object reads would
+  // stall the candidate's checks as well, so it stops the preflight; one whose reads return is
+  // reported through `warn`. Only macOS produces on-demand objects, so elsewhere nothing runs.
+  const onDemand = onDemandObjectReport({ runner, root: input.root, platform: input.platform });
+  if (onDemand?.blocked === true)
+    throw new UsageError(`preflight stopped for candidate ${input.head}: ${onDemand.message}`);
+  if (onDemand !== undefined) input.warn?.(onDemand.message);
   const call = (command: string[]): string => {
     const result = runner(command, {
       cwd: input.root,

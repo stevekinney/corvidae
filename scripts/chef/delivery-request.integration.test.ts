@@ -936,7 +936,7 @@ scenarios.describe('prepare', () => {
       const setup = await harness({
         preflight: (candidate) => {
           if (recovered) return;
-          candidatePreflight({ ...candidate, runner: stalled });
+          candidatePreflight({ ...candidate, runner: stalled, platform: 'linux' });
         },
       });
       const message = String(await rejectionOf(setup.prepared()));
