@@ -14,23 +14,24 @@
   }
 
   .cinder-stack[data-cinder-rhythm='page']
-    > *
-    + :not(dialog, [popover], [role='dialog'], .cinder-drawer) {
+    > :not(dialog, [popover], [role='dialog'], .cinder-drawer)
+    ~ :not(dialog, [popover], [role='dialog'], .cinder-drawer) {
     margin-block-start: var(--cinder-space-6);
   }
 
   .cinder-stack[data-cinder-rhythm='page']
-    > *
-    + :not(dialog, [popover], [role='dialog'], .cinder-drawer):is(
+    > :not(dialog, [popover], [role='dialog'], .cinder-drawer)
+    ~ :not(dialog, [popover], [role='dialog'], .cinder-drawer):is(
       .cinder-section,
       :has(> .cinder-section:first-child)
     ) {
     margin-block-start: var(--cinder-space-8);
   }
 
-  /* Overlay children can also be Sections, which have their own sibling margin. */
+  /* Clear the adjacent Section step on actual overlay Sections. */
   .cinder-stack[data-cinder-rhythm='page']
-    > :is(dialog, [popover], [role='dialog'], .cinder-drawer) {
+    > .cinder-section
+    + section.cinder-section:is([popover], [role='dialog'], .cinder-drawer) {
     margin-block-start: 0;
   }
 
