@@ -63,6 +63,24 @@ describe('design review workflow contract', () => {
       reusable,
     ]);
   });
+
+  test('runs the comparison rules from the dispatching revision, not the candidate', async () => {
+    const steps = comparison?.steps ?? [];
+    const tooling = steps.find((step) => step.with?.['path'] === 'tooling');
+    expect(tooling?.uses).toMatch(/^actions\/checkout@/u);
+    expect(tooling?.with?.['ref']).toBeUndefined();
+    const sparse = String(tooling?.with?.['sparse-checkout']).split('\n').filter(Boolean);
+    expect(sparse).toContain('scripts/chef/design-capture-diff.ts');
+    // Every module the script imports must come from the same revision.
+    expect(sparse).toContain('scripts/chef/design-rows-resolved.ts');
+    expect(sparse).toContain('applications/interborough/scripts/design-review-rows.ts');
+    const candidate = steps.find(
+      (step) => step.uses?.startsWith('actions/checkout@') && step.with?.['ref'],
+    );
+    expect(steps.indexOf(tooling as Step)).toBeGreaterThan(steps.indexOf(candidate as Step));
+    expect(diff?.run).toContain("'bun', 'tooling/scripts/chef/design-capture-diff.ts'");
+    expect(diff?.run).not.toContain("'bun', 'scripts/chef/");
+  });
 });
 
 // Import the same inline check the reusable workflow runs even on an older base checkout.

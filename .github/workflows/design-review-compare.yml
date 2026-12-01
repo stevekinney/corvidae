@@ -241,6 +241,17 @@ jobs:
         with:
           ref: ${{ needs.plan.outputs.head_sha }}
           persist-credentials: false
+      # The comparison rules run from the revision that dispatched this workflow, because the
+      # candidate may predate them. Only the captured screens and receipts come from the candidate.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: tooling
+          sparse-checkout: |
+            scripts/chef/design-capture-diff.ts
+            scripts/chef/design-rows-resolved.ts
+            applications/interborough/scripts/design-review-rows.ts
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: package.json
@@ -319,7 +330,7 @@ jobs:
           }
 
           if (import.meta.main) {
-            const run = (args) => Bun.spawn(['bun', 'scripts/chef/design-capture-diff.ts', ...args], {
+            const run = (args) => Bun.spawn(['bun', 'tooling/scripts/chef/design-capture-diff.ts', ...args], {
               stdout: 'inherit', stderr: 'inherit',
             }).exited;
             process.exitCode = await diffAndCrop(
