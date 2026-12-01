@@ -54,7 +54,7 @@ export async function revealSettings(
 ): Promise<void> {
   const composer = page.locator('.chat-input').first();
   await expect(composer).toBeVisible();
-  const settings = page.getByTestId('composer-settings');
+  const settings = page.locator('.chat-composer-settings');
   // An open chat on a model reads how full its context window is on its own, and the reading takes
   // room beside Send, so the fold is settled only once it has arrived (or said it is unavailable).
   const meter = page.locator('.weft-context-meter, .weft-context-meter__unavailable');
@@ -239,7 +239,7 @@ export async function showModelPicker(page: Page, model?: string | RegExp): Prom
 
 /** Closes the popover that holds a folded composer's controls, when it is open, so the page can be used again. */
 export async function hideModelPicker(page: Page): Promise<void> {
-  const settings = page.getByTestId('composer-settings');
+  const settings = page.locator('.chat-composer-settings');
   if ((await settings.isVisible()) && (await settings.getAttribute('aria-expanded')) === 'true') {
     await page.keyboard.press('Escape');
     await expect(settings).toHaveAttribute('aria-expanded', 'false');

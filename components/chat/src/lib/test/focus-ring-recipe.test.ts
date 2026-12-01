@@ -225,8 +225,20 @@ describe('Chat focus-ring recipes', () => {
     expect(shadow).toContain('var(--cinder-ring-color)');
     const fallback = focusRules.find((rule) => isUnderForcedColors(rule));
     expect(declarationValue(fallback!, 'outline')).toContain('Highlight');
-    // No accent edge or glow says a draft is ready: Send filled with the accent does.
-    expect(styles.input).not.toContain('.chat-input[data-ready]');
+    // A ready draft (C2, COR-2724) adds an accent border and a tinted ring. Focused, the solid focus
+    // ring stays innermost and the tint surrounds it, so the two are told apart, and forced colours
+    // still draw the outline above.
+    const [ready] = findRules(styles.input, '.chat-input[data-ready]');
+    expect(declarationValue(ready!, 'box-shadow')).toContain('var(--_chat-input-ready-tint)');
+    const focusedReady = findRules(
+      styles.input,
+      '.chat-input[data-ready]:has(.chat-input-editor:focus)',
+    ).find((rule) => !isUnderForcedColors(rule));
+    const focusedShadow = declarationValue(focusedReady!, 'box-shadow') ?? '';
+    expect(focusedShadow.indexOf('var(--cinder-ring-color)')).toBeGreaterThan(-1);
+    expect(focusedShadow.indexOf('var(--cinder-ring-color)')).toBeLessThan(
+      focusedShadow.indexOf('var(--_chat-input-ready-tint)'),
+    );
   });
 
   test('attachment Remove and the failure line’s action are Cinder Buttons whose ring wraps the painted face', () => {

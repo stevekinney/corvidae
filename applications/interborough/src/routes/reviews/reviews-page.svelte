@@ -68,6 +68,21 @@
     router.navigate(next === 'waiting' ? router.pathname : `${router.pathname}?tab=${next}`);
   }
 
+  /** Lets ordinary link activation use the same address transition as the segmented control. */
+  function showPastDecisions(event: MouseEvent): void {
+    if (
+      event.defaultPrevented ||
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey
+    )
+      return;
+    event.preventDefault();
+    writeTab('done');
+  }
+
   const client = getClient();
   const queryClient = useQueryClient();
   const principalStore = getPrincipalStore();
@@ -221,6 +236,12 @@
         (review) => inboxKey(review),
       ),
     ),
+  );
+  /** The recovery link appears only after the already-read Done list has a decision to recover. */
+  const pastDecisionsHref = $derived(
+    !doneQuery.isPending && !doneQuery.isError && doneQuery.data !== undefined && done.length > 0
+      ? router.href(`${router.pathname}?tab=done`)
+      : undefined,
   );
 
   function phaseOf(query: {
@@ -447,6 +468,7 @@
       aria-label={REVIEWS_COPY.tabsLabel}
       searchVisible={false}
       {segments}
+      segmentsLabel={REVIEWS_COPY.statusLabel}
       segmentValue={activeTab}
       onSegmentChange={writeTab}
     />
@@ -480,6 +502,8 @@
         items={waiting}
         phase={phaseOf(waitingQuery)}
         hasSupplementalWaiting={(chatRequests.data?.length ?? 0) > 0}
+        {pastDecisionsHref}
+        onSeePastDecisions={showPastDecisions}
         {resolving}
         submitting={decisionMutation.isPending}
         {submitGate}

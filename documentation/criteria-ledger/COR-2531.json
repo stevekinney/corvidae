@@ -38,7 +38,7 @@
     {
       "id": "AC7",
       "status": "met-on-branch",
-      "evidence": "wire-golden/authenticated.openrpc.json and local.openrpc.json regenerated with bun scripts/update-wire-golden.ts, the MCP snapshot with bun test --update-snapshots, workspace-projection-fields.json from the computed inventory; wire-golden.test.ts, mcp-wire-golden.test.ts and workspace-privacy.test.ts pass without the update flag. Interborough's generated client regenerated with bun run generate:bureau-client."
+      "evidence": "wire-golden/authenticated.openrpc.json and local.openrpc.json regenerated with bun scripts/update-wire-golden.ts, the MCP snapshot with Bun’s test snapshot update flag, workspace-projection-fields.json from the computed inventory; wire-golden.test.ts, mcp-wire-golden.test.ts and workspace-privacy.test.ts pass without the update flag. Interborough's generated client regenerated with bun run generate:bureau-client."
     }
   ]
 }

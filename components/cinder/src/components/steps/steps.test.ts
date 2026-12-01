@@ -23,6 +23,22 @@ const defaultSteps = [
 ];
 
 describe('Steps', () => {
+  test.each([undefined, 'Could not confirm'])(
+    'prefixes the unknown step with visually hidden text (unknownLabel: %s)',
+    (unknownLabel) => {
+      const { container } = render(Steps, {
+        steps: [{ id: 'update', label: 'Apply update', state: 'unknown', href: '#update' }],
+        variant: 'status',
+        ...(unknownLabel === undefined ? {} : { unknownLabel }),
+      });
+      const prefix = unknownLabel ?? 'Outcome unknown';
+      const body = container.querySelector('.cinder-steps__body');
+      expect(body?.querySelector('.cinder-steps__sr-only')?.textContent).toBe(prefix);
+      expect(body?.textContent?.replace(/\s+/g, ' ').trim()).toBe(`${prefix} Apply update`);
+      expect(container.querySelector('[aria-current]')).toBeNull();
+    },
+  );
+
   test('browser/Svelte export renders completed, current, and upcoming items without SVG initialization errors', () => {
     const { container } = render(ExportedSteps, {
       steps: [

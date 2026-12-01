@@ -68,7 +68,7 @@
     {
       "id": "AC12",
       "status": "met-on-branch",
-      "evidence": "visual baselines need CINDER_TEST_COMPONENTS=image-compare bun run test:browser:update:docker -- --source <head>, a browser suite the coordinator runs; not run on host"
+      "evidence": "visual baselines need the then-supported image-compare baseline refresh against the candidate SHA, a browser suite the coordinator runs; not run on host"
     }
   ]
 }

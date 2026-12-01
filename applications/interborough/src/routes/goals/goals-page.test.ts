@@ -11,7 +11,9 @@
 import { HttpClient } from '@lostgradient/weft';
 import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
+import { flushSync } from 'svelte';
 
+import { ConnectionMonitor } from '../../app/connection.svelte.ts';
 import { AGENT_EDITOR_COPY } from '../../app/copy/agents.ts';
 import { GOALS_COPY } from '../../app/copy/goals.ts';
 import { RETRY_LABEL } from '../../app/copy/views.ts';
@@ -119,6 +121,7 @@ function open(
     pageSize?: number;
     /** Where the page lands: the list unless said. */
     path?: string;
+    connection?: ConnectionMonitor;
     /** How the Bureau answers that the goal's controller stands, which is started unless said. */
     controller?: { status: 'started' | 'not-needed' | 'start-failed'; reason: string | null };
     /** The agents the Bureau lists, which are {@link AGENTS} unless said. */
@@ -221,6 +224,7 @@ function open(
     props: {
       client: new HttpClient({ baseUrl: 'http://localhost/api' }),
       scopes: options.scopes ?? AUTHORIZATION_SCOPES,
+      connection: options.connection,
     },
   } as never);
   return { served, view };
@@ -609,14 +613,50 @@ describe('a goal’s page', () => {
     expect(
       view.getByRole('heading', { level: 2, name: `${GOALS_COPY.detail.attemptsHeading} 2 of 3` }),
     ).not.toBeNull();
-    const facts = within(view.getByTestId('goal-facts'));
-    expect(facts.getByText(GOALS_COPY.detail.checkFact)).not.toBeNull();
+    const details = view.getByRole('complementary', { name: GOALS_COPY.detail.detailsHeading });
+    const facts = within(details);
+    const rows = [
+      ...details.querySelectorAll('.cinder-inspector .cinder-inspector-row[data-cinder-readonly]'),
+    ];
+    expect(rows.map((row) => row.querySelector('dt')?.textContent?.trim())).toEqual([
+      'Check',
+      'Agent',
+      'Attempt limit',
+      'Stops',
+      'Created',
+    ]);
     // The check once, in words, with the validator by the exact name and version beneath (COR-2124).
     expect(facts.getByText('Contains phrase "hello"')).not.toBeNull();
-    expect(facts.getByText('contains-phrase, version 1')).not.toBeNull();
+    expect(
+      facts.getByText('contains-phrase', { selector: 'code' }).parentElement?.textContent?.trim(),
+    ).toBe('contains-phrase, version 1');
     expect(facts.queryByText('Validator')).toBeNull();
     expect(facts.getByText('3 attempts')).not.toBeNull();
     expect(frameState(view.container)).toBe('ready');
+  });
+
+  test('disables Edit and Stop goal while offline and explains why below the header', async () => {
+    const connection = new ConnectionMonitor({ probe: async () => 1 });
+    const { view } = open([goal('goal-1')], { path: '/goals/goal-1', connection });
+    const actions = within(await view.findByTestId('goal-actions'));
+    const edit = { name: GOALS_COPY.detail.editAction };
+    const stop = { name: GOALS_COPY.detail.stopAction };
+    expect(actions.getByRole('link', edit).getAttribute('href')).toBe('/goals/goal-1/edit');
+    expect(actions.getByRole('button', stop).hasAttribute('disabled')).toBe(false);
+    expect(view.queryByTestId('goal-offline-reason')).toBeNull();
+
+    flushSync(() => connection.setBrowserOffline(true));
+
+    const reason = view.getByTestId('goal-offline-reason');
+    const header = view.getByRole('heading', { level: 1 }).closest('.cinder-page-header');
+    expect(header?.nextElementSibling).toBe(reason);
+    expect(reason.textContent?.trim()).toBe(GOALS_COPY.detail.offlineReason);
+    expect(actions.queryByRole('link', edit)).toBeNull();
+    for (const action of [edit, stop]) {
+      const button = actions.getByRole('button', action);
+      expect(button.hasAttribute('disabled')).toBe(true);
+      expect(button.getAttribute('aria-describedby')).toBe(reason.id);
+    }
   });
 
   test('says what the goal was asked under “Asked” when the owner’s read carries the prompt (rows 67j, 67o, 67t)', async () => {

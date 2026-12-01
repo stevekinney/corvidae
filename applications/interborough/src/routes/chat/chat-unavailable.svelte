@@ -12,6 +12,7 @@
    * with it in the box.
    */
   import { Chat, createConversationHistory, type ChatAvailability } from '@lostgradient/chat';
+  import { chatCodeHighlighter } from '../../lib/code-highlighter.ts';
   import { Skeleton, VisuallyHidden } from '@lostgradient/cinder';
   import { untrack } from 'svelte';
 
@@ -64,6 +65,7 @@
     <div class="weft-chat-surface">
       <Chat
         id={`chat-unavailable-${sessionId}`}
+        codeHighlighter={chatCodeHighlighter}
         {conversation}
         {availability}
         surfaceMode="transparent"

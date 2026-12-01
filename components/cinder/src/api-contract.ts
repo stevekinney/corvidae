@@ -183,6 +183,7 @@ export const CONTRACT: Record<string, ComponentContract> = {
       variant: { optional: true, type_kind: 'TSTypeReference', default: L('soft') },
       size: { optional: true, type_kind: 'TSTypeReference', default: L('md') },
       fullWidth: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
+      touchFace: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
       loading: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
       loadingStatus: { optional: true, type_kind: 'TSStringKeyword', default: NO_DEFAULT },
       loadingWidth: { optional: true, type_kind: 'TSUnionType', default: L('hold') },
@@ -538,6 +539,7 @@ export const CONTRACT: Record<string, ComponentContract> = {
       variant: { optional: true, type_kind: 'TSTypeReference', default: L('inline') },
       external: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
       disabled: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
+      touchTarget: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
       target: { optional: true, type_kind: 'TSIndexedAccessType', default: NO_DEFAULT },
       rel: { optional: true, type_kind: 'TSIndexedAccessType', default: NO_DEFAULT },
       class: { optional: true, type_kind: 'TSStringKeyword', default: L(undefined) },
@@ -828,6 +830,8 @@ export const CONTRACT: Record<string, ComponentContract> = {
       lines: { optional: true, type_kind: 'TSNumberKeyword', default: L(1) },
       variant: { optional: true, type_kind: 'TSTypeReference', default: L('row') },
       rows: { optional: true, type_kind: 'TSNumberKeyword', default: L(3) },
+      columns: { optional: true, type_kind: 'TSArrayType', default: L([]) },
+      selectable: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
       // COR-2329: a button block at the end of each `grouped` row.
       action: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
       // COR-2227: a `grouped` row's icon block and its trailing bar.

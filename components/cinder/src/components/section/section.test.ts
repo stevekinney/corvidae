@@ -3,6 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { createRawSnippet } from 'svelte';
 
+import { declarationsFor } from '@lostgradient/component-tooling/test/css.ts';
 import { setupHappyDom } from '@lostgradient/testing';
 
 setupHappyDom();
@@ -21,8 +22,6 @@ describe('Section', () => {
     expect(section?.getAttribute('aria-labelledby')).toBe(heading?.id);
   });
 
-  // COR-2329: a level-3 title was as loud as level 2, so a section inside a section read as its
-  // equal. The title steps down with its level; level 2 is unchanged.
   test('marks a title of level 3 or deeper with its level, and level 2 with none', () => {
     const plain = render(Section, { title: 'Upcoming', children: text('Body') });
     expect(plain.container.querySelector('h2')?.hasAttribute('data-level')).toBe(false);
@@ -39,18 +38,35 @@ describe('Section', () => {
     }
   });
 
-  test('steps the title down by level: large, then base, then small and muted', () => {
-    const css = readFileSync(new URL('./section.css', import.meta.url), 'utf8').replace(
-      /\s+/g,
-      ' ',
+  test('uses large titles at levels 2 and 3, and small muted titles at deeper levels', () => {
+    const css = readFileSync(new URL('./section.css', import.meta.url), 'utf8');
+    expect(declarationsFor(css, '.cinder-section__title').get('font-size')).toBe(
+      'var(--cinder-text-lg)',
     );
-    expect(css).toMatch(/\.cinder-section__title \{[^}]*font-size: var\(--cinder-text-lg\);/);
-    expect(css).toMatch(
-      /\.cinder-section__title\[data-level='3'\] \{ font-size: var\(--cinder-text-base\); \}/,
+    expect(declarationsFor(css, ".cinder-section__title[data-level='3']").get('font-size')).toBe(
+      'var(--cinder-text-lg)',
     );
-    expect(css).toMatch(
-      /\.cinder-section__title:is\(\[data-level='4'\], \[data-level='5'\], \[data-level='6'\]\) \{ font-size: var\(--cinder-text-sm\); color: var\(--cinder-text-muted\); \}/,
+    const deeper = declarationsFor(
+      css,
+      ".cinder-section__title:is([data-level='4'], [data-level='5'], [data-level='6'])",
     );
+    expect(deeper.get('font-size')).toBe('var(--cinder-text-sm)');
+    expect(deeper.get('color')).toBe('var(--cinder-text-muted)');
+  });
+
+  test('keeps spacing beneath the header only when there is content', () => {
+    const css = readFileSync(new URL('./section.css', import.meta.url), 'utf8');
+    expect(declarationsFor(css, '.cinder-section__header').get('margin-block-end')).toBe(
+      'var(--cinder-space-3)',
+    );
+    expect(declarationsFor(css, '.cinder-section__header:last-child').get('margin-block-end')).toBe(
+      '0',
+    );
+    expect(
+      declarationsFor(css, '.cinder-section__header:has(+ .cinder-section__content:empty)').get(
+        'margin-block-end',
+      ),
+    ).toBe('0');
   });
 
   test('renders the description, the action and the children, and nothing boxed', () => {

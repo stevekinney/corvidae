@@ -18,6 +18,8 @@ When `href` is set, the component renders as `<a>`; otherwise it renders as `<bu
 
 `md` is the default and the size for inline actions: the buttons in a row, a card, a dialog footer, or a toolbar. Use `sm` or `xs` where space is tight. Reserve `lg` for a page-level primary action, such as the one call to action that a page is organized around. A screen with several `lg` buttons has no primary action.
 
+Set `touchFace` when the button itself should fill the 44px touch target. On coarse pointers this gives the face a 44px minimum height and width, so a small icon-only button draws as a 44px square. Fine pointers and compact header actions keep their usual sizes.
+
 ## Filled by default
 
 A Button is a pill, and with no `variant` it draws the filled `soft` face: a tinted fill with no outline, so a row of actions reads as filled controls rather than a row of boxes. `primary` is unchanged and marks the one action a region is organized around. Ask for `secondary` by name only where an outlined face is the point, such as a field's colour well.
@@ -57,6 +59,7 @@ A disabled button looks the same in every variant: a neutral surface (or none, f
 | `quiet` | `boolean` | no | `false` | Rests as the bare glyph: drops the resting fill and rule an icon-only `ghost` button otherwise paints, for a toolbar such as the shell's top bar. Hover, pressed and focus still paint. It has no effect unless the button is `iconOnly` with `variant="ghost"`. |
 | `shortcut` | `string` \| `string`[] | no | — | Keyboard shortcut hint rendered after the label, `aria-hidden`; a key or an array of keys. |
 | `size` | `"xs"` \| `"sm"` \| `"md"` \| `"lg"` | no | `"md"` | Size of the button. `lg` is for page-level primary actions only; inline actions use `md`. |
+| `touchFace` | `boolean` | no | `false` | Draw the button face at least 44px tall and wide on coarse pointers. Compact buttons ignore it. |
 | `variant` | `"primary"` \| `"secondary"` \| `"soft"` \| `"danger"` \| `"soft-danger"` \| `"ghost"` \| `"ghost-danger"` \| `"ghost-accent"` \| `"link"` | no | `"soft"` | Visual style. |
 | `children` | `(opaque)` | no | — | A function or snippet prop. Its shape is not captured by the JSON schema; see the component types for the exact signature. |
 | `leadingIcon` | `(opaque)` | no | — | DECORATIVE icon rendered before the label/children. Always wrapped in aria-hidden. If the icon conveys meaning, supply accessible text via `label`/`aria-label` instead. The button sizes an SVG icon at 1em of its text, so it follows `size`; pass no size. Not expressible in JSON Schema; see the component types for the signature. |
@@ -64,7 +67,9 @@ A disabled button looks the same in every variant: a neutral surface (or none, f
 
 <!-- generated:props:end -->
 
-### Toggle buttons
+### Current and toggle buttons
+
+Pass `aria-current="true"` to mark the current item in a set, such as the review already open. The `secondary`, `soft`, `ghost`, and `ghost-accent` variants keep a quiet selected tint on hover. The `soft-danger` and `ghost-danger` variants keep their danger tint. If both attributes are true, the pressed face takes precedence.
 
 Pass `aria-pressed="true"` or `"false"` to make a button a toggle. A pressed button takes the filled accent face (every variant except `primary` and `danger`, which are already filled); see `button.a11y.md`. This applies to every `Button` that carries `aria-pressed="true"`, including a consumer's own: for example, `kanban-board.svelte` sets it on a column's drag handle while that column is lifted, so a lifted column's handle now takes the filled face. No committed Cinder baseline shows a pressed `Button` at rest besides the new `button/*-pressed` images, which the baseline refresh confirmed.
 

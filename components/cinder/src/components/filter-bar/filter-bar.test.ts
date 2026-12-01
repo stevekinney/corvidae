@@ -20,6 +20,7 @@ const { cleanup, fireEvent, render, waitFor } = await import('@testing-library/s
 const { flushSync } = await import('svelte');
 const { default: FilterBar } = await import('./filter-bar.svelte');
 const { foldableFacetKeys, isCollapsible } = await import('./filter-bar.utilities.ts');
+const { declarationsFor } = await import('@lostgradient/component-tooling/test/css.ts');
 
 const filterBarCss = readFileSync(new URL('./filter-bar.css', import.meta.url), 'utf8');
 
@@ -141,6 +142,7 @@ describe('FilterBar structure', () => {
     const { container } = render(FilterBar, {
       layout: 'wide',
       segments: RUN_SEGMENTS,
+      segmentsLabel: 'Status',
       facets: [STARTED_BY, AGENT],
       appliedFilters: [{ key: 'agent', value: 'tool-runner', label: 'Agent' }],
     });
@@ -149,6 +151,39 @@ describe('FilterBar structure', () => {
     expect(textOf(container)).not.toContain('Clear all');
     const rule = filterBarCss.match(/\.cinder-filter-bar__row \{[^}]*\}/)?.[0] ?? '';
     expect(rule).toContain('flex-wrap: nowrap');
+  });
+
+  // COR-2772: the server draws the wide form wrapped; the client marks the bar once its layout
+  // effect has run, so the one-row declarations take over. The server markup is proven in
+  // filter-bar.ssr.integration.test.ts.
+  test('marks the root as measured once the client has run its layout, whatever the bar holds', () => {
+    const auto = render(FilterBar, {
+      segments: RUN_SEGMENTS,
+      segmentsLabel: 'Status',
+      facets: [STARTED_BY, AGENT],
+    });
+    expect(
+      auto.container.querySelector('.cinder-filter-bar')?.getAttribute('data-cinder-measured'),
+    ).toBe('');
+    cleanup();
+
+    const forced = render(FilterBar, {
+      layout: 'narrow',
+      segments: RUN_SEGMENTS,
+      segmentsLabel: 'Status',
+      facets: [STARTED_BY],
+    });
+    expect(
+      forced.container.querySelector('.cinder-filter-bar')?.getAttribute('data-cinder-measured'),
+    ).toBe('');
+    cleanup();
+
+    const nothingToFold = render(FilterBar, { facets: [KIND] });
+    expect(
+      nothingToFold.container
+        .querySelector('.cinder-filter-bar')
+        ?.getAttribute('data-cinder-measured'),
+    ).toBe('');
   });
 
   test('omits the search field when searchVisible is false', () => {
@@ -162,6 +197,7 @@ describe('FilterBar structure', () => {
       layout: 'wide',
       disabled: true,
       segments: RUN_SEGMENTS,
+      segmentsLabel: 'Status',
       facets: [STARTED_BY, MISSED, KIND],
     });
     expect(
@@ -182,6 +218,7 @@ describe('FilterBar wide layout (rows 10e 60c 70c)', () => {
     const { container } = render(FilterBar, {
       layout: 'wide',
       segments: RUN_SEGMENTS,
+      segmentsLabel: 'Status',
       facets: [STARTED_BY, AGENT],
       searchPlaceholder: 'Search runs',
     });
@@ -231,6 +268,7 @@ describe('FilterBar wide layout (rows 10e 60c 70c)', () => {
     const { container } = render(FilterBar, {
       layout: 'wide',
       segments: RUN_SEGMENTS,
+      segmentsLabel: 'Status',
       onSegmentChange: (value: string) => changes.push(value),
     });
     await fireEvent.click(container.querySelector('[data-cinder-segment-value="failed"]')!);
@@ -245,6 +283,7 @@ describe('FilterBar wide layout (rows 10e 60c 70c)', () => {
     const { container, rerender } = render(FilterBar, {
       layout: 'wide',
       segments: RUN_SEGMENTS,
+      segmentsLabel: 'Status',
       segmentValue: 'failed',
     });
     expect(container.querySelector('[role="radio"][aria-checked="true"]')?.textContent).toContain(
@@ -262,6 +301,7 @@ describe('FilterBar wide layout (rows 10e 60c 70c)', () => {
     const { container } = render(FilterBar, {
       layout: 'wide',
       searchVisible: false,
+      segmentsLabel: 'Status',
       segments: [
         { value: 'all', label: 'All', count: 4 },
         { value: 'active', label: 'Active', count: 3 },
@@ -450,6 +490,7 @@ describe('FilterBar choice chips (rows 10e 52l 52m 53i 53j)', () => {
     const { container } = render(FilterBar, {
       layout: 'wide',
       segments: RUN_SEGMENTS,
+      segmentsLabel: 'Status',
       facets: [STARTED_BY, WORKFLOW, AGENT],
       appliedFilters: [
         { key: 'workflow', value: 'release-notes', label: 'Workflow', values: ['release-notes'] },
@@ -561,6 +602,7 @@ describe('FilterBar choice chips (rows 10e 52l 52m 53i 53j)', () => {
     const { container } = render(FilterBar, {
       layout: 'narrow',
       segments: RUN_SEGMENTS,
+      segmentsLabel: 'Status',
       appliedFilters: [{ key: 'updated', value: 'Last 24 hours', label: 'Updated' }],
       onFilterRemove: (key: string) => removed.push(key),
     });
@@ -579,6 +621,7 @@ describe('FilterBar choice chips (rows 10e 52l 52m 53i 53j)', () => {
     const { container, rerender } = render(FilterBar, {
       layout: 'narrow',
       segments: RUN_SEGMENTS,
+      segmentsLabel: 'Status',
       appliedFilters: applied,
       onFilterRemove: () => {
         applied = [];
@@ -643,6 +686,7 @@ describe('FilterBar choice chips (rows 10e 52l 52m 53i 53j)', () => {
     const { container } = render(FilterBar, {
       layout: 'wide',
       segments: RUN_SEGMENTS,
+      segmentsLabel: 'Status',
       facets: [STARTED_BY, AGENT, WORKFLOW],
       appliedFilters: [
         { key: 'workflow', value: 'release-notes', label: 'Workflow', values: ['release-notes'] },
@@ -787,6 +831,7 @@ describe('FilterBar menu-only facets (COR-2535)', () => {
         layout,
         searchVisible: false,
         segments: RUN_SEGMENTS,
+        segmentsLabel: 'Status',
         facets: [STARTED_BY, STEP, RETRYING],
       });
       // The chip is still in the row; the menu-only toggle and custom control are not.
@@ -883,6 +928,152 @@ describe('FilterBar custom facets', () => {
   });
 });
 
+describe('FilterBar appliedPlacement (COR-2815)', () => {
+  const STATUS = {
+    type: 'choice' as const,
+    key: 'status',
+    label: 'Status',
+    multiple: false,
+    options: [{ value: 'failed', label: 'Failed' }],
+  };
+  const TYPE = {
+    type: 'choice' as const,
+    key: 'type',
+    label: 'Type',
+    multiple: false,
+    options: [{ value: 'chat', label: 'Chat' }],
+  };
+  const KIND_CHIP = {
+    type: 'choice' as const,
+    key: 'kindChip',
+    label: 'Kind',
+    options: [{ value: 'fact', label: 'Fact' }],
+  };
+  const STARTED = { type: 'toggle' as const, key: 'started', label: 'Started' };
+  const workflowId = createRawSnippet(() => ({
+    render: () => '<input aria-label="Workflow ID" />',
+    setup: () => {},
+  }));
+  const WORKFLOW_ID = {
+    type: 'custom' as const,
+    key: 'workflowId',
+    label: 'Workflow ID',
+    control: workflowId,
+  };
+  const FACETS = [STATUS, TYPE, KIND_CHIP, STARTED, WORKFLOW_ID];
+  const TYPE_APPLIED = { key: 'type', value: 'chat', label: 'Type' };
+  const STATUS_APPLIED = { key: 'status', value: 'failed', label: 'Status' };
+  const KIND_APPLIED = { key: 'kindChip', value: 'fact', label: 'Kind', values: ['fact'] };
+
+  /** What each control of the row reads, in DOM order. */
+  function rowOrder(container: HTMLElement): string[] {
+    return [
+      ...container.querySelectorAll(
+        '.cinder-filter-bar__row .cinder-filter-bar__chip, .cinder-filter-bar__row .cinder-filter-bar__toggle, .cinder-filter-bar__row .cinder-filter-bar__facet',
+      ),
+    ].map((control) => {
+      const field = control.querySelector('input');
+      return field === null ? textOf(control) : (field.getAttribute('aria-label') ?? '');
+    });
+  }
+
+  test('leads with every applied filter in appliedFilters order, then the add chips, then the controls', async () => {
+    const { container, rerender } = render(FilterBar, {
+      layout: 'wide',
+      searchVisible: false,
+      appliedPlacement: 'leading',
+      facets: FACETS,
+      appliedFilters: [TYPE_APPLIED, STATUS_APPLIED],
+    });
+    expect(
+      container.querySelector('.cinder-filter-bar')?.getAttribute('data-cinder-applied-placement'),
+    ).toBe('leading');
+    expect(rowOrder(container)).toEqual([
+      'Type: Chat',
+      'Status: Failed',
+      'Kind',
+      'Started',
+      'Workflow ID',
+    ]);
+    // A filter that is newly applied lands where appliedFilters puts it.
+    await rerender({ appliedFilters: [TYPE_APPLIED, STATUS_APPLIED, KIND_APPLIED] } as never);
+    flushSync();
+    expect(rowOrder(container)).toEqual([
+      'Type: Chat',
+      'Status: Failed',
+      'Kind: Fact',
+      'Started',
+      'Workflow ID',
+    ]);
+  });
+
+  test('an applied toggle, a filter no facet draws and a menu-only facet lead too, in appliedFilters order', () => {
+    const { container } = render(FilterBar, {
+      layout: 'wide',
+      searchVisible: false,
+      appliedPlacement: 'leading',
+      facets: [KIND_CHIP, STARTED, { ...WORKFLOW_ID, menuOnly: true }, KIND],
+      appliedFilters: [
+        { key: 'workflowId', value: 'wf_1', label: 'Workflow ID' },
+        { key: 'updated', value: 'Last 24 hours', label: 'Updated' },
+        { key: 'started', value: 'true', label: 'Started' },
+      ],
+    });
+    expect(
+      [
+        ...container.querySelectorAll(
+          '.cinder-filter-bar__row .cinder-filter-bar__chip, .cinder-filter-bar__row .cinder-filter-bar__toggle, .cinder-filter-bar__row .cinder-filter-bar__facet',
+        ),
+      ].map((control) => textOf(control)),
+    ).toEqual([
+      'Workflow ID: wf_1',
+      'Updated: Last 24 hours',
+      'Started',
+      'Kind',
+      // The select facet, last: its label is read to assistive technology ahead of its value.
+      'Kind Kind: All',
+    ]);
+  });
+
+  test('draws the default order without the prop, and no marker on the root', () => {
+    const { container } = render(FilterBar, {
+      layout: 'wide',
+      searchVisible: false,
+      facets: FACETS,
+      appliedFilters: [TYPE_APPLIED, STATUS_APPLIED],
+    });
+    expect(
+      container.querySelector('.cinder-filter-bar')?.hasAttribute('data-cinder-applied-placement'),
+    ).toBe(false);
+    expect(rowOrder(container)).toEqual([
+      'Kind',
+      'Started',
+      'Workflow ID',
+      'Status: Failed',
+      'Type: Chat',
+    ]);
+  });
+
+  test('a chip that gains a value keeps its open popover', async () => {
+    const { container, rerender } = render(FilterBar, {
+      layout: 'wide',
+      searchVisible: false,
+      appliedPlacement: 'leading',
+      facets: [KIND_CHIP, STATUS],
+      appliedFilters: [STATUS_APPLIED],
+    });
+    const trigger = chipTrigger(container, 'Kind');
+    await fireEvent.click(trigger);
+    flushSync();
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    await rerender({ appliedFilters: [STATUS_APPLIED, KIND_APPLIED] } as never);
+    flushSync();
+    const after = chipTrigger(container, 'Kind');
+    expect(after).toBe(trigger);
+    expect(after.getAttribute('aria-expanded')).toBe('true');
+  });
+});
+
 describe('FilterBar pressed toggle (COR-2535)', () => {
   test('is a quiet tint with its tone dot as the one mark, and no check', () => {
     const rule =
@@ -919,6 +1110,7 @@ describe('FilterBar medium layout (row 10f)', () => {
     const { container } = render(FilterBar, {
       layout: 'medium',
       segments: RUN_SEGMENTS,
+      segmentsLabel: 'Status',
       facets: [STARTED_BY, AGENT],
       onSegmentChange: (value: string) => changes.push(value),
     });
@@ -927,7 +1119,7 @@ describe('FilterBar medium layout (row 10f)', () => {
       container
         .querySelector('.cinder-select[role="combobox"]')
         ?.hasAttribute('data-cinder-compact-touch'),
-    ).toBe(false);
+    ).toBe(true);
     expect(textOf(container.querySelector('.cinder-select__prefix'))).toBe('Status:');
     expect(textOf(container.querySelector('.cinder-select__value'))).toBe('All 19');
     expect(
@@ -956,6 +1148,7 @@ describe('FilterBar medium layout (row 10f)', () => {
   test('the select reads the chosen segment, such as "Status: Problems 1"', () => {
     const { container } = render(FilterBar, {
       layout: 'medium',
+      segmentsLabel: 'Status',
       segments: [
         { value: 'all', label: 'All', count: 3 },
         { value: 'problems', label: 'Problems', count: 1 },
@@ -978,6 +1171,7 @@ describe('FilterBar medium layout (row 10f)', () => {
     const { container } = render(FilterBar, {
       layout: 'medium',
       segments: RUN_SEGMENTS,
+      segmentsLabel: 'Status',
       onSearchChange: (query: string) => queries.push(query),
     });
     const button = container.querySelector<HTMLButtonElement>('button[aria-label="Search"]')!;
@@ -994,6 +1188,7 @@ describe('FilterBar medium layout (row 10f)', () => {
   test('a filtered-to-nothing bar keeps the "Status: All 0" select and its applied chip (row 60x)', () => {
     const { container } = render(FilterBar, {
       layout: 'medium',
+      segmentsLabel: 'Status',
       segments: [
         { value: 'all', label: 'All', count: 0 },
         { value: 'paused', label: 'Paused', count: 0 },
@@ -1021,6 +1216,7 @@ describe('FilterBar narrow layout (rows 04l 10g)', () => {
     const { container } = render(FilterBar, {
       layout: 'narrow',
       segments: RUN_SEGMENTS,
+      segmentsLabel: 'Status',
       facets: [STARTED_BY, AGENT],
     });
     expect(textOf(container.querySelector('.cinder-select__prefix'))).toBe('Status:');
@@ -1046,6 +1242,7 @@ describe('FilterBar narrow layout (rows 04l 10g)', () => {
     const { container } = render(FilterBar, {
       layout: 'narrow',
       segments: RUN_SEGMENTS,
+      segmentsLabel: 'Status',
       facets: [STARTED_BY, AGENT],
       onFacetValuesChange: (key: string, values: readonly string[]) => changes.push([key, values]),
     });
@@ -1075,6 +1272,7 @@ describe('FilterBar narrow layout (rows 04l 10g)', () => {
     const { container } = render(FilterBar, {
       layout: 'narrow',
       segments: RUN_SEGMENTS,
+      segmentsLabel: 'Status',
       facets: [AGENT],
     });
     await fireEvent.click(container.querySelector('.cinder-filter-bar__menu-button')!);
@@ -1096,6 +1294,7 @@ describe('FilterBar narrow layout (rows 04l 10g)', () => {
     const { container } = render(FilterBar, {
       layout: 'narrow',
       segments: RUN_SEGMENTS,
+      segmentsLabel: 'Status',
       facets: [STARTED_BY, AGENT],
       appliedFilters: [
         { key: 'startedBy', value: 'chats,goals', label: 'Started by', values: ['chats', 'goals'] },
@@ -1119,6 +1318,7 @@ describe('FilterBar narrow layout (rows 04l 10g)', () => {
     const { container, rerender } = render(FilterBar, {
       layout: 'narrow',
       segments: RUN_SEGMENTS,
+      segmentsLabel: 'Status',
       facets: [AGENT],
       appliedFilters: applied,
       onFilterRemove: (key: string) => {
@@ -1148,6 +1348,7 @@ describe('FilterBar narrow layout (rows 04l 10g)', () => {
     const { container } = render(FilterBar, {
       layout: 'narrow',
       segments: RUN_SEGMENTS,
+      segmentsLabel: 'Status',
       facets: [KIND],
       appliedFilters: [{ key: 'kind', value: 'fact', label: 'Kind' }],
       onFacetChange: (key: string, value: string) => changes.push([key, value]),
@@ -1168,6 +1369,41 @@ describe('FilterBar narrow layout (rows 04l 10g)', () => {
     expect(radios[1]!.checked).toBe(true);
     await fireEvent.click(radios[0]!);
     expect(changes).toEqual([['kind', '']]);
+  });
+});
+
+describe('FilterBar segmentsLabel (COR-2761)', () => {
+  test('names the radio group and prefixes the collapsed select with the label it is given', () => {
+    const wide = render(FilterBar, {
+      layout: 'wide',
+      segments: RUN_SEGMENTS,
+      segmentsLabel: 'Show',
+    });
+    expect(wide.getByRole('radiogroup', { name: 'Show' })).toBeTruthy();
+    expect(wide.queryByRole('radiogroup', { name: 'Status' })).toBeNull();
+    cleanup();
+
+    const medium = render(FilterBar, {
+      layout: 'medium',
+      segments: RUN_SEGMENTS,
+      segmentsLabel: 'Show',
+    });
+    expect(textOf(medium.container.querySelector('.cinder-select__prefix'))).toBe('Show:');
+    expect(medium.getByRole('combobox', { name: 'Show' })).toBeTruthy();
+  });
+
+  test('refuses segments with no label, or an empty one, instead of naming them Status', () => {
+    const message = 'FilterBar requires a non-empty segmentsLabel when segments are passed.';
+    expect(() => render(FilterBar, { segments: RUN_SEGMENTS } as never)).toThrow(message);
+    expect(() => render(FilterBar, { segments: RUN_SEGMENTS, segmentsLabel: '  ' })).toThrow(
+      message,
+    );
+    expect(() => render(FilterBar, { segments: [] } as never)).toThrow(message);
+  });
+
+  test('a bar with no segments needs no label', () => {
+    const { container } = render(FilterBar, { facets: [STARTED_BY] });
+    expect(container.querySelector('.cinder-filter-bar')).not.toBeNull();
   });
 });
 
@@ -1220,6 +1456,7 @@ describe('FilterBar search', () => {
     const { container } = render(FilterBar, {
       layout: 'wide',
       segments: RUN_SEGMENTS,
+      segmentsLabel: 'Status',
       searchPosition: 'start',
     });
     expect(
@@ -1231,7 +1468,10 @@ describe('FilterBar search', () => {
 });
 
 describe('FilterBar styles', () => {
-  test('the narrow row wraps, and medium wraps only to keep an applied chip reachable on a phone', () => {
+  test('first paint and the narrow row wrap, and medium wraps to keep an applied chip reachable on a phone', () => {
+    expect(filterBarCss).toMatch(
+      /\.cinder-filter-bar:not\(\[data-cinder-measured\]\)\s+\.cinder-filter-bar__row \{\s*flex-wrap: wrap;/,
+    );
     expect(filterBarCss).toMatch(/\.cinder-filter-bar__row \{[^}]*flex-wrap: nowrap;/);
     expect(filterBarCss).toMatch(
       /@container cinder-filter-bar \(max-inline-size: 24rem\) \{\s*\.cinder-filter-bar\[data-cinder-layout='medium'\] \.cinder-filter-bar__row \{\s*flex-wrap: wrap;/,
@@ -1240,6 +1480,44 @@ describe('FilterBar styles', () => {
       /\.cinder-filter-bar\[data-cinder-layout='narrow'\] \.cinder-filter-bar__row \{\s*flex-wrap: wrap;/,
     );
     expect(filterBarCss).toContain('.cinder-filter-bar__row > .cinder-filter-bar__search');
+  });
+
+  // COR-2714: one painted height for every control, on any pointer and in any density. The browser
+  // proof is scripts/browser-fixtures/tests/filter-bar-fit.playwright.ts.
+  test('every control in the row reads the one painted height, never a raised control-height step', () => {
+    const painted = 'var(--_cinder-filter-bar-control-height)';
+    expect(
+      declarationsFor(filterBarCss, '.cinder-filter-bar').get(
+        '--_cinder-filter-bar-control-height',
+      ),
+    ).toBe('var(--_cinder-painted-height-md)');
+    expect(declarationsFor(filterBarCss, '.cinder-filter-bar__chip').get('min-block-size')).toBe(
+      painted,
+    );
+    expect(
+      declarationsFor(
+        filterBarCss,
+        '.cinder-filter-bar .cinder-chip.cinder-filter-bar__toggle',
+      ).get('min-block-size'),
+    ).toBe(painted);
+    expect(
+      declarationsFor(
+        filterBarCss,
+        ".cinder-filter-bar .cinder-form-field .cinder-select[data-cinder-presentation='listbox'].select-size-medium",
+      ).get('min-height'),
+    ).toBe(painted);
+    // No rule of the row asks for the step a coarse pointer raises to 44px, or the Filter button
+    // would paint taller than the select beside it.
+    const row = filterBarCss.slice(0, filterBarCss.indexOf('Facet chips'));
+    expect(row).not.toContain('--cinder-control-height-md');
+  });
+
+  test('a chip button reaches the 44px touch target through a hit area that takes no layout space', () => {
+    const coarse =
+      filterBarCss.match(/@media \(any-pointer: coarse\) \{[\s\S]*?\n {2}\}/)?.[0] ?? '';
+    expect(coarse).toContain('button.cinder-filter-bar__chip-trigger::before');
+    expect(coarse).toMatch(/\.cinder-filter-bar__chip-remove::before \{[^}]*position: absolute;/);
+    expect(coarse).toContain('var(--cinder-touch-target-min)');
   });
 
   // WCAG 1.4.4: at 200% text the folded select keeps its value. It is never narrower than its

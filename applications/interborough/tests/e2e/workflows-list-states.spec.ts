@@ -3,7 +3,9 @@ import type { Page } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
+import { designReviewCaptureDirectory } from '../../scripts/environment-configuration.ts';
 import type { WorkflowFileListing, WorkflowRunCounts } from '../../src/lib/workflow-files.ts';
+import { assertedWidths } from './asserted-widths.ts';
 import { isBureauCall, rewriteBureauAnswer } from './bureau-answer-support.ts';
 import { connectProviderWithModels } from './chat-states-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
@@ -14,6 +16,14 @@ import { readBoxes } from './read-boxes.ts';
 test.use({ baseURL: E2E_SHOWCASE_URL, timezoneId: SAMPLE_TIME_ZONE });
 
 const SOURCE = 'workflows-list-states.spec.ts';
+/**
+ * What a row says (a code workflow's run counts, Running, Waiting on you and Waiting, and the first
+ * use without a provider) is read in-process by `workflow-list.test.ts` and
+ * `workflow-presentation.test.ts`, so those cases run only while the design review captures. Every
+ * night the browser keeps the list at 1280 (the offline list and its geometry, the first use with a
+ * provider and its journey to a chat, the slow read) and the cases that measure or navigate.
+ */
+const CAPTURING = designReviewCaptureDirectory() !== undefined;
 const LIST_METHOD = 'bureau.workflows.list';
 const HOST_REQUESTS = /\/(v1|bureau|api)\/|\/jsonrpc$/;
 const row = (page: Page, name: string) => page.locator(`[data-workflow="${name}"]`);
@@ -82,69 +92,71 @@ async function releaseRun(
   });
 }
 
-test('/workflows captions code workflow activity as one punctuated sentence (W76)', async ({
-  page,
-}) => {
-  await rewriteBureauAnswer(page, 'weft.workflows.definitions.list', (result) => ({
-    ...result,
-    definitions: [
-      ...(result['definitions'] as readonly unknown[]),
-      {
-        name: 'captioned-code-workflow',
-        origin: 'code',
-        state: 'ready',
-        lastFailureCategory: null,
-        revision: null,
-        workflowVersion: null,
-        description: null,
-        tags: null,
-        signals: null,
-        updates: null,
-        queries: null,
-      },
-    ],
-  }));
-  await page.route(isBureauCall, async (route) => {
-    const request = route.request().postDataJSON() as {
-      method?: string;
-      params?: { type?: string; status?: string[]; createdAt?: { gte: number } };
-    };
-    if (
-      request.method !== 'weft.workflows.list' ||
-      request.params?.type !== 'captioned-code-workflow'
-    ) {
-      await route.fallback();
-      return;
-    }
-    const response = await route.fetch();
-    const answer = (await response.json()) as { result?: Record<string, unknown> };
-    const isRunning = request.params.status?.join(',') === 'running';
-    const startsAtMidnight =
-      request.params.createdAt?.gte === Date.parse('2026-11-02T00:00:00-06:00');
-    await route.fulfill({
-      response,
-      json: {
-        ...answer,
-        result: {
-          ...answer.result,
-          items: [{ createdAt: Date.parse('2026-11-02T10:44:00-06:00') }],
-          total: isRunning || startsAtMidnight ? 1 : 2,
+if (CAPTURING) {
+  test('/workflows captions code workflow activity as one punctuated sentence (W76)', async ({
+    page,
+  }) => {
+    await rewriteBureauAnswer(page, 'weft.workflows.definitions.list', (result) => ({
+      ...result,
+      definitions: [
+        ...(result['definitions'] as readonly unknown[]),
+        {
+          name: 'captioned-code-workflow',
+          origin: 'code',
+          state: 'ready',
+          lastFailureCategory: null,
+          revision: null,
+          workflowVersion: null,
+          description: null,
+          tags: null,
+          signals: null,
+          updates: null,
+          queries: null,
         },
-      },
+      ],
+    }));
+    await page.route(isBureauCall, async (route) => {
+      const request = route.request().postDataJSON() as {
+        method?: string;
+        params?: { type?: string; status?: string[]; createdAt?: { gte: number } };
+      };
+      if (
+        request.method !== 'weft.workflows.list' ||
+        request.params?.type !== 'captioned-code-workflow'
+      ) {
+        await route.fallback();
+        return;
+      }
+      const response = await route.fetch();
+      const answer = (await response.json()) as { result?: Record<string, unknown> };
+      const isRunning = request.params.status?.join(',') === 'running';
+      const startsAtMidnight =
+        request.params.createdAt?.gte === Date.parse('2026-11-02T00:00:00-06:00');
+      await route.fulfill({
+        response,
+        json: {
+          ...answer,
+          result: {
+            ...answer.result,
+            items: [{ createdAt: Date.parse('2026-11-02T10:44:00-06:00') }],
+            total: isRunning || startsAtMidnight ? 1 : 2,
+          },
+        },
+      });
+    });
+    await openWorkflows(page, 1280);
+    const code = row(page, 'captioned-code-workflow');
+    await expect(code.getByTestId('workflow-run-counts')).toHaveText(
+      '1 run today, 1 running, last 2m ago',
+    );
+    await expect(code.getByTestId('workflow-last-run')).toHaveCount(0);
+    await captureForDesignReview(page, {
+      route: '/workflows',
+      state: 'captioned code workflow activity',
+      source: SOURCE,
     });
   });
-  await openWorkflows(page, 1280);
-  const code = row(page, 'captioned-code-workflow');
-  await expect(code.getByTestId('workflow-run-counts')).toHaveText(
-    '1 run today, 1 running, last 2m ago',
-  );
-  await expect(code.getByTestId('workflow-last-run')).toHaveCount(0);
-  await captureForDesignReview(page, {
-    route: '/workflows',
-    state: 'captioned code workflow activity',
-    source: SOURCE,
-  });
-});
+}
 
 test('/workflows replaces an unreadable first list with recovery, not controls (61d)', async ({
   page,
@@ -182,7 +194,7 @@ test('/workflows replaces an unreadable first list with recovery, not controls (
   });
 });
 
-for (const width of [1280, 768, 375]) {
+for (const width of assertedWidths([1280, 768, 375] as const)) {
   test(`/workflows retains the sample list and its facts offline at ${width}px (11a, 11b, 60e, 60f, 60h, 61g)`, async ({
     page,
     context,
@@ -246,96 +258,100 @@ for (const width of [1280, 768, 375]) {
     ['suspended', null, 'Waiting on you'],
     ['suspended', 'release-ready', 'Waiting'],
   ] as const) {
-    test(`/workflows: ${words} at ${width}px (61j, 61k, W76)`, async ({ page }) => {
-      await releaseRun(page, status, signal);
-      await openWorkflows(page, width);
-      const notes = row(page, 'release-notes');
-      await expect(notes.getByText(words, { exact: true })).toBeVisible();
-      await expect(notes).not.toHaveAttribute('data-status', /.+/);
-      await expect(notes.getByTestId('workflow-last-run')).toHaveText('Started 10:00 AM');
-      await expect(notes.getByTestId('workflow-run-counts')).toHaveText('2 runs');
-      await captureForDesignReview(page, { route: '/workflows', state: words, source: SOURCE });
-    });
+    if (CAPTURING) {
+      test(`/workflows: ${words} at ${width}px (61j, 61k, W76)`, async ({ page }) => {
+        await releaseRun(page, status, signal);
+        await openWorkflows(page, width);
+        const notes = row(page, 'release-notes');
+        await expect(notes.getByText(words, { exact: true })).toBeVisible();
+        await expect(notes).not.toHaveAttribute('data-status', /.+/);
+        await expect(notes.getByTestId('workflow-last-run')).toHaveText('Started 10:00 AM');
+        await expect(notes.getByTestId('workflow-run-counts')).toHaveText('2 runs');
+        await captureForDesignReview(page, { route: '/workflows', state: words, source: SOURCE });
+      });
+    }
   }
 
   for (const connected of [false, true]) {
-    test(`/workflows first use with ${connected ? 'a provider and /chats/new' : 'no provider'} at ${width}px (12i, 12j, 60v)`, async ({
-      page,
-    }) => {
-      await emptyFiles(page);
-      if (connected) {
-        await connectProviderWithModels(page);
-      } else {
-        await rewriteBureauAnswer(page, 'weft.workflows.definitions.list', () => ({
-          definitions: [],
-        }));
-      }
-      await openWorkflows(page, width);
-      await expect(page.getByRole('heading', { name: 'No workflows yet' })).toBeVisible();
-      const empty = page.getByTestId('workflows-empty');
-      await expect(empty.getByTestId('workflows-file-hint')).toHaveText(/Or add a file to .+\./);
-      await expect(empty.locator('.cinder-empty-state-action > a')).toHaveCount(2);
-      await captureForDesignReview(page, {
-        route: '/workflows',
-        state: connected ? 'first use with a provider' : 'first use without a provider',
-        source: SOURCE,
-      });
-      if (!connected) {
-        await expect(internal(page)).toHaveCount(0);
-        await expect(ask(page)).toHaveAttribute('aria-disabled', 'true');
-        await expect(page.getByRole('link', { name: 'Connect a provider' })).toHaveAttribute(
-          'href',
-          '/settings/models',
-        );
-      } else {
-        await expect(internal(page)).toBeVisible();
-        await expect(ask(page)).toBeEnabled();
-        const askIcon = ask(page).locator('.cinder-button__icon > svg');
-        await expect(askIcon).toBeVisible();
-        const geometry = await askIcon.evaluate((icon) => {
-          const action = icon.closest('a');
-          const slot = icon.parentElement;
-          if (action === null || slot === null) return null;
-          const walker = document.createTreeWalker(action, NodeFilter.SHOW_TEXT);
-          let label: Node | null;
-          while ((label = walker.nextNode()) !== null)
-            if (label.textContent?.trim() === 'Ask an agent to write one') {
-              const range = document.createRange();
-              range.selectNode(label);
-              const labelBox = range.getBoundingClientRect();
-              const iconBox = icon.getBoundingClientRect();
-              return {
-                icon: { left: iconBox.left, right: iconBox.right, width: iconBox.width },
-                label: { left: labelBox.left, right: labelBox.right, width: labelBox.width },
-                leadingSlot: slot.classList.contains('cinder-button__icon'),
-              };
-            }
-          return null;
-        });
-        if (geometry === null) throw new Error('Expected the Ask action icon and visible label.');
-        expect(geometry.leadingSlot).toBe(true);
-        expect(geometry.icon.width).toBeGreaterThan(0);
-        expect(geometry.label.width).toBeGreaterThan(0);
-        if (geometry.icon.right >= geometry.label.left)
-          throw new Error(
-            `Expected the Ask glyph before its label; icon ${JSON.stringify(geometry.icon)}, label ${JSON.stringify(geometry.label)}.`,
-          );
-      }
-      if (connected) {
-        await ask(page).click();
-        await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-          'What should Workflow author do?',
-        );
-        await expect(page.getByRole('textbox', { name: 'Message' })).toHaveValue(
-          'Help me build a workflow that ',
-        );
+    if (CAPTURING || connected) {
+      test(`/workflows first use with ${connected ? 'a provider and /chats/new' : 'no provider'} at ${width}px (12i, 12j, 60v)`, async ({
+        page,
+      }) => {
+        await emptyFiles(page);
+        if (connected) {
+          await connectProviderWithModels(page);
+        } else {
+          await rewriteBureauAnswer(page, 'weft.workflows.definitions.list', () => ({
+            definitions: [],
+          }));
+        }
+        await openWorkflows(page, width);
+        await expect(page.getByRole('heading', { name: 'No workflows yet' })).toBeVisible();
+        const empty = page.getByTestId('workflows-empty');
+        await expect(empty.getByTestId('workflows-file-hint')).toHaveText(/Or add a file to .+\./);
+        await expect(empty.locator('.cinder-empty-state-action > a')).toHaveCount(2);
         await captureForDesignReview(page, {
-          route: '/chats/new',
-          state: 'workflow author from the Workflows list',
+          route: '/workflows',
+          state: connected ? 'first use with a provider' : 'first use without a provider',
           source: SOURCE,
         });
-      }
-    });
+        if (!connected) {
+          await expect(internal(page)).toHaveCount(0);
+          await expect(ask(page)).toHaveAttribute('aria-disabled', 'true');
+          await expect(page.getByRole('link', { name: 'Connect a provider' })).toHaveAttribute(
+            'href',
+            '/settings/models',
+          );
+        } else {
+          await expect(internal(page)).toBeVisible();
+          await expect(ask(page)).toBeEnabled();
+          const askIcon = ask(page).locator('.cinder-button__icon > svg');
+          await expect(askIcon).toBeVisible();
+          const geometry = await askIcon.evaluate((icon) => {
+            const action = icon.closest('a');
+            const slot = icon.parentElement;
+            if (action === null || slot === null) return null;
+            const walker = document.createTreeWalker(action, NodeFilter.SHOW_TEXT);
+            let label: Node | null;
+            while ((label = walker.nextNode()) !== null)
+              if (label.textContent?.trim() === 'Ask an agent to write one') {
+                const range = document.createRange();
+                range.selectNode(label);
+                const labelBox = range.getBoundingClientRect();
+                const iconBox = icon.getBoundingClientRect();
+                return {
+                  icon: { left: iconBox.left, right: iconBox.right, width: iconBox.width },
+                  label: { left: labelBox.left, right: labelBox.right, width: labelBox.width },
+                  leadingSlot: slot.classList.contains('cinder-button__icon'),
+                };
+              }
+            return null;
+          });
+          if (geometry === null) throw new Error('Expected the Ask action icon and visible label.');
+          expect(geometry.leadingSlot).toBe(true);
+          expect(geometry.icon.width).toBeGreaterThan(0);
+          expect(geometry.label.width).toBeGreaterThan(0);
+          if (geometry.icon.right >= geometry.label.left)
+            throw new Error(
+              `Expected the Ask glyph before its label; icon ${JSON.stringify(geometry.icon)}, label ${JSON.stringify(geometry.label)}.`,
+            );
+        }
+        if (connected) {
+          await ask(page).click();
+          await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+            'What should Workflow author do?',
+          );
+          await expect(page.getByRole('textbox', { name: 'Message' })).toHaveValue(
+            'Help me build a workflow that ',
+          );
+          await captureForDesignReview(page, {
+            route: '/chats/new',
+            state: 'workflow author from the Workflows list',
+            source: SOURCE,
+          });
+        }
+      });
+    }
   }
 
   test(`/workflows delays the real list layout, then offers slow-load Cancel at ${width}px (61a, 61b)`, async ({

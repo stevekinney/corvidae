@@ -16,7 +16,7 @@ import {
 } from '../src/host/build-info.ts';
 import { processEnvironment } from '../src/host/environment-configuration.ts';
 import { NATIVE_DOCUMENT_DIRECTORY } from '../src/host/native-document-path.ts';
-import { curatedShikiPlugin } from './browser-build.ts';
+import { EXPLICIT_CODE_HIGHLIGHTER_CONDITION } from './browser-build.ts';
 import { buildNativeDocuments } from './build-native-documents.ts';
 
 /** The `@lostgradient/interborough` package root. */
@@ -155,7 +155,8 @@ export async function buildApplication(
       routesDirectory: join(PACKAGE_DIRECTORY, 'src/private-routes'),
       outputDirectory: join(staging, 'private'),
       mode,
-      browserPlugins: [curatedShikiPlugin],
+      browserConditions: [EXPLICIT_CODE_HIGHLIGHTER_CONDITION],
+      serverConditions: [EXPLICIT_CODE_HIGHLIGHTER_CONDITION],
       onBuildMetadata: collect,
     });
     await writeFile(join(staging, BUILD_INFO_FILE), `${JSON.stringify(source)}\n`);

@@ -10,6 +10,7 @@ import { rm } from 'node:fs/promises';
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { WORKFLOW_COPY } from '../../src/app/copy/workflows.ts';
 import { bureau } from './agent-support.ts';
+import { assertedWidths } from './asserted-widths.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { expect, test } from './fixtures.ts';
 import { jsonEditor, replaceJsonEditorText } from './json-editor-support.ts';
@@ -25,7 +26,7 @@ import {
 } from './workflow-support.ts';
 
 const COPY = WORKFLOW_COPY.runSetup;
-const WIDTHS = [375, 1280] as const;
+const WIDTHS = assertedWidths([375, 1280] as const);
 const SOURCE = 'run-setup.spec.ts';
 const RELEASE_INPUT_PROPERTIES = {
   branch: {

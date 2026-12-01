@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { interactionCaptures } from '../src/capture-inventory.ts';
 
 const desktopViewport = { width: 1280, height: 720 };
 
@@ -56,7 +57,7 @@ function expectVerticalPlacementGeometry(
   expect(triggerCenter).toBeLessThanOrEqual(overlayBox.x + overlayBox.width + 16);
 }
 
-test('popover anchors inside transformed and scrolled preview shells', async ({ page }) => {
+test(interactionCaptures.popoverPosition.title, async ({ page }) => {
   await openOverlayFixture(page, 'popover');
   await scrollFixtureTo(page, { top: 120, left: 140 });
   const trigger = page.getByTestId('transformed-popover-trigger');
@@ -72,15 +73,10 @@ test('popover anchors inside transformed and scrolled preview shells', async ({ 
     overlayBox!,
     await panel.getAttribute('data-cinder-placement'),
   );
-  await captureScreenshot(page, {
-    slug: 'popover',
-    theme: 'light',
-    viewport: 'desktop',
-    fixture: 'transformed-ancestor-shell',
-  });
+  await captureScreenshot(page, interactionCaptures.popoverPosition.key);
 });
 
-test('tooltip anchors inside transformed and scrolled preview shells', async ({ page }) => {
+test(interactionCaptures.tooltipPosition.title, async ({ page }) => {
   await openOverlayFixture(page, 'tooltip');
   await scrollFixtureTo(page, { top: 120, left: 140 });
   const trigger = page.getByTestId('transformed-tooltip-trigger');
@@ -96,12 +92,7 @@ test('tooltip anchors inside transformed and scrolled preview shells', async ({ 
     overlayBox!,
     await tooltip.getAttribute('data-cinder-placement'),
   );
-  await captureScreenshot(page, {
-    slug: 'tooltip',
-    theme: 'light',
-    viewport: 'desktop',
-    fixture: 'transformed-ancestor-shell',
-  });
+  await captureScreenshot(page, interactionCaptures.tooltipPosition.key);
 });
 
 test('modal keeps a dialog-owned anchored overlay visible beyond its panel', async ({ page }) => {

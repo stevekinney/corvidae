@@ -2,6 +2,7 @@ import { quietFor } from '@lostgradient/testing/wait-until';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 
+import { breadcrumbTrail } from '../../app/breadcrumbs.svelte.ts';
 import { AGENT_EDITOR_COPY } from '../../app/copy/agents.ts';
 import {
   STUB_REMOTE_AGENT_DIRECTORY,
@@ -625,6 +626,27 @@ describe('one agent’s page', () => {
   beforeEach(() => {
     memoryList = () => ({ memories: [MEMORY], nextOffset: null });
   });
+
+  test.each([
+    { displayName: 'tool-runner', label: 'Tool runner' },
+    { displayName: undefined, label: 'Tool runner' },
+    { displayName: 'Order tools', label: 'Order tools' },
+  ])(
+    'names a built-in agent with catalog display name $displayName',
+    async ({ displayName, label }) => {
+      serve({ ...AGENT, name: 'tool-runner', displayName });
+      const path = '/agents/tool-runner';
+      landAt(path);
+      const { findByTestId } = mount(AgentDetail);
+
+      const header = await findByTestId('agent-header');
+      expect(header.querySelector('h1')?.textContent?.trim()).toBe(label);
+      expect(header.querySelector('[data-testid="agent-identifier"]')?.textContent).toBe(
+        'tool-runner',
+      );
+      expect(breadcrumbTrail(path)).toEqual([{ label: 'Agents', href: '/agents' }, { label }]);
+    },
+  );
 
   test('does not repeat a chat that the next page gives again, and stays', async () => {
     const chat = (index: number) => ({

@@ -3026,7 +3026,6 @@
 ["files","applications/interborough/src/lib/bureau-fixtures.test-support.ts","applications/interborough/src/lib/bureau-fixtures.test-support.ts"]
 ["files","applications/interborough/src/lib/bureau-stub.test-support.ts","applications/interborough/src/lib/bureau-stub.test-support.ts"]
 ["files","applications/interborough/src/lib/bureau-world.test-support.ts","applications/interborough/src/lib/bureau-world.test-support.ts"]
-["files","applications/interborough/src/lib/curated-shiki-registries.ts","applications/interborough/src/lib/curated-shiki-registries.ts"]
 ["files","applications/interborough/src/lib/fake-timers.test-support.ts","applications/interborough/src/lib/fake-timers.test-support.ts"]
 ["files","applications/interborough/src/lib/get-client-harness.test-harness.svelte","applications/interborough/src/lib/get-client-harness.test-harness.svelte"]
 ["files","applications/interborough/src/lib/live-source/event-stream-hub.test-support.ts","applications/interborough/src/lib/live-source/event-stream-hub.test-support.ts"]

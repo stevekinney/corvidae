@@ -5,7 +5,6 @@ import { dirname, join } from 'node:path';
 
 import { localDockerRoutingViolations } from './check-local-docker-routing';
 
-const visual = 'bun run test:browser:visual:docker';
 const update = 'bun run test:browser:update:docker';
 
 function checkFixture(files: Record<string, string>): string[] {
@@ -22,71 +21,28 @@ function checkFixture(files: Record<string, string>): string[] {
   }
 }
 
-test('allows CI guidance, the two fallback sections and Chef test fixtures', () => {
+test('allows hosted CI guidance and Chef test data', () => {
   expect(
     checkFixture({
-      'AGENTS.md': 'Use CI for visual checks.',
-      'scripts/browser-fixtures/visual-baselines.md': [
-        '## Refreshing baselines on CI',
-        'gh workflow run baseline-refresh.yml',
-        '## Local Docker fallback',
-        '### Updating',
-        '```sh',
-        update,
-        '```',
-        '## The review report',
-      ].join('\n'),
-      'testing/testing/README.md': ['### Local Docker fallback', visual].join('\n'),
-      'scripts/chef/focused-checks.test.ts': visual,
+      'AGENTS.md': 'Use hosted CI for visual checks.',
+      'scripts/browser-fixtures/visual-baselines.md': 'Run a focused fixture comparison in CI.',
+      'scripts/chef/focused-checks.test.ts': update,
     }),
   ).toEqual([]);
 });
 
-test('rejects both commands throughout the scan, outside the two fallback sections', () => {
+test('rejects local Docker commands including inside former fallback sections', () => {
   expect(
     checkFixture({
-      '.agents/skills/example/SKILL.md': visual,
-      '.claude/agents/example.md': update,
-      '.claude/skills/example/SKILL.md': visual,
-      'AGENTS.md': update,
-      'documentation/repository/browser.md': ['## Local Docker fallback', visual].join('\n'),
-      'scripts/chef/example.ts': update,
-      'scripts/browser-fixtures/visual-baselines.md': [
-        '```md',
-        '## Local Docker fallback',
-        visual,
-        '```',
-        '## Local Docker fallback',
-        update,
-        '## Review',
-        visual,
-      ].join('\n'),
-      'testing/testing/README.md': [update, '### Local Docker fallback', visual].join('\n'),
+      'AGENTS.md': 'bun run test:browser:visual:docker',
+      'scripts/browser-fixtures/visual-baselines.md': ['## Local Docker fallback', update].join(
+        '\n',
+      ),
+      'testing/testing/README.md': update,
     }),
   ).toEqual([
-    '.agents/skills/example/SKILL.md:1',
-    '.claude/agents/example.md:1',
-    '.claude/skills/example/SKILL.md:1',
     'AGENTS.md:1',
-    'documentation/repository/browser.md:2',
-    'scripts/browser-fixtures/visual-baselines.md:3',
-    'scripts/browser-fixtures/visual-baselines.md:8',
-    'scripts/chef/example.ts:1',
+    'scripts/browser-fixtures/visual-baselines.md:2',
     'testing/testing/README.md:1',
   ]);
-});
-
-test('rejects the command in a new Setext heading outside the fallback', () => {
-  expect(
-    checkFixture({
-      'testing/testing/README.md': [
-        '## Local Docker fallback',
-        visual,
-        '',
-        'Review instructions',
-        update,
-        '---',
-      ].join('\n'),
-    }),
-  ).toEqual(['testing/testing/README.md:5']);
 });

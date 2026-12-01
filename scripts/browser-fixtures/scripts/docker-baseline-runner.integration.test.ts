@@ -1,27 +1,12 @@
 import { runWithHangGuard } from '@lostgradient/testing/hang-guard';
 import { describe, expect, it } from 'bun:test';
 import { EventEmitter } from 'node:events';
-import {
-  chmodSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { outcomeOf, rethrow } from '../../module-scope-scenario.test-support.ts';
 import {
-  REPOSITORY_ROOT,
-  createBaselineProvenance,
-  playwrightBaseImage,
-  readRepositoryPins,
-} from './baseline-provenance.ts';
-import {
-  applyBaselines,
   containerCommand,
   containerNameForRun,
   createDockerRunner,
@@ -30,19 +15,20 @@ import {
   dockerBuildArguments,
   dockerRunArguments,
   dockerfilePath,
-  extractCommitArchive,
+  dockerfileWithNativeBuildTools,
   normalizeDockerArchitecture,
-  parseWrapperArguments,
   readHostLoad,
   runContainerWithCleanup,
   terminateContainer,
   type DockerRunner,
 } from './docker-baseline-runner.ts';
+import { nativeBuildEnvironment } from './fixture-renderer.ts';
 import {
   CAPTURE_PLAYWRIGHT_CONFIGURATION,
   SCREENSHOT_HELPER_PATH,
   historicalCaptureHelper,
 } from './historical-capture.ts';
+import { REPOSITORY_ROOT, playwrightBaseImage, readRepositoryPins } from './renderer-pins.ts';
 
 // This is the pre-capture helper's dispatch contract. Keep the test runnable on
 // shallow checkouts, where the historical Git object may be absent.
@@ -102,28 +88,6 @@ await captureScreenshot({
       }),
     ]);
     expect(readFileSync(path, 'utf8')).toBe('captured');
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
-});
-
-// `git archive` and `tar` are real processes, so these scenarios also run once at module scope.
-const archivedPath = 'scripts/browser-fixtures/visual-baselines.md';
-const extractCommitArchiveOutcome = await outcomeOf(async () => {
-  const root = mkdtempSync(join(tmpdir(), 'extract-commit-archive-'));
-  try {
-    const destination = join(root, 'committed');
-    mkdirSync(destination);
-    const tarPath = join(root, 'committed.tar');
-    extractCommitArchive('HEAD', tarPath, [archivedPath], destination);
-    expect(existsSync(join(destination, archivedPath))).toBe(true);
-    expect(existsSync(tarPath)).toBe(false);
-
-    const failedTarPath = join(root, 'failed.tar');
-    expect(() =>
-      extractCommitArchive('HEAD', failedTarPath, [archivedPath], join(root, 'missing')),
-    ).toThrow(/Extracting/);
-    expect(existsSync(failedTarPath)).toBe(false);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -227,9 +191,23 @@ describe('lockfile pins', () => {
     expect(dockerfile).toContain('ENV BASELINE_DOCKER=1');
     expect(dockerfile).not.toMatch(/\d+\.\d+\.\d+/);
   });
+
+  it('adds trusted native tools without changing the archived Dockerfile text', () => {
+    const archived = 'FROM renderer\nENTRYPOINT ["/bin/bash", "-lc"]\n';
+    expect(dockerfileWithNativeBuildTools(archived)).toBe(
+      'FROM renderer\nENTRYPOINT ["/bin/bash", "-lc"]\n\n# Trusted renderer wrapper: native Bun dependencies need these before install.\nUSER root\nRUN apt-get update && apt-get install -y --no-install-recommends build-essential python3 && rm -rf /var/lib/apt/lists/*\n',
+    );
+  });
+
+  it('forces only better-sqlite3 for the hosted native build witness', () => {
+    expect(nativeBuildEnvironment(true)).toEqual({
+      npm_config_build_from_source: 'better-sqlite3',
+    });
+    expect(nativeBuildEnvironment(false)).toEqual({});
+  });
 });
 
-// List through the same scoped arguments both Docker modes pass to Playwright. No browser starts.
+// List through the same scoped arguments the Docker update command passes to Playwright. No browser starts.
 const screenshotSelection = await outcomeOf(async () => {
   const directory = mkdtempSync(join(tmpdir(), 'renderer-selection-'));
   try {
@@ -240,13 +218,9 @@ const screenshotSelection = await outcomeOf(async () => {
     expect(prepared.exitCode, prepared.stderr.toString()).toBe(0);
     for (const scope of ['collapsible', 'popover,mega-menu,tooltip']) {
       const listName = 'component-screenshots.txt';
-      for (const mode of ['update', 'visual'] as const) {
-        expect(
-          containerCommand(mode, [], { componentScope: scope, outputDirectory: directory }),
-        ).toContain(
-          `bun run test:browser:${mode} -- '--reporter=line,json' '--test-list' '/out/${listName}'`,
-        );
-      }
+      expect(containerCommand([], { componentScope: scope, outputDirectory: directory })).toContain(
+        `bun run test:browser -- '--reporter=line,json' '--test-list' '/out/${listName}'`,
+      );
       const discovery = await runWithHangGuard(
         [
           'bun',
@@ -293,9 +267,9 @@ const screenshotSelection = await outcomeOf(async () => {
       }
       expect(discovery.stdout.toString()).toContain(`Total: ${titles.length} tests`);
     }
-    expect(
-      containerCommand('visual', [], { componentScope: ' , ', outputDirectory: directory }),
-    ).toBe(containerCommand('visual', []));
+    expect(containerCommand([], { componentScope: ' , ', outputDirectory: directory })).toBe(
+      containerCommand([]),
+    );
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
@@ -305,30 +279,11 @@ it('selects only the requested screenshot cases in the Docker renderer', () =>
   rethrow(screenshotSelection));
 
 describe('container command and run arguments', () => {
-  it('prepares generated fixture inputs from the archive and returns the suite status', () => {
-    const command = containerCommand('update', ['--grep', "it's"]);
-    const preparation =
-      'bun run --filter @lostgradient/cinder metadata && bun scripts/browser-fixtures/scripts/prepare-manifest.ts';
-    expect(command).toStartWith(
-      `mkdir -p /work && cd /work && tar -x && bun install --frozen-lockfile && ${preparation} && find scripts/browser-fixtures/snapshots/chromium/linux -name '*.png' -delete && touch /tmp/baseline-marker && bun run test:browser:update -- `,
-    );
-    expect(command).toContain(`-- '--reporter=line,json' '--grep' 'it'\\''s'`);
-    expect(command.indexOf('status=$?')).toBeLessThan(command.indexOf('cp -R'));
-    expect(command).toContain('-newer /tmp/baseline-marker > /out/regenerated.txt');
-    expect(command).toContain('/out/manifest.json');
-    expect(command).toContain('chown -R "$BASELINE_HOST_UID:$BASELINE_HOST_GID" /out');
-    expect(command).toEndWith('exit $status');
-    // Regression (COR-1512): a matching baseline is never rewritten in place, so an
-    // update must start from no baselines or unchanged ones look like orphans.
-    expect(containerCommand('visual', [])).not.toContain('-delete');
-    expect(containerCommand('visual', [])).toContain(preparation);
-    expect(containerCommand('visual', [])).toContain(
-      "bun run test:browser:visual -- '--reporter=line,json'; status=$?",
-    );
-  });
-
   it('runs the capture suite inside the authoritative renderer without touching baselines', () => {
-    const command = containerCommand('capture', ['--shard=2/6']);
+    const command = containerCommand(['--shard=2/6']);
+    expect(command).toStartWith(
+      'mkdir -p /work && cd /work && tar -x && command -v make && command -v c++ && command -v python3 && bun install --frozen-lockfile',
+    );
     expect(command).toContain('checkDockerAuthenticity(collectAuthenticityEvidence())');
     expect(command).toContain(
       "&& mkdir -p /out/capture && CINDER_VISUAL_DIFF=capture CINDER_VISUAL_CAPTURE_DIRECTORY=/out/capture bun run test:browser -- '--reporter=line,json' '--shard=2/6' '--config=scripts/browser-fixtures/.capture-playwright.config.ts'; status=$?",
@@ -337,8 +292,13 @@ describe('container command and run arguments', () => {
     expect(command).toContain(
       "(cd scripts/browser-fixtures/snapshots/chromium/linux && find . -type f -name '*.png' > /out/expected-images.txt)",
     );
+    expect(command).toContain(
+      'bun scripts/browser-fixtures/src/capture-inventory.ts > /out/expected-images.txt',
+    );
+    expect(command.indexOf('> /out/expected-images.txt')).toBeLessThan(
+      command.indexOf('CINDER_VISUAL_DIFF=capture'),
+    );
     expect(command).not.toContain('/out/linux');
-    expect(command).not.toContain('test:browser:update');
     expect(command).toContain('chown -R "$BASELINE_HOST_UID:$BASELINE_HOST_GID" /out');
     expect(command).toEndWith('exit $status');
     expect(command).not.toContain('historical-capture-helper.ts');
@@ -346,7 +306,7 @@ describe('container command and run arguments', () => {
 
   it('captures from the historical dispatch with baseline options inside the renderer', () => {
     rethrow(historicalCaptureOutcome);
-    const command = containerCommand('capture', [], {
+    const command = containerCommand([], {
       componentScope: undefined,
       outputDirectory: '/unused',
       historicalCapture: true,
@@ -422,30 +382,6 @@ describe('container command and run arguments', () => {
       'true',
     ]);
   });
-
-  it('parses the wrapper flags and forwards the rest', () => {
-    expect(
-      parseWrapperArguments(['--source', 'abc', '--accept-behavioural-failures', '--grep', 'x']),
-    ).toEqual({
-      source: 'abc',
-      acceptBehaviouralFailures: true,
-      applyBelowThreshold: false,
-      forwarded: ['--grep', 'x'],
-    });
-    expect(parseWrapperArguments(['--apply-below-threshold', '--shard=1/6'])).toEqual({
-      source: 'HEAD',
-      acceptBehaviouralFailures: false,
-      applyBelowThreshold: true,
-      forwarded: ['--shard=1/6'],
-    });
-    expect(parseWrapperArguments(['--source=def']).source).toBe('def');
-    expect(parseWrapperArguments([])).toEqual({
-      source: 'HEAD',
-      acceptBehaviouralFailures: false,
-      applyBelowThreshold: false,
-      forwarded: [],
-    });
-  });
 });
 
 describe('kill on signal', () => {
@@ -487,50 +423,6 @@ describe('kill on signal', () => {
         signals as unknown as Pick<NodeJS.Process, 'once' | 'off'>,
       ),
     ).toBe(3);
-  });
-});
-
-describe('extractCommitArchive', () => {
-  // A kept run directory once carried this archive after the run, ~33 MB each.
-  it('extracts the commit and deletes the archive, whether or not extraction succeeds', () => {
-    rethrow(extractCommitArchiveOutcome);
-  });
-});
-
-describe('applyBaselines', () => {
-  it('copies the listed baselines, writes the given provenance, and deletes the orphans', async () => {
-    const root = mkdtempSync(join(tmpdir(), 'apply-baselines-'));
-    const source = join(root, 'source');
-    const target = join(root, 'target');
-    for (const path of ['button/a.png', 'button/b.png', 'provenance.json']) {
-      mkdirSync(join(source, path, '..'), { recursive: true });
-      writeFileSync(join(source, path), `new ${path}`);
-    }
-    mkdirSync(join(target, 'button'), { recursive: true });
-    writeFileSync(join(target, 'button/b.png'), 'committed b');
-    writeFileSync(join(target, 'button/orphan-default.png'), 'orphan');
-    const provenance = createBaselineProvenance({
-      componentScope: 'all',
-      renderedSourceSha: 'a'.repeat(40),
-      playwrightVersion: '1.63.0',
-      osCodename: 'jammy',
-      architecture: 'arm64',
-      dockerImageTag: 'corvidae-browser-fixtures:1.63.0-jammy-arm64',
-      suiteExitCode: 0,
-    });
-    await applyBaselines(
-      source,
-      target,
-      ['button/a.png'],
-      ['button/orphan-default.png'],
-      provenance,
-    );
-    expect(existsSync(join(target, 'button/orphan-default.png'))).toBe(false);
-    expect(readFileSync(join(target, 'button/a.png'), 'utf8')).toBe('new button/a.png');
-    expect(readFileSync(join(target, 'button/b.png'), 'utf8')).toBe('committed b');
-    expect(readFileSync(join(target, 'provenance.json'), 'utf8')).toBe(
-      `${JSON.stringify(provenance, null, 2)}\n`,
-    );
   });
 });
 

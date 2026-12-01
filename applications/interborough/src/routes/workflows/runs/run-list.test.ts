@@ -11,7 +11,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { flushSync } from 'svelte';
 
 import { RUN_ATTENTION_COPY } from '../../../app/copy/run-attention.ts';
-import { TASK_COPY } from '../../../app/copy/tasks.ts';
+import { SIGNAL_WAIT_WORD, TASK_COPY } from '../../../app/copy/tasks.ts';
 import RouteOutletHarness from '../../../app/shell/route-outlet.test-harness.svelte';
 import { agentLabel } from '../../../lib/agent-label.ts';
 import {
@@ -604,6 +604,57 @@ describe('a schedule’s run that is due', () => {
       expect(meta()).toMatch(
         /^Schedule, Order refund can’t load, no provider is connected, Tool runner, due /,
       ),
+    );
+  });
+
+  test('is named by its schedule, and the instances beside it read Running and Waiting for a signal (row 10h)', async () => {
+    const instance = (id: string, awaitingSignal: string | null) =>
+      taskFixture({
+        id,
+        contextId: id,
+        kind: 'catalog',
+        agentName: 'assistant',
+        status: 'working',
+        workflow: {
+          type: 'release-notes',
+          scheduleId: null,
+          scheduleName: null,
+          tick: null,
+          steps: { total: 4, at: 2 },
+          awaitingSignal,
+        },
+      });
+    const view = open('/runs', {
+      tasks: [
+        instance('row-states-running', null),
+        instance('row-states-waiting', 'notes-approved'),
+        taskFixture({
+          id: 'audit-run',
+          contextId: 'audit-session',
+          kind: 'schedule-fire',
+          agentName: 'tool-runner',
+          status: 'working',
+          origin: { kind: 'schedule', scheduleId: 'weekly-audit', fireId: 'fire-1' },
+          wakeAt: new Date(Date.now() + 3_600_000).toISOString(),
+        }),
+      ],
+      schedules: [{ ...DAILY_SUMMARY, id: 'weekly-audit', description: 'Weekly refund audit' }],
+    });
+
+    const row = (id: string) =>
+      waitFor(() => {
+        const found = view.container.querySelector<HTMLElement>(`[data-run="${id}"]`);
+        if (found === null) throw new Error(`${id} is not listed yet.`);
+        return found;
+      });
+    const running = await row('row-states-running');
+    const waiting = await row('row-states-waiting');
+    expect(running.getAttribute('data-status')).toBe('Running');
+    expect(waiting.getAttribute('data-status')).toBe(SIGNAL_WAIT_WORD);
+    const scheduled = await row('audit-run');
+    expect(scheduled.getAttribute('data-status')).toBe('Scheduled');
+    expect(scheduled.querySelector('.cinder-stacked-list-item__title')?.textContent?.trim()).toBe(
+      'Weekly refund audit',
     );
   });
 

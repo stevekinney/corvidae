@@ -6,6 +6,8 @@ const schema = z.object({
   // BASELINE_PLAYWRIGHT_VERSION are baked into the renderer image; the others are
   // passed by the Docker wrapper into the container.
   baselineDocker: z.string().optional().meta({ env: 'BASELINE_DOCKER' }),
+  // The hosted renderer's deliberately narrow source-build witness for a native dependency.
+  baselineForceNativeBuild: z.string().optional().meta({ env: 'BASELINE_FORCE_NATIVE_BUILD' }),
   baselineHostGid: z.string().optional().meta({ env: 'BASELINE_HOST_GID' }),
   baselineHostUid: z.string().optional().meta({ env: 'BASELINE_HOST_UID' }),
   baselinePlaywrightVersion: z.string().optional().meta({ env: 'BASELINE_PLAYWRIGHT_VERSION' }),
@@ -41,6 +43,7 @@ const schema = z.object({
 function selectedEnvironment(): Record<string, string> {
   const names = [
     'BASELINE_DOCKER',
+    'BASELINE_FORCE_NATIVE_BUILD',
     'BASELINE_HOST_GID',
     'BASELINE_HOST_UID',
     'BASELINE_PLAYWRIGHT_VERSION',

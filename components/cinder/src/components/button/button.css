@@ -671,6 +671,68 @@
     }
   }
 
+  /* Current items keep their tint on hover. Pressed toggles use the filled face below. */
+  .cinder-button[aria-current='true'].button-variant-secondary:not(:disabled):not(
+      [aria-disabled='true']
+    ):not([aria-pressed='true']),
+  .cinder-button[aria-current='true'].button-variant-secondary:not(:disabled):not(
+      [aria-disabled='true']
+    ):not([aria-pressed='true']):where(:hover),
+  .cinder-button[aria-current='true'].button-variant-soft:not(:disabled):not(
+      [aria-disabled='true']
+    ):not([aria-pressed='true']),
+  .cinder-button[aria-current='true'].button-variant-soft:not(:disabled):not(
+      [aria-disabled='true']
+    ):not([aria-pressed='true']):where(:hover),
+  .cinder-button[aria-current='true'].button-variant-ghost:not(:disabled):not(
+      [aria-disabled='true']
+    ):not([aria-pressed='true']),
+  .cinder-button[aria-current='true'].button-variant-ghost:not(:disabled):not(
+      [aria-disabled='true']
+    ):not([aria-pressed='true']):where(:hover),
+  .cinder-button[aria-current='true'].button-variant-ghost-accent:not(:disabled):not(
+      [aria-disabled='true']
+    ):not([aria-pressed='true']),
+  .cinder-button[aria-current='true'].button-variant-ghost-accent:not(:disabled):not(
+      [aria-disabled='true']
+    ):not([aria-pressed='true']):where(:hover) {
+    background: var(--cinder-selected-background);
+    color: var(--cinder-text-default);
+    border-color: transparent;
+    cursor: default;
+  }
+
+  .cinder-button[aria-current='true'].button-variant-soft-danger:not(:disabled):not(
+      [aria-disabled='true']
+    ):not([aria-pressed='true']),
+  .cinder-button[aria-current='true'].button-variant-soft-danger:not(:disabled):not(
+      [aria-disabled='true']
+    ):not([aria-pressed='true']):where(:hover),
+  .cinder-button[aria-current='true'].button-variant-ghost-danger:not(:disabled):not(
+      [aria-disabled='true']
+    ):not([aria-pressed='true']),
+  .cinder-button[aria-current='true'].button-variant-ghost-danger:not(:disabled):not(
+      [aria-disabled='true']
+    ):not([aria-pressed='true']):where(:hover) {
+    background: var(--cinder-status-danger-background);
+    color: var(--cinder-status-danger-text);
+    border-color: transparent;
+    cursor: default;
+  }
+
+  @media (forced-colors: active) {
+    .cinder-button[aria-current='true']:is(
+        .button-variant-secondary,
+        .button-variant-soft,
+        .button-variant-ghost,
+        .button-variant-ghost-accent,
+        .button-variant-soft-danger,
+        .button-variant-ghost-danger
+      ):not(:disabled):not([aria-disabled='true']):not([aria-pressed='true']) {
+      border-color: ButtonBorder;
+    }
+  }
+
   /* Pressed — a toggle button that is on (`aria-pressed='true'`) takes the filled accent face,
    * the same pressed look SegmentedControl gives an option in multiple mode. Primary and danger
    * are already filled, so the state is for the outline, soft and ghost faces. Colour alone is
@@ -733,7 +795,7 @@
     }
   }
 
-  /* On coarse pointers a button's layout box stays its painted face (24, 28, 32 or 40px by size);
+  /* On coarse pointers a button's layout box defaults to its painted face (24, 28, 32 or 40px by size);
      the 44px hit region is a positioned pseudo-element that takes no space. The raised
      `--cinder-control-height-*` steps therefore do not reach a Button: it reads the painted
      heights, so a button in a text row never makes the row taller than its line, and neighbours
@@ -791,10 +853,15 @@
       min-width: var(--_cinder-compact-control-height);
     }
 
-    /* A link is the word alone at every size and in a compact header: the hit area above reaches
-       44px without the face growing. */
+    /* A link defaults to the word alone, with the hit area reaching 44px without growing the face. */
     .cinder-button[data-cinder-hit-target='44'].button-variant-link {
       min-height: 0;
+    }
+
+    /* The face fills the target, including for icon-only buttons and very short labels. */
+    .cinder-button[data-cinder-hit-target='44'][data-cinder-touch-face] {
+      min-block-size: var(--cinder-touch-target-min);
+      min-inline-size: var(--cinder-touch-target-min);
     }
 
     /* Two neighbouring compact icon-only buttons each reach (44px - 24px) / 2 past their face, so

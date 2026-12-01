@@ -144,7 +144,7 @@ The example application's `Review controls` section (collapsed by default) now c
 | G7: no forced colors in Safari | Not solvable in the page: macOS Increase contrast for Safari; Chrome DevTools forced-colors emulation | Browser feature |
 | G8: `Export` could not be removed while open | `Remove the toolbar in 8 seconds`, open `Export` before it ends | Injected. The page passes `engine-load-failed` after a delay, which removes the toolbar |
 
-Committed visual baselines under `scripts/browser-fixtures/snapshots/chromium/linux/` also show these states in Chromium on Linux. They are automated evidence, not human review.
+The Chromium Terminal suite captures these states as screenshot artifacts. The screenshots supplement the reviewer’s observations.
 
 ## Pre-identified findings for the reviewer
 

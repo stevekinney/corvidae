@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 
 import { declarationsFor } from '@lostgradient/component-tooling/test/css.ts';
 import { setupHappyDom } from '@lostgradient/testing';
-import type { StepItem } from './steps.types.ts';
+import type { StepItem, StepItemState } from './steps.types.ts';
 
 setupHappyDom();
 
@@ -386,5 +386,85 @@ describe('Steps status variant', () => {
     expect(spinner.get('animation')).toBe(
       'cinder-steps-spin var(--cinder-duration-spin) linear infinite',
     );
+  });
+});
+
+describe.each(['status', 'checklist'] as const)('Steps %s unknown state', (variant) => {
+  test.each([0, 1, 2])('leaves no current step when step %i is unknown', (unknownIndex) => {
+    const steps: StepItem[] = checklistSteps.map((step, index) => ({
+      ...step,
+      done: index < unknownIndex,
+      ...(index === unknownIndex ? { state: 'unknown' } : {}),
+    }));
+
+    const { container } = render(Steps, { steps, variant, heading: 'Progress' });
+    const items = itemsOf(container);
+    const expected: StepItemState[] = [
+      ...Array<StepItemState>(unknownIndex).fill('complete'),
+      'unknown',
+      ...Array<StepItemState>(steps.length - unknownIndex - 1).fill('upcoming'),
+    ];
+    expect(items.map((item) => item.dataset['cinderState'])).toEqual(expected);
+    expect(container.querySelector('[aria-current], .cinder-steps__spinner')).toBeNull();
+    expect(
+      items[unknownIndex]?.querySelector('[aria-hidden="true"] > .cinder-steps__unknown'),
+    ).not.toBeNull();
+    if (variant === 'checklist') {
+      expect(container.querySelector('.cinder-steps__progress')?.textContent).toBe(
+        `${unknownIndex} of 3 done`,
+      );
+      expect(items[unknownIndex]?.querySelector('[data-testid="action"]')?.textContent).toBe(
+        'unknown',
+      );
+    }
+  });
+});
+
+test('the stepper derives its state from currentStep when a step is marked unknown', () => {
+  const steps: StepItem[] = checklistSteps.map((step) => ({ ...step, state: 'unknown' }));
+  const { container } = render(Steps, { steps, currentStep: 1 });
+  expect(itemsOf(container).map((item) => item.dataset['cinderState'])).toEqual([
+    'complete',
+    'current',
+    'upcoming',
+  ]);
+  expect(container.querySelector('.cinder-steps__unknown')).toBeNull();
+});
+
+test('an unknown checklist step stays unfinished even when done is set', () => {
+  const { container } = render(Steps, {
+    steps: [
+      { id: 'update', label: 'Apply update', done: true, state: 'unknown' },
+      { id: 'refresh', label: 'Refresh results' },
+    ],
+    variant: 'checklist',
+    heading: 'Update progress',
+  });
+  expect(itemsOf(container).map((item) => item.dataset['cinderState'])).toEqual([
+    'unknown',
+    'upcoming',
+  ]);
+  expect(container.querySelector('.cinder-steps__progress')?.textContent).toBe('0 of 2 done');
+});
+
+test('the unknown ring matches the pending ring size and uses a static currentColor border', () => {
+  const pending = declarationsFor(stepsCss, '.cinder-steps__pending');
+  const unknown = declarationsFor(stepsCss, '.cinder-steps__unknown');
+  expect(Object.fromEntries(pending)).toEqual({
+    'inline-size': '0.875rem',
+    'block-size': '0.875rem',
+    'box-sizing': 'border-box',
+    border: '1.5px solid currentColor',
+    'border-radius': 'var(--cinder-radius-full)',
+  });
+  expect(Object.fromEntries(unknown)).toEqual({
+    ...Object.fromEntries(pending),
+    border: '1.5px dashed currentColor',
+  });
+  expect(Object.fromEntries(declarationsFor(stepsCss, '.cinder-steps__spinner'))).toEqual({
+    ...Object.fromEntries(pending),
+    border: '2px solid currentColor',
+    'border-inline-end-color': 'transparent',
+    animation: 'cinder-steps-spin var(--cinder-duration-spin) linear infinite',
   });
 });

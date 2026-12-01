@@ -4,6 +4,8 @@ export const REVIEWS_COPY = {
   description: 'Approvals, questions and workflow reviews waiting on you.',
   /** The accessible name of the segments that say which reviews are listed; narrow, they read "Status: Waiting 2". */
   tabsLabel: 'Reviews by state',
+  /** What the segments choose, and the prefix of the narrow form's select: "Status: Waiting 2". */
+  statusLabel: 'Status',
   /** The segments of the list: the words ahead of their counts. */
   tabs: { waiting: 'Waiting', done: 'Done' },
   /** The accessible name of each list. */
@@ -96,6 +98,8 @@ export const REVIEWS_COPY = {
   chooseReview: 'Choose a review from the list.',
   allCaughtUp: 'Nothing waiting on you',
   nothingWaiting: 'When an agent asks for approval or has a question, it shows up here.',
+  /** The quiet recovery link from an empty Waiting list to the already-read Done list. */
+  pastDecisions: 'See past decisions',
   nothingDecided: 'Nothing decided yet',
   nothingDecidedDescription: 'Reviews you approve, deny or answer are listed here.',
   /** The source line under a question: who asked, where, and since when. */

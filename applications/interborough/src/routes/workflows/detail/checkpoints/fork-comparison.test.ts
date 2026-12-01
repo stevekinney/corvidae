@@ -185,6 +185,84 @@ describe('ForkComparison', () => {
     await waitFor(() => expect(getByText('1 step the same as the source')).not.toBeNull());
   });
 
+  test('is the card alone, with no step, until the comparison has been read', async () => {
+    const held = Promise.withResolvers<Page>();
+    const { container } = render(ForkComparisonHarness, {
+      props: { client: client(() => held.promise), workflowId: 'wf-fork' },
+    });
+
+    expect(container.querySelector('[data-section="fork-comparison"]')).not.toBeNull();
+    expect(container.querySelectorAll('[data-compared-step]')).toHaveLength(0);
+    held.resolve(comparisonPage());
+    await waitFor(() => expect(container.querySelector('[data-compared-step="1"]')).not.toBeNull());
+  });
+
+  test('says there is nothing to compare when the fork has run nothing after the fork point', async () => {
+    const { getByRole } = render(ForkComparisonHarness, {
+      props: {
+        client: client(async () => {
+          const page = comparisonPage();
+          return { ...page, steps: page.steps.slice(0, 1) };
+        }),
+        workflowId: 'wf-fork',
+      },
+    });
+
+    await waitFor(() =>
+      expect(getByRole('heading', { name: 'Nothing to compare' })).not.toBeNull(),
+    );
+  });
+
+  test('draws a step of every kind: changed, the same, only in the source and only in the fork', async () => {
+    const { container, getByText } = render(ForkComparisonHarness, {
+      props: {
+        client: client(async () => ({
+          ...comparisonPage(),
+          steps: [
+            ...comparisonPage().steps,
+            { index: 3, shared: false, source: side({ label: 'archive' }) },
+            { index: 4, shared: false, fork: side({ label: 'audit' }) },
+          ],
+        })),
+        workflowId: 'wf-fork',
+      },
+    });
+
+    await waitFor(() => expect(container.querySelector('[data-compared-step="1"]')).not.toBeNull());
+    const kinds = [1, 2, 3, 4].map((index) =>
+      container.querySelector(`[data-compared-step="${String(index)}"]`)?.getAttribute('data-kind'),
+    );
+    expect(kinds).toEqual(['changed', 'unchanged', 'source-only', 'fork-only']);
+    expect(getByText('Select a step')).not.toBeNull();
+  });
+
+  test('offers no Try again for a refusal the server says repeating cannot fix', async () => {
+    const restore = installFetchImplementation(async () =>
+      Response.json({
+        jsonrpc: '2.0',
+        id: 'weft',
+        error: {
+          code: -32022,
+          message: 'Workflow is not a fork, so there is no source to compare it with.',
+          data: { httpStatus: 422, weftCode: 'Unprocessable', retryable: false },
+        },
+      }),
+    );
+    try {
+      const { getByText, queryByRole } = render(ForkComparisonHarness, {
+        props: {
+          client: new HttpClient({ baseUrl: 'https://weft.test/api' }),
+          workflowId: 'wf-fork',
+        },
+      });
+
+      await waitFor(() => expect(getByText('Couldn’t load the comparison')).not.toBeNull());
+      expect(queryByRole('button', { name: 'Try again' })).toBeNull();
+    } finally {
+      restore();
+    }
+  });
+
   test('draws the steps as the same Cinder list as the panel: the open row is marked, the placeholder leads its pane', async () => {
     const { getByRole, container } = render(ForkComparisonHarness, {
       props: { client: client(async () => comparisonPage()), workflowId: 'wf-fork' },

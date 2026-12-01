@@ -1,5 +1,18 @@
 <script lang="ts">
-  import { GroupedList, GroupedListItem, Link } from '@lostgradient/cinder';
+  import {
+    GroupedList,
+    GroupedListItem,
+    Link,
+    Table,
+    TableBody,
+    TableCell,
+    TableHeader,
+    TableHeaderCell,
+    TableRow,
+  } from '@lostgradient/cinder';
+
+  const showTouchTarget = new URLSearchParams(globalThis.location.search).has('touchTarget');
+  const showMoreLabel = new URLSearchParams(globalThis.location.search).has('moreLabel');
 </script>
 
 <!-- Links inside a text block must stay distinguishable without relying on color
@@ -41,7 +54,54 @@
   </GroupedList>
 </div>
 
+{#if showTouchTarget}
+  <div data-testid="standalone-touch-target" class="link-hit-example">
+    <Link href="/reviews" touchTarget>Open Reviews</Link>
+  </div>
+  <div data-testid="standalone-plain" class="link-hit-example">
+    <Link href="/reviews">Open Reviews</Link>
+  </div>
+  <div data-testid="stacked-touch-targets" class="link-hit-example link-hit-stack">
+    <div><Link href="/reviews" touchTarget>Run 01</Link></div>
+    <div><Link href="/health" touchTarget>Run 02</Link></div>
+  </div>
+  <div data-testid="table-touch-target" class="link-hit-example">
+    <Table caption="Workflow runs" fit>
+      <TableHeader>
+        <TableRow>
+          <TableHeaderCell label="Run" sizing="content">Run</TableHeaderCell>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        <TableRow><TableCell>Run 01</TableCell></TableRow>
+        <TableRow>
+          <TableCell truncate><Link href="/reviews" touchTarget>Run 02</Link></TableCell>
+        </TableRow>
+        <TableRow><TableCell>Run 03</TableCell></TableRow>
+      </TableBody>
+    </Table>
+  </div>
+{/if}
+
+{#if showMoreLabel}
+  <div data-testid="more-inline-label">
+    <Link href="/reviews" variant="more">Event <code>12</code> failed</Link>
+  </div>
+  <div data-testid="plain-inline-label">
+    <Link href="/reviews">Event <code>12</code> failed</Link>
+  </div>
+{/if}
+
 <style>
+  .link-hit-example {
+    padding-block: calc(var(--cinder-space-1) * 10);
+  }
+
+  .link-hit-stack {
+    display: grid;
+    grid-auto-rows: calc(var(--cinder-space-1) * 7.5);
+  }
+
   .ul {
     list-style: none;
     padding: 0;

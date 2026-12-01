@@ -570,6 +570,33 @@ The class is intentionally opt-in so consumers can use their own button componen
 
 A paired `tool-result` message does not render a second visible row and does not invoke the snippets separately. Chat folds that result into the corresponding tool-call row's `toolCallPair` and resolves `cinder:artifact` metadata from the folded result into `artifact`. Metadata on the visible message takes precedence. Ordinary rows and unpaired tool-result rows resolve their own artifact metadata, so consumers do not need an external message lookup or a hand-rolled type guard. Artifact identity always comes from the source message id, so duplicate titles and duplicate content remain independent.
 
+## Code highlighting
+
+Chat highlights every code block in a transcript: Markdown fences, tool payloads and approval commands. Pass `codeHighlighter` to choose the highlighter. Build one with Cinder's `shikiHighlighter` over the grammars and themes your application renders, so its bundle carries only those:
+
+```svelte
+<script lang="ts">
+  import { shikiHighlighter } from '@lostgradient/cinder';
+  import { Chat } from '@lostgradient/chat';
+
+  const codeHighlighter = shikiHighlighter({
+    theme: { light: 'github-light', dark: 'github-dark' },
+    languageLoaders: {
+      json: () => import('@shikijs/langs/json'),
+      typescript: () => import('@shikijs/langs/typescript'),
+    },
+    themeLoaders: {
+      'github-light': () => import('@shikijs/themes/github-light'),
+      'github-dark': () => import('@shikijs/themes/github-dark'),
+    },
+  });
+</script>
+
+<Chat id="assistant-chat" {conversation} {codeHighlighter} />
+```
+
+Chat reads `codeHighlighter` when it mounts. A language outside the configured grammars renders as plain text. Without the prop, Chat highlights any language Shiki knows, which makes a bundler emit every Shiki grammar and theme. A build that configures every Chat can leave that out by setting the `explicit-code-highlighter` export condition (`conditions` in `Bun.build`): Chat then never reaches the full registry, and a Chat without `codeHighlighter` draws plain code.
+
 ## Message sources
 
 Pass `sourcesByMessageId` to show the sources behind assistant messages. It maps an existing message id to Cinder `CitationSource` entries, in the order to show them:
@@ -608,6 +635,14 @@ A question that has choices (a choice, a choice with Something else, a yes or no
 - Once answered, the transcript row reads You answered, with Change, as it does for any question. The composer stays mounted while the dock shows, so a draft and its attachments survive.
 
 `questionLabels` (`ChatQuestionDockLabels`) replaces any of the words. Every other kind of question stays in its row. A question also stays in its row while the composer is replaced by a `blocked`, `archived` or `read-only` bar, or by an `error` or `deleted` availability state, because there is no composer to give back.
+
+### Questions the host asks
+
+A host that draws its own question (the one a run parked on, which is not in the conversation) passes `hostQuestions` (each `{ id, dockable }`) and a `hostQuestion` snippet that draws one of them, told `{ docked, replyInChat }`. Chat places every question exactly once: the first `dockable` question the person has not sent back takes the composer's place, behind any question Chat draws itself, and every other question, or all of them while the composer is replaced, is drawn at the end of the transcript. `replyInChat()` gives the composer back and returns a docked question to the transcript; a question that is no longer asked is forgotten, so one asked again docks again. The host keeps its own guarded answer, its Undo window and which kinds may dock.
+
+## Files on a row
+
+`ChatMessageAssets` draws the files a row carries from addresses the host supplies, each `{ url, mediaType, name?, size? }`: an image through Chat's own attachment grid (with its lightbox, and the failed-image footprint that names what did not load and offers Retry), audio and video with Cinder's players, and anything else, SVG included, as a download that names the file and its size, never its media type. `messageAssetKind` says which a media type is, and `labels` (`ChatMessageAssetLabels`) replaces the words. Chat never reads the bytes, so the host owns where they are served from.
 
 ## Run outcomes on the turn
 
@@ -712,7 +747,6 @@ The output is intentionally the base64 source payload for conversationalist's pr
 | `emptyDescription` | `string` | no | — | One sentence under the empty state title, such as what the agent does. Has no effect when a custom `empty` snippet is provided. Default none. |
 | `emptyPrompts` | `string`[] | no | — | List of suggested starter prompt strings shown as clickable buttons in the default empty state. Clicking a prompt submits it immediately as a user message. Has no effect when a custom `empty` snippet is provided. |
 | `emptyTitle` | `string` | no | — | The title of the default empty state, drawn with the first-use `EmptyState` of Cinder. Has no effect when a custom `empty` snippet is provided. Default `No messages yet`. |
-| `hostQuestionDocked` | `boolean` | no | — | Whether Chat currently draws {@link ChatProps.questionDock}. Chat sets this bindable value false whenever the composer is replaced, so the host can retain the inline question and show it exactly once. |
 | `id` | `string` | yes | — | Unique identifier used to scope accessibility attributes across the chat surface. |
 | `jumpThreshold` | `number` | no | — | Distance in pixels scrolled up from the bottom required before the jump-to-latest button appears. Must be greater than `bottomThreshold` to prevent button flickering. Default `200`. |
 | `loadEarlierLabel` | `string` | no | — | Label for the history pagination trigger. Default `"Load earlier messages"`. |
@@ -738,6 +772,7 @@ The output is intentionally the base64 source payload for conversationalist's pr
 | `availability` | `(opaque)` | no | — | Set while the conversation cannot be shown as it is: `{ kind: 'loading' }` draws skeleton turns and a status line that counts the seconds, keeps the editor and has Send wait for the history, and once the read is slow adds Cancel (`onCancel`); `{ kind: 'canceled', onRetry }` offers Retry; `{ kind: 'error', cause, onRetry }` replaces the transcript and the composer with Cinder's `ErrorState`, with Try again and `allConversations`; `{ kind: 'deleted', allConversations }` does the same for a conversation that no longer exists; `{ kind: 'unconfigured', onConnect }` says a model provider is missing, in place of the transcript and the composer while the conversation has no message, and with messages keeps them readable and replaces only the composer, with one blocked row and the primary Connect provider. Left out, the conversation shows as usual. Not expressible in JSON Schema; see the component types for the signature. |
 | `capabilities` | `(opaque)` | no | — | Feature-capability flags. Pass a `ChatCapabilities` object to enable or disable individual Chat features (attachments, search, copy, editing, retry, quote) as a group rather than as six separate boolean props. Not expressible in JSON Schema; see the component types for the signature. |
 | `claimSourcesByMessageId` | `(opaque)` | no | — | Citations for ordered Markdown blocks, keyed by assistant message ID. The blocks must reproduce the message's displayed text exactly. Chat falls back to `sourcesByMessageId` when the mapping is absent or stale. Claim citations are presentation-only. Not expressible in JSON Schema; see the component types for the signature. |
+| `codeHighlighter` | `(opaque)` | no | — | Highlights every code block in the transcript: Markdown fences, tool payloads and approval commands. Build one with Cinder's `shikiHighlighter` over the grammars and themes the application renders, so its bundle carries only those. Read when Chat mounts. Omit it and Chat highlights any language Shiki knows, which bundles every Shiki grammar and theme unless the build sets the `explicit-code-highlighter` condition; then a Chat without this prop draws plain code. Not expressible in JSON Schema; see the component types for the signature. |
 | `composerActions` | `(opaque)` | no | — | Controls rendered in the composer footer, beside Send. Use it for host-owned controls such as a model `Select`. The snippet takes no arguments, stays interactive while a run streams and while a tool approval is pending, and the caller owns the semantics inside it. When omitted, the composer renders as before. Not expressible in JSON Schema; see the component types for the signature. |
 | `composerControls` | `(opaque)` | no | — | Controls at the start of the composer footer, right after the attach button: the host's own selects for the model, effort and permissions. The snippet stays interactive while a run streams; the caller owns the semantics inside it. It is told whether to fold (`folded`): the composer is narrower than `COMPOSER_FOLD_WIDTH`, or the controls with their values in full do not fit beside the meter and Send, so a host can draw one Settings control in place of several selects; the footer never wraps and never cuts a value to a stub. Not expressible in JSON Schema; see the component types for the signature. |
 | `composerFooter` | `(opaque)` | no | — | Content under the composer, after its hint or status line: the host's own next steps for an empty chat, such as example prompts and other agents to start with. The snippet takes no arguments, and the caller owns the semantics inside it. Not expressible in JSON Schema; see the component types for the signature. |
@@ -749,6 +784,8 @@ The output is intentionally the base64 source payload for conversationalist's pr
 | `empty` | `(opaque)` | no | — | A function or snippet prop. Its shape is not captured by the JSON schema; see the component types for the exact signature. |
 | `formatAttachmentError` | `(opaque)` | no | — | The words shown for an attachment in the `error` state (too large, a type not accepted, or a failed upload). Defaults to plain English messages. Not expressible in JSON Schema; see the component types for the signature. |
 | `header` | `(opaque)` | no | — | A function or snippet prop. Its shape is not captured by the JSON schema; see the component types for the exact signature. |
+| `hostQuestion` | `(opaque)` | no | — | Draws one of {@link ChatProps.hostQuestions} where Chat placed it. Not expressible in JSON Schema; see the component types for the signature. |
+| `hostQuestions` | `(opaque)` | no | — | The questions the host asks itself, such as the one a run parked on, in the order they are asked. Chat places each exactly once: a `dockable` one takes the composer's place (behind any question Chat draws itself) while the composer stays present, and every other one, or one while the composer is replaced, drawn in a blocked, unavailable or notice state, is drawn at the end of the transcript. The host draws their content with {@link ChatProps.hostQuestion}. Not expressible in JSON Schema; see the component types for the signature. |
 | `labels` | `(opaque)` | no | — | The composer's attachment and approval-drawer words, any of which the host can replace. Not expressible in JSON Schema; see the component types for the signature. |
 | `lapsedApprovals` | `(opaque)` | no | — | The tool call ids whose approval the host knows no run waits on any more, though their result still asks (the run stopped, or the approval was decided or expired elsewhere and the history has not caught up). Chat treats each as no longer waiting: the composer draws no approval reminder for it and Send does not read Queue. Default none. Not expressible in JSON Schema; see the component types for the signature. |
 | `markdownNode` | `(opaque)` | no | — | Per-node override for fenced code blocks, tables, and Mermaid blocks inside markdown messages. Not expressible in JSON Schema; see the component types for the signature. |
@@ -795,7 +832,6 @@ The output is intentionally the base64 source payload for conversationalist's pr
 | `onSuggestionSelect` | `(opaque)` | no | — | Called when the user selects a suggestion chip. The label string is passed back. The consumer is responsible for submitting it as a new user message. Not expressible in JSON Schema; see the component types for the signature. |
 | `onTypingChange` | `(opaque)` | no | — | Forwarded from the adapter's real-time `onTypingChange` participant snapshot push. Not expressible in JSON Schema; see the component types for the signature. |
 | `onUnreadIndicatorChange` | `(opaque)` | no | — | A function or snippet prop. Its shape is not captured by the JSON schema; see the component types for the exact signature. |
-| `questionDock` | `(opaque)` | no | — | A host-owned question drawn in the composer's place after Chat's own docked questions. Bind {@link ChatProps.hostQuestionDocked} to keep its transcript row visible until this dock is actually available. Not expressible in JSON Schema; see the component types for the signature. |
 | `questionLabels` | `(opaque)` | no | — | The words of the docked question, any of which the host can replace. Not expressible in JSON Schema; see the component types for the signature. |
 | `readReceipts` | `(opaque)` | no | — | Per-message read receipt state. Out-of-band UI state — NOT stored on `Message`. Pass a `Map` keyed by message id with a {@link ReadReceipt} value; the component renders a receipt badge on USER messages only. While defined, including as an empty `Map`, this prop determines the visible receipts instead of adapter-derived state. Adapter events still call `onReadReceipt`, and their derived state may continue accumulating and become visible if this prop later becomes `undefined`. Omit the prop or pass `undefined` to show adapter-derived state. Default `undefined` (no receipts shown until adapter state is available). Not expressible in JSON Schema; see the component types for the signature. |
 | `row` | `(opaque)` | no | — | Full-row override. Renders an entire message row; receives the shared row context and a `renderDefault` snippet for the built-in row (inversion of control), so a consumer can wrap or fully replace specific rows. Paired tool results are folded into the visible tool-call row's `toolCallPair`, with validated `cinder:artifact` metadata available as `artifact`. With this set, each tool call keeps its own row so the override sees it, and the host groups them if it wants to; without it, contiguous tool calls draw as one group. Not expressible in JSON Schema; see the component types for the signature. |

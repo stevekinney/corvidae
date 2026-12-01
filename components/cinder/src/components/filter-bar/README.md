@@ -15,7 +15,7 @@ The bar has four kinds of facet, and each is a single control in the row, except
 
 ## Layouts
 
-The layout is chosen in script, because the controls that disappear move into a menu.
+The layout is chosen in script, because the controls that disappear move into a menu. The server has no viewport and measures nothing, so its markup is the wide form, wrapped so the bar never overflows at any width, until the client measures the row: the root carries `data-cinder-measured` from that point and never in server markup.
 
 | Layout | When | What it draws |
 | --- | --- | --- |
@@ -24,7 +24,7 @@ The layout is chosen in script, because the controls that disappear move into a 
 | `medium` | Viewport 640px to 1023px | The segments folded into a "Status: All 19" select and the search as an icon button that opens a popover. The facet chips stay in the row while they fit. When the row cannot hold them, the unapplied choice and toggle chips (not `menuOnly` ones) move one at a time into a Filter menu behind an icon button, first in `foldOrder` order (list the least used first) and then from the end of the facet list. A chip with an applied filter never moves, and the bar folds to `narrow` only after every unapplied chip has moved. |
 | `narrow` | Viewport under 640px | Only the Status select and a Filter button. The Filter menu lists every facet and Search, and a row opens its options in place. |
 
-The bar also measures its own row, so a wide viewport beside a wide sidebar steps down instead of overflowing: it takes the narrower of what the viewport asks for and the widest form whose drawn controls fit, with the search field at no less than its 11rem basis. The fit is read from the rendered row (the far edge of its last control against its width, never its `scrollWidth`, which also counts a hit area drawn past a control's box), never estimated from the length of the labels, and it is decided after the DOM updates and before the browser paints, so a form that does not fit is never seen. A form it has not drawn with the current labels, counts and chips is drawn once to be measured, except while focus or an open popup is inside the bar, so a count that changes under an open Status select does not remount it; the bar measures again when focus leaves. On the server, and wherever the row has no layout to measure, the viewport alone decides. Pass `layout` to force one. A bar with no segments, chips or toggles (selects and a search field alone) has nothing to fold, so it keeps one form and stacks its controls in one column inside a narrow container, as a list pane's filters do.
+The bar also measures its own row, so a wide viewport beside a wide sidebar steps down instead of overflowing: it takes the narrower of what the viewport asks for and the widest form whose drawn controls fit, with the search field at no less than its 11rem basis. The fit is read from the rendered row (the far edge of its last control against its width, never its `scrollWidth`, which also counts a hit area drawn past a control's box), never estimated from the length of the labels, and it is decided after the DOM updates and before the browser paints, so a form that does not fit is never seen. A form it has not drawn with the current labels, counts and chips is drawn once to be measured, except while focus or an open popup is inside the bar, so a count that changes under an open Status select does not remount it; the bar measures again when focus leaves. Wherever the row has no layout to measure (a hidden bar, or a DOM with no layout), the viewport alone decides. On the server there is no viewport either, so it draws the wide controls, wrapped (the controls wrap onto further lines, and the search field takes its own line when the row is full instead of shrinking to nothing, and status options wrap inside their group when they cannot fit on one line), until the client measures and `data-cinder-measured` marks that point; a bar drawn that way is replaced by the measured form on hydration. Pass `layout` to force one. A bar with no segments, chips or toggles (selects and a search field alone) has nothing to fold, so it keeps one form and stacks its controls in one column inside a narrow container, as a list pane's filters do.
 
 An applied choice chip is drawn after the chips still waiting for a value, whatever order the facets are listed in, in the DOM as well as on screen. The facets are one keyed list, so a chip that gains a value moves without remounting and its popover stays open. An applied filter that no facet draws (a window a link put in the address) still gets a removable chip, and in the narrow form a row in the Filter menu.
 
@@ -75,6 +75,7 @@ An applied choice chip is drawn after the chips still waiting for a value, whate
 <FilterBar
   aria-label="Run filters"
   {segments}
+  segmentsLabel="Status"
   {segmentValue}
   {facets}
   {appliedFilters}
@@ -89,6 +90,20 @@ An applied choice chip is drawn after the chips still waiting for a value, whate
 ```
 
 Segment values must not be empty, and a segment's `count` is part of its accessible name ("Waiting on you, 2"). Zero is shown ("Running 0"); `'pending'` draws a dash.
+
+### Naming the segments
+
+A bar that draws segments names them with `segmentsLabel`, which is required whenever `segments` is passed (an empty array included) and has no default. The label is the radio group's accessible name and the prefix of the collapsed select ("Show: All 19"). Pass `"Status"` when the segments are run or record states, and a label that says what they choose otherwise. A bar with no segments takes no label. The types make the two props a pair, so a value typed `readonly FilterSegment[] | undefined` has to be narrowed, or both props passed conditionally, and an untyped caller that passes segments without a name gets `FilterBar requires a non-empty segmentsLabel when segments are passed.`
+
+### Applied filters first
+
+By default (`appliedPlacement="trailing"`, design row 53i) the chips still waiting for a value come first and an applied choice chip follows them, so a facet's place does not depend on whether it has a value. Pass `appliedPlacement="leading"` for a row that reads in the order the query was built. The row's children are then, in this order, in the DOM and not by CSS `order`:
+
+- every applied filter that is drawn as a chip (an applied choice chip, an applied toggle chip, an applied filter no facet draws, an applied `menuOnly` facet), in `appliedFilters` order, so a filter that is newly applied lands where `appliedFilters` puts it;
+- the add chips still waiting for a value (choice and toggle), in `facets` order;
+- the select and custom facets, in `facets` order. A select or custom facet keeps its value on its own control, so it is not an applied chip. List a custom "Add filter" control last in `facets` to keep it last in the row.
+
+The root carries `data-cinder-applied-placement="leading"` in that case. The Filter menu button keeps its place, folding is unchanged (an applied chip never folds), and a chip that gains a value moves to its place without remounting, so its open popover stays with it.
 
 ### Search position
 
@@ -133,6 +148,7 @@ Use `type: 'custom'` with a `control` snippet for any facet that cannot be expre
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
+| `appliedPlacement` | `"trailing"` \| `"leading"` | no | — | Where the applied filters are drawn in the row. `trailing` (the default) is design row 53i of the agreed canvas: the chips still waiting for a value come first, then each applied choice chip, so a facet's place does not depend on whether it has a value. `leading` reads in the order a person built the query: every applied filter drawn as a chip (an applied choice or toggle chip, an applied filter no facet draws, an applied `menuOnly` facet) first, in the order of `appliedFilters`; then the add chips still waiting for a value (choice and toggle), in `facets` order; then the select and custom facets, in `facets` order. A select or custom facet keeps its value on its own control, so it is not an applied chip. The Filter menu button keeps its place and the menu keeps its existing order. Carried on the root as `data-cinder-applied-placement` only when `leading`. |
 | `aria-label` | `string` | no | — | Defines a string value that labels the current element. |
 | `class` | `string` | no | — | Additional CSS classes applied to the root element. |
 | `disabled` | `boolean` | no | — | When true, all filter controls and chips are disabled. |
@@ -143,7 +159,7 @@ Use `type: 'custom'` with a `control` snippet for any facet that cannot be expre
 | `searchPosition` | `"start"` \| `"end"` | no | — | Which end of the row the search field sits at. A bar with segments or chips puts it at the `end`; a bar of selects alone puts it at the `start`. |
 | `searchQuery` | `string` | no | — | Current text search query. When provided, the search field is controlled. |
 | `searchVisible` | `boolean` | no | — | Whether to render the search field. Defaults to `true`. |
-| `segmentsLabel` | `string` | no | — | Accessible name of the segments and the prefix before the value in the collapsed select. Defaults to `Status`. |
+| `segmentsLabel` | `string` | no | — | Accessible name of the segments and the prefix before the value in the collapsed select. Required whenever `segments` is passed; it has no default. |
 | `segmentValue` | `string` | no | — | The chosen segment's value. Defaults to the first segment. |
 | `appliedFilters` | `(opaque)` | no | — | The facets that have a value. A select facet reads its value here, a choice facet draws a tinted chip for its entry, and a toggle facet is on while it has an entry. Controlled by the consumer; each entry is a key/value/label triple. Not expressible in JSON Schema; see the component types for the signature. |
 | `facets` | `(opaque)` | no | — | Facet definitions rendered as filter controls. Each entry is a select, a choice, a toggle or a custom snippet-driven facet. Not expressible in JSON Schema; see the component types for the signature. |
@@ -152,7 +168,7 @@ Use `type: 'custom'` with a `control` snippet for any facet that cannot be expre
 | `onFilterRemove` | `(opaque)` | no | — | Fires when an applied filter chip is removed. Not expressible in JSON Schema; see the component types for the signature. |
 | `onSearchChange` | `(opaque)` | no | — | Fires when the search query changes. Not expressible in JSON Schema; see the component types for the signature. |
 | `onSegmentChange` | `(opaque)` | no | — | Fires when a segment is chosen. Not expressible in JSON Schema; see the component types for the signature. |
-| `segments` | `(opaque)` | no | — | Status segments drawn first in the row ("All 19", "Waiting on you 2"). The first is the default. Below the wide layout they collapse to one select reading "Status: All 19". Not expressible in JSON Schema; see the component types for the signature. |
+| `segments` | `(opaque)` | no | — | Segments drawn first in the row ("All 19", "Waiting on you 2"). The first is the default. Below the wide layout they collapse to one select reading "Show: All 19", the prefix being `segmentsLabel`. Not expressible in JSON Schema; see the component types for the signature. |
 
 <!-- generated:props:end -->
 

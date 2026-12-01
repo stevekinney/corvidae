@@ -3,11 +3,12 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
+import { expectedScreenshotImages } from '../src/capture-inventory.ts';
 import { containerCommand } from './docker-baseline-runner.ts';
+import { type RendererRun } from './fixture-renderer.ts';
 import { passed, playwrightReport } from './playwright-report.test-support.ts';
 import { runVisualRender } from './render-fixtures-ci.ts';
 import type { ShardRecord } from './shard-merge.ts';
-import type { UpdateRun } from './update-snapshots-docker.ts';
 
 const SHA = 'a'.repeat(40);
 const LOAD = { oneMinuteLoad: 1, logicalCpus: 4 };
@@ -34,17 +35,13 @@ function write(root: string, path: string, contents: string): void {
   writeFileSync(destination, contents);
 }
 
-function harness(exitCode = 0, componentScope: UpdateRun['componentScope'] = 'all') {
+function harness(exitCode = 0, componentScope: RendererRun['componentScope'] = 'all') {
   const runDirectory = temporaryDirectory();
-  const run: UpdateRun = {
+  const run: RendererRun = {
     exitCode,
     sha: SHA,
     runDirectory,
-    acceptBehaviouralFailures: false,
-    applyBelowThreshold: false,
-    forwarded: [],
     componentScope,
-    results: undefined,
     hostLoad: HOST_LOAD,
   };
   const startRun = mock(async () => run);
@@ -86,7 +83,7 @@ describe('render', () => {
     write(runDirectory, 'out/fixture-rasterization.txt', '--disable-skia-runtime-opts');
     const output = join(temporaryDirectory(), 'shard');
     expect(await command('render', '--shard=2/6', '--out', output, '--components', 'all')).toBe(0);
-    expect(startRun).toHaveBeenCalledWith('capture', ['--shard=2/6'], undefined, '');
+    expect(startRun).toHaveBeenCalledWith(['--shard=2/6'], undefined, '');
     expect(readFileSync(join(output, 'capture/chip/dark.png'), 'utf8')).toBe('image bytes');
     expect(readFileSync(join(output, 'results.json'), 'utf8')).toBe(REPORT);
     expect(existsSync(join(output, 'manifest.json'))).toBe(false);
@@ -118,7 +115,7 @@ describe('render', () => {
         source,
       ),
     ).toBe(0);
-    expect(startRun).toHaveBeenCalledWith('capture', ['--shard=1/6'], source, '');
+    expect(startRun).toHaveBeenCalledWith(['--shard=1/6'], source, '');
   });
 
   it.each([[], ['--components', ''], ['--components', 'all,chip'], ['--components', 'chip/*']])(
@@ -141,17 +138,21 @@ describe('render', () => {
 
   it('keeps named capture and the historical helper overlay in the same archived command', () => {
     const outputDirectory = temporaryDirectory();
-    const command = containerCommand('capture', ['--shard=6/6'], {
+    const command = containerCommand(['--shard=6/6'], {
       componentScope: 'chip',
       historicalCapture: true,
       outputDirectory,
     });
+    expect(command).toContain("--test-list > '/out/component-screenshots.txt'");
+    expect(command.indexOf("--test-list > '/out/component-screenshots.txt'")).toBeLessThan(
+      command.indexOf('CINDER_VISUAL_DIFF=capture'),
+    );
     expect(command).toContain('docker-authenticity.ts');
     expect(command).toContain('cp /out/historical-capture-helper.ts');
     expect(command).toContain(
       "'--shard=6/6' '--test-list' '/out/component-screenshots.txt' '--pass-with-no-tests'",
     );
-    expect(containerCommand('capture', ['--shard=6/6'])).not.toContain("'--pass-with-no-tests'");
+    expect(containerCommand(['--shard=6/6'])).not.toContain("'--pass-with-no-tests'");
     expect(command).toContain('> /out/expected-images.txt');
     expect(readFileSync(join(outputDirectory, 'component-screenshots.txt'), 'utf8')).toBe(
       'components-sweep.playwright.ts',
@@ -177,12 +178,7 @@ describe('render', () => {
           'chip,button',
         ),
       ).toBe(0);
-      expect(startRun).toHaveBeenCalledWith(
-        'capture',
-        [`--shard=${shard}/6`],
-        source,
-        'button,chip',
-      );
+      expect(startRun).toHaveBeenCalledWith([`--shard=${shard}/6`], source, 'button,chip');
       expect(JSON.parse(readFileSync(join(output, 'shard.json'), 'utf8'))).toMatchObject({
         shard,
         total: 6,
@@ -246,6 +242,49 @@ function writeShard(root: string, index: number, fixture: ShardFixture): void {
 }
 
 describe('merge', () => {
+  it('requires every declared screenshot even when all shard tests passed', async () => {
+    const input = temporaryDirectory();
+    const output = join(temporaryDirectory(), 'merged');
+    const images = expectedScreenshotImages(
+      [
+        {
+          name: 'Table',
+          slug: 'table',
+          route: '/table',
+          fixtures: [
+            {
+              name: 'default',
+              mode: 'direct',
+              fixtureContentHash: 'fixture-source',
+              category: 'visual-contract',
+            },
+          ],
+        },
+      ],
+      'table',
+    );
+    const missing = images[0]!;
+    const receipt = {
+      path: null,
+      manifest: `${images.join('\n')}\n`,
+      requestedScope: 'table',
+      componentScope: 'table',
+    };
+    writeShard(input, 1, receipt);
+    writeShard(input, 2, receipt);
+    for (const [index, image] of images.slice(1).entries()) {
+      write(input, `artifact-${(index % 2) + 1}/capture/${image}`, 'rendered image');
+    }
+    const { command, stderr } = harness();
+    const merge = ['merge', '--in', input, '--out', output, '--components', 'table', '--sha', SHA];
+    expect(await command(...merge)).toBe(1);
+    expect(stderr).toHaveBeenCalledWith(expect.stringContaining(`Missing: ${missing}`));
+    expect(existsSync(output)).toBe(false);
+
+    write(input, `artifact-2/capture/${missing}`, 'rendered image');
+    expect(await command(...merge)).toBe(0);
+  });
+
   it.each([
     { name: 'no shards', fixtures: [], reason: 'No shard artifact' },
     { name: 'a missing shard', fixtures: [{}], reason: 'shard 2 of 2 is missing' },

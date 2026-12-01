@@ -491,6 +491,10 @@
     border-bottom: var(--cinder-border-width) solid var(--cinder-border-muted);
   }
 
+  .cinder-table:not([data-cinder-stack-card]) .cinder-table__cell[data-cinder-weight='regular'] {
+    font-weight: var(--cinder-font-normal);
+  }
+
   /* The frame draws the bottom edge, so the last row adds none of its own. */
   .cinder-table__body .cinder-table__row:last-child > .cinder-table__cell {
     border-bottom: 0;
@@ -749,7 +753,7 @@
   /* The row itself carries the tint in the table; a card draws it on the row's `::after` instead. */
   .cinder-table .cinder-table__row:is([data-cinder-open], [data-cinder-current]),
   .cinder-table .cinder-table__row:is([data-cinder-open], [data-cinder-current]):hover {
-    background: color-mix(in oklch, var(--cinder-accent-solid), transparent 92%);
+    background: color-mix(in oklch, var(--cinder-accent-solid), transparent 82%);
   }
 
   @media (forced-colors: active) {
@@ -2222,7 +2226,7 @@
       )
       .cinder-table__body
       .cinder-table__row:is([data-cinder-open], [data-cinder-current])::after {
-      background: color-mix(in oklch, var(--cinder-accent-solid), transparent 92%);
+      background: color-mix(in oklch, var(--cinder-accent-solid), transparent 82%);
     }
     .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
         [data-cinder-stack-form='card'],
@@ -3752,7 +3756,7 @@
       )
       .cinder-table__body
       .cinder-table__row:is([data-cinder-open], [data-cinder-current])::after {
-      background: color-mix(in oklch, var(--cinder-accent-solid), transparent 92%);
+      background: color-mix(in oklch, var(--cinder-accent-solid), transparent 82%);
     }
     .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
         [data-cinder-stack-form='card'],

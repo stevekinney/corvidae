@@ -28,6 +28,7 @@
   import { ArrowLeft } from '@lucide/svelte';
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
 
+  import { AGENT_RESTORE_COPY } from '../../app/copy/agent-restore.ts';
   import { AGENT_PAGE_COPY } from '../../app/copy/agents.ts';
   import { RETRY_LABEL } from '../../app/copy/views.ts';
   import {
@@ -100,6 +101,7 @@
 
   /** Opens the question a restore of `revision` asks first (row 38z). */
   function askRestore(revision: number): void {
+    problem = null;
     restoring = revision;
     restoreOpen = true;
   }
@@ -121,17 +123,18 @@
       void queryClient.invalidateQueries({ queryKey: queryKeys.agents.revisions(id) });
       void queryClient.invalidateQueries({ queryKey: queryKeys.agents.list() });
     },
-    onError: (error) => {
-      restoreOpen = false;
+    onError: async (error) => {
       const fault = agentFaultOf(error);
-      if (fault.kind === 'stale') problem = copy.restoreStale;
-      else
+      if (fault.kind === 'stale') {
+        problem = AGENT_RESTORE_COPY.stale;
+        await queryClient.invalidateQueries({ queryKey: queryKeys.agents.versions(id) });
+        await queryClient.invalidateQueries({ queryKey: queryKeys.agents.overrides(id) });
+        await queryClient.invalidateQueries({ queryKey: queryKeys.agents.definition(id) });
+      } else if (fault.kind === 'rejected' && newest !== undefined) {
+        problem = `${AGENT_RESTORE_COPY.unchanged(newest)} ${fault.message}`;
+      } else {
         problem =
           fault.kind === 'rejected' || fault.kind === 'other' ? fault.message : copy.restoreFailed;
-      if (fault.kind === 'stale') {
-        void queryClient.invalidateQueries({ queryKey: queryKeys.agents.versions(id) });
-        void queryClient.invalidateQueries({ queryKey: queryKeys.agents.overrides(id) });
-        void queryClient.invalidateQueries({ queryKey: queryKeys.agents.definition(id) });
       }
     },
   }));
@@ -187,12 +190,6 @@
 </script>
 
 <section class="ib-agent-section" aria-label={copy.heading} data-testid="agent-versions">
-  {#if problem !== null}
-    <Alert variant="danger" dismissible onDismiss={() => (problem = null)}>
-      <p>{problem}</p>
-    </Alert>
-  {/if}
-
   {#if shown !== undefined}
     <!-- One version, read-only (rows 39t, 39u). -->
     <article class="ib-agent-version-view" data-testid="agent-version-view">
@@ -355,6 +352,8 @@
     bind:open={restoreOpen}
     title={copy.restoreDialog.title(restoring)}
     description={restoreDescription}
+    errorTitle={AGENT_RESTORE_COPY.title}
+    error={problem ?? undefined}
     confirmLabel={copy.restoreDialog.confirm(restoring)}
     busy={restore.isPending}
     closeOnConfirm={false}

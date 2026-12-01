@@ -1,6 +1,8 @@
 /**
- * Every view in every state it can be in, at the two widths the application is built for, with
- * `@axe-core/playwright` run on each. The page is the real application against the real host; only
+ * Every view in every state it can be in, with `@axe-core/playwright` run on each, at 1280 pixels
+ * and measured for sideways scrolling at 375 (both widths open on their own while a design review
+ * captures). What each state says, and how its page is built, is walked in-process by
+ * `src/app/view-states-walk.test.ts` from the same table (`src/app/view-states.test-support.ts`). The page is the real application against the real host; only
  * the one request a view's probe makes is answered by the test, the way the server would answer it:
  * slowly for loading, with nothing in it for empty, with a 500 for an error, with a 403 for
  * forbidden. A view in its ready state meets the real engine and its seeded fixtures.
@@ -15,26 +17,28 @@
 import type { Page, Route } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { AGENT_EDITOR_COPY, AGENTS_COPY } from '../../src/app/copy/agents.ts';
+import { designReviewCaptureDirectory } from '../../scripts/environment-configuration.ts';
+import { AGENT_EDITOR_COPY } from '../../src/app/copy/agents.ts';
 import { CAPABILITIES_COPY } from '../../src/app/copy/capabilities.ts';
 import { GOALS_COPY } from '../../src/app/copy/goals.ts';
 import { MODELS_COPY } from '../../src/app/copy/models.ts';
-import { SETTINGS_COPY } from '../../src/app/copy/settings.ts';
 import { PALETTE_COPY } from '../../src/app/copy/shell.ts';
-import { TASK_COPY } from '../../src/app/copy/tasks.ts';
 import { VIEW_COPY } from '../../src/app/copy/view-pages.ts';
 import { NOT_FOUND_ROUTE_COPY, RETRY_LABEL } from '../../src/app/copy/views.ts';
 import { WORKFLOW_COPY } from '../../src/app/copy/workflows.ts';
-import { VIEW_NAMES, VIEWS, type ViewName, type ViewStateName } from '../../src/app/views.ts';
+import {
+  jsonRpcBody,
+  VIEW_STATE_PATHS,
+  viewStateProbe,
+  viewStatesOf,
+  type ViewStateOutcome,
+} from '../../src/app/view-states.test-support.ts';
+import { VIEW_NAMES, type ViewName } from '../../src/app/views.ts';
 import {
   RECORDED_GOAL_REFUSAL,
   RECORDED_GOAL_REFUSAL_FIELD_MESSAGE,
 } from '../../src/lib/recorded-goal-refusal.test-support.ts';
-import {
-  HEALTH_ATTENTION_COPY,
-  HEALTH_COUNTS_COPY,
-  HEALTH_TITLE,
-} from '../../src/routes/health/health-copy.ts';
+import { HEALTH_ATTENTION_COPY, HEALTH_COUNTS_COPY } from '../../src/routes/health/health-copy.ts';
 import { HOOKS_COPY } from '../../src/routes/hooks/hook-copy.ts';
 import { newThreadId, runToEnd } from './chat-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
@@ -69,9 +73,13 @@ import {
 import { bureauCall, expectEngineMissesForRuns, taskOfSession } from './task-support.ts';
 import { TEXT_ECHO_AGENT_NAME } from './text-echo-agent.ts';
 
-// 1920 is not listed: every 1280 capture is repeated there (`design-review-capture.ts`).
-const WIDTHS = [375, 1280] as const;
-
+/** While a design review captures, every state is opened at both widths the application is built for (1920 repeats each 1280 capture, `design-review-capture.ts`). Otherwise each state is opened once, at 1280: its words and structure are walked in-process (`src/app/view-states-walk.test.ts`), and a phone's overflow is measured in place (`PHONE_WIDTH`). */
+const CAPTURING = designReviewCaptureDirectory() !== undefined;
+const WIDTHS: readonly number[] = CAPTURING ? [375, 1280] : [1280];
+/** The not-found page is opened at both widths, captured or not. */
+const NOT_FOUND_WIDTHS = [375, 1280] as const;
+/** The phone width every state is measured at for sideways scrolling (COR-1647). */
+const PHONE_WIDTH = 375;
 const BOUNDED_LISTS: readonly ViewName[] = ['agents', 'goals', 'runs', 'schedules', 'workflows'];
 
 async function expectListMeasure(page: Page): Promise<void> {
@@ -102,152 +110,7 @@ test.afterAll(async ({ playwright }) => {
   }
 });
 
-const PATHS: Readonly<Record<ViewName, string>> = {
-  home: '/',
-  chat: '/chats',
-  agents: '/agents',
-  'agent-editor': '/agents/new',
-  capabilities: '/capabilities',
-  workflows: '/workflows',
-  runs: '/runs',
-  checks: '/checks',
-  schedules: '/schedules',
-  reviews: '/reviews',
-  workers: '/health/workers',
-  storage: '/health/storage',
-  audit: '/health/audit',
-  settings: '/settings',
-  goals: '/goals',
-  hooks: '/hooks',
-  health: '/health',
-  // The main host serves no plugin page: its states are `plugin-page.spec.ts`'s, on the host that does.
-  'plugin-page': '/plugins/nobody/overview',
-};
-
-/** The states this spec drives from the view's own path: a view is not found only at an item's address, which `21-chat.spec.ts` covers. */
-type Outcome = Exclude<ViewStateName, 'not-found'> | 'ready';
-
-/** How a view's probe is recognised on the wire, and what an empty answer looks like. */
-type ProbeRoute = {
-  /** The URL the probe asks, as Chromium reports it when the test answers it with an error status. */
-  readonly url: RegExp;
-  readonly matches: (url: URL, body: string) => boolean;
-  readonly empty: unknown;
-  /** A view that asks more than one question answers each by what the request asked. */
-  readonly emptyFor?: (body: string) => unknown;
-};
-
-function jsonRpcProbe(method: string): ProbeRoute {
-  return {
-    url: /\/jsonrpc/,
-    matches: (url, body) => url.pathname.endsWith('/jsonrpc') && body.includes(`"${method}"`),
-    empty: { items: [] },
-  };
-}
-
-/** A Bureau operation's request is a JSON-RPC call to `/jsonrpc`, answered with `empty` when the view is empty. */
-function bureauProbe(method: string, empty: unknown): ProbeRoute {
-  return {
-    url: /\/jsonrpc/,
-    matches: (url, body) => url.pathname.endsWith('/jsonrpc') && body.includes(`"${method}"`),
-    empty,
-  };
-}
-
-/**
- * Every view that has a probe, at the path this spec opens it: Health reads its bands apart and has
- * none, Home reads what other views read, each card on its own, so it has none either, and the
- * chat list words its own loading, first use and failure inside its pane, so `/chats` has none
- * (`chat-list.spec.ts`). A new chat has one, which `chat/new` states cover.
- */
-type ProbedView = Exclude<ViewName, 'health' | 'home' | 'chat' | 'plugin-page'>;
-
-const PROBES: Readonly<Record<ProbedView, ProbeRoute>> = {
-  agents: bureauProbe('bureau.agents.list', { agents: [] }),
-  audit: bureauProbe('bureau.audit.query', { records: [], nextCursor: null }),
-  goals: bureauProbe('bureau.goals.list', { goals: [], nextOffset: null }),
-  // The Checks page owns its states (`VIEWS.checks.ownsStates`), so only the frame's refusal is
-  // driven from here; `checks-states.spec.ts` drives the page's own.
-  checks: bureauProbe('bureau.checks.list', { checks: [], nextCursor: null }),
-  hooks: bureauProbe('bureau.hooks.list', { hooks: [] }),
-  // Never empty (`VIEWS.settings.canBeEmpty`), so the answer is never served as an empty one.
-  settings: bureauProbe('bureau.settings.get', {
-    values: {},
-    effective: {},
-    running: {},
-    revision: 0,
-    persisted: true,
-    keys: {},
-  }),
-  'agent-editor': jsonRpcProbe('bureau.agents.catalog'),
-  // Never empty (`VIEWS.capabilities.canBeEmpty`): each tab says its own nothing.
-  capabilities: bureauProbe('bureau.agents.catalog', { models: [], tools: [] }),
-  // The list joins the engine's definitions with the Bureau's files, so it asks both, and it is
-  // empty only when neither lists anything.
-  workflows: {
-    url: /\/(bureau\/)?jsonrpc/,
-    matches: (url, body) =>
-      (url.pathname.endsWith('/jsonrpc') && body.includes('"weft.workflows.definitions.list"')) ||
-      (url.pathname.endsWith('/jsonrpc') && body.includes('"bureau.workflows.list"')),
-    empty: { definitions: [] },
-    emptyFor: (body) =>
-      body.includes('"bureau.workflows.list"')
-        ? { workflows: [], nextOffset: null }
-        : { definitions: [] },
-  },
-  // The runs are the Bureau's: the view asks it for one task and one goal, and is empty only when
-  // it has neither. The list asks for a hundred of each, and draws its own states under its own
-  // header (`ownsStatesOnPatterns`), so it must be answered the way the probe is: an empty probe
-  // with a list of rows beneath it would not be the first-use state, and a failed probe over a list
-  // that loaded would not be the error.
-  runs: {
-    url: /\/jsonrpc/,
-    matches: (url, body) =>
-      url.pathname.endsWith('/jsonrpc') && /"bureau\.(tasks|goals)\.list"/.test(body),
-    empty: { tasks: [], nextPageToken: null },
-    emptyFor: (body) =>
-      body.includes('"bureau.tasks.list"')
-        ? { tasks: [], nextPageToken: null }
-        : { goals: [], nextOffset: null },
-  },
-  schedules: bureauProbe('weft.schedules.list', { items: [], total: 0 }),
-  reviews: bureauProbe('bureau.reviews.list', { reviews: [] }),
-  workers: jsonRpcProbe('weft.workers.list'),
-  storage: jsonRpcProbe('weft.storage.capabilities'),
-};
-
-/**
- * What the page says under its own header for a view that owns its states on its list's address
- * (`ownsStatesOnPatterns`): the words of its failed and first-use states, which are not the frame's.
- */
-const OWN_STATE_TITLES: Readonly<
-  Partial<Record<ViewName, { readonly error: string; readonly empty: string }>>
-> = {
-  agents: { error: VIEW_COPY.agents.error.title, empty: AGENTS_COPY.empty.title },
-  runs: { error: TASK_COPY.list.loadFailed.title, empty: TASK_COPY.empty.title },
-};
-
-/**
- * The page heading the frame keeps above a view's loading and failed states, or `undefined` when the
- * state's own title is the page's heading: the view's `header` or `headerByPattern` for its path, and
- * Health's heading over a Health tab's failure, which the frame draws inside Health's tabs.
- */
-function frameHeaderOf(view: ViewName, outcome: Outcome): string | undefined {
-  if (outcome === 'error' && (view === 'storage' || view === 'health')) return HEALTH_TITLE;
-  const copy = VIEW_COPY[view];
-  return copy.headerByPattern?.[PATHS[view]] ?? copy.header;
-}
-
-/** Whether the page at the view's path draws this state itself (`pageOwnsLoadingOn`, `pageOwnsFailureOn`). */
-function pageOwnsStateOnRoute(view: ViewName, outcome: Outcome): boolean {
-  const patterns =
-    outcome === 'loading'
-      ? VIEWS[view].pageOwnsLoadingOn
-      : outcome === 'error'
-        ? VIEWS[view].pageOwnsFailureOn
-        : undefined;
-  return patterns?.includes(PATHS[view]) === true;
-}
+const PATHS = VIEW_STATE_PATHS;
 
 /** A principal that holds `scopes` and nothing else, as the page and the engine's `principal` operation both report it. */
 async function holdOnlyScopes(page: Page, scopes: readonly string[]): Promise<void> {
@@ -267,22 +130,12 @@ async function holdOnlyScopes(page: Page, scopes: readonly string[]): Promise<vo
   });
 }
 
-/** The probe a view asks, which Health does not have. */
-function probeOf(view: ViewName): ProbeRoute {
-  const probe =
-    view === 'health' || view === 'home' || view === 'chat' || view === 'plugin-page'
-      ? undefined
-      : PROBES[view];
-  if (probe === undefined) throw new Error(`${view} has no probe to answer`);
-  return probe;
-}
-
 /** Answer the view's probe as the server would for `outcome`; every other request goes through. */
 async function drive(
   page: Page,
   pageErrors: PageErrorLog,
   view: ViewName,
-  outcome: Outcome,
+  outcome: ViewStateOutcome,
 ): Promise<void> {
   if (outcome === 'ready') return;
   // Health asks no probe: it is locked when the principal holds neither scope it opens for.
@@ -290,7 +143,7 @@ async function drive(
     await holdOnlyScopes(page, ['reviews:read']);
     return;
   }
-  const probe = probeOf(view);
+  const probe = viewStateProbe(view);
   if (outcome === 'error' || outcome === 'forbidden') {
     // The test answers every request for the probe's operation with an error status, and Chromium
     // logs each such response. How many there are is not the probe's to say: the shell reads some
@@ -334,42 +187,8 @@ async function drive(
   });
 }
 
-/** A JSON-RPC probe wants an envelope around its result; a REST or health probe wants the body. */
-function jsonRpcBody(post: string | null, result: unknown): unknown {
-  if (post === null) return result;
-  const parsed: unknown = JSON.parse(post);
-  const id = typeof parsed === 'object' && parsed !== null ? Reflect.get(parsed, 'id') : null;
-  return { jsonrpc: '2.0', id, result };
-}
-
-function statesOf(view: ViewName): Outcome[] {
-  // Health has no probe, so it is never loading, empty or failing as a view; it is ready, or locked
-  // when the principal lacks both scopes. Its bands' own states are covered below.
-  if (view === 'health') return ['forbidden', 'ready'];
-  // Home has no probe either: each of its cards reads on its own, so the view is only ever ready.
-  // The chat list is the same: its states are the list's own, drawn in its pane (`chat-list.spec.ts`).
-  if (view === 'home' || view === 'chat') return ['ready'];
-  // A plugin's page needs a host that serves one, which the main host does not: `plugin-page.spec.ts`
-  // drives its ready, loading, failed, not-found and disabled states on the host that does.
-  if (view === 'plugin-page') return [];
-  // A view that owns its states keeps its header in each, so its page says them and not the frame:
-  // its own specification drives them (`schedules-states.spec.ts`). The frame still refuses it.
-  if (VIEWS[view].ownsStates === true) return ['forbidden', 'ready'];
-  // The Goals list owns its states on its own address (`ownsStatesOnPatterns`), which this spec
-  // visits, so its page says them under its header and not the frame: `goal-list.test.ts` drives them.
-  if (view === 'goals') return ['forbidden', 'ready'];
-  // The reviews probe swallows a Bureau failure such as a 5xx, and the page shows it in a banner
-  // beside the engine's reviews (`31-reviews.spec.ts`), so the view is not in the error state for
-  // it. A 401 does reach the error state (`view-frame.test.ts`, "the Reviews view").
-  const states: Outcome[] =
-    view === 'reviews' ? ['loading', 'forbidden'] : ['loading', 'error', 'forbidden'];
-  if (VIEWS[view].canBeEmpty) states.push('empty');
-  states.push('ready');
-  return states;
-}
-
 for (const view of VIEW_NAMES) {
-  for (const outcome of statesOf(view)) {
+  for (const outcome of viewStatesOf(view)) {
     for (const width of WIDTHS) {
       // The title names the view's address too, so a design review's route grep (`--grep '/runs'`)
       // reaches its loading, failed and empty captures.
@@ -397,90 +216,9 @@ for (const view of VIEW_NAMES) {
         await page.goto(PATHS[view]);
 
         const frame = page.locator(`[data-view="${view}"]`);
+        // The state's words and structure are walked in-process (`view-states-walk.test.ts`); the
+        // browser waits for the state, then measures and checks what only a browser lays out.
         await expect(frame).toHaveAttribute('data-state', outcome);
-        if (outcome !== 'ready') {
-          const copy = VIEW_COPY[view];
-          const title = outcome === 'empty' ? copy.empty?.title : copy[outcome]?.title;
-          const pageOwnsState =
-            (outcome === 'loading' && VIEWS[view].pageOwnsLoading === true) ||
-            (outcome === 'error' && VIEWS[view].pageOwnsFailure === true);
-          // The Agents list owns its states on its own address (`ownsStatesOnPatterns`): the page
-          // keeps its heading and says the state beneath it, in its own words, never the frame's.
-          const ownsOnRoute =
-            outcome !== 'forbidden' &&
-            VIEWS[view].ownsStatesOnPatterns?.includes(PATHS[view]) === true;
-          if (ownsOnRoute) {
-            await expect(frame.getByRole('heading', { level: 1 })).toHaveText(copy.label);
-            const stateTitle =
-              outcome === 'error'
-                ? OWN_STATE_TITLES[view]?.error
-                : outcome === 'empty'
-                  ? OWN_STATE_TITLES[view]?.empty
-                  : undefined;
-            if (stateTitle !== undefined) {
-              await expect(
-                frame.getByRole('heading', { level: 2, name: stateTitle }),
-              ).toBeVisible();
-            }
-          } else if (pageOwnsState) {
-            // The page draws its own loading and its own failure: its heading and navigation are
-            // real text, and only the content is the state (Settings, rows 48t and 50m). Nothing
-            // here is the frame's generic words.
-            await expect(frame.getByRole('heading', { level: 1 })).toHaveText(
-              width < 640 ? SETTINGS_COPY.general.narrowTitle : 'General',
-            );
-            await expect(
-              width < 640
-                ? frame.getByRole('combobox', { name: SETTINGS_COPY.sectionSelect })
-                : frame.getByRole('navigation', { name: 'Settings sections' }),
-            ).toBeVisible();
-            if (outcome === 'error') {
-              // With nothing to show, the full error state replaces the section's content.
-              await expect(
-                frame.getByRole('heading', { level: 2, name: title ?? '' }),
-              ).toBeVisible();
-            }
-          } else if (pageOwnsStateOnRoute(view, outcome)) {
-            // The list draws its own loading skeleton and its own error panel under its own header
-            // (`pageOwnsLoadingOn`, `pageOwnsFailureOn`): the view's name stays the page's heading,
-            // the skeleton says what is loading, and the failure's title is the level-two heading.
-            await expect(frame.getByRole('heading', { level: 1 })).toHaveText(copy.label);
-            if (outcome === 'loading') {
-              await expect(frame.getByRole('status').filter({ hasText: title ?? '' })).toHaveCount(
-                1,
-              );
-            } else {
-              await expect(
-                frame.getByRole('heading', { level: 2, name: title ?? '' }),
-              ).toBeVisible();
-              await expect(frame.getByRole('button', { name: RETRY_LABEL })).toBeVisible();
-            }
-          } else if (outcome === 'empty' && VIEWS[view].pageOwnsEmptyOn?.includes(PATHS[view])) {
-            // The list draws its first use under its own header: the view's name stays the page's
-            // heading, and the state's title is the level-two heading under it.
-            await expect(frame.getByRole('heading', { level: 1 })).toHaveText(copy.label);
-            await expect(frame.getByRole('heading', { level: 2, name: title ?? '' })).toBeVisible();
-          } else if (outcome === 'forbidden' && view === 'agents') {
-            await expect(frame.getByRole('heading', { level: 1 })).toHaveText(copy.label);
-            await expect(frame.getByText(AGENTS_COPY.subtitle)).toBeVisible();
-            await expect(frame.getByRole('link', { name: 'New agent' })).toBeVisible();
-            const state = frame.locator('.cinder-empty-state');
-            await expect(state.getByRole('heading', { level: 2, name: title ?? '' })).toBeVisible();
-            await expect(state).not.toContainText('agents:read');
-          } else if (outcome !== 'forbidden' && frameHeaderOf(view, outcome) !== undefined) {
-            // The frame keeps the page's heading above its loading and failed states, and the
-            // state's title drops to the level-two heading under it: one level-one heading a page.
-            await expect(frame.getByRole('heading', { level: 1 })).toHaveText(
-              frameHeaderOf(view, outcome) ?? '',
-            );
-            await expect(frame.getByRole('heading', { level: 2, name: title ?? '' })).toBeVisible();
-            if (outcome === 'error') {
-              await expect(frame.getByRole('button', { name: RETRY_LABEL })).toBeVisible();
-            }
-          } else {
-            await expect(frame.getByRole('heading', { level: 1 })).toHaveText(title ?? '');
-          }
-        }
         // The Runs list draws nothing for its first 300 ms and then its skeleton rows (row 52z):
         // its loading capture waits for them, and re-proves them after the capture's own resize to
         // 320 pixels, so the frame is never the blank moment before them.
@@ -507,23 +245,32 @@ for (const view of VIEW_NAMES) {
         });
         await checkA11y(`${view} — ${outcome} at ${width}px`);
         // No view scrolls the page sideways at the phone width, in any state: a table scrolls
-        // inside its own wrapper, and nothing hidden is positioned outside it (COR-1647).
-        const scrollWidth = await page.evaluate(() => document.scrollingElement?.scrollWidth ?? 0);
-        expect(
-          scrollWidth,
-          `${view} — ${outcome} at ${width}px scrolls sideways`,
-        ).toBeLessThanOrEqual(width);
-        // The shell clips the document (`.weft-shell` is `overflow: hidden`), so a page that is
-        // simply too wide scrolls the outlet instead and the check above passes. The outlet is
-        // what must not overflow (COR-1647).
-        const outlet = await page.locator('main.weft-shell-outlet').evaluate((element) => ({
-          scrollWidth: element.scrollWidth,
-          clientWidth: element.clientWidth,
-        }));
-        expect(
-          outlet.scrollWidth,
-          `${view} — ${outcome} at ${width}px scrolls the outlet sideways`,
-        ).toBeLessThanOrEqual(outlet.clientWidth);
+        // inside its own wrapper, and nothing hidden is positioned outside it (COR-1647). Outside a
+        // capture the state is opened at 1280 only, so the phone width is measured in place.
+        for (const measured of CAPTURING ? [width] : [width, PHONE_WIDTH]) {
+          if (measured !== width) {
+            await resizeAndSettle(page, { width: measured, height: 900 });
+            await expect(frame).toHaveAttribute('data-state', outcome);
+          }
+          const scrollWidth = await page.evaluate(
+            () => document.scrollingElement?.scrollWidth ?? 0,
+          );
+          expect(
+            scrollWidth,
+            `${view} — ${outcome} at ${measured}px scrolls sideways`,
+          ).toBeLessThanOrEqual(measured);
+          // The shell clips the document (`.weft-shell` is `overflow: hidden`), so a page that is
+          // simply too wide scrolls the outlet instead and the check above passes. The outlet is
+          // what must not overflow (COR-1647).
+          const outlet = await page.locator('main.weft-shell-outlet').evaluate((element) => ({
+            scrollWidth: element.scrollWidth,
+            clientWidth: element.clientWidth,
+          }));
+          expect(
+            outlet.scrollWidth,
+            `${view} — ${outcome} at ${measured}px scrolls the outlet sideways`,
+          ).toBeLessThanOrEqual(outlet.clientWidth);
+        }
       });
     }
   }
@@ -980,7 +727,8 @@ for (const width of WIDTHS) {
   });
 }
 
-for (const width of WIDTHS) {
+// The not-found page stays at both widths: the phone drawer and the keyboard witness (COR-2948) need each.
+for (const width of NOT_FOUND_WIDTHS) {
   test(`an address no route names (/nonsense/route) shows the not-found page inside the shell at ${width} pixels, and passes axe`, async ({
     page,
     checkA11y,
@@ -1254,7 +1002,7 @@ for (const width of WIDTHS) {
   });
 }
 
-for (const width of [320, 1280] as const) {
+for (const width of CAPTURING ? [320, 1280] : [1280]) {
   const capturePicker = async (
     page: Page,
     checkA11y: (label: string) => Promise<void>,

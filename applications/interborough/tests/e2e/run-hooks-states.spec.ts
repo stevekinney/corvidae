@@ -32,6 +32,8 @@ import {
   readSampleWorldRecords,
   type SampleWorldRecords,
 } from '../../fixtures/sample-world-records.ts';
+import { designReviewCaptureDirectory } from '../../scripts/environment-configuration.ts';
+import { assertedWidths } from './asserted-widths.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, loggedFailedResponse, test } from './fixtures.ts';
@@ -39,7 +41,13 @@ import { expect, loggedFailedResponse, test } from './fixtures.ts';
 test.use({ baseURL: E2E_SHOWCASE_URL, timezoneId: SAMPLE_TIME_ZONE });
 
 const SOURCE = 'run-hooks-states.spec.ts';
-const WIDTHS = [1280, 375] as const;
+const WIDTHS = assertedWidths([1280, 375] as const);
+/**
+ * What the section says, with no failure, no plan, no row or while a settled run's hooks load, is read
+ * in-process over the same answers by `run-hooks-section.test.ts`. So those cases run only while the
+ * design review captures; every night the browser keeps what has an axe pass, a measure or a hit target.
+ */
+const CAPTURING = designReviewCaptureDirectory() !== undefined;
 /** Every request the page makes of the host, which a test takes away to make the server stop answering. */
 const HOST_REQUESTS = /\/(v1|bureau|api)\/|\/jsonrpc$/;
 
@@ -205,16 +213,18 @@ for (const width of WIDTHS) {
       await checkA11y(`run hooks, live with failures, at ${width}px`);
     });
 
-    test('a live run with no failure lists its plan and every row has an empty status column (C3-05)', async ({
-      page,
-    }) => {
-      await answerHooks(page, { plan: PLAN, failed: [] });
-      await openRun(page, live(), width);
+    if (CAPTURING) {
+      test('a live run with no failure lists its plan and every row has an empty status column (C3-05)', async ({
+        page,
+      }) => {
+        await answerHooks(page, { plan: PLAN, failed: [] });
+        await openRun(page, live(), width);
 
-      await expect(hooks(page)).toHaveCount(4);
-      await expect(section(page).locator('.cinder-status-dot')).toHaveCount(0);
-      await captured(page, 'live');
-    });
+        await expect(hooks(page)).toHaveCount(4);
+        await expect(section(page).locator('.cinder-status-dot')).toHaveCount(0);
+        await captured(page, 'live');
+      });
+    }
 
     test('a settled run lists only its failed hooks, under the line that says the full plan is shown while a run is live (C3-03)', async ({
       page,
@@ -230,29 +240,33 @@ for (const width of WIDTHS) {
       await checkA11y(`run hooks, settled with failures, at ${width}px`);
     });
 
-    test('a settled run no hook failed in draws no section: no heading, no line and no empty state (C3-04)', async ({
-      page,
-    }) => {
-      await answerHooks(page, { plan: null, failed: [] });
-      await openRun(page, settled(), width);
+    if (CAPTURING) {
+      test('a settled run no hook failed in draws no section: no heading, no line and no empty state (C3-04)', async ({
+        page,
+      }) => {
+        await answerHooks(page, { plan: null, failed: [] });
+        await openRun(page, settled(), width);
 
-      await expect(page.locator('main [data-section="what-happened"]')).toBeVisible();
-      await expect(section(page)).toHaveCount(0);
-      await expect(page.locator('main')).not.toContainText('Run hooks');
-      await captured(page, 'settled none failed');
-    });
+        await expect(page.locator('main [data-section="what-happened"]')).toBeVisible();
+        await expect(section(page)).toHaveCount(0);
+        await expect(page.locator('main')).not.toContainText('Run hooks');
+        await captured(page, 'settled none failed');
+      });
+    }
 
-    test('a live run whose plan cannot be read says so, lists its failed hooks and draws no placeholder row (C3-14)', async ({
-      page,
-    }) => {
-      await answerHooks(page, { plan: null, failed: FAILED });
-      await openRun(page, live(), width);
+    if (CAPTURING) {
+      test('a live run whose plan cannot be read says so, lists its failed hooks and draws no placeholder row (C3-14)', async ({
+        page,
+      }) => {
+        await answerHooks(page, { plan: null, failed: FAILED });
+        await openRun(page, live(), width);
 
-      await expect(section(page)).toContainText('This run’s hook plan can’t be read.');
-      await expect(hooks(page)).toHaveCount(2);
-      await expect(section(page).locator('.cinder-skeleton-row')).toHaveCount(0);
-      await captured(page, 'plan unreadable');
-    });
+        await expect(section(page)).toContainText('This run’s hook plan can’t be read.');
+        await expect(hooks(page)).toHaveCount(2);
+        await expect(section(page).locator('.cinder-skeleton-row')).toHaveCount(0);
+        await captured(page, 'plan unreadable');
+      });
+    }
 
     test('a read that failed is one row-form error with a secondary Try again, and the rest of the run is shown (C3-16)', async ({
       page,
@@ -392,16 +406,18 @@ test.describe('a read in progress (C3-15)', () => {
     await expect(hooks(page)).toHaveCount(4);
   });
 
-  test('a settled run draws nothing for the section while its failed hooks load, so the page does not grow and then shrink', async ({
-    page,
-  }) => {
-    const release = await openHeld(page, settled());
-    await page.clock.runFor(1_000);
+  if (CAPTURING) {
+    test('a settled run draws nothing for the section while its failed hooks load, so the page does not grow and then shrink', async ({
+      page,
+    }) => {
+      const release = await openHeld(page, settled());
+      await page.clock.runFor(1_000);
 
-    await expect(section(page)).toHaveCount(0);
-    release();
-    await expect(hooks(page)).toHaveCount(2);
-  });
+      await expect(section(page)).toHaveCount(0);
+      release();
+      await expect(hooks(page)).toHaveCount(2);
+    });
+  }
 });
 
 test('a server that stops answering over a run keeps its hooks at full contrast, under the shell’s banner (C3-23)', async ({

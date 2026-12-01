@@ -19,6 +19,7 @@ import type { Locator, Page } from '@playwright/test';
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
 import { readSampleWorldRecords } from '../../fixtures/sample-world-records.ts';
+import { designReviewCaptureDirectory } from '../../scripts/environment-configuration.ts';
 import { logLine } from '../../src/routes/workflows/runs/run-log-cases.test-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
@@ -29,9 +30,33 @@ import { openHowItRan, openTab } from './workflow-support.ts';
 test.use({ baseURL: E2E_SHOWCASE_URL, timezoneId: SAMPLE_TIME_ZONE });
 
 const SOURCE = 'run-page-states.spec.ts';
-const WIDTHS = [1280, 375] as const;
-const RUN_AGAIN_DESKTOP_WIDTHS = [1280, 1920] as const;
-const RUN_AGAIN_PHONE_WIDTHS = [320, 375] as const;
+
+/**
+ * A design-review capture holds every width below. The nightly suite holds the run page at 1280
+ * pixels, and keeps one phone width only where a test asserts what only a phone has (touch, the
+ * stacked Run Again setup, the phone failure disclosure): layout at every width is
+ * `responsive.spec.ts`'s job, and here the other widths only feed the capture.
+ */
+const CAPTURING = designReviewCaptureDirectory() !== undefined;
+const NIGHTLY_WIDTH = 1280;
+const NIGHTLY_PHONE_WIDTH = 320;
+
+/** Every width of `widths` while a design review captures, and otherwise only `nightly`. */
+function widthsFor<Width extends number>(
+  widths: readonly Width[],
+  nightly: readonly Width[],
+): readonly Width[] {
+  return CAPTURING ? widths : nightly;
+}
+
+const WIDTHS = widthsFor([1280, 375], [NIGHTLY_WIDTH]);
+const RUN_AGAIN_DESKTOP_WIDTHS = widthsFor([1280, 1920], [NIGHTLY_WIDTH]);
+const RUN_AGAIN_PHONE_WIDTHS = widthsFor([320, 375], [NIGHTLY_PHONE_WIDTH]);
+const PHONE_FAILURE_DISCLOSURE_WIDTHS = widthsFor([320, 375], [NIGHTLY_PHONE_WIDTH]);
+const STEP_INSPECTOR_WIDTHS = widthsFor(
+  [1280, 1920, 375, 320],
+  [NIGHTLY_WIDTH, NIGHTLY_PHONE_WIDTH],
+);
 const SINCE_HELP =
   'Only include changes merged after this date. Leave empty to start from the last release.';
 const SAFE_FAILURE_FRAME = 'failed ([path]/workflow-agent-step.ts:56:23)';
@@ -350,7 +375,7 @@ test.describe('/workflows/:workflow/run — Run Again keeps Start run by the fin
   }
 });
 
-for (const width of [320, 375] as const) {
+for (const width of PHONE_FAILURE_DISCLOSURE_WIDTHS) {
   test(`/runs/:run phone failure disclosure keeps frame names and line numbers intact at ${width}px`, async ({
     page,
   }) => {
@@ -470,7 +495,7 @@ async function tapDisclosureEdge(page: Page, disclosure: Locator): Promise<void>
   await page.touchscreen.tap(point.x, point.y);
 }
 
-for (const width of [1280, 1920, 375, 320] as const) {
+for (const width of STEP_INSPECTOR_WIDTHS) {
   const phone = width < 400;
   test.describe(`/runs/:run step inspector at ${width}px`, () => {
     test.use({ hasTouch: phone });
@@ -760,9 +785,15 @@ for (const width of WIDTHS) {
       await openRun(page, `/runs/${encodeURIComponent(fire!.id)}`, width);
 
       await expect(page.getByRole('link', { name: 'Open schedule' })).toBeVisible();
+      await expect(page.locator('[data-run-header]')).toContainText('took 14 s');
       const lineage = page.getByTestId('run-lineage');
       await expect(lineage).toContainText('Daily summary');
       await expect(lineage).toContainText('every day at');
+      const inputOutput = page.locator('[data-section="input-output"]');
+      await expect(inputOutput).toContainText('Summarize yesterday’s chats and open reviews.');
+      await expect(inputOutput).toContainText(
+        'Yesterday there were no chats and no open reviews. Nothing is waiting on you.',
+      );
       const rail = page.getByRole('complementary', { name: 'Details' });
       await expect(rail.getByText('Tags', { exact: true })).toHaveCount(0);
       await captureForDesignReview(page, {

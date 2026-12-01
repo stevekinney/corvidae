@@ -97,6 +97,10 @@ The distinction matters for assistive technology:
 
 If you find yourself wanting selection state on a `button-group`, you want `segmented-control`. If you find yourself wanting independent actions in a `segmented-control`, you want `button-group`.
 
+## Spacing
+
+`spacing="compact"` changes only the inline padding of an attached horizontal option, from 12px to 8px. It adds no role, state or name, and it leaves the 44px touch target of each option under a coarse pointer as it was. Check that a compact label still reads clearly beside the separator at 200% text zoom, where the options scroll sideways rather than wrap.
+
 ## Counts
 
 A segment's `count` is rendered as text after the label, so it is part of the segment's accessible name ("Waiting on you, 2") for radios, tabs, toggles and navigation links alike. Do not pass the same number again in `trailing`, which is `aria-hidden`.

@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 
+import { injectStrippedStyles } from '@lostgradient/component-tooling/test/css.ts';
 import { requiredInstance, setupHappyDom, trackTimers } from '@lostgradient/testing';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import type { DataTableSelectionMode as RootDataTableSelectionMode } from '../../index.ts';
@@ -15,6 +16,7 @@ const { tick } = await import('svelte');
 const { default: DataTable } = await import('./data-table.svelte');
 const { stubCutLayout } = await import('../../_internal/cut-layout-stub.ts');
 const { default: SnippetsFixture } = await import('./data-table-snippets.fixture.svelte');
+const { default: TableFixture } = await import('../../test/fixtures/table-fixture.svelte');
 
 afterEach(() => cleanup());
 
@@ -548,6 +550,20 @@ describe('DataTable — row header cells (scope="row")', () => {
     const bodyRows = Array.from(container.querySelectorAll('tbody tr'));
     const firstRowHeader = bodyRows[0]?.querySelector('th[scope="row"]');
     expect(firstRowHeader?.textContent?.trim()).toBe('Ada Lovelace');
+  });
+
+  test('forwards the row-header column weight to the body cell', () => {
+    const { container } = render(DataTable, {
+      columns: [
+        { key: 'name', label: 'Name' },
+        { key: 'role', label: 'Role', rowHeader: true, weight: 'regular' },
+      ],
+      rows,
+    });
+    expect(
+      container.querySelector('tbody th[scope="row"]')?.getAttribute('data-cinder-weight'),
+    ).toBe('regular');
+    expect(container.querySelector('thead [data-cinder-weight]')).toBeNull();
   });
 });
 
@@ -1503,6 +1519,42 @@ describe('DataTable — rows that open', () => {
     await fireEvent.keyDown(bodyRows[1]!, { key: 'End' });
     await tick();
     expect(document.activeElement).toBe(bodyRows[2]!);
+  });
+
+  test('an open row takes the same background as a current Table row', async () => {
+    const css = await Promise.all(
+      ['../table/table.css', './data-table.css'].map((path) =>
+        Bun.file(new URL(path, import.meta.url)).text(),
+      ),
+    );
+    // Happy DOM can resolve the cascade and variables, but drops color-mix() on background.
+    const removeStyles = injectStrippedStyles(
+      ...css.map((sheet) => sheet.replace(/^(\s*)background(?:-color)?:/gm, '$1--row-background:')),
+    );
+    try {
+      const table = render(TableFixture, {
+        columns: [{ key: 'name', label: 'Name' }],
+        rows: [{ id: 'grace', cells: ['Grace Hopper'], current: true }],
+      });
+      const dataTable = render(DataTable, {
+        columns,
+        rows: rowsWithIds,
+        openRowId: 'grace',
+        onRowOpen: () => {},
+      });
+      for (const { container } of [table, dataTable]) {
+        container.style.setProperty('--cinder-accent-solid', 'blue');
+      }
+      const [plain, open] = bodyDataRows(dataTable.container);
+      const [current] = bodyDataRows(table.container);
+      const background = (row: HTMLElement) =>
+        getComputedStyle(row).getPropertyValue('--row-background');
+      expect(background(current!)).toContain('color-mix(');
+      expect(background(open!)).toBe(background(current!));
+      expect(background(plain!)).not.toBe(background(current!));
+    } finally {
+      removeStyles();
+    }
   });
 
   test('a table without onRowOpen has no tab stops on its rows', () => {

@@ -3,7 +3,9 @@
 # affected in-process tests (`affected-tests.ts --fast-only`). The isolated lanes
 # (`*.slow.test.ts`, `*.integration.test.ts`) and the Playwright browser suites (`browser-suites.yml`)
 # run in the nightly `main.yml` run, not here (owner decision, 2026-11-29: every workspace is
-# pre-1.0, and pre-1.0 software runs its heavy and flaky suites nightly). For a focused browser
+# pre-1.0, and pre-1.0 software runs its heavy and flaky suites nightly). The one exception: a
+# change under `scripts/chef/` also runs the root slow and integration tests it reaches
+# (`--isolated-chef`, owner decision, 2026-11-30). For a focused browser
 # spec while a change is in progress, dispatch `targeted-checks.yml` through `targeted-run.ts`.
 #
 # Opt-in (owner decision, 2026-11-29): the jobs run only while the pull request carries the `ci`
@@ -228,11 +230,14 @@ jobs:
         env:
           CI_REPLAY_TOKEN: ${{ github.token }}
       # `--fast-only`: the isolated lanes stay out even when the change edits one of their files;
-      # they run nightly.
+      # they run nightly. `--isolated-chef` is the one exception (owner decision, 2026-11-30): a
+      # change under `scripts/chef/` also runs the root slow and integration tests it reaches,
+      # because Chef's delivery rules are enforced only there (#1435 broke the `deliver` test
+      # and merged untested). Review in a month: drop it if it has caught nothing.
       - name: Run affected tests
         env:
           CI_REPLAY_TOKEN: ${{ github.token }}
-        run: bun scripts/chef/ci-replay.ts run -- bun scripts/affected-tests.ts run --fast-only --base "$TURBO_SCM_BASE"
+        run: bun scripts/chef/ci-replay.ts run -- bun scripts/affected-tests.ts run --fast-only --isolated-chef --base "$TURBO_SCM_BASE"
       - name: Retain first-failure replay record
         id: replay
         if: ${{ failure() }}

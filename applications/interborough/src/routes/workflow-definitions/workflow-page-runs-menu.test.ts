@@ -167,6 +167,21 @@ describe('the Runs tab', () => {
     expect(segment(view, 'Running', 0)).not.toBeNull();
   });
 
+  test('counts a run parked on a signal under its own segment, shown only while one is (row 63o)', async () => {
+    const view = open('/workflows/digest', {
+      runs: [
+        runFixture('parked-1', 'digest', { status: 'suspended', awaitingSignal: 'notes-approved' }),
+      ],
+    });
+    const root = await ready(view.container);
+    await openTab(root, TABS.runs);
+    await waitFor(() => expect(rowIds(root)).toEqual(['parked-1']));
+
+    const runs = testId(root, 'workflow-recent-runs') as HTMLElement;
+    expect(runs.textContent).toContain('notes-approved');
+    expect(segment(view, WORKFLOW_COPY.page.runs.waitingSignalLabel, 1)).not.toBeNull();
+  });
+
   test('keeps the empty state in the Runs tab, with a Start run hint and no filters', async () => {
     const view = open('/workflows/digest', { runs: [] });
     const root = await ready(view.container);

@@ -70,7 +70,12 @@ describe('empty and ready (C1, C2)', () => {
       /\.chat-input\s*\{[^}]*border: 1px solid transparent;[^}]*border-radius: var\(--_chat-input-radius\);[^}]*box-shadow: var\(--cinder-shadow-md\);/,
     );
     expect(source).toContain('--_chat-input-radius: calc(var(--cinder-radius-lg) * 2);');
-    expect(source).not.toMatch(/\.chat-input\[data-ready\]\s*\{/);
+    // C2 (COR-2724) replaces that for a ready draft only: the accent border and a ring of one and a
+    // half focus-ring widths, both from tokens.
+    const ready = /\.chat-input\[data-ready\]\s*\{([^}]*)\}/.exec(source)?.[1] ?? '';
+    expect(ready).toContain('border-color: var(--cinder-accent-solid);');
+    expect(ready).toContain('calc(var(--cinder-ring-width) * 1.5)');
+    expect(ready).toContain('0 0 0 var(--_chat-input-ready-ring) var(--_chat-input-ready-tint)');
     expect(source).toMatch(
       /:global\(\.chat-input-send:disabled\)\s*\{[^}]*background: transparent;/,
     );

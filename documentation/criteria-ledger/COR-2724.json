@@ -1,0 +1,84 @@
+{
+  "issue": "COR-2724",
+  "branch": "chef/cor-2724",
+  "checkedAt": "27321cafeab8cb2e69b86242b8dcea4673501aeb",
+  "briefVersion": "c29d0a2aab93",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "c9125fc475 replaces composer-settings.svelte with ChatComposerSettings (semibold word and fields width moved into the Chat component, .ib-composer-settings CSS removed). e126267e45 removes chat-assets.svelte for Chat's ChatMessageAssets. f602aad67e replaces the route's questionDock, hostQuestionDocked and trailing placement with Chat's hostQuestions and hostQuestion. The draft-restored and queue drawers, and the attachment strip, were already drawn by Chat on main: the route's composer-state.ts only maps facts (restoredDraft when and discard, queuedFollowUps) to Chat's composerStatus. What stays in the route is the persistence and wording around them: restoredDraftAt, rememberDraft and forgetDraft over chat-drafts.ts, and draftTime. Undo and busy stay with the page's ChatQuestion (AC3). The .weft-chat-question card CSS stays: it styles the host's own question content, not a superseded renderer."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "chat-question-dock.test.ts 'a host-owned docked question' (dock once, transcript once, Reply in chat, blocked composer, id reuse) and route test chat-conversation-questions.test.ts 'where Chat places a question' count each question once. chat-message-assets.test.ts and chat-conversation-assets.test.ts draw image, audio, video, download, SVG-as-download and file-only rows from host URLs (a row of only files draws no bubble)."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "Unchanged in Interborough: chat-drafts.ts persistence per workspace and actor, session.answerQuestion guard, sent and held answer state with the Undo window, createAttachmentUpload and attachmentSettings upload policy, model, effort and permission controls (settingControls)."
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "Shared component: chat-composer-drafts.test.ts ('an unsent draft stays in the conversation it was typed in' now holds: Chat clears the box and its files when conversation.id changes, found as a real leak, safe for the new chat because the unstarted and started conversations share the session id; 'the same conversation read again keeps its box'; the draft-restored drawer), no shared-component actor test because Chat has no actor, which is the route's identity key (route tests below), chat-input-upload.test.ts 'Retry, on the line under the strip, uploads a failed file again' (failed upload and retry, on main), chat-question-dock.test.ts 'is answered with the keyboard alone'. Route: chat-conversation-composer.test.ts 'is kept per person: another actor ... (actor change)' and 'is kept per chat ... (draft isolation)', chat-conversation-attachments.test.ts 'keeps its place with Send off and a Retry', chat-conversation-questions.test.ts 'is answered with the keyboard alone'. Per-conversation drafts stay the host's: it stores each under its own key."
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-main",
+      "evidence": "chat-input-composer-states.test.ts 'empty and ready (C1, C2)': outlined muted Send, no fill. Pixel geometry not verified on this host."
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "Review round 1: the ready box had no accent edge or ring (COR-2327 AC2, 9298a67147, owner 2026-11-13, said the box's edge says nothing of a ready draft). Built as the row says anyway: chat-input.svelte draws .chat-input[data-ready] with an accent border and a tinted accent ring of 1.5 focus-ring widths (3 px from --cinder-ring-width); focused, the solid focus ring stays innermost and the tint surrounds it, so the two stay distinct, and the forced-colours outline is unchanged (focus-ring-recipe.test.ts reconciled). Pinned by chat-input-composer-states.test.ts 'the elevated box and the quiet empty Send'. This departs from the COR-2327 decision on the coordinator's instruction. Pixels not verified here."
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-main",
+      "evidence": "Deferred in part. chat-follow-up-queue.test.ts 'Chat queued follow-ups (COR-2284, row C3)': Up next, N queued, dashed indexed ghosts, Edit, named remove, Send now instead, discard drawer with Restore. The drawer's explained summary reads '1 queued, sends after this run', not the row's 'sends when this run finishes': COR-2289 4c2e5340ba (owner audit 2026-11-13) set that copy and its test pins it. The ghosts, Send now instead and the discard drawer were not in a capture; round 1 added chat-composer-states.spec.ts for the run in progress; a capture of the queue drawer itself was not added."
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-main",
+      "evidence": "chat-input-composer-states.test.ts 'the run toolbar (C4)': Running with m:ss, Stop, follow-up placeholder. Deferred in part: the shipped toolbar draws Stop icon-only and hides the Running m:ss from sight (it stays in the accessibility tree) while a Stop button is present, both set by COR-2289 4c2e5340ba (owner audit 2026-11-13), whose tests 'a working run keeps visible progress compact' and 'keeps a translated Stop icon-only' pin it; the board's visible label and visible m:ss are not restored. The visible Running m:ss shows when no Stop button is in the toolbar. Rendering not verified without a browser."
+    },
+    {
+      "id": "AC9",
+      "status": "met-on-main",
+      "evidence": "chat-input-composer-states.test.ts 'the offline drawer (C5)': draft-saved copy, Send aria-describedby names the drawer. Exact copy taken from the row text; status-outside-editor geometry not verified here."
+    },
+    {
+      "id": "AC10",
+      "status": "met-on-main",
+      "evidence": "Deferred in part. Shipped: attachments are a horizontal strip of one-height chips (glyph, middle-shortened name keeping its extension, progress ring, one Remove) with one failure line under the strip carrying Retry or Remove and Send's aria-describedby (COR-2289 4c2e5340ba, owner audit 2026-11-13; COR-2406 248d371e55, owner comments 2026-11-15), which replaced COR-2277's count line, type badges and size column (1e385ce122). The board's Files count, attention summary and type badge are therefore not drawn. Covered by chat-input-upload.test.ts and chat-attachment-preview.test.ts: retryable failure with Retry and remove, unsupported with reason and remove only, disabled Send reason, consistent remove. Round 2: the uploading chip now draws the percentage beside its ring (chat-attachment-preview.test.ts 'says the percentage it has reached'). Chat README prose still describes the older tiles and is left as found."
+    },
+    {
+      "id": "AC11",
+      "status": "met-on-main",
+      "evidence": "chat-input-composer-states.test.ts 'the draft-restored drawer (C7)' and chat-conversation-composer.test.ts 'the draft store (COR-2284 C7)'; chat-composer-drafts.test.ts repeats it through Chat."
+    },
+    {
+      "id": "AC12",
+      "status": "met-on-branch",
+      "evidence": "Deferred in part. Chat's image grid shows image-off, the name and 'didn't load', and Retry (message-attachments.test.ts 'a failed image keeps a balanced status footprint'; chat-message-assets.test.ts 'a broken image keeps its place ... retries on Retry'); the route now draws images through that grid (chat-conversation-assets.test.ts), not Cinder Image, so the route meets the row too. Round 2: each tile names its own position through ChatMessageAssets.firstPosition (the route counts the files in earlier rows), so two broken tiles no longer both read Image 1 (chat-message-assets.test.ts). An image-only message has no Copy (on main). The board's dashed border is not drawn: COR-2289 4c2e5340ba (owner audit) made the failed image a compact status row, not a frame, and its test forbids a bordered frame."
+    },
+    {
+      "id": "AC13",
+      "status": "met-on-main",
+      "evidence": "Deferred in part. The phone composer keeps the shipped horizontal chip strip and failure line (COR-2289, COR-2406; owner 2026-11-13 chip width cap) instead of one row per file with a faded cap and 'N more'; the blocking reason under the composer is on main (chat-input-upload.test.ts, 'with only a send-disabled reason' in chat-input-composer-states.test.ts). The 44 px hit areas and the 390 px light layout are CSS, covered by no unit test, and were not verified on this host."
+    },
+    {
+      "id": "AC14",
+      "status": "met-on-main",
+      "evidence": "Deferred in part. Shared component: chat-question-dock.test.ts covers the flat dock, Needs you warning, radios with keys 1 to 3 and details, Something else, Reply in chat and primary Answer, multi-question progression and receipt (on main). The legend stays visually hidden and named Question, as shipped (the same test: the eyebrow is gone), not 'The agent is asking'. Route: Chat now places the host question once in the dock, but its content is still Interborough's ChatQuestion in row style, because the shipped one-click answer with a five-second Undo (answer-undo.ts, COR-2014 03d099f3d4, one window for the chat, the Reviews inbox and the run page) and the guarded answer (AC3) live with the page, and Chat's dock draws only questions in its own conversation, where a choice only selects and Answer sends. The route therefore does not show the dock's Needs you, pager or primary Answer. Moving the content into ChatQuestionDock needs the human-request projection and the select-then-Answer change decided by the owner against the Undo window. 52 px rows and dark 390 not verified."
+    },
+    {
+      "id": "AC15",
+      "status": "met-on-branch",
+      "evidence": "ChatMessageAssets and the settings fold use Cinder tokens and logical properties; ids and accessible names kept (settings label, Files list label, Retry loading names). e2e hooks changed only where markup forced it: chat-support.ts, chat-new-states.spec.ts, chat-responsive.spec.ts (composer-settings test id to .chat-composer-settings), 30-chat-attachments.spec.ts and 90-journey.spec.ts (ul.weft-chat-assets to ul.chat-message-assets). Reduced motion, RTL and browser focus not exercised on this host."
+    }
+  ]
+}

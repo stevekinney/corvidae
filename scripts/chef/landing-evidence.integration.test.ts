@@ -11,6 +11,8 @@ import { comparisonDigest, designVerdictPath, run as recordVerdict } from './des
 import { createExecutionStateStore } from './execution-state.ts';
 import { captureInventory } from './landing-comparison.ts';
 import {
+  ACCORDION_FIXTURE,
+  BUTTON_FIXTURE,
   CAPTURE_PRODUCER,
   captureScope,
   changedAnswer,
@@ -18,17 +20,20 @@ import {
   COMPARISON_PANEL_SPEC,
   COMPARISON_SPEC,
   comparisonAnswers,
+  fixtureBatch,
   jobsAnswer,
   landingIdentity,
   mockCaptureInventory,
   runsAnswer,
   unchangedReport,
+  VALID_FIXTURE,
 } from './landing-evidence.test-support.ts';
 import { validateLandingEvidence } from './landing-evidence.ts';
 import type { Runner, RunnerResult } from './process-runner.ts';
 import {
   assignmentVersion,
   computeEvidencePlan,
+  computeVisualEvidencePlan,
   createVerificationPlan,
   type Assignment,
 } from './verification-plan.ts';
@@ -607,7 +612,7 @@ test('requires every shared interface path to have a named witness reviewed for 
     expect(await comparison.check(SHARED_PATHS)).toContain('does not match the candidate');
     const [first = ''] = SHARED_PATHS;
     comparison.writeJson(file, { ...receipt, witnesses: { [first]: [COMPARISON_SPEC] } });
-    expect(await comparison.check(SHARED_PATHS)).toContain('every shared interface path');
+    expect(await comparison.check(SHARED_PATHS)).toContain('every unresolved interface path');
     comparison.writeJson(file, {
       ...receipt,
       witnesses: { ...receipt.witnesses, [first]: [COMPARISON_OTHER_SPEC] },
@@ -794,7 +799,7 @@ test('requires both single-spec capture artifacts for a health route change', as
 
 // spawn-free: archived Git reads are supplied by the landing fixture.
 test.each(['baseline', 'candidate'] as const)(
-  'requires exact behavioral gap coverage when a planned Health spec is unavailable on the %s',
+  'requires an independent witness when a planned Health comparison is unavailable on the %s',
   async (unavailableOn) => {
     const comparison = withComparisonArtifacts();
     const path = 'applications/interborough/src/routes/health/index.svelte';
@@ -838,10 +843,8 @@ test.each(['baseline', 'candidate'] as const)(
       expect(await comparison.check([path], overrides)).toBeUndefined();
 
       rmSync(file);
-      const expected = `expected behavioralGaps ${JSON.stringify(receipt.behavioralGaps)}`;
       const missingReview = await comparison.check([path], overrides);
       expect(missingReview).toContain('missing independent comparison review');
-      expect(missingReview).toContain(expected);
       for (const behavioralGaps of [
         {},
         { [path]: [] },
@@ -849,9 +852,7 @@ test.each(['baseline', 'candidate'] as const)(
         { ...receipt.behavioralGaps, 'unrelated.svelte': [behaviorOnly] },
       ]) {
         comparison.writeJson(file, { ...receipt, behavioralGaps });
-        const wrongReview = await comparison.check([path], overrides);
-        expect(wrongReview).toContain('behavioral gaps');
-        expect(wrongReview).toContain(expected);
+        expect(await comparison.check([path], overrides)).toBeUndefined();
       }
       for (const stale of [{ head: baseline }, { captureScopeDigests: ['stale'] }]) {
         comparison.writeJson(file, { ...receipt, ...stale });
@@ -917,8 +918,55 @@ test('reads the hosted producer’s showcase, stress and combined selections as 
   }
 });
 
+// spawn-free: the current committed tree stands in for the pinned reproducers' route and capture map.
+test('keeps Memory and Reviews visual selections smaller than their behavioral plans', () => {
+  const application = 'applications/interborough';
+  const paths = new Set(
+    [...new Bun.Glob('**/*').scanSync('.')].filter((path) => !path.startsWith('node_modules/')),
+  );
+  const context = {
+    paths,
+    knownSlugs: new Set<string>(),
+    read: (path: string) => {
+      try {
+        return readFileSync(path, 'utf8');
+      } catch {
+        return undefined;
+      }
+    },
+    selectUnitTests: () => [],
+  };
+  const memory = `${application}/src/routes/agents/agent-memory.svelte`;
+  const behavioral = computeEvidencePlan([memory], context);
+  const visual = computeVisualEvidencePlan([memory], context);
+  expect(behavioral.e2e_specs).toHaveLength(43);
+  expect(visual.comparisons).toEqual([
+    { specification: 'tests/e2e/agents-reviews-design-states.spec.ts', reason: 'route-consumer' },
+  ]);
+  expect(visual.comparisons.map(({ specification }) => specification)).not.toContain(
+    'tests/e2e/chat-sharing.spec.ts',
+  );
+  expect(visual.comparisons.map(({ specification }) => specification)).not.toContain(
+    'tests/e2e/hooks.spec.ts',
+  );
+  expect(visual.comparisons.map(({ specification }) => specification)).not.toContain(
+    'tests/e2e/health-audit.spec.ts',
+  );
+  expect(visual.comparisons.map(({ specification }) => specification)).not.toContain(
+    'tests/e2e/capabilities-states.spec.ts',
+  );
+  expect(
+    computeVisualEvidencePlan(
+      [`${application}/tests/e2e/agents-reviews-design-states.spec.ts`],
+      context,
+    ).comparisons,
+  ).toEqual([
+    { specification: 'tests/e2e/agents-reviews-design-states.spec.ts', reason: 'changed-capture' },
+  ]);
+});
+
 // spawn-free: read planner inputs in process and supply synthetic paired Git and GitHub receipts.
-test('lands the real Health plan with all selectable specs and review of its behavioral gaps', async () => {
+test('lands the real Health visual plan without importing behavioral-only specifications', async () => {
   const comparison = withComparisonArtifacts();
   const application = 'applications/interborough';
   const path = `${application}/src/routes/health/index.svelte`;
@@ -955,12 +1003,13 @@ test('lands the real Health plan with all selectable specs and review of its beh
         modeBySpec.set(`${application}/${spec}`, mode);
     }
   }
-  const planned = plan.e2e_specs.map((spec) => `${application}/${spec}`);
+  const planned = plan.visual_comparisons.map(
+    ({ specification }) => `${application}/${specification}`,
+  );
   const selected = planned.filter((spec) => modeBySpec.has(spec));
-  const gaps = planned.filter((spec) => !modeBySpec.has(spec)).toSorted();
-  expect(selected).toContain(COMPARISON_OTHER_SPEC);
-  expect(gaps).toContain(`${application}/tests/e2e/health-live.spec.ts`);
-  expect(gaps).toContain(`${application}/tests/e2e/health-workers.spec.ts`);
+  expect(selected).toContain(`${application}/tests/e2e/health-overview.spec.ts`);
+  expect(plan.e2e_specs).toContain('tests/e2e/health-live.spec.ts');
+  expect(planned).not.toContain(`${application}/tests/e2e/health-live.spec.ts`);
   const answer = (stdout: string) => ({ code: 0, stdout, stderr: '' });
   const tree = answer([...sources.keys()].join('\0') + '\0');
   const overrides = {
@@ -1000,42 +1049,17 @@ test('lands the real Health plan with all selectable specs and review of its beh
       comparison.record({ selected: scopeFor(COMPARISON_OTHER_SPEC), additionalCaptures });
     };
     const [omitted, ...remaining] = members;
-    if (omitted === undefined) throw new Error('Expected more than one selectable Health spec');
+    if (omitted === undefined) throw new Error('Expected a selectable Health visual spec');
     record(remaining);
     const missingCapture = await comparison.check([path], overrides);
     expect(missingCapture).toContain('missing required capture');
     expect(missingCapture).toContain(omitted.spec);
     record(members);
-    expect(await comparison.check([path], overrides)).toContain(
-      'missing independent comparison review',
-    );
-    comparison.writeJson(comparison.output('comparison-review.json'), {
-      head,
-      captureScopeDigests: [
-        comparisonDigest(readFileSync(comparison.output('capture-scope.json'))),
-        ...members.map(({ digest }) => digest),
-      ].toSorted(),
-      witnesses: { [path]: [COMPARISON_OTHER_SPEC] },
-      behavioralGaps: { [path]: gaps },
-    });
     expect(await comparison.check([path], overrides)).toBeUndefined();
   } finally {
     comparison.cleanup();
   }
 });
-
-function fixtureBatch(revision: string, sources: Record<string, string>) {
-  const entries = Object.entries(sources);
-  const input = entries.map(([path]) => `${revision}:${path}\n`).join('');
-  const stdout = entries
-    .map(([, source]) => `${'0'.repeat(40)} blob ${Buffer.byteLength(source)}\n${source}\n`)
-    .join('');
-  return { [`cat-file --batch${input}`]: { code: 0, stdout, stderr: '' } };
-}
-
-const buttonFixture = 'components/cinder/src/components/button/button-fixtures.ts';
-const accordionFixture = 'components/cinder/src/components/accordion/accordion-fixtures.ts';
-const validFixture = "export default [{ name: 'primary', props: { label: 'Café' } }];";
 
 // spawn-free: the fixture supplies a Git/GitHub runner stub and an explicit verdict state directory.
 test.each([
@@ -1074,7 +1098,7 @@ test.each([
       };
       const tree = {
         code: 0,
-        stdout: [path, COMPARISON_SPEC, buttonFixture, accordionFixture].join('\0'),
+        stdout: [path, COMPARISON_SPEC, BUTTON_FIXTURE, ACCORDION_FIXTURE].join('\0'),
         stderr: '',
       };
       const overrides = {
@@ -1082,10 +1106,13 @@ test.each([
         [`ls-tree -r --name-only -z ${head}`]: tree,
         [`ls-tree -r --name-only -z ${baseline}`]: tree,
         ...fixtureBatch(baseline, {
-          [buttonFixture]: validFixture,
-          [accordionFixture]: validFixture,
+          [BUTTON_FIXTURE]: VALID_FIXTURE,
+          [ACCORDION_FIXTURE]: VALID_FIXTURE,
         }),
-        ...fixtureBatch(head, { [buttonFixture]: validFixture, [accordionFixture]: validFixture }),
+        ...fixtureBatch(head, {
+          [BUTTON_FIXTURE]: VALID_FIXTURE,
+          [ACCORDION_FIXTURE]: VALID_FIXTURE,
+        }),
       };
       const review = (witnesses: Record<string, string[]>, fields: object = {}) =>
         comparison.writeJson(comparison.output('comparison-review.json'), {
@@ -1334,13 +1361,15 @@ test.each([
     };
     const tree = (hasFixtureFile: boolean) => ({
       code: 0,
-      stdout: [COMPARISON_SPEC, buttonFixture, ...(hasFixtureFile ? [fixturePath] : [])].join('\0'),
+      stdout: [COMPARISON_SPEC, BUTTON_FIXTURE, ...(hasFixtureFile ? [fixturePath] : [])].join(
+        '\0',
+      ),
       stderr: '',
     });
     const fixtureSources = (hasFixture: boolean) => ({
-      [buttonFixture]: validFixture,
+      [BUTTON_FIXTURE]: VALID_FIXTURE,
       ...(hasFixture || !mixed
-        ? { [fixturePath]: hasFixture ? validFixture : "export const helper = 'Café';" }
+        ? { [fixturePath]: hasFixture ? VALID_FIXTURE : "export const helper = 'Café';" }
         : {}),
     });
     const overrides = {

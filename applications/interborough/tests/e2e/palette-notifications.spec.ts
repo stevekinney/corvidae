@@ -11,13 +11,14 @@ import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-set
 import { SETTINGS_COPY } from '../../src/app/copy/settings.ts';
 import { NOTIFICATION_COPY, PALETTE_COPY, SHORTCUT_COPY } from '../../src/app/copy/shell.ts';
 import { createAgentFile, readCatalog, removeAgent } from './agent-support.ts';
+import { assertedWidths } from './asserted-widths.ts';
 import { deleteChats, newThreadId, runToEnd } from './chat-support.ts';
 import { E2E_BASE_URL, E2E_FLEET_WORKER_ID } from './e2e-constants.ts';
 import { expect, loggedFailedResponse, test } from './fixtures.ts';
 import { expectReviewsSettled } from './review-support.ts';
 import { bureauCall } from './task-support.ts';
 
-const WIDTHS = [375, 768, 1280] as const;
+const WIDTHS = assertedWidths([375, 768, 1280] as const);
 
 /** A word no other case uses, so a search for it finds only what this specification seeded. */
 const MARKER = `palette${crypto.randomUUID().slice(0, 8)}`;

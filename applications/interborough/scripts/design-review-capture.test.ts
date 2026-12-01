@@ -173,6 +173,7 @@ const TITLES_WITHOUT_ROUTES: readonly string[] = [
   'tests/e2e/chat-responsive.spec.ts',
   'tests/e2e/chat-tool-call-turn.spec.ts',
   'tests/e2e/chat-states.spec.ts',
+  'tests/e2e/chat-composer-states.spec.ts',
   'tests/e2e/chat-new.spec.ts',
   'tests/e2e/chat-new-states.spec.ts',
   'tests/e2e/chat-new-workflows.spec.ts',
@@ -814,6 +815,20 @@ describe('captureDesignReview', () => {
     expect(calls.commands).toHaveLength(1);
   });
 
+  // A shard holding neither the schedules specifications nor the templated view states, so a filter
+  // for the schedules reaches none of its tests.
+  const shardWithoutTheFilter = [1, 2, 3, 4, 5, 6].find((index) => {
+    const options = parseArguments(['--shard', `${index}/6`]);
+    return (
+      typeof options !== 'string' &&
+      !options.specifications.some(
+        (specification) =>
+          /schedules-(detail|list|states)\.spec/.test(specification) ||
+          specification.includes('15-view-states.spec.ts'),
+      )
+    );
+  });
+
   test.each([
     [
       {
@@ -842,7 +857,7 @@ describe('captureDesignReview', () => {
           '--scheme',
           'light',
           '--shard',
-          '5/6',
+          `${shardWithoutTheFilter}/6`,
           '--grep',
           "the sample world's four schedules",
         ],
@@ -860,7 +875,7 @@ describe('captureDesignReview', () => {
       expect(result).toBe(exitCode);
       const summary = JSON.parse(await readFile(join(directory, 'summary.json'), 'utf8'));
       expect(summary.captures).toBe(0);
-      expect(summary.shard).toEqual({ index: 5, count: 6 });
+      expect(summary.shard).toEqual({ index: shardWithoutTheFilter, count: 6 });
       expect(summary.clean).toBe(exitCode === 0);
     },
   );

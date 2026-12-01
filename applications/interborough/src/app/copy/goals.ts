@@ -13,6 +13,8 @@ export const GOALS_COPY = {
   filtersLabel: 'Filter goals',
   /** The accessible name of the list of goals. */
   rowsLabel: 'Goals',
+  /** What the segments choose, and the prefix of the narrow form's select: "Status: Running". */
+  statusLabel: 'Status',
   /** The status segments, in the order the filter bar draws them. */
   segments: {
     all: 'All',
@@ -156,9 +158,7 @@ export const GOALS_COPY = {
     when: (day: string, clock: string): string => `${day} at ${clock}`,
     detailsHeading: 'Details',
     checkFact: 'Check',
-    /** The validator behind the check, by the exact name and version the Bureau holds it under: the Check fact's note. */
-    validatorValue: (validator: { readonly name: string; readonly version: string }): string =>
-      `${validator.name}, version ${validator.version}`,
+    validatorVersion: (version: string): string => `version ${version}`,
     agentFact: 'Agent',
     limitFact: 'Attempt limit',
     stopsFact: 'Stops',

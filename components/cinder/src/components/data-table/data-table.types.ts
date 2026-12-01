@@ -2,6 +2,7 @@ import type { Snippet } from 'svelte';
 import type { HTMLAttributes } from 'svelte/elements';
 
 import type { DataListGroup } from '../data-list/data-list.types.ts';
+import type { TableCellProps } from '../table-cell/table-cell.types.ts';
 import type { TableColumnSizing, TableDensity, TableSort } from '../table/table.types.ts';
 
 /**
@@ -44,6 +45,8 @@ export type DataTableColumn<Row extends DataTableRow = DataTableRow> = {
    * first column automatically acts as the row header.
    */
   rowHeader?: boolean;
+  /** The weight of the column's body cells in the table form. */
+  weight?: TableCellProps['weight'];
   /**
    * When true, the column's body cells keep their text on one line and end it
    * with an ellipsis, with the full text in the cell's `title`. One very long

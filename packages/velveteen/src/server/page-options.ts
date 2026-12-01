@@ -1,5 +1,6 @@
 import type { ClientRouteEntry } from "../routing/manifest-types.ts";
 import type { RuntimeRegistry } from "../data/contract.ts";
+import { registryNode } from "../data/registry-node.ts";
 
 export type PageOptions = {
   prerender: boolean | "auto";
@@ -51,23 +52,25 @@ export async function resolvePageOptions(
   let entries: unknown;
   for (const index of route.ancestors) {
     const [server, universal] = await Promise.all([
-      readModule(registry.nodes[index].layoutServer),
-      readModule(registry.nodes[index].layoutUniversal),
+      readModule(registryNode(registry, index).layoutServer),
+      readModule(registryNode(registry, index).layoutUniversal),
     ]);
     apply(result, server);
     apply(result, universal);
   }
   if (route.leaf !== undefined) {
     const [server, universal] = await Promise.all([
-      readModule(registry.nodes[route.leaf].pageServer),
-      readModule(registry.nodes[route.leaf].pageUniversal),
+      readModule(registryNode(registry, route.leaf).pageServer),
+      readModule(registryNode(registry, route.leaf).pageUniversal),
     ]);
     apply(result, server);
     apply(result, universal);
     if ("entries" in universal) entries = universal.entries;
     if ("entries" in server) entries = server.entries;
   } else {
-    const endpoint = await readModule(registry.nodes[route.node].endpoint);
+    const endpoint = await readModule(
+      registryNode(registry, route.node).endpoint,
+    );
     apply(result, endpoint);
     if ("entries" in endpoint) entries = endpoint.entries;
   }
@@ -81,7 +84,9 @@ export async function assertPrerenderable(
   route: ClientRouteEntry,
 ): Promise<void> {
   if (route.leaf === undefined) return;
-  const module = await readModule(registry.nodes[route.leaf].pageServer);
+  const module = await readModule(
+    registryNode(registry, route.leaf).pageServer,
+  );
   if ("actions" in module)
     throw new Error(`Prerendered route ${route.id} cannot define actions`);
 }

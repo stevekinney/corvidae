@@ -11,7 +11,7 @@ import { browserPorts } from './browser-ports.ts';
 const TEST_TIMEOUT_MILLISECONDS = 2 * HANG_GUARD_MILLISECONDS;
 
 export type PackageSuiteConfiguration = {
-  /** The package's `browser/` directory, beside `harness.ts`, `tests/` and `snapshots/`. */
+  /** The package's `browser/` directory, beside `harness.ts` and `tests/`. */
   root: string;
   /** Projects besides `chromium`, which every suite has and `test:browser` runs alone. */
   projects?: Project[];
@@ -20,8 +20,7 @@ export type PackageSuiteConfiguration = {
 /**
  * The Playwright configuration of a package's browser suite (COR-2080). It picks a run-local port,
  * so suites of several packages run side by side, starts the package's fixture host
- * (`bun harness.ts serve`), and keeps the root suite's snapshot layout, deadlines and Chromium
- * project, so a baseline moved from `scripts/browser-fixtures/snapshots` matches unchanged.
+ * (`bun harness.ts serve`), and shares the root suite's deadlines and Chromium project.
  */
 export function packageSuiteConfiguration(
   configuration: PackageSuiteConfiguration,
@@ -41,7 +40,6 @@ export function packageSuiteConfiguration(
   return defineConfig({
     testDir: resolve(configuration.root, 'tests'),
     outputDir: resolve(configuration.root, 'test-results'),
-    snapshotPathTemplate: '{testDir}/../snapshots/{projectName}/{platform}/{arg}{ext}',
     testMatch: '**/*.{spec,playwright}.ts',
     timeout: TEST_TIMEOUT_MILLISECONDS,
     expect: { timeout: HANG_GUARD_MILLISECONDS },

@@ -7,6 +7,12 @@
 
   import type { SkeletonProps } from './skeleton.types.ts';
   import Button from '../button/button.svelte';
+  import TableBody from '../table-body/table-body.svelte';
+  import TableCell from '../table-cell/table-cell.svelte';
+  import TableHeaderCell from '../table-header-cell/table-header-cell.svelte';
+  import TableHeader from '../table-header/table-header.svelte';
+  import TableRow from '../table-row/table-row.svelte';
+  import Table from '../table/table.svelte';
   import VisuallyHidden from '../visually-hidden/visually-hidden.svelte';
   import { classNames } from '../../utilities/class-names.ts';
 
@@ -18,6 +24,8 @@
     lines = 1,
     variant = 'row',
     rows = 3,
+    columns = [],
+    selectable = false,
     action = false,
     leading = false,
     trailing = false,
@@ -105,7 +113,7 @@
     const whole = Math.trunc(Number(lines));
     return Number.isFinite(whole) ? Math.min(MAXIMUM_LINES, Math.max(1, whole)) : 1;
   });
-  const SHAPES = new Set(['card', 'list', 'grouped', 'form']);
+  const SHAPES = new Set(['card', 'list', 'grouped', 'form', 'table']);
   const shape = $derived(SHAPES.has(variant) ? variant : 'row');
   const rowCount = $derived.by(() => {
     const whole = Math.trunc(Number(rows));
@@ -323,12 +331,47 @@
       data-cinder-variant={children ? 'custom' : shape}
       aria-busy={children ? 'true' : undefined}
     >
-      {#if label}
+      {#if label && (shape !== 'table' || children)}
         <VisuallyHidden role="status">{label}</VisuallyHidden>
       {/if}
       {@render stillLoadingStatus()}
       {#if children}
         {@render children()}
+      {:else if shape === 'table'}
+        <div role="status" aria-label={label || 'Loading table'}>
+          <!-- Table's selection context is established when its rows mount. -->
+          {#key selectable}
+            <Table fit {selectable} scrollContainerProps={{ inert: true, tabindex: -1 }}>
+              <TableHeader allSelected={false} someSelected={false} onSelectAll={() => {}}>
+                <TableRow>
+                  {#each columns as column, index (index)}
+                    <TableHeaderCell
+                      label={column.label}
+                      align={column.align === 'end' ? 'right' : 'left'}
+                      >{column.label}</TableHeaderCell
+                    >
+                  {/each}
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {#each { length: rowCount } as _, row (row)}
+                  <TableRow selectionDisabled>
+                    {#each columns as column, index (index)}
+                      <TableCell align={column.align === 'end' ? 'right' : 'left'}>
+                        <span class="cinder-skeleton-table-line"
+                          >&#8203;<span
+                            class="cinder-skeleton cinder-skeleton-table-bar"
+                            aria-hidden="true"
+                          ></span></span
+                        >
+                      </TableCell>
+                    {/each}
+                  </TableRow>
+                {/each}
+              </TableBody>
+            </Table>
+          {/key}
+        </div>
       {:else}
         <div class="cinder-skeleton-lines" aria-hidden="true">
           {#if shape === 'card'}

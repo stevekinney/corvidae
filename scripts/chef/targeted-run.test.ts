@@ -455,7 +455,13 @@ describe('run', () => {
       'components/cinder/src/components/description-list/description-list.svelte',
     ]);
     const parsed = JSON.parse(run(['--dry-run', '--json'], dependencies).output);
-    expect(Object.keys(parsed).toSorted()).toEqual(['command', 'inputs', 'ref', 'requiresFullRun']);
+    expect(Object.keys(parsed).toSorted()).toEqual([
+      'command',
+      'inputs',
+      'ref',
+      'requiresFullRun',
+      'visualComparisons',
+    ]);
     expect(parsed.ref).toBe('chef/x');
     expect(parsed.requiresFullRun).toBe(true);
   });

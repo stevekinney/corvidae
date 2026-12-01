@@ -67,7 +67,7 @@ The root is a `<section>` named by the heading rather than a navigation landmark
 
 ## Status list
 
-`variant="status"` is a borderless list of progress by step, such as a restart's "Saved your choice, Stopped the server, Starting Interborough, Checking plugins". Mark finished steps with `done`; the first step that isn't done is the one running. Each row shows a green check, a spinner or a hollow circle, and the list is a `role="status"` region, so a change is announced. The state is also written out for assistive technology: `completedLabel`, `currentLabel` ("In progress") and `pendingLabel` ("Pending") are read before each label.
+`variant="status"` is a borderless list of progress by step, such as a restart's "Saved your choice, Stopped the server, Starting Interborough, Checking plugins". Mark finished steps with `done`. The first unfinished step is current when its outcome is still pending. Each row shows a check, a spinner, a hollow circle, or a dashed ring. The list is a `role="status"` region that announces changes. Assistive technology reads `completedLabel`, `currentLabel` ("In progress"), `pendingLabel` ("Pending"), or `unknownLabel` ("Outcome unknown") before the step label.
 
 ```svelte
 <script lang="ts">
@@ -84,6 +84,10 @@ The root is a `<section>` named by the heading rather than a navigation landmark
 
 <Steps {steps} variant="status" label="Restart progress" />
 ```
+
+## Unknown outcome
+
+Use `state: 'unknown'` in a checklist or status list when the page cannot observe a step's outcome. The step shows a neutral dashed ring and counts as unfinished. When the first unfinished step is unknown, the list has no current step or spinner, and later unfinished steps stay pending. The `unknownLabel` prop supplies the visually hidden prefix, which defaults to "Outcome unknown". Use a callout to explain the outcome to the user.
 
 ## Interactive steps
 
@@ -103,7 +107,7 @@ When a step has both `href` and `onclick`, it renders as a link and still runs t
 
 ## Skipped steps
 
-By default, state is derived from `currentStep`: earlier steps are complete, the matching index is current, and later steps are upcoming. Set `state: 'skipped'` on a `StepItem` when a flow advances past a step without completing it. Skipped steps keep their numeric marker, use neutral styling, and announce the `skippedLabel` text instead of the completed label.
+In the stepper, `currentStep` marks the active index. Earlier steps are complete and later steps are upcoming. Set the stepper-only `state: 'skipped'` on a past step when a flow advances without completing it. Skipped steps keep their numeric marker, use neutral styling, and announce `skippedLabel`.
 
 ```svelte
 <script lang="ts">
@@ -131,6 +135,7 @@ By default, state is derived from `currentStep`: earlier steps are complete, the
 | `orientation` | `"horizontal"` \| `"vertical"` | no | `"horizontal"` | Layout direction of the `'stepper'` variant. The `'checklist'` and `'status'` variants are always vertical. Defaults to 'horizontal'. |
 | `pendingLabel` | `string` | no | `"Pending"` | Visually-hidden text announced for a step that hasn't started in the `'status'` variant. |
 | `skippedLabel` | `string` | no | `"Skipped"` | Visually-hidden text prepended to skipped steps so screen readers announce state + label. Defaults to 'Skipped'. |
+| `unknownLabel` | `string` | no | `"Outcome unknown"` | Visually-hidden text prepended to an unknown step in a checklist or status list. |
 | `variant` | `"stepper"` \| `"checklist"` \| `"status"` | no | `"stepper"` | Which list the steps render as: `'stepper'` is the ordered wizard indicator, `'checklist'` is a grouped list of rows that each carry an action, and `'status'` is a list of progress by step. |
 | `progressLabel` | `(opaque)` | no | — | Text of the counter at the end of the `'checklist'` header, from how many steps are done and how many there are. Defaults to "N of M done". Not expressible in JSON Schema; see the component types for the signature. |
 | `steps` | `(opaque)` | yes | — | Ordered list of step entries from first to last. Not expressible in JSON Schema; see the component types for the signature. |

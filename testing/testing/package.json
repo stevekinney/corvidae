@@ -63,9 +63,6 @@
     "@lostgradient/typescript": "workspace:*",
     "@types/node": "catalog:",
     "@types/bun": "catalog:",
-    "oxlint": "catalog:",
-    "pngjs": "catalog:",
-    "pixelmatch": "catalog:",
-    "@types/pngjs": "catalog:"
+    "oxlint": "catalog:"
   }
 }

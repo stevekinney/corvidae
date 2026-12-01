@@ -3,6 +3,7 @@ import { afterEach, describe, expect, jest, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { parse } from 'postcss';
 import { createRawSnippet, flushSync } from 'svelte';
+import type { SkeletonProps } from './skeleton.types.ts';
 
 import { declarationsFor } from '@lostgradient/component-tooling/test/css.ts';
 import { setupHappyDom } from '@lostgradient/testing';
@@ -19,6 +20,54 @@ const { default: StatusPlaceHarness } = await import('./skeleton-status-place-ha
 const skeletonCss = await Bun.file(new URL('./skeleton.css', import.meta.url)).text();
 
 describe('Skeleton', () => {
+  test('renders a named table loading status and decorative bars in the real cells', () => {
+    const props = {
+      variant: 'table',
+      label: 'Loading namespaces',
+      columns: [
+        { label: 'Namespace', align: 'start' },
+        { label: 'Runs', align: 'end' },
+      ],
+      selectable: true,
+      rows: 2,
+    } satisfies SkeletonProps;
+    // @ts-expect-error Column alignment is logical start or end.
+    void (['center'] satisfies NonNullable<SkeletonProps['columns']>[number]['align'][]);
+    // @ts-expect-error A column requires its label as text.
+    void ([{ align: 'end' }] satisfies NonNullable<SkeletonProps['columns']>);
+    // @ts-expect-error Selection is enabled with a boolean.
+    void ('single' satisfies SkeletonProps['selectable']);
+
+    const { container, getByRole } = render(Skeleton, { props });
+    const status = getByRole('status', { name: props.label });
+    expect(status.querySelector('.cinder-table')).not.toBeNull();
+    expect(
+      Array.from(status.querySelectorAll('thead [data-cinder-label]'), (cell) =>
+        cell.textContent?.trim(),
+      ),
+    ).toEqual(['Namespace', 'Runs']);
+    expect(
+      status.querySelector('thead [data-cinder-label="Runs"]')?.getAttribute('data-cinder-align'),
+    ).toBe('right');
+    expect(status.querySelectorAll('tbody tr')).toHaveLength(2);
+    expect(
+      status.querySelectorAll('tbody td > .cinder-skeleton-table-line > [aria-hidden="true"]'),
+    ).toHaveLength(4);
+    expect(container.querySelector('.cinder-table-scroll')?.hasAttribute('inert')).toBe(true);
+    expect(status.querySelectorAll('tbody .cinder-table__cell--selection')).toHaveLength(2);
+  });
+
+  test.each([
+    [0, 1],
+    [21, 20],
+  ])('clamps table rows from %s to %s', (rows, expected) => {
+    const { container } = render(Skeleton, {
+      props: { variant: 'table', columns: [{ label: 'Namespace' }], rows },
+    });
+    expect(container.querySelectorAll('tbody tr')).toHaveLength(expected);
+    expect(container.querySelector('.cinder-table__cell--selection')).toBeNull();
+  });
+
   test('renders without errors', () => {
     const { container } = render(Skeleton);
     expect(container.querySelector('.cinder-skeleton')).not.toBeNull();

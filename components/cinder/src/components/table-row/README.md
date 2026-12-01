@@ -6,6 +6,8 @@
 
 `TableRow` is a compose-only leaf of [`Table`](../table/README.md). The idiomatic API is `Table.Row`, reached through the parent namespace — see the [table README](../table/README.md#usage) for the composed snippet. The leaf is also a named export of `@lostgradient/cinder`.
 
+Set `current` to mark the row associated with an open review or detail pane. The row keeps an 18% tint of `--cinder-accent-solid` at rest and on hover, including in stacked cards.
+
 ## Props
 
 <!-- generated:props:start -->

@@ -622,19 +622,6 @@
   background: var(--cinder-surface-hover);
 }
 
-/* The settings the composer folds into one control when it is too narrow for them side by side. */
-.ib-composer-settings {
-  font-weight: var(--cinder-font-semibold);
-}
-
-.ib-composer-settings__fields {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: var(--cinder-space-1);
-  min-inline-size: min(16rem, 100%);
-}
-
 /* The popover on an agent's reply: why this model, what it saw, the run's tokens. */
 .weft-reply-details {
   display: flex;

@@ -13,6 +13,7 @@ import type { Locator, Page, Route } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { CAPABILITIES_COPY } from '../../src/app/copy/capabilities.ts';
+import { assertedWidths } from './asserted-widths.ts';
 import { E2E_BASE_URL, E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
 import { readBoxes } from './read-boxes.ts';
@@ -23,7 +24,7 @@ test.use({ baseURL: E2E_SHOWCASE_URL });
 const at = (path: string, origin: string = E2E_SHOWCASE_URL): string =>
   new URL(path, origin).toString();
 
-const WIDE = [1280, 1920] as const;
+const WIDE = assertedWidths([1280, 1920] as const);
 const PHONE = 375;
 
 /** A page the tests arrive from, so Back has somewhere to go. */

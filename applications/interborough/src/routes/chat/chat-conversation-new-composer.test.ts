@@ -350,9 +350,9 @@ describe('a narrow composer', () => {
 
     await fireEvent.click(settings);
     await waitFor(() =>
-      expect(document.body.querySelector('[data-testid="composer-settings-panel"]')).not.toBeNull(),
+      expect(document.body.querySelector('.chat-composer-settings-fields')).not.toBeNull(),
     );
-    const panel = document.body.querySelector('[data-testid="composer-settings-panel"]')!;
+    const panel = document.body.querySelector('.chat-composer-settings-fields')!;
     expect(panel.querySelector('#weft-chat-model')).not.toBeNull();
     expect(panel.querySelector('#weft-chat-effort')).not.toBeNull();
     expect(panel.querySelector('#weft-chat-permission')).not.toBeNull();

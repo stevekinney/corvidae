@@ -6,10 +6,16 @@ export const WORKERD_COMPATIBILITY_DATE = '2026-08-06';
 
 export type OutboundService = (request: Request) => Response | Promise<Response>;
 
+export type DurableObjectBinding = { className: string; useSQLite?: boolean };
+
 export type WorkerOptions = {
   entry: string;
   assets?: string;
-  durableObjects?: Record<string, string>;
+  /**
+   * Durable Object bindings, keyed by binding name. A string is the class name. Use
+   * `{ className, useSQLite: true }` for a SQLite-backed class, which `ctx.storage.sql` requires.
+   */
+  durableObjects?: Record<string, string | DurableObjectBinding>;
   d1Databases?: readonly string[];
   r2Buckets?: readonly string[];
   hyperdrives?: Record<string, string>;
@@ -34,27 +40,50 @@ export type RunningWorker = WorkerBindings & {
   dispose(): Promise<void>;
 };
 
-/** Bundle an entry point and start it under workerd through Miniflare. The caller owns disposal. */
-export async function startWorker(options: WorkerOptions): Promise<RunningWorker> {
+/** What `bundleWorker` adds beyond bundling one entry file. */
+export type BundleOptions = {
+  plugins?: Bun.BunPlugin[];
+  sourcemap?: 'inline';
+};
+
+/** Bundle an entry for workerd and return the script. */
+export async function bundleWorker(
+  entry: string,
+  { plugins, sourcemap }: BundleOptions = {},
+): Promise<string> {
   const build = await Bun.build({
-    entrypoints: [options.entry],
+    entrypoints: [entry],
     target: 'browser',
     conditions: ['workerd', 'worker', 'browser'],
     format: 'esm',
-    external: ['node:*', ...builtinModules],
+    // workerd resolves cloudflare:* modules (cloudflare:workers and so on) at runtime.
+    external: ['node:*', 'cloudflare:*', ...builtinModules],
     // Bun emits dynamic CommonJS requires for pg. workerd's nodejs_compat loader
     // supplies those builtins through createRequire; a fixed filename is necessary
     // because this runtime does not populate import.meta.url for bundled modules.
     banner:
       'import { createRequire as __workerdCreateRequire } from "node:module"; const require = __workerdCreateRequire("/worker.js");',
+    ...(plugins === undefined ? {} : { plugins }),
+    ...(sourcemap === undefined ? {} : { sourcemap }),
   });
   if (!build.success) {
-    throw new AggregateError(build.logs, `Unable to bundle Worker entry ${options.entry}`);
+    throw new AggregateError(
+      build.logs,
+      `Unable to bundle Worker entry ${entry}: ${build.logs.map((log) => log.message).join('; ')}`,
+    );
   }
-  const script = await build.outputs[0]!.text();
+  return build.outputs[0]!.text();
+}
+
+/** Start an already bundled script under workerd through Miniflare. The caller owns disposal. */
+export function startBundledWorker(
+  options: Omit<WorkerOptions, 'entry'>,
+  moduleName: string,
+  script: string,
+): RunningWorker {
   const miniflare = new Miniflare({
     name: 'test-worker',
-    modules: [{ type: 'ESModule', path: options.entry, contents: script }],
+    modules: [{ type: 'ESModule', path: moduleName, contents: script }],
     compatibilityDate: WORKERD_COMPATIBILITY_DATE,
     compatibilityFlags: ['nodejs_compat'],
     ...(options.assets === undefined
@@ -82,6 +111,12 @@ export async function startWorker(options: WorkerOptions): Promise<RunningWorker
     outboundService: options.outboundService,
     dispose: () => miniflare.dispose(),
   };
+}
+
+/** Bundle an entry point and start it under workerd through Miniflare. The caller owns disposal. */
+export async function startWorker(options: WorkerOptions): Promise<RunningWorker> {
+  const script = await bundleWorker(options.entry);
+  return startBundledWorker(options, options.entry, script);
 }
 
 /**

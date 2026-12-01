@@ -1,8 +1,9 @@
 import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/svelte';
-import { afterEach, describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, setSystemTime, test } from 'bun:test';
 
 import { RETRY_LABEL } from '../../app/copy/views.ts';
 import { readyAgent, StubFault } from '../../lib/bureau-stub.test-support.ts';
+import { clockTime } from '../../lib/format/clock.ts';
 import { router } from '../../lib/router.svelte.ts';
 import { AGENT, bureau, CONTEXT, landAt } from '../chat/pages.test-support.ts';
 import QueryPage from '../chat/query-page.test-harness.svelte';
@@ -18,6 +19,7 @@ import AgentDetail from './agent-detail.svelte';
 
 let restore: (() => void) | undefined;
 afterEach(() => {
+  setSystemTime();
   cleanup();
   restore?.();
   restore = undefined;
@@ -405,6 +407,8 @@ describe('the Hooks tab', () => {
   });
 
   test('shows the raw event code beside an agent hook’s accurate event sentence', async () => {
+    // The hook's last delivery was minutes ago, the same day, so its time is a clock time.
+    setSystemTime(new Date(Date.UTC(2026, 10, 2, 16, 46)));
     serve({
       'bureau.hooks.list': () => ({
         hooks: [
@@ -413,6 +417,15 @@ describe('the Hooks tab', () => {
             name: 'Refund audit',
             events: ['review.approved'],
             action: { type: 'webhook', url: 'https://audit.example.com/refunds' },
+            lastDelivery: {
+              id: 'delivery-delivered',
+              kind: 'review.approved',
+              test: false,
+              status: 'delivered',
+              lastAttempt: null,
+              createdAt: Date.UTC(2026, 10, 2, 16, 33),
+              updatedAt: Date.UTC(2026, 10, 2, 16, 33),
+            },
           },
         ],
       }),
@@ -425,6 +438,12 @@ describe('the Hooks tab', () => {
     expect(row?.querySelector('.ib-hooks__event')?.textContent).toBe('review.approved');
     expect(row?.textContent).toContain(
       'When a review is approved, send a webhook to audit.example.com',
+    );
+    // Delivered and on, with the time of its last delivery (row 38t).
+    expect(row?.querySelector('[data-status-word="Delivered"]')).not.toBeNull();
+    expect(row?.querySelector('[role="switch"]')?.getAttribute('aria-checked')).toBe('true');
+    expect(row?.querySelector('.cinder-stacked-list-item__time')?.textContent).toContain(
+      clockTime(Date.UTC(2026, 10, 2, 16, 33)),
     );
   });
 
@@ -688,13 +707,15 @@ describe('the Settings tab', () => {
       },
       withSettings(),
     );
-    const { findByRole, findByText } = mount();
+    const { findByRole } = mount();
 
     await fireEvent.click(await findByRole('button', { name: 'Restore Version 1' }));
     const dialog = await findByRole('dialog', { name: 'Restore Version 1?' });
     await fireEvent.click(within(dialog).getByRole('button', { name: 'Restore Version 1' }));
 
-    await findByText(/The model is gone/, { selector: '[role="alert"] p' });
+    const failure = within(dialog);
+    await failure.findByText(/The model is gone/);
+    expect(failure.getByRole('alert').textContent).toContain('The model is gone.');
   });
 
   test('names a first version and a later save that changed nothing apart', async () => {

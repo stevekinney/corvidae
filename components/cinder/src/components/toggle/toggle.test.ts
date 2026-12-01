@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ComponentProps } from 'svelte';
 
+import { declarationsFor } from '@lostgradient/component-tooling/test/css.ts';
 import { requiredInstance, setupHappyDom } from '@lostgradient/testing';
 
 // setupHappyDom() MUST run before any `@testing-library/svelte` import. testing-library
@@ -775,6 +776,13 @@ describe('Toggle — size contract in the stylesheet (COR-1552)', () => {
 });
 
 describe('Toggle description placement', () => {
+  test('leaves one small spacing step between the label and its stacked description', () => {
+    const css = readFileSync(join(import.meta.dirname, 'toggle.css'), 'utf8');
+    expect(declarationsFor(css, '.cinder-toggle-field__text').get('gap')).toBe(
+      'var(--cinder-space-1)',
+    );
+  });
+
   test('stacks a description under the label, with the switch beside both, when it is `below`', () => {
     const { container } = render(Toggle, {
       props: {

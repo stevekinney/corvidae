@@ -17,7 +17,7 @@
    * says which earlier step it waits on and its button is held, until that step is done. A host
    * that lists no Assistant offers no quiet link, and "Start a chat" opens New chat to pick an agent.
    */
-  import { Button, Steps } from '@lostgradient/cinder';
+  import { Button, Steps, type StepItemState } from '@lostgradient/cinder';
 
   import type { ChatReadiness } from '../../app/first-run.ts';
   import { HOME_COPY } from '../../app/copy/home.ts';
@@ -73,7 +73,7 @@
   <Steps variant="checklist" label={copy.title} steps={items} />
 </section>
 
-{#snippet provider(state: 'complete' | 'current' | 'upcoming' | 'skipped')}
+{#snippet provider(state: StepItemState)}
   {#if state !== 'complete'}
     <Button
       size="sm"
@@ -84,7 +84,7 @@
   {/if}
 {/snippet}
 
-{#snippet agent(state: 'complete' | 'current' | 'upcoming' | 'skipped')}
+{#snippet agent(state: StepItemState)}
   {#if state !== 'complete'}
     {#if assistant !== undefined}
       <Button
@@ -104,7 +104,7 @@
   {/if}
 {/snippet}
 
-{#snippet chat(state: 'complete' | 'current' | 'upcoming' | 'skipped')}
+{#snippet chat(state: StepItemState)}
   {#if state !== 'complete'}
     {#if chatWaitsOn === undefined}
       <Button

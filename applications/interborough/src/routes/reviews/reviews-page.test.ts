@@ -275,6 +275,22 @@ describe('the reviews page', () => {
     await findByText(REVIEWS_COPY.allCaughtUp);
     expect(container.querySelector('[data-kind="done"], .cinder-empty-state')).not.toBeNull();
     expect(container.querySelector('[role="status"][aria-busy="true"]')).toBeNull();
+    expect(container.textContent).not.toContain(REVIEWS_COPY.pastDecisions);
+  });
+
+  test('recovers the ordinary Done list from an empty Waiting inbox with past decisions', async () => {
+    const pastDecision = toolApprovalFixture({
+      status: 'approved',
+      resolution: { decision: 'approve', decidedBy: 'steve', decidedAt: Date.now() - 60_000 },
+    });
+    const { findByRole, container } = open({ reviews: [pastDecision] });
+    const link = await findByRole('link', { name: REVIEWS_COPY.pastDecisions });
+
+    expect(link.getAttribute('href')).toBe('/reviews?tab=done');
+    await fireEvent.click(link);
+    await waitFor(() => expect(router.search.get('tab')).toBe('done'));
+    await waitFor(() => expect(rows(container).length).toBe(1));
+    expect(rows(container)[0]?.textContent).toContain('Approved');
   });
 
   test('opens a review from its row, and keeps it in the address', async () => {

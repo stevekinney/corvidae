@@ -10,6 +10,7 @@ import type {
   ConversationHistory,
 } from '@lostgradient/chat';
 import {
+  ChatMessageAssets,
   appendMessages,
   appendToolCall,
   appendToolResult,
@@ -24,8 +25,7 @@ import { describe, expect, test } from 'bun:test';
 import { RESUME_ROUND_CHANGED_MESSAGE } from '@lostgradient/bureau';
 import { quietFor, waitUntil, yieldEventLoopTurn } from '@lostgradient/testing/wait-until';
 import type { Fetcher } from '../../lib/bureau-client.ts';
-import ChatAssets from './chat-assets.svelte';
-import { assetsOf } from './chat-assets.ts';
+import { assetsOf, messageAssetsOf } from './chat-assets.ts';
 import { AG_UI_PATH, createChatRunWiring, openingTurn } from './run-wiring.ts';
 
 const THREAD = 'thread-1';
@@ -758,8 +758,11 @@ describe('the thread’s history', () => {
 
     const assets = assetsOf(history!.messages['u1']!);
     expect(assets).toEqual([{ assetId: 'asset-1', mediaType: 'image/png' }]);
-    const { container } = render(ChatAssets, { assets, role: 'user' });
-    expect(container.querySelector('.weft-chat-asset')?.getAttribute('data-kind')).toBe('image');
+    const { container } = render(ChatMessageAssets, {
+      assets: messageAssetsOf(assets),
+      role: 'user',
+    });
+    expect(container.querySelector('.chat-message-asset')?.getAttribute('data-kind')).toBe('image');
     expect(container.querySelector('img')?.getAttribute('src')).toBe(
       '/bureau/assets/asset-1/content',
     );

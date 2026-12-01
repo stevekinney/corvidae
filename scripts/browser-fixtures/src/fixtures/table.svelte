@@ -35,6 +35,8 @@
 
   // COR-2769: the Connection checks shape, a Result badge and a sentence of about 120 characters.
   const fitColumns = new URLSearchParams(globalThis.location.search).has('fitColumns');
+  const rowHeaderWeight =
+    new URLSearchParams(globalThis.location.search).get('rowHeaderWeight') === '1';
   const connectionChecks = [
     {
       check: 'Frontend',
@@ -227,7 +229,10 @@
       <TableHeader
         ><TableRow><TableHeaderCell label="Name">Name</TableHeaderCell></TableRow></TableHeader
       >
-      <TableBody><TableRow current><TableCell>Ada Lovelace</TableCell></TableRow></TableBody>
+      <TableBody>
+        <TableRow current><TableCell>Ada Lovelace</TableCell></TableRow>
+        <TableRow><TableCell>Grace Hopper</TableCell></TableRow>
+      </TableBody>
     </Table>
   </div>
 {/if}
@@ -268,6 +273,37 @@
         <TableRow>
           <TableCell>{longName}</TableCell>
           <TableCell truncate>{longKey}</TableCell>
+        </TableRow>
+      </TableBody>
+    </Table>
+  </div>
+{/if}
+
+{#if rowHeaderWeight}
+  <div data-testid="row-header-weight">
+    <Table caption="Workflow identifiers" fit>
+      <TableHeader>
+        <TableRow>
+          <TableHeaderCell label="Workflow ID">Workflow ID</TableHeaderCell>
+          <TableHeaderCell label="Status">Status</TableHeaderCell>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        <TableRow>
+          <TableCell as="th" weight="regular">
+            <Link href="/workflows/order-1024"
+              ><code class="workflow-identifier">order-1024</code></Link
+            >
+          </TableCell>
+          <TableCell>Running</TableCell>
+        </TableRow>
+        <TableRow>
+          <TableCell as="th">
+            <Link href="/workflows/order-1025"
+              ><code class="workflow-identifier">order-1025</code></Link
+            >
+          </TableCell>
+          <TableCell>Completed</TableCell>
         </TableRow>
       </TableBody>
     </Table>
@@ -333,6 +369,10 @@
 
   .table-in-card {
     display: grid;
+  }
+
+  .workflow-identifier {
+    font-family: var(--cinder-font-mono);
   }
 
   :global(.table-fixture-table) {
