@@ -1,0 +1,73 @@
+{
+  "beforeSha": "8ee5982d2ed8f3ea1929132ff4f421021c8d1775",
+  "afterSha": "9abe1675860b7394c3bac6b85c02bb4f5ded51cd",
+  "scheme": "both",
+  "data": "showcase",
+  "changedInterfacePaths": [
+    "applications/interborough/src/app/view-frame.test.ts",
+    "applications/interborough/src/app/views.ts",
+    "applications/interborough/src/routes/agent-editor/agent-editor-model-field.test.ts",
+    "applications/interborough/src/routes/agent-editor/agent-editor-model-support.test-support.ts",
+    "applications/interborough/src/routes/agent-editor/agent-editor-page.svelte",
+    "applications/interborough/src/routes/agent-editor/agent-editor-page.test.ts"
+  ],
+  "sourceMode": "archive",
+  "case": null,
+  "selectedSpecifications": [
+    "applications/interborough/tests/e2e/agent-editor.spec.ts"
+  ],
+  "fixtureComponentSlugs": [],
+  "availableWitnesses": {
+    "specifications": [
+      "applications/interborough/tests/e2e/24-define-agents.spec.ts",
+      "applications/interborough/tests/e2e/agent-duplicate.spec.ts",
+      "applications/interborough/tests/e2e/agent-editor.spec.ts",
+      "applications/interborough/tests/e2e/first-run.spec.ts"
+    ],
+    "fixtureComponentSlugs": [],
+    "wholeSuiteRules": []
+  },
+  "renders": {
+    "before": [
+      {
+        "sha": "8ee5982d2ed8f3ea1929132ff4f421021c8d1775",
+        "sourceMode": "archive",
+        "chromiumRasterizationFlag": "--disable-gpu-rasterization",
+        "specification": "applications/interborough/tests/e2e/agent-editor.spec.ts",
+        "scheme": "light",
+        "data": "showcase",
+        "case": null
+      },
+      {
+        "sha": "8ee5982d2ed8f3ea1929132ff4f421021c8d1775",
+        "sourceMode": "archive",
+        "chromiumRasterizationFlag": "--disable-gpu-rasterization",
+        "specification": "applications/interborough/tests/e2e/agent-editor.spec.ts",
+        "scheme": "dark",
+        "data": "showcase",
+        "case": null
+      }
+    ],
+    "after": [
+      {
+        "sha": "9abe1675860b7394c3bac6b85c02bb4f5ded51cd",
+        "sourceMode": "archive",
+        "chromiumRasterizationFlag": "--disable-gpu-rasterization",
+        "specification": "applications/interborough/tests/e2e/agent-editor.spec.ts",
+        "scheme": "light",
+        "data": "showcase",
+        "case": null
+      },
+      {
+        "sha": "9abe1675860b7394c3bac6b85c02bb4f5ded51cd",
+        "sourceMode": "archive",
+        "chromiumRasterizationFlag": "--disable-gpu-rasterization",
+        "specification": "applications/interborough/tests/e2e/agent-editor.spec.ts",
+        "scheme": "dark",
+        "data": "showcase",
+        "case": null
+      }
+    ]
+  },
+  "reportDigest": "824433d49007fa5564440be3fb308b0639e58fef92c96ff0a30c4b0014df0dad"
+}

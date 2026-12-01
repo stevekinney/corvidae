@@ -448,8 +448,8 @@ describe('the list on a phone and a modified click', () => {
     try {
       const { region } = await list();
 
-      const agents = [...region.querySelectorAll('.ib-chat-row__agent')].map((element) =>
-        element.textContent?.trim(),
+      const agents = [...region.querySelectorAll('.cinder-chat-conversation-list__agent-name')].map(
+        (element) => element.textContent?.trim(),
       );
       expect(agents.length).toBeGreaterThan(0);
       expect(agents.every((text) => text?.endsWith(','))).toBe(true);

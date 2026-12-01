@@ -1,0 +1,493 @@
+{
+  "beforeSha": "8ee5982d2ed8f3ea1929132ff4f421021c8d1775",
+  "afterSha": "9abe1675860b7394c3bac6b85c02bb4f5ded51cd",
+  "counts": {
+    "unchanged": 52,
+    "changed": 20,
+    "added": 8,
+    "removed": 0,
+    "resized": 0
+  },
+  "screens": [
+    {
+      "viewport": "screens/agent-editor--e2e-host--agents-agent-edit--41j-add-a-reference-document--1280--dark.png",
+      "status": "changed",
+      "changedPixels": 2812,
+      "ratio": 0.0024409722222222224,
+      "boundingBox": {
+        "x": 335,
+        "y": 83,
+        "width": 319,
+        "height": 162
+      }
+    },
+    {
+      "viewport": "screens/agent-editor--e2e-host--agents-agent-edit--41j-add-a-reference-document--1280--light.png",
+      "status": "changed",
+      "changedPixels": 2570,
+      "ratio": 0.002230902777777778,
+      "boundingBox": {
+        "x": 335,
+        "y": 83,
+        "width": 319,
+        "height": 162
+      }
+    },
+    {
+      "viewport": "screens/agent-editor--e2e-host--agents-agent-edit--41j-add-a-reference-document--1920--dark.png",
+      "status": "changed",
+      "changedPixels": 2812,
+      "ratio": 0.0013560956790123458,
+      "boundingBox": {
+        "x": 335,
+        "y": 139,
+        "width": 319,
+        "height": 162
+      }
+    },
+    {
+      "viewport": "screens/agent-editor--e2e-host--agents-agent-edit--41j-add-a-reference-document--1920--light.png",
+      "status": "changed",
+      "changedPixels": 2570,
+      "ratio": 0.0012393904320987653,
+      "boundingBox": {
+        "x": 335,
+        "y": 139,
+        "width": 319,
+        "height": 162
+      }
+    },
+    {
+      "viewport": "screens/agent-editor--e2e-host--agents-agent-edit--41t-saved-text-reference-document--1280--dark.png",
+      "status": "changed",
+      "changedPixels": 5457,
+      "ratio": 0.004736979166666666,
+      "boundingBox": {
+        "x": 335,
+        "y": 139,
+        "width": 894,
+        "height": 701
+      }
+    },
+    {
+      "viewport": "screens/agent-editor--e2e-host--agents-agent-edit--41t-saved-text-reference-document--1280--light.png",
+      "status": "changed",
+      "changedPixels": 5318,
+      "ratio": 0.004616319444444445,
+      "boundingBox": {
+        "x": 335,
+        "y": 139,
+        "width": 895,
+        "height": 701
+      }
+    },
+    {
+      "viewport": "screens/agent-editor--e2e-host--agents-agent-edit--41t-saved-text-reference-document--1920--dark.png",
+      "status": "changed",
+      "changedPixels": 6610,
+      "ratio": 0.003187692901234568,
+      "boundingBox": {
+        "x": 335,
+        "y": 139,
+        "width": 1493,
+        "height": 736
+      }
+    },
+    {
+      "viewport": "screens/agent-editor--e2e-host--agents-agent-edit--41t-saved-text-reference-document--1920--light.png",
+      "status": "changed",
+      "changedPixels": 6319,
+      "ratio": 0.0030473572530864195,
+      "boundingBox": {
+        "x": 335,
+        "y": 139,
+        "width": 1488,
+        "height": 736
+      }
+    },
+    {
+      "viewport": "screens/agent-editor--e2e-host--agents-agent-edit--loading-agent--1280--dark.png",
+      "status": "unchanged"
+    },
+    {
+      "viewport": "screens/agent-editor--e2e-host--agents-agent-edit--loading-agent--1280--light.png",
+      "status": "unchanged"
+    },
+    {
+      "viewport": "screens/agent-editor--e2e-host--agents-agent-edit--loading-agent--1920--dark.png",
+      "status": "unchanged"
+    },
+    {
+      "viewport": "screens/agent-editor--e2e-host--agents-agent-edit--loading-agent--1920--light.png",
+      "status": "unchanged"
+    },
+    {
+      "viewport": "screens/agent-editor--e2e-host--agents-agent-edit--markdown-instructions-source-tokens--1280--dark.png",
+      "status": "changed",
+      "changedPixels": 2719,
+      "ratio": 0.0023602430555555555,
+      "boundingBox": {
+        "x": 378,
+        "y": 139,
+        "width": 319,
+        "height": 162
+      }
+    },
+    {
+      "viewport": "screens/agent-editor--e2e-host--agents-agent-edit--markdown-instructions-source-tokens--1280--light.png",
+      "status": "changed",
+      "changedPixels": 2793,
+      "ratio": 0.002424479166666667,
+      "boundingBox": {
+        "x": 378,
+        "y": 139,
+        "width": 320,
+        "height": 162
+      }
+    },
+    {
+      "viewport": "screens/agent-editor--e2e-host--agents-agent-edit--markdown-instructions-source-tokens--1920--dark.png",
+      "status": "changed",
+      "changedPixels": 2719,
+      "ratio": 0.0013112461419753087,
+      "boundingBox": {
+        "x": 378,
+        "y": 139,
+        "width": 319,
+        "height": 162
+      }
+    },
+    {
+      "viewport": "screens/agent-editor--e2e-host--agents-agent-edit--markdown-instructions-source-tokens--1920--light.png",
+      "status": "changed",
+      "changedPixels": 2793,
+      "ratio": 0.0013469328703703703,
+      "boundingBox": {
+        "x": 378,
+        "y": 139,
+        "width": 320,
+        "height": 162
+      }
+    },
+    {
+      "viewport": "screens/agent-editor--e2e-host--agents-agent-edit--markdown-instructions-source-tokens--320--dark.png",
+      "status": "changed",
+      "changedPixels": 1400,
+      "ratio": 0.0068359375,
+      "boundingBox": {
+        "x": 20,
+        "y": 216,
+        "width": 252,
+        "height": 27
+      }
+    },
+    {
+      "viewport": "screens/agent-editor--e2e-host--agents-agent-edit--markdown-instructions-source-tokens--320--light.png",
+      "status": "changed",
+      "changedPixels": 1235,
+      "ratio": 0.0060302734375,
+      "boundingBox": {
+        "x": 20,
+        "y": 216,
+        "width": 252,
+        "height": 27
+      }
+    },
+    {
+      "viewport": "screens/agent-editor--e2e-host--agents-agent-edit--markdown-instructions-source-tokens--375--dark.png",
+      "status": "changed",
+      "changedPixels": 2797,
+      "ratio": 0.008287407407407408,
+      "boundingBox": {
+        "x": 24,
+        "y": 216,
+        "width": 320,
+        "height": 247
+      }
+    },
+    {
+      "viewport": "screens/agent-editor--e2e-host--agents-agent-edit--markdown-instructions-source-tokens--375--light.png",
+      "status": "changed",
+      "changedPixels": 2482,
+      "ratio": 0.0073540740740740745,
+      "boundingBox": {
+        "x": 31,
+        "y": 216,
+        "width": 313,
+        "height": 247
+      }
+    },
+    {
+      "viewport": "screens/agent-editor--e2e-host--agents-agent-edit--parked-try-it-approval--1280--dark.png",
+      "status": "changed",
+      "changedPixels": 55,
+      "ratio": 0.00004774305555555556,
+      "boundingBox": {
+        "x": 1192,
+        "y": 395,
+        "width": 7,
+        "height": 10
+      }
+    },
+    {
+      "viewport": "screens/agent-editor--e2e-host--agents-agent-edit--parked-try-it-approval--1280--light.png",
+      "status": "changed",
+      "changedPixels": 55,
+      "ratio": 0.00004774305555555556,
+      "boundingBox": {
+        "x": 1192,
+        "y": 395,
+        "width": 7,
+        "height": 10
+      }
+    },
+    {
+      "viewport": "screens/agent-editor--e2e-host--agents-agent-edit--parked-try-it-approval--1920--dark.png",
+      "status": "changed",
+      "changedPixels": 55,
+      "ratio": 0.00002652391975308642,
+      "boundingBox": {
+        "x": 1783,
+        "y": 385,
+        "width": 7,
+        "height": 10
+      }
+    },
+    {
+      "viewport": "screens/agent-editor--e2e-host--agents-agent-edit--parked-try-it-approval--1920--light.png",
+      "status": "changed",
+      "changedPixels": 55,
+      "ratio": 0.00002652391975308642,
+      "boundingBox": {
+        "x": 1783,
+        "y": 385,
+        "width": 7,
+        "height": 10
+      }
+    },
+    {
+      "viewport": "screens/agent-editor--e2e-host--agents-new--375px-try-it-bottom-sheet--320--dark.png",
+      "status": "unchanged"
+    },
+    {
+      "viewport": "screens/agent-editor--e2e-host--agents-new--375px-try-it-bottom-sheet--320--light.png",
+      "status": "unchanged"
+    },
+    {
+      "viewport": "screens/agent-editor--e2e-host--agents-new--375px-try-it-bottom-sheet--375--dark.png",
+      "status": "unchanged"
+    },
+    {
+      "viewport": "screens/agent-editor--e2e-host--agents-new--375px-try-it-bottom-sheet--375--light.png",
+      "status": "unchanged"
+    },
+    {
+      "viewport": "screens/agent-editor--e2e-host--agents-new--41-word-markdown-instructions-source--1280--dark.png",
+      "status": "unchanged"
+    },
+    {
+      "viewport": "screens/agent-editor--e2e-host--agents-new--41-word-markdown-instructions-source--1280--light.png",
+      "status": "unchanged"
+    },
+    {
+      "viewport": "screens/agent-editor--e2e-host--agents-new--41-word-markdown-instructions-source--1920--dark.png",
+      "status": "unchanged"
+    },
+    {
+      "viewport": "screens/agent-editor--e2e-host--agents-new--41-word-markdown-instructions-source--1920--light.png",
+      "status": "unchanged"
+    },
+    {
+      "viewport": "screens/agent-editor--e2e-host--agents-new--41-word-markdown-instructions-source--320--dark.png",
+      "status": "unchanged"
+    },
+    {
+      "viewport": "screens/agent-editor--e2e-host--agents-new--41-word-markdown-instructions-source--320--light.png",
+      "status": "unchanged"
+    },
+    {
+      "viewport": "screens/agent-editor--e2e-host--agents-new--41-word-markdown-instructions-source--375--dark.png",
+      "status": "unchanged"
+    },
+    {
+      "viewport": "screens/agent-editor--e2e-host--agents-new--41-word-markdown-instructions-source--375--light.png",
+      "status": "unchanged"
+    },
+    {
+      "viewport": "screens/agent-editor--e2e-host--agents-new--42u-loading-models-at-1280px--1280--dark.png",
+      "status": "added"
+    },
+    {
+      "viewport": "screens/agent-editor--e2e-host--agents-new--42u-loading-models-at-1280px--1280--light.png",
+      "status": "added"
+    },
+    {
+      "viewport": "screens/agent-editor--e2e-host--agents-new--42u-loading-models-at-1280px--1920--dark.png",
+      "status": "added"
+    },
+    {
+      "viewport": "screens/agent-editor--e2e-host--agents-new--42u-loading-models-at-1280px--1920--light.png",
+      "status": "added"
+    },
+    {
+      "viewport": "screens/agent-editor--e2e-host--agents-new--42u-loading-models-at-375px--320--dark.png",
+      "status": "added"
+    },
+    {
+      "viewport": "screens/agent-editor--e2e-host--agents-new--42u-loading-models-at-375px--320--light.png",
+      "status": "added"
+    },
+    {
+      "viewport": "screens/agent-editor--e2e-host--agents-new--42u-loading-models-at-375px--375--dark.png",
+      "status": "added"
+    },
+    {
+      "viewport": "screens/agent-editor--e2e-host--agents-new--42u-loading-models-at-375px--375--light.png",
+      "status": "added"
+    },
+    {
+      "viewport": "screens/agent-editor--e2e-host--agents-new--800px-try-it-right-sheet--800--dark.png",
+      "status": "unchanged"
+    },
+    {
+      "viewport": "screens/agent-editor--e2e-host--agents-new--800px-try-it-right-sheet--800--light.png",
+      "status": "unchanged"
+    },
+    {
+      "viewport": "screens/agent-editor--e2e-host--agents-new--800px-try-it-trigger-connected-closed--800--dark.png",
+      "status": "unchanged"
+    },
+    {
+      "viewport": "screens/agent-editor--e2e-host--agents-new--800px-try-it-trigger-connected-closed--800--light.png",
+      "status": "unchanged"
+    },
+    {
+      "viewport": "screens/agent-editor--e2e-host--agents-new--agents-new-41h-model-class-and-compact-abilities--1280--dark.png",
+      "status": "unchanged"
+    },
+    {
+      "viewport": "screens/agent-editor--e2e-host--agents-new--agents-new-41h-model-class-and-compact-abilities--1280--light.png",
+      "status": "unchanged"
+    },
+    {
+      "viewport": "screens/agent-editor--e2e-host--agents-new--agents-new-41h-model-class-and-compact-abilities--1920--dark.png",
+      "status": "unchanged"
+    },
+    {
+      "viewport": "screens/agent-editor--e2e-host--agents-new--agents-new-41h-model-class-and-compact-abilities--1920--light.png",
+      "status": "unchanged"
+    },
+    {
+      "viewport": "screens/agent-editor--e2e-host--agents-new--agents-new-41h-model-class-and-compact-abilities--320--dark.png",
+      "status": "unchanged"
+    },
+    {
+      "viewport": "screens/agent-editor--e2e-host--agents-new--agents-new-41h-model-class-and-compact-abilities--320--light.png",
+      "status": "unchanged"
+    },
+    {
+      "viewport": "screens/agent-editor--e2e-host--agents-new--agents-new-41h-model-class-and-compact-abilities--375--dark.png",
+      "status": "unchanged"
+    },
+    {
+      "viewport": "screens/agent-editor--e2e-host--agents-new--agents-new-41h-model-class-and-compact-abilities--375--light.png",
+      "status": "unchanged"
+    },
+    {
+      "viewport": "screens/agent-editor--e2e-host--agents-new--agents-new-42m-explicit-model-selection-required--1280--dark.png",
+      "status": "unchanged"
+    },
+    {
+      "viewport": "screens/agent-editor--e2e-host--agents-new--agents-new-42m-explicit-model-selection-required--1280--light.png",
+      "status": "unchanged"
+    },
+    {
+      "viewport": "screens/agent-editor--e2e-host--agents-new--agents-new-42m-explicit-model-selection-required--1920--dark.png",
+      "status": "unchanged"
+    },
+    {
+      "viewport": "screens/agent-editor--e2e-host--agents-new--agents-new-42m-explicit-model-selection-required--1920--light.png",
+      "status": "unchanged"
+    },
+    {
+      "viewport": "screens/agent-editor--e2e-host--agents-new--agents-new-42m-explicit-model-selection-required--320--dark.png",
+      "status": "unchanged"
+    },
+    {
+      "viewport": "screens/agent-editor--e2e-host--agents-new--agents-new-42m-explicit-model-selection-required--320--light.png",
+      "status": "unchanged"
+    },
+    {
+      "viewport": "screens/agent-editor--e2e-host--agents-new--agents-new-42m-explicit-model-selection-required--375--dark.png",
+      "status": "unchanged"
+    },
+    {
+      "viewport": "screens/agent-editor--e2e-host--agents-new--agents-new-42m-explicit-model-selection-required--375--light.png",
+      "status": "unchanged"
+    },
+    {
+      "viewport": "screens/agent-editor--e2e-host--agents-new--agents-new-model-display-name-selected--1280--dark.png",
+      "status": "unchanged"
+    },
+    {
+      "viewport": "screens/agent-editor--e2e-host--agents-new--agents-new-model-display-name-selected--1280--light.png",
+      "status": "unchanged"
+    },
+    {
+      "viewport": "screens/agent-editor--e2e-host--agents-new--agents-new-model-display-name-selected--1920--dark.png",
+      "status": "unchanged"
+    },
+    {
+      "viewport": "screens/agent-editor--e2e-host--agents-new--agents-new-model-display-name-selected--1920--light.png",
+      "status": "unchanged"
+    },
+    {
+      "viewport": "screens/agent-editor--e2e-host--agents-new--agents-new-model-display-name-selected--320--dark.png",
+      "status": "unchanged"
+    },
+    {
+      "viewport": "screens/agent-editor--e2e-host--agents-new--agents-new-model-display-name-selected--320--light.png",
+      "status": "unchanged"
+    },
+    {
+      "viewport": "screens/agent-editor--e2e-host--agents-new--agents-new-model-display-name-selected--375--dark.png",
+      "status": "unchanged"
+    },
+    {
+      "viewport": "screens/agent-editor--e2e-host--agents-new--agents-new-model-display-name-selected--375--light.png",
+      "status": "unchanged"
+    },
+    {
+      "viewport": "screens/agent-editor--e2e-host--agents-new--agents-new-model-display-names-filtered-picker--1280--dark.png",
+      "status": "unchanged"
+    },
+    {
+      "viewport": "screens/agent-editor--e2e-host--agents-new--agents-new-model-display-names-filtered-picker--1280--light.png",
+      "status": "unchanged"
+    },
+    {
+      "viewport": "screens/agent-editor--e2e-host--agents-new--agents-new-model-display-names-filtered-picker--1920--dark.png",
+      "status": "unchanged"
+    },
+    {
+      "viewport": "screens/agent-editor--e2e-host--agents-new--agents-new-model-display-names-filtered-picker--1920--light.png",
+      "status": "unchanged"
+    },
+    {
+      "viewport": "screens/agent-editor--e2e-host--agents-new--agents-new-model-display-names-filtered-picker--320--dark.png",
+      "status": "unchanged"
+    },
+    {
+      "viewport": "screens/agent-editor--e2e-host--agents-new--agents-new-model-display-names-filtered-picker--320--light.png",
+      "status": "unchanged"
+    },
+    {
+      "viewport": "screens/agent-editor--e2e-host--agents-new--agents-new-model-display-names-filtered-picker--375--dark.png",
+      "status": "unchanged"
+    },
+    {
+      "viewport": "screens/agent-editor--e2e-host--agents-new--agents-new-model-display-names-filtered-picker--375--light.png",
+      "status": "unchanged"
+    }
+  ]
+}
