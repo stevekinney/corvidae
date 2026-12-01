@@ -46,6 +46,14 @@ async function runCase(registered: RegisteredCase): Promise<CaseOutcome> {
   const record = (thrown: unknown): void => {
     failure ??= describeFailure(thrown);
   };
+  const finished = chain.find((scope) => scope.ended);
+  if (finished !== undefined) {
+    return describeFailure(
+      new Error(
+        `The group "${finished.name}" already ran its afterAll hooks. @lostgradient/workerd-testing runs cases in registration order, so run bun test without --randomize.`,
+      ),
+    );
+  }
   await closeScopesOutside(chain, record);
   try {
     for (const scope of chain) {

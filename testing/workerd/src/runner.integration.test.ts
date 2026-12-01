@@ -163,6 +163,22 @@ describe('scopes under a name filter', () => {
       await loaded.dispose();
     }
   });
+
+  test('a case whose group already finished fails and says to run cases in order', async () => {
+    const loaded = await loadSuite({ suite: fixture('filtered-scopes.workerd-suite.ts') });
+    try {
+      const byName = new Map(loaded.cases.map(({ id, name }) => [name, id]));
+      await loaded.run(byName.get('first > selected')!);
+      await loaded.run(byName.get('second > sees the first group closed')!);
+      const failure = await loaded.run(byName.get('first > excluded')!).then(
+        () => undefined,
+        (thrown: unknown) => thrown as Error,
+      );
+      expect(failure?.message).toContain('registration order');
+    } finally {
+      await loaded.dispose();
+    }
+  });
 });
 
 describe('refused shapes', () => {
