@@ -661,6 +661,7 @@
       "devDependencies": {
         "@lostgradient/mcp": "workspace:*",
         "@lostgradient/storage-bun-sqlite": "workspace:*",
+        "@lostgradient/storage-d1": "workspace:*",
         "@lostgradient/storage-postgres": "workspace:*",
         "@lostgradient/testing": "workspace:*",
         "@lostgradient/typescript": "workspace:*",
