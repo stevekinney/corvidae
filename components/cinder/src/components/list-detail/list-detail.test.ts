@@ -1121,6 +1121,39 @@ describe('ListDetail', () => {
     expect(detailText(container)).toBe('Alpha chat detail');
   });
 
+  test('opening an item with the detail under the list scrolls the detail into view and focuses it', async () => {
+    const scrolled: { element: Element; options: unknown }[] = [];
+    const original = HTMLElement.prototype.scrollIntoView;
+    HTMLElement.prototype.scrollIntoView = function (this: HTMLElement, options?: unknown) {
+      scrolled.push({ element: this, options });
+    };
+    try {
+      const { container } = render(ListDetailFixture, {
+        props: { selectionLocation: memoryLocation(), stackBelow: 900 },
+      });
+      await measure(container, 768);
+      expect(
+        container.querySelector('.cinder-list-detail')?.getAttribute('data-cinder-layout'),
+      ).toBe('below');
+
+      await fireEvent.click(primaryOf(container, 'beta'));
+      await tick();
+      await tick();
+
+      const detail = container.querySelector<HTMLElement>('.cinder-list-detail__detail')!;
+      expect(detailText(container)).toBe('Beta chat detail');
+      expect(document.activeElement).toBe(detail);
+      // A row's own click and the list's delegated click both open it, so more than one call.
+      expect(scrolled.length).toBeGreaterThan(0);
+      for (const call of scrolled) {
+        expect(call.element).toBe(detail);
+        expect(call.options).toMatchObject({ block: 'start' });
+      }
+    } finally {
+      HTMLElement.prototype.scrollIntoView = original;
+    }
+  });
+
   test('stackBelow leaves a wide component split and a phone one pane at a time', async () => {
     const wide = render(ListDetailFixture, {
       props: { selectionLocation: memoryLocation(), stackBelow: 900 },

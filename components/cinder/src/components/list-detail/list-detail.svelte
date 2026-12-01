@@ -323,6 +323,17 @@
 
   async function open(rowKey: string): Promise<void> {
     setSelection(rowKey);
+    if (below) {
+      // The detail sits under the whole list, often past the screen's end: bring it into view and
+      // move focus to it, as the pushed detail does, without a second scroll from the focus.
+      await tick();
+      const detailRegion = rootElement?.querySelector<HTMLElement>('.cinder-list-detail__detail');
+      detailRegion?.focus({ preventScroll: true });
+      const reduced =
+        typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+      detailRegion?.scrollIntoView?.({ block: 'start', behavior: reduced ? 'auto' : 'smooth' });
+      return;
+    }
     if (!narrow) {
       // A list left hidden hides again once an item is open, taking the row that had focus with it,
       // so focus moves to the toggle that brings the list back.
@@ -473,13 +484,13 @@
 {/snippet}
 
 {#snippet detailPane()}
-  <!-- Without a Back button the region is where focus lands when an item opens, so it takes a
-       programmatic tab stop of -1 (never a stop of the tab order). -->
+  <!-- Without a Back button, or with the detail under the list, the region is where focus lands when
+       an item opens, so it takes a programmatic tab stop of -1 (never a stop of the tab order). -->
   <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
   <section
     class="cinder-list-detail__detail"
     aria-label={detailLabel}
-    tabindex={backVisible ? undefined : -1}
+    tabindex={backVisible && !below ? undefined : -1}
   >
     {#if narrow && backVisible}
       <div class="cinder-list-detail__back">

@@ -811,6 +811,17 @@ test.describe('Health › Audit log on the sample world', () => {
     expect(widths.scroll).toBeLessThanOrEqual(widths.client);
     const detailBox = await detail.boundingBox();
     expect((detailBox?.x ?? 0) + (detailBox?.width ?? 0)).toBeLessThanOrEqual(768 + 1);
+    // Opening the event brings its pane into the viewport (it sits under the whole list) and
+    // moves focus to it; being visible somewhere below the fold is not enough.
+    await expect
+      .poll(async () => {
+        const box = await detail.boundingBox();
+        const viewport = page.viewportSize();
+        if (box === null || viewport === null) return false;
+        return box.y >= 0 && box.y < viewport.height;
+      })
+      .toBe(true);
+    await expect(page.locator('main .cinder-list-detail__detail')).toBeFocused();
     await captureForDesignReview(page, {
       route: '/health/audit',
       state: 'an event open at 768px',
