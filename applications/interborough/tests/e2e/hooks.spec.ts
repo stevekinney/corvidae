@@ -13,7 +13,9 @@ import type { AddressInfo } from 'node:net';
 import type { APIRequestContext, Page } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import type { HookEventKind } from '../../src/lib/bureau-hooks.ts';
 import { HOOKS_COPY } from '../../src/routes/hooks/hook-copy.ts';
+import { eventChoices, eventMatches } from '../../src/routes/hooks/hook-presentation.ts';
 import { deleteChats, newThreadId, runToEnd } from './chat-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { expect, loggedFailedResponse, test } from './fixtures.ts';
@@ -27,31 +29,6 @@ const WIDTHS = [375, 1280] as const;
 const SECRET = 'e2e-hooks-signing-secret-0123456789';
 /** Every hook this spec makes carries the prefix, so cleanup removes those and no other. */
 const PREFIX = 'e2e-hooks';
-
-/** The live Bureau catalog entries whose kind or meaning matches the stable `fail` search. */
-const FAIL_SEARCH_KINDS = [
-  'tool.error',
-  'multiagent.child-workflow.completed',
-  'multiagent.child-workflow.failed',
-  'hook-plan.failed',
-  'run.settled',
-  'run.completed',
-  'run.error',
-  'schedule.failed',
-  'skill.failed',
-  'steering.rejected',
-  'steering.superseded',
-  'steering.failed',
-  'goal.feedback.recorded',
-  'goal.retrying',
-  'goal.failed',
-  'trigger.started',
-  'trigger.failed',
-  'trigger.fired',
-  'hook.delivery.failed',
-  'hook.delivery.gave-up',
-  'scorer.threshold-breached',
-] as const;
 
 const copy = HOOKS_COPY.editor;
 
@@ -2159,30 +2136,44 @@ for (const width of WIDTHS) {
   }) => {
     await resizeAndSettle(page, { width, height: 900 });
     const catalog = (await bureauCall(request, 'bureau.events.catalog', {})) as {
-      events: { kind: string; description: string }[];
+      events: HookEventKind[];
     };
-    const catalogFailKinds = catalog.events
-      .filter((event) => `${event.kind} ${event.description}`.toLowerCase().includes('fail'))
-      .map((event) => event.kind);
-    expect(catalogFailKinds).toEqual(FAIL_SEARCH_KINDS);
+    const meanings = new Map(catalog.events.map((event) => [event.kind, event.description]));
+    const expected = eventChoices(catalog.events, 'webhook').filter((choice) =>
+      eventMatches(choice, 'fail', meanings),
+    );
 
     await openHooks(page, '/hooks/new', []);
     const picker = page.getByRole('combobox', { name: copy.event.label });
     await picker.click();
     await picker.fill('fail');
 
-    const options = page.getByRole('option');
-    await expect(options).toHaveCount(FAIL_SEARCH_KINDS.length);
-    const runFailure = page.getByRole('option', {
-      name: /^A run fails, Any agent \/ workflow \/ schedule$/,
+    const listboxId = await picker.getAttribute('aria-controls');
+    if (listboxId === null) {
+      throw new Error('The event picker did not identify its active listbox.');
+    }
+    const listbox = page.locator(`[role="listbox"][id="${listboxId}"]`);
+    const options = listbox.getByRole('option');
+    await expect(options).toHaveCount(expected.length);
+    const runFailure = options.filter({
+      has: listbox.locator('.cinder-combobox__option-code', { hasText: 'run.error' }),
     });
-    const goalFailure = page.getByRole('option', { name: /^A goal fails, Any agent$/ });
+    const goalFailure = options.filter({
+      has: listbox.locator('.cinder-combobox__option-label', { hasText: 'A goal fails' }),
+    });
     await expect(runFailure).toBeVisible();
     await expect(goalFailure).toBeVisible();
+    await expect(runFailure.locator('.cinder-combobox__option-label')).toHaveText('A run fails');
+    await expect(runFailure.locator('.cinder-combobox__option-code')).toHaveText('run.error');
     await expect(runFailure.locator('.cinder-combobox__option-meta')).toHaveText(
       'Any agent / workflow / schedule',
     );
+    await expect(runFailure).toHaveAccessibleName(
+      'A run fails, run.error, Any agent / workflow / schedule',
+    );
+    await expect(goalFailure.locator('.cinder-combobox__option-label')).toHaveText('A goal fails');
     await expect(goalFailure.locator('.cinder-combobox__option-meta')).toHaveText('Any agent');
+    await expect(goalFailure).toHaveAccessibleName('A goal fails, Any agent');
     await captureForDesignReview(page, {
       route: '/hooks/new',
       state: 'new-hook-event-scope-meta-fail',
@@ -2190,6 +2181,7 @@ for (const width of WIDTHS) {
     });
 
     await picker.fill('run.error');
+    await expect(options).toHaveCount(1);
     await picker.press('ArrowDown');
     await picker.press('Enter');
     await expect(page.locator('[data-event="run.error"]')).toContainText('A run fails');
