@@ -98,7 +98,10 @@ test.describe('GroupedList layout', () => {
     );
   });
 
-  test('the action column is fixed, so a longer value never moves the click target', async ({
+  // COR-2917 AC4 changed the action's width from fixed to a 44px minimum, so a label such as
+  // "Manage" widens it instead of being clipped. The action ends the row, so the stable edge of the
+  // click target is its inline-end edge, not its start.
+  test('each action is at least 44px wide, and a longer value never moves its end edge', async ({
     page,
   }) => {
     const actions = page.locator('.cinder-grouped-list-item__action');
@@ -106,9 +109,9 @@ test.describe('GroupedList layout', () => {
       actions.nth(0).boundingBox(),
       actions.nth(1).boundingBox(),
     ]);
-    expect(one?.width).toBeCloseTo(44, 0);
-    expect(two?.width).toBeCloseTo(44, 0);
-    expect(one?.x).toBeCloseTo(two?.x ?? 0, 0);
+    expect(one?.width).toBeGreaterThanOrEqual(44 - 0.5);
+    expect(two?.width).toBeGreaterThanOrEqual(44 - 0.5);
+    expect((one?.x ?? 0) + (one?.width ?? 0)).toBeCloseTo((two?.x ?? 0) + (two?.width ?? 0), 0);
   });
 
   test('the whole row is the link', async ({ page }) => {
