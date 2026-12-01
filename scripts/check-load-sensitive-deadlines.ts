@@ -2007,6 +2007,8 @@ const TEST_SUPPORT_DIRECTORIES = new Set(['test', 'tests', 'testing', '__tests__
 
 function isTestFile(name: string, directory: string): boolean {
   if (name.endsWith('.playwright.ts') || name.endsWith('.spec.ts')) return false;
+  // A benchmark is outside the scan wherever it lives, including under `testing/`.
+  if (name.endsWith('.bench.ts')) return false;
   return (
     name.endsWith('.test.ts') ||
     name.endsWith('.test-support.ts') ||

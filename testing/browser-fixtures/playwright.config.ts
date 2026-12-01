@@ -2,7 +2,7 @@ import { FIXTURE_ORIGIN, FIXTURE_PORT } from '@lostgradient/testing/browser/fixt
 import { defineConfig, devices } from '@playwright/test';
 import { resolve } from 'node:path';
 import { HANG_GUARD_MILLISECONDS } from '../../testing/testing/src/hang-guard.ts';
-import { TEST_TIMEOUT_MILLISECONDS } from '../test-deadlines.ts';
+import { TEST_TIMEOUT_MILLISECONDS } from '../../scripts/test-deadlines.ts';
 import { environmentConfiguration } from './environment-configuration.ts';
 
 // Playwright forces color in its workers and web servers. Remove the conflicting

@@ -367,9 +367,12 @@ export function workspaceOf(
   return owner;
 }
 
-/** Whether `path` is a root file or lives under `scripts/`, which the root type-check covers. */
+/**
+ * Whether `path` is a root file, lives under `scripts/`, or lives in the browser fixture workspace,
+ * which the root type-check covers.
+ */
 export function touchesRootTypecheck(path: string): boolean {
-  return !path.includes('/') || path.startsWith('scripts/');
+  return !path.includes('/') || path.startsWith('scripts/') || path.startsWith(browserFixtures);
 }
 
 /** The task concurrency of the turbo lint and type-check step. */

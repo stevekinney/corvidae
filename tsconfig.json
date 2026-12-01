@@ -4,7 +4,7 @@
     "rootDir": ".",
     "types": ["bun"]
   },
-  "include": ["scripts"],
+  "include": ["scripts", "testing/browser-fixtures"],
   "exclude": ["node_modules", "applications", "packages", "components", "configuration"],
   "references": [{ "path": "./packages/velveteen/tsconfig.source.json" }]
 }

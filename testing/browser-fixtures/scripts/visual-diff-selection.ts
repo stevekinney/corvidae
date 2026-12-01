@@ -6,7 +6,10 @@ import ts from 'typescript';
 
 import { interfacePaths } from '../../../scripts/chef/landing-plan.ts';
 import { defaultRunner, type Runner } from '../../../scripts/chef/process-runner.ts';
-import { concreteFixtureSlugs, type EvidencePlan } from '../../../scripts/chef/verification-plan.ts';
+import {
+  concreteFixtureSlugs,
+  type EvidencePlan,
+} from '../../../scripts/chef/verification-plan.ts';
 import { componentSlug } from './visual-diff.ts';
 
 const applicationFixtures = 'testing/browser-fixtures/src/app-fixture-declarations.ts';
