@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: [{"ticket":2818,"commit":"c544b929d85825dbc859f4c16679fccb4dd42ddb","tree":"be437d769a3b35d82eb60b3404146868dbceb7f2","command":"bun scripts/chef/focused-checks.ts"},{"ticket":"2780-control-seeded","commit":"9551e8f2581f116aa257825b35b507901cefaf5b","tree":"5301ec69a8adf2f31cfd681c7b2db5fee196105d","command":"bunx turbo run metadata && cd applications/interborough && bun test --config=./bunfig.ui.toml --conditions browser --conditions svelte src/routes/agents/agent-pages.test.ts --test-name-pattern \"names a built-in agent with catalog display name\""}]
+        include: [{"ticket":2799,"commit":"3242f2508f2f022d78781323a54dfb1b773c8c98","tree":"6b8fcbc1b9d641c1952cec9365098f375afbb2ff","command":"bun scripts/chef/focused-checks.ts"},{"ticket":2803,"commit":"a8f01ba55cca0382065940a8d722b33655deaf9b","tree":"40ad1db32b5b7957ac4fa6f852377d9321192543","command":"bun scripts/chef/focused-checks.ts"},{"ticket":2815,"commit":"9aa0918f275ade01e422620b92633ff98b67e9b6","tree":"ed2be427363bf25cdc2c715e613785c81974f091","command":"bun scripts/chef/focused-checks.ts"}]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
