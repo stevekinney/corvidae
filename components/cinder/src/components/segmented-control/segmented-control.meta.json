@@ -7,7 +7,10 @@
   "useWhen": [
     "Choosing one of two to five mutually exclusive options that all fit on screen at once.",
     "Picking a view filter where seeing every option beats hiding them inside a toggle or tabs control.",
-    "Rendering route-backed filters as real links with `variant=\"navigation\"` and `Segment href`."
+    "Rendering route-backed filters as real links with `variant=\"navigation\"` and `Segment href`.",
+    "Fitting six short tabs on a phone row with `spacing=\"compact\"`.",
+    "Touch: each option's 44px area stays in its scroll box.",
+    "Showing an unavailable option disabled, not omitted."
   ],
   "avoidWhen": [
     { "reason": "Toggling a single binary on or off — use toggle or checkbox instead." },

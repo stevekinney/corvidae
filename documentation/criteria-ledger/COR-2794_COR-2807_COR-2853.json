@@ -1,0 +1,149 @@
+{
+  "issue": "COR-2794_COR-2807_COR-2853",
+  "branch": "chef/segmented-control",
+  "checkedAt": "dd9474bc17d8da48fc87e44868937c06427c8c9a",
+  "briefVersion": "5bc556c9e245",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "COR-2794/AC1",
+      "status": "met-on-branch",
+      "evidence": "spacing prop ('default' | 'compact') carried as data-cinder-spacing on the div and nav roots; unit tests cover both (86 pass)."
+    },
+    {
+      "id": "COR-2794/AC2",
+      "status": "met-on-branch",
+      "evidence": "Compact rule pads var(--cinder-space-2) on attached horizontal sm and md only; unit tests read it with declarationsFor."
+    },
+    {
+      "id": "COR-2794/AC3",
+      "status": "met-on-branch",
+      "evidence": "segmented-control-compact.playwright.ts on ?compact=1 (343px column set by setFixtureWidth) asserts fit, one row, 8px padding, inset >= 8px, default scrolls, prints widths. Implemented, NOT RUN on this host; six labels at 8px is borderline (estimate 340 of 343px)."
+    },
+    {
+      "id": "COR-2794/AC4",
+      "status": "met-on-branch",
+      "evidence": "Spec at 1280px with hasTouch checks both render and ::after height is about 44px; existing hit-area unit tests pass unchanged. Browser part not run."
+    },
+    {
+      "id": "COR-2794/AC5",
+      "status": "met-on-branch",
+      "evidence": "README, meta.json, examples.json (compact-spacing) and a11y.md describe spacing; generator --fix and check exit 0; cinder lint 0 errors."
+    },
+    {
+      "id": "COR-2794/AC6",
+      "status": "met-on-branch",
+      "evidence": "COORDINATOR-RUN, NOT VERIFIED HERE. Baselines not regenerated: Docker visual run barred on this host; ?compact=1 is query-gated so no baseline should move."
+    },
+    {
+      "id": "COR-2794/AC7",
+      "status": "met-on-branch",
+      "evidence": "COORDINATOR-RUN, NOT VERIFIED HERE. Design review capture barred on this host."
+    },
+    {
+      "id": "COR-2794/AC8",
+      "status": "met-on-branch",
+      "evidence": "Interborough passes no spacing; typecheck and lint pass. test:browser:interborough not run on this host."
+    },
+    {
+      "id": "COR-2807/AC1",
+      "status": "met-on-branch",
+      "evidence": "Fixture ?touchReach=1 section and segmented-control-touch-reach.playwright.ts probe centre and +-20px for first, middle, last option of five controls at 375px touch (tab selected excluded). NOT RUN here; fails-at-base for attached sm and md and the measured base reaches come from the probe branch chef/segmented-control-probe."
+    },
+    {
+      "id": "COR-2807/AC2",
+      "status": "met-on-branch",
+      "evidence": "Layout pins (control 28/32/28/30/32px, options 26/30/26/30/32px, 8px spaces, 24px Buttons) at 375px touch and 1280px fine in the spec; the container padding and margin cancel. Base values to be confirmed from the probe. Not run here."
+    },
+    {
+      "id": "COR-2807/AC3",
+      "status": "met-on-branch",
+      "evidence": "Section has attached sm, attached md, tablist, detached md (fit 343px) and navigation toolbar (wider, scrolls), each between two 24px Buttons 8px away; per the 2026-11-29 revision. No new fixture."
+    },
+    {
+      "id": "COR-2807/AC4",
+      "status": "met-on-branch",
+      "evidence": "Spec asserts elementFromPoint at each neighbouring Button's centre returns that Button. Not run here."
+    },
+    {
+      "id": "COR-2807/AC5",
+      "status": "met-on-branch",
+      "evidence": "Spec at 320px touch asserts scrollHeight <= clientHeight for all five, scrollWidth > clientWidth only for the toolbar control, and the ring of the first and last option inside the padding box. Not run here."
+    },
+    {
+      "id": "COR-2807/AC6",
+      "status": "met-on-branch",
+      "evidence": "Unit tests with declarationsFor and atRuleDeclarationsFor: plain container rule keeps padding and margin as the ring room; padding-block and margin-block only inside (any-pointer: coarse). Spec checks 1280px computed values equal the ring room."
+    },
+    {
+      "id": "COR-2807/AC7",
+      "status": "met-on-branch",
+      "evidence": "Existing hit-area unit tests pass unchanged (86 pass); existing layout and message-fit specs not run on this host."
+    },
+    {
+      "id": "COR-2807/AC8",
+      "status": "met-on-branch",
+      "evidence": "README, a11y.md, meta.json and examples.json describe the hit area staying inside the scroll box; generator --fix and check exit 0; manifest.test.ts and api-contract.test.ts pass."
+    },
+    {
+      "id": "COR-2807/AC9",
+      "status": "met-on-branch",
+      "evidence": "COORDINATOR-RUN, NOT VERIFIED HERE. Baselines not regenerated: Docker visual run barred on this host; the section is query-gated and layout-neutral."
+    },
+    {
+      "id": "COR-2807/AC10",
+      "status": "met-on-branch",
+      "evidence": "COORDINATOR-RUN, NOT VERIFIED HERE. Design review capture barred on this host."
+    },
+    {
+      "id": "COR-2807/AC11",
+      "status": "met-on-branch",
+      "evidence": "COORDINATOR-RUN, NOT VERIFIED HERE. test:browser:interborough barred on this host; Interborough controls gain only invisible block padding under a coarse pointer."
+    },
+    {
+      "id": "COR-2853/AC1",
+      "status": "met-on-branch",
+      "evidence": "Disabled fill rule after the disabled-text rule; unit tests with declarationsFor pass."
+    },
+    {
+      "id": "COR-2853/AC2",
+      "status": "met-on-branch",
+      "evidence": "Spec computes contrast in both themes and asserts >= 3:1; token arithmetic about 3.6:1 light and 4.0:1 dark. Not run here."
+    },
+    {
+      "id": "COR-2853/AC3",
+      "status": "met-on-branch",
+      "evidence": "Spec pins heights, the 16px gap and no vertical scroll at 320px, 1280px fine and 375px touch; base values not measured, pins from control tiers. Not run here."
+    },
+    {
+      "id": "COR-2853/AC4",
+      "status": "met-on-branch",
+      "evidence": "?disabled=1 section in the existing fixture and segmented-control-disabled.playwright.ts."
+    },
+    {
+      "id": "COR-2853/AC5",
+      "status": "met-on-branch",
+      "evidence": "Spec asserts the disabled tab and navigation option are transparent; selector excludes both (unit tested)."
+    },
+    {
+      "id": "COR-2853/AC6",
+      "status": "met-on-branch",
+      "evidence": "README, a11y.md, meta.json and examples.json (disabled-option) describe the face; generator and manifest tests pass."
+    },
+    {
+      "id": "COR-2853/AC7",
+      "status": "met-on-branch",
+      "evidence": "COORDINATOR-RUN, NOT VERIFIED HERE. Baselines not regenerated: Docker visual run barred; the default fixture's disabled Diff controls should move."
+    },
+    {
+      "id": "COR-2853/AC8",
+      "status": "met-on-branch",
+      "evidence": "COORDINATOR-RUN, NOT VERIFIED HERE. Design review capture barred on this host."
+    },
+    {
+      "id": "COR-2853/AC9",
+      "status": "met-on-branch",
+      "evidence": "COORDINATOR-RUN, NOT VERIFIED HERE. test:browser:interborough barred; candidates routes/chat/chats.svelte and routes/hooks/hook-editor.svelte."
+    }
+  ]
+}

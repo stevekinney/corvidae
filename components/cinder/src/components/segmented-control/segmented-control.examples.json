@@ -6,7 +6,7 @@
     {
       "id": "basic",
       "title": "Basic segmented control",
-      "description": "A compact radio-group control with keyboard navigation.",
+      "description": "A compact radio-group control with keyboard navigation. Under a coarse pointer each option's 44px hit area stays inside the control's scroll box.",
       "code": "<script lang=\"ts\">\n  import { Segment } from '@lostgradient/cinder';\n  import { SegmentedControl } from '@lostgradient/cinder';\n\n  let value = $state('rendered');\n</script>\n\n<div style=\"display: grid; gap: 0.75rem; justify-items: start;\">\n  <SegmentedControl id=\"playground-view\" selectionMode=\"single\" bind:value label=\"Document view\">\n    <Segment value=\"source\">Source</Segment>\n    <Segment value=\"rendered\">Rendered</Segment>\n    <Segment value=\"diff\">Diff</Segment>\n  </SegmentedControl>\n  <p style=\"margin: 0; color: var(--cinder-text-muted);\">Current view: {value}</p>\n</div>\n"
     },
     {
@@ -20,6 +20,18 @@
       "title": "Navigation route filters",
       "description": "Use the navigation variant with linked segments when each option should update the URL.",
       "code": "<script lang=\"ts\">\n  import { Segment } from '@lostgradient/cinder';\n  import { SegmentedControl } from '@lostgradient/cinder';\n\n  const sources = [\n    { label: 'Actual', href: '/costs?source=actual', current: true },\n    { label: 'Forecast', href: '/costs?source=forecast' },\n    { label: 'Blended', href: '/costs?source=blended' },\n  ];\n</script>\n\n<SegmentedControl id=\"cost-source-filter\" label=\"Cost source\" variant=\"navigation\">\n  {#each sources as source (source.href)}\n    <Segment href={source.href} current={source.current}>{source.label}</Segment>\n  {/each}\n</SegmentedControl>\n"
+    },
+    {
+      "id": "compact-spacing",
+      "title": "Compact spacing for short tabs",
+      "description": "`spacing=\"compact\"` pads each attached option 8px inline instead of 12px, so six short tabs fit one phone row in a toolbar-density navigation control.",
+      "code": "<script lang=\"ts\">\n  import { Segment } from '@lostgradient/cinder';\n  import { SegmentedControl } from '@lostgradient/cinder';\n\n  const tabs = ['Now', 'History', 'Failure', 'Messages', 'Payloads', 'Actions'];\n</script>\n\n<SegmentedControl\n  id=\"run-sections\"\n  label=\"Run sections\"\n  variant=\"navigation\"\n  density=\"toolbar\"\n  spacing=\"compact\"\n>\n  {#each tabs as tab, index (tab)}\n    <Segment href={`#${tab.toLowerCase()}`} current={index === 0}>{tab}</Segment>\n  {/each}\n</SegmentedControl>\n"
+    },
+    {
+      "id": "disabled-option",
+      "title": "A disabled option",
+      "description": "An option the person cannot choose right now is drawn disabled (a flat fill behind disabled text) instead of being left out, so they can see it exists.",
+      "code": "<script lang=\"ts\">\n  import { Segment } from '@lostgradient/cinder';\n  import { SegmentedControl } from '@lostgradient/cinder';\n\n  let value = $state('queued');\n</script>\n\n<SegmentedControl id=\"job-state\" selectionMode=\"single\" bind:value label=\"Job state\">\n  <Segment value=\"queued\">Queued</Segment>\n  <Segment value=\"paused\" disabled>Paused</Segment>\n  <Segment value=\"done\">Done</Segment>\n</SegmentedControl>\n"
     },
     {
       "id": "sizing",
