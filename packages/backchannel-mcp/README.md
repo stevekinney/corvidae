@@ -55,6 +55,8 @@ An application often protects a route that is not a catalog operation, such as a
 import { mountCatalog } from '@lostgradient/backchannel-mcp/velveteen';
 
 declare const options: Parameters<typeof mountCatalog>[0];
+/** The MCP resource URL tokens are issued for, such as `https://example.com/mcp`. */
+declare const mcpResource: string;
 
 const mounts = mountCatalog({
   ...options,
@@ -72,7 +74,8 @@ export const wrapped = {
 };
 export async function mayReceiveEvents(token: string) {
   const grant = await verifyAccessToken?.(token);
-  return grant?.scopes.includes('events:receive') === true;
+  // The verifier checks the issuer and the grant, not the audience: check it here too.
+  return grant?.audience === mcpResource && grant.scopes.includes('events:receive');
 }
 ```
 
