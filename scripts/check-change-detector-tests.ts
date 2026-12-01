@@ -58,6 +58,8 @@ export const JUSTIFIED_WORKFLOW_TESTS: Readonly<Record<string, string>> = {
     'every verification job refuses a moved revision before it starts',
   'scripts/chef/targeted-run.test.ts':
     'the dispatch command names every input targeted-checks.yml declares, and no checkout trusts every directory',
+  'scripts/chef/browser-fixtures-root-checks.test.ts':
+    'the candidate preflight selects the same paths for the root lint and type-check as touchesRootTypecheck in focused-checks.ts',
   'scripts/ci-turbo-cache-workflow.test.ts':
     'every job that runs Turborepo restores before and saves after it, and no job deletes the cache',
   'scripts/interborough-homebrew-release-workflow.test.ts':

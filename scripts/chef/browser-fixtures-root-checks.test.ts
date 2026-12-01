@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 
+import { touchesRootTypecheck } from './focused-checks.ts';
 import { rootOxlintTargets } from './staged-check.ts';
 import { assignmentVersion, createVerificationPlan, digest } from './verification-plan.ts';
 
@@ -41,7 +42,7 @@ describe('the browser-fixtures workspace keeps the root checks it had under scri
     expect(plan.risks['root-scripts']).toBe('covered');
   });
 
-  test('the candidate preflight runs the root checks for a fixture-only change', () => {
+  test('the candidate preflight selects the same root-check paths as focused-checks', () => {
     const workflow = readFileSync(
       new URL('../../.github/workflows/chef-candidate-preflight.yml', import.meta.url),
       'utf8',
@@ -51,7 +52,10 @@ describe('the browser-fixtures workspace keeps the root checks it had under scri
     for (const program of programs) {
       const pattern = /\|\| \/(.*)\/ \{ found=1/.exec(program ?? '')?.[1];
       if (pattern === undefined) throw new Error(`no path pattern in awk program: ${program}`);
-      expect(new RegExp(pattern.replaceAll('\\/', '/')).test(fixturePath)).toBe(true);
+      const selected = (path: string) =>
+        !path.includes('/') || new RegExp(pattern.replaceAll('\\/', '/')).test(path);
+      for (const path of [fixturePath, 'scripts/a.ts', 'components/x/y.ts', 'package.json'])
+        expect(selected(path)).toBe(touchesRootTypecheck(path));
     }
   });
 });
