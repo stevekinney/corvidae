@@ -16,13 +16,20 @@
    * the composer included, and never under Shift (⌘⇧K is the composer's link shortcut); the plain
    * keys never act inside a field, and a person can turn them off in Settings.
    */
-  import { Banner, guardThemeTransitions, trackInputModality } from '@lostgradient/cinder';
+  import {
+    Banner,
+    bannerPresetCopy,
+    Button,
+    guardThemeTransitions,
+    trackInputModality,
+  } from '@lostgradient/cinder';
   import type { HttpClient } from '@lostgradient/weft';
   import { useQueryClient } from '@tanstack/svelte-query';
   import { onDestroy, onMount, untrack, type Snippet } from 'svelte';
 
   import { provideClient } from '../../lib/client.ts';
   import { BureauEventSource } from '../../lib/live-source/bureau-event-source.svelte.ts';
+  import { phoneViewport } from '../../lib/phone-viewport.svelte.ts';
   import { usePluginPages } from '../../lib/plugin-page-queries.svelte.ts';
   import { reviewsNavigation } from '../../lib/reviews-navigation.ts';
   import { shortcuts } from '../../lib/shortcuts.ts';
@@ -395,17 +402,42 @@
            answering with its countdown, or the retries stopped. The retry is always there, in the
            app's one word for it (`CONNECTION_RETRY_LABEL`). A page that draws it under its own
            header (`claimBanner`) leaves it to the page. -->
-      <Banner
-        preset={connectionBannerPreset(connection)}
-        retryLabel={CONNECTION_RETRY_LABEL}
-        dataUpdatedAt={connection.lastHealthyAt}
-        retryInSeconds={connection.retryInSeconds}
-        attempt={connection.browserOffline || connection.attempt === 0
-          ? undefined
-          : connection.attempt}
-        maxAttempts={CONNECTION_MAX_ATTEMPTS}
-        onRetry={() => void connection.retryNow()}
-      />
+      {#if phoneViewport.current && router.current.route?.pattern === '/runs'}
+        {@const preset = connectionBannerPreset(connection)}
+        {@const notice = bannerPresetCopy(preset, {
+          asOf: connection.lastHealthyAt,
+          retryInSeconds: connection.retryInSeconds,
+          attempt:
+            connection.browserOffline || connection.attempt === 0 ? undefined : connection.attempt,
+          maxAttempts: CONNECTION_MAX_ATTEMPTS,
+        })}
+        <section class="ib-runs-connection" aria-label="Connection problem">
+          <details>
+            <summary>{notice.title}</summary>
+            <p>{notice.text}</p>
+          </details>
+          <div class="ib-runs-connection__retry">
+            <Button
+              variant={preset === 'stopped' ? 'primary' : 'secondary'}
+              size="sm"
+              label={CONNECTION_RETRY_LABEL}
+              onclick={() => void connection.retryNow()}
+            />
+          </div>
+        </section>
+      {:else}
+        <Banner
+          preset={connectionBannerPreset(connection)}
+          retryLabel={CONNECTION_RETRY_LABEL}
+          dataUpdatedAt={connection.lastHealthyAt}
+          retryInSeconds={connection.retryInSeconds}
+          attempt={connection.browserOffline || connection.attempt === 0
+            ? undefined
+            : connection.attempt}
+          maxAttempts={CONNECTION_MAX_ATTEMPTS}
+          onRetry={() => void connection.retryNow()}
+        />
+      {/if}
     {/if}
     <AuthModeBanner mode={principalStore.bannerMode} />
     <PluginProblemsBanner unreachable={connection.unreachable} />
@@ -432,3 +464,38 @@
 />
 
 <ShortcutMap registry={shortcuts} bind:open={shortcutMapOpen} />
+
+<style>
+  .ib-runs-connection {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: var(--cinder-space-2);
+    padding-inline: var(--cinder-pad-page);
+    color: var(--cinder-status-warning-text);
+    background: var(--cinder-status-warning-background);
+    font-size: var(--cinder-text-sm);
+  }
+
+  .ib-runs-connection summary {
+    display: list-item;
+    align-content: center;
+    min-block-size: var(--cinder-touch-target-min);
+    cursor: pointer;
+    font-weight: var(--cinder-font-semibold);
+  }
+
+  .ib-runs-connection p {
+    margin: 0 0 var(--cinder-space-2);
+  }
+
+  .ib-runs-connection__retry {
+    display: flex;
+    align-items: center;
+    min-block-size: var(--cinder-touch-target-min);
+  }
+
+  .weft-shell-main:has(> .ib-runs-connection) > :global(.weft-shell-outlet) {
+    padding-block-start: var(--cinder-space-2);
+  }
+</style>

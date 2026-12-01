@@ -584,7 +584,7 @@
          is the one strong action (row 53b). -->
     <PageHeader
       title={TASK_COPY.listHeading}
-      description={TASK_COPY.list.description}
+      {...phoneViewport.current ? {} : { description: TASK_COPY.list.description }}
       headingLevel={1}
       error={failed}
       createAction={{
@@ -694,3 +694,11 @@
     {/if}
   </StaleRegion>
 </section>
+
+<style>
+  @media (width < 640px) {
+    .ib-runs {
+      gap: var(--cinder-space-2);
+    }
+  }
+</style>

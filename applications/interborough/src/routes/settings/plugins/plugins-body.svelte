@@ -351,6 +351,7 @@
   {flow}
   {revert}
   restartVariant="primary"
+  collapseOnPhone={snapshot !== undefined && snapshot.plugins.length > 0}
   extra={{
     labels: waiting.map((plugin) => plugin.descriptor.title),
     revert: revertWaiting,
