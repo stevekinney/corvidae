@@ -328,9 +328,9 @@ describe('container command and run arguments', () => {
     const preparation =
       'bun run --filter @lostgradient/cinder metadata && bun scripts/browser-fixtures/scripts/prepare-manifest.ts';
     expect(command).toStartWith(
-      `mkdir -p /work && cd /work && tar -x && command -v make && command -v c++ && command -v python3 && bun install --frozen-lockfile && ${preparation} && find scripts/browser-fixtures/snapshots/chromium/linux -name '*.png' -delete && touch /tmp/baseline-marker && bun run test:browser:update -- `,
+      `mkdir -p /work && cd /work && tar -x && bun install --frozen-lockfile && ${preparation} && find scripts/browser-fixtures/snapshots/chromium/linux -name '*.png' -delete && touch /tmp/baseline-marker && bun run test:browser:update -- `,
     );
-    expect(command.indexOf('command -v make')).toBeLessThan(command.indexOf('bun install'));
+    expect(command).not.toContain('command -v make');
     expect(command).toContain(`-- '--reporter=line,json' '--grep' 'it'\\''s'`);
     expect(command.indexOf('status=$?')).toBeLessThan(command.indexOf('cp -R'));
     expect(command).toContain('-newer /tmp/baseline-marker > /out/regenerated.txt');
@@ -341,6 +341,9 @@ describe('container command and run arguments', () => {
 
   it('runs the capture suite inside the authoritative renderer without touching baselines', () => {
     const command = containerCommand('capture', ['--shard=2/6']);
+    expect(command).toStartWith(
+      'mkdir -p /work && cd /work && tar -x && command -v make && command -v c++ && command -v python3 && bun install --frozen-lockfile',
+    );
     expect(command).toContain('checkDockerAuthenticity(collectAuthenticityEvidence())');
     expect(command).toContain(
       "&& mkdir -p /out/capture && CINDER_VISUAL_DIFF=capture CINDER_VISUAL_CAPTURE_DIRECTORY=/out/capture bun run test:browser -- '--reporter=line,json' '--shard=2/6' '--config=scripts/browser-fixtures/.capture-playwright.config.ts'; status=$?",
