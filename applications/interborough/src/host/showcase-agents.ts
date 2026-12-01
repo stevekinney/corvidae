@@ -69,8 +69,14 @@ export const SHOWCASE_SCRIPTED_AGENTS = ['assistant', 'echo'] as const;
  */
 export const SHOWCASE_APPROVAL_SECRET = 'showcase-approval-secret-7c41d2';
 
-/** What Assistant says to every message. */
+/** What Assistant says by default. */
 export const SHOWCASE_ASSISTANT_REPLY = 'Hello! How can I help?';
+
+/** The scripted Assistant response for the Daily summary schedule in the sample world. */
+const SHOWCASE_DAILY_SUMMARY = {
+  prompt: 'Summarize yesterday’s chats and open reviews.',
+  reply: 'Yesterday there were no chats and no open reviews. Nothing is waiting on you.',
+} as const;
 
 /** What Echo says when the conversation holds no user message with text to repeat. */
 export const SHOWCASE_ECHO_NOTHING_TO_REPEAT = 'There was no message to repeat.';
@@ -485,15 +491,16 @@ export function showcaseModelSwitcherGenerate(): GenerateFunction {
 }
 
 /**
- * Assistant's script: it says {@link SHOWCASE_ASSISTANT_REPLY} to every message, once `pacing` has
- * let it ({@link ShowcasePacing.assistant}).
+ * Assistant's script answers the Daily summary prompt or gives its default greeting after pacing.
  */
 export function showcaseAssistantGenerate(pacing: ShowcasePacing = {}): GenerateFunction {
   const scripted = createScriptedGenerate(repeatedReply(SHOWCASE_ASSISTANT_REPLY));
+  const dailySummary = createScriptedGenerate(repeatedReply(SHOWCASE_DAILY_SUMMARY.reply));
   return async (request) => {
     const last = request.conversation.getMessages().findLast((message) => message.role === 'user');
-    await pacing.assistant?.({ request: textOf(last?.content), signal: request.signal });
-    return scripted(request);
+    const prompt = textOf(last?.content);
+    await pacing.assistant?.({ request: prompt, signal: request.signal });
+    return (prompt === SHOWCASE_DAILY_SUMMARY.prompt ? dailySummary : scripted)(request);
   };
 }
 
