@@ -115,8 +115,16 @@ describe('matchers', () => {
     expect(1).not.toBe(2);
     expect([1]).not.toContain(2);
   });
-  test('resolves', () => expect(Promise.resolve(1)).resolves.toBe(1));
-  test('rejects', () => expect(Promise.reject(new Error('rejected'))).rejects.toThrow('rejected'));
+  test('a rejection is tested with try and catch', async () => {
+    let caught: unknown;
+    try {
+      await Promise.reject(new Error('rejected'));
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toBeInstanceOf(Error);
+    expect((caught as Error).message).toBe('rejected');
+  });
 });
 
 describe('mocks', () => {

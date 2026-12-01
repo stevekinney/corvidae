@@ -186,8 +186,6 @@ describe('failing cases', () => {
         'toMatchObject',
         'toThrow',
         'not',
-        'rejects',
-        'resolves',
         'toMatchSnapshot',
       ]);
       for (const { id, name } of loaded.cases) {

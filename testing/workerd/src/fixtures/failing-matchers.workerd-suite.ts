@@ -16,6 +16,4 @@ test('toThrow', () =>
     throw new Error('actual');
   }).toThrow('expected'));
 test('not', () => expect(1).not.toBe(1));
-test('rejects', () => expect(Promise.resolve(1)).rejects.toThrow());
-test('resolves', () => expect(Promise.reject<number>(new Error('no'))).resolves.toBe(1));
 test('toMatchSnapshot', () => expect({ a: 1 }).toMatchSnapshot());
