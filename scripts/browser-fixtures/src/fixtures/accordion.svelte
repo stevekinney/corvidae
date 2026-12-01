@@ -1,16 +1,30 @@
 <script lang="ts">
-  import { Accordion } from '@lostgradient/cinder';
+  import { Accordion, Badge } from '@lostgradient/cinder';
 
   let { mountIdPrefix }: { mountIdPrefix?: string } = $props();
   const uid = $props.id();
   let item1Id = $derived(`${mountIdPrefix ?? uid}-item-1`);
   let item2Id = $derived(`${mountIdPrefix ?? uid}-item-2`);
   let item3Id = $derived(`${mountIdPrefix ?? uid}-item-3`);
+  let notebookId = $derived(`${mountIdPrefix ?? uid}-notebook`);
 
+  const showMeta = new URLSearchParams(globalThis.location.search).get('meta') === '1';
   let expandedIds = $state<string[]>([]);
 </script>
 
 <Accordion bind:expandedIds>
+  {#if showMeta}
+    <Accordion.Item
+      id={notebookId}
+      title="Lobster Tank Notebook observations from the current testing round"
+    >
+      {#snippet meta()}
+        <Badge variant="info">testing</Badge>
+        <Badge>7 firsthand</Badge>
+      {/snippet}
+      Firsthand observations from the current testing round.
+    </Accordion.Item>
+  {/if}
   <Accordion.Item id={item1Id} title="What is Cinder?">
     Cinder is a Svelte 5 design system built for composability and accessibility.
   </Accordion.Item>
