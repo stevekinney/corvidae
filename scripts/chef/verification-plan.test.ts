@@ -1262,6 +1262,19 @@ export const routes = [
     ]);
   });
 
+  test('keeps a route that spreads a replaced member into an object', () => {
+    const sources = baseSources();
+    sources.set(
+      `${app}/routes/goals/goal-create.svelte`,
+      "<script>import { AGENT_EDITOR_COPY } from '../../app/copy/agents.ts'; const outcome = { ...AGENT_EDITOR_COPY.toolPicker };</script>{outcome.title}",
+    );
+    expect(names(plan([copy, specifications.owner], sources))).toEqual([
+      '24-define-agents.spec.ts',
+      'agent-editor.spec.ts',
+      'goals.spec.ts',
+    ]);
+  });
+
   test.each([
     [
       'a shell consumer of a replaced member',

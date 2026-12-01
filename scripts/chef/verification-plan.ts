@@ -1062,7 +1062,7 @@ const chainReaches = (chain: readonly string[], member: CopyMember): boolean => 
  */
 function readsChangedMember(source: string, name: string, members: readonly CopyMember[]): boolean {
   const reference = new RegExp(
-    `(?<![\\w$.])${escapedText(name)}(?![\\w$])((?:\\s*\\??\\.\\s*[\\w$]+|\\s*\\[\\s*(?:'[^']*'|"[^"]*")\\s*\\])*)`,
+    `(?<![\\w$])(?<![^.]\\.)${escapedText(name)}(?![\\w$])((?:\\s*\\??\\.\\s*[\\w$]+|\\s*\\[\\s*(?:'[^']*'|"[^"]*")\\s*\\])*)`,
     'g',
   );
   return [...source.matchAll(reference)].some((match) => {
