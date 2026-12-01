@@ -21,6 +21,7 @@ import { isBureauCall, rewriteBureauAnswer } from './bureau-answer-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
+import { touchHeight } from './hit-area.ts';
 import { readBoxes } from './read-boxes.ts';
 
 test.use({ baseURL: E2E_SHOWCASE_URL, timezoneId: SAMPLE_TIME_ZONE });
@@ -311,7 +312,40 @@ for (const width of WIDTHS) {
         // The bar is docked: on the screen without scrolling, above the tab bar on a phone.
         const bar = page.getByRole('group', { name: 'Message the run' });
         await expect(bar).toBeVisible();
-        await expect(bar.getByRole('button', { name: 'Cancel run' })).toBeVisible();
+        const field = bar.getByRole('textbox', { name: 'Send a message' });
+        const submit = bar.getByRole('button', { name: 'Send a message', exact: true });
+        const cancel = bar.getByRole('button', { name: 'Cancel run' });
+        await expect(field).toHaveAttribute(
+          'placeholder',
+          'Add context the agent will see on its next step',
+        );
+        await expect(submit).toBeDisabled();
+        // Capture the empty dock before typing: it is the baseline state whose placeholder names
+        // the context a person can add on the agent's next step.
+        await captureForDesignReview(page, {
+          route: '/runs/:run',
+          state: 'live chat run',
+          source: SOURCE,
+        });
+        const hint = bar.getByTestId('run-message-hint');
+        await resizeAndSettle(page, { width: 320, height: 900 });
+        await expect(hint).toBeVisible();
+        await expect(hint).toHaveText('Add context the agent will see on its next step');
+        expect(
+          await hint.evaluate((element) => {
+            const range = document.createRange();
+            range.selectNodeContents(element);
+            return range.getClientRects().length;
+          }),
+        ).toBeGreaterThan(1);
+        await field.fill('Please include the customer’s updated address.');
+        await expect(hint).toBeHidden();
+        await resizeAndSettle(page, { width, height: 900 });
+        // These remain distinct native controls after text makes the submission available.
+        await expect(submit).toBeEnabled();
+        await expect(cancel).toBeEnabled();
+        expect(await submit.evaluate((element) => element.tagName)).toBe('BUTTON');
+        expect(await cancel.evaluate((element) => element.tagName)).toBe('BUTTON');
         if (width <= 600) {
           const { docked, tabs } = await readBoxes(page, {
             docked: bar,
@@ -320,10 +354,12 @@ for (const width of WIDTHS) {
           });
           expect(docked.y + docked.height).toBeLessThanOrEqual(tabs.y + 1);
           expect(docked.y).toBeGreaterThan(0);
+          expect(await touchHeight(submit)).toBeGreaterThanOrEqual(44);
+          expect(await touchHeight(cancel)).toBeGreaterThanOrEqual(44);
         }
         await captureForDesignReview(page, {
           route: '/runs/:run',
-          state: 'live chat run',
+          state: 'live chat run with a draft',
           source: SOURCE,
         });
       });
