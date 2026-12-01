@@ -656,3 +656,31 @@ test.describe('confirm-dialog-states: the clear dead letter dialog', () => {
     await captureDialog(page, 'clear-dead-letter-dialog', 'typed-confirmation');
   });
 });
+
+test('COR-2792 deployments section heading on the deployments tab', async ({ page }) => {
+  await page.goto('/health/workers?tab=deployments');
+  const deployment = page
+    .getByRole('tabpanel', { name: 'Deployments' })
+    .getByRole('region', { name: E2E_LEDGER_DEPLOYMENT_NAME, exact: true });
+  const heading = deployment.getByRole('heading', {
+    name: E2E_LEDGER_DEPLOYMENT_NAME,
+    exact: true,
+  });
+  await expect(heading).toBeVisible();
+  for (const size of SIZES) {
+    await resizeAndSettle(page, size);
+    await heading.scrollIntoViewIfNeeded();
+    await expect(heading).toBeInViewport();
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+      .toBeLessThanOrEqual(size.width);
+    await captureForDesignReview(page, {
+      route: '/health/workers?tab=deployments',
+      state: 'section-heading',
+      source: SOURCE,
+      ready: async () => {
+        await expect(heading).toBeInViewport();
+      },
+    });
+  }
+});
