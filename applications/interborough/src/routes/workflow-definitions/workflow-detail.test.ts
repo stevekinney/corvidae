@@ -11,6 +11,7 @@ import { Window } from 'happy-dom';
 
 import { VIEW_COPY } from '../../app/copy/view-pages.ts';
 import { WORKFLOW_COPY } from '../../app/copy/workflows.ts';
+import { SHOWCASE_RELEASE_NOTES_FILE } from '../../../fixtures/showcase-content.ts';
 import { STUB_REMOTE_WORKFLOW_DIRECTORY, StubFault } from '../../lib/bureau-stub.test-support.ts';
 import { router } from '../../lib/router.svelte.ts';
 import { AUTHORIZATION_SCOPES } from '../../lib/scopes.svelte.ts';
@@ -389,6 +390,70 @@ describe('a code-defined type', () => {
       testId(root, 'workflow-recent-runs')?.querySelector('.cinder-empty-state'),
     ).not.toBeNull();
     expect(testId(root, 'workflow-runs-hint')?.textContent).toBe(WORKFLOW_COPY.page.runs.emptyHint);
+  });
+});
+
+describe('the Release notes workflow', () => {
+  test('presents its fixture-backed input and output schemas as aligned field grids', async () => {
+    const document = JSON.parse(SHOWCASE_RELEASE_NOTES_FILE.text) as {
+      inputSchema: Record<string, unknown>;
+      outputSchema: Record<string, unknown>;
+    };
+    const { container } = open('/workflows/release-notes', {
+      definitions: [sourceDefinition('release-notes')],
+      files: [
+        readyFile('release-notes', {
+          inputSchema: document.inputSchema,
+          outputSchema: document.outputSchema,
+          text: SHOWCASE_RELEASE_NOTES_FILE.text,
+        }),
+      ],
+    });
+    const root = await ready(container);
+    const input = testId(root, 'workflow-input-schema')!;
+    const output = testId(root, 'workflow-output-schema')!;
+
+    for (const schema of [input, output]) {
+      expect(schema.getAttribute('data-cinder-layout')).toBe('table');
+      expect(schema.getAttribute('data-cinder-raw')).toBe('none');
+      expect([...schema.querySelectorAll('[role="columnheader"]')].map((cell) => cell.textContent)).toEqual([
+        'Field',
+        'Type',
+        'Description',
+      ]);
+    }
+
+    const inputRows = [...input.querySelectorAll<HTMLElement>('[role="row"]')].slice(1);
+    expect(inputRows.map((row) => row.textContent)).toEqual([
+      expect.stringContaining('Branch'),
+      expect.stringContaining('Since'),
+    ]);
+    expect(inputRows[0]?.textContent).toContain('text');
+    expect(inputRows[0]?.textContent).toContain('The branch to release from.');
+    expect(inputRows[0]?.querySelector('[role="img"][aria-label="Required"]')).not.toBeNull();
+    expect(inputRows[1]?.textContent).toContain('date');
+    expect(inputRows[1]?.textContent).toContain(
+      'Only include changes merged after this date. Leave empty to start from the last release.',
+    );
+    expect(inputRows[1]?.querySelector('[role="img"][aria-label="Required"]')).toBeNull();
+
+    const outputRows = [...output.querySelectorAll<HTMLElement>('[role="row"]')].slice(1);
+    expect(outputRows).toHaveLength(1);
+    expect(outputRows[0]?.textContent).toContain('Notes');
+    expect(outputRows[0]?.textContent).toContain('text');
+    expect(outputRows[0]?.textContent).toContain('The approved release notes.');
+    expect(outputRows[0]?.querySelector('[role="img"][aria-label="Required"]')).not.toBeNull();
+
+    for (const label of [
+      WORKFLOW_COPY.page.overview.inputLabel,
+      WORKFLOW_COPY.page.overview.outputLabel,
+    ]) {
+      expect(
+        within(root).getByRole('button', {
+          name: WORKFLOW_OVERVIEW_COPY.viewSchemaLabel(label),
+        }),
+      ).toBeTruthy();
+    }
   });
 });
 
