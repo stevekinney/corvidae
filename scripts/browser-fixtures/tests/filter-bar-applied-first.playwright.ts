@@ -8,12 +8,13 @@
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 import { fixtureRoute } from './layout-fixture.ts';
 
-const ROUTE = `${fixtureRoute('filter-bar')}&appliedFirst=1`;
+const ROUTE = fixtureRoute('filter-bar');
 
 async function openFixture(
   browser: Browser,
   width: number,
   touch: boolean,
+  appliedFirst = true,
 ): Promise<{ page: Page; close: () => Promise<void> }> {
   const context = await browser.newContext({
     viewport: { width, height: 900 },
@@ -21,7 +22,7 @@ async function openFixture(
     isMobile: touch,
   });
   const page = await context.newPage();
-  await page.goto(ROUTE, { waitUntil: 'load' });
+  await page.goto(appliedFirst ? `${ROUTE}&appliedFirst=1` : ROUTE, { waitUntil: 'load' });
   await page.evaluate(async () => {
     await document.fonts.ready;
   });
@@ -98,6 +99,12 @@ test('at 768px the column bar folds Started into the Filter menu and keeps the a
     await expect(bar.locator('.cinder-filter-bar__row .cinder-filter-bar__toggle')).toHaveCount(0);
     await expect(bar).toHaveAttribute('data-cinder-folded', /^[1-9]/u);
     await expect(bar.locator('.cinder-filter-bar__menu-button')).toBeVisible();
+    await bar.locator('.cinder-filter-bar__menu-button').click();
+    await expect(
+      page.locator('.cinder-filter-bar__menu .cinder-filter-bar__menu-label', {
+        hasText: /^Started$/u,
+      }),
+    ).toBeVisible();
     await expectIncreasing([chip(bar, 'Type: Chat'), chip(bar, 'Status: Failed')]);
     expect(await rowOverflow(bar)).toBeLessThanOrEqual(0);
   } finally {
@@ -162,7 +169,7 @@ test('a chip that gains a value keeps its popover, and a removal puts focus on t
 test('without the prop the fold-order section keeps its applied chips after the add chips', async ({
   browser,
 }) => {
-  const { page, close } = await openFixture(browser, 768, false);
+  const { page, close } = await openFixture(browser, 768, false, false);
   try {
     const bar = page.getByRole('search', { name: 'Run filters with chips folded in order' });
     await expect(bar).not.toHaveAttribute('data-cinder-applied-placement', /.*/u);
