@@ -294,6 +294,12 @@
     inline-size: 100%;
   }
 
+  /* A detail placeholder represents prose and field values, not a full-width data surface. Keep
+   * its bars to a readable measure when a wide detail pane has no content to constrain them yet. */
+  .cinder-list-detail__loading-detail {
+    max-inline-size: 40rem;
+  }
+
   /* One pane at a time: the pane follows the page, not a box of its own. The list and the open item
    * grow with their content and the page scrolls, so a phone never holds a second, inner scroll. */
   .cinder-list-detail:is([data-cinder-layout='stacked'], [data-cinder-layout='below']) {

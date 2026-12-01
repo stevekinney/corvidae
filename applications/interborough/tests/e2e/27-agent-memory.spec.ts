@@ -14,6 +14,7 @@
 import type { Page } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { SAMPLE_NOW, SAMPLE_NOW_MILLISECONDS } from '../../fixtures/sample-now.ts';
 import { AGENT_PAGE_COPY } from '../../src/app/copy/agents.ts';
 import { MEMORY_COPY } from '../../src/app/copy/memory.ts';
 import { VIEW_COPY } from '../../src/app/copy/view-pages.ts';
@@ -24,6 +25,7 @@ import {
   captureOpenMenuForDesignReview,
 } from './design-review-capture.ts';
 import { expect, test } from './fixtures.ts';
+import { readBoxes } from './read-boxes.ts';
 import { TEXT_ECHO_AGENT_NAME, TEXT_ECHO_SOLO_AGENT_NAME } from './text-echo-agent.ts';
 
 const WIDTHS = assertedWidths([375, 1280] as const);
@@ -67,6 +69,129 @@ async function forgetFromDetails(page: Page, text: string) {
 }
 
 test.describe('the memory page /agents/:agent/memory', () => {
+  test('renders the five-row Memory loading state under the live header at desktop and phone (COR-2023 45y)', async ({
+    page,
+  }) => {
+    // The Cinder placeholder waits 300 ms. Keep the clock and its one normal-memory request under
+    // this case's control so the capture cannot race the sample world's response.
+    await page.clock.install({ time: SAMPLE_NOW_MILLISECONDS - 1_000 });
+    await page.clock.pauseAt(SAMPLE_NOW);
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let observeHeldRequest: () => void = () => undefined;
+    const heldRequestObserved = new Promise<void>((resolve) => {
+      observeHeldRequest = resolve;
+    });
+    await page.route('**/jsonrpc', async (route) => {
+      const body = JSON.parse(route.request().postData() ?? '{}') as {
+        method?: string;
+        params?: { state?: string };
+      };
+      if (body.method !== 'bureau.memory.list' || body.params?.state === 'quarantined') {
+        await route.fallback();
+        return;
+      }
+      observeHeldRequest();
+      await held;
+      await route.fallback().catch(() => undefined);
+    });
+
+    try {
+      await resizeAndSettle(page, { width: 1280, height: 900 });
+      await page.goto(MEMORY_PATH);
+      await heldRequestObserved;
+      const list = page.getByRole('region', { name: MEMORY_COPY.listLabel });
+      const listRows = list.locator('.cinder-list-detail__rows');
+      const assertPhoneFeedbackAboveTabs = async (shown: Page) => {
+        const firstRow = shown
+          .getByRole('region', { name: MEMORY_COPY.listLabel })
+          .locator('.cinder-skeleton-row')
+          .first();
+        const tabs = shown.getByRole('navigation', { name: 'Main tabs' });
+        await expect(firstRow).toBeInViewport({ ratio: 1 });
+        await expect(tabs).toBeVisible();
+        const { rowBox, tabsBox } = await readBoxes(shown, { rowBox: firstRow, tabsBox: tabs });
+        expect(rowBox.y + rowBox.height).toBeLessThanOrEqual(tabsBox.y);
+      };
+
+      // The app's header and current tab remain usable while this pane is pending.
+      await expect(page.getByTestId('agent-header')).toBeVisible();
+      await expect(
+        page.getByRole('tab', { name: new RegExp(`^${AGENT_PAGE_COPY.tabs.memory}`) }),
+      ).toHaveAttribute('aria-selected', 'true');
+      await expect(listRows).toBeVisible();
+      await expect(list.locator('.cinder-skeleton-row')).toHaveCount(0);
+
+      await page.clock.runFor(300);
+      await expect(listRows).toHaveAttribute('aria-busy', 'true');
+      await expect(list.locator('.cinder-skeleton-row')).toHaveCount(5);
+      await expect(list.getByRole('status')).toHaveText(MEMORY_COPY.loading);
+      const detailLoading = detailOf(page).locator('.cinder-list-detail__loading-detail');
+      await expect(detailLoading).toBeVisible();
+      await expect(detailLoading).toHaveCSS('max-width', '640px');
+
+      // A settled resize remounts ListDetail's placeholder, so each captured layout needs the
+      // placeholder's own delay advanced again before its rows are inspected or photographed.
+      const loadingReady = async (capturePage: Page) => {
+        await capturePage.clock.runFor(400);
+        const captureList = capturePage.getByRole('region', { name: MEMORY_COPY.listLabel });
+        await expect(captureList.locator('.cinder-skeleton-row').first()).toBeInViewport({
+          ratio: 1,
+        });
+        if (capturePage.viewportSize()?.width === 320) {
+          await expect(capturePage.getByLabel(MEMORY_COPY.filter.kindLabel)).toBeHidden();
+          await expect(capturePage.getByLabel(MEMORY_COPY.filter.writerLabel)).toBeHidden();
+          await assertPhoneFeedbackAboveTabs(capturePage);
+        }
+      };
+      await captureForDesignReviewWithPhone(page, {
+        route: '/agents/:agent/memory',
+        state: 'loading',
+        tab: 'Memory',
+        source: '27-agent-memory.spec.ts',
+        ready: loadingReady,
+      });
+      await resizeAndSettle(page, { width: 320, height: 640 });
+      await loadingReady(page);
+      await resizeAndSettle(page, { width: 1280, height: 900 });
+      await loadingReady(page);
+
+      // The long-wait line remounts with each layout too, so wait from each layout's new mount.
+      const stillLoadingReady = async (capturePage: Page) => {
+        await capturePage.clock.runFor(10_400);
+        await expect(
+          capturePage
+            .getByRole('region', { name: MEMORY_COPY.listLabel })
+            .getByRole('button', { name: 'Cancel' }),
+        ).toBeVisible();
+      };
+      await stillLoadingReady(page);
+      await captureForDesignReviewWithPhone(page, {
+        route: '/agents/:agent/memory',
+        state: 'still loading',
+        tab: 'Memory',
+        source: '27-agent-memory.spec.ts',
+        ready: stillLoadingReady,
+      });
+
+      await list.getByRole('button', { name: 'Cancel' }).click();
+      await expect(
+        page.getByRole('heading', { level: 2, name: AGENT_PAGE_COPY.tabState.failedTitle }),
+      ).toBeVisible();
+      await captureForDesignReviewWithPhone(page, {
+        route: '/agents/:agent/memory',
+        state: 'loading canceled',
+        tab: 'Memory',
+        source: '27-agent-memory.spec.ts',
+      });
+    } finally {
+      release();
+      await page.clock.resume().catch(() => undefined);
+    }
+  });
+
   test('lists a memory a chat stored, searches it, and shows where it came from', async ({
     page,
     request,
