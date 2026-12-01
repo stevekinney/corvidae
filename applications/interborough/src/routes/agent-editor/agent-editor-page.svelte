@@ -618,12 +618,6 @@
     if (currentHash !== null) removal.mutate(currentHash);
   }
 
-  function stageRename(): void {
-    const candidate = renameTo.trim();
-    stagedIdentifier = candidate === '' || candidate === editor?.identifier ? null : candidate;
-    confirmingRename = false;
-  }
-
   function cancel(): void {
     router.navigate(
       agentId !== undefined
@@ -991,7 +985,7 @@
       description={copy.newAgent.identifierHint}
       variant="code"
       required
-      error={renameError}
+      {...(renameError === undefined ? {} : { error: renameError })}
       bind:value={renameTo}
     />
     <p data-testid="agent-rename-impact">{renameImpactDescription}</p>

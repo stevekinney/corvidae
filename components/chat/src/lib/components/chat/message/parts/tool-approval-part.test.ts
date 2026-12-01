@@ -77,7 +77,7 @@ describe('ToolApprovalPart', () => {
     );
     expect(buttons).toEqual(['Add note', 'Deny', 'Approve']);
     const inputToggle = getByRole('button', { name: 'Input' });
-    expect(inputToggle).toHaveAttribute('aria-expanded', 'false');
+    expect(inputToggle.getAttribute('aria-expanded')).toBe('false');
     // The input remains one row per pair under the command when the disclosure is opened.
     expect(
       Array.from(
