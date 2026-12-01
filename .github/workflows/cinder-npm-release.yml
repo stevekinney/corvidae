@@ -450,7 +450,17 @@ jobs:
           mkdir "$RUNNER_TEMP/registry-consumer"
           cd "$RUNNER_TEMP/registry-consumer"
           printf '{"private":true,"type":"module"}\n' > package.json
-          npm install --ignore-scripts --no-audit --no-fund --save-exact "$package"
+          # Registry endpoints catch up one at a time, so the install can answer E404 or "no matching
+          # version" after the metadata reads above succeeded. Only those wait; anything else fails.
+          until npm install --ignore-scripts --no-audit --no-fund --prefer-online --save-exact "$package" > install.log 2>&1; do
+            if ! grep -qE '^npm (error|ERR!) (code (E404|ETARGET)|notarget)' install.log || (( SECONDS >= deadline )); then
+              cat install.log >&2
+              exit 1
+            fi
+            echo "Waiting for npm to serve $package to an install."
+            sleep 30
+          done
+          cat install.log
           npm audit signatures
           if [[ "$NPM_NAME" == '@lostgradient/bungalow' ]]; then
             bun -e 'const bungalow = await import(process.env.NPM_NAME); const home = await bungalow.openTemporaryBungalow({ name: "release-smoke" }); home.close();'
