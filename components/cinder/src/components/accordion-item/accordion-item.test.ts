@@ -1,5 +1,6 @@
 /// <reference lib="dom" />
-import { describe, expect, test } from 'bun:test';
+import { describe, expect, spyOn, test } from 'bun:test';
+import type { Snippet } from 'svelte';
 import { createRawSnippet, mount, unmount } from 'svelte';
 
 import { readComponentVariables } from '@lostgradient/component-tooling/scripts/lib/metadata-files.ts';
@@ -9,8 +10,8 @@ setupHappyDom();
 
 const { render, fireEvent } = await import('@testing-library/svelte');
 const { default: Accordion } = await import('../accordion/accordion.svelte');
+const { default: Badge } = await import('../badge/badge.svelte');
 const { default: AccordionItem } = await import('./accordion-item.svelte');
-const accordionItemVariables = readComponentVariables('accordion-item');
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -36,6 +37,7 @@ function textSnippet(text: string) {
 function renderItem(options: {
   id: string;
   title: string;
+  meta?: Snippet;
   content?: string;
   disabled?: boolean;
   style?: string;
@@ -46,6 +48,7 @@ function renderItem(options: {
   const {
     id,
     title,
+    meta,
     content = 'Panel content',
     disabled = false,
     style,
@@ -74,6 +77,7 @@ function renderItem(options: {
             props: {
               id,
               title,
+              ...(meta ? { meta } : {}),
               disabled,
               ...(style ? { style } : {}),
               children: textSnippet(content),
@@ -293,14 +297,62 @@ describe('AccordionItem', () => {
   });
 
   test('title text is rendered inside the trigger button', () => {
-    const { container } = renderItem({
+    const { getByRole } = renderItem({
       id: 'titled-item',
       title: 'Visible Title Text',
     });
 
-    const button = container.querySelector('.cinder-accordion-item__trigger');
-    expect(button?.textContent).toContain('Visible Title Text');
+    const button = getByRole('button', { name: /^Visible Title Text$/ });
+    expect(button.querySelector('.cinder-accordion-item__meta')).toBeNull();
   });
+
+  test('badges contribute to the trigger name in order without a warning', () => {
+    const warn = spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const { getByRole } = renderItem({
+        id: 'notebook',
+        title: 'Notebook',
+        meta: createRawSnippet(() => ({
+          render: () => '<span></span>',
+          setup: (target) => {
+            const status = mount(Badge, { target, props: { children: textSnippet('testing') } });
+            const count = mount(Badge, { target, props: { children: textSnippet('7 firsthand') } });
+            return () => {
+              unmount(status);
+              unmount(count);
+            };
+          },
+        })),
+      });
+
+      expect(
+        getByRole('button', { name: /^Notebook testing 7 firsthand$/ }),
+      ).toBeTruthy();
+      expect(warn).not.toHaveBeenCalled();
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  test.each(['<button type="button">Edit</button>', '<a href="/edit">Edit</a>'])(
+    'warns when metadata renders %s',
+    (markup) => {
+      const warn = spyOn(console, 'warn').mockImplementation(() => {});
+      try {
+        renderItem({
+          id: 'interactive-meta',
+          title: 'Notebook',
+          meta: createRawSnippet(() => ({ render: () => markup })),
+        });
+        expect(warn).toHaveBeenCalledWith(
+          'AccordionItem meta must not contain interactive content.',
+          'Keep interactive actions outside the trigger.',
+        );
+      } finally {
+        warn.mockRestore();
+      }
+    },
+  );
 
   test('style prop is forwarded to the item root for public CSS variable hooks', () => {
     const { container } = renderItem({
@@ -359,7 +411,7 @@ describe('AccordionItem', () => {
   });
 
   test('public CSS variables cover dense inspector trigger and panel subparts', async () => {
-    expect(accordionItemVariables).toEqual([
+    expect(readComponentVariables('accordion-item')).toEqual([
       '--cinder-accordion-item-panel-font-size',
       '--cinder-accordion-item-panel-inner-padding-block-end',
       '--cinder-accordion-item-panel-inner-padding-block-start',
