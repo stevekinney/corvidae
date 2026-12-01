@@ -1,7 +1,8 @@
 <script lang="ts">
-  import { Button, Link, Section } from '@lostgradient/cinder';
+  import { Button, DescriptionList, Link, Section } from '@lostgradient/cinder';
 
   const rows = [1, 2, 3, 4, 5, 6, 7, 8];
+  const showEmptyCases = new URLSearchParams(globalThis.location.search).has('empty');
 </script>
 
 {#snippet actions()}
@@ -20,7 +21,7 @@
   </Section>
 </div>
 
-<!-- Titles step down by level (COR-2329): a section inside a section reads as part of it. -->
+<!-- Levels 2 and 3 share a size. Deeper headings are smaller and muted. -->
 <div data-testid="section-levels">
   <Section title="Activity">
     <Section level={3} title="Tool calls">
@@ -38,6 +39,15 @@
     <p class="paragraph">Nothing needs attention.</p>
   </Section>
 </div>
+
+{#if showEmptyCases}
+  <Section title="Scheduling" description="The next seven days">
+    {#snippet children()}{/snippet}
+  </Section>
+  <Section title="Run details" level={3}>
+    <DescriptionList items={[{ term: 'Workflow', definition: 'Refresh the index' }]} />
+  </Section>
+{/if}
 
 <style>
   .section-scroll-parent-layout {

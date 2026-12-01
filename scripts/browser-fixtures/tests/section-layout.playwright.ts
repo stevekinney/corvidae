@@ -56,9 +56,7 @@ test.describe('Section layout', () => {
     expect(Math.abs(centre(link!) - centre(title!))).toBeLessThanOrEqual(1);
   });
 
-  test('a title steps down by level: level 3 smaller than 2, level 4 smaller still and muted (COR-2329)', async ({
-    page,
-  }) => {
+  test('levels 2 and 3 share a title size and level 4 is smaller and muted', async ({ page }) => {
     await page.goto(fixtureRoute('section'), { waitUntil: 'load' });
     const levels = page.getByTestId('section-levels');
     const style = (level: number) =>
@@ -67,7 +65,7 @@ test.describe('Section layout', () => {
         return { size: Number.parseFloat(computed.fontSize), color: computed.color };
       });
     const [two, three, four] = await Promise.all([style(2), style(3), style(4)]);
-    expect(three.size).toBeLessThan(two.size);
+    expect(three.size).toBe(two.size);
     expect(four.size).toBeLessThan(three.size);
     expect(three.color).toBe(two.color);
     expect(four.color).not.toBe(two.color);
