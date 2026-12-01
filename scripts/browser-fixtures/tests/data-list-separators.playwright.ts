@@ -7,13 +7,14 @@
  */
 
 import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test } from '@playwright/test';
 
 /** Sub-pixel rounding in layout. */
 const TOLERANCE = 1;
 
 test.beforeEach(async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   await page.goto(fixtureRoute('data-list', { fixtureName: 'separators' }), {
     waitUntil: 'load',
   });
