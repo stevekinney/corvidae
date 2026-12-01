@@ -105,8 +105,6 @@ export const SETTINGS_COPY = {
   /** The General page (board SettingsShell, "General, /settings"). */
   general: {
     intro: 'Tools, runs and your own preferences. Settings save as you leave a field.',
-    /** The heading narrow widths show over the section select, which names the section. */
-    narrowTitle: 'Settings',
     sections: {
       tools: { title: 'Tools' },
       runs: {
