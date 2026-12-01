@@ -6,21 +6,20 @@
  * formatters (`truncateId`/`formatDuration`/`formatBytes`/
  * `formatRelativeTime`) are imported eagerly by the shell chrome
  * (`src/app/shell/notification-bell.svelte`'s relative-time column), and
- * bundling `cron-parser` into that same file pulled the whole cron-parsing
+ * bundling the cron calculation into that same file pulled the whole cron
  * dependency into the app's eager entry chunk for every consumer of any
  * formatter, not just Schedule-domain ones — a measured +31 KB gzip
  * (77.7→108.6 KB) on the production entry bundle. Import `computeNextFires`
  * from this module directly; `./index.ts` no longer re-exports it, so that
  * coupling can't reappear silently.
  */
-import { CronExpressionParser } from 'cron-parser';
-
 import {
   formatTimeOfDay,
   type ScheduleFire,
   type ScheduleIntervalUnit,
   type ScheduleValue,
 } from '@lostgradient/cinder';
+import { getNextCronOccurrence } from '@lostgradient/weft/client';
 
 import { zoneLabel } from './clock.ts';
 
@@ -29,16 +28,13 @@ const MINUTE_MS = 60_000;
 /**
  * The next `count` fires of a 5-field cron expression (minute hour
  * day-of-month month day-of-week — the field order `ScheduleValue`'s `cron`
- * mode documents), strictly after `from`. Delegates to `cron-parser`
- * (`CronExpressionParser`) rather than hand-rolling field/range/alias
- * parsing: it already handles month/day-of-week name aliases (`MON`,
- * `JAN-MAR`, …), step/range/list syntax, and POSIX day-of-month ×
- * day-of-week OR semantics correctly. A 5-field expression is accepted
- * as-is — `cron-parser` defaults the (unused) seconds field to `0`.
- * Malformed expressions or out-of-range field values throw synchronously
- * from `CronExpressionParser.parse`; that throw is intentionally left to
- * propagate rather than swallowed, so an invalid schedule fails loudly
- * instead of silently previewing zero fires.
+ * mode documents), strictly after `from`. It is Weft's own calculation
+ * (`getNextCronOccurrence`, the one the scheduler runs), so the preview names
+ * the instants the engine will fire at: a time inside a daylight-saving gap
+ * is skipped rather than shifted forward, and a repeated hour fires once.
+ * Malformed expressions or out-of-range field values throw synchronously;
+ * that throw is intentionally left to propagate rather than swallowed, so an
+ * invalid schedule fails loudly instead of silently previewing zero fires.
  */
 function nextCronFires(
   expression: string,
@@ -46,8 +42,13 @@ function nextCronFires(
   count: number,
   from: Date,
 ): readonly Date[] {
-  const interval = CronExpressionParser.parse(expression, { currentDate: from, tz: timeZone });
-  return interval.take(count).map((cronDate) => cronDate.toDate());
+  const fires: Date[] = [];
+  let cursor = from.getTime();
+  for (let index = 0; index < count; index += 1) {
+    cursor = getNextCronOccurrence(expression, cursor, { timeZone });
+    fires.push(new Date(cursor));
+  }
+  return fires;
 }
 
 function nextIntervalFires(
@@ -110,7 +111,7 @@ function fireLabelFormatter(
  * `new Date()`) so it can be passed straight through as
  * `ScheduleBuilderProps['computeNextFires']`, which only ever calls it with
  * `(value, count)`. A cron's field parsing and time zone handling are
- * `cron-parser`'s, in the value's `timeZone`, and it throws on a malformed
+ * Weft's, in the value's `timeZone`, and it throws on a malformed
  * expression or an out-of-range field; an interval is a plain fixed-step walk
  * and trusts `count` to be the positive integer `ScheduleValue` documents.
  * Labels are formatted in the value's zone. `options.zone` names that zone after a cron's time

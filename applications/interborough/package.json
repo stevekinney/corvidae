@@ -76,7 +76,6 @@
     "ajv-formats": "catalog:",
     "armorer": "workspace:*",
     "conversationalist": "workspace:*",
-    "cron-parser": "catalog:",
     "js-yaml": "catalog:",
     "svelte": "catalog:",
     "zod": "catalog:"
