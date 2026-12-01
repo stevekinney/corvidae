@@ -28,7 +28,9 @@ export async function trailingEdgesShared(page: Page, tolerance = 1): Promise<st
     const pane = document.querySelector('.cinder-list-detail__list');
     if (pane === null) return 'no list';
     const chevron = right(
-      pane.querySelector('.ib-chats__archived-entry .cinder-stacked-list-item__trailing'),
+      pane.querySelector(
+        '.cinder-chat-conversation-list__entry .cinder-stacked-list-item__trailing',
+      ),
     );
     // A row's times end at most where its own padding box ends (the row's right edge less its
     // padding). In a list too narrow for the row's fixed columns (about 200px) a time overflows
