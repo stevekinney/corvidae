@@ -133,11 +133,27 @@ export type EventChoice = {
   readonly label: string;
   /** The raw kind, drawn small and monospaced beside the label, present only when the label is shared. */
   readonly code?: string;
+  /** The catalog subjects the event can narrow a hook by, or that it applies to the whole system. */
+  readonly meta: string;
   /** Why the action cannot listen to this event, or empty when it can. */
   readonly description: string;
   readonly group: string;
   readonly disabled: boolean;
 };
+
+/** Compact words for the catalog scopes that appear at a Hook Event option's trailing edge. */
+function eventScopeMeta(scopes: readonly HookScopeKind[]): string {
+  if (scopes.length === 0) return COPY.event.scopeMeta.systemWide;
+  const words = COPY.onlyFor;
+  const labels: Readonly<Record<HookScopeKind, string>> = {
+    agent: words.anyAgent,
+    workflow: words.anyWorkflow,
+    schedule: words.anySchedule,
+  };
+  return scopes
+    .map((scope, index) => (index === 0 ? labels[scope] : labels[scope].replace('Any ', '')))
+    .join(COPY.event.scopeMeta.separator);
+}
 
 /** Why `action` may not listen to an event, or `undefined` when it may. */
 export function eventRefusal(
@@ -177,6 +193,7 @@ export function eventChoices(
         value: event.kind,
         label: eventOptionLabel(event.kind),
         ...(ambiguous.has(event.kind) ? { code: event.kind } : {}),
+        meta: eventScopeMeta(event.scopes),
         description: refusal ?? '',
         group: eventArea(event.kind),
         disabled: refusal !== undefined,
@@ -193,6 +210,7 @@ export function eventChoices(
           value: event.kind,
           label: eventWords(event.kind),
           code: event.kind,
+          meta: eventScopeMeta(event.scopes),
           description: refusal ?? '',
           group: titleOf(plugin),
           disabled: refusal !== undefined,
