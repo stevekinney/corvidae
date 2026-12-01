@@ -39,7 +39,7 @@ Presentational human-in-the-loop approval surface for reviewing a tool operation
 
 ## The shared approval row
 
-`layout="row"` is the one approval row used in a chat transcript and beneath a tool call in a step rail. It sits on a neutral raised surface, never a warning fill, and the risk glyph carries the alert.
+`layout="row"` is the one approval row used in a chat transcript and beneath a tool call in a step rail. It sits on a neutral raised surface, never a warning fill, and the risk glyph carries the alert. Its facts line keeps the human tool label, small monospace identifier, muted risk word, source, and requested time visible where the host provides them.
 
 The optional `decisionReview` snippet adds a review action to the row. It receives the guarded Approve or Deny callback and whether decisions are disabled. That callback submits the same note and approval scope as the row’s buttons.
 
