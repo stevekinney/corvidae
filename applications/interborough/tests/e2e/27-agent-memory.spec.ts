@@ -133,36 +133,48 @@ test.describe('the memory page /agents/:agent/memory', () => {
       await expect(detailLoading).toBeVisible();
       await expect(detailLoading).toHaveCSS('max-width', '640px');
 
+      // A settled resize remounts ListDetail's placeholder, so each captured layout needs the
+      // placeholder's own delay advanced again before its rows are inspected or photographed.
+      const loadingReady = async (capturePage: Page) => {
+        await capturePage.clock.runFor(400);
+        const captureList = capturePage.getByRole('region', { name: MEMORY_COPY.listLabel });
+        await expect(captureList.locator('.cinder-skeleton-row').first()).toBeInViewport({
+          ratio: 1,
+        });
+        if (capturePage.viewportSize()?.width === 320) {
+          await expect(capturePage.getByLabel(MEMORY_COPY.filter.kindLabel)).toBeHidden();
+          await expect(capturePage.getByLabel(MEMORY_COPY.filter.writerLabel)).toBeHidden();
+          await assertPhoneFeedbackAboveTabs(capturePage);
+        }
+      };
       await captureForDesignReviewWithPhone(page, {
         route: '/agents/:agent/memory',
         state: 'loading',
         tab: 'Memory',
         source: '27-agent-memory.spec.ts',
-        ready: async (capturePage) => {
-          const captureList = capturePage.getByRole('region', { name: MEMORY_COPY.listLabel });
-          await expect(captureList.locator('.cinder-skeleton-row').first()).toBeInViewport({
-            ratio: 1,
-          });
-          if (capturePage.viewportSize()?.width === 320) {
-            await expect(capturePage.getByLabel(MEMORY_COPY.filter.kindLabel)).toBeHidden();
-            await expect(capturePage.getByLabel(MEMORY_COPY.filter.writerLabel)).toBeHidden();
-            await assertPhoneFeedbackAboveTabs(capturePage);
-          }
-        },
+        ready: loadingReady,
       });
       await resizeAndSettle(page, { width: 320, height: 640 });
-      await expect(page.getByLabel(MEMORY_COPY.filter.kindLabel)).toBeHidden();
-      await expect(page.getByLabel(MEMORY_COPY.filter.writerLabel)).toBeHidden();
-      await assertPhoneFeedbackAboveTabs(page);
+      await loadingReady(page);
       await resizeAndSettle(page, { width: 1280, height: 900 });
+      await loadingReady(page);
 
-      await page.clock.runFor(10_000);
-      await expect(list.getByRole('button', { name: 'Cancel' })).toBeVisible();
+      // The long-wait line remounts with each layout too, so wait from each layout's new mount.
+      const stillLoadingReady = async (capturePage: Page) => {
+        await capturePage.clock.runFor(10_400);
+        await expect(
+          capturePage
+            .getByRole('region', { name: MEMORY_COPY.listLabel })
+            .getByRole('button', { name: 'Cancel' }),
+        ).toBeVisible();
+      };
+      await stillLoadingReady(page);
       await captureForDesignReviewWithPhone(page, {
         route: '/agents/:agent/memory',
         state: 'still loading',
         tab: 'Memory',
         source: '27-agent-memory.spec.ts',
+        ready: stillLoadingReady,
       });
 
       await list.getByRole('button', { name: 'Cancel' }).click();
