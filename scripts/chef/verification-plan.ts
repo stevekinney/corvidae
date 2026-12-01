@@ -6,6 +6,7 @@ import {
   readWorkspaces,
 } from '../../applications/playground/scripts/ignore-build.ts';
 import { computedPathSpecs, computedPathTests } from '../computed-path-tests.ts';
+import { isInterfacePath } from './interface-path.ts';
 
 export const assignmentVersion = 1 as const;
 
@@ -666,22 +667,59 @@ function addedCopyString(
   return undefined;
 }
 
+function relativeImportPath(sourcePath: string, specifier: string): string | undefined {
+  if (!specifier.startsWith('.')) return undefined;
+  const pieces = [...sourcePath.split('/').slice(0, -1), ...specifier.split('/')];
+  const resolved: string[] = [];
+  for (const piece of pieces) {
+    if (piece === '' || piece === '.') continue;
+    if (piece === '..') resolved.pop();
+    else resolved.push(piece);
+  }
+  return resolved.join('/');
+}
+
+interface CopyImport {
+  binding: string;
+  start: number;
+  end: number;
+}
+
+function copyImportBinding(
+  source: string,
+  sourcePath: string,
+  copy: string,
+): CopyImport | null | undefined {
+  const target = `applications/interborough/src/app/copy/${copy}.ts`;
+  const parsed = ts.createSourceFile(sourcePath, source, ts.ScriptTarget.Latest, true);
+  for (const statement of parsed.statements) {
+    if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier))
+      continue;
+    if (relativeImportPath(sourcePath, statement.moduleSpecifier.text) !== target) continue;
+    const bindings = statement.importClause?.namedBindings;
+    if (!bindings || !ts.isNamedImports(bindings) || bindings.elements.length !== 1) return null;
+    const [binding] = bindings.elements;
+    if (binding === undefined || binding.propertyName !== undefined) return null;
+    return { binding: binding.name.text, start: statement.getFullStart(), end: statement.end };
+  }
+  return undefined;
+}
+
 function usesAddedCopyString(
   source: string,
+  sourcePath: string,
   copy: string,
   added: ReturnType<typeof addedCopyString>,
 ): boolean {
-  if (!source.includes(`/copy/${copy}.ts`)) return false;
+  const binding = copyImportBinding(source, sourcePath, copy);
+  if (binding === undefined) return false;
   if (added === undefined) return true;
   // An alias, namespace import, destructure, computed access, or use of the whole object remains
   // shared. Only statically named reads of other properties rule this consumer out.
-  const exactImport = new RegExp(
-    `\\bimport\\s*\\{\\s*${escapedText(added.binding)}\\s*\\}\\s*from\\s*['"][^'"]+/copy/${escapedText(copy)}\\.ts['"]`,
-  );
-  if (!exactImport.test(source)) return true;
-  const uses = source.replace(exactImport, '');
-  if (uses.includes(`/copy/${copy}.ts`)) return true;
-  const references = new RegExp(`\\b${escapedText(added.binding)}\\b(?:\\.([\\w$]+))?`, 'g');
+  if (binding === null) return true;
+  if (binding.binding !== added.binding) return true;
+  const uses = source.slice(0, binding.start) + source.slice(binding.end);
+  const references = new RegExp(`\\b${escapedText(binding.binding)}\\b(?:\\.([\\w$]+))?`, 'g');
   return [...uses.matchAll(references)].some(
     (match) => match[1] === undefined || match[1] === added.property,
   );
@@ -702,7 +740,8 @@ export function computeVisualEvidencePlan(
   const selected = new Map<string, VisualComparison['reason']>();
   const reviewPaths = new Set(
     changed.filter(
-      (path) => path.startsWith(CINDER_SOURCE) && !TEST_FILE.test(path) && !path.endsWith('.md'),
+      (path) =>
+        path.startsWith(CINDER_SOURCE) || (path.startsWith('components/') && isInterfacePath(path)),
     ),
   );
   const interboroughPaths = changed.filter((path) => path.startsWith('applications/interborough/'));
@@ -726,7 +765,7 @@ export function computeVisualEvidencePlan(
         !source.startsWith('applications/interborough/src/') ||
         !/\.(?:svelte|ts)$/.test(source) ||
         TEST_FILE.test(source) ||
-        !usesAddedCopyString(context.read(source) ?? '', copy, added)
+        !usesAddedCopyString(context.read(source) ?? '', source, copy, added)
       )
         continue;
       if (!source.startsWith(INTERBOROUGH_ROUTES)) return true;

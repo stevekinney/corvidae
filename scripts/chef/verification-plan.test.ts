@@ -713,6 +713,23 @@ test('requires a review witness for a registered route with an unresolved captur
   });
 });
 
+test('requires review witnesses for non-Cinder component interfaces only', () => {
+  const chat = 'components/chat/src/lib/components/chat/chat.css';
+  const editor = 'components/editor/src/editor.svelte';
+  const chatTest = 'components/chat/src/lib/components/chat/chat.test.ts';
+  const document = 'components/chat/src/README.md';
+  const context: EvidenceContext = {
+    paths: new Set(),
+    knownSlugs: new Set(),
+    read: () => undefined,
+    selectUnitTests: () => [],
+  };
+  expect(computeVisualEvidencePlan([chat, editor, chatTest, document], context)).toEqual({
+    comparisons: [],
+    review_paths: [chat, editor],
+  });
+});
+
 test.each([
   'applications/interborough/src/app/list-page-empty.svelte',
   'applications/interborough/src/app/copy/view-pages.ts',
@@ -778,6 +795,41 @@ test('scopes a new copy string only when shared consumers read other members', (
     specification: 'tests/e2e/hooks.spec.ts',
     reason: 'shared-interface',
   });
+});
+
+test('keeps existing copy members shared through sibling copy imports', () => {
+  const copy = 'applications/interborough/src/app/copy/checks.ts';
+  const checks = 'applications/interborough/tests/e2e/checks.spec.ts';
+  const hooks = 'applications/interborough/tests/e2e/hooks.spec.ts';
+  const viewPages = 'applications/interborough/src/app/copy/view-pages.ts';
+  const sidebar = 'applications/interborough/src/app/shell/sidebar.svelte';
+  const sources = new Map([
+    [
+      'applications/interborough/src/app/routes.ts',
+      "pattern: '/checks', load: () => import('../routes/checks/list.svelte'),",
+    ],
+    [copy, "export const CHECKS_COPY = { title: 'Checks revised' };"],
+    [
+      viewPages,
+      "import { CHECKS_COPY } from './checks.ts'; export const VIEW_COPY = { checks: { label: CHECKS_COPY.title } };",
+    ],
+    [sidebar, "import { VIEW_COPY } from '../copy/view-pages.ts'; VIEW_COPY.checks.label"],
+    [checks, "captureForDesignReview(page, { route: '/checks' })"],
+    [hooks, "captureForDesignReview(page, { route: '/hooks' })"],
+  ]);
+  expect(
+    computeVisualEvidencePlan([copy, checks], {
+      paths: new Set(sources.keys()),
+      knownSlugs: new Set(),
+      read: (path) => sources.get(path),
+      readPrevious: (path) =>
+        path === copy ? "export const CHECKS_COPY = { title: 'Checks' };" : undefined,
+      selectUnitTests: () => [],
+    }).comparisons,
+  ).toEqual([
+    { specification: 'tests/e2e/checks.spec.ts', reason: 'shared-interface' },
+    { specification: 'tests/e2e/hooks.spec.ts', reason: 'shared-interface' },
+  ]);
 });
 
 test('finds a copy module’s actual route when its name differs from the route directory', () => {
