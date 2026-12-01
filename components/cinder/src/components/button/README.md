@@ -66,7 +66,7 @@ A disabled button looks the same in every variant: a neutral surface (or none, f
 
 ### Current and toggle buttons
 
-Pass `aria-current="true"` to mark the current item in a set, such as the review already open. Secondary, soft, and ghost faces keep a quiet selected tint on hover. The soft and ghost danger variants keep their danger tint. If both attributes are true, the pressed face takes precedence.
+Pass `aria-current="true"` to mark the current item in a set, such as the review already open. The `secondary`, `soft`, `ghost`, and `ghost-accent` variants keep a quiet selected tint on hover. The `soft-danger` and `ghost-danger` variants keep their danger tint. If both attributes are true, the pressed face takes precedence.
 
 Pass `aria-pressed="true"` or `"false"` to make a button a toggle. A pressed button takes the filled accent face (every variant except `primary` and `danger`, which are already filled); see `button.a11y.md`. This applies to every `Button` that carries `aria-pressed="true"`, including a consumer's own: for example, `kanban-board.svelte` sets it on a column's drag handle while that column is lifted, so a lifted column's handle now takes the filled face. No committed Cinder baseline shows a pressed `Button` at rest besides the new `button/*-pressed` images, which the baseline refresh confirmed.
 
