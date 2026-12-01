@@ -1,5 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { routerTakesClick, type LinkAnchor, type LinkClick } from "./events.ts";
+import { routerTakesClick } from "./link-click.ts";
+
+type LinkClick = Parameters<typeof routerTakesClick>[0];
+type LinkAnchor = Parameters<typeof routerTakesClick>[1];
 
 const plain: LinkClick = {
   defaultPrevented: false,
