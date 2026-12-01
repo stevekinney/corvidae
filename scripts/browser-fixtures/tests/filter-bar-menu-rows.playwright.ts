@@ -1,6 +1,6 @@
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test } from '@playwright/test';
-import { fixtureRoute } from './layout-fixture.ts';
+import { fixtureRoute, setFixtureWidth } from './layout-fixture.ts';
 
 const route = () => `${fixtureRoute('filter-bar')}&menuRows=1`;
 const menuSelector = '.cinder-filter-bar__menu';
@@ -127,6 +127,51 @@ test('a toggle folded into the medium menu applies in one click', async ({ page 
   ).toHaveCount(0);
   await toggle.click();
   await expect(bar.getByRole('status')).toContainText('Missed runs: On');
+});
+
+test('clearing a retained toggle leaves one control after the medium column widens', async ({
+  page,
+}) => {
+  await resizeAndSettle(page, { width: 1000, height: 900 });
+  await page.goto(route());
+  const column = page.locator('.filter-bar-menu-rows-column');
+  const bar = column.getByRole('search', { name: 'Medium menu rows' });
+  const filter = bar.getByRole('button', { name: 'Filter', exact: true });
+  const chip = bar.getByRole('button', { name: 'Missed runs', exact: true });
+  const toggle = page.locator(menuSelector).getByRole('checkbox', { name: 'Missed runs' });
+  await expect(bar).toHaveAttribute('data-cinder-layout', 'medium');
+  await expect(bar).toHaveAttribute('data-cinder-folded', '1');
+  await filter.click();
+  await expect(toggle).not.toBeChecked();
+  await expect(chip).toHaveCount(0);
+
+  // Give the applied chip room in the same update as the click so the bar stays in medium.
+  await toggle.evaluate((checkbox) => {
+    const wrapper = document.querySelector<HTMLElement>('.filter-bar-menu-rows-column');
+    if (wrapper === null) throw new Error('Expected the medium fixture column');
+    checkbox.addEventListener('change', () => (wrapper.style.inlineSize = '850px'), {
+      once: true,
+    });
+  });
+  await toggle.click();
+  await expect(chip).toHaveAttribute('aria-pressed', 'true');
+  await expect(bar).not.toHaveAttribute('data-cinder-folded');
+  await expect(toggle).toBeChecked();
+
+  await setFixtureWidth(column, '100%');
+  await expect(bar).toHaveAttribute('data-cinder-layout', 'medium');
+  await toggle.click();
+  await expect(bar.getByRole('status')).not.toContainText('Missed runs: On');
+  await expect(bar).toHaveAttribute('data-cinder-layout', 'medium');
+  await expect(bar).not.toHaveAttribute('data-cinder-folded');
+  await expect(chip).toHaveAttribute('aria-pressed', 'false');
+  await expect(toggle).toHaveCount(0);
+
+  await setFixtureWidth(column, '600px');
+  await expect(filter).toHaveAttribute('aria-expanded', 'false');
+  await filter.click();
+  await expect(toggle).not.toBeChecked();
+  await expect(chip).toHaveCount(0);
 });
 
 test('the narrow menu follows applied order only when requested', async ({ page }) => {
