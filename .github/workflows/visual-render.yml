@@ -23,6 +23,10 @@ on:
         description: Render a second pass and compare every image byte for byte.
         type: boolean
         default: false
+      force_native_build:
+        description: Force better-sqlite3 to compile from source in the archived renderer.
+        type: boolean
+        default: false
   workflow_call:
     inputs:
       ref:
@@ -38,6 +42,9 @@ on:
         type: string
         default: ''
       verify_determinism:
+        type: boolean
+        default: false
+      force_native_build:
         type: boolean
         default: false
       publish_repeat:
@@ -61,6 +68,7 @@ jobs:
       render_repeat: ${{ steps.plan.outputs.render_repeat }}
       passes: ${{ steps.plan.outputs.passes }}
       components: ${{ steps.plan.outputs.components }}
+      force_native_build: ${{ steps.plan.outputs.force_native_build }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -71,6 +79,7 @@ jobs:
           ARTIFACT_SUFFIX: ${{ inputs.artifact_suffix }}
           RENDER_REPEAT: ${{ inputs.verify_determinism || inputs.publish_repeat }}
           RENDER_COMPONENTS: ${{ inputs.components }}
+          FORCE_NATIVE_BUILD: ${{ inputs.force_native_build }}
           SCHEDULED_MAIN: ${{ github.event_name == 'schedule' && github.ref == 'refs/heads/main' && github.workflow_ref == format('{0}/.github/workflows/main.yml@{1}', github.repository, github.ref) }}
           CALLER_SHA: ${{ github.sha }}
         run: |
@@ -95,6 +104,7 @@ jobs:
             printf 'render_repeat=%s\n' "$RENDER_REPEAT"
             printf 'passes=%s\n' "$passes"
             printf 'components=%s\n' "$RENDER_COMPONENTS"
+            printf 'force_native_build=%s\n' "$FORCE_NATIVE_BUILD"
           } >> "$GITHUB_OUTPUT"
 
   render:
@@ -126,6 +136,7 @@ jobs:
       - run: bun install --frozen-lockfile
       - env:
           RENDER_COMPONENTS: ${{ needs.plan.outputs.components }}
+          BASELINE_FORCE_NATIVE_BUILD: ${{ needs.plan.outputs.force_native_build == 'true' && '1' || '' }}
         run: bun scripts/browser-fixtures/scripts/render-fixtures-ci.ts render --shard=${{ matrix.shard }}/6 --out "$RUNNER_TEMP/visual-render-shard" --source-directory render-source --components "$RENDER_COMPONENTS"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ always() }}
