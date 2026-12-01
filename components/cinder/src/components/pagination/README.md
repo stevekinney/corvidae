@@ -78,6 +78,10 @@ Giving `onPrevious` or `onNext` enables callback mode, which serves offset and c
 - No page-number buttons render. When `totalPages` is given, a "Page N of M" label shows between the buttons, using `currentPage` (default 1) for N; cursor paging without a total can omit `currentPage`.
 - Without either callback, rendering and behavior are unchanged.
 
+### Narrow containers
+
+Under a container 30rem wide, the numbered page list gives way to the same "Page N of M" label, so a phone still shows where the person is. Without `totalPages` the label reads "Page N", since the page count is unknown. Under a coarse pointer, each step button keeps its painted face and answers a press over at least 44 by 44 px.
+
 ### Custom count text
 
 `countLabel` replaces the default "N results" text shown for `totalCount`. It receives the raw count, so format it yourself.
