@@ -135,7 +135,9 @@ export interface AgentFileWriter {
     options: {
       readonly expectedHash: string;
       readonly savedBy?: string | undefined;
-      readonly target?: NonNullable<import('./agent-id-rename-store').AgentIdRenameRecord['target']>;
+      readonly target?: NonNullable<
+        import('./agent-id-rename-store').AgentIdRenameRecord['target']
+      >;
     },
   ): Promise<AgentFileWriteResult>;
   /** Preflight and freeze an edited target before a durable ID-change reservation. */
@@ -609,7 +611,9 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
         checkIdentifier(from);
         checkIdentifier(to);
         const bytes =
-          target === undefined ? await readExisting(from, expectedHash) : new TextEncoder().encode(target.text);
+          target === undefined
+            ? await readExisting(from, expectedHash)
+            : new TextEncoder().encode(target.text);
         if (target !== undefined && hashAgentFileBytes(bytes) !== target.hash) {
           throw new AgentFileError(
             'agent-file-unreadable',

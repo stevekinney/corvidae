@@ -476,8 +476,7 @@ export interface HooksDependencies {
   readonly kv: ConditionalTextValueStore;
   /** Admits an ordinary hook write against a saved-ID reservation until it settles. */
   readonly admitAgentScopeWrite?:
-    | ((scope: HookScope | undefined) => Promise<() => Promise<void>>)
-    | undefined;
+    ((scope: HookScope | undefined) => Promise<() => Promise<void>>) | undefined;
   /**
    * COR-2178 — writes an event as a person reads it: what a reaction's `format` returns and what a
    * `notify` delivery stores as its title and body when a formatter claims the event's kind. Absent,
