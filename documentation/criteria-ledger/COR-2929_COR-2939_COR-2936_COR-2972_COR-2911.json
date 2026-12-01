@@ -1,84 +1,84 @@
 {
   "issue": "COR-2929_COR-2939_COR-2936_COR-2972_COR-2911",
-  "branch": "chef/bug-bash-chef-git",
-  "checkedAt": "8479929dbd8722a5c91c79a447b71e6b596fdd54",
+  "branch": "b1-correction-1",
+  "checkedAt": "5517737d4369c717a5a8875bd79661cac07a7083",
   "briefVersion": "a0a66051d479",
-  "status": "READY",
+  "status": "BLOCKED",
   "criteria": [
     {
       "id": "COR-2929 AC1",
-      "status": "met-on-branch",
-      "evidence": "land-queue.test.ts: stalled fetch fails at LAND_QUEUE_FETCH_DEADLINE_MILLISECONDS naming fetch, origin and the full SHA; a later call lands; only git commands ran, none a check"
+      "status": "needs-decision",
+      "evidence": "land-queue.test.ts: a stalled fetch fails at LAND_QUEUE_FETCH_DEADLINE_MILLISECONDS naming fetch, origin and the full SHA, the queue ran only that fetch, and a later call lands. The land queue has no candidate-check runner to count, so the literal 'check runner invoked zero times' clause is not assertable there. Nearest real assertions: delivery-request.integration.test.ts (a preflight whose remote read timed out dispatches no candidate check, the retry dispatches one; a timed-out fetch in check() runs nothing after it and the dispatch count stays 1 through stall and recovery). Recommendation: reword the criterion to the delivery-request assertions."
     },
     {
       "id": "COR-2929 AC2",
       "status": "met-on-branch",
-      "evidence": "stalled resolver: land-queue.test.ts and candidate-preflight.test.ts; successful fetch SHA: land-queue.test.ts; ls-remote before any push: land-queue.test.ts (reading) and direct-merge.integration.test.ts (order)"
+      "evidence": "direct-merge.integration.test.ts push outcome matrix (7 rows, real Git): timed-out push reads ls-remote once before anything else; landed vs pending-unreconciled; the next run reads ls-remote before any push. Add scripts/chef/direct-merge.integration.test.ts to the issue's verification command. Resolver stall and fetch SHA: land-queue.test.ts, candidate-preflight.test.ts; ls-remote meaning: land-queue.test.ts. Deadline now ends the whole process group: process-runner.slow.test.ts."
     },
     {
       "id": "COR-2929 AC3",
-      "status": "met-on-branch",
-      "evidence": "merge-gate, delivery-request, delivery-recovery integration tests pass with no assertion edits; land-queue.test.ts reads the saved receipt with fetch stalled"
+      "status": "needs-decision",
+      "evidence": "merge-gate, delivery-request, delivery-recovery integration tests pass with no assertion edits. The 'reading the recorded receipt with the fetch stalled' clause cannot be tested in land-queue.test.ts: the queue is handed an evidence SHA and never a saved receipt, so the former byte comparison was vacuous and was removed together with the queue's 'receipt unchanged' message text. Recommendation: drop the clause; the real guarantee (deadline, nothing run after the stalled step) is tested."
     },
     {
       "id": "COR-2939 AC1",
       "status": "met-on-branch",
-      "evidence": "candidate-preflight.test.ts dataless report on darwin; linux no report and no calls"
+      "evidence": "candidate-preflight.test.ts: onDemandObjectReport on darwin names the common directory and a bounded read diagnostic; candidatePreflight now calls it first (warn when reads return, UsageError naming the candidate when they stall, before any remote read); on linux the commands and thrown output are identical with and without the dataless store; delivery-request prepare passes warn to stderr."
     },
     {
       "id": "COR-2939 AC2",
-      "status": "met-on-branch",
-      "evidence": "land-queue.test.ts: blocked merge-base fails at OBJECT_READ_DEADLINE_MILLISECONDS naming step and SHA; saved receipt bytes unchanged"
+      "status": "needs-decision",
+      "evidence": "land-queue.test.ts: a blocked merge-base fails at OBJECT_READ_DEADLINE_MILLISECONDS naming the step and the full candidate SHA, and the queue runs nothing after it. The 'saved receipt unchanged' clause is not testable there (the queue never receives the receipt); the false message text was removed. Recommendation: drop the clause."
     },
     {
       "id": "COR-2939 AC3",
       "status": "met-on-branch",
-      "evidence": "candidate-preflight.integration.test.ts recovers into a hydrated clone; document names the commands"
+      "evidence": "candidate-preflight.integration.test.ts recovery into a hydrated clone (unchanged from the previous round)"
     },
     {
       "id": "COR-2936 AC1",
       "status": "met-on-branch",
-      "evidence": "agent-process-audit.test.ts reports the aged self-matching waiter; interactive shell and ancestors excluded"
+      "evidence": "saved-focused-result tests; a checkout that moves mid-run is now saved under the start commit as not clean so no running marker is left behind"
     },
     {
       "id": "COR-2936 AC2",
       "status": "met-on-branch",
-      "evidence": "fixture separates the waiter from an active focused-check process; parented waiters report-only"
+      "evidence": "saved-focused-result.test.ts: different revision, interrupted and running attempts never pass; a pid-less marker is unreadable; an overlapping attempt's marker survives an earlier attempt's completion"
     },
     {
       "id": "COR-2936 AC3",
       "status": "met-on-branch",
-      "evidence": "review-and-deliver.md Saved check results: exit-file handle and --saved-result recovery"
+      "evidence": "focused-checks.test.ts and saved-focused-result.integration.test.ts unchanged and passing"
     },
     {
       "id": "COR-2972 AC1",
       "status": "met-on-branch",
-      "evidence": "focused-checks.test.ts and saved-focused-result.test.ts: passing run and failure after a passed stage are saved"
+      "evidence": "agent-process-audit.test.ts unchanged and passing"
     },
     {
       "id": "COR-2972 AC2",
       "status": "met-on-branch",
-      "evidence": "saved-focused-result.test.ts: other revision, interrupted and running attempts never read as passed"
+      "evidence": "agent-process-audit.test.ts unchanged and passing"
     },
     {
       "id": "COR-2972 AC3",
       "status": "met-on-branch",
-      "evidence": "exit status and --json shape unchanged (test); guidance in review-and-deliver.md; --saved-result read passed at the final head"
+      "evidence": ".agents/skills/chef/references/review-and-deliver.md unchanged this round"
     },
     {
       "id": "COR-2911 AC1",
       "status": "met-on-branch",
-      "evidence": "design-delivery.test.ts and integration test: approved local candidate is ready-for-delivery, not shipped"
+      "evidence": "design-delivery.test.ts; a head whose design evidence is still being published (the comparison-staging fence) is now not-approved"
     },
     {
       "id": "COR-2911 AC2",
       "status": "met-on-branch",
-      "evidence": "design-delivery.integration.test.ts through the CLI: squash accepted, unrelated main revision and stale head refused"
+      "evidence": "design-delivery.test.ts: apply refuses a head still being published, stale candidate, unreachable and unrelated commits"
     },
     {
       "id": "COR-2911 AC3",
       "status": "met-on-branch",
-      "evidence": "report lists ready entries with ticket, head and blocker beside a shipped neighbor"
+      "evidence": "design-delivery.test.ts report lists ready neighbour; unchanged"
     }
   ]
 }
