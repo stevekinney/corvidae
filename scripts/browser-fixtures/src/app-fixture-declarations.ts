@@ -77,6 +77,7 @@ export const appFixtureDeclarations = {
   'side-navigation': ['assertion'],
   table: ['assertion'],
   'stacked-rows-leading-edge': ['assertion'],
+  'table-column-visibility': ['assertion'],
   'table-first-paint': ['assertion'],
   'skeleton-table': ['assertion'],
   'table-long': ['assertion'],

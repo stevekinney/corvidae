@@ -1,5 +1,6 @@
 /// <reference lib="dom" />
 import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test';
+import { parse } from 'postcss';
 import { tick } from 'svelte';
 
 import {
@@ -59,6 +60,103 @@ test('open and current rows keep their accent tint on hover', () => {
   const tint = 'color-mix(in oklch, var(--cinder-accent-solid), transparent 82%)';
   expect(declarationsFor(tableCss, row).get('background')).toBe(tint);
   expect(declarationsFor(tableCss, `${row}:hover`).get('background')).toBe(tint);
+});
+
+describe('Table column visibility', () => {
+  test('body cells take visibility from their column, except across a span', () => {
+    const { container } = render(Wrapper, {
+      columns: [
+        { key: 'sm', label: 'Small', hideBelow: 'sm' },
+        { key: 'md', label: 'Medium', hideBelow: 'md', showOnly: 'table' },
+        { key: 'lg', label: 'Large', hideBelow: 'lg', showOnly: 'stacked' },
+        { key: 'default', label: 'Default' },
+      ],
+      rows: [{ id: '1', cells: ['1', '2', '3', '4'] }],
+    });
+    const cells = Array.from(container.querySelectorAll('tbody tr > td'));
+    expect(cells.map((cell) => cell.getAttribute('data-cinder-hide-below'))).toEqual([
+      'sm',
+      'md',
+      'lg',
+      null,
+    ]);
+    expect(cells.map((cell) => cell.getAttribute('data-cinder-show-only'))).toEqual([
+      null,
+      'table',
+      'stacked',
+      null,
+    ]);
+
+    const spanning = render(Wrapper, {
+      columns: [{ key: 'first', label: 'First', hideBelow: 'sm', showOnly: 'table' }],
+      rows: [{ id: '1', cells: ['Spanning value'] }],
+      cellProps: { colspan: 2 },
+    });
+    const span = spanning.container.querySelector('td[colspan="2"]');
+    expect(span?.getAttribute('data-cinder-hide-below')).toBeNull();
+    expect(span?.getAttribute('data-cinder-show-only')).toBeNull();
+  });
+
+  test.each([
+    ['sm', '40rem'],
+    ['md', '56rem'],
+    ['lg', '72rem'],
+  ])('hides %s columns below %s of the scroll box', (size, length) => {
+    const css = parse(tableCss);
+    const query = css.nodes.find(
+      (node) =>
+        node.type === 'atrule' &&
+        node.name === 'container' &&
+        node.params === `cinder-table-columns not (min-width: ${length})`,
+    );
+    expect(
+      declarationsFor(
+        query?.toString() ?? '',
+        `:where(.cinder-table > :is(thead, tbody) > tr > [data-cinder-hide-below='${size}'])`,
+      ).get('display'),
+    ).toBe('none');
+    expect(
+      declarationsFor(
+        tableCss,
+        '.cinder-table-scroll:has(> .cinder-table > .cinder-table__header [data-cinder-hide-below])',
+      ).get('container'),
+    ).toBe('cinder-table-columns / inline-size');
+  });
+
+  test('the card restores its headers and fields and hides table-only cells', () => {
+    expect(
+      declarationsFor(
+        tableCss,
+        ":where(.cinder-table > :is(thead, tbody) > tr > [data-cinder-show-only='stacked'])",
+      ).get('display'),
+    ).toBe('none');
+    expect(
+      stackDeclarations(
+        tableCss,
+        'card',
+        " > .cinder-table__header > .cinder-table__row > :is([data-cinder-hide-below], [data-cinder-show-only='stacked'])",
+      ).get('display'),
+    ).toBe('table-cell');
+    expect(
+      stackDeclarations(tableCss, 'card', ' .cinder-table__body .cinder-table__cell').get(
+        'display',
+      ),
+    ).toBe('flex');
+    expect(
+      stackDeclarations(
+        tableCss,
+        'card',
+        " > :is(thead, tbody) > tr > [data-cinder-show-only='table']",
+      ).get('display'),
+    ).toBe('none');
+    expect(
+      stackDeclarations(
+        tableCss,
+        'card',
+        ' .cinder-table__body .cinder-table__cell[data-cinder-stack-label]::before',
+      ).get('content'),
+    ).toBe('attr(data-cinder-stack-label)');
+  });
 });
 
 describe('Table frameless', () => {

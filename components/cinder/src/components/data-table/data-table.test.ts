@@ -123,6 +123,36 @@ describe('DataTable — table structure', () => {
     }
   });
 
+  test.each([false, true])('forwards column visibility with resizable=%s', async (resizable) => {
+    const { container } = render(DataTable, {
+      resizable,
+      selectable: 'multiple',
+      columns: [
+        { key: 'name', label: 'Name' },
+        { key: 'role', label: 'Role', hideBelow: 'md' },
+        { key: 'commits', label: 'Commits', showOnly: 'stacked' },
+      ],
+      rows: rowsWithIds,
+    });
+    await tick();
+
+    for (const row of container.querySelectorAll('tr')) {
+      const cells = Array.from(row.children);
+      expect(cells.map((cell) => cell.getAttribute('data-cinder-hide-below'))).toEqual([
+        null,
+        null,
+        'md',
+        null,
+      ]);
+      expect(cells.map((cell) => cell.getAttribute('data-cinder-show-only'))).toEqual([
+        null,
+        null,
+        null,
+        'stacked',
+      ]);
+    }
+  });
+
   test('a column keeps its sizing when the columns are reordered', async () => {
     const name = { key: 'name', label: 'Name', sizing: 'content' as const };
     const role = { key: 'role', label: 'Role', sizing: 'fill' as const };

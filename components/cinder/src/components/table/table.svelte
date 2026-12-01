@@ -25,7 +25,7 @@
   import { getTableContainerProvided } from './table-container-context.ts';
   import { stackStyle, stylesheetCoversLength } from './table-stack-rules.ts';
   import { setTableContext } from './table.context.ts';
-  import type { TableColumnSizing, TableProps } from './table.types.ts';
+  import type { TableColumnPresentation, TableProps } from './table.types.ts';
 
   import {
     PHONE_VIEWPORT_BREAKPOINT,
@@ -369,28 +369,31 @@
     };
   }
 
-  // The `sizing` each header cell declares, by column position. A header cell writes it as it is
-  // created, before the body cells under it are, so the server's HTML already carries each body
-  // cell's sizing and the first paint is the sized layout.
+  // Header cells register sizing and visibility as they are created, before the body cells.
+  // The server HTML therefore carries the attributes needed for the first paint.
   // Each entry names the header cell that wrote it, so a cell that moves to another position (after
   // mount, to its DOM `cellIndex`) withdraws only its own entry, never a neighbour's that has just
   // moved in.
-  const columnSizings = new SvelteMap<number, { owner: object; sizing: TableColumnSizing }>();
+  const columnPresentations = new SvelteMap<
+    number,
+    { owner: object; presentation: TableColumnPresentation }
+  >();
   // Each column's label, written the same way, so a body cell prints it beside its value while
   // stacked, from the server's HTML on (COR-2771).
   const columnLabels = new SvelteMap<number, { owner: object; label: string }>();
 
   setTableContext({
-    setColumnSizing(column, sizing, owner) {
+    setColumnPresentation(column, presentation, owner) {
       if (column < 0) return;
       // A write, never a dependency of the effect that calls it.
       untrack(() => {
-        if (sizing !== undefined) columnSizings.set(column, { owner, sizing });
-        else if (columnSizings.get(column)?.owner === owner) columnSizings.delete(column);
+        if (presentation !== undefined) columnPresentations.set(column, { owner, presentation });
+        else if (columnPresentations.get(column)?.owner === owner)
+          columnPresentations.delete(column);
       });
     },
-    columnSizing(column) {
-      return column < 0 ? undefined : columnSizings.get(column)?.sizing;
+    columnPresentation(column) {
+      return column < 0 ? undefined : columnPresentations.get(column)?.presentation;
     },
     setColumnLabel(column, label, owner) {
       if (column < 0) return;
