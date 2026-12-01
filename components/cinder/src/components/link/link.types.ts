@@ -56,6 +56,13 @@ export type LinkProps = Omit<HTMLAnchorAttributes, 'class' | 'href' | 'target' |
    */
   variant?: LinkVariant;
   /**
+   * Extends the hit area of a link that stands alone on one line, such as a table cell
+   * or description value, without adding padding. Leave it off for prose links that can
+   * wrap. The `more` variant already includes a larger hit area.
+   * @default false
+   */
+  touchTarget?: boolean;
+  /**
    * When true, automatically adds `target="_blank"` and merges `rel="noopener noreferrer"`
    * with any consumer-supplied `rel`. Consumer-supplied `target` is preserved if provided.
    * @default false
