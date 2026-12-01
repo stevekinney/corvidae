@@ -112,6 +112,62 @@ for (const scheme of ['light', 'dark'] as const) {
       });
     }
   });
+
+  test.describe(`quick settings contextual tooltip in ${scheme}`, () => {
+    test.use({ colorScheme: scheme, hasTouch: false });
+
+    test(`keeps the inverse contextual tooltip distinct in ${scheme} while Quick settings stays usable at 1280px (07r)`, async ({
+      page,
+    }) => {
+      await open(page, '/', 1280);
+      expect(await page.evaluate(() => matchMedia('(any-pointer: fine)').matches)).toBe(true);
+
+      const button = page.getByRole('banner').getByRole('button', { name: 'Quick settings' });
+      await button.click();
+      const panel = page.getByRole('dialog', { name: 'Quick settings' });
+      await expect(panel).toBeVisible();
+
+      await panel.getByRole('heading', { name: 'Quick settings' }).hover();
+      await button.hover();
+      const tooltip = page.getByRole('tooltip', { name: 'Theme and sidebar' });
+      await expect(tooltip).toBeVisible();
+
+      const surfaces = await page.evaluate(() => {
+        const probe = document.createElement('span');
+        document.body.append(probe);
+        const resolve = (token: string) => {
+          probe.style.backgroundColor = `var(${token})`;
+          return getComputedStyle(probe).backgroundColor;
+        };
+        const panel = document.querySelector<HTMLElement>(
+          '[role="dialog"][aria-label="Quick settings"]',
+        );
+        const tooltip = document.querySelector<HTMLElement>('[role="tooltip"]');
+        const result = {
+          inverse: resolve('--cinder-surface-inverse'),
+          raised: resolve('--cinder-surface-raised'),
+          tooltip: tooltip === null ? null : getComputedStyle(tooltip).backgroundColor,
+          panel: panel === null ? null : getComputedStyle(panel).backgroundColor,
+        };
+        probe.remove();
+        return result;
+      });
+      expect(surfaces.tooltip).toBe(surfaces.inverse);
+      expect(surfaces.panel).toBe(surfaces.raised);
+      expect(surfaces.tooltip).not.toBe(surfaces.panel);
+
+      if (scheme === (designReviewColorScheme() ?? 'light')) {
+        await captureForDesignReview(page, {
+          route: '/',
+          state: 'quick settings tooltip open',
+          source: SOURCE,
+        });
+      }
+
+      await panel.getByRole('radio', { name: 'Dark' }).click();
+      await expect(panel.getByRole('radio', { name: 'Dark' })).toBeChecked();
+    });
+  });
 }
 
 const sidebar = (page: Page) => page.locator('aside.weft-shell-sidebar');
