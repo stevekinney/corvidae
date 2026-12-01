@@ -1336,7 +1336,7 @@
     flex: none;
     inline-size: 12px;
     block-size: 12px;
-    margin-block: calc((1lh - 12px) / 2);
+    margin-block: calc((1lh - var(--cinder-space-3)) / 2);
   }
 
   /* Plain text in the group, not a box inside it. */
