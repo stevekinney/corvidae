@@ -1,14 +1,14 @@
 {
   "issue": "COR-2952_COR-2943_COR-2981_COR-2969",
-  "branch": "b3-correction-1",
-  "checkedAt": "b18ae58ac5",
+  "branch": "b3-correction-3",
+  "checkedAt": "85296fa03d5cc9a4230cae4fe442d9a15a80f308",
   "briefVersion": "bfd731645561",
   "status": "BLOCKED",
   "criteria": [
     {
       "id": "COR-2952 AC1 (four specs, merge base vs itself, twice, 0 changed)",
       "status": "not-met",
-      "evidence": "Hosted proof not run (eight control dispatches are the coordinator). Run ID cell fixed on branch: sample-world seed derives run, goal, schedule, session, notification ids from the story step through the offset runtime and a new generateWorkflowId seam (Weft engine start and schedule runs, Operative createRunEngine, Bureau, Host); chat run ids from thread and message. sample-world-seed.slow.test.ts seeds twice and asserts equal, unique, UUID-free ids. Remaining known: schedule-tick:missed-runs run id embeds real-time offset-clock instant (link only). Earlier causes (random labels, capture before settle) also fixed."
+      "evidence": "Hosted proof not run (eight control dispatches are the coordinator). Run ID cell fixed on branch: sample-world seed derives run, goal, schedule, session, notification ids from the story step through the offset runtime and a new generateWorkflowId seam (Weft engine start and schedule runs, Operative createRunEngine, Bureau, Host); chat run ids from thread and message. sample-world-seed.slow.test.ts seeds twice and asserts equal, unique, UUID-free ids. Remaining known: schedule-tick:missed-runs run id embeds real-time offset-clock instant (link only). Earlier causes (random labels, capture before settle) also fixed. Round 3: failure-disclosure capture moved before the keyboard scroll (85296fa03d); skeleton opt-in holdsPlaceholders (87c35a9631). Eight 1-LSB specks remain unexplained: geometry identical across runs, only edge pixels differ by one level in one channel."
     },
     {
       "id": "COR-2952 AC2 (capture waits for data to settle; test for a loading page and a dialog)",
