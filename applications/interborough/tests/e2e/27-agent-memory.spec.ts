@@ -79,6 +79,10 @@ test.describe('the memory page /agents/:agent/memory', () => {
     const held = new Promise<void>((resolve) => {
       release = resolve;
     });
+    let observeHeldRequest: () => void = () => undefined;
+    const heldRequestObserved = new Promise<void>((resolve) => {
+      observeHeldRequest = resolve;
+    });
     await page.route('**/jsonrpc', async (route) => {
       const body = JSON.parse(route.request().postData() ?? '{}') as {
         method?: string;
@@ -88,6 +92,7 @@ test.describe('the memory page /agents/:agent/memory', () => {
         await route.fallback();
         return;
       }
+      observeHeldRequest();
       await held;
       await route.fallback().catch(() => undefined);
     });
@@ -95,17 +100,20 @@ test.describe('the memory page /agents/:agent/memory', () => {
     try {
       await resizeAndSettle(page, { width: 1280, height: 900 });
       await page.goto(MEMORY_PATH);
+      await heldRequestObserved;
       const list = page.getByRole('region', { name: MEMORY_COPY.listLabel });
+      const listRows = list.locator('.cinder-list-detail__rows');
 
       // The app's header and current tab remain usable while this pane is pending.
       await expect(page.getByTestId('agent-header')).toBeVisible();
       await expect(
         page.getByRole('tab', { name: new RegExp(`^${AGENT_PAGE_COPY.tabs.memory}`) }),
       ).toHaveAttribute('aria-selected', 'true');
+      await expect(listRows).toBeVisible();
       await expect(list.locator('.cinder-skeleton-row')).toHaveCount(0);
 
       await page.clock.runFor(300);
-      await expect(list).toHaveAttribute('aria-busy', 'true');
+      await expect(listRows).toHaveAttribute('aria-busy', 'true');
       await expect(list.locator('.cinder-skeleton-row')).toHaveCount(5);
       await expect(list.getByRole('status')).toHaveText(MEMORY_COPY.loading);
       await expect(detailOf(page).locator('.cinder-list-detail__loading-detail')).toBeVisible();
