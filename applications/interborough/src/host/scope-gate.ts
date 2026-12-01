@@ -26,7 +26,7 @@
  *
  * @module scope-gate
  */
-import { API_SCOPES, type ApiScope } from '../lib/api-scopes.ts';
+import { API_SCOPES, type ApiScope } from '~/src/lib/api-scopes.ts';
 import type { ApiPrincipal } from './api-routes.ts';
 
 /**

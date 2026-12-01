@@ -169,8 +169,8 @@ import {
 import { createEgressPolicy, type A2APeerUpdate, type EgressPolicy } from '@lostgradient/weft/a2a';
 import { bunServerHost } from '@lostgradient/weft/bun';
 
-import { HOST_PATHS_ROUTE } from '../lib/host-paths.ts';
-import { HOST_STORAGE_ROUTE, HOST_STORAGE_SUMMARY_ROUTE } from '../lib/host-storage.ts';
+import { HOST_PATHS_ROUTE } from '~/src/lib/host-paths.ts';
+import { HOST_STORAGE_ROUTE, HOST_STORAGE_SUMMARY_ROUTE } from '~/src/lib/host-storage.ts';
 import { A2A_API_KEY_SECRET_KEY, resolveA2aExposure } from './a2a-authentication.ts';
 import { createA2APeerTools, readA2APeersConfiguration } from './a2a-peers.ts';
 import { startHostPushDelivery, type HostPushDelivery } from './a2a-push.ts';

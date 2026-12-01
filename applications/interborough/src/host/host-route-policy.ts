@@ -1,6 +1,6 @@
 import type { BureauResourceInventoryEntry, WorkspaceOperationClass } from '@lostgradient/bureau';
 import { createLiveOperationRegistry, type ServeOptions } from '@lostgradient/weft';
-import { routes as clientRoutes } from '../application/routes.ts';
+import { routes as clientRoutes } from '~/src/application/routes.ts';
 import { ENGINE_PATH_PREFIXES } from './engine-proxy.ts';
 import type { HostAuthority } from './host-authority.ts';
 import type { HostSocketData } from './host-websocket.ts';

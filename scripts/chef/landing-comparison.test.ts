@@ -40,10 +40,10 @@ function runnerBetween(paths: readonly string[], ancestor = true): Runner {
 
 describe('classifyCaptureInput', () => {
   test.each<[string, CaptureInputClass]>([
-    ['applications/interborough/src/app/view-states-walk.test.ts', 'unit-test'],
+    ['applications/interborough/src/application/view-states-walk.test.ts', 'unit-test'],
     ['applications/interborough/src/routes/agent-editor/agent-editor-page.test.ts', 'unit-test'],
     ['components/cinder/src/components/button/button.test.ts', 'unit-test'],
-    ['applications/interborough/src/app/views.ts', 'runtime-source'],
+    ['applications/interborough/src/application/views.ts', 'runtime-source'],
     [
       'applications/interborough/src/routes/agent-editor/agent-editor-page.svelte',
       'runtime-source',
@@ -78,7 +78,7 @@ describe('classifyCaptureInput', () => {
 });
 
 describe('carryEquivalence', () => {
-  const walk = 'applications/interborough/src/app/view-states-walk.test.ts';
+  const walk = 'applications/interborough/src/application/view-states-walk.test.ts';
 
   test('accepts a successor that only edits unit tests', () => {
     expect(carryEquivalence(runnerBetween([walk]), scratch, approved, successor)).toEqual({
@@ -165,7 +165,7 @@ describe('the archived COR-2023 comparison (run 46620687203)', () => {
 });
 
 describe('the carry receipt', () => {
-  const walk = 'applications/interborough/src/app/view-states-walk.test.ts';
+  const walk = 'applications/interborough/src/application/view-states-walk.test.ts';
   const prefix = (state: string, head: string) =>
     designVerdictPath(state, head).replace(/\.verdicts$/, '');
 
@@ -279,10 +279,10 @@ describe('the carry receipt', () => {
       problem: expect.stringContaining('another successor'),
     });
     // The receipt claims one unit test, but the commits differ by another path.
-    expect(check(text, [walk, 'applications/interborough/src/app/other.test.ts'])).toMatchObject({
+    expect(check(text, [walk, 'applications/interborough/src/application/other.test.ts'])).toMatchObject({
       problem: expect.stringContaining('does not match the commits'),
     });
-    expect(check(text, ['applications/interborough/src/app/views.ts'])).toMatchObject({
+    expect(check(text, ['applications/interborough/src/application/views.ts'])).toMatchObject({
       problem: expect.stringContaining('(runtime-source)'),
     });
     writeFileSync(`${prefix(state, approved)}.comparison.json`, '{"head":"approved"} \n');

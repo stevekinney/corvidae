@@ -12,7 +12,7 @@
    * and a link to its editor, so a broken file is never silently missing.
    *
    * The page keeps its header in every state, so it draws its own (`ownsStatesOnPatterns` in
-   * `app/views.ts`): a read in progress shows placeholders after 300 ms and, once it is slow, a
+   * `application/views.ts`): a read in progress shows placeholders after 300 ms and, once it is slow, a
    * Cancel that stops it and shows the failed state; nothing at all is the first-use state; only
    * held-back agents is a state whose first action is Enable and restart; a search or segment that
    * matches nothing is a Clear filters state. A server that does not answer is the shell's banner,
