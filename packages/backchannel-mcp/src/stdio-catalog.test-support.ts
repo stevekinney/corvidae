@@ -9,10 +9,15 @@ import { z } from 'zod';
 
 import { defineOperation } from '@lostgradient/backchannel';
 
-const transports = { http: false, jsonRpcHttp: false, jsonRpcWebSocket: false, jsonRpcStdio: false };
+const transports = {
+  http: false,
+  jsonRpcHttp: false,
+  jsonRpcWebSocket: false,
+  jsonRpcStdio: false,
+};
 const unknownKeyPolicy = { http: 'reject', jsonRpc: 'reject' } as const;
 
-export const echo = defineOperation({
+const echo = defineOperation({
   name: 'probe.echo',
   mcpExposable: true,
   summary: 'Echo a message',
@@ -26,7 +31,7 @@ export const echo = defineOperation({
   invoke: async ({ input }) => ({ message: input.message }),
 });
 
-export const guarded = defineOperation({
+const guarded = defineOperation({
   name: 'probe.guarded',
   mcpExposable: true,
   summary: 'Needs a scope',
@@ -39,7 +44,7 @@ export const guarded = defineOperation({
   invoke: async () => ({ done: true }),
 });
 
-export const hidden = defineOperation({
+const hidden = defineOperation({
   name: 'probe.hidden',
   mcpExposable: false,
   summary: 'Not a tool',
@@ -54,8 +59,13 @@ export const hidden = defineOperation({
 
 export const stdioOperations = [echo, guarded, hidden];
 
+/** Where the client writes the server's input: a Node stream or a Bun child's stdin. */
+export type ServerInput =
+  | Pick<Writable, 'write' | 'end'>
+  | { write(text: string): unknown; flush(): unknown; end(): unknown };
+
 /** A client transport over the server's input and output streams. */
-export function streamClientTransport(serverInput: Writable, serverOutput: Readable): Transport {
+export function streamClientTransport(serverInput: ServerInput, serverOutput: Readable): Transport {
   let buffer = '';
   const transport: Transport = {
     async start() {
@@ -74,6 +84,7 @@ export function streamClientTransport(serverInput: Writable, serverOutput: Reada
     },
     async send(message) {
       serverInput.write(`${JSON.stringify(message)}\n`);
+      if ('flush' in serverInput) serverInput.flush();
     },
     async close() {
       serverInput.end();

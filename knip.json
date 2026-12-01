@@ -329,7 +329,8 @@
         "**/*.fixture.svelte",
         "**/*.playwright.ts",
         "**/*.spec.ts",
-        "src/workerd-fixture.ts"
+        "src/workerd-fixture.ts",
+        "src/stdio-fixture.ts"
       ],
       "project": [
         "src/**/*.ts!",
@@ -337,7 +338,9 @@
         "!src/**/*.test.ts!",
         "!src/**/*.spec.ts!",
         "!src/**/*.fixture.svelte!",
-        "!src/**/*.bench.ts!"
+        "!src/**/*.bench.ts!",
+        "!src/stdio-fixture.ts!",
+        "!src/**/*.test-support.ts!"
       ]
     },
     "packages/backchannel-svelte": {

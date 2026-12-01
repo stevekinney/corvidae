@@ -52,7 +52,11 @@ A local agent such as Claude Code can launch an application as a child process a
 The streams default to `process.stdin` and `process.stdout`; pass `input` and `output` to serve other Node streams. Only protocol frames are written to `output`, and the server's diagnostics go to stderr, so code the catalog runs must log to stderr, not stdout. The returned handle's `closed` promise settles when the input ends, and `close()` stops the server. This entry uses Node streams and runs under Node 22 or later and Bun; the package root stays free of them.
 
 ```ts
-import { createScopeVocabulary, defineOperation, principalFromStdioLocal } from '@lostgradient/backchannel';
+import {
+  createScopeVocabulary,
+  defineOperation,
+  principalFromStdioLocal,
+} from '@lostgradient/backchannel';
 import { serveOperationMcpStdio } from '@lostgradient/backchannel-mcp/stdio';
 import { z } from 'zod';
 

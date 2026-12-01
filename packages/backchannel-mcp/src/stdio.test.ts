@@ -4,7 +4,11 @@
  */
 import { PassThrough } from 'node:stream';
 
-import { Client, StreamableHTTPClientTransport, type ClientOptions } from '@modelcontextprotocol/client';
+import {
+  Client,
+  StreamableHTTPClientTransport,
+  type ClientOptions,
+} from '@modelcontextprotocol/client';
 import { afterEach, describe, expect, it, spyOn } from 'bun:test';
 
 import {
@@ -33,7 +37,10 @@ afterEach(async () => {
 });
 
 function newClient(mode: NegotiationMode): Client {
-  const client = new Client({ name: 'stdio-client', version: '1.0.0' }, { versionNegotiation: { mode } });
+  const client = new Client(
+    { name: 'stdio-client', version: '1.0.0' },
+    { versionNegotiation: { mode } },
+  );
   clients.push(client);
   return client;
 }
@@ -69,7 +76,10 @@ function stdioServer(principal?: AuthenticatedPrincipal) {
   return { input, output, server };
 }
 
-async function overStdio(mode: NegotiationMode, principal: AuthenticatedPrincipal): Promise<Client> {
+async function overStdio(
+  mode: NegotiationMode,
+  principal: AuthenticatedPrincipal,
+): Promise<Client> {
   const { input, output } = stdioServer(principal);
   const client = newClient(mode);
   await client.connect(streamClientTransport(input, output));
@@ -92,7 +102,10 @@ describe.each(eras)('stdio and HTTP serve the same tools ($era era)', ({ mode })
     const overHttpResults = await observe(await overHttp(mode, principal));
     const overStdioResults = await observe(await overStdio(mode, principal));
     expect(overStdioResults).toEqual(overHttpResults);
-    expect(overStdioResults.tools.map((tool) => tool.name)).toEqual(['probe.echo', 'probe.guarded']);
+    expect(overStdioResults.tools.map((tool) => tool.name)).toEqual([
+      'probe.echo',
+      'probe.guarded',
+    ]);
     expect(overStdioResults.echoed.structuredContent).toEqual({ message: 'hello' });
     expect(overStdioResults.refused.isError).toBe(true);
     expect(overStdioResults.refused.structuredContent).toMatchObject({ code: 'Forbidden' });
