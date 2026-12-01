@@ -163,3 +163,53 @@ test('external management capabilities receive the current actor and can be abse
     managementDestination: 'https://issuer.test/settings',
   });
 });
+
+test("the list operation carries each grant's last use, or null when never used", async () => {
+  const actor = {
+    ...principalFromJwtClaims({ sub: 'member' }),
+    method: 'browser-session' as const,
+    workspace: {
+      version: 1 as const,
+      workspaceId: 'workspace',
+      actorId: 'member',
+      actorKind: 'user' as const,
+      owner: 'owner',
+      membershipRevision: '1',
+      capabilities: ['workspace:use' as const],
+    },
+  };
+  const grant = {
+    grantId: 'grant',
+    clientId: 'client',
+    clientName: 'Claude',
+    resource: 'https://resource.test',
+    approvedAt: 1,
+    permissions: [],
+  };
+  const handler = createConnectedAppsHandler({
+    publicOrigin: 'https://app.test',
+    authenticateSession: async () => ({ method: 'browser-session', principal: actor }),
+    guardWrite: async () => true,
+    host: {
+      currentMember: async () => true,
+      list: async () => [
+        { ...grant, lastUsedAt: '2026-11-24T12:00:00.000Z' },
+        { ...grant, grantId: 'unused', lastUsedAt: null },
+      ],
+    },
+  });
+  const response = await handler(
+    new Request('https://app.test/connected-apps/jsonrpc', {
+      method: 'POST',
+      headers: { origin: 'https://app.test', 'content-type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'connected.apps.list', params: {} }),
+    }),
+  );
+  const body = (await response.json()) as {
+    result: { grants: { grantId: string; lastUsedAt?: string | null }[] };
+  };
+  expect(body.result.grants.map((entry) => [entry.grantId, entry.lastUsedAt])).toEqual([
+    ['grant', '2026-11-24T12:00:00.000Z'],
+    ['unused', null],
+  ]);
+});

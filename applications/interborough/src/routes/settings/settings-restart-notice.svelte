@@ -17,7 +17,7 @@
    * restart with the page's own (which writes the switches it holds first), and `back` words the
    * banner after the restart.
    */
-  import { Banner, Button } from '@lostgradient/cinder';
+  import { Banner, Button, type ButtonVariant } from '@lostgradient/cinder';
   import { RotateCw, TriangleAlert } from '@lucide/svelte';
 
   import { RESTART_COPY } from '../../app/copy/restart.ts';
@@ -41,6 +41,8 @@
     revert: SettingsRevert;
     /** Whether a save is in flight, which holds Revert back so it does not race the save. */
     saving?: boolean;
+    /** The style of Restart now in the notice. */
+    restartVariant?: Extract<ButtonVariant, 'primary' | 'secondary'>;
     /** Changes that are not settings, such as the plugins waiting for a restart, in the words a person reads them by. */
     extra?:
       | {
@@ -57,7 +59,17 @@
     back?: { readonly title: string; readonly text: string } | undefined;
   }
 
-  let { keys, snapshot, flow, revert, saving = false, extra, onRestart, back }: Props = $props();
+  let {
+    keys,
+    snapshot,
+    flow,
+    revert,
+    saving = false,
+    restartVariant = 'secondary',
+    extra,
+    onRestart,
+    back,
+  }: Props = $props();
 
   /** Every change that waits, in the words a person reads them by: the settings, then the rest. */
   const labels = $derived([...keys.map(settingLabel), ...(extra?.labels ?? [])]);
@@ -121,7 +133,7 @@
             {copy.revert(labels.length)}
           </Button>
           <Button
-            variant="secondary"
+            variant={restartVariant}
             size="sm"
             disabled={flow.running || busy}
             onclick={() => (confirming = true)}

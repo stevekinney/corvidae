@@ -20,6 +20,10 @@
 // step 3, which merges the head into the base inside the merge lock the push holds, so the decision
 // and the push are one critical section. Exit codes: 0 LAND, 3 CONFLICT, 2 invalid input.
 
+import {
+  OBJECT_READ_DEADLINE_MILLISECONDS,
+  ON_DEMAND_RECOVERY_DOCUMENT,
+} from './candidate-preflight.ts';
 import { withMergeLock } from './merge-gate.ts';
 import { describeConflicts, mergeHeadOnto } from './moved-base.ts';
 import {
@@ -30,6 +34,7 @@ import {
   type Runner,
   UsageError,
 } from './process-runner.ts';
+import { REMOTE_GIT_DEADLINE_MILLISECONDS } from './remote-git.ts';
 
 export { UsageError };
 
@@ -48,13 +53,105 @@ export interface LandQueueResult {
   conflicts: string[];
 }
 
-function git(runner: Runner, args: string[], cwd: string | undefined): string {
-  const result = runner(['git', ...args], cwd === undefined ? undefined : { cwd });
+/**
+ * The error for a local Git read that outlived `OBJECT_READ_DEADLINE_MILLISECONDS` (COR-2939): the
+ * object store can stall a reader with no network operation. It names the step and the candidate,
+ * and the queue only reads and writes nothing.
+ */
+function blockedRead(args: readonly string[], candidate: string): UsageError {
+  return new UsageError(
+    `git ${args.join(' ')} for candidate ${candidate} did not return within ${OBJECT_READ_DEADLINE_MILLISECONDS} ms: a local object read is blocked (on macOS an on-demand, dataless object). The queue wrote nothing; recover as ${ON_DEMAND_RECOVERY_DOCUMENT} describes.`,
+  );
+}
+
+function git(
+  runner: Runner,
+  args: string[],
+  cwd: string | undefined,
+  candidate: string = args.join(' '),
+): string {
+  const result = runner(['git', ...args], {
+    ...(cwd === undefined ? {} : { cwd }),
+    timeoutMilliseconds: OBJECT_READ_DEADLINE_MILLISECONDS,
+  });
+  if (result.timedOut === true) throw blockedRead(args, candidate);
   if (result.code !== 0)
     throw new UsageError(
       `git ${args.join(' ')} failed: ${result.stderr.trim().split('\n')[0] ?? ''}`,
     );
   return result.stdout.trim();
+}
+
+/**
+ * How long the queue's fetch of the default branch may run before it fails (COR-2929): the one
+ * network deadline of `remote-git.ts`, named here because the queue's fetch is the preflight a
+ * stalled resolver once held for 922 seconds.
+ */
+export const LAND_QUEUE_FETCH_DEADLINE_MILLISECONDS = REMOTE_GIT_DEADLINE_MILLISECONDS;
+
+export interface FetchedRef {
+  remote: string;
+  branch: string;
+  /** The full commit SHA the remote-tracking ref points at after the fetch. */
+  sha: string;
+}
+
+/**
+ * Fetches `branch` from `remote` within `LAND_QUEUE_FETCH_DEADLINE_MILLISECONDS` and returns the
+ * full SHA of the fetched ref. A fetch that stalls or fails throws a `UsageError` that names the
+ * operation (`fetch`), the remote and the retained `candidate`; nothing else has run by then.
+ */
+export function fetchRemoteRef(
+  runner: Runner,
+  options: { remote: string; branch: string; candidate: string; cwd: string | undefined },
+): FetchedRef {
+  const { remote, branch, candidate, cwd } = options;
+  const fetched = runner(['git', 'fetch', remote, branch], {
+    ...(cwd === undefined ? {} : { cwd }),
+    timeoutMilliseconds: LAND_QUEUE_FETCH_DEADLINE_MILLISECONDS,
+  });
+  const subject = `fetch of ${remote} ${branch} for candidate ${candidate}`;
+  if (fetched.timedOut === true)
+    throw new UsageError(
+      `${subject} timed out after ${LAND_QUEUE_FETCH_DEADLINE_MILLISECONDS} ms: the remote did not answer. The queue ran nothing after the fetch; retry once connectivity returns.`,
+    );
+  if (fetched.code !== 0)
+    throw new UsageError(
+      `${subject} failed (exit ${fetched.code}): ${fetched.stderr.trim().split('\n')[0] ?? ''}`,
+    );
+  const sha = git(
+    runner,
+    ['rev-parse', '--verify', `refs/remotes/${remote}/${branch}^{commit}`],
+    cwd,
+    candidate,
+  );
+  return { remote, branch, sha };
+}
+
+/** What a read of the remote ref says about a push whose outcome is unknown. */
+export type PushOutcome =
+  { state: 'landed'; sha: string } | { state: 'absent'; sha: string | null } | { state: 'unread' };
+
+/**
+ * Reads the remote's own answer for `ref` with `git ls-remote`, within the same deadline, after a
+ * push that timed out or otherwise reported no result. The caller makes this read before any
+ * further push: `landed` when the remote holds `commit`, `absent` when it answered with another
+ * value, `unread` when the read failed or stalled too.
+ */
+export function reconcileUnknownPush(
+  runner: Runner,
+  options: { remote: string; ref: string; commit: string; cwd: string | undefined },
+): PushOutcome {
+  const read = runner(['git', 'ls-remote', options.remote, options.ref], {
+    ...(options.cwd === undefined ? {} : { cwd: options.cwd }),
+    timeoutMilliseconds: LAND_QUEUE_FETCH_DEADLINE_MILLISECONDS,
+  });
+  if (read.code !== 0 || read.timedOut === true) return { state: 'unread' };
+  const sha = read.stdout.split('\n')[0]?.split(/\s+/)[0] ?? '';
+  const found = /^[0-9a-f]{40,64}$/.test(sha) ? sha : null;
+  return found === options.commit
+    ? { state: 'landed', sha: found }
+    : { state: 'absent', sha: found };
 }
 
 export interface LandQueueOptions {
@@ -73,17 +170,28 @@ export interface LandQueueOptions {
 export function landQueueVerdict(options: LandQueueOptions): LandQueueResult {
   const { runner, cwd } = options;
   const base = options.base ?? 'origin/main';
-  const evidence = git(runner, ['rev-parse', '--verify', `${options.evidence}^{commit}`], cwd);
-  const mainHead = git(runner, ['rev-parse', '--verify', `${base}^{commit}`], cwd);
-  const mergeBase = git(runner, ['merge-base', evidence, mainHead], cwd);
-  const mergedIn = git(runner, ['rev-list', '--reverse', `${mergeBase}..${mainHead}`], cwd)
+  const candidate = options.evidence;
+  const read = (args: string[]) => git(runner, args, cwd, candidate);
+  const evidence = read(['rev-parse', '--verify', `${options.evidence}^{commit}`]);
+  const mainHead = read(['rev-parse', '--verify', `${base}^{commit}`]);
+  const mergeBase = read(['merge-base', evidence, mainHead]);
+  const mergedIn = read(['rev-list', '--reverse', `${mergeBase}..${mainHead}`])
     .split('\n')
     .filter(Boolean);
+  let blocked = false;
   const merged = mergeHeadOnto(
-    (...args: string[]) => runner(['git', ...args], cwd === undefined ? undefined : { cwd }),
+    (...args: string[]) => {
+      const result = runner(['git', ...args], {
+        ...(cwd === undefined ? {} : { cwd }),
+        timeoutMilliseconds: OBJECT_READ_DEADLINE_MILLISECONDS,
+      });
+      blocked ||= result.timedOut === true;
+      return result;
+    },
     mainHead,
     evidence,
   );
+  if (blocked) throw blockedRead(['merge-tree'], candidate);
   if ('failure' in merged) throw new UsageError(merged.failure);
   const result = { evidence, mergeBase, mainHead, mergedIn };
   return 'conflicts' in merged
@@ -149,7 +257,12 @@ export async function run(
       // the verdict is a wrong LAND.
       const remote = /^([\w.-]+)\/(.+)$/.exec(base);
       if (remote !== null)
-        git(dependencies.runner, ['fetch', remote[1] ?? '', remote[2] ?? ''], worktree);
+        fetchRemoteRef(dependencies.runner, {
+          remote: remote[1] ?? '',
+          branch: remote[2] ?? '',
+          candidate: evidence,
+          cwd: worktree,
+        });
       return landQueueVerdict({ runner: dependencies.runner, evidence, base, cwd: worktree });
     },
   );

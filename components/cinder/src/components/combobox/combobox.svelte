@@ -37,6 +37,7 @@
     label,
     'aria-label': ariaLabel,
     placeholder,
+    monospace = false,
     filter,
     description,
     error,
@@ -815,7 +816,7 @@
         {/each}
       {:else}
         <li role="presentation" class="cinder-_option-group">
-          <div role="presentation" class="cinder-_option-group__heading">
+          <div role="presentation" class="cinder-_option-group__heading cinder-group-label">
             <span id="{id}-group-{section.sectionIndex}" class="cinder-_option-group__label"
               >{section.group}</span
             >
@@ -845,6 +846,7 @@
   <div
     bind:this={contentElement}
     class="cinder-combobox__content"
+    data-cinder-monospace={monospace ? '' : undefined}
     data-cinder-presentation={presentation}
     onkeydown={handlePanelKeydown}
     onmousedown={handlePanelMousedown}
@@ -1060,6 +1062,7 @@
   required={resolvedRequired}
   disabled={resolvedDisabled}
   class={classNames('cinder-combobox', className)}
+  data-cinder-monospace={monospace ? '' : undefined}
   labelClass="cinder-combobox__label"
   descriptionClass="cinder-combobox__description"
   errorClass="cinder-combobox__error"

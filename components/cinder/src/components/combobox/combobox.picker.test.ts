@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { createRawSnippet } from 'svelte';
 
+import { declarationsFor } from '@lostgradient/component-tooling/test/css.ts';
 import { requiredInstance, setupHappyDom } from '@lostgradient/testing';
 
 setupHappyDom();
@@ -111,6 +112,9 @@ describe('Combobox picker presentation', () => {
     );
     expect(headings).toEqual(['Built in', 'Recent', 'All workflows']);
     expect(document.body.querySelector('.cinder-_option-group__count')).toBeNull();
+    expect(
+      document.body.querySelectorAll('.cinder-_option-group__heading.cinder-group-label'),
+    ).toHaveLength(3);
   });
 
   test('each option is a bold name with its description on line two', async () => {
@@ -576,6 +580,19 @@ describe('Combobox loading and load error', () => {
     const retry = requiredInstance(error.querySelector('button'), HTMLButtonElement);
     expect(text.compareDocumentPosition(retry) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(text.contains(retry)).toBe(false);
+  });
+
+  test('a load error has a divider and spacing only before visible results or empty text', async () => {
+    const css = await Bun.file(new URL('./combobox.css', import.meta.url)).text();
+    const selector = '.cinder-combobox__load-error';
+    const base = declarationsFor(css, selector);
+    expect(base.has('margin-block-end')).toBe(false);
+    expect(base.has('border-block-end')).toBe(false);
+    for (const sibling of ['.cinder-combobox__listbox:not([hidden])', '.cinder-combobox__empty']) {
+      const followed = declarationsFor(css, `${selector}:has(~ ${sibling})`);
+      expect(followed.get('margin-block-end')).toBe('var(--cinder-space-1)');
+      expect(followed.get('border-block-end')).toBe('1px solid var(--cinder-border-muted)');
+    }
   });
 
   test('a load error with nothing listed shows the message and no "No results" line', async () => {

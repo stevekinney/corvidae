@@ -63,6 +63,136 @@ describe('OAuthStore consent', () => {
     const revokedGrant = await store.getGrant('old');
     expect(revokedGrant?.active).toBe(false);
   });
+  test("recording a use between rotate's read and its commit never fails the rotation", async () => {
+    using storage = new MemoryStorage();
+    const store = new OAuthStore(storage);
+    await store.createConsent('rotating', consent);
+    await store.approveConsent('rotating', binding, {
+      grantId: 'rotating',
+      code: 'code-rotating',
+      tenant: consent.tenant,
+      subject: consent.subject,
+      resource: consent.resource,
+      scopes: consent.scopes,
+    });
+    await store.exchange({
+      issuer: consent.issuer,
+      code: 'code-rotating',
+      client: 'client',
+      redirect: consent.redirect,
+      resource: consent.resource,
+      verifier,
+      access: 'access',
+      refresh: 'refresh',
+      accessExpiresAt: Date.now() + 60_000,
+      refreshExpiresAt: Date.now() + 60_000,
+    });
+    const grantKeys: string[] = [];
+    for await (const [key] of storage.scan('oauth:grant:')) grantKeys.push(key);
+    const get = storage.get.bind(storage);
+    let interleaved = false;
+    spyOn(storage, 'get').mockImplementation(async (name: string) => {
+      const value = await get(name);
+      if (!interleaved && grantKeys.includes(name) && value) {
+        interleaved = true;
+        expect(await store.recordGrantUse('rotating', 5_000, 60_000)).toBe(true);
+      }
+      return value;
+    });
+    const result = await store.rotate({
+      issuer: consent.issuer,
+      refresh: 'refresh',
+      client: 'client',
+      resource: consent.resource,
+      access: 'next-access',
+      nextRefresh: 'next-refresh',
+      accessExpiresAt: Date.now() + 60_000,
+      refreshExpiresAt: Date.now() + 60_000,
+      scopes: ['read'],
+    });
+    expect(interleaved).toBe(true);
+    expect(result).toBe('rotated');
+    const used = await store.getGrant('rotating');
+    expect(used?.lastUsedAt).toBe(5_000);
+  });
+  test('reads a grant stored before last use was recorded as never used', async () => {
+    using storage = new MemoryStorage();
+    const store = new OAuthStore(storage);
+    await store.createConsent('old', consent);
+    await store.approveConsent('old', binding, {
+      grantId: 'old',
+      code: 'code-old',
+      tenant: consent.tenant,
+      subject: consent.subject,
+      resource: consent.resource,
+      scopes: consent.scopes,
+    });
+    for await (const [key, bytes] of storage.scan('oauth:grant:')) {
+      const grant = JSON.parse(new TextDecoder().decode(bytes));
+      delete grant.lastUsedAt;
+      await storage.put(key, new TextEncoder().encode(JSON.stringify(grant)));
+    }
+    const stored = await store.getGrant('old');
+    expect(stored?.lastUsedAt).toBeNull();
+    const identity = { issuer: consent.issuer, tenant: consent.tenant, subject: consent.subject };
+    const listed = await store.listGrants(identity);
+    expect(listed[0]?.lastUsedAt).toBeNull();
+    expect(await store.recordGrantUse('old', 1_000, 60_000)).toBe(true);
+    expect(await store.recordGrantUse('old', 1_030, 60_000)).toBe(false);
+    const updated = await store.getGrant('old');
+    expect(updated?.lastUsedAt).toBe(1_000);
+  });
+  test('a use racing revocation never writes a last-use record after the grant is revoked', async () => {
+    using storage = new MemoryStorage();
+    const store = new OAuthStore(storage);
+    await store.createConsent('racing', consent);
+    await store.approveConsent('racing', binding, {
+      grantId: 'racing',
+      code: 'code-racing',
+      tenant: consent.tenant,
+      subject: consent.subject,
+      resource: consent.resource,
+      scopes: consent.scopes,
+    });
+    const useKeys: string[] = [];
+    const get = storage.get.bind(storage);
+    let revoked = false;
+    spyOn(storage, 'get').mockImplementation(async (name: string) => {
+      const value = await get(name);
+      if (!revoked && name.startsWith('oauth:grant-use:')) {
+        useKeys.push(name);
+        revoked = true;
+        expect(await store.revokeGrant('racing')).toBe(true);
+      }
+      return value;
+    });
+    expect(await store.recordGrantUse('racing', 5_000, 60_000)).toBe(false);
+    expect(revoked).toBe(true);
+    expect(await get(useKeys[0]!)).toBeNull();
+  });
+  test('reads a last-use time that is not a finite number as never used', async () => {
+    using storage = new MemoryStorage();
+    const store = new OAuthStore(storage);
+    await store.createConsent('odd', consent);
+    await store.approveConsent('odd', binding, {
+      grantId: 'odd',
+      code: 'code-odd',
+      tenant: consent.tenant,
+      subject: consent.subject,
+      resource: consent.resource,
+      scopes: consent.scopes,
+    });
+    expect(await store.recordGrantUse('odd', 1_000, 60_000)).toBe(true);
+    for await (const [key] of storage.scan('oauth:grant-use:')) {
+      // JSON.parse reads an out-of-range literal as Infinity.
+      await storage.put(key, new TextEncoder().encode('{"lastUsedAt":1e999}'));
+    }
+    const stored = await store.getGrant('odd');
+    expect(stored?.lastUsedAt).toBeNull();
+    const identity = { issuer: consent.issuer, tenant: consent.tenant, subject: consent.subject };
+    const listed = await store.listGrants(identity);
+    expect(listed[0]?.lastUsedAt).toBeNull();
+  });
   test('lists and revokes only grants owned by the member in the active workspace', async () => {
     using storage = new MemoryStorage();
     const first = new OAuthStore(storage);

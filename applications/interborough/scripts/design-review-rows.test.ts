@@ -8,7 +8,8 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import type { ResolvedRows } from '../../../scripts/chef/design-rows-resolved.ts';
+import type { ResolvedRows, StateKind } from '../../../scripts/chef/design-rows-resolved.ts';
+import { captureDesignReview } from './design-review-capture.ts';
 import {
   captureManifest,
   checkRowFiles,
@@ -29,7 +30,7 @@ import {
 /** The owner-rule rows every review ends with, each holding, as verdict lines. */
 const CHECKLIST = OWNER_RULE_ROWS.map(({ id }) => `${id} | matches |`);
 
-function state(route: string, name: string, kind: 'ready' | 'empty' | 'first-run') {
+function state(route: string, name: string, kind: Exclude<StateKind, 'many'>) {
   return {
     route,
     state: name,
@@ -526,39 +527,85 @@ describe('--manifest', () => {
   const resolvedFile = (rows: unknown[]) =>
     JSON.stringify({ version: 2, issue: 'COR-9', rows, checked: [], conflicts: [] });
 
+  const listingRows = [
+    {
+      id: '11a',
+      board: 'Runs',
+      text: 'Runs as cards',
+      states: [
+        state('/runs', 'ready', 'ready'),
+        state('/runs', 'loading', 'loading'),
+        state('/runs', 'empty', 'empty'),
+        state('/runs', 'error', 'error'),
+      ],
+    },
+    {
+      id: '11b',
+      board: 'Runs',
+      text: 'Large lists of runs',
+      states: [{ route: '/runs', state: '100 runs', kind: 'many' }],
+    },
+  ];
+
   test('writes the expected captures, widest first, widths defaulting to include 1920', async () => {
     const path = join(directory, 'rows.resolved.json');
-    await writeFile(
-      path,
-      resolvedFile([
-        {
-          id: '11a',
-          board: 'Runs',
-          text: 'x',
-          states: [state('/runs', 'ready', 'ready')],
-        },
-      ]),
-    );
+    await writeFile(path, resolvedFile(listingRows));
     const out = join(directory, 'expected.json');
     expect(await checkRowFiles(['--manifest', path, '--out', out], streams)).toBe(0);
-    const written = JSON.parse(await Bun.file(out).text()) as { captures: { width: number }[] };
+    const written = parseCaptureManifest(await Bun.file(out).text());
+    if (typeof written === 'string') throw new Error(written);
     expect(written.captures[0]?.width).toBe(1920);
-    expect(output).toContain('6 expected captures');
+    expect(output).toContain('24 expected captures');
+    expect(written.uncaptured).toEqual([
+      {
+        row: '11b',
+        route: '/runs',
+        state: '100 runs',
+        kind: 'many',
+        status: 'declared, not captured',
+      },
+    ]);
+    expect(missingCaptures(written.captures, []).map(({ kind }) => kind)).not.toContain('many');
+    expect(missingViewportWitnesses(written.witnesses, []).map(({ kind }) => kind)).not.toContain(
+      'many',
+    );
   });
+
+  test.each(['broad', 'narrow'])(
+    'a plan filtered to the many row passes %s --expect',
+    async (mode) => {
+      const path = join(directory, 'rows.resolved.json');
+      await writeFile(path, resolvedFile(listingRows));
+      expect(await checkRowFiles(['--manifest', path, '--only', '11b'], streams)).toBe(0);
+      const written = parseCaptureManifest(output);
+      if (typeof written === 'string') throw new Error(written);
+      expect(written.uncaptured).toHaveLength(1);
+      expect(missingCaptures(written.captures, [])).toEqual([]);
+      expect(missingViewportWitnesses(written.witnesses, [])).toEqual([]);
+      const plan = join(directory, 'expected.json');
+      await writeFile(plan, output);
+      const flags = mode === 'narrow' ? ['--narrow'] : [];
+      expect(
+        await captureDesignReview(
+          ['--out', join(directory, 'capture'), '--expect', plan, ...flags],
+          {
+            ...streams,
+            portIsFree: () => false,
+            run: async () => {
+              throw new Error('Declaration-only plans must not launch captures.');
+            },
+            ownHost: async () => {
+              throw new Error('Declaration-only plans must not launch a host.');
+            },
+          },
+        ),
+      ).toBe(0);
+    },
+  );
 
   test('exits 1 for an --only that names no row, since an empty plan is covered by anything', async () => {
     const path = join(directory, 'rows.resolved.json');
-    await writeFile(
-      path,
-      resolvedFile([
-        {
-          id: '11a',
-          board: 'Runs',
-          text: 'x',
-          states: [state('/runs', 'ready', 'ready')],
-        },
-      ]),
-    );
+    await writeFile(path, resolvedFile(listingRows));
     expect(await checkRowFiles(['--manifest', path, '--only', '99z'], streams)).toBe(1);
     expect(errors).toContain('--only names no row of COR-9: 99z');
     expect(output).toBe('');

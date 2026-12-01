@@ -11,8 +11,11 @@ import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-set
 import { WORKFLOW_COPY } from '../../src/app/copy/workflows.ts';
 import { bureau } from './agent-support.ts';
 import { assertedWidths } from './asserted-widths.ts';
-import { captureForDesignReview } from './design-review-capture.ts';
-import { expect, test } from './fixtures.ts';
+import {
+  captureForDesignReview,
+  captureForDesignReviewWithPhone,
+} from './design-review-capture.ts';
+import { expect, loggedFailedResponse, test } from './fixtures.ts';
 import { jsonEditor, replaceJsonEditorText } from './json-editor-support.ts';
 import { readBoxes } from './read-boxes.ts';
 import { expectEngineMissesForFileRuns } from './task-support.ts';
@@ -26,6 +29,8 @@ import {
 } from './workflow-support.ts';
 
 const COPY = WORKFLOW_COPY.runSetup;
+const SCHEDULE_CLEARED_SINCE =
+  'Cleared for the schedule: a fixed date would re-collect the same changes on every run.';
 const WIDTHS = assertedWidths([375, 1280] as const);
 const SOURCE = 'run-setup.spec.ts';
 const RELEASE_INPUT_PROPERTIES = {
@@ -38,6 +43,19 @@ const RELEASE_INPUT_PROPERTIES = {
   since: {
     type: 'string',
     title: 'Since',
+    format: 'date',
+    description:
+      'Only include changes merged after this date. Leave empty to start from the last release.',
+  },
+} as const;
+/** The shipped Release notes schema relies on generated field labels rather than schema titles. */
+const TITLELESS_RELEASE_INPUT_PROPERTIES = {
+  branch: {
+    type: 'string',
+    description: 'The branch to release from.',
+  },
+  since: {
+    type: 'string',
     format: 'date',
     description:
       'Only include changes merged after this date. Leave empty to start from the last release.',
@@ -84,7 +102,11 @@ async function createWaiting(
 }
 
 /** A run setup with the typed fields the board shows, without an automatic trigger in the test. */
-async function createReleaseSetup(request: Parameters<typeof createWorkflowFile>[0], id: string) {
+async function createReleaseSetup(
+  request: Parameters<typeof createWorkflowFile>[0],
+  id: string,
+  properties: Record<string, unknown> = RELEASE_INPUT_PROPERTIES,
+) {
   created.add(id);
   await createWorkflowFile(request, id, {
     title: 'Release notes',
@@ -93,7 +115,7 @@ async function createReleaseSetup(request: Parameters<typeof createWorkflowFile>
     steps: [{ kind: 'await-signal', signal: `${id}-wait` }],
     inputSchema: {
       type: 'object',
-      properties: RELEASE_INPUT_PROPERTIES,
+      properties,
       required: ['branch'],
     },
   });
@@ -710,6 +732,91 @@ test.describe('reaching the page', () => {
 });
 
 test.describe('on a schedule at /workflows/:workflow/run', () => {
+  test('57p: clears Release notes’ optional fixed date before creating a schedule', async ({
+    page,
+    request,
+    pageErrors,
+  }) => {
+    const id = 'e2e-setup-schedule-clears-since';
+    await createReleaseSetup(request, id, TITLELESS_RELEASE_INPUT_PROPERTIES);
+    await page.goto(`/workflows/${id}/run`);
+    await expect(area(page)).toHaveAttribute('data-state', 'ready');
+    await setup(page)
+      .getByLabel(/^Branch/)
+      .fill('main');
+    const since = setup(page).getByLabel(/^Since/);
+    await since.fill('2026-10-23');
+    await setup(page).getByRole('radio', { name: COPY.schedule, exact: true }).click();
+
+    await expect(since).toHaveValue('');
+    // Chromium supplies the empty date control's visible mm/dd/yyyy affordance; the value is the
+    // durable assertion because native date controls do not expose that affordance as an attribute.
+    await expect(since).toHaveAttribute('type', 'date');
+    const scheduleDateDescription = `${TITLELESS_RELEASE_INPUT_PROPERTIES.since.description} ${SCHEDULE_CLEARED_SINCE}`;
+    await expect(since).toHaveAccessibleDescription(scheduleDateDescription);
+    await expect(setup(page).getByText(scheduleDateDescription, { exact: true })).toBeVisible();
+    await captureForDesignReviewWithPhone(page, {
+      route: '/workflows/:workflow/run',
+      state: '57p-on-a-schedule-cleared-since',
+      source: SOURCE,
+      ready: async (current) => {
+        const currentSetup = setup(current);
+        const currentSince = currentSetup.getByLabel(/^Since/);
+        const explanation = currentSetup.getByText(scheduleDateDescription, { exact: true });
+        await expect(currentSince).toHaveValue('');
+        await explanation.scrollIntoViewIfNeeded();
+        await expect(explanation).toBeInViewport({ ratio: 1 });
+        await expect(
+          footer(current).getByRole('button', { name: COPY.scheduleAction }),
+        ).toBeInViewport({
+          ratio: 1,
+        });
+      },
+    });
+    const scheduleResponse = page.waitForResponse(
+      (response) =>
+        response.url().endsWith('/v1/schedules') && response.request().method() === 'POST',
+    );
+    // The E2E console engine only registers its static fixture workflows; a Bureau-created file is
+    // readable by this page but not schedulable by that separate engine. Keep this one expected 400
+    // narrow and assert the request itself, rather than pretending a schedule was saved.
+    pageErrors.expect({
+      pattern: loggedFailedResponse(400, /\/v1\/schedules/),
+      reason: 'the E2E fixture engine has no registration for the Bureau-created workflow file',
+    });
+    await footer(page).getByRole('button', { name: COPY.scheduleAction }).click();
+    const response = await scheduleResponse;
+    const payload = response.request().postDataJSON() as Record<string, unknown>;
+    const observed = {
+      type: payload['type'],
+      input: payload['input'],
+      cronExpression: payload['cronExpression'],
+      timeZone: payload['timeZone'],
+      description: payload['description'],
+      overlap: payload['overlap'],
+      backfill: payload['backfill'],
+    };
+    const responseText = await response.text();
+    expect(
+      response.status(),
+      `schedule response: ${responseText}; request: ${JSON.stringify(observed)}`,
+    ).toBe(400);
+    expect(observed).toMatchObject({
+      type: id,
+      input: { branch: 'main' },
+      cronExpression: '0 9 * * *',
+      description: 'Release notes',
+      overlap: 'skip',
+      backfill: false,
+    });
+    expect(observed.input).toEqual({ branch: 'main' });
+    expect(JSON.parse(responseText)).toEqual({
+      error: `No workflow registered with name "${id}"`,
+      retryable: false,
+    });
+    await expect(setup(page).getByTestId('run-setup-failure')).toContainText(COPY.scheduleFailed);
+  });
+
   test('S67: gives the named start text when the caller cannot create schedules', async ({
     page,
   }) => {

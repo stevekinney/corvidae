@@ -47,6 +47,17 @@ const STACKED_RULES: readonly StackRule[] = [
   { selectors: ['.cinder-table-scroll > &'], declarations: 'flex: 1 1 auto; min-inline-size: 0;' },
   { selectors: ['& > .cinder-table__body'], declarations: 'display: block;' },
   {
+    selectors: [
+      "& > .cinder-table__header > .cinder-table__row > :is([data-cinder-hide-below], [data-cinder-show-only='stacked'])",
+    ],
+    declarations: 'display: table-cell;',
+  },
+  // A table-only cell stays hidden even when its card role otherwise sets its display.
+  {
+    selectors: ["& > :is(thead, tbody) > tr > [data-cinder-show-only='table']"],
+    declarations: 'display: none !important;',
+  },
+  {
     selectors: ['& > .cinder-table__header'],
     declarations:
       'position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); clip-path: inset(50%); white-space: nowrap; border: 0;',
@@ -231,13 +242,13 @@ const CARD_RULES: readonly StackRule[] = [
     ],
     declarations: 'flex: 1 1 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;',
   },
-  // A cell with nothing in it, and its label, are not drawn. The server marks a cell with no content
-  // at all; a cell whose content rendered nothing (an `{#if}` that is false) holds only comments, so
-  // `:empty` hides it from the first paint too, before script marks it.
+  // Hide an empty cell and its label on first paint. Conditional content can leave only comments,
+  // or an empty text wrapper if the controls column is sized to its content.
   {
     selectors: [
       '& .cinder-table__body .cinder-table__cell[data-cinder-stack-empty]',
       '& .cinder-table__body .cinder-table__cell:empty:not([data-cinder-stack-title])',
+      "& .cinder-table__body .cinder-table__cell[data-cinder-controls='fit']:has(> .cinder-table__cell-text:only-child:empty)",
     ],
     declarations: 'display: none;',
   },

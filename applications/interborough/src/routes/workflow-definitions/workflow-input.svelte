@@ -205,6 +205,16 @@
     jsonError = '';
   }
 
+  /**
+   * Omits one field from the drawn form's draft. JSON is intentionally left alone: it is a
+   * person-authored payload, rather than a field the form can safely change on their behalf.
+   */
+  export function omitOptionalField(key: string): void {
+    if (showingJson || !isRecord(draft) || !Object.hasOwn(draft, key)) return;
+    const { [key]: _omitted, ...next } = draft;
+    draft = next;
+  }
+
   /** Marks the submit the page asked for, before the form handles it. */
   function noteSubmit(event: Event): void {
     // A submit that was not asked for leaves a pending ask alone: it only ever fails to match.

@@ -35,7 +35,10 @@
     placement = 'right',
     size = 'md',
     closeIconLabel = 'Close drawer',
+    closeButtonVisible = true,
+    fitContent = false,
     modal = true,
+    surface = 'inset',
     title,
     class: className,
     triggerRef = null,
@@ -475,7 +478,9 @@
     {:else}
       <h2 id={titleId} class="cinder-drawer__title">{title}</h2>
     {/if}
-    {@render closeControl()}
+    {#if closeButtonVisible}
+      {@render closeControl()}
+    {/if}
     {#if action && headerBar}
       <div class="cinder-drawer__action">
         {@render action()}
@@ -486,6 +491,7 @@
   <div
     bind:this={bodyElement}
     class="cinder-drawer__body cinder-_scroll-fade"
+    data-cinder-fit-content={fitContent ? '' : undefined}
     tabindex="-1"
     {@attach bodyOverflowFade}
   >
@@ -553,6 +559,7 @@
       class={classNames('cinder-drawer', className)}
       aria-labelledby={ariaLabelledby ?? titleId}
       data-cinder-modal="false"
+      data-cinder-surface={surface}
       data-cinder-portal-owner={nonModalPortalScopeId}
     >
       <div id={nonModalPortalScopeId} class="cinder-drawer__portal-scope"></div>

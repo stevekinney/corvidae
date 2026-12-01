@@ -2,6 +2,8 @@
 
 Filterable dropdown that combines a text input with a selectable option list.
 
+Option group headings follow Cinder’s [group label pattern](../../../documentation/interface-guide.md#group-labels).
+
 ## Usage
 
 ```svelte
@@ -45,6 +47,10 @@ Give options a `group` name to render them under headings. Ungrouped options com
 The default filter matches an option's label and description, not its group name. `maxVisibleOptions` counts options in display order.
 
 ## Rows with more to say
+
+Set `monospace` when every option label is an identifier, such as `WorkflowType`. The option labels, field value, and placeholder use the code face. Use an option's `code` to show a separate identifier beside its label.
+
+Option rows are at least 44px tall when a coarse pointer is available.
 
 An option can carry more than a label. `description` is a second line (add `descriptionTone: 'danger'` when it is the reason the row is wrong, such as "Can’t load, order-refund.json line 12"; a `disabled` option stays listed so the reason can be read). `code` is a raw identifier drawn small and monospaced beside the label, `suffix` is muted words on the label's own line after a comma ("Chat with an agent, built in"), and `meta` is short text at the trailing edge ("4 steps", "any workflow"). The `optionMeta` snippet replaces `meta` when the trailing content needs more than text. The chosen option is tinted and carries a check, after the text by default or before it with `selectedIndicator="start"`; `groupCountVisible={false}` drops the counts from group headings. `triggerLabel` is what the closed picker shows once the option is chosen when that should be shorter than the row ("Central time" for the row "Central time, Chicago"); the open list always shows `label`.
 
@@ -109,7 +115,7 @@ The `footer` snippet draws content under the options, outside the `role="listbox
 
 `loading` keeps the field a combobox, with its label, required marker and chevron, and shows `loadingLabel` where the value goes; it does not open. Set `stillLoadingAfter` (10000 for the Cinder loading rule) and `onCancel` and Skeleton’s own "Still loading" status, with a ghost Cancel, appears under the field. It is not a banner.
 
-`loadError` (`{ title, description?, retryLabel? }`) shows the failure above the options in the open panel, with a "Try again" button that calls `onRetry`. The options you do have stay listed and selectable beneath it.
+`loadError` (`{ title, description?, retryLabel? }`) shows the failure above the options in the open panel, with a "Try again" button that calls `onRetry`. The options you do have stay listed and selectable beneath it. A divider appears below the error when visible options or empty-state text follow it. A footer draws its own divider.
 
 ## Props
 
@@ -132,6 +138,7 @@ The `footer` snippet draws content under the options, outside the `role="listbox
 | `loadingLabel` | `string` | no | `"Loading…"` | Text shown in the field while `loading` ("Loading workflows…"). |
 | `matchCountVisible` | `boolean` | no | `false` | Picker only: show "N of M" beside the search field while something is typed in it. |
 | `maxVisibleOptions` | `number` | no | — | Hard cap on visible filtered options. Default 200. |
+| `monospace` | `boolean` | no | `false` | Use when every option label is an identifier. Sets labels, field values, and placeholders in the monospace face. An option's `code` adds a separate identifier beside its label. Option rows have a 44px minimum height under a coarse pointer. |
 | `name` | `string` | no | — | Native form field name. Renders a hidden input carrying the selected value. |
 | `placeholder` | `string` | no | — | Placeholder when no value is selected. |
 | `presentation` | `"input"` \| `"picker"` | no | `"input"` | `input` types into the closed field; `picker` is a button that opens a panel with its own search field. See `ComboboxPresentation`. `customValueAllowed` has no effect on a picker, which has no text of its own to commit. |

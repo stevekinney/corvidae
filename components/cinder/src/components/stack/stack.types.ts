@@ -6,12 +6,9 @@ export type StackDirection = 'row' | 'column' | 'row-reverse' | 'column-reverse'
 export type StackAlign = 'start' | 'center' | 'end' | 'stretch' | 'baseline';
 export type StackJustify = 'start' | 'center' | 'end' | 'between' | 'around' | 'evenly';
 
-/** Props for the Stack component. */
-export type StackProps = Omit<HTMLAttributes<HTMLElement>, 'class'> & {
+type StackLayoutProps = Omit<HTMLAttributes<HTMLElement>, 'class'> & {
   /** Flex direction. @default 'column' */
   direction?: StackDirection | undefined;
-  /** Uniform flex gap. */
-  gap?: string | undefined;
   /** Cross-axis alignment. */
   align?: StackAlign | undefined;
   /** Main-axis distribution. */
@@ -25,3 +22,18 @@ export type StackProps = Omit<HTMLAttributes<HTMLElement>, 'class'> & {
   /** Stack contents. */
   children: Snippet;
 };
+
+/** Props for the Stack component. */
+export type StackProps = StackLayoutProps &
+  (
+    | {
+        /** Uniform flex gap. */
+        gap?: string | undefined;
+        rhythm?: never;
+      }
+    | {
+        gap?: never;
+        /** Page spacing uses a block step with a larger step before a Section. */
+        rhythm: 'page';
+      }
+  );

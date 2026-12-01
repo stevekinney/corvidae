@@ -32,6 +32,8 @@ import {
 import Harness from './area-harness.test-harness.svelte';
 
 const COPY = WORKFLOW_COPY.runSetup;
+const SCHEDULE_CLEARED_SINCE =
+  'Cleared for the schedule: a fixed date would re-collect the same changes on every run.';
 
 let stub: WorkflowStub | undefined;
 
@@ -61,17 +63,20 @@ const LIST_SCHEMA = { type: 'array', items: { type: 'integer' } };
 /** An object schema that names no field, which the form cannot draw either. */
 const FREE_OBJECT_SCHEMA = { type: 'object' };
 
-/** The input of the sample world's Release notes: a required branch and an optional date. */
+/** The title-less input schema of the shipped Release notes sample: a branch and optional date. */
 const RELEASE_SCHEMA = {
   type: 'object',
   properties: {
     branch: {
       type: 'string',
-      title: 'Branch',
       description: 'The branch to release from.',
-      examples: ['such as main'],
     },
-    since: { type: 'string', title: 'Since', format: 'date' },
+    since: {
+      type: 'string',
+      format: 'date',
+      description:
+        'Only include changes merged after this date. Leave empty to start from the last release.',
+    },
   },
   required: ['branch'],
 };
@@ -1011,7 +1016,7 @@ describe('the design of the page', () => {
     expect(root.textContent).toContain(COPY.inputDescription);
     expect(view.getByRole('button', { name: COPY.editAsJson })).toBeTruthy();
     expect(field(root, 'Branch').required).toBe(true);
-    expect(field(root, 'Branch').placeholder).toBe('such as main');
+    expect(field(root, 'Branch').placeholder).toBe('');
     expect(root.textContent).toContain('The branch to release from.');
     expect(summaryText(root)).toBe(COPY.summaryNow());
   });
@@ -1256,6 +1261,41 @@ describe('On a schedule, for a file', () => {
         /^Creates a schedule that runs Release notes on main, from the last release, every day at 9:00 AM /,
       ),
     );
+  });
+
+  test('clears Release notes’ optional fixed date before it creates a repeating schedule', async () => {
+    const workflow = 'release-notes-scheduled';
+    const view = open(`/workflows/${workflow}/run`, {
+      files: [
+        readyFile(workflow, {
+          title: 'Release notes',
+          description: 'Collects merged changes into a draft.',
+          inputSchema: RELEASE_SCHEMA,
+          trigger: { kind: 'schedule', spec: '0 11 * * 5' },
+        }),
+      ],
+    });
+    const root = await ready(view.container);
+    await type(field(root, 'Branch'), 'main');
+    await type(field(root, 'Since'), '2026-10-23');
+    await fireEvent.click(
+      [...root.querySelectorAll<HTMLInputElement>('input[type="radio"]')].find(
+        (radio) => radio.value === 'schedule',
+      ) as HTMLElement,
+    );
+
+    await waitFor(() => expect(field(root, 'Since').value).toBe(''));
+    expect(root.textContent).toContain(SCHEDULE_CLEARED_SINCE);
+    expect(root.textContent).toContain(
+      'Only include changes merged after this date. Leave empty to start from the last release.',
+    );
+    await fireEvent.click(primary(root));
+
+    await waitFor(() => expect(stub?.callsTo('POST /schedules')).toHaveLength(1));
+    expect(stub?.callsTo('POST /schedules')[0]?.params).toMatchObject({
+      input: { branch: 'main' },
+    });
+    expect(stub?.callsTo('POST /schedules')[0]?.params['input']).not.toHaveProperty('since');
   });
 
   test('sends the name the person typed in its place', async () => {
