@@ -180,6 +180,23 @@ export type AgentsOperationTypes = {
     };
     readonly faults: 'InvalidParams';
   };
+  'bureau.agents.definitions.rename': {
+    readonly input: {
+      readonly definition?: SharedA2aApprovalsCard_147b5b16;
+      readonly expectedHash: string;
+      readonly id: string;
+      readonly referenceDocuments?: ReadonlyArray<{ readonly path: string; readonly text: string }>;
+      readonly to: string;
+    };
+    readonly output: {
+      readonly from: string;
+      readonly phase: 'prepared' | 'target-published' | 'cutover';
+      readonly sourceHash: string;
+      readonly to: string;
+    };
+    readonly faults:
+      'Conflict' | 'InvalidParams' | 'NotFound' | 'StaleRevision' | 'UnsupportedCapability';
+  };
   'bureau.agents.definitions.revisions': {
     readonly input: { readonly id: string };
     readonly output: {

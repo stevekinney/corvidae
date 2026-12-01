@@ -2013,12 +2013,14 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
         intent.from === from &&
         intent.to === to &&
         intent.sourceHash === renameOptions.expectedHash &&
-        target?.hash === renameOptions.expectedHash;
+        target?.hash === (intent.target?.hash ?? renameOptions.expectedHash);
       // Recovery may arrive after our conditional target write committed and
       // its scan advanced this target's revision, but before the executor
       // persisted its next receipt. Only the exact durable intent plus exact
       // target bytes proves that this is our own publication.
-      if (ownPublishedTarget) return { id: to, hash: renameOptions.expectedHash };
+      if (ownPublishedTarget) {
+        return { id: to, hash: intent.target?.hash ?? renameOptions.expectedHash };
+      }
       if (historical !== undefined) {
         throw new AgentFileError(
           'agent-file-exists',

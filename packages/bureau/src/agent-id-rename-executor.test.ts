@@ -5,6 +5,12 @@ import { createAgentIdRenameExecutor } from './agent-id-rename-executor.ts';
 import { createAgentIdRenameStore } from './agent-id-rename-store.ts';
 
 const HASH = 'a'.repeat(64);
+const TARGET = {
+  hash: 'b'.repeat(64),
+  inputHash: 'c'.repeat(64),
+  text: 'target bytes',
+  referenceDocuments: [],
+} as const;
 
 describe('saved-agent identifier executor', () => {
   it('publishes, rewrites, retires, and then replays the durable receipt', async () => {
@@ -43,5 +49,20 @@ describe('saved-agent identifier executor', () => {
 
     await executor.rename('old-id', 'new-id', HASH);
     expect(calls).toEqual(['capture', 'rewrite', 'retire']);
+  });
+
+  it('refuses a retry that changes the journaled edited target', async () => {
+    const store = createAgentIdRenameStore(textValueStore(new MemoryStorage()));
+    const executor = createAgentIdRenameExecutor(store, {
+      capture: async () => undefined,
+      publishTarget: async () => undefined,
+      rewriteDependents: async () => undefined,
+      retireSource: async () => undefined,
+    });
+
+    await executor.rename('old-id', 'new-id', HASH, TARGET);
+    await expect(
+      executor.rename('old-id', 'new-id', HASH, { ...TARGET, text: 'other target bytes' }),
+    ).rejects.toThrow('another source hash');
   });
 });

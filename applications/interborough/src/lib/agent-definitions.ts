@@ -741,8 +741,19 @@ export async function renameAgent(
   to: string,
   expectedHash: string,
   options?: Options,
+  definition?: AgentDefinitionInput,
+  referenceDocuments?: readonly { readonly path: string; readonly text: string }[],
 ): Promise<BureauOutput<'bureau.agents.definitions.rename'>> {
-  return bureauClient['bureau.agents.definitions.rename']({ id, to, expectedHash }, options);
+  return bureauClient['bureau.agents.definitions.rename'](
+    {
+      id,
+      to,
+      expectedHash,
+      ...(definition === undefined ? {} : { definition: wireDefinition(definition) }),
+      ...(referenceDocuments === undefined ? {} : { referenceDocuments }),
+    },
+    options,
+  );
 }
 
 /** Adds one UTF-8 text reference document to an editable saved agent. */
