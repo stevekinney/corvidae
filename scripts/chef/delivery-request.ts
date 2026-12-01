@@ -11,6 +11,8 @@
 //       [--config <file>] [--json]
 //   bun scripts/chef/delivery-request.ts check --file <json> --digest <sha256>
 //       [--head <sha>] [--state-directory <dir>] [--config <file>] [--json]
+//   bun scripts/chef/delivery-request.ts reapprove-rerun --file <json> --digest <sha256>
+//       --attempt <n> [--proof] [--state-directory <dir>] [--json]
 //
 // `prepare` is the coordinator's acceptance of a pushed head. It writes
 // `<main checkout>/tmp/chef/requests/<operation>-<digest prefix>.json` (outside every worktree, as
@@ -61,6 +63,11 @@
 //   closes none, `--leave-open <ID>` keeps one open). `--route` is the approval's route, `branch`
 //   unless the head lands by pull request; one-way doors need `pull-request`.
 //
+// A same-run retry whose runner changed is explicit: run
+// `delivery-request.ts reapprove-rerun --file <original> --digest <original digest> --attempt <n>`.
+// It prints the replacement file and digest to pass unchanged to `deliver.ts`; `--proof` performs
+// the authenticated attempt and artifact read but leaves the existing approval untouched.
+//
 // `check` runs what `deliver.ts` runs before it merges, without merging: it loads the request,
 // derives the current base, head and integration tree from git (`git fetch origin <default>`;
 // `--head`, else the worktree's HEAD), then `validateDeliveryVerification`,
@@ -74,7 +81,7 @@
 // lease, authority or evidence condition, printed); `check` 0 when `deliver.ts` would proceed past
 // verification, 1 with each refusal printed; both 2 on invalid usage.
 
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { hostname } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -92,6 +99,7 @@ import {
 } from './ci-evidence.ts';
 import {
   batchVerificationPlanDigest,
+  collectCompletionRecords,
   readDeliveryRequest,
   validateFrozenDeliveryMember,
   type DeliveryMember,
@@ -100,12 +108,17 @@ import {
 import {
   loadDeliveryVerification,
   prepareDeliveryVerification,
+  reapproveDeliveryVerification,
   validateDeliveryCiEvidence,
   validateDeliveryVerification,
   type DeliveryVerificationDependencies,
 } from './delivery-verification.ts';
 import { repositoryContext } from './evidence-plan.ts';
-import { EvidenceRequestError } from './evidence.ts';
+import {
+  createGitHubEvidenceTransport,
+  EvidenceRequestError,
+  type ProviderEvidenceTransport,
+} from './evidence.ts';
 import {
   createExecutionStateStore,
   currentAuthority,
@@ -1052,6 +1065,119 @@ export interface CheckOptions {
   head?: string | undefined;
 }
 
+interface ReapproveRerunOptions {
+  file: string;
+  digest: string;
+  attempt: number;
+  stateDirectory?: string | undefined;
+  proof: boolean;
+}
+
+interface ReapproveRerunDependencies {
+  state: ExecutionStateStore;
+  transport?: ProviderEvidenceTransport;
+}
+
+interface ReapproveRerunResult {
+  file: string;
+  digest: string;
+  operationId: string;
+  environment: string;
+  attempt: number;
+  proof: boolean;
+}
+
+/**
+ * Writes a digest-pinned replacement request only after authenticated evidence has named the
+ * requested rerun's runner. `--proof` performs the same read-only evidence check without
+ * advancing the durable approval.
+ */
+async function reapproveRerun(
+  options: ReapproveRerunOptions,
+  dependencies: ReapproveRerunDependencies,
+): Promise<ReapproveRerunResult> {
+  if (!Number.isSafeInteger(options.attempt) || options.attempt < 1)
+    throw new UsageError('--attempt must be a positive whole number.');
+  const original = readDeliveryRequest(options.file, options.digest);
+  const transport = dependencies.transport ?? createGitHubEvidenceTransport(original.repository);
+  const runs = original.members.flatMap((member) => member.providerRuns);
+  if (runs.length === 0)
+    throw new UsageError('delivery request has no provider evidence to reapprove.');
+  const environments = new Set<string>();
+  for (const binding of runs) {
+    const observedRun = transport.run(binding.id);
+    if (observedRun.attempt !== options.attempt)
+      throw new UsageError(`run ${binding.id} is not on requested attempt ${options.attempt}.`);
+    const job = transport.job(binding.id, binding.job);
+    if (job.runtime === '')
+      throw new UsageError(`run ${binding.id}'s ${binding.job} has no runner.`);
+    environments.add(job.runtime);
+  }
+  if (environments.size !== 1)
+    throw new UsageError('requested rerun does not have one authenticated runner environment.');
+  const environment = [...environments][0];
+  if (environment === undefined)
+    throw new UsageError('requested rerun has no authenticated runner.');
+  const replacement: DeliveryRequest = {
+    ...structuredClone(original),
+    environment,
+    members: original.members.map((member) => ({
+      ...structuredClone(member),
+      providerRuns: member.providerRuns.map((binding) => ({
+        ...binding,
+        attempt: options.attempt,
+      })),
+    })),
+  };
+  const text = JSON.stringify(replacement);
+  const replacementDigest = digest(text);
+  const file = join(
+    resolve(options.file, '..'),
+    `${replacement.operationId.replaceAll(':', '-')}-${replacementDigest.slice(0, 12)}.json`,
+  );
+  const verification = {
+    file,
+    digest: replacementDigest,
+    ...(options.stateDirectory === undefined ? {} : { stateDirectory: options.stateDirectory }),
+  };
+  const records = collectCompletionRecords(replacement, 'pre-integration', transport);
+  if (records.some((record) => record.remainingGates.length > 0))
+    throw new UsageError('requested rerun lacks current authenticated evidence.');
+  const route = readExecutionSnapshot(dependencies.state).operations[replacement.operationId]
+    ?.approval?.route;
+  if (route !== 'branch' && route !== 'pull-request')
+    throw new UsageError('delivery request has no coordinator approval binding.');
+  if (!options.proof)
+    await withProviderTransitionLock(
+      dependencies.state,
+      `delivery-operation:${replacement.operationId}`,
+      async () => {
+        const existed = existsSync(file);
+        writeWhole(file, text);
+        try {
+          await reapproveDeliveryVerification(
+            { file: options.file, digest: options.digest, stateDirectory: options.stateDirectory },
+            verification,
+            replacement.members.map((member) => member.assignment),
+            { route, action: 'merge' },
+            { state: dependencies.state, transport },
+          );
+        } catch (error) {
+          if (!existed) rmSync(file, { force: true });
+          throw error;
+        }
+      },
+    );
+  return {
+    file,
+    digest: replacementDigest,
+    operationId: replacement.operationId,
+    environment,
+    attempt: options.attempt,
+    proof: options.proof,
+  };
+}
+
 export interface CheckDependencies {
   runner: Runner;
   defaultBranch: string;
@@ -1269,12 +1395,16 @@ async function productionDependencies(
 
 export async function run(
   argv: string[],
-  dependencies?: { prepare?: PrepareDependencies; check?: CheckDependencies },
+  dependencies?: {
+    prepare?: PrepareDependencies;
+    check?: CheckDependencies;
+    reapprove?: ReapproveRerunDependencies;
+  },
 ): Promise<{ code: number; output: string }> {
   const [subcommand, ...rest] = argv;
   if (subcommand === '--help' || subcommand === 'help') return { code: 0, output: usageText() };
-  if (subcommand !== 'prepare' && subcommand !== 'check')
-    throw new UsageError('Give a subcommand, prepare or check; see --help.');
+  if (subcommand !== 'prepare' && subcommand !== 'check' && subcommand !== 'reapprove-rerun')
+    throw new UsageError('Give a subcommand, prepare, check, or reapprove-rerun; see --help.');
   const parsed = parseOptions(rest, {
     values: [
       'branch',
@@ -1292,15 +1422,47 @@ export async function run(
       'file',
       'digest',
       'state-directory',
+      'attempt',
     ],
     repeated: ['issue', 'leave-open', 'shared-failure'],
-    flags: ['no-track', 'no-close', 'json', 'help'],
+    flags: ['no-track', 'no-close', 'proof', 'json', 'help'],
   });
   if (parsed.flags.has('help')) return { code: 0, output: usageText() };
   if (parsed.positionals.length > 0)
     throw new UsageError(`Unexpected argument ${parsed.positionals[0]}.`);
   const json = parsed.flags.has('json');
   const configPath = parsed.values['config'] ?? DEFAULT_CONFIGURATION_PATH;
+  if (subcommand === 'reapprove-rerun') {
+    const file = resolve(requireOption(parsed, 'file'));
+    if (!existsSync(file)) throw new UsageError(`No such request file: ${file}`);
+    const stateDirectory =
+      parsed.values['state-directory'] === undefined
+        ? join(resolveMainCheckout(), 'tmp', 'chef', 'execution-state')
+        : resolve(parsed.values['state-directory']);
+    const result = await reapproveRerun(
+      {
+        file,
+        digest: requireOption(parsed, 'digest'),
+        attempt: Number(requireOption(parsed, 'attempt')),
+        stateDirectory,
+        proof: parsed.flags.has('proof'),
+      },
+      dependencies?.reapprove ?? {
+        state: createExecutionStateStore({ stateDirectory, hostId: hostname() }),
+      },
+    );
+    return {
+      code: 0,
+      output: json
+        ? JSON.stringify(result)
+        : [
+            `file ${result.file}`,
+            `digest ${result.digest}`,
+            `run attempt ${result.attempt}; runner ${result.environment}`,
+            result.proof ? 'proof complete; approval unchanged.' : 'rerun approval recorded.',
+          ].join('\n'),
+    };
+  }
   if (subcommand === 'check') {
     const file = resolve(requireOption(parsed, 'file'));
     if (!existsSync(file)) throw new UsageError(`No such request file: ${file}`);

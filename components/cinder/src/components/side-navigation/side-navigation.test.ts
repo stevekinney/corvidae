@@ -181,6 +181,7 @@ describe('SideNavigation brand and primaryAction slots (COR-2315)', () => {
       /\.cinder-side-navigation__primary-action > :is\(a, button\)\s*\{[^}]*\}/,
     )?.[0];
     expect(control).toContain('inline-size: 100%;');
+    expect(control).toContain('padding-inline: var(--cinder-space-2) var(--cinder-space-3);');
     expect(control).toContain('background: var(--cinder-surface-raised);');
     expect(control).not.toContain('accent');
     const plus = css.match(
