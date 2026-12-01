@@ -226,8 +226,13 @@
       return;
     // A dialog the card hosts (the host's decision deck) owns its own Escape: it closes the dialog
     // and leaves the approval waiting, as "Later" does.
-    const inner = event.target instanceof Element ? event.target.closest('[role="dialog"], dialog') : null;
-    if (inner !== null && event.currentTarget instanceof Node && event.currentTarget.contains(inner))
+    const inner =
+      event.target instanceof Element ? event.target.closest('[role="dialog"], dialog') : null;
+    if (
+      inner !== null &&
+      event.currentTarget instanceof Node &&
+      event.currentTarget.contains(inner)
+    )
       return;
     event.preventDefault();
     resolveApproval({ decision: 'cancel', remember: false });
