@@ -328,6 +328,112 @@ test.describe('the memory page /agents/:agent/memory', () => {
     expect(exported).toContainEqual(expect.objectContaining({ content: memory }));
   });
 
+  test('keeps retained Memory data readable while one refresh retries (COR-2023 46j 46k)', async ({
+    page,
+    request,
+  }) => {
+    const memory = uniqueLabel('Retained refund detail');
+    const threadId = newThreadId('memory-retained-refresh');
+    await runToEnd(request, TEXT_ECHO_AGENT_NAME, threadId, memory);
+    await page.clock.install({ time: SAMPLE_NOW_MILLISECONDS });
+    let failRefresh = false;
+    let originalFailure: unknown;
+    await page.route('**/jsonrpc', async (route) => {
+      const call = route.request().postDataJSON() as {
+        id?: string | number;
+        method?: string;
+        params?: { state?: string };
+      } | null;
+      if (
+        call?.method !== 'bureau.memory.list' ||
+        call.params?.state === 'quarantined' ||
+        !failRefresh
+      ) {
+        await route.fallback();
+        return;
+      }
+      await route.fulfill({
+        json: {
+          jsonrpc: '2.0',
+          id: call.id,
+          error: {
+            code: -32000,
+            message: 'Memory refresh failed.',
+            data: { httpStatus: 500, weftCode: 'EngineFailure' },
+          },
+        },
+      });
+    });
+
+    try {
+      await resizeAndSettle(page, { width: 1280, height: 900 });
+      await page.goto(MEMORY_PATH);
+      await openDetails(page, memory);
+      await openMoreOptions(page);
+      const detail = detailOf(page);
+      await detail.getByRole('button', { name: MEMORY_COPY.govern.hold.place }).click();
+      await expect(page.getByText(MEMORY_COPY.govern.hold.outcome.placed.title)).toBeVisible();
+
+      failRefresh = true;
+      await detail.getByRole('button', { name: MEMORY_COPY.govern.hold.release }).click();
+      const stale = page.getByTestId('agent-tab-stale');
+      await expect(stale).toContainText(MEMORY_COPY.refreshFailed.title);
+      await expect(stale).toContainText('Showing the list as of');
+      await expect(stale).toContainText('Retrying in 8 s.');
+      await expect(stale).toContainText(MEMORY_COPY.refreshFailed.consequence);
+      await expect(rowOf(page, memory)).toBeVisible();
+      await expect(detail.getByRole('heading', { name: memory })).toBeVisible();
+
+      for (const action of [
+        page.getByRole('button', { name: MEMORY_COPY.add.action }),
+        detail.getByRole('button', { name: MEMORY_COPY.correct.iconLabel }),
+        detail.getByRole('button', { name: MEMORY_COPY.forget.iconLabel }),
+      ]) {
+        await expect(action).toHaveAttribute('aria-disabled', 'true');
+        await expect(action).toHaveAccessibleDescription(MEMORY_COPY.refreshFailed.consequence);
+      }
+      await expect(
+        page.getByRole('button', { name: MEMORY_COPY.govern.export.action, exact: true }),
+      ).not.toHaveAttribute('aria-disabled', 'true');
+
+      await captureForDesignReviewWithPhone(page, {
+        route: '/agents/:agent/memory',
+        state: 'retained memory refresh failed',
+        tab: 'Memory',
+        source: '27-agent-memory.spec.ts',
+        ready: async (capturePage) => {
+          const captureStale = capturePage.getByTestId('agent-tab-stale');
+          await expect(captureStale).toContainText('Retrying in 8 s.');
+          await expect(
+            captureStale.getByRole('button', { name: MEMORY_COPY.refreshFailed.retry }),
+          ).toBeVisible();
+        },
+      });
+
+      failRefresh = false;
+      const retry = stale.getByRole('button', { name: MEMORY_COPY.refreshFailed.retry });
+      await expect(retry).toBeVisible();
+      await retry.click();
+      await expect(stale).toHaveCount(0);
+      await expect(page.getByRole('button', { name: MEMORY_COPY.add.action })).not.toHaveAttribute(
+        'aria-disabled',
+        'true',
+      );
+    } catch (error) {
+      originalFailure = error;
+      throw error;
+    } finally {
+      if (!page.isClosed()) {
+        await page.clock.resume().catch((cleanupFailure) => {
+          if (originalFailure === undefined) throw cleanupFailure;
+        });
+        await page.unroute('**/jsonrpc').catch((cleanupFailure) => {
+          if (originalFailure === undefined) throw cleanupFailure;
+        });
+      }
+    }
+  });
+
   test('lists a memory a chat stored, searches it, and shows where it came from', async ({
     page,
     request,

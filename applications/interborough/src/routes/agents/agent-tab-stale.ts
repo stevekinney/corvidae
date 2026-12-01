@@ -10,7 +10,7 @@ import { getContext, setContext, untrack } from 'svelte';
 const AGENT_TAB_STALE_KEY = Symbol('agent-tab-stale');
 
 /** Marks the open tab as showing old data, and returns the function that takes the mark back. */
-export type MarkTabStale = () => () => void;
+export type MarkTabStale = (reason?: string) => () => void;
 
 /** Makes the agent's page the listener for what its tab bodies report. Call it while the page initializes. */
 export function provideAgentTabStale(mark: MarkTabStale): void {

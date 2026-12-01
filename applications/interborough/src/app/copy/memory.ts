@@ -27,6 +27,13 @@ export const MEMORY_COPY = {
   loadMore: 'Load more',
   loading: 'Loading memories',
   listFailed: 'The memories could not be loaded.',
+  /** The retained-data warning after an already visible Memory list cannot refresh. */
+  refreshFailed: {
+    title: 'Couldn’t refresh memories.',
+    subject: 'the list',
+    consequence: 'Adding, correcting and forgetting are off until it refreshes.',
+    retry: 'Retry now',
+  },
   readForbidden: 'Reading memories needs the bureau.memory:read scope.',
   /** Under an open memory the list or search does not hold, which the list leads with. */
   pinnedNote: 'Open now, not in this list',

@@ -241,6 +241,7 @@
       <span class="ib-memory-detail__tools">
         <Button
           data-changes
+          mutating
           variant="ghost"
           size="sm"
           iconOnly
@@ -258,6 +259,7 @@
         </Button>
         <Button
           data-changes
+          mutating
           variant="ghost"
           size="sm"
           iconOnly
@@ -299,6 +301,7 @@
           <Button
             type="submit"
             variant="primary"
+            mutating
             disabled={correct.isPending || draft.trim() === ''}
             >{failure === undefined
               ? MEMORY_COPY.correct.edit.submit

@@ -460,11 +460,12 @@ describe('the list', () => {
         return { memories: [AISLE], nextOffset: null };
       },
     });
-    const { findByText, getByRole } = open();
+    const { findByText, getByRole, queryByText } = open();
 
     // Nothing was read, so the tab's body says it could not load, under the header and the tabs.
     await findByText(AGENT_PAGE_COPY.tabState.failedTitle);
     await findByText(AGENT_PAGE_COPY.tabState.failedDescription(500));
+    expect(queryByText(/Retrying in \d+ s\./)).toBeNull();
     expect(
       document.querySelector('[data-testid="agent-tab-failed"] .cinder-error-state'),
     ).toHaveAttribute('data-cinder-measure', '');
@@ -3264,7 +3265,9 @@ describe('a fault the list or search met', () => {
 
     const banner = await view.findByTestId('agent-tab-stale');
     expect(view.queryByText(AISLE.content)).not.toBeNull();
-    expect(within(banner).getByRole('button', { name: RETRY_LABEL })).toBeVisible();
+    expect(
+      within(banner).getByRole('button', { name: MEMORY_COPY.refreshFailed.retry }),
+    ).toBeVisible();
   });
 
   test('says a refetch that failed after a change, while the memories read before stay listed', async () => {
@@ -3294,7 +3297,14 @@ describe('a fault the list or search met', () => {
       within(detail).getByRole('button', { name: MEMORY_COPY.govern.hold.release }),
     );
 
-    await view.findByTestId('agent-tab-stale');
+    const banner = await view.findByTestId('agent-tab-stale');
+    expect(banner.textContent).toContain(MEMORY_COPY.refreshFailed.title);
+    expect(banner.textContent).toContain('Showing the list as of');
+    expect(banner.textContent).toContain('Retrying in 8 s.');
+    expect(banner.textContent).toContain(MEMORY_COPY.refreshFailed.consequence);
+    expect(
+      within(banner).getByRole('button', { name: MEMORY_COPY.refreshFailed.retry }),
+    ).not.toBeNull();
     expect(view.queryByText(WINDOW.content)).not.toBeNull();
   });
 

@@ -34,6 +34,16 @@
     updatedAt: number;
     /** Reads the tab again. */
     onRetry: () => void;
+    /** The words a tab owns when its retained data cannot refresh. */
+    staleTitle?: string | undefined;
+    /** What the retained-data notice calls the still-visible data. */
+    staleSubject?: string | undefined;
+    /** The controls held while a retained-data refresh is waiting. */
+    staleConsequence?: string | undefined;
+    /** Seconds until an actual scheduled retry, omitted when no retry is scheduled. */
+    retryInSeconds?: number | undefined;
+    /** A scope-specific label for the retained-data retry, leaving generic tabs unchanged. */
+    staleRetryLabel?: string | undefined;
     /** A scope-specific explanation for a forbidden initial read. */
     forbiddenDescription?: string | undefined;
     /** Whether a non-HTTP client error represents a forbidden response. */
@@ -49,6 +59,11 @@
     error,
     updatedAt,
     onRetry,
+    staleTitle,
+    staleSubject,
+    staleConsequence,
+    retryInSeconds,
+    staleRetryLabel,
     forbiddenDescription,
     forbidden,
     children,
@@ -64,7 +79,7 @@
   const markStale = useAgentTabStale();
   $effect(() => {
     if (!stale) return;
-    return markStale();
+    return markStale(staleConsequence ?? copy.staleTitle);
   });
 </script>
 
@@ -98,10 +113,12 @@
   {#if stale}
     <Banner
       preset="refresh-failed"
-      title={copy.staleTitle}
-      subject={copy.staleSubject}
+      title={staleTitle ?? copy.staleTitle}
+      subject={staleSubject ?? copy.staleSubject}
       dataUpdatedAt={updatedAt}
-      retryLabel={RETRY_LABEL}
+      retryLabel={staleRetryLabel ?? RETRY_LABEL}
+      consequence={staleConsequence}
+      {retryInSeconds}
       {onRetry}
       data-testid="agent-tab-stale"
     />

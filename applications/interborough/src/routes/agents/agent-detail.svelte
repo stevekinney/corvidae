@@ -333,10 +333,13 @@
 
   // How many tab bodies show data a read failed to refresh: while any does, Edit is held back.
   let staleTabs = $state(0);
-  provideAgentTabStale(() => {
+  let staleReason = $state<string | undefined>(undefined);
+  provideAgentTabStale((reason) => {
     staleTabs += 1;
+    staleReason = reason;
     return () => {
       staleTabs -= 1;
+      if (staleTabs === 0) staleReason = undefined;
     };
   });
 
@@ -523,7 +526,7 @@
 {/snippet}
 
 {#if name !== undefined}
-  <StaleRegion stale={staleTabs > 0} reason={copy.tabState.staleTitle}>
+  <StaleRegion stale={staleTabs > 0} reason={staleReason ?? copy.tabState.staleTitle}>
     <article class="ib-agent" data-page="agent-detail">
       <PageHeader
         data-testid="agent-header"
