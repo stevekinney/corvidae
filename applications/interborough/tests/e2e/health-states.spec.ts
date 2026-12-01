@@ -15,6 +15,7 @@ import type { Page } from '@playwright/test';
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
 import { SAMPLE_WORLD_THREADS } from '../../fixtures/sample-world-records.ts';
+import { designReviewCaptureDirectory } from '../../scripts/environment-configuration.ts';
 import { assertedWidths } from './asserted-widths.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
@@ -23,6 +24,11 @@ import { expect, test, type PageErrorLog } from './fixtures.ts';
 test.use({ baseURL: E2E_SHOWCASE_URL, timezoneId: SAMPLE_TIME_ZONE });
 
 const SOURCE = 'health-states.spec.ts';
+/**
+ * The Warning row of System alerts is read in-process by `alerts-tab.test.ts` ("renders an operational
+ * warning as a Warning row"), so that case runs only while the design review captures.
+ */
+const CAPTURING = designReviewCaptureDirectory() !== undefined;
 const WIDTHS = assertedWidths([1280, 375] as const);
 const HOST_REQUESTS = /\/(v1|bureau|api)\/|\/jsonrpc$/;
 const REFUSED = 'net::ERR_CONNECTION_REFUSED';
@@ -356,30 +362,34 @@ const attentionCount = (page: Page) =>
 const sidebarRow = (page: Page, name: RegExp | string) =>
   page.getByRole('navigation').getByRole('link', { name });
 
-test('Warning indicator in System alerts', async ({ page }) => {
-  await resizeAndSettle(page, { width: 1280, height: 800 });
-  await answerCheckpointSizeWarning(page);
-  await page.goto('/health?advanced=alerts');
+if (CAPTURING) {
+  test('Warning indicator in System alerts', async ({ page }) => {
+    await resizeAndSettle(page, { width: 1280, height: 800 });
+    await answerCheckpointSizeWarning(page);
+    await page.goto('/health?advanced=alerts');
 
-  await expect(page.getByText('No alert activity since page load')).toBeVisible();
-  await page.evaluate(() => {
-    const fixtureWindow: WarningFixtureWindow = window;
-    const emitCheckpointSizeWarning = fixtureWindow.emitCheckpointSizeWarning;
-    if (emitCheckpointSizeWarning === undefined) {
-      throw new Error('The test alert feed has not connected.');
-    }
-    emitCheckpointSizeWarning();
+    await expect(page.getByText('No alert activity since page load')).toBeVisible();
+    await page.evaluate(() => {
+      const fixtureWindow: WarningFixtureWindow = window;
+      const emitCheckpointSizeWarning = fixtureWindow.emitCheckpointSizeWarning;
+      if (emitCheckpointSizeWarning === undefined) {
+        throw new Error('The test alert feed has not connected.');
+      }
+      emitCheckpointSizeWarning();
+    });
+    const row = page
+      .locator('.weft-alerts-tab__row')
+      .filter({ hasText: 'Checkpoint size warning' });
+    await expect(row).toHaveCount(1);
+    await expect(row).toContainText('Warning');
+    await captureForDesignReview(page, {
+      route: '/health?advanced=alerts',
+      state: 'checkpoint size warning',
+      tab: 'Alerts',
+      source: SOURCE,
+    });
   });
-  const row = page.locator('.weft-alerts-tab__row').filter({ hasText: 'Checkpoint size warning' });
-  await expect(row).toHaveCount(1);
-  await expect(row).toContainText('Warning');
-  await captureForDesignReview(page, {
-    route: '/health?advanced=alerts',
-    state: 'checkpoint size warning',
-    tab: 'Alerts',
-    source: SOURCE,
-  });
-});
+}
 
 for (const width of WIDTHS) {
   test(`all clear: Needs attention is one green row, the sidebar has no count and a green dot, at ${width} pixels`, async ({

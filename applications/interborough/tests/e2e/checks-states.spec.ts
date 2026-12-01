@@ -19,6 +19,8 @@ import {
   SAMPLE_NOW_MILLISECONDS,
   SAMPLE_TIME_ZONE,
 } from '../../fixtures/sample-now.ts';
+import { designReviewCaptureDirectory } from '../../scripts/environment-configuration.ts';
+import { assertedWidths } from './asserted-widths.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, loggedFailedResponse, test } from './fixtures.ts';
@@ -27,7 +29,12 @@ import { readBoxes } from './read-boxes.ts';
 test.use({ baseURL: E2E_SHOWCASE_URL, timezoneId: SAMPLE_TIME_ZONE });
 
 const SOURCE = 'checks-states.spec.ts';
-const WIDTHS = [1280, 375] as const;
+const WIDTHS = assertedWidths([1280, 375] as const);
+/**
+ * What a row is (one link to its goal or its run, its outcome once, no raw id) is read in-process
+ * by `checks-page.test.ts`, so that case runs only while the design review captures.
+ */
+const CAPTURING = designReviewCaptureDirectory() !== undefined;
 /** Every request the page makes of the host, which a test takes away to make the server stop answering. */
 const HOST_REQUESTS = /\/(v1|bureau|api)\/|\/jsonrpc$/;
 /** The longest a check's name is let to be on a row: three hundred characters with no place to break. */
@@ -737,28 +744,30 @@ test('a server that stops answering over the list keeps it at full contrast, and
 });
 
 test.describe('the rows (C2-08, C2-10, C2-12, C2-14)', () => {
-  test('each is one link to its goal or its run, states its outcome once in its word, and shows no raw id', async ({
-    page,
-  }) => {
-    await openChecks(page, 1280);
-    const first = rows(page).nth(0);
-    await expect(first.locator('a[href]')).toHaveCount(1);
-    await expect(first.locator('button')).toHaveCount(0);
-    const text = (await page.locator('main').textContent()) ?? '';
-    for (const raw of [
-      'goal.attempt.validated',
-      'run.guardrail',
-      'run.tripwire',
-      'scorer.recorded',
-      'session.tainted',
-    ]) {
-      expect(text, raw).not.toContain(raw);
-    }
-    const hrefs = await rows(page).evaluateAll((items) =>
-      items.map((item) => item.querySelector('a')?.getAttribute('href') ?? ''),
-    );
-    for (const href of hrefs) expect(href).toMatch(/^\/(goals|runs)\//);
-  });
+  if (CAPTURING) {
+    test('each is one link to its goal or its run, states its outcome once in its word, and shows no raw id', async ({
+      page,
+    }) => {
+      await openChecks(page, 1280);
+      const first = rows(page).nth(0);
+      await expect(first.locator('a[href]')).toHaveCount(1);
+      await expect(first.locator('button')).toHaveCount(0);
+      const text = (await page.locator('main').textContent()) ?? '';
+      for (const raw of [
+        'goal.attempt.validated',
+        'run.guardrail',
+        'run.tripwire',
+        'scorer.recorded',
+        'session.tainted',
+      ]) {
+        expect(text, raw).not.toContain(raw);
+      }
+      const hrefs = await rows(page).evaluateAll((items) =>
+        items.map((item) => item.querySelector('a')?.getAttribute('href') ?? ''),
+      );
+      for (const href of hrefs) expect(href).toMatch(/^\/(goals|runs)\//);
+    });
+  }
 
   test('a plain click on a goal’s verdict opens the goal in place (C2-14)', async ({ page }) => {
     // Only goal checks, so the row opens a goal page the sample world serves in full.
