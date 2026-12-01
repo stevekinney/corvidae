@@ -375,9 +375,26 @@ describe('Pagination', () => {
   });
 });
 
-const css = await Bun.file(new URL('./pagination.css', import.meta.url)).text();
-
+// COR-2921: happy-dom performs no layout, so the narrow layout and the 44px step target are
+// measured by `scripts/browser-fixtures/tests/pagination-phone.playwright.ts`; these pin the
+// label each mode renders.
 describe('Pagination on a phone (COR-2921)', () => {
+  test('numbered paging with no total still renders a position, without a page count', () => {
+    const { container } = render(Pagination, {
+      props: { currentPage: 3, hasNextPage: true },
+    });
+    const label = container.querySelector('.cinder-pagination__position');
+    expect(label?.textContent?.trim()).toBe('Page 3');
+    expect(label?.classList.contains('cinder-pagination__position--compact')).toBe(true);
+  });
+
+  test('a single page renders its position', () => {
+    const { container } = render(Pagination, { props: { currentPage: 1, totalPages: 1 } });
+    expect(container.querySelector('.cinder-pagination__position')?.textContent?.trim()).toBe(
+      'Page 1 of 1',
+    );
+  });
+
   test('every mode renders the position label that replaces the page list in a narrow container', () => {
     const numbered = render(Pagination, { props: { currentPage: 3, totalPages: 12 } });
     const label = numbered.container.querySelector('.cinder-pagination__position');
@@ -391,22 +408,5 @@ describe('Pagination on a phone (COR-2921)', () => {
     expect(
       callbacks.container.querySelector('.cinder-pagination__position')?.textContent?.trim(),
     ).toBe('Page 2 of 4');
-  });
-
-  test('the compact label is hidden until the container query hides the page list', () => {
-    expect(css).toMatch(/\.cinder-pagination__position--compact\s*\{\s*display:\s*none;/u);
-    const query = css.slice(css.indexOf('@container cinder-pagination (max-width: 30rem)'));
-    expect(query).toMatch(/\.cinder-pagination__pages\s*\{\s*display:\s*none;/u);
-    expect(query).toMatch(/\.cinder-pagination__position--compact\s*\{\s*display:\s*block;/u);
-  });
-
-  test('a coarse pointer answers a press over 44 by 44 px through a pseudo-element', () => {
-    const start = css.indexOf('@media (pointer: coarse) {');
-    expect(start).toBeGreaterThan(-1);
-    const coarse = css.slice(start, css.indexOf('::after', start) + 400);
-    expect(coarse).toContain('inline-size: max(100%, var(--cinder-touch-target-min));');
-    expect(coarse).toContain('block-size: max(100%, var(--cinder-touch-target-min));');
-    // The painted face is untouched: its minimum size stays outside the coarse block.
-    expect(coarse).not.toContain('min-width');
   });
 });
