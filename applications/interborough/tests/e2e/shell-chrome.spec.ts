@@ -127,66 +127,73 @@ for (const scheme of ['light', 'dark'] as const) {
       const panel = page.getByRole('dialog', { name: 'Quick settings' });
       await expect(panel).toBeVisible();
 
-      await panel.getByRole('heading', { name: 'Quick settings' }).hover();
-      await button.hover();
       const tooltip = page.getByRole('tooltip', { name: 'Theme and sidebar' });
-      await expect(tooltip).toBeVisible();
 
-      const colorFromToken = async (element: Locator, token: string) =>
-        element.evaluate((element, token) => {
-          const probe = element.ownerDocument.createElement('span');
-          probe.style.backgroundColor = `var(${token})`;
-          probe.style.position = 'absolute';
-          probe.style.visibility = 'hidden';
-          element.append(probe);
-          const color = getComputedStyle(probe).backgroundColor;
-          probe.remove();
-          return color;
-        }, token);
-      const tooltipSurface = await tooltip.evaluate(
-        (element) => getComputedStyle(element).backgroundColor,
-      );
-      const panelSurface = await panel.evaluate(
-        (element) => getComputedStyle(element).backgroundColor,
-      );
-      expect(tooltipSurface).toBe(await colorFromToken(tooltip, '--cinder-surface-inverse'));
-      expect(panelSurface).toBe(await colorFromToken(panel, '--cinder-surface-raised'));
-      expect(tooltipSurface).not.toBe(panelSurface);
+      const proveTooltipFrame = async () => {
+        await expect(panel).toBeVisible();
+        await panel.getByRole('heading', { name: 'Quick settings' }).hover();
+        await button.hover();
+        await expect(tooltip).toBeVisible();
 
-      const panelElement = await panel.elementHandle();
-      if (panelElement === null) throw new Error('Quick settings panel did not mount');
-      const paint = await tooltip.evaluate((tooltip, panel) => {
-        const tooltipBounds = tooltip.getBoundingClientRect();
-        const panelBounds = panel.getBoundingClientRect();
-        const left = Math.max(tooltipBounds.left, panelBounds.left);
-        const right = Math.min(tooltipBounds.right, panelBounds.right);
-        const top = Math.max(tooltipBounds.top, panelBounds.top);
-        const bottom = Math.min(tooltipBounds.bottom, panelBounds.bottom);
-        if (left >= right || top >= bottom) return { overlaps: false, tooltipOnTop: false };
+        const colorFromToken = async (element: Locator, token: string) =>
+          element.evaluate((element, token) => {
+            const probe = element.ownerDocument.createElement('span');
+            probe.style.backgroundColor = `var(${token})`;
+            probe.style.position = 'absolute';
+            probe.style.visibility = 'hidden';
+            element.append(probe);
+            const color = getComputedStyle(probe).backgroundColor;
+            probe.remove();
+            return color;
+          }, token);
+        const tooltipSurface = await tooltip.evaluate(
+          (element) => getComputedStyle(element).backgroundColor,
+        );
+        const panelSurface = await panel.evaluate(
+          (element) => getComputedStyle(element).backgroundColor,
+        );
+        expect(tooltipSurface).toBe(await colorFromToken(tooltip, '--cinder-surface-inverse'));
+        expect(panelSurface).toBe(await colorFromToken(panel, '--cinder-surface-raised'));
+        expect(tooltipSurface).not.toBe(panelSurface);
 
-        const previousPointerEvents = tooltip.style.pointerEvents;
-        tooltip.style.pointerEvents = 'auto';
-        try {
-          const topmost = tooltip.ownerDocument.elementFromPoint(
-            left + (right - left) / 2,
-            top + (bottom - top) / 2,
-          );
-          return {
-            overlaps: true,
-            tooltipOnTop: topmost === tooltip || tooltip.contains(topmost),
-          };
-        } finally {
-          tooltip.style.pointerEvents = previousPointerEvents;
-        }
-      }, panelElement);
-      expect(paint.overlaps).toBe(true);
-      expect(paint.tooltipOnTop).toBe(true);
+        const panelElement = await panel.elementHandle();
+        if (panelElement === null) throw new Error('Quick settings panel did not mount');
+        const paint = await tooltip.evaluate((tooltip, panel) => {
+          const tooltipBounds = tooltip.getBoundingClientRect();
+          const panelBounds = panel.getBoundingClientRect();
+          const left = Math.max(tooltipBounds.left, panelBounds.left);
+          const right = Math.min(tooltipBounds.right, panelBounds.right);
+          const top = Math.max(tooltipBounds.top, panelBounds.top);
+          const bottom = Math.min(tooltipBounds.bottom, panelBounds.bottom);
+          if (left >= right || top >= bottom) return { overlaps: false, tooltipOnTop: false };
+
+          const previousPointerEvents = tooltip.style.pointerEvents;
+          tooltip.style.pointerEvents = 'auto';
+          try {
+            const topmost = tooltip.ownerDocument.elementFromPoint(
+              left + (right - left) / 2,
+              top + (bottom - top) / 2,
+            );
+            return {
+              overlaps: true,
+              tooltipOnTop: topmost === tooltip || tooltip.contains(topmost),
+            };
+          } finally {
+            tooltip.style.pointerEvents = previousPointerEvents;
+          }
+        }, panelElement);
+        expect(paint.overlaps).toBe(true);
+        expect(paint.tooltipOnTop).toBe(true);
+      };
+
+      await proveTooltipFrame();
 
       if (scheme === (designReviewColorScheme() ?? 'light')) {
         await captureForDesignReview(page, {
           route: '/',
           state: 'quick settings tooltip open',
           source: SOURCE,
+          ready: proveTooltipFrame,
         });
       }
 
