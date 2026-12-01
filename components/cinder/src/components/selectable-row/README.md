@@ -8,6 +8,8 @@ Trailing actions are always visible. `SelectableRow` never hides them until the 
 
 Choose `ActionRow` when the entire row is one button and its trailing content is non-interactive. Choose `StackedListItem` when the row is static and only its title needs to link.
 
+Pass the `meta` snippet unconditionally. When it renders no text or elements, it takes no room. An empty element such as `<span></span>` still occupies the slot.
+
 ## Usage
 
 ```svelte

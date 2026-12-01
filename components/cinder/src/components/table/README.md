@@ -151,6 +151,12 @@ By default the columns of a `fit` table share its width equally, so a one-word s
 
 The leaves are also named exports of `@lostgradient/cinder`.
 
+## Responsive columns
+
+Set `hideBelow` on a `Table.HeaderCell` to hide the header and its body cells when the table container is narrower than 40rem (`sm`), 56rem (`md`) or 72rem (`lg`). The query measures the scroll box, so opening a drawer can hide columns even on a wide viewport. With scrolling disabled, the query measures the table's outer wrapper.
+
+Use `showOnly="stacked"` for a field that appears only in a stacked row, with its header's `label`. Use `showOnly="table"` for a column that appears only in the table form. Table stacks at the same breakpoints as before, and `hideBelow` leaves stacked fields visible. Cells that span columns keep their existing visibility. DataTable accepts both props on its column definitions.
+
 ## Props
 
 <!-- generated:props:start -->

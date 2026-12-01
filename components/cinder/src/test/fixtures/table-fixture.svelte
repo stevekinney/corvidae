@@ -5,6 +5,7 @@
     TableScrollContainerProps,
   } from '../../components/table/table.types.ts';
   import type { TableCellProps } from '../../components/table-cell/table-cell.types.ts';
+  import type { TableHeaderCellProps } from '../../components/table-header-cell/table-header-cell.types.ts';
   /** Test-only fixture composing a sortable table. */
   export type TableFixtureProps = {
     sort?: TableSort;
@@ -24,7 +25,12 @@
     selectedIds?: Set<string>;
     /** Called when the user toggles a row; receives the new set. */
     onSelectedIds?: (next: Set<string>) => void;
-    columns: Array<{ key: string; label: string; sortable?: boolean }>;
+    columns: Array<
+      { key: string; label: string; sortable?: boolean } & Pick<
+        TableHeaderCellProps,
+        'hideBelow' | 'showOnly'
+      >
+    >;
     rows: Array<{ id: string; cells: string[]; selectionDisabled?: boolean; current?: boolean }>;
     /** Optional extra native attributes forwarded to every TableCell (for passthrough tests). */
     cellProps?: Omit<TableCellProps, 'children'>;
@@ -110,14 +116,10 @@
     {...includeHeaderSelectionHandler ? { onSelectAll: onSelectAll } : {}}
   >
     <TableRow>
-      {#each columns as column (column.key)}
-        {#if column.sortable}
-          <TableHeaderCell label={column.label} column={column.key} sortable
-            >{column.label}</TableHeaderCell
-          >
-        {:else}
-          <TableHeaderCell label={column.label}>{column.label}</TableHeaderCell>
-        {/if}
+      {#each columns as { key, ...header } (key)}
+        <TableHeaderCell {...header} {...header.sortable ? { column: key } : {}}>
+          {header.label}
+        </TableHeaderCell>
       {/each}
     </TableRow>
     {#if renderSecondHeaderRow}

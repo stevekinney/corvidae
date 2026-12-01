@@ -19,6 +19,8 @@
     scope = 'col',
     align = 'left',
     sizing,
+    hideBelow,
+    showOnly,
     label,
     class: className,
     children,
@@ -44,22 +46,27 @@
     );
   }
 
-  // The column's `sizing` reaches the body cells under this header through the table. It is
-  // declared as the cell is created, before the body cells are, so the server's HTML carries it;
-  // after mount the cell keeps it current at its DOM position.
+  // Register column presentation before the body renders, then keep it current at the DOM position.
   const owner = {};
   const rowColumns = tryGetTableRowColumnsContext();
   // Claimed once, as the cell is created; later moves are read from the DOM.
   let columnPosition = $state(untrack(() => rowColumns?.claimColumn(spanOf(rest.colspan)) ?? -1));
+  const columnHideBelow = $derived(spanOf(rest.colspan) === 1 ? hideBelow : undefined);
+  const columnShowOnly = $derived(spanOf(rest.colspan) === 1 ? showOnly : undefined);
+  const presentation = $derived(
+    sizing === undefined && columnHideBelow === undefined && columnShowOnly === undefined
+      ? undefined
+      : { sizing, hideBelow: columnHideBelow, showOnly: columnShowOnly },
+  );
   untrack(() => {
-    if (sizing !== undefined) table.setColumnSizing?.(columnPosition, sizing, owner);
+    if (presentation !== undefined)
+      table.setColumnPresentation?.(columnPosition, presentation, owner);
     if (label !== undefined) table.setColumnLabel?.(columnPosition, label, owner);
   });
   $effect(() => {
     const position = columnPosition;
-    const value = sizing;
-    table.setColumnSizing?.(position, value, owner);
-    return () => table.setColumnSizing?.(position, undefined, owner);
+    table.setColumnPresentation?.(position, presentation, owner);
+    return () => table.setColumnPresentation?.(position, undefined, owner);
   });
   // The column's label reaches its body cells the same way, so a stacked cell prints it from the
   // server's HTML on (COR-2771).
@@ -88,12 +95,12 @@
   $effect(() => {
     if (columnPosition === claimedPosition) return;
     untrack(() => {
-      table.setColumnSizing?.(claimedPosition, undefined, owner);
+      table.setColumnPresentation?.(claimedPosition, undefined, owner);
       table.setColumnLabel?.(claimedPosition, undefined, owner);
       table.setSortColumn?.(claimedPosition, undefined, label, owner);
     });
   });
-  // Re-read whenever the row's cells change, so a keyed column that moves takes its sizing along.
+  // Re-read whenever the row's cells change, so a keyed column that moves takes its settings along.
   const placeColumn: Attachment<HTMLTableCellElement> = (cell) => {
     void rowColumns?.version;
     columnPosition = columnOf(cell);
@@ -137,6 +144,8 @@
   data-cinder-align={align}
   data-cinder-sortable={isSortable || undefined}
   data-cinder-sizing={sizing}
+  data-cinder-hide-below={columnHideBelow}
+  data-cinder-show-only={columnShowOnly}
   data-cinder-label={label}
   aria-sort={ariaSort}
   {@attach placeColumn}
