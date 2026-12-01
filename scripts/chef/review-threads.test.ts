@@ -513,7 +513,7 @@ function asThread(fake: FakeThread): ReviewThread {
 describe('defect classes', () => {
   const classes = loadDefectClasses();
 
-  test('the shipped file defines the ten classes with valid patterns', () => {
+  test('the shipped file defines the eleven classes with valid patterns', () => {
     expect(classes.map((defectClass) => defectClass.name)).toEqual([
       'adapter-drop',
       'pre-commit-exposure',
@@ -525,6 +525,7 @@ describe('defect classes', () => {
       'unsnapshotted-input',
       'spec-contradiction',
       'state-machine',
+      'vacuous-gate',
     ]);
     for (const defectClass of classes) {
       expect(defectClass.description).not.toBe('');
@@ -556,6 +557,10 @@ describe('defect classes', () => {
         'The options are read again after the await, so the caller can mutate them.',
       ],
       ['spec-contradiction', 'This contradicts the spec, which says the run must be cancelled.'],
+      [
+        'vacuous-gate',
+        'The receipt is not bound to the head, so a stale run passes for the wrong reason.',
+      ],
     ];
     for (const [name, finding] of findings) {
       expect(tagText(finding, classes)).toContain(name);

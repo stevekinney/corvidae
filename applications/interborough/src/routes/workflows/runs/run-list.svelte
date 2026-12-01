@@ -681,6 +681,7 @@
           {#if shownRuns < rows.length}
             <LoadMore
               hasMore
+              disabled={connection.unreachable}
               loadedCount={shownRuns}
               totalCount={rows.length}
               buttonLabel={TASK_COPY.loadMore}

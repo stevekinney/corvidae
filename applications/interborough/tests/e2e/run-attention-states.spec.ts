@@ -410,11 +410,10 @@ test.describe('/runs: badges and the Needs attention chip (COR-2528)', () => {
           bar.getByRole('button', { name: new RegExp(`^${RUN_ATTENTION_COPY.filter}`) }),
         ).toHaveCount(0);
         await bar.getByRole('button', { name: 'Filter', exact: true }).click();
+        // The menu row is the checkbox itself: it toggles the filter directly.
         await page
-          .locator('.cinder-filter-bar__menu-row')
-          .filter({ hasText: RUN_ATTENTION_COPY.filter })
-          .click();
-        await page.locator('.cinder-filter-bar__menu input[type="checkbox"]').click();
+          .getByRole('checkbox', { name: new RegExp(`^${RUN_ATTENTION_COPY.filter}`) })
+          .check();
         await expect(page).toHaveURL(/[?&]attention=1(&|$)/);
         // While it is on, the row shows it as a removable chip.
         await expect(

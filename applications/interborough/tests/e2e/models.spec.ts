@@ -80,7 +80,7 @@ for (const width of WIDTHS) {
         }),
       ).toHaveAttribute('aria-current', 'page');
     } else {
-      await expect(page.getByRole('combobox', { name: 'Section' })).toHaveValue('/settings/models');
+      await expect(page.getByRole('combobox', { name: 'Section' })).toHaveText('Models');
     }
     // A connected provider has a green Connected dot and Manage; one that is not has only Connect.
     await expect(provider(page, 'anthropic')).toContainText(MODELS_COPY.providers.connected);

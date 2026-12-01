@@ -189,10 +189,10 @@ test.describe('Settings › General', () => {
     await checkA11y('settings general at 1280px');
     await captureAtBothWidths(page, 'ready');
 
-    // Below 640px the navigation is a select under the heading Settings.
+    // Below 640px the select displays the current section.
     await resizeAndSettle(page, { width: 375, height: 900 });
-    await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
-    await expect(page.getByRole('combobox', { name: 'Section' })).toHaveValue('/settings');
+    await expect(page.getByRole('heading', { level: 1, name: 'General' })).toBeAttached();
+    await expect(page.getByRole('combobox', { name: 'Section' })).toHaveText('General');
     // The banner stacks: its Revert and Restart now sit below its words.
     const words = await banner.getByText('Running work picks up where it stopped').boundingBox();
     const revert = await banner.getByRole('button', { name: 'Revert 1 change' }).boundingBox();
