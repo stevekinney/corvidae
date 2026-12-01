@@ -38,6 +38,16 @@ export type TableHeaderCellProps = Omit<
    */
   sizing?: TableColumnSizing;
   /**
+   * Hide the column in the table form below its container's width threshold. Use `sm` for 40rem,
+   * `md` for 56rem and `lg` for 72rem. The field remains in stacked rows.
+   */
+  hideBelow?: 'sm' | 'md' | 'lg';
+  /**
+   * Show the column only in the named form. A stacked-only field uses this header's label.
+   * Leave unset to show the column in both forms. The table stacks at its usual breakpoint.
+   */
+  showOnly?: 'table' | 'stacked';
+  /**
    * The column's name as text, printed beside each value while the table is stacked. It is in the
    * server's HTML, so the first paint of a stacked table already carries every label (COR-2771).
    * Usually the header's own text; `''` for a column with no name (a selection column). Required:

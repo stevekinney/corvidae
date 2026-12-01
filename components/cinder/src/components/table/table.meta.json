@@ -2,14 +2,15 @@
   "$schema": "../../../../../packages/component-tooling/src/schemas/component-meta.schema.json",
   "category": "data-display",
   "status": "stable",
-  "purpose": "Composite root that establishes table semantics, density, and sort context for nested header, body, row, and cell parts.",
+  "purpose": "Composable table semantics, density, and sorting.",
   "tags": ["table", "grid"],
   "useWhen": [
-    "Comparing rows of structured records across consistent columns.",
-    "Coordinating column sort state across header cells via the sort prop.",
-    "Fitting a records table to its container, with short columns sized to their content by sizing on their header cells.",
-    "Putting a link or button in a cut cell: its clips keep the touch reach.",
-    "Stacking on a phone from the first server-rendered paint: CSS picks the form, labels come from header cells."
+    "Comparing records in consistent columns.",
+    "Sharing sort across header cells via the sort prop.",
+    "Fitting the container with content-sized columns via sizing on header cells.",
+    "Keeping a clipped cell’s link or button reachable by touch.",
+    "Stacking on first paint using CSS and header labels.",
+    "Hiding by container width (hideBelow) or by form (showOnly) without changing the stacking breakpoint."
   ],
   "avoidWhen": [
     { "reason": "Rendering a responsive card grid — use grid-list instead." },
