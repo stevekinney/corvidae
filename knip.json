@@ -528,7 +528,6 @@
         "src/fixtures/stacked-rows-leading-edge.svelte",
         "src/fixtures/table-first-paint.svelte",
         "src/fixtures/filter-bar-first-paint.svelte",
-        "src/fixtures/filter-bar/workflow-id-control.svelte",
         "fixtures/workspace-web-components.ts"
       ],
       "project": ["src/**/*.{ts,svelte}", "scripts/**/*.ts", "tests/**/*.playwright.ts"]
@@ -580,7 +579,6 @@
         "**/*.playwright.ts",
         "**/*.spec.ts",
         "scripts/export-tailwind-theme.ts!",
-        "src/examples/filter-bar/applied-first.example.svelte",
         "scripts/static-export.ts!",
         "src/shell-app/shell-entry.ts!",
         "src/shell-app/shell-server-entry.ts!",

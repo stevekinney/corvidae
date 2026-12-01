@@ -226,9 +226,8 @@ export type FilterBarProps = Omit<HTMLAttributes<HTMLDivElement>, 'class' | 'chi
      * order of `appliedFilters`; then the add chips still waiting for a value (choice and toggle),
      * in `facets` order; then the select and custom facets, in `facets` order. A select or custom
      * facet keeps its value on its own control, so it is not an applied chip. The Filter menu
-     * button keeps its place, and folding is unchanged. The narrow form's Filter menu lists the
-     * applied rows first in the same order. Carried on the root as `data-cinder-applied-placement`
-     * only when `leading`.
+     * button keeps its place and the menu keeps its existing order. Carried on the root as
+     * `data-cinder-applied-placement` only when `leading`.
      */
     appliedPlacement?: 'trailing' | 'leading';
     /**
