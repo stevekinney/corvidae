@@ -203,6 +203,7 @@
         "$TURBO_ROOT$/scripts/affected-tests.ts",
         "$TURBO_ROOT$/scripts/bun-test-junit.ts",
         "$TURBO_ROOT$/scripts/check-test-durations.ts",
+        "$TURBO_ROOT$/scripts/chef/capture-inventory.ts",
         "$TURBO_ROOT$/scripts/chef/comparison-capture-scope.ts",
         "$TURBO_ROOT$/scripts/chef/design-capture-diff.ts",
         "$TURBO_ROOT$/scripts/chef/design-rows-resolved.ts",

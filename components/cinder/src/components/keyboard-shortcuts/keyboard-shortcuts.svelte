@@ -48,7 +48,10 @@
 
   {#each groups as group, groupIndex (`${group.label}-${groupIndex}`)}
     <section class="cinder-keyboard-shortcuts__group" aria-labelledby={groupHeadingId(groupIndex)}>
-      <h3 id={groupHeadingId(groupIndex)} class="cinder-keyboard-shortcuts__group-label">
+      <h3
+        id={groupHeadingId(groupIndex)}
+        class="cinder-keyboard-shortcuts__group-label cinder-group-label"
+      >
         {group.label}
       </h3>
 

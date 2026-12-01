@@ -143,7 +143,10 @@
       {#if segment.group}
         {@const headerId = `${generatedId}-${segment.id}`}
         <li class="cinder-data-list-group">
-          <div class="cinder-data-list-group__header" id={headerId}>
+          <div
+            class="cinder-data-list-group__header cinder-group-label cinder-group-label--ruled"
+            id={headerId}
+          >
             <span class="cinder-data-list-group__label">{segment.group.label}</span>
             {#if segment.group.detail}
               <span class="cinder-data-list-group__detail">{segment.group.detail}</span>

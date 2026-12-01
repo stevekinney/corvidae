@@ -200,7 +200,10 @@
         {@const open_ = expanded(section.name, position)}
         <div class="cinder-tool-picker__group" role="group" aria-labelledby={headerId}>
           {#if longList && !searching}
-            <h3 class="cinder-tool-picker__group-heading" id={headerId}>
+            <h3
+              class="cinder-tool-picker__group-heading cinder-group-label cinder-group-label--ruled"
+              id={headerId}
+            >
               <button
                 type="button"
                 class="cinder-tool-picker__group-toggle"
@@ -216,7 +219,10 @@
               </button>
             </h3>
           {:else}
-            <h3 class="cinder-tool-picker__group-heading" id={headerId}>
+            <h3
+              class="cinder-tool-picker__group-heading cinder-group-label cinder-group-label--ruled"
+              id={headerId}
+            >
               <span class="cinder-tool-picker__group-name">{section.name}</span><span
                 class="cinder-tool-picker__group-count"
               >

@@ -331,6 +331,7 @@ export function validateVerificationRequest(request: VerificationRequest): Verif
     if (
       !Number.isSafeInteger(run.id) ||
       run.id < 1 ||
+      (run.attempt !== undefined && (!Number.isSafeInteger(run.attempt) || run.attempt < 1)) ||
       run.job === '' ||
       run.workflow === '' ||
       run.event === '' ||
@@ -412,6 +413,7 @@ export function collectProviderEvidence(
                 run.event !== entry.event ||
                 !Number.isSafeInteger(run.attempt) ||
                 run.attempt < 1 ||
+                (entry.attempt !== undefined && run.attempt !== entry.attempt) ||
                 job.name !== entry.job ||
                 job.runtime !== request.environment ||
                 run.status !== 'completed' ||

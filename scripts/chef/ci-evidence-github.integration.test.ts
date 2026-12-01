@@ -55,6 +55,7 @@ function fixture(
     failedJob?: boolean;
     skippedRequired?: boolean;
     visualNightly?: 'success' | 'skipped' | 'failure';
+    heavySuites?: 'success' | 'skipped' | 'failure';
     pullRequestMetadata?: 'missing' | 'stale';
     oversized?: boolean;
     expands?: boolean;
@@ -97,15 +98,24 @@ function fixture(
         : JSON.stringify({
             aggregate: { result: 'success' },
             ...(options.visualNightly ? { 'visual-fixture-nightly': { result: 'skipped' } } : {}),
+            ...(options.heavySuites
+              ? { 'tests-slow': { result: 'skipped' }, browser: { result: 'skipped' } }
+              : {}),
           }),
       CI_EVIDENCE_EXPECTED_JOBS: options.pullRequest
         ? '["static","workspaces","tests"]'
         : JSON.stringify([
             'aggregate',
             ...(options.visualNightly ? ['visual-fixture-nightly'] : []),
+            ...(options.heavySuites ? ['tests-slow', 'browser'] : []),
           ]),
-      ...(options.visualNightly
-        ? { CI_EVIDENCE_NOT_APPLICABLE: '["visual-fixture-nightly"]' }
+      ...(options.visualNightly || options.heavySuites
+        ? {
+            CI_EVIDENCE_NOT_APPLICABLE: JSON.stringify([
+              ...(options.visualNightly ? ['visual-fixture-nightly'] : []),
+              ...(options.heavySuites ? ['tests-slow', 'browser'] : []),
+            ]),
+          }
         : {}),
       ...(options.fastTrack ? { CI_EVIDENCE_NOT_APPLICABLE: '["tests"]' } : {}),
       ...(reportDirectory === undefined
@@ -264,7 +274,8 @@ function fixture(
               1 +
               (options.pullRequest ? 3 : 0) +
               (options.skippedRequired ? 1 : 0) +
-              (options.visualNightly ? 1 : 0),
+              (options.visualNightly ? 1 : 0) +
+              (options.heavySuites ? 2 : 0),
             jobs: [
               {
                 id: 9,
@@ -303,6 +314,14 @@ function fixture(
                       conclusion: options.visualNightly,
                     },
                   ]
+                : []),
+              ...(options.heavySuites
+                ? ['Slow and integration tests', 'Browser suites'].map((name, index) => ({
+                    id: 16 + index,
+                    name,
+                    status: 'completed',
+                    conclusion: options.heavySuites,
+                  }))
                 : []),
             ],
           });
@@ -703,6 +722,35 @@ scenarios.scenario(
     }
     const other = request({ workflowPath: '.github/workflows/other.yml' });
     const { provider } = fixture(other, { visualNightly: 'skipped' });
+    expect(await throwingRejectionOf(provider.findRuns(other))).toThrow('required job');
+  },
+);
+
+scenarios.scenario(
+  'accepts a delivery run that skipped the nightly-only suites, and nothing else',
+  async () => {
+    const input = request();
+    for (const options of [
+      { heavySuites: 'skipped' },
+      { heavySuites: 'skipped', visualNightly: 'skipped' },
+    ] as const) {
+      const { provider } = fixture(input, options);
+      const runs = await provider.findRuns(input);
+      expect(runs).toHaveLength(1);
+      expect(runs[0]).toMatchObject({
+        receiptJobs: { 'tests-slow': 'not-applicable', browser: 'not-applicable' },
+      });
+    }
+    for (const options of [
+      { heavySuites: 'failure' },
+      { heavySuites: 'success' },
+      { heavySuites: 'skipped', skippedRequired: true },
+    ] as const) {
+      const { provider } = fixture(input, options);
+      expect(await throwingRejectionOf(provider.findRuns(input))).toThrow('required job');
+    }
+    const other = request({ workflowPath: '.github/workflows/other.yml' });
+    const { provider } = fixture(other, { heavySuites: 'skipped' });
     expect(await throwingRejectionOf(provider.findRuns(other))).toThrow('required job');
   },
 );
