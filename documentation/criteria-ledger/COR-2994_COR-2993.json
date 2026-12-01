@@ -1,59 +1,59 @@
 {
   "issue": "COR-2994_COR-2993",
-  "branch": "chef/cinder-video",
-  "checkedAt": "1fbebfe2ae184a035bfaaba9469a627c39310703",
+  "branch": "b2-correction",
+  "checkedAt": "cdf2d1e03cec6bc13911eb81d9b21aaf68229055",
   "briefVersion": "40959fa01775",
   "status": "READY",
   "criteria": [
     {
       "id": "COR-2994 AC1",
       "status": "met-on-branch",
-      "evidence": "video-player.test.ts 'seeks to the poster time once the metadata loads, with no poster image' and 'clamps the poster time to the length' pass; both fail with the posterTime getter reverted to () => undefined"
+      "evidence": "video-player.test.ts 'seeks to the poster time once the metadata loads, with no poster image' and 'clamps the poster time to the length'; invalid values now ignored and tested (a negative, NaN, positive infinite and negative infinite poster time)"
     },
     {
       "id": "COR-2994 AC2",
       "status": "met-on-branch",
-      "evidence": "video-player.test.ts 'the first play starts at the bound position, not at the poster time' (position 0) and '... at a bound position other than zero' (10) pass; both fail with #leavePosterFrame's restore removed; 'a play from outside the controls leaves the poster frame' fails with the onplay call removed"
+      "evidence": "video-player.test.ts 'the first play starts at the bound position, not at the poster time' and '... at a bound position other than zero'; plus back 5 seconds, marker press and bound write while parked ('while parked on the poster frame' tests), each red with seekTo's flag clear removed"
     },
     {
       "id": "COR-2994 AC3",
       "status": "met-on-branch",
-      "evidence": "video-player.test.ts 'the poster image wins: with both set, no seek happens' passes; fails with the guard reverted to () => posterTime"
+      "evidence": "video-player.test.ts 'the poster image wins: with both set, no seek happens'"
     },
     {
       "id": "COR-2994 AC4",
       "status": "met-on-branch",
-      "evidence": "components/cinder/src/components/video-player/README.md: posterTime in the props table beside poster and currentTime (generate-component-artifacts --fix, lint --check exit 0) and a prose paragraph; a poster-time entry in video-player.examples.json"
+      "evidence": "video-player/README.md props table (generated from the JSDoc, generate-component-artifacts --fix) documents posterTime beside poster and currentTime, now including invalid and past-the-end values"
     },
     {
       "id": "COR-2993 AC1",
       "status": "met-on-branch",
-      "evidence": "video-thumbnail.test.ts 'renders a muted, control-free video that loads only its metadata' (muted, playsinline, no controls, preload=metadata) and 'ratio and fit map onto the wrapper like Image' pass"
+      "evidence": "video-thumbnail.test.ts 'renders a muted, control-free video that loads only its metadata' and 'ratio and fit map onto the wrapper like Image'"
     },
     {
       "id": "COR-2993 AC2",
       "status": "met-on-branch",
-      "evidence": "video-thumbnail.test.ts 'poster sets the poster attribute and no seek happens' and 'posterTime seeks once the metadata loads, and the source carries no fragment' pass; the seek test fails with onloadedmetadata removed (mutation-video-thumbnail.txt)"
+      "evidence": "video-thumbnail.test.ts 'poster sets the poster attribute and no seek happens' and 'posterTime seeks once the metadata loads, and the source carries no fragment'; plus source-change, posterTime re-apply and invalid poster time tests"
     },
     {
       "id": "COR-2993 AC3",
       "status": "met-on-branch",
-      "evidence": "video-thumbnail.test.ts 'pointerenter and focusin on its own root play; pointerleave and focusout pause' and 'inside a grid item the item is the host, not the thumbnail' (real GridListItem) pass, 'pausing seeks back to posterTime, or to the start without one' passes; the grid-item test fails with host = root"
+      "evidence": "video-thumbnail.test.ts own-root and grid-item host tests, pausing seeks back, and (2026-12-01 revision) 'a focusout whose new target is inside <host> keeps playing; one leaving it pauses' for both hosts; red with the relatedTarget containment check removed"
     },
     {
       "id": "COR-2993 AC4",
       "status": "met-on-branch",
-      "evidence": "video-thumbnail.test.ts 'under reduced motion it never calls play' (Cinder preference) and 'under the system reduced-motion query it never calls play' (matchMedia) pass; both fail with the motion check removed"
+      "evidence": "video-thumbnail.test.ts 'under reduced motion it never calls play' and 'under the system reduced-motion query it never calls play'"
     },
     {
       "id": "COR-2993 AC5",
       "status": "met-on-branch",
-      "evidence": "video-thumbnail imports isPlayableMediaSource from _internal/media-player-state.svelte.ts, the check VideoPlayer uses; test.each 'never loads javascript:...' (5 schemes) and 'loads https/http/blob' pass; the unsafe-scheme tests fail with the check bypassed"
+      "evidence": "video-thumbnail.test.ts test.each 'never loads %p' over five schemes (javascript: renders no src) and the loads-https/http/blob cases"
     },
     {
       "id": "COR-2993 AC6",
       "status": "met-on-branch",
-      "evidence": "README.md, video-thumbnail.examples.json (basic and a GridList.Item image-snippet example), video-thumbnail.meta.json, a11y record; manifest entry in components/cinder/.metadata/components.json (generate-component-artifacts exit 0, 233 components); bun packages/component-tooling/scripts/check-component-inventory.ts: 'Component inventory neighbour rationale check passed.'; cinder lint inside focused-checks exit 0"
+      "evidence": "README, examples, manifest entry exist; focused-checks exit 0 at cdf2d1e0 including cinder lint:checks (components:check and the inventory check)"
     }
   ]
 }
