@@ -51,6 +51,7 @@
   aria-label="Schedule filters"
   searchVisible={false}
   {segments}
+  segmentsLabel="Status"
   {segmentValue}
   {facets}
   {appliedFilters}

@@ -11,8 +11,8 @@ Roving-tabindex Toolbar semantics are intentionally NOT applied to the outer con
 | Element | Role / Semantics | Notes |
 | --- | --- | --- |
 | Root `div` | `role="search"` | Consumer must supply a meaningful `aria-label` (for example `"Run filters"`). |
-| Segments | `role="radiogroup"` of `role="radio"` | Named by `segmentsLabel` (visually hidden). Each segment's count is part of its name ("Waiting on you, 2"), so it never depends on colour. |
-| Collapsed segments | Listbox `Select` | Named by `segmentsLabel`; the visible prefix "Status:" is decorative. Options read "Failed 1". |
+| Segments | `role="radiogroup"` of `role="radio"` | Named by `segmentsLabel` (visually hidden), which is required whenever segments are passed and has no default, because what segments choose differs by page ("Status", "Show", "Kind"). Each segment's count is part of its name ("Waiting on you, 2"), so it never depends on colour. |
+| Collapsed segments | Listbox `Select` | Named by `segmentsLabel`; the visible prefix (the same label, "Status:") is decorative. Options read "Failed 1". |
 | Select facet | Listbox `Select` | Named by the facet label; the prefix "Kind:" is decorative. The first option clears the facet. |
 | Choice chip (label) | `button`, `aria-haspopup="dialog"`, `aria-expanded` | Opens a dialog named by the facet's title. An applied chip reads "Started by: Chats, Goals". |
 | Choice chip (x) | `button` | `aria-label="Remove filter: Started by: Chats, Goals"`. Focus returns to the facet's chip after removal. |
