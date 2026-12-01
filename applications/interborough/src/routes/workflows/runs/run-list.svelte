@@ -1,10 +1,9 @@
 <script lang="ts">
   /**
    * `/runs`: what the agents have done, newest first, in the words of a task (`run-rows.ts`). The
-   * header says what the page is, with Start run as its secondary "+". Under it, one filter bar that
-   * never wraps: the status segments, each with its count (All, Waiting on you, Running, Done,
-   * Failed, Canceled), the Started by and Agent chips, and Search runs. The filters are the
-   * address's, so a filtered list can be shared. Then one list: status-first two-line rows
+   * header says what the page is, with Start run as its secondary "+". Under it, one filter bar
+   * with status counts, facets and Search runs. The address holds the filters so a filtered list
+   * can be shared. Then one list: status-first two-line rows
    * (`run-list-row.svelte`) under day bands that name the zone their times are in, ten at a time
    * with "Showing 10 of 20" and Load more, and the runs a schedule missed as one collapsed row last
    * among the runs of the day the misses were logged (`missed-runs-row.svelte`).
@@ -24,10 +23,11 @@
    * bar, every count at 0, over a Clear filters state that names the agent; a read in progress
    * shows placeholders after 300 ms (`run-list-states.svelte`), and once it is slow, a Cancel that
    * leaves "Loading canceled" and Try again; a read that failed with nothing to show is the full
-   * error state with the header's "+" muted. A server that does not answer is the shell's banner,
-   * with the list on screen at full contrast and the header's "+" held by the stale region.
+   * error state with the header's "+" muted. A connection notice in the page column leaves the
+   * list at full contrast, with the header's "+" held by the stale region.
    */
   import {
+    Banner,
     Button,
     DataList,
     EmptyState,
@@ -42,13 +42,20 @@
   } from '@lostgradient/cinder';
   import { createQuery, keepPreviousData, useQueryClient } from '@tanstack/svelte-query';
   import { untrack } from 'svelte';
+  import { MediaQuery } from 'svelte/reactivity';
 
-  import { getConnection } from '../../../app/connection.svelte.ts';
+  import {
+    CONNECTION_MAX_ATTEMPTS,
+    CONNECTION_RETRY_LABEL,
+    connectionBannerPreset,
+    getConnection,
+  } from '../../../app/connection.svelte.ts';
   import ListPageEmpty from '../../../app/list-page-empty.svelte';
   import { CONNECTION_COPY, RETRY_LABEL } from '../../../app/copy/views.ts';
   import { RUN_ATTENTION_COPY } from '../../../app/copy/run-attention.ts';
   import { TASK_COPY } from '../../../app/copy/tasks.ts';
   import { useBureauEventsLive } from '../../../app/live-polling.svelte.ts';
+  import { restartActivity } from '../../../app/restart/host-restart-flow.svelte.ts';
   import { agentLabel as agentLabelOf } from '../../../lib/agent-label.ts';
   import { readScheduleAttention } from '../../../lib/bureau-attention.ts';
   import { listAgents, listAllContexts } from '../../../lib/bureau-client.ts';
@@ -109,6 +116,8 @@
   );
   const queryClient = useQueryClient();
   const connection = getConnection();
+  $effect(() => connection.claimBanner());
+  const wideDesktop = new MediaQuery('(min-width: 90rem)', false);
   // A run only the workflow engine holds opens on the engine's page, for a caller who may read it.
   const engineReadable = $derived(getPrincipalStore().hasScope('workflows:read'));
 
@@ -384,10 +393,7 @@
       key: 'attention',
       label: RUN_ATTENTION_COPY.filter,
       tone: 'warning',
-      // In the Filter menu, never in the row (as the retrying filter): a tablet row holds the
-      // segments and the applied chips, and the row's folding (row 52x) stays what it was. While
-      // it is on, the row shows it as a removable chip.
-      menuOnly: true,
+      menuOnly: !wideDesktop.current,
       ...(loading ? {} : { count: attentionCount }),
     },
     {
@@ -414,16 +420,17 @@
       multiple: false,
       options: agentNames.map((name) => ({ value: name, label: filterLabelOf(agentLabel(name)) })),
     },
-    // The two failure filters live in the Filter menu, never in the row: a row that holds the
-    // segments and the three chips has no room for them (COR-2535), and the row's folding, which the
-    // other filters' rows depend on, stays what it was. While one is on, the row shows it as a
-    // chip, "Failed at step: charge-card", which removes it.
-    { type: 'toggle', key: 'retrying', label: TASK_COPY.retryingLabel, menuOnly: true },
+    {
+      type: 'toggle',
+      key: 'retrying',
+      label: TASK_COPY.retryingLabel,
+      menuOnly: !wideDesktop.current,
+    },
     {
       type: 'custom',
       key: 'failedStep',
       label: TASK_COPY.failedStepLabel,
-      menuOnly: true,
+      menuOnly: !wideDesktop.current,
       control: failedStepControl,
     },
   ]);
@@ -556,6 +563,8 @@
 
 {#snippet bar()}
   <FilterBar
+    class={wideDesktop.current ? 'ib-runs__filters-wide' : undefined}
+    layout={wideDesktop.current ? 'wide' : 'auto'}
     aria-label={TASK_COPY.filtersLabel}
     {segments}
     segmentValue={filter.status ?? 'all'}
@@ -576,8 +585,19 @@
 {/snippet}
 
 <section class="ib-runs ib-records" aria-label={TASK_COPY.listHeading} data-page="runs">
-  <!-- While the server gives no answer the shell draws its banner above the page; this region is
-       how the header's "+" and the first-use state's Start run join the controls it holds. -->
+  {#if connection.unreachable && !connection.shownInPlace && !restartActivity.active}
+    <Banner
+      preset={connectionBannerPreset(connection)}
+      retryLabel={CONNECTION_RETRY_LABEL}
+      dataUpdatedAt={connection.lastHealthyAt}
+      retryInSeconds={connection.retryInSeconds}
+      attempt={connection.browserOffline || connection.attempt === 0
+        ? undefined
+        : connection.attempt}
+      maxAttempts={CONNECTION_MAX_ATTEMPTS}
+      onRetry={() => void connection.retryNow()}
+    />
+  {/if}
   <StaleRegion stale={connection.unreachable} reason={CONNECTION_COPY.changesOff}>
     <!-- Starting a run needs no list, so the "+" stays live while the list loads (row 14m). Under a
          full error state it is drawn muted (inert, with its reason as its description), so Try again
@@ -694,3 +714,16 @@
     {/if}
   </StaleRegion>
 </section>
+
+<style>
+  /* The wide viewport still has a capped list column. Give status its own line and let the
+     facets wrap within the column as selected labels grow. */
+  .ib-runs :global(.ib-runs__filters-wide .cinder-filter-bar__row) {
+    flex-wrap: wrap;
+  }
+
+  .ib-runs :global(.ib-runs__filters-wide .cinder-segmented-control-container) {
+    flex-basis: 100%;
+    margin-inline: 0;
+  }
+</style>
