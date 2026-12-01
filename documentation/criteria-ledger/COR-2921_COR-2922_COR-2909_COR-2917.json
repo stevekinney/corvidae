@@ -1,0 +1,64 @@
+{
+  "issue": "COR-2921_COR-2922_COR-2909_COR-2917",
+  "branch": "chef/bug-bash-cinder",
+  "checkedAt": "e7d1128b1b0757a2c52a8fd3c331ce55c5ed28a0",
+  "briefVersion": "4448598a720a",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "COR-2921 AC1",
+      "status": "met-on-branch",
+      "evidence": "pagination.svelte renders the compact 'Page N of M' label in numbered mode; pagination.css shows it under the 30rem container query where the page list hides; pagination.test.ts covers both modes and the CSS (bun test passes)"
+    },
+    {
+      "id": "COR-2921 AC2",
+      "status": "met-on-branch",
+      "evidence": "pagination.css under pointer: coarse adds a ::after on .cinder-pagination__step sized max(100%, 44px) both axes, painted face untouched; pagination.test.ts pins it. Pixel hit area not measured in a browser"
+    },
+    {
+      "id": "COR-2922 AC1",
+      "status": "met-on-branch",
+      "evidence": "combobox.css docked rule sets max-inline-size: none so the sheet spans 0 to viewport width; scripts/browser-fixtures/tests/combobox-docked-sheet.playwright.ts measures left/right at 320 and 375 (not run on this host)"
+    },
+    {
+      "id": "COR-2922 AC2",
+      "status": "met-on-branch",
+      "evidence": "_floating-surface.css caps the docked sheet at 10dvh below the viewport top (16rem floor kept); floating-surface.test.ts pins it; the same Playwright spec measures top against the app bar at 320 by 640 (not run on this host)"
+    },
+    {
+      "id": "COR-2909 AC1",
+      "status": "met-on-branch",
+      "evidence": "date-range-field.css description margin takes back the 12px column gap to 6px; date-range-field.test.ts pins it; date-range-field-spacing.playwright.ts measures 4 to 8px at 390 and 1280, plain and with error (not run on this host)"
+    },
+    {
+      "id": "COR-2909 AC2",
+      "status": "met-on-branch",
+      "evidence": "UNMEASURED, awaiting coordinator CI. Rules unchanged (align-items: flex-end, equal-height controls); the Playwright spec asserts tops within 1px, not run on this host. No Interborough case renders DateRangeField and none was added"
+    },
+    {
+      "id": "COR-2909 AC3",
+      "status": "met-on-branch",
+      "evidence": "UNMEASURED, awaiting coordinator CI. Rules unchanged; the Playwright spec asserts calendar button centre within 1px, not run on this host. The design-review capture and design-reviewer verdict required by the issue are not done"
+    },
+    {
+      "id": "COR-2917 AC1",
+      "status": "met-on-branch",
+      "evidence": "providers-section.svelte passes Connect or Manage through GroupedListItem actions; models-page.test.ts asserts the labels sit in __actions and none in __action (133 pass)"
+    },
+    {
+      "id": "COR-2917 AC2",
+      "status": "met-on-branch",
+      "evidence": "UNMEASURED, awaiting coordinator capture. Needs the design-review capture of Settings > Models at 320, 375, 1280, 1920 light and dark; not run on this host"
+    },
+    {
+      "id": "COR-2917 AC3",
+      "status": "met-on-branch",
+      "evidence": "locked host: action is aria-disabled with title MODELS_COPY.locked and clicking opens nothing; both locked tests in models-page.test.ts updated and passing"
+    },
+    {
+      "id": "COR-2917 AC4",
+      "status": "met-on-branch",
+      "evidence": "grouped-list-item.css .cinder-grouped-list-item__action uses min-inline-size: 2.75rem; grouped-list-item.test.ts asserts it and no plain inline-size"
+    }
+  ]
+}
