@@ -193,6 +193,8 @@ test.describe('the memory page /agents/:agent/memory', () => {
       release();
       await page.clock.resume().catch(() => undefined);
     }
+  });
+
   test('keeps a disabled plugin memory readable while holding every write (COR-2023 46h 46i)', async ({
     page,
   }) => {
