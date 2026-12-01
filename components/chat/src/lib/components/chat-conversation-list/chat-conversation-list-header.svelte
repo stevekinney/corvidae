@@ -1,7 +1,3 @@
-<script lang="ts" module>
-  export type { ChatConversationListHeaderProps } from './chat-conversation-list-header.types.ts';
-</script>
-
 <script lang="ts">
   /**
    * The header of the conversation list a host draws beside an open conversation (COR-2726): the

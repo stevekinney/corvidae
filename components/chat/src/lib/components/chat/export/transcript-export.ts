@@ -41,14 +41,15 @@ export const DEFAULT_TRANSCRIPT_EXPORT_LABELS: TranscriptExportLabels = {
 
 /** The sections of the export: what each message the person sent or the agent replied with said. */
 function sectionsOf(conversation: ConversationHistory, labels: TranscriptExportLabels): string[] {
-  const speakers: Readonly<Record<string, string | undefined>> = Object.assign(
-    Object.create(null) as Record<string, string | undefined>,
-    { user: labels.user, assistant: labels.assistant },
-  );
   return conversation.ids.flatMap((id) => {
     const message = conversation.messages[id];
     if (message === undefined || message.hidden) return [];
-    const speaker = speakers[message.role];
+    const speaker =
+      message.role === 'user'
+        ? labels.user
+        : message.role === 'assistant'
+          ? labels.assistant
+          : undefined;
     if (speaker === undefined) return [];
     const text = getMessageText(message).trim();
     return text === '' ? [] : [`## ${speaker}\n\n${text}`];

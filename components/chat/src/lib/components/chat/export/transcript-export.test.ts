@@ -1,4 +1,5 @@
 /// <reference lib="dom" />
+import { stubPrototypeMethod } from '@lostgradient/testing';
 import { describe, expect, test } from 'bun:test';
 
 import { appendMessages, createConversationHistory } from '../builders.ts';
@@ -153,30 +154,22 @@ describe('transcriptFilename', () => {
 
 describe('downloadTranscript', () => {
   test('saves the document under its file name as Markdown', async () => {
-    const saved: { href: string; download: string; type: string; text: string }[] = [];
+    const downloads: string[] = [];
+    const blobs: Blob[] = [];
     const originalCreate = URL.createObjectURL;
     const originalRevoke = URL.revokeObjectURL;
-    const originalCreateElement = document.createElement.bind(document);
-    let blob: Blob | undefined;
-    URL.createObjectURL = (value: Blob | MediaSource) => {
-      blob = value as Blob;
+    URL.createObjectURL = (value) => {
+      blobs.push(value instanceof Blob ? value : new Blob());
       return 'blob:transcript';
     };
     URL.revokeObjectURL = () => {};
-    document.createElement = ((tag: string) => {
-      const element = originalCreateElement(tag);
-      if (tag === 'a') {
-        (element as HTMLAnchorElement).click = () => {
-          saved.push({
-            href: (element as HTMLAnchorElement).href,
-            download: (element as HTMLAnchorElement).download,
-            type: blob?.type ?? '',
-            text: '',
-          });
-        };
-      }
-      return element;
-    }) as typeof document.createElement;
+    const restoreClick = stubPrototypeMethod(
+      HTMLAnchorElement.prototype,
+      'click',
+      function click(this: HTMLAnchorElement) {
+        downloads.push(this.download);
+      },
+    );
 
     try {
       downloadTranscript({
@@ -185,16 +178,16 @@ describe('downloadTranscript', () => {
         conversation,
         now: new Date('2026-10-31T12:00:00.000Z'),
       });
-      expect(saved).toHaveLength(1);
-      expect(saved[0]?.download).toBe('Arithmetic-2026-10-31.md');
-      expect(saved[0]?.type).toBe('text/markdown');
-      expect(await blob?.text()).toBe(
+      expect(downloads).toEqual(['Arithmetic-2026-10-31.md']);
+      expect(blobs).toHaveLength(1);
+      expect(blobs[0]?.type).toBe('text/markdown');
+      expect(await blobs[0]?.text()).toBe(
         transcriptMarkdown({ title: 'Arithmetic', agent: 'assistant', conversation }),
       );
     } finally {
       URL.createObjectURL = originalCreate;
       URL.revokeObjectURL = originalRevoke;
-      document.createElement = originalCreateElement;
+      restoreClick();
     }
   });
 });

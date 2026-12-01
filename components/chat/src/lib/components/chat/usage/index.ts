@@ -7,27 +7,16 @@
 import './chat-usage.css';
 
 export { default as ChatBranchAction } from './chat-branch-action.svelte';
-export type { ChatBranchActionProps } from './chat-branch-action.svelte';
+export type { ChatBranchActionProps } from './chat-branch-action.types.ts';
+export { default as ChatContextMeter } from './chat-context-meter.svelte';
+export { default as ChatReplyDetails } from './chat-reply-details.svelte';
 export {
-  default as ChatContextMeter,
   DEFAULT_CONTEXT_METER_LABELS,
-} from './chat-context-meter.svelte';
-export type {
-  ChatContextCategory,
-  ChatContextMeterLabels,
-  ChatContextMeterProps,
-  ChatContextReport,
-} from './chat-context-meter.svelte';
-export {
-  default as ChatReplyDetails,
-  DEFAULT_REPLY_DETAILS_LABELS,
-  isEmptyReplyDetails,
-} from './chat-reply-details.svelte';
-export type {
-  ChatReplyDetailsContent,
-  ChatReplyDetailsLabels,
-  ChatReplyDetailsProps,
-} from './chat-reply-details.svelte';
+  type ChatContextCategory,
+  type ChatContextMeterLabels,
+  type ChatContextMeterProps,
+  type ChatContextReport,
+} from './context-meter.types.ts';
 export {
   WINDOW_DANGER_FRACTION,
   WINDOW_WARNING_FRACTION,
@@ -36,3 +25,10 @@ export {
   windowUse,
 } from './context-window.ts';
 export type { ChatWindowTone, ChatWindowUse } from './context-window.ts';
+export {
+  DEFAULT_REPLY_DETAILS_LABELS,
+  isEmptyReplyDetails,
+  type ChatReplyDetailsContent,
+  type ChatReplyDetailsLabels,
+  type ChatReplyDetailsProps,
+} from './reply-details.types.ts';

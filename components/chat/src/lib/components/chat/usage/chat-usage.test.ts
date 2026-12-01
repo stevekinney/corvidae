@@ -9,6 +9,9 @@ import { afterEach, describe, expect, test } from 'bun:test';
 
 import { setupHappyDom } from '@lostgradient/testing';
 import { waitUntil } from '@lostgradient/testing/wait-until';
+import { DEFAULT_CONTEXT_METER_LABELS, type ChatContextReport } from './context-meter.types.ts';
+import { formatCompactTokens, formatTokens, windowUse } from './context-window.ts';
+import type { ChatReplyDetailsContent } from './reply-details.types.ts';
 
 setupHappyDom();
 
@@ -16,11 +19,6 @@ const { render, cleanup, fireEvent } = await import('@testing-library/svelte');
 const { default: ChatContextMeter } = await import('./chat-context-meter.svelte');
 const { default: ChatReplyDetails } = await import('./chat-reply-details.svelte');
 const { default: ChatBranchAction } = await import('./chat-branch-action.svelte');
-const { DEFAULT_CONTEXT_METER_LABELS } = await import('./chat-context-meter.svelte');
-const { formatCompactTokens, formatTokens, windowUse } = await import('./context-window.ts');
-
-import type { ChatContextReport } from './chat-context-meter.svelte';
-import type { ChatReplyDetailsContent } from './chat-reply-details.svelte';
 
 afterEach(() => {
   cleanup();
@@ -146,9 +144,8 @@ describe('ChatContextMeter', () => {
 
     await fireEvent.click(meterButton(container));
 
-    expect((await findByTestId('context-window')).textContent).toContain(
-      DEFAULT_CONTEXT_METER_LABELS.notReported,
-    );
+    const panel = await findByTestId('context-window');
+    expect(panel.textContent).toContain(DEFAULT_CONTEXT_METER_LABELS.notReported);
   });
 
   test('translates every word through the labels', () => {

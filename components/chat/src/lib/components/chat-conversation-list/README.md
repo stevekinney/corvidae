@@ -39,6 +39,25 @@ Each `ConversationSummary` can carry an optional `agent` (`{ id, name }`), shown
 
 Passing `onLoadMore` while `hasMore` is `true` renders Cinder's `LoadMore` after the last row, with the list itself as its scroll container, so the next page loads when the user scrolls to the end of the list. The button stays available as a fallback, and `buttonLabel` and `onError` are passed through. The list does not fetch or page anything: the host supplies the rows, flips `hasMore` and `loading`, and handles the callback. Give the list a bounded height (for example with `class` or a flex or grid parent) so it scrolls inside that region; the list only becomes a scroll container while the load-more control is showing.
 
+## Stacked presentation and its header
+
+`presentation="stacked"` is the list a host draws beside an open conversation, in a list-detail layout the host owns. Each row is a link (`ConversationSummary.href`), so it opens in another tab, with its status word (`statusWord`, a Cinder status word such as `Waiting on you`) leading line two, the time it last changed (`formatTime`) at the end of line one, and the latest message or the question it waits on (`lastMessageText`) as line two. Rows sit under the host's bands (`groupBy`, which says which row is first so it can carry a time zone) in the order the host gives them (`order="given"`). A plain click calls `onSelectConversation` without following the link; a modified click is the browser's.
+
+The list owns its loading (`status="loading"`, skeleton rows after 300 milliseconds) and failing (`status="failed"` with `failure`) states, draws the host's own `empty` state when no conversation is listed, pages with `onLoadMore`, and can end in one `entry` that leads somewhere else, such as the archived conversations. The host owns scrolling.
+
+`ChatConversationListHeader` is its header: the title with the host's `actions` at the inline end, a search field (`bind:search`), and status `segments` with their counts, with `before` above the title for the way back out of a view.
+
+```svelte
+<script lang="ts">
+  import { ChatConversationList, ChatConversationListHeader } from '@lostgradient/chat';
+
+  let search = $state('');
+</script>
+
+<ChatConversationListHeader title="Chats" headingLevel={1} bind:search />
+<ChatConversationList presentation="stacked" order="given" {conversations} />
+```
+
 ## Props
 
 <!-- generated:props:start -->
