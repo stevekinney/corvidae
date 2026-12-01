@@ -70,6 +70,26 @@ export function agentIdRenameCompletionKey(from: string, to: string): string {
   return `${AGENT_ID_RENAME_COMPLETION_KEY_PREFIX}${encodeURIComponent(from)}:${encodeURIComponent(to)}`;
 }
 
+/** Reads the fenced source-retirement marker when a source implementation leaves one behind. */
+export function agentIdRenameRetirementIntent(
+  text: string,
+): Pick<AgentIdRenameRecord, 'from' | 'to' | 'sourceHash'> | undefined {
+  const marker = text.match(/<!-- bureau-agent-id-rename-retired:(\{.*\}) -->/u);
+  if (marker?.[1] === undefined) return undefined;
+  try {
+    const parsed = z
+      .object({
+        from: z.string().min(1),
+        to: z.string().min(1),
+        sourceHash: z.string().regex(/^[0-9a-f]{64}$/u),
+      })
+      .safeParse(JSON.parse(marker[1]));
+    return parsed.success ? parsed.data : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 function agentIdRenameScheduleWriteKey(id: string): string {
   return `${AGENT_ID_RENAME_SCHEDULE_WRITE_KEY_PREFIX}${encodeURIComponent(id)}`;
 }
@@ -90,7 +110,9 @@ function parse(text: string | null): AgentIdRenameRecord | undefined {
   if (text === null) return undefined;
   try {
     const parsed = recordSchema.safeParse(JSON.parse(text));
-    return parsed.success ? parsed.data : undefined;
+    if (!parsed.success) return undefined;
+    const { target, ...record } = parsed.data;
+    return { ...record, ...(target === undefined ? {} : { target }) };
   } catch {
     return undefined;
   }
@@ -145,7 +167,13 @@ export function createAgentIdRenameStore(store: ConditionalTextValueStore): Agen
   return {
     get: entries,
     async reserve(input) {
-      const record: AgentIdRenameRecord = { ...input, phase: 'prepared' };
+      const record: AgentIdRenameRecord = {
+        from: input.from,
+        to: input.to,
+        sourceHash: input.sourceHash,
+        ...(input.target === undefined ? {} : { target: input.target }),
+        phase: 'prepared',
+      };
       if (record.from === record.to)
         throw new Error('An agent identifier change needs two identifiers.');
       const fromKey = agentIdRenameKey(record.from);
