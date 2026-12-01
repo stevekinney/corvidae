@@ -117,8 +117,14 @@ export const AGENT_EDITOR_COPY = {
       name === '' ? 'Change saved agent ID' : `Change ID for ${name}`,
     changeIdAction: 'Change ID',
     newIdLabel: 'New ID',
-    changeIdDescription:
-      'This stages the saved identifier until Save. Nothing is changed until the normal Save succeeds.',
+    changeIdDescription: 'This stages the saved identifier until Save.',
+    renameImpact: {
+      loading: 'Checking what Save will update.',
+      unavailable: 'The rename impact could not be checked. Close this dialog and try again.',
+      noRewrites: 'Save will update no schedules, workflows, or hooks.',
+      rewrites: (references: string): string => `Save will automatically update ${references}.`,
+      blocked: 'Save cannot apply this ID change:',
+    },
     /** The sticky bar's status for the version the agent is at (row 41y). */
     saved: (revision: number): string => `Saved, Version ${String(revision)}`,
     /** The sticky bar says that the staged identifier still needs the ordinary Save. */
