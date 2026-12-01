@@ -2,6 +2,7 @@
   "name": "@lostgradient/velveteen",
   "version": "0.0.0",
   "private": true,
+  "registrySmokeRuntime": "bun",
   "type": "module",
   "exports": {
     "./compiler": "./src/compiler/index.ts",

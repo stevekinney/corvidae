@@ -25,6 +25,7 @@ const verify = workflow.jobs.verify.steps.find((step) =>
 const smoke = new RegExp(
   `"\\$NPM_NAME" == '${packageName.replace('/', '\\/')}' \\]\\]; then\\n([\\s\\S]*?)(?=\\n\\s*(?:elif|else)\\b)`,
 ).exec(verify?.run ?? '')?.[1];
+const smokeEval = /smoke_eval\(\) \{[\s\S]*?\n\}\n/u.exec(verify?.run ?? '')?.[0];
 
 function consumer(entry: string): string {
   const parent = join(repositoryRoot, 'tmp');
@@ -43,12 +44,15 @@ function consumer(entry: string): string {
 }
 
 async function runSmoke(root: string): Promise<number> {
-  const child = spawnWithHangGuard(['bash', '-c', smoke ?? 'exit 99'], {
-    cwd: root,
-    stdout: 'pipe',
-    stderr: 'pipe',
-    env: { ...process.env, NPM_NAME: packageName },
-  });
+  const child = spawnWithHangGuard(
+    ['bash', '-c', `smoke_runtime=bun\n${smokeEval ?? ''}\n${smoke ?? 'exit 99'}`],
+    {
+      cwd: root,
+      stdout: 'pipe',
+      stderr: 'pipe',
+      env: { ...process.env, NPM_NAME: packageName },
+    },
+  );
   const [, , exitCode] = await Promise.all([
     new Response(child.stdout).text(),
     new Response(child.stderr).text(),

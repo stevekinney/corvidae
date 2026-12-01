@@ -153,22 +153,8 @@ test('releases Velveteen and the API Keys and Connected apps packages', () => {
   }
 });
 
-test('installs Bun for every package whose registry smoke runs under Bun', () => {
-  const verify = jobs.verify.steps.find((step) => step.run?.includes('npm audit signatures'))?.run;
+test('installs Bun unconditionally, since a package declares its own smoke runtime', () => {
   const setupBun = jobs.verify.steps.find((step) => step.uses?.startsWith('oven-sh/setup-bun@'));
-  expect(verify).toBeDefined();
-  // Each smoke branch opens with the package it checks and runs until the next branch.
-  const branches = [
-    ...(verify ?? '').matchAll(
-      /"\$NPM_NAME" == '@lostgradient\/([a-z-]+)' \]\]; then\n([\s\S]*?)(?=\n\s*(?:elif|else)\b)/g,
-    ),
-  ];
-  const runUnderBun = branches
-    .filter(([, , body]) => /^\s*bun\b/m.test(body ?? ''))
-    .map(([, name]) => name);
-  const installed = [...(setupBun?.if ?? '').matchAll(/inputs\.package == '([a-z-]+)'/g)].map(
-    ([, name]) => name,
-  );
-  expect(runUnderBun.length).toBeGreaterThan(0);
-  expect(installed).toEqual(expect.arrayContaining(runUnderBun));
+  expect(setupBun).toBeDefined();
+  expect(setupBun?.if).toBeUndefined();
 });
