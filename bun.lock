@@ -1512,10 +1512,7 @@
         "@lostgradient/typescript": "workspace:*",
         "@types/bun": "catalog:",
         "@types/node": "catalog:",
-        "@types/pngjs": "catalog:",
         "oxlint": "catalog:",
-        "pixelmatch": "catalog:",
-        "pngjs": "catalog:",
       },
     },
     "testing/workerd": {

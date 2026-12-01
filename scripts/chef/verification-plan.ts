@@ -1,10 +1,25 @@
 import { createHash } from 'node:crypto';
+import ts from 'typescript';
 import {
   dependencyClosure,
   reachesPlaygroundDeployment,
   readWorkspaces,
 } from '../../applications/playground/scripts/ignore-build.ts';
 import { computedPathSpecs, computedPathTests } from '../computed-path-tests.ts';
+
+const INTERFACE_PATH =
+  /^(?:applications\/interborough\/src\/(?:app|routes|views|styles)\/|components\/[^/]+\/src\/)/;
+const NOT_INTERFACE = /\.(?:test|test-support|spec|playwright|bench)\.[cm]?[jt]sx?$|\.md$/;
+
+/** Whether the path owns user interface behavior that requires review. */
+export function isInterfacePath(path: string): boolean {
+  return INTERFACE_PATH.test(path) && !NOT_INTERFACE.test(path);
+}
+
+/** The interface paths of a change: what needs a design verdict. */
+export function interfacePaths(changed: readonly string[]): string[] {
+  return changed.filter(isInterfacePath);
+}
 
 export const assignmentVersion = 1 as const;
 
@@ -300,6 +315,8 @@ export interface EvidenceContext {
   paths: ReadonlySet<string>;
   /** The text of a repository file, or undefined when it cannot be read. */
   read: (path: string) => string | undefined;
+  /** The same path as it existed at the comparison base, if available. */
+  readPrevious?: (path: string) => string | undefined;
   /** The unit-test selection for the changed paths, with consumers included. */
   selectUnitTests: (changed: readonly string[]) => readonly UnitSelection[];
 }
@@ -327,8 +344,23 @@ export interface EvidencePlan {
   fixture_specs: string[];
   /** Interborough end-to-end specs as `tests/e2e/<name>.spec.ts`. */
   e2e_specs: string[];
+  /** Visual comparisons, with the route or shared interface that selected each capture. */
+  visual_comparisons: VisualComparison[];
   requires_full_run: boolean;
   full_run_rules: FullRunRule[];
+}
+
+export interface VisualComparison {
+  /** An Interborough e2e spec as `tests/e2e/<name>.spec.ts`. */
+  specification: string;
+  /** Why this capture is required; unlike e2e_specs, this is deliberately visual-only. */
+  reason: 'changed-capture' | 'route-consumer' | 'shared-interface';
+}
+
+export interface VisualEvidencePlan {
+  comparisons: VisualComparison[];
+  /** Interface paths requiring a reviewer to confirm the capture witnesses cover the change. */
+  review_paths: string[];
 }
 
 const COMPONENT_DIRECTORIES = [
@@ -502,6 +534,41 @@ function routeEntries(source: string): RouteEntry[] {
   return entries;
 }
 
+function namedRouteLoaderPaths(source: string): Set<string> {
+  const parsed = ts.createSourceFile(ROUTES_FILE, source, ts.ScriptTarget.Latest, true);
+  const loaders = new Map<string, string>();
+  for (const statement of parsed.statements) {
+    if (!ts.isVariableStatement(statement)) continue;
+    for (const declaration of statement.declarationList.declarations) {
+      if (
+        !ts.isIdentifier(declaration.name) ||
+        declaration.initializer === undefined ||
+        !ts.isArrowFunction(declaration.initializer)
+      )
+        continue;
+      const body = declaration.initializer.body;
+      if (!ts.isCallExpression(body) || body.expression.kind !== ts.SyntaxKind.ImportKeyword)
+        continue;
+      const [specifier] = body.arguments;
+      if (specifier === undefined || !ts.isStringLiteral(specifier)) continue;
+      const path = relativeImportPath(ROUTES_FILE, specifier.text);
+      if (path !== undefined) loaders.set(declaration.name.text, path);
+    }
+  }
+  const paths = new Set<string>();
+  const visit = (node: ts.Node): void => {
+    if (ts.isPropertyAssignment(node) && ts.isIdentifier(node.name) && node.name.text === 'load') {
+      if (ts.isIdentifier(node.initializer)) {
+        const path = loaders.get(node.initializer.text);
+        if (path !== undefined) paths.add(path);
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  ts.forEachChild(parsed, visit);
+  return paths;
+}
+
 /** A pattern's literal prefix: `/chats/:chat` is `/chats/`. */
 function staticPrefix(pattern: string): string {
   const colon = pattern.indexOf(':');
@@ -590,6 +657,237 @@ function e2eSpecsFor(changed: readonly string[], context: EvidenceContext): stri
   return [...selected].toSorted();
 }
 
+function capturedRoutes(source: string): string[] {
+  return [...source.matchAll(/route:\s*'(\/[^']*)'/g)].map((match) => match[1] ?? '');
+}
+
+function navigatedRoutes(source: string): string[] {
+  return [...source.matchAll(/(?:goto|visit)\(\s*'(\/[^']*)'/g)].map((match) => match[1] ?? '');
+}
+
+function routeMatches(pattern: string, route: string): boolean {
+  const pieces = pattern.split('/').filter(Boolean);
+  const expression = pieces
+    .map((piece) => {
+      const parameter = /^:([\w-]+)(\?)?$/.exec(piece);
+      if (parameter === null) return `/${escapedText(piece)}`;
+      return parameter[2] === '?' ? '(?:/[^/?]+)?' : '/[^/?]+';
+    })
+    .join('');
+  return new RegExp(`^${expression === '' ? '/' : expression}$`).test(route);
+}
+
+function visualCaptureSpecs(context: EvidenceContext): string[] {
+  return [...context.paths]
+    .filter((path) => path.startsWith(E2E_DIRECTORY) && path.endsWith('.spec.ts'))
+    .filter((path) => /\bcaptureForDesignReview(?:WithPhone)?\s*\(/.test(context.read(path) ?? ''))
+    .toSorted();
+}
+
+/** Only a pure, additive top-level string can be narrowed through its named consumers. */
+function addedCopyString(
+  before: string | undefined,
+  after: string | undefined,
+): { binding: string; property: string } | undefined {
+  if (before === undefined || after === undefined) return undefined;
+  const source = ts.createSourceFile('copy.ts', after, ts.ScriptTarget.Latest, true);
+  for (const statement of source.statements) {
+    if (!ts.isVariableStatement(statement)) continue;
+    for (const declaration of statement.declarationList.declarations) {
+      if (!ts.isIdentifier(declaration.name) || declaration.initializer === undefined) continue;
+      const initializer = ts.isAsExpression(declaration.initializer)
+        ? declaration.initializer.expression
+        : declaration.initializer;
+      if (!ts.isObjectLiteralExpression(initializer)) continue;
+      for (const property of initializer.properties) {
+        if (
+          !ts.isPropertyAssignment(property) ||
+          !ts.isIdentifier(property.name) ||
+          !ts.isStringLiteral(property.initializer) ||
+          after[property.end] !== ','
+        )
+          continue;
+        if (after.slice(0, property.getFullStart()) + after.slice(property.end + 1) === before)
+          return { binding: declaration.name.text, property: property.name.text };
+      }
+    }
+  }
+  return undefined;
+}
+
+function relativeImportPath(sourcePath: string, specifier: string): string | undefined {
+  if (!specifier.startsWith('.')) return undefined;
+  const pieces = [...sourcePath.split('/').slice(0, -1), ...specifier.split('/')];
+  const resolved: string[] = [];
+  for (const piece of pieces) {
+    if (piece === '' || piece === '.') continue;
+    if (piece === '..') resolved.pop();
+    else resolved.push(piece);
+  }
+  return resolved.join('/');
+}
+
+interface CopyImport {
+  binding: string;
+  start: number;
+  end: number;
+}
+
+function copyImportBinding(
+  source: string,
+  sourcePath: string,
+  copy: string,
+): CopyImport | null | undefined {
+  const target = `applications/interborough/src/app/copy/${copy}.ts`;
+  const parsed = ts.createSourceFile(sourcePath, source, ts.ScriptTarget.Latest, true);
+  for (const statement of parsed.statements) {
+    if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier))
+      continue;
+    if (relativeImportPath(sourcePath, statement.moduleSpecifier.text) !== target) continue;
+    const bindings = statement.importClause?.namedBindings;
+    if (!bindings || !ts.isNamedImports(bindings) || bindings.elements.length !== 1) return null;
+    const [binding] = bindings.elements;
+    if (binding === undefined || binding.propertyName !== undefined) return null;
+    return { binding: binding.name.text, start: statement.getFullStart(), end: statement.end };
+  }
+  return undefined;
+}
+
+function usesAddedCopyString(
+  source: string,
+  sourcePath: string,
+  copy: string,
+  added: ReturnType<typeof addedCopyString>,
+): boolean {
+  const binding = copyImportBinding(source, sourcePath, copy);
+  if (binding === undefined) return false;
+  if (added === undefined) return true;
+  // An alias, namespace import, destructure, computed access, or use of the whole object remains
+  // shared. Only statically named reads of other properties rule this consumer out.
+  if (binding === null) return true;
+  if (binding.binding !== added.binding) return true;
+  const uses = source.slice(0, binding.start) + source.slice(binding.end);
+  const references = new RegExp(`\\b${escapedText(binding.binding)}\\b(?:\\.([\\w$]+))?`, 'g');
+  return [...uses.matchAll(references)].some(
+    (match) => match[1] === undefined || match[1] === added.property,
+  );
+}
+
+/**
+ * The visual subset of a behavioral plan. Behavioral tests deliberately over-approximate a route's
+ * users (navigation, recovery and shell assertions); a before-and-after comparison instead follows
+ * a changed capture, the route it captures, or an actually shared UI surface. Unknown consumers are
+ * retained as an independent-review obligation rather than guessed into a broad visual sweep.
+ */
+export function computeVisualEvidencePlan(
+  changed: readonly string[],
+  context: EvidenceContext,
+): VisualEvidencePlan {
+  const captureSpecs = visualCaptureSpecs(context);
+  const specification = (path: string) => path.slice('applications/interborough/'.length);
+  const selected = new Map<string, VisualComparison['reason']>();
+  const reviewPaths = new Set(
+    changed.filter((path) => path.startsWith('components/') && isInterfacePath(path)),
+  );
+  const interboroughPaths = changed.filter((path) => path.startsWith('applications/interborough/'));
+  const whole = wholeSuiteMatches(interboroughPaths).some(({ rule }) =>
+    rule.includes('Interborough'),
+  );
+  const routesSource = context.read(ROUTES_FILE) ?? '';
+  const entries = routeEntries(routesSource);
+  const namedLoaders = namedRouteLoaderPaths(routesSource);
+  const copyDirectories = new Map<string, string>();
+  const sharedShell = changed.some((path) => {
+    if (path === 'applications/interborough/src/styles/app.css') return true;
+    if (!path.startsWith('applications/interborough/src/app/') || TEST_FILE.test(path))
+      return false;
+    const copy = /^applications\/interborough\/src\/app\/copy\/([\w-]+)\.ts$/.exec(path)?.[1];
+    if (copy === undefined) return true;
+
+    const added = addedCopyString(context.readPrevious?.(path), context.read(path));
+    const consumers = new Set<string>();
+    for (const source of context.paths) {
+      if (
+        source === path ||
+        !source.startsWith('applications/interborough/src/') ||
+        !/\.(?:svelte|ts)$/.test(source) ||
+        TEST_FILE.test(source) ||
+        !usesAddedCopyString(context.read(source) ?? '', source, copy, added)
+      )
+        continue;
+      if (!source.startsWith(INTERBOROUGH_ROUTES)) return true;
+      consumers.add(source.slice(INTERBOROUGH_ROUTES.length).split('/')[0] ?? '');
+      if (consumers.size > 1) return true;
+    }
+    const directory = [...consumers][0] ?? copy;
+    if (!entries.some((entry) => entry.directory === directory)) return true;
+    copyDirectories.set(path, directory);
+    return false;
+  });
+  if (whole || sharedShell) {
+    for (const path of captureSpecs) selected.set(specification(path), 'shared-interface');
+    return {
+      comparisons: [...selected].map(([path, reason]) => ({ specification: path, reason })),
+      review_paths: [...reviewPaths].toSorted(),
+    };
+  }
+
+  const changedCaptures = changed.filter((path) => captureSpecs.includes(path));
+  for (const path of changedCaptures) selected.set(specification(path), 'changed-capture');
+  const ownedRoutes = changedCaptures.flatMap((path) => capturedRoutes(context.read(path) ?? ''));
+  const requiredPatterns = new Map<string, Set<string>>();
+  for (const path of changed) {
+    if (!path.startsWith('applications/interborough/src/') || TEST_FILE.test(path)) continue;
+    if (namedLoaders.has(path)) reviewPaths.add(path);
+    const directory = path.startsWith(INTERBOROUGH_ROUTES)
+      ? path.slice(INTERBOROUGH_ROUTES.length).split('/')[0]
+      : (copyDirectories.get(path) ??
+        /^applications\/interborough\/src\/styles\/([\w-]+)\.css$/.exec(path)?.[1]);
+    const patterns = entries
+      .filter((entry) => entry.directory === directory)
+      .map((entry) => entry.pattern);
+    if (patterns.length === 0) reviewPaths.add(path);
+    for (const pattern of patterns) {
+      // An owner capture narrows only the route it actually renders, and a reviewer must still
+      // confirm that the changed behavior is visible there. Other routes retain their consumers.
+      if (ownedRoutes.some((route) => routeMatches(pattern, route))) {
+        reviewPaths.add(path);
+        continue;
+      }
+      const files = requiredPatterns.get(pattern) ?? new Set<string>();
+      files.add(path);
+      requiredPatterns.set(pattern, files);
+    }
+  }
+
+  const fallbackToNavigation = captureSpecs.length === 0;
+  const routeSources = fallbackToNavigation
+    ? [...context.paths].filter(
+        (path) => path.startsWith(E2E_DIRECTORY) && path.endsWith('.spec.ts'),
+      )
+    : captureSpecs;
+  const matchedPatterns = new Set<string>();
+  for (const path of routeSources) {
+    const source = context.read(path) ?? '';
+    const routes = fallbackToNavigation ? navigatedRoutes(source) : capturedRoutes(source);
+    for (const pattern of requiredPatterns.keys()) {
+      if (!routes.some((route) => routeMatches(pattern, route))) continue;
+      matchedPatterns.add(pattern);
+      selected.set(specification(path), selected.get(specification(path)) ?? 'route-consumer');
+    }
+  }
+  for (const [pattern, files] of requiredPatterns) {
+    if (matchedPatterns.has(pattern)) continue;
+    for (const path of files) reviewPaths.add(path);
+  }
+  return {
+    comparisons: [...selected]
+      .map(([path, reason]) => ({ specification: path, reason }))
+      .toSorted((left, right) => left.specification.localeCompare(right.specification)),
+    review_paths: [...reviewPaths].toSorted(),
+  };
+}
+
 function unitTestsFor(changed: readonly string[], context: EvidenceContext): PlannedUnitTests[] {
   const byWorkspace = new Map<string, { paths: Set<string>; full: boolean }>();
   const lane = (directory: string) => {
@@ -654,6 +952,7 @@ export function computeEvidencePlan(
       : [...names].filter((slug) => context.knownSlugs.has(slug)).toSorted(),
     fixture_specs: [...fixtureSpecs].toSorted(),
     e2e_specs: e2eSpecsFor(changed, context),
+    visual_comparisons: computeVisualEvidencePlan(changed, context).comparisons,
     requires_full_run: matches.length > 0,
     full_run_rules: matches,
   };

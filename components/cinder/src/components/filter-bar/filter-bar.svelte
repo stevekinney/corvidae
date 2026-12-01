@@ -433,9 +433,10 @@
   }
 </script>
 
-{#snippet searchField(id: string)}
+{#snippet searchField(id: string, inRow: boolean = false)}
   <SearchField
     {id}
+    compactTouch={inRow}
     class="cinder-filter-bar__search"
     value={currentSearchQuery}
     placeholder={searchPlaceholder}
@@ -467,7 +468,7 @@
       id={`${generatedId}-segments`}
       class="cinder-filter-bar__segments-select"
       presentation="listbox"
-      data-cinder-compact-touch={layout === 'narrow' ? '' : undefined}
+      data-cinder-compact-touch=""
       label={segmentsLabel}
       labelVisible={false}
       valuePrefix={`${segmentsLabel}:`}
@@ -488,6 +489,7 @@
     id={triggerId(facet.key)}
     class="cinder-filter-bar__select"
     presentation="listbox"
+    data-cinder-compact-touch=""
     label={facet.label}
     labelVisible={false}
     valuePrefix={`${facet.label}:`}
@@ -769,7 +771,7 @@
 >
   <div class="cinder-filter-bar__row" bind:this={rowElement}>
     {#if searchVisible && searchAtStart && layout === 'wide'}
-      {@render searchField(searchId)}
+      {@render searchField(searchId, true)}
     {/if}
 
     {#if segments.length > 0}
@@ -782,7 +784,7 @@
       {@render facetControls()}
       {#if searchVisible && !searchAtStart}
         {#if layout === 'wide'}
-          {@render searchField(searchId)}
+          {@render searchField(searchId, true)}
         {:else}
           {@render searchButton()}
         {/if}
