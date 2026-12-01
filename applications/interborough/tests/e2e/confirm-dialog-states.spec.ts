@@ -39,6 +39,15 @@ import {
 import { expect, test } from './fixtures.ts';
 
 const SOURCE = 'confirm-dialog-states.spec.ts';
+/**
+ * Every dialog's states (its parameters, count, preview, progress, result and faults, and its words)
+ * are read in-process by `bulk-action-dialog.states.test.ts`, `bulk-purge-dialog.test.ts`,
+ * `drain-dialog.test.ts` and `clear-dead-letter-dialog.test.ts`, so each runs only while the design
+ * review captures. Every night the browser keeps one journey to each family of dialog through its
+ * real page: a bulk action through to its result, a build's drain with the routing the host reports,
+ * and a dead letter's typed confirmation.
+ */
+const CAPTURING = designReviewCaptureDirectory() !== undefined;
 
 /** The widths a state is captured at; the helper repeats 1280 at 1920 and 375 at 320 by 640. */
 const SIZES = [
@@ -309,58 +318,70 @@ async function expectPreview(dialog: Locator, verb: string, matched = MATCHED): 
 const BULK = 'bulk-action-dialog';
 
 test.describe('confirm-dialog-states: the bulk action dialog', () => {
-  test('params, for a signal', async ({ page }) => {
-    await answerBulk(page);
-    const dialog = await openBulkDialog(page, 'Signal');
-    await expect(dialog.getByLabel('Signal name')).toBeVisible();
-    await expect(dialog.getByRole('button', { name: 'Continue' })).toBeDisabled();
-    await captureDialog(page, BULK, 'params-signal');
-  });
+  if (CAPTURING) {
+    test('params, for a signal', async ({ page }) => {
+      await answerBulk(page);
+      const dialog = await openBulkDialog(page, 'Signal');
+      await expect(dialog.getByLabel('Signal name')).toBeVisible();
+      await expect(dialog.getByRole('button', { name: 'Continue' })).toBeDisabled();
+      await captureDialog(page, BULK, 'params-signal');
+    });
+  }
 
-  test('params, for mutating tags', async ({ page }) => {
-    await answerBulk(page);
-    const dialog = await openBulkDialog(page, 'Mutate tags');
-    await expect(dialog.getByLabel('Tags (comma-separated)')).toBeVisible();
-    await captureDialog(page, BULK, 'params-tags');
-  });
+  if (CAPTURING) {
+    test('params, for mutating tags', async ({ page }) => {
+      await answerBulk(page);
+      const dialog = await openBulkDialog(page, 'Mutate tags');
+      await expect(dialog.getByLabel('Tags (comma-separated)')).toBeVisible();
+      await captureDialog(page, BULK, 'params-tags');
+    });
+  }
 
-  test('loading: the count is in flight', async ({ page }) => {
-    const held = await answerBulk(page, { dryRun: 'hold' });
-    const dialog = await openBulkDialog(page, 'Cancel');
-    await expect(
-      dialog.getByRole('status').filter({ hasText: 'Checking how many workflows match' }),
-    ).toHaveCount(1);
-    await expect(dialog.getByRole('button', { name: 'Cancel workflows' })).toBeDisabled();
-    await captureDialog(page, BULK, 'loading');
-    held.release();
-  });
+  if (CAPTURING) {
+    test('loading: the count is in flight', async ({ page }) => {
+      const held = await answerBulk(page, { dryRun: 'hold' });
+      const dialog = await openBulkDialog(page, 'Cancel');
+      await expect(
+        dialog.getByRole('status').filter({ hasText: 'Checking how many workflows match' }),
+      ).toHaveCount(1);
+      await expect(dialog.getByRole('button', { name: 'Cancel workflows' })).toBeDisabled();
+      await captureDialog(page, BULK, 'loading');
+      held.release();
+    });
+  }
 
-  test('preview with the typed field', async ({ page }) => {
-    await answerBulk(page);
-    const dialog = await openBulkDialog(page, 'Cancel');
-    await expectPreview(dialog, 'cancel');
-    await expect(dialog.getByRole('button', { name: 'Cancel 47 workflows' })).toBeDisabled();
-    await captureDialog(page, BULK, 'preview');
-  });
+  if (CAPTURING) {
+    test('preview with the typed field', async ({ page }) => {
+      await answerBulk(page);
+      const dialog = await openBulkDialog(page, 'Cancel');
+      await expectPreview(dialog, 'cancel');
+      await expect(dialog.getByRole('button', { name: 'Cancel 47 workflows' })).toBeDisabled();
+      await captureDialog(page, BULK, 'preview');
+    });
+  }
 
-  test('zero matches: nothing to do', async ({ page }) => {
-    await answerBulk(page, { matched: 0 });
-    const dialog = await openBulkDialog(page, 'Cancel');
-    await expect(dialog.getByText(/nothing to do/)).toBeVisible();
-    await expect(dialog.getByRole('textbox')).toHaveCount(0);
-    await captureDialog(page, BULK, 'zero-matches');
-  });
+  if (CAPTURING) {
+    test('zero matches: nothing to do', async ({ page }) => {
+      await answerBulk(page, { matched: 0 });
+      const dialog = await openBulkDialog(page, 'Cancel');
+      await expect(dialog.getByText(/nothing to do/)).toBeVisible();
+      await expect(dialog.getByRole('textbox')).toHaveCount(0);
+      await captureDialog(page, BULK, 'zero-matches');
+    });
+  }
 
-  test('committing: the commit is in flight', async ({ page }) => {
-    const held = await answerBulk(page, { commit: 'hold' });
-    const dialog = await openBulkDialog(page, 'Cancel');
-    await expectPreview(dialog, 'cancel');
-    await confirmPreview(dialog, 'cancel');
-    await expect(dialog.getByText(/keeps running on the server/)).toBeVisible();
-    await expect(dialog.getByRole('progressbar')).toBeVisible();
-    await captureDialog(page, BULK, 'committing');
-    held.release();
-  });
+  if (CAPTURING) {
+    test('committing: the commit is in flight', async ({ page }) => {
+      const held = await answerBulk(page, { commit: 'hold' });
+      const dialog = await openBulkDialog(page, 'Cancel');
+      await expectPreview(dialog, 'cancel');
+      await confirmPreview(dialog, 'cancel');
+      await expect(dialog.getByText(/keeps running on the server/)).toBeVisible();
+      await expect(dialog.getByRole('progressbar')).toBeVisible();
+      await captureDialog(page, BULK, 'committing');
+      held.release();
+    });
+  }
 
   test('result, with errors', async ({ page }) => {
     await answerBulk(page);
@@ -372,34 +393,40 @@ test.describe('confirm-dialog-states: the bulk action dialog', () => {
     await captureDialog(page, BULK, 'result-with-errors');
   });
 
-  test('dry-run fault', async ({ page }) => {
-    await answerBulk(page, { dryRun: ENGINE_FAILURE });
-    const dialog = await openBulkDialog(page, 'Cancel');
-    await expect(dialog.getByText(ENGINE_FAILURE.message)).toBeVisible();
-    await expect(dialog.getByRole('button', { name: 'Retry' })).toBeVisible();
-    await captureDialog(page, BULK, 'dry-run-fault');
-  });
+  if (CAPTURING) {
+    test('dry-run fault', async ({ page }) => {
+      await answerBulk(page, { dryRun: ENGINE_FAILURE });
+      const dialog = await openBulkDialog(page, 'Cancel');
+      await expect(dialog.getByText(ENGINE_FAILURE.message)).toBeVisible();
+      await expect(dialog.getByRole('button', { name: 'Retry' })).toBeVisible();
+      await captureDialog(page, BULK, 'dry-run-fault');
+    });
+  }
 
-  test('stale: the preview no longer matches', async ({ page }) => {
-    await answerBulk(page, { commit: CONFLICT });
-    const dialog = await openBulkDialog(page, 'Cancel');
-    await expectPreview(dialog, 'cancel');
-    await confirmPreview(dialog, 'cancel');
-    await expect(dialog.getByRole('button', { name: 'Refresh preview' })).toBeVisible();
-    await expect(dialog.getByText('The matching workflows changed')).toBeVisible();
-    await expect(dialog.getByText(CONFLICT.message)).toHaveCount(0);
-    await captureDialog(page, BULK, 'stale');
-  });
+  if (CAPTURING) {
+    test('stale: the preview no longer matches', async ({ page }) => {
+      await answerBulk(page, { commit: CONFLICT });
+      const dialog = await openBulkDialog(page, 'Cancel');
+      await expectPreview(dialog, 'cancel');
+      await confirmPreview(dialog, 'cancel');
+      await expect(dialog.getByRole('button', { name: 'Refresh preview' })).toBeVisible();
+      await expect(dialog.getByText('The matching workflows changed')).toBeVisible();
+      await expect(dialog.getByText(CONFLICT.message)).toHaveCount(0);
+      await captureDialog(page, BULK, 'stale');
+    });
+  }
 
-  test('commit fault', async ({ page }) => {
-    await answerBulk(page, { commit: ENGINE_FAILURE });
-    const dialog = await openBulkDialog(page, 'Cancel');
-    await expectPreview(dialog, 'cancel');
-    await confirmPreview(dialog, 'cancel');
-    await expect(dialog.getByText(ENGINE_FAILURE.message)).toBeVisible();
-    await expect(dialog.getByRole('button', { name: 'Retry' })).toBeVisible();
-    await captureDialog(page, BULK, 'commit-fault');
-  });
+  if (CAPTURING) {
+    test('commit fault', async ({ page }) => {
+      await answerBulk(page, { commit: ENGINE_FAILURE });
+      const dialog = await openBulkDialog(page, 'Cancel');
+      await expectPreview(dialog, 'cancel');
+      await confirmPreview(dialog, 'cancel');
+      await expect(dialog.getByText(ENGINE_FAILURE.message)).toBeVisible();
+      await expect(dialog.getByRole('button', { name: 'Retry' })).toBeVisible();
+      await captureDialog(page, BULK, 'commit-fault');
+    });
+  }
 });
 
 // ---------------------------------------------------------------------------------------------
@@ -409,87 +436,103 @@ test.describe('confirm-dialog-states: the bulk action dialog', () => {
 const PURGE = 'purge-dialog';
 
 test.describe('confirm-dialog-states: the purge dialog', () => {
-  test('loading: the count is in flight', async ({ page }) => {
-    const held = await answerBulk(page, { dryRun: 'hold' });
-    const dialog = await openBulkDialog(page, 'Purge');
-    await expect(
-      dialog.getByRole('status').filter({ hasText: 'Counting the workflows a purge' }),
-    ).toHaveCount(1);
-    await expect(dialog.getByRole('button', { name: 'Purge', exact: true })).toBeDisabled();
-    await captureDialog(page, PURGE, 'loading');
-    held.release();
-  });
-
-  test('preview with the id sample', async ({ page }) => {
-    await answerBulk(page);
-    const dialog = await openBulkDialog(page, 'Purge');
-    await expectPreview(dialog, 'purge');
-    await expect(
-      dialog.getByRole('list', { name: 'These workflows will be deleted:' }),
-    ).toBeVisible();
-    await captureDialog(page, PURGE, 'preview-with-sample');
-  });
-
-  test('zero matches: nothing to purge', async ({ page }) => {
-    await answerBulk(page, { matched: 0 });
-    const dialog = await openBulkDialog(page, 'Purge');
-    await expect(dialog.getByText(/there is nothing to purge/)).toBeVisible();
-    await expect(dialog.getByRole('textbox')).toHaveCount(0);
-    await captureDialog(page, PURGE, 'zero-matches');
-  });
-
-  test('committing: the purge is in flight', async ({ page }) => {
-    const held = await answerBulk(page, { commit: 'hold' });
-    const dialog = await openBulkDialog(page, 'Purge');
-    await expectPreview(dialog, 'purge');
-    await confirmPreview(dialog, 'purge');
-    await expect(dialog.getByText(/keeps running on the server/)).toBeVisible();
-    await captureDialog(page, PURGE, 'committing');
-    held.release();
-  });
-
-  test('result', async ({ page }) => {
-    await answerBulk(page);
-    const dialog = await openBulkDialog(page, 'Purge');
-    await expectPreview(dialog, 'purge');
-    await confirmPreview(dialog, 'purge');
-    await expect(dialog.getByText('Purged 47 workflows')).toBeVisible();
-    await captureDialog(page, PURGE, 'result');
-  });
-
-  test('stale: the matching workflows changed', async ({ page }) => {
-    await answerBulk(page, { commit: CONFLICT });
-    const dialog = await openBulkDialog(page, 'Purge');
-    await expectPreview(dialog, 'purge');
-    await confirmPreview(dialog, 'purge');
-    await expect(dialog.getByText('The matching workflows changed')).toBeVisible();
-    await expect(dialog.getByRole('button', { name: 'Refresh preview' })).toBeVisible();
-    await captureDialog(page, PURGE, 'stale');
-  });
-
-  test('failed commit', async ({ page }) => {
-    await answerBulk(page, {
-      commit: {
-        message: 'Purge deleted 30 workflows and failed for 17.',
-        httpStatus: 500,
-        weftCode: 'EngineFailure',
-      },
+  if (CAPTURING) {
+    test('loading: the count is in flight', async ({ page }) => {
+      const held = await answerBulk(page, { dryRun: 'hold' });
+      const dialog = await openBulkDialog(page, 'Purge');
+      await expect(
+        dialog.getByRole('status').filter({ hasText: 'Counting the workflows a purge' }),
+      ).toHaveCount(1);
+      await expect(dialog.getByRole('button', { name: 'Purge', exact: true })).toBeDisabled();
+      await captureDialog(page, PURGE, 'loading');
+      held.release();
     });
-    const dialog = await openBulkDialog(page, 'Purge');
-    await expectPreview(dialog, 'purge');
-    await confirmPreview(dialog, 'purge');
-    await expect(dialog.getByText('Purge deleted 30 workflows and failed for 17.')).toBeVisible();
-    await expect(dialog.getByRole('button', { name: 'Refresh preview' })).toBeVisible();
-    await captureDialog(page, PURGE, 'failed-commit');
-  });
+  }
 
-  test('failed dry run', async ({ page }) => {
-    await answerBulk(page, { dryRun: ENGINE_FAILURE });
-    const dialog = await openBulkDialog(page, 'Purge');
-    await expect(dialog.getByText(ENGINE_FAILURE.message)).toBeVisible();
-    await expect(dialog.getByRole('button', { name: 'Retry' })).toBeVisible();
-    await captureDialog(page, PURGE, 'failed-dry-run');
-  });
+  if (CAPTURING) {
+    test('preview with the id sample', async ({ page }) => {
+      await answerBulk(page);
+      const dialog = await openBulkDialog(page, 'Purge');
+      await expectPreview(dialog, 'purge');
+      await expect(
+        dialog.getByRole('list', { name: 'These workflows will be deleted:' }),
+      ).toBeVisible();
+      await captureDialog(page, PURGE, 'preview-with-sample');
+    });
+  }
+
+  if (CAPTURING) {
+    test('zero matches: nothing to purge', async ({ page }) => {
+      await answerBulk(page, { matched: 0 });
+      const dialog = await openBulkDialog(page, 'Purge');
+      await expect(dialog.getByText(/there is nothing to purge/)).toBeVisible();
+      await expect(dialog.getByRole('textbox')).toHaveCount(0);
+      await captureDialog(page, PURGE, 'zero-matches');
+    });
+  }
+
+  if (CAPTURING) {
+    test('committing: the purge is in flight', async ({ page }) => {
+      const held = await answerBulk(page, { commit: 'hold' });
+      const dialog = await openBulkDialog(page, 'Purge');
+      await expectPreview(dialog, 'purge');
+      await confirmPreview(dialog, 'purge');
+      await expect(dialog.getByText(/keeps running on the server/)).toBeVisible();
+      await captureDialog(page, PURGE, 'committing');
+      held.release();
+    });
+  }
+
+  if (CAPTURING) {
+    test('result', async ({ page }) => {
+      await answerBulk(page);
+      const dialog = await openBulkDialog(page, 'Purge');
+      await expectPreview(dialog, 'purge');
+      await confirmPreview(dialog, 'purge');
+      await expect(dialog.getByText('Purged 47 workflows')).toBeVisible();
+      await captureDialog(page, PURGE, 'result');
+    });
+  }
+
+  if (CAPTURING) {
+    test('stale: the matching workflows changed', async ({ page }) => {
+      await answerBulk(page, { commit: CONFLICT });
+      const dialog = await openBulkDialog(page, 'Purge');
+      await expectPreview(dialog, 'purge');
+      await confirmPreview(dialog, 'purge');
+      await expect(dialog.getByText('The matching workflows changed')).toBeVisible();
+      await expect(dialog.getByRole('button', { name: 'Refresh preview' })).toBeVisible();
+      await captureDialog(page, PURGE, 'stale');
+    });
+  }
+
+  if (CAPTURING) {
+    test('failed commit', async ({ page }) => {
+      await answerBulk(page, {
+        commit: {
+          message: 'Purge deleted 30 workflows and failed for 17.',
+          httpStatus: 500,
+          weftCode: 'EngineFailure',
+        },
+      });
+      const dialog = await openBulkDialog(page, 'Purge');
+      await expectPreview(dialog, 'purge');
+      await confirmPreview(dialog, 'purge');
+      await expect(dialog.getByText('Purge deleted 30 workflows and failed for 17.')).toBeVisible();
+      await expect(dialog.getByRole('button', { name: 'Refresh preview' })).toBeVisible();
+      await captureDialog(page, PURGE, 'failed-commit');
+    });
+  }
+
+  if (CAPTURING) {
+    test('failed dry run', async ({ page }) => {
+      await answerBulk(page, { dryRun: ENGINE_FAILURE });
+      const dialog = await openBulkDialog(page, 'Purge');
+      await expect(dialog.getByText(ENGINE_FAILURE.message)).toBeVisible();
+      await expect(dialog.getByRole('button', { name: 'Retry' })).toBeVisible();
+      await captureDialog(page, PURGE, 'failed-dry-run');
+    });
+  }
 });
 
 // ---------------------------------------------------------------------------------------------
@@ -547,43 +590,49 @@ async function openBuildDrain(
 }
 
 test.describe('confirm-dialog-states: the drain dialog', () => {
-  test('deployment', async ({ page }) => {
-    await page.goto(`/health/workers?worker=${E2E_FLEET_WORKER_ID}&tab=queues`);
-    await page
-      .getByTestId('worker-technical-details')
-      .getByRole('button', { name: 'Drain deployment' })
-      .click();
-    const dialog = page.getByRole('dialog', { name: 'Drain deployment' });
-    await expect(dialog).toBeVisible();
-    await expect(dialog.getByText(E2E_DEPLOYMENT_NAME)).toBeVisible();
-    await captureDialog(page, DRAIN, 'deployment');
-  });
+  if (CAPTURING) {
+    test('deployment', async ({ page }) => {
+      await page.goto(`/health/workers?worker=${E2E_FLEET_WORKER_ID}&tab=queues`);
+      await page
+        .getByTestId('worker-technical-details')
+        .getByRole('button', { name: 'Drain deployment' })
+        .click();
+      const dialog = page.getByRole('dialog', { name: 'Drain deployment' });
+      await expect(dialog).toBeVisible();
+      await expect(dialog.getByText(E2E_DEPLOYMENT_NAME)).toBeVisible();
+      await captureDialog(page, DRAIN, 'deployment');
+    });
+  }
 
   // The dialog's busy state is not drawn: the Workers page and the deployments panel close it the
   // moment the drain is confirmed (`handleDrainConfirm`, `confirmDrain`), so `submitting` is never
   // seen in it. Nothing here presses the confirm button, so no drain is ever sent.
-  test('deployment, with a reason typed', async ({ page }) => {
-    await page.goto(`/health/workers?worker=${E2E_FLEET_WORKER_ID}&tab=queues`);
-    await page
-      .getByTestId('worker-technical-details')
-      .getByRole('button', { name: 'Drain deployment' })
-      .click();
-    const dialog = page.getByRole('dialog', { name: 'Drain deployment' });
-    await expect(dialog).toBeVisible();
-    await dialog.getByRole('textbox', { name: 'Reason' }).fill('rolling deploy #4791');
-    await expect(dialog.getByRole('textbox', { name: 'Reason' })).toHaveValue(
-      'rolling deploy #4791',
-    );
-    await captureDialog(page, DRAIN, 'deployment-with-reason');
-  });
-
-  test('build, which routing does not name', async ({ page }) => {
-    const dialog = await openBuildDrain(page, E2E_PREVIOUS_BUILD_ID, {
-      current: E2E_CURRENT_BUILD_ID,
+  if (CAPTURING) {
+    test('deployment, with a reason typed', async ({ page }) => {
+      await page.goto(`/health/workers?worker=${E2E_FLEET_WORKER_ID}&tab=queues`);
+      await page
+        .getByTestId('worker-technical-details')
+        .getByRole('button', { name: 'Drain deployment' })
+        .click();
+      const dialog = page.getByRole('dialog', { name: 'Drain deployment' });
+      await expect(dialog).toBeVisible();
+      await dialog.getByRole('textbox', { name: 'Reason' }).fill('rolling deploy #4791');
+      await expect(dialog.getByRole('textbox', { name: 'Reason' })).toHaveValue(
+        'rolling deploy #4791',
+      );
+      await captureDialog(page, DRAIN, 'deployment-with-reason');
     });
-    await expect(dialog.getByRole('note')).toHaveCount(0);
-    await captureDialog(page, DRAIN, 'build');
-  });
+  }
+
+  if (CAPTURING) {
+    test('build, which routing does not name', async ({ page }) => {
+      const dialog = await openBuildDrain(page, E2E_PREVIOUS_BUILD_ID, {
+        current: E2E_CURRENT_BUILD_ID,
+      });
+      await expect(dialog.getByRole('note')).toHaveCount(0);
+      await captureDialog(page, DRAIN, 'build');
+    });
+  }
 
   test('the current build: the warning that new starts are refused', async ({ page }) => {
     const dialog = await openBuildDrain(page, E2E_CURRENT_BUILD_ID, {
@@ -594,14 +643,16 @@ test.describe('confirm-dialog-states: the drain dialog', () => {
     await captureDialog(page, DRAIN, 'current-build-warning');
   });
 
-  test('the ramping build: the warning that the ramp share is refused', async ({ page }) => {
-    const dialog = await openBuildDrain(page, E2E_PREVIOUS_BUILD_ID, {
-      current: E2E_CURRENT_BUILD_ID,
-      ramping: E2E_PREVIOUS_BUILD_ID,
+  if (CAPTURING) {
+    test('the ramping build: the warning that the ramp share is refused', async ({ page }) => {
+      const dialog = await openBuildDrain(page, E2E_PREVIOUS_BUILD_ID, {
+        current: E2E_CURRENT_BUILD_ID,
+        ramping: E2E_PREVIOUS_BUILD_ID,
+      });
+      await expect(dialog.getByRole('note')).toContainText('This is the ramping build');
+      await captureDialog(page, DRAIN, 'ramping-build-warning');
     });
-    await expect(dialog.getByRole('note')).toContainText('This is the ramping build');
-    await captureDialog(page, DRAIN, 'ramping-build-warning');
-  });
+  }
 });
 
 // ---------------------------------------------------------------------------------------------
