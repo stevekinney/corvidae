@@ -12,7 +12,6 @@ import { AGENT_EDITOR_COPY, AGENT_PAGE_COPY } from '../../src/app/copy/agents.ts
 import { NAVIGATION_COPY } from '../../src/app/copy/shell.ts';
 import { agentDuplicatePath } from '../../src/lib/agent-paths.ts';
 import { AGENT_EDITOR_TOOL_PICKER_COPY } from '../../src/routes/agent-editor/agent-editor-tool-picker-copy.ts';
-import { skillHeading, skillKey } from '../../src/routes/capabilities/capability-presentation.ts';
 import { providerDisplayName } from '../../src/routes/settings/models/format-model.ts';
 import { ACCESS_LOOKUP_MARKER } from './access-provider.ts';
 import {
@@ -26,7 +25,7 @@ import {
   readCatalog,
   removeAgent,
 } from './agent-support.ts';
-import { RELEASE_NOTES_SKILLS } from './capabilities-states-stubs.ts';
+import { RELEASE_NOTES_DESCRIPTION, RELEASE_NOTES_SKILLS } from './capabilities-states-stubs.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { expect, test } from './fixtures.ts';
 import { readBoxes } from './read-boxes.ts';
@@ -35,13 +34,31 @@ import { taskOfSession } from './task-support.ts';
 const copy = AGENT_EDITOR_COPY.model;
 const WIDTHS = [375, 1280] as const;
 /** A real `bureau.skills.list` response shape with distinct scoped skill sources. */
+const RELEASE_NOTES_SKILL = RELEASE_NOTES_SKILLS.skills[0];
+if (RELEASE_NOTES_SKILL === undefined) throw new Error('expected the release-notes fixture skill');
+
+const PICKER_SKILL_ROWS = [
+  {
+    key: 'personal/release-notes',
+    title: 'Release notes',
+    identifier: 'release-notes',
+    description: RELEASE_NOTES_DESCRIPTION,
+  },
+  {
+    key: 'workspace/writing-style',
+    title: 'Writing style',
+    identifier: 'writing-style',
+    description: 'Applies the team writing style.',
+  },
+] as const;
+
 const PICKER_SKILLS = {
   revision: 1,
   trustLocked: null,
   sources: [{ id: 'personal' }, { id: 'workspace' }],
   skills: [
     {
-      ...RELEASE_NOTES_SKILLS.skills[0],
+      ...RELEASE_NOTES_SKILL,
       source: { id: 'personal', kind: 'user', location: '/skills/personal', plugin: null },
     },
     {
@@ -195,12 +212,10 @@ for (const width of WIDTHS) {
     await expect(
       picker.getByRole('searchbox', { name: AGENT_EDITOR_TOOL_PICKER_COPY.searchLabel }),
     ).toHaveAttribute('placeholder', AGENT_EDITOR_TOOL_PICKER_COPY.searchLabel);
-    for (const skill of PICKER_SKILLS.skills) {
-      const row = picker.locator(`[data-skill="${skillKey(skill)}"]`);
-      await expect(row.locator('.weft-tool-picker__skill-name')).toHaveText(
-        `${skillHeading(skill)} Skill`,
-      );
-      await expect(row.locator('code')).toHaveText(skill.name);
+    for (const skill of PICKER_SKILL_ROWS) {
+      const row = picker.locator(`[data-skill="${skill.key}"]`);
+      await expect(row.locator('.weft-tool-picker__skill-name')).toHaveText(`${skill.title} Skill`);
+      await expect(row.locator('code')).toHaveText(skill.identifier);
       await expect(row.locator('.weft-tool-picker__skill-description')).toHaveText(
         skill.description,
       );
