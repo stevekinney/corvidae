@@ -177,7 +177,8 @@ describe('mergeShards', () => {
     await shard('c-dark-2', [first]);
     for (const name of ['c-dark-1', 'c-dark-2'])
       await writeFile(join(root, 'shards', name, geometry), '{}');
-    const text = (await merge()).problems.join('\n');
+    const result = await merge();
+    const text = result.problems.join('\n');
     expect(text).toContain(`${first.viewport} is claimed by 2 captures`);
     expect(text).toContain(`c-dark-2: ${geometry} could not be merged`);
   });
