@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: [{"ticket":2803,"commit":"3444b81fdca5ee1d387c7cbcae0fd8756a049cbf","tree":"7e51ef4b51d3c0e542407f703386349176ffba9f","command":"bun scripts/chef/focused-checks.ts"},{"ticket":2799,"commit":"87ddcffa7bea7acec4c6e14d8df70188fdd60e12","tree":"ab109d3e0539d2b5ede916ea88dba65be6dafa5f","command":"bun scripts/chef/focused-checks.ts"}]
+        include: [{"ticket":2815,"commit":"975b1e2d377616f746176f6821cbcf76d1afed33","tree":"d9ced264c9421bc15d8f842e2802a8c60f423d42","command":"bun scripts/chef/focused-checks.ts"},{"ticket":"2780-control","commit":"9551e8f2581f116aa257825b35b507901cefaf5b","tree":"5301ec69a8adf2f31cfd681c7b2db5fee196105d","command":"cd applications/interborough && bun test --config=./bunfig.ui.toml --conditions browser --conditions svelte src/routes/agents/agent-pages.test.ts --test-name-pattern \"names a built-in agent with catalog display name\""}]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
