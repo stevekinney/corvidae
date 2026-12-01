@@ -1605,6 +1605,7 @@ describe('design rows need rows.resolved.json', () => {
           board: 'Runs',
           text: 'Runs as cards',
           states: [
+            { route: '/runs', state: '100 runs', kind: 'many' },
             {
               route: '/runs',
               state: 'ready',
@@ -1649,6 +1650,10 @@ describe('design rows need rows.resolved.json', () => {
         },
       ],
       checked: [{ literal: '700px', result: 'conflict' }],
+      waivers: [
+        { route: '/runs', kind: 'loading', reason: 'Rendering waits for the data.' },
+        { route: '/runs', kind: 'error', reason: 'The parent route renders the error.' },
+      ],
       conflicts: [
         {
           criterion: 'Runs reads as cards below 700px',
@@ -1693,7 +1698,10 @@ describe('design rows need rows.resolved.json', () => {
     expect(result.code).toBe(0);
     const text = readFileSync(join(sandbox, 'COR-7.md'), 'utf8');
     expect(text).toContain('Decision (rows 11a): Runs reads as cards below 700px.');
-    expect(text).toContain('Row 11a is captured in: /runs "ready" (ready); /runs "empty" (empty)');
+    expect(text).toContain(
+      'Row 11a declares: /runs "100 runs" (many); /runs "ready" (ready); /runs "empty" (empty)',
+    );
+    expect(text).not.toContain('Physical witness for /runs "100 runs"');
   });
 
   test('an issue without design rows needs no resolved file', async () => {

@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { z } from 'zod';
 
 const root = join(import.meta.dir, '..', '..');
 const workflowsDirectory = join(root, '.claude', 'workflows');
@@ -14,7 +15,13 @@ const dispatchBase = 'a'.repeat(40);
 interface Call {
   prompt: string;
   label: string;
-  options: { phase: string; label: string; agentType?: string; model?: string };
+  options: {
+    phase: string;
+    label: string;
+    agentType?: string;
+    model?: string;
+    schema?: Parameters<typeof z.fromJSONSchema>[0];
+  };
 }
 
 interface DeliveryResult {
@@ -1011,6 +1018,40 @@ describe('workflow scripts', () => {
         '"states":[{"route":"/runs","state":"ready","kind":"ready"}]',
       );
       expect(delivery.result[0]?.status).toBe('READY_TO_LAND');
+    });
+
+    test('the critique schema requires a witness for captured states and forbids one for many', async () => {
+      const delivery = await runDelivery(designArguments);
+      const schema = delivery.calls[0]?.options.schema;
+      if (schema === undefined) throw new Error('Missing critique output schema');
+      const critique = z.fromJSONSchema(schema);
+      const ready = { route: '/runs', state: 'ready', kind: 'ready' };
+      const many = { route: '/runs', state: '100 runs', kind: 'many' };
+      const witness = {
+        specification: 'applications/interborough/tests/e2e/runs-states.spec.ts',
+        title: 'chromium e2e/runs-states.spec.ts /runs ready at 375 pixels',
+        world: 'sample-world',
+        profiles: [
+          {
+            name: 'phone-light',
+            width: 375,
+            theme: 'light',
+            targets: ['runs-list'],
+            visible: 'The list is visible.',
+            scrolling: 'none',
+          },
+        ],
+      };
+      const accepts = (...states: object[]) =>
+        critique.safeParse({
+          rows: [{ id: '11a', board: 'Runs', text: 'Runs as cards', states }],
+          checked: [],
+          conflicts: [],
+        }).success;
+
+      expect(accepts({ ...ready, witness }, many)).toBe(true);
+      expect(accepts(ready, many)).toBe(false);
+      expect(accepts({ ...ready, witness }, { ...many, witness })).toBe(false);
     });
 
     test('hands the critique the coordinator’s verified design context, or says there is none', async () => {
