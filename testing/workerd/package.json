@@ -23,6 +23,7 @@
     "miniflare": "catalog:"
   },
   "devDependencies": {
+    "@lostgradient/testing": "workspace:*",
     "@lostgradient/typescript": "workspace:*",
     "@types/bun": "catalog:",
     "@types/node": "catalog:",

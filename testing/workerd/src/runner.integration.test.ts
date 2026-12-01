@@ -4,6 +4,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { spawnWithHangGuard } from '@lostgradient/testing/hang-guard';
 import { Miniflare } from 'miniflare';
 
 import { loadSuite, runSuiteInWorkerd, type RunSuiteOptions } from './runner.ts';
@@ -17,7 +18,7 @@ async function runChild(
   args: readonly string[],
   environment: Record<string, string> = {},
 ): Promise<ChildResult> {
-  const child = Bun.spawn([process.execPath, 'test', ...args, hostFile], {
+  const child = spawnWithHangGuard([process.execPath, 'test', ...args, hostFile], {
     stdout: 'pipe',
     stderr: 'pipe',
     env: { ...process.env, ...environment },
