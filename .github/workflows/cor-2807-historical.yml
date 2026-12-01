@@ -1,0 +1,349 @@
+name: COR-2807 exact historical geometry
+on:
+  push:
+    branches: [yes-chef/cor-2807-historical-efa40afc17]
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-24.04-arm
+    container: mcr.microsoft.com/playwright:v1.63.0-jammy
+    timeout-minutes: 20
+    steps:
+      - run: apt-get update && apt-get install -y --no-install-recommends git unzip make g++ python3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: efa40afc174169002cb7e2176f156f824182b688
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - name: Measure the historical reach and layout
+        shell: bash
+        env:
+          EXPECTED_COMMIT: efa40afc174169002cb7e2176f156f824182b688
+        run: |
+          set -euo pipefail
+          git config --global --add safe.directory "$PWD"
+          test "$(git rev-parse HEAD)" = "$EXPECTED_COMMIT"
+          test -z "$(git status --porcelain)"
+          fixture=scripts/browser-fixtures/src/fixtures/segmented-control.svelte
+          cat > "$fixture" <<'SVELTE'
+          <script lang="ts">
+            import { Button, Segment, SegmentedControl } from '@lostgradient/cinder';
+
+            type View = 'source' | 'rendered' | 'diff';
+            let smValue = $state<View>('rendered');
+            let mdValue = $state<View>('rendered');
+            let lgValue = $state<View>('rendered');
+            let toolbarValue = $state<View>('rendered');
+            let toolbarMdValue = $state<View>('rendered');
+            let toolbarLgValue = $state<View>('rendered');
+            const views = [
+              { value: 'editor', label: 'Editor' },
+              { value: 'diff', label: 'Diff' },
+              { value: 'summary', label: 'Summary' },
+            ] as const;
+            let horizontalValue = $state<(typeof views)[number]['value']>('editor');
+            let verticalValue = $state<(typeof views)[number]['value']>('editor');
+            const showTouchReach = new URLSearchParams(globalThis.location.search).has('touchReach');
+            const reachControls = [
+              { key: 'attached-sm', label: 'Attached sm', size: 'sm' },
+              { key: 'attached-md', label: 'Attached md', size: 'md' },
+              { key: 'navigation', label: 'Navigation toolbar', size: 'md' },
+              { key: 'tablist', label: 'Tab list', size: 'md' },
+              { key: 'detached-md', label: 'Detached md', size: 'md' },
+            ] as const;
+            let reachValues = $state<Record<string, string>>({
+              'attached-sm': 'queued',
+              'attached-md': 'queued',
+              tablist: 'queued',
+              'detached-md': 'queued',
+            });
+            const runTabs = [
+              { href: '#run-now', label: 'Now' },
+              { href: '#run-history', label: 'History' },
+              { href: '#run-failure', label: 'Failure' },
+              { href: '#run-messages', label: 'Messages' },
+              { href: '#run-payloads', label: 'Payloads' },
+              { href: '#run-actions', label: 'Actions' },
+            ] as const;
+          </script>
+
+          {#if showTouchReach}
+            <!-- Each 343px column holds a 24px Button, 8px of space, the control, 8px of space, a 24px
+                 Button. A Button's own 44px hit area reaches 10px past its face and, being later in the
+                 document, would win the press where it overlaps a control's, so each Button sits clear of the
+                 options the spec presses: at the end of the column, or centred over the wide toolbar control. -->
+            <div class="reach-columns" data-testid="touch-reach">
+              {#each reachControls as control (control.key)}
+                <div class="reach-column" data-testid={`reach-${control.key}`}>
+                  <div
+                    class={control.key === 'navigation' ? 'reach-neighbour-centre' : 'reach-neighbour-end'}
+                  >
+                    <Button size="xs" variant="secondary">Before</Button>
+                  </div>
+                  {#if control.key === 'navigation'}
+                    <SegmentedControl
+                      id={`reach-${control.key}`}
+                      variant="navigation"
+                      density="toolbar"
+                      label={control.label}
+                    >
+                      {#each runTabs as tab, index (tab.href)}
+                        <Segment href={tab.href} current={index === 0}>{tab.label}</Segment>
+                      {/each}
+                    </SegmentedControl>
+                  {:else}
+                    <SegmentedControl
+                      id={`reach-${control.key}`}
+                      size={control.size}
+                      detached={control.key === 'detached-md'}
+                      variant={control.key === 'tablist' ? 'tablist' : 'radiogroup'}
+                      selectionMode="single"
+                      bind:value={reachValues[control.key]}
+                      label={control.label}
+                    >
+                      <Segment value="queued">Queued</Segment><Segment value="paused">Paused</Segment><Segment
+                        value="done">Done</Segment
+                      >
+                    </SegmentedControl>
+                  {/if}
+                  <div
+                    class={control.key === 'navigation' ? 'reach-neighbour-centre' : 'reach-neighbour-end'}
+                  >
+                    <Button size="xs" variant="secondary">After</Button>
+                  </div>
+                </div>
+              {/each}
+            </div>
+          {/if}
+
+          {#if !showTouchReach}
+          <div class="example-grid gap-4">
+            <SegmentedControl
+              id="segmented-sizing-sm"
+              size="sm"
+              selectionMode="single"
+              bind:value={smValue}
+              label="size=sm"
+            >
+              <Segment value="source">Source</Segment><Segment value="rendered">Rendered</Segment><Segment
+                value="diff"
+                disabled>Diff</Segment
+              >
+            </SegmentedControl>
+            <SegmentedControl
+              id="segmented-sizing-md"
+              size="md"
+              selectionMode="single"
+              bind:value={mdValue}
+              label="size=md"
+            >
+              <Segment value="source">Source</Segment><Segment value="rendered">Rendered</Segment><Segment
+                value="diff"
+                disabled>Diff</Segment
+              >
+            </SegmentedControl>
+            <SegmentedControl
+              id="segmented-sizing-lg"
+              size="lg"
+              selectionMode="single"
+              bind:value={lgValue}
+              label="size=lg"
+            >
+              <Segment value="source">Source</Segment><Segment value="rendered">Rendered</Segment><Segment
+                value="diff"
+                disabled>Diff</Segment
+              >
+            </SegmentedControl>
+            <SegmentedControl
+              id="segmented-sizing-toolbar"
+              density="toolbar"
+              selectionMode="single"
+              bind:value={toolbarValue}
+              label="density=toolbar"
+            >
+              <Segment value="source">Source</Segment><Segment value="rendered">Rendered</Segment><Segment
+                value="diff"
+                disabled>Diff</Segment
+              >
+            </SegmentedControl>
+            <SegmentedControl
+              id="segmented-sizing-toolbar-md"
+              size="md"
+              density="toolbar"
+              selectionMode="single"
+              bind:value={toolbarMdValue}
+              label="density=toolbar + size=md"
+            >
+              <Segment value="source">Source</Segment><Segment value="rendered">Rendered</Segment><Segment
+                value="diff"
+                disabled>Diff</Segment
+              >
+            </SegmentedControl>
+            <SegmentedControl
+              id="segmented-sizing-toolbar-lg"
+              size="lg"
+              density="toolbar"
+              selectionMode="single"
+              bind:value={toolbarLgValue}
+              label="density=toolbar + size=lg"
+            >
+              <Segment value="source">Source</Segment><Segment value="rendered">Rendered</Segment><Segment
+                value="diff"
+                disabled>Diff</Segment
+              >
+            </SegmentedControl>
+
+            <SegmentedControl
+              id="segmented-tablist-horizontal"
+              variant="tablist"
+              selectionMode="single"
+              bind:value={horizontalValue}
+              label="Review view"
+            >
+              {#each views as view (view.value)}
+                <Segment id={`segmented-tablist-${view.value}-tab`} value={view.value}>{view.label}</Segment>
+              {/each}
+            </SegmentedControl>
+            <SegmentedControl
+              id="segmented-tablist-vertical"
+              variant="tablist"
+              orientation="vertical"
+              selectionMode="single"
+              bind:value={verticalValue}
+              label="Review view (vertical)"
+            >
+              {#each views as view (view.value)}
+                <Segment id={`segmented-tablist-v-${view.value}-tab`} value={view.value}>{view.label}</Segment
+                >
+              {/each}
+            </SegmentedControl>
+          </div>
+
+          {/if}
+
+          <style>
+            .example-grid {
+              display: grid;
+              justify-items: start;
+            }
+            .reach-columns {
+              display: grid;
+              gap: var(--cinder-space-6);
+              justify-items: start;
+            }
+
+            .reach-column {
+              display: grid;
+              gap: var(--cinder-space-2);
+              justify-items: start;
+              inline-size: calc(var(--cinder-space-1) * 85.75);
+            }
+
+            .reach-neighbour-end {
+              justify-self: end;
+            }
+
+            .reach-neighbour-centre {
+              justify-self: center;
+            }
+          </style>
+          SVELTE
+          test "$(git diff --name-only)" = "$fixture"
+          bunx turbo run metadata
+          bun scripts/browser-fixtures/scripts/prepare-manifest.ts
+          export BROWSER_FIXTURE_MANIFEST="$PWD/scripts/browser-fixtures/.playwright/manifest.json"
+          export CAPTURE_OUTPUT="$RUNNER_TEMP/cor-2807-historical"
+          mkdir -p "$CAPTURE_OUTPUT"
+          cd scripts/browser-fixtures
+          bun scripts/serve.ts --port 4189 > "$CAPTURE_OUTPUT/server.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 45); do
+            if curl -fsS http://127.0.0.1:4189/ready >/dev/null 2>&1; then break; fi
+            kill -0 "$server"
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:4189/ready >/dev/null
+          cat > .yes-chef-capture.ts <<'TYPESCRIPT'
+          import { chromium } from '@playwright/test';
+          import { join } from 'node:path';
+          import { fixtureRoute } from './tests/layout-fixture.ts';
+
+          const browser = await chromium.launch();
+          const output = Bun.env.CAPTURE_OUTPUT!;
+          const observations = [];
+          const variants = ['attached-sm', 'attached-md', 'navigation', 'tablist', 'detached-md'];
+          try {
+            for (const width of [320, 375, 1280]) {
+              const touch = width !== 1280;
+              const height = 900;
+              const context = await browser.newContext({viewport:{width,height}, hasTouch:touch, isMobile:touch, deviceScaleFactor:1, reducedMotion:'reduce'});
+              const page = await context.newPage();
+              const route = fixtureRoute('segmented-control') + '&touchReach=1';
+              await page.goto('http://127.0.0.1:4189' + route, {waitUntil:'load'});
+              await page.getByTestId('touch-reach').waitFor({state:'visible'});
+              await page.evaluate(() => document.fonts.ready);
+              const controls = [];
+              for (const key of variants) {
+                const column = page.getByTestId('reach-' + key);
+                const facts = await column.evaluate((host) => {
+                  const control = host.querySelector('.cinder-segmented-control');
+                  const container = host.querySelector('.cinder-segmented-control-container');
+                  const before = host.querySelector('button');
+                  const after = Array.from(host.querySelectorAll('button')).at(-1);
+                  if (!control || !container || !before || !after) throw new Error('Incomplete touch reach fixture');
+                  const controlRect = control.getBoundingClientRect();
+                  const options = [...control.querySelectorAll('.cinder-segmented-control-option')].map((element) => {
+                    const rect = element.getBoundingClientRect();
+                    return { left:rect.left-controlRect.left, top:rect.top-controlRect.top, width:rect.width, height:rect.height };
+                  });
+                  const style = getComputedStyle(container);
+                  return { controlRect:controlRect.toJSON(), options, beforeBottom:before.getBoundingClientRect().bottom-controlRect.top, afterTop:after.getBoundingClientRect().top-controlRect.bottom, paddingBlock:style.paddingBlock, marginBlock:style.marginBlock, overflow:style.overflow, scrollWidth:container.scrollWidth, clientWidth:container.clientWidth, scrollHeight:container.scrollHeight, clientHeight:container.clientHeight };
+                });
+                const hits = [];
+                if (touch) {
+                  const options = column.locator('.cinder-segmented-control-option');
+                  const count = await options.count();
+                  for (const index of new Set([0, Math.floor(count/2), count-1])) {
+                    const option = options.nth(index);
+                    if (key === 'tablist' && (await option.getAttribute('data-cinder-selected')) !== null) continue;
+                    hits.push(await option.evaluate((element,index) => {
+                      const container = element.closest('.cinder-segmented-control-container');
+                      if (!(container instanceof HTMLElement)) throw new Error('Missing scroll container');
+                      const b = container.getBoundingClientRect(); const e = element.getBoundingClientRect();
+                      if (e.left < b.left) container.scrollLeft -= b.left - e.left + 4;
+                      else if (e.right > b.right) container.scrollLeft += e.right - b.right + 4;
+                      window.scrollBy(0, element.getBoundingClientRect().top - window.innerHeight/2);
+                      const measured = element.getBoundingClientRect();
+                      const x=measured.x+measured.width/2; const y=measured.y+measured.height/2;
+                      const hits = (offset:number) => element.contains(document.elementFromPoint(x,y+offset));
+                      function reach(direction:number) {let last=0; for(let at=0;at<=30;at+=0.5){if(!hits(at*direction))break;last=at;} return last;}
+                      return { index, paintedHeight:measured.height, midpoint:hits(0), above20:hits(-20), below20:hits(20), lastAbove:reach(-1), lastBelow:reach(1) };
+                    }, index));
+                  }
+                }
+                controls.push({key,...facts,hits});
+              }
+              observations.push({width,height,touch,controls});
+              await context.close();
+            }
+          } finally { await browser.close(); }
+          const mobile=observations.find(entry=>entry.width===375)!;
+          for(const name of ['attached-sm','attached-md']){
+            const control=mobile.controls.find(row=>row.key===name)!;
+            if(control.hits.length!==3 || !control.hits.every(hit=>hit.midpoint) || !control.hits.some(hit=>!hit.above20 || !hit.below20)) throw new Error('Historical negative control did not reproduce for '+name);
+          }
+          await Bun.write(join(output,'historical-geometry.json'), JSON.stringify({commit:Bun.env.EXPECTED_COMMIT,observations},null,2));
+          console.log(JSON.stringify(mobile.controls.map(({key,hits})=>({key,hits}))));
+          TYPESCRIPT
+          bun .yes-chef-capture.ts
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: COR-2807-historical-geometry
+          path: ${{ runner.temp }}/cor-2807-historical
+          if-no-files-found: error
