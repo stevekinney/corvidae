@@ -142,10 +142,13 @@ export function serveOperationMcpStdio<Host>(
       return captured;
     }));
 
-  const transport = new StdioServerTransport(options.input, options.output);
+  const transport = new StdioServerTransport(
+    options.input ?? process.stdin,
+    options.output ?? process.stdout,
+  );
   const handle = serveStdio(async () => serverFor(await contextOnce()), {
     transport,
-    onerror: (error) => console.error(`${options.serverInfo.name}: ${error.message}`),
+    onerror: (error) => console.error(`${options.serverInfo.name}:`, error),
   });
   const { promise: closed, resolve } = Promise.withResolvers<void>();
   // `serveStdio` installs its own close handler; run it first, then settle `closed`.
@@ -155,5 +158,14 @@ export function serveOperationMcpStdio<Host>(
     onclose?.();
     resolve();
   };
-  return { closed, close: () => handle.close() };
+  return {
+    closed,
+    close: async () => {
+      try {
+        await handle.close();
+      } finally {
+        resolve();
+      }
+    },
+  };
 }
