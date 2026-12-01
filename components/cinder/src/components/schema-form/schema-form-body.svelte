@@ -1097,7 +1097,7 @@
       bind:open={() => isGroupOpen(field), (next) => setGroupOpen(field, next)}
     >
       {#snippet trigger({ open })}
-        <span class="cinder-schema-form__group-label">
+        <span class="cinder-schema-form__group-label cinder-group-label">
           {field.label}
           {#if field.required}
             <span class="cinder-_required-marker" aria-hidden="true"></span>

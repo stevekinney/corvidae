@@ -453,6 +453,9 @@ describe('Select listbox presentation: groups, messages and footer', () => {
       (heading) => heading.textContent,
     );
     expect(headings).toEqual(['Anthropic', 'OpenAI, not connected']);
+    expect(
+      document.body.querySelectorAll('.cinder-_option-group__heading.cinder-group-label'),
+    ).toHaveLength(2);
     const message = requiredInstance(
       document.body.querySelector('.cinder-select__group-message'),
       HTMLElement,
