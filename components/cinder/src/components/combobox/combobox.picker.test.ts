@@ -112,6 +112,9 @@ describe('Combobox picker presentation', () => {
     );
     expect(headings).toEqual(['Built in', 'Recent', 'All workflows']);
     expect(document.body.querySelector('.cinder-_option-group__count')).toBeNull();
+    expect(
+      document.body.querySelectorAll('.cinder-_option-group__heading.cinder-group-label'),
+    ).toHaveLength(3);
   });
 
   test('each option is a bold name with its description on line two', async () => {

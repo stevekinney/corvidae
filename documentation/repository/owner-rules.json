@@ -66,6 +66,18 @@
       "scans": ["applications/interborough/src"]
     },
     {
+      "id": "group-labels-carry-no-fill",
+      "rule": "A Cinder group label lets the surface show through. A sticky group label can match its scroll container's plain surface.",
+      "date": "2026-11-25",
+      "source": "Owner review of the Checks page at 375px (COR-2719)",
+      "guard": {
+        "script": "scripts/check-group-label-fill.ts",
+        "test": "scripts/check-group-label-fill.test.ts",
+        "allowlist": "scripts/group-label-fill-allowlist.json"
+      },
+      "scans": ["components/cinder/src"]
+    },
+    {
       "id": "spacing-from-the-scale",
       "rule": "Margin, padding, gap and inset values come from Cinder's spacing tokens, never a raw px, rem or em length.",
       "date": "2026-11-25",

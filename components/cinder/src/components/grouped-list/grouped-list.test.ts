@@ -2,6 +2,7 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { createRawSnippet } from 'svelte';
+import { expectSharedGroupLabelTypography } from '../../test/group-label-typography.test-support';
 
 import { setupHappyDom } from '@lostgradient/testing';
 
@@ -18,6 +19,11 @@ describe('GroupedList', () => {
     const { container } = render(GroupedList, { header: 'Wi-Fi', footer: 'Note', children: rows });
     const list = container.querySelector('ul');
     const header = container.querySelector('.cinder-grouped-list__header');
+    expect(header?.classList.contains('cinder-group-label')).toBe(true);
+    expectSharedGroupLabelTypography(
+      readFileSync(new URL('./grouped-list.css', import.meta.url), 'utf8'),
+      'cinder-grouped-list__header',
+    );
     expect(header?.textContent).toBe('Wi-Fi');
     expect(list?.contains(header ?? null)).toBe(false);
     expect(list?.getAttribute('aria-labelledby')).toBe(header?.id);
