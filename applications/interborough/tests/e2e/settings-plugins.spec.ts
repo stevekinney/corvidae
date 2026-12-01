@@ -983,19 +983,19 @@ test.describe('Settings › Plugins', () => {
   });
 });
 
-for (const width of [1280, 375]) {
-  test(`pending plugin Restart now action at ${width}px`, async ({ page }) => {
-    await page.route('**/host/plugins', async (route) => {
-      if (route.request().method() !== 'GET') return route.fallback();
-      const response = await route.fetch();
-      expect(response.ok()).toBe(true);
-      const snapshot: { plugins: { descriptor: { name: string }; restartRequired: boolean }[] } =
-        await response.json();
-      const plugin = snapshot.plugins.find((entry) => entry.descriptor.name === 'guardrails');
-      if (!plugin) throw new Error('Guardrails is missing from the showcase fixture.');
-      plugin.restartRequired = true;
-      return route.fulfill({ response, json: snapshot });
-    });
+test('pending plugin Restart now action at desktop and phone widths', async ({ page }) => {
+  await page.route('**/host/plugins', async (route) => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    const response = await route.fetch();
+    expect(response.ok()).toBe(true);
+    const snapshot: { plugins: { descriptor: { name: string }; restartRequired: boolean }[] } =
+      await response.json();
+    const plugin = snapshot.plugins.find((entry) => entry.descriptor.name === 'guardrails');
+    if (!plugin) throw new Error('Guardrails is missing from the showcase fixture.');
+    plugin.restartRequired = true;
+    return route.fulfill({ response, json: snapshot });
+  });
+  for (const width of [1280, 375]) {
     await resizeAndSettle(page, { width, height: 900 });
     await page.goto(`${E2E_SHOWCASE_URL}${ROUTE}`);
     const notice = page.getByTestId('settings-restart-summary');
@@ -1006,6 +1006,6 @@ for (const width of [1280, 375]) {
     await expect(restart).toBeVisible();
     await captureForDesignReview(page, { route: ROUTE, state: 'pending-plugin', source: SOURCE });
     await expect(revert).toContainClass('button-variant-secondary');
-    await expect(restart).toContainClass('button-variant-primary');
-  });
-}
+    await expect.soft(restart).toContainClass('button-variant-primary');
+  }
+});
