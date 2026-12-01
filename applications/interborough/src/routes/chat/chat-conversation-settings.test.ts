@@ -224,9 +224,11 @@ describe('the composer’s settings', () => {
     expect(container.querySelector('[data-testid="chat-settings"]')).toBeNull();
     // One meter, in the composer by Send (COR-2438).
     await waitFor(() =>
-      expect(container.querySelectorAll('.weft-context-meter, .weft-context-ring')).toHaveLength(1),
+      expect(
+        container.querySelectorAll('.cinder-chat-context-meter, .weft-context-ring'),
+      ).toHaveLength(1),
     );
-    expect(header?.querySelector('.weft-context-meter, .weft-context-ring')).toBeNull();
+    expect(header?.querySelector('.cinder-chat-context-meter, .weft-context-ring')).toBeNull();
   });
 
   test('draws a scripted agent’s composer with Permissions only', async () => {
@@ -249,12 +251,14 @@ describe('the context meter', () => {
     const { container, findByTestId } = mount();
 
     const meter = await waitFor(() => {
-      const found = container.querySelector<HTMLElement>('.weft-context-meter');
+      const found = container.querySelector<HTMLElement>('.cinder-chat-context-meter');
       if (found === null) throw new Error('The meter did not render.');
       return found;
     });
-    expect(container.querySelector('.weft-context-meter__reading')?.textContent).toBe('42%');
-    expect(container.querySelector('.chat-input-footer-right .weft-context-meter')).not.toBeNull();
+    expect(container.querySelector('.cinder-chat-context-meter__reading')?.textContent).toBe('42%');
+    expect(
+      container.querySelector('.chat-input-footer-right .cinder-chat-context-meter'),
+    ).not.toBeNull();
     await fireEvent.focus(meter);
     await waitFor(() => expect(document.body.textContent).toContain('84K of 200K tokens'));
     expect(served.calls.find((call) => call.method === 'bureau.contexts.window')?.params).toEqual({

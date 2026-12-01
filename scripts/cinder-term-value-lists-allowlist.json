@@ -5,7 +5,6 @@
   "applications/interborough/src/routes/capabilities/skill-detail.svelte": 1,
   "applications/interborough/src/routes/capabilities/source-detail.svelte": 1,
   "applications/interborough/src/routes/chat/chat-details.svelte": 2,
-  "applications/interborough/src/routes/chat/reply-details.svelte": 1,
   "applications/interborough/src/routes/chat/tool-calls.svelte": 1,
   "applications/interborough/src/routes/hooks/hook-delivery-detail.svelte": 1,
   "applications/interborough/src/routes/schedules/schedule-details-card.svelte": 3,
