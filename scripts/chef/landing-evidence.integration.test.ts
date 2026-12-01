@@ -4,12 +4,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { parseArguments as parseCaptureArguments } from '../../applications/interborough/scripts/design-review-capture.ts';
+import { captureInventory } from './capture-inventory.ts';
 import { ciEvidenceRequestKey, type CiEvidenceRequest } from './ci-evidence.ts';
 import { batchVerificationPlanDigest } from './delivery-completion.ts';
 import type { LoadedDeliveryVerification } from './delivery-verification.ts';
 import { comparisonDigest, designVerdictPath, run as recordVerdict } from './design-verdict.ts';
 import { createExecutionStateStore } from './execution-state.ts';
-import { captureInventory } from './landing-comparison.ts';
 import {
   ACCORDION_FIXTURE,
   BUTTON_FIXTURE,
@@ -673,10 +673,14 @@ test('requires both single-spec capture artifacts for a health route change', as
       stdout: "pattern: '/health', load: () => import('../routes/health/index.svelte'),",
       stderr: '',
     },
-    [`show ${head}:${states}`]: { code: 0, stdout: "page.goto('/health')", stderr: '' },
+    [`show ${head}:${states}`]: {
+      code: 0,
+      stdout: "captureForDesignReview(page, { route: '/health' })",
+      stderr: '',
+    },
     [`ls-tree -r --name-only -z ${head}`]: {
       code: 0,
-      stdout: [...paths, routes, COMPARISON_OTHER_SPEC, states].join('\0') + '\0',
+      stdout: [...paths, routes, CAPTURE_PRODUCER, COMPARISON_OTHER_SPEC, states].join('\0') + '\0',
       stderr: '',
     },
   };

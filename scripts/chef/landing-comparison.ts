@@ -1,7 +1,12 @@
 // Validate the coordinator's copied visual evidence without executing candidate code.
-import ts from 'typescript';
 import { z } from 'zod';
 
+import {
+  applicationPath,
+  captureInventory,
+  captureProducer,
+  selectableSpecifications,
+} from './capture-inventory.ts';
 import {
   additionalCaptureBundle,
   additionalCapturesFile,
@@ -20,98 +25,7 @@ import { fixtureComparisonProblem } from './landing-fixture-comparison.ts';
 import type { Runner } from './process-runner.ts';
 import { computeVisualEvidencePlan } from './verification-plan.ts';
 
-const applicationPath = 'applications/interborough';
-const captureProducer = `${applicationPath}/scripts/design-review-capture.ts`;
 const captureModes = ['showcase', 'stress', 'both'] as const;
-
-function containsSyntaxError(node: ts.Node): boolean {
-  return (
-    (node.flags & ts.NodeFlags.ThisNodeHasError) !== 0 ||
-    ts.forEachChild(node, (child) => containsSyntaxError(child) || undefined) === true
-  );
-}
-
-function literalInventory(source: ts.SourceFile, name: string): ts.Expression {
-  const declarations = source.statements.flatMap((statement) =>
-    ts.isVariableStatement(statement) ? [...statement.declarationList.declarations] : [],
-  );
-  const matches = declarations.filter(
-    (declaration) => ts.isIdentifier(declaration.name) && declaration.name.text === name,
-  );
-  const declaration = matches[0];
-  if (
-    matches.length !== 1 ||
-    declaration?.initializer === undefined ||
-    (declaration.parent.flags & ts.NodeFlags.Const) === 0
-  )
-    throw new Error(`expected one literal const ${name} in the capture producer inventory`);
-  const value = declaration.initializer;
-  return ts.isAsExpression(value) && value.type.getText(source) === 'const'
-    ? value.expression
-    : value;
-}
-
-function literalSpecification(value: ts.Expression): string {
-  if (
-    !ts.isStringLiteral(value) ||
-    !specificationPath.safeParse(`${applicationPath}/${value.text}`).success
-  )
-    throw new Error('expected a literal specification path in the capture producer inventory');
-  return value.text;
-}
-
-/** Read the hosted producer's unsharded mode lists from committed source without importing it. */
-export function captureInventory(text: string) {
-  const source = ts.createSourceFile(captureProducer, text, ts.ScriptTarget.Latest, true);
-  if (containsSyntaxError(source))
-    throw new Error('invalid TypeScript in the capture producer inventory');
-  const showcase = literalInventory(source, 'SHOWCASE_SPECIFICATIONS');
-  const stress = literalInventory(source, 'SPECIFICATIONS');
-  if (!ts.isArrayLiteralExpression(showcase) || !ts.isObjectLiteralExpression(stress))
-    throw new Error('expected a literal array and object in the capture producer inventory');
-  const showcasePaths = [...new Set(showcase.elements.map(literalSpecification))];
-  const keys = new Set<string>();
-  const stressPaths = [
-    ...new Set(
-      stress.properties.map((property) => {
-        // The producer uses Object.values, so accept its literal named properties in source order.
-        if (
-          !ts.isPropertyAssignment(property) ||
-          !ts.isIdentifier(property.name) ||
-          property.name.text === '__proto__' ||
-          keys.has(property.name.text)
-        )
-          throw new Error(
-            'expected distinct literal stress properties in the capture producer inventory',
-          );
-        keys.add(property.name.text);
-        return literalSpecification(property.initializer);
-      }),
-    ),
-  ];
-  if (showcasePaths.length === 0 || stressPaths.length === 0)
-    throw new Error('empty capture producer inventory');
-  return {
-    showcase: showcasePaths,
-    stress: stressPaths,
-    both: [...new Set([...showcasePaths, ...stressPaths])],
-  };
-}
-
-function selectableSpecifications(specifications: readonly string[], paths: ReadonlySet<string>) {
-  const byBasename = new Map<string, string[]>();
-  for (const spec of specifications) {
-    const name = spec.slice(spec.lastIndexOf('/') + 1);
-    const matching = byBasename.get(name) ?? [];
-    matching.push(`${applicationPath}/${spec}`);
-    byBasename.set(name, matching);
-  }
-  return new Set(
-    [...byBasename.values()].flatMap((matches) =>
-      matches.length === 1 && matches[0] !== undefined && paths.has(matches[0]) ? matches : [],
-    ),
-  );
-}
 
 const reviewReceipt = z.object({
   head: z.string(),

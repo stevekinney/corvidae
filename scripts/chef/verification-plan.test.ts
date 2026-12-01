@@ -630,11 +630,44 @@ describe('evidence plan: one-way doors', () => {
   });
 });
 
+const CAPTURE_PRODUCER = 'applications/interborough/scripts/design-review-capture.ts';
+const APPLICATION = 'applications/interborough/';
+
+/**
+ * Registers every capture specification among `sources` in the hosted producer's inventory, the way
+ * `design-review-capture.ts` lists them, except the `unregistered` ones: a test that calls a capture
+ * helper but is not in the registry, which the hosted workflow rejects.
+ */
+function registerCaptures(
+  sources: Map<string, string>,
+  unregistered: readonly string[] = [],
+): Map<string, string> {
+  const listed = [...sources.entries()]
+    .filter(
+      ([path, source]) =>
+        /\/tests\/(?:e2e|panels)\/[\w.-]+\.spec\.ts$/.test(path) &&
+        source.includes('captureForDesignReview') &&
+        !unregistered.includes(path),
+    )
+    .map(([path]) => `'${path.slice(APPLICATION.length)}'`);
+  sources.set(
+    CAPTURE_PRODUCER,
+    `const SPECIFICATIONS = { responsive: 'tests/e2e/responsive.spec.ts' } as const;
+const SHOWCASE_SPECIFICATIONS = [${listed.join(', ')}] as const;`,
+  );
+  return sources;
+}
+
+const registeredMap = (
+  entries: readonly (readonly [string, string])[],
+  unregistered: readonly string[] = [],
+): Map<string, string> => registerCaptures(new Map(entries), unregistered);
+
 test('an edited Reviews capture never removes Schedules evidence from a mixed change', () => {
   const reviews = 'applications/interborough/src/routes/reviews/reviews-page.svelte';
   const schedules = 'applications/interborough/src/routes/schedules/schedules-page.svelte';
   const reviewsCapture = 'applications/interborough/tests/e2e/reviews-owning.spec.ts';
-  const sources = new Map([
+  const sources = registeredMap([
     [
       'applications/interborough/src/app/routes.ts',
       `{
@@ -668,6 +701,7 @@ test('an edited Reviews capture never removes Schedules evidence from a mixed ch
       { specification: 'tests/e2e/schedules.spec.ts', reason: 'route-consumer' },
     ],
     review_paths: [reviews],
+    missing_captures: [],
   });
   expect(computeVisualEvidencePlan([schedules, reviewsCapture], context).review_paths).toEqual([]);
   expect(
@@ -680,7 +714,7 @@ test('an edited Reviews capture never removes Schedules evidence from a mixed ch
 
 test('requires a review witness for a registered route with an unresolved capture', () => {
   const plugin = 'applications/interborough/src/routes/plugin-page/index.svelte';
-  const sources = new Map([
+  const sources = registeredMap([
     [
       'applications/interborough/src/app/routes.ts',
       `{
@@ -710,13 +744,16 @@ test('requires a review witness for a registered route with an unresolved captur
   expect(computeVisualEvidencePlan([plugin], context)).toEqual({
     comparisons: [],
     review_paths: [plugin],
+    missing_captures: [
+      { route: '/plugins/:plugin/*', data: 'showcase', paths: [plugin], unregistered: [] },
+    ],
   });
 });
 
 test('requires an independent witness for a named shared route loader', () => {
   const detail = 'applications/interborough/src/routes/agents/agent-detail.svelte';
   const list = 'applications/interborough/tests/e2e/agents-list.spec.ts';
-  const sources = new Map([
+  const sources = registeredMap([
     [
       'applications/interborough/src/app/routes.ts',
       `const agentPage = () => import('../routes/agents/agent-detail.svelte');
@@ -743,13 +780,14 @@ test('requires an independent witness for a named shared route loader', () => {
   ).toEqual({
     comparisons: [{ specification: 'tests/e2e/agents-list.spec.ts', reason: 'route-consumer' }],
     review_paths: [detail],
+    missing_captures: [],
   });
 });
 
 test('keeps an agent-memory leaf on its own direct route beside a named shared loader', () => {
   const memory = 'applications/interborough/src/routes/agents/agent-memory.svelte';
   const memoryCapture = 'applications/interborough/tests/e2e/memory.spec.ts';
-  const sources = new Map([
+  const sources = registeredMap([
     [
       'applications/interborough/src/app/routes.ts',
       `const agentPage = () => import('../routes/agents/agent-detail.svelte');
@@ -798,6 +836,7 @@ test('requires review witnesses for component interfaces only', () => {
   ).toEqual({
     comparisons: [],
     review_paths: [chat, cinder, editor],
+    missing_captures: [],
   });
 });
 
@@ -808,7 +847,7 @@ test.each([
 ])('one edited route capture cannot stand in for shared app code at %s', (sharedPath) => {
   const hooks = 'applications/interborough/tests/e2e/hooks.spec.ts';
   const goals = 'applications/interborough/tests/e2e/goals.spec.ts';
-  const sources = new Map([
+  const sources = registeredMap([
     [
       'applications/interborough/src/app/routes.ts',
       "pattern: '/goals', load: () => import('../routes/goals/list.svelte'),",
@@ -847,7 +886,7 @@ test('scopes a literal page loading ownership change to its registered route', (
     },
     hooks: { scopes: [], canBeEmpty: true },
   };`;
-  const sources = new Map([
+  const sources = registeredMap([
     [views, after],
     [
       routes,
@@ -879,11 +918,13 @@ test('scopes a literal page loading ownership change to its registered route', (
       { specification: 'tests/e2e/hooks.spec.ts', reason: 'shared-interface' },
     ],
     review_paths: [],
+    missing_captures: [],
   });
 
   expect(plan(before)).toEqual({
     comparisons: [{ specification: 'tests/e2e/agent-editor.spec.ts', reason: 'route-consumer' }],
     review_paths: [views],
+    missing_captures: [],
   });
 
   expect(plan(undefined)).toEqual(broad());
@@ -927,7 +968,7 @@ test('scopes a new copy string only when shared consumers read other members', (
     "  title: 'Goals',",
     "  title: 'Goals',\n  recovery: 'See past decisions',",
   );
-  const sources = new Map([
+  const sources = registeredMap([
     [
       'applications/interborough/src/app/routes.ts',
       "pattern: '/goals', load: () => import('../routes/goals/list.svelte'),",
@@ -947,6 +988,7 @@ test('scopes a new copy string only when shared consumers read other members', (
   expect(computeVisualEvidencePlan([copy, goals], context)).toEqual({
     comparisons: [{ specification: 'tests/e2e/goals.spec.ts', reason: 'changed-capture' }],
     review_paths: [copy],
+    missing_captures: [],
   });
   sources.set(shared, "import { GOALS_COPY } from '../copy/goals.ts'; Object.keys(GOALS_COPY)");
   expect(computeVisualEvidencePlan([copy, goals], context).comparisons).toContainEqual({
@@ -961,7 +1003,7 @@ test('keeps existing copy members shared through sibling copy imports', () => {
   const hooks = 'applications/interborough/tests/e2e/hooks.spec.ts';
   const viewPages = 'applications/interborough/src/app/copy/view-pages.ts';
   const sidebar = 'applications/interborough/src/app/shell/sidebar.svelte';
-  const sources = new Map([
+  const sources = registeredMap([
     [
       'applications/interborough/src/app/routes.ts',
       "pattern: '/checks', load: () => import('../routes/checks/list.svelte'),",
@@ -988,6 +1030,114 @@ test('keeps existing copy members shared through sibling copy imports', () => {
     { specification: 'tests/e2e/checks.spec.ts', reason: 'shared-interface' },
     { specification: 'tests/e2e/hooks.spec.ts', reason: 'shared-interface' },
   ]);
+});
+
+describe('visual comparisons come from the hosted capture registry (COR-2980)', () => {
+  const route = 'applications/interborough/src/routes/agent-editor/index.svelte';
+  const registeredOwner = 'applications/interborough/tests/e2e/agent-editor.spec.ts';
+  const unregisteredTest = 'applications/interborough/tests/e2e/24-define-agents.spec.ts';
+  const routesSource = `{
+    pattern: '/agents/new',
+    load: () => import('../routes/agent-editor/index.svelte'),
+  },`;
+  const planFor = (sources: Map<string, string>, changed: readonly string[]) =>
+    computeEvidencePlan(changed, {
+      paths: new Set(sources.keys()),
+      knownSlugs: new Set(),
+      read: (path) => sources.get(path),
+      selectUnitTests: () => [],
+    });
+
+  test('plans the registered owning capture and leaves the unregistered test to the behavioral lane', () => {
+    const sources = registeredMap(
+      [
+        ['applications/interborough/src/app/routes.ts', routesSource],
+        [registeredOwner, "captureForDesignReview(page, { route: '/agents/new' })"],
+        [unregisteredTest, "captureForDesignReview(page, { route: '/agents/new' })"],
+        [route, '<script></script>'],
+      ],
+      [unregisteredTest],
+    );
+    const plan = planFor(sources, [route]);
+    expect(plan.visual_comparisons).toEqual([
+      { specification: 'tests/e2e/agent-editor.spec.ts', reason: 'route-consumer' },
+    ]);
+    expect(plan.missing_visual_captures).toEqual([]);
+    // The helper call alone never made it a hosted comparison, but it still runs as a behavioral test.
+    expect(plan.e2e_specs).toContain('tests/e2e/24-define-agents.spec.ts');
+  });
+
+  test('an unregistered test that is the only renderer of a required route is a missing capture', () => {
+    const sources = registeredMap(
+      [
+        ['applications/interborough/src/app/routes.ts', routesSource],
+        [unregisteredTest, "captureForDesignReview(page, { route: '/agents/new' })"],
+        [
+          'applications/interborough/tests/e2e/hooks.spec.ts',
+          "captureForDesignReview(page, { route: '/hooks' })",
+        ],
+        [route, '<script></script>'],
+      ],
+      [unregisteredTest],
+    );
+    const plan = planFor(sources, [route, unregisteredTest]);
+    expect(plan.visual_comparisons).toEqual([]);
+    expect(plan.missing_visual_captures).toEqual([
+      {
+        route: '/agents/new',
+        data: 'showcase',
+        paths: [route],
+        unregistered: ['tests/e2e/24-define-agents.spec.ts'],
+      },
+    ]);
+    expect(
+      computeVisualEvidencePlan([route], {
+        paths: new Set(sources.keys()),
+        knownSlugs: new Set(),
+        read: (path) => sources.get(path),
+        selectUnitTests: () => [],
+      }).review_paths,
+    ).toEqual([route]);
+  });
+
+  test('an unreadable registry plans no comparison at all', () => {
+    const sources = new Map([
+      ['applications/interborough/src/app/routes.ts', routesSource],
+      [registeredOwner, "captureForDesignReview(page, { route: '/agents/new' })"],
+      [route, '<script></script>'],
+    ]);
+    expect(planFor(sources, [route]).visual_comparisons).toEqual([]);
+    expect(planFor(sources, [route]).missing_visual_captures).toHaveLength(1);
+  });
+
+  test('shared coverage keeps every registered showcase, panel and stress specification the workflow can select', () => {
+    const files = [
+      'applications/interborough/tests/e2e/hooks.spec.ts',
+      'applications/interborough/tests/panels/pending-review.spec.ts',
+      'applications/interborough/tests/e2e/responsive.spec.ts',
+      // Registered under a name two files share: the workflow refuses it as ambiguous.
+      'applications/interborough/tests/e2e/twin.spec.ts',
+      'applications/interborough/tests/panels/twin.spec.ts',
+      'applications/interborough/tests/e2e/plain-test.spec.ts',
+    ];
+    const sources = new Map<string, string>(
+      files.map((file) => [file, "captureForDesignReview(page, { route: '/hooks' })"]),
+    );
+    sources.set(
+      CAPTURE_PRODUCER,
+      `const SPECIFICATIONS = { responsive: 'tests/e2e/responsive.spec.ts', missing: 'tests/e2e/absent.spec.ts' } as const;
+const SHOWCASE_SPECIFICATIONS = ['tests/e2e/hooks.spec.ts', 'tests/panels/pending-review.spec.ts', 'tests/e2e/twin.spec.ts', 'tests/panels/twin.spec.ts'] as const;`,
+    );
+    const shared = 'applications/interborough/src/app/shell/sidebar.svelte';
+    sources.set(shared, '<nav></nav>');
+    // The twins are left out: a bare name two registered files share is refused as ambiguous, and
+    // an unlisted test (plain-test) and an absent file are not selectable.
+    expect(planFor(sources, [shared]).visual_comparisons).toEqual([
+      { specification: 'tests/e2e/hooks.spec.ts', reason: 'shared-interface' },
+      { specification: 'tests/e2e/responsive.spec.ts', reason: 'shared-interface' },
+      { specification: 'tests/panels/pending-review.spec.ts', reason: 'shared-interface' },
+    ]);
+  });
 });
 
 describe('visual scope of a literal nested copy replacement (COR-2979)', () => {
@@ -1022,7 +1172,7 @@ export const AGENT_EDITOR_COPY = {
     .replace("searchLabel: 'Search tools',", "searchLabel: 'Search tools and skills',")
     .replace("'Search by name, description or source'", "'Search tools and skills'");
   const baseSources = (): Map<string, string> =>
-    new Map([
+    registeredMap([
       [
         routesFile,
         `import { AGENT_PAGE_COPY } from './copy/agents.ts';
@@ -1191,7 +1341,7 @@ export const routes = [
 test('finds a copy module’s actual route when its name differs from the route directory', () => {
   const copy = 'applications/interborough/src/app/copy/memory.ts';
   const memory = 'applications/interborough/tests/e2e/memory.spec.ts';
-  const sources = new Map([
+  const sources = registeredMap([
     [
       'applications/interborough/src/app/routes.ts',
       "pattern: '/agents/:agent/memory', load: () => import('../routes/agents/memory.svelte'),",
@@ -1217,5 +1367,6 @@ test('finds a copy module’s actual route when its name differs from the route 
   ).toEqual({
     comparisons: [{ specification: 'tests/e2e/memory.spec.ts', reason: 'changed-capture' }],
     review_paths: [copy],
+    missing_captures: [],
   });
 });

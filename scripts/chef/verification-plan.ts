@@ -6,6 +6,7 @@ import {
   readWorkspaces,
 } from '../../applications/playground/scripts/ignore-build.ts';
 import { computedPathSpecs, computedPathTests } from '../computed-path-tests.ts';
+import { captureProducer, registeredCaptures, type CaptureData } from './capture-inventory.ts';
 
 const INTERFACE_PATH =
   /^(?:applications\/interborough\/src\/(?:app|routes|views|styles)\/|components\/[^/]+\/src\/)/;
@@ -346,6 +347,8 @@ export interface EvidencePlan {
   e2e_specs: string[];
   /** Visual comparisons, with the route or shared interface that selected each capture. */
   visual_comparisons: VisualComparison[];
+  /** Routes the change requires compared that no registered hosted capture renders. */
+  missing_visual_captures: MissingCapture[];
   requires_full_run: boolean;
   full_run_rules: FullRunRule[];
 }
@@ -357,10 +360,24 @@ export interface VisualComparison {
   reason: 'changed-capture' | 'route-consumer' | 'shared-interface';
 }
 
+/** A route a change requires compared that no registered hosted capture renders. */
+export interface MissingCapture {
+  /** The route table pattern. */
+  route: string;
+  /** The data a hosted comparison of it would select. */
+  data: CaptureData;
+  /** The changed files that require the route. */
+  paths: string[];
+  /** Specifications outside the hosted registry that capture or visit it, as `tests/…` paths. */
+  unregistered: string[];
+}
+
 export interface VisualEvidencePlan {
   comparisons: VisualComparison[];
   /** Interface paths requiring a reviewer to confirm the capture witnesses cover the change. */
   review_paths: string[];
+  /** Required routes with no registered capture: coverage the coordinator must supply or defer. */
+  missing_captures: MissingCapture[];
 }
 
 const COMPONENT_DIRECTORIES = [
@@ -806,10 +823,25 @@ function routeMatches(pattern: string, route: string): boolean {
   return new RegExp(`^${expression === '' ? '/' : expression}$`).test(route);
 }
 
+const CAPTURE_HELPER_CALL = /\bcaptureForDesignReview(?:WithPhone)?\s*\(/;
+
+/**
+ * The specifications the hosted capture workflow can run, from its registry
+ * (`design-review-capture.ts`). A test that merely calls a capture helper is not one of them: the
+ * workflow rejects its name before any browser starts, so a comparison never names it.
+ */
 function visualCaptureSpecs(context: EvidenceContext): string[] {
+  return [...registeredCaptures(context.read(captureProducer), context.paths).keys()].toSorted();
+}
+
+/** Playwright specifications outside the registry that capture or visit a route: behavioral only. */
+function unregisteredRenderers(context: EvidenceContext, registered: readonly string[]): string[] {
   return [...context.paths]
-    .filter((path) => path.startsWith(E2E_DIRECTORY) && path.endsWith('.spec.ts'))
-    .filter((path) => /\bcaptureForDesignReview(?:WithPhone)?\s*\(/.test(context.read(path) ?? ''))
+    .filter(
+      (path) =>
+        /^applications\/interborough\/tests\/(?:e2e|panels)\/.+\.spec\.ts$/.test(path) &&
+        !registered.includes(path),
+    )
     .toSorted();
 }
 
@@ -1139,6 +1171,7 @@ export function computeVisualEvidencePlan(
     return {
       comparisons: [...selected].map(([path, reason]) => ({ specification: path, reason })),
       review_paths: [...reviewPaths].toSorted(),
+      missing_captures: [],
     };
   }
 
@@ -1185,31 +1218,42 @@ export function computeVisualEvidencePlan(
     }
   }
 
-  const fallbackToNavigation = captureSpecs.length === 0;
-  const routeSources = fallbackToNavigation
-    ? [...context.paths].filter(
-        (path) => path.startsWith(E2E_DIRECTORY) && path.endsWith('.spec.ts'),
-      )
-    : captureSpecs;
   const matchedPatterns = new Set<string>();
-  for (const path of routeSources) {
-    const source = context.read(path) ?? '';
-    const routes = fallbackToNavigation ? navigatedRoutes(source) : capturedRoutes(source);
+  for (const path of captureSpecs) {
+    const routes = capturedRoutes(context.read(path) ?? '');
     for (const pattern of requiredPatterns.keys()) {
       if (!routes.some((route) => routeMatches(pattern, route))) continue;
       matchedPatterns.add(pattern);
       selected.set(specification(path), selected.get(specification(path)) ?? 'route-consumer');
     }
   }
+  // A route no registered capture renders cannot be compared on the hosted workflow. Report it with
+  // the behavioral specifications that do render it, and keep its files for an independent witness.
+  const renderers = unregisteredRenderers(context, captureSpecs);
+  const missing: MissingCapture[] = [];
   for (const [pattern, files] of requiredPatterns) {
     if (matchedPatterns.has(pattern)) continue;
     for (const path of files) reviewPaths.add(path);
+    missing.push({
+      route: pattern,
+      data: 'showcase',
+      paths: [...files].toSorted(),
+      unregistered: renderers
+        .filter((path) => {
+          const source = context.read(path) ?? '';
+          return [...capturedRoutes(source), ...navigatedRoutes(source)].some((route) =>
+            routeMatches(pattern, route),
+          );
+        })
+        .map(specification),
+    });
   }
   return {
     comparisons: [...selected]
       .map(([path, reason]) => ({ specification: path, reason }))
       .toSorted((left, right) => left.specification.localeCompare(right.specification)),
     review_paths: [...reviewPaths].toSorted(),
+    missing_captures: missing.toSorted((left, right) => left.route.localeCompare(right.route)),
   };
 }
 
@@ -1268,6 +1312,7 @@ export function computeEvidencePlan(
   const fixtureSpecs = new Set(fixtureSpecsFor(names, context));
   for (const path of changed) if (FIXTURE_SPEC_PATH.test(path)) fixtureSpecs.add(path);
   const matches = [...oneWayDoorMatches(changed), ...wholeSuiteMatches(changed)];
+  const visual = computeVisualEvidencePlan(changed, context);
   return {
     changed: [...changed],
     unit_tests: unitTestsFor(changed, context),
@@ -1277,7 +1322,8 @@ export function computeEvidencePlan(
       : [...names].filter((slug) => context.knownSlugs.has(slug)).toSorted(),
     fixture_specs: [...fixtureSpecs].toSorted(),
     e2e_specs: e2eSpecsFor(changed, context),
-    visual_comparisons: computeVisualEvidencePlan(changed, context).comparisons,
+    visual_comparisons: visual.comparisons,
+    missing_visual_captures: visual.missing_captures,
     requires_full_run: matches.length > 0,
     full_run_rules: matches,
   };
