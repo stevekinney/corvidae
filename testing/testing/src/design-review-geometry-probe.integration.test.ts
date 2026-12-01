@@ -137,6 +137,44 @@ describe('design-review geometry probe', () => {
     }
   });
 
+  it('ignores transparent tint matches while still reporting an oversized selected row', async () => {
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage({ viewport: { width: 800, height: 400 } });
+      await page.setContent(`
+        <style>
+          li { height: 30px; background: transparent; }
+          aside { height: 100px; background: transparent; }
+        </style>
+        <ul>
+          <li>First</li><li class="chosen" data-cinder-selected>Selected</li><li>Last</li>
+        </ul>
+        <aside>Review panel</aside>
+      `);
+      const findings = async () =>
+        auditCapture(await page.evaluate(collectGeometryFacts), capture)
+          .filter(({ rule }) => rule === 'selection-region')
+          .map(({ subject, measured }) => ({ subject, measured }));
+      const facts = await page.evaluate(collectGeometryFacts);
+      expect(facts.selectedRows).toMatchObject([
+        { name: 'li.chosen', height: 30, siblingMedian: 30, regions: [] },
+      ]);
+      expect(await findings()).toEqual([]);
+
+      await page.locator('li.chosen').evaluate((row) => {
+        row.style.height = '100px';
+      });
+      expect(await findings()).toEqual([
+        {
+          subject: 'li.chosen',
+          measured: 'selected row is 100px tall, sibling rows have a 30px median',
+        },
+      ]);
+    } finally {
+      await browser.close();
+    }
+  });
+
   it('measures identifier typeface, caption gaps and disclosure chevron centring', async () => {
     const browser = await chromium.launch();
     try {

@@ -462,7 +462,7 @@ export const GEOMETRY_RULES = {
   },
   'selection-region': {
     title: 'Selection tint covering a region',
-    principle: `Selection tint belongs on the selected row. A selected row taller than ${GEOMETRY_THRESHOLDS.selectionRegionRatio} times the median height of its sibling rows is reported, as is any other box with the same background color taller than ${GEOMETRY_THRESHOLDS.selectionRegionRatio} times the selected row.`,
+    principle: `Selection tint belongs on the selected row. A selected row taller than ${GEOMETRY_THRESHOLDS.selectionRegionRatio} times the median height of its sibling rows is reported, as is any other box with the same nontransparent background color taller than ${GEOMETRY_THRESHOLDS.selectionRegionRatio} times the selected row.`,
   },
 } as const;
 
