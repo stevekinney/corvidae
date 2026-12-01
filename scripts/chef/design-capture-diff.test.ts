@@ -435,8 +435,9 @@ describe('design-capture-diff CLI', () => {
       return { code, stderr };
     };
     // The fixture's screens are identical, so a declared change is not shown.
-    expect(await attempt('--expect-change')).toMatchObject({ code: 1 });
-    expect((await attempt('--expect-change')).stderr).toContain('every screen is identical');
+    const notShown = await attempt('--expect-change');
+    expect(notShown.code).toBe(1);
+    expect(notShown.stderr).toContain('every screen is identical');
     expect(await report()).toMatchObject({ comparisonIntent: 'expected-fixture-change' });
 
     await writeImage(after, viewport, image(100, 100, [244, 246, 249, 255]));
@@ -452,7 +453,8 @@ describe('design-capture-diff CLI', () => {
     const withExtra = await attempt('--expect-change');
     expect(withExtra.code).toBe(1);
     expect(withExtra.stderr).toContain('screens/extra.png (added)');
-    expect((await attempt('--require-identical')).code).toBe(1);
+    const strict = await attempt('--require-identical');
+    expect(strict.code).toBe(1);
 
     const both = await attempt('--expect-change', '--require-identical');
     expect(both).toMatchObject({ code: 1 });

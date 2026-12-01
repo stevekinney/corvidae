@@ -1232,7 +1232,9 @@ export const routes = [
       selectUnitTests: () => [],
     });
   const names = (result: ReturnType<typeof plan>) =>
-    result.comparisons.map(({ specification }) => specification.split('/').at(-1)).toSorted();
+    result.comparisons
+      .map(({ specification }) => specification.split('/').at(-1) ?? '')
+      .toSorted((left, right) => left.localeCompare(right));
 
   test('narrows the pinned picker replacement to the picker and its proven consumers', () => {
     const result = plan([copy, picker, specifications.owner], baseSources());

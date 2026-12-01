@@ -823,8 +823,6 @@ function routeMatches(pattern: string, route: string): boolean {
   return new RegExp(`^${expression === '' ? '/' : expression}$`).test(route);
 }
 
-const CAPTURE_HELPER_CALL = /\bcaptureForDesignReview(?:WithPhone)?\s*\(/;
-
 /**
  * The specifications the hosted capture workflow can run, from its registry
  * (`design-review-capture.ts`). A test that merely calls a capture helper is not one of them: the
@@ -1200,7 +1198,7 @@ export function computeVisualEvidencePlan(
     const patterns = entries
       .filter((entry) =>
         copied === undefined
-          ? directories.includes(entry.directory)
+          ? directories.some((name) => name === entry.directory)
           : directories.some((name) => copyRouteOwner(entry, name)),
       )
       .map((entry) => entry.pattern);
