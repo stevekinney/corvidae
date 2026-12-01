@@ -4,6 +4,7 @@ import {
   auditProcesses,
   describeFinding,
   parseWorktreeRoots,
+  selfMatchingWaitPattern,
   stopOrphans,
   workingDirectoriesOf,
   type AuditInput,
@@ -120,6 +121,69 @@ describe('auditProcesses', () => {
       [10, true],
       [11, false],
     ]);
+  });
+
+  describe('a self-matching wait loop (COR-2936)', () => {
+    const waiter =
+      '/bin/zsh -c until ! pgrep -f "scripts/chef/focused-checks.ts" >/dev/null; do sleep 20; done; echo finished';
+    const probe =
+      '/bin/zsh -c until ! pgrep -f "[f]ocused-checks.ts" >/dev/null; do sleep 20; done; echo finished';
+    const old = { now: now + 48 * 3_600_000 };
+
+    test('an aged, parented shell whose pgrep pattern matches its own command line is reported, report only', () => {
+      const table = new Map([[10, entry(9, waiter)]]);
+      const [finding, ...rest] = audit(table, { 10: worktree }, old);
+      expect(rest).toEqual([]);
+      expect(finding?.orphaned).toBe(false);
+      expect(finding?.reasons.join(' ')).toContain('self-matching wait loop');
+      expect(finding?.reasons.join(' ')).toContain('scripts/chef/focused-checks.ts');
+      expect(finding?.reasons.join(' ')).toContain('--saved-result');
+    });
+
+    test('an active focused-check process is not the stale waiter, and a young waiter is not yet listed', () => {
+      const table = new Map([
+        [10, entry(9, waiter)],
+        [11, entry(9, 'bun scripts/chef/focused-checks.ts --json')],
+      ]);
+      expect(audit(table, { 10: worktree, 11: worktree })).toEqual([]);
+      const aged = audit(table, { 10: worktree, 11: worktree }, old);
+      expect(aged.map((finding) => finding.pid).toSorted((a, b) => a - b)).toEqual([10, 11]);
+      expect(aged.find((finding) => finding.pid === 11)?.reasons).toEqual(['older than 6 h']);
+    });
+
+    test('a pattern the shell cannot match, an interactive shell and the audit ancestors stay excluded', () => {
+      const table = new Map([
+        [10, entry(9, probe)],
+        [11, entry(9, '/bin/zsh -l')],
+        [12, entry(9, waiter)],
+      ]);
+      const findings = audit(
+        table,
+        { 10: worktree, 11: worktree, 12: worktree },
+        {
+          ...old,
+          exempt: new Set([12]),
+        },
+      );
+      expect(findings).toEqual([]);
+    });
+
+    test('an orphaned waiter is also stoppable, and the wait loop is named beside the orphan reason', () => {
+      const table = new Map([[10, entry(1, waiter)]]);
+      const [finding] = audit(table, { 10: worktree }, old);
+      expect(finding?.orphaned).toBe(true);
+      expect(finding?.reasons[0]).toBe('orphaned (parent is pid 1)');
+      expect(finding?.reasons.join(' ')).toContain('self-matching wait loop');
+    });
+
+    test('names the pattern only for a shell script with a loop, a sleep and a matching pgrep -f', () => {
+      expect(selfMatchingWaitPattern(waiter)).toBe('scripts/chef/focused-checks.ts');
+      expect(selfMatchingWaitPattern(probe)).toBeUndefined();
+      expect(selfMatchingWaitPattern('bun scripts/chef/focused-checks.ts')).toBeUndefined();
+      expect(
+        selfMatchingWaitPattern('/bin/zsh -c pgrep -f focused-checks; sleep 1'),
+      ).toBeUndefined();
+    });
   });
 
   test('never lists a process outside the worktrees, or one in a sibling directory', () => {

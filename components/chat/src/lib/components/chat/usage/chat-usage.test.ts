@@ -1,0 +1,365 @@
+/**
+ * The shared context meter, reply details and Branch action (COR-2726). The route tests in
+ * Interborough pin the same behavior through the real `/chats/:chat` page; these pin it in Chat
+ * itself, so a standalone consumer gets it too.
+ */
+
+/// <reference lib="dom" />
+import { afterEach, describe, expect, test } from 'bun:test';
+
+import { setupHappyDom } from '@lostgradient/testing';
+import { waitUntil } from '@lostgradient/testing/wait-until';
+import { DEFAULT_CONTEXT_METER_LABELS, type ChatContextReport } from './context-meter.types.ts';
+import { formatCompactTokens, formatTokens, windowUse } from './context-window.ts';
+import type { ChatReplyDetailsContent } from './reply-details.types.ts';
+
+setupHappyDom();
+
+const { render, cleanup, fireEvent } = await import('@testing-library/svelte');
+const { default: ChatContextMeter } = await import('./chat-context-meter.svelte');
+const { default: ChatReplyDetails } = await import('./chat-reply-details.svelte');
+const { default: ChatBranchAction } = await import('./chat-branch-action.svelte');
+
+afterEach(() => {
+  cleanup();
+  document.body.replaceChildren();
+});
+
+const REPORT: ChatContextReport = {
+  usedTokens: 84_000,
+  maxTokens: 200_000,
+  reportedTokens: 80_500,
+  categories: [
+    { id: 'system', label: 'Instructions', tokens: 4_000 },
+    { id: 'tools', label: 'Tools', tokens: 10_000 },
+    { id: 'messages', label: 'Messages', tokens: 60_000 },
+    { id: 'memory', label: 'Memory', tokens: 6_000 },
+    { id: 'attachments', label: 'Attachments', tokens: 4_000 },
+  ],
+};
+
+function meterButton(container: HTMLElement): HTMLElement {
+  const found = container.querySelector<HTMLElement>('button.cinder-chat-context-meter');
+  if (found === null) throw new Error('The meter did not render.');
+  return found;
+}
+
+describe('windowUse', () => {
+  test('reads the share of the window, uncapped as a percent and capped as a drawing', () => {
+    expect(windowUse(84_000, 200_000)).toMatchObject({ percent: 42, drawn: 0.42, tone: 'normal' });
+    expect(windowUse(150_000, 200_000).tone).toBe('warning');
+    expect(windowUse(190_000, 200_000).tone).toBe('danger');
+    expect(windowUse(300_000, 200_000)).toMatchObject({ percent: 150, drawn: 1 });
+  });
+
+  test('warns from 70 percent and calls the window nearly full from 90', () => {
+    expect(windowUse(69, 100).tone).toBe('normal');
+    expect(windowUse(70, 100).tone).toBe('warning');
+    expect(windowUse(89, 100).tone).toBe('warning');
+    expect(windowUse(90, 100).tone).toBe('danger');
+  });
+
+  test('does not know a window of null or zero, and draws it empty', () => {
+    for (const max of [null, 0]) {
+      expect(windowUse(5_000, max)).toEqual({
+        used: 5_000,
+        max: null,
+        percent: null,
+        drawn: 0,
+        tone: 'unknown',
+      });
+    }
+  });
+
+  test('formats tokens in full and as short numbers', () => {
+    expect(formatTokens(84_000)).toBe('84,000');
+    expect(formatCompactTokens(75_800)).toBe('76K');
+    expect(formatCompactTokens(999)).toBe('999');
+  });
+});
+
+describe('ChatContextMeter', () => {
+  test('reads the share of the window, and names it in full on its button', () => {
+    const { container } = render(ChatContextMeter, { props: { report: REPORT } });
+
+    expect(container.querySelector('.cinder-chat-context-meter__reading')?.textContent).toBe('42%');
+    expect(meterButton(container).getAttribute('aria-label')).toBe(
+      DEFAULT_CONTEXT_METER_LABELS.trigger(42, '84,000', '200,000'),
+    );
+    expect(meterButton(container).getAttribute('data-tone')).toBe('normal');
+    expect(container.querySelector('[role="meter"]')?.getAttribute('aria-valuenow')).toBe('42');
+  });
+
+  test('reads "<1%" for some tokens in a huge window, and scales the parts to the estimate in use', async () => {
+    const { container, findByTestId } = render(ChatContextMeter, {
+      props: {
+        report: {
+          usedTokens: 1_877,
+          maxTokens: 1_000_000,
+          reportedTokens: null,
+          categories: [
+            { id: 'system', label: 'Instructions', tokens: 1_500 },
+            { id: 'messages', label: 'Messages', tokens: 377 },
+          ],
+        },
+      },
+    });
+
+    expect(container.querySelector('.cinder-chat-context-meter__reading')?.textContent).toBe('<1%');
+    await fireEvent.click(meterButton(container));
+    const panel = await findByTestId('context-window');
+    const first = panel.querySelector('[data-category="system"] [role="meter"]');
+    expect(first?.getAttribute('aria-valuemax')).toBe('1877');
+  });
+
+  test('reads 0% only for an empty window', () => {
+    const { container } = render(ChatContextMeter, {
+      props: { report: { ...REPORT, usedTokens: 0 } },
+    });
+
+    expect(container.querySelector('.cinder-chat-context-meter__reading')?.textContent).toBe('0%');
+  });
+
+  test('changes its tone as the window fills', async () => {
+    const { container, rerender } = render(ChatContextMeter, { props: { report: REPORT } });
+
+    await rerender({ report: { ...REPORT, usedTokens: 150_000 } });
+    expect(meterButton(container).getAttribute('data-tone')).toBe('warning');
+    await rerender({ report: { ...REPORT, usedTokens: 190_000 } });
+    expect(meterButton(container).getAttribute('data-tone')).toBe('danger');
+  });
+
+  test('reads the token count, with an empty bar, when the window is not known', () => {
+    const { container } = render(ChatContextMeter, {
+      props: { report: { ...REPORT, maxTokens: null } },
+    });
+
+    expect(container.querySelector('.cinder-chat-context-meter__reading')?.textContent).toBe(
+      '84K tokens',
+    );
+    expect(meterButton(container).getAttribute('data-tone')).toBe('unknown');
+    expect(container.querySelector('[role="meter"]')?.getAttribute('aria-valuenow')).toBe('0');
+  });
+
+  test('opens to what fills the window, one meter for each, in the order given', async () => {
+    const { container, findByTestId } = render(ChatContextMeter, { props: { report: REPORT } });
+
+    await fireEvent.click(meterButton(container));
+
+    const panel = await findByTestId('context-window');
+    expect(panel.textContent).toContain(DEFAULT_CONTEXT_METER_LABELS.summary('84,000', '200,000'));
+    expect(
+      [...panel.querySelectorAll('[data-category]')].map((row) =>
+        row.getAttribute('data-category'),
+      ),
+    ).toEqual(['system', 'tools', 'messages', 'memory', 'attachments']);
+    expect(
+      [...panel.querySelectorAll('[role="meter"]')].map((meter) =>
+        meter.getAttribute('aria-label'),
+      ),
+    ).toEqual([
+      'Instructions: 4,000 tokens',
+      'Tools: 10,000 tokens',
+      'Messages: 60,000 tokens',
+      'Memory: 6,000 tokens',
+      'Attachments: 4,000 tokens',
+    ]);
+    expect(panel.textContent).toContain('The provider counted 80,500 input tokens');
+  });
+
+  test('says the provider has not counted yet when no count was reported', async () => {
+    const { container, findByTestId } = render(ChatContextMeter, {
+      props: { report: { ...REPORT, reportedTokens: null } },
+    });
+
+    await fireEvent.click(meterButton(container));
+
+    const panel = await findByTestId('context-window');
+    expect(panel.textContent).toContain(DEFAULT_CONTEXT_METER_LABELS.notReported);
+  });
+
+  test('translates every word through the labels', () => {
+    const { container } = render(ChatContextMeter, {
+      props: {
+        report: REPORT,
+        labels: {
+          ...DEFAULT_CONTEXT_METER_LABELS,
+          reading: (percent: number | null) => `${String(percent)} por ciento`,
+          trigger: () => 'Ventana de contexto',
+        },
+      },
+    });
+
+    expect(meterButton(container).getAttribute('aria-label')).toBe('Ventana de contexto');
+    expect(container.querySelector('.cinder-chat-context-meter__reading')?.textContent).toBe(
+      '42 por ciento',
+    );
+  });
+
+  test('says the window is unavailable when the report could not be read, and nothing while it is read', () => {
+    const failed = render(ChatContextMeter, { props: { report: undefined, failed: true } });
+    expect(failed.container.textContent).toContain(DEFAULT_CONTEXT_METER_LABELS.unavailable);
+    cleanup();
+
+    const pending = render(ChatContextMeter, { props: { report: undefined } });
+    expect(pending.container.textContent?.trim()).toBe('');
+  });
+
+  test('draws its track with the contrast rule, so an empty window still reads as a meter', async () => {
+    const css = await Bun.file(new URL('./chat-usage.css', import.meta.url)).text();
+    const start = css.indexOf('.cinder-chat-context-meter__bar {');
+    expect(start).toBeGreaterThanOrEqual(0);
+    expect(css.slice(start, css.indexOf('}', start))).toContain(
+      'outline: 1px solid var(--cinder-border-contrast);',
+    );
+  });
+});
+
+const FULL: ChatReplyDetailsContent = {
+  why: {
+    reason: 'Lowest cost',
+    detail: 'Two models fit and this one costs less',
+    passedOver: ['anthropic/opus: not allowed by the model policy'],
+  },
+  saw: { messages: '2 messages', truncated: true, sources: ['memory: included'] },
+  usage: [
+    { kind: 'Input', tokens: '1,000' },
+    { kind: 'Total', tokens: '1,200' },
+  ],
+  cost: '$0.12',
+};
+
+async function openReplyDetails(
+  content: ChatReplyDetailsContent,
+  extra: Record<string, unknown> = {},
+): Promise<{ panel: HTMLElement; container: HTMLElement }> {
+  const view = render(ChatReplyDetails, { props: { content, ...extra } });
+  const trigger = [...view.container.querySelectorAll<HTMLElement>('button')].find(
+    (button) => button.textContent?.trim() === 'Reply details',
+  );
+  if (trigger === undefined) throw new Error('The reply offers no details.');
+  await fireEvent.click(trigger);
+  return { panel: await view.findByTestId('reply-details'), container: view.container };
+}
+
+describe('ChatReplyDetails', () => {
+  test('prints why, what the model saw and what the run used, with its cost beside the tokens', async () => {
+    const { panel } = await openReplyDetails(FULL);
+
+    expect(panel.querySelector('[data-part="why"]')?.textContent).toContain('Lowest cost');
+    expect(panel.querySelector('[data-part="why"]')?.textContent).toContain('anthropic/opus');
+    expect(panel.querySelector('[data-part="saw"]')?.textContent).toContain('2 messages');
+    expect(panel.querySelector('[data-part="saw"]')?.textContent).toContain('memory: included');
+    expect(panel.querySelector('[data-part="usage"]')?.textContent).toContain('1,200');
+    expect(panel.querySelector('[data-testid="reply-cost"]')?.textContent).toBe('$0.12');
+  });
+
+  test('prints no cost line for a run with none, and never $0.00 (the cost is unknown, not free)', async () => {
+    const { panel } = await openReplyDetails({ ...FULL, cost: undefined });
+
+    expect(panel.querySelector('[data-testid="reply-cost"]')).toBeNull();
+    expect(panel.textContent).not.toContain('Cost');
+    expect(panel.textContent).not.toContain('$');
+    expect(panel.querySelector('[data-part="usage"]')?.textContent).toContain('1,200');
+  });
+
+  test('prints no usage section at all when the run carried neither tokens nor cost', async () => {
+    const { panel } = await openReplyDetails({ ...FULL, usage: [], cost: undefined });
+
+    expect(panel.querySelector('[data-part="usage"]')).toBeNull();
+  });
+
+  test('leaves out the plan and the context when the host recorded none', async () => {
+    const { panel } = await openReplyDetails({ ...FULL, why: undefined, saw: undefined });
+
+    expect(panel.querySelector('[data-part="why"]')).toBeNull();
+    expect(panel.querySelector('[data-part="saw"]')).toBeNull();
+    expect(panel.querySelector('[data-part="usage"]')).not.toBeNull();
+  });
+
+  test('says nothing was recorded when there is nothing to print', async () => {
+    const { panel } = await openReplyDetails({
+      why: undefined,
+      saw: undefined,
+      usage: [],
+      cost: undefined,
+    });
+
+    expect(panel.textContent).toContain('No details were recorded');
+  });
+
+  test('shows a loading status while the host reads the details', async () => {
+    const { panel } = await openReplyDetails(FULL, { pending: true });
+
+    expect(panel.querySelector('[role="status"]')?.getAttribute('aria-label')).toBe(
+      'Reading the reply details',
+    );
+    expect(panel.querySelector('[data-part]')).toBeNull();
+  });
+
+  test('says the read failed and offers the retry the host gave', async () => {
+    let retried = 0;
+    const { panel } = await openReplyDetails(FULL, {
+      failed: true,
+      onRetry: () => (retried += 1),
+    });
+
+    expect(panel.textContent).toContain('Reply details are unavailable');
+    const retry = [...panel.querySelectorAll<HTMLElement>('button')].find(
+      (button) => button.textContent?.trim() === 'Try again',
+    );
+    expect(retry).toBeDefined();
+    await fireEvent.click(retry as HTMLElement);
+    await waitUntil(() => retried === 1);
+  });
+});
+
+describe('ChatBranchAction', () => {
+  test('hands the message back when pressed, and names where the branch starts', async () => {
+    const branched: (string | null)[] = [];
+    const { getByRole } = render(ChatBranchAction, {
+      props: {
+        messageId: 'a1',
+        label: 'Branch',
+        ariaLabel: 'Branch from here',
+        onBranch: (id: string | null) => branched.push(id),
+      },
+    });
+
+    await fireEvent.click(getByRole('button', { name: 'Branch from here' }));
+
+    expect(branched).toEqual(['a1']);
+  });
+
+  test('hands back null for a branch from before the first message', async () => {
+    const branched: (string | null)[] = [];
+    const { getByRole } = render(ChatBranchAction, {
+      props: {
+        messageId: null,
+        ariaLabel: 'Branch before this message',
+        onBranch: (id: string | null) => branched.push(id),
+      },
+    });
+
+    await fireEvent.click(getByRole('button', { name: 'Branch before this message' }));
+
+    expect(branched).toEqual([null]);
+  });
+
+  test('does nothing while a branch is being made', async () => {
+    const branched: (string | null)[] = [];
+    const { getByRole } = render(ChatBranchAction, {
+      props: {
+        messageId: 'a1',
+        disabled: true,
+        onBranch: (id: string | null) => branched.push(id),
+      },
+    });
+
+    const button = getByRole('button', { name: 'Branch' }) as HTMLButtonElement;
+    await fireEvent.click(button);
+
+    expect(button.disabled).toBe(true);
+    expect(branched).toEqual([]);
+  });
+});

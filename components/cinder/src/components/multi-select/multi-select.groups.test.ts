@@ -75,6 +75,9 @@ describe('MultiSelect grouped items', () => {
 
     const groups = Array.from(document.body.querySelectorAll('[role="group"]'));
     expect(groups).toHaveLength(2);
+    expect(
+      document.body.querySelectorAll('.cinder-_option-group__heading.cinder-group-label'),
+    ).toHaveLength(2);
     for (const group of groups) {
       const heading = document.getElementById(group.getAttribute('aria-labelledby') ?? '');
       expect(heading?.textContent?.trim()).toMatch(/^(Search server|Built in)$/);

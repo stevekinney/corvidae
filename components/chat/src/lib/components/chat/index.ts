@@ -299,7 +299,43 @@ export type {
 } from './container/chat-availability.ts';
 
 // Export
-export { ConversationExportActions } from './export/index.ts';
+export {
+  ConversationExportActions,
+  DEFAULT_TRANSCRIPT_EXPORT_LABELS,
+  downloadTranscript,
+  hasTranscriptText,
+  TRANSCRIPT_EXPORT_TYPE,
+  transcriptFilename,
+  transcriptMarkdown,
+} from './export/index.ts';
+export type { TranscriptExportLabels } from './export/index.ts';
+
+// Usage: the context meter, the reply details and the optional Branch action
+export {
+  ChatBranchAction,
+  ChatContextMeter,
+  ChatReplyDetails,
+  DEFAULT_CONTEXT_METER_LABELS,
+  DEFAULT_REPLY_DETAILS_LABELS,
+  formatCompactTokens,
+  formatTokens,
+  isEmptyReplyDetails,
+  WINDOW_DANGER_FRACTION,
+  WINDOW_WARNING_FRACTION,
+  windowUse,
+} from './usage/index.ts';
+export type {
+  ChatBranchActionProps,
+  ChatContextCategory,
+  ChatContextMeterLabels,
+  ChatContextMeterProps,
+  ChatContextReport,
+  ChatReplyDetailsContent,
+  ChatReplyDetailsLabels,
+  ChatReplyDetailsProps,
+  ChatWindowTone,
+  ChatWindowUse,
+} from './usage/index.ts';
 
 // Artifact
 export { ArtifactPanel, ArtifactViewer, ChatArtifactLayout } from './artifact/index.ts';

@@ -1,6 +1,7 @@
 /// <reference lib="dom" />
 import { afterEach, describe, expect, spyOn, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
+import { expectSharedGroupLabelTypography } from '../../test/group-label-typography.test-support';
 
 import { requiredInstance, setupHappyDom } from '@lostgradient/testing';
 
@@ -220,7 +221,9 @@ describe('MegaMenu', () => {
       (element) => element.textContent === 'Frameworks',
     );
     expect(heading).not.toBeUndefined();
-    expect(container.querySelector('h3')?.textContent).toBe('Core');
+    expect(heading?.classList.contains('cinder-group-label')).toBe(true);
+    expect(container.querySelector('h3.cinder-group-label')?.textContent).toBe('Core');
+    expectSharedGroupLabelTypography(megaMenuCss, 'cinder-mega-menu__section-title');
   });
 
   test('arrow navigation moves focus between top-level triggers', async () => {

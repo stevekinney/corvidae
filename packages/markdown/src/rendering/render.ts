@@ -57,6 +57,7 @@ import {
   type RehypeKatexPlugin,
 } from './render-parser.js';
 import { createSanitizeSchema } from './sanitize-schema.js';
+import { suppressRemoteImages } from './suppress-remote-images.js';
 import { transformUrls } from './transform-urls.js';
 import type { RenderOptions, RenderResult } from './types.js';
 
@@ -239,6 +240,11 @@ function renderFromMdast(
 ): RenderResult {
   // Remove raw HTML nodes
   const hadHtmlNodes = removeRawHtmlNodes(mdast);
+
+  // Replace remote images with their alt text before any URL is emitted
+  if (options.suppressRemoteImages) {
+    suppressRemoteImages(mdast);
+  }
 
   // Sanitize URLs
   const { hadUnsafeUrls } = transformUrls(mdast, {

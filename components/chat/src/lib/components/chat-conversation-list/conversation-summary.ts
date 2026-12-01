@@ -1,3 +1,4 @@
+import type { StatusDotWordLabel } from '@lostgradient/cinder';
 import type {
   ConversationHistory,
   ConversationStatus,
@@ -49,6 +50,10 @@ export type ConversationSummary = {
    * indicator with an accessible name; `idle`, or leaving it out, renders none.
    */
   activity?: ConversationActivity;
+  /** Where the row links to, for the `stacked` presentation. A row with one is a link, so it opens in another tab. */
+  href?: string;
+  /** A status word from Cinder's table, such as `Waiting on you` or `Done`, drawn as a `StatusDot` on line two of a `stacked` row. */
+  statusWord?: StatusDotWordLabel;
 };
 
 function metadataNumber(metadata: Readonly<Record<string, unknown>>, key: string): number {

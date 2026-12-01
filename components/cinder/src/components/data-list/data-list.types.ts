@@ -3,7 +3,7 @@ import type { HTMLAttributes } from 'svelte/elements';
 
 import type { StackedListItemDensity } from '../stacked-list-item/stacked-list-item.types.ts';
 
-/** A group of consecutive rows under one header band (a day on Runs and Chats). */
+/** A group of consecutive rows under one group header (a day on Runs and Chats). */
 export type DataListGroup = {
   /** Identifies the group. Consecutive items with the same key share one header. */
   key: string | number;
@@ -69,7 +69,7 @@ export type DataListProps<T> = Omit<
    */
   trailingAlign?: 'center' | 'baseline' | 'line';
   /**
-   * Group consecutive items under a header band, newest group first as the items arrive. Each
+   * Group consecutive items under a group header, newest group first as the items arrive. Each
    * group is a nested list named by its header, so a screen reader announces the day. Items are
    * not reordered; pass them already sorted.
    */

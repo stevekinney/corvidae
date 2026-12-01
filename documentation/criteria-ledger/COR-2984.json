@@ -1,0 +1,29 @@
+{
+  "issue": "COR-2984",
+  "branch": "codex/cor-2984-attempt-evidence",
+  "checkedAt": "be3621e2c3f035aa686e194d0e8fc420c54191d0",
+  "briefVersion": "235d93710e29",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "evidence-provider.integration.test.ts models generic 502 and observed attempt endpoint."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "Provider tests cover incomplete, ambiguous, and mismatched attempt inventories."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "Provider path reads the authenticated observed attempt without dispatching CI."
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "delivery-request CLI test proves successful/refused proof immutability, rejected-approval cleanup, and concurrent identical acceptance retaining the approved content-addressed receipt."
+    }
+  ]
+}

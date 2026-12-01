@@ -174,7 +174,7 @@
     {#each sections(item) as section (section.id)}
       <section>
         {#if section.title}
-          <h3 class="cinder-mega-menu__section-title">{section.title}</h3>
+          <h3 class="cinder-mega-menu__section-title cinder-group-label">{section.title}</h3>
         {/if}
         <ul class="cinder-mega-menu__links">
           {#each section.links as link (link.id)}
@@ -236,7 +236,7 @@
           {#each sections(openSubmenu) as section (section.id)}
             <section>
               {#if section.title && section.title !== openSubmenu.label}
-                <h4 class="cinder-mega-menu__section-title">{section.title}</h4>
+                <h4 class="cinder-mega-menu__section-title cinder-group-label">{section.title}</h4>
               {/if}
               <ul class="cinder-mega-menu__links">
                 {#each section.links as link (link.id)}

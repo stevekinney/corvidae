@@ -288,10 +288,15 @@ export const GEOMETRY_THRESHOLDS = {
   /** A border between surface and content should read no more strongly than this. */
   structuralBorderContrastMaximum: 1.5,
   /**
-   * A control's resting border should read no more strongly than this: Cinder's `border.control`
-   * is quiet by owner decision and reaches 3:1 only under `prefers-contrast: more`.
+   * In light, a control's resting border should read no more strongly than this: Cinder's
+   * `border.control` is quiet by owner decision and reaches 3:1 only under `prefers-contrast: more`.
    */
-  controlBorderContrastMaximum: 3,
+  lightControlBorderContrastMaximum: 3,
+  /**
+   * In dark, a control's resting edge reads at least this strongly, and has no maximum (owner
+   * decision of 2026-11-17, controls only). Structural borders keep their one limit in both themes.
+   */
+  darkControlBorderContrastMinimum: 3,
   /** A border thicker than this is weight, not separation. */
   borderWidthMaximum: 1,
   /** A page drawing structural borders in more weights than this is inconsistent. */
@@ -404,7 +409,11 @@ export const GEOMETRY_RULES = {
   },
   'border-heavy': {
     title: 'Heavy borders',
-    principle: `A border between a surface and its content reads at no more than ${GEOMETRY_THRESHOLDS.structuralBorderContrastMaximum}:1 against the surface outside it, and a control's border at no more than ${GEOMETRY_THRESHOLDS.controlBorderContrastMaximum}:1.`,
+    principle: `A border between a surface and its content reads at no more than ${GEOMETRY_THRESHOLDS.structuralBorderContrastMaximum}:1 against the surface outside it in either theme. In light a control's resting border reads at no more than ${GEOMETRY_THRESHOLDS.lightControlBorderContrastMaximum}:1; in dark a control's edge has no maximum.`,
+  },
+  'border-faint': {
+    title: 'Faint control edges in dark',
+    principle: `In dark a control's resting edge reads at least ${GEOMETRY_THRESHOLDS.darkControlBorderContrastMinimum}:1 against the surface outside it. The floor is for controls only: structural borders stay quiet in both themes.`,
   },
   'border-thick': {
     title: 'Thick borders',
@@ -699,20 +708,36 @@ function auditBorders(facts: GeometryFacts, capture: GeometryCapture): GeometryF
   const thresholds = GEOMETRY_THRESHOLDS;
   const findings: GeometryFinding[] = [];
   const structuralWeights = new Set<string>();
+  // A failing border never reads as the limit it fails: keep a second decimal when one rounds onto it.
+  const shown = (contrast: number, limit: number) =>
+    round(contrast) === limit ? Math.round(contrast * 100) / 100 : round(contrast);
   for (const border of facts.borders) {
-    const limit = border.interactive
-      ? thresholds.controlBorderContrastMaximum
-      : thresholds.structuralBorderContrastMaximum;
     if (!border.interactive) {
       structuralWeights.add(
         `${border.style === 'solid' ? '' : `${border.style} `}${round(border.contrast)}:1`,
       );
-    }
-    if (border.contrast > limit) {
+      if (border.contrast > thresholds.structuralBorderContrastMaximum) {
+        findings.push({
+          rule: 'border-heavy',
+          subject: border.name,
+          measured: `${shown(border.contrast, thresholds.structuralBorderContrastMaximum)}:1 against the surface outside it, over the ${thresholds.structuralBorderContrastMaximum}:1 limit for a structural border`,
+          capture,
+        });
+      }
+    } else if (capture.colorScheme === 'light') {
+      if (border.contrast > thresholds.lightControlBorderContrastMaximum) {
+        findings.push({
+          rule: 'border-heavy',
+          subject: border.name,
+          measured: `${shown(border.contrast, thresholds.lightControlBorderContrastMaximum)}:1 against the surface outside it, over the ${thresholds.lightControlBorderContrastMaximum}:1 limit for a control border in light`,
+          capture,
+        });
+      }
+    } else if (border.contrast < thresholds.darkControlBorderContrastMinimum) {
       findings.push({
-        rule: 'border-heavy',
+        rule: 'border-faint',
         subject: border.name,
-        measured: `${round(border.contrast)}:1 against the surface outside it, over the ${limit}:1 limit for a ${border.interactive ? 'control' : 'structural'} border`,
+        measured: `${shown(border.contrast, thresholds.darkControlBorderContrastMinimum)}:1 against the surface outside it, under the ${thresholds.darkControlBorderContrastMinimum}:1 minimum for a control edge in dark`,
         capture,
       });
     }
