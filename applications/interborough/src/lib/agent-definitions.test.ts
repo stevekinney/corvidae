@@ -13,6 +13,7 @@ import {
   deleteAgent,
   getAgentCatalog,
   getAgentDefinition,
+  getAgentRenameImpact,
   hasAvailableModel,
   listAgentDefinitions,
   listAgentRevisions,
@@ -46,6 +47,28 @@ const definition: AgentDefinitionInput = {
 };
 
 describe('renaming a saved agent with staged edits', () => {
+  test('reads the authorized identifier-change impact from the Bureau', async () => {
+    stub = installBureauStub({
+      'bureau.agents.definitions.renameimpact': () => ({
+        rewrites: {
+          schedules: [{ id: 'daily', name: 'Daily research' }],
+          workflows: [{ id: 'digest', title: 'Research digest' }],
+          hooks: [{ id: 'settled', name: 'Research settled' }],
+        },
+        blocked: [],
+      }),
+    });
+
+    await expect(getAgentRenameImpact('researcher', 'investigator')).resolves.toMatchObject({
+      rewrites: { schedules: [{ id: 'daily' }] },
+      blocked: [],
+    });
+    expect(stub.calls[0]).toMatchObject({
+      method: 'bureau.agents.definitions.renameimpact',
+      params: { id: 'researcher', to: 'investigator' },
+    });
+  });
+
   test('freezes the definition and references into the rename request', async () => {
     stub = installBureauStub({
       'bureau.agents.definitions.rename': () => ({
@@ -73,9 +96,7 @@ describe('renaming a saved agent with staged edits', () => {
           to: 'investigator',
           expectedHash: 'hash-1',
           definition: { ...definition, name: 'Investigator' },
-          referenceDocuments: [
-            { path: 'references/investigator/digest/brief.md', text: 'Brief.' },
-          ],
+          referenceDocuments: [{ path: 'references/investigator/digest/brief.md', text: 'Brief.' }],
         },
       },
     ]);
