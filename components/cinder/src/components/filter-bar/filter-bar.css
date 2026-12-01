@@ -44,20 +44,6 @@
     flex: 0 0 auto;
   }
 
-  @media (any-pointer: coarse) {
-    /* The horizontal scroll container clips block overflow too. Give each option's
-     * touch area room past the painted strip without making the row taller. */
-    .cinder-filter-bar__row
-      .cinder-segmented-control-container:has(> .cinder-filter-bar__segments) {
-      --_cinder-filter-bar-segment-touch-room: max(
-        var(--_cinder-segmented-control-ring-room),
-        calc((var(--cinder-touch-target-min) - var(--_cinder-filter-bar-control-height) + 2px) / 2)
-      );
-      padding-block: var(--_cinder-filter-bar-segment-touch-room);
-      margin-block: calc(-1 * var(--_cinder-filter-bar-segment-touch-room));
-    }
-  }
-
   /* The search field is the one control that gives way: it takes what is left of the row and
    * stops growing at 20rem. At the end of the row it is pushed to the inline end. */
   .cinder-filter-bar__row > .cinder-filter-bar__search {
@@ -271,6 +257,18 @@
     button.cinder-filter-bar__chip-remove::before {
       inset-inline-start: 0;
       inset-inline-end: min(0px, calc(100% - var(--cinder-touch-target-min)));
+    }
+
+    /* The horizontal scroll container clips block overflow too. Give each option's
+     * touch area room past the painted strip without making the row taller. */
+    .cinder-filter-bar__row
+      .cinder-segmented-control-container:has(> .cinder-filter-bar__segments) {
+      --_cinder-filter-bar-segment-touch-room: max(
+        var(--_cinder-segmented-control-ring-room),
+        calc((var(--cinder-touch-target-min) - var(--_cinder-filter-bar-control-height) + 2px) / 2)
+      );
+      padding-block: var(--_cinder-filter-bar-segment-touch-room);
+      margin-block: calc(-1 * var(--_cinder-filter-bar-segment-touch-room));
     }
   }
 
