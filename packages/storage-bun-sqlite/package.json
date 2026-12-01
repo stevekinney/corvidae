@@ -1,6 +1,7 @@
 {
   "name": "@lostgradient/storage-bun-sqlite",
   "private": true,
+  "registrySmokeRuntime": "bun",
   "description": "The Bun SQLite storage adapter: a durable or in-memory Storage over bun:sqlite, with the contract and durability tests it runs.",
   "type": "module",
   "exports": {

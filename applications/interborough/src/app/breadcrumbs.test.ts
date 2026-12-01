@@ -162,6 +162,14 @@ describe('the breadcrumb trail', () => {
     ]);
   });
 
+  test('a Settings section can end the trail at Settings when its select names the section', () => {
+    for (const path of ['/settings', '/settings/plugins']) {
+      expect(breadcrumbTrail(path, NONE, routes, true, new Map(), new Map([[path, null]]))).toEqual(
+        [{ label: 'Settings' }],
+      );
+    }
+  });
+
   test('a mounted page supplies its label, and the parameter returns when it unmounts', async () => {
     const path = '/agents/assistant-2/memory';
     const view = render(Harness, { props: { path: '/agents/assistant-2', label: undefined } });

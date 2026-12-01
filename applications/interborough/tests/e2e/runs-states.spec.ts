@@ -148,6 +148,74 @@ const headerCreate = (page: Page) => page.locator('main .cinder-page-header__cre
 const primaries = (page: Page) => page.locator('main .button-variant-primary');
 const filterBar = (page: Page) => page.getByRole('search', { name: 'Filter runs' });
 
+for (const { width, touch, reach } of [
+  { width: 1280, touch: false, reach: 12 },
+  { width: 375, touch: true, reach: 22 },
+]) {
+  test.describe(`/runs: Missed runs disclosure at ${width}px`, () => {
+    test.use({ hasTouch: touch });
+
+    test('hits the center and both vertical edges (COR-2875)', async ({ page }, testInfo) => {
+      await openRuns(page, width);
+      const missed = page.locator('main li[data-missed-schedule]');
+      const show = missed.getByRole('button', { name: 'Show', exact: true });
+      await expect(show).toHaveAttribute('aria-expanded', 'false');
+      await page.evaluate(() => document.fonts.ready.then(() => undefined));
+      expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(touch);
+      expect(await page.evaluate(() => matchMedia('(pointer: fine)').matches)).toBe(!touch);
+
+      const measurements = await show.evaluate((button, offset) => {
+        const row = button.closest('li[data-missed-schedule]');
+        const date = button.parentElement?.querySelector('time');
+        if (!row || !date) throw new Error('The Missed runs disclosure has no row or date');
+
+        const rectangle = (element: Element) => {
+          const { x, y, width, height } = element.getBoundingClientRect();
+          return { x, y, width, height };
+        };
+        const show = rectangle(button);
+        const centerX = show.x + show.width / 2;
+        const centerY = show.y + show.height / 2;
+        const pointAt = (delta: number) => {
+          const y = centerY + delta;
+          const hit = document.elementFromPoint(centerX, y);
+          return {
+            x: centerX,
+            y,
+            owned: button.contains(hit),
+            hit: hit?.getAttribute('class') || hit?.localName,
+          };
+        };
+        return {
+          row: rectangle(row),
+          show,
+          date: rectangle(date),
+          points: { upper: pointAt(-offset), center: pointAt(0), lower: pointAt(offset) },
+        };
+      }, reach);
+      await testInfo.attach('missed-runs-disclosure-geometry.json', {
+        body: JSON.stringify(measurements, null, 2),
+        contentType: 'application/json',
+      });
+      for (const point of Object.values(measurements.points)) {
+        expect(point.owned, `(${point.x}, ${point.y}) hit ${point.hit ?? 'nothing'}`).toBe(true);
+      }
+
+      const lowerEdge = measurements.points.lower;
+      if (touch) await page.touchscreen.tap(lowerEdge.x, lowerEdge.y);
+      else await page.mouse.click(lowerEdge.x, lowerEdge.y);
+      const hide = missed.getByRole('button', { name: 'Hide', exact: true });
+      const occurrences = missed.getByRole('list', { name: 'Missed occurrences' });
+      await expect(hide).toHaveAttribute('aria-expanded', 'true');
+      await expect(occurrences).toBeVisible();
+      if (touch) await hide.tap();
+      else await hide.click();
+      await expect(show).toHaveAttribute('aria-expanded', 'false');
+      await expect(occurrences).toBeHidden();
+    });
+  });
+}
+
 // Every title names `/runs`, so a design review's route filter (`--grep '/runs'`) runs it.
 test.describe('/runs: the list on a phone, a tablet and in the dark', () => {
   test('on a phone is two-line rows under day bands with a Status select, Filter and a labelled Start run (05t, 05v)', async ({
@@ -796,7 +864,14 @@ test('/runs: a server that stops answering over the list keeps it at full contra
   await resizeAndSettle(page, { width: 1280, height: 900 });
   await page.goto('/runs');
   const main = page.locator('main');
-  await expect(main.locator('li[data-run]').first()).toBeVisible();
+  const rows = main.locator('li[data-run]:visible');
+  const loadMore = main.getByRole('button', { name: 'Load more', exact: true });
+  const visibleRunIds = () =>
+    rows.evaluateAll((items) => items.map((row) => row.getAttribute('data-run')));
+  await expect(rows.first()).toBeVisible();
+  await expect(loadMore).toBeVisible();
+  await expect(loadMore).toBeEnabled();
+  const savedRunIds = await visibleRunIds();
   await expect(headerCreate(page)).not.toHaveAttribute('aria-disabled', 'true');
 
   await page.route(HOST_REQUESTS, (route) => route.abort('connectionrefused'));
@@ -807,17 +882,27 @@ test('/runs: a server that stops answering over the list keeps it at full contra
   await expect(banner).toBeVisible();
   await expect(banner).toContainText('Can’t reach the Interborough server.');
   await expect(headerCreate(page)).toHaveAttribute('aria-disabled', 'true');
-  await expect(main.locator('li[data-run]').first()).toBeVisible();
-  await expect(main.locator('li[data-run]').first()).toHaveCSS('opacity', '1');
+  await expect(loadMore).toBeVisible();
+  await expect(loadMore).toBeDisabled();
+  await expect.poll(visibleRunIds).toEqual(savedRunIds);
+  await expect(rows.first()).toHaveCSS('opacity', '1');
   await expectSegmentCounts(main);
   await captureForDesignReview(page, { route: '/runs', state: 'stale', source: SOURCE });
-  // Reading controls stay live: a segment narrows the list.
-  await main.getByRole('radio', { name: /^Failed\s*,\s*1$/ }).click();
-  await expect(page).toHaveURL(/status=failed/);
+  // The filter can still open while the saved list stays on the same page.
+  const originFilter = filterBar(page).getByRole('button', { name: 'Started by', exact: true });
+  const originChoices = page.getByRole('dialog', { name: 'Started by' });
+  await originFilter.click();
+  await expect(originChoices).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(originChoices).toBeHidden();
 
   await page.unroute(HOST_REQUESTS);
   await expect(banner).toHaveCount(0);
   await expect(headerCreate(page)).not.toHaveAttribute('aria-disabled', 'true');
+  await expect(loadMore).toBeEnabled();
+  await expect.poll(visibleRunIds).toEqual(savedRunIds);
+  await loadMore.click();
+  await expect.poll(() => rows.count()).toBeGreaterThan(savedRunIds.length);
 
   const reason = 'the test took the page’s network away on purpose';
   if (requests > 0) {
