@@ -1,5 +1,13 @@
 import { expect } from 'bun:test';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 
 import { rejectionOf } from '../../testing/testing/src/helpers/promise-outcome.ts';
@@ -33,6 +41,7 @@ import {
   acquireDispatch,
   cancelDispatch,
   createExecutionStateStore,
+  readExecutionSnapshot,
   type ExecutionStateStore,
 } from './execution-state.ts';
 import {
@@ -1530,6 +1539,135 @@ scenarios.describe('the command line and the workflow it binds', () => {
       ),
     ).toContain('--issue is required');
   });
+
+  scenarios.scenario(
+    'reapproves an explicit authenticated rerun through the command path',
+    async () => {
+      const setup = await harness();
+      const prepared = await setup.prepared();
+      const rerunTransport = {
+        ...transportFor(),
+        run: () => ({
+          repository: REPOSITORY,
+          revision: HEAD,
+          status: 'completed',
+          conclusion: 'success',
+          workflow: 'Main',
+          workflowPath: '.github/workflows/main.yml',
+          event: 'workflow_dispatch',
+          attempt: 2,
+        }),
+        job: () => ({
+          id: 9,
+          name: EVIDENCE_JOB,
+          status: 'completed',
+          conclusion: 'success',
+          runtime: 'GitHub Actions rerun',
+          inventory: [],
+          assertionPassed: null,
+        }),
+      };
+      const args = [
+        'reapprove-rerun',
+        '--file',
+        prepared.file,
+        '--digest',
+        prepared.digest,
+        '--attempt',
+        '2',
+        '--state-directory',
+        setup.state.stateDirectory,
+        '--json',
+      ];
+      const requestDirectory = join(sandbox, 'tmp/chef/requests');
+      const beforeProof = readdirSync(requestDirectory).toSorted();
+      const stateBeforeProof = readFileSync(setup.state.statePath, 'utf8');
+      const proof = await run([...args, '--proof'], {
+        reapprove: { state: setup.state, transport: rerunTransport },
+      });
+      expect(JSON.parse(proof.output)).toMatchObject({ proof: true, attempt: 2 });
+      expect(readdirSync(requestDirectory).toSorted()).toEqual(beforeProof);
+      expect(readFileSync(setup.state.statePath, 'utf8')).toBe(stateBeforeProof);
+      const refusedArgs = [...args];
+      refusedArgs[refusedArgs.indexOf('--attempt') + 1] = '3';
+      const refused = await rejectionOf(
+        run([...refusedArgs, '--proof'], {
+          reapprove: { state: setup.state, transport: rerunTransport },
+        }),
+      );
+      expect(String(refused)).toContain('not on requested attempt 3');
+      expect(readdirSync(requestDirectory).toSorted()).toEqual(beforeProof);
+      expect(readFileSync(setup.state.statePath, 'utf8')).toBe(stateBeforeProof);
+      const acceptedResults = await Promise.all(
+        Array.from({ length: 2 }, () =>
+          run(args, { reapprove: { state: setup.state, transport: rerunTransport } }),
+        ),
+      );
+      const accepted = acceptedResults[0];
+      const repeated = acceptedResults[1];
+      if (accepted === undefined || repeated === undefined)
+        throw new Error('concurrent reapproval did not return both results');
+      const replacement = JSON.parse(accepted.output) as { file: string; digest: string };
+      expect(repeated.output).toBe(accepted.output);
+      expect(readDeliveryRequest(replacement.file, replacement.digest).environment).toBe(
+        'GitHub Actions rerun',
+      );
+      expect(existsSync(replacement.file)).toBe(true);
+      expect(
+        readExecutionSnapshot(setup.state).operations[`delivery:${BRANCH}:${HEAD.slice(0, 12)}`]
+          ?.approvalHistory,
+      ).toHaveLength(1);
+      const rejectedSetup = await harness(
+        {
+          provider: {
+            async findRuns(identity) {
+              return [
+                landingRun(
+                  identity,
+                  { base: BASE, revision: HEAD, integrationTree: TREE },
+                  {
+                    requestKey: identity.requestKey,
+                    receiptRequestKey: identity.requestKey,
+                    verificationPlanDigest: identity.verificationPlanDigest,
+                    base: BASE,
+                    jobs: [EVIDENCE_JOB, 'Evidence aggregate'],
+                  },
+                ),
+              ];
+            },
+          },
+        },
+        {},
+        answers(),
+        'rejected-rerun-state',
+      );
+      const rejectedPrepared = await rejectedSetup.prepared();
+      const rejectedRequest = readDeliveryRequest(rejectedPrepared.file, rejectedPrepared.digest);
+      await cancelDispatch(rejectedSetup.state, rejectedRequest.authority);
+      const beforeRejectedApproval = readdirSync(requestDirectory).toSorted();
+      expect(
+        String(
+          await rejectionOf(
+            run(
+              [
+                'reapprove-rerun',
+                '--file',
+                rejectedPrepared.file,
+                '--digest',
+                rejectedPrepared.digest,
+                '--attempt',
+                '2',
+                '--state-directory',
+                rejectedSetup.state.stateDirectory,
+              ],
+              { reapprove: { state: rejectedSetup.state, transport: rerunTransport } },
+            ),
+          ),
+        ),
+      ).toContain('is cancelled');
+      expect(readdirSync(requestDirectory).toSorted()).toEqual(beforeRejectedApproval);
+    },
+  );
 });
 
 await scenarios.settled();
