@@ -1048,6 +1048,12 @@
               task={task.data}
               threadId={goalTask ? attemptThreadId : undefined}
               startedAt={summary.startedAt}
+              startedDetail={startingSchedule === undefined
+                ? undefined
+                : RUN_DETAIL_COPY.happened.startedBySchedule(
+                    startingSchedule.description ?? startingSchedule.id,
+                    cadenceClauseOf(startingSchedule),
+                  )}
               events={taskEvents}
               description={canceledGoalAttempt ? CANCELED_GOAL_ATTEMPT_DESCRIPTION : undefined}
             />
