@@ -1458,7 +1458,9 @@
           ? undefined
           : labels.attachmentOmittedAfterSend(omittedAttachmentNames.join(', '));
       announcer.announce(
-        omittedAttachmentStatus === undefined ? 'Message sent' : `Message sent. ${omittedAttachmentStatus}`,
+        omittedAttachmentStatus === undefined
+          ? 'Message sent'
+          : `Message sent. ${omittedAttachmentStatus}`,
       );
     } else {
       // In form action mode, sync the bound value with trimmed content
