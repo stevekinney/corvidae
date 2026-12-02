@@ -94,7 +94,14 @@ export interface DefinitionSource {
   write(
     id: string,
     bytes: Uint8Array,
-    options: { expectedHash: string | null },
+    options: {
+      expectedHash: string | null;
+      /**
+       * The existing owner whose layer receives this otherwise-new definition during a saved-ID
+       * cutover. Sources that do not layer definitions ignore it.
+       */
+      renameFrom?: string | undefined;
+    },
   ): Promise<DefinitionEntry>;
   /**
    * Remove the definition `id`. Rejects with a {@link SourceConflictError}, removing nothing,

@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 import {
   resolveWorkspaceOwner,
   runtimeWorkspaceOwnerAuthority,
@@ -88,7 +90,8 @@ import {
   type CreateAgentCatalogOptions,
 } from './agent-catalog';
 import { definitionDrift } from './agent-definition-pin';
-import { AgentSnapshotError, guardrailIdOf } from './agent-file';
+import { AgentSnapshotError, guardrailIdOf, type AgentFileDefinitionInput } from './agent-file';
+import type { AgentReferenceDocument } from './agent-file-writer';
 import { createTryAgents, isTryAgentName } from './agent-try';
 import {
   createAgentFileCatalog,
@@ -96,6 +99,10 @@ import {
   readFileAgentBinding,
 } from './agent-file-catalog';
 import { createFileAgentRuntime, type FileAgentRuntime } from './agent-file-runtime';
+import { createAgentIdRenameExecutor } from './agent-id-rename-executor';
+import { createAgentIdRenameStore } from './agent-id-rename-store';
+import { renameHookScope, renameWorkflowAgent } from './agent-id-rename-dependencies';
+import { findAgentReferences } from './agent-references';
 import { createAgentSnapshotStore } from './agent-snapshot-store';
 import { createAssetService } from './assets/asset-service';
 import {
@@ -328,6 +335,11 @@ import { createTasks } from './tasks/create-tasks';
 import { readFailedHooks } from './tasks/failed-hooks';
 import { createReviews } from './reviews/create-reviews';
 import { createSchedules } from './schedules/create-schedules';
+import { rewriteSavedAgentScheduleReferences } from './saved-agent-schedule-rewrite';
+import {
+  admitSavedAgentHookWrite,
+  admitSavedAgentWorkflowWrites,
+} from './saved-agent-rename-admissions';
 import { createWebhookNotifier, type WebhookNotifier } from './webhook-notifier';
 import { workspaceHookEvents } from './hooks/workspace-hook-events.ts';
 import {
@@ -498,6 +510,14 @@ export function createBureau<const D extends AgentDefinitions = Record<never, ne
     )
     .catch(result.reject);
   return result.promise;
+}
+
+/** The source and durable engine create a workflow runtime together, or not at all. */
+function workflowRuntimeInputs<Source, Durable>(
+  source: Source | undefined,
+  durable: Durable | undefined,
+): readonly [Source, Durable] | undefined {
+  return source === undefined || durable === undefined ? undefined : [source, durable];
 }
 
 async function constructBureau<const D extends AgentDefinitions>(
@@ -2136,6 +2156,18 @@ async function constructBureau<const D extends AgentDefinitions>(
     get sessionOwner() {
       return sessionOwner;
     },
+    get beginSavedAgentScheduleWrite() {
+      return async (agentName: string, scheduleId: string) => {
+        if (!savedAgentRenameAdmissionEnabled) return;
+        await agentIdRenames.beginScheduleWrite({ agentName, scheduleId });
+      };
+    },
+    get finishSavedAgentScheduleWrite() {
+      return async (agentName: string, scheduleId: string) => {
+        if (!savedAgentRenameAdmissionEnabled) return;
+        await agentIdRenames.finishScheduleWrite({ agentName, scheduleId });
+      };
+    },
     get isSessionInputClosed() {
       return isSessionInputClosed;
     },
@@ -2466,6 +2498,7 @@ async function constructBureau<const D extends AgentDefinitions>(
     runScheduleNow,
     listScheduleMissed,
     updateSchedule,
+    rewriteRenamedAgentSchedule,
   } = createScheduleOperations<D>(core, peers);
   const {
     deliverHumanWaitDecision,
@@ -2747,9 +2780,24 @@ async function constructBureau<const D extends AgentDefinitions>(
   /** COR-1911 — the agents being tried, held in memory for the contexts that started them. */
   const tryAgents = createTryAgents();
   let agentCatalog: ReturnType<typeof createAgentCatalog<D>>;
+  let agentIdRenames: ReturnType<typeof createAgentIdRenameStore>;
+  const savedAgentRenameAdmissionEnabled =
+    options.savedAgentRenameRecovery?.exclusiveSourceAndScheduleOwner === true;
+  let renameSavedAgent:
+    | ((
+        from: string,
+        to: string,
+        expectedHash: string,
+        definition?: AgentFileDefinitionInput,
+        referenceDocuments?: readonly AgentReferenceDocument[],
+      ) => Promise<import('./agent-id-rename-store').AgentIdRenameRecord>)
+    | undefined;
   /** COR-2429 — which agents a person disabled: the gate `agentCatalog.find` consults. */
   let agentDisabled: AgentDisabledStore;
   let workflowRuntime: WorkflowRuntime | undefined;
+  // This identity-only capability is minted by this construction and never crosses a public
+  // operation boundary. It lets the rename executor write exactly its own reserved dependents.
+  const renameDependentWrites = new WeakSet<object>();
   // COR-1952: a schedule a hook-started run creates records the hook, and the chain guard reads the
   // record for each run the schedule fires. These closures read `tasks`, declared far below, only
   // when a run is looked up, which is after construction.
@@ -3154,6 +3202,10 @@ async function constructBureau<const D extends AgentDefinitions>(
         );
       },
     });
+    agentIdRenames = createAgentIdRenameStore(runtime.kv ?? textValueStore(new MemoryStorage()));
+    if (savedAgentRenameAdmissionEnabled) {
+      await agentIdRenames.recoverAfterExclusiveOwnerRestart();
+    }
     fileAgents =
       options.agentSource === undefined || options.models?.generate === undefined
         ? undefined
@@ -3203,6 +3255,7 @@ async function constructBureau<const D extends AgentDefinitions>(
               // COR-1584: the revision records share the Bureau's store, so a revision survives a
               // restart and two Bureaus on one store agree on it.
               revisionStore: runtime.kv,
+              ...(savedAgentRenameAdmissionEnabled ? { renameStore: agentIdRenames } : {}),
               retainedRevisions: (id) => agentSnapshots.referencedRevisions(id),
               diagnose: (message, cause) =>
                 diagnose({
@@ -3258,6 +3311,16 @@ async function constructBureau<const D extends AgentDefinitions>(
       selectorAvailable: true,
       addTools: addHostTools,
       files: fileAgents?.files,
+      supportsSavedAgentRename:
+        options.savedAgentRenameRecovery?.exclusiveSourceAndScheduleOwner === true,
+      rename: async (from, to, expectedHash, definition, referenceDocuments) => {
+        if (renameSavedAgent === undefined)
+          throw new BureauError(
+            'Saved-agent identifier changes are unavailable during startup.',
+            'CONFLICT',
+          );
+        return renameSavedAgent(from, to, expectedHash, definition, referenceDocuments);
+      },
       snapshots: fileAgents?.snapshots,
       descriptors: () => models.catalog().descriptors,
       modelPolicy: () => modelPolicyOf(currentSettings()),
@@ -3316,8 +3379,9 @@ async function constructBureau<const D extends AgentDefinitions>(
     // in `start()`, at the end of construction and before the engine recovers; the `agent` step runs
     // through `runWorkflowAgentStep`, defined below with the rest of the run machinery.
     const workflowContributions = createWorkflowContributions(options.contributionCatalog);
+    const workflowInputs = workflowRuntimeInputs(options.workflowSource, runtime.durable);
     workflowRuntime =
-      options.workflowSource === undefined || runtime.durable === undefined
+      workflowInputs === undefined
         ? undefined
         : createWorkflowRuntime({
             workspace,
@@ -3330,10 +3394,18 @@ async function constructBureau<const D extends AgentDefinitions>(
               const member = await resolveWorkspaceOwner(workspace, owner);
               return member?.capabilities.includes('workspace:manage') ?? false;
             },
-            source: options.workflowSource,
+            source: workflowInputs[0],
+            admitAgentReferencesWrite: (definition, context) =>
+              context === undefined || !renameDependentWrites.has(context)
+                ? savedAgentRenameAdmissionEnabled
+                  ? admitSavedAgentWorkflowWrites(agentIdRenames, definition, () =>
+                      runtimeServices.identifiers.next('workflow-agent-write'),
+                    )
+                  : Promise.resolve(async () => undefined)
+                : Promise.resolve(async () => undefined),
             // The composition's engine type hides `register`; it is the one Weft `Engine`, and
             // registering documents (`registerSource`) is exactly what it is lent out for here.
-            engine: runtime.durable.engine as Engine,
+            engine: workflowInputs[1].engine as Engine,
             host: createWorkflowDocumentHost({
               admitActivity: async (argument) => {
                 if (workspace === undefined) return;
@@ -3347,7 +3419,7 @@ async function constructBureau<const D extends AgentDefinitions>(
                   const currentBinding =
                     typeof sourceSchedule === 'string'
                       ? workflowScheduleBinding(
-                          await storedScheduleInput(runtime.durable!.engine, sourceSchedule),
+                          await storedScheduleInput(workflowInputs[1].engine, sourceSchedule),
                         )
                       : binding;
                   if (
@@ -4943,6 +5015,173 @@ async function constructBureau<const D extends AgentDefinitions>(
     subscribeEventHistory: subscribeToEventHistory,
   });
 
+  // A file source and the durable stores have different commit boundaries.  The executor's journal
+  // makes every retry resume these idempotent, revision-fenced steps instead of exposing a half
+  // rename as success.
+  const assertNoUnrewritableWorkflowReferences = async (agentName: string): Promise<void> => {
+    const workflows = workflowRuntime?.workflows;
+    if (workflows === undefined) return;
+    const listings = workflows.list();
+    const invalid = new Set(
+      listings.filter((listing) => listing.state === 'invalid').map((listing) => listing.id),
+    );
+    if (invalid.size === 0) return;
+    const references = await findAgentReferences(agentName, {
+      schedules: async () => [],
+      workflows: () => listings,
+      workflowText: async (id) => (await workflows.get(id))?.text,
+    });
+    const blocked = references.workflows.find((workflow) => invalid.has(workflow.id));
+    if (blocked !== undefined) {
+      throw new BureauError(
+        `Workflow "${blocked.id}" names saved agent "${agentName}" but is invalid and cannot be updated until it is repaired.`,
+        'CONFLICT',
+      );
+    }
+  };
+
+  renameSavedAgent = async (from, to, expectedHash, targetDefinition, referenceDocuments) => {
+    if (!savedAgentRenameAdmissionEnabled) {
+      throw new BureauError(
+        'Saved-agent identifier changes require an exclusive source and schedule owner.',
+        'UNSUPPORTED_CAPABILITY',
+      );
+    }
+    const inputHash =
+      targetDefinition === undefined
+        ? undefined
+        : createHash('sha256')
+            .update(
+              JSON.stringify({
+                definition: targetDefinition,
+                referenceDocuments: referenceDocuments ?? [],
+              }),
+            )
+            .digest('hex');
+    const completed = await agentIdRenames.completed(from, to);
+    if (completed !== undefined) {
+      if (completed.sourceHash !== expectedHash || completed.target?.inputHash !== inputHash) {
+        throw new BureauError(
+          'The saved agent edits changed while its identifier change was resuming.',
+          'CONFLICT',
+        );
+      }
+      return completed;
+    }
+    const existing = await agentIdRenames.get(from);
+    const existingTarget =
+      existing?.from === from && existing.to === to ? existing.target : undefined;
+    if (
+      existing !== undefined &&
+      existing.from === from &&
+      existing.to === to &&
+      existingTarget?.inputHash !== inputHash
+    ) {
+      throw new BureauError(
+        'The saved agent edits changed while its identifier change was resuming.',
+        'CONFLICT',
+      );
+    }
+    let target = existingTarget;
+    if (targetDefinition !== undefined) {
+      if (inputHash === undefined) throw new Error('expected an edited rename input hash');
+      target ??= await fileAgents?.files.prepareRenameTarget(from, to, {
+        expectedHash,
+        inputHash,
+        definition: targetDefinition,
+        referenceDocuments,
+      });
+    }
+    return await createAgentIdRenameExecutor(agentIdRenames, {
+      capture: async (id, hash) => {
+        const source = await fileAgents?.files.read(id);
+        if (source === undefined || source.hash !== hash)
+          throw new BureauError(
+            `Saved agent "${id}" has changed. Reload it before changing its ID.`,
+            'CONFLICT',
+          );
+      },
+      validateTarget: async (record) => {
+        // Refuse retained revision history before publication begins, while both names are reserved.
+        const files = fileAgents?.files;
+        if (files === undefined) return;
+        if (
+          (await files.versions.list(record.to)).length !== 0 ||
+          (await files.read(record.to)) !== undefined
+        )
+          throw new BureauError(
+            `Saved agent identifier "${record.to}" was used before and cannot be reused by an identifier change.`,
+            'CONFLICT',
+          );
+        await assertNoUnrewritableWorkflowReferences(record.from);
+      },
+      publishTarget: async (record) => {
+        await fileAgents?.files.publishRenameTarget(record.from, record.to, {
+          expectedHash: record.sourceHash,
+          ...(record.target === undefined ? {} : { target: record.target }),
+        });
+      },
+      rewriteDependents: async (record) => {
+        // The workflow admission fence keeps managed writes from introducing a source reference
+        // after this check; re-check under that fence so an invalid dependent never survives a
+        // cutover because it was skipped by the executable rewrite below.
+        await assertNoUnrewritableWorkflowReferences(record.from);
+        await rewriteSavedAgentScheduleReferences(
+          {
+            list: listSchedules,
+            agentName: getScheduleAgentName,
+            rewriteRenamedAgentSchedule,
+          },
+          record.from,
+          record.to,
+        );
+        const workflows = workflowRuntime?.workflows;
+        if (workflows !== undefined) {
+          for (const listed of workflows.list()) {
+            if (listed.state !== 'ready' || listed.hash === undefined) continue;
+            const detail = await workflows.get(listed.id);
+            if (detail?.text === undefined) continue;
+            const definition = JSON.parse(
+              detail.text,
+            ) as import('./workflow-file').WorkflowFileDefinition;
+            const renamed = renameWorkflowAgent(definition, record.from, record.to);
+            if (JSON.stringify(renamed) !== JSON.stringify(definition)) {
+              const update = { expectedHash: listed.hash };
+              renameDependentWrites.add(update);
+              await workflows.update(listed.id, renamed, update);
+            }
+          }
+        }
+        const hooks = hooksInstance?.hooks;
+        if (hooks !== undefined) {
+          for (const hook of await hooks.list()) {
+            const sourceScope = hook.scope;
+            if (sourceScope?.kind === 'agent' && sourceScope.id === record.from) {
+              const scope = renameHookScope(sourceScope, record.from, record.to);
+              const update = {
+                scope: { kind: 'agent' as const, id: scope.id },
+                expectedRevision: hook.revision,
+              };
+              renameDependentWrites.add(update);
+              await hooks.update(hook.id, update);
+            }
+          }
+        }
+        // The disabled gate is durable and keyed by the identifier. Move it before source
+        // retirement, so a renamed disabled agent is never briefly admitted under its new id.
+        await agentDisabled.moveForRename(record.from, record.to);
+      },
+      retireSource: async (record) => {
+        // A delete can commit before its refresh reports an interruption. The active exact
+        // cutover journal authorizes treating an absent source as that delete's replay; any
+        // present source still goes through the writer's hash fence.
+        if ((await fileAgents?.files.read(record.from)) === undefined) return;
+        await fileAgents?.files.retireRenameSource(record.from, {
+          expectedHash: record.sourceHash,
+        });
+      },
+    }).rename(from, to, expectedHash, target);
+  };
   // COR-1706: the context operations stay private implementations that share the session store,
   // the live runs, the steering gates, and the durable mailbox; `events` reads the `session` owner of
   // the history the Bureau already serves.
@@ -5453,6 +5692,12 @@ async function constructBureau<const D extends AgentDefinitions>(
     publish: (event) => emitter.dispatch(event),
     // COR-2226: the kinds running plugins declare, which a hook may list pinned to their version.
     declaredEvents: () => pluginRegistry.plugins.events(),
+    admitAgentScopeWrite: (scope, input) =>
+      !renameDependentWrites.has(input) && savedAgentRenameAdmissionEnabled
+        ? admitSavedAgentHookWrite(agentIdRenames, scope, () =>
+            runtimeServices.identifiers.next('hook-agent-write'),
+          )
+        : Promise.resolve(async () => undefined),
     subjects: {
       run: subjectsOfRun,
       agentOfSchedule: (scheduleId) => schedules.agentName(scheduleId),

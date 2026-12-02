@@ -1623,6 +1623,7 @@ export type AgentFileErrorCode =
   | 'agent-version-not-found'
   | 'agent-directory-not-configured'
   | 'agent-file-read-only'
+  | 'agent-file-renaming'
   | 'agent-unavailable'
   | 'agent-not-overridable'
   | 'agent-file-has-references'

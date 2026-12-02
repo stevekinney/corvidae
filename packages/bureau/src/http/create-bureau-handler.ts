@@ -197,6 +197,7 @@ import {
   type BureauAgentDefinitionsOperationHost,
   bureauAgentDefinitionsOperations,
 } from './management/agent-definitions-operations.ts';
+import { agentRenameImpactOperation } from './management/agent-rename-impact-operation.ts';
 import { bureauAgentOverridesOperations } from './management/agent-overrides-operations.ts';
 import { bureauAgentDisableOperations } from './management/agent-disable-operations.ts';
 import {
@@ -454,6 +455,7 @@ export type BureauHandlerSource = Pick<
     | 'create'
     | 'update'
     | 'addReference'
+    | 'rename'
     | 'delete'
     | 'duplicate'
     | 'try'
@@ -918,6 +920,7 @@ export const BUREAU_HANDLER_OPERATIONS = [
   agentsListOperation,
   agentsModelsOperation,
   agentsReferencesOperation,
+  agentRenameImpactOperation,
   tasksListOperation,
   tasksGetOperation,
   tasksInspectOperation,
@@ -1525,6 +1528,7 @@ export function buildBureauHandlerHost(
     },
     agentReferences: {
       has: (agentName) => bureau.agents.list().some((agent) => agent.id === agentName),
+      supportsSavedAgentRename: bureau.agents.supportsSavedAgentRename,
       find: (agentName) =>
         findAgentReferences(agentName, {
           schedules: () => scheduleReferencesOf(bureau),
