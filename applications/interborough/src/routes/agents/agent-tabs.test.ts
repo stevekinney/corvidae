@@ -546,7 +546,8 @@ describe('the Settings tab', () => {
     const { findAllByRole, findByRole } = mount();
     const effort = await findByRole('radio', { name: 'None' });
     expect(effort.getAttribute('aria-checked')).toBe('true');
-    expect((await findAllByRole('radio')).map((option) => option.textContent?.trim())).toEqual([
+    const effortChoices = await findAllByRole('radio');
+    expect(effortChoices.map((option) => option.textContent?.trim())).toEqual([
       'None',
       'Low',
       'Medium',

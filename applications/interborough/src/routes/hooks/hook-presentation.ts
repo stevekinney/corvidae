@@ -563,7 +563,7 @@ export function webhookHost(url: string): string {
  * while query values stay in the editor and the row tooltip. A malformed address stays visible so
  * the person can correct it.
  */
-export function webhookRowAddress(url: string): string {
+function webhookRowAddress(url: string): string {
   try {
     const parsed = new URL(url);
     if (parsed.host === '') return url;
