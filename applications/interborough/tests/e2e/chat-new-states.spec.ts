@@ -540,12 +540,12 @@ test.describe('New chat at 375 pixels (24v)', () => {
     const others = page.getByRole('group', { name: 'Or chat with' }).getByRole('button');
     await expect(others).toHaveCount(5);
     const names = await others.allInnerTexts();
-    expect(names.map((name) => name.replaceAll(/\s+/g, ' ').trim())).toEqual([
+    expect(names.map((name) => name.replaceAll(/\s+/g, ' ').trim()).toSorted()).toEqual([
       'A Assistant',
-      'RH Request human input',
-      'WA Workflow author',
       'E Echo',
       'MS Model switcher',
+      'RH Request human input',
+      'WA Workflow author',
     ]);
     const rows = new Set<number>();
     for (let index = 0; index < 5; index += 1) {

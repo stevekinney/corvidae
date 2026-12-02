@@ -3,7 +3,8 @@
  * in, past a chevron column and an "Input" column. Then one label-over-value pair per line left most
  * of a wide card empty. The input is now DescriptionList's grid in the open, at the card's content
  * edge: as many columns as the card's own width fits, each label over its value, a long value on a
- * row of its own, and a short input (three pairs) draws no "Show all". It holds at every density.
+ * row of its own, and a short input (three pairs) draws no "Show all". Input starts closed and
+ * opens before these layout assertions read it. It holds at every density.
  */
 import { loadManifest, type Viewport } from '@lostgradient/testing';
 import { expect, test } from '@lostgradient/testing/playwright/component-page-fixture';
@@ -87,6 +88,9 @@ test.describe('Approval input grid', () => {
       });
       await useDensity(page, density);
       const card = page.locator('#approval-card-row-chat');
+      const inputToggle = card.getByRole('button', { name: 'Input' });
+      await expect(inputToggle).toHaveAttribute('aria-expanded', 'false');
+      await inputToggle.click();
       await expect(card.getByRole('group', { name: 'Input' })).toBeVisible();
 
       // Both edges in one read, so a layout pass between two reads cannot skew the comparison.
@@ -105,7 +109,7 @@ test.describe('Approval input grid', () => {
       expect(second.termLeft).toBeGreaterThan(first.termLeft);
       expect(third.top).toBeGreaterThan(first.top);
       await expect(card.getByRole('button', { name: /^Show all/ })).toHaveCount(0);
-      await expect(card.getByRole('button', { name: /^Input/ })).toHaveCount(0);
+      await expect(inputToggle).toHaveAttribute('aria-expanded', 'true');
     });
 
     test(`in a wide card (${density}) the three short pairs share one row, each starting its own column`, async ({
@@ -117,9 +121,9 @@ test.describe('Approval input grid', () => {
         viewport: desktop,
       });
       await useDensity(page, density);
-      await expect(
-        page.locator('#approval-card-row-chat').getByRole('group', { name: 'Input' }),
-      ).toBeVisible();
+      const card = page.locator('#approval-card-row-chat');
+      await card.getByRole('button', { name: 'Input' }).click();
+      await expect(card.getByRole('group', { name: 'Input' })).toBeVisible();
 
       const read = await readRowCard(page);
       expect(read).not.toBeNull();
@@ -169,6 +173,7 @@ test.describe('Approval input grid', () => {
       viewport: desktop,
     });
     const card = page.locator('#approval-card-decision-long');
+    await card.getByRole('button', { name: 'Input' }).click();
     const input = card.getByRole('group', { name: 'Input' });
     await expect(input).toBeVisible();
 

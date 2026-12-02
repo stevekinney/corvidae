@@ -130,7 +130,7 @@
       name: review.approval.toolName,
       label: toolLabel,
       risk: action?.risk ?? 'low',
-      irreversible: action?.risk === 'high',
+      ...(action?.irreversible === undefined ? {} : { irreversible: action.irreversible }),
     },
     ...(action?.consequence === undefined ? {} : { consequence: action.consequence }),
     ...(action?.expiresAt === undefined ? {} : { expiresAt: action.expiresAt }),

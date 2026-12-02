@@ -383,7 +383,9 @@ describe('Home', () => {
     expect(rows[0]).toContain('Please refund order 4471, it arrived damaged.');
     // A chat that waits on an approval says what the agent said (01l, 16f); one that waits on a
     // question says the question.
-    expect(rows[0]).toContain('I found order 4471 ($42.00). I need your approval to refund it.');
+    expect(rows[0]).toContain(
+      'Order 4471 is $42.00, delivered Monday, and the carrier flagged it as damaged. It is inside the 30-day window, so I can refund the full amount to the original card.',
+    );
     expect(rows[0]).toContain('10:42 AM');
     const waitingStatus = within(card)
       .getAllByRole('listitem')[0]
