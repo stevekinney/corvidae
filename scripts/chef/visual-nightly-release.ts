@@ -3,9 +3,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { FIXTURE_RASTERIZATION_FLAG } from '../../testing/browser-fixtures/scripts/historical-capture.ts';
+import { latestNightly } from './nightly.ts';
 import { defaultRunner, type Runner } from './process-runner.ts';
 
-type ScheduledRun = {
+type NightlyAttempt = {
   id: number;
   run_attempt: number;
   event: string;
@@ -17,7 +18,12 @@ type ScheduledRun = {
 
 const commit = /^[0-9a-f]{40}$/;
 
-/** Reads the default branch's newest schedule and ties its visual receipt to the release source. */
+/**
+ * Reads the default branch's newest conclusive nightly, scheduled or dispatched, as `nightly.ts`
+ * defines it, and ties its visual receipt to the release source. A red scheduled run is repaired by
+ * fixing forward and dispatching the nightly, not by waiting for the next schedule (owner decision,
+ * 2026-12-02).
+ */
 export function verifyVisualNightly(
   repository: string,
   source: string,
@@ -34,27 +40,26 @@ export function verifyVisualNightly(
   };
   const { default_branch: branch } = api('') as { default_branch?: unknown };
   if (typeof branch !== 'string' || !branch) throw new Error('Missing default branch');
-  const scheduled = () => {
-    const { workflow_runs: runs } = api(
-      `/actions/workflows/main.yml/runs?branch=${encodeURIComponent(branch)}&event=schedule&per_page=1`,
-    ) as { workflow_runs?: ScheduledRun[] };
-    const run = runs?.[0];
+  const nightly = () => {
+    const verdict = latestNightly(runner, repository, branch);
+    const id = Number(verdict.run?.id);
+    if (!Number.isSafeInteger(id) || id < 1)
+      throw new Error(`Missing nightly main.yml run: ${verdict.problem ?? 'no run id'}`);
+    const run = api(`/actions/runs/${id}`) as NightlyAttempt;
     if (
-      !run ||
-      run.event !== 'schedule' ||
+      run.id !== id ||
+      (run.event !== 'schedule' && run.event !== 'workflow_dispatch') ||
       run.head_branch !== branch ||
-      !Number.isSafeInteger(run.id) ||
-      run.id < 1 ||
       !Number.isSafeInteger(run.run_attempt) ||
       run.run_attempt < 1 ||
       !commit.test(run.head_sha)
     )
-      throw new Error('Missing scheduled main.yml run');
+      throw new Error('Missing nightly main.yml run');
     if (run.status !== 'completed' || run.conclusion !== 'success')
-      throw new Error(`Scheduled run ${run.id} is ${run.status} (${run.conclusion})`);
+      throw new Error(`Nightly run ${run.id} is ${run.status} (${run.conclusion})`);
     return run;
   };
-  const run = scheduled();
+  const run = nightly();
   const { jobs } = api(`/actions/runs/${run.id}/attempts/${run.run_attempt}/jobs?per_page=100`) as {
     jobs?: { name: string; status: string; conclusion: string }[];
   };
@@ -71,7 +76,7 @@ export function verifyVisualNightly(
     merge_base_commit?: { sha?: string };
   };
   if ((status !== 'ahead' && status !== 'identical') || mergeBase?.sha !== run.head_sha)
-    throw new Error('Scheduled head is not an ancestor of the release source');
+    throw new Error('Nightly head is not an ancestor of the release source');
 
   const directory = mkdtempSync(join(tmpdir(), 'visual-nightly-release-'));
   try {
@@ -112,13 +117,13 @@ export function verifyVisualNightly(
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
-  const latest = scheduled();
+  const latest = nightly();
   if (
     latest.id !== run.id ||
     latest.run_attempt !== run.run_attempt ||
     latest.head_sha !== run.head_sha
   )
-    throw new Error('Scheduled evidence changed during release verification');
+    throw new Error('Nightly evidence changed during release verification');
   return `Visual fixture nightly run ${run.id} verified at ${run.head_sha} for ${source}`;
 }
 

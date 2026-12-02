@@ -80,7 +80,7 @@ jobs:
           RENDER_REPEAT: ${{ inputs.verify_determinism || inputs.publish_repeat }}
           RENDER_COMPONENTS: ${{ inputs.components }}
           FORCE_NATIVE_BUILD: ${{ inputs.force_native_build }}
-          SCHEDULED_MAIN: ${{ github.event_name == 'schedule' && github.ref == 'refs/heads/main' && github.workflow_ref == format('{0}/.github/workflows/main.yml@{1}', github.repository, github.ref) }}
+          NIGHTLY_MAIN: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' && github.workflow_ref == format('{0}/.github/workflows/main.yml@{1}', github.repository, github.ref) }}
           CALLER_SHA: ${{ github.sha }}
         run: |
           if [[ ! "$ARTIFACT_SUFFIX" =~ ^[a-zA-Z0-9_.-]*$ ]]; then
@@ -88,10 +88,10 @@ jobs:
             exit 1
           fi
           sha="$(git rev-parse --verify HEAD)"
-          if [[ "$SCHEDULED_MAIN" == true && "$sha" == "$CALLER_SHA" && ( -z "$RENDER_COMPONENTS" || "$RENDER_COMPONENTS" == all ) ]]; then
+          if [[ "$NIGHTLY_MAIN" == true && "$sha" == "$CALLER_SHA" && ( -z "$RENDER_COMPONENTS" || "$RENDER_COMPONENTS" == all ) ]]; then
             RENDER_COMPONENTS=all
           elif [[ ! "$RENDER_COMPONENTS" =~ ^[a-z0-9]+(-[a-z0-9]+)*(,[a-z0-9]+(-[a-z0-9]+)*)*$ || ",$RENDER_COMPONENTS," == *,all,* ]]; then
-            echo "components must name one or more fixture component slugs. Full coverage requires scheduled Main at its exact SHA." >&2
+            echo "components must name one or more fixture component slugs. Full coverage requires a Main nightly at its exact SHA." >&2
             exit 1
           fi
           passes='["a"]'
