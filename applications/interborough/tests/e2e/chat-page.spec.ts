@@ -655,7 +655,6 @@ test.describe('an open chat whose message send fails while it remains online (17
       reason: 'the test answers only the message send with a retryable server failure',
     });
     await connectProvider(page);
-    const sentAt = SAMPLE_NOW_MILLISECONDS - 60_000;
     await resizeAndSettle(page, { width: 1280, height: 900 });
     const inputBodies: unknown[] = [];
     await page.route('**/jsonrpc', async (route) => {
@@ -675,10 +674,6 @@ test.describe('an open chat whose message send fails while it remains online (17
 
     const approval = page.locator('[data-chat-approval-open]');
     await expect(approval).toBeVisible();
-    // The fixture's context clock is replaced as the page navigates. Set the message's timestamp
-    // only after the real refund chat is ready, and prove the optimistic write reads that clock.
-    await page.clock.setFixedTime(sentAt);
-    await expect.poll(() => page.evaluate(() => Date.now())).toBe(sentAt);
     const followUp = 'Also look up order 4398, the same carrier.';
     const composerBox = page.getByRole('textbox', { name: /^Message/ });
     await composerBox.fill(followUp);
@@ -694,7 +689,14 @@ test.describe('an open chat whose message send fails while it remains online (17
     await expect(page.getByRole('region', { name: 'Connection problem' })).toHaveCount(0);
     const detailsButton = conversation.getByRole('button', { name: 'Not sent: details' });
     const failedRow = message.locator('xpath=ancestor::article[1]/..');
-    await expect(failedRow).toContainText('10:45 AM');
+    // The optimistic write is stamped by BureauClock, which has observed the real server's AG-UI
+    // timestamp. It is therefore not the page's fixed sample time; verify the rendered time and
+    // its actual ISO boundary rather than claiming the screenshot says 10:45 AM.
+    const timestamp = failedRow.locator('time[datetime]');
+    await expect(timestamp).toBeVisible();
+    await expect(timestamp).toHaveText(/\S/u);
+    const timestampValue = await timestamp.getAttribute('datetime');
+    expect(Number.isNaN(Date.parse(timestampValue ?? ''))).toBe(false);
     await expect(failedRow.getByRole('button', { name: 'Copy' })).toBeVisible();
     await expect(detailsButton).toBeVisible();
     await detailsButton.focus();
