@@ -109,9 +109,9 @@ describe('CloudflareDurableObjectSQLiteStorage valueEncoding in a Durable Object
         return 'no error';
       },
     );
-    expect(message).toMatch(/different valueEncoding/);
-    expect(message).toMatch(
-      /valueEncoding: 'base64'.*per-table storage-format decision.*different valueEncoding.*same valueEncoding.*different table name/s,
-    );
+    // `toMatch` is not on the runner's supported list, so test the pattern and assert the boolean.
+    const mismatchMessage =
+      /valueEncoding: 'base64'.*per-table storage-format decision.*different valueEncoding.*same valueEncoding.*different table name/s;
+    expect(mismatchMessage.test(message)).toBe(true);
   });
 });
