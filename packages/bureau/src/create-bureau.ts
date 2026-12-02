@@ -5109,6 +5109,9 @@ async function constructBureau<const D extends AgentDefinitions>(
             }
           }
         }
+        // The disabled gate is durable and keyed by the identifier. Move it before source
+        // retirement, so a renamed disabled agent is never briefly admitted under its new id.
+        await agentDisabled.moveForRename(record.from, record.to);
       },
       retireSource: async (record) => {
         await fileAgents?.files.retireRenameSource(record.from, {
