@@ -2,6 +2,8 @@
 
 Single-line text input with support for labels, addons, validation states, and helper text.
 
+On touch, the field is at least 44px tall. With an addon, tapping the top or bottom border over the text field focuses the input.
+
 ## Usage
 
 ```svelte
