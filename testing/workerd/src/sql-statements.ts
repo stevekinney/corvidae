@@ -66,7 +66,10 @@ export function splitSqlStatements(sql: string): string[] {
       if (!code.endsWith('.')) {
         if (keyword === 'begin' && depth === 0 && TRIGGER_START.test(code)) depth = 1;
         else if (keyword === 'case' && depth > 0) depth += 1;
-        else if (keyword === 'end' && depth > 0) depth -= 1;
+        else if (keyword === 'end' && depth > 1) depth -= 1;
+        // The body's own END follows its last statement's semicolon; any other `end` in the body
+        // is a column named end.
+        else if (keyword === 'end' && depth === 1 && code.trimEnd().endsWith(';')) depth = 0;
       }
       raw += word;
       code += word;

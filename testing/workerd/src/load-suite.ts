@@ -62,6 +62,11 @@ type LoadedSuite = {
   dispose(): Promise<void>;
 };
 
+/** The name the generated entry exports `binding`'s own Workflow subclass under. */
+function workflowExportName(options: ResolvedSuiteOptions, binding: string): string {
+  return `__WorkflowBinding${Object.keys(options.workflows ?? {}).indexOf(binding)}`;
+}
+
 function entrySource(options: ResolvedSuiteOptions): string {
   // Each class is exported under its own name as a generated subclass that lets the helpers in
   // `./runtime` reach into its objects. The original's source is untouched.
@@ -70,27 +75,23 @@ function entrySource(options: ResolvedSuiteOptions): string {
     `import { ${className} as __original_${className} } from ${JSON.stringify(modulePath)};`,
     `export const ${className} = __instrument(__original_${className});`,
   ]);
-  // Each Workflow class is the suite's own export, exported again under its name as a subclass.
-  const workflowClasses = [
-    ...new Set(Object.values(options.workflows ?? {}).map(({ className }) => className)),
-  ];
+  // Each Workflow binding gets the suite's class exported again as its own subclass, so an
+  // instance's class says which binding started it, even when two bindings run one class.
+  const workflowBindings = Object.entries(options.workflows ?? {});
   const workflowExports =
-    workflowClasses.length === 0
+    workflowBindings.length === 0
       ? []
       : [
           "import { env as __env } from 'cloudflare:workers';",
           `import { instrumentWorkflowClass as __instrumentWorkflow, registerWorkflowBindings as __registerWorkflows } from ${JSON.stringify(runtimePath)};`,
           `__registerWorkflows(__env, ${JSON.stringify(
             Object.fromEntries(
-              Object.entries(options.workflows ?? {}).map(([binding, { className }]) => [
-                binding,
-                className,
-              ]),
+              workflowBindings.map(([binding, { className }]) => [binding, className]),
             ),
           )});`,
-          ...workflowClasses.map(
-            (className) =>
-              `export const ${className} = __instrumentWorkflow(__suite[${JSON.stringify(className)}], ${JSON.stringify(className)});`,
+          ...workflowBindings.map(
+            ([binding, { className }]) =>
+              `export const ${workflowExportName(options, binding)} = __instrumentWorkflow(__suite[${JSON.stringify(className)}], ${JSON.stringify(className)}, ${JSON.stringify(binding)});`,
           ),
         ];
   return [
@@ -310,6 +311,16 @@ export async function loadSuite(given: RunSuiteOptions): Promise<LoadedSuite> {
   const worker: RunningWorker = startBundledWorker(
     {
       ...workerOptions,
+      ...(options.workflows === undefined
+        ? {}
+        : {
+            workflows: Object.fromEntries(
+              Object.entries(options.workflows).map(([binding, { name }]) => [
+                binding,
+                { name, className: workflowExportName(options, binding) },
+              ]),
+            ),
+          }),
       durableObjects: {
         ...workerOptions.durableObjects,
         [RUNNER_BINDING_NAME]: { className: RUNNER_CLASS_NAME, useSQLite: true },

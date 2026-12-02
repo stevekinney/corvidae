@@ -316,7 +316,14 @@ export async function waitOnExecutionContext(context: ExecutionContext): Promise
   if (promises === undefined) {
     throw new Error('waitOnExecutionContext needs a context from createExecutionContext');
   }
-  while (promises.length > 0) await Promise.all(promises.splice(0));
+  // Settle every task, those a task registers included, before reporting the first rejection.
+  let failure: { error: unknown } | undefined;
+  while (promises.length > 0) {
+    for (const outcome of await Promise.allSettled(promises.splice(0))) {
+      if (outcome.status === 'rejected') failure ??= { error: outcome.reason };
+    }
+  }
+  if (failure !== undefined) throw failure.error;
 }
 
 /** The part of a `ScheduledController` a `scheduled` handler uses. */
@@ -397,21 +404,29 @@ export function createMessageBatch(
   };
   const batch: MessageBatch = {
     queue,
-    messages: messages.map(({ id, timestamp, body, attempts = 1 }) => ({
-      id,
-      timestamp: timestamp instanceof Date ? timestamp : new Date(timestamp),
-      body,
-      attempts,
-      ack() {
-        result.explicitAcks.push(id);
-      },
-      retry(options) {
-        result.retryMessages.push({
-          msgId: id,
-          ...(options?.delaySeconds === undefined ? {} : { delaySeconds: options.delaySeconds }),
-        });
-      },
-    })),
+    messages: messages.map(({ id, timestamp, body, attempts = 1 }) => {
+      // The first ack or retry settles the message; later calls are ignored.
+      let settled = false;
+      return {
+        id,
+        timestamp: timestamp instanceof Date ? timestamp : new Date(timestamp),
+        body,
+        attempts,
+        ack() {
+          if (settled) return;
+          settled = true;
+          result.explicitAcks.push(id);
+        },
+        retry(options) {
+          if (settled) return;
+          settled = true;
+          result.retryMessages.push({
+            msgId: id,
+            ...(options?.delaySeconds === undefined ? {} : { delaySeconds: options.delaySeconds }),
+          });
+        },
+      };
+    }),
     ackAll() {
       result.ackAll = true;
     },
@@ -567,9 +582,9 @@ export type WorkflowBindingHandle = WorkflowHandle & {
 
 type StepRule = { kind: 'result'; value: unknown } | { kind: 'error'; error: unknown };
 
-/** The changes one handle makes: to one instance, or to every instance of a class. */
+/** The changes one handle makes: to one instance, or to every instance of a binding's Workflow. */
 type Scope = {
-  className: string;
+  bindingName: string;
   instanceId: string | undefined;
   rules: Map<string, StepRule>;
   allSleepsDisabled: boolean;
@@ -598,10 +613,10 @@ export function registerWorkflowBindings(
   registration = { env, classes: new Map(Object.entries(classes)) };
 }
 
-function applicableScopes(className: string, instanceId: string): Scope[] {
+function applicableScopes(bindingName: string, instanceId: string): Scope[] {
   const applicable = scopes.filter(
     (scope) =>
-      scope.className === className &&
+      scope.bindingName === bindingName &&
       (scope.instanceId === undefined || scope.instanceId === instanceId),
   );
   // An instance's own changes beat its class's, and a later change beats an earlier one.
@@ -611,16 +626,16 @@ function applicableScopes(className: string, instanceId: string): Scope[] {
   ];
 }
 
-function ruleFor(className: string, instanceId: string, name: string): StepRule | undefined {
-  for (const scope of applicableScopes(className, instanceId)) {
+function ruleFor(bindingName: string, instanceId: string, name: string): StepRule | undefined {
+  for (const scope of applicableScopes(bindingName, instanceId)) {
     const rule = scope.rules.get(name);
     if (rule !== undefined) return rule;
   }
   return undefined;
 }
 
-function sleepIsDisabled(className: string, instanceId: string, name: string): boolean {
-  return applicableScopes(className, instanceId).some(
+function sleepIsDisabled(bindingName: string, instanceId: string, name: string): boolean {
+  return applicableScopes(bindingName, instanceId).some(
     (scope) => scope.allSleepsDisabled || scope.disabledSleeps.has(name),
   );
 }
@@ -633,22 +648,22 @@ type WorkflowStep = {
   waitForEvent(name: string, options: unknown): Promise<unknown>;
 };
 
-function instrumentStep(step: WorkflowStep, className: string, instanceId: string): WorkflowStep {
+function instrumentStep(step: WorkflowStep, bindingName: string, instanceId: string): WorkflowStep {
   // The step is an RPC stub, so each method is forwarded by name instead of through a Proxy.
   return {
     do(name, ...rest) {
-      const rule = ruleFor(className, instanceId, name);
+      const rule = ruleFor(bindingName, instanceId, name);
       if (rule?.kind === 'result') return Promise.resolve(rule.value);
       if (rule?.kind === 'error') return Promise.reject(rule.error);
       return step.do(name, ...rest);
     },
     sleep(name, duration) {
-      return sleepIsDisabled(className, instanceId, name)
+      return sleepIsDisabled(bindingName, instanceId, name)
         ? Promise.resolve()
         : step.sleep(name, duration);
     },
     sleepUntil(name, timestamp) {
-      return sleepIsDisabled(className, instanceId, name)
+      return sleepIsDisabled(bindingName, instanceId, name)
         ? Promise.resolve()
         : step.sleepUntil(name, timestamp);
     },
@@ -658,10 +673,15 @@ function instrumentStep(step: WorkflowStep, className: string, instanceId: strin
 
 /**
  * Return a subclass of the Workflow class `original` whose `run` passes the instance's modified
- * `step`, and records that the instance began. The generated entry applies this to each class in
- * `workflows`; a caller never calls it.
+ * `step`, and records that the instance began, for the Workflow binding `bindingName`. The
+ * generated entry applies this once per binding in `workflows`, so two bindings that run one class
+ * keep their changes apart; a caller never calls it.
  */
-export function instrumentWorkflowClass(original: unknown, className: string): unknown {
+export function instrumentWorkflowClass(
+  original: unknown,
+  className: string,
+  bindingName: string,
+): unknown {
   if (typeof original !== 'function') {
     throw new Error(
       `The suite does not export a Workflow class named ${className}. Export the class, or re-export it, from the suite module.`,
@@ -672,17 +692,17 @@ export function instrumentWorkflowClass(original: unknown, className: string): u
   };
   const Instrumented = class extends Base {
     override run(event: { instanceId: string }, step: WorkflowStep): unknown {
-      for (const scope of applicableScopes(className, event.instanceId)) {
+      for (const scope of applicableScopes(bindingName, event.instanceId)) {
         if (!scope.started.includes(event.instanceId)) scope.started.push(event.instanceId);
       }
-      return super.run(event, instrumentStep(step, className, event.instanceId));
+      return super.run(event, instrumentStep(step, bindingName, event.instanceId));
     }
   };
   Object.defineProperty(Instrumented, 'name', { value: original.name });
   return Instrumented;
 }
 
-type ResolvedBinding = { className: string; binding: WorkflowBinding };
+type ResolvedBinding = { bindingName: string; binding: WorkflowBinding };
 
 function resolveWorkflowBinding(binding: unknown): ResolvedBinding {
   if (registration === undefined) {
@@ -690,10 +710,10 @@ function resolveWorkflowBinding(binding: unknown): ResolvedBinding {
       'No Workflow is registered. Name the binding in the workflows option of runSuiteInWorkerd.',
     );
   }
-  for (const [name, className] of registration.classes) {
+  for (const name of registration.classes.keys()) {
     const bound = registration.env[name];
     if (bound === binding || name === binding) {
-      return { className, binding: bound as WorkflowBinding };
+      return { bindingName: name, binding: bound as WorkflowBinding };
     }
   }
   throw new Error(
@@ -701,9 +721,9 @@ function resolveWorkflowBinding(binding: unknown): ResolvedBinding {
   );
 }
 
-function newScope(className: string, instanceId: string | undefined): Scope {
+function newScope(bindingName: string, instanceId: string | undefined): Scope {
   const scope: Scope = {
-    className,
+    bindingName,
     instanceId,
     rules: new Map(),
     allSleepsDisabled: false,
@@ -764,7 +784,7 @@ async function statusOfInstance(binding: WorkflowBinding, id: string): Promise<s
 }
 
 function instanceHandle(resolved: ResolvedBinding, id: string): WorkflowInstanceHandle {
-  const scope = newScope(resolved.className, id);
+  const scope = newScope(resolved.bindingName, id);
   return {
     id,
     ...handleFor(scope),
@@ -794,7 +814,7 @@ function instanceHandle(resolved: ResolvedBinding, id: string): WorkflowInstance
  */
 export function introspectWorkflow(binding: unknown): WorkflowBindingHandle {
   const resolved = resolveWorkflowBinding(binding);
-  const scope = newScope(resolved.className, undefined);
+  const scope = newScope(resolved.bindingName, undefined);
   const children: WorkflowInstanceHandle[] = [];
   const own = handleFor(scope, () => {
     for (const child of children) void child.dispose();

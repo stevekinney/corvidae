@@ -93,6 +93,12 @@ describe('splitSqlStatements', () => {
     ]);
   });
 
+  test('a column named end inside a trigger body does not close the body', () => {
+    const trigger =
+      'create trigger t after insert on a begin update windows set end = 1; update windows set a = 2, end = case when x then 3 else 4 end where end > 0; end;';
+    expect(splitSqlStatements(`${trigger} select 1;`)).toEqual([trigger, 'select 1;']);
+  });
+
   test('a word like end or begin outside a trigger changes nothing', () => {
     expect(splitSqlStatements('begin transaction; select ending, a.end from t; commit;')).toEqual([
       'begin transaction;',

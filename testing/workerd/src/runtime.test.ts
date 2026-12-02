@@ -139,6 +139,38 @@ test('waitOnExecutionContext rejects with a waitUntil rejection, and refuses a f
   expect(await rejectionOf(waitOnExecutionContext(foreign))).toBeInstanceOf(Error);
 });
 
+test('waitOnExecutionContext drains every task before it reports a rejection', async () => {
+  const context = createExecutionContext();
+  const order: string[] = [];
+  context.waitUntil(Promise.reject(new Error('early failure')));
+  context.waitUntil(
+    (async () => {
+      for (let turn = 0; turn < 50; turn += 1) await Promise.resolve();
+      order.push('slow write');
+    })(),
+  );
+  const failure = await rejectionOf(waitOnExecutionContext(context));
+  expect(failure).toHaveProperty('message', 'early failure');
+  expect(order).toEqual(['slow write']);
+});
+
+test('a message settles on its first call and later ack or retry calls are ignored', async () => {
+  const batch = createMessageBatch('q', [
+    { id: 'a', timestamp: 0, body: 1 },
+    { id: 'b', timestamp: 0, body: 2 },
+    { id: 'c', timestamp: 0, body: 3 },
+  ]);
+  batch.messages[0]?.ack();
+  batch.messages[0]?.retry();
+  batch.messages[0]?.ack();
+  batch.messages[1]?.retry({ delaySeconds: 3 });
+  batch.messages[1]?.ack();
+  batch.messages[1]?.retry();
+  const result = await getQueueResult(batch, createExecutionContext());
+  expect(result.explicitAcks).toEqual(['a']);
+  expect(result.retryMessages).toEqual([{ msgId: 'b', delaySeconds: 3 }]);
+});
+
 test('createScheduledController takes a Date or a number and defaults the rest', () => {
   expect(
     createScheduledController({ scheduledTime: new Date(5), cron: '* * * * *' }),
@@ -255,7 +287,11 @@ class FakeFlow {
 }
 
 type FlowInstance = { run(event: unknown, step: FakeStep): Promise<unknown[]> };
-const InstrumentedFlow = instrumentWorkflowClass(FakeFlow, 'FakeFlow') as new () => FlowInstance;
+const InstrumentedFlow = instrumentWorkflowClass(
+  FakeFlow,
+  'FakeFlow',
+  'FLOW',
+) as new () => FlowInstance;
 
 /** A Workflow that hands back the step it was given, which is the instrumented one. */
 class StepFlow {
@@ -263,7 +299,7 @@ class StepFlow {
     return step;
   }
 }
-const InstrumentedStepFlow = instrumentWorkflowClass(StepFlow, 'FakeFlow') as new () => {
+const InstrumentedStepFlow = instrumentWorkflowClass(StepFlow, 'FakeFlow', 'FLOW') as new () => {
   run(event: unknown, step: FakeStep): Promise<FakeStep>;
 };
 
@@ -353,6 +389,27 @@ describe('Workflow instrumentation', () => {
     await own[Symbol.asyncDispose]();
   });
 
+  test('two bindings that run one class keep their changes and instances apart', async () => {
+    const first = {};
+    const second = {};
+    registerWorkflowBindings({ A: first, B: second }, { A: 'FakeFlow', B: 'FakeFlow' });
+    const FlowA = instrumentWorkflowClass(FakeFlow, 'FakeFlow', 'A') as new () => FlowInstance;
+    const FlowB = instrumentWorkflowClass(FakeFlow, 'FakeFlow', 'B') as new () => FlowInstance;
+    const handleA = introspectWorkflow(first);
+    await handleA.modify((modifier) => modifier.mockStepResult({ name: 'first' }, 'only A'));
+    const resultA = await new FlowA().run({ instanceId: 'a-one' }, fakeStep());
+    const resultB = await new FlowB().run({ instanceId: 'b-one' }, fakeStep());
+    expect(resultA[0]).toBe('only A');
+    expect(resultB[0]).toBe('real first');
+    expect(handleA.get().map((instance) => instance.id)).toEqual(['a-one']);
+    const handleB = introspectWorkflow(second);
+    expect(handleB.get()).toEqual([]);
+    await new FlowB().run({ instanceId: 'b-two' }, fakeStep());
+    expect(handleB.get().map((instance) => instance.id)).toEqual(['b-two']);
+    await handleA.dispose();
+    await handleB.dispose();
+  });
+
   test('modify fails once the handle is disposed', async () => {
     const binding = {};
     registerFakeFlow(binding);
@@ -362,7 +419,7 @@ describe('Workflow instrumentation', () => {
   });
 
   test('a class the suite does not export fails and names it', () => {
-    expect(() => instrumentWorkflowClass(undefined, 'Missing')).toThrow('Missing');
+    expect(() => instrumentWorkflowClass(undefined, 'Missing', 'FLOW')).toThrow('Missing');
   });
 
   test('a binding that is not registered fails', () => {
