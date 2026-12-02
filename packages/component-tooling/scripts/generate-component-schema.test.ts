@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import Ajv2020 from 'ajv/dist/2020';
+import { Project } from 'ts-morph';
 
 import { generateSchemaForComponent, parseDefaultValue } from './generate-component-schema.ts';
 
@@ -25,6 +26,41 @@ describe('parseDefaultValue', () => {
     // rather than guessing at a stripped result that could corrupt the value.
     expect(parseDefaultValue("'won't fit'")).toBe("'won't fit'");
   });
+});
+
+test('uses a private focused schema declaration as the allowlist', () => {
+  const project = new Project({ useInMemoryFileSystem: true });
+  const file = project.createSourceFile('/example.types.ts', `
+    type ExampleSchemaProps = { title: string };
+    export type ExampleProps = ExampleSchemaProps & { internal: number };
+  `);
+  const schema = generateSchemaForComponent({
+    typesFilePath: file.getFilePath(),
+    componentName: 'example',
+    project,
+  }).schema;
+  expect(Object.keys(schema.properties)).toEqual(['title']);
+  expect(schema.required).toContain('title');
+});
+
+describe('title snippet JSON schemas', () => {
+  for (const component of ['callout', 'drawer'] as const) {
+    test(`${component} preserves its string title contract`, () => {
+      const schema = generateSchemaForComponent({
+        typesFilePath: join(
+          import.meta.dir,
+          `../../../components/cinder/src/components/${component}/${component}.types.ts`,
+        ),
+        componentName: component,
+      }).schema;
+      const validate = new Ajv2020({ strict: false }).compile(schema);
+      expect(schema.properties['title']?.type).toBe('string');
+      expect(validate({ title: 'Event 12' })).toBe(true);
+      expect(validate({ title: 12 })).toBe(false);
+      expect(validate({ title: {} })).toBe(false);
+      expect(validate({})).toBe(component === 'callout');
+    });
+  }
 });
 
 describe('run-step-timeline generated schema', () => {
