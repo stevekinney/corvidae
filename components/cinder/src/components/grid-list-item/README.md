@@ -26,7 +26,7 @@ Pass `selectable` to draw a [`Checkbox`](../checkbox/README.md) in the card's co
 ```
 
 - The checkbox is named "Select" and the `title`, such as "Select Sunrise", so it does not share its name with the title's link. A selectable item needs a `title`. Pass `selectLabel` to translate the word "Select".
-- With an `image`, the checkbox sits inside the image's top start corner, a step in from its edges. Without one, it sits at the content's top start corner and the title makes room for it, so the box and the title's first line share a centre line. The checkbox never covers the title.
+- With an `image`, the checkbox sits inside the image's top start corner, a step in from its edges. Without one, it sits at the content's top start corner and the title, subtitle and meta make room for it on one shared edge (the actions keep the card's content edge), so the box and the title's first line share a centre line. The checkbox never covers the title.
 - A selected item sets `data-cinder-selected` on its `<li>` and draws an outline from `--cinder-accent-solid`.
 - The checkbox is hidden at rest. It shows on hover, on focus, under a coarse pointer (`@media (any-pointer: coarse)`, the query Checkbox's 44px hit area uses), and on every item while any item in the list is selected: `GridList` sets `data-cinder-selecting` on the list for as long as one item is selected.
 - On a linked item the checkbox's wrapper carries `data-cinder-stretched-link-escape`, so pressing the checkbox toggles selection and does not follow `href`.

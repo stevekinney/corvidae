@@ -224,11 +224,17 @@
     inset-inline-start: var(--cinder-space-2);
   }
 
+  /* The title and the lines under it share one edge, clear of the box. The actions row keeps the
+     card's content edge. */
   .cinder-grid-list__item:has(.cinder-grid-list__select):not(:has(> .cinder-grid-list__image))
-    > .cinder-grid-list__title {
+    > :is(.cinder-grid-list__title, .cinder-grid-list__subtitle, .cinder-grid-list__meta) {
     padding-inline-start: calc(
       var(--_cinder-grid-list-select-size) + var(--_cinder-grid-list-select-reach)
     );
+  }
+
+  .cinder-grid-list__item:has(.cinder-grid-list__select):not(:has(> .cinder-grid-list__image))
+    > .cinder-grid-list__title {
     /* The line height the box centres on, written here so the two cannot drift apart. */
     line-height: var(--cinder-leading-normal);
   }

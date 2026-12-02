@@ -23,6 +23,7 @@
       <GridList.Item selectable selected href="#sunrise" data-testid="title-only">
         {#snippet title()}<span data-testid="title-only-title">Sunrise over the harbor</span
           >{/snippet}
+        {#snippet subtitle()}<span data-testid="title-only-subtitle">12 photos</span>{/snippet}
       </GridList.Item>
       <GridList.Item selectable data-testid="inset-image-card">
         {#snippet image()}

@@ -63,6 +63,14 @@ async function measureTitleOnly(page: Page) {
   };
 }
 
+/** The subtitle's text starts where the title's does, so the card's text shares one edge. */
+async function expectSubtitleOnTitleEdge(page: Page): Promise<void> {
+  const card = page.locator('[data-testid="title-only"]');
+  const title = await boxOf(card.locator('[data-testid="title-only-title"]'));
+  const subtitle = await boxOf(card.locator('[data-testid="title-only-subtitle"]'));
+  expect(Math.abs(subtitle.left - title.left)).toBeLessThanOrEqual(TOLERANCE);
+}
+
 async function expectTitleUncovered(page: Page): Promise<void> {
   const { painted, hit, text } = await measureTitleOnly(page);
   expect(overlaps(painted, text)).toBe(false);
@@ -87,6 +95,10 @@ test.describe('GridListItem selection checkbox, fine pointer', () => {
   }) => {
     const { painted, firstLine } = await measureTitleOnly(page);
     expect(Math.abs(painted.center - firstLine.center)).toBeLessThanOrEqual(ALIGNMENT_TOLERANCE);
+  });
+
+  test('on a title-only card the subtitle starts on the title left edge', async ({ page }) => {
+    await expectSubtitleOnTitleEdge(page);
   });
 
   for (const card of ['inset-image-card', 'bleed-image-card'] as const) {
@@ -132,6 +144,7 @@ test.describe('GridListItem selection checkbox, coarse pointer', () => {
       const { hit } = await measureTitleOnly(page);
       expect(hit.right - hit.left).toBeGreaterThanOrEqual(44 - TOLERANCE);
       await expectTitleUncovered(page);
+      await expectSubtitleOnTitleEdge(page);
     } finally {
       await close();
     }
