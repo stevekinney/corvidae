@@ -125,6 +125,13 @@ test('a coarse pointer opens a crumb from both edges of its 44px target without 
       expect(Math.abs(coarseBox.y - fineBox.y)).toBeLessThanOrEqual(0.5);
       expect(Math.abs(coarseBox.height - fineBox.height)).toBeLessThanOrEqual(0.5);
       expect(hitsLink).toBe(true);
+      const outside = { x: point.x, y: box.y + box.height / 2 + Math.sign(offset) * 22.5 };
+      expect(
+        await link.evaluate(
+          (element, { x, y }) => element.contains(document.elementFromPoint(x, y)),
+          outside,
+        ),
+      ).toBe(false);
       await coarse.touchscreen.tap(point.x, point.y);
       await expect(coarse).toHaveURL(/#workflow-4472$/u);
     }

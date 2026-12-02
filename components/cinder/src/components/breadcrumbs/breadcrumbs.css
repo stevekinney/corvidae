@@ -243,6 +243,17 @@
 
     .cinder-breadcrumbs__link {
       --_cinder-breadcrumbs-link-overhang: var(--_cinder-breadcrumbs-hit-overhang);
+      overflow: visible;
+    }
+
+    .cinder-breadcrumbs__link-label {
+      display: block;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .cinder-breadcrumbs__link::before {
+      clip-path: inset(0);
     }
 
     /* The 20px links and overflow button need more room than the trigger. */

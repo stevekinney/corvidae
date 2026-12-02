@@ -243,7 +243,7 @@
             class:cinder-breadcrumbs__monospace={item.monospace}
             href={item.href}
           >
-            {item.label}
+            <span class="cinder-breadcrumbs__link-label">{item.label}</span>
           </a>
           <span class="cinder-breadcrumbs__separator" aria-hidden="true">
             {#if typeof separator === 'string'}
