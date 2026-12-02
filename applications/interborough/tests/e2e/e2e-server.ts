@@ -100,6 +100,7 @@ import { createRegenerationProofAgent } from './regeneration-proof-agent.ts';
 import { SEEDED_WORKFLOW_FILES } from './seeded-workflow-files.ts';
 import { createShowcaseEditableAgent } from './showcase-editable-agent.ts';
 import { seedSkills } from './skills-seed.ts';
+import { startAfter } from './start-after.ts';
 import { createTextEchoAgents } from './text-echo-agent.ts';
 import { seedToolSources, startToolSourceServers } from './tool-sources-seed.ts';
 import { seedVersionedRuns } from './versioned-run-seed.ts';
@@ -414,57 +415,66 @@ let fixtureEngine: Awaited<ReturnType<typeof createFixtureEngine>> | undefined;
 // (`text-echo-agent.ts`), answer with what they were sent, so a memory spec can store a memory that
 // is its own. Two more again (`question-agents.ts`) ask the person more than one thing.
 const barrier = createBarrier();
-const showcaseStartup = trackStartupPromise(
-  seedSampleWorld(join(scratch, 'showcase-home'), {
-    ownership: { root: scratch, owner: join(import.meta.dir, '../../../..') },
-    host: { port: E2E_SHOWCASE_PORT, buildDirectory },
-    beforeProviderKeyRemoved: createShowcaseEditableAgent,
-    // Each step of the story is a phase of its own, so a seed that never settles leaves the step
-    // it stopped on as the last showcase line of the startup log (COR-2632).
-    onStep: (step) => reportStartupPhase(`showcase: ${step}`),
-  }).then(({ host: started }) => {
-    startupCleanup.push(() => started.close());
-    reportStartupPhase('showcase-ready');
-    return started;
+const mainHostStartup = trackStartupPromise(
+  startHost({
+    extraTools: { [REVIEW_REMEMBER_TOOL]: reviewRememberTool },
+    extraAgents: {
+      agents: {
+        ...createBarrierAgents(barrier),
+        ...createEchoAgents(),
+        ...createTextEchoAgents(),
+        ...createQuestionAgents(),
+        ...createModelAgents(),
+        ...createRegenerationProofAgent(),
+        ...createFailingAgents(),
+      },
+      withBureauTools: {
+        'workflow-revision': workflowRevisionAgent,
+        [EXPLAINER_AGENT_NAME]: failureExplainerAgent,
+      },
+    },
+    environment: { INTERBOROUGH_HOME: home },
+    // A chat whose first message carries an access marker is scripted to call a tool (`access-provider.ts`).
+    resolveProviderGenerate: createAccessProviderResolver(provider.resolver),
+    // One setting the deployment holds to its code option, so the settings page's locked state is
+    // exercised against the real Bureau (`settings.spec.ts`). It is a `restart` key nothing else reads.
+    settings: { locked: { [E2E_LOCKED_SETTING]: 'deployment' } },
+    // The clean-up's nightly time is named in the host's zone, which defaults to the process's: on a
+    // UTC runner that reads "GMT+00:00", not a zone's name (COR-2412). The sample zone holds it still.
+    nightlyCleanUp: { timeZone: SAMPLE_TIME_ZONE },
+    port: E2E_PORT,
+    buildDirectory,
+    createConsoleEngine: async () => {
+      fixtureEngine = await createFixtureEngine();
+      return fixtureEngine;
+    },
+    engineServer: {
+      cancellationGracePeriodMs: E2E_CANCELLATION_GRACE_PERIOD_MS,
+      workerReconnectGracePeriodMs: E2E_RECONNECT_GRACE_PERIOD_MS,
+    },
   }),
 );
-const host = await startHost({
-  extraTools: { [REVIEW_REMEMBER_TOOL]: reviewRememberTool },
-  extraAgents: {
-    agents: {
-      ...createBarrierAgents(barrier),
-      ...createEchoAgents(),
-      ...createTextEchoAgents(),
-      ...createQuestionAgents(),
-      ...createModelAgents(),
-      ...createRegenerationProofAgent(),
-      ...createFailingAgents(),
-    },
-    withBureauTools: {
-      'workflow-revision': workflowRevisionAgent,
-      [EXPLAINER_AGENT_NAME]: failureExplainerAgent,
-    },
-  },
-  environment: { INTERBOROUGH_HOME: home },
-  // A chat whose first message carries an access marker is scripted to call a tool (`access-provider.ts`).
-  resolveProviderGenerate: createAccessProviderResolver(provider.resolver),
-  // One setting the deployment holds to its code option, so the settings page's locked state is
-  // exercised against the real Bureau (`settings.spec.ts`). It is a `restart` key nothing else reads.
-  settings: { locked: { [E2E_LOCKED_SETTING]: 'deployment' } },
-  // The clean-up's nightly time is named in the host's zone, which defaults to the process's: on a
-  // UTC runner that reads "GMT+00:00", not a zone's name (COR-2412). The sample zone holds it still.
-  nightlyCleanUp: { timeZone: SAMPLE_TIME_ZONE },
-  port: E2E_PORT,
-  buildDirectory,
-  createConsoleEngine: async () => {
-    fixtureEngine = await createFixtureEngine();
-    return fixtureEngine;
-  },
-  engineServer: {
-    cancellationGracePeriodMs: E2E_CANCELLATION_GRACE_PERIOD_MS,
-    workerReconnectGracePeriodMs: E2E_RECONNECT_GRACE_PERIOD_MS,
-  },
-});
+// `startHost()` and the showcase seed both initialise a fresh SQLite-backed Bureau. Bun can
+// deadlock its native startup lock when those constructions overlap, even though their homes and
+// ports differ. The showcase still starts while the main fixture seeds its evidence below; only
+// host construction is ordered.
+const showcaseStartup = trackStartupPromise(
+  startAfter(mainHostStartup, () =>
+    seedSampleWorld(join(scratch, 'showcase-home'), {
+      ownership: { root: scratch, owner: join(import.meta.dir, '../../../..') },
+      host: { port: E2E_SHOWCASE_PORT, buildDirectory },
+      beforeProviderKeyRemoved: createShowcaseEditableAgent,
+      // Each step of the story is a phase of its own, so a seed that never settles leaves the step
+      // it stopped on as the last showcase line of the startup log (COR-2632).
+      onStep: (step) => reportStartupPhase(`showcase: ${step}`),
+    }).then(({ host: started }) => {
+      startupCleanup.push(() => started.close());
+      reportStartupPhase('showcase-ready');
+      return started;
+    }),
+  ),
+);
+const host = await mainHostStartup;
 startupCleanup.push(() => host.close());
 if (fixtureEngine === undefined) throw new Error('The host did not create the console engine.');
 const engine = fixtureEngine;
