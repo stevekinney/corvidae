@@ -183,15 +183,23 @@ for (const width of [768, 1280]) {
         .soft(Math.abs(measurements[side].inset - measurements.steps.inset), side)
         .toBeLessThanOrEqual(0.5);
 
-      const schema = overview.getByTestId(`workflow-${side}-schema`);
-      const disclosure = schema.getByRole('button', { name: WORKFLOW_COPY.page.schemaRawLabel });
-      const tree = schema.getByRole('tree', { name: 'JSON tree' });
-      await expect(tree).toBeHidden();
+      const label =
+        side === 'input'
+          ? WORKFLOW_COPY.page.overview.inputLabel
+          : WORKFLOW_COPY.page.overview.outputLabel;
+      const section = overview.getByRole('region', { name: label });
+      const disclosure = section.getByRole('button', {
+        name: WORKFLOW_OVERVIEW_COPY.viewSchemaLabel(label),
+      });
+      const raw = section.getByTestId(`workflow-${side}-schema-raw`);
+      await expect(raw).toBeHidden();
       await disclosure.click();
-      await expect(tree).toBeVisible();
-      await expect(tree).toContainText(side === 'input' ? 'branch' : 'notes');
+      await expect(raw).toBeVisible();
+      await expect(raw.locator('pre code')).toContainText(
+        side === 'input' ? '"branch"' : '"notes"',
+      );
       await disclosure.click();
-      await expect(tree).toBeHidden();
+      await expect(raw).toBeHidden();
     }
   });
 }
