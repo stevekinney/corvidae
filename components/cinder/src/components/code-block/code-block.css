@@ -426,7 +426,6 @@
     content: counter(cinder-code-line);
     content: counter(cinder-code-line) / '';
     position: absolute;
-    inset-inline-start: var(--cinder-code-block-padding);
     inline-size: var(--_cinder-code-block-gutter);
     /* A wrapped line's hanging indent is not the number's. */
     text-indent: 0;
@@ -434,6 +433,20 @@
     color: var(--cinder-text-muted);
     font-variant-numeric: tabular-nums;
     user-select: none;
+  }
+  .cinder-code-block--numbered
+    .cinder-code-block__line:where(
+      :not([dir='rtl'], [dir='rtl'] *),
+      [dir='rtl'] [dir='ltr'],
+      [dir='rtl'] [dir='ltr'] *
+    )::before {
+    left: var(--cinder-code-block-padding);
+  }
+  .cinder-code-block--numbered
+    .cinder-code-block__line:where(
+      :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    )::before {
+    right: var(--cinder-code-block-padding);
   }
 
   .cinder-code-block__line--danger {
@@ -627,8 +640,18 @@
    * the last visible characters dissolve into the code surface instead of disappearing under the
    * button. The attachment still controls when this cue appears. */
   .cinder-code-block--floating-meta
-    .cinder-code-block__viewport.cinder-_scroll-fade-inline-end[data-cinder-overflows-inline-end]::after {
-    inset-inline-end: var(--_cinder-code-block-float-reserve);
+    .cinder-code-block__viewport.cinder-_scroll-fade-inline-end[data-cinder-overflows-inline-end]:where(
+      :not([dir='rtl'], [dir='rtl'] *),
+      [dir='rtl'] [dir='ltr'],
+      [dir='rtl'] [dir='ltr'] *
+    )::after {
+    right: var(--_cinder-code-block-float-reserve);
+  }
+  .cinder-code-block--floating-meta
+    .cinder-code-block__viewport.cinder-_scroll-fade-inline-end[data-cinder-overflows-inline-end]:where(
+      :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    )::after {
+    left: var(--_cinder-code-block-float-reserve);
   }
 
   /* The control is centred on the first code line: the line's centre is the block's padding plus
@@ -636,12 +659,25 @@
   .cinder-code-block--floating-meta .cinder-code-block__meta {
     position: absolute;
     inset-block-start: var(--_cinder-code-block-first-line-centre);
-    inset-inline-end: 0;
     z-index: 1;
     /* The inset aligns the painted button with the code's end padding. Its coarse target may reach
      * past the shell, which intentionally leaves that interactive edge unclipped. */
     padding: 0 var(--_cinder-code-block-float-inset);
     transform: translateY(-50%);
+  }
+  .cinder-code-block--floating-meta
+    .cinder-code-block__meta:where(
+      :not([dir='rtl'], [dir='rtl'] *),
+      [dir='rtl'] [dir='ltr'],
+      [dir='rtl'] [dir='ltr'] *
+    ) {
+    right: 0;
+  }
+  .cinder-code-block--floating-meta
+    .cinder-code-block__meta:where(
+      :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    ) {
+    left: 0;
   }
 
   /* Copy is transparent at rest, like the message actions; only hover and focus paint it. */
@@ -666,8 +702,8 @@
 
   .cinder-code-block--streaming {
     border-block-end: 1px dashed var(--cinder-border-strong);
-    border-end-start-radius: 0;
-    border-end-end-radius: 0;
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
   }
 
   .cinder-code-block__status {

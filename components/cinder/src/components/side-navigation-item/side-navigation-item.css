@@ -163,7 +163,6 @@
     .cinder-side-navigation-item__count {
     position: absolute;
     inset-block-start: 0.3125rem;
-    inset-inline-end: 0.4375rem;
     margin: 0;
     inline-size: 0.5rem;
     block-size: 0.5rem;
@@ -174,6 +173,20 @@
     line-height: 0;
     /* A ring in the sidebar's own surface separates the dot from the icon beneath it. */
     box-shadow: 0 0 0 2px var(--cinder-surface);
+  }
+  .cinder-side-navigation-item[data-cinder-collapsed][data-cinder-has-icon]
+    .cinder-side-navigation-item__count:where(
+      :not([dir='rtl'], [dir='rtl'] *),
+      [dir='rtl'] [dir='ltr'],
+      [dir='rtl'] [dir='ltr'] *
+    ) {
+    right: 0.4375rem;
+  }
+  .cinder-side-navigation-item[data-cinder-collapsed][data-cinder-has-icon]
+    .cinder-side-navigation-item__count:where(
+      :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    ) {
+    left: 0.4375rem;
   }
 
   /* The rail has no room for a word: the badge steps aside and the tooltip says it. */
@@ -186,9 +199,24 @@
     .cinder-side-navigation-item__dot {
     position: absolute;
     inset-block-start: 0.3125rem;
-    inset-inline-end: 0.4375rem;
     margin: 0;
     border-radius: 9999px;
     box-shadow: 0 0 0 2px var(--cinder-surface);
+  }
+
+  .cinder-side-navigation-item[data-cinder-collapsed][data-cinder-has-icon]
+    .cinder-side-navigation-item__dot:where(
+      :not([dir='rtl'], [dir='rtl'] *),
+      [dir='rtl'] [dir='ltr'],
+      [dir='rtl'] [dir='ltr'] *
+    ) {
+    right: 0.4375rem;
+  }
+
+  .cinder-side-navigation-item[data-cinder-collapsed][data-cinder-has-icon]
+    .cinder-side-navigation-item__dot:where(
+      :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    ) {
+    left: 0.4375rem;
   }
 }

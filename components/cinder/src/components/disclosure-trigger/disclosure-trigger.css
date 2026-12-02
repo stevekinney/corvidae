@@ -1,3 +1,4 @@
+@layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
 @layer cinder.components {
   .cinder-disclosure-trigger {
     /* The control's face stays on its text line. Its press target grows through ::before, toward
@@ -33,8 +34,8 @@
     position: absolute;
     inset-block-end: var(--_cinder-disclosure-hit-block-end);
     inset-block-start: var(--_cinder-disclosure-hit-block-start);
-    inset-inline-end: 0;
-    inset-inline-start: min(0px, calc(100% - var(--_cinder-disclosure-hit-target)));
+    inset-inline: 0;
+    margin-inline-start: min(0px, calc(100% - var(--_cinder-disclosure-hit-target)));
   }
   .cinder-disclosure-trigger__chevron {
     flex: none;
@@ -49,8 +50,17 @@
   .cinder-disclosure-trigger[aria-expanded='true'] .cinder-disclosure-trigger__chevron {
     transform: rotate(90deg);
   }
-  .cinder-disclosure-trigger:dir(rtl)[aria-expanded='false'] .cinder-disclosure-trigger__chevron {
+  .cinder-disclosure-trigger[aria-expanded='false']:where([dir='rtl'], [dir='rtl'] *)
+    .cinder-disclosure-trigger__chevron {
     transform: scaleX(-1);
+  }
+
+  .cinder-disclosure-trigger[aria-expanded='false']:where(
+      [dir='rtl'] [dir='ltr'],
+      [dir='rtl'] [dir='ltr'] *
+    )
+    .cinder-disclosure-trigger__chevron {
+    transform: none;
   }
   .cinder-disclosure-trigger__label {
     min-inline-size: 0;
