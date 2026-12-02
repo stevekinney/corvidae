@@ -1,4 +1,4 @@
-name: COR-2696 current main application controls
+name: COR-2696 current main touch diagnosis
 on:
   push:
     branches: [yes-chef/cor-2696-current-app-control]
@@ -11,7 +11,7 @@ env:
   TURBO_TEAM: ${{ vars.TURBO_TEAM }}
 jobs:
   interborough:
-    name: COR-2696 failing cases ${{ matrix.candidate.arm }}
+    name: COR-2696 touch evidence ${{ matrix.candidate.arm }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     container:
@@ -58,12 +58,36 @@ jobs:
         with:
           name: browser-interborough-2
       - run: bunx turbo run metadata
-      - name: Reproduce only the known failing app assertions on current main
+      - name: Observe touch geometry before the original assertions
         run: |
+          python3 - <<'PYTHON'
+          from pathlib import Path
+          path = Path('applications/interborough/tests/e2e/settings-general.spec.ts')
+          source = path.read_text()
+          anchor = '      const { target, bar } = await readBoxes(page, { target: humanInput, bar: tabs });'
+          assert source.count(anchor) == 1
+          probe = """      const touchObservation = await humanInput.evaluate((element) => {
+            const target = element.getBoundingClientRect();
+            const tabs = document.querySelector('nav[aria-label="Main tabs"]');
+            if (!tabs) throw new Error('Main tabs missing');
+            const middle = target.left + target.width / 2;
+            const below = [0.01, 0.25, 0.5, 1].map((inset) => {
+              const hit = document.elementFromPoint(middle, target.bottom - inset);
+              return { inset, ownsHit: element.contains(hit), hit: hit?.tagName, className: hit?.getAttribute('class') };
+            });
+            return { target: target.toJSON(), tabs: tabs.getBoundingClientRect().toJSON(), below, devicePixelRatio };
+          });
+          console.log('CURRENT_MAIN_TOUCH=' + JSON.stringify(touchObservation));
+          """
+          source = source.replace(anchor, probe + anchor)
+          path.write_text(source)
+          PYTHON
+          git diff --check
+          test "$(git diff --name-only)" = applications/interborough/tests/e2e/settings-general.spec.ts
           mkdir -p "$RUNNER_TEMP/known-app-controls"
           export PLAYWRIGHT_JSON_OUTPUT_FILE="$RUNNER_TEMP/known-app-controls/results.json"
           export PLAYWRIGHT_HTML_OUTPUT_DIR="$RUNNER_TEMP/known-app-controls/report"
-          bun applications/interborough/scripts/run-gated-browser-suite.ts tests/e2e/27-audit.spec.ts tests/e2e/37-visual-system.spec.ts tests/e2e/chat-header.spec.ts tests/e2e/settings-a2a.spec.ts tests/e2e/settings-general.spec.ts tests/e2e/workflow-detail-states.spec.ts --grep 'keeps compact faces with 44px interactive regions at 320px|the outlet uses the reading, full, and list widths|reads the context window and opens to its breakdown, at 1280 pixels|ready: the Agent2Agent rows and an empty Recent calls under an A2A heading|keeps Human input above Main tabs with its whole touch target reachable|Release notes schema field inset at' --trace=retain-on-failure --reporter=line,html,json
+          bun applications/interborough/scripts/run-gated-browser-suite.ts tests/e2e/settings-general.spec.ts --grep 'keeps Human input above Main tabs with its whole touch target reachable' --trace=retain-on-failure --reporter=line,html,json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: ${{ !cancelled() }}
         with:
