@@ -158,7 +158,7 @@ describe('provideClient — outside any component', () => {
 
 describe('provideClient + getClient — round trip through a real component tree', () => {
   test('a child of the provideClient() ancestor gets the exact same client instance back', async () => {
-    // Mirrors how `src/app/shell/shell.svelte` actually wires these two
+    // Mirrors how `src/application/shell/shell.svelte` actually wires these two
     // functions: `ProvideClientHarness` calls `provideClient()` during its
     // own setup, then renders `GetClientHarness` (reused from the "no
     // ancestor" tests above) as a child that calls `getClient()`.

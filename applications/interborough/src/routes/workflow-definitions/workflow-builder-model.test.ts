@@ -12,7 +12,7 @@ import {
   SHOWCASE_ORDER_REFUND_VALID_FILE,
   SHOWCASE_RELEASE_NOTES_FILE,
   SHOWCASE_TRIAGE_INBOX_FILE,
-} from '../../../fixtures/showcase-content.ts';
+} from '~/fixtures/showcase-content.ts';
 import {
   addBranch,
   addCase,

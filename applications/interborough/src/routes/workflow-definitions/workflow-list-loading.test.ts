@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, within } from '@testing-library/svelte';
 import { afterEach, describe, expect, jest, test } from 'bun:test';
 import { flushSync } from 'svelte';
 
-import { WORKFLOW_COPY } from '../../app/copy/workflows.ts';
+import { WORKFLOW_COPY } from '~/src/application/copy/workflows.ts';
 import WorkflowListLoading, {
   WORKFLOW_LIST_LOADING_DELAY_MILLISECONDS,
   WORKFLOW_LIST_STILL_LOADING_MILLISECONDS,

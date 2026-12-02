@@ -4,14 +4,15 @@
  * and the abilities of the chosen model. The host's home connects one provider (`anthropic`), so
  * the others are not connected. The editor's other fields are in `24-define-agents.spec.ts`; Try it and Duplicate are at the end of this file.
  */
-import type { APIRequestContext, Page, Route } from '@playwright/test';
+import type { APIRequestContext, Locator, Page, Route } from '@playwright/test';
 import { existsSync } from 'node:fs';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { AGENT_EDITOR_COPY, AGENT_PAGE_COPY } from '../../src/app/copy/agents.ts';
-import { NAVIGATION_COPY } from '../../src/app/copy/shell.ts';
-import { agentDuplicatePath } from '../../src/lib/agent-paths.ts';
-import { providerDisplayName } from '../../src/routes/settings/models/format-model.ts';
+import { AGENT_EDITOR_COPY, AGENT_PAGE_COPY } from '~/src/application/copy/agents.ts';
+import { NAVIGATION_COPY } from '~/src/application/copy/shell.ts';
+import { agentDuplicatePath } from '~/src/lib/agent-paths.ts';
+import { AGENT_EDITOR_TOOL_PICKER_COPY } from '~/src/routes/agent-editor/agent-editor-tool-picker-copy.ts';
+import { providerDisplayName } from '~/src/routes/settings/models/format-model.ts';
 import { ACCESS_LOOKUP_MARKER } from './access-provider.ts';
 import {
   addTools,
@@ -19,10 +20,12 @@ import {
   bureau,
   createAgentFile,
   faultCodeOf,
+  openToolPicker,
   readAgent,
   readCatalog,
   removeAgent,
 } from './agent-support.ts';
+import { RELEASE_NOTES_DESCRIPTION, RELEASE_NOTES_SKILLS } from './capabilities-states-stubs.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { expect, test } from './fixtures.ts';
 import { readBoxes } from './read-boxes.ts';
@@ -30,11 +33,82 @@ import { taskOfSession } from './task-support.ts';
 
 const copy = AGENT_EDITOR_COPY.model;
 const WIDTHS = [375, 1280] as const;
+const PICKER_VIEWPORTS = [
+  { width: 320, height: 640 },
+  { width: 375, height: 900 },
+  { width: 1280, height: 900 },
+  { width: 1920, height: 1080 },
+] as const;
+const LONG_SAVED_SOURCE_TOOL = 'e2e-petstore__list-everything-the-petstore-knows-about';
+/** A real `bureau.skills.list` response shape with distinct scoped skill sources. */
+const RELEASE_NOTES_SKILL = RELEASE_NOTES_SKILLS.skills[0];
+if (RELEASE_NOTES_SKILL === undefined) throw new Error('expected the release-notes fixture skill');
+
+const PICKER_SKILL_ROWS = [
+  {
+    key: 'personal/release-notes',
+    title: 'Release notes',
+    identifier: 'release-notes',
+    description: RELEASE_NOTES_DESCRIPTION,
+  },
+  {
+    key: 'workspace/writing-style',
+    title: 'Writing style',
+    identifier: 'writing-style',
+    description: 'Applies the team writing style.',
+  },
+] as const;
+
+const PICKER_SKILLS = {
+  revision: 1,
+  trustLocked: null,
+  sources: [{ id: 'personal' }, { id: 'workspace' }],
+  skills: [
+    {
+      ...RELEASE_NOTES_SKILL,
+      source: { id: 'personal', kind: 'user', location: '/skills/personal', plugin: null },
+    },
+    {
+      name: 'writing-style',
+      description: 'Applies the team writing style.',
+      source: { id: 'workspace', kind: 'project', location: '/skills/workspace', plugin: null },
+      trust: 'trusted',
+      trustReason: 'Listed in the configuration.',
+      available: true,
+      unavailableReason: null,
+      allowedTools: [],
+      tools: [],
+    },
+  ],
+} as const;
 const MARKDOWN_INSTRUCTIONS_EXAMPLE = `## Role
 Use \`lookup-order\` to find customer purchases, explain status clearly, and never promise a refund before approval.
 
 ## Rules
 Check the order first, state missing information plainly, protect private details, ask before risky actions, and offer a concise next step.`;
+
+/** Proves an element's pixels are inside the browser's visible frame for a capture. */
+async function expectInViewport(locator: Locator): Promise<void> {
+  await expect(locator).toBeVisible();
+  const inViewport = await locator.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    return box.top >= 0 && box.bottom <= window.innerHeight;
+  });
+  expect(inViewport).toBe(true);
+}
+
+/** Answers one Bureau read in this capture fixture without changing the editor's catalog. */
+async function answerOperation(
+  page: Page,
+  method: string,
+  result: Record<string, unknown>,
+): Promise<void> {
+  await page.route('**/jsonrpc', async (route) => {
+    const body = route.request().postDataJSON() as { method?: string; id?: unknown } | null;
+    if (body?.method !== method) return route.fallback();
+    await route.fulfill({ json: { jsonrpc: '2.0', id: body.id, result } });
+  });
+}
 
 test('/agents/:agent/edit keeps the named heading while its definition loads (43h)', async ({
   page,
@@ -116,6 +190,183 @@ for (const width of WIDTHS) {
       await expect(model).not.toHaveAttribute('aria-busy');
       await model.click();
       await expect(page.getByRole('option', { name: /Claude Sonnet 5/ })).toBeVisible();
+    } finally {
+      release.resolve();
+      await page.unroute('**/jsonrpc');
+    }
+  });
+}
+
+for (const viewport of PICKER_VIEWPORTS) {
+  test(`/agents/new captures the open tool and skill picker at ${viewport.width} pixels`, async ({
+    page,
+    request,
+  }) => {
+    await answerOperation(page, 'bureau.skills.list', PICKER_SKILLS);
+    await resizeAndSettle(page, viewport);
+    await page.goto('/agents/new');
+    await expect(page.locator('[data-view="agent-editor"]')).toHaveAttribute('data-state', 'ready');
+    const catalog = await readCatalog(request);
+    await openToolPicker(page);
+    const picker = page.getByRole('dialog', { name: AGENT_EDITOR_TOOL_PICKER_COPY.title });
+    await expect(
+      picker.getByRole('searchbox', { name: AGENT_EDITOR_TOOL_PICKER_COPY.searchLabel }),
+    ).toBeVisible();
+    await expect(picker).toContainText(`0 of ${catalog.tools.length} tools chosen`);
+    await expect(picker).toContainText('Built in');
+    await expect(picker).toContainText('Skills');
+    await expect(picker).toContainText('release-notes');
+    await expect(
+      picker.getByRole('searchbox', { name: AGENT_EDITOR_TOOL_PICKER_COPY.searchLabel }),
+    ).toHaveAttribute('placeholder', AGENT_EDITOR_TOOL_PICKER_COPY.searchLabel);
+    for (const skill of PICKER_SKILL_ROWS) {
+      const row = picker.locator(`[data-skill="${skill.key}"]`);
+      await expect(row.locator('.weft-tool-picker__skill-name')).toHaveText(`${skill.title} Skill`);
+      await expect(row.locator('code')).toHaveText(skill.identifier);
+      await expect(row.locator('.weft-tool-picker__skill-description')).toHaveText(
+        skill.description,
+      );
+      await expect(row.locator('.weft-tool-picker__skill-asks')).toHaveText(
+        `— ${AGENT_PAGE_COPY.access.skillAsks}`,
+      );
+    }
+    await expect(picker.locator('[data-group="skills"]').getByRole('checkbox')).toHaveCount(0);
+    if (viewport.width === 375 || viewport.width === 1280) {
+      await captureForDesignReview(page, {
+        route: '/agents/new',
+        state: 'tool and skill picker open',
+        source: 'agent-editor.spec.ts',
+        ready: async (current) =>
+          expect(
+            current.getByRole('dialog', { name: AGENT_EDITOR_TOOL_PICKER_COPY.title }),
+          ).toBeVisible(),
+      });
+    }
+  });
+}
+
+for (const viewport of PICKER_VIEWPORTS) {
+  test(`/agents/new captures the pending and visible skill picker states at ${viewport.width} pixels`, async ({
+    page,
+  }) => {
+    const release = Promise.withResolvers<void>();
+    const requested = Promise.withResolvers<void>();
+    await page.route('**/jsonrpc', async (route: Route) => {
+      const request = route.request().postDataJSON() as { method?: string; id?: unknown } | null;
+      if (request?.method !== 'bureau.skills.list') return route.fallback();
+      requested.resolve();
+      await release.promise;
+      await route.fulfill({ json: { jsonrpc: '2.0', id: request.id, result: PICKER_SKILLS } });
+    });
+    try {
+      await resizeAndSettle(page, viewport);
+      await page.goto('/agents/new');
+      await expect(page.locator('[data-view="agent-editor"]')).toHaveAttribute(
+        'data-state',
+        'ready',
+      );
+      await openToolPicker(page);
+      const picker = page.getByRole('dialog', { name: AGENT_EDITOR_TOOL_PICKER_COPY.title });
+      const search = picker.getByRole('searchbox', {
+        name: AGENT_EDITOR_TOOL_PICKER_COPY.searchLabel,
+      });
+      await requested.promise;
+      await expect(search).toBeVisible();
+      // The search stays live while the read is pending and removes the 36 built-in rows so the
+      // three delayed placeholders, rather than offscreen rows, are what the review captures.
+      await search.fill('release-notes');
+      const placeholders = picker.locator('.cinder-skeleton-list .cinder-skeleton-row');
+      await expect(placeholders).toHaveCount(3);
+      await expectInViewport(placeholders.first());
+      await expectInViewport(placeholders.last());
+      if (viewport.width === 375 || viewport.width === 1280) {
+        await captureForDesignReview(page, {
+          route: '/agents/new',
+          state: 'tool and skill picker loading',
+          source: 'agent-editor.spec.ts',
+          ready: async (current) => {
+            const currentPicker = current.getByRole('dialog', {
+              name: AGENT_EDITOR_TOOL_PICKER_COPY.title,
+            });
+            const currentSearch = currentPicker.getByRole('searchbox', {
+              name: AGENT_EDITOR_TOOL_PICKER_COPY.searchLabel,
+            });
+            const currentPlaceholders = currentPicker.locator(
+              '.cinder-skeleton-list .cinder-skeleton-row',
+            );
+            await expect(currentSearch).toHaveValue('release-notes');
+            await expect(currentPlaceholders).toHaveCount(3);
+            await expectInViewport(currentPlaceholders.first());
+            await expectInViewport(currentPlaceholders.last());
+          },
+        });
+      }
+
+      release.resolve();
+      await expect(picker.locator('[data-skill="personal/release-notes"]')).toBeVisible();
+      await search.fill('');
+
+      const savedTools = picker.locator('fieldset[data-group="saved:e2e-petstore"]');
+      await savedTools.scrollIntoViewIfNeeded();
+      await expectInViewport(savedTools.locator('legend'));
+      const longTool = savedTools.locator(`[data-tool="${LONG_SAVED_SOURCE_TOOL}"]`);
+      const checkbox = longTool.getByRole('checkbox', { name: LONG_SAVED_SOURCE_TOOL });
+      const label = longTool.locator('.cinder-form-field__label');
+      await expect(label).toHaveText(LONG_SAVED_SOURCE_TOOL);
+      await expect(checkbox).not.toBeChecked();
+      await label.click();
+      await expect(checkbox).toBeChecked();
+      await checkbox.click();
+      await expect(checkbox).not.toBeChecked();
+      const { checkboxBox, labelBox } = await readBoxes(page, {
+        checkboxBox: checkbox,
+        labelBox: label,
+      });
+      const labelLineHeight = await label.evaluate((element) =>
+        Number.parseFloat(getComputedStyle(element).lineHeight),
+      );
+      expect(
+        Math.abs(checkboxBox.y + checkboxBox.height / 2 - (labelBox.y + labelLineHeight / 2)),
+      ).toBeLessThanOrEqual(1);
+      if (viewport.width === 375 || viewport.width === 1280) {
+        await captureForDesignReview(page, {
+          route: '/agents/new',
+          state: 'tool picker saved source',
+          source: 'agent-editor.spec.ts',
+          ready: async (current) => {
+            const currentSavedTools = current
+              .getByRole('dialog', { name: AGENT_EDITOR_TOOL_PICKER_COPY.title })
+              .locator('fieldset[data-group^="saved:"]')
+              .first();
+            await currentSavedTools.scrollIntoViewIfNeeded();
+            await expectInViewport(currentSavedTools.locator('legend'));
+          },
+        });
+      }
+
+      const skills = picker.locator('[data-group="skills"]');
+      await skills.scrollIntoViewIfNeeded();
+      await expect(skills).toContainText('Release notes');
+      await expect(skills).toContainText('release-notes');
+      await expect(skills).toContainText('Writes release notes from merged changes.');
+      await expect(skills).toContainText(AGENT_PAGE_COPY.access.skillAsks);
+      await expectInViewport(skills.locator('[data-skill="personal/release-notes"]'));
+      await expectInViewport(skills.locator('[data-skill="workspace/writing-style"]'));
+      await expect(skills.getByRole('checkbox')).toHaveCount(0);
+      if (viewport.width === 375 || viewport.width === 1280) {
+        await captureForDesignReview(page, {
+          route: '/agents/new',
+          state: 'tool and skill picker skills visible',
+          source: 'agent-editor.spec.ts',
+          ready: async (current) => {
+            const visibleSkills = current.locator('[data-group="skills"]');
+            await visibleSkills.scrollIntoViewIfNeeded();
+            await expectInViewport(visibleSkills.locator('[data-skill="personal/release-notes"]'));
+            await expectInViewport(visibleSkills.locator('[data-skill="workspace/writing-style"]'));
+            await expect(visibleSkills.getByRole('checkbox')).toHaveCount(0);
+          },
+        });
+      }
     } finally {
       release.resolve();
       await page.unroute('**/jsonrpc');
@@ -514,6 +765,60 @@ let trialsBefore = new Set<string>();
 test.beforeEach(async ({ request }) => {
   const rows = await chatRows(request, 'try');
   trialsBefore = new Set(rows.map((row) => row.id));
+});
+
+test('/agents/:agent/edit stages and saves a saved agent ID change with its authorized impact preview at supported widths', async ({
+  page,
+  request,
+}) => {
+  for (const viewport of [
+    { width: 375, height: 812 },
+    { width: 1280, height: 900 },
+  ]) {
+    const sourceId = `e2e-saved-id-source-${crypto.randomUUID()}`;
+    const targetId = `e2e-saved-id-target-${crypto.randomUUID()}`;
+    created.add(sourceId);
+    await createAgentFile(request, sourceId, { name: 'Saved ID rename witness' });
+    await resizeAndSettle(page, viewport);
+    await page.goto(`/agents/${sourceId}/edit`);
+    await expect(page.locator('[data-view="agent-editor"]')).toHaveAttribute('data-state', 'ready');
+
+    await page.getByRole('button', { name: words.edit.changeIdAction }).click();
+    const dialog = page.getByRole('dialog', {
+      name: words.edit.changeIdTitle('Saved ID rename witness'),
+    });
+    await dialog.getByRole('textbox', { name: words.edit.newIdLabel }).fill(targetId);
+    await expect(dialog.getByTestId('agent-rename-impact')).toHaveText(
+      words.edit.renameImpact.noRewrites,
+    );
+    await expect(dialog.getByRole('button', { name: words.edit.changeIdAction })).toBeEnabled();
+    await captureForDesignReview(page, {
+      route: '/agents/:agent/edit',
+      state: `saved ID change confirmation (${viewport.width}px)`,
+      source: 'agent-editor.spec.ts',
+      ready: async (current) =>
+        expect(
+          current.getByRole('dialog', {
+            name: words.edit.changeIdTitle('Saved ID rename witness'),
+          }),
+        ).toBeVisible(),
+    });
+
+    await dialog.getByRole('button', { name: words.edit.changeIdAction }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page).toHaveURL(new RegExp(`/agents/${sourceId}/edit$`));
+    await expect(page.getByTestId('agent-pending-identifier')).toContainText(targetId);
+    const sourceAfterChange = await readAgent(request, sourceId);
+    expect(sourceAfterChange.id).toBe(sourceId);
+
+    await page.getByRole('button', { name: words.saveAction }).click();
+    await expect(page).toHaveURL(new RegExp(`/agents/${targetId}$`));
+    created.delete(sourceId);
+    created.add(targetId);
+    expect(await faultCodeOf(request, sourceId)).toBe('NotFound');
+    const renamedAgent = await readAgent(request, targetId);
+    expect(renamedAgent.id).toBe(targetId);
+  }
 });
 
 // A trial chat ends on Reset and when the page is left. A spec that starts one and leaves it

@@ -4,7 +4,7 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import { stubHostPaths, stubRemoteHostPaths } from '../../lib/bureau-stub.test-support.ts';
+import { stubHostPaths, stubRemoteHostPaths } from '~/src/lib/bureau-stub.test-support.ts';
 import { runningOnLine, storageFacts } from './storage-location.ts';
 
 // Owner, 2026-11-19: the header read "Running on SQLite in /var/folders/.../interborough-desktop-…"

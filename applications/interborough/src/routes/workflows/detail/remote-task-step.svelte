@@ -14,8 +14,8 @@
   import { Button } from '@lostgradient/cinder';
   import { createQuery } from '@tanstack/svelte-query';
 
-  import { queryKeys } from '../../../lib/query.ts';
-  import { parseTaskLedgerDetail } from '../../workers/workers-data.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { parseTaskLedgerDetail } from '~/src/routes/workers/workers-data.ts';
   import RemoteActivityPanel from './remote-activity-panel.svelte';
 
   interface RemoteTaskStepProps {

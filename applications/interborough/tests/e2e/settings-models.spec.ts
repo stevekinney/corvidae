@@ -11,8 +11,8 @@
 import type { Locator, Page } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { MODELS_COPY } from '../../src/app/copy/models.ts';
-import { PLUGINS_COPY } from '../../src/app/copy/plugins.ts';
+import { MODELS_COPY } from '~/src/application/copy/models.ts';
+import { PLUGINS_COPY } from '~/src/application/copy/plugins.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_BASE_URL, E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, loggedFailedResponse, test } from './fixtures.ts';

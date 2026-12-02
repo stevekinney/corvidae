@@ -1,0 +1,5 @@
+{
+  "name": "workerd-testing-side-effect-free-fixture",
+  "private": true,
+  "sideEffects": false
+}

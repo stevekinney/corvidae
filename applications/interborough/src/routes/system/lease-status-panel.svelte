@@ -15,14 +15,14 @@
   } from '@lostgradient/cinder';
   import { createQuery } from '@tanstack/svelte-query';
 
-  import { useFleetEventsLive } from '../../app/live-polling.svelte.ts';
-  import { getClient } from '../../lib/client.ts';
-  import { queryKeys } from '../../lib/query.ts';
+  import { useFleetEventsLive } from '~/src/application/live-polling.svelte.ts';
+  import { getClient } from '~/src/lib/client.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
   import {
     leaseStatusPresentation,
     loadSystemLease,
     MalformedSystemLeaseError,
-  } from '../../lib/system-lease.ts';
+  } from '~/src/lib/system-lease.ts';
   import QueryFaultBanner from './query-fault-banner.svelte';
 
   const client = getClient();

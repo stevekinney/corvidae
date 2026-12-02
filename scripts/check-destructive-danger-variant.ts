@@ -10,7 +10,7 @@
  * `components/chat/src` and `applications/playground/src`. It resolves a label when it is
  *
  * - a string literal,
- * - a member path rooted at an identifier imported from `applications/interborough/src/app/copy/`
+ * - a member path rooted at an identifier imported from `applications/interborough/src/application/copy/`
  *   (resolved by importing the module and walking the path), or
  * - a member path rooted at a script-level `const` alias of such a path, one alias deep
  *   (`const copy = AGENT_PAGE_COPY.settings;`).
@@ -43,7 +43,7 @@ export const SCANNED_DIRECTORIES = [
   'applications/playground/src',
 ];
 export const ALLOWLIST_PATH = 'scripts/destructive-danger-variant-allowlist.json';
-export const COPY_DIRECTORY = 'applications/interborough/src/app/copy';
+export const COPY_DIRECTORY = 'applications/interborough/src/application/copy';
 
 const DESTRUCTIVE_WORD = /^\s*(?:delete|remove|terminate|destroy|purge|revoke|drop|wipe)\b/i;
 const DANGER_VARIANTS = new Set(['danger', 'ghost-danger']);
@@ -74,10 +74,15 @@ function readImports(script: string, relativePath: string): Map<string, Binding>
   const bindings = new Map<string, Binding>();
   for (const match of script.matchAll(/import\s+([^'";]+?)\s+from\s+['"]([^'"]+)['"]/g)) {
     const specifier = match[2]!;
-    if (!specifier.startsWith('.')) continue;
-    const target = resolve(repositoryRoot, dirname(relativePath), specifier)
-      .slice(repositoryRoot.length + 1)
-      .replace(/\.ts$/, '');
+    // `~/` is the Interborough workspace root, the alias in its tsconfig `paths`.
+    const target = specifier.startsWith('~/')
+      ? `applications/interborough/${specifier.slice(2)}`.replace(/\.ts$/, '')
+      : specifier.startsWith('.')
+        ? resolve(repositoryRoot, dirname(relativePath), specifier)
+            .slice(repositoryRoot.length + 1)
+            .replace(/\.ts$/, '')
+        : undefined;
+    if (target === undefined) continue;
     if (!target.startsWith(`${COPY_DIRECTORY}/`)) continue;
     const clause = match[1]!;
     const named = /\{([^}]*)\}/.exec(clause);

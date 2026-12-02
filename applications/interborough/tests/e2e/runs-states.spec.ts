@@ -11,17 +11,13 @@
  * name. The timings the placeholders keep (nothing for 300 ms, a status line at 10 s) are driven with
  * the page's clock, never slept.
  */
-import type { Locator, Page, Route } from '@playwright/test';
+import type { Locator, Page, Route, TestInfo } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import {
-  SAMPLE_NOW,
-  SAMPLE_NOW_MILLISECONDS,
-  SAMPLE_TIME_ZONE,
-} from '../../fixtures/sample-now.ts';
-import { readSampleWorldRecords } from '../../fixtures/sample-world-records.ts';
-import { designReviewCaptureDirectory } from '../../scripts/environment-configuration.ts';
-import { SIGNAL_WAIT_WORD } from '../../src/app/copy/tasks.ts';
+import { SAMPLE_NOW, SAMPLE_NOW_MILLISECONDS, SAMPLE_TIME_ZONE } from '~/fixtures/sample-now.ts';
+import { readSampleWorldRecords } from '~/fixtures/sample-world-records.ts';
+import { designReviewCaptureDirectory } from '~/scripts/environment-configuration.ts';
+import { SIGNAL_WAIT_WORD } from '~/src/application/copy/tasks.ts';
 import { assertedWidths } from './asserted-widths.ts';
 import { rewriteBureauAnswer } from './bureau-answer-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
@@ -54,9 +50,78 @@ test('Cinder choice facet control on Runs /runs', async ({ page }) => {
     source: SOURCE,
   });
 });
-const WIDTHS = assertedWidths([1280, 375] as const);
+const WIDTHS = assertedWidths([1280, 1920, 375] as const);
 /** Every request the page makes of the host, which a test takes away to make the server stop answering. */
 const HOST_REQUESTS = /\/(v1|bureau|api)\/|\/jsonrpc$/;
+
+test('/runs cost text shares a trailing edge on desktop and stays visible on a phone', async ({
+  page,
+}) => {
+  const costs = [12.3456, 0.0042, 3.4];
+  await page.route('**/jsonrpc', async (route) => {
+    const body = JSON.parse(route.request().postData() ?? '{}') as {
+      method?: string;
+      params?: Record<string, unknown>;
+    };
+    if (body.method !== 'bureau.tasks.list') return route.fallback();
+    const response = await route.fetch();
+    const answer = (await response.json()) as {
+      result?: { tasks?: Array<Record<string, unknown>> };
+    };
+    const tasks = costs.map((costUsd, index) => {
+      const at = `2026-11-02T16:${String(45 - index).padStart(2, '0')}:00.000Z`;
+      return {
+        id: `run-cost-edge-${index}`,
+        contextId: `run-cost-edge-${index}`,
+        agentName: 'tool-runner',
+        owner: 'anonymous:local',
+        actor: null,
+        kind: 'chat',
+        origin: { kind: 'api' },
+        status: 'completed',
+        finishReason: 'stop',
+        statusMessage: null,
+        createdAt: at,
+        updatedAt: at,
+        cleanup: null,
+        openWaits: [],
+        usage: { promptTokens: 8, completionTokens: 2, totalTokens: 10, costUsd },
+      };
+    });
+    await route.fulfill({
+      response,
+      json: {
+        ...answer,
+        result: { ...answer.result, tasks: [...tasks, ...(answer.result?.tasks ?? [])] },
+      },
+    });
+  });
+  for (const width of [1280, 1920, 375]) {
+    await openRuns(page, width);
+    const selectors = costs.map(
+      (_, index) => `main [data-run="run-cost-edge-${index}"] [data-testid="run-cost"]`,
+    );
+    for (const selector of selectors) await expect(page.locator(selector)).toBeVisible();
+    if (width === 375) {
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+        ),
+      ).toBe(true);
+      continue;
+    }
+    const edges = await page.locator(selectors.join(', ')).evaluateAll((elements) =>
+      elements.map((element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        return range.getBoundingClientRect().right;
+      }),
+    );
+    expect(edges).toHaveLength(costs.length);
+    console.log(`Runs cost text right edges at ${width}px: ${edges.join(', ')}`);
+    expect(Math.max(...edges) - Math.min(...edges)).toBeLessThanOrEqual(0.5);
+  }
+});
 
 /**
  * The runs the sample world holds, as the segments count them and PageRuns draws them (owner
@@ -123,6 +188,59 @@ async function expectGroupRowOnOneLine(page: Page): Promise<void> {
   expect(Math.abs(whole.middle - title.middle), 'on the title’s line').toBeLessThan(8);
 }
 
+async function expectCompactMissedRuns(
+  page: Page,
+  width: number,
+  testInfo: TestInfo,
+): Promise<void> {
+  const row = page.locator('main li[data-missed-schedule]');
+  await expect(row).toBeVisible();
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  const lineTwo = row.locator('.cinder-stacked-list-item__line-two');
+  const show = row.getByRole('button', { name: 'Show', exact: true });
+  const read = await row.evaluate((element) => {
+    const meta = element.querySelector('.cinder-stacked-list-item__meta');
+    const title = element.querySelector('.cinder-stacked-list-item__title');
+    const inline = element.querySelector('.cinder-stacked-list-item__status-inline');
+    if (!meta || !title) throw new Error('Missing seeded Missed runs text');
+    const range = document.createRange();
+    range.selectNodeContents(meta);
+    const fragments = [...range.getClientRects()]
+      .filter((rect) => rect.width > 0 && rect.height > 0)
+      .map(({ left, top, height }) => ({ left, top, middle: top + height / 2 }));
+    return {
+      viewportWidth: window.innerWidth,
+      schedule: element.getAttribute('data-missed-schedule'),
+      titleLeft: title.getBoundingClientRect().left,
+      inlineBottom: inline?.getBoundingClientRect().bottom,
+      fragmentCount: fragments.length,
+      fragments,
+    };
+  });
+  await testInfo.attach(`Missed runs geometry at ${width}px.json`, {
+    body: JSON.stringify(read, null, 2),
+    contentType: 'application/json',
+  });
+  await testInfo.attach(`Missed runs row at ${width}px.png`, {
+    body: await row.screenshot(),
+    contentType: 'image/png',
+  });
+
+  expect(read.viewportWidth).toBe(width);
+  await expect(lineTwo).toBeVisible();
+  await expect(lineTwo).toHaveText(/^\s*Missed runs,?\s*4\s*Schedule, since Oct 30\s*$/);
+  await expect(row.locator('.cinder-stacked-list-item__status-inline')).toHaveCount(1);
+  await expect(row.locator('.cinder-stacked-list-item__time')).toContainText('Oct 30');
+  await expect(show).toBeVisible();
+  await expect(show).toBeEnabled();
+  expect(read.fragmentCount).toBeGreaterThanOrEqual(1);
+  for (const [index, fragment] of read.fragments.entries()) {
+    // A first fragment below the status is itself a continuation.
+    if (index === 0 && fragment.middle <= (read.inlineBottom ?? 0)) continue;
+    expect(Math.abs(fragment.left - read.titleLeft)).toBeLessThanOrEqual(0.5);
+  }
+}
+
 /** Answers the Bureau operation `method` with `answer`, and leaves every other operation to the host. */
 async function answerOperation(
   page: Page,
@@ -148,16 +266,140 @@ const headerCreate = (page: Page) => page.locator('main .cinder-page-header__cre
 const primaries = (page: Page) => page.locator('main .button-variant-primary');
 const filterBar = (page: Page) => page.getByRole('search', { name: 'Filter runs' });
 
+for (const { width, touch, reach } of [
+  { width: 1280, touch: false, reach: 12 },
+  { width: 375, touch: true, reach: 22 },
+]) {
+  test.describe(`/runs: Missed runs disclosure at ${width}px`, () => {
+    test.use({ hasTouch: touch });
+
+    test('hits the center and both vertical edges (COR-2875)', async ({ page }, testInfo) => {
+      await openRuns(page, width);
+      const missed = page.locator('main li[data-missed-schedule]');
+      const show = missed.getByRole('button', { name: 'Show', exact: true });
+      await expect(show).toHaveAttribute('aria-expanded', 'false');
+      await page.evaluate(() => document.fonts.ready.then(() => undefined));
+      expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(touch);
+      expect(await page.evaluate(() => matchMedia('(pointer: fine)').matches)).toBe(!touch);
+
+      const measurements = await show.evaluate((button, offset) => {
+        const row = button.closest('li[data-missed-schedule]');
+        const date = button.parentElement?.querySelector('time');
+        if (!row || !date) throw new Error('The Missed runs disclosure has no row or date');
+
+        const rectangle = (element: Element) => {
+          const { x, y, width, height } = element.getBoundingClientRect();
+          return { x, y, width, height };
+        };
+        const show = rectangle(button);
+        const centerX = show.x + show.width / 2;
+        const centerY = show.y + show.height / 2;
+        const pointAt = (delta: number) => {
+          const y = centerY + delta;
+          const hit = document.elementFromPoint(centerX, y);
+          return {
+            x: centerX,
+            y,
+            owned: button.contains(hit),
+            hit: hit?.getAttribute('class') || hit?.localName,
+          };
+        };
+        return {
+          row: rectangle(row),
+          show,
+          date: rectangle(date),
+          points: { upper: pointAt(-offset), center: pointAt(0), lower: pointAt(offset) },
+        };
+      }, reach);
+      await testInfo.attach('missed-runs-disclosure-geometry.json', {
+        body: JSON.stringify(measurements, null, 2),
+        contentType: 'application/json',
+      });
+      for (const point of Object.values(measurements.points)) {
+        expect(point.owned, `(${point.x}, ${point.y}) hit ${point.hit ?? 'nothing'}`).toBe(true);
+      }
+
+      const lowerEdge = measurements.points.lower;
+      if (touch) await page.touchscreen.tap(lowerEdge.x, lowerEdge.y);
+      else await page.mouse.click(lowerEdge.x, lowerEdge.y);
+      const hide = missed.getByRole('button', { name: 'Hide', exact: true });
+      const occurrences = missed.getByRole('list', { name: 'Missed occurrences' });
+      await expect(hide).toHaveAttribute('aria-expanded', 'true');
+      await expect(occurrences).toBeVisible();
+      if (touch) await hide.tap();
+      else await hide.click();
+      await expect(show).toHaveAttribute('aria-expanded', 'false');
+      await expect(occurrences).toBeHidden();
+    });
+  });
+}
+
+test('/runs: every desktop facet has a working direct control (COR-2887)', async ({ page }) => {
+  await openRuns(page, 1920);
+  const bar = filterBar(page);
+  const status = page.getByRole('radiogroup', { name: 'Status', exact: true });
+  await expectSegmentCounts(status);
+  await expect(bar.getByRole('radiogroup', { name: 'Status', exact: true })).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(1920);
+  await expect(bar.getByRole('button', { name: /^Filter(?:,|$)/ })).toHaveCount(0);
+  await captureForDesignReview(page, { route: '/runs', state: 'desktop facets', source: SOURCE });
+
+  await status.getByRole('radio', { name: /^Failed\s*,/ }).click();
+  await expect(page).toHaveURL(/status=failed/);
+  await status.getByRole('radio', { name: /^All\s*,/ }).click();
+  await expect(page).toHaveURL(/\/runs$/);
+
+  for (const [facet, option, query] of [
+    ['Started by', 'Chats', 'startedBy=chat'],
+    ['Workflow', 'Chat with an agent', 'workflow=agentRun'],
+    ['Agent', 'Assistant', 'agent=assistant'],
+  ] as const) {
+    await bar.getByRole('button', { name: facet, exact: true }).click();
+    const choices = page.getByRole('dialog', { name: facet });
+    await choices.getByRole('radio', { name: option, exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(query));
+    await page.keyboard.press('Escape');
+    await expect(choices).toBeHidden();
+    await bar.getByRole('button', { name: `Remove filter: ${facet}: ${option}` }).click();
+    await expect(page).toHaveURL(/\/runs$/);
+  }
+
+  const search = bar.getByRole('searchbox', { name: 'Search runs' });
+  await search.fill('refund');
+  await expect(page).toHaveURL(/q=refund/);
+  await search.fill('');
+  await expect(page).toHaveURL(/\/runs$/);
+
+  for (const [name, query] of [
+    [/^Needs attention/, /attention=1/],
+    [/^Retrying$/, /retrying=true/],
+  ] as const) {
+    const toggle = bar.getByRole('button', { name });
+    await toggle.click();
+    await expect(page).toHaveURL(query);
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    await toggle.click();
+    await expect(page).toHaveURL(/\/runs$/);
+  }
+
+  const step = bar.getByRole('combobox', { name: 'Failed at step' });
+  await step.fill('Collect merged changes');
+  await step.press('Enter');
+  await expect(page).toHaveURL(/failedStep=Collect\+merged\+changes/);
+  await expect(step).toHaveValue('Collect merged changes');
+  await expect(bar.getByRole('button', { name: /^Filter(?:,|$)/ })).toHaveCount(0);
+});
+
 // Every title names `/runs`, so a design review's route filter (`--grep '/runs'`) runs it.
 test.describe('/runs: the list on a phone, a tablet and in the dark', () => {
   test('on a phone is two-line rows under day bands with a Status select, Filter and a labelled Start run (05t, 05v)', async ({
     page,
     checkA11y,
-  }) => {
+  }, testInfo) => {
     await openRuns(page, 375);
     const main = page.locator('main');
     await expect(main.getByRole('heading', { level: 1, name: 'Runs' })).toBeVisible();
-    await expect(main.getByText('What your agents have done, newest first.')).toBeVisible();
+    await expect(main.getByText('What your agents have done, newest first.')).toBeHidden();
     await expect(headerCreate(page)).toContainClass('button-variant-primary');
     await expect(headerCreate(page)).toHaveText('Start run');
     // The segments fold into one select and the chips into a Filter menu.
@@ -174,27 +416,42 @@ test.describe('/runs: the list on a phone, a tablet and in the dark', () => {
       () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
     );
     expect(scrolls, 'the page never scrolls sideways').toBe(false);
-    // The missed runs read "Schedule, since Oct 30" on line two, led once by the status, with the
-    // date and Show on line one (05w). Line two's parts are blocks with white space between them,
-    // which a regular expression reads as written (Playwright normalizes only a string).
-    const missed = main.locator('li[data-missed-schedule]');
-    await expect(missed.locator('.cinder-stacked-list-item__line-two')).toHaveText(
-      /^\s*Missed runs,?\s*4\s*Schedule, since Oct 30\s*$/,
-    );
-    await expect(missed.locator('.cinder-stacked-list-item__status-inline')).toHaveCount(1);
-    await expect(missed.locator('.cinder-stacked-list-item__time')).toContainText('Oct 30');
-    await expect(
-      missed.locator('.cinder-stacked-list-item__time').getByRole('button', { name: /Show/ }),
-    ).toBeVisible();
+    const geometry = await readBoxes(page, {
+      outlet: page.locator('.weft-shell-outlet'),
+      start: headerCreate(page),
+      filter: filterBar(page).getByRole('button', { name: 'Filter' }),
+    });
+    process.stdout.write(`COR-2880 /runs at 375px ${JSON.stringify(geometry)}\n`);
+    for (const action of [geometry.start, geometry.filter]) {
+      expect(action.x).toBeGreaterThanOrEqual(geometry.outlet.x - 1);
+      expect(action.x + action.width).toBeLessThanOrEqual(
+        geometry.outlet.x + geometry.outlet.width + 1,
+      );
+    }
+    expect(
+      await main.evaluate((element) => element.scrollWidth - element.clientWidth),
+    ).toBeLessThanOrEqual(0);
+    await expectCompactMissedRuns(page, 375, testInfo);
     await expectGroupRowOnOneLine(page);
     await captureForDesignReview(page, { route: '/runs', state: 'ready', source: SOURCE });
     await checkA11y('runs on a phone');
+
+    const bar = filterBar(page);
+    const step = page.getByRole('combobox', { name: 'Failed at step' });
+    await expect(step).toHaveCount(0);
+    await bar.getByRole('button', { name: 'Filter', exact: true }).click();
+    const menu = page.getByRole('dialog', { name: 'Filter', exact: true });
+    await menu.getByRole('button', { name: 'Failed at step' }).click();
+    await step.fill('Collect merged changes');
+    await step.press('Enter');
+    await expect(page).toHaveURL(/failedStep=Collect\+merged\+changes/);
   });
 
-  test('at 320 pixels the missed-runs row keeps its date and its Show whole, on one line', async ({
+  test('at 320 pixels the missed-runs row keeps compact meta and Show', async ({
     page,
-  }) => {
+  }, testInfo) => {
     await openRuns(page, 320);
+    await expectCompactMissedRuns(page, 320, testInfo);
     await expectGroupRowOnOneLine(page);
   });
 
@@ -263,6 +520,9 @@ test.describe('/runs: the list on a phone, a tablet and in the dark', () => {
       await expect(
         page.locator('main li[data-missed-schedule] .cinder-stacked-list-item__line-two'),
       ).toHaveText(/^\s*Schedule, Assistant, every day at .+, missed 4 times since Oct 30\s*$/);
+      // This ordinary ready frame owns the paired light and dark desktop captures. The dedicated
+      // dark case below remains an accessibility and legibility check only.
+      await captureForDesignReview(page, { route: '/runs', state: 'ready', source: SOURCE });
     });
   }
 
@@ -276,7 +536,6 @@ test.describe('/runs: the list on a phone, a tablet and in the dark', () => {
     await expect(page.locator('main .cinder-data-list-group__header').first()).toContainText(
       'Central time',
     );
-    await captureForDesignReview(page, { route: '/runs', state: 'ready (dark)', source: SOURCE });
     await checkA11y('runs in the dark');
   });
 });
@@ -792,32 +1051,84 @@ test('/runs: a server that stops answering over the list keeps it at full contra
   page.on('console', (message) => {
     if (message.type() === 'error' && message.text().includes(refused)) consoles += 1;
   });
-  // The clock is the browser's own here: the shell's countdown to the next try follows it.
-  await resizeAndSettle(page, { width: 1280, height: 900 });
+  await page.clock.install();
+  await resizeAndSettle(page, { width: 1920, height: 900 });
   await page.goto('/runs');
   const main = page.locator('main');
-  await expect(main.locator('li[data-run]').first()).toBeVisible();
+  const rows = main.locator('li[data-run]:visible');
+  const loadMore = main.getByRole('button', { name: 'Load more', exact: true });
+  const visibleRunIds = () =>
+    rows.evaluateAll((items) => items.map((row) => row.getAttribute('data-run')));
+  await expect(rows.first()).toBeVisible();
+  await expect(loadMore).toBeVisible();
+  await expect(loadMore).toBeEnabled();
+  const savedRunIds = await visibleRunIds();
+  await expect(main.getByText('What your agents have done, newest first.')).toBeVisible();
   await expect(headerCreate(page)).not.toHaveAttribute('aria-disabled', 'true');
 
   await page.route(HOST_REQUESTS, (route) => route.abort('connectionrefused'));
   await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
 
-  // The shell says it once, with the unreachable preset's words; the list stays on screen.
+  // The notice says it once, with the unreachable preset’s words; the list stays on screen.
   const banner = page.getByRole('region', { name: 'Connection problem' });
+  await expect(banner).toHaveCount(1);
   await expect(banner).toBeVisible();
   await expect(banner).toContainText('Can’t reach the Interborough server.');
   await expect(headerCreate(page)).toHaveAttribute('aria-disabled', 'true');
-  await expect(main.locator('li[data-run]').first()).toBeVisible();
-  await expect(main.locator('li[data-run]').first()).toHaveCSS('opacity', '1');
+  await expect(loadMore).toBeVisible();
+  await expect(loadMore).toBeDisabled();
+  await expect.poll(visibleRunIds).toEqual(savedRunIds);
+  await expect(rows.first()).toHaveCSS('opacity', '1');
   await expectSegmentCounts(main);
-  await captureForDesignReview(page, { route: '/runs', state: 'stale', source: SOURCE });
+  // The filter can still open while the saved list stays on the same page.
+  const originFilter = filterBar(page).getByRole('button', { name: 'Started by', exact: true });
+  const originChoices = page.getByRole('dialog', { name: 'Started by' });
+  await originFilter.click();
+  await expect(originChoices).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(originChoices).toBeHidden();
   // Reading controls stay live: a segment narrows the list.
   await main.getByRole('radio', { name: /^Failed\s*,\s*1$/ }).click();
   await expect(page).toHaveURL(/status=failed/);
 
+  const retry = banner.getByRole('button', { name: 'Try again' });
+  for (const width of [1920, 375] as const) {
+    await resizeAndSettle(page, { width, height: 900 });
+    await expect(banner).toHaveCount(1);
+    await expect(banner).toBeInViewport({ ratio: 1 });
+    await expect(retry).toBeInViewport({ ratio: 1 });
+    await captureForDesignReview(page, { route: '/runs', state: 'stale', source: SOURCE });
+    const { notice, content } = await readBoxes(page, {
+      notice: banner,
+      content: main.locator('.ib-records[data-page="runs"]'),
+    });
+    console.log('COR-2887 offline Runs notice ' + JSON.stringify({ width, notice, content }));
+    expect(notice.x).toBeGreaterThanOrEqual(0);
+    expect(notice.x + notice.width).toBeLessThanOrEqual(width);
+    if (width === 1920) {
+      expect(Math.abs(notice.x - content.x)).toBeLessThanOrEqual(1);
+      expect(Math.abs(notice.x + notice.width - (content.x + content.width))).toBeLessThanOrEqual(
+        1,
+      );
+      // Reading controls stay live during the outage.
+      await main.getByRole('radio', { name: /^Failed\s*,\s*1$/ }).click();
+      await expect(page).toHaveURL(/status=failed/);
+      await main.getByRole('radio', { name: /^All\s*,/ }).click();
+      await expect(page).toHaveURL(/\/runs$/);
+    }
+  }
+
+  // The paused clock keeps the automatic probe from racing the phone's Try again button.
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 500);
   await page.unroute(HOST_REQUESTS);
+  await retry.click();
   await expect(banner).toHaveCount(0);
+  await page.clock.resume();
   await expect(headerCreate(page)).not.toHaveAttribute('aria-disabled', 'true');
+  await expect(loadMore).toBeEnabled();
+  await expect.poll(visibleRunIds).toEqual(savedRunIds);
+  await loadMore.click();
+  await expect.poll(() => rows.count()).toBeGreaterThan(savedRunIds.length);
 
   const reason = 'the test took the page’s network away on purpose';
   if (requests > 0) {
@@ -834,4 +1145,131 @@ test('/runs: a server that stops answering over the list keeps it at full contra
       count: consoles,
     });
   }
+});
+
+test.describe('COR-2886 phone Runs', () => {
+  test.use({ viewport: { width: 320, height: 640 }, hasTouch: true });
+  test('/runs shows four retained runs after a connection refusal', async ({
+    page,
+    pageErrors,
+  }) => {
+    const refused = 'net::ERR_CONNECTION_REFUSED';
+    let requests = 0;
+    let consoles = 0;
+    page.on('requestfailed', (request) => {
+      if (request.failure()?.errorText === refused) requests += 1;
+    });
+    page.on('console', (message) => {
+      if (message.type() === 'error' && message.text().includes(refused)) consoles += 1;
+    });
+    await page.goto('/runs');
+    await expect(page.locator('main li[data-run]').first()).toBeVisible();
+    await expect(headerCreate(page)).not.toHaveAttribute('aria-disabled', 'true');
+    const status = page.getByRole('combobox', { name: 'Status' });
+    await expect(status).toBeVisible();
+    await page.route(HOST_REQUESTS, (route) => route.abort('connectionrefused'));
+    await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+    const notice = page.getByRole('region', { name: 'Connection problem' });
+    await expect(notice).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Runs' })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Main tabs', exact: true })).toBeVisible();
+    const measurement = await page.evaluate(() => {
+      const rectangle = (element: Element) => {
+        const box = element.getBoundingClientRect();
+        return {
+          top: box.top,
+          bottom: box.bottom,
+          left: box.left,
+          right: box.right,
+          height: box.height,
+        };
+      };
+      const outlet = document.querySelector('.weft-shell-outlet')!;
+      const outletTop = outlet.getBoundingClientRect().top;
+      const bar = rectangle(document.querySelector('nav[aria-label="Main tabs"]')!);
+      const notice = rectangle(document.querySelector('[aria-label="Connection problem"]')!);
+      const rows = Array.from(document.querySelectorAll('main li[data-run]'), (row) => ({
+        ...rectangle(row),
+        text: (row as HTMLElement).innerText.trim(),
+      }));
+      const fullyVisible = rows.filter(
+        (row) =>
+          row.text &&
+          row.height > 0 &&
+          row.top >= Math.max(0, outletTop) &&
+          row.bottom <= bar.top &&
+          row.left >= 0 &&
+          row.right <= window.innerWidth,
+      ).length;
+      return {
+        bar,
+        notice,
+        rows: rows.slice(0, 5),
+        fullyVisible,
+        horizontalOverflow: [document.documentElement, outlet].some(
+          (element) => element.scrollWidth > element.clientWidth,
+        ),
+        scrollY: window.scrollY,
+        outletScrollTop: outlet.scrollTop,
+        viewport: { width: window.innerWidth, height: window.innerHeight },
+        coarsePointer: matchMedia('(pointer: coarse)').matches,
+      };
+    });
+    console.log('COR-2886 offline Runs', JSON.stringify(measurement));
+    expect(measurement.viewport).toEqual({ width: 320, height: 640 });
+    expect(measurement.coarsePointer).toBe(true);
+    expect(measurement.scrollY).toBe(0);
+    expect(measurement.outletScrollTop).toBe(0);
+    expect(measurement.horizontalOverflow).toBe(false);
+    expect(measurement.fullyVisible).toBeGreaterThanOrEqual(4);
+    for (const row of measurement.rows.slice(0, 4)) {
+      expect(row.height).toBeGreaterThanOrEqual(60.18);
+    }
+    await captureForDesignReview(page, {
+      route: '/runs',
+      state: 'offline at 320px',
+      source: SOURCE,
+    });
+
+    const details = notice.locator('details');
+    const summary = details.locator('summary');
+    await expect(summary).toHaveText('Can’t reach the Interborough server.');
+    await expect(details).not.toHaveAttribute('open');
+    const lowerTouch = await summary.evaluate((element) => {
+      const rectangle = element.getBoundingClientRect();
+      const x = rectangle.x + rectangle.width / 2;
+      const y = rectangle.y + rectangle.height / 2 + 20;
+      return { x, y, ownsPoint: element.contains(document.elementFromPoint(x, y)) };
+    });
+    expect(lowerTouch.ownsPoint).toBe(true);
+    await page.touchscreen.tap(lowerTouch.x, lowerTouch.y);
+    await expect(details).toHaveAttribute('open');
+    await expect(details.getByText(/Changes are off until/)).toBeVisible();
+    await summary.press('Enter');
+    await expect(details).not.toHaveAttribute('open');
+
+    const retry = notice.getByRole('button', { name: 'Try again' });
+    await expect(retry).toBeInViewport({ ratio: 1 });
+    await retry.press('Enter');
+    await page.unroute(HOST_REQUESTS);
+    await expect(notice).toHaveCount(0);
+    await expect(headerCreate(page)).not.toHaveAttribute('aria-disabled', 'true');
+    await expect(page.locator('main li[data-run]').first()).toBeInViewport({ ratio: 1 });
+    await status.click();
+    await page.getByRole('option', { name: /^Failed\s*1$/ }).click();
+    await expect(page).toHaveURL(/status=failed/);
+    const reason = 'the test took the page’s network away on purpose';
+    expect(requests).toBeGreaterThan(0);
+    pageErrors.expect({
+      pattern: new RegExp(`^request failed: .* \\(${refused}\\)$`),
+      reason,
+      count: requests,
+    });
+    if (consoles > 0)
+      pageErrors.expect({
+        pattern: new RegExp(`^console error: .*${refused}`),
+        reason,
+        count: consoles,
+      });
+  });
 });

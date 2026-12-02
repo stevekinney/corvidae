@@ -1,0 +1,24 @@
+{
+  "issue": "COR-3006",
+  "branch": "codex/cor-3006-hook-event-scope-meta",
+  "checkedAt": "663e4a68cc",
+  "briefVersion": "c2901e12cf2d",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "Hook Event choices pass the existing Cinder Combobox meta field catalog-derived single-scope, multi-scope and system-wide wording; plugin code, version and refusal behavior remains covered by hook-presentation.test.ts."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "Registered [new-hook-event-scope-meta] scenarios use their fixture-owned stable fail results, validate the live Bureau catalog's known matching kinds, assert real run and goal scope labels, keyboard selection, removal and no overflow at 375 and 1280; Playwright --list discovers both named picker cases. Local browser execution is prohibited."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "The route-local presentation change does not alter saved event values, Only for values, event identities or Bureau scope contracts; the focused direct regression and existing hook presentation coverage pass."
+    }
+  ]
+}

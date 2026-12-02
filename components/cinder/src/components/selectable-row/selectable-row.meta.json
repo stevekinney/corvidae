@@ -5,6 +5,7 @@
   "purpose": "Full-width row with a native button or link primary action and independent sibling trailing actions.",
   "tags": ["row", "list", "selection", "navigation"],
   "useWhen": [
+    "The row and its primary action need a 44px minimum height on touch, even at condensed density.",
     "Rows can pass meta unconditionally because an empty snippet takes no room.",
     "The main row body must activate as one native action while rename, menu, or external-link controls remain independently focusable.",
     "A rich row needs leading, title, description, and metadata regions plus multiple trailing controls."

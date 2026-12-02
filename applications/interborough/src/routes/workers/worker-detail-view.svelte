@@ -20,7 +20,7 @@
   import { Droplets, Trash2, TriangleAlert } from '@lucide/svelte';
   import type { Snippet } from 'svelte';
 
-  import type { ScopeGate } from '../../lib/scopes.svelte.ts';
+  import type { ScopeGate } from '~/src/lib/scopes.svelte.ts';
   import type { WorkerSummary } from './worker-catalog-types.ts';
   import { WORKER_COPY } from './worker-copy.ts';
   import {

@@ -8,8 +8,8 @@
    */
   import { Badge } from '@lostgradient/cinder';
 
-  import { ATTENTION_AREAS, type Attention } from '../../lib/bureau-attention.ts';
-  import HealthTab from '../system/health-tab.svelte';
+  import { ATTENTION_AREAS, type Attention } from '~/src/lib/bureau-attention.ts';
+  import HealthTab from '~/src/routes/system/health-tab.svelte';
   import { attentionRow } from './attention-rows.ts';
   import { HEALTH_ADVANCED_COPY as copy } from './health-copy.ts';
 

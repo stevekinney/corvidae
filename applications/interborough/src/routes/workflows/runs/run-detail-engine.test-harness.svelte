@@ -6,10 +6,10 @@
   import type { HttpClient } from '@lostgradient/weft';
   import { onDestroy, untrack } from 'svelte';
 
-  import { provideFleetEventSource } from '../../../app/engine-status.svelte.ts';
-  import RouteOutletHarness from '../../../app/shell/route-outlet.test-harness.svelte';
-  import { FleetEventSource } from '../../../lib/live-source/fleet-event-source.svelte.ts';
-  import type { AuthorizationScope } from '../../../lib/scopes.svelte.ts';
+  import { provideFleetEventSource } from '~/src/application/engine-status.svelte.ts';
+  import RouteOutletHarness from '~/src/application/shell/route-outlet.test-harness.svelte';
+  import { FleetEventSource } from '~/src/lib/live-source/fleet-event-source.svelte.ts';
+  import type { AuthorizationScope } from '~/src/lib/scopes.svelte.ts';
 
   interface RunDetailEngineHarnessProps {
     client: HttpClient;

@@ -13,7 +13,7 @@ import type { GenerateContext, GenerateFunction, GenerateResponse } from '@lostg
 import { createTool } from 'armorer';
 import { z } from 'zod';
 
-import type { HostOptions } from '../../src/host/host.ts';
+import type { HostOptions } from '~/src/host/host.ts';
 
 /** What the first message of a chat carries to be answered with one lookup and a reply. */
 export const ACCESS_LOOKUP_MARKER = '[access:lookup]';

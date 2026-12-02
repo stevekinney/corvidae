@@ -12,6 +12,7 @@
     variant = 'neutral',
     semantic = 'aside',
     title,
+    titleText,
     icon,
     action,
     actionLayout = 'inline',
@@ -47,8 +48,11 @@
   // Derive an accessible name for the root so an aside callout that lands at
   // landmark level is not an unnamed `complementary` landmark, and a note mode
   // callout has the expected note name. Priority mirrors banner.svelte:
-  // consumer `aria-labelledby` > consumer `aria-label` > `title`.
-  const ariaLabel = $derived(rest['aria-labelledby'] ? undefined : (rest['aria-label'] ?? title));
+  // consumer `aria-labelledby` > consumer `aria-label` > plain title.
+  const plainTitle = $derived(typeof title === 'function' ? titleText : title);
+  const ariaLabel = $derived(
+    rest['aria-labelledby'] ? undefined : (rest['aria-label'] ?? plainTitle),
+  );
 </script>
 
 <svelte:element
@@ -127,7 +131,9 @@
 
 {#snippet contentBlock()}
   <div class="cinder-callout__content">
-    {#if title}
+    {#if typeof title === 'function'}
+      <p class="cinder-callout__title">{@render title()}</p>
+    {:else if title}
       <p class="cinder-callout__title">{title}</p>
     {/if}
     {@render children()}

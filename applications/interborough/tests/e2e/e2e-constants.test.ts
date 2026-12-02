@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { END_TO_END_PORT_COUNT } from '../../scripts/environment-configuration.ts';
+import { END_TO_END_PORT_COUNT } from '~/scripts/environment-configuration.ts';
 import { E2E_CHAT_SHARING_PORT, E2E_PORT, isBindCollision } from './e2e-constants.ts';
 
 test('the sharing listener is included in the allocated block', () => {

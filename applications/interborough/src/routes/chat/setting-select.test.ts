@@ -5,13 +5,13 @@
 import { cleanup, render, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import { CHAT_COPY } from '../../app/copy/chat.ts';
-import { steerContext } from '../../lib/bureau-client.ts';
+import { CHAT_COPY } from '~/src/application/copy/chat.ts';
+import { steerContext } from '~/src/lib/bureau-client.ts';
 import {
   installBureauStub,
   StubFault,
   type BureauStub,
-} from '../../lib/bureau-stub.test-support.ts';
+} from '~/src/lib/bureau-stub.test-support.ts';
 import {
   chooseOption,
   listboxTrigger,
@@ -20,7 +20,7 @@ import {
   optionLabels,
   shownLabel,
   shownPrefix,
-} from './listbox.test-support.ts';
+} from '~/src/lib/listbox.test-support.ts';
 import SettingSelect from './setting-select.svelte';
 
 let stub: BureauStub | undefined;

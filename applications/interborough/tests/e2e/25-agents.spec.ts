@@ -7,7 +7,7 @@
 import type { Page } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { VIEW_COPY } from '../../src/app/copy/view-pages.ts';
+import { VIEW_COPY } from '~/src/application/copy/view-pages.ts';
 import { assertedWidths } from './asserted-widths.ts';
 import { newThreadId, runToEnd } from './chat-support.ts';
 import { expect, test } from './fixtures.ts';

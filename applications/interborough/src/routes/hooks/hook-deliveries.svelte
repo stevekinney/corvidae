@@ -34,19 +34,19 @@
   } from '@tanstack/svelte-query';
   import { SvelteMap } from 'svelte/reactivity';
 
-  import { RETRY_LABEL } from '../../app/copy/views.ts';
-  import { showFault, showToast } from '../../app/toast-host.svelte';
+  import { RETRY_LABEL } from '~/src/application/copy/views.ts';
+  import { showFault, showToast } from '~/src/application/toast-host.svelte';
   import {
     listHookDeliveries,
     retryHookDelivery,
     type HookDelivery,
-  } from '../../lib/bureau-hooks.ts';
-  import { getBureauReview } from '../../lib/bureau-reviews.ts';
-  import { getTask } from '../../lib/bureau-tasks.ts';
-  import { faultErrorStateAdvice, faultTreatment } from '../../lib/faults.ts';
-  import { nextTryWords } from '../../lib/format/next-try.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { workflowTypeName } from '../../lib/workflow-type-name.ts';
+  } from '~/src/lib/bureau-hooks.ts';
+  import { getBureauReview } from '~/src/lib/bureau-reviews.ts';
+  import { getTask } from '~/src/lib/bureau-tasks.ts';
+  import { faultErrorStateAdvice, faultTreatment } from '~/src/lib/faults.ts';
+  import { nextTryWords } from '~/src/lib/format/next-try.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { workflowTypeName } from '~/src/lib/workflow-type-name.ts';
   import { HOOKS_COPY } from './hook-copy.ts';
   import HookDeliveryDetail from './hook-delivery-detail.svelte';
   import {
@@ -58,7 +58,7 @@
     retryKind,
   } from './hook-delivery-presentation.ts';
   import { deliveryFailed, kindsReadingAlike } from './hook-presentation.ts';
-  import { reviewTitle } from '../reviews/review-items.ts';
+  import { reviewTitle } from '~/src/routes/reviews/review-items.ts';
 
   interface Props {
     /** The hook whose log this is, or `undefined` for a hook not yet saved, which has none. */

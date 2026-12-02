@@ -11,10 +11,10 @@ import { Window } from 'happy-dom';
 import { QueryClient } from '@tanstack/svelte-query';
 import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/svelte';
 
-import { RUN_DETAIL_COPY } from '../../../app/copy/runs.ts';
-import { TASK_COPY } from '../../../app/copy/tasks.ts';
-import { router } from '../../../lib/router.svelte.ts';
-import type { Principal } from '../../../lib/scopes.svelte.ts';
+import { RUN_DETAIL_COPY } from '~/src/application/copy/runs.ts';
+import { TASK_COPY } from '~/src/application/copy/tasks.ts';
+import { router } from '~/src/lib/router.svelte.ts';
+import type { Principal } from '~/src/lib/scopes.svelte.ts';
 import { realClient, ScriptedFetch } from '../list/workflow-test-support.test-support.ts';
 import RunDetailHarness from './run-detail.test-harness.svelte';
 

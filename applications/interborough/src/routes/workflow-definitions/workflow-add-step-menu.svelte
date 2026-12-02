@@ -10,8 +10,8 @@
   import { Dropdown, FormField } from '@lostgradient/cinder';
   import { Plus } from '@lucide/svelte';
 
-  import { WORKFLOW_COPY } from '../../app/copy/workflows.ts';
-  import { AGENT_ACTIVITY_ID } from '../../lib/bureau-workflow-catalog.ts';
+  import { WORKFLOW_COPY } from '~/src/application/copy/workflows.ts';
+  import { AGENT_ACTIVITY_ID } from '~/src/lib/bureau-workflow-catalog.ts';
   import { addControlId, ROOT_ADDRESS } from './workflow-builder-addresses.ts';
   import { useBuilderHost } from './workflow-builder-host.ts';
   import { addStep, type BuilderStepKind, type ListPath } from './workflow-builder-model.ts';

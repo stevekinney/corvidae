@@ -14,12 +14,9 @@
 import type { Page, Route } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import {
-  SAMPLE_NOW,
-  SAMPLE_NOW_MILLISECONDS,
-  SAMPLE_TIME_ZONE,
-} from '../../fixtures/sample-now.ts';
-import { designReviewCaptureDirectory } from '../../scripts/environment-configuration.ts';
+import { SAMPLE_NOW, SAMPLE_NOW_MILLISECONDS, SAMPLE_TIME_ZONE } from '~/fixtures/sample-now.ts';
+import { readSampleWorldRecords } from '~/fixtures/sample-world-records.ts';
+import { designReviewCaptureDirectory } from '~/scripts/environment-configuration.ts';
 import { assertedWidths } from './asserted-widths.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
@@ -53,6 +50,73 @@ async function openChecks(page: Page, width = 1280, path = '/checks'): Promise<v
   await page.goto(path);
   await expect(rows(page).nth(0)).toBeVisible();
 }
+
+test.describe('Checks on a touch phone', () => {
+  test.use({ hasTouch: true, isMobile: true });
+
+  test('records the painted Kind select at 375px (COR-2885)', async ({ page }) => {
+    await openChecks(page, 375);
+    const kind = filterBar(page).getByRole('combobox', { name: 'Kind', exact: true });
+    await expect(kind).toBeVisible();
+    await expect(kind).toContainText('All');
+    const face = await kind.evaluate((control) => ({
+      height: control.getBoundingClientRect().height,
+      coarse: matchMedia('(any-pointer: coarse)').matches,
+    }));
+    expect(face.coarse).toBe(true);
+    await test.info().attach('phone Kind select geometry', {
+      contentType: 'application/json',
+      body: JSON.stringify(face),
+    });
+  });
+});
+
+test('COR-2880 /checks, /goals, /runs and both run pages share the desktop column', async ({
+  page,
+}) => {
+  const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
+  await openChecks(page, 1920);
+  const measureColumn = async (name: string, selector: string) => {
+    const column = page.locator(selector);
+    await expect(column).toBeVisible();
+    return column.evaluate(
+      (element, route) => ({
+        route,
+        width: element.getBoundingClientRect().width,
+        outletWidth: element.closest('.weft-shell-outlet')?.getBoundingClientRect().width,
+      }),
+      name,
+    );
+  };
+  const observations = [await measureColumn('/checks', '.ib-records[data-page="checks"]')];
+  const run = encodeURIComponent(world.runs.failed);
+  const workflow = encodeURIComponent(world.workflows.releaseNotes);
+  const workflowPath = `/workflows/${workflow}`;
+  await page.goto(`${workflowPath}?tab=runs`);
+  const persistedRun = page
+    .getByTestId('workflow-recent-runs')
+    .locator('li[data-run]')
+    .first()
+    .getByRole('link');
+  await expect(persistedRun).toBeVisible();
+  const persistedPath = new URL((await persistedRun.getAttribute('href'))!, E2E_SHOWCASE_URL)
+    .pathname;
+  expect(persistedPath.startsWith(`${workflowPath}/runs/`)).toBe(true);
+  for (const [path, present, column] of [
+    ['/goals', 'main [data-goal]', '.ib-records[data-page="goals"]'],
+    ['/runs', 'main li[data-run]', '.ib-records[data-page="runs"]'],
+    [`/runs/${run}`, '[data-run-header] [data-status-word="Failed"]', '.ib-run__layout'],
+    [persistedPath, '[data-run-header] [data-status-word]', '.ib-run__layout'],
+  ] as const) {
+    await page.goto(path);
+    await expect(page.locator(present).first()).toBeVisible();
+    observations.push(await measureColumn(path, column));
+  }
+  process.stdout.write(`COR-2880 desktop columns at 1920px ${JSON.stringify(observations)}\n`);
+  const widths = observations.map(({ width }) => width);
+  expect(Math.max(...widths)).toBeLessThanOrEqual(1152);
+  expect(Math.max(...widths) - Math.min(...widths)).toBeLessThanOrEqual(1);
+});
 
 /** Answers the Bureau operation `method` with `answer`, and leaves every other operation to the host. */
 async function answerOperation(
@@ -158,19 +222,13 @@ test.describe('the list (/checks) on a phone, a tablet, with scorers, a menu ope
           const timeBox = time.getBoundingClientRect();
           const statusBox = status.getBoundingClientRect();
           const style = getComputedStyle(meta);
-          const measure = document.createElement('div');
-          measure.style.width = 'var(--cinder-space-6)';
-          element.append(measure);
-          const maxGap = measure.getBoundingClientRect().width;
-          measure.remove();
           return {
-            gap: timeBox.left - titleBox.right,
-            maxGap,
             metaOverflow: meta.scrollWidth - meta.clientWidth,
             metaWhiteSpace: style.whiteSpace,
             timeOverflow: time.scrollWidth - time.clientWidth,
             sameLine: Math.abs(titleBox.top - timeBox.top),
             statusVisible: statusBox.width > 0 && statusBox.height > 0,
+            timeOnFirstLine: timeBox.top < titleBox.bottom && timeBox.bottom > titleBox.top,
             statusBeforeTitle: statusBox.right <= titleBox.left,
             statusOnFirstLine: statusBox.top < titleBox.bottom && statusBox.bottom > titleBox.top,
           };
@@ -179,6 +237,7 @@ test.describe('the list (/checks) on a phone, a tablet, with scorers, a menu ope
         expect(geometry.metaOverflow).toBeLessThanOrEqual(1);
         expect(geometry.timeOverflow).toBeLessThanOrEqual(1);
         expect(geometry.sameLine).toBeLessThan(4);
+        expect(geometry.timeOnFirstLine).toBe(true);
         if (width === 1280) {
           await expect(row.locator('.cinder-status-dot__label')).toBeVisible();
           expect(geometry.statusVisible).toBe(true);
@@ -186,7 +245,6 @@ test.describe('the list (/checks) on a phone, a tablet, with scorers, a menu ope
           expect(geometry.statusOnFirstLine).toBe(true);
           await expect(row.getByRole('link')).toHaveAttribute('href', /^\/(goals|runs)\/[^/]+$/);
         }
-        if (width >= 768) expect(geometry.gap).toBeLessThanOrEqual(geometry.maxGap);
       }
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
         true,
@@ -254,19 +312,62 @@ test.describe('the list (/checks) on a phone, a tablet, with scorers, a menu ope
       source: SOURCE,
     });
   });
-  test('desktop content width contains checks and their timestamps', async ({ page }) => {
-    await openChecks(page, 1920);
-    const records = page.locator('.ib-records[data-page="checks"]');
-    const { bounds, timestamp } = await readBoxes(page, {
-      bounds: records,
-      timestamp: rows(page).first().locator('time'),
+  for (const width of [1920, 375]) {
+    test(`COR-2880 /checks timestamps stay visible in the trailing time slot at ${width}px`, async ({
+      page,
+    }) => {
+      await openChecks(page, width);
+      const observations = await rows(page).evaluateAll((elements) =>
+        elements.map((row) => {
+          const layout = row.querySelector('.cinder-stacked-list-item__layout')!;
+          const times = row.querySelectorAll<HTMLTimeElement>('time');
+          if (times.length !== 1) throw new Error(`Expected one timestamp, found ${times.length}.`);
+          const time = times.item(0);
+          const box = time.getBoundingClientRect();
+          return {
+            text: time.textContent?.trim(),
+            datetime: time.dateTime,
+            inTimeSlot: time.closest('.cinder-stacked-list-item__time') !== null,
+            visible:
+              box.width > 0 && box.height > 0 && getComputedStyle(time).visibility === 'visible',
+            trailingGap: layout.getBoundingClientRect().right - box.right,
+          };
+        }),
+      );
+      const samples = observations.slice(0, 5).map(({ text, datetime }) => [text, datetime]);
+      const maximumTrailingGap = Math.max(
+        ...observations.map(({ trailingGap }) => Math.abs(trailingGap)),
+      );
+      const timestampsInSlot = observations.filter(({ inTimeSlot }) => inTimeSlot).length;
+      process.stdout.write(
+        `COR-2880 Checks timestamps at ${width}px ${JSON.stringify({ samples, timestampsInSlot, maximumTrailingGap })}\n`,
+      );
+      expect(samples).toEqual([
+        ['10:15 AM', '2026-10-30T15:15:00.000Z'],
+        ['10:07 AM', '2026-10-30T15:07:00.000Z'],
+        ['9:30 AM', '2026-10-30T14:30:00.000Z'],
+        ['9:12 AM', '2026-10-30T14:12:00.000Z'],
+        ['8:40 AM', '2026-10-30T13:40:00.000Z'],
+      ]);
+      const clock = new Intl.DateTimeFormat('en-US', {
+        timeStyle: 'short',
+        timeZone: SAMPLE_TIME_ZONE,
+      });
+      expect(timestampsInSlot).toBe(observations.length);
+      expect(maximumTrailingGap).toBeLessThanOrEqual(1);
+      for (const time of observations) {
+        expect(time.visible).toBe(true);
+        expect(time.text).toBe(clock.format(new Date(time.datetime)));
+      }
+      const outletOverflow = await page
+        .locator('.weft-shell-outlet')
+        .evaluate((element) => element.scrollWidth - element.clientWidth);
+      expect(outletOverflow).toBeLessThanOrEqual(0);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+        width,
+      );
     });
-    const maximum = await records.evaluate((element) =>
-      Number.parseFloat(getComputedStyle(element).maxInlineSize),
-    );
-    expect(bounds.width).toBeLessThanOrEqual(maximum);
-    expect(timestamp.x + timestamp.width).toBeLessThanOrEqual(bounds.x + bounds.width + 1);
-  });
+  }
   test('long Outcome facet contains and selects its final option (C2-05)', async ({ page }) => {
     await openChecks(page);
     const bar = filterBar(page);
@@ -388,6 +489,10 @@ test.describe('the list (/checks) on a phone, a tablet, with scorers, a menu ope
     await expect(
       page.locator('main').getByRole('link', { name: 'New goal', exact: true }),
     ).toHaveCount(0);
+    // This ready frame owns the paired light and dark desktop captures. The dedicated dark case
+    // below still verifies the dark rendering, but must not publish this same screenshot from both
+    // capture passes.
+    await captureForDesignReview(page, { route: '/checks', state: 'ready', source: SOURCE });
     await checkA11y('checks at full width');
   });
 
@@ -439,7 +544,6 @@ test.describe('the list (/checks) on a phone, a tablet, with scorers, a menu ope
     await expect(page.locator('main .cinder-data-list-group__header').nth(0)).toContainText(
       'Central time',
     );
-    await captureForDesignReview(page, { route: '/checks', state: 'ready (dark)', source: SOURCE });
     await checkA11y('checks in the dark');
   });
 

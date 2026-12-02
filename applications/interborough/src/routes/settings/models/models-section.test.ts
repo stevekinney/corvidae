@@ -6,8 +6,8 @@
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import { MODELS_COPY } from '../../../app/copy/models.ts';
-import type { ProviderModel } from '../../../lib/host-providers.ts';
+import { MODELS_COPY } from '~/src/application/copy/models.ts';
+import type { ProviderModel } from '~/src/lib/host-providers.ts';
 import { model } from './models-host.test-support.ts';
 import ModelsSection from './models-section.svelte';
 

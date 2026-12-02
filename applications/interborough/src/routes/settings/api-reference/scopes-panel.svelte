@@ -6,14 +6,14 @@
    * says which scopes the session holds (`/host/session`), because the host is what checks them on
    * every `/api` operation; each is a small monospaced name with what it lets the session do, from
    * the one catalog the host enforces (`lib/api-scopes.ts`). A forbidden page links here
-   * (`app/copy/api-reference.ts`, `scopes`).
+   * (`application/copy/api-reference.ts`, `scopes`).
    */
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 
-  import { API_REFERENCE_COPY } from '../../../app/copy/api-reference.ts';
-  import { API_SCOPE_CATALOG } from '../../../lib/api-scopes.ts';
-  import { getHostSession } from '../../../lib/host-session.ts';
-  import { queryKeys } from '../../../lib/query.ts';
+  import { API_REFERENCE_COPY } from '~/src/application/copy/api-reference.ts';
+  import { API_SCOPE_CATALOG } from '~/src/lib/api-scopes.ts';
+  import { getHostSession } from '~/src/lib/host-session.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
   import { failureStatusOf } from './failure-status.ts';
   import LoadState from './load-state.svelte';
 

@@ -5,9 +5,9 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import { SCHEDULE_COPY } from '../../app/copy/schedules.ts';
-import { AGENT_RUN_TYPE } from '../../lib/schedule-kinds.ts';
-import type { CatalogRow } from '../../lib/workflow-catalog.ts';
+import { SCHEDULE_COPY } from '~/src/application/copy/schedules.ts';
+import { AGENT_RUN_TYPE } from '~/src/lib/schedule-kinds.ts';
+import type { CatalogRow } from '~/src/lib/workflow-catalog.ts';
 import {
   agentScheduleInput,
   defaultNameOf,

@@ -144,14 +144,14 @@ The [official Svelte plugin source](https://github.com/oven-sh/bun/blob/bd0219ed
 
 ## Interborough as a reference and adoption candidate
 
-The application is already a Bun-native Svelte SPA. Its [browser entry](/Users/stevekinney/Developer/corvidae/applications/interborough/src/main.ts:1) mounts Svelte; its [application component](/Users/stevekinney/Developer/corvidae/applications/interborough/src/app/app.svelte:1) initializes host configuration, principal resolution, the Weft client, and query state. It is not currently an SSR application.
+The application is already a Bun-native Svelte SPA. Its [browser entry](/Users/stevekinney/Developer/corvidae/applications/interborough/src/main.ts:1) mounts Svelte; its [application component](/Users/stevekinney/Developer/corvidae/applications/interborough/src/application/app.svelte:1) initializes host configuration, principal resolution, the Weft client, and query state. It is not currently an SSR application.
 
 Useful foundations and seams:
 
 - The [Svelte compiler plugin](/Users/stevekinney/Developer/corvidae/testing/testing/src/svelte-plugin.ts:164) already compiles `.svelte` and `.svelte.ts` for client and server targets. A production application currently imports it from the testing package; an eventual extraction should give compiler ownership a production-appropriate home and update consumers directly.
 - The [browser build](/Users/stevekinney/Developer/corvidae/applications/interborough/scripts/build.ts:99) already handles HTML entrypoints, CSS, splitting, hashed assets, WASM, and metafile provenance. Its staging/swap behavior protects the last successful build. Shiki selection is application policy and should remain there.
 - The [build subprocess boundary](/Users/stevekinney/Developer/corvidae/applications/interborough/src/host/browser-build.ts:1) records a concrete resolution problem when bundling inside the watched host process. Preserve and test that boundary until an exact-version reproduction proves it unnecessary.
-- The [typed route registry](/Users/stevekinney/Developer/corvidae/applications/interborough/src/app/routes.ts:11), [History API router](/Users/stevekinney/Developer/corvidae/applications/interborough/src/lib/router.svelte.ts:1), and [route outlet](/Users/stevekinney/Developer/corvidae/applications/interborough/src/app/shell/route-outlet.svelte:1) are the navigation adoption seams.
+- The [typed route registry](/Users/stevekinney/Developer/corvidae/applications/interborough/src/application/routes.ts:11), [History API router](/Users/stevekinney/Developer/corvidae/applications/interborough/src/lib/router.svelte.ts:1), and [route outlet](/Users/stevekinney/Developer/corvidae/applications/interborough/src/application/shell/route-outlet.svelte:1) are the navigation adoption seams.
 - The host maintains [shell route registration](/Users/stevekinney/Developer/corvidae/applications/interborough/src/host/host.ts:841) and [HTML fallback policy](/Users/stevekinney/Developer/corvidae/applications/interborough/src/host/shell-request.ts:37). A shared manifest could remove duplicate route knowledge, but must preserve API and asset 404 behavior.
 - Current [development reload](/Users/stevekinney/Developer/corvidae/applications/interborough/src/host/dev-reload.ts:24) uses SSE to reload the whole page. It is not evidence of state-preserving HMR.
 

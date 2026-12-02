@@ -1,5 +1,6 @@
 export {
   ArrowUp,
+  Ban,
   Bold,
   Bookmark,
   Bot,

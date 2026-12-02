@@ -13,8 +13,8 @@
 import type { Page } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
-import { TASK_COPY } from '../../src/app/copy/tasks.ts';
+import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '~/fixtures/sample-now.ts';
+import { TASK_COPY } from '~/src/application/copy/tasks.ts';
 import { isBureauCall } from './bureau-answer-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
@@ -132,7 +132,7 @@ async function openRuns(page: Page, path = '/runs', width = 1280): Promise<void>
 
 /**
  * Opens the bar's Filter menu on the row named `row`, which shows that filter's control. The two
- * filters have no control in the row at any width: the one Filter button opens them.
+ * filters live in the menu below the wide desktop breakpoint.
  */
 async function openFilterMenuOn(page: Page, row: string): Promise<void> {
   const menuRow = page.locator('.cinder-filter-bar__menu-row', { hasText: row });
@@ -365,9 +365,9 @@ for (const width of [1280, 375] as const) {
   });
 }
 
-// The Filter menu holds the two filters at every width; it is captured open on each of them, and
-// the capture repeats at the width the helper adds, where it puts the menu back before the pixels.
-for (const width of [1280, 375] as const) {
+// Keep the menu captures below the wide desktop breakpoint, where these filters have their own
+// controls. A capture at 1280px would also repeat at 1920px.
+for (const width of [1024, 375] as const) {
   test(`/runs: the Filter menu holds Failed at step and Retrying at ${String(width)} pixels (COR-2535)`, async ({
     page,
   }) => {

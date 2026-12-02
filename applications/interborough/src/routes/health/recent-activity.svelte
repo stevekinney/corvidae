@@ -10,8 +10,8 @@
   import { Button, EmptyState, Skeleton, Text } from '@lostgradient/cinder';
   import { Activity } from '@lucide/svelte';
 
-  import { timesShowIn } from '../../lib/format/clock.ts';
-  import { router } from '../../lib/router.svelte.ts';
+  import { timesShowIn } from '~/src/lib/format/clock.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
   import { HEALTH_ACTIVITY_COPY as copy } from './health-copy.ts';
   import type { ActivityLine } from './recent-activity.ts';
 

@@ -14,22 +14,22 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import type { Fetcher } from '../lib/bureau-client.ts';
-import { urlOf } from '../lib/bureau-stub.test-support.ts';
+import type { Fetcher } from '~/src/lib/bureau-client.ts';
+import { urlOf } from '~/src/lib/bureau-stub.test-support.ts';
 import {
   getDefinition,
   listDefinitions,
   loadCatalog,
   resolveWorkflow,
   startingSchedules,
-} from '../lib/workflow-catalog.ts';
+} from '~/src/lib/workflow-catalog.ts';
 import {
   deleteWorkflowFile,
   getWorkflowFile,
   getWorkflowRevisionSummary,
   pauseWorkflowFile,
   signalWorkflows,
-} from '../lib/workflow-files.ts';
+} from '~/src/lib/workflow-files.ts';
 import { startHost, type Host } from './host.ts';
 import { scriptedAssistantAgents } from './scripted-assistant.test-support.ts';
 

@@ -20,10 +20,10 @@
   import { Select } from '@lostgradient/cinder';
   import { createQuery } from '@tanstack/svelte-query';
 
-  import { CHAT_COPY } from '../../app/copy/chat.ts';
-  import { getAgentModels, steerContext, type AgentModelChoice } from '../../lib/bureau-client.ts';
-  import { createPendingCommandKey } from '../../lib/pending-command-key.ts';
-  import { queryKeys } from '../../lib/query.ts';
+  import { CHAT_COPY } from '~/src/application/copy/chat.ts';
+  import { getAgentModels, steerContext, type AgentModelChoice } from '~/src/lib/bureau-client.ts';
+  import { createPendingCommandKey } from '~/src/lib/pending-command-key.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
   import { agentModel, modelDisplayName } from './agent-model.ts';
   import { changeSetting, type SteerNotices } from './steer-change.ts';
 

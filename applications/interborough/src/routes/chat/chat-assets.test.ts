@@ -7,7 +7,7 @@ import { ChatMessageAssets, type ConversationHistory } from '@lostgradient/chat'
 import { cleanup, render } from '@testing-library/svelte';
 import { afterAll, afterEach, beforeAll, describe, expect, test } from 'bun:test';
 
-import { CHAT_COPY } from '../../app/copy/chat.ts';
+import { CHAT_COPY } from '~/src/application/copy/chat.ts';
 import { assetsOf, hasContent, messageAssetsOf, withoutAssetParts } from './chat-assets.ts';
 
 /** What the page draws for managed assets: Chat's renderer, at the Bureau's content routes. */

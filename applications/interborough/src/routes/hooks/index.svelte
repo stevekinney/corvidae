@@ -4,7 +4,7 @@
    * each address mounts a page of its own, and the pattern says which: the list, or the editor that
    * makes a hook or changes one.
    */
-  import { router } from '../../lib/router.svelte.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
   import HookEditor from './hook-editor.svelte';
   import HookList from './hook-list.svelte';
 

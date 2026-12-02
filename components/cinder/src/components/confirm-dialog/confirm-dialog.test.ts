@@ -410,6 +410,7 @@ describe('ConfirmDialog', () => {
       },
     });
     const dialog = requiredInstance(container.querySelector('dialog'), HTMLDialogElement);
+    await fireEvent.pointerDown(dialog);
     await fireEvent.click(dialog);
     await tick();
     expect(cancelCount).toBe(1);
@@ -687,6 +688,7 @@ describe('ConfirmDialog', () => {
       },
     });
     const dialog = requiredInstance(container.querySelector('dialog'), HTMLDialogElement);
+    await fireEvent.pointerDown(dialog);
     await fireEvent.click(dialog);
     await tick();
     // Unlike AlertDialog, ConfirmDialog allows backdrop dismiss.

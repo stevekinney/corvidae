@@ -341,7 +341,7 @@ describe('Select chevron and inline variant', () => {
     expect(body).toContain('appearance: none;');
     expect(body).toContain('padding-inline: var(--cinder-space-3) var(--cinder-space-10);');
     const chevron = ruleBody(fieldChevronCss, '.cinder-_field-chevron');
-    expect(chevron).toContain('inset-inline-end: var(--cinder-space-3);');
+    expect(chevron).toContain('margin-inline: auto var(--cinder-space-3);');
     expect(chevron).toContain('inline-size: 1.125rem;');
     expect(chevron).toContain('block-size: 1.125rem;');
     expect(chevron).toContain('mask-size: 1.125rem 1.125rem;');

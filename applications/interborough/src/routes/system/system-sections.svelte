@@ -7,7 +7,7 @@
    */
   import { Tabs } from '@lostgradient/cinder';
 
-  import { router } from '../../lib/router.svelte.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
   import AlertsTab from './alerts-tab.svelte';
   import HealthTab from './health-tab.svelte';
   import MetricsTab from './metrics-tab.svelte';

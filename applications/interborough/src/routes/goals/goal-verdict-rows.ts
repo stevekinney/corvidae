@@ -6,9 +6,9 @@
  */
 import type { StatusDotWordLabel } from '@lostgradient/cinder';
 
-import { GOALS_COPY } from '../../app/copy/goals.ts';
-import type { GoalVerdict } from '../../lib/bureau-goals.ts';
-import { checkText } from '../../lib/check-text.ts';
+import { GOALS_COPY } from '~/src/application/copy/goals.ts';
+import type { GoalVerdict } from '~/src/lib/bureau-goals.ts';
+import { checkText } from '~/src/lib/check-text.ts';
 
 const copy = GOALS_COPY.detail.verdict;
 

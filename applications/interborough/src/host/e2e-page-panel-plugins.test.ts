@@ -11,7 +11,7 @@ import { join } from 'node:path';
 
 import { afterEach, expect, test } from 'bun:test';
 
-import { LONG_PAGE_TITLE, pagePanelPlugins } from '../../tests/e2e/page-panel-plugins.ts';
+import { LONG_PAGE_TITLE, pagePanelPlugins } from '~/tests/e2e/page-panel-plugins.ts';
 import { startHost, type Host } from './host.ts';
 import { workspacePlugins } from './plugins.ts';
 

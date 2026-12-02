@@ -60,6 +60,10 @@
     border-block-end: 1px solid var(--cinder-border-muted);
   }
 
+  .cinder-list-detail[data-cinder-flush-list] .cinder-list-detail__header {
+    padding-inline: 0;
+  }
+
   /* A ghost text button in the header draws at the compact height, but keeps the side padding of
    * the `sm` step it is asked for, so its icon and label stay on the column's text inset rather
    * than stepping left by the difference between the two paddings (COR-2388). */
@@ -87,7 +91,18 @@
     position: absolute;
     z-index: 1;
     inset-block-start: var(--cinder-space-3-5);
-    inset-inline-start: var(--cinder-space-2);
+  }
+  .cinder-list-detail__toggle:where(
+    :not([dir='rtl'], [dir='rtl'] *),
+    [dir='rtl'] [dir='ltr'],
+    [dir='rtl'] [dir='ltr'] *
+  ) {
+    left: var(--cinder-space-2);
+  }
+  .cinder-list-detail__toggle:where(
+    :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+  ) {
+    right: var(--cinder-space-2);
   }
 
   /* While the list shows the toggle is a handle on the divider (COR-2438): inside the list pane,
@@ -97,7 +112,23 @@
    * over the rows it floats above. */
   .cinder-list-detail:not([data-cinder-list-collapsed]) .cinder-list-detail__toggle {
     inset-block-start: calc(50% - var(--cinder-button-height-sm) / 2);
-    inset-inline-start: calc(
+  }
+  .cinder-list-detail:not([data-cinder-list-collapsed])
+    .cinder-list-detail__toggle:where(
+      :not([dir='rtl'], [dir='rtl'] *),
+      [dir='rtl'] [dir='ltr'],
+      [dir='rtl'] [dir='ltr'] *
+    ) {
+    left: calc(
+      var(--_cinder-list-detail-list-width, 0px) - var(--cinder-button-height-sm) -
+        var(--cinder-space-1)
+    );
+  }
+  .cinder-list-detail:not([data-cinder-list-collapsed])
+    .cinder-list-detail__toggle:where(
+      :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    ) {
+    right: calc(
       var(--_cinder-list-detail-list-width, 0px) - var(--cinder-button-height-sm) -
         var(--cinder-space-1)
     );
@@ -111,7 +142,22 @@
       var(--_cinder-list-detail-list-height, 0px) - var(--cinder-button-height-sm) -
         var(--cinder-space-1)
     );
-    inset-inline-start: calc(50% - var(--cinder-button-height-sm) / 2);
+  }
+  .cinder-list-detail:not([data-cinder-list-collapsed])
+    .cinder-list-detail__below
+    > .cinder-list-detail__toggle:where(
+      :not([dir='rtl'], [dir='rtl'] *),
+      [dir='rtl'] [dir='ltr'],
+      [dir='rtl'] [dir='ltr'] *
+    ) {
+    left: calc(50% - var(--cinder-button-height-sm) / 2);
+  }
+  .cinder-list-detail:not([data-cinder-list-collapsed])
+    .cinder-list-detail__below
+    > .cinder-list-detail__toggle:where(
+      :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    ) {
+    right: calc(50% - var(--cinder-button-height-sm) / 2);
   }
 
   .cinder-list-detail:not([data-cinder-list-collapsed]) .cinder-list-detail__toggle .cinder-button {
@@ -227,12 +273,45 @@
    * The padding, not the global `li` margin, sets the pitch, so the first row under a heading
    * and the last above the next get the same space. */
   .cinder-list-detail__row {
-    /* Sets the row's own padding variable for this placement; not a theming API of ListDetail. */
-    /* @runtime-state */
-    --cinder-selectable-row-padding-inline: var(--cinder-space-2);
     margin: 0;
     padding: var(--cinder-space-0-5) var(--cinder-space-2);
     list-style: none;
+  }
+
+  .cinder-list-detail__row .cinder-selectable-row__primary {
+    padding-inline-start: var(--cinder-space-2);
+  }
+
+  .cinder-list-detail__row
+    .cinder-selectable-row:not(.cinder-selectable-row--has-trailing-actions)
+    > .cinder-selectable-row__primary {
+    padding-inline-end: calc(var(--cinder-space-2) + var(--_cinder-list-detail-handle-inset, 0px));
+  }
+
+  .cinder-list-detail__row
+    .cinder-selectable-row.cinder-selectable-row--has-trailing-actions
+    > .cinder-selectable-row__primary {
+    padding-inline-end: var(--cinder-space-2);
+  }
+
+  .cinder-list-detail__row .cinder-selectable-row__trailing-actions {
+    padding-inline-end: calc(var(--cinder-space-2) + var(--_cinder-list-detail-handle-inset, 0px));
+  }
+
+  .cinder-list-detail[data-cinder-flush-list] .cinder-list-detail__row {
+    padding-inline: 0;
+  }
+
+  .cinder-list-detail[data-cinder-flush-list]
+    .cinder-list-detail__row
+    .cinder-selectable-row__primary {
+    padding-inline: 0;
+  }
+
+  .cinder-list-detail[data-cinder-flush-list]
+    .cinder-list-detail__row
+    .cinder-selectable-row__trailing-actions {
+    padding-inline-end: 0;
   }
 
   .cinder-list-detail__row:not(.cinder-list-detail__row + .cinder-list-detail__row) {
@@ -354,7 +433,7 @@
     content: '';
     position: absolute;
     inset-block: 0;
-    inset-inline-start: 50%;
+    left: 50%;
     inline-size: 0;
     transform: translateX(-50%);
     border-inline-start: 1px solid var(--cinder-border-muted);

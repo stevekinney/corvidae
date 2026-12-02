@@ -7,8 +7,8 @@
    */
   import { ErrorState } from '@lostgradient/cinder';
 
-  import { HOME_COPY } from '../../app/copy/home.ts';
-  import { faultErrorStateAdvice } from '../../lib/faults.ts';
+  import { HOME_COPY } from '~/src/application/copy/home.ts';
+  import { faultErrorStateAdvice } from '~/src/lib/faults.ts';
 
   interface HomeCardErrorProps {
     /** What could not be loaded, as a sentence: "Couldn’t load system problems." */

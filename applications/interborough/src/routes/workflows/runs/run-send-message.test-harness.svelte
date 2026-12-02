@@ -2,8 +2,8 @@
   /** Test-only harness: the query client and the toast host the message bar reads, around it. */
   import { QueryClient, QueryClientProvider } from '@tanstack/svelte-query';
 
-  import ToastHost from '../../../app/toast-host.svelte';
-  import type { TaskView } from '../../../lib/bureau-tasks.ts';
+  import ToastHost from '~/src/application/toast-host.svelte';
+  import type { TaskView } from '~/src/lib/bureau-tasks.ts';
   import RunSendMessage from './run-send-message.svelte';
 
   let {

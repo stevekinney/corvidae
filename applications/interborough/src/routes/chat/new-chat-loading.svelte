@@ -11,7 +11,7 @@
   import { ChatInput } from '@lostgradient/chat';
   import { Skeleton } from '@lostgradient/cinder';
 
-  import { CHAT_COPY } from '../../app/copy/chat.ts';
+  import { CHAT_COPY } from '~/src/application/copy/chat.ts';
 
   interface NewChatLoadingProps {
     /** Called when the person cancels a read that is taking long. */
@@ -27,7 +27,7 @@
   data-testid="new-chat-loading"
 >
   <Skeleton
-    class="ib-new-chat-loading__body"
+    class="ib-new-chat-loading__body ib-spaced-loading-placeholder"
     label={CHAT_COPY.newChatWelcome.loadingLabel}
     delay={300}
     stillLoadingAfter={10_000}

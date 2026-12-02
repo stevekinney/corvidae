@@ -1,4 +1,4 @@
-import { requireElement } from '../../../../tests/dom.test-support.ts';
+import { requireElement } from '~/tests/dom.test-support.ts';
 
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { Window, type DetachedWindowAPI } from 'happy-dom';
@@ -7,8 +7,8 @@ import { QueryClient } from '@tanstack/svelte-query';
 import { within } from '@testing-library/dom';
 import { render } from '@testing-library/svelte';
 
-import { router } from '../../../lib/router.svelte.ts';
-import type { Principal } from '../../../lib/scopes.svelte.ts';
+import { router } from '~/src/lib/router.svelte.ts';
+import type { Principal } from '~/src/lib/scopes.svelte.ts';
 import { realClient, ScriptedFetch } from '../list/workflow-test-support.test-support.ts';
 import AggregateViewHarness from './aggregate-view.test-harness.svelte';
 

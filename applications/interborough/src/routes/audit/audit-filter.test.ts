@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import { AUDIT_EVENT_TYPES } from '../../lib/audit-event-types.ts';
+import { AUDIT_EVENT_TYPES } from '~/src/lib/audit-event-types.ts';
 import {
   draftFromSearch,
   EMPTY_AUDIT_DRAFT,

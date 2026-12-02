@@ -6,8 +6,8 @@
  */
 import { HttpClientError } from '@lostgradient/weft/client';
 
-import { AUDIT_COPY } from '../../app/copy/audit.ts';
-import { classifyFault, isNetworkFailure } from '../../lib/faults.ts';
+import { AUDIT_COPY } from '~/src/application/copy/audit.ts';
+import { classifyFault, isNetworkFailure } from '~/src/lib/faults.ts';
 import type { AuditDraft } from './audit-filter.ts';
 
 /** A search title longer than this ends with an ellipsis, so a pasted paragraph is not a heading. */

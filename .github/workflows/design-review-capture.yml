@@ -17,7 +17,7 @@
 # It runs in the image and with the setup of the Interborough end-to-end job in `browser-suites.yml`, so
 # the fonts, and with them the layout, are the ones its end-to-end layout checks measure: Linux, not
 # macOS. A dispatch captures its own ref. A reusable call can select a ref and namespace its artifacts;
-# `scripts/browser-fixtures/scripts/browser-suites-workflow.test.ts`
+# `testing/browser-fixtures/scripts/browser-suites-workflow.test.ts`
 # keeps the image tag equal to the Playwright that `bun.lock` resolves, and
 # `applications/interborough/scripts/design-review-shards.test.ts` keeps the matrix equal to the plan.
 #

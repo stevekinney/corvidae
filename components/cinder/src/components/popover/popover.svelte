@@ -28,6 +28,7 @@
   import { useReducedMotion } from '../../utilities/use-reduced-motion.svelte.ts';
   import Drawer from '../drawer/drawer.svelte';
   import { createPortalAttachment } from '../portal/index.ts';
+  import { anchorIsInModalDialog } from '../portal/portal.utilities-top-layer.svelte.ts';
   import {
     createInheritedPortalStyle,
     findNearestOpenTopLayer,
@@ -70,23 +71,10 @@
     return null;
   }
 
-  // Below `sheetBelow` the popover opens as a bottom sheet. The form is fixed
-  // for each open session, chosen as it opens, so a resize while open never
-  // swaps the surface (and its focus and dismissal owners) out from under the
-  // user. A popover that takes focus renders through the modal bottom Drawer;
-  // one that leaves focus on its trigger docks its own panel to the bottom
-  // edge, since a modal sheet would make that trigger inert.
   type SheetForm = 'anchored' | 'drawer' | 'docked';
   const sheetBreakpoint = $derived(readViewportBreakpoint(sheetBelow, 'Popover', 'sheetBelow'));
   const narrowViewport = useViewportBelow(() => sheetBreakpoint);
   let sheetForm = $state<SheetForm>('anchored');
-  $effect.pre(() => {
-    if (!open) return;
-    sheetForm = untrack(() => {
-      if (!narrowViewport.current) return 'anchored';
-      return focusManagement === 'panel' ? 'drawer' : 'docked';
-    });
-  });
   const drawerTitle = $derived(label ?? 'Popover');
 
   // The Drawer owns initial focus in the sheet, and it honors an autofocused
@@ -110,6 +98,12 @@
   const generatedPanelId = $props.id();
   const panelId = $derived(panelIdProp ?? generatedPanelId);
 
+  function resolveTriggerAnchor(): HTMLElement | null {
+    return triggerRef && triggerRef.isConnected
+      ? triggerRef
+      : (findFirstFocusable(triggerWrapper) ?? null);
+  }
+
   // `triggerRef.isConnected` is a native DOM read, not a reactive source. A
   // direct triggerRef that detaches/re-attaches while the popover remains open
   // still requires a fresh ref; an open transition re-resolves snippet triggers.
@@ -131,9 +125,7 @@
     // which is exactly when `createAnchoredOverlay`'s effect must stay
     // stable for the retained panel's positioning to hold through the fade.
     void (open || exitState.renderPanel);
-    return triggerRef && triggerRef.isConnected
-      ? triggerRef
-      : (findFirstFocusable(triggerWrapper) ?? null);
+    return resolveTriggerAnchor();
   });
   const resolvedAriaLabel = $derived(
     ariaLabelledby ? undefined : role === 'dialog' ? (label ?? 'Popover') : label,
@@ -325,6 +317,28 @@
       // own retained-exit lifecycle ever got a chance to run.
       onExitComplete?.();
     },
+  });
+
+  // Choose the form once per open session, after the trigger has bound.
+  // Below `sheetBelow` outside a modal, a focus-taking popover uses the
+  // bottom Drawer. A popover that preserves trigger focus docks its own
+  // panel, since a modal Drawer would make the trigger inert.
+  let sheetFormChosen = false;
+  $effect.pre(() => {
+    if (!open) {
+      sheetFormChosen = false;
+      return;
+    }
+    if (sheetFormChosen) return;
+    // Read the DOM without caching the positioning anchor before the snippet
+    // updates. Its button can become enabled in the same render that opens it.
+    const anchor = resolveTriggerAnchor() ?? triggerWrapper;
+    if (!anchor) return;
+    sheetForm = untrack(() => {
+      if (!narrowViewport.current || anchorIsInModalDialog(anchor)) return 'anchored';
+      return focusManagement === 'panel' ? 'drawer' : 'docked';
+    });
+    sheetFormChosen = true;
   });
 
   const anchoredOverlay = createAnchoredOverlay({

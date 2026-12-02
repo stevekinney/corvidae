@@ -13,9 +13,9 @@
 
   import { createQuery } from '@tanstack/svelte-query';
 
-  import { getClient } from '../../lib/client.ts';
-  import { getPrincipalStore, scopeReason } from '../../lib/scopes.svelte.ts';
-  import HealthFrame from '../health/health-frame.svelte';
+  import { getClient } from '~/src/lib/client.ts';
+  import { getPrincipalStore, scopeReason } from '~/src/lib/scopes.svelte.ts';
+  import HealthFrame from '~/src/routes/health/health-frame.svelte';
   import { storageQueryKeys } from './queries.ts';
   import StorageExplorer from './storage-explorer.svelte';
   import StorageWarning from './storage-warning.svelte';

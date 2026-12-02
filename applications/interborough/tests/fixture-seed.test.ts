@@ -9,12 +9,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { rejectionOf } from '@lostgradient/testing';
 import { Engine, isWeftFault } from '@lostgradient/weft';
 
-import { FORK_COMPARISON_RUN_ID } from '../fixtures/fork-comparison-ids.ts';
+import { FORK_COMPARISON_RUN_ID } from '~/fixtures/fork-comparison-ids.ts';
 import {
   ORDER_PROCESSING_CANDIDATE_REVISION,
   seedWorkflowRevisions,
-} from '../fixtures/workflow-revisions.ts';
-import { seed, workflows } from '../fixtures/workflows.ts';
+} from '~/fixtures/workflow-revisions.ts';
+import { seed, workflows } from '~/fixtures/workflows.ts';
 
 /** One seeded engine for the file: seeding runs every fixture, which takes a second or so. */
 let engine: Awaited<ReturnType<typeof createEngine>>;

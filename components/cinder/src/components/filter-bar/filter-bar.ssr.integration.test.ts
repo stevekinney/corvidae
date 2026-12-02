@@ -4,7 +4,7 @@
  * has measured the row, so it never overflows at any width. The server never carries
  * `data-cinder-measured`: only the client's layout effect sets it. Rendered with the real Svelte
  * server runtime, then parsed (happy-dom) only to query the markup. The paint itself is proven in
- * scripts/browser-fixtures/tests/filter-bar-first-paint.playwright.ts.
+ * testing/browser-fixtures/tests/filter-bar-first-paint.playwright.ts.
  */
 import { describe, expect, test } from 'bun:test';
 

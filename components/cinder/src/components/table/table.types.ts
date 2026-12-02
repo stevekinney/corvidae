@@ -205,6 +205,8 @@ export type TableProps = Omit<HTMLTableAttributes, 'class'> & {
    * @default false
    */
   fit?: boolean;
+  /** Shows the column label above each stacked card title. @default false */
+  labelStackedTitle?: boolean;
   /**
    * Set on a `fit` table with a sortable header cell. A stacked `fit` table sorts from one control
    * above its rows, and the server renders that control's row before the header cells it lists, so

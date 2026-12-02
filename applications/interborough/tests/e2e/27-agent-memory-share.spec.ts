@@ -1,7 +1,7 @@
 /** A memory share on the real two-owner workspace host. */
 import type { Browser, BrowserContext } from '@playwright/test';
 
-import { MEMORY_COPY } from '../../src/app/copy/memory.ts';
+import { MEMORY_COPY } from '~/src/application/copy/memory.ts';
 import { captureOpenMenuForDesignReview } from './design-review-capture.ts';
 import { E2E_CHAT_SHARING_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';

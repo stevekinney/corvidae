@@ -1,0 +1,64 @@
+{
+  "issue": "COR-2733",
+  "branch": "worktree-wf_3f5b7fe2-650-2",
+  "checkedAt": "614e3f9fdeabb93a06cb1214d5807b500560fcdd",
+  "briefVersion": "d8517af8f30d",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "git ls-files scripts/browser-fixtures prints nothing; main's added and changed fixture files sit at testing/browser-fixtures with main's content"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "name and devDependencies unchanged; bun install --frozen-lockfile exit 0"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "git grep -l scripts/browser-fixtures lists only criteria ledgers, evidence-plan fixtures and scripts/move-browser-pilot.ts"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "prepare-manifest ran from the new path; lint:root exit 0 including check-playwright-collection (4313 tests in 224 files)"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "playwright --list at main 1aa60160b1 and on the branch, paths stripped, identical: 4313 tests in 224 files"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "root-check classifiers keep ^(scripts|testing/browser-fixtures)/ in chef-candidate-preflight.yml and verification-plan.ts; targeted-inputs OWNED_BY_WORKSPACE repointed"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "turbo.json outputs repointed including the curated-highlighter junit glob; focused-checks exit 0"
+    },
+    {
+      "id": "AC8",
+      "status": "not-met",
+      "reason": "capture:chat-stress is a browser run kept off this host; for CI"
+    },
+    {
+      "id": "AC9",
+      "status": "met-on-branch",
+      "evidence": "receipt paths unchanged against origin/main"
+    },
+    {
+      "id": "AC10",
+      "status": "met-on-branch",
+      "evidence": "scripts/move-browser-pilot.ts retained and pointed at testing/browser-fixtures"
+    },
+    {
+      "id": "AC11",
+      "status": "not-met",
+      "reason": "test:self has one failure that main also has; browser runs left to CI"
+    }
+  ]
+}

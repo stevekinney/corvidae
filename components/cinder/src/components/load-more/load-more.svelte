@@ -17,6 +17,7 @@
     onError,
     hasMore = $bindable(true),
     loading = $bindable(false),
+    disabled = false,
     root = null,
     rootMargin = '200px 0px',
     buttonLabel = 'Load more',
@@ -52,7 +53,9 @@
 
   const mergedClassName = $derived(classNames('cinder-load-more', customClassName));
   const busy = $derived(loading || requestInFlight);
-  const sentinelEnabled = $derived(hasMore && !errorState && sentinelRequestCount < maxRetries);
+  const sentinelEnabled = $derived(
+    !disabled && hasMore && !errorState && sentinelRequestCount < maxRetries,
+  );
   const sentinelObserverEnabled = $derived(sentinelEnabled && !manualObserverSuspended);
   // `enabled` is a getter, so `useIntersection`'s own `$effect` re-evaluates
   // `sentinelEnabled` reactively and toggles the observer in place. Constructing
@@ -64,7 +67,7 @@
     enabled: () => sentinelObserverEnabled,
   });
   const buttonText = $derived(errorState ? retryLabel : buttonLabel);
-  const buttonDisabled = $derived(busy && !errorState);
+  const buttonDisabled = $derived(disabled || (busy && !errorState));
   // End-of-list message is a pure function of `hasMore`; no sentinel effect needed.
   const statusText = $derived(hasMore ? '' : endOfListMessage);
   // "Showing 10 of 19": drawn only when the page says both numbers, and always while the list has
@@ -136,7 +139,7 @@
   });
 
   async function requestNextPage(source: 'button' | 'sentinel'): Promise<void> {
-    if (!hasMore || loading || requestInFlight) {
+    if (disabled || !hasMore || loading || requestInFlight) {
       return;
     }
 

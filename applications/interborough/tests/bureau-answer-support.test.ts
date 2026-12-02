@@ -10,7 +10,7 @@ import { describe, expect, test } from 'bun:test';
 
 import type { Page, Route } from '@playwright/test';
 
-import { bureauTransport } from '../src/lib/bureau-transport.ts';
+import { bureauTransport } from '~/src/lib/bureau-transport.ts';
 import { isBureauCall, rewriteBureauAnswer } from './e2e/bureau-answer-support.ts';
 
 const ORIGIN = 'http://127.0.0.1:4100';

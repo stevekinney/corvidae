@@ -3,8 +3,8 @@
  * SQLite"), and the facts Storage details lists, where the full location is: the browser cannot
  * know the state directory, so it reads the SQLite file's directory from the host's paths.
  */
-import type { HostPaths } from '../../lib/host-paths.ts';
-import { HEALTH_FRAME_COPY as copy } from '../health/health-copy.ts';
+import type { HostPaths } from '~/src/lib/host-paths.ts';
+import { HEALTH_FRAME_COPY as copy } from '~/src/routes/health/health-copy.ts';
 
 /** The directory of `path`, without its trailing separator; the path itself when it names no directory. */
 function directoryOf(path: string): string {

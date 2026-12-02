@@ -9,14 +9,14 @@
  */
 import { schemaFormInitialDraft } from '@lostgradient/cinder';
 
-import { PLUGINS_COPY } from '../../../app/copy/plugins.ts';
-import { showToast } from '../../../app/toast-host.svelte';
+import { PLUGINS_COPY } from '~/src/application/copy/plugins.ts';
+import { showToast } from '~/src/application/toast-host.svelte';
 import {
   contributedFormHasFields,
   contributedFormSchema,
   isSameJson,
-} from '../../../lib/contributed-configuration.ts';
-import { HostPluginError, updatePlugin } from '../../../lib/host-plugins.ts';
+} from '~/src/lib/contributed-configuration.ts';
+import { HostPluginError, updatePlugin } from '~/src/lib/host-plugins.ts';
 import { refusedField } from '../plugins/plugin-configuration.ts';
 import {
   configurationObject,

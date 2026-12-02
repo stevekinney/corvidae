@@ -8,8 +8,8 @@
    */
   import { Alert, Select } from '@lostgradient/cinder';
 
-  import { AGENT_EDITOR_COPY, EFFORT_LABELS } from '../../app/copy/agents.ts';
-  import { EFFORTS } from '../../lib/agent-definitions.ts';
+  import { AGENT_EDITOR_COPY, EFFORT_LABELS } from '~/src/application/copy/agents.ts';
+  import { EFFORTS } from '~/src/lib/agent-definitions.ts';
   import type { AgentEditorState } from './agent-editor-state.svelte.ts';
 
   interface Props {

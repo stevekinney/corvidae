@@ -10,11 +10,11 @@
 import { HttpClientError } from '@lostgradient/weft/client';
 import { createMutation, useQueryClient } from '@tanstack/svelte-query';
 
-import { RUN_DETAIL_COPY } from '../../../app/copy/runs.ts';
-import { showFault } from '../../../app/toast-host.svelte';
-import { faultTreatment } from '../../../lib/faults.ts';
-import { queryKeys } from '../../../lib/query.ts';
-import { retryWorkflowRun } from '../../../lib/workflow-files.ts';
+import { RUN_DETAIL_COPY } from '~/src/application/copy/runs.ts';
+import { showFault } from '~/src/application/toast-host.svelte';
+import { faultTreatment } from '~/src/lib/faults.ts';
+import { queryKeys } from '~/src/lib/query.ts';
+import { retryWorkflowRun } from '~/src/lib/workflow-files.ts';
 
 /** What the page knows of the run that decides whether it can be retried. */
 export interface RunRetrySource {

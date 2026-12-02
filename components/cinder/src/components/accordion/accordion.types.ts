@@ -1,7 +1,10 @@
 import type { Snippet } from 'svelte';
 
+import type { SectionLevel } from '../section/section.types.ts';
+
 /** Shape of the context object provided to AccordionItem children. */
 export type AccordionContext = {
+  readonly headingLevel: SectionLevel;
   readonly expandedIds: string[];
   toggle: (id: string) => void;
 };
@@ -13,6 +16,11 @@ export type AccordionProps = {
    * @default false
    */
   multiple?: boolean;
+  /**
+   * Heading level inherited by items without an explicit level.
+   * @default 3
+   */
+  headingLevel?: SectionLevel;
   /** The currently expanded item IDs. Bindable. */
   expandedIds: string[];
   /** Additional CSS class merged with `.cinder-accordion`. */
@@ -28,6 +36,11 @@ export interface AccordionSchemaProps {
    * @default false
    */
   multiple?: boolean;
+  /**
+   * Heading level inherited by items without an explicit level.
+   * @default 3
+   */
+  headingLevel?: SectionLevel;
   /** Additional CSS class merged with `.cinder-accordion`. */
   class?: string;
 }

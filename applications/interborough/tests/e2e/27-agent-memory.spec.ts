@@ -15,10 +15,10 @@ import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-set
 import type { Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 
-import { SAMPLE_NOW, SAMPLE_NOW_MILLISECONDS } from '../../fixtures/sample-now.ts';
-import { AGENT_PAGE_COPY } from '../../src/app/copy/agents.ts';
-import { MEMORY_COPY } from '../../src/app/copy/memory.ts';
-import { VIEW_COPY } from '../../src/app/copy/view-pages.ts';
+import { SAMPLE_NOW, SAMPLE_NOW_MILLISECONDS } from '~/fixtures/sample-now.ts';
+import { AGENT_PAGE_COPY } from '~/src/application/copy/agents.ts';
+import { MEMORY_COPY } from '~/src/application/copy/memory.ts';
+import { VIEW_COPY } from '~/src/application/copy/view-pages.ts';
 import { assertedWidths } from './asserted-widths.ts';
 import { isBureauCall } from './bureau-answer-support.ts';
 import { newThreadId, runToEnd } from './chat-support.ts';

@@ -117,6 +117,8 @@ The `footer` snippet draws content under the options, outside the `role="listbox
 
 `loadError` (`{ title, description?, retryLabel? }`) shows the failure above the options in the open panel, with a "Try again" button that calls `onRetry`. The options you do have stay listed and selectable beneath it. A divider appears below the error when visible options or empty-state text follow it. A footer draws its own divider.
 
+The options list stays anchored to the field at every viewport width inside an open modal dialog, including a bottom sheet.
+
 ## Props
 
 <!-- generated:props:start -->

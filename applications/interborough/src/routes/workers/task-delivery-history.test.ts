@@ -1,11 +1,11 @@
 import { fireEvent, render } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import { RETRY_LABEL } from '../../app/copy/views.ts';
-import { createQueryClient } from '../../lib/query.ts';
+import { RETRY_LABEL } from '~/src/application/copy/views.ts';
+import { createQueryClient } from '~/src/lib/query.ts';
+import { realClient, ScriptedFetch } from '~/src/lib/workers-route.test-support.ts';
 import TaskDeliveryHistory from './task-delivery-history.svelte';
 import TaskEvidenceHarness from './task-evidence-harness.test-harness.svelte';
-import { realClient, ScriptedFetch } from './workers-route-test-support.test-support.ts';
 
 let scripted: ScriptedFetch | undefined;
 afterEach(() => {

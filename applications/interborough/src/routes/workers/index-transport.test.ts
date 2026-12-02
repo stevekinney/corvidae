@@ -7,12 +7,12 @@ import { fireEvent, render } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 
-import { createQueryClient } from '../../lib/query.ts';
-import { router } from '../../lib/router.svelte.ts';
+import { createQueryClient } from '~/src/lib/query.ts';
+import { router } from '~/src/lib/router.svelte.ts';
+import { realClient, ScriptedFetch } from '~/src/lib/workers-route.test-support.ts';
 import { routeHappyPaths, worker } from './index-actions.test-support.ts';
 import WorkersRoute from './index.svelte';
 import WorkersRouteTestHarness from './workers-route-test-harness.test-harness.svelte';
-import { realClient, ScriptedFetch } from './workers-route-test-support.test-support.ts';
 
 let scripted: ScriptedFetch | undefined;
 

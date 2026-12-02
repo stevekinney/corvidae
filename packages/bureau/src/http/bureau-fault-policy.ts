@@ -71,10 +71,11 @@ for (const code of BUREAU_ERROR_CODES) {
 
 /**
  * The other form a code takes where an operation's contract differs from the default:
- * `unprocessable` answers `Unprocessable` with the message as its reason, and `shutting-down`
- * answers `Unavailable` with the reason `shutting-down`.
+ * `unprocessable` answers `Unprocessable` with the message as its reason.
+ * `shutting-down` answers `Unavailable` with the reason `shutting-down`.
+ * `unsupported-capability` answers `UnsupportedCapability` with the capability the operation names.
  */
-type BureauRefusalForm = 'unprocessable' | 'shutting-down';
+type BureauRefusalForm = 'unprocessable' | 'shutting-down' | 'unsupported-capability';
 
 /** What an operation knows that its {@link BureauError} does not. Every field is optional. */
 export type BureauFaultContext = {
@@ -82,7 +83,7 @@ export type BureauFaultContext = {
   readonly notFound?: { readonly resource: string; readonly identifier: string };
   /** The request field a `BAD_REQUEST` is about, as the path of its one `InvalidParams` issue. */
   readonly invalidPath?: readonly string[];
-  /** The capability a `NOT_CONFIGURED` names, in place of the one its subject says. */
+  /** The capability an `UnsupportedCapability` fault names. */
   readonly capability?: string;
   /**
    * The operation's own words for a `NOT_CONFIGURED`, in place of the error's message and the
@@ -122,6 +123,14 @@ function bureauFault(error: BureauError, context: BureauFaultContext = {}): Oper
       code: 'Unprocessable',
       message: error.message,
       data: { reason: error.message },
+      remediation,
+    };
+  }
+  if (form === 'unsupported-capability') {
+    return {
+      code: 'UnsupportedCapability',
+      message: error.message,
+      data: { capability: context.capability ?? error.subject ?? 'unknown' },
       remediation,
     };
   }

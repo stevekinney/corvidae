@@ -2,7 +2,7 @@
  * The controls over an agent's chats (state, who started them, a title search, the order) and what
  * each asks of `bureau.contexts.list`. The Bureau applies all of them before it cuts a page.
  */
-import type { ContextOrigin } from '../../lib/bureau-client.ts';
+import type { ContextOrigin } from '~/src/lib/bureau-client.ts';
 
 /** What the chats are doing now: any, waiting on the person, or running. */
 export type ChatState = 'all' | 'needs-you' | 'running';

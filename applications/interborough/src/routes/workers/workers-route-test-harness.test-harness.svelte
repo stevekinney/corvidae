@@ -4,7 +4,7 @@
    * with every context provider it needs — `provideClient()`
    * (`src/lib/client.ts`), `QueryClientProvider` (`@tanstack/svelte-query`),
    * `providePrincipalStore()` (`src/lib/scopes.svelte.ts`), and
-   * `provideFleetEventSource()` (`src/app/engine-status.svelte.ts`) —
+   * `provideFleetEventSource()` (`src/application/engine-status.svelte.ts`) —
    * mirroring `src/routes/system/system-route-test-harness.test-harness.svelte`'s
    * identical shape for the same reason: `index.svelte` reads all four via
    * context, not props.
@@ -13,15 +13,15 @@
   import { QueryClientProvider, type QueryClient } from '@tanstack/svelte-query';
   import { onDestroy, untrack, type Component } from 'svelte';
 
-  import { provideFleetEventSource } from '../../app/engine-status.svelte.ts';
-  import ToastHost from '../../app/toast-host.svelte';
-  import { provideClient } from '../../lib/client.ts';
-  import { FleetEventSource } from '../../lib/live-source/fleet-event-source.svelte.ts';
+  import { provideFleetEventSource } from '~/src/application/engine-status.svelte.ts';
+  import ToastHost from '~/src/application/toast-host.svelte';
+  import { provideClient } from '~/src/lib/client.ts';
+  import { FleetEventSource } from '~/src/lib/live-source/fleet-event-source.svelte.ts';
   import {
     AUTHORIZATION_SCOPES,
     providePrincipalStore,
     type AuthorizationScope,
-  } from '../../lib/scopes.svelte.ts';
+  } from '~/src/lib/scopes.svelte.ts';
 
   interface Props {
     client: HttpClient;

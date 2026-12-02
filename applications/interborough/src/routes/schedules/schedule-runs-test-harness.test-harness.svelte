@@ -2,7 +2,7 @@
   /** Test-only composition of `<SchedulesTestHarness>` + `<ScheduleRuns>`, over a client the test fakes. */
   import type { HttpClient, ScheduleSummary } from '@lostgradient/weft';
 
-  import type { ConnectionMonitor } from '../../app/connection.svelte.ts';
+  import type { ConnectionMonitor } from '~/src/application/connection.svelte.ts';
 
   import ScheduleRuns from './schedule-runs.svelte';
   import type { ScheduleRow } from './schedule-row-model.ts';

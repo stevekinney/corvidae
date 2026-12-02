@@ -4,12 +4,12 @@
  * and the stored value is the one Settings › Plugins edits (`GET /host/plugins`), so both pages are
  * two views of one fact.
  */
-import type { ContributedProvider } from '../../../lib/bureau-plugin-kinds.ts';
+import type { ContributedProvider } from '~/src/lib/bureau-plugin-kinds.ts';
 import {
   contributedFormHasFields,
   contributedFormSchema,
-} from '../../../lib/contributed-configuration.ts';
-import type { PluginStanding } from '../../../lib/host-plugins.ts';
+} from '~/src/lib/contributed-configuration.ts';
+import type { PluginStanding } from '~/src/lib/host-plugins.ts';
 import { providerDisplayName } from './format-model.ts';
 
 /** What the dialogs of one provider need to draw and save its plugin's configuration. */

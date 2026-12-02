@@ -8,7 +8,7 @@
   import { EmptyState, Skeleton } from '@lostgradient/cinder';
   import Lock from '@lucide/svelte/icons/lock';
 
-  import { isForbidden, scopeReason } from '../../lib/scopes.svelte.ts';
+  import { isForbidden, scopeReason } from '~/src/lib/scopes.svelte.ts';
   import PanelFault from './panel-fault.svelte';
   import TaskLedgerDetailView from './task-ledger-detail-view.svelte';
   import type { TaskLedgerDetail } from './worker-catalog-types.ts';

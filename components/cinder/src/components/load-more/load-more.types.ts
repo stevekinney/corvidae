@@ -8,6 +8,8 @@ export type LoadMoreProps = {
   hasMore?: boolean;
   /** Whether a load is in progress. Bindable. */
   loading?: boolean;
+  /** Disables loading from both the button and the scroll sentinel. @default false */
+  disabled?: boolean;
   /**
    * Scroll container the sentinel is observed within. Pass the scrollable
    * ancestor element when the list scrolls inside a container rather than the

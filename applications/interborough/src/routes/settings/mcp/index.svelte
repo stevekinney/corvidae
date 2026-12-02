@@ -4,8 +4,8 @@
    * MCP client to it (COR-2539). The body is `mcp-body.svelte`; this is the Settings frame around
    * it, with the section navigation and the heading.
    */
-  import { MCP_COPY } from '../../../app/copy/mcp.ts';
-  import { SETTINGS_SECTION_COPY } from '../../../app/copy/settings.ts';
+  import { MCP_COPY } from '~/src/application/copy/mcp.ts';
+  import { SETTINGS_SECTION_COPY } from '~/src/application/copy/settings.ts';
   import SettingsFrame from '../settings-frame.svelte';
   import McpBody from './mcp-body.svelte';
 </script>

@@ -6,7 +6,7 @@ import type { ChatSessionRequest, ChatStreamEvent, ConversationHistory } from '@
 import { appendUserMessage, createConversationHistory } from '@lostgradient/chat';
 import { describe, expect, test } from 'bun:test';
 
-import type { Fetcher } from '../../lib/bureau-client.ts';
+import type { Fetcher } from '~/src/lib/bureau-client.ts';
 import { createChatRunWiring, type RunUsage, usageOfTerminal } from './run-wiring.ts';
 
 const THREAD = 'thread-usage';

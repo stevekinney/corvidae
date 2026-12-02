@@ -5,8 +5,8 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import { RUN_DETAIL_COPY } from '../../../app/copy/runs.ts';
-import type { WorkflowRunHistoryEvent } from '../../../lib/workflow-files.ts';
+import { RUN_DETAIL_COPY } from '~/src/application/copy/runs.ts';
+import type { WorkflowRunHistoryEvent } from '~/src/lib/workflow-files.ts';
 import {
   canonicalSteps,
   failureHeading,

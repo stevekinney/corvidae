@@ -1,0 +1,49 @@
+{
+  "issue": "COR-2864",
+  "branch": "worktree-wf_1e1c51a2-479-2",
+  "checkedAt": "dca69f926eccaf1cf4236e7facb264f0e42391a1",
+  "briefVersion": "30024d97f6ec",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "load-suite.ts entrySource wraps each class; durable-objects.integration.test.ts covers plain, DurableObject subclass, and exact runtime no-fetch message"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "runInDurableObject tests: value, thrown error, sql read"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "runDurableObjectAlarm tests false and true"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "listDurableObjectIds test with three Roster objects; README states Vitest difference"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "evict test: field reset, storage survives, via a fresh stub; workerd breaks the old stub (documented in README)"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "storage-cloudflare durable-object-proxy.integration.test.ts: put/scan via CloudflareDurableObjectSQLiteStorage and throws outside the object"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "reserved name tests for both names across binding kinds"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "README section Reaching inside a Durable Object"
+    }
+  ]
+}

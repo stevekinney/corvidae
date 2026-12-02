@@ -14,6 +14,7 @@
   import type { Snippet } from 'svelte';
   import {
     Brain,
+    Ban,
     Check,
     Badge,
     CircleAlert,
@@ -360,7 +361,8 @@
     status: ToolCallRowStatus,
   ): 'warning' | 'danger' | 'success' | 'neutral' | 'info' {
     if (status === 'waiting' || status === 'waiting-input') return 'warning';
-    if (status === 'failed' || status === 'denied') return 'danger';
+    if (status === 'failed') return 'danger';
+    if (status === 'denied') return 'neutral';
     if (status === 'approved' || status === 'answered') return 'success';
     if (status === 'expired' || status === 'interrupted') return 'neutral';
     return 'info';
@@ -369,13 +371,17 @@
   // Failures and denials start open; the reader's own toggle wins after that.
   let groupOverride = $state<boolean | undefined>(undefined);
   const hasPinnedContent = $derived(rows.some((row) => row.pinned));
+  // A denied approval is a durable decision the reader needs to audit. It opens with its action,
+  // recorded decision and elapsed tool time, while ordinary settled calls stay compact.
+  const hasDeniedApproval = $derived(rows.some((row) => row.deniedApproval));
   // A call that waits on the person is the row they act on: its group opens on it, so the
   // actionable row and its status are drawn, never folded away with the finished steps.
   const hasWaitingCall = $derived(
     rows.some((row) => row.status === 'waiting' || row.status === 'waiting-input'),
   );
   const groupOpen = $derived(
-    groupOverride ?? (expanded || hasProblem || hasPinnedContent || hasWaitingCall),
+    groupOverride ??
+      (expanded || hasProblem || hasPinnedContent || hasDeniedApproval || hasWaitingCall),
   );
   let callOverrides = $state(new Map<string, boolean>());
 
@@ -512,7 +518,10 @@
       </span>
     {:else if status === 'succeeded' || status === 'approved' || status === 'answered'}
       <Check aria-hidden="true" />
-    {:else if status === 'failed' || status === 'denied' || status === 'expired'}
+    {:else if status === 'denied'}
+      <!-- A person stopped an approval before the call ran. This is deliberately not the failure X. -->
+      <Ban aria-hidden="true" />
+    {:else if status === 'failed' || status === 'expired'}
       <X aria-hidden="true" />
     {:else if status === 'waiting' || status === 'waiting-input'}
       <CircleAlert aria-hidden="true" />
@@ -682,8 +691,8 @@
         {@const step = entry.step}
         {#if step.kind === 'single'}
           {@const row = step.row}
-          <!-- A failure opens in its row unless the host opens it in a panel; a denial says it on
-               the receipt (the card's note and result), so its row stays a line. -->
+          <!-- A failure opens in its row unless the host opens it in a panel; a denial's receipt
+               remains inline, while its compact durable outcome stays on the rail. -->
           {@const startsOpen =
             row.status === 'failed' || (row.status === 'denied' && !row.hostSaid)}
           {@const open = isStepOpen(row.key, startsOpen)}
@@ -695,12 +704,27 @@
             {#if row.deniedApproval}
               <div class="chat-tool-call-row chat-tool-call-row-summary">
                 {@render statusIcon(row.status, false)}
-                <code class="chat-tool-call-name">{row.pair.call.name}</code>
+                {#if row.presentation}
+                  <span class="chat-tool-call-label">{row.prose}</span>
+                  <code
+                    class="chat-tool-call-name"
+                    class:cinder-sr-only={restrained}
+                    aria-hidden={restrained ? 'true' : undefined}>{row.pair.call.name}</code
+                  >
+                {:else}
+                  <code class="chat-tool-call-name">{row.pair.call.name}</code>
+                {/if}
                 <span class="chat-tool-call-status"
                   >{#if restrained}<Badge variant={statusTone(row.status)} size="sm"
-                      >{words.toolStatus(row.status)}</Badge
-                    >{:else}{words.toolStatus(row.status)}{/if}</span
+                      >{row.statusLabel ?? words.toolStatus(row.status)}</Badge
+                    >{:else}{row.statusLabel ?? words.toolStatus(row.status)}{/if}</span
                 >
+                {#if row.resultLine}
+                  <span class="chat-tool-call-result">→ {row.resultLine}</span>
+                {/if}
+                {#if row.duration !== undefined}
+                  <span class="chat-tool-call-duration">{writeDuration(row.duration)}</span>
+                {/if}
               </div>
             {:else}
               <button

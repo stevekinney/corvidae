@@ -1,9 +1,9 @@
 <script lang="ts">
   import { ReviewsProvider } from '@lostgradient/bureau-sdk/reviews/svelte';
   import { useQueryClient } from '@tanstack/svelte-query';
-  import { bureauTransport } from '../../lib/bureau-transport.ts';
-  import { getPrincipalStore, principalQueryScope } from '../../lib/scopes.svelte.ts';
-  import { queryKeys } from '../../lib/query.ts';
+  import { bureauTransport } from '~/src/lib/bureau-transport.ts';
+  import { getPrincipalStore, principalQueryScope } from '~/src/lib/scopes.svelte.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
   import ReviewsPage from './reviews-page.svelte';
 
   let {

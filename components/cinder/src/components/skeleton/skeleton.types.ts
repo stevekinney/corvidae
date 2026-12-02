@@ -23,6 +23,11 @@ export type SkeletonProps = {
   width?: string;
   /** CSS height value applied as an inline style on the skeleton block (e.g. `'1rem'`, `'48px'`). */
   height?: string;
+  /**
+   * Content sized under a single bar. The content is hidden and inert, and measures the bar
+   * within the available width. Explicit `width` and `height` override the measured dimensions.
+   */
+  holds?: Snippet;
   /** CSS border-radius value applied as an inline style, overriding the default pill shape (e.g. `'4px'`, `'50%'`). */
   radius?: string;
   /** Additional class merged onto the root element: `.cinder-skeleton` for a single block, or `.cinder-skeleton-group` when `lines`, `variant`, or `stillLoadingAfter` render a group. */
@@ -184,9 +189,9 @@ export type SkeletonProps = {
    * whole page (real labels and headings with placeholder values and rows). The group still owns
    * the timing: nothing is drawn until `delay` has passed, and the "Still loading" status leads
    * the content, above it, after `stillLoadingAfter`, or takes the place of the block marked
-   * `holdsStatusLine`. The group is marked busy while it shows. Draw each placeholder block with a
-   * `Skeleton` of its own; the content is not hidden from assistive technology, so text in it is
-   * read as written.
+   * `holdsStatusLine`. The group is marked busy while it shows and adds no gap between blocks.
+   * Set spacing in the page layout and draw each placeholder block with a `Skeleton` of its own.
+   * Assistive technology reads the content as written.
    */
   children?: Snippet;
 };

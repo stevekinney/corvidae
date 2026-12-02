@@ -8,7 +8,8 @@
     "Choosing one value from a long list where typing is faster than scrolling.",
     "Letting users narrow options by substring while still requiring a constrained selection.",
     "Use monospace when every option label is an identifier. An option's code adds a separate identifier beside its label.",
-    "Use loadError to show a failed load. Its divider appears before visible options or empty-state text. A footer draws its own divider."
+    "Use loadError to show a failed load. Its divider appears before visible options or empty-state text. A footer draws its own divider.",
+    "Keep options anchored inside modal dialogs and sheets."
   ],
   "avoidWhen": [
     { "reason": "Picking from a short fixed list with no need to filter — use select instead." },

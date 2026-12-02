@@ -9,7 +9,7 @@
    */
   import { Card, Skeleton, Sparkbar } from '@lostgradient/cinder';
 
-  import { countIsWorthShowing } from '../../lib/worth-showing.ts';
+  import { countIsWorthShowing } from '~/src/lib/worth-showing.ts';
   import { HEALTH_METRICS_COPY as copy } from './health-copy.ts';
   import {
     finishTime,
