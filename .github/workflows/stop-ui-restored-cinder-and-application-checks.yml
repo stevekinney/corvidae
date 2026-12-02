@@ -1,7 +1,7 @@
-name: Stop UI exact application and Cinder checks
+name: COR-2841 exact ApprovalCard full checks and main control
 on:
   push:
-    branches: [yes-chef/stop-ui-restored-cinder-and-application-checks]
+    branches: [yes-chef/cor-2841-approval-full-control-b5179cb7]
 permissions:
   contents: read
 env:
@@ -11,7 +11,7 @@ env:
   TURBO_TEAM: ${{ vars.TURBO_TEAM }}
 jobs:
   interborough:
-    name: COR-${{ matrix.candidate.issue }} Interborough (${{ matrix.shard }}/7)
+    name: COR-2841 ${{ matrix.candidate.arm }} Interborough (${{ matrix.shard }}/7)
     runs-on: ubuntu-latest
     timeout-minutes: 45
     container:
@@ -31,12 +31,8 @@ jobs:
       matrix:
         shard: [1, 2, 3, 4, 5, 6, 7]
         candidate:
-          - {issue: 2819, revision: 29e212d6d7d950969feaa00e24105cf8ac6de00b}
-          - {issue: 2816, revision: 6c5d442447e6b8b48a153962c0037de37821b594}
-          - {issue: 2848, revision: 1e06f80a151757676b9c86d0e6d5adecbc9a27ca}
-          - {issue: 2852, revision: 05a553d3146f37fa7f60a3d5edb568dec5cd1962}
-          - {issue: 2820, revision: 785d0eb12bdc99705995cfb26b3206bc734da2de}
-          - {issue: 2853, revision: d57bdfb20c0d7eda6c748dc1e25f788721e1ea41}
+          - {arm: candidate, revision: 0a46a10d4f1977bff0dc7bdead7068a094988cea}
+          - {arm: base, revision: b5179cb724564285d5fa05636f01e85d15a0db06}
     env:
       PLAYWRIGHT_BASE_IMAGE: mcr.microsoft.com/playwright:v1.63.0-jammy
       PLAYWRIGHT_SHARD: ${{ matrix.shard }}/7
@@ -69,19 +65,14 @@ jobs:
 
 
   cinder:
-    name: COR-${{ matrix.candidate.issue }} Cinder suite
+    name: COR-2841 ${{ matrix.candidate.arm }} Cinder suite
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         candidate:
-          - {issue: 2819, revision: 29e212d6d7d950969feaa00e24105cf8ac6de00b}
-          - {issue: 2816, revision: 6c5d442447e6b8b48a153962c0037de37821b594}
-          - {issue: 2848, revision: 1e06f80a151757676b9c86d0e6d5adecbc9a27ca}
-          - {issue: 2852, revision: 05a553d3146f37fa7f60a3d5edb568dec5cd1962}
-          - {issue: 2820, revision: 785d0eb12bdc99705995cfb26b3206bc734da2de}
-          - {issue: 2853, revision: d57bdfb20c0d7eda6c748dc1e25f788721e1ea41}
+          - {arm: candidate, revision: 0a46a10d4f1977bff0dc7bdead7068a094988cea}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
