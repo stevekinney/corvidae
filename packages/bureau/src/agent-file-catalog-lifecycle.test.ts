@@ -113,10 +113,15 @@ describe('a saved identifier change in progress', () => {
     // reserving it but before it persisted its next phase. `prepared` is
     // already authoritative for discovery, so no scan may publish two IDs.
     await intents.reserve({ from: 'old-id', to: 'new-id', sourceHash: old.hash });
-    await fixture.catalog.create('new-id', {
-      model: KNOWN_MODEL,
-      instructions: 'Original identity.\n',
-    });
+    expect(
+      await rejectionOf(
+        fixture.catalog.create('new-id', {
+          model: KNOWN_MODEL,
+          instructions: 'Original identity.\n',
+        }),
+      ),
+    ).toMatchObject({ code: 'agent-file-renaming' });
+    await fixture.catalog.publishRenameTarget('old-id', 'new-id', { expectedHash: old.hash });
 
     expect(fixture.catalog.list().map((agent) => agent.id)).toContain('old-id');
     expect(fixture.catalog.list().map((agent) => agent.id)).not.toContain('new-id');
