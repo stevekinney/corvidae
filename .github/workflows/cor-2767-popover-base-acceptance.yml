@@ -1,7 +1,7 @@
-name: COR-2767 exact current geometry acceptance
+name: COR-2767 exact review feedback acceptance
 on:
   push:
-    branches: [yes-chef/cor-2767-popover-base-acceptance-7e963db2]
+    branches: [yes-chef/cor-2767-review-feedback-acceptance-dcd39f74b1]
 permissions:
   contents: read
   actions: read
@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: [{"ticket": 2767, "commit": "ad1a7dc8171be132ca96f9c0d6c51d974c1536c7", "tree": "1e0fe612e598a5accfe65a9f87d1022d000afc93", "command": "bun scripts/chef/focused-checks.ts"}]
+        include: [{"ticket": 2767, "commit": "f574f43dead2fbb53e822aaf1f38e6b73986044a", "tree": "845b6dda1e3292df187a16b2a9e41192ba30ed2a", "command": "bun scripts/chef/focused-checks.ts"}]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -90,7 +90,7 @@ jobs:
       matrix:
         include:
           - arm: candidate
-            revision: ad1a7dc8171be132ca96f9c0d6c51d974c1536c7
+            revision: f574f43dead2fbb53e822aaf1f38e6b73986044a
     runs-on: ubuntu-24.04-arm
     container: mcr.microsoft.com/playwright:v1.63.0-jammy
     timeout-minutes: 20
@@ -138,7 +138,7 @@ jobs:
       fail-fast: false
       matrix:
         candidate:
-          - {arm: candidate, revision: ad1a7dc8171be132ca96f9c0d6c51d974c1536c7}
+          - {arm: candidate, revision: f574f43dead2fbb53e822aaf1f38e6b73986044a}
     env:
       PLAYWRIGHT_BASE_IMAGE: mcr.microsoft.com/playwright:v1.63.0-jammy
       WEFT_TEST_POSTGRES_URL: postgresql://corvidae:corvidae@postgres:5432/corvidae
