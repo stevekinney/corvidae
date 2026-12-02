@@ -1,7 +1,7 @@
 {
   "issue": "COR-2992_COR-3001_COR-3000",
   "branch": "chef/cinder-dropzone-select-statistics",
-  "checkedAt": "4d759e8b0d8d74e8172946f47067189c52f8f03c",
+  "checkedAt": "0feaeee83a792cf000334c881b323c7e3d6e2d16",
   "briefVersion": "3c20d10d7cd7",
   "status": "READY",
   "criteria": [
