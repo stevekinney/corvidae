@@ -608,6 +608,90 @@ export function collectGeometryFacts(): GeometryFacts {
     return found;
   }
 
+  const sharesBand = (first: Bounds, second: Bounds): boolean =>
+    first.top < second.bottom && second.top < first.bottom;
+  const isFlex = (style: CSSStyleDeclaration): boolean => style.display.endsWith('flex');
+  const isGrid = (style: CSSStyleDeclaration): boolean => style.display.endsWith('grid');
+
+  function* layoutRows<Member extends { bounds: Bounds }>(
+    members: readonly Member[],
+  ): Generator<readonly Member[]> {
+    // A tall item can cross two rows. Each row has a common vertical span.
+    let row: Member[] = [];
+    for (const member of members.toSorted((a, b) => a.bounds.top - b.bounds.top)) {
+      const overlapping = row.filter((other) => sharesBand(other.bounds, member.bounds));
+      if (overlapping.length < row.length && row.length > 1) yield row;
+      row = [...overlapping, member];
+    }
+    if (row.length > 1) yield row;
+  }
+
+  function singleTextLine(element: Element): Bounds | null {
+    let line: Bounds | null = null;
+    let top = -Infinity;
+    let bottom = Infinity;
+    for (const node of textNodes(element, true)) {
+      const fragments = rectsOf(node);
+      for (const fragment of fragments) {
+        // Fragments of one text node differ in vertical position when it wraps.
+        if (fragment.top !== fragments[0]?.top) return null;
+        top = Math.max(top, fragment.top);
+        bottom = Math.min(bottom, fragment.bottom);
+        if (top >= bottom) return null;
+        line = union(line, fragment);
+      }
+    }
+    return line;
+  }
+
+  function* layoutChildren(container: Element): Generator<Element> {
+    for (const child of container.children) {
+      const { display, position } = getComputedStyle(child);
+      if (display === 'contents') {
+        yield* layoutChildren(child);
+      } else if (position !== 'absolute' && position !== 'fixed') {
+        yield child;
+      }
+    }
+  }
+
+  function rowTextPairs(): NonNullable<GeometryFacts['rowTextPairs']>[number][] {
+    const pairs: NonNullable<GeometryFacts['rowTextPairs']>[number][] = [];
+    for (const container of [document.body, ...document.body.querySelectorAll('*')]) {
+      if (container.children.length === 0) continue;
+      const style = getComputedStyle(container);
+      if (!isFlex(style) && !isGrid(style)) continue;
+      const children = [...layoutChildren(container)];
+      if (children.length < 2) continue;
+      const members = children.flatMap((element, index) => {
+        const bounds = element.getBoundingClientRect();
+        if (!isShown(element, bounds)) return [];
+        const line = singleTextLine(element);
+        return line === null ? [] : [{ index, name: nameOf(element), bounds, line }];
+      });
+      const measured = new Set<string>();
+      for (const row of layoutRows(members)) {
+        const ordered = row.toSorted((a, b) => a.index - b.index);
+        for (const [index, first] of ordered.entries()) {
+          for (const second of ordered.slice(index + 1)) {
+            const key = `${first.index},${second.index}`;
+            if (measured.has(key)) continue;
+            measured.add(key);
+            pairs.push({
+              first: first.name,
+              second: second.name,
+              centreDifference: Math.abs(
+                (first.line.top + first.line.bottom - second.line.top - second.line.bottom) / 2,
+              ),
+              bottomDifference: Math.abs(first.line.bottom - second.line.bottom),
+            });
+          }
+        }
+      }
+    }
+    return pairs;
+  }
+
   function controlAlignment(): Pick<GeometryFacts, 'controlRows' | 'centredActions'> {
     const rowControls =
       '.cinder-button, .cinder-select, .cinder-input, .cinder-combobox, .cinder-multi-select, .cinder-search-field, .cinder-segmented-control, input, select, button';
@@ -617,10 +701,6 @@ export function collectGeometryFacts(): GeometryFacts {
     const controlRows: NonNullable<GeometryFacts['controlRows']>[number][] = [];
     const centredActions: NonNullable<GeometryFacts['centredActions']>[number][] = [];
     const centre = (bounds: Bounds): number => (bounds.left + bounds.right) / 2;
-    const sharesBand = (first: Bounds, second: Bounds): boolean =>
-      first.top < second.bottom && second.top < first.bottom;
-    const isFlex = (style: CSSStyleDeclaration): boolean => style.display.endsWith('flex');
-    const isGrid = (style: CSSStyleDeclaration): boolean => style.display.endsWith('grid');
 
     type RowControl = {
       readonly index: number;
@@ -745,7 +825,7 @@ export function collectGeometryFacts(): GeometryFacts {
     function recordRow(row: readonly RowControl[]): void {
       let shortest = row[0];
       let tallest = row[0];
-      if (shortest === undefined || tallest === undefined || row.length < 2) return;
+      if (shortest === undefined || tallest === undefined) return;
       const key = row.map(({ index }) => index).join(',');
       if (measured.has(key)) return;
       measured.add(key);
@@ -759,14 +839,7 @@ export function collectGeometryFacts(): GeometryFacts {
       });
     }
     for (const controlsInContainer of containers.values()) {
-      // Measure each set of controls sharing a vertical span. A tall control can cross two rows.
-      let row: RowControl[] = [];
-      for (const control of controlsInContainer.toSorted((a, b) => a.bounds.top - b.bounds.top)) {
-        const overlapping = row.filter((other) => sharesBand(other.bounds, control.bounds));
-        if (overlapping.length < row.length) recordRow(row);
-        row = [...overlapping, control];
-      }
-      recordRow(row);
+      for (const row of layoutRows(controlsInContainer)) recordRow(row);
     }
     return { controlRows, centredActions };
   }
@@ -1617,6 +1690,7 @@ export function collectGeometryFacts(): GeometryFacts {
     spaceScale: spaceScale(),
     controls: controls(),
     ...controlAlignment(),
+    rowTextPairs: rowTextPairs(),
     textStyles: textStyles(),
     borders: borders(),
     edges: edges(),

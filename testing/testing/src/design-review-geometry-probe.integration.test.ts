@@ -29,6 +29,83 @@ const tableStyles = `
 `;
 
 describe('design-review geometry probe', () => {
+  it('compares single text lines in flex and grid rows under touch emulation', async () => {
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage({
+        viewport: { width: 390, height: 640 },
+        hasTouch: true,
+        isMobile: true,
+      });
+      const button = '<button class="cinder-button"><span>Apply</span> filters</button>';
+      const badge = '<span class="cinder-badge">Open</span>';
+      const caption = '<span class="caption">Execution status</span>';
+      const offLinePairs = [
+        'button.cinder-button and span.caption',
+        'button.cinder-button and span.cinder-badge',
+      ];
+      const cases = [
+        { layout: 'bottom', content: button + badge + caption, subjects: offLinePairs },
+        { layout: 'grid', content: button + badge + caption, subjects: offLinePairs },
+        { layout: 'centre', content: button + badge + caption, subjects: [] },
+        { layout: 'baseline', content: button + badge + caption, subjects: [] },
+        {
+          layout: 'bottom',
+          content: `${button}<div class="caption"><div>Status</div><div>Current execution</div></div>`,
+          subjects: [],
+        },
+        {
+          layout: 'bottom',
+          content: `<button class="cinder-button" data-cinder-icon-only aria-label="Filter">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 1h14L8 9z"/></svg>
+          </button>${caption}`,
+          subjects: [],
+        },
+      ];
+      for (const { layout, content, subjects } of cases) {
+        await page.setContent(`
+          <meta name="viewport" content="width=device-width, initial-scale=1">
+          <style>
+            :root {
+              --cinder-space-1: 0.25rem;
+              --cinder-space-2: 0.5rem;
+              --cinder-space-3: 0.75rem;
+              --cinder-space-4: 1rem;
+              --cinder-space-10: 2.5rem;
+            }
+            body { font: 1rem/1.25 Arial, sans-serif; }
+            .row { display: flex; gap: var(--cinder-space-2); align-items: end; }
+            .grid { display: grid; grid-auto-flow: column; justify-content: start; }
+            .centre { align-items: center; }
+            .baseline { align-items: baseline; }
+            .cinder-button {
+              height: calc(var(--cinder-space-10) + var(--cinder-space-1));
+              padding-inline: var(--cinder-space-3);
+              font: inherit;
+            }
+            .cinder-badge {
+              padding-inline: var(--cinder-space-2);
+              border-radius: var(--cinder-space-3);
+              background: #ddd;
+              font-size: var(--cinder-space-3);
+            }
+            .caption { font-size: calc(var(--cinder-space-3) + var(--cinder-space-4) / 16); }
+            svg { width: var(--cinder-space-4); height: var(--cinder-space-4); }
+          </style>
+          <div class="row ${layout}">${content}</div>
+        `);
+        const facts = await page.evaluate(collectGeometryFacts);
+        expect(facts.pointerCoarse).toBe(true);
+        const found = auditCapture(facts, { ...capture, width: 390 }).filter(
+          ({ rule }) => rule === 'row-text-off-line',
+        );
+        expect(found.map(({ subject }) => subject).toSorted()).toEqual(subjects);
+      }
+    } finally {
+      await browser.close();
+    }
+  });
+
   it('measures labelled field faces rather than their shells', async () => {
     const browser = await chromium.launch();
     try {
