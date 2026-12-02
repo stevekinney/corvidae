@@ -431,9 +431,9 @@ scenarios.scenario(
       'retry after 2027-01-15T08:00:00.000Z',
     );
     const unreadable = unlisted(onRefRead(failedCommand('gh: Server Error (HTTP 500)')));
-    expect((await unreadable.reconcile()).state).toBe('unresolved');
     const moved = unlisted(onRefRead(encode({ object: { sha: '9'.repeat(40) } })));
-    expect((await moved.reconcile()).state).toBe('unresolved');
+    for (const attempt of [unreadable, moved])
+      expect(await attempt.reconcile()).toMatchObject({ state: 'unresolved' });
     for (const attempt of [limit, unreadable, moved]) {
       expect(sends(attempt.commands)).toBe(0);
       attempt.lift();
@@ -447,9 +447,9 @@ scenarios.scenario(
 scenarios.scenario('a failure of the send itself is never sent again (COR-3004)', async () => {
   for (const response of [failedCommand('could not create workflow dispatch event'), limited]) {
     const attempt = unlisted(onSend(response));
-    expect((await attempt.reconcile()).state).toBe('unresolved');
+    expect(await attempt.reconcile()).toMatchObject({ state: 'unresolved' });
     attempt.lift();
-    expect((await attempt.reconcile()).state).toBe('unresolved');
+    expect(await attempt.reconcile()).toMatchObject({ state: 'unresolved' });
     expect(sends(attempt.commands)).toBe(1);
   }
 });

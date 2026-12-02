@@ -110,7 +110,8 @@ scenarios.scenario('an unproven dispatch failure is not dispatched again (COR-30
   expect(await throwingRejectionOf(reconcileCiEvidenceRequest(evidence, input, source))).toThrow(
     limit,
   );
-  expect((await reconcileCiEvidenceRequest(evidence, input, source)).state).toBe('unresolved');
+  const again = await reconcileCiEvidenceRequest(evidence, input, source);
+  expect(again.state).toBe('unresolved');
   expect(attempts).toBe(1);
 });
 
