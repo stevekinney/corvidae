@@ -10,6 +10,8 @@ import { expect, test } from '@playwright/test';
 
 const localizedAction = 'Dieses Element dauerhaft und unwiderruflich löschen';
 
+test.use({ viewport: { width: 320, height: 640 }, hasTouch: true, isMobile: true });
+
 test('at 320px a localized confirmation is complete without widening Cancel or the sheet', async (
   { page },
   testInfo,
@@ -22,6 +24,7 @@ test('at 320px a localized confirmation is complete without widening Cancel or t
   const cancel = dialog.getByRole('button', { name: 'Cancel', exact: true });
   const confirm = dialog.getByRole('button', { name: localizedAction, exact: true });
   await expect(dialog).toBeVisible();
+  await expect(dialog).toHaveAttribute('data-cinder-sheet', 'docked');
   await expect(confirm).toHaveText(localizedAction);
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
 
@@ -35,11 +38,14 @@ test('at 320px a localized confirmation is complete without widening Cancel or t
     const text = document.createRange();
     text.selectNodeContents(confirm);
     const fragments = [...text.getClientRects()].filter((rect) => rect.width > 0 && rect.height > 0);
-    const box = (target: Element) => {
-      const { left, right, width } = target.getBoundingClientRect();
-      return { left, right, width };
+    const box = (target: HTMLElement) => {
+      const { left, right, top, bottom, width, height } = target.getBoundingClientRect();
+      const hit = getComputedStyle(target, '::before');
+      const hitHeight = height - Number.parseFloat(hit.top) - Number.parseFloat(hit.bottom);
+      return { left, right, top, bottom, width, height, hitHeight };
     };
     return {
+      coarsePointer: matchMedia('(any-pointer: coarse)').matches,
       documentWidth: {
         client: document.documentElement.clientWidth,
         scroll: document.documentElement.scrollWidth,
@@ -64,12 +70,17 @@ test('at 320px a localized confirmation is complete without widening Cancel or t
   });
 
   expect(read.documentWidth.scroll).toBeLessThanOrEqual(read.documentWidth.client);
+  expect(read.coarsePointer).toBe(true);
   expect(read.dialog.left).toBeGreaterThanOrEqual(-1);
   expect(read.dialog.right).toBeLessThanOrEqual(read.documentWidth.client + 1);
   expect(read.confirm.left).toBeGreaterThanOrEqual(read.dialog.left - 1);
   expect(read.confirm.right).toBeLessThanOrEqual(read.dialog.right + 1);
   expect(read.confirm.scrollWidth).toBeLessThanOrEqual(read.confirm.clientWidth);
   expect(read.confirm.textFragments).toBeGreaterThanOrEqual(2);
+  expect(read.cancel.bottom).toBeGreaterThan(read.confirm.top);
+  expect(read.confirm.bottom).toBeGreaterThan(read.cancel.top);
   expect(read.cancel.width).toBeLessThan(read.dialog.width / 2);
   expect(read.cancel.width).toBeLessThan(read.confirm.width);
+  expect(read.cancel.hitHeight).toBeGreaterThanOrEqual(43.5);
+  expect(read.confirm.hitHeight).toBeGreaterThanOrEqual(43.5);
 });
