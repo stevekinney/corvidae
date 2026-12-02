@@ -219,8 +219,20 @@ test.describe('Settings › Plugins', () => {
     );
     for (const width of [1280, 375] as const) {
       await resizeAndSettle(page, { width, height: 900 });
-      await expect(revertButton).toBeVisible();
-      await expect(restartButton).toBeVisible();
+      if (width === 375) {
+        // The compact notice starts collapsed on a phone; keyboard activation opens its actions.
+        await expect(revertButton).toBeHidden();
+        await expect(restartButton).toBeHidden();
+        await summary.locator('summary').press('Enter');
+        await expect(revertButton).toBeVisible();
+        await expect(restartButton).toBeVisible();
+        await summary.locator('summary').press('Enter');
+        await expect(revertButton).toBeHidden();
+        await expect(restartButton).toBeHidden();
+      } else {
+        await expect(revertButton).toBeVisible();
+        await expect(restartButton).toBeVisible();
+      }
       await expect(revertButton, `Revert stays secondary at ${width}px`).toContainClass(
         'button-variant-secondary',
       );

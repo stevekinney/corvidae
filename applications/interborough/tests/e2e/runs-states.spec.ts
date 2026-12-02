@@ -998,7 +998,6 @@ test('/runs: a server that stops answering over the list keeps it at full contra
   await expect.poll(visibleRunIds).toEqual(savedRunIds);
   await expect(rows.first()).toHaveCSS('opacity', '1');
   await expectSegmentCounts(main);
-  await captureForDesignReview(page, { route: '/runs', state: 'stale', source: SOURCE });
   // The filter can still open while the saved list stays on the same page.
   const originFilter = filterBar(page).getByRole('button', { name: 'Started by', exact: true });
   const originChoices = page.getByRole('dialog', { name: 'Started by' });
