@@ -508,7 +508,7 @@ test.describe('/hooks: the hooks list states', () => {
   }
 
   test(
-    'a very long webhook address is redacted on line two, reveals its tooltip, and stays whole in the editor',
+    '/hooks and /hooks/:hook show a redacted long webhook address, its tooltip, and the full value in the editor',
     async ({ page }) => {
       const token = 't'.repeat(300);
       const url = `https://events.example.com/v2/enqueue?token=${token}`;
