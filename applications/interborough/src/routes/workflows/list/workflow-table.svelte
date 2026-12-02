@@ -200,7 +200,10 @@
         <Table.Cell>
           {#if row.revision !== undefined}
             <span class="weft-workflows-table__revision-cell">
-              <Tooltip text={`Revision (exact executable artifact): ${row.revision}`}>
+              <Tooltip
+                class="weft-workflows-table__revision-tooltip"
+                text={`Revision (exact executable artifact): ${row.revision}`}
+              >
                 <code class="weft-workflows-table__revision">{truncateRevision(row.revision)}</code>
               </Tooltip>
               {#if revisionComparison}
