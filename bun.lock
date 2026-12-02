@@ -7,7 +7,11 @@
       "devDependencies": {
         "@arethetypeswrong/cli": "catalog:",
         "@lostgradient/environmentalist": "catalog:",
+        "@lostgradient/storage-cloudflare": "workspace:*",
+        "@lostgradient/testing": "workspace:*",
         "@lostgradient/typescript": "workspace:*",
+        "@lostgradient/weft": "workspace:*",
+        "@lostgradient/workerd-testing": "workspace:*",
         "@playwright/test": "catalog:",
         "@shikijs/langs": "catalog:",
         "@shikijs/themes": "catalog:",
@@ -1197,7 +1201,6 @@
       },
       "devDependencies": {
         "@a2a-js/sdk": "catalog:",
-        "@lostgradient/storage-cloudflare": "workspace:*",
         "@lostgradient/testing": "workspace:*",
         "@lostgradient/typescript": "workspace:*",
         "@lostgradient/workerd-testing": "workspace:*",
@@ -1434,6 +1437,16 @@
         "typescript": "catalog:",
       },
     },
+    "scripts/groom": {
+      "name": "@lostgradient/groom",
+      "dependencies": {
+        "@lostgradient/operative": "workspace:*",
+        "@lostgradient/operative-typesafe": "workspace:*",
+      },
+      "devDependencies": {
+        "@lostgradient/typescript": "workspace:*",
+      },
+    },
     "testing/browser-fixtures": {
       "name": "@lostgradient/browser-fixtures",
       "devDependencies": {
@@ -1445,16 +1458,6 @@
         "@lostgradient/typescript": "workspace:*",
         "@xterm/xterm": "catalog:",
         "conversationalist": "workspace:*",
-      },
-    },
-    "scripts/groom": {
-      "name": "@lostgradient/groom",
-      "dependencies": {
-        "@lostgradient/operative": "workspace:*",
-        "@lostgradient/operative-typesafe": "workspace:*",
-      },
-      "devDependencies": {
-        "@lostgradient/typescript": "workspace:*",
       },
     },
     "testing/evaluation": {

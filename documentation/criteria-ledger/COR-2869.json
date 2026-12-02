@@ -8,7 +8,7 @@
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "packages/weft/src/durable-object.workerd-suite.ts and durable-object.workerd-fixture.ts, run through durable-object.workerd.integration.test.ts"
+      "evidence": "scripts/weft-durable-object.workerd-suite.ts and weft-durable-object.workerd-fixture.ts, run through scripts/weft-durable-object.workerd.integration.test.ts"
     },
     {
       "id": "AC2",

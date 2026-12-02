@@ -10,6 +10,8 @@
         "scripts/**/*.slow.test.ts",
         "scripts/**/*.bench.ts",
         "scripts/**/*.playwright.ts",
+        "scripts/weft-durable-object.workerd-suite.ts",
+        "scripts/weft-durable-object.workerd-fixture.ts",
         "scripts/affected-tests.ts",
         "scripts/chef/evaluate-outcomes.ts",
         "scripts/chef/process-deadline.ts",
@@ -169,15 +171,11 @@
         "src/core/realm/__fixtures__/node-runtime-activity-handler.fixture.ts",
         "src/core/realm/__fixtures__/node-runtime-activity-worker.fixture.ts",
         "src/core/realm/__fixtures__/node-runtime-activity-child.fixture.ts",
-        "src/__fixtures__/node-worker-factory-gated.fixture.ts",
-        "src/**/*.workerd-suite.ts",
-        "src/**/*.workerd-fixture.ts"
+        "src/__fixtures__/node-worker-factory-gated.fixture.ts"
       ],
       "project": [
         "src/**/*.ts!",
         "scripts/**/*.ts",
-        "!src/**/*.workerd-suite.ts!",
-        "!src/**/*.workerd-fixture.ts!",
         "!src/**/*.test.ts!",
         "!src/**/*.test-support.ts!",
         "!src/**/*.spec.ts!",
