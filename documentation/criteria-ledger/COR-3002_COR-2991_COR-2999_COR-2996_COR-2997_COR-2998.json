@@ -1,79 +1,79 @@
 {
   "issue": "COR-3002_COR-2991_COR-2999_COR-2996_COR-2997_COR-2998",
   "branch": "chef/cinder-grid-list-item",
-  "checkedAt": "7fa130cd98d02231dbd1db012e755844d281a739",
+  "checkedAt": "0f6b7b13c8b8a40651fbdc3c4451ce4a9327f788",
   "briefVersion": "f10f4858234e",
   "status": "READY",
   "criteria": [
     {
       "id": "COR-3002 AC1",
       "status": "met-on-branch",
-      "evidence": "checkbox.test.ts labelVisible false test passes; the label-hidden fixture now renders (Checkbox registered in the fixture host, scripts/browser-fixtures/src/main.ts); scoped Playwright checkbox light-desktop-label-hidden passes."
+      "evidence": "checkbox.test.ts labelVisible false test passes in focused-checks. The label-hidden fixture's Checkbox is registered in testing/browser-fixtures/src/main.ts (moved from scripts/browser-fixtures by main), and assertDirectFixturesRegistered now fails manifest preparation and the capture build when a direct fixture slug is missing from that map."
     },
     {
       "id": "COR-3002 AC2",
       "status": "met-on-branch",
-      "evidence": "checkbox.test.ts 'labelVisible changes nothing inside a FormField that supplies its own label'; unchanged by round 1."
+      "evidence": "checkbox.test.ts 'labelVisible changes nothing inside a FormField that supplies its own label'; passes in focused-checks."
     },
     {
       "id": "COR-3002 AC3",
       "status": "met-on-branch",
-      "evidence": "README documents labelVisible and check:prop-conventions passed in focused-checks (exit 0); unchanged by round 1."
+      "evidence": "README documents labelVisible; cinder lint:checks (prop-conventions, a2ui catalog copy regenerated in the merge) passes in focused-checks."
     },
     {
       "id": "COR-2991 AC1",
       "status": "met-on-branch",
-      "evidence": "grid-list-item.test.ts 'toggling the checkbox writes the bound selected state and calls onSelectedChange'."
+      "evidence": "grid-list-item.test.ts 'toggling the checkbox writes the bound selected state and calls onSelectedChange'; passes."
     },
     {
       "id": "COR-2991 AC2",
       "status": "met-on-branch",
-      "evidence": "Superseded by the round-1 design review: the box is named 'Select <title>', not the title alone, so it differs from the stretched link's name. Tests 'the checkbox is named \"Select\" and the title, and the link keeps the title alone' and 'selectLabel replaces the word Select' compute both names with getByRole (grid-list-item.test.ts:387, :400); grid-list-item.svelte:85-89."
+      "evidence": "Superseded by round 1: the box is named 'Select <title>'; tests in grid-list-item.test.ts compute both names with getByRole; pass."
     },
     {
       "id": "COR-2991 AC3",
       "status": "met-on-branch",
-      "evidence": "'a selected item sets data-cinder-selected on its <li>'; outline from --cinder-accent-solid in grid-list.css; raw-color and design-token-literal checks pass in focused-checks."
+      "evidence": "'a selected item sets data-cinder-selected on its <li>'; outline from a Cinder token in grid-list.css; raw-color and design-token-literal checks pass."
     },
     {
       "id": "COR-2991 AC4",
       "status": "met-on-branch",
-      "evidence": "'GridList sets data-cinder-selecting while any item is selected'. Query superseded by round 1: grid-list.css:243 and the README use (any-pointer: coarse), the query Checkbox's 44px hit area uses; no test, a stylesheet-string test would not earn its place. Placement (grid-list.css:182-232) is asserted in grid-list-selection.playwright.ts (not run here): box and hit area clear of the title text at fine and coarse pointers, box on one centre line with the title's first line, box inside the image rect for inset and bleed cards."
+      "evidence": "'GridList sets data-cinder-selecting while any item is selected'. Round 2: the title-only rule now pads the subtitle and meta with the title (grid-list.css), the selectable fixture's title-only card carries a subtitle, and grid-list-selection.playwright.ts (testing/browser-fixtures/tests) asserts the subtitle's left edge equals the title's at a fine and a coarse pointer; not run here (browser suite). The selection box position and the bleed radii were rewritten to pass main's RTL guard (check-rtl-safe-css) without moving them."
     },
     {
       "id": "COR-2991 AC5",
       "status": "met-on-branch",
-      "evidence": "'on a linked item the checkbox wrapper escapes the stretched link and toggles without navigating'. Round 1 also moves the linked card's focus ring onto the link's ::after overlay (grid-list.css:124-146), asserted in grid-list-selection.playwright.ts (not run here)."
+      "evidence": "'on a linked item the checkbox wrapper escapes the stretched link and toggles without navigating'; passes."
     },
     {
       "id": "COR-2991 AC6",
       "status": "met-on-branch",
-      "evidence": "README and grid-list.examples.json document selectable, selected, onSelectedChange and the new selectLabel; the generated props table was regenerated with generate-component-artifacts --fix and the --check passes in focused-checks."
+      "evidence": "README and grid-list.examples.json document selectable, selected, onSelectedChange and selectLabel; generate-component-artifacts --check passes."
     },
     {
       "id": "COR-2999 AC1",
       "status": "met-on-branch",
-      "evidence": "README section 'Interactive content on a linked item' names data-cinder-stretched-link-escape as stable public API with an example; unchanged by round 1; readme-usage and prose-reference checks pass in focused-checks."
+      "evidence": "README section 'Interactive content on a linked item' names data-cinder-stretched-link-escape as stable public API with an example; readme-usage and prose-reference checks pass."
     },
     {
       "id": "COR-2999 AC2",
       "status": "met-on-branch",
-      "evidence": "README cites the test 'escape attribute renders inside a non-actions wrapper' in grid-list-item.test.ts; unchanged by round 1."
+      "evidence": "README cites the test 'escape attribute renders inside a non-actions wrapper' in grid-list-item.test.ts."
     },
     {
       "id": "COR-2996 AC1",
       "status": "met-on-branch",
-      "evidence": "'highlighted sets data-cinder-highlighted on the <li>'. Round 1 adds the highlighted fixture (grid-list-fixtures.ts) for capture."
+      "evidence": "'highlighted sets data-cinder-highlighted on the <li>'; passes."
     },
     {
       "id": "COR-2996 AC2",
       "status": "met-on-branch",
-      "evidence": "Highlighted border draws from --cinder-accent-border in grid-list.css; raw-color and design-token-literal checks pass."
+      "evidence": "Highlighted border draws from --cinder-accent-border; raw-color and design-token-literal checks pass."
     },
     {
       "id": "COR-2996 AC3",
       "status": "met-on-branch",
-      "evidence": "Selected rule follows the highlighted rule in grid-list.css; README says the selected outline wins; test 'a highlighted item can also be selected, and keeps both attributes'."
+      "evidence": "Selected rule follows the highlighted rule; README says the selected outline wins; test 'a highlighted item can also be selected, and keeps both attributes'."
     },
     {
       "id": "COR-2996 AC4",
@@ -83,12 +83,12 @@
     {
       "id": "COR-2997 AC1",
       "status": "met-on-branch",
-      "evidence": "'mediaBleed sets data-cinder-media-bleed on the <li> and keeps the image inside it'."
+      "evidence": "'mediaBleed sets data-cinder-media-bleed on the <li> and keeps the image inside it'; passes."
     },
     {
       "id": "COR-2997 AC2",
       "status": "met-on-branch",
-      "evidence": "grid-list-media-bleed.playwright.ts asserts the image edges equal the item's; its media-bleed fixture host (grid-list.fixture.svelte) keeps its test ids; the spec was not run here (browser suite)."
+      "evidence": "testing/browser-fixtures/tests/grid-list-media-bleed.playwright.ts asserts the image edges equal the item's; not run here (browser suite). The top radii are now border-top-left/right-radius (equal values) for main's RTL guard."
     },
     {
       "id": "COR-2997 AC3",
@@ -98,27 +98,27 @@
     {
       "id": "COR-2997 AC4",
       "status": "met-on-branch",
-      "evidence": "README and grid-list.examples.json document mediaBleed; the README no longer claims the focus ring is part of the bleed."
+      "evidence": "README and grid-list.examples.json document mediaBleed."
     },
     {
       "id": "COR-2998 AC1",
       "status": "met-on-branch",
-      "evidence": "Superseded by round 1: subtitleLines is typed 1 | 2 like GroupedListItem (grid-list-item.types.ts:4,57), the runtime guard is gone, the invalid-number tests are replaced by a @ts-expect-error on 3 (grid-list-item.test.ts:317). Test 'subtitleLines sets the attribute and the custom property on the subtitle wrapper' asserts both."
+      "evidence": "subtitleLines typed 1 | 2; test 'subtitleLines sets the attribute and the custom property on the subtitle wrapper' passes."
     },
     {
       "id": "COR-2998 AC2",
       "status": "met-on-branch",
-      "evidence": "grid-list.css clamps with line-clamp and -webkit-line-clamp from the custom property under the attribute; unchanged."
+      "evidence": "grid-list.css clamps with line-clamp and -webkit-line-clamp from the custom property under the attribute."
     },
     {
       "id": "COR-2998 AC3",
       "status": "met-on-branch",
-      "evidence": "'with subtitleLines unset neither the attribute nor the property renders'."
+      "evidence": "'with subtitleLines unset neither the attribute nor the property renders'; passes."
     },
     {
       "id": "COR-2998 AC4",
       "status": "met-on-branch",
-      "evidence": "README and examples document subtitleLines and, new in round 1, subtitleTooltip (the 'no tooltip' decision is superseded): test 'subtitleTooltip draws one native tooltip on the <li>, over a linked card too' (grid-list-item.test.ts:328); README no longer says the clamp keeps one height, it caps how tall a card can grow."
+      "evidence": "README and examples document subtitleLines and subtitleTooltip; test 'subtitleTooltip draws one native tooltip on the <li>, over a linked card too' passes."
     }
   ]
 }
