@@ -41,6 +41,10 @@ gh run download <run id> -n design-review-capture-<run id> -D tmp/design-review/
 
 The inputs are `grep` (empty by default: no `--grep`), `scheme` and `data` (both `both` by default). The artifact is named `design-review-capture-<run id>`, and holds the screenshots, one `manifest.jsonl`, one `summary.json` and the geometry report, which covers every shard. The merge job's conclusion is the run's verdict: it fails when a planned shard is missing, nothing was captured, two captures share a file, or a screen exists in one scheme and not the other. A specification that fails its own assertion keeps its captures and shows as `clean: false` in `summary.json`, which does not fail the merge. Dispatching by name needs the workflow file on `main`.
 
+### A named capture with declared coverage
+
+For a case that exists only on the candidate, or that the merge base fails, declare what the capture must show: add `-f specification=<name.spec.ts> -f case='<exact title>' -f data=<showcase or stress> -f ref=<sha>` and `-f expectation=<JSON>` naming `version` 1, the same specification, case and data, the `schemes`, the `widths` and each state's `route`, `state` and `tab` when it has one. The run renders an archive of that revision. `summary.json` then holds `coverage`, complete only for a clean run with every declared screen captured once. `bun scripts/chef/design-rounds.ts dispatch --branch <branch> --capture <directory> --head <sha>` accepts it for that revision alone. It does not replace a comparison where one is required.
+
 ## Scoped comparisons
 
 Use the hosted comparison for diff-based implementation review and landing. Pass the exact candidate commit and name one specification for the changed interface paths. Keep the emitted `scope.json` with its own `diff-report.json`.

@@ -35,6 +35,16 @@
 #   gh workflow run design-review-capture.yml --ref <branch> -f specification=schema-form-states.spec.ts \
 #     -f case='<exact test title>' -f scheme=both -f data=showcase
 #
+# A named capture can also declare what it has to show, and then a design round can use it without a
+# comparison, for a case only the candidate has or one the merge base fails (COR-2986):
+#
+#   -f ref=<candidate sha> -f expectation='{"version":1,"specification":"<name>.spec.ts",
+#     "case":"<exact test title>","data":"showcase","schemes":["light","dark"],
+#     "widths":[320,375,1280,1920],"states":[{"route":"/<route>","state":"<state>"}]}'
+#
+# The run renders an archive of that revision and `summary.json` records `coverage`, which
+# `design-rounds.ts dispatch --capture <directory> --head <sha>` reads.
+#
 # For filtered captures, the workflow checks the saved Playwright evidence before clearing an empty
 # run. The upload runs either way and retains the Playwright JSON and its exit code in `summary.json`.
 # On CI Playwright starts its own server rather than reusing one.
@@ -68,6 +78,19 @@ on:
         type: choice
         options: [both, showcase, stress]
         default: both
+      ref:
+        description: Exact candidate commit SHA to capture. Empty captures the dispatched ref.
+        type: string
+        required: false
+        default: ''
+      expectation:
+        description: >-
+          With a specification and case, the declared coverage as JSON: version 1, specification,
+          case, data, schemes, widths and states. The run renders an archive of the exact revision
+          and its summary records whether every declared screen was captured.
+        type: string
+        required: false
+        default: ''
   workflow_call:
     inputs:
       ref:
@@ -164,9 +187,14 @@ jobs:
           CAPTURE_GREP: ${{ inputs.grep }}
           CAPTURE_CASE: ${{ inputs.case }}
           SELECTED_SHARDS: ${{ steps.selection.outputs.shards }}
+          CAPTURE_EXPECTATION: ${{ inputs.expectation }}
         run: |
           if [[ -n "$CAPTURE_CASE" && -z "$CAPTURE_SPECIFICATION" ]]; then
             echo 'A case needs the specification that holds it' >&2
+            exit 1
+          fi
+          if [[ -n "$CAPTURE_EXPECTATION" && ( -z "$CAPTURE_CASE" || -n "$BASE_REF" || -n "$CAPTURE_GREP" ) ]]; then
+            echo 'An expectation needs a standalone capture of one named case' >&2
             exit 1
           fi
           case "$CAPTURE_SCHEME" in
@@ -197,6 +225,29 @@ jobs:
           else
             echo 'shards=[1,2,3,4,5,6]' >> "$GITHUB_OUTPUT"
           fi
+      # An incomplete or mismatched expectation is refused before any capture runner starts, by the
+      # dispatching revision's rules.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: ${{ inputs.expectation != '' }}
+        with:
+          path: tooling
+          sparse-checkout: |
+            applications/interborough/scripts/design-review-source-receipts.ts
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Check the declared expectation
+        if: ${{ inputs.expectation != '' }}
+        shell: bash
+        env:
+          CAPTURE_EXPECTATION: ${{ inputs.expectation }}
+          CAPTURE_SPECIFICATION: ${{ inputs.specification }}
+          CAPTURE_CASE: ${{ inputs.case }}
+          CAPTURE_DATA: ${{ inputs.data }}
+          CAPTURE_SCHEME: ${{ inputs.scheme }}
+        run: |
+          bun "$GITHUB_WORKSPACE/tooling/applications/interborough/scripts/design-review-source-receipts.ts" check \
+            --specification "$CAPTURE_SPECIFICATION" --case "$CAPTURE_CASE" \
+            --data "$CAPTURE_DATA" --scheme "$CAPTURE_SCHEME"
 
   capture:
     name: Capture ${{ matrix.scheme }} ${{ matrix.shard }}
@@ -227,8 +278,8 @@ jobs:
         id: source
         shell: bash
         env:
-          ARCHIVED_SOURCE: ${{ inputs.archived_source }}
-          CAPTURE_REF: ${{ inputs.ref }}
+          ARCHIVED_SOURCE: ${{ inputs.archived_source || inputs.expectation != '' }}
+          CAPTURE_REF: ${{ inputs.ref || github.sha }}
           BASE_REF: ${{ inputs.base_ref }}
         run: |
           if [[ "$ARCHIVED_SOURCE" != 'true' ]]; then
@@ -550,9 +601,9 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
           persist-credentials: false
-      # The archived receipts are joined by the dispatching revision's rules.
+      # The archived receipts and declared coverage are judged by the dispatching revision's rules.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: ${{ inputs.archived_source }}
+        if: ${{ inputs.archived_source || inputs.expectation != '' }}
         with:
           path: tooling
           sparse-checkout: |
@@ -586,7 +637,8 @@ jobs:
         env:
           CAPTURE_SCHEME: ${{ inputs.scheme }}
           CAPTURE_DATA: ${{ inputs.data }}
-          CAPTURE_REF: ${{ inputs.ref }}
+          CAPTURE_REF: ${{ inputs.ref || github.sha }}
+          CAPTURE_EXPECTATION: ${{ inputs.expectation }}
           SHARD_COUNT: '6'
           CAPTURE_SPECIFICATION: ${{ inputs.specification }}
           CAPTURE_CASE: ${{ inputs.case }}
@@ -614,12 +666,21 @@ jobs:
             named=(--shard-indexes "$planned" --specification "$CAPTURE_SPECIFICATION")
             if [[ -n "$CAPTURE_CASE" ]]; then named+=(--case "$CAPTURE_CASE"); fi
           fi
-          bun scripts/design-review-merge.ts --out "$GITHUB_WORKSPACE/design-review-merged" --schemes "$schemes" --shards "$SHARD_COUNT" "${named[@]}" "$GITHUB_WORKSPACE/shards"
-          if [[ "$ARCHIVED_SOURCE" == 'true' ]]; then
+          merge_status=0
+          bun scripts/design-review-merge.ts --out "$GITHUB_WORKSPACE/design-review-merged" --schemes "$schemes" --shards "$SHARD_COUNT" "${named[@]}" "$GITHUB_WORKSPACE/shards" || merge_status=$?
+          # Coverage is written for an unclean merge too, so the summary says what blocks it.
+          if [[ -n "$CAPTURE_EXPECTATION" ]]; then
+            bun "$GITHUB_WORKSPACE/tooling/applications/interborough/scripts/design-review-source-receipts.ts" cover \
+              --specification "$CAPTURE_SPECIFICATION" --case "$CAPTURE_CASE" \
+              --data "$CAPTURE_DATA" --scheme "$CAPTURE_SCHEME" \
+              --out "$GITHUB_WORKSPACE/design-review-merged" --shards "$GITHUB_WORKSPACE/shards" \
+              --sha "$CAPTURE_REF"
+          elif [[ "$ARCHIVED_SOURCE" == 'true' && "$merge_status" -eq 0 ]]; then
             bun "$GITHUB_WORKSPACE/tooling/applications/interborough/scripts/design-review-source-receipts.ts" \
               --out "$GITHUB_WORKSPACE/design-review-merged" --shards "$GITHUB_WORKSPACE/shards" \
               --sha "$CAPTURE_REF" --schemes "$schemes" --data "$CAPTURE_DATA" --case "$CAPTURE_CASE"
           fi
+          exit "$merge_status"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ always() }}
         with:

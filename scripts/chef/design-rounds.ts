@@ -12,7 +12,9 @@
 //
 // Run `dispatch` before each `design-reviewer` dispatch. `--capture` is the capture directory of the
 // round, whose `summary.json` must hold `coverage.complete: true`, which
-// `bun scripts/design-review-capture.ts --expect <expected-captures.json>` writes. `--diff` uses the
+// `bun scripts/design-review-capture.ts --expect <expected-captures.json>` writes, as does a hosted
+// named capture dispatched with an `expectation` (`design-review-capture.yml`); a hosted one also
+// records the revision it rendered, which must be `--head`. `--diff` uses the
 // compare artifact's `review-input.json` and spends a round only if screens changed. The count lives in
 // `design-rounds.json` under the main checkout's `tmp/chef/execution-state`, never in a worktree, so
 // a worker's fresh checkout cannot reset it. A round is the branch head (`--head`): dispatching the
@@ -104,9 +106,20 @@ function roundsOf(file: RoundsFile, branch: string): BranchRounds {
     : { rounds: [] };
 }
 
-/** A capture's coverage verdict from its `summary.json`: complete, or the reason it is not. */
-function coverageProblem(capture: string): string | undefined {
-  let summary: { coverage?: { complete?: unknown; missing?: unknown; expected?: unknown } };
+/**
+ * A capture's coverage verdict from its `summary.json`: complete, or the reason it is not. A hosted
+ * capture's coverage also names the revision it rendered, which must be the head being reviewed.
+ */
+function coverageProblem(capture: string, head: string): string | undefined {
+  let summary: {
+    coverage?: {
+      complete?: unknown;
+      missing?: unknown;
+      expected?: unknown;
+      candidate?: unknown;
+      problems?: unknown;
+    };
+  };
   try {
     summary = JSON.parse(readFileSync(join(capture, 'summary.json'), 'utf8'));
   } catch {
@@ -117,8 +130,16 @@ function coverageProblem(capture: string): string | undefined {
     return `${capture} was captured without --expect, so its coverage is unproven`;
   if (!(typeof coverage.expected === 'number' && coverage.expected > 0))
     return `${capture} expected no captures, so its coverage proves nothing`;
+  const { candidate, problems } = coverage;
+  if (
+    candidate !== undefined &&
+    (typeof candidate !== 'string' || !candidate.toLowerCase().startsWith(head))
+  )
+    return `${capture} captured ${String(candidate)}, not --head ${head}: capture the head being reviewed`;
   if (coverage.complete) return undefined;
   const list = Array.isArray(coverage.missing) ? (coverage.missing as { width?: unknown }[]) : [];
+  if (Array.isArray(problems) && problems.length > 0)
+    return `the capture's evidence does not hold: ${problems.join('; ')}`;
   const hint = wideCaptureHint(list);
   return `the capture is missing ${list.length} declared state(s); each is named in its summary.json under coverage.missing${hint === undefined ? '' : `. ${hint}`}`;
 }
@@ -273,7 +294,7 @@ export async function runRounds(
   let comparison: ReturnType<typeof readReviewImages> | undefined;
   let problem: string | undefined;
   if (diff === undefined) {
-    problem = coverageProblem(capture);
+    problem = coverageProblem(capture, head);
   } else {
     try {
       comparison = readReviewImages(capture, head);
