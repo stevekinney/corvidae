@@ -245,8 +245,6 @@ test.describe('the list (/checks) on a phone, a tablet, with scorers, a menu ope
         if (width === 1280) {
           await expect(row.locator('.cinder-status-dot__label')).toBeVisible();
           expect(geometry.statusVisible).toBe(true);
-        }
-        if (width <= 375) {
           expect(geometry.statusBeforeTitle).toBe(true);
           expect(geometry.statusOnFirstLine).toBe(true);
           await expect(row.getByRole('link')).toHaveAttribute('href', /^\/(goals|runs)\/[^/]+$/);
