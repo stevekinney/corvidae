@@ -31,8 +31,8 @@ function taps(select: Locator, offsets: readonly number[]): Promise<boolean[]> {
 }
 
 /** Replaces the native picker with a counter: a headless page cannot show an open native list. */
-function countPickers(page: Page): Promise<void> {
-  return page.addInitScript(() => {
+async function countPickers(page: Page): Promise<void> {
+  await page.addInitScript(() => {
     HTMLSelectElement.prototype.showPicker = function showPicker(this: HTMLSelectElement) {
       this.dataset['picked'] = String(Number(this.dataset['picked'] ?? 0) + 1);
     };

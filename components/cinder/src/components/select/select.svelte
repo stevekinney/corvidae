@@ -118,7 +118,9 @@
   const openFromHitArea: Attachment<HTMLElement> = (control) => {
     const open = (event: MouseEvent): void => {
       const select = control.querySelector('select');
-      if (event.target !== control || !select || select.disabled) return;
+      // `:disabled`, not `.disabled`: a disabled fieldset disables the select too, and
+      // `showPicker` throws on a disabled one.
+      if (event.target !== control || !select || select.matches(':disabled')) return;
       event.preventDefault();
       select.focus();
       if (!blocked) select.showPicker?.();
@@ -200,7 +202,11 @@
       {...rest as Record<string, unknown>}
     />
   {:else}
-    <span class="cinder-select-field__control" {@attach openFromHitArea}>
+    <span
+      class="cinder-select-field__control"
+      data-cinder-presentation="native"
+      {@attach openFromHitArea}
+    >
       {#if options.length === 0}
         <select
           id={field.id}
