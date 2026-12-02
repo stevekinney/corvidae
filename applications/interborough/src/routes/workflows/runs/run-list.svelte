@@ -284,6 +284,9 @@
     // A filter change starts its own read while this one is in flight; do not apply the old page
     // size when it returns.
     if (filterKey !== requestedFilterKey) return;
+    // Let the refreshed first page render before the deliberate page reveal. If it brought a live
+    // run with it, DataList announces that insertion and restores the reader's anchor on this tick.
+    await tick();
     // Only the deliberate reveal is quiet. A live insertion while the read is in flight remains
     // visible to DataList, so it still announces and keeps the reader's anchor.
     suppressPageRevealAnnouncement = true;
