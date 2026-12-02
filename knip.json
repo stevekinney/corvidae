@@ -536,6 +536,7 @@
         "src/fixtures/counter-durable-object.ts",
         "src/fixtures/auxiliary-worker.ts",
         "src/fixtures/coverage-probe-worker.ts",
+        "src/fixtures/coverage-auxiliary-worker.ts",
         "src/fixtures/coverage-subject.ts",
         "src/coverage.ts!",
         "src/environment-configuration.ts!",

@@ -21,6 +21,34 @@ type Inspector = {
 
 type InspectorTarget = { id: string; webSocketDebuggerUrl: string };
 
+type InspectorMessage = { id?: number; result?: unknown; error?: { message: string } };
+
+/** The calls awaiting an answer, by id. A call leaves the table when it is answered. */
+export function createCallTable(): {
+  add(handler: (message: InspectorMessage) => void): number;
+  settle(message: InspectorMessage): void;
+  readonly size: number;
+} {
+  let identifier = 0;
+  const pending = new Map<number, (message: InspectorMessage) => void>();
+  return {
+    add(handler) {
+      identifier += 1;
+      pending.set(identifier, handler);
+      return identifier;
+    },
+    settle(message) {
+      if (message.id === undefined) return;
+      const handler = pending.get(message.id);
+      pending.delete(message.id);
+      handler?.(message);
+    },
+    get size() {
+      return pending.size;
+    },
+  };
+}
+
 /** Connect to one inspector target of a running workerd, such as `core:user:test-worker`. */
 export async function openInspector(inspectorUrl: URL, targetId: string): Promise<Inspector> {
   const response = await fetch(`http://${inspectorUrl.host}/json`);
@@ -38,24 +66,14 @@ export async function openInspector(inspectorUrl: URL, targetId: string): Promis
       once: true,
     });
   });
-  let identifier = 0;
-  const pending = new Map<
-    number,
-    (message: { result?: unknown; error?: { message: string } }) => void
-  >();
+  const calls = createCallTable();
   socket.addEventListener('message', (event) => {
-    const message = JSON.parse(String(event.data)) as {
-      id?: number;
-      result?: unknown;
-      error?: { message: string };
-    };
-    if (message.id !== undefined) pending.get(message.id)?.(message);
+    calls.settle(JSON.parse(String(event.data)) as InspectorMessage);
   });
   return {
     send: (method, parameters = {}) =>
       new Promise((resolve, reject) => {
-        identifier += 1;
-        pending.set(identifier, (message) =>
+        const identifier = calls.add((message) =>
           message.error === undefined
             ? resolve(message.result)
             : reject(new Error(`${method}: ${message.error.message}`)),
@@ -197,10 +215,28 @@ export function lineHitsOf(
   return hits;
 }
 
-/** The host test file's path relative to the working directory, with `/` as `__`, as an LCOV name. */
+/** Add each file's line hits in `other` to `hits`, summing the counts of a line both hold. */
+export function mergeLineHits(hits: LineHits, other: LineHits): LineHits {
+  for (const [source, lines] of other) {
+    const merged = hits.get(source) ?? new Map<number, number>();
+    hits.set(source, merged);
+    for (const [line, count] of lines) merged.set(line, (merged.get(line) ?? 0) + count);
+  }
+  return hits;
+}
+
+/**
+ * The host test file's path relative to the working directory, with `/` as `__`, as an LCOV name.
+ * A hash of the absolute path leads it, so two workspaces that share one coverage directory and
+ * hold a file at the same relative path do not overwrite each other's report.
+ */
 export function coverageFileName(hostFile: string, workingDirectory: string): string {
   const path = relative(workingDirectory, hostFile);
-  return `${path.split(sep).join('__')}.lcov.info`;
+  const hash = new Bun.CryptoHasher('sha256')
+    .update(resolvePath(hostFile))
+    .digest('hex')
+    .slice(0, 8);
+  return `${hash}__${path.split(sep).join('__')}.lcov.info`;
 }
 
 /** The directory the variable names: absolute, or relative to the working directory. */

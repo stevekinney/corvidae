@@ -61,15 +61,15 @@ describe('the workerd inspector probe', () => {
   });
 });
 
-async function runHost(environment: Record<string, string | undefined>): Promise<number> {
-  const child = spawnWithHangGuard(
-    [process.execPath, 'test', fixture('coverage.workerd-host.ts')],
-    {
-      stdout: 'pipe',
-      stderr: 'pipe',
-      env: environment,
-    },
-  );
+async function runHost(
+  environment: Record<string, string | undefined>,
+  host = 'coverage.workerd-host.ts',
+): Promise<number> {
+  const child = spawnWithHangGuard([process.execPath, 'test', fixture(host)], {
+    stdout: 'pipe',
+    stderr: 'pipe',
+    env: environment,
+  });
   const [out, err, exitCode] = await Promise.all([
     new Response(child.stdout).text(),
     new Response(child.stderr).text(),
@@ -107,6 +107,19 @@ const collected = collectedFiles.includes(expectedName)
   : new Map();
 await rm(collectedDirectory, { recursive: true });
 
+const auxiliaryHostFile = fixture('coverage-auxiliary.workerd-host.ts');
+const auxiliaryName = coverageFileName(auxiliaryHostFile, process.cwd());
+const auxiliaryDirectory = await mkdtemp(join(tmpdir(), 'workerd-testing-coverage-'));
+const auxiliaryExit = await runHost(
+  environmentWithCoverage(auxiliaryDirectory),
+  'coverage-auxiliary.workerd-host.ts',
+);
+const auxiliaryFiles = await readdir(auxiliaryDirectory);
+const auxiliary = auxiliaryFiles.includes(auxiliaryName)
+  ? parseLcov(await readFile(join(auxiliaryDirectory, auxiliaryName), 'utf8'))
+  : new Map();
+await rm(auxiliaryDirectory, { recursive: true });
+
 const relativeDirectory = await mkdtemp(join(process.cwd(), 'coverage-relative-'));
 const relativeExit = await runHost(
   environmentWithCoverage(relativeDirectory.slice(process.cwd().length + 1)),
@@ -135,6 +148,19 @@ describe('coverage collected by runSuiteInWorkerd', () => {
     expect(lines.get(3)).toBeGreaterThan(0);
     expect(lines.get(7)).toBe(0);
     expect(lines.get(8)).toBe(0);
+  });
+
+  test('reports the source an auxiliary Worker ran through its service binding', () => {
+    expect(auxiliaryExit).toBe(0);
+    expect(auxiliaryFiles).toEqual([auxiliaryName]);
+    const worker = [...auxiliary].find(([path]) =>
+      path.endsWith('fixtures/coverage-auxiliary-worker.ts'),
+    );
+    expect(worker).toBeDefined();
+    const lines = worker![1];
+    // Lines 2 and 3 are the body of the function the main Worker's call reached.
+    expect(lines.get(2)).toBeGreaterThan(0);
+    expect(lines.get(3)).toBeGreaterThan(0);
   });
 
   test('leaves out dependencies, the runner modules and modules that are not files', async () => {

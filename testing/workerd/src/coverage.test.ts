@@ -1,12 +1,69 @@
 import { expect, test } from 'bun:test';
 
-import { coverageDirectory, coverageFileName, lcovOf, type LineHits } from './coverage.ts';
+import {
+  coverageDirectory,
+  coverageFileName,
+  createCallTable,
+  lcovOf,
+  mergeLineHits,
+  type LineHits,
+} from './coverage.ts';
 
 const workingDirectory = '/repository/workspace';
 
 test('names the file after the host file, with the separators replaced', () => {
-  expect(coverageFileName('/repository/workspace/src/a/b.test.ts', workingDirectory)).toBe(
-    'src__a__b.test.ts.lcov.info',
+  expect(coverageFileName('/repository/workspace/src/a/b.test.ts', workingDirectory)).toMatch(
+    /^[0-9a-f]{8}__src__a__b\.test\.ts\.lcov\.info$/,
+  );
+});
+
+test('two workspaces with a host file at one relative path get two names', () => {
+  const first = coverageFileName('/repository/one/src/x.test.ts', '/repository/one');
+  const second = coverageFileName('/repository/two/src/x.test.ts', '/repository/two');
+  expect(first).not.toBe(second);
+  expect(coverageFileName('/repository/one/src/x.test.ts', '/repository/one')).toBe(first);
+});
+
+test('an answered call leaves the table', () => {
+  const calls = createCallTable();
+  const answers: unknown[] = [];
+  const first = calls.add((message) => answers.push(message.result));
+  const second = calls.add((message) => answers.push(message.result));
+  expect(calls.size).toBe(2);
+  calls.settle({ id: first, result: 'a' });
+  calls.settle({ id: first, result: 'again' });
+  calls.settle({ result: 'event' });
+  expect(calls.size).toBe(1);
+  calls.settle({ id: second, result: 'b' });
+  expect(calls.size).toBe(0);
+  expect(answers).toEqual(['a', 'b']);
+});
+
+test('merging line hits sums the counts of a shared line and keeps the rest', () => {
+  const merged = mergeLineHits(
+    new Map([['a.ts', new Map([[1, 2]])]]),
+    new Map([
+      [
+        'a.ts',
+        new Map([
+          [1, 3],
+          [2, 0],
+        ]),
+      ],
+      ['b.ts', new Map([[5, 1]])],
+    ]),
+  );
+  expect(merged).toEqual(
+    new Map([
+      [
+        'a.ts',
+        new Map([
+          [1, 5],
+          [2, 0],
+        ]),
+      ],
+      ['b.ts', new Map([[5, 1]])],
+    ]),
   );
 });
 

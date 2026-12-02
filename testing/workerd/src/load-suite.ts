@@ -2,7 +2,14 @@ import { SourceMap } from 'node:module';
 import { dirname, isAbsolute, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { lcovOf, lineHitsOf, readBestEffortCoverage, writeCoverageFile } from './coverage.ts';
+import {
+  lcovOf,
+  lineHitsOf,
+  mergeLineHits,
+  readBestEffortCoverage,
+  writeCoverageFile,
+  type LineHits,
+} from './coverage.ts';
 import type { CaseListing, CaseOutcome } from './in-isolate/runner-durable-object.ts';
 import { CALLBACK_HEADER, RUNNER_BINDING_NAME } from './runtime.ts';
 import {
@@ -55,16 +62,23 @@ export type CoverageTarget = { directory: string; hostFile: string };
 /** The runner's own modules, which a coverage report leaves out. */
 const RUNNER_MODULES = [dirname(standInPath), runtimePath];
 
+/** One Worker of the suite, the main one or an auxiliary one, with its bundle and its source map. */
+type CoveredWorker = { name: string; script: string; map: SourceMap | undefined };
+
 async function writeCoverage(
   target: CoverageTarget,
   worker: RunningWorker,
-  script: string,
-  map: SourceMap | undefined,
+  covered: readonly CoveredWorker[],
 ): Promise<void> {
-  if (worker.getInspectorUrl === undefined || map === undefined) return;
-  const scripts = await readBestEffortCoverage(await worker.getInspectorUrl(), MAIN_WORKER_NAME);
+  if (worker.getInspectorUrl === undefined) return;
+  const inspectorUrl = await worker.getInspectorUrl();
+  const hits: LineHits = new Map();
+  for (const { name, script, map } of covered) {
+    if (map === undefined) continue;
+    const scripts = await readBestEffortCoverage(inspectorUrl, name);
+    mergeLineHits(hits, lineHitsOf(script, map.payload, scripts));
+  }
   const workingDirectory = process.cwd();
-  const hits = lineHitsOf(script, map.payload, scripts);
   await writeCoverageFile(
     target.directory,
     target.hostFile,
@@ -333,8 +347,18 @@ export async function loadSuite(
   });
   const auxiliaryScripts = await bundleAuxiliaryWorkers(options.auxiliaryWorkers, {
     plugins: [modulesPlugin(options.modules)],
+    // Only a coverage run reads the source maps of the auxiliary Workers.
+    ...(coverage === undefined ? {} : { sourcemap: 'inline' as const }),
   });
   const map = sourceMapOf(script);
+  const coveredWorkers: CoveredWorker[] = [
+    { name: MAIN_WORKER_NAME, script, map },
+    ...Object.entries(auxiliaryScripts).map(([name, bundle]) => ({
+      name,
+      script: bundle,
+      map: sourceMapOf(bundle),
+    })),
+  ];
   const { suite, modules: _modules, durableObjectClasses: _classes, ...workerOptions } = options;
   const worker: RunningWorker = startBundledWorker(
     {
@@ -398,7 +422,7 @@ export async function loadSuite(
         } finally {
           try {
             // Only here: the isolate is idle, so the inspector answers.
-            if (coverage !== undefined) await writeCoverage(coverage, worker, script, map);
+            if (coverage !== undefined) await writeCoverage(coverage, worker, coveredWorkers);
           } finally {
             await worker.dispose();
           }
