@@ -40,6 +40,7 @@
     modal = true,
     surface = 'inset',
     title,
+    titleText,
     class: className,
     triggerRef = null,
     ariaLabelledby,
@@ -56,6 +57,7 @@
     ...rest
   }: DrawerProps = $props();
 
+  const plainTitle = $derived(typeof title === 'string' ? title : titleText);
   const titleId = $props.id();
   const nonModalPortalScopeId = `${titleId}-scope`;
   const asideAttributes = $derived(rest as HTMLAttributes<HTMLElement>);
@@ -440,7 +442,7 @@
 {/snippet}
 
 {#snippet peekContent()}
-  <span class="cinder-drawer__peek-title">{title}</span>
+  <span class="cinder-drawer__peek-title">{plainTitle}</span>
   <span class="cinder-drawer__peek-count" aria-live="polite" aria-atomic="true">{count ?? ''}</span>
 {/snippet}
 
@@ -472,9 +474,11 @@
   <header class="cinder-drawer__header" data-cinder-bar={headerBar ? '' : undefined}>
     {#if header}
       {#if !ariaLabelledby}
-        <h2 id={titleId} class="cinder-sr-only">{title}</h2>
+        <h2 id={titleId} class="cinder-sr-only">{plainTitle}</h2>
       {/if}
       {@render header()}
+    {:else if typeof title === 'function'}
+      <h2 id={titleId} class="cinder-drawer__title" aria-label={titleText}>{@render title()}</h2>
     {:else}
       <h2 id={titleId} class="cinder-drawer__title">{title}</h2>
     {/if}
