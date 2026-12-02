@@ -86,7 +86,9 @@ describe('saved-agent identifier executor', () => {
       retireSource: async () => undefined,
     });
 
-    await expect(executor.rename('old-id', 'new-id', HASH)).rejects.toThrow('retained history');
+    expect(await throwingRejectionOf(executor.rename('old-id', 'new-id', HASH))).toThrow(
+      'retained history',
+    );
     expect(await store.get('old-id')).toBeUndefined();
     expect(await store.get('new-id')).toBeUndefined();
   });
