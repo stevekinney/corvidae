@@ -21,6 +21,8 @@ const { values } = parseArgs({
     'storage-postgres-version': { type: 'string' },
     'credentials-version': { type: 'string' },
     'hoard-version': { type: 'string' },
+    'operative-version': { type: 'string' },
+    'operative-openai-version': { type: 'string' },
     'backchannel-version': { type: 'string' },
     'backchannel-svelte-version': { type: 'string' },
     'cinder-version': { type: 'string' },
@@ -42,9 +44,12 @@ const library = z
     'connected-apps',
     'conversationalist',
     'credentials',
+    'cryptography',
     'hoard',
     'mcp',
     'operative',
+    'operative-openai',
+    'operative-openrouter',
     'storage',
     'storage-cloudflare',
     'storage-d1',
@@ -115,7 +120,12 @@ if (library === 'backchannel-svelte' || library === 'backchannel-mcp') {
 if (library === 'backchannel-mcp') {
   publicWorkspaceVersions.set('@lostgradient/mcp', versionSchema.parse(values['mcp-version']));
 }
-if (library === 'conversationalist' || library === 'operative') {
+if (
+  library === 'conversationalist' ||
+  library === 'operative' ||
+  library === 'operative-openai' ||
+  library === 'operative-openrouter'
+) {
   publicWorkspaceVersions.set('armorer', versionSchema.parse(values['armorer-version']));
 }
 if (library === 'operative') {
@@ -124,6 +134,22 @@ if (library === 'operative') {
     versionSchema.parse(values['conversationalist-version']),
   );
   publicWorkspaceVersions.set('@lostgradient/weft', versionSchema.parse(values['weft-version']));
+}
+if (library === 'operative-openai' || library === 'operative-openrouter') {
+  publicWorkspaceVersions.set(
+    '@lostgradient/operative',
+    versionSchema.parse(values['operative-version']),
+  );
+  publicWorkspaceVersions.set(
+    'conversationalist',
+    versionSchema.parse(values['conversationalist-version']),
+  );
+}
+if (library === 'operative-openrouter') {
+  publicWorkspaceVersions.set(
+    '@lostgradient/operative-openai',
+    versionSchema.parse(values['operative-openai-version']),
+  );
 }
 // The testing helper lives under testing/ and emits its declarations to dist, not .types.
 const workspaceDirectory =
@@ -510,12 +536,17 @@ if (library === 'velveteen') {
             directory: workspaceDirectory,
           },
           // The helper bundles with Bun.build, so only Bun runs a Worker through it.
+          // Cryptography's synchronous helpers read `node:crypto` through
+          // `process.getBuiltinModule`, which the Node 22 line has from 22.3.
           engines:
             library === 'bungalow'
               ? { node: '>=22', bun: '>=1.4.4' }
               : library === 'workerd-testing'
                 ? { bun: '>=1.4.0' }
-                : { node: library === 'operative' ? '>=22.3' : '>=22', bun: '>=1.4.0' },
+                : {
+                    node: library === 'cryptography' || library === 'operative' ? '>=22.3' : '>=22',
+                    bun: '>=1.4.0',
+                  },
           ...(library === 'bungalow' ? { os: ['darwin', 'linux'] } : {}),
           exports,
           dependencies,

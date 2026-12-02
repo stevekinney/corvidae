@@ -1,6 +1,6 @@
 import { sha256HexSync, timingSafeEqualHex } from '@lostgradient/cryptography';
 import type { ConditionalBatchCondition } from '@lostgradient/storage';
-import { randomBytes, randomUUID } from 'node:crypto';
+import { randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { VerifiedGrant } from '../http.ts';
 import { OAuthStore, type OAuthClient } from '../oauth-store.ts';
@@ -43,7 +43,80 @@ type Options = {
    * complete address set.
    */
   clientMetadataDocumentFetch?: ClientMetadataDocumentFetchDependencies;
+  /** Opts in to the OAuth 2.0 device authorization grant (RFC 8628). */
+  deviceAuthorization?: DeviceAuthorization;
 };
+type DeviceAuthorization = {
+  /** The application's `https:` page where a signed-in member enters the code. */
+  verificationUri: string;
+  /** The issuer scopes a device may ask for. */
+  permittedScopes: string[];
+  /** 60 to 1800, default 600. */
+  codeLifetimeSeconds?: number;
+  /** Seconds between polls, 1 to 60, default 5. */
+  intervalSeconds?: number;
+  /** At least 16 distinct `A-Z0-9` characters and 6 to 16 of them, by default 8 consonants. */
+  userCode?: { alphabet?: string; length?: number };
+};
+const deviceGrant = 'urn:ietf:params:oauth:grant-type:device_code';
+const deviceAuthorizationSchema = z.object({
+  verificationUri: z
+    .string()
+    .refine(
+      (value) =>
+        !value.includes('?') &&
+        !value.includes('#') &&
+        URL.canParse(value) &&
+        new URL(value).protocol === 'https:',
+    ),
+  permittedScopes: z.array(z.string()).min(1),
+  codeLifetimeSeconds: z.number().int().min(60).max(1800).default(600),
+  intervalSeconds: z.number().int().min(1).max(60).default(5),
+  userCode: z
+    .object({
+      // Distinct characters, so a uniform draw over them is uniform over codes.
+      alphabet: z
+        .string()
+        .regex(/^[A-Z0-9]{16,}$/)
+        .refine((value) => new Set(value).size === value.length)
+        .default('BCDFGHJKLMNPQRSTVWXZ'),
+      length: z.number().int().min(6).max(16).default(8),
+    })
+    .prefault({}),
+});
+/** Checks the shape and ranges, and returns a copy with the defaults filled in. */
+function parseDeviceAuthorization(value: DeviceAuthorization | undefined) {
+  if (value === undefined) return undefined;
+  const parsed = deviceAuthorizationSchema.safeParse(value);
+  if (!parsed.success) throw new TypeError('Invalid OAuth configuration');
+  return parsed.data;
+}
+/** A code drawn without modulo bias, grouped in fours. */
+function drawUserCode({ alphabet, length }: { alphabet: string; length: number }): string {
+  let code = '';
+  for (let index = 0; index < length; index += 1) {
+    if (index > 0 && index % 4 === 0) code += '-';
+    code += alphabet.charAt(randomInt(alphabet.length));
+  }
+  return code;
+}
+type SessionIdentity = {
+  subject: string;
+  tenant: string;
+  sessionCondition?: Identity['sessionCondition'];
+};
+/** Copies a caller's session identity before anything awaits. */
+function snapshotIdentity<T extends SessionIdentity>(identity: T) {
+  const condition = identity.sessionCondition;
+  return {
+    ...identity,
+    sessionCondition: condition && {
+      key: condition.key,
+      expectedValue: condition.expectedValue?.slice() ?? null,
+      deadline: condition.deadline,
+    },
+  };
+}
 const lastUseWindow = 60_000;
 const random = () => randomBytes(32).toString('base64url');
 const digest = (value: string) => sha256HexSync(value);
@@ -78,9 +151,10 @@ function redirectUriMatches(registered: string, requested: string): boolean {
 }
 const registration = z.object({
   client_name: z.string().min(1).max(200).refine(isValidClientName).default('Unknown Client'),
-  redirect_uris: z.array(z.string().max(2048).refine(isValidRedirectUri)).min(1).max(10),
+  // Required unless the client's only flow is the device grant; `register` checks that.
+  redirect_uris: z.array(z.string().max(2048).refine(isValidRedirectUri)).min(1).max(10).optional(),
   grant_types: z
-    .array(z.enum(['authorization_code', 'refresh_token']))
+    .array(z.enum(['authorization_code', 'refresh_token', deviceGrant]))
     .max(5)
     .default(['authorization_code', 'refresh_token']),
   response_types: z.array(z.literal('code')).max(5).default(['code']),
@@ -125,9 +199,12 @@ type HostedProfileOptions<T extends { delegableScopes: string[] }> = {
   now?: () => number;
   clientMetadataDocumentFetch?: ClientMetadataDocumentFetchDependencies;
   subscribeGrantRevocation?: (grantId: string, listener: () => void) => () => void;
+  deviceAuthorization?: DeviceAuthorization;
 };
 
 type HostedProfile<T> = {
+  /** Present exactly when the device authorization grant is configured. */
+  deviceAuthorization?: true;
   configure(options: {
     origin: string;
     resourcePath: string;
@@ -149,6 +226,7 @@ export function hostedOAuth<T extends { delegableScopes: string[] }>(
   configuration: Options | HostedProfileOptions<T>,
 ): ReturnType<typeof createHostedOAuth> | HostedProfile<T> {
   if ('issuer' in configuration) return createHostedOAuth(configuration);
+  const deviceAuthorization = parseDeviceAuthorization(configuration.deviceAuthorization);
   const profile = {
     stores: configuration.stores,
     defaultScopes: [...configuration.defaultScopes],
@@ -173,6 +251,7 @@ export function hostedOAuth<T extends { delegableScopes: string[] }>(
     },
   };
   return {
+    ...(deviceAuthorization === undefined ? {} : { deviceAuthorization: true as const }),
     configure({
       origin,
       resourcePath,
@@ -213,6 +292,7 @@ export function hostedOAuth<T extends { delegableScopes: string[] }>(
           ? {}
           : { notifyGrantRevoked: profile.notifyGrantRevoked }),
         ...(profile.now === undefined ? {} : { now: profile.now }),
+        ...(deviceAuthorization === undefined ? {} : { deviceAuthorization }),
       });
       return {
         ...issuer,
@@ -234,6 +314,7 @@ export function hostedOAuth<T extends { delegableScopes: string[] }>(
 }
 
 function createHostedOAuth(configuration: Options) {
+  const device = parseDeviceAuthorization(configuration.deviceAuthorization);
   configuration.identity.assertStore?.(configuration.store);
   const options = {
     ...configuration,
@@ -261,9 +342,11 @@ function createHostedOAuth(configuration: Options) {
     resource.password ||
     resource.hash ||
     options.scopes.some((scope) => !/^[\x21\x23-\x5B\x5D-\x7E]+$/.test(scope)) ||
-    options.startingScopes.some((scope) => !options.scopes.includes(scope))
+    options.startingScopes.some((scope) => !options.scopes.includes(scope)) ||
+    device?.permittedScopes.some((scope) => !options.scopes.includes(scope))
   )
     throw new TypeError('Invalid OAuth configuration');
+  const clock = options.now ?? (() => Date.now());
   const clientFor = async (id: string): Promise<OAuthClient | null> => {
     const saved = await options.store.getClient(id);
     if (saved) return saved.issuer === options.issuer ? saved : null;
@@ -306,13 +389,21 @@ function createHostedOAuth(configuration: Options) {
       return error('invalid_request');
     }
     const parsed = registration.safeParse(input);
+    if (!parsed.success) return error('invalid_client_metadata');
+    const data = parsed.data;
+    const usesDevice = data.grant_types.includes(deviceGrant);
+    // RFC 8628 has no redirect, so a client with no other way to start a flow needs no callback.
+    const deviceOnly =
+      usesDevice &&
+      data.grant_types.every((grant) => grant === deviceGrant || grant === 'refresh_token');
+    const redirectUris = data.redirect_uris ?? [];
     if (
-      !parsed.success ||
-      (parsed.data.application_type === 'web' &&
-        parsed.data.redirect_uris.some((uri) => new URL(uri).protocol !== 'https:'))
+      (usesDevice && !device) ||
+      (data.redirect_uris === undefined && !deviceOnly) ||
+      (data.application_type === 'web' &&
+        redirectUris.some((uri) => new URL(uri).protocol !== 'https:'))
     )
       return error('invalid_client_metadata');
-    const data = parsed.data;
     const clientId = randomUUID();
     const secret = data.token_endpoint_auth_method === 'client_secret_post' ? random() : null;
     const secretExpiresAt = secret
@@ -322,7 +413,7 @@ function createHostedOAuth(configuration: Options) {
       issuer: options.issuer,
       clientId,
       name: data.client_name,
-      redirectUris: data.redirect_uris,
+      redirectUris,
       grantTypes: data.grant_types,
       authentication: data.token_endpoint_auth_method,
       secretHash: secret ? digest(secret) : null,
@@ -332,6 +423,7 @@ function createHostedOAuth(configuration: Options) {
     return json(
       {
         ...data,
+        redirect_uris: redirectUris,
         client_id: clientId,
         ...(secret && secretExpiresAt
           ? { client_secret: secret, client_secret_expires_at: secretExpiresAt / 1000 }
@@ -474,6 +566,112 @@ function createHostedOAuth(configuration: Options) {
       headers: { location: destination.href, 'cache-control': 'no-store' },
     });
   };
+  /** `POST /oauth/device_authorization` (RFC 8628 section 3.1). */
+  const deviceAuthorize = async (request: Request, settings: NonNullable<typeof device>) => {
+    const text = await body(request, 'application/x-www-form-urlencoded');
+    const form = text === null ? null : parameters(text);
+    if (!form) return error('invalid_request');
+    const client = await authenticate(form);
+    if (!client) return error('invalid_client', 401);
+    if (!client.grantTypes.includes(deviceGrant)) return error('unauthorized_client');
+    const requestedResource = form.get('resource');
+    const harness = form.get('harness');
+    const host = form.get('host');
+    if (
+      (requestedResource !== null && requestedResource !== options.resource) ||
+      [harness, host].some(
+        (label) => label !== null && (label.length > 100 || !isValidClientName(label)),
+      )
+    )
+      return error('invalid_request');
+    const requested = form.get('scope');
+    const scopes = [
+      ...new Set(
+        requested === null
+          ? options.startingScopes.filter((scope) => settings.permittedScopes.includes(scope))
+          : requested.split(' ').filter(Boolean),
+      ),
+    ].toSorted();
+    if (!scopes.length || scopes.some((scope) => !settings.permittedScopes.includes(scope)))
+      return error('invalid_scope');
+    // A refused write is a code that collides with a stored one, so draw both again.
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const deviceCode = random();
+      const userCode = drawUserCode(settings.userCode);
+      const created = await options.store.createDeviceCode(deviceCode, userCode, {
+        issuer: options.issuer,
+        client: client.clientId,
+        resource: options.resource,
+        scopes,
+        defaulted: requested === null,
+        harness,
+        host,
+        expiresAt: clock() + settings.codeLifetimeSeconds * 1000,
+        interval: settings.intervalSeconds,
+      });
+      if (created)
+        return json({
+          device_code: deviceCode,
+          user_code: userCode,
+          verification_uri: settings.verificationUri,
+          verification_uri_complete: `${settings.verificationUri}?user_code=${userCode}`,
+          expires_in: settings.codeLifetimeSeconds,
+          interval: settings.intervalSeconds,
+        });
+    }
+    return error('server_error', 500);
+  };
+  /**
+   * The device grant's half of the token endpoint, with its refusals in a fixed order. Writes the
+   * credentials and returns null, or returns the response that refuses them.
+   */
+  const redeemDeviceCode = async (
+    form: URLSearchParams,
+    client: OAuthClient,
+    credentials: {
+      access: string;
+      refresh: string | null;
+      accessExpiresAt: number;
+      refreshExpiresAt: number;
+    },
+  ): Promise<Response | null> => {
+    const requestedResource = form.get('resource');
+    if (requestedResource !== null && requestedResource !== options.resource)
+      return error('invalid_request');
+    const deviceCode = form.get('device_code') ?? '';
+    const server = { issuer: options.issuer, resource: options.resource };
+    // Only a poll that finds the code decided or gone while recording itself reads it again.
+    for (;;) {
+      const code = await options.store.getDeviceCode(deviceCode);
+      if (
+        !code ||
+        code.issuer !== server.issuer ||
+        code.resource !== server.resource ||
+        code.client !== client.clientId
+      )
+        return error('invalid_grant');
+      if (code.status === 'approved') {
+        const grant = code.grantId ? await options.store.getGrant(code.grantId) : null;
+        if (!grant?.active) return error('invalid_grant');
+        const principal = await authority(grant);
+        if (!principal || grant.scopes.some((scope) => !principal.delegableScopes.includes(scope)))
+          return error('invalid_grant');
+      }
+      const now = clock();
+      if (code.expiresAt <= now) return error('expired_token');
+      if (code.status === 'denied') return error('access_denied');
+      if (code.status === 'approved') {
+        const exchanged = await options.store.exchangeDeviceCode(
+          { ...server, ...credentials, deviceCode, client: client.clientId },
+          now,
+        );
+        return exchanged ? null : error('invalid_grant');
+      }
+      const recorded = await options.store.recordDevicePoll(deviceCode, now);
+      if (recorded !== 'changed')
+        return error(recorded === 'slow_down' ? 'slow_down' : 'authorization_pending');
+    }
+  };
   const token = async (request: Request) => {
     const text = await body(request, 'application/x-www-form-urlencoded');
     const form = text === null ? null : parameters(text);
@@ -481,7 +679,11 @@ function createHostedOAuth(configuration: Options) {
     const client = await authenticate(form);
     if (!client) return error('invalid_client', 401);
     const type = form.get('grant_type') ?? '';
-    if (type !== 'authorization_code' && type !== 'refresh_token')
+    if (
+      type !== 'authorization_code' &&
+      type !== 'refresh_token' &&
+      !(device && type === deviceGrant)
+    )
       return error('unsupported_grant_type');
     if (!client.grantTypes.includes(type)) return error('unauthorized_client');
     const access = random();
@@ -489,7 +691,15 @@ function createHostedOAuth(configuration: Options) {
     const now = Date.now();
     const accessExpiresAt = now + 3_600_000;
     const refreshExpiresAt = now + 2_592_000_000;
-    if (type === 'authorization_code') {
+    if (type === deviceGrant) {
+      const refused = await redeemDeviceCode(form, client, {
+        access,
+        refresh: client.grantTypes.includes('refresh_token') ? refresh : null,
+        accessExpiresAt,
+        refreshExpiresAt,
+      });
+      if (refused) return refused;
+    } else if (type === 'authorization_code') {
       const code = await options.store.getCode(form.get('code') ?? '');
       const grant = code ? await options.store.getGrant(code.grantId) : null;
       const principal = grant ? await authority(grant) : null;
@@ -568,8 +778,15 @@ function createHostedOAuth(configuration: Options) {
           token_endpoint: `${options.issuer}/oauth/token`,
           registration_endpoint: `${options.issuer}/oauth/register`,
           revocation_endpoint: `${options.issuer}/oauth/revoke`,
+          ...(device
+            ? { device_authorization_endpoint: `${options.issuer}/oauth/device_authorization` }
+            : {}),
           response_types_supported: ['code'],
-          grant_types_supported: ['authorization_code', 'refresh_token'],
+          grant_types_supported: [
+            'authorization_code',
+            'refresh_token',
+            ...(device ? [deviceGrant] : []),
+          ],
           code_challenge_methods_supported: ['S256'],
           token_endpoint_auth_methods_supported: ['client_secret_post', 'none'],
           scopes_supported: options.scopes,
@@ -584,6 +801,12 @@ function createHostedOAuth(configuration: Options) {
         return await consent(request);
       if (url.pathname === `${prefix}/oauth/token` && request.method === 'POST')
         return await token(request);
+      if (
+        device &&
+        url.pathname === `${prefix}/oauth/device_authorization` &&
+        request.method === 'POST'
+      )
+        return await deviceAuthorize(request, device);
       if (url.pathname === `${prefix}/oauth/revoke` && request.method === 'POST') {
         const text = await body(request, 'application/x-www-form-urlencoded');
         const form = text === null ? null : parameters(text);
@@ -598,7 +821,6 @@ function createHostedOAuth(configuration: Options) {
       return error('server_error', 500);
     }
   };
-  const clock = options.now ?? (() => Date.now());
   /** Records last use at most once per grant per minute. A failure never rejects the token. */
   const recordUse = async (grantId: string, lastUsedAt: number | null) => {
     try {
@@ -647,26 +869,116 @@ function createHostedOAuth(configuration: Options) {
     if (!principal) throw new Error('Forbidden');
     const grants = await options.store.listGrants({ issuer: options.issuer, ...identity });
     return Promise.all(
-      grants.map(async (grant) => {
-        const client = await clientFor(grant.client);
-        return {
-          grantId: grant.grantId,
-          clientId: grant.client,
-          clientName:
-            client?.name && isValidClientName(client.name) ? client.name : 'Unknown Client',
-          resource: grant.resource,
-          approvedAt: grant.approvedAt,
-          lastUsedAt: grant.lastUsedAt === null ? null : new Date(grant.lastUsedAt).toISOString(),
-          permissions: grant.scopes.map((scope) => ({
-            scope,
-            description: Object.hasOwn(options.scopeDescriptions, scope)
-              ? options.scopeDescriptions[scope]!
-              : scope,
-            available: principal.delegableScopes.includes(scope),
-          })),
-        };
-      }),
+      grants.map(async (grant) => ({
+        grantId: grant.grantId,
+        clientId: grant.client,
+        clientName: await clientName(grant.client),
+        resource: grant.resource,
+        approvedAt: grant.approvedAt,
+        lastUsedAt: grant.lastUsedAt === null ? null : new Date(grant.lastUsedAt).toISOString(),
+        permissions: permissions(grant.scopes, principal),
+      })),
     );
+  };
+  const clientName = async (id: string) => {
+    const client = await clientFor(id);
+    return client?.name && isValidClientName(client.name) ? client.name : 'Unknown Client';
+  };
+  const permissions = (scopes: string[], principal: { delegableScopes: string[] }) =>
+    scopes.map((scope) => ({
+      scope,
+      description: Object.hasOwn(options.scopeDescriptions, scope)
+        ? options.scopeDescriptions[scope]!
+        : scope,
+      available: principal.delegableScopes.includes(scope),
+    }));
+  /** The pending, unexpired code a member typed, for this issuer and resource. */
+  const pendingDeviceCode = async (userCode: string) => {
+    // A form field the application forwards may be missing or repeated.
+    if (typeof userCode !== 'string') return null;
+    const code = await options.store.getDeviceCodeByUserCode(userCode);
+    return code &&
+      code.issuer === options.issuer &&
+      code.resource === options.resource &&
+      code.status === 'pending' &&
+      code.expiresAt > clock()
+      ? code
+      : null;
+  };
+  /**
+   * What a pending code asks for, or null for an unknown, expired or decided one. Rejects with
+   * `Error('Forbidden')` for an identity with no principal. A defaulted request lists only what the
+   * identity delegates.
+   */
+  const lookupDeviceCode = async (userCode: string, identity: SessionIdentity) => {
+    if (!device) return null;
+    identity = snapshotIdentity(identity);
+    const principal = await authority(identity);
+    if (!principal) throw new Error('Forbidden');
+    const code = await pendingDeviceCode(userCode);
+    if (!code) return null;
+    return {
+      clientName: await clientName(code.client),
+      harness: code.harness,
+      host: code.host,
+      permissions: permissions(
+        code.defaulted
+          ? code.scopes.filter((scope) => principal.delegableScopes.includes(scope))
+          : code.scopes,
+        principal,
+      ),
+      expiresAt: new Date(code.expiresAt).toISOString(),
+    };
+  };
+  /**
+   * Approves a code for the signed-in identity, creating its grant. The application's page must
+   * protect this like any session action.
+   */
+  const approveDeviceCode = async (
+    userCode: string,
+    identity: SessionIdentity,
+  ): Promise<'approved' | 'forbidden' | 'unavailable'> => {
+    if (!device) return 'unavailable';
+    const member = snapshotIdentity(identity);
+    const principal = await authority(member);
+    if (!principal) return 'forbidden';
+    const code = await pendingDeviceCode(userCode);
+    if (!code) return 'unavailable';
+    const scopes = code.defaulted
+      ? code.scopes.filter((scope) => principal.delegableScopes.includes(scope))
+      : code.scopes;
+    if (!scopes.length || scopes.some((scope) => !principal.delegableScopes.includes(scope)))
+      return 'forbidden';
+    const approved = await options.store.approveDeviceCode(
+      userCode,
+      {
+        issuer: options.issuer,
+        resource: options.resource,
+        grantId: randomUUID(),
+        subject: member.subject,
+        tenant: member.tenant,
+        scopes,
+      },
+      clock(),
+      member.sessionCondition,
+    );
+    return approved ? 'approved' : 'unavailable';
+  };
+  /** Denies a code. An identity with no principal decides nothing. */
+  const denyDeviceCode = async (
+    userCode: string,
+    identity: SessionIdentity,
+  ): Promise<'denied' | 'unavailable'> => {
+    if (!device) return 'unavailable';
+    const member = snapshotIdentity(identity);
+    if (typeof userCode !== 'string' || !(await authority(member))) return 'unavailable';
+    const denied = await options.store.denyDeviceCode(
+      userCode,
+      { issuer: options.issuer, resource: options.resource },
+      clock(),
+      member.sessionCondition,
+    );
+    return denied ? 'denied' : 'unavailable';
   };
   const revokeConnectedApp = async (
     identity: { subject: string; tenant: string },
@@ -681,5 +993,13 @@ function createHostedOAuth(configuration: Options) {
     if (revoked && options.notifyGrantRevoked) await options.notifyGrantRevoked(grantId);
     return revoked;
   };
-  return { handle, verifyAccessToken, listConnectedApps, revokeConnectedApp };
+  return {
+    handle,
+    verifyAccessToken,
+    listConnectedApps,
+    revokeConnectedApp,
+    lookupDeviceCode,
+    approveDeviceCode,
+    denyDeviceCode,
+  };
 }

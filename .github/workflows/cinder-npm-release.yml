@@ -17,11 +17,14 @@ on:
           - hoard
           - bungalow
           - operative
+          - operative-openai
+          - operative-openrouter
           - storage
           - storage-postgres
           - storage-d1
           - storage-cloudflare
           - credentials
+          - cryptography
           - workerd-testing
           - backchannel
           - backchannel-svelte
@@ -71,6 +74,12 @@ on:
       hoard-version:
         description: Published Hoard dependency version for Bungalow (a dry run packs this version of Hoard).
         type: string
+      operative-version:
+        description: Published Operative version for Operative provider packages.
+        type: string
+      operative-openai-version:
+        description: Published Operative OpenAI version for Operative OpenRouter.
+        type: string
       publish:
         description: Publish the tested tarball from protected main.
         type: boolean
@@ -108,6 +117,8 @@ jobs:
       BACKCHANNEL_SVELTE_VERSION: ${{ inputs.backchannel-svelte-version }}
       MCP_VERSION: ${{ inputs.mcp-version }}
       HOARD_VERSION: ${{ inputs.hoard-version }}
+      OPERATIVE_VERSION: ${{ inputs.operative-version }}
+      OPERATIVE_OPENAI_VERSION: ${{ inputs.operative-openai-version }}
     steps:
       - name: Validate release inputs
         id: inputs
@@ -115,7 +126,7 @@ jobs:
           PUBLISH: ${{ inputs.publish }}
         run: |
           case "$PACKAGE" in
-            markdown|cinder|editor|chat|cinder-mcp|hoard|bungalow|operative|storage|storage-postgres|storage-d1|storage-cloudflare|credentials|workerd-testing|backchannel|backchannel-svelte|mcp|backchannel-mcp|velveteen|api-key-settings|connected-apps)
+            markdown|cinder|editor|chat|cinder-mcp|hoard|bungalow|operative|operative-openai|operative-openrouter|storage|storage-postgres|storage-d1|storage-cloudflare|credentials|cryptography|workerd-testing|backchannel|backchannel-svelte|mcp|backchannel-mcp|velveteen|api-key-settings|connected-apps)
               npm_name="@lostgradient/$PACKAGE"
               tarball="lostgradient-$PACKAGE-$VERSION.tgz"
               ;;
@@ -147,6 +158,14 @@ jobs:
           fi
           if [[ "$PACKAGE" == operative ]] && [[ -z "$ARMORER_VERSION" || -z "$CONVERSATIONALIST_VERSION" || -z "$WEFT_VERSION" ]]; then
             echo '::error::Set armorer-version, conversationalist-version, and weft-version for Operative.'
+            exit 1
+          fi
+          if [[ "$PACKAGE" == operative-openai || "$PACKAGE" == operative-openrouter ]] && [[ -z "$ARMORER_VERSION" || -z "$CONVERSATIONALIST_VERSION" || -z "$WEFT_VERSION" || -z "$OPERATIVE_VERSION" ]]; then
+            echo '::error::Set armorer-version, conversationalist-version, weft-version, and operative-version for an Operative provider package.'
+            exit 1
+          fi
+          if [[ "$PACKAGE" == operative-openrouter && -z "$OPERATIVE_OPENAI_VERSION" ]]; then
+            echo '::error::Set operative-openai-version for Operative OpenRouter.'
             exit 1
           fi
           if [[ "$PACKAGE" == storage-postgres || "$PACKAGE" == storage-d1 || "$PACKAGE" == storage-cloudflare || "$PACKAGE" == credentials || "$PACKAGE" == mcp ]] && [[ -z "$STORAGE_VERSION" ]]; then
@@ -223,8 +242,8 @@ jobs:
             cinder-mcp)
               bun packages/cinder-mcp/scripts/pack-release.ts --version "$VERSION" --cinder-version "$CINDER_VERSION" --outdir "$output" > "$output/receipt.json"
               ;;
-            armorer|conversationalist|hoard|bungalow|operative|storage|storage-postgres|storage-d1|storage-cloudflare|credentials|workerd-testing|backchannel|backchannel-svelte|mcp|backchannel-mcp|velveteen|api-key-settings|connected-apps)
-              bun scripts/pack-agent-library-release.ts --package "$PACKAGE" --version "$VERSION" --armorer-version "$ARMORER_VERSION" --conversationalist-version "$CONVERSATIONALIST_VERSION" --weft-version "$WEFT_VERSION" --storage-version "$STORAGE_VERSION" --storage-postgres-version "$STORAGE_POSTGRES_VERSION" --credentials-version "$CREDENTIALS_VERSION" --backchannel-version "$BACKCHANNEL_VERSION" --backchannel-svelte-version "$BACKCHANNEL_SVELTE_VERSION" --cinder-version "$CINDER_VERSION" --mcp-version "$MCP_VERSION" --hoard-version "$HOARD_VERSION" --outdir "$output" > "$output/receipt.json"
+            armorer|conversationalist|hoard|bungalow|operative|operative-openai|operative-openrouter|storage|storage-postgres|storage-d1|storage-cloudflare|credentials|cryptography|workerd-testing|backchannel|backchannel-svelte|mcp|backchannel-mcp|velveteen|api-key-settings|connected-apps)
+              bun scripts/pack-agent-library-release.ts --package "$PACKAGE" --version "$VERSION" --armorer-version "$ARMORER_VERSION" --conversationalist-version "$CONVERSATIONALIST_VERSION" --weft-version "$WEFT_VERSION" --operative-version "$OPERATIVE_VERSION" --operative-openai-version "$OPERATIVE_OPENAI_VERSION" --storage-version "$STORAGE_VERSION" --storage-postgres-version "$STORAGE_POSTGRES_VERSION" --credentials-version "$CREDENTIALS_VERSION" --backchannel-version "$BACKCHANNEL_VERSION" --backchannel-svelte-version "$BACKCHANNEL_SVELTE_VERSION" --cinder-version "$CINDER_VERSION" --mcp-version "$MCP_VERSION" --hoard-version "$HOARD_VERSION" --outdir "$output" > "$output/receipt.json"
               ;;
           esac
           tarball="$output/$TARBALL"
@@ -263,7 +282,9 @@ jobs:
         env:
           PUBLISH: ${{ inputs.publish }}
           TARBALL: ${{ needs.package.outputs.tarball }}
+          CONVERSATIONALIST_VERSION: ${{ inputs.conversationalist-version }}
           ARMORER_VERSION: ${{ inputs.armorer-version }}
+          WEFT_VERSION: ${{ inputs.weft-version }}
           CINDER_VERSION: ${{ inputs.cinder-version }}
           STORAGE_VERSION: ${{ inputs.storage-version }}
           STORAGE_POSTGRES_VERSION: ${{ inputs.storage-postgres-version }}
@@ -271,10 +292,12 @@ jobs:
           BACKCHANNEL_VERSION: ${{ inputs.backchannel-version }}
           MCP_VERSION: ${{ inputs.mcp-version }}
           HOARD_VERSION: ${{ inputs.hoard-version }}
+          OPERATIVE_VERSION: ${{ inputs.operative-version }}
+          OPERATIVE_OPENAI_VERSION: ${{ inputs.operative-openai-version }}
         run: |
           tarball="$RUNNER_TEMP/cinder-npm-package/$TARBALL"
           case "$PACKAGE" in
-            armorer|conversationalist|hoard|bungalow|operative|storage|storage-postgres|storage-d1|storage-cloudflare|credentials|workerd-testing|backchannel|backchannel-svelte|mcp|backchannel-mcp|velveteen|api-key-settings|connected-apps)
+            armorer|conversationalist|hoard|bungalow|operative|operative-openai|operative-openrouter|storage|storage-postgres|storage-d1|storage-cloudflare|credentials|cryptography|workerd-testing|backchannel|backchannel-svelte|mcp|backchannel-mcp|velveteen|api-key-settings|connected-apps)
               dependencies=()
               if [[ "$PACKAGE" == storage-postgres || "$PACKAGE" == storage-d1 || "$PACKAGE" == storage-cloudflare || "$PACKAGE" == credentials || "$PACKAGE" == mcp || "$PACKAGE" == backchannel-mcp ]] && [[ "$PUBLISH" != true ]]; then
                 staging="$RUNNER_TEMP/storage-dependency"
@@ -302,6 +325,19 @@ jobs:
                 staging="$RUNNER_TEMP/armorer-dependency"
                 bun scripts/pack-agent-library-release.ts --package armorer --version "$ARMORER_VERSION" --outdir "$staging"
                 dependencies+=("$staging/armorer-$ARMORER_VERSION.tgz")
+              fi
+              if [[ "$PACKAGE" == operative-openai && "$PUBLISH" != true ]]; then
+                staging="$RUNNER_TEMP/operative-dependency"
+                bun scripts/pack-agent-library-release.ts --package operative --version "$OPERATIVE_VERSION" --armorer-version "$ARMORER_VERSION" --conversationalist-version "$CONVERSATIONALIST_VERSION" --weft-version "$WEFT_VERSION" --outdir "$staging"
+                dependencies+=("$staging/lostgradient-operative-$OPERATIVE_VERSION.tgz")
+              fi
+              if [[ "$PACKAGE" == operative-openrouter && "$PUBLISH" != true ]]; then
+                staging="$RUNNER_TEMP/operative-dependency"
+                bun scripts/pack-agent-library-release.ts --package operative --version "$OPERATIVE_VERSION" --armorer-version "$ARMORER_VERSION" --conversationalist-version "$CONVERSATIONALIST_VERSION" --weft-version "$WEFT_VERSION" --outdir "$staging"
+                dependencies+=("$staging/lostgradient-operative-$OPERATIVE_VERSION.tgz")
+                staging="$RUNNER_TEMP/operative-openai-dependency"
+                bun scripts/pack-agent-library-release.ts --package operative-openai --version "$OPERATIVE_OPENAI_VERSION" --operative-version "$OPERATIVE_VERSION" --armorer-version "$ARMORER_VERSION" --conversationalist-version "$CONVERSATIONALIST_VERSION" --outdir "$staging"
+                dependencies+=("$staging/lostgradient-operative-openai-$OPERATIVE_OPENAI_VERSION.tgz")
               fi
               bun scripts/verify-agent-library-release.ts "$PACKAGE" "$tarball" "${dependencies[@]}"
               ;;

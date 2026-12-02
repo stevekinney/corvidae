@@ -7,8 +7,11 @@ import bungalow from '../packages/bungalow/package.json';
 import connectedApps from '../packages/connected-apps/package.json';
 import conversationalist from '../packages/conversationalist/package.json';
 import credentials from '../packages/credentials/package.json';
+import cryptography from '../packages/cryptography/package.json';
 import hoard from '../packages/hoard/package.json';
 import mcp from '../packages/mcp/package.json';
+import operativeOpenai from '../packages/operative-openai/package.json';
+import operativeOpenrouter from '../packages/operative-openrouter/package.json';
 import operative from '../packages/operative/package.json';
 import storageCloudflare from '../packages/storage-cloudflare/package.json';
 import storageD1 from '../packages/storage-d1/package.json';
@@ -27,9 +30,12 @@ export const libraryManifests = {
   'connected-apps': connectedApps,
   conversationalist,
   credentials,
+  cryptography,
   hoard,
   mcp,
   operative,
+  'operative-openai': operativeOpenai,
+  'operative-openrouter': operativeOpenrouter,
   storage,
   'storage-cloudflare': storageCloudflare,
   'storage-d1': storageD1,
@@ -44,8 +50,11 @@ export const releaseEntries = {
   hoard: hoard.exports,
   bungalow: bungalow.exports,
   operative: operative.exports,
+  'operative-openai': operativeOpenai.exports,
+  'operative-openrouter': operativeOpenrouter.exports,
   'workerd-testing': workerdTesting.exports,
   credentials: credentials.exports,
+  cryptography: cryptography.exports,
   // `./testing` stays in the workspace: it imports bun:test and the private testing workspace.
   backchannel: {
     '.': backchannel.exports['.'],
