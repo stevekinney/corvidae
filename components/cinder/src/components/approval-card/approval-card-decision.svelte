@@ -69,6 +69,8 @@
     onAskAgain: (() => void) | undefined;
     /** The note the approver left with the decision. */
     decisionNote: string | undefined;
+    /** The note's durable context, such as where a refusal was sent. */
+    decisionNoteCaption: string | undefined;
     /** A line of context written above the action. */
     context: Snippet | undefined;
     /** Identity of the request; the note, the checkbox and an armed press reset when it changes. */
@@ -139,6 +141,7 @@
     decidedTime,
     onAskAgain,
     decisionNote,
+    decisionNoteCaption,
     context,
     requestKey,
     operationBody,
@@ -296,7 +299,13 @@
       <!-- The person's own words are a denial's reason: quoted once, in the body, where the
            decision is read, never behind Details. -->
       <blockquote class="cinder-approval-card__decision-quote" dir="auto">
-        <p>{decisionNote}</p>
+        <p>
+          <span class="cinder-approval-card__decision-note-label">Your note:</span>
+          {decisionNote}
+          {#if decisionNoteCaption !== undefined}
+            <span class="cinder-approval-card__decision-note-caption">{decisionNoteCaption}</span>
+          {/if}
+        </p>
       </blockquote>
     {/if}
     {#if hasVisibleResult}
