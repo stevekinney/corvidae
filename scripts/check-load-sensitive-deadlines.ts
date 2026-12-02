@@ -177,7 +177,7 @@ import { readdirSync } from 'node:fs';
 import { basename, join, relative, sep } from 'node:path';
 import ts from 'typescript';
 import { HANG_GUARD_MILLISECONDS } from '../testing/testing/src/hang-guard.ts';
-import { followRenames, renamesSinceBase } from './owner-rule-guard-support';
+import { baselineAllowlist, ratchetBaseName } from './owner-rule-guard-support';
 import { TEST_TIMEOUT_MILLISECONDS } from './test-deadlines.ts';
 import { scannedSourceDirectories } from './workspace-directories.ts';
 
@@ -2329,10 +2329,10 @@ export function fixedCountLoopAllowlistFindings(
 }
 
 /**
- * The entries of an allowlist that are higher than the same allowlist on `origin/main`. A ratchet
- * that only compares the file with itself lets a reviewed edit raise a count; this one refuses any
- * count above the baseline. A baseline that is missing (the file is new, or there is no
- * `origin/main`) refuses nothing.
+ * The entries of an allowlist that are higher than the same allowlist at the merge base of `HEAD`
+ * and `origin/main` (`ratchetBase`). A ratchet that only compares the file with itself lets a
+ * reviewed edit raise a count; this one refuses any count above the baseline. A baseline that is
+ * missing (the file is new, or there is no `origin/main`) refuses nothing.
  */
 export function allowlistRaises(
   name: string,
@@ -2344,21 +2344,8 @@ export function allowlistRaises(
     .filter(([file, count]) => count > (baseline[file] ?? 0))
     .map(
       ([file, count]) =>
-        `${file} — ${name}-raise — the allowlist now allows ${count} where origin/main allows ${baseline[file] ?? 0}: an allowlist only shrinks; wait on the state or mark the site instead`,
+        `${file} — ${name}-raise — the allowlist now allows ${count} where ${ratchetBaseName} allows ${baseline[file] ?? 0}: an allowlist only shrinks; wait on the state or mark the site instead`,
     );
-}
-
-function baselineAllowlist(path: string): Record<string, number> | null {
-  const shown = Bun.spawnSync(['git', 'show', `origin/main:${path}`], { cwd: root });
-  if (shown.exitCode !== 0) return null;
-  try {
-    return followRenames(
-      JSON.parse(shown.stdout.toString()) as Record<string, number>,
-      renamesSinceBase(),
-    );
-  } catch {
-    return null;
-  }
 }
 
 // Real-browser smoke tests run only when this flag is set; none of `check`, `validate` or the
