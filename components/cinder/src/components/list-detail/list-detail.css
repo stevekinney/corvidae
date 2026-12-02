@@ -236,6 +236,26 @@
     list-style: none;
   }
 
+  .cinder-list-detail__row .cinder-selectable-row__primary {
+    padding-inline-start: var(--cinder-space-2);
+  }
+
+  .cinder-list-detail__row
+    .cinder-selectable-row:not(.cinder-selectable-row--has-trailing-actions)
+    > .cinder-selectable-row__primary {
+    padding-inline-end: calc(var(--cinder-space-2) + var(--_cinder-list-detail-handle-inset, 0px));
+  }
+
+  .cinder-list-detail__row
+    .cinder-selectable-row.cinder-selectable-row--has-trailing-actions
+    > .cinder-selectable-row__primary {
+    padding-inline-end: var(--cinder-space-2);
+  }
+
+  .cinder-list-detail__row .cinder-selectable-row__trailing-actions {
+    padding-inline-end: calc(var(--cinder-space-2) + var(--_cinder-list-detail-handle-inset, 0px));
+  }
+
   .cinder-list-detail[data-cinder-flush-list] .cinder-list-detail__row {
     padding-inline: 0;
   }
