@@ -281,6 +281,7 @@ export type Connection = Pick<
   | 'attempt'
   | 'retryInSeconds'
   | 'bannerDrawnByPage'
+  | 'shownInPlace'
   | 'claimBanner'
   | 'setShownInPlace'
   | 'retryNow'
@@ -295,6 +296,7 @@ const REACHABLE = {
   attempt: 0,
   retryInSeconds: undefined,
   bannerDrawnByPage: false,
+  shownInPlace: false,
   claimBanner: () => () => {},
   setShownInPlace: () => undefined,
   retryNow: async () => {},
