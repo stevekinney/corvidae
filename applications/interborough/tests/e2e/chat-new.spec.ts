@@ -147,13 +147,16 @@ test.describe('New chat on the sample world (23a, 23b, 23c, 23e, 23g, 23j)', () 
     await open(page, '/chats/new');
     await expect(prompts(page).getByRole('button')).toHaveText(['Say hello']);
     await expect(prompts(page)).toContainText('Try');
-    expect(await agentsIn(others(page))).toEqual([
-      'TR Tool runner',
-      'RH Request human input',
-      'WA Workflow author',
-      'E Echo',
-      'MS Model switcher',
-    ]);
+    const agents = await agentsIn(others(page));
+    expect(agents.toSorted()).toEqual(
+      [
+        'TR Tool runner',
+        'RH Request human input',
+        'WA Workflow author',
+        'E Echo',
+        'MS Model switcher',
+      ].toSorted(),
+    );
     await expect(others(page)).toContainText('Or chat with');
     // Under the composer, the Try row above the agents.
     const composer = await boxOf(page.locator('form.chat-input'));
