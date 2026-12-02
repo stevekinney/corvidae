@@ -197,7 +197,12 @@ export type AgentsOperationTypes = {
       readonly to: string;
     };
     readonly faults:
-      'Conflict' | 'InvalidParams' | 'NotFound' | 'StaleRevision' | 'UnsupportedCapability';
+      | 'Conflict'
+      | 'InvalidParams'
+      | 'NotFound'
+      | 'StaleRevision'
+      | 'Unprocessable'
+      | 'UnsupportedCapability';
   };
   'bureau.agents.definitions.renameimpact': {
     readonly input: { readonly id: string; readonly to: string };

@@ -1,14 +1,12 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
-import { tmpdir } from 'node:os';
 import { afterEach, expect, test } from 'bun:test';
-import { workspaceConformanceLedger } from '../workspace-conformance-ledger.test-support.ts';
-import { WORKSPACE_CROSS_PRODUCERS } from '../workspace-projection-schema.test-support.ts';
-import { DEFINITION, disposeServed, serve } from './agent-definitions-fixtures.test-support.ts';
-import { createBureauHandler } from '../create-bureau-handler.ts';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { agentFileDirectory } from '../../sources/agent-file-directory.ts';
-import { agentFileText, KNOWN_MODEL } from '../../testing/agent-file-fixtures.test-support.ts';
 import { waitForCondition } from '../../test';
+import { agentFileText, KNOWN_MODEL } from '../../testing/agent-file-fixtures.test-support.ts';
+import { createBureauHandler } from '../create-bureau-handler.ts';
+import { workspaceConformanceLedger } from '../workspace-conformance-ledger.test-support.ts';
 import {
   WORKSPACE_PRIVACY_ACTORS,
   workspacePrivacyAuthentication,
@@ -16,6 +14,13 @@ import {
   workspacePrivacyDirectory,
   type WorkspacePrivacyActor,
 } from '../workspace-privacy-fixtures.test-support.ts';
+import { WORKSPACE_CROSS_PRODUCERS } from '../workspace-projection-schema.test-support.ts';
+import {
+  DEFINITION,
+  disposeServed,
+  serve,
+  serveWithExclusiveRename,
+} from './agent-definitions-fixtures.test-support.ts';
 
 afterEach(disposeServed);
 const witnesses = workspaceConformanceLedger('management/workspace-agent-privacy.test.ts');
@@ -46,13 +51,9 @@ const cases = [
 for (const [operation, administrative] of cases) {
   test(`${operation} executes all six actor cases on real shared agent files`, async () => {
     const workspace = workspacePrivacyDirectory();
-    // A saved agent's ID changes only on a host that owns its sources and schedules (COR-2428).
-    const served = await serve({
-      overrides: {
-        workspace,
-        savedAgentRenameRecovery: { exclusiveSourceAndScheduleOwner: true },
-      },
-    });
+    const serveOperation =
+      operation === 'bureau.agents.definitions.rename' ? serveWithExclusiveRename : serve;
+    const served = await serveOperation({ overrides: { workspace } });
     const fixture = {
       handler: createBureauHandler(served.bureau, {
         workspace,

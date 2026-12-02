@@ -1,4 +1,4 @@
-import type { WorkflowStatus } from './core/types/identity.ts';
+import type { WorkflowStatus } from '@lostgradient/weft';
 
 /** The statuses of a run that still needs the host's alarm to make progress. */
 const OPEN_RUN_STATUSES: WorkflowStatus[] = ['pending', 'running'];

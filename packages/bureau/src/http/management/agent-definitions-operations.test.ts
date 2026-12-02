@@ -10,17 +10,23 @@ import { EventType } from '@ag-ui/core';
 import { projectDescriptor, type BackendDescriptor } from '@lostgradient/operative';
 import { afterEach, describe, expect, it } from 'bun:test';
 
+import { MemoryStorage } from '@lostgradient/storage';
+import { rejectionOf } from '@lostgradient/testing/promise-outcome';
+import { createMemoryAssetStorage } from '../../assets/storage';
 import { createBureau } from '../../create-bureau.ts';
+import { runTask } from '../../test';
 import {
   agentFileText,
   KNOWN_MODEL,
   OTHER_MODEL,
 } from '../../testing/agent-file-fixtures.test-support.ts';
-import { typesOf, readAgUiStream } from '../ag-ui-stream.test-support.ts';
+import { createVendorCatalog } from '../../testing/vendor-catalog.test-support';
+import { versionedPlugin } from '../../testing/versioned-plugin-agent.test-support.ts';
 import { runAgentInput, startRequest } from '../ag-ui-fixtures.test-support.ts';
+import { readAgUiStream, typesOf } from '../ag-ui-stream.test-support.ts';
 import { BUREAU_SCOPES } from '../bureau-scopes.ts';
 import { BUREAU_HANDLER_OPERATIONS, createBureauHandler } from '../create-bureau-handler.ts';
-import { bureauAgentDefinitionsOperations } from './agent-definitions-operations.ts';
+import type { WorkspaceMembershipOptions } from '../workspace-principal.ts';
 import {
   callAs,
   DEFINITION,
@@ -29,24 +35,12 @@ import {
   ownerPath,
   seed,
   serve,
+  serveWithExclusiveRename,
 } from './agent-definitions-fixtures.test-support.ts';
+import { bureauAgentDefinitionsOperations } from './agent-definitions-operations.ts';
 import { rpc } from './management-fixtures.test-support.ts';
-import type { WorkspaceMembershipOptions } from '../workspace-principal.ts';
-import { createMemoryAssetStorage } from '../../assets/storage';
-import { runTask } from '../../test';
-import { MemoryStorage } from '@lostgradient/storage';
-import { createVendorCatalog } from '../../testing/vendor-catalog.test-support';
-import { versionedPlugin } from '../../testing/versioned-plugin-agent.test-support.ts';
-import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 
 afterEach(disposeServed);
-
-/** A Bureau that owns its sources and schedules, so a saved agent's ID can change (COR-2428). */
-function serveExclusive() {
-  return serve({
-    overrides: { savedAgentRenameRecovery: { exclusiveSourceAndScheduleOwner: true } },
-  });
-}
 
 describe('the operations list', () => {
   it('serves the thirteen agent definition operations, with their scopes registered', () => {
@@ -197,8 +191,11 @@ describe('the owner predicate, with several principals', () => {
 
   for (const call of CALLS) {
     describe(call.method, () => {
+      const serveOperation =
+        call.method === 'bureau.agents.definitions.rename' ? serveWithExclusiveRename : serve;
+
       it('answers a caller who owns nothing and holds no scope as if no such agent existed, and changes nothing', async () => {
-        const served = await serveExclusive();
+        const served = await serveOperation();
         const hash = await seed(served);
         const before = await readFile(ownerPath(served), 'utf8');
         const response = await rpc(served.keyed, call.method, call.params(hash), 'alice-key');
@@ -221,7 +218,7 @@ describe('the owner predicate, with several principals', () => {
       });
 
       it(`is served to the operator scope for ${call.scope}, and not to the other scope`, async () => {
-        const served = await serveExclusive();
+        const served = await serveOperation();
         const hash = await seed(served);
         const allowedKey = call.scope === 'read' ? 'agents-reader-key' : 'agents-writer-key';
         const deniedKey = call.scope === 'read' ? 'agents-writer-key' : 'agents-reader-key';
@@ -237,7 +234,7 @@ describe('the owner predicate, with several principals', () => {
       });
 
       it('is served to the owner of the deployment’s agents with no scope at all', async () => {
-        const served = await serveExclusive();
+        const served = await serveOperation();
         const hash = await seed(served);
         const response = await callAs(served.owner, call.method, call.params(hash));
         expect(response.error).toBeUndefined();
@@ -245,7 +242,7 @@ describe('the owner predicate, with several principals', () => {
       });
 
       it('is served to an operator who holds every Bureau scope', async () => {
-        const served = await serveExclusive();
+        const served = await serveOperation();
         const hash = await seed(served);
         const response = await rpc(served.keyed, call.method, call.params(hash), 'operator-key');
         expect(response.error).toBeUndefined();
@@ -254,7 +251,7 @@ describe('the owner predicate, with several principals', () => {
   }
 
   it('lets an operator list, read, and command another principal’s agents, and nobody else', async () => {
-    const served = await serveExclusive();
+    const served = await serve();
     const hash = await seed(served);
     const listed = await rpc(served.keyed, 'bureau.agents.definitions.list', {}, 'operator-key');
     expect(listOf(listed, 'agents').map((entry) => entry['id'])).toEqual(['alpha', 'researcher']);
@@ -285,7 +282,7 @@ describe('the owner predicate, with several principals', () => {
   });
 
   it('answers an identifier the same way whether or not the agent exists, to a caller who may not see it', async () => {
-    const served = await serveExclusive();
+    const served = await serve();
     await seed(served);
     const real = await rpc(
       served.keyed,
@@ -337,7 +334,7 @@ describe('results', () => {
   });
 
   it('creates a file a person could write by hand, and reads it back with its hash and state', async () => {
-    const served = await serveExclusive();
+    const served = await serve();
     const created = await callAs(served.owner, 'bureau.agents.definitions.create', {
       id: 'writer',
       definition: DEFINITION,
@@ -375,7 +372,7 @@ describe('results', () => {
   });
 
   it('lists code-defined agents first, then files by identifier, with their state and hash, and pages', async () => {
-    const served = await serveExclusive();
+    const served = await serve();
     await served.put('b-agent.md', agentFileText({ model: KNOWN_MODEL }));
     await served.put('a-agent.md', agentFileText({ model: KNOWN_MODEL }));
     await served.put('broken.md', agentFileText({ model: 'anthropic/none' }));
@@ -409,7 +406,7 @@ describe('results', () => {
   });
 
   it('reads an invalid file with its problem, its hash, and its exact text', async () => {
-    const served = await serveExclusive();
+    const served = await serve();
     const text = agentFileText({ model: 'anthropic/none', owner: 'me' }, 'Body.\n');
     await served.put('broken.md', text);
     await served.bureau.agents.refresh();
@@ -425,7 +422,7 @@ describe('results', () => {
   });
 
   it('reads a code-defined agent, with no hash, text, or definition', async () => {
-    const served = await serveExclusive();
+    const served = await serve();
     const got = await callAs(served.owner, 'bureau.agents.definitions.get', { id: 'alpha' });
     expect(got.result).toMatchObject({
       id: 'alpha',
@@ -439,7 +436,7 @@ describe('results', () => {
   });
 
   it('updates a definition, keeps the keys Bureau does not know and the agent’s A2A opt-in', async () => {
-    const served = await serveExclusive();
+    const served = await serve();
     await served.put(
       'researcher.md',
       '---\nname: Researcher\nmodel: anthropic/claude-opus-5-5\na2a: true\ncreated: 2026-10-18\n---\nOriginal.\n',
@@ -465,7 +462,7 @@ describe('results', () => {
   });
 
   it('takes the definition a read answers back as an update, with approvals added (COR-1913)', async () => {
-    const served = await serveExclusive();
+    const served = await serve();
     const hash = await seed(served);
     const read = await callAs(served.owner, 'bureau.agents.definitions.get', { id: 'researcher' });
     const definition = read.result?.['definition'] as Record<string, unknown>;
@@ -493,7 +490,7 @@ describe('results', () => {
   });
 
   it('takes the definition a read answers back as an update, with a limits.cost.chat and limits.tools added (COR-1915)', async () => {
-    const served = await serveExclusive();
+    const served = await serve();
     const hash = await seed(served);
     const read = await callAs(served.owner, 'bureau.agents.definitions.get', { id: 'researcher' });
     const definition = read.result?.['definition'] as Record<string, unknown>;
@@ -524,7 +521,7 @@ describe('results', () => {
   });
 
   it('keeps the limits an update leaves out of limits, and removes the one it sets to null (COR-2138)', async () => {
-    const served = await serveExclusive();
+    const served = await serve();
     const hash = await seed(served);
     const read = await callAs(served.owner, 'bureau.agents.definitions.get', { id: 'researcher' });
     const definition = read.result?.['definition'] as Record<string, unknown>;
@@ -566,7 +563,7 @@ describe('results', () => {
   });
 
   it('refuses the old limit keys and field names on a write (COR-2138)', async () => {
-    const served = await serveExclusive();
+    const served = await serve();
     for (const limit of [
       { stepLimit: 5 },
       { costBudget: { perRunUsd: 1 } },
@@ -586,7 +583,7 @@ describe('results', () => {
   });
 
   it('writes nothing for an update that changes nothing, and returns the same hash', async () => {
-    const served = await serveExclusive();
+    const served = await serve();
     const hash = await seed(served);
     const before = await readFile(ownerPath(served), 'utf8');
     const same = await callAs(served.owner, 'bureau.agents.definitions.update', {
@@ -607,7 +604,7 @@ describe('results', () => {
   });
 
   it('lists the revisions that have run, newest first, each with the definition it ran', async () => {
-    const served = await serveExclusive();
+    const served = await serve();
     const first = await seed(served);
     const updated = await callAs(served.owner, 'bureau.agents.definitions.update', {
       id: 'researcher',
@@ -638,7 +635,7 @@ describe('results', () => {
   });
 
   it('answers revisions for a code-defined agent with none, and for an unknown identifier with NotFound', async () => {
-    const served = await serveExclusive();
+    const served = await serve();
     const code = await callAs(served.owner, 'bureau.agents.definitions.revisions', {
       id: 'alpha',
     });
@@ -652,7 +649,7 @@ describe('results', () => {
 
 describe('the A2A opt-in', () => {
   it('sets a2a in the frontmatter and keeps the comment, the unknown keys, and the body', async () => {
-    const served = await serveExclusive();
+    const served = await serve();
     await served.put(
       'researcher.md',
       '---\nmodel: anthropic/claude-opus-5-5\n# a comment\ncreated: 2026-10-18\n---\n  Body kept.\n',
@@ -683,7 +680,7 @@ describe('the A2A opt-in', () => {
   });
 
   it('keeps an opt-in an update leaves out, and audits only the writes that changed the file', async () => {
-    const served = await serveExclusive();
+    const served = await serve();
     const hash = await seed(served);
     const definition = { model: KNOWN_MODEL, name: 'Researcher', instructions: 'Original.\n' };
     const optedIn = await callAs(served.owner, 'bureau.agents.definitions.update', {
@@ -705,7 +702,7 @@ describe('the A2A opt-in', () => {
   });
 
   it('lists a persisted agent as opted in only when its file says so, and every ready agent either way', async () => {
-    const served = await serveExclusive();
+    const served = await serve();
     const hash = await seed(served);
     const before = await callAs(served.local, 'bureau.agents.list', {});
     // The allowlist names the code-defined `alpha`; the file has not opted in.
@@ -738,7 +735,7 @@ describe('the A2A opt-in', () => {
   });
 
   it('keeps the allowlist as the only way for a code-defined agent to opt in, and lists it regardless', async () => {
-    const served = await serveExclusive();
+    const served = await serve();
     const handler = createBureauHandler(served.bureau, { unauthenticatedAccess: 'allow' });
     const none = await callAs(handler, 'bureau.agents.list', {});
     expect(listOf(none, 'agents').map((entry) => [entry['name'], entry['a2a']])).toEqual([
@@ -749,7 +746,7 @@ describe('the A2A opt-in', () => {
   });
 
   it('lets the AG-UI mount start any ready agent, whatever its A2A opt-in', async () => {
-    const served = await serveExclusive();
+    const served = await serve();
     await seed(served);
     const handler = createBureauHandler(served.bureau, {
       unauthenticatedAccess: 'allow',
@@ -770,7 +767,7 @@ describe('the A2A opt-in', () => {
 
 describe('delete', () => {
   it('removes the file and the agent, and keeps its revisions while its runs are retained', async () => {
-    const served = await serveExclusive();
+    const served = await serve();
     const hash = await seed(served);
     const deleted = await callAs(served.owner, 'bureau.agents.definitions.delete', {
       id: 'researcher',
@@ -791,7 +788,7 @@ describe('delete', () => {
 
 describe('code-defined agents', () => {
   it('are refused not-found-shaped when updated or deleted', async () => {
-    const served = await serveExclusive();
+    const served = await serve();
     for (const [method, extra] of [
       ['update', { definition: DEFINITION }],
       ['delete', {}],
@@ -809,7 +806,7 @@ describe('code-defined agents', () => {
   });
 
   it('keep their key against a create, as a taken identifier', async () => {
-    const served = await serveExclusive();
+    const served = await serve();
     const response = await callAs(served.owner, 'bureau.agents.definitions.create', {
       id: 'alpha',
       definition: DEFINITION,
@@ -822,7 +819,7 @@ describe('code-defined agents', () => {
 
 describe('faults', () => {
   it('Conflict for a taken identifier, with the reason, and the file untouched', async () => {
-    const served = await serveExclusive();
+    const served = await serve();
     await seed(served);
     const before = await readFile(ownerPath(served), 'utf8');
     const response = await callAs(served.owner, 'bureau.agents.definitions.create', {
@@ -835,7 +832,7 @@ describe('faults', () => {
   });
 
   it('StaleRevision for a stale expectedHash, carrying the hash on disk, and writes nothing', async () => {
-    const served = await serveExclusive();
+    const served = await serve();
     const hash = await seed(served);
     const edited = agentFileText({ model: OTHER_MODEL }, 'Edited by hand.\n');
     await served.put('researcher.md', edited);
@@ -882,7 +879,7 @@ describe('faults', () => {
   });
 
   it('Unprocessable for a definition that would not load, with the problem, and writes nothing', async () => {
-    const served = await serveExclusive();
+    const served = await serve();
     const unknownModel = await callAs(served.owner, 'bureau.agents.definitions.create', {
       id: 'broken',
       definition: { ...DEFINITION, model: 'anthropic/none' },
@@ -899,7 +896,7 @@ describe('faults', () => {
   });
 
   it('InvalidParams for an identifier that is not valid, for a key the operation does not declare, and for one the definition does not', async () => {
-    const served = await serveExclusive();
+    const served = await serve();
     const bad = await callAs(served.owner, 'bureau.agents.definitions.create', {
       id: 'Bad_Name',
       definition: DEFINITION,
@@ -921,7 +918,7 @@ describe('faults', () => {
   });
 
   it('NotFound for a write to a file that is gone', async () => {
-    const served = await serveExclusive();
+    const served = await serve();
     for (const method of ['update', 'delete'] as const) {
       const response = await callAs(served.owner, `bureau.agents.definitions.${method}`, {
         id: 'nobody',
@@ -959,7 +956,7 @@ describe('faults', () => {
 
 describe('the audit trail', () => {
   it('records every write that changed a file, attributed to the caller, and a denied write records none', async () => {
-    const served = await serveExclusive();
+    const served = await serve();
     const created = await callAs(served.local, 'bureau.agents.definitions.create', {
       id: 'researcher',
       definition: { ...DEFINITION, name: 'Researcher' },
@@ -1048,14 +1045,14 @@ describe('the audit trail', () => {
   });
 
   it('files an entry under an owner the deployment can resolve, so an operator and the owner read it', async () => {
-    const served = await serveExclusive();
+    const served = await serve();
     expect(await served.bureau.ownerOf({ kind: 'audit', runId: 'agent:researcher' })).toBe(
       'anonymous:local',
     );
   });
 
   it('writes none, and does not fail the write, on a Bureau that keeps no audit trail', async () => {
-    const served = await serveExclusive();
+    const served = await serve();
     expect(served.bureau.internals.auditTrail).toBeDefined();
     const source = Object.create(served.bureau, {
       internals: { value: { ...served.bureau.internals, auditTrail: undefined } },
@@ -1168,7 +1165,7 @@ describe('bureau.agents.catalog', () => {
   });
 
   it('returns the same general projection to the owner and to an operator', async () => {
-    const served = await serveExclusive();
+    const served = await serve();
     const fromOwner = await callAs(served.owner, 'bureau.agents.catalog', {});
     const fromOperator = await rpc(served.keyed, 'bureau.agents.catalog', {}, 'operator-key');
     expect(fromOwner.result).toEqual(fromOperator.result as never);
@@ -1178,7 +1175,7 @@ describe('bureau.agents.catalog', () => {
   });
 
   it('lists the tools an agent file may name, by name', async () => {
-    const served = await serveExclusive();
+    const served = await serve();
     const response = await callAs(served.owner, 'bureau.agents.catalog', {});
     // COR-1710: Bureau's own settings tools are in every catalog, for an agent file to name, and so
     // are the built-in `bureau` plugin's discovery, asset, and child-run tools
@@ -1205,7 +1202,7 @@ describe('bureau.agents.catalog', () => {
   });
 
   it('describes a credential that holds only bureau.agents:write as unable to read it', async () => {
-    const served = await serveExclusive();
+    const served = await serve();
     const response = await rpc(served.keyed, 'bureau.agents.catalog', {}, 'agents-writer-key');
     expect(response.error?.data?.httpStatus).toBe(403);
   });
@@ -1213,7 +1210,7 @@ describe('bureau.agents.catalog', () => {
 
 describe('bureau.agents.disable and bureau.agents.enable (COR-2429)', () => {
   it('disables a code agent through the one gate every lookup by name consults, and enables it again', async () => {
-    const served = await serveExclusive();
+    const served = await serve();
     await seed(served);
     expect(served.bureau.agents.find('alpha')).toBeDefined();
 
@@ -1266,7 +1263,7 @@ describe('bureau.agents.disable and bureau.agents.enable (COR-2429)', () => {
   });
 
   it('audits one disable for two sent at once, and one enable for two sent at once', async () => {
-    const served = await serveExclusive();
+    const served = await serve();
     await seed(served);
 
     const disables = await Promise.all([
@@ -1306,7 +1303,7 @@ describe('bureau.agents.disable and bureau.agents.enable (COR-2429)', () => {
   });
 
   it('disables an agent file the same way', async () => {
-    const served = await serveExclusive();
+    const served = await serve();
     await seed(served);
     await callAs(served.local, 'bureau.agents.disable', { id: 'researcher' });
     expect(served.bureau.agents.find('researcher')).toBeUndefined();
@@ -1316,7 +1313,7 @@ describe('bureau.agents.disable and bureau.agents.enable (COR-2429)', () => {
   });
 
   it('answers an unknown agent, and a caller who may not write, as NotFound and writes nothing', async () => {
-    const served = await serveExclusive();
+    const served = await serve();
     for (const method of ['bureau.agents.disable', 'bureau.agents.enable']) {
       const unknown = await callAs(served.local, method, { id: 'nobody' });
       expect(unknown.error?.data?.httpStatus).toBe(404);
@@ -1337,7 +1334,7 @@ describe('bureau.agents.disable and bureau.agents.enable (COR-2429)', () => {
 
 describe('credentials', () => {
   it('refuses a request with no credentials, and one with a key the deployment does not know', async () => {
-    const served = await serveExclusive();
+    const served = await serve();
     for (const operation of bureauAgentDefinitionsOperations) {
       const anonymous = await served.keyed(
         new Request('http://localhost/jsonrpc', {

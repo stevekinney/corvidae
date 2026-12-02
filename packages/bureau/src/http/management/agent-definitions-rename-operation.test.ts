@@ -6,29 +6,25 @@ import { generateEncryptionKey } from '@lostgradient/cryptography';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { afterEach, describe, expect, it } from 'bun:test';
 
-import { createSqliteStorageFixture } from '../../test/storage-fixtures.ts';
+import { agentFileDirectory } from '../../sources/agent-file-directory.ts';
 import {
   type AgentFileOperations,
   nodeAgentFileOperations,
 } from '../../sources/agent-file-operations.ts';
-import { agentFileDirectory } from '../../sources/agent-file-directory.ts';
 import { workflowFileDirectory } from '../../sources/workflow-file-directory.ts';
+import { createSqliteStorageFixture } from '../../test/storage-fixtures.ts';
 import { KNOWN_MODEL, lookupTool } from '../../testing/agent-file-fixtures.test-support.ts';
 import { workflowFileText } from '../../testing/workflow-file-fixtures.test-support.ts';
 
-import { callAs, disposeServed, seed, serve } from './agent-definitions-fixtures.test-support.ts';
+import {
+  callAs,
+  disposeServed,
+  seed,
+  serve,
+  serveWithExclusiveRename,
+} from './agent-definitions-fixtures.test-support.ts';
 
 afterEach(disposeServed);
-
-function serveWithExclusiveRename(options: Parameters<typeof serve>[0] = {}) {
-  return serve({
-    ...options,
-    overrides: {
-      savedAgentRenameRecovery: { exclusiveSourceAndScheduleOwner: true },
-      ...options.overrides,
-    },
-  });
-}
 
 describe('bureau.agents.definitions.rename', () => {
   it('previews the authorized dependent rewrites without changing the saved agent', async () => {
@@ -63,7 +59,13 @@ describe('bureau.agents.definitions.rename', () => {
       to,
       expectedHash: served.hashOf(id),
     });
-    expect(rename.error).toMatchObject({ data: { weftCode: 'UnsupportedCapability' } });
+    expect(rename.error).toMatchObject({
+      data: {
+        capability: 'saved-agent-rename',
+        httpStatus: 501,
+        weftCode: 'UnsupportedCapability',
+      },
+    });
 
     const source = await callAs(served.local, 'bureau.agents.definitions.get', { id });
     expect(source.result).toMatchObject({ id });

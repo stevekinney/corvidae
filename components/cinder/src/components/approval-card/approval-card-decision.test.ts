@@ -534,8 +534,7 @@ describe('ApprovalCard decision layout: the retained receipt', () => {
     expect(squash(row?.querySelector('.cinder-approval-card__settled-note')?.textContent)).toBe(
       'Denied by you, 10:40 AM',
     );
-    // The reason is quoted once, in the body, as the approver's note and where it went (COR-3008):
-    // not behind Details, and not said again there.
+    // The body quotes the reason once and identifies who wrote it and where it went.
     expect(
       squash(container.querySelector('.cinder-approval-card__decision-quote')?.textContent),
     ).toBe(

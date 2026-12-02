@@ -39,57 +39,59 @@ import {
  * @module agent-definitions-operations
  */
 
+import { defineOperation, type OperationFault, type Principal } from '@lostgradient/backchannel';
 import {
-  type BackendDescriptor,
   projectDescriptor,
   type AgentSkillDescriptor,
+  type BackendDescriptor,
 } from '@lostgradient/operative';
-import { defineOperation, type OperationFault, type Principal } from '@lostgradient/backchannel';
 import { z } from 'zod';
 
 import { DROPPED_CODE_AGENT_BEHAVIORS, type AgentDefinitions } from '../../agent-catalog.ts';
-import type { BureauAgents } from '../../bureau-types/tasks.ts';
-import { TOOL_APPROVAL_MODES } from '../../tool-approval.ts';
-import {
-  AGENT_IDENTIFIER_MAX_LENGTH,
-  agentAllowedSkillsSchema,
-  agentChildAgentsSchema,
-  agentDefaultEffortSchema,
-  agentCompactionSchema,
-  agentCostLimitSchema,
-  agentReferencesSchema,
-  agentContributionIdsSchema,
-  agentFileFromSchema,
-  agentGuardrailSelectionsSchema,
-  storedAgentGuardrailSelectionsSchema,
-  agentRetrySchema,
-  agentToolApprovalSchema,
-  agentToolLimitSchema,
-  agentSkillDescriptorSchema,
-  agentStepLimitSchema,
-  AgentFileConflictError,
-  AgentFileError,
-  checkModelsList,
-  type AgentCostLimit,
-  type AgentFileDefinition,
-  type AgentFileDefinitionInput,
-} from '../../agent-file.ts';
 import type {
   AgentCodeDefinition,
   AgentFileDetail,
   AgentListing,
 } from '../../agent-file-catalog.ts';
+import {
+  AGENT_IDENTIFIER_MAX_LENGTH,
+  agentAllowedSkillsSchema,
+  agentChildAgentsSchema,
+  agentCompactionSchema,
+  agentContributionIdsSchema,
+  agentCostLimitSchema,
+  agentDefaultEffortSchema,
+  AgentFileConflictError,
+  AgentFileError,
+  agentFileFromSchema,
+  agentGuardrailSelectionsSchema,
+  agentReferencesSchema,
+  agentRetrySchema,
+  agentSkillDescriptorSchema,
+  agentStepLimitSchema,
+  agentToolApprovalSchema,
+  agentToolLimitSchema,
+  checkModelsList,
+  storedAgentGuardrailSelectionsSchema,
+  type AgentCostLimit,
+  type AgentFileDefinition,
+  type AgentFileDefinitionInput,
+} from '../../agent-file.ts';
 import { auditTrailAgentOwnerId } from '../../audit-trail.ts';
-import { bureauFaultOf } from '../bureau-fault-policy.ts';
+import type { BureauAgents } from '../../bureau-types/tasks.ts';
+import { TOOL_APPROVAL_MODES } from '../../tool-approval.ts';
 import { mayAccessAgents } from '../agent-access.ts';
+import { bureauFaultOf } from '../bureau-fault-policy.ts';
 import type { BureauScope } from '../bureau-scopes.ts';
-import { type BureauOwnershipHost, ownerOfPrincipal } from '../owner-predicate.ts';
+import { ownerOfPrincipal, type BureauOwnershipHost } from '../owner-predicate.ts';
 import {
   agentOverridesOutputSchema,
   auditOverrideWrite,
   overrideVersionView,
 } from './agent-overrides-wire.ts';
 import { summarizeVersion } from './agent-version-summary.ts';
+import type { BureauDryRunHost } from './dry-run-references.ts';
+import { dryRunField, dryRunResult, orDryRun } from './dry-run.ts';
 import {
   DEFAULT_PAGE_LIMIT,
   pageFields,
@@ -97,8 +99,6 @@ import {
   unaryTransports as transports,
   unknownKeyPolicy,
 } from './management-schemas.ts';
-import { dryRunField, dryRunResult, orDryRun } from './dry-run.ts';
-import type { BureauDryRunHost } from './dry-run-references.ts';
 
 /** One entry of the audit trail, as the operations write it. */
 export interface AgentDefinitionAuditEntry {
@@ -861,13 +861,14 @@ const agentDefinitionsRenameOperation = defineOperation<
       }
       return { from, to, sourceHash, phase };
     } catch (error) {
-      // A host that does not own its sources and schedules cannot change a saved agent's ID.
-      const refused = bureauFaultOf(error, {
-        forms: { UNSUPPORTED_CAPABILITY: 'unsupported-capability' },
-        capability: 'saved-agent-rename',
-      });
-      if (refused !== error) throw refused;
-      return faultOf(error, input.id, input.expectedHash);
+      return faultOf(
+        bureauFaultOf(error, {
+          forms: { UNSUPPORTED_CAPABILITY: 'unsupported-capability' },
+          capability: 'saved-agent-rename',
+        }),
+        input.id,
+        input.expectedHash,
+      );
     }
   },
 });
