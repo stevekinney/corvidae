@@ -60,12 +60,15 @@
   import { queryAudit } from '~/src/lib/bureau-audit.ts';
   import { combinePages } from '~/src/lib/combine-pages.ts';
   import { faultErrorStateAdvice } from '~/src/lib/faults.ts';
-  import { COMPACT_BREAKPOINT, compactViewport } from '~/src/lib/phone-viewport.svelte.ts';
   import { createBureauClient } from '~/src/lib/bureau-api.ts';
   import { queryKeys } from '~/src/lib/query.ts';
   import { router } from '~/src/lib/router.svelte.ts';
   import { getPrincipalStore, principalQueryScope } from '~/src/lib/scopes.svelte.ts';
   import { routerSelectionLocationFor } from '~/src/lib/router-selection-location.ts';
+  import {
+    COMPACT_BREAKPOINT,
+    compactViewport,
+  } from '~/src/routes/audit/audit-compact-viewport.svelte.ts';
   import HealthFrame from '~/src/routes/health/health-frame.svelte';
   import AuditDetail from './audit-detail.svelte';
   import {
