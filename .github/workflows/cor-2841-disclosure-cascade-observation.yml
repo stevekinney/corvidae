@@ -46,10 +46,15 @@ jobs:
           override.textContent = '.cinder-disclosure-trigger[data-cascade-probe]::before {right:0; left:min(0px,calc(100% - var(--_cinder-disclosure-hit-target))); margin-left:0; margin-right:0} .cinder-disclosure-trigger[data-cascade-probe]:dir(rtl)::before {left:0; right:min(0px,calc(100% - var(--_cinder-disclosure-hit-target)))}';
           document.head.append(override);
           const nearest = read();
+          const inlineRuleCount = override.sheet?.cssRules.length ?? null;
+          const adopted = new CSSStyleSheet();
+          adopted.replaceSync(override.textContent);
+          document.adoptedStyleSheets = [...document.adoptedStyleSheets, adopted];
+          const constructed = read();
+          document.adoptedStyleSheets = document.adoptedStyleSheets.filter(sheet => sheet !== adopted);
           override.remove();
           trigger.removeAttribute('data-cascade-probe');
-          console.log('Nearest direction witness', JSON.stringify({nodeDirection,matchesRtl,unchanged,nearest}));
-          return {left: nearest.left, right: nearest.right};"""
+          return {left: constructed.left, right: constructed.right, nodeDirection,matchesRtl,unchanged,nearest,inlineRuleCount,constructed};"""
           assert source.count(before)==1
           file.write_text(source.replace(before,after))
           PROBE
