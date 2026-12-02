@@ -656,8 +656,6 @@ test.describe('an open chat whose message send fails while it remains online (17
     });
     await connectProvider(page);
     const sentAt = SAMPLE_NOW_MILLISECONDS - 60_000;
-    await page.clock.pauseAt(SAMPLE_NOW);
-    await page.clock.setSystemTime(sentAt);
     await resizeAndSettle(page, { width: 1280, height: 900 });
     const inputBodies: unknown[] = [];
     await page.route('**/jsonrpc', async (route) => {
@@ -677,6 +675,10 @@ test.describe('an open chat whose message send fails while it remains online (17
 
     const approval = page.locator('[data-chat-approval-open]');
     await expect(approval).toBeVisible();
+    // The fixture's context clock is replaced as the page navigates. Set the message's timestamp
+    // only after the real refund chat is ready, and prove the optimistic write reads that clock.
+    await page.clock.setFixedTime(sentAt);
+    await expect.poll(() => page.evaluate(() => Date.now())).toBe(sentAt);
     const followUp = 'Also look up order 4398, the same carrier.';
     const composerBox = page.getByRole('textbox', { name: /^Message/ });
     await composerBox.fill(followUp);
