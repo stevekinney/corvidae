@@ -124,7 +124,12 @@ describe('the design capture case reporter (COR-3015)', () => {
     const { lines } = await journalOf(true, (reporter) =>
       reporter.onBegin({ rootDir: '/tests' }, { allTests: () => [reported('375 > 320')] }),
     );
-    const [first] = lines[0]?.['cases'] as { case: string; file: string; titles: string[] }[];
+    const listed = (lines[0]?.['cases'] ?? []) as {
+      case: string;
+      file: string;
+      titles: string[];
+    }[];
+    const [first] = listed;
     expect(first).toEqual({
       case: 'e2e/a.spec.ts › group › 375 > 320',
       file: 'e2e/a.spec.ts',

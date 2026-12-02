@@ -75,7 +75,11 @@ export function parseExpectation(
     return 'an expectation names one fixture: showcase or stress';
   const wanted = selection.scheme === 'both' ? ['dark', 'light'] : [selection.scheme];
   const schemes = value['schemes'];
-  if (!Array.isArray(schemes) || JSON.stringify(schemes.toSorted()) !== JSON.stringify(wanted))
+  if (
+    !Array.isArray(schemes) ||
+    JSON.stringify(schemes.map(String).toSorted((a, b) => a.localeCompare(b))) !==
+      JSON.stringify(wanted)
+  )
     return `the expectation's schemes must be exactly ${wanted.join(' and ')}`;
   const widths = value['widths'];
   if (
@@ -131,7 +135,8 @@ interface CaptureCoverage {
 async function manifestLines(out: string, problems: string[]): Promise<Record<string, unknown>[]> {
   const file = Bun.file(`${out}/manifest.jsonl`);
   if (!(await file.exists())) return [];
-  return (await file.text())
+  const content = await file.text();
+  return content
     .split('\n')
     .filter((line) => line.trim() !== '')
     .flatMap((line) => {
@@ -160,7 +165,8 @@ async function writeCoverage(options: {
   const summary = (await Bun.file(`${out}/summary.json`).json()) as MergedSummary;
   const problems: string[] = [];
   if (!/^[0-9a-f]{40}$/.test(sha)) problems.push('the captured revision is not a full SHA');
-  if (summary.clean !== true)
+  // A summary read from disk may hold no verdict at all, which is not a clean one.
+  if (!summary.clean)
     problems.push(`the capture was not clean: ${(summary.problems ?? []).join('; ')}`);
   try {
     await mergeSourceReceipts({

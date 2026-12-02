@@ -86,13 +86,17 @@ async function hostedCapture(
       shardIndexes: [3],
       selection: { specification, case: caseTitle },
     });
+    const flags: Record<string, string> = {
+      specification,
+      case: caseTitle,
+      data: 'showcase',
+      scheme: 'both',
+      out,
+      shards: shardsDirectory,
+      sha,
+    };
     const code = await runReceipts(
-      [
-        'cover',
-        ...['--specification', specification, '--case', caseTitle],
-        ...['--data', 'showcase', '--scheme', 'both'],
-        ...['--out', out, '--shards', shardsDirectory, '--sha', sha],
-      ],
+      ['cover', ...Object.entries(flags).flatMap(([name, value]) => [`--${name}`, value])],
       { CAPTURE_EXPECTATION: JSON.stringify(options.expectation ?? declared) },
     );
     const summary = (await Bun.file(join(out, 'summary.json')).json()) as { coverage?: unknown };
@@ -126,7 +130,7 @@ describe('a named hosted capture with a declared expectation (COR-2986)', () => 
         missing: [],
         complete: true,
       });
-      expect((await round(out)).code).toBe(0);
+      expect(await round(out)).toMatchObject({ code: 0 });
     });
   });
 
@@ -169,7 +173,7 @@ describe('a named hosted capture with a declared expectation (COR-2986)', () => 
     await hostedCapture(options, async ({ out, code, coverage }) => {
       expect(code).toBe(1);
       expect(coverage).toMatchObject({ complete: false });
-      expect((await round(out)).code).toBe(1);
+      expect(await round(out)).toMatchObject({ code: 1 });
     });
   });
 

@@ -121,12 +121,10 @@ export async function recordScheme(
         message: String(entry['message']),
       });
   }
-  const manifest = (await jsonLines(join(out, 'manifest.jsonl'))).filter(
-    (line) => line['colorScheme'] === scheme,
-  );
-  const captured = (await jsonLines(join(out, CASE_CAPTURES_FILE))).filter(
-    (line) => line['scheme'] === scheme,
-  );
+  const lines = await jsonLines(join(out, 'manifest.jsonl'));
+  const manifest = lines.filter((line) => line['colorScheme'] === scheme);
+  const taken = await jsonLines(join(out, CASE_CAPTURES_FILE));
+  const captured = taken.filter((line) => line['scheme'] === scheme);
   const records = await Promise.all(
     [...listed].map(async ([identity, test]): Promise<CaseRecord> => {
       const screens = captured

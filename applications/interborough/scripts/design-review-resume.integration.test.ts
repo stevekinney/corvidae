@@ -59,8 +59,8 @@ function playwright(host: Host, ran: string[], stopHostBefore?: string): Capture
       const out = variables['INTERBOROUGH_DESIGN_REVIEW_CAPTURE']!;
       const scheme = variables['INTERBOROUGH_DESIGN_REVIEW_COLOR_SCHEME']!;
       const listAt = command.indexOf('--test-list');
-      const listed =
-        listAt === -1 ? undefined : (await readFile(command[listAt + 1]!, 'utf8')).split('\n');
+      const text = listAt === -1 ? undefined : await readFile(command[listAt + 1]!, 'utf8');
+      const listed = text?.split('\n');
       const titles = TITLES.filter(
         (title) => listed === undefined || listed.includes(`[chromium] › ${FILE} › ${title}`),
       );
@@ -194,7 +194,7 @@ const interruptedAndResumed = await outcomeOf(() =>
       cases: { passed: 2, infrastructure: 1, unstarted: 1 },
     });
     // The merge still refuses the interrupted attempt as it is.
-    expect((await merge(root, attempt, 'merged-interrupted')).clean).toBe(false);
+    expect(await merge(root, attempt, 'merged-interrupted')).toMatchObject({ clean: false });
 
     // A copy whose first frame was lost: that case is incomplete and runs again.
     const damaged = join(root, 'damaged');
