@@ -53,7 +53,7 @@ describe('feature banner wash', () => {
   test('the stylesheet gives the wash and the glow a light and a dark arm', () => {
     const feature = css.slice(
       css.indexOf(".cinder-banner[data-cinder-variant='feature'] {"),
-      css.indexOf(':dir(rtl)'),
+      css.indexOf(":is([dir='rtl']"),
     );
     expect(feature).toMatch(
       /light-dark\(\s*color-mix\(in oklch, var\(--cinder-accent-solid\) 18%, transparent\),\s*color-mix\(in oklch, var\(--cinder-accent-solid\) 25%, transparent\)\s*\)/,

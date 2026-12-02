@@ -100,7 +100,7 @@
       content: '';
       position: absolute;
       inset-block-start: 50%;
-      inset-inline-start: 50%;
+      left: 50%;
       inline-size: max(100%, var(--cinder-touch-target-min));
       block-size: max(100%, var(--cinder-touch-target-min));
       translate: -50% -50%;

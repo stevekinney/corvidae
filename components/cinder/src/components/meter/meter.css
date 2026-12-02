@@ -155,8 +155,8 @@
 
   .cinder-meter__fill {
     position: absolute;
+    inset-inline: 0;
     inset-block: 0;
-    inset-inline-start: 0;
     inline-size: 100%;
     background: var(--cinder-accent-solid);
     border-radius: inherit;
@@ -166,7 +166,10 @@
     z-index: 1;
   }
 
-  .cinder-meter:dir(rtl) .cinder-meter__fill {
+  .cinder-meter:is([dir='rtl'], [dir='rtl'] *):where(
+      :not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    )
+    .cinder-meter__fill {
     transform-origin: center right;
   }
 
