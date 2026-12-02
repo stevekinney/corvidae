@@ -109,11 +109,13 @@ describe('ApprovalCard decision layout', () => {
     expect(command?.querySelector('.cinder-code-block--wrap')).not.toBeNull();
   });
 
-  test('does not add a redundant tool fact when the tool has no label', () => {
+  test('writes the tool by its name, in code, when the tool has no label', () => {
     const { container } = render(ApprovalCard, {
       props: decisionCard({ tool: { name: 'issue-refund', risk: 'high' } }),
     });
-    expect(container.querySelector('.cinder-approval-card__fact--tool')).toBeNull();
+    const tool = container.querySelector('.cinder-approval-card__fact[data-cinder-fact="tool"]');
+    expect(tool?.querySelector('dd')?.textContent).toBe('issue-refund');
+    expect(tool?.querySelector('dd')?.hasAttribute('data-cinder-monospace')).toBe(true);
     expect(container.textContent).not.toContain('Reversible');
     expect(container.querySelector('.cinder-approval-card__irreversible')).toBeNull();
   });

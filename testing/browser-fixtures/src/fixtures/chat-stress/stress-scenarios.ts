@@ -478,14 +478,21 @@ const scenarios: Record<StressScenarioName, Scenario> = {
 
   run: (stressCase) => {
     const asked = appendUserMessage(start('stress-run'), 'Reconcile the October ledger.');
-    // The answer is under way: a message the run is still writing, as a host streams one, so the
-    // page draws its caret at the end of the text (R2) and no dots under it.
-    const started = appendStreamingMessage(asked, 'assistant');
-    const conversation = updateStreamingMessage(
-      started.conversation,
-      started.messageId,
-      'Reading the ledger entries now',
-    );
+    // The run toolbar case (C4, R2) shows an answer under way: a message the run is still writing,
+    // as a host streams one, so the page draws its caret at the end of the text and no dots under
+    // it. The other run cases step the run on (finish, fail, stream again) and keep the finished
+    // message they have always seeded, which no later step leaves flagged as streaming.
+    let conversation: ConversationHistory;
+    if (stressCase.slug === 'run-toolbar') {
+      const started = appendStreamingMessage(asked, 'assistant');
+      conversation = updateStreamingMessage(
+        started.conversation,
+        started.messageId,
+        'Reading the ledger entries now',
+      );
+    } else {
+      conversation = appendAssistantMessage(asked, 'Reading the ledger entries now');
+    }
     const setup = baseSetup(conversation);
     setup.streaming = true;
     setup.runInput = true;
