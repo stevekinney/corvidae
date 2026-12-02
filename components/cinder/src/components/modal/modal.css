@@ -100,8 +100,9 @@
     background: var(--cinder-surface-raised);
     /* A structural hairline, at most 1.5:1 against the surface outside it (COR-2985). In dark the
        raised fill already parts the panel from the page, so the edge takes the muted tier. */
-    border: var(--cinder-border-width) solid
-      light-dark(var(--cinder-border), var(--cinder-border-muted));
+    border: var(--cinder-border-width) solid;
+    /* cinder-allow-raw-color: structural-pattern — picks a border token per theme arm, not a colour */
+    border-color: light-dark(var(--cinder-border), var(--cinder-border-muted));
     border-radius: var(--cinder-radius-lg);
     box-shadow: var(--cinder-shadow-lg);
     max-height: inherit;

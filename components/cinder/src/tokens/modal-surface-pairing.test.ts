@@ -105,22 +105,25 @@ describe('Modal surface pairing (COR-2448 AC6)', () => {
 
 /** The border tier the panel's own rule draws in each theme: a token, or a `light-dark()` pair. */
 function panelEdgeTiers(): Record<'light' | 'dark', string> {
-  let border: string | undefined;
+  let color: string | undefined;
   parse(modalCss).walkRules('.cinder-modal__panel', (rule) => {
     // The base rule, not the `@starting-style` or preference rules under the same selector.
     const parent = rule.parent;
     if (parent?.type !== 'atrule' || (parent as AtRule).name !== 'layer') return;
-    rule.walkDecls('border', (declaration) => {
-      border = declaration.value.replaceAll(/\s+/g, ' ');
+    rule.walkDecls(/^border(-color)?$/, (declaration) => {
+      // The longhand after the shorthand wins; either may name the colour.
+      const named = /(?:light-dark\(.+\)|var\(--cinder-border(?!-width)[\w-]*\))$/.exec(
+        declaration.value,
+      );
+      color = named?.[0] ?? color;
     });
   });
-  const color = /^var\(--cinder-border-width\) solid (.+)$/.exec(border ?? '')?.[1] ?? '';
-  const pair = /^light-dark\(\s*var\((--[\w-]+)\),\s*var\((--[\w-]+)\)\s*\)$/.exec(color);
-  const single = /^var\((--[\w-]+)\)$/.exec(color);
+  const pair = /^light-dark\(var\((--[\w-]+)\), var\((--[\w-]+)\)\)$/.exec(color ?? '');
+  const single = /^var\((--[\w-]+)\)$/.exec(color ?? '');
   const light = pair?.[1] ?? single?.[1];
   const dark = pair?.[2] ?? single?.[1];
   if (light === undefined || dark === undefined) {
-    throw new Error(`The Modal panel border is not a one-pixel token edge: ${String(border)}`);
+    throw new Error(`The Modal panel edge names no border token: ${String(color)}`);
   }
   return { light, dark };
 }
