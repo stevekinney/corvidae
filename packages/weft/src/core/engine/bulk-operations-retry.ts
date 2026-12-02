@@ -51,6 +51,7 @@ import { buildReactivatedWorkflowState } from './reactivated-workflow-state.ts';
 import { ReactivationCleanupError } from './reactivation-cleanup-error.ts';
 import { createTerminalCleanupTimerId } from './state-utilities.ts';
 import { loadWorkflowState, runSerializedWorkflowStateWrite } from './storage-io.ts';
+import { runningFailureTeardown } from './termination/failure-teardown.ts';
 import { decodeWorkflowState } from './validation.ts';
 import {
   commitWithWorkflowClaimFold,
@@ -219,14 +220,29 @@ type ReactivatedFailedWorkflow = {
   terminalCleanupTimerId: string | undefined;
 };
 
-/** Reactivate a failed run from its checkpoint; shared with `engine.retryFailed` (`retry-failed-workflow.ts`). */
+/** The failed attempt is still tearing down: nothing was written, so wait and ask again. */
+type AwaitingFailureTeardown = {
+  teardown: Promise<unknown>;
+};
+
+/**
+ * Reactivate a failed run from its checkpoint; shared with `engine.retryFailed`
+ * (`retry-failed-workflow.ts`). Waits for the failed attempt's teardown (`failure-teardown.ts`),
+ * outside the state write lock.
+ */
 export async function reactivateFailedWorkflowFromCheckpoint(
   internals: EngineInternals,
   state: WorkflowState,
 ): Promise<void> {
-  const reactivated = await runSerializedWorkflowStateWrite(internals, state.id, async () =>
-    reactivateFailedWorkflowFromCheckpointSerialized(internals, state.id),
-  );
+  const reactivate = (): Promise<ReactivatedFailedWorkflow | AwaitingFailureTeardown> =>
+    runSerializedWorkflowStateWrite(internals, state.id, async () =>
+      reactivateFailedWorkflowFromCheckpointSerialized(internals, state.id),
+    );
+  let reactivated = await reactivate();
+  while ('teardown' in reactivated) {
+    await reactivated.teardown;
+    reactivated = await reactivate();
+  }
 
   if (reactivated.terminalCleanupTimerId !== undefined) {
     await internals.scheduler
@@ -240,7 +256,7 @@ export async function reactivateFailedWorkflowFromCheckpoint(
 async function reactivateFailedWorkflowFromCheckpointSerialized(
   internals: EngineInternals,
   workflowId: string,
-): Promise<ReactivatedFailedWorkflow> {
+): Promise<ReactivatedFailedWorkflow | AwaitingFailureTeardown> {
   let lastConcurrencyStateKey: string | undefined;
 
   for (
@@ -252,6 +268,9 @@ async function reactivateFailedWorkflowFromCheckpointSerialized(
       internals,
       workflowId,
     );
+    // Asked after `failed` was read: the teardown is registered before that write is issued.
+    const teardown = runningFailureTeardown(internals, workflowId);
+    if (teardown !== undefined) return { teardown };
     const commit = await buildReactivationCommit(internals, workflowId, currentState, checkpoint);
     lastConcurrencyStateKey = commit.concurrencyStateKey ?? lastConcurrencyStateKey;
 
