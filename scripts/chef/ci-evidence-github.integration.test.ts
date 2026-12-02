@@ -14,6 +14,7 @@ import {
   reconcileCiEvidenceRequest,
   type CiEvidenceRequest,
 } from './ci-evidence.ts';
+import type { RawCommandResponse } from './evidence-provider.ts';
 import { createExecutionStateStore } from './execution-state.ts';
 import { createScenarios } from './scenario.test-support.ts';
 
@@ -62,6 +63,8 @@ function fixture(
     runConclusion?: string;
     attemptJobs?: { name: string; status?: string; conclusion: string }[];
     runStatus?: string;
+    /** Answers a command in place of the fixture; `undefined` falls through to it. */
+    answer?: (argv: string[]) => RawCommandResponse | undefined;
   } = {},
 ) {
   const checkedRevision = options.pullRequest ? 'f'.repeat(40) : input.candidate;
@@ -163,6 +166,8 @@ function fixture(
     raw: {
       run(argv) {
         commands.push(argv);
+        const answered = options.answer?.(argv);
+        if (answered !== undefined) return answered;
         const path = argv.at(-1) ?? '';
         if (argv.slice(0, 3).join(' ') === 'gh workflow run')
           return { exitCode: 0, stdout: new Uint8Array(), stderr: new Uint8Array() };
@@ -374,6 +379,80 @@ scenarios.scenario(
     ]);
   },
 );
+
+const failedCommand = (stderr: string, stdout = ''): RawCommandResponse => ({
+  exitCode: 1,
+  stdout: new TextEncoder().encode(stdout),
+  stderr: new TextEncoder().encode(stderr),
+});
+const sends = (commands: string[][]) =>
+  commands.filter((command) => command.slice(0, 3).join(' ') === 'gh workflow run').length;
+
+/** The real provider over a request with no run listed, and one `fault` that can be lifted. */
+function unlisted(fault: (argv: string[]) => RawCommandResponse | undefined) {
+  const input = request();
+  let faulty = true;
+  const { commands, provider } = fixture(input, {
+    answer: (argv) =>
+      argv.at(-1)?.includes('/workflows/main.yml/runs?')
+        ? encode({ total_count: 0, workflow_runs: [] })
+        : faulty
+          ? fault(argv)
+          : undefined,
+  });
+  const stateDirectory = mkdtempSync(join(scratch, 'github-unsent-'));
+  directories.push(stateDirectory);
+  const state = createExecutionStateStore({ stateDirectory, hostId: 'p07-github-fixture' });
+  const store = { ...state, requestPath: join(stateDirectory, 'ci-evidence-requests.json') };
+  return {
+    commands,
+    reconcile: () => reconcileCiEvidenceRequest(store, input, provider),
+    lift: () => {
+      faulty = false;
+    },
+  };
+}
+
+const onRefRead = (response: RawCommandResponse) => (argv: string[]) =>
+  argv.at(-1)?.endsWith('/git/ref/heads/candidate-branch') ? response : undefined;
+const onSend = (response: RawCommandResponse) => (argv: string[]) =>
+  argv.slice(0, 3).join(' ') === 'gh workflow run' ? response : undefined;
+const limited = failedCommand(
+  'gh: API rate limit exceeded (HTTP 403)',
+  'HTTP/2.0 403 Forbidden\r\nx-ratelimit-remaining: 0\r\nx-ratelimit-reset: 1800000000\r\n\r\n{"message":"API rate limit exceeded"}',
+);
+
+// The ref read is the provider's last step before the send, so a failure there sent nothing.
+scenarios.scenario(
+  'a failure before the send leaves the request dispatchable, once (COR-3004)',
+  async () => {
+    const limit = unlisted(onRefRead(limited));
+    expect(await throwingRejectionOf(limit.reconcile())).toThrow(
+      'retry after 2027-01-15T08:00:00.000Z',
+    );
+    const unreadable = unlisted(onRefRead(failedCommand('gh: Server Error (HTTP 500)')));
+    expect((await unreadable.reconcile()).state).toBe('unresolved');
+    const moved = unlisted(onRefRead(encode({ object: { sha: '9'.repeat(40) } })));
+    expect((await moved.reconcile()).state).toBe('unresolved');
+    for (const attempt of [limit, unreadable, moved]) {
+      expect(sends(attempt.commands)).toBe(0);
+      attempt.lift();
+      await attempt.reconcile();
+      await attempt.reconcile();
+      expect(sends(attempt.commands)).toBe(1);
+    }
+  },
+);
+
+scenarios.scenario('a failure of the send itself is never sent again (COR-3004)', async () => {
+  for (const response of [failedCommand('could not create workflow dispatch event'), limited]) {
+    const attempt = unlisted(onSend(response));
+    expect((await attempt.reconcile()).state).toBe('unresolved');
+    attempt.lift();
+    expect((await attempt.reconcile()).state).toBe('unresolved');
+    expect(sends(attempt.commands)).toBe(1);
+  }
+});
 
 scenarios.scenario(
   'refuses a passing receipt when the authenticated aggregate job failed',

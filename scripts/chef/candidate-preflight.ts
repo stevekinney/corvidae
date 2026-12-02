@@ -406,8 +406,9 @@ export function candidatePreflight(input: Candidate): void {
     return;
   }
 
-  const unresolved =
-    'candidate preflight dispatch is pending or unresolved; check GitHub before retrying.';
+  // Nothing here can tell a dispatch GitHub never received from one it has not listed yet, so a
+  // person decides, and the message says how.
+  const unresolved = `candidate preflight dispatch is pending or unresolved; check GitHub for a run named "${title}" on ${defaultBranch} before retrying. If none is listed a few minutes after the dispatch and no other preparation is running, the reservation matches no run: remove the directory ${marker} and run this again.`;
   try {
     // The one reservation of this binding: a concurrent or restarted preparation fails here.
     mkdirSync(marker);

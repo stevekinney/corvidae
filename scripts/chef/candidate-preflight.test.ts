@@ -326,6 +326,18 @@ describe('an uncertain preflight dispatch reconciles before any redispatch (COR-
     });
   });
 
+  test('a reservation that matches no run says what to look for and what to remove', () => {
+    using(uncertain, (fixture) => {
+      fixture.attempt();
+      const ended = said(fixture.attempt());
+      expect(ended).toContain(`Chef preflight ${binding}`);
+      expect(ended).toContain(fixture.marker);
+      rmSync(fixture.marker, { recursive: true });
+      fixture.attempt();
+      expect(fixture.dispatches()).toBe(2);
+    });
+  });
+
   test('one matching run is recorded from a list bounded by the reservation time', () => {
     using(uncertain, (fixture) => {
       fixture.attempt();

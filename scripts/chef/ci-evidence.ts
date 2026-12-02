@@ -9,6 +9,16 @@ import type { VerificationPlan } from './verification-plan.ts';
 
 export class CiEvidenceError extends Error {}
 
+/**
+ * A dispatch that failed before anything was sent, so the request stays dispatchable (COR-3004).
+ * A provider throws it only where it can prove that; any other failure may follow a send.
+ */
+export class CiDispatchNotSentError extends CiEvidenceError {
+  constructor(cause: unknown) {
+    super(cause instanceof Error ? cause.message : String(cause), { cause });
+  }
+}
+
 export interface CiEvidenceStore extends ExecutionStateStore {
   requestPath: string;
 }
@@ -252,6 +262,7 @@ export type CiEvidenceReconciliation =
 /**
  * Persist intent before dispatch. Once a request has been attempted, an absent or malformed
  * provider observation remains unresolved until an authenticated later read binds a single run.
+ * Only a `CiDispatchNotSentError` takes the attempt back.
  */
 export async function reconcileCiEvidenceRequest(
   store: CiEvidenceStore,
@@ -332,9 +343,12 @@ export async function reconcileCiEvidenceRequest(
       try {
         await provider.dispatch(request);
       } catch (error) {
-        record.state = 'unresolved';
+        const unsent = error instanceof CiDispatchNotSentError;
+        record.dispatchAttempted = !unsent;
+        record.state = unsent ? 'intent' : 'unresolved';
         writeRecord(store, request.requestKey, record);
-        if (error instanceof GitHubRateLimitError) throw error;
+        const failure: unknown = unsent ? error.cause : error;
+        if (failure instanceof GitHubRateLimitError) throw failure;
         return { state: 'unresolved', requestKey: request.requestKey, runs: [] };
       }
     }

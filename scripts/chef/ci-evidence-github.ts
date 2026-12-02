@@ -4,6 +4,7 @@ import { unzipSync } from 'fflate';
 import { candidatePreflight } from './candidate-preflight.ts';
 
 import {
+  CiDispatchNotSentError,
   CiEvidenceError,
   ciEvidenceRequestKey,
   type AutomaticPullRequestEvidenceRequest,
@@ -721,21 +722,31 @@ export function createGitHubCiEvidenceProvider(
       preparedKey = request.requestKey;
     },
     async dispatch(request) {
-      if (preparedKey !== request.requestKey)
-        throw new CiEvidenceError('CI evidence dispatch requires a fresh candidate preflight');
-      preparedKey = undefined;
-      if (dispatchRef === undefined || !/^[A-Za-z0-9._/-]+$/.test(dispatchRef))
-        throw new CiEvidenceError('CI evidence dispatch requires a named branch');
-      const reference = query(raw, [
-        'gh',
-        'api',
-        `repos/${request.repository}/git/ref/heads/${encodeURIComponent(dispatchRef)}`,
-      ]);
-      const published = object(reference.object).sha;
-      if (!sha(published) || published !== request.candidate)
-        throw new CiEvidenceError(
-          'CI evidence dispatch ref does not publish the requested candidate',
-        );
+      /** The checks that end before the send, so a failure among them sent nothing. */
+      const publishedRef = (): string => {
+        if (preparedKey !== request.requestKey)
+          throw new CiEvidenceError('CI evidence dispatch requires a fresh candidate preflight');
+        preparedKey = undefined;
+        if (dispatchRef === undefined || !/^[A-Za-z0-9._/-]+$/.test(dispatchRef))
+          throw new CiEvidenceError('CI evidence dispatch requires a named branch');
+        const reference = query(raw, [
+          'gh',
+          'api',
+          `repos/${request.repository}/git/ref/heads/${encodeURIComponent(dispatchRef)}`,
+        ]);
+        const published = object(reference.object).sha;
+        if (!sha(published) || published !== request.candidate)
+          throw new CiEvidenceError(
+            'CI evidence dispatch ref does not publish the requested candidate',
+          );
+        return dispatchRef;
+      };
+      let ref: string;
+      try {
+        ref = publishedRef();
+      } catch (error) {
+        throw new CiDispatchNotSentError(error);
+      }
       const result: RawCommandResponse = raw.run([
         'gh',
         'workflow',
@@ -744,7 +755,7 @@ export function createGitHubCiEvidenceProvider(
         '--repo',
         request.repository,
         '--ref',
-        dispatchRef,
+        ref,
         '-f',
         `verification_request=${request.requestKey}`,
         '-f',

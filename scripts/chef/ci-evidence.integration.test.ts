@@ -96,6 +96,24 @@ scenarios.scenario('a rate limit surfaces from reconciliation and dispatches not
   expect(source.dispatches).toBe(1);
 });
 
+// A provider that does not say nothing was sent may have sent it, whatever the error is.
+scenarios.scenario('an unproven dispatch failure is not dispatched again (COR-3004)', async () => {
+  const evidence = store();
+  const input = request();
+  const source = provider([]);
+  const limit = new GitHubRateLimitError(429, new Date(0));
+  let attempts = 0;
+  source.dispatch = async () => {
+    attempts += 1;
+    throw limit;
+  };
+  expect(await throwingRejectionOf(reconcileCiEvidenceRequest(evidence, input, source))).toThrow(
+    limit,
+  );
+  expect((await reconcileCiEvidenceRequest(evidence, input, source)).state).toBe('unresolved');
+  expect(attempts).toBe(1);
+});
+
 scenarios.scenario(
   'pins provider request identity, persists intent before dispatch, and reuses its authenticated run',
   async () => {
