@@ -611,6 +611,9 @@ export const RUN_DETAIL_COPY = {
     started: (clock: string): string => `Started ${clock}`,
     /** Under Started: what set the run going, when the message in is known. */
     startedByMessage: (clock: string): string => `You sent a message in the chat at ${clock}`,
+    /** Under Started: the schedule and cadence that fired this run. */
+    startedBySchedule: (name: string, cadence: string): string =>
+      `The ${name} schedule started this run, ${cadence}`,
     /** The entry of a run waiting for a person, and what it waits for. */
     askedApproval: 'Asked for approval',
     askedAnswer: 'Asked a question',
@@ -629,6 +632,8 @@ export const RUN_DETAIL_COPY = {
       failed: (clock: string): string => `Failed ${clock}`,
       canceled: (clock: string): string => `Canceled ${clock}`,
     },
+    /** Under a successful terminal entry: a completion carries no failure detail. */
+    finishedWithoutErrors: 'Finished without errors',
     /** Under a tool call: how long it ran. */
     ranIn: (name: string, duration: string): string => `${name}, ran in ${duration}`,
   },

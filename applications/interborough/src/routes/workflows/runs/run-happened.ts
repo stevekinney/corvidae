@@ -53,6 +53,8 @@ export type HappenedInput = {
   readonly messages: readonly unknown[];
   /** When the run started, in epoch milliseconds. */
   readonly startedAt: number;
+  /** What started the run, when its durable origin names it more precisely than a chat message. */
+  readonly startedDetail?: string | undefined;
   /** What the run waits on a person for, if it does. */
   readonly waiting: 'answer' | 'approval' | null;
   /** Whether the run is over, so nothing is still to come. */
@@ -167,7 +169,7 @@ function offsetOf(at: number | undefined, startedAt: number): number | undefined
  */
 export function happenedOfRun(input: HappenedInput): HappenedEntry[] {
   const copy = RUN_DETAIL_COPY.happened;
-  const { startedAt, waiting, over, zone } = input;
+  const { startedAt, startedDetail, waiting, over, zone } = input;
   const times = timesOfThread(input.runId, input.messages);
   const calls = toolCallsOfRun(input.runId, input.messages);
   const endOffset =
@@ -182,9 +184,10 @@ export function happenedOfRun(input: HappenedInput): HappenedEntry[] {
       // To the second, so the offsets after it add up (rows 55s, 06b, 06f: "Started 10:42:11 AM").
       title: copy.started(clockTimeWithSeconds(startedAt, zone)),
       detail:
-        times.messageInAt === undefined
+        startedDetail ??
+        (times.messageInAt === undefined
           ? undefined
-          : copy.startedByMessage(clockTime(times.messageInAt, zone)),
+          : copy.startedByMessage(clockTime(times.messageInAt, zone))),
       state: 'done',
     },
   ];
@@ -262,6 +265,7 @@ export function happenedOfRun(input: HappenedInput): HappenedEntry[] {
       key: 'ended',
       title: copy.ended[input.ended.outcome](clockTime(input.ended.at, zone)),
       offsetMilliseconds: offsetOf(input.ended.at, startedAt),
+      detail: input.ended.outcome === 'done' ? copy.finishedWithoutErrors : undefined,
       state: 'done',
     });
   }
