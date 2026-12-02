@@ -111,10 +111,10 @@ jobs:
           }
           TYPESCRIPT
       - run: bun install --frozen-lockfile
+      - run: bunx turbo run metadata
       - name: Run the complete SegmentedControl test directory
         if: matrix.subject == 'candidate'
         run: bun scripts/bun-test.ts components/cinder/src/components/segmented-control
-      - run: bunx turbo run metadata
       - run: bun scripts/browser-fixtures/scripts/prepare-manifest.ts
       - run: bun --bun playwright test --config scripts/browser-fixtures/playwright.config.ts --project=chromium --workers=1 --reporter=line scripts/browser-fixtures/tests/cor-2853-disabled-hit.playwright.ts
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
