@@ -1,24 +1,24 @@
 {
   "issue": "COR-3023_COR-2985",
   "branch": "chef/cinder-polish",
-  "checkedAt": "a5b7199e7ec8927d2e8306101d0aaffea61de55c",
+  "checkedAt": "a62e328a73e8120c7812b3c82c77117fb751ffcc",
   "briefVersion": "6082807b8036",
   "status": "READY",
   "criteria": [
     {
       "id": "COR-3023 AC1",
       "status": "met-on-branch",
-      "evidence": "select.test.ts computes the coarse-pointer drawn heights (28, 32, 40px) and the hit-area click forwarding; both were red against the old source. testing/browser-fixtures/tests/select-touch-height.playwright.ts asserts drawn height and 44px reach at 375px; CI must still run it."
+      "evidence": "Run 46974282259 passed the drawn-height and 44px hit-area specs at 375px in both themes. Its two opening failures were the spec watching only showPicker, while Chromium's touch_adjustment.cc retargets a tap near a select onto it. The corrected tap and mouse-press tests have not run in a browser. Opening from the hit area in Safari is not verified: it has no showPicker on a select."
     },
     {
       "id": "COR-3023 AC2",
       "status": "met-on-branch",
-      "evidence": "PhoneInput and DurationField keep their unit Select at the other half's height; no other control's sizing rule changed. CI must still run the existing touch specs and applications/interborough/tests/e2e/geometry-gate.spec.ts, whose allowlist may need entries for Select heights."
+      "evidence": "The existing touch specs in run 46974282259 passed. The geometry gate's touch allowlist is corrected from 305 to 302 entries; the gate must run again."
     },
     {
       "id": "COR-2985 AC1",
       "status": "met-on-branch",
-      "evidence": "modal-surface-pairing.test.ts reads 1.5:1 or less in dark by the design-review probe's method and read 1.71 on the old stylesheet. Against the dimmed backdrop the muted edge reads about 1.54. CI must still run testing/browser-fixtures/tests/modal-structural-edge.playwright.ts."
+      "evidence": "modal-structural-edge.playwright.ts passed in run 46974282259, and modal-surface-pairing.test.ts was red against the old stylesheet."
     },
     {
       "id": "COR-2985 AC2",
