@@ -311,6 +311,7 @@ const CLASS_NAMES = [
   'unsnapshotted-input',
   'spec-contradiction',
   'state-machine',
+  'vacuous-gate',
 ];
 
 const CLASSIFY_SCHEMA = {

@@ -1,7 +1,7 @@
 <script lang="ts">
   /**
    * `/workflows/:workflow`: one workflow type, in four tabs. The header says whether it is healthy
-   * at a glance: its title with its identifier, a status only when it is paused or cannot load,
+   * at a glance: its display title, a status only when it is paused or cannot load,
    * what it is for, what starts it, when it last ran and how that ended, and its file and schedule.
    * Overview leads with its steps (for a file) and its input and output. Code is the file's source,
    * or, for a type code defined, the description and contract it registered. Runs is its newest
@@ -821,15 +821,10 @@
 {/snippet}
 
 {#snippet headingText()}
-  {#if titled}
-    {heading}
-    {#if internal === null}
-      <code class="ib-identifier" data-testid="workflow-identifier">{type}</code>
-    {/if}
-  {:else if file !== undefined}
-    <code class="ib-workflow-row__id">{type}</code>
+  {#if !titled && file !== undefined}
+    <code class="ib-workflow-row__id">{heading}</code>
   {:else}
-    {type}
+    {heading}
   {/if}
 {/snippet}
 

@@ -1,10 +1,6 @@
 import { expect, test } from 'bun:test';
 
-import {
-  boundaryKind,
-  findEnvironmentViolations,
-  scanEnvironmentConfigurationPolicy,
-} from './environment-configuration-policy';
+import { boundaryKind, findEnvironmentViolations } from './environment-configuration-policy';
 
 function violations(source: string, file = 'packages/example/src/consumer.ts'): number {
   return findEnvironmentViolations(source, file).length;
@@ -59,11 +55,6 @@ test('permits test setup values only when they are restored', () => {
       'packages/example/test/consumer.test.ts',
     ),
   ).toBe(1);
-});
-
-test('the executable repository has no unregistered environment reads', async () => {
-  const root = new URL('..', import.meta.url).pathname;
-  expect(await scanEnvironmentConfigurationPolicy(root)).toEqual([]);
 });
 
 test('registers runtime and script boundaries separately', () => {

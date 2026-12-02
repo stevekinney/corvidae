@@ -1,4 +1,5 @@
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { postgresTestDatabase } from '@lostgradient/testing/postgres-server';
 import {
   createTemporaryDirectory,
   removeTemporaryPath,
@@ -15,6 +16,13 @@ import {
 } from './design-review-capture.ts';
 import { startRefundRace } from './refund-race.test-support.ts';
 import { approveReview } from './task-support.ts';
+
+// These hosts keep their home in PostgreSQL: skip the file where no database is reachable, as the
+// storage suites do, instead of failing in a job (such as a targeted run) that has none.
+test.skip(
+  postgresTestDatabase === null,
+  'No PostgreSQL is available: set WEFT_TEST_POSTGRES_URL, or put initdb and pg_ctl on PATH.',
+);
 
 let directory: string | undefined;
 let buildDirectory: string;

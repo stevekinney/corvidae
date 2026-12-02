@@ -6,6 +6,8 @@ export type AccordionItemProps = {
   id: string;
   /** Visible header label for the item. */
   title: string;
+  /** Optional non-interactive content rendered after the title in the trigger. */
+  meta?: Snippet;
   /**
    * When true, the item cannot be toggled.
    * @default false

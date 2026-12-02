@@ -71,6 +71,7 @@
     isBuiltInWorkflow,
     workflowTypeName,
   } from '~/src/lib/workflow-type-name.ts';
+  import { workflowTypePath } from '~/src/lib/workflow-type-paths.ts';
   import { agentsOfSteps } from '~/src/routes/schedules/schedule-row-model.ts';
   import '../detail/workflow-detail.css';
   import { isTerminalStatus } from '../detail/workflow-status.ts';
@@ -418,15 +419,17 @@
         }),
   );
 
+  const fileRunType = $derived(
+    task.data !== undefined || attempt !== undefined
+      ? undefined
+      : (workflow?.type ?? record?.workflow),
+  );
   // An instance of a workflow file: how far it got, the steps of the version it ran and which
   // version that is, read from the Bureau (COR-2424). A run the Bureau has a task for, or a goal's
   // attempt, is not one, and reads nothing here.
   const instance = new RunInstance(() => ({
     runId: initialRunId,
-    type:
-      task.data !== undefined || attempt !== undefined
-        ? undefined
-        : (workflow?.type ?? record?.workflow),
+    type: fileRunType,
     ranVersion: workflow?.versionTuple.workflowVersion ?? record?.workflowVersion,
     updatedAt: summary?.updatedAt,
     allowed: engineAllowed,
@@ -670,6 +673,14 @@
   // page while a navigation is under way.
   const crumbPath = untrack(() => router.pathname);
   usePageLabel(() => ({ path: crumbPath, label: displayTitle }));
+  usePageLabel(() => {
+    const { workflow: ancestor, run } = router.current.params;
+    // A run title can come from a chat, goal or schedule. The ancestor names the workflow file.
+    if (ancestor === undefined || run !== initialRunId || ancestor !== fileRunType) {
+      return { path: crumbPath, label: undefined };
+    }
+    return { path: workflowTypePath(ancestor), label: instance.name };
+  });
 
   // The page the header's second link opens: the goal an attempt belongs to, or the schedule.
   const ownerLink = $derived.by(() => {

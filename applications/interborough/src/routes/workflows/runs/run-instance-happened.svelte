@@ -154,6 +154,7 @@
           <Button
             variant="ghost-accent"
             size="sm"
+            flush
             label={copy.inBlock.openStep(stepNumber)}
             onclick={onOpenStep}
           />

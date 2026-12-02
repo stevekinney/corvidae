@@ -1,0 +1,29 @@
+{
+  "issue": "COR-2970",
+  "branch": "worktree-wf_7c196232-fd1-2",
+  "checkedAt": "83cbaba8ce9a20704f62074af888b4f8e2d41172",
+  "briefVersion": "6d689034ae9b",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "README Workers section gains 'Package a Worker for Wrangler': route files, worker.ts with SQLite Durable Object export, package.ts staging manifest-listed files, wrangler.json with ASSETS binding, nodejs_compat and new_sqlite_classes migration. Code blocks extracted from the README by script and run verbatim."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "Fresh install of @lostgradient/velveteen 0.2.1 and wrangler 4.170.0 (bun 1.4.4); relocated artifact with env -i, no credentials, sandbox-exec denying non-loopback outbound; page 200 and all 5 manifest assets (3 JS, 1 CSS, 1 static) matched bytes and sha256."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "Same --persist-to directory across two launches: durable count 1,2 then, after killing wrangler and workerd, 3."
+    },
+    {
+      "id": "AC4",
+      "status": "needs-decision",
+      "evidence": "worker.integration.test.ts exit 0 (1 pass). test:package-consumer: clean-consumer and consumer-type-check exit 0; starter-probe.ts (Playwright chromium) not run on this host; README-only change cannot affect it."
+    }
+  ]
+}

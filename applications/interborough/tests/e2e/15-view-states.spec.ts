@@ -403,6 +403,8 @@ for (const width of WIDTHS) {
       route: '/health',
       state: 'waiting-on-attention',
       source: '15-view-states.spec.ts',
+      // The read above is never answered, so its three skeleton rows are the state being captured.
+      holdsPlaceholders: true,
     });
     await checkA11y(`health waiting on what needs attention at ${width}px`);
   });

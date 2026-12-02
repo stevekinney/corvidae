@@ -13,14 +13,17 @@
  * - `mcp-transport`: the host page of an MCP app, which has no feed to follow.
  * - `clock`: a timer that re-renders from the local clock and issues no request.
  * - `timer`: a debounce, a backoff, a reconnect, or a flush.
+ *
+ * This was a repository scan inside a test (`src/lib/poll-reasons.guard.test.ts`) that no local
+ * check selected for a change elsewhere, so it failed in hosted CI. It runs from `lint:guards` so a
+ * worker meets it locally. To be reviewed on 2026-12-29 and removed if it has caught nothing by then.
  */
-import { describe, expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
-const SOURCE_ROOT = join(import.meta.dir, '..');
+const SOURCE_ROOT = join(import.meta.dir, '..', 'src');
 
-const POLL_REASONS: ReadonlySet<string> = new Set([
+export const POLL_REASONS: ReadonlySet<string> = new Set([
   'fallback',
   'static',
   'time-derived',
@@ -37,7 +40,7 @@ const REASON_COMMENT = /^\s*\/\/ poll-reason: (\S+)\s*$/;
 /** A test, a test helper or a test harness: `a.test.ts`, `a.test-support.ts`, `a.test-harness.svelte`. */
 const TEST_FILE = /\.test(-[a-z]+)?\.(ts|svelte)$/;
 
-interface PollViolation {
+export interface PollViolation {
   readonly line: number;
   readonly text: string;
   readonly problem: string;
@@ -49,7 +52,7 @@ function isCommentLine(line: string): boolean {
 }
 
 /** The sites in one file's source that have no valid reason on the line above. */
-function findUnexplainedPolls(source: string): PollViolation[] {
+export function findUnexplainedPolls(source: string): PollViolation[] {
   const lines = source.split('\n');
   const violations: PollViolation[] = [];
   for (const [index, line] of lines.entries()) {
@@ -82,63 +85,27 @@ function sourceFiles(directory: string): string[] {
   });
 }
 
-describe('the poll-reason guard', () => {
-  test('accepts a site whose line above names one of the six reasons', () => {
-    for (const reason of POLL_REASONS) {
-      expect(
-        findUnexplainedPolls(`  // poll-reason: ${reason}\n  refetchInterval: 30_000,`),
-      ).toEqual([]);
+function main(): void {
+  const files = sourceFiles(SOURCE_ROOT);
+  if (files.length === 0) {
+    process.stderr.write(`check-poll-reasons - no source files under ${SOURCE_ROOT}.\n`);
+    process.exitCode = 1;
+    return;
+  }
+  let failures = 0;
+  for (const path of files) {
+    for (const violation of findUnexplainedPolls(readFileSync(path, 'utf8'))) {
+      failures += 1;
+      process.stderr.write(
+        `check-poll-reasons - applications/interborough/src/${relative(SOURCE_ROOT, path)}:${violation.line}: ${violation.problem}: ${violation.text}\n`,
+      );
     }
-  });
+  }
+  if (failures > 0) {
+    process.exitCode = 1;
+    return;
+  }
+  process.stdout.write(`check-poll-reasons - OK (${files.length} files).\n`);
+}
 
-  test('finds each kind of site that has no reason', () => {
-    const sources = [
-      'createQuery(() => ({ refetchInterval: 30_000 }));',
-      'const source = new PollingSource(read);',
-      'const timer = setInterval(tick, 1000);',
-      'const timer = setTimeout(flush, 100);',
-      'globalThis.setTimeout(flush, 100);',
-    ];
-    for (const source of sources) {
-      expect(findUnexplainedPolls(`const before = 1;\n${source}`)).toHaveLength(1);
-    }
-  });
-
-  test('finds a reason that is not one of the six, or that sits two lines above', () => {
-    expect(findUnexplainedPolls('// poll-reason: because\nsetTimeout(a, 1);')).toHaveLength(1);
-    expect(
-      findUnexplainedPolls('// poll-reason: timer\nconst a = 1;\nsetTimeout(a, 1);'),
-    ).toHaveLength(1);
-    expect(findUnexplainedPolls('// poll-reason: timer later\nsetTimeout(a, 1);')).toHaveLength(1);
-  });
-
-  test('ignores a comment that only mentions a poll, and a call that is not one', () => {
-    expect(
-      findUnexplainedPolls(
-        [
-          '// the refetchInterval is 30s',
-          ' * a setTimeout( here is prose',
-          'clearTimeout(timer);',
-          'clearInterval(timer);',
-        ].join('\n'),
-      ),
-    ).toEqual([]);
-  });
-
-  test('every poll and timer in the source names why it is there', () => {
-    const violations = sourceFiles(SOURCE_ROOT).flatMap((path) =>
-      findUnexplainedPolls(readFileSync(path, 'utf8')).map(
-        (violation) =>
-          `${relative(SOURCE_ROOT, path)}:${violation.line}: ${violation.problem}: ${violation.text}`,
-      ),
-    );
-    expect(violations).toEqual([]);
-  });
-
-  test('reads the source it is meant to guard', () => {
-    const files = sourceFiles(SOURCE_ROOT).map((path) => relative(SOURCE_ROOT, path));
-    expect(files).toContain('routes/workers/workers-data.ts');
-    expect(files).toContain('application/view-frame.svelte');
-    expect(files.some((file) => TEST_FILE.test(file))).toBe(false);
-  });
-});
+if (import.meta.main) main();

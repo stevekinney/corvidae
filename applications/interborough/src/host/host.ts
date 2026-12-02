@@ -636,6 +636,13 @@ export type HostOptions = {
    */
   readonly runtime?: RuntimeServices;
   /**
+   * Where a run gets its id when its start names none, passed through as
+   * `BureauOptions.generateWorkflowId` (COR-2952). The showcase's sample world gives its workflow
+   * runs ids it derives from its story, so the Run ID the run page shows is the same each time it
+   * is seeded. Omitted, each is a random UUID.
+   */
+  readonly generateWorkflowId?: () => string;
+  /**
    * The HTTP client hook deliveries send with, passed through as `BureauOptions.webhooks.fetch`
    * (COR-2009). The showcase answers every delivery itself, so its sample hooks keep delivery
    * records without ever posting to the real addresses they name. Omitted, the global `fetch`.
@@ -1027,6 +1034,18 @@ async function openHostDocuments(
  * one is in flight changes nothing. A failure is reported and clears the request, so the person
  * can ask again; the entry's callback exits the process itself.
  */
+/** The runtime services and run-id source the host passes its Bureau, each only when it was given one. */
+function runtimeBureauOptions(
+  options: Pick<HostOptions, 'runtime' | 'generateWorkflowId'>,
+): Pick<BureauOptions, 'runtime' | 'generateWorkflowId'> {
+  return {
+    ...(options.runtime === undefined ? {} : { runtime: options.runtime }),
+    ...(options.generateWorkflowId === undefined
+      ? {}
+      : { generateWorkflowId: options.generateWorkflowId }),
+  };
+}
+
 /**
  * How the skill manager watches its directories (COR-2100): the host's own choice for the agent and
  * workflow files, its warning sink and its runtime, each only when the host was given one.
@@ -1489,7 +1508,7 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
       recoverableStartedApprovals,
       workspace,
       id: bungalow.workspaceId,
-      ...(options.runtime === undefined ? {} : { runtime: options.runtime }),
+      ...runtimeBureauOptions(options),
       agents: { ...options.extraAgents?.agents, ...options.reviewedOperations?.agents },
       ...(options.reviewedOperations === undefined
         ? {}

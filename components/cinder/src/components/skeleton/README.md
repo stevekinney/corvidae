@@ -12,6 +12,22 @@ Animated placeholder shape that fills content areas while data is loading.
 <Skeleton />
 ```
 
+### Hold content under a bar
+
+Pass a `holds` snippet to a single Skeleton when the placeholder needs to match the content's size and wrapping. The bar fits the content up to the available width and grows with its height. The held content is invisible, takes no focus and stays out of the accessibility tree. Pass `width` or `height` to override the corresponding dimension.
+
+```svelte
+<script lang="ts">
+  import { Skeleton, Text } from '@lostgradient/cinder';
+</script>
+
+<Skeleton>
+  {#snippet holds()}
+    <Text variant="caption">Waiting for the next delivery attempt.</Text>
+  {/snippet}
+</Skeleton>
+```
+
 ### Lines and variants
 
 `lines` stacks text bars, and the last bar is shorter unless you pass `width`. `variant="card"` draws a heading bar and the lines inside a bordered card. Both match the real layout, so the page does not shift when content arrives:
@@ -115,7 +131,7 @@ Cinder's loading rules are timing rules, and Skeleton implements them so each vi
 
 The status is Skeleton's own line at the top of its placeholder, at the inline start, and never a banner: after a long wait it is the first thing in view, never cut off below a page of placeholders. It takes the place of the first placeholder rather than being inserted above it, so nothing moves when it appears or when the data arrives: in the grouped and list variants it lies over the first row, whose bars give way to it. In a group of bars, a card or a form it lies over the placeholder from its top (inside a card's padding, on its surface) and the bars give way to it, so the group keeps its height. The header and filters of the page stay live. The default text is the shared line, "Still loading. This is taking longer than usual."; a page replaces it with its own noun through `stillLoadingLabel`, for example "Still loading runs. This is taking longer than usual.". Cancel is a ghost button that appears only when `onCancel` is set.
 
-When the loading state is the shape of a whole page (real labels and headings with placeholder values and rows), give the Skeleton `children`. They are drawn instead of the bars, in a group marked busy, and the group keeps the timing: nothing is drawn until `delay`, and the status line leads the content, above it. Give the page's first placeholder block `holdsStatusLine` and the line takes that block's place instead, in a box as tall as the block, so the page does not move when the line appears. Draw each placeholder block with a Skeleton of its own; text in the children is read as written.
+When the loading state is the shape of a whole page (real labels and headings with placeholder values and rows), give the Skeleton `children`. The custom group has zero gap between blocks. Set spacing in the page layout. The group is marked busy and keeps the timing: nothing is drawn until `delay`, and the status line leads the content, above it. Give the page's first placeholder block `holdsStatusLine` and the line takes that block's place instead, in a box as tall as the block, so the page does not move when the line appears. Draw each placeholder block with a Skeleton of its own; text in the children is read as written.
 
 ```svelte
 <script lang="ts">
@@ -128,9 +144,11 @@ When the loading state is the shape of a whole page (real labels and headings wi
   stillLoadingLabel="Still loading Home. This is taking longer than usual."
   onCancel={() => console.log('cancel')}
 >
-  <p>Monday, Nov 2</p>
-  <h2>Needs you</h2>
-  <Skeleton height="2.5rem" />
+  <div style="display: grid; gap: var(--cinder-space-3)">
+    <p>Monday, Nov 2</p>
+    <h2>Needs you</h2>
+    <Skeleton height="2.5rem" />
+  </div>
 </Skeleton>
 ```
 
@@ -168,7 +186,8 @@ Both timers start when the Skeleton mounts, so render it only while the request 
 | `trailing` | `boolean` | no | `false` | Draw a short bar at the inline end of each row's title line when `variant` is `'grouped'`, standing for a trailing value such as a time. It is the height of small text and stays on the title's line at every width, unlike `action`'s button block. Ignored by other variants. |
 | `variant` | `"row"` \| `"card"` \| `"list"` \| `"grouped"` \| `"form"` \| `"table"` | no | `"row"` | Shape of the group. `'row'` stacks the bars directly; `'card'` wraps a heading bar and the `lines` bars in a bordered card; `'list'` draws `rows` status-first list rows; `'grouped'` draws `rows` grouped-list rows; `'form'` draws `rows` fields, a label bar over a control bar each; `'table'` draws `rows` rows using Table's wide and stacked layouts. |
 | `width` | `string` | no | — | CSS width value applied as an inline style on the skeleton block (e.g. `'200px'`, `'100%'`). |
-| `children` | `(opaque)` | no | — | The page's own placeholder, drawn instead of the bars, for a loading state whose shape is a whole page (real labels and headings with placeholder values and rows). The group still owns the timing: nothing is drawn until `delay` has passed, and the "Still loading" status leads the content, above it, after `stillLoadingAfter`, or takes the place of the block marked `holdsStatusLine`. The group is marked busy while it shows. Draw each placeholder block with a `Skeleton` of its own; the content is not hidden from assistive technology, so text in it is read as written. Not expressible in JSON Schema; see the component types for the signature. |
+| `children` | `(opaque)` | no | — | The page's own placeholder, drawn instead of the bars, for a loading state whose shape is a whole page (real labels and headings with placeholder values and rows). The group still owns the timing: nothing is drawn until `delay` has passed, and the "Still loading" status leads the content, above it, after `stillLoadingAfter`, or takes the place of the block marked `holdsStatusLine`. The group is marked busy while it shows and adds no gap between blocks. Set spacing in the page layout and draw each placeholder block with a `Skeleton` of its own. Assistive technology reads the content as written. Not expressible in JSON Schema; see the component types for the signature. |
+| `holds` | `(opaque)` | no | — | Content sized under a single bar. The content is hidden and inert, and measures the bar within the available width. Explicit `width` and `height` override the measured dimensions. Not expressible in JSON Schema; see the component types for the signature. |
 | `onCancel` | `(opaque)` | no | — | Called when the Cancel button in the "Still loading" status is pressed. The button renders only when this is set. Not expressible in JSON Schema; see the component types for the signature. |
 
 <!-- generated:props:end -->

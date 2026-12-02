@@ -31,11 +31,9 @@ const SOURCE = 'workflow-detail-states.spec.ts';
 const WIDTHS = assertedWidths([1280, 375] as const);
 
 /**
- * The cases that only say what a workflow's page shows run only while the design review captures.
- * Their words and structure are read in-process, over the same shapes, by `workflow-detail.test.ts`,
- * `workflow-detail-tabs.test.ts` and `workflow-page-runs-menu.test.ts`. Every night the two cases
- * stay that need a browser: the saved versions' spacing under the tabs, and the Edit as JSON link
- * that leaves the page and comes back.
+ * Capture-only cases cover words and structure checked in-process by `workflow-detail.test.ts`,
+ * `workflow-detail-tabs.test.ts` and `workflow-page-runs-menu.test.ts`. The nightly cases cover
+ * browser behavior such as the breadcrumb trail, saved-version spacing, and editor navigation.
  */
 const CAPTURING = designReviewCaptureDirectory() !== undefined;
 const MENU = WORKFLOW_COPY.page.menu;
@@ -112,16 +110,99 @@ async function triageAsDrawn(page: Page, id: string): Promise<void> {
   );
 }
 
+for (const width of [768, 1280]) {
+  test(`COR-2890 /workflows/:workflow Release notes schema field inset at ${String(width)}px`, async ({
+    page,
+  }, testInfo) => {
+    const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
+    await openWorkflow(
+      page,
+      `/workflows/${encodeURIComponent(world.workflows.releaseNotes)}`,
+      width,
+    );
+    const overview = detail(page).getByTestId('workflow-overview');
+    const selectors = {
+      steps: '[data-testid="workflow-step-title"]',
+      input:
+        '[data-testid="workflow-input-schema"] [data-cinder-depth="0"] .cinder-schema-view__label',
+      output:
+        '[data-testid="workflow-output-schema"] [data-cinder-depth="0"] .cinder-schema-view__label',
+    };
+    for (const selector of Object.values(selectors)) {
+      await expect(overview.locator(selector).first()).toBeVisible();
+    }
+
+    const measurements = await overview.evaluate((root, selectors) => {
+      const read = (selector: string) => {
+        const label = root.querySelector(selector);
+        const section = label?.closest('.ib-workflow__section');
+        if (!label || !section) throw new Error(`Missing label or section for ${selector}`);
+        return {
+          name: label.textContent,
+          inset: label.getBoundingClientRect().left - section.getBoundingClientRect().left,
+        };
+      };
+      return {
+        steps: read(selectors.steps),
+        input: read(selectors.input),
+        output: read(selectors.output),
+      };
+    }, selectors);
+    await testInfo.attach('schema-insets', {
+      body: JSON.stringify({ width, ...measurements }),
+      contentType: 'application/json',
+    });
+    await captureForDesignReview(page, {
+      route: '/workflows/:workflow',
+      state: 'release notes overview, schema field insets',
+      source: SOURCE,
+    });
+    expect(measurements.input.name).toBe('Branch');
+    expect(measurements.output.name).toBe('Notes');
+    for (const side of ['input', 'output'] as const) {
+      expect
+        .soft(Math.abs(measurements[side].inset - measurements.steps.inset), side)
+        .toBeLessThanOrEqual(0.5);
+
+      const schema = overview.getByTestId(`workflow-${side}-schema`);
+      const disclosure = schema.getByRole('button', { name: WORKFLOW_COPY.page.schemaRawLabel });
+      const tree = schema.getByRole('tree', { name: 'JSON tree' });
+      await expect(tree).toBeHidden();
+      await disclosure.click();
+      await expect(tree).toBeVisible();
+      await expect(tree).toContainText(side === 'input' ? 'branch' : 'notes');
+      await disclosure.click();
+      await expect(tree).toBeHidden();
+    }
+  });
+}
+
+test('Triage inbox shows the undeclared input and output schema sentences', async ({ page }) => {
+  const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
+  await openWorkflow(page, `/workflows/${encodeURIComponent(world.workflows.triageInbox)}`, 1280);
+  const overview = detail(page).getByTestId('workflow-overview');
+  for (const side of ['input', 'output']) {
+    const schema = overview.getByTestId(`workflow-${side}-schema`);
+    await expect(schema).toBeVisible();
+    await expect(schema).toHaveText('Declares no schema.');
+  }
+  await expect(
+    overview.getByRole('button', { name: WORKFLOW_COPY.page.schemaRawLabel }),
+  ).toHaveCount(0);
+});
+
 for (const width of WIDTHS) {
   test.describe(`workflow detail design states on /workflows/:workflow at ${String(width)} pixels`, () => {
-    if (CAPTURING) {
-      test('Release notes overview and the current file (62b, 62c, 62k)', async ({ page }) => {
-        const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
-        const path = `/workflows/${encodeURIComponent(world.workflows.releaseNotes)}`;
-        await openWorkflow(page, path, width);
-        const root = detail(page);
-        await expect(root.getByRole('heading', { name: /Release notes/, level: 1 })).toBeVisible();
-        await expect(root.getByTestId('workflow-identifier')).toHaveText('release-notes');
+    test('Release notes overview and the current file (62b, 62c, 62k)', async ({ page }) => {
+      const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
+      const path = `/workflows/${encodeURIComponent(world.workflows.releaseNotes)}`;
+      await openWorkflow(page, path, width);
+      const root = detail(page);
+      await expect(page).toHaveURL('/workflows/release-notes');
+      await expect(root.getByRole('heading', { level: 1 })).toHaveText('Release notes');
+      const breadcrumb = page.getByRole('navigation', { name: 'Breadcrumb' });
+      await expect(breadcrumb.locator('[aria-current="page"]')).toHaveText('Release notes');
+      if (CAPTURING) {
         await expect(root.getByTestId('workflow-state')).toHaveCount(0);
         const starts = root.getByTestId('workflow-line-starts');
         await expect(starts).toContainText('Starts every Friday at 11:00 AM');
@@ -149,10 +230,10 @@ for (const width of WIDTHS) {
           state: 'release notes file',
           source: SOURCE,
         });
-      });
-    }
+      }
+    });
 
-    test('Release notes failed run and the saved version history (62n, 62o, 62p)', async ({
+    test('/workflows/:workflow/runs/:run Release notes failed run and the saved version history (62n, 62o, 62p)', async ({
       page,
     }) => {
       const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
@@ -194,6 +275,23 @@ for (const width of WIDTHS) {
         route: '/workflows/:workflow',
         tab: 'history',
         state: 'release notes saved versions',
+        source: SOURCE,
+      });
+
+      await page.goto(`${path}/runs/${encodeURIComponent(world.runs.failed)}`);
+      const runHeading = page.locator('[data-run-header]').getByRole('heading', { level: 1 });
+      await expect(runHeading).toHaveText('Release notes');
+      // The phone trail shows only the immediate parent, Runs.
+      if (width === 1280) {
+        const ancestor = page
+          .getByRole('navigation', { name: 'Breadcrumb' })
+          .getByRole('link', { name: 'Release notes', exact: true });
+        await expect(ancestor).toBeVisible();
+        await expect(ancestor).toHaveAttribute('href', '/workflows/release-notes');
+      }
+      await captureForDesignReview(page, {
+        route: '/workflows/:workflow/runs/:run',
+        state: 'release notes saved run',
         source: SOURCE,
       });
     });

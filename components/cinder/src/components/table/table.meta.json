@@ -6,11 +6,13 @@
   "tags": ["table", "grid"],
   "useWhen": [
     "Comparing records in consistent columns.",
-    "Sharing sort across header cells via the sort prop.",
-    "Fitting the container with content-sized columns via sizing on header cells.",
-    "Keeping a clipped cell’s link or button reachable by touch.",
+    "Sharing header sort with sort.",
+    "Sizing columns to their contents with sizing.",
+    "Keeping clipped links and buttons reachable by touch.",
     "Stacking on first paint using CSS and header labels.",
-    "Hiding by container width (hideBelow) or by form (showOnly) without changing the stacking breakpoint."
+    "Hiding by container width (hideBelow) or form (showOnly) without changing the stacking breakpoint.",
+    "Opting in to stacked title labels with labelStackedTitle.",
+    "Selecting stacked cards with a trailing touch target."
   ],
   "avoidWhen": [
     { "reason": "Rendering a responsive card grid — use grid-list instead." },

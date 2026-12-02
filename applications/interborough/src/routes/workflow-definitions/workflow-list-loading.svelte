@@ -57,6 +57,7 @@
 </script>
 
 <Skeleton
+  class="ib-spaced-loading-placeholder"
   label={WORKFLOW_COPY.list.loading}
   delay={WORKFLOW_LIST_LOADING_DELAY_MILLISECONDS}
   stillLoadingAfter={WORKFLOW_LIST_STILL_LOADING_MILLISECONDS}

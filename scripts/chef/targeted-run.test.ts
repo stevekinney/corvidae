@@ -12,6 +12,7 @@ import {
   fitUnitLanes,
   inputsFromPlan,
   OVERSIZE_RULE,
+  validateInputs,
   WHOLE_SUITE_FILE_LIMIT,
   WORKSPACE,
   type TargetedDependencies,
@@ -285,6 +286,37 @@ describe('unit lanes', () => {
   });
 });
 
+describe('validateInputs unit lanes', () => {
+  const cinderPath = 'components/cinder/src/api-contract.test.ts';
+  const validate = (workspace: string, paths: string[]) =>
+    validateInputs(
+      {
+        fixtureComponents: [],
+        fixtureSpecs: [],
+        e2eSpecs: [],
+        unitLanes: [{ workspace, paths, config: '' }],
+      },
+      fake([], [...paths, 'components/cinder/package.json', `components/cinder/${paths[0]}`])
+        .dependencies,
+    );
+
+  test('a root lane path that lives in another workspace names the lane it belongs to', () => {
+    const problems = validate('.', [cinderPath]);
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toContain("belongs to the workspace 'components/cinder'");
+    expect(problems[0]).toContain("'components/cinder' lane");
+  });
+
+  test('root scripts tests and the groom tests the root runs stay valid on the root lane', () => {
+    expect(validate('.', ['scripts/chef/a.test.ts'])).toEqual([]);
+    expect(validate('.', ['scripts/groom/b.test.ts'])).toEqual([]);
+  });
+
+  test('the same path on its own workspace lane stays valid', () => {
+    expect(validate('components/cinder', ['src/api-contract.test.ts'])).toEqual([]);
+  });
+});
+
 describe('run', () => {
   test('a unit config without a unit workspace is refused, never checked as an absolute path', () => {
     const checked: string[] = [];
@@ -408,7 +440,16 @@ describe('run', () => {
     const source = 'packages/bureau/src/http/__fixtures__/wire-golden/local.openrpc.json';
     const { dependencies } = fake([destination], [], [], [source]);
     const result = JSON.parse(run(['--dry-run', '--json'], dependencies).output);
-    expect(result.command).toEqual(['gh', 'workflow', 'run', 'main.yml', '--ref', 'chef/x']);
+    expect(result.command).toEqual([
+      'gh',
+      'workflow',
+      'run',
+      'main.yml',
+      '--ref',
+      'chef/x',
+      '-f',
+      'heavy_suites=true',
+    ]);
   });
 
   test('a deleted protected golden dispatches the full workflow with no targeted digest', () => {
@@ -422,6 +463,8 @@ describe('run', () => {
       'main.yml',
       '--ref',
       'chef/x',
+      '-f',
+      'heavy_suites=true',
     ]);
     expect(JSON.parse(command).command.join(' ')).not.toContain('plan_digest');
     expect(landingPlan(['scripts/chef/a.ts', golden]).digest).not.toBe(
@@ -521,7 +564,16 @@ describe('run', () => {
     ]) {
       const { dependencies, calls } = fake(changed);
       const json = JSON.parse(run(['--dry-run', '--json'], dependencies).output);
-      expect(json.command).toEqual(['gh', 'workflow', 'run', 'main.yml', '--ref', 'chef/x']);
+      expect(json.command).toEqual([
+        'gh',
+        'workflow',
+        'run',
+        'main.yml',
+        '--ref',
+        'chef/x',
+        '-f',
+        'heavy_suites=true',
+      ]);
       expect(json.requiresFullRun).toBe(true);
       expect(json.inputs.fixtureComponents).toEqual([]);
       const text = run(['--dry-run'], fake(changed).dependencies).output;

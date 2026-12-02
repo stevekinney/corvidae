@@ -50,6 +50,26 @@ async function openChecks(page: Page, width = 1280, path = '/checks'): Promise<v
   await expect(rows(page).nth(0)).toBeVisible();
 }
 
+test.describe('Checks on a touch phone', () => {
+  test.use({ hasTouch: true, isMobile: true });
+
+  test('records the painted Kind select at 375px (COR-2885)', async ({ page }) => {
+    await openChecks(page, 375);
+    const kind = filterBar(page).getByRole('combobox', { name: 'Kind', exact: true });
+    await expect(kind).toBeVisible();
+    await expect(kind).toContainText('All');
+    const face = await kind.evaluate((control) => ({
+      height: control.getBoundingClientRect().height,
+      coarse: matchMedia('(any-pointer: coarse)').matches,
+    }));
+    expect(face.coarse).toBe(true);
+    await test.info().attach('phone Kind select geometry', {
+      contentType: 'application/json',
+      body: JSON.stringify(face),
+    });
+  });
+});
+
 /** Answers the Bureau operation `method` with `answer`, and leaves every other operation to the host. */
 async function answerOperation(
   page: Page,

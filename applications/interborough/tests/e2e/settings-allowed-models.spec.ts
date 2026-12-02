@@ -319,7 +319,7 @@ test.describe('Settings at the three widths', () => {
       // The label shows, the select reads the open section, and it lists every section.
       await expect(page.getByText('Section', { exact: true })).toBeVisible();
       const select = page.getByRole('combobox', { name: 'Section' });
-      await expect(select).toHaveValue('/settings');
+      await expect(select).toHaveText('General');
       await expect(page.getByRole('navigation', { name: 'Settings sections' })).toHaveCount(0);
       // The General content lists Human input and Wakeup with their descriptions.
       await expect(page.locator('[data-setting="tools.humanInput"]')).toContainText('Human input');
@@ -412,11 +412,11 @@ test.describe('Settings at the three widths', () => {
 
   test('the section select opens another section', async ({ page }) => {
     await open(page, E2E_SHOWCASE_URL, 375, '/settings');
-    await page.getByRole('combobox', { name: 'Section' }).selectOption('/settings/allowed-models');
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Settings');
+    const section = page.getByRole('combobox', { name: 'Section' });
+    await section.click();
+    await page.getByRole('option', { name: 'Allowed models', exact: true }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Allowed models');
     await expect(page).toHaveURL(/\/settings\/allowed-models$/);
-    await expect(page.getByRole('combobox', { name: 'Section' })).toHaveValue(
-      '/settings/allowed-models',
-    );
+    await expect(section).toHaveText('Allowed models');
   });
 });

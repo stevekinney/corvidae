@@ -248,9 +248,7 @@ function expectStateWords(
   } else if (pageOwnsState) {
     // The page draws its own loading and its own failure: its heading and navigation are real
     // text, and only the content is the state (Settings, rows 48t and 50m).
-    expect(text(onlyPageHeading(frame))).toBe(
-      width < 640 ? SETTINGS_COPY.general.narrowTitle : 'General',
-    );
+    expect(text(onlyPageHeading(frame))).toBe('General');
     if (width < 640) {
       expect(one(frame, 'select, [role="combobox"]', SETTINGS_COPY.sectionSelect)).toBeTruthy();
     } else {

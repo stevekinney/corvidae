@@ -100,6 +100,11 @@
   gap: var(--cinder-space-3);
 }
 
+/* Page-composed loading layouts keep space between their blocks and a visible slow-load line. */
+.ib-spaced-loading-placeholder {
+  gap: var(--cinder-space-3);
+}
+
 /* Cinder owns the desktop widths, the smaller-screen drawer, and the destination rows. */
 
 .weft-shell-sidebar {
