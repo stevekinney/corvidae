@@ -76,7 +76,10 @@ export function toolCallFacts(
       facts.resultLine = deniedApprovalRailOutcome(entry) ?? '';
       // The durable decision carries who decided and when. A generic refusal has no record, so it
       // retains Cinder's neutral "Denied" label without inventing an actor or time.
-      facts.statusLabel = decidedLine(entry, context.decisions);
+      {
+        const decided = decidedLine(entry, context.decisions);
+        if (decided !== undefined) facts.statusLabel = decided;
+      }
       break;
     case 'failed':
       facts.retry = context.retryable === true;
