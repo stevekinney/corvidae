@@ -70,7 +70,7 @@ describe('bureauScopeRefusal', () => {
       expect(await refusal?.json()).toMatchObject({
         error: { data: { scope: 'agents:write', weftCode: 'Forbidden' } },
       });
-      expect(await bureauScopeRefusal(jsonRpc(call(method)), lacking('agents:read'))).toBeNull();
+      expect(await bureauScopeRefusal(jsonRpc(call(method)), lacking('agents:read'))).toBeUndefined();
     },
   );
 
