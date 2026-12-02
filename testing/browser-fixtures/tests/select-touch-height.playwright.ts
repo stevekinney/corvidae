@@ -5,7 +5,11 @@ import { fixtureRoute } from './layout-fixture.ts';
 /**
  * COR-3023: on a coarse pointer a Select is drawn at its size height, not at the 44px control
  * step, and reaches 44px through a hit area that takes no layout. The native presentation cannot
- * draw a pseudo-element, so the span around it does and a tap there opens the list.
+ * draw a pseudo-element, so the span around it does, and a press there opens the list.
+ *
+ * Two routes open it. Chromium retargets a tap near a form control onto the control (it widens the
+ * tap and prefers an inner responder over the span that listens), so the browser opens the list
+ * itself. A press it leaves on the span opens the list through `showPicker`.
  */
 const SELECTS = [
   { testId: 'native-md', height: 32 },
@@ -30,13 +34,36 @@ function taps(select: Locator, offsets: readonly number[]): Promise<boolean[]> {
   );
 }
 
-/** Replaces the native picker with a counter: a headless page cannot show an open native list. */
-async function countPickers(page: Page): Promise<void> {
+/**
+ * Records what a press reaches, because a headless page cannot show an open native list: a
+ * `mousedown` the select takes opens it natively, and `showPicker` is replaced by its own entry.
+ * The listeners sit on the window, past every handler, so `prevented` is final.
+ */
+async function recordPresses(page: Page): Promise<void> {
   await page.addInitScript(() => {
+    const presses: string[] = [];
+    Object.assign(window, { presses });
     HTMLSelectElement.prototype.showPicker = function showPicker(this: HTMLSelectElement) {
-      this.dataset['picked'] = String(Number(this.dataset['picked'] ?? 0) + 1);
+      presses.push(`showPicker ${this.id}`);
     };
+    for (const type of ['mousedown', 'click'] as const) {
+      window.addEventListener(type, (event) => {
+        const target = event.target as Element;
+        const prevented = event.defaultPrevented ? ' prevented' : '';
+        presses.push(`${type} ${target.localName} ${target.id}${prevented}`);
+      });
+    }
   });
+}
+
+const pressesOf = (page: Page): Promise<string[]> =>
+  page.evaluate(() => (window as unknown as { presses: string[] }).presses);
+
+/** The point 3px outside the drawn `md` select, inside its 44px hit area. */
+async function overhangOf(select: Locator, offset: number): Promise<{ x: number; y: number }> {
+  await select.scrollIntoViewIfNeeded();
+  const box = (await select.boundingBox())!;
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 + offset };
 }
 
 for (const { width, hasTouch } of [
@@ -54,7 +81,7 @@ for (const { width, hasTouch } of [
       });
 
       test.beforeEach(async ({ page }) => {
-        await countPickers(page);
+        await recordPresses(page);
         await page.addInitScript(
           (theme) => localStorage.setItem('browser-fixture-theme', theme),
           colorScheme,
@@ -109,20 +136,46 @@ for (const { width, hasTouch } of [
       });
 
       if (hasTouch) {
-        test('opens a native list from the hit area above and below the drawn select', async ({
+        // One test for each side: a list the first tap opened could take the second.
+        for (const { side, offset } of [
+          { side: 'above', offset: -19 },
+          { side: 'below', offset: 19 },
+        ]) {
+          test(`opens the native list once from a tap ${side} the drawn select`, async ({
+            page,
+          }) => {
+            const select = page.getByTestId('native-md').locator('select');
+            const { x, y } = await overhangOf(select, offset);
+            const opened = /^(showPicker|mousedown select) touch-native-md$/;
+
+            await page.touchscreen.tap(x, y);
+            await expect
+              .poll(() => pressesOf(page))
+              .toContainEqual(expect.stringMatching(opened));
+            await expect(select).toBeFocused();
+            const presses = await pressesOf(page);
+            expect(
+              presses.filter((press) => opened.test(press)),
+              presses.join(', '),
+            ).toHaveLength(1);
+          });
+        }
+
+        test('opens the list with showPicker from a press left on the hit area', async ({
           page,
         }) => {
           const select = page.getByTestId('native-md').locator('select');
-          await select.scrollIntoViewIfNeeded();
-          const box = (await select.boundingBox())!;
-          const x = box.x + box.width / 2;
-          const centre = box.y + box.height / 2;
+          // A mouse press is not retargeted, so it lands on the span as drawn.
+          const { x, y } = await overhangOf(select, -19);
 
-          await page.touchscreen.tap(x, centre - 19);
-          await expect(select).toHaveAttribute('data-picked', '1');
+          await page.mouse.click(x, y);
+          await expect.poll(() => pressesOf(page)).toContain('showPicker touch-native-md');
           await expect(select).toBeFocused();
-          await page.touchscreen.tap(x, centre + 19);
-          await expect(select).toHaveAttribute('data-picked', '2');
+          const presses = await pressesOf(page);
+          expect(
+            presses.filter((press) => press.startsWith('showPicker')),
+            presses.join(', '),
+          ).toHaveLength(1);
         });
       }
     });

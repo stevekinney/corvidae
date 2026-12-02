@@ -111,10 +111,10 @@
   // esm-env), so the previous `typeof window` guard was redundant for the prod path.
   // It runs inside this $effect, which is client-only, so SSR is not a concern here.
   // The effect remains because `options` can change reactively (e.g. async load).
-  // A native select has no `readonly`: block the picker from opening (pointer and keyboard)
-  // and put the value back if anything still changes it. Tab and the other keys stay free.
   // A native select can draw no pseudo-element, so on a coarse pointer the span around it draws the
-  // 44px hit area (select.css). A tap there, outside the drawn select, opens its list.
+  // 44px hit area (select.css). A press that stays on the span, outside the drawn select, opens its
+  // list here. Chromium retargets a tap there onto the select, which then opens itself. An engine
+  // without `showPicker` on a select (Safari) only gets the focus from this handler.
   const openFromHitArea: Attachment<HTMLElement> = (control) => {
     const open = (event: MouseEvent): void => {
       const select = control.querySelector('select');
@@ -129,6 +129,8 @@
     return () => control.removeEventListener('click', open);
   };
 
+  // A native select has no `readonly`: block the picker from opening (pointer and keyboard)
+  // and put the value back if anything still changes it. Tab and the other keys stay free.
   function blockWhenReadonly(event: MouseEvent & { currentTarget: HTMLSelectElement }): void {
     if (blocked) event.preventDefault();
     else (consumerOnMouseDown as ((event: MouseEvent) => void) | undefined)?.(event);
