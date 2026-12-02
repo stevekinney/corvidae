@@ -1,0 +1,55 @@
+name: COR-2716 exact painted field geometry
+on:
+  push:
+    branches: [yes-chef/stop-ui-current-paired-evidence-2d76e94a33cc]
+permissions:
+  contents: read
+jobs:
+  capture:
+    name: Paint witness (${{ matrix.arm }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arm: candidate
+            revision: 09945b655e92a6e5bc8ae4d8377dd48922928e63
+          - arm: original
+            revision: e57ce1c617d6bbd90681b24e9564c2702b03cf80
+    runs-on: ubuntu-24.04-arm
+    container: mcr.microsoft.com/playwright:v1.63.0-jammy
+    timeout-minutes: 20
+    steps:
+      - run: apt-get update && apt-get install -y --no-install-recommends git unzip make g++ python3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ matrix.revision }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+
+      - name: Run the same named Chromium integration
+        shell: bash
+        env:
+          SUBJECT: ${{ matrix.revision }}
+          ARM: ${{ matrix.arm }}
+        run: |
+          set -euo pipefail
+          git config --global --add safe.directory "$PWD"
+          test "$(git rev-parse HEAD)" = "$SUBJECT"
+          test -z "$(git status --porcelain)"
+          spec=testing/testing/src/design-review-geometry-probe.integration.test.ts
+          if [ "$ARM" = candidate ]; then
+            bun scripts/bun-test.ts "$spec"
+          else
+            git show '09945b655e92a6e5bc8ae4d8377dd48922928e63:testing/testing/src/design-review-geometry-probe.integration.test.ts' > "$spec"
+            if bun scripts/bun-test.ts "$spec" > "$RUNNER_TEMP/original.log" 2>&1; then
+              cat "$RUNNER_TEMP/original.log"
+              exit 1
+            fi
+            cat "$RUNNER_TEMP/original.log"
+            grep -F 'measures labelled field faces rather than their shells' "$RUNNER_TEMP/original.log"
+            grep -F 'control-height-mismatch' "$RUNNER_TEMP/original.log"
+          fi

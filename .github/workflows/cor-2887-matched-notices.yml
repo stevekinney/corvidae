@@ -1,0 +1,124 @@
+name: COR-2887 matched notice geometry and captures
+on:
+  push:
+    branches: [yes-chef/stop-ui-current-paired-evidence-2d76e94a33cc]
+permissions:
+  contents: read
+jobs:
+  measurements:
+    name: Capture ${{ matrix.subject }} in ${{ matrix.scheme }}
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.63.0-jammy
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {subject: base, revision: 2d76e94a33ccbb255473976c08b90c07626eb0a8, scheme: light}
+          - {subject: base, revision: 2d76e94a33ccbb255473976c08b90c07626eb0a8, scheme: dark}
+          - {subject: candidate, revision: 6baf849a50e4567aae3819e3c012f2df20101a23, scheme: light}
+          - {subject: candidate, revision: 6baf849a50e4567aae3819e3c012f2df20101a23, scheme: dark}
+    steps:
+      - run: apt-get update && apt-get install -y --no-install-recommends git unzip make g++ python3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ matrix.revision }}
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - name: Prepare the exact revision
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          test "$(git rev-parse HEAD)" = "$EXPECTED"
+          bun install --frozen-lockfile
+          bunx turbo run metadata
+        env:
+          EXPECTED: ${{ matrix.revision }}
+      - name: Capture both real notices with the same viewport and state
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$INTERBOROUGH_DESIGN_REVIEW_CAPTURE"
+          git rev-parse HEAD 'HEAD^{tree}' > "$INTERBOROUGH_DESIGN_REVIEW_CAPTURE/revision.txt"
+          cat >> applications/interborough/tests/e2e/runs-states.spec.ts <<'RUNS'
+
+          test('COR-2887 matched offline Runs notice', async ({ page, pageErrors }) => {
+            const { readBoxes: measureBoxes } = await import('./read-boxes.ts');
+            const refused = 'net::ERR_CONNECTION_REFUSED';
+            let requests = 0;
+            let consoles = 0;
+            page.on('requestfailed', (request) => {
+              if (request.failure()?.errorText === refused) requests += 1;
+            });
+            page.on('console', (message) => {
+              if (message.type() === 'error' && message.text().includes(refused)) consoles += 1;
+            });
+            await page.clock.install();
+            await resizeAndSettle(page, { width: 1920, height: 900 });
+            await page.goto('/runs');
+            const main = page.locator('main');
+            const rows = main.locator('li[data-run]:visible');
+            const loadMore = main.getByRole('button', { name: 'Load more', exact: true });
+            await expect(rows.first()).toBeVisible();
+            await expect(loadMore).toBeEnabled();
+            await page.route(HOST_REQUESTS, (route) => route.abort('connectionrefused'));
+            await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+            const notice = page.getByRole('region', { name: 'Connection problem' });
+            const retry = notice.getByRole('button', { name: 'Try again' });
+            await expect(notice).toHaveCount(1);
+            await expect(notice).toContainText('Can’t reach the Interborough server.');
+            await expect(loadMore).toBeDisabled();
+            await expect(rows.first()).toHaveCSS('opacity', '1');
+            for (const width of [1920, 375]) {
+              await resizeAndSettle(page, { width, height: 900 });
+              await expect(notice).toBeInViewport({ ratio: 1 });
+              await expect(retry).toBeInViewport({ ratio: 1 });
+              const boxes = await measureBoxes(page, {
+                notice,
+                content: main.locator('.ib-records[data-page="runs"]'),
+              });
+              console.log('COR-2887_MATCHED_RUNS ' + JSON.stringify({ width, ...boxes }));
+              await captureForDesignReview(page, { route: '/runs', state: 'matched-offline', source: SOURCE });
+            }
+            if (requests > 0) {
+              pageErrors.expect({ pattern: new RegExp(`^request failed: .* \\(${refused}\\)$`), reason: 'controlled offline state', count: requests });
+            }
+            if (consoles > 0) {
+              pageErrors.expect({ pattern: new RegExp(`^console error: .*${refused}`), reason: 'controlled offline state', count: consoles });
+            }
+          });
+          RUNS
+          cat >> applications/interborough/tests/e2e/settings-plugins.spec.ts <<'PLUGINS'
+
+          test('COR-2887 matched ready Plugins notice', async ({ page }) => {
+            for (const width of [1920, 375]) {
+              await open(page, 'guardrails', width);
+              const notice = page.getByTestId('settings-restart-summary');
+              await expect(notice).toHaveCount(1);
+              await expect(notice).toBeInViewport({ ratio: 1 });
+              await expect(notice).toContainText('1 change waits for a restart');
+              const boxes = await readBoxes(page, { notice, content: page.locator('.ib-plugins__frame') });
+              console.log('COR-2887_MATCHED_PLUGINS ' + JSON.stringify({ width, ...boxes }));
+              await captureForDesignReview(page, { route: ROUTE, state: 'matched-ready', source: SOURCE });
+              if (width === 375) {
+                await notice.locator('summary').press('Enter');
+                await expect(notice.getByRole('button', { name: 'Revert 1 change' })).toBeVisible();
+                await expect(notice.getByRole('button', { name: 'Restart now' })).toBeVisible();
+              }
+            }
+          });
+          PLUGINS
+          test "$(git diff --name-only)" = "$(printf '%s\n' applications/interborough/tests/e2e/{runs-states,settings-plugins}.spec.ts)"
+          bun applications/interborough/scripts/run-gated-browser-suite.ts tests/e2e/runs-states.spec.ts tests/e2e/settings-plugins.spec.ts --grep 'COR-2887 matched' --reporter=line
+          test "$(find "$INTERBOROUGH_DESIGN_REVIEW_CAPTURE/screens" -name '*.png' ! -name '*.full.png' | wc -l)" -eq 6
+          test "$(find "$INTERBOROUGH_DESIGN_REVIEW_CAPTURE/screens" -name '*.full.png' | wc -l)" -eq 6
+        env:
+          INTERBOROUGH_DESIGN_REVIEW_CAPTURE: ${{ runner.temp }}/notice-captures
+          INTERBOROUGH_DESIGN_REVIEW_COLOR_SCHEME: ${{ matrix.scheme }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: ${{ !cancelled() }}
+        with:
+          name: measured-notices-${{ matrix.subject }}-${{ matrix.scheme }}
+          path: ${{ runner.temp }}/notice-captures
+          if-no-files-found: error
