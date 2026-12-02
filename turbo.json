@@ -188,7 +188,7 @@
         "@lostgradient/browser-fixtures#metadata"
       ],
       "env": ["CODEX_CI", "CORVIDAE_TEST_SELECTION", "PLAYWRIGHT_BASE_IMAGE"],
-      "passThroughEnv": ["TMPDIR"],
+      "passThroughEnv": ["PLAYWRIGHT_BROWSERS_PATH", "TMPDIR"],
       "inputs": [
         "$TURBO_ROOT$/.github/workflows/{browser-suites,design-review-capture,main,targeted-checks}.yml",
         "testing/browser-fixtures/**",

@@ -513,6 +513,56 @@ const scenario8 = await outcomeOf(async () => {
 test('the browser-fixtures key follows the files it reads, never the host or the rest of the repository', () =>
   rethrow(scenario8));
 
+const scenario9 = await outcomeOf(async () => {
+  // COR-2983: the Playwright image keeps its browsers where `PLAYWRIGHT_BROWSERS_PATH` says.
+  // Turborepo's strict environment dropped it, so the gate's Chromium launch looked under `HOME`
+  // and found nothing.
+  const directory = await mkdtemp(join(tmpdir(), 'corvidae-browser-fixtures-browsers-'));
+  try {
+    await createWorkspace(directory);
+    const manifestPath = join(directory, 'package.json');
+    const manifest = await Bun.file(manifestPath).json();
+    await Bun.write(
+      manifestPath,
+      JSON.stringify({
+        ...manifest,
+        workspaces: [...manifest.workspaces, 'testing/browser-fixtures'],
+        scripts: { 'test:browser-fixtures': 'bun scripts/probe.ts' },
+      }),
+    );
+    await Bun.write(
+      join(directory, 'testing/browser-fixtures/package.json'),
+      JSON.stringify({ name: '@lostgradient/browser-fixtures', private: true }),
+    );
+    // The lane launches Chromium from a child of the script Turborepo starts, so the probe asks
+    // from one too.
+    await Bun.write(
+      join(directory, 'scripts/probe.ts'),
+      `const child = Bun.spawnSync([process.execPath, '--eval', "console.log('browsers=' + process.env.PLAYWRIGHT_BROWSERS_PATH)"], { env: { ...process.env }, stdout: 'inherit' });
+process.exitCode = child.exitCode;
+`,
+    );
+    await run(directory, [process.execPath, 'install']);
+    const command = [join(root, 'node_modules/.bin/turbo'), 'run', 'test:browser-fixtures'];
+    const image = { ...process.env, PLAYWRIGHT_BROWSERS_PATH: '/ms-playwright' };
+    expect(await run(directory, command, image)).toContain('browsers=/ms-playwright');
+    // Where the browsers sit does not change what the lane produces; the image it names does.
+    const key = async (browsers: string) =>
+      taskHash(
+        await run(directory, [...command, '--dry=json'], {
+          ...process.env,
+          PLAYWRIGHT_BROWSERS_PATH: browsers,
+        }),
+        '//#test:browser-fixtures',
+      );
+    expect(await key('/ms-playwright')).toBe(await key('/elsewhere'));
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+test('the browser-fixtures task reaches the browsers the Playwright image installed', () =>
+  rethrow(scenario9));
+
 test('the browser-fixtures task declares every root file its commands read, and no host variable', async () => {
   // Inputs that are not `$TURBO_DEFAULT$` must name each root or application script the lane runs or imports,
   // or a change to one replays a cached pass. The lane is the root `test:browser-fixtures`
