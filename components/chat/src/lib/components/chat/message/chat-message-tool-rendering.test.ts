@@ -923,10 +923,9 @@ describe('ChatMessage — tool-call rendering', () => {
         },
       });
       await tick();
+      // A denied approval is a decision to audit, so its group opens on it (COR-3008).
       const toggle = container.querySelector<HTMLButtonElement>('.chat-tool-call-toggle')!;
-      expect(toggle.getAttribute('aria-expanded')).toBe('false');
-      toggle.click();
-      await tick();
+      expect(toggle.getAttribute('aria-expanded')).toBe('true');
       expect(container.textContent).toContain('Denied');
       expect(container.querySelector('.chat-tool-call-details')).toBeNull();
     });

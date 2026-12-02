@@ -191,8 +191,13 @@ describe('ToolApprovalPart receipt', () => {
       container.querySelector('.cinder-approval-card__settled-note')?.textContent?.trim(),
     ).toBe('Denied by you, 10:46 AM');
     expect(
-      container.querySelector('.cinder-approval-card__decision-quote')?.textContent?.trim(),
-    ).toBe('Refund it through the original card instead');
+      container
+        .querySelector('.cinder-approval-card__decision-quote')
+        ?.textContent?.replace(/\s+/g, ' ')
+        .trim(),
+    ).toBe(
+      'Your note: Refund it through the original card instead Sent to the agent as the reason.',
+    );
     expect(
       container.querySelector('.cinder-approval-card__receipt-details')?.textContent ?? '',
     ).not.toContain('Refund it through the original card instead');
