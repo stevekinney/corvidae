@@ -101,9 +101,8 @@ describe('CloudflareDurableObjectSQLiteStorage valueEncoding in a Durable Object
 
         const base64Storage = new CloudflareDurableObjectSQLiteStorage({ sql });
         try {
-          for await (const _entry of base64Storage.scan('scan:')) {
-            // The first row already fails.
-          }
+          const entries: unknown[] = [];
+          for await (const entry of base64Storage.scan('scan:')) entries.push(entry);
         } catch (thrown) {
           return (thrown as Error).message;
         }
