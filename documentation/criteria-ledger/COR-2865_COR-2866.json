@@ -1,7 +1,7 @@
 {
   "issue": "COR-2865_COR-2866",
   "branch": "worktree-agent-a0f9465e1bf64af05",
-  "checkedAt": "1f5cfbae7ab3c7e1dcf37d79e8f81e53303ee774",
+  "checkedAt": "e9e6595184b96092d08cf398c6dafb9dd5431f43",
   "briefVersion": "9e867d440ce4",
   "status": "READY",
   "criteria": [
@@ -23,7 +23,7 @@
     {
       "id": "COR-2865 AC4",
       "status": "met-on-branch",
-      "evidence": "workerd.integration.test.ts 'binds KV, a queue consumer and an auxiliary Worker' (producer to queue handler); handlers suite covers KV, producer and aux service binding"
+      "evidence": "queue-consumers.integration.test.ts: under runSuiteInWorkerd a producer message reaches the suite queue handler (red before the entry change: timeout 5002ms; green after); loud failure naming queueConsumers when no handler; workerd.integration.test.ts covers withWorker; handlers suite covers KV and aux Worker"
     },
     {
       "id": "COR-2865 AC5",
