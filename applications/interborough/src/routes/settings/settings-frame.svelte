@@ -366,5 +366,9 @@
     .weft-settings__title-area {
       margin-block-end: 0;
     }
+
+    .weft-settings:has(> :global(.weft-settings-restart[data-compact])) {
+      row-gap: var(--cinder-space-2);
+    }
   }
 </style>
