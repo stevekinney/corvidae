@@ -67,7 +67,9 @@ describe('SettingRow', () => {
 
   test('keeps a short button intrinsic when a row stacks, while ordinary fields still stretch', async () => {
     const css = await Bun.file(new URL('./setting-row.css', import.meta.url)).text();
-    expect(css).toMatch(/\.cinder-setting-row__field > \.cinder-button\s*\{\s*align-self:\s*flex-end;/);
+    expect(css).toMatch(
+      /\.cinder-setting-row__field > \.cinder-button\s*\{\s*align-self:\s*flex-end;/,
+    );
   });
 
   test('draws a description action after the description, inside the described paragraph', () => {

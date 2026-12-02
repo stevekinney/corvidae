@@ -489,9 +489,9 @@
 
   /* A translated confirmation may be wider than a sheet. Its secondary action remains intrinsic;
    * only the confirmation may wrap inside the available row rather than overflowing the sheet. */
-  .cinder-modal[data-cinder-sheet='docked'] .cinder-confirm-dialog__actions > button:not(
-      .cinder-confirm-dialog__cancel
-    ) {
+  .cinder-modal[data-cinder-sheet='docked']
+    .cinder-confirm-dialog__actions
+    > button:not(.cinder-confirm-dialog__cancel) {
     min-inline-size: 0;
     white-space: normal;
   }

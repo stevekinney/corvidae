@@ -12,10 +12,9 @@ const localizedAction = 'Dieses Element dauerhaft und unwiderruflich löschen';
 
 test.use({ viewport: { width: 320, height: 640 }, hasTouch: true, isMobile: true });
 
-test('at 320px a localized confirmation is complete without widening Cancel or the sheet', async (
-  { page },
-  testInfo,
-) => {
+test('at 320px a localized confirmation is complete without widening Cancel or the sheet', async ({
+  page,
+}, testInfo) => {
   await resizeAndSettle(page, { width: 320, height: 640 });
   await page.goto(fixtureRoute('confirm-dialog'), { waitUntil: 'load' });
   await page.getByRole('button', { name: 'Delete item (localized action)' }).click();
@@ -37,7 +36,9 @@ test('at 320px a localized confirmation is complete without widening Cancel or t
     if (!cancel || !confirm) throw new Error('Expected both confirmation actions.');
     const text = document.createRange();
     text.selectNodeContents(confirm);
-    const fragments = [...text.getClientRects()].filter((rect) => rect.width > 0 && rect.height > 0);
+    const fragments = [...text.getClientRects()].filter(
+      (rect) => rect.width > 0 && rect.height > 0,
+    );
     const box = (target: HTMLElement) => {
       const { left, right, top, bottom, width, height } = target.getBoundingClientRect();
       const hit = getComputedStyle(target, '::before');
