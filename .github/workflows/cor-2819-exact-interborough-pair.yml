@@ -1,0 +1,116 @@
+name: COR-2819 exact application and Cinder evidence
+on:
+  push:
+    branches: [yes-chef/cor-2819-full-contract-relocation-b4661d05]
+permissions:
+  contents: read
+env:
+  TURBO_TELEMETRY_DISABLED: '1'
+  DO_NOT_TRACK: '1'
+  TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
+  TURBO_TEAM: ${{ vars.TURBO_TEAM }}
+jobs:
+  interborough:
+    name: COR-2819 ${{ matrix.candidate.subject }} Interborough (${{ matrix.shard }}/7)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    container:
+      image: mcr.microsoft.com/playwright:v1.63.0-jammy
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: corvidae
+          POSTGRES_PASSWORD: corvidae
+          POSTGRES_DB: corvidae
+        options: >-
+          --health-cmd "pg_isready -U corvidae -d corvidae"
+          --health-interval 10s --health-timeout 5s --health-retries 5
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7]
+        candidate:
+          - {subject: base, revision: 51094fcc2c0717283174135723275bdf16636353}
+          - {subject: candidate, revision: b4661d050d7f50a4ad844db113f8f14e329fe424}
+    env:
+      PLAYWRIGHT_BASE_IMAGE: mcr.microsoft.com/playwright:v1.63.0-jammy
+      PLAYWRIGHT_SHARD: ${{ matrix.shard }}/7
+      WEFT_TEST_POSTGRES_URL: postgresql://corvidae:corvidae@postgres:5432/corvidae
+    steps:
+      - run: apt-get update && apt-get install -y --no-install-recommends git unzip make g++ python3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ matrix.candidate.revision }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - name: Verify and install the exact candidate
+        env:
+          EXPECTED: ${{ matrix.candidate.revision }}
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          test "$(git rev-parse HEAD)" = "$EXPECTED"
+          test -z "$(git status --porcelain)"
+          git rev-parse HEAD 'HEAD^{tree}'
+          bun --version
+          bun install --frozen-lockfile
+      - uses: ./.github/actions/turbo-cache/restore
+        with:
+          name: browser-interborough-${{ matrix.shard }}
+      - name: Run the existing application shard
+        run: bunx turbo run //#ci:browser-interborough --log-order=stream
+
+
+  cinder:
+    name: COR-${{ matrix.candidate.issue }} Cinder suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        candidate:
+          - {issue: 2819, revision: b4661d050d7f50a4ad844db113f8f14e329fe424}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ matrix.candidate.revision }}
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - name: Verify and install the exact candidate
+        env:
+          EXPECTED: ${{ matrix.candidate.revision }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED"
+          test -z "$(git status --porcelain)"
+          git rev-parse HEAD 'HEAD^{tree}'
+          bun install --frozen-lockfile
+          bunx turbo run metadata
+      - name: Run the existing Cinder package suite
+        working-directory: components/cinder
+        run: bun run test
+
+      - name: Verify the named directory in the Cinder workspace
+        working-directory: components/cinder
+        run: bun ../../scripts/bun-test.ts src/components/filter-bar
+  lint:
+    name: Exact repository lint and component generator
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: b4661d050d7f50a4ad844db113f8f14e329fe424
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - run: test "$(git rev-parse HEAD)" = b4661d050d7f50a4ad844db113f8f14e329fe424
+      - run: bun install --frozen-lockfile
+      - run: bun run lint
+      - run: bun packages/component-tooling/scripts/generate-component-artifacts.ts --fix
+      - run: git diff --exit-code
