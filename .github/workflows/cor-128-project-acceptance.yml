@@ -1,0 +1,24 @@
+name: COR-128 project milestone verification
+on:
+  push:
+    branches: [yes-chef/evidence/cor-128-program-106fb4feb777]
+permissions:
+  contents: read
+jobs:
+  milestones:
+    name: Exact project brief, design critique and owner-rule tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 26082f107e838c9c99460f482578828017fa2642
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - name: Verify exact revision and tree
+        run: |
+          test "$(git rev-parse HEAD)" = 26082f107e838c9c99460f482578828017fa2642
+          test "$(git rev-parse 'HEAD^{tree}')" = 34930ea1018667fa76c868704bd244f2c8a49502
+      - run: bun install --frozen-lockfile
+      - run: bun scripts/bun-test.ts scripts/chef/brief.test.ts scripts/chef/design-rows-resolved.test.ts scripts/owner-rules.test.ts
