@@ -440,7 +440,7 @@ export const GEOMETRY_RULES = {
   },
   'row-text-off-line': {
     title: 'Text lines misaligned in one row',
-    principle: `Single-line items that overlap vertically in a flex or grid row align their text line centres or baselines within ${GEOMETRY_THRESHOLDS.rowTextLineTolerance}px. Use the bottoms of the rendered text lines to measure baseline alignment.`,
+    principle: `Single-line items that overlap vertically in a flex or grid row align their rendered text line centres or bottoms within ${GEOMETRY_THRESHOLDS.rowTextLineTolerance}px. Line bottoms serve as a proxy for baseline alignment.`,
   },
   'off-axis-in-centred-stack': {
     title: 'Action off a centred stack’s axis',

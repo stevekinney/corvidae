@@ -97,7 +97,6 @@ test('the probe sees each defect on a page built to hold it, and the audit names
   expect(subjects('border-thick')).toEqual(['div.thick']);
   expect(subjects('gap-uneven')).toEqual(['ul.list']);
   expect(subjects('edge-near-miss')).toEqual(['li.item and p.title']);
-  process.stdout.write(`COR-2767 end ${JSON.stringify(facts.rowTextPairs)}\n`);
   expect(subjects('row-text-off-line').toSorted()).toEqual([
     'button.cinder-button and span.caption',
     'button.cinder-button and span.cinder-badge',
@@ -108,7 +107,6 @@ test('the probe sees each defect on a page built to hold it, and the audit names
       row.style.alignItems = value;
     }, alignment);
     const alignedFacts = await measureGeometry(page);
-    process.stdout.write(`COR-2767 ${alignment} ${JSON.stringify(alignedFacts.rowTextPairs)}\n`);
     const aligned = auditCapture(alignedFacts, capture);
     expect(aligned.filter(({ rule }) => rule === 'row-text-off-line')).toEqual([]);
   }

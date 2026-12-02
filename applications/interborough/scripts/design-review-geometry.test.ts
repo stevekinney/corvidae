@@ -895,7 +895,7 @@ describe('auditGeometry', () => {
     expect(report).toContain('button.filter (32px) and div.cinder-select (48px)');
     expect(report).toContain(`more than ${GEOMETRY_THRESHOLDS.controlHeightTolerance}px`);
     expect(report).toContain(`## ${GEOMETRY_RULES['row-text-off-line'].title}`);
-    expect(report).toContain(`within ${GEOMETRY_THRESHOLDS.rowTextLineTolerance}px`);
+    expect(report).toContain(`rendered text line centres or bottoms within ${GEOMETRY_THRESHOLDS.rowTextLineTolerance}px`);
     expect(report).toContain('button.filter and span.caption');
     expect(report).toContain('line centres differ by 11px and line bottoms by 9px');
     expect(report).toContain('## Action off a centred stack’s axis');
