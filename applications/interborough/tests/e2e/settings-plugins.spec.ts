@@ -372,14 +372,27 @@ test.describe('Settings › Plugins', () => {
     await summary.locator('summary').click();
     await expect(revertButton).toBeVisible();
     await revertButton.click();
+    let primaryFailure: unknown;
+    let cleanupFailure: AggregateError | undefined;
     try {
       await expect(undo).toBeVisible();
       await expect(summary).toHaveCount(0);
+    } catch (error) {
+      primaryFailure = error;
     } finally {
       // Restore the shared showcase setting for the other specs.
-      await undo.click();
-      await expect(summary).toBeVisible();
+      try {
+        await undo.click();
+        await expect(summary).toBeVisible();
+      } catch (error) {
+        cleanupFailure = new AggregateError(
+          primaryFailure === undefined ? [error] : [primaryFailure, error],
+          'Plugins settings cleanup failed',
+        );
+      }
     }
+    if (cleanupFailure) throw cleanupFailure;
+    if (primaryFailure !== undefined) throw primaryFailure;
   });
 
   for (const property of ['version', 'source kind'] as const) {
