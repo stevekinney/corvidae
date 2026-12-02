@@ -84,28 +84,33 @@ async function openHydratedPage(browser: Browser, width: number) {
 }
 
 for (const width of [375, 1280]) {
-  test(`at ${width}px hydration changes no cell's box or label`, async ({ page, browser }) => {
-    await openServerPage(page, width);
-    const { context, page: hydrated } = await openHydratedPage(browser, width);
-    try {
-      for (const section of [...TABLES, 'narrow-column', 'wide-column']) {
-        const first = await cellBoxes(page, section);
-        const after = await cellBoxes(hydrated, section);
-        expect(after.length).toBe(first.length);
-        for (const [index, cell] of first.entries()) {
-          const other = after[index]!;
-          expect(other.label, `${section} cell ${index} label`).toBe(cell.label);
-          for (const side of ['x', 'y', 'width', 'height'] as const) {
-            expect(
-              Math.abs(other[side] - cell[side]),
-              `${section} cell ${index} ${side}`,
-            ).toBeLessThanOrEqual(1);
+  // The server page takes the hydrated page's pointer, since a coarse pointer gives stacked cells
+  // their touch height (COR-2790): only hydration may differ between the two.
+  test.describe(`at ${width}px`, () => {
+    test.use({ hasTouch: width < 768 });
+    test("hydration changes no cell's box or label", async ({ page, browser }) => {
+      await openServerPage(page, width);
+      const { context, page: hydrated } = await openHydratedPage(browser, width);
+      try {
+        for (const section of [...TABLES, 'narrow-column', 'wide-column']) {
+          const first = await cellBoxes(page, section);
+          const after = await cellBoxes(hydrated, section);
+          expect(after.length).toBe(first.length);
+          for (const [index, cell] of first.entries()) {
+            const other = after[index]!;
+            expect(other.label, `${section} cell ${index} label`).toBe(cell.label);
+            for (const side of ['x', 'y', 'width', 'height'] as const) {
+              expect(
+                Math.abs(other[side] - cell[side]),
+                `${section} cell ${index} ${side}`,
+              ).toBeLessThanOrEqual(1);
+            }
           }
         }
+      } finally {
+        await context.close();
       }
-    } finally {
-      await context.close();
-    }
+    });
   });
 }
 

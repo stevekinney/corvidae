@@ -124,9 +124,7 @@ function entrySource(options: ResolvedSuiteOptions): string {
           "import { env as __env } from 'cloudflare:workers';",
           `import { instrumentWorkflowClass as __instrumentWorkflow, registerWorkflowBindings as __registerWorkflows } from ${JSON.stringify(runtimePath)};`,
           `__registerWorkflows(__env, ${JSON.stringify(
-            Object.fromEntries(
-              workflowBindings.map(([binding, { className }]) => [binding, className]),
-            ),
+            workflowBindings.map(([binding, { className }]) => [binding, className]),
           )});`,
           ...workflowBindings.map(
             ([binding, { className }]) =>

@@ -41,6 +41,16 @@ import { buildOpenRouterUsage } from './openrouter-usage.ts';
 
 const PROVIDER = 'openrouter';
 
+function responseMetadata(
+  response: Pick<OpenRouterChatCompletion, 'id' | 'model' | 'provider'>,
+): Record<string, string | null> {
+  return {
+    id: response.id ?? null,
+    model: response.model ?? null,
+    provider: response.provider ?? null,
+  };
+}
+
 type FunctionToolCall = Extract<
   NonNullable<
     NonNullable<OpenAIChatCompletion['choices'][number]>['message']['tool_calls']
@@ -97,6 +107,13 @@ function prepare<Client extends OpenAIClient | OpenAIStreamingClient>(
 ) {
   // A snapshot: the options object is the caller's, and the request is built after an `await`.
   const options = { ...callerOptions };
+  const providerRoute =
+    options.providerRoute === undefined
+      ? undefined
+      : {
+          name: options.providerRoute.name,
+          requireParameters: options.providerRoute.requireParameters,
+        };
   const model = options.model;
   const common = resolveCommonParameters(options);
   const rows: readonly BackendDescriptor[] = (options.rows ?? []).filter(
@@ -151,6 +168,13 @@ function prepare<Client extends OpenAIClient | OpenAIStreamingClient>(
       messages,
       provider: { data_collection: dataCollection },
     };
+    if (providerRoute !== undefined) {
+      params.provider.order = [providerRoute.name];
+      params.provider.allow_fallbacks = false;
+      if (providerRoute.requireParameters === true) {
+        params.provider.require_parameters = true;
+      }
+    }
     const maximumTokens = context.maximumTokens ?? common.maximumTokens;
     if (maximumTokens !== undefined) params['max_tokens'] = maximumTokens;
     if (stepEffort !== undefined) params.reasoning = { effort: stepEffort };
@@ -219,6 +243,7 @@ export function createOpenRouterProvider(options: OpenRouterProviderOptions): Ge
             ...mapped.metadata,
             effectiveModel: model,
             effectiveEffort: stepEffort ?? 'none',
+            providerResponse: responseMetadata(response),
           },
         },
         lineage,
@@ -263,6 +288,7 @@ export function createOpenRouterProviderStream(
 
       let accumulatedText = '';
       let usage: GenerateResponse['usage'] | undefined;
+      let responseIdentity: Pick<OpenRouterChatCompletion, 'id' | 'model' | 'provider'> = {};
       // The assistant message as the deltas assemble it; mapped by the same table as a whole
       // completion once the stream has drained, so the two modes cannot disagree.
       const assembled: Record<string, unknown> = {};
@@ -270,6 +296,11 @@ export function createOpenRouterProviderStream(
       const pendingToolCalls = new Map<number, PendingToolCall>();
 
       for await (const chunk of stream) {
+        responseIdentity = {
+          id: chunk.id ?? responseIdentity.id,
+          model: chunk.model ?? responseIdentity.model,
+          provider: chunk.provider ?? responseIdentity.provider,
+        };
         if (context.signal?.aborted) break;
         if (chunk.error) throw bodyErrorToProviderError(chunk.error);
         const choice = chunk.choices?.[0];
@@ -390,6 +421,7 @@ export function createOpenRouterProviderStream(
             ...mapped.metadata,
             effectiveModel: model,
             effectiveEffort: stepEffort ?? 'none',
+            providerResponse: responseMetadata(responseIdentity),
           },
         },
         lineage,
