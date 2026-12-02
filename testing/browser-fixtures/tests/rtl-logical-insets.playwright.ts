@@ -147,6 +147,38 @@ function gradientAngle(gradient: string): number {
   return ((Number.parseFloat(direction) % 360) + 360) % 360;
 }
 
+test('approval row follows its auto-resolved direction', async ({ page }) => {
+  await openFixture(page, 'rtl-logical-insets');
+  for (const [language, direction] of [['Arabic', 'rtl'], ['Latin', 'ltr']] as const) {
+    const card = page.locator(`[data-approval-direction="${language}"] .cinder-approval-card`);
+    const result = await card.evaluate((element) => {
+      const actions = element.querySelector('.cinder-approval-card__row-actions');
+      const chevron = element.querySelector('.cinder-disclosure-trigger__chevron');
+      const command = element.querySelector('.cinder-approval-card__command');
+      if (!actions || !chevron || !command) throw new Error('Missing approval row controls');
+      const buttons = [...actions.querySelectorAll('button')].map((button) => {
+        const box = button.getBoundingClientRect();
+        return { text: button.textContent?.trim(), left: box.left, right: box.right };
+      });
+      const transform = getComputedStyle(chevron).transform;
+      return {
+        direction: getComputedStyle(element).direction,
+        actionsDirection: getComputedStyle(actions).direction,
+        commandDirection: getComputedStyle(command).direction,
+        scale: transform === 'none' ? 1 : new DOMMatrixReadOnly(transform).a,
+        buttons,
+      };
+    });
+    console.log('Approval row auto direction', language, result);
+    expect(result.direction).toBe(direction);
+    expect(result.actionsDirection).toBe(direction);
+    expect(result.commandDirection).toBe('ltr');
+    expect(result.scale).toBe(direction === 'rtl' ? -1 : 1);
+    expect(result.buttons.length).toBeGreaterThan(1);
+    expect(direction === 'rtl' ? result.buttons[0]!.left > result.buttons.at(-1)!.left : result.buttons[0]!.left < result.buttons.at(-1)!.left).toBe(true);
+  }
+});
+
 for (const width of [1280, 375]) {
   test.describe(`RTL logical insets at ${width}px`, () => {
     test.use({
