@@ -7,7 +7,8 @@
    * fields do not stretch across a wide window (S35).
    *
    * A saved agent's form owns identity and instructions only (rows 41s to 41w): Name (required),
-   * its identifier as one small monospaced line, Description, the Model as read-only text that
+   * its identifier as one small monospaced line with a Change action that stages a replacement until
+   * Save, Description, the Model as read-only text that
    * points to the Settings tab (`agent-editor-saved-model.svelte`), Instructions, the reference
    * documents the file reads (each with a remove button that takes effect with the next save),
    * and two read-only lines that point to the Access tab: the tools, and the guardrails with the
@@ -27,8 +28,8 @@
    * A new agent's identifier is set from its name and shown once, small and monospaced, with a
    * Change that turns it into a field with a Reset back to the name's (rows 41e, 42x).
    *
-   * The form owns no requests. The page that renders it sends a save and a delete, and says whether
-   * one is in flight. The page does not render the form for a catalog with no model
+   * The form owns no requests. The page that renders it sends a save, rename or delete, and says
+   * whether one is in flight. The page does not render the form for a catalog with no model
    * (`agent-editor-no-provider.svelte`). The model is chosen in `agent-editor-model-field.svelte`,
    * and its default effort in `agent-editor-effort-field.svelte`.
    */
@@ -73,6 +74,10 @@
     onCancel: () => void;
     /** Asks to delete the agent. Only an agent that exists has the control. */
     onDelete: () => void;
+    /** Opens the confirmation that stages a saved identifier change. */
+    onChangeId: () => void;
+    /** The confirmed replacement ID that applies only when Save succeeds. */
+    pendingIdentifier?: string | undefined;
     /** The catalog is being read again after the model field's Try again (row 42v). */
     retryingModels?: boolean;
     /** Reads the catalog again, from the model field's Try again (row 42v). */
@@ -95,6 +100,8 @@
     onSave,
     onCancel,
     onDelete,
+    onChangeId,
+    pendingIdentifier,
     retryingModels = false,
     onRetryModels,
     savedRevision,
@@ -197,11 +204,21 @@
     />
 
     {#if !creating}
-      <!-- The existing identifier is shown once, small and monospaced. -->
+      <!-- A saved agent's identifier is changed only by an explicit, staged rename. -->
       <p class="weft-agent-form__identifier" data-testid="agent-identifier">
         <span>{copy.edit.idLabel}</span>
         <code class="weft-agent-form__identifier-value">{editor.identifier}</code>
+        <Button type="button" variant="ghost-accent" size="sm" disabled={busy} onclick={onChangeId}
+          >{copy.edit.changeIdAction}</Button
+        >
       </p>
+      {#if pendingIdentifier !== undefined}
+        <p class="weft-agent-form__identifier" data-testid="agent-pending-identifier">
+          <span>{copy.edit.pendingIdLabel}</span>
+          <code class="weft-agent-form__identifier-value">{pendingIdentifier}</code>
+          <span>{copy.edit.pendingIdDescription}</span>
+        </p>
+      {/if}
     {:else if editor.identifierFollowsName}
       <p class="weft-agent-form__identifier" data-testid="agent-identifier">
         {#if editor.identifier !== ''}
@@ -416,6 +433,8 @@
           {newCopy.saving}
         {:else if creating}
           {copy.try.notSavedYet}
+        {:else if pendingIdentifier !== undefined}
+          {copy.edit.pendingSave(pendingIdentifier, savedRevision)}
         {:else if savedRevision !== undefined}
           <Check aria-hidden="true" size={14} color="var(--cinder-status-success-text)" />
           {copy.edit.saved(savedRevision)}
