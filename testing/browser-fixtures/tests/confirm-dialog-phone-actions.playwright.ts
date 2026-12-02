@@ -20,7 +20,6 @@ test('at 320px a localized confirmation is complete without widening Cancel or t
   await page.getByRole('button', { name: 'Delete item (localized action)' }).click();
 
   const dialog = page.getByRole('dialog', { name: 'Delete item?' });
-  const cancel = dialog.getByRole('button', { name: 'Cancel', exact: true });
   const confirm = dialog.getByRole('button', { name: localizedAction, exact: true });
   await expect(dialog).toBeVisible();
   await expect(dialog).toHaveAttribute('data-cinder-sheet', 'docked');
@@ -39,7 +38,7 @@ test('at 320px a localized confirmation is complete without widening Cancel or t
     const fragments = [...text.getClientRects()].filter(
       (rect) => rect.width > 0 && rect.height > 0,
     );
-    const box = (target: HTMLElement) => {
+    const box = (target: Element) => {
       const { left, right, top, bottom, width, height } = target.getBoundingClientRect();
       const hit = getComputedStyle(target, '::before');
       const hitHeight = height - Number.parseFloat(hit.top) - Number.parseFloat(hit.bottom);
