@@ -60,7 +60,7 @@ export type SharedAccessAssetIdByteLength_6a7711e3 = {
   readonly mimeFamily: string | null;
   readonly modality: string | null;
   readonly provenanceKind: string;
-  readonly rejection: { readonly code: string; readonly message: string } | null;
+  readonly rejection: SharedCodeMessage_77459a3f | null;
   readonly revision: number;
   readonly state: 'pending' | 'available' | 'rejected' | 'quarantined' | 'expired' | 'deleted';
   readonly updatedAt: string;
@@ -614,6 +614,7 @@ export type SharedCodeLastFiredAtRetryAt_58907586 = {
   readonly since: string;
   readonly state: 'listening' | 'waiting-for-secret' | 'failed' | 'stopped' | 'ready' | 'standby';
 };
+export type SharedCodeMessage_77459a3f = { readonly code: string; readonly message: string };
 export type SharedCommandIdContextIdRunId_f3b33fe9 = {
   readonly commandId: string;
   readonly contextId: string;
@@ -821,6 +822,7 @@ export type SharedIdKind_b45ae666 = {
   readonly kind: 'agent' | 'workflow' | 'schedule';
 };
 export type SharedIdKind_b653c012 = { readonly id: string; readonly kind: string };
+export type SharedIdName_c56172fc = { readonly id: string; readonly name: string | null };
 export type SharedIdRevisionStatus_e86a595b = {
   readonly id: string;
   readonly revision: number;
