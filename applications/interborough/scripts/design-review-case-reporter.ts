@@ -32,6 +32,8 @@ const LOST_CONNECTION =
 const LOST_BROWSER =
   /browserType\.launch|Browser closed unexpectedly|browser has disconnected|Target crashed/u;
 const LOCAL_PORT = /(?:localhost|127\.0\.0\.1|\[::1\]):(\d{2,5})/u;
+/** Playwright's own report of a host that exited, or never answered, before any test. */
+const HOST_NEVER_STARTED = /config\.webServer/u;
 
 /** A case's identity: its file, describes and title, as `test.info().titlePath` also names it. */
 const caseIdentity = (titlePath: readonly string[]): string => titlePath.join(' › ');
@@ -61,7 +63,6 @@ export default class DesignReviewCaseReporter {
   private readonly accepts: (port: number) => Promise<boolean>;
   private readonly stop: () => void;
   private rootDirectory = '';
-  private begun = false;
   private lost = false;
   private readonly pending: Promise<void>[] = [];
 
@@ -91,7 +92,6 @@ export default class DesignReviewCaseReporter {
 
   onBegin(config: { readonly rootDir: string }, suite: { allTests(): ReportedTest[] }): void {
     this.rootDirectory = config.rootDir;
-    this.begun = true;
     this.write({
       event: 'begin',
       cases: suite.allTests().map((test) => ({
@@ -141,9 +141,13 @@ export default class DesignReviewCaseReporter {
     this.stop();
   }
 
-  /** A failure outside any test before the run listed its cases: the host never started. */
+  /**
+   * A failure outside any test. Playwright begins with an empty list before it starts the web
+   * server, so a host that never started is told apart by what Playwright says of it.
+   */
   onError(error: { readonly message?: string }): void {
-    if (!this.begun) this.lose('startup', error.message ?? 'the run did not start');
+    const message = error.message ?? '';
+    if (HOST_NEVER_STARTED.test(message)) this.lose('startup', message);
   }
 
   async onEnd(): Promise<void> {

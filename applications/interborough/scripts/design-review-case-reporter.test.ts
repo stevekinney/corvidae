@@ -84,12 +84,18 @@ describe('the design capture case reporter (COR-3015)', () => {
     expect(lines[1]).toMatchObject({ event: 'infrastructure', kind: 'browser' });
   });
 
-  test('a failure before any case is listed records that the host never started', async () => {
-    const { lines, stops } = await journalOf(false, (reporter) =>
-      reporter.onError({ message: 'Error: Process from config.webServer was not able to start.' }),
-    );
+  // Playwright 1.63 begins with an empty list and only then reports the web server's failure.
+  test('a web server that never started is recorded, and another error is not', async () => {
+    const { lines, stops } = await journalOf(false, (reporter) => {
+      reporter.onBegin({ rootDir: '/tests' }, { allTests: () => [] });
+      reporter.onError({ message: 'SyntaxError: Unexpected token in e2e/a.spec.ts' });
+      reporter.onError({ message: 'Error: Process from config.webServer was not able to start.' });
+    });
     expect(stops).toBe(1);
-    expect(lines).toMatchObject([{ event: 'infrastructure', kind: 'startup' }]);
+    expect(lines).toMatchObject([
+      { event: 'begin', cases: [] },
+      { event: 'infrastructure', kind: 'startup' },
+    ]);
   });
 
   test('the cases a run selected are journaled with the names a test list takes', async () => {
