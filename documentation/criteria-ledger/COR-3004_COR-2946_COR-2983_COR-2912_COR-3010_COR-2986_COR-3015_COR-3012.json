@@ -1,0 +1,134 @@
+{
+  "issue": "COR-3004_COR-2946_COR-2983_COR-2912_COR-3010_COR-2986_COR-3015_COR-3012",
+  "branch": "chef/delivery-tooling",
+  "checkedAt": "241e8a9d7c77814065070b86d42b55d444282d8f",
+  "briefVersion": "2e2c33bfb2f2",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "COR-3004 AC1",
+      "status": "met-on-branch",
+      "evidence": "candidate-preflight.test.ts: a second entry reads the recorded run alone, and a dispatch's printed URL is recorded."
+    },
+    {
+      "id": "COR-3004 AC2",
+      "status": "met-on-branch",
+      "evidence": "candidate-preflight.test.ts: every mismatched, missing, unreadable or altered record fails closed; zero, one and several matches after an uncertain dispatch; a second entry before each command sends one dispatch."
+    },
+    {
+      "id": "COR-3004 AC3",
+      "status": "met-on-branch",
+      "evidence": "github-rate-limit.test.ts, candidate-preflight.test.ts, ci-evidence.integration.test.ts and delivery-request.integration.test.ts: retry time surfaced, polling stops, no dispatch or approval; real gh api --include output parsed once."
+    },
+    {
+      "id": "COR-2946 AC1",
+      "status": "met-on-branch",
+      "evidence": "Policy resolved on main by #1512. Branch: the bound dispatch's suite selection follows the landing plan and landing refuses a full-run head without both suites (delivery-request and landing-evidence integration tests). Head, base, tree and jobs stay pinned in the existing receipt."
+    },
+    {
+      "id": "COR-2946 AC2",
+      "status": "needs-decision",
+      "evidence": "Leaf skips and full-run expansion are tested. Targeted browser specs and directly changed isolated tests have not been required since #1512; requiring them conflicts with the 2026-12-01 'landing no longer waits on the nightly suites' decision, so nothing was built for it."
+    },
+    {
+      "id": "COR-2946 AC3",
+      "status": "met-on-branch",
+      "evidence": "Nightly selection and shared-failure accounting unchanged apart from the full-run check; replay table with job counts and critical path in pull request 1573 (new counts are planned for this branch, the measured current run is a different candidate)."
+    },
+    {
+      "id": "COR-2983 AC1",
+      "status": "met-on-branch",
+      "evidence": "browser-suites-workflow.test.ts failed on the old main.yml and passes: pinned image, no apt-get or playwright install."
+    },
+    {
+      "id": "COR-2983 AC2",
+      "status": "not-met",
+      "evidence": "Implemented; no hosted candidate Main run yet, so the job and its JUnit report are unverified."
+    },
+    {
+      "id": "COR-2983 AC3",
+      "status": "met-on-branch",
+      "evidence": "ci-evidence-workflow.test.ts: a failed, skipped or cancelled root-browser-fixtures job refuses the receipt, and its report bundle is required."
+    },
+    {
+      "id": "COR-2912 AC1",
+      "status": "met-on-branch",
+      "evidence": "design-ledger.test.ts: archived index round-trips with revision, checksum and issue through an in-memory Linear; not run against live Linear."
+    },
+    {
+      "id": "COR-2912 AC2",
+      "status": "met-on-branch",
+      "evidence": "design-ledger.test.ts: issue-derived fallback preserves owners, criteria and deferral text and reports its mode and limits."
+    },
+    {
+      "id": "COR-2912 AC3",
+      "status": "met-on-branch",
+      "evidence": "design-ledger.test.ts: both recorded sources feed the ledger with exact expected output."
+    },
+    {
+      "id": "COR-3010 AC1",
+      "status": "met-on-branch",
+      "evidence": "design-review-compare-workflow.test.ts: one job follows the captures and downloads exactly what they upload."
+    },
+    {
+      "id": "COR-3010 AC2",
+      "status": "met-on-branch",
+      "evidence": "Same file: existing artifact names, per-revision receipts, incomplete capture refused, missing and unclean shards refused, comparison scope and digest tests unchanged."
+    },
+    {
+      "id": "COR-3010 AC3",
+      "status": "not-met",
+      "evidence": "Job flow recorded in pull request 1573 and shard refusal tests kept; the hosted comparison and its timing are the coordinator's."
+    },
+    {
+      "id": "COR-2986 AC1",
+      "status": "met-on-branch",
+      "evidence": "design-review-source-receipts.test.ts and the compare workflow test: typed expectation checked before capture and bound to revision, receipts and test result."
+    },
+    {
+      "id": "COR-2986 AC2",
+      "status": "met-on-branch",
+      "evidence": "design-review-source-receipts.test.ts: complete coverage dispatches a round; missing image, duplicate, wrong identity, failed test, moved head and incomplete plans block."
+    },
+    {
+      "id": "COR-2986 AC3",
+      "status": "not-met",
+      "evidence": "The actual hosted named capture is the coordinator's."
+    },
+    {
+      "id": "COR-3015 AC1",
+      "status": "met-on-branch",
+      "evidence": "Reporter and resume tests; stop on interrupt, serial skips and web-server startup failure also checked against real Playwright 1.63 without a browser."
+    },
+    {
+      "id": "COR-3015 AC2",
+      "status": "met-on-branch",
+      "evidence": "design-review-resume.integration.test.ts: finished cases and their files are reused; missing or incomplete cases rerun."
+    },
+    {
+      "id": "COR-3015 AC3",
+      "status": "met-on-branch",
+      "evidence": "Same file: another revision, modified tree, selection or duplicate evidence refused; the merge completeness check is unchanged."
+    },
+    {
+      "id": "COR-3015 AC4",
+      "status": "met-on-branch",
+      "evidence": "Same file kills a real host process halfway, resumes and merges; Playwright is stood in for. The real local capture is the coordinator's."
+    },
+    {
+      "id": "COR-3012 AC1",
+      "status": "met-on-branch",
+      "evidence": "design-review-geometry-probe.integration.test.ts (headless Chromium): directional 44px target probed at its edges."
+    },
+    {
+      "id": "COR-3012 AC2",
+      "status": "met-on-branch",
+      "evidence": "Same test failed on the old probe: the 17px disclosure passes, a covered edge reports, the short button is still undersized."
+    },
+    {
+      "id": "COR-3012 AC3",
+      "status": "met-on-branch",
+      "evidence": "Centered targets unchanged; existing probe and audit tests pass."
+    }
+  ]
+}
