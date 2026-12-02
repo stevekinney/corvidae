@@ -60,7 +60,7 @@ jobs:
                   await expect(region).toBeVisible();
                   await page.evaluate(() => document.fonts.ready.then(() => undefined));
                   const measured = await page.evaluate(() => Array.from(
-                    document.querySelectorAll<HTMLElement>('[id^="disabled-"], [id^="disabled-"] .cinder-segmented-control-option, [data-testid="disabled-following"]'),
+                    document.querySelectorAll<HTMLElement>(':is(#disabled-attached,#disabled-detached,#disabled-small,#disabled-tablist,#disabled-navigation), :is(#disabled-attached,#disabled-detached,#disabled-small,#disabled-tablist,#disabled-navigation) .cinder-segmented-control-option, [data-testid="disabled-following"]'),
                     element => {
                       const { x, y, width, height } = element.getBoundingClientRect();
                       const { color, backgroundColor } = getComputedStyle(element);
