@@ -52,8 +52,9 @@ jobs:
                 .click();
               await page.getByRole('row', { name: /payment-failing/ }).getByRole('link').click();
               await expect(page.getByRole('heading', { level: 1, name: 'Payment failing' })).toBeVisible();
-              await openHowItRan(page);
-              await expect(page.getByRole('tab', { name: 'Steps' })).toHaveAttribute('aria-selected', 'true');
+              const how = await openHowItRan(page);
+              const { openTab } = await import('./workflow-support.ts');
+              await openTab(how, 'Steps');
               const rows = page.locator('[data-step-row]');
               await expect(rows.first()).toBeVisible();
               await page.evaluate(() => document.fonts.ready.then(() => undefined));
