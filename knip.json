@@ -529,7 +529,7 @@
       "project": ["src/**/*.ts!", "!src/**/*.test.ts!", "scripts/**/*.ts"]
     },
     "packages/storage-cloudflare": {
-      "entry": ["src/fixtures/*.workerd-suite.ts", "src/fixtures/sql-object.ts"]
+      "entry": ["src/**/*.workerd-suite.ts", "src/fixtures/**"]
     },
     "scripts/browser-fixtures": {
       "entry": [
