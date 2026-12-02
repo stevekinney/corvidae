@@ -140,7 +140,8 @@ export async function bundleAuxiliaryWorkers(
   auxiliaryWorkers: Readonly<Record<string, AuxiliaryWorker>> | undefined,
   bundleOptions: BundleOptions = {},
 ): Promise<Record<string, string>> {
-  const scripts: Record<string, string> = {};
+  // No prototype: a Worker named `__proto__` or `constructor` is an ordinary key.
+  const scripts = Object.create(null) as Record<string, string>;
   for (const [name, worker] of Object.entries(auxiliaryWorkers ?? {})) {
     scripts[name] = await bundleWorker(worker.entry, bundleOptions);
   }
@@ -261,7 +262,7 @@ export function startBundledWorker(
 ): RunningWorker {
   const main = mainWorkerOptions(options, { moduleName, script });
   const auxiliaries = Object.entries(options.auxiliaryWorkers ?? {}).map(([name, worker]) => {
-    const bundle = auxiliaryScripts[name];
+    const bundle = Object.hasOwn(auxiliaryScripts, name) ? auxiliaryScripts[name] : undefined;
     if (bundle === undefined) throw new Error(`The auxiliary Worker ${name} has no bundle`);
     return auxiliaryWorkerOptions(options, name, worker, bundle);
   });

@@ -3,11 +3,11 @@
  * bytes, relative time. Frozen after the Phase 1 Foundation gate — see
  * PROJECT-BRIEF "Shared contracts".
  *
- * `computeNextFires` (the `cron-parser`-backed callback injected into
+ * `computeNextFires` (the Weft-cron-backed callback injected into
  * Cinder's `ScheduleBuilder`, plan §7.1) lives in `./cron-preview.ts`, not
  * here — split out as a T1.6 integration fix (reported per PROJECT-BRIEF's
  * "small integration bugs in `src/lib/**`" allowance) after it was found to
- * pull the entire `cron-parser` dependency into every consumer of these
+ * pull the entire cron calculation into every consumer of these
  * otherwise-tiny generic formatters, including shell chrome that has
  * nothing to do with schedules. Import `computeNextFires` from
  * `./cron-preview.ts` directly.

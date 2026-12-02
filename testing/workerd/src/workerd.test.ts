@@ -4,6 +4,7 @@ import { rejectionOf } from '@lostgradient/testing';
 
 import {
   WORKERD_COMPATIBILITY_DATE,
+  bundleAuxiliaryWorkers,
   resolveWranglerOptions,
   startWorker,
   withWorker,
@@ -39,6 +40,16 @@ test('withWorker fails on a wrangler key it does not support, naming the key', a
     withWorker({ entry, wrangler: fixture('wrangler/unknown-key.jsonc') }, async () => undefined),
   );
   expect((failure as Error).message).toContain('triggers');
+});
+
+test('an auxiliary Worker named __proto__ is bundled under that name', async () => {
+  const workers = Object.fromEntries([
+    ['__proto__', { entry: fixture('auxiliary-worker.ts') }],
+    ['constructor', { entry: fixture('auxiliary-worker.ts') }],
+  ]);
+  const scripts = await bundleAuxiliaryWorkers(workers);
+  expect(Object.keys(scripts).toSorted()).toEqual(['__proto__', 'constructor']);
+  expect(Object.getOwnPropertyDescriptor(scripts, '__proto__')?.value).toContain('from-auxiliary');
 });
 
 test('startWorker fails on a compatibility date other than the shared one, naming both', async () => {
