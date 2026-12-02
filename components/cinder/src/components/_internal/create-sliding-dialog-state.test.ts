@@ -21,6 +21,45 @@ function createDialogElement(): HTMLDialogElement {
 }
 
 describe('createSlidingDialogState', () => {
+  test.each([
+    ['dialog', 'dialog', false],
+    ['child', 'dialog', true],
+    ['dialog', 'child', true],
+    ['none', 'dialog', true],
+  ] as const)('handles a %s press followed by a %s click', (press, click, remainsOpen) => {
+    let open = true;
+    const dialog = document.createElement('dialog');
+    const child = document.createElement('button');
+    dialog.append(child);
+    const dialogState = createSlidingDialogState({
+      getOpen: () => open,
+      setOpen: (next) => {
+        open = next;
+      },
+      getDialogElement: () => dialog,
+      getPanelElement: () => undefined,
+      getReducedMotion: () => true,
+      getTriggerRef: () => null,
+    });
+    const elements = { dialog, child };
+    const cleanup = dialogState.trackBackdropPress(dialog);
+    dialog.addEventListener('click', (event) => dialogState.handleBackdropClick(event));
+
+    try {
+      if (press !== 'none') {
+        elements[press].dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      }
+      elements[click].dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      expect(open).toBe(remainsOpen);
+
+      // A later dialog click must not reuse a backdrop press consumed by a child click.
+      dialog.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      expect(open).toBe(remainsOpen);
+    } finally {
+      cleanup();
+    }
+  });
+
   test('keeps a rapid reopen when a pending close completes before sync runs', async () => {
     let open = true;
     let closedCount = 0;
