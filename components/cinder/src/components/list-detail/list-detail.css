@@ -60,6 +60,10 @@
     border-block-end: 1px solid var(--cinder-border-muted);
   }
 
+  .cinder-list-detail[data-cinder-flush-list] .cinder-list-detail__header {
+    padding-inline: 0;
+  }
+
   /* A ghost text button in the header draws at the compact height, but keeps the side padding of
    * the `sm` step it is asked for, so its icon and label stay on the column's text inset rather
    * than stepping left by the difference between the two paddings (COR-2388). */
@@ -227,12 +231,25 @@
    * The padding, not the global `li` margin, sets the pitch, so the first row under a heading
    * and the last above the next get the same space. */
   .cinder-list-detail__row {
-    /* Sets the row's own padding variable for this placement; not a theming API of ListDetail. */
-    /* @runtime-state */
-    --cinder-selectable-row-padding-inline: var(--cinder-space-2);
     margin: 0;
     padding: var(--cinder-space-0-5) var(--cinder-space-2);
     list-style: none;
+  }
+
+  .cinder-list-detail[data-cinder-flush-list] .cinder-list-detail__row {
+    padding-inline: 0;
+  }
+
+  .cinder-list-detail[data-cinder-flush-list]
+    .cinder-list-detail__row
+    .cinder-selectable-row__primary {
+    padding-inline: 0;
+  }
+
+  .cinder-list-detail[data-cinder-flush-list]
+    .cinder-list-detail__row
+    .cinder-selectable-row__trailing-actions {
+    padding-inline-end: 0;
   }
 
   .cinder-list-detail__row:not(.cinder-list-detail__row + .cinder-list-detail__row) {
