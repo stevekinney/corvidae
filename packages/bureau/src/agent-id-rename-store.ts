@@ -178,16 +178,18 @@ export function createAgentIdRenameStore(store: ConditionalTextValueStore): Agen
         throw new Error('An agent identifier change needs two identifiers.');
       const fromKey = agentIdRenameKey(record.from);
       const toKey = agentIdRenameKey(record.to);
-      const writeKey = agentIdRenameScheduleWriteKey(record.from);
+      const fromWriteKey = agentIdRenameScheduleWriteKey(record.from);
+      const toWriteKey = agentIdRenameScheduleWriteKey(record.to);
       for (let attempts = 0; attempts < 8; attempts += 1) {
-        const [fromText, toText, writeText] = await Promise.all([
+        const [fromText, toText, fromWriteText, toWriteText] = await Promise.all([
           store.get(fromKey),
           store.get(toKey),
-          store.get(writeKey),
+          store.get(fromWriteKey),
+          store.get(toWriteKey),
         ]);
         const from = parse(fromText);
         const to = parse(toText);
-        const write = parseScheduleWrite(writeText);
+        const write = parseScheduleWrite(fromWriteText) ?? parseScheduleWrite(toWriteText);
         if (write !== undefined) throw new AgentIdRenameScheduleWriteConflict(write);
         if (from !== undefined && sameIntent(from, record)) return from;
         if (to !== undefined && sameIntent(to, record)) return to;
@@ -201,7 +203,8 @@ export function createAgentIdRenameStore(store: ConditionalTextValueStore): Agen
             [
               { key: fromKey, expectedValue: fromText },
               { key: toKey, expectedValue: toText },
-              { key: writeKey, expectedValue: writeText },
+              { key: fromWriteKey, expectedValue: fromWriteText },
+              { key: toWriteKey, expectedValue: toWriteText },
             ],
             [
               { type: 'set', key: fromKey, value: serialized(record) },

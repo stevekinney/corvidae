@@ -1091,14 +1091,29 @@ export function createScheduleOperations<D extends AgentDefinitions>(
       : switchesToAgent
         ? { workflowType: AGENT_SCHEDULE_WORKFLOW_TYPE, metadata: {} }
         : {};
-    await engine.updateSchedule(scheduleId, toScheduleSpec(update.spec), {
-      ...(update.description === undefined ? {} : { description: update.description }),
-      ...(update.overlap === undefined ? {} : { overlap: update.overlap }),
-      ...(update.timeZone === undefined ? {} : { timeZone: update.timeZone }),
-      ...(nextInput === undefined ? {} : { input: nextInput }),
-      ...targetFields,
-      ...(expectedRevision === undefined ? {} : { expectedRevision }),
-    });
+    // A public retarget must hold the same short admission as creation.  Otherwise a rename can
+    // scan this schedule, then reserve the old id while this update writes it back after the scan.
+    // The cutover's own fenced rewrite already owns that reservation, so it deliberately bypasses
+    // this second admission.
+    const admittedAgent =
+      update.agentName !== undefined && !allowRetainedSessionAgentMismatch
+        ? update.agentName
+        : undefined;
+    if (admittedAgent !== undefined)
+      await peers.beginSavedAgentScheduleWrite(admittedAgent, scheduleId);
+    try {
+      await engine.updateSchedule(scheduleId, toScheduleSpec(update.spec), {
+        ...(update.description === undefined ? {} : { description: update.description }),
+        ...(update.overlap === undefined ? {} : { overlap: update.overlap }),
+        ...(update.timeZone === undefined ? {} : { timeZone: update.timeZone }),
+        ...(nextInput === undefined ? {} : { input: nextInput }),
+        ...targetFields,
+        ...(expectedRevision === undefined ? {} : { expectedRevision }),
+      });
+    } finally {
+      if (admittedAgent !== undefined)
+        await peers.finishSavedAgentScheduleWrite(admittedAgent, scheduleId);
+    }
     await recordScheduleUpdated(scheduleId, update, actor);
     return true;
   }

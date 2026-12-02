@@ -66,6 +66,23 @@ describe('saved-agent identifier executor', () => {
       await throwingRejectionOf(
         executor.rename('old-id', 'new-id', HASH, { ...TARGET, text: 'other target bytes' }),
       ),
-    ).toThrow('another source hash');
+    ).toThrow('another target payload');
+  });
+
+  it('restarts from its cutover journal after the source has retired', async () => {
+    const store = createAgentIdRenameStore(textValueStore(new MemoryStorage()));
+    const prepared = await store.reserve({ from: 'old-id', to: 'new-id', sourceHash: HASH });
+    const published = await store.advance(prepared, 'target-published');
+    await store.advance(published, 'cutover');
+    const calls: string[] = [];
+    const executor = createAgentIdRenameExecutor(store, {
+      capture: async () => void calls.push('capture'),
+      publishTarget: async () => void calls.push('publish'),
+      rewriteDependents: async () => void calls.push('rewrite'),
+      retireSource: async () => void calls.push('retire'),
+    });
+
+    await executor.rename('old-id', 'new-id', HASH);
+    expect(calls).toEqual(['retire']);
   });
 });

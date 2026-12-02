@@ -58,6 +58,17 @@ describe('the saved-agent identifier rename fence', () => {
     });
   });
 
+  it('makes a rename lose when its target has an admitted schedule write', async () => {
+    const store = createAgentIdRenameStore(textValueStore(new MemoryStorage()));
+    const write = { agentName: 'new-id', scheduleId: 'schedule-1' };
+
+    await store.beginScheduleWrite(write);
+    expect(
+      await rejectionOf(store.reserve({ from: 'old-id', to: 'new-id', sourceHash: HASH })),
+    ).toMatchObject({ name: 'AgentIdRenameScheduleWriteConflict' });
+    expect(await store.finishScheduleWrite(write)).toBe(true);
+  });
+
   it('makes a schedule registration lose after a rename reserves its identifier', async () => {
     const store = createAgentIdRenameStore(textValueStore(new MemoryStorage()));
     await store.reserve({ from: 'old-id', to: 'new-id', sourceHash: HASH });

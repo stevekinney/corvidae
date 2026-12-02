@@ -43,17 +43,29 @@ export function createAgentIdRenameExecutor(
     async rename(from, to, expectedHash, target) {
       const completed = await store.completed(from, to);
       if (completed !== undefined) {
-        if (
-          completed.sourceHash !== expectedHash ||
-          JSON.stringify(completed.target) !== JSON.stringify(target)
-        )
+        if (completed.sourceHash !== expectedHash)
           throw new Error(
             `The completed identifier change from "${from}" has another source hash.`,
+          );
+        if (JSON.stringify(completed.target) !== JSON.stringify(target))
+          throw new Error(
+            `The completed identifier change from "${from}" has another target payload.`,
           );
         return completed;
       }
 
-      await adapter.capture(from, expectedHash);
+      // A source retirement can commit immediately before the process loses its
+      // phase receipt.  The cutover journal is then the durable proof that this
+      // exact request owns the absent source; recapturing it would turn a safe
+      // retry into a permanent conflict.  Earlier phases still capture first.
+      const active = await store.get(from);
+      const resumesSourceRetirement =
+        active?.from === from &&
+        active.to === to &&
+        active.sourceHash === expectedHash &&
+        JSON.stringify(active.target) === JSON.stringify(target) &&
+        active.phase === 'cutover';
+      if (!resumesSourceRetirement) await adapter.capture(from, expectedHash);
       let record = await store.reserve({
         from,
         to,
