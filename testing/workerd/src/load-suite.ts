@@ -1,7 +1,8 @@
 import { SourceMap } from 'node:module';
-import { isAbsolute, relative, resolve } from 'node:path';
+import { dirname, isAbsolute, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { lcovOf, lineHitsOf, readBestEffortCoverage, writeCoverageFile } from './coverage.ts';
 import type { CaseListing, CaseOutcome } from './in-isolate/runner-durable-object.ts';
 import { CALLBACK_HEADER, RUNNER_BINDING_NAME } from './runtime.ts';
 import {
@@ -47,6 +48,30 @@ export type RunSuiteOptions = Omit<WorkerOptions, 'entry'> & {
    */
   workflows?: WorkflowBindings;
 };
+
+/** Where `loadSuite` writes the suite's coverage: a directory, and the host test file it is for. */
+export type CoverageTarget = { directory: string; hostFile: string };
+
+/** The runner's own modules, which a coverage report leaves out. */
+const RUNNER_MODULES = [dirname(standInPath), runtimePath];
+
+async function writeCoverage(
+  target: CoverageTarget,
+  worker: RunningWorker,
+  script: string,
+  map: SourceMap | undefined,
+): Promise<void> {
+  if (worker.getInspectorUrl === undefined || map === undefined) return;
+  const scripts = await readBestEffortCoverage(await worker.getInspectorUrl(), MAIN_WORKER_NAME);
+  const workingDirectory = process.cwd();
+  const hits = lineHitsOf(script, map.payload, scripts);
+  await writeCoverageFile(
+    target.directory,
+    target.hostFile,
+    workingDirectory,
+    lcovOf(hits, workingDirectory, RUNNER_MODULES),
+  );
+}
 
 /** The options once any `wrangler` file has been applied. */
 type ResolvedSuiteOptions = Omit<RunSuiteOptions, 'wrangler'>;
@@ -288,7 +313,10 @@ async function listCases(
  * Bundle a suite, start it under workerd and list its cases. Disposes workerd and rethrows when
  * any step after the start fails.
  */
-export async function loadSuite(given: RunSuiteOptions): Promise<LoadedSuite> {
+export async function loadSuite(
+  given: RunSuiteOptions,
+  coverage?: CoverageTarget,
+): Promise<LoadedSuite> {
   const options = await resolveWranglerOptions(given);
   validate(options);
   const script = await bundleWorker(ENTRY_SPECIFIER, {
@@ -311,6 +339,7 @@ export async function loadSuite(given: RunSuiteOptions): Promise<LoadedSuite> {
   const worker: RunningWorker = startBundledWorker(
     {
       ...workerOptions,
+      ...(coverage === undefined ? {} : { inspector: true }),
       ...(options.workflows === undefined
         ? {}
         : {
@@ -367,7 +396,12 @@ export async function loadSuite(given: RunSuiteOptions): Promise<LoadedSuite> {
             throw error;
           }
         } finally {
-          await worker.dispose();
+          try {
+            // Only here: the isolate is idle, so the inspector answers.
+            if (coverage !== undefined) await writeCoverage(coverage, worker, script, map);
+          } finally {
+            await worker.dispose();
+          }
         }
       },
       dispose: () => worker.dispose(),
